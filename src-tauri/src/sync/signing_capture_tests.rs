@@ -518,9 +518,10 @@ async fn a_rewritten_item_loses_its_signatures() {
 
 /// The first administrator's account, made on this PC outside any session (first-start screen),
 /// staged in the outbox and not sent yet.
-async fn unsent_own_account(db: &DatabaseConnection) -> String {
+/// One `factory` per test: a fresh factory repeats its values (username) and the second account
+/// would clash with the first.
+async fn unsent_own_account(db: &DatabaseConnection, factory: &mut RowFactory) -> String {
     set_capture_actor(db, None).await.expect("no actor");
-    let mut factory = RowFactory::new();
     let row = factory.create(db, "user_accounts").await.expect("account");
     drain_capture_journal(db).await.expect("drain");
     row.entity_sync_id
@@ -551,7 +552,8 @@ const RETRY_WINDOW: std::time::Duration = std::time::Duration::from_secs(10);
 async fn enrolment_refused_before_the_account_reached_the_server_is_retried_after_its_ack() {
     use crate::sync::signing::{enrol_when_account_reaches_server, own_account_upload, EnrolOutcome, OwnAccountUpload};
     let db = started_device_db().await;
-    let account = unsent_own_account(&db).await;
+    let mut factory = RowFactory::new();
+    let account = unsent_own_account(&db, &mut factory).await;
     assert_eq!(
         own_account_upload(&db, &account).await.expect("state"),
         OwnAccountUpload::Waiting
@@ -589,7 +591,8 @@ async fn enrolment_refused_before_the_account_reached_the_server_is_retried_afte
 async fn enrolment_refused_for_an_account_already_on_the_server_is_not_retried() {
     use crate::sync::signing::{enrol_when_account_reaches_server, own_account_upload, EnrolOutcome, OwnAccountUpload};
     let db = started_device_db().await;
-    let account = unsent_own_account(&db).await;
+    let mut factory = RowFactory::new();
+    let account = unsent_own_account(&db, &mut factory).await;
     exec(&db, "UPDATE sync_outbox SET status = 'acked'", vec![]).await;
     assert_eq!(
         own_account_upload(&db, &account).await.expect("state"),
@@ -620,7 +623,7 @@ async fn enrolment_refused_for_an_account_already_on_the_server_is_not_retried()
     );
 
     // Enrolled or locked at once: nothing to wait for.
-    let account2 = unsent_own_account(&db).await;
+    let account2 = unsent_own_account(&db, &mut factory).await;
     for first in [EnrolOutcome::Enrolled, EnrolOutcome::Locked] {
         let (calls, attempt) = scripted_enrolment(vec![first, EnrolOutcome::Enrolled]);
         let outcome = enrol_when_account_reaches_server(&db, &account2, attempt, || true, RETRY_POLL, RETRY_WINDOW)
@@ -636,7 +639,8 @@ async fn enrolment_refused_for_an_account_already_on_the_server_is_not_retried()
 async fn enrolment_wait_ends_on_a_refused_account_or_at_sign_out() {
     use crate::sync::signing::{enrol_when_account_reaches_server, EnrolOutcome};
     let db = started_device_db().await;
-    let account = unsent_own_account(&db).await;
+    let mut factory = RowFactory::new();
+    let account = unsent_own_account(&db, &mut factory).await;
 
     let rejecter = {
         let db = db.clone();
@@ -655,7 +659,7 @@ async fn enrolment_wait_ends_on_a_refused_account_or_at_sign_out() {
         (EnrolOutcome::Refused, 1)
     );
 
-    let account2 = unsent_own_account(&db).await;
+    let account2 = unsent_own_account(&db, &mut factory).await;
     let (calls, attempt) = scripted_enrolment(vec![EnrolOutcome::Unavailable, EnrolOutcome::Enrolled]);
     let outcome = enrol_when_account_reaches_server(&db, &account2, attempt, || false, RETRY_POLL, RETRY_WINDOW)
         .await
@@ -673,7 +677,8 @@ async fn enrolment_wait_ends_on_a_refused_account_or_at_sign_out() {
 async fn enrolment_retries_when_the_account_is_acknowledged_during_the_refused_attempt() {
     use crate::sync::signing::{enrol_when_account_reaches_server, EnrolOutcome};
     let db = started_device_db().await;
-    let account = unsent_own_account(&db).await;
+    let mut factory = RowFactory::new();
+    let account = unsent_own_account(&db, &mut factory).await;
     let calls = std::sync::Arc::new(std::sync::atomic::AtomicUsize::new(0));
     let attempt = {
         let db = db.clone();
