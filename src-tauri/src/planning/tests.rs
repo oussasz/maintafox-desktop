@@ -1422,8 +1422,8 @@ async fn frozen_reschedule_leaves_work_order_unchanged() {
         CreateScheduleCommitmentInput {
             schedule_candidate_id: candidate_id,
             expected_candidate_row_version: None,
-            committed_start: "2026-12-01T08:00:00Z".to_string(),
-            committed_end: "2026-12-01T10:00:00Z".to_string(),
+            committed_start: "2030-12-03T08:00:00Z".to_string(),
+            committed_end: "2030-12-03T10:00:00Z".to_string(),
             assigned_team_id: team_id,
             assigned_personnel_id: None,
             allow_double_booking_override: Some(false),
@@ -1440,8 +1440,8 @@ async fn frozen_reschedule_leaves_work_order_unchanged() {
         &db,
         actor_id,
         FreezeSchedulePeriodInput {
-            period_start: "2026-12-01T00:00:00Z".to_string(),
-            period_end: "2026-12-02T00:00:00Z".to_string(),
+            period_start: "2030-12-03T00:00:00Z".to_string(),
+            period_end: "2030-12-04T00:00:00Z".to_string(),
             reason: Some("Weekly freeze".to_string()),
         },
     )
@@ -1454,8 +1454,8 @@ async fn frozen_reschedule_leaves_work_order_unchanged() {
         RescheduleCommitmentInput {
             commitment_id: commitment.id,
             expected_row_version: commitment.row_version + 1, // freeze bumps row_version
-            committed_start: "2026-12-01T12:00:00Z".to_string(),
-            committed_end: "2026-12-01T14:00:00Z".to_string(),
+            committed_start: "2030-12-03T12:00:00Z".to_string(),
+            committed_end: "2030-12-03T14:00:00Z".to_string(),
             assigned_team_id: team_id,
             assigned_personnel_id: None,
             allow_double_booking_override: Some(false),
@@ -1469,8 +1469,8 @@ async fn frozen_reschedule_leaves_work_order_unchanged() {
     assert!(format!("{err:?}").contains("frozen"));
 
     let (start, end, group, _) = load_wo_planning_fields(&db, wo_id).await;
-    assert_eq!(start.as_deref(), Some("2026-12-01T08:00:00Z"));
-    assert_eq!(end.as_deref(), Some("2026-12-01T10:00:00Z"));
+    assert_eq!(start.as_deref(), Some("2030-12-03T08:00:00Z"));
+    assert_eq!(end.as_deref(), Some("2030-12-03T10:00:00Z"));
     assert_eq!(group, Some(team_id));
 }
 
