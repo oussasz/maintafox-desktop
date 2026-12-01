@@ -92,7 +92,15 @@ export function RamsNewStudyPage() {
     isRamsMethod(methodParam) ? methodParam : null,
   );
   const [step, setStep] = useState<WizardStep>(isRamsMethod(methodParam) ? "equipment" : "method");
-  const [months, setMonths] = useState<RamsPeriodMonths>(methodParam === "weibull" ? 24 : 12);
+  // The period handed over (worst-equipment list), else a long one for a life law.
+  const monthsParam = Number(params.get("months"));
+  const [months, setMonths] = useState<RamsPeriodMonths>(
+    (RAMS_PERIOD_MONTHS as readonly number[]).includes(monthsParam)
+      ? (monthsParam as RamsPeriodMonths)
+      : methodParam === "weibull"
+        ? 24
+        : 12,
+  );
   const [classId, setClassId] = useState<number | null>(null);
   const [orgNodeId, setOrgNodeId] = useState<number | null>(null);
   const [searchInput, setSearchInput] = useState("");
@@ -738,7 +746,8 @@ export function checks({
       out.push({ key: "weibullIndicative", tone: "warning" });
     else if (!unknownCounts && failures < WEIBULL_APPROXIMATE_BELOW)
       out.push({ key: "weibullApproximate", tone: "info" });
-    else out.push({ key: "weibullEnough", tone: "success" });
+    // An equipment whose count is not known (outside the list loaded): no verdict on the count.
+    else if (!unknownCounts) out.push({ key: "weibullEnough", tone: "success" });
     out.push({ key: "weibullOneMode", tone: "info" });
   } else if (choice === "fmeca" || choice === "rcm" || choice === "ishikawa") {
     out.push({ key: "functionsFirst", tone: "info" });

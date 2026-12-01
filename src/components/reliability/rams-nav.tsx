@@ -49,10 +49,13 @@ export function isRamsMethod(v: string | null | undefined): v is RamsMethod {
 }
 
 /** Address of the guided new-study flow, optionally for one method and equipment. */
-export function newStudyHref(opts: { method?: RamsMethod; equipmentId?: number } = {}): string {
+export function newStudyHref(
+  opts: { method?: RamsMethod; equipmentId?: number; months?: number } = {},
+): string {
   const q = new URLSearchParams();
   if (opts.method) q.set("method", opts.method);
   if (opts.equipmentId != null) q.set("equipment", String(opts.equipmentId));
+  if (opts.months != null) q.set("months", String(opts.months));
   const s = q.toString();
   return s ? `${RAMS_PATH.newStudy}?${s}` : RAMS_PATH.newStudy;
 }

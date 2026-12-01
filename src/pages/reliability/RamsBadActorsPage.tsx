@@ -298,7 +298,11 @@ export function RamsBadActorsPage() {
                           row={r}
                           canAnalyze={canAnalyze}
                           analyzeReason={reasonFor(P.RAM_ANALYZE)}
-                          onAnalyze={() => navigate(newStudyHref({ equipmentId: r.equipment_id }))}
+                          onAnalyze={() =>
+                            navigate(
+                              newStudyHref({ equipmentId: r.equipment_id, months: scope.months }),
+                            )
+                          }
                           onOpenStudy={(id) => navigate(RAMS_PATH.study(id))}
                           onOpenAsset={(id) => navigate(listLinks.asset(id))}
                           {...(canOpenOts

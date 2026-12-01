@@ -495,7 +495,8 @@ describe("RamsBadActorsPage (L2-17 / L2-23)", () => {
     expect(screen.getAllByText(/60[.,]7\s?%/).length).toBeGreaterThan(0);
     fireEvent.click(screen.getByRole("button", { name: "Analyse P-101 in a new study" }));
     expect(await screen.findByText("new study")).toBeInTheDocument();
-    expect(screen.getByText("?equipment=10")).toBeInTheDocument();
+    // The study keeps the period of the ranking the row was read on.
+    expect(screen.getByText("?equipment=10&months=12")).toBeInTheDocument();
   });
 
   it("explains an empty period instead of showing an empty table", async () => {
