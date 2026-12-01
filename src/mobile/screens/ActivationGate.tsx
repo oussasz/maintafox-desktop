@@ -412,7 +412,9 @@ export function ActivationGate({ children }: { children: ReactNode }) {
         />
         {steps(0)}
         <Actions>
-          <Button disabled={scanPending} onClick={() => void onAllowCamera()}>{t("activation.enrol.cameraAllow")}</Button>
+          <Button disabled={scanPending} onClick={() => void onAllowCamera()}>
+            {t("activation.enrol.cameraAllow")}
+          </Button>
           <Button variant="plain" disabled={scanPending} onClick={() => setMode("code")}>
             {t("activation.enrol.typeCode")}
           </Button>
