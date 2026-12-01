@@ -111,6 +111,12 @@ jobs:
           sudo chmod 600 /mnt/swapfile
           sudo mkswap /mnt/swapfile
           sudo swapon /mnt/swapfile
+          # Runners of a private repository have about 7 GB of RAM: the test build of the one large
+          # crate needs more, so a second swap file on the root disk (freed above).
+          sudo fallocate -l 10G /swapfile2
+          sudo chmod 600 /swapfile2
+          sudo mkswap /swapfile2
+          sudo swapon /swapfile2
           free -m
           df -h / /mnt
 
