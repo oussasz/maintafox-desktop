@@ -128,8 +128,10 @@ jobs:
             -c '{"build":{"beforeBuildCommand":"pnpm exec vite build"}}'
           so=src-tauri/target/aarch64-linux-android/release/libmaintafox_lib.so
           test -f "$so"
-          mkdir -p src-tauri/gen/android/app/src/main/jniLibs/arm64-v8a
-          cp "$so" src-tauri/gen/android/app/src/main/jniLibs/arm64-v8a/
+          # On Linux the Tauri CLI already links the engine into jniLibs (on Windows it cannot).
+          dest=src-tauri/gen/android/app/src/main/jniLibs/arm64-v8a/libmaintafox_lib.so
+          mkdir -p "$(dirname "$dest")"
+          [ "$so" -ef "$dest" ] || cp "$so" "$dest"
           cd src-tauri/gen/android
           ./gradlew assembleArm64Debug -x rustBuildArm64Debug --console=plain
 
