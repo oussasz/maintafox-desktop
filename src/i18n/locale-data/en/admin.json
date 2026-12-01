@@ -1428,6 +1428,21 @@
     "MOBILE_ENROL_PERSON_INVALID": "This person cannot be given a phone: the account must be active and sign in with its own password.",
     "MOBILE_ENROL_SITE_INVALID": "This site cannot be chosen for a phone.",
     "MOBILE_ENROL_ID_INVALID": "This identifier is not valid.",
-    "MOBILE_ENROL_SERVER_ANSWER_INVALID": "The licence server's answer could not be read."
+    "MOBILE_ENROL_SERVER_ANSWER_INVALID": "The licence server's answer could not be read.",
+    "ENROLMENT_ALREADY_ACTIVATED": "This phone is already activated. Sign in.",
+    "ENROLMENT_CODE_INVALID": "Invalid or expired code. Ask your administrator for a new QR code.",
+    "ENROLMENT_DESKTOP_REFUSED": "Enrolment is done on the technician's phone, not on a PC.",
+    "ENROLMENT_DEVICE_ID_UNAVAILABLE": "This phone's identifier cannot be read. Restart the app; if it continues, tell your administrator.",
+    "ENROLMENT_INPUT_REQUIRED": "Scan the QR code or type your administrator's code.",
+    "ENROLMENT_INVALID_ANSWER": "Try again in a few minutes. If it continues, tell your administrator.",
+    "ENROLMENT_OFFLINE": "Check the phone's connection (Wi-Fi or mobile data), then try again.",
+    "ENROLMENT_PHONE_NOT_EMPTY": "This phone already holds data. Tell your administrator.",
+    "ENROLMENT_QR_INVALID": "This QR code is not a Maintafox activation code. Scan your administrator's one or type the code.",
+    "ENROLMENT_QR_OTHER_SERVER": "This QR code does not come from your Maintafox server.",
+    "ENROLMENT_REMOVAL_IN_PROGRESS": "This phone is finishing its erasure. Wait, then try again.",
+    "PHONE_ASSIGNED_TO_OTHER_PERSON": "This phone is assigned to {{person}}. Only that person can sign in on it.",
+    "PHONE_LOCKED": "This phone is blocked: the server refused it without confirmation. The data is kept. Contact your administrator.",
+    "PHONE_NOT_ENROLLED": "This phone must be enrolled by your administrator. Its pending work will be sent, then it will be reset.",
+    "PHONE_REMOVAL_IN_PROGRESS": "This phone is sending its pending work, then erasing itself. Sign-in is not possible for now."
   }
 }
