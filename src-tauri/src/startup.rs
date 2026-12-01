@@ -197,8 +197,20 @@ pub async fn run_startup_sequence(app: AppHandle) -> AppResult<()> {
     let app_state = app.state::<crate::state::AppState>();
     // Sync capture is off while migrations and the startup seeders run: rows every device seeds
     // itself are never sent. It is installed again before the sync worker starts (Phase 4b).
-    if let Err(e) = crate::sync::capture::suspend_capture(&app_state.db).await {
+    // Every trigger is dropped in one commit (one per trigger was ~3 s of each start on a laptop).
+    if let Err(e) = crate::sync::capture::suspend_capture_atomically(&app_state.db).await {
         let reason = format!("Sync capture could not be suspended before migrations: {e}");
+        error!("{reason}");
+        emit_event(&app, StartupEvent::Failed { reason });
+        window.show().ok();
+        return Err(e);
+    }
+    // Microsoft Store build: the Store installed this version, so the backup the in-app updater
+    // takes before an update was not made. Back up before migrating; without it, nothing changes.
+    if let Err(e) = crate::updater::store_pre_migration_backup(&app, &app_state.db).await {
+        let reason = format!(
+            "The database could not be checked and backed up before this version updates it, so it was not changed: {e}"
+        );
         error!("{reason}");
         emit_event(&app, StartupEvent::Failed { reason });
         window.show().ok();
@@ -274,11 +286,7 @@ pub async fn run_startup_sequence(app: AppHandle) -> AppResult<()> {
     // Phase 3a: the work-order types with their maintenance natures and the shared DI / OT
     // urgency scale are SYSTEM reference lists the workflow rules depend on.
     info!("startup: enforcing work-order types / natures and urgency scale integrity");
-    let catalogs = async {
-        crate::wo::types::ensure_work_order_type_catalog(&app_state.db).await?;
-        crate::reference::urgency_scale::ensure_urgency_scale(&app_state.db).await
-    };
-    if let Err(e) = catalogs.await {
+    if let Err(e) = enforce_work_order_catalogs(&app_state.db).await {
         let reason = format!("Work order type / urgency scale integrity check failed: {e}");
         error!("{reason}");
         emit_event(&app, StartupEvent::Failed { reason: reason.clone() });
@@ -287,7 +295,7 @@ pub async fn run_startup_sequence(app: AppHandle) -> AppResult<()> {
     }
 
     info!("startup: enforcing work_order_statuses (OT lifecycle) integrity");
-    if let Err(e) = crate::wo::statuses::ensure_required_work_order_statuses(&app_state.db).await {
+    if let Err(e) = enforce_work_order_statuses(&app_state.db).await {
         let reason = format!("Work order statuses integrity check failed: {e}");
         error!("{reason}");
         emit_event(&app, StartupEvent::Failed { reason: reason.clone() });
@@ -359,11 +367,24 @@ pub async fn run_startup_sequence(app: AppHandle) -> AppResult<()> {
     // Phase 4a: change capture for every synchronised table. Without it local changes would not
     // reach the outbox, so a failure stops the startup.
     match crate::sync::capture::install_capture(&app_state.db).await {
-        Ok(report) => info!(
-            entity_types = report.entity_types,
-            baseline_rows = report.baseline_rows,
-            "startup: sync capture installed"
-        ),
+        Ok(report) => {
+            info!(
+                entity_types = report.entity_types,
+                baseline_rows = report.baseline_rows,
+                "startup: sync capture installed"
+            );
+            // Nobody is signed in at startup: a session that ended with the PC (crash, power cut)
+            // leaves no capture actor behind (per-user signing, design v9 §9).
+            // Fatal when it fails: the previous user would stay the maker of background writes
+            // until their session's expiry (review of 5feb40ade).
+            if let Err(e) = crate::sync::capture::set_capture_actor(&app_state.db, None).await {
+                let reason = format!("Sync capture actor could not be cleared: {e}");
+                error!("{reason}");
+                emit_event(&app, StartupEvent::Failed { reason });
+                window.show().ok();
+                return Err(e);
+            }
+        }
         Err(e) => {
             let reason = format!("Sync capture could not be installed: {e}");
             error!("{reason}");
@@ -410,6 +431,7 @@ pub async fn run_startup_sequence(app: AppHandle) -> AppResult<()> {
     let permit_sweep = crate::permit::ended_hold::sweep(&app_state.db).await;
     info!(
         held = permit_sweep.work_orders_held,
+        expired_held = permit_sweep.expired_held,
         downtimes_ended = permit_sweep.downtimes_ended,
         failures = permit_sweep.failures,
         "startup: permit-end catch-up"
@@ -432,6 +454,16 @@ pub async fn run_startup_sequence(app: AppHandle) -> AppResult<()> {
             crate::notifications::scheduler::start_notification_scheduler(scheduler_db).await;
         });
         info!("startup: notification scheduler started");
+    }
+
+    // Phase 5 (permits): running work under an expired permit is put on hold, every minute
+    // (`permit::ended_hold::start_expiry_watch`; L4-08, CMMS Advisor decision 9). Non-fatal.
+    {
+        let expiry_db = app_state.db.clone();
+        tauri::async_runtime::spawn(async move {
+            crate::permit::ended_hold::start_expiry_watch(expiry_db).await;
+        });
+        info!("startup: permit expiry watch started");
     }
 
     // Phase 5a: notification emails through the control API (non-fatal; `notifications::email`)
@@ -546,6 +578,27 @@ pub async fn run_startup_sequence(app: AppHandle) -> AppResult<()> {
         .show()
         .map_err(|e| crate::errors::AppError::Internal(anyhow::anyhow!("{e}")))?;
 
+    Ok(())
+}
+
+/// Phase 3a: the work-order types with their maintenance natures and the shared urgency scale, in
+/// one transaction (one commit instead of one per statement; a failure changes nothing).
+pub(crate) async fn enforce_work_order_catalogs(db: &sea_orm::DatabaseConnection) -> AppResult<()> {
+    use sea_orm::TransactionTrait;
+    let tx = db.begin().await?;
+    crate::wo::types::ensure_work_order_type_catalog(&tx).await?;
+    crate::reference::urgency_scale::ensure_urgency_scale(&tx).await?;
+    tx.commit().await?;
+    Ok(())
+}
+
+/// Phase 3a: the work-order statuses of the OT lifecycle, in one transaction (one commit instead of
+/// one per statement; a failure changes nothing).
+pub(crate) async fn enforce_work_order_statuses(db: &sea_orm::DatabaseConnection) -> AppResult<()> {
+    use sea_orm::TransactionTrait;
+    let tx = db.begin().await?;
+    crate::wo::statuses::ensure_required_work_order_statuses(&tx).await?;
+    tx.commit().await?;
     Ok(())
 }
 

@@ -60,7 +60,9 @@ pub(crate) async fn login_impl(
     let username = payload.username.trim().to_string();
 
     if username.is_empty() || payload.password.is_empty() {
-        return Err(AppError::Auth("Identifiant ou mot de passe invalide.".into()));
+        return Err(lockout::LockoutPolicy::load(&state.db)
+            .await
+            .invalid_credentials_error());
     }
 
     // Look up user (a built-in "admin" superseded by another administrator is retired first)
@@ -80,7 +82,9 @@ pub(crate) async fn login_impl(
                 },
             )
             .await;
-            return Err(AppError::Auth("Identifiant ou mot de passe invalide.".into()));
+            return Err(lockout::LockoutPolicy::load(&state.db)
+                .await
+                .invalid_credentials_error());
         }
         Some(r) => r,
     };
@@ -114,7 +118,7 @@ pub(crate) async fn login_impl(
                         .into(),
                 ));
             }
-            return Err(AppError::Auth("Identifiant ou mot de passe invalide.".into()));
+            return Err(lockout_policy.invalid_credentials_error());
         }
         Some(h) => h,
     };
@@ -134,7 +138,7 @@ pub(crate) async fn login_impl(
             },
         )
         .await;
-        return Err(AppError::Auth("Identifiant ou mot de passe invalide.".into()));
+        return Err(lockout_policy.invalid_credentials_error());
     }
 
     // ── Phone bound to its enrolled person (Android only) ────────────────
@@ -164,6 +168,8 @@ pub(crate) async fn login_impl(
 
     // Get existing trust record for this user+device
     let trust = crate::auth::device::get_device_trust(&state.db, user_id, &fingerprint).await?;
+    // A first sign-in on this device registers its trust (with its audit, once the session starts).
+    let mut device_trusted_now = false;
 
     match (&trust, is_online) {
         // First login: device not yet trusted. Requires connectivity.
@@ -173,22 +179,11 @@ pub(crate) async fn login_impl(
                 "La premi\u{00e8}re connexion sur cet appareil n\u{00e9}cessite une connexion r\u{00e9}seau.".into(),
             ));
         }
-        // First login: register trust now (online)
+        // First login (online): the device is trusted once the signing session has started
+        // (below), together with its audit, so a sign-in refused before never leaves a trust
+        // without its audit.
         (None, true) => {
-            crate::auth::device::register_device_trust(&state.db, user_id, &fingerprint, None).await?;
-            crate::audit::emit(
-                &state.db,
-                crate::audit::AuditEvent {
-                    event_type: crate::audit::event_type::DEVICE_TRUST_REGISTERED,
-                    actor_id: Some(user_id),
-                    entity_type: Some("trusted_device"),
-                    entity_id: Some(&fingerprint),
-                    summary: "Device trust registered on first online login",
-                    ..Default::default()
-                },
-            )
-            .await;
-            tracing::info!(username = %username, "login::device_trust_registered");
+            device_trusted_now = true;
         }
         // Known device but revoked: allow online login only
         (Some(t), _) if t.is_revoked => {
@@ -238,6 +233,10 @@ pub(crate) async fn login_impl(
     let policy = password_policy::PasswordPolicy::load(&state.db).await;
     let mut effective_force_pw_change = force_pw_change;
     let mut password_expires_in_days: Option<i64> = None;
+    // The forced change is held by this session only, not stored on the account: the expiry is
+    // read again at every sign-in, and the account change would be an authority act the sync
+    // server refuses unless signed by a user administrator (review F5, review of 5feb40ade).
+    let mut force_change_reason: Option<(&'static str, &'static str)> = None;
     let pin_configured = session_manager::get_pin_hash_for_user(&state.db, user_id)
         .await?
         .is_some();
@@ -249,57 +248,14 @@ pub(crate) async fn login_impl(
         }
         password_policy::PasswordExpiryStatus::Expired => {
             effective_force_pw_change = true;
-            let now = chrono::Utc::now().to_rfc3339();
-            state
-                .db
-                .execute(sea_orm::Statement::from_sql_and_values(
-                    sea_orm::DbBackend::Sqlite,
-                    r"UPDATE user_accounts
-                       SET force_password_change = 1,
-                           updated_at = ?
-                       WHERE id = ?",
-                    [now.into(), user_id.into()],
-                ))
-                .await?;
-
-            crate::audit::emit(
-                &state.db,
-                crate::audit::AuditEvent {
-                    event_type: crate::audit::event_type::FORCE_CHANGE_SET,
-                    actor_id: Some(user_id),
-                    summary: "Force password change set due to password expiry",
-                    detail_json: Some(r#"{"reason":"expired"}"#.to_string()),
-                    ..Default::default()
-                },
-            )
-            .await;
+            force_change_reason = Some(("expired", "Force password change set due to password expiry"));
         }
         password_policy::PasswordExpiryStatus::NeverSet => {
             effective_force_pw_change = true;
-            let now = chrono::Utc::now().to_rfc3339();
-            state
-                .db
-                .execute(sea_orm::Statement::from_sql_and_values(
-                    sea_orm::DbBackend::Sqlite,
-                    r"UPDATE user_accounts
-                       SET force_password_change = 1,
-                           updated_at = ?
-                       WHERE id = ?",
-                    [now.into(), user_id.into()],
-                ))
-                .await?;
-
-            crate::audit::emit(
-                &state.db,
-                crate::audit::AuditEvent {
-                    event_type: crate::audit::event_type::FORCE_CHANGE_SET,
-                    actor_id: Some(user_id),
-                    summary: "Force password change set due to missing password_changed_at",
-                    detail_json: Some(r#"{"reason":"never_set"}"#.to_string()),
-                    ..Default::default()
-                },
-            )
-            .await;
+            force_change_reason = Some((
+                "never_set",
+                "Force password change set due to missing password_changed_at",
+            ));
         }
     }
 
@@ -333,8 +289,8 @@ pub(crate) async fn login_impl(
     }
 
     // Capture data before further mutation
-    let (session_id, expires_rfc3339) = match session_guard.current.as_ref() {
-        Some(s) => (s.session_db_id.clone(), s.expires_at.to_rfc3339()),
+    let (session_id, expires_rfc3339, session_expires_at) = match session_guard.current.as_ref() {
+        Some(s) => (s.session_db_id.clone(), s.expires_at.to_rfc3339(), s.expires_at),
         None => {
             return Err(AppError::Auth("Impossible de créer la session utilisateur.".into()));
         }
@@ -348,6 +304,66 @@ pub(crate) async fn login_impl(
     session_manager::store_session_or_clear(&state.db, &mut session_guard, user_id, &session_id, &expires_rfc3339)
         .await?;
     drop(session_guard);
+
+    // Per-user signing (sync-signing-design.md v9 §3, §9): unlock (or create) this user's key with
+    // the password just verified, and capture this session's changes as theirs. A missing key
+    // never blocks the sign-in (their changes wait in the sync outbox until it can sign them); a
+    // capture actor that cannot be switched does: the sign-in fails closed (review F1).
+    if let Err(e) = start_signing_session(
+        &state.db,
+        user_id,
+        &payload.password,
+        &stored_hash,
+        &session_id,
+        session_expires_at,
+    )
+    .await
+    {
+        tracing::error!(error = %e, "auth::signing session not started; sign-in refused");
+        state.session.write().await.clear_session();
+        if let Err(e) = state
+            .db
+            .execute(sea_orm::Statement::from_sql_and_values(
+                sea_orm::DbBackend::Sqlite,
+                "UPDATE app_sessions SET is_revoked = 1 WHERE id = ?",
+                [session_id.clone().into()],
+            ))
+            .await
+        {
+            tracing::error!(error = %e, "auth::signing stored session not closed");
+        }
+        return Err(AppError::Auth(
+            "Impossible de d\u{00e9}marrer la session : r\u{00e9}essayez de vous connecter.".into(),
+        ));
+    }
+
+    // Registered and audited in the person's session (capture actor set above): the audit is sent
+    // as their signed change (the sync server refuses an audit naming someone who did not sign it,
+    // `author_not_signer`). The session itself does not depend on the trust row. A registration
+    // that fails is logged and written at the next sign-in (the device is still untrusted then).
+    if device_trusted_now {
+        match crate::auth::device::register_device_trust(&state.db, user_id, &fingerprint, None).await {
+            Ok(_) => {
+                tracing::info!(username = %username, "login::device_trust_registered");
+                audit_device_trusted(&state.db, user_id, &fingerprint).await;
+            }
+            Err(e) => tracing::error!(error = %e, "login::device_trust_not_registered"),
+        }
+    }
+
+    if let Some((reason, summary)) = force_change_reason {
+        crate::audit::emit(
+            &state.db,
+            crate::audit::AuditEvent {
+                event_type: crate::audit::event_type::FORCE_CHANGE_SET,
+                actor_id: Some(user_id),
+                summary,
+                detail_json: Some(serde_json::json!({ "reason": reason }).to_string()),
+                ..Default::default()
+            },
+        )
+        .await;
+    }
 
     // ── Audit: successful login ───────────────────────────────────────
     crate::audit::emit(
@@ -368,6 +384,74 @@ pub(crate) async fn login_impl(
     Ok(LoginResponse { session_info: info })
 }
 
+/// Audit of this device trusted for `user_id` at their first sign-in on it. Written once their
+/// signing session has started, so it travels as their signed change.
+pub(crate) async fn audit_device_trusted(db: &sea_orm::DatabaseConnection, user_id: i32, fingerprint: &str) {
+    crate::audit::emit(
+        db,
+        crate::audit::AuditEvent {
+            event_type: crate::audit::event_type::DEVICE_TRUST_REGISTERED,
+            actor_id: Some(user_id),
+            entity_type: Some("trusted_device"),
+            entity_id: Some(fingerprint),
+            summary: "Device trust registered on first online login",
+            ..Default::default()
+        },
+    )
+    .await;
+}
+
+/// Per-user signing at sign-in: the user's key is unlocked (or made) with the password they just
+/// proved and held until the session ends or expires, and the changes captured from now on are
+/// theirs. A key that cannot be unlocked is logged (the user's changes wait in the outbox,
+/// unsigned). Every other failure clears the capture actor and is returned: the caller refuses the
+/// sign-in, so a previous user is never left as the maker of this session's changes (review F1).
+async fn start_signing_session(
+    db: &sea_orm::DatabaseConnection,
+    user_id: i32,
+    password: &str,
+    password_hash: &str,
+    session_id: &str,
+    session_expires_at: chrono::DateTime<chrono::Utc>,
+) -> AppResult<()> {
+    let user_sync_id =
+        match crate::sync::identity::optional_entity_sync_id(db, "user_accounts", i64::from(user_id)).await {
+            Ok(Some(id)) => id,
+            Ok(None) => {
+                tracing::warn!(
+                    user_id,
+                    "auth::signing account has no sync identity; changes stay unsigned"
+                );
+                return crate::sync::capture::set_capture_actor(db, None).await;
+            }
+            Err(e) => {
+                tracing::warn!(error = %e, "auth::signing sync identity unreadable");
+                crate::sync::capture::set_capture_actor(db, None).await?;
+                return Err(e);
+            }
+        };
+    match crate::auth::signing_keys::unlock_or_create(db, i64::from(user_id), &user_sync_id, password, password_hash)
+        .await
+    {
+        Ok(key) => {
+            let key = crate::auth::signing_keys::hold_session_key(key, session_expires_at);
+            crate::sync::signing::spawn_enrolment_if_needed(db.clone(), key, password.to_string());
+        }
+        Err(e) => tracing::warn!(error = %e, "auth::signing key not unlocked; changes stay unsigned"),
+    }
+    let actor = crate::sync::capture::CaptureActor {
+        user_sync_id: &user_sync_id,
+        user_id: i64::from(user_id),
+        session_id,
+        expires_at: session_expires_at,
+    };
+    if let Err(e) = crate::sync::capture::set_capture_actor(db, Some(&actor)).await {
+        crate::sync::signing::end_signing_session_logged(db, "sign_in_actor_switch_failed").await;
+        return Err(e);
+    }
+    Ok(())
+}
+
 /// Log the current user out and clear the active session.
 ///
 /// Allowed while an update is being installed (AU-109): ending a session on a shared PC is never
@@ -381,12 +465,9 @@ pub(crate) async fn logout_impl(state: &AppState) -> AppResult<()> {
     // Capture actor before clearing the session
     let actor_id = state.session.read().await.current.as_ref().map(|s| s.user.user_id);
 
-    let mut session_guard = state.session.write().await;
-    if let Some(session_id) = session_guard.clear_session() {
-        tracing::info!(session_id = %session_id, "auth::logout");
-    }
-    drop(session_guard);
-
+    // Written while the person's session still captures their changes: the sign-out travels as
+    // their signed change (after the session ends it would name someone who did not sign it, which
+    // the sync server refuses, `author_not_signer`).
     crate::audit::emit(
         &state.db,
         crate::audit::AuditEvent {
@@ -397,6 +478,34 @@ pub(crate) async fn logout_impl(state: &AppState) -> AppResult<()> {
         },
     )
     .await;
+
+    // The user's captured changes are staged as theirs before the session (and their key) ends.
+    let actor_cleared = crate::sync::signing::end_signing_session(&state.db).await;
+
+    let mut session_guard = state.session.write().await;
+    let ended = session_guard.clear_session();
+    drop(session_guard);
+    if let Some(session_id) = &ended {
+        tracing::info!(session_id = %session_id, "auth::logout");
+    }
+    // Never blocks the sign-out (AU-109). If the capture actor could not be cleared, the stored
+    // session row is closed instead, which makes the recorded actor inert (review F1).
+    if let Err(e) = actor_cleared {
+        tracing::error!(error = %e, "auth::logout capture actor not cleared; closing the stored session");
+        if let Some(session_id) = ended {
+            if let Err(e) = state
+                .db
+                .execute(sea_orm::Statement::from_sql_and_values(
+                    sea_orm::DbBackend::Sqlite,
+                    "UPDATE app_sessions SET is_revoked = 1 WHERE id = ?",
+                    [session_id.into()],
+                ))
+                .await
+            {
+                tracing::error!(error = %e, "auth::logout stored session not closed");
+            }
+        }
+    }
 
     Ok(())
 }
@@ -425,6 +534,7 @@ pub async fn get_session_info(state: State<'_, AppState>) -> AppResult<session_m
             let mut session_guard = state.session.write().await;
             session_guard.clear_session();
         }
+        crate::sync::signing::end_signing_session_logged(&state.db, "stale_tenant_claim").await;
         return Err(AppError::SessionClaimInvalid(
             "Session tenant claim is stale. Please sign in again for the currently activated tenant.".into(),
         ));
@@ -732,6 +842,9 @@ async fn end_session_after_lockout(state: &AppState, user: &session_manager::Aut
         }
         current
     };
+    if was_current {
+        crate::sync::signing::end_signing_session_logged(&state.db, "lockout").await;
+    }
     // The in-memory session is already gone (fail closed); the stored row is closed too.
     if let Err(e) = state
         .db
@@ -822,16 +935,16 @@ pub(crate) async fn set_pin_impl(state: &AppState, payload: SetPinInput) -> AppR
     pin::validate_pin_format(payload.new_pin.trim())?;
     let pin_hash = pin::hash_pin(payload.new_pin.trim())?;
 
-    let now = chrono::Utc::now().to_rfc3339();
+    // The PIN unlocks this PC only (device-local in `sync::row_spec`): the account's `updated_at`
+    // is left as it is, so setting it is not a change of the account to send.
     state
         .db
         .execute(sea_orm::Statement::from_sql_and_values(
             sea_orm::DbBackend::Sqlite,
             r"UPDATE user_accounts
-               SET pin_hash = ?,
-                   updated_at = ?
+               SET pin_hash = ?
                WHERE id = ?",
-            [pin_hash.into(), now.into(), user.user_id.into()],
+            [pin_hash.into(), user.user_id.into()],
         ))
         .await?;
 
@@ -887,16 +1000,15 @@ pub(crate) async fn clear_pin_impl(state: &AppState, payload: ClearPinInput) -> 
         return Err(AppError::Auth("Mot de passe incorrect.".into()));
     }
 
-    let now = chrono::Utc::now().to_rfc3339();
+    // Device-local, like setting it (above).
     state
         .db
         .execute(sea_orm::Statement::from_sql_and_values(
             sea_orm::DbBackend::Sqlite,
             r"UPDATE user_accounts
-               SET pin_hash = NULL,
-                   updated_at = ?
+               SET pin_hash = NULL
                WHERE id = ?",
-            [now.into(), user.user_id.into()],
+            [user.user_id.into()],
         ))
         .await?;
 

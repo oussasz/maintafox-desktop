@@ -113,8 +113,14 @@ fn server_refusal(status: u16, body: &str) -> AppError {
                 code = code.as_str(),
                 "mobile enrolment: licence server refused the call"
             );
+            // The screens say what to check by kind of refusal (UX fix list L5-15).
+            let kind = match status {
+                401 | 403 => "MOBILE_ENROL_SERVER_PC_REFUSED",
+                500..=599 => "MOBILE_ENROL_SERVER_FAULT",
+                _ => "MOBILE_ENROL_SERVER_REFUSED",
+            };
             refused(
-                "MOBILE_ENROL_SERVER_REFUSED",
+                kind,
                 &format!("The licence server refused the request (HTTP {status} {code})."),
             )
         }
@@ -759,7 +765,13 @@ async fn issue_in(
             issued_by_user_id: caller.user_id,
             expires_at: answer.expires_at.clone(),
         });
-        save_follow_up(db, &state, Some(caller.user_id), "phone enrolment issued").await
+        save_follow_up(
+            db,
+            &state,
+            Some(caller.user_id),
+            "Téléphone enrôlé (code d’enrôlement émis)",
+        )
+        .await
     }
     .await;
     if let Err(e) = followed {
@@ -849,7 +861,7 @@ async fn settle_issued(db: &DatabaseConnection, status: &MobileEnrolmentStatus) 
         .await;
         notify_enrolled(db, &entry, status).await;
     }
-    save_follow_up(db, &state, None, "phone enrolment followed to its end").await
+    save_follow_up(db, &state, None, "Suivi de l’enrôlement d’un téléphone terminé").await
 }
 
 async fn notify_enrolled(db: &DatabaseConnection, entry: &IssuedEnrolment, status: &MobileEnrolmentStatus) {
@@ -1029,7 +1041,7 @@ pub(crate) async fn record_person_revocation_in<C: ConnectionTrait + Transaction
         conn,
         &state,
         Some(requested_by_user_id),
-        "phones of a disabled account to revoke",
+        "Téléphones d’un compte désactivé à révoquer",
     )
     .await
 }
@@ -1142,7 +1154,14 @@ async fn settle_sent(db: &DatabaseConnection, done: &[PendingRevocation], failed
         }
     }
     if changed {
-        if let Err(e) = save_follow_up(db, &state, None, "phones of disabled accounts revoked").await {
+        if let Err(e) = save_follow_up(
+            db,
+            &state,
+            None,
+            "Téléphones des comptes désactivés révoqués (automatique)",
+        )
+        .await
+        {
             tracing::error!(error = %e, "mobile enrolment: follow-up state not saved");
         }
     }
@@ -1555,6 +1574,22 @@ async fn follow_up_round(db: &DatabaseConnection, server: &Server, session_start
     }
 }
 
+/// One round of [`run_follow_up`] with the licence server at `base_url` instead of the built-in one
+/// (tests that run the app's background jobs without the network).
+#[cfg(test)]
+pub(crate) async fn follow_up_round_at(db: &DatabaseConnection, base_url: &str) -> bool {
+    match Server::for_background(db).await {
+        Some(server) => {
+            let server = Server {
+                base_url: base_url.to_string(),
+                ..server
+            };
+            follow_up_round(db, &server, Utc::now()).await
+        }
+        None => true,
+    }
+}
+
 /// The wait before the next round: [`FOLLOW_UP_INTERVAL`], doubled at each round the server could
 /// not be reached, at most [`FOLLOW_UP_MAX_WAIT`].
 fn follow_up_wait(unreachable_rounds: u32) -> Duration {
@@ -1864,7 +1899,10 @@ mod tests {
         assert!(code(403, r#"{"error":"mobile_not_licensed"}"#).contains("MOBILE_ENROL_NOT_LICENSED"));
         assert!(code(409, r#"{"error":"slot_limit_reached"}"#).contains("MOBILE_ENROL_NO_FREE_SLOT"));
         assert!(code(404, r#"{"error":"device_not_found"}"#).contains("MOBILE_ENROL_NOT_FOUND"));
-        assert!(code(500, "not json").contains("MOBILE_ENROL_SERVER_REFUSED"));
+        assert!(code(500, "not json").contains("MOBILE_ENROL_SERVER_FAULT"));
+        assert!(code(401, "{}").contains("MOBILE_ENROL_SERVER_PC_REFUSED"));
+        assert!(code(403, r#"{"error":"other"}"#).contains("MOBILE_ENROL_SERVER_PC_REFUSED"));
+        assert!(code(400, r#"{"error":"bad_request"}"#).contains("MOBILE_ENROL_SERVER_REFUSED"));
         assert!(has_code(
             &server_refusal(404, r#"{"error":"enrolment_not_found"}"#),
             NOT_FOUND

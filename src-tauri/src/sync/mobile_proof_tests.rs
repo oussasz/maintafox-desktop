@@ -289,6 +289,7 @@ async fn mobile_proof() {
             initial_password: Some(technician_password.clone()),
             // The field app has no password-change screen yet: the operator signs in with it.
             force_password_change: Some(false),
+            display_name: None,
         },
     )
     .await
@@ -408,7 +409,7 @@ async fn mobile_proof() {
             wo_id: wo.id,
             actor_id: admin_id,
             expected_row_version: wo.row_version,
-            planner_id: admin_id,
+            planner_id: Some(admin_id),
             planned_start: Some(format!("{tomorrow}T08:00:00Z")),
             planned_end: Some(format!("{tomorrow}T10:00:00Z")),
             shift: None,

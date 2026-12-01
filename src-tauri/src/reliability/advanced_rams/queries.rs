@@ -14,7 +14,7 @@ use crate::reliability::advanced_rams::domain::{
     UpsertFmecaItemInput, UpsertRamIshikawaDiagramInput, UpsertRcmDecisionInput, WeibullCurvePoint,
     WeibullDashboardInput, WeibullDashboardPayload, WeibullFitRecord, WeibullFitRunInput, WeibullPmMarker,
 };
-use crate::reliability::compute::eligible_unplanned_mtbf;
+use crate::reliability::compute::COUNTS_IN_MTBF_SQL;
 use crate::reliability::exposure_inference::{load_exposure_basis, ExposureBasis};
 use crate::reliability::readiness_gate::{
     evaluate_equipment_readiness, ReliabilityReadinessGate, ReliabilityReadinessInput,
@@ -84,8 +84,8 @@ pub fn weibull_observations_from_events(
     (out, dropped)
 }
 
-/// Eligible (`eligible_unplanned_mtbf`) failure events for one equipment, optionally one failure mode,
-/// ordered by failure time.
+/// Failure events counted in the MTBF (every unplanned failure, `compute::counts_in_mtbf`, decided
+/// live from the record) for one equipment, optionally one failure mode, ordered by failure time.
 pub async fn load_weibull_source_events(
     db: &DatabaseConnection,
     equipment_id: i64,
@@ -93,9 +93,9 @@ pub async fn load_weibull_source_events(
     period_end: Option<&str>,
     failure_mode_id: Option<i64>,
 ) -> AppResult<Vec<WeibullSourceEvent>> {
-    let mut sql = String::from(
-        "SELECT id, COALESCE(failed_at, detected_at, created_at) AS ts, restored_at, eligible_flags_json
-         FROM failure_events WHERE equipment_id = ?",
+    let mut sql = format!(
+        "SELECT id, COALESCE(failed_at, detected_at, created_at) AS ts, restored_at
+         FROM failure_events WHERE equipment_id = ? AND {COUNTS_IN_MTBF_SQL}"
     );
     let mut vals: Vec<sea_orm::Value> = vec![equipment_id.into()];
     if let Some(ps) = period_start {
@@ -116,12 +116,6 @@ pub async fn load_weibull_source_events(
         .await?;
     let mut out = Vec::with_capacity(rows.len());
     for r in &rows {
-        let flags: String = r
-            .try_get("", "eligible_flags_json")
-            .map_err(|e| decode_err("eligible_flags_json", e))?;
-        if !eligible_unplanned_mtbf(&flags) {
-            continue;
-        }
         let ts: String = r.try_get("", "ts").map_err(|e| decode_err("ts", e))?;
         let restored: Option<String> = r.try_get("", "restored_at").map_err(|e| decode_err("restored_at", e))?;
         out.push(WeibullSourceEvent {
@@ -182,6 +176,8 @@ pub async fn run_and_store_weibull_fit(
             period_start: input.period_start.clone(),
             period_end: input.period_end.clone(),
             min_sample_n: None,
+            // The fit takes only this mode's failures: the gate checks those.
+            failure_mode_id: input.failure_mode_id,
         },
     )
     .await?;
@@ -202,7 +198,7 @@ pub async fn run_and_store_weibull_fit(
         input.failure_mode_id,
     )
     .await?;
-    let now = Utc::now();
+    let now = crate::clock::now();
     let censor_at = if include_censored {
         let end = input.period_end.as_deref().map(parse_ts).transpose()?.unwrap_or(now);
         Some(if end < now { end } else { now })
@@ -352,7 +348,7 @@ async fn exposure_age_hours(
     let events = load_weibull_source_events(db, equipment_id, None, None, failure_mode_id).await?;
     Ok(events
         .last()
-        .map(|last| basis.hours_between(last.renewal(None), Utc::now())))
+        .map(|last| basis.hours_between(last.renewal(None), crate::clock::now())))
 }
 
 fn map_weibull(row: &sea_orm::QueryResult) -> AppResult<WeibullFitRecord> {
@@ -552,7 +548,7 @@ pub async fn create_fmeca_analysis(
     user_id: Option<i32>,
     input: CreateFmecaAnalysisInput,
 ) -> AppResult<FmecaAnalysis> {
-    let now = Utc::now().to_rfc3339();
+    let now = crate::clock::now().to_rfc3339();
     let eid = format!("fmeca_analysis:{}", Uuid::new_v4());
     let status = input.status.unwrap_or_else(|| "draft".into());
     let boundary = input.boundary_definition.unwrap_or_default();
@@ -614,7 +610,7 @@ pub async fn update_fmeca_analysis(
                     .status
                     .map(sea_orm::Value::from)
                     .unwrap_or_else(|| sea_orm::Value::from(None::<String>)),
-                Utc::now().to_rfc3339().into(),
+                crate::clock::now().to_rfc3339().into(),
                 input.id.into(),
                 input.expected_row_version.into(),
             ],
@@ -734,7 +730,7 @@ pub async fn upsert_fmeca_item(db: &DatabaseConnection, input: UpsertFmecaItemIn
         ensure_failure_mode_id_governed(db, failure_mode_id).await?;
     }
     let rpn = input.severity * input.occurrence * input.detectability;
-    let now = Utc::now().to_rfc3339();
+    let now = crate::clock::now().to_rfc3339();
     let ff = input.functional_failure.clone().unwrap_or_default();
     let fe = input.failure_effect.clone().unwrap_or_default();
     let ra = input.recommended_action.clone().unwrap_or_default();
@@ -941,7 +937,7 @@ pub async fn create_rcm_study(
     user_id: Option<i32>,
     input: CreateRcmStudyInput,
 ) -> AppResult<RcmStudy> {
-    let now = Utc::now().to_rfc3339();
+    let now = crate::clock::now().to_rfc3339();
     let eid = format!("rcm_study:{}", Uuid::new_v4());
     let status = input.status.unwrap_or_else(|| "draft".into());
     let inserted = db
@@ -996,7 +992,7 @@ pub async fn update_rcm_study(db: &DatabaseConnection, input: UpdateRcmStudyInpu
                     .status
                     .map(sea_orm::Value::from)
                     .unwrap_or_else(|| sea_orm::Value::from(None::<String>)),
-                Utc::now().to_rfc3339().into(),
+                crate::clock::now().to_rfc3339().into(),
                 input.id.into(),
                 input.expected_row_version.into(),
             ],
@@ -1105,8 +1101,21 @@ fn validate_tactic(t: &str) -> AppResult<()> {
 }
 
 pub async fn upsert_rcm_decision(db: &DatabaseConnection, input: UpsertRcmDecisionInput) -> AppResult<RcmDecision> {
+    upsert_rcm_decision_in(db, input).await
+}
+
+/// [`upsert_rcm_decision`] on a connection the caller holds (a transaction). A decision that
+/// answers a critical FMECA row is never set to run to failure (L2-15).
+pub(crate) async fn upsert_rcm_decision_in<C: ConnectionTrait>(
+    db: &C,
+    input: UpsertRcmDecisionInput,
+) -> AppResult<RcmDecision> {
     validate_tactic(&input.selected_tactic)?;
-    let now = Utc::now().to_rfc3339();
+    if let Some(id) = input.id {
+        let item = crate::reliability::rcm_loop::linked_fmeca_item(db, id).await?;
+        crate::reliability::rcm_loop::check_critical_run_to_failure(db, item, &input.selected_tactic).await?;
+    }
+    let now = crate::clock::now().to_rfc3339();
     let fd = input.function_description.clone().unwrap_or_default();
     let ff = input.functional_failure.clone().unwrap_or_default();
     let cc = input.consequence_category.clone().unwrap_or_default();
@@ -1689,6 +1698,7 @@ async fn readiness_for_live_values(db: &DatabaseConnection, equipment_id: i64) -
             period_start: None,
             period_end: None,
             min_sample_n: None,
+            failure_mode_id: None,
         },
     )
     .await
@@ -1923,7 +1933,7 @@ pub async fn upsert_ram_ishikawa_diagram(
     _user_id: Option<i32>,
     input: UpsertRamIshikawaDiagramInput,
 ) -> AppResult<RamIshikawaDiagram> {
-    let now = Utc::now().to_rfc3339();
+    let now = crate::clock::now().to_rfc3339();
     let _ = _user_id;
     let nid = if let Some(id) = input.id {
         let exp = input.expected_row_version.ok_or_else(|| {

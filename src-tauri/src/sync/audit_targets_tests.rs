@@ -49,6 +49,14 @@ const RUNTIME_TYPES: &[(&str, &str)] = &[
         "planning::sync_check::audit_closed (break-in conflict)",
     ),
     ("team", "planning::sync_check::audit_closed (crew site change conflict)"),
+    (
+        "work_order",
+        "wo::execution_actor_sync::record_author_not_received (author not received)",
+    ),
+    (
+        "work_order_task",
+        "wo::execution_actor_sync::record_author_not_received (author not received)",
+    ),
 ];
 
 /// Files that build an audit event with a target type set at run time, and where the types they
@@ -70,11 +78,22 @@ const DYNAMIC_SITES: &[(&str, &str)] = &[
         "planning/sync_check.rs",
         "audit_closed (planning conflict closed by itself): RUNTIME_TYPES",
     ),
+    (
+        "wo/execution_actor_sync.rs",
+        "record_author_not_received (execution change without its author): RUNTIME_TYPES",
+    ),
 ];
 
 /// Types kept on their device by an action-code term of the row filter (not by their type). Only
 /// this action is covered: a notification audit with another action code must be handled on its own.
-const KEPT_BY_ACTION: &[(&str, &str)] = &[("notification", "notification.safety_notice_acknowledged")];
+/// A received execution change applied without its author (`wo::execution_actor_sync`) is kept on
+/// the PC that applied it, whatever its target (a work order or task, both also mapped for the
+/// audits that travel).
+const KEPT_BY_ACTION: &[(&str, &str)] = &[
+    ("notification", "notification.safety_notice_acknowledged"),
+    ("work_order", "WO_EXECUTION_AUTHOR_NOT_RECEIVED"),
+    ("work_order_task", "WO_EXECUTION_AUTHOR_NOT_RECEIVED"),
+];
 
 /// Known gaps, reported to their domain leads (not decided here): written with a target the codec
 /// cannot encode, so their events stay on the PC that wrote them (stub only) and `seal` logs an
@@ -828,6 +847,80 @@ async fn the_gate_seals_override_audits_with_details_that_travel() {
         );
         let hash = text("chain_hash").await.expect("sealed");
         assert!(!hash.starts_with('L'), "{target_type}: sealed in its sync form: {hash}");
+    }
+    assert!(verify_audit_chain(&db).await.expect("verify").intact);
+}
+
+/// A failed sign-in that names the account tried stays on the PC: nobody proved to be that person,
+/// so nobody signs it, and the sync server refuses an `actor_sync_id` naming someone who did not
+/// sign (`author_not_signer`). Only its stub travels, so the chain stays whole for the other PCs.
+/// The sign-in events written in the person's session (device trusted, sign-in, sign-out) travel.
+#[tokio::test]
+async fn a_failed_sign_in_naming_an_account_stays_on_the_pc() {
+    use crate::audit::chain::verify_audit_chain;
+    use crate::audit::writer::{write_audit_event, AuditEventInput};
+    use crate::sync::test_support::{scalar_i64, scalar_opt_text, started_db};
+
+    let db = started_db().await;
+    let person = scalar_i64(&db, "SELECT id FROM user_accounts ORDER BY id LIMIT 1", vec![]).await;
+    let event = |action: &str| AuditEventInput {
+        action_code: action.to_string(),
+        target_type: None,
+        target_id: None,
+        actor_id: Some(person),
+        auth_context: "password".to_string(),
+        result: "success".to_string(),
+        before_hash: None,
+        after_hash: None,
+        retention_class: "standard".to_string(),
+        details_json: Some(serde_json::json!({ "summary": action })),
+    };
+    let journaled =
+        "SELECT COUNT(*) FROM sync_capture_journal WHERE entity_type = 'audit_events' AND entity_sync_id = ?";
+    for action in ["login.failure"] {
+        let id = write_audit_event(&db, event(action)).await.expect("write");
+        let sync_id = scalar_opt_text(
+            &db,
+            "SELECT entity_sync_id FROM audit_events WHERE id = ?",
+            vec![id.into()],
+        )
+        .await
+        .expect("identity");
+        assert_eq!(
+            scalar_i64(&db, journaled, vec![sync_id.into()]).await,
+            0,
+            "{action}: not sent"
+        );
+        let hash = scalar_opt_text(&db, "SELECT chain_hash FROM audit_events WHERE id = ?", vec![id.into()])
+            .await
+            .expect("sealed");
+        assert!(hash.starts_with("L2:"), "{action}: sealed in its local form: {hash}");
+        assert_eq!(
+            scalar_i64(
+                &db,
+                "SELECT COUNT(*) FROM audit_chain_stubs s JOIN audit_events e
+                   ON e.chain_origin = s.chain_origin AND e.chain_seq = s.chain_seq
+                 WHERE e.id = ?",
+                vec![id.into()],
+            )
+            .await,
+            1,
+            "{action}: its stub travels in its place"
+        );
+    }
+    for action in ["login.success", "device.trust_registered", "logout"] {
+        let id = write_audit_event(&db, event(action)).await.expect("write");
+        let sync_id = scalar_opt_text(
+            &db,
+            "SELECT entity_sync_id FROM audit_events WHERE id = ?",
+            vec![id.into()],
+        )
+        .await
+        .expect("identity");
+        assert!(
+            scalar_i64(&db, journaled, vec![sync_id.into()]).await > 0,
+            "{action}: written in the session, it travels"
+        );
     }
     assert!(verify_audit_chain(&db).await.expect("verify").intact);
 }

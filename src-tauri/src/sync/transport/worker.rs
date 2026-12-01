@@ -310,6 +310,8 @@ struct HandleInner {
     status: watch::Sender<SyncWorkerStatus>,
     /// The phone's removal (`removal`), for the screens.
     removal: watch::Sender<PhoneRemovalStatus>,
+    /// When this handle was made: at application start (`AppState::new`).
+    started_at: chrono::DateTime<chrono::Utc>,
 }
 
 /// Shared handle to the worker (in `AppState`): status for the UI, commands for the worker.
@@ -343,6 +345,7 @@ impl SyncWorkerHandle {
                 receiver: Mutex::new(Some(receiver)),
                 status,
                 removal,
+                started_at: crate::clock::now(),
             }),
         }
     }
@@ -362,6 +365,20 @@ impl SyncWorkerHandle {
 
     pub fn status(&self) -> SyncWorkerStatus {
         self.inner.status.borrow().clone()
+    }
+
+    /// When the application started (this handle is made by `AppState::new`): a sync completed
+    /// after it means this PC's copy was brought up to date in this run
+    /// (`planning::scheduler::shared_actions_allowed`).
+    pub fn started_at(&self) -> chrono::DateTime<chrono::Utc> {
+        self.inner.started_at
+    }
+
+    /// Whether this PC may act on shared data on its own now: it does not synchronise, or it
+    /// completed a synchronisation since the application started
+    /// (`planning::scheduler::shared_actions_allowed`).
+    pub fn synced_since_start(&self) -> bool {
+        crate::planning::scheduler::shared_actions_allowed(&self.status(), self.started_at())
     }
 
     pub fn subscribe(&self) -> watch::Receiver<SyncWorkerStatus> {

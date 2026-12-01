@@ -2,8 +2,9 @@
  * Settlement worklist: every closed OT and what happened to its cost — posted to a cost centre
  * and month, pending with the reason and what to fix, or reversed by a reopen. Finance retries a
  * pending settlement once the cause is fixed; nothing is posted silently or guessed. Late costs
- * (a settled OT whose cost changes later) are booked automatically; "Settle late costs"
- * catches up those brought by a sync.
+ * (a settled OT whose cost changes later) are booked at once when the document is entered on
+ * this PC; those brought by a sync wait for "Settle late costs" (booked in the user's name), and
+ * the worklist shows how many settled OTs have such costs waiting.
  */
 import type { ColumnDef } from "@tanstack/react-table";
 import { RefreshCcw, Receipt } from "lucide-react";
@@ -31,6 +32,8 @@ import { usePermissions } from "@/hooks/use-permissions";
 import {
   type WoCostSettlement,
   listWoSettlements,
+  type LateWoCostSummary,
+  getLateWoCostSummary,
   postLateWoCosts,
   retryWoSettlement,
 } from "@/services/finance-cost-service";
@@ -62,6 +65,16 @@ export function SettlementWorklist({
   const [loading, setLoading] = useState(true);
   const [busyId, setBusyId] = useState<number | null>(null);
   const [catchingUp, setCatchingUp] = useState(false);
+  /** What the late-cost catch-up would book now and leave for later (counted by the engine). */
+  const [lateSummary, setLateSummary] = useState<LateWoCostSummary | null>(null);
+
+  const loadLateWaiting = useCallback(async () => {
+    try {
+      setLateSummary(await getLateWoCostSummary());
+    } catch {
+      setLateSummary(null);
+    }
+  }, []);
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -84,7 +97,8 @@ export function SettlementWorklist({
   // biome-ignore lint/correctness/useExhaustiveDependencies: reloadToken forces a refresh
   useEffect(() => {
     void load();
-  }, [load, reloadToken]);
+    void loadLateWaiting();
+  }, [load, loadLateWaiting, reloadToken]);
 
   const retry = useCallback(
     async (s: WoCostSettlement) => {
@@ -131,8 +145,9 @@ export function SettlementWorklist({
       // The IPC layer already toasts the translated failure (describeAppError).
     } finally {
       setCatchingUp(false);
+      void loadLateWaiting();
     }
-  }, [t, load, onChanged]);
+  }, [t, load, loadLateWaiting, onChanged]);
 
   const canPost = can(P.FIN_POST);
   const columns = useMemo<ColumnDef<WoCostSettlement>[]>(
@@ -215,8 +230,8 @@ export function SettlementWorklist({
         accessorFn: (s) => s.cost_center_code ?? "",
         cell: ({ row }) =>
           row.original.cost_center_code ? (
-            <span title={row.original.cost_center_name ?? undefined}>
-              {row.original.cost_center_code}
+            <span title={row.original.cost_center_code}>
+              {row.original.cost_center_name ?? row.original.cost_center_code}
             </span>
           ) : (
             "—"
@@ -285,8 +300,40 @@ export function SettlementWorklist({
   return (
     <div className="space-y-3">
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <p className="max-w-3xl text-sm text-text-secondary">{t("settlements.intro")}</p>
+        <div className="max-w-3xl space-y-1 text-sm text-text-secondary">
+          <p>{t("settlements.intro")}</p>
+          {/* The rules stay one click away instead of one dense paragraph (L7-24). */}
+          <details data-testid="settlement-how">
+            <summary className="cursor-pointer text-xs font-medium text-text-primary">
+              {t("settlements.howTitle")}
+            </summary>
+            <ul className="mt-1 list-disc space-y-0.5 ps-5 text-xs">
+              {(["once", "late", "pending", "reopen"] as const).map((k) => (
+                <li key={k}>{t(`settlements.how.${k}`)}</li>
+              ))}
+            </ul>
+          </details>
+        </div>
         <div className="flex items-center gap-2">
+          {lateSummary?.untied_waiting_documents ? (
+            <span className="text-xs text-text-secondary" data-testid="settlement-late-blocked">
+              {t("settlements.lateBlockedForSync", {
+                count: lateSummary.untied_waiting_documents,
+              })}
+            </span>
+          ) : null}
+          {lateSummary?.work_orders_to_book && !lateSummary.untied_waiting_documents ? (
+            <span className="text-xs text-text-secondary" data-testid="settlement-late-waiting">
+              {t("settlements.lateWaiting", { count: lateSummary.work_orders_to_book })}
+            </span>
+          ) : null}
+          {lateSummary?.work_orders_waiting_for_sync ? (
+            <span className="text-xs text-text-secondary" data-testid="settlement-late-held">
+              {t("settlements.lateHeldForSync", {
+                count: lateSummary.work_orders_waiting_for_sync,
+              })}
+            </span>
+          ) : null}
           {canPost ? (
             <Button
               size="sm"
