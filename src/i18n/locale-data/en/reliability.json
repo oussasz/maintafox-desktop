@@ -1007,6 +1007,14 @@
         "cause_missing": "Cause not coded",
         "mechanism_missing": "Mechanism not coded",
         "mode_missing": "Failure mode not coded"
+      },
+      "filterLabel": "Show",
+      "filter": {
+        "all": "All ({{count}})",
+        "failure": "Failures ({{count}})",
+        "suspension": "Suspensions ({{count}})",
+        "excluded": "Excluded ({{count}})",
+        "toCheck": "To check ({{count}})"
       }
     },
     "checks": {
@@ -2014,6 +2022,10 @@
           "body": "Some failures are incomplete (mode, cause or operating hours)."
         }
       }
+    },
+    "list": {
+      "showAll": "See all ({{count}})",
+      "showLess": "Show less"
     }
   },
   "errors": {

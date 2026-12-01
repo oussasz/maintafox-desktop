@@ -948,6 +948,9 @@ describe("RamsDataQualityPage", () => {
     expect(screen.queryByText(/not listed here/)).not.toBeInTheDocument();
     expect(screen.queryByText("Every failure of the period is coded.")).not.toBeInTheDocument();
 
+    // One worklist at a time: the hours list opens from its counter.
+    expect(screen.queryByRole("button", { name: "Enter operating hours" })).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: /Without operating hours/ }));
     fireEvent.click(screen.getByRole("button", { name: "Enter operating hours" }));
     const dialog = await screen.findByRole("dialog");
     fireEvent.change(within(dialog).getByLabelText("Reading date"), {

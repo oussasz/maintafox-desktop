@@ -1007,6 +1007,14 @@
         "cause_missing": "Cause non codée",
         "mechanism_missing": "Mécanisme non codé",
         "mode_missing": "Mode de défaillance non codé"
+      },
+      "filterLabel": "Afficher",
+      "filter": {
+        "all": "Tous ({{count}})",
+        "failure": "Défaillances ({{count}})",
+        "suspension": "Suspensions ({{count}})",
+        "excluded": "Exclus ({{count}})",
+        "toCheck": "À vérifier ({{count}})"
       }
     },
     "checks": {
@@ -2014,6 +2022,10 @@
           "body": "Des pannes sont incomplètes (mode, cause ou heures de marche)."
         }
       }
+    },
+    "list": {
+      "showAll": "Voir tout ({{count}})",
+      "showLess": "Réduire"
     }
   },
   "errors": {

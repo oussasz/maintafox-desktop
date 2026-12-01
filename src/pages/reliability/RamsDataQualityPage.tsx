@@ -20,6 +20,7 @@ import {
   RAMS_SELECT_CLASS,
   RAMS_TABLE_FRAME,
   RamsCard,
+  useShortList,
   dataQualityParams,
   dataQualitySearch,
   periodFromMonths,
@@ -58,6 +59,10 @@ function localDay(d: Date): string {
   const pad = (n: number) => String(n).padStart(2, "0");
   return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
 }
+
+/** Rows of a worklist before "Voir tout". */
+const LIST_SHOWN = 10;
+type Section = "coding" | "hours" | "review";
 
 export function RamsDataQualityPage() {
   const { t } = useTranslation("reliability");
@@ -146,6 +151,20 @@ export function RamsDataQualityPage() {
   /** "300+" when the backend stopped the list at its maximum. */
   const atLeast = (n: number, truncated: boolean) =>
     truncated ? `${formatNumber(n)}+` : formatNumber(n);
+  // One worklist on screen at a time, picked from its counter: the first one with work to do.
+  const [picked, setPicked] = useState<Section | null>(null);
+  const section: Section =
+    picked ??
+    (incomplete > 0
+      ? "coding"
+      : (view?.no_operating_hours.length ?? 0) > 0
+        ? "hours"
+        : (view?.review_issues.length ?? 0) > 0
+          ? "review"
+          : "coding");
+  const gaps = useShortList(view?.coding_gaps ?? [], LIST_SHOWN);
+  const noHours = useShortList(view?.no_operating_hours ?? [], LIST_SHOWN);
+  const reviews = useShortList(view?.review_issues ?? [], LIST_SHOWN);
   return (
     <ModulePageShell
       headerLeft={
@@ -228,6 +247,7 @@ export function RamsDataQualityPage() {
             <KpiTile
               label={t("rams.quality.codingGaps")}
               value={formatNumber(incomplete)}
+              onOpen={() => setPicked("coding")}
               hint={t("rams.quality.codingGapsHint", {
                 mode: view.records_missing_mode,
                 cause: view.records_missing_cause,
@@ -238,215 +258,229 @@ export function RamsDataQualityPage() {
             <KpiTile
               label={t("rams.quality.noHours")}
               value={atLeast(view.no_operating_hours.length, view.no_operating_hours_truncated)}
+              onOpen={() => setPicked("hours")}
               {...(view.no_operating_hours_truncated ? { hint: t("rams.quality.truncated") } : {})}
             />
             <KpiTile
               label={t("rams.quality.review")}
               value={atLeast(view.review_issues.length, view.review_issues_truncated)}
+              onOpen={() => setPicked("review")}
               {...(view.review_issues_truncated ? { hint: t("rams.quality.truncated") } : {})}
             />
           </div>
 
-          <RamsCard
-            title={t("rams.quality.codingTitle")}
-            subtitle={t("rams.quality.codingHint")}
-            headingId="dq-coding"
-          >
-            {incomplete === 0 ? (
-              <p className="text-sm text-text-muted">{t("rams.quality.noCodingGap")}</p>
-            ) : null}
-            {notListed > 0 ? (
-              <p className="mb-3 text-sm text-text-secondary">
-                {t("rams.quality.notListed", { count: notListed })}
-              </p>
-            ) : null}
-            {view.coding_gaps_truncated ? (
-              <p className="mb-3 text-sm text-text-secondary">{t("rams.quality.truncated")}</p>
-            ) : null}
-            {view.coding_gaps.length === 0 ? null : (
-              <div className={RAMS_TABLE_FRAME}>
-                <div className="max-h-[420px] overflow-auto">
-                  <table className="w-full text-sm" aria-labelledby="dq-coding">
+          {section === "coding" ? (
+            <RamsCard
+              title={t("rams.quality.codingTitle")}
+              subtitle={t("rams.quality.codingHint")}
+              headingId="dq-coding"
+            >
+              {incomplete === 0 ? (
+                <p className="text-sm text-text-muted">{t("rams.quality.noCodingGap")}</p>
+              ) : null}
+              {notListed > 0 ? (
+                <p className="mb-3 text-sm text-text-secondary">
+                  {t("rams.quality.notListed", { count: notListed })}
+                </p>
+              ) : null}
+              {view.coding_gaps_truncated ? (
+                <p className="mb-3 text-sm text-text-secondary">{t("rams.quality.truncated")}</p>
+              ) : null}
+              {view.coding_gaps.length === 0 ? null : (
+                <div className={RAMS_TABLE_FRAME}>
+                  <div className="max-h-[420px] overflow-auto">
+                    <table className="w-full text-sm" aria-labelledby="dq-coding">
+                      <thead>
+                        <tr className="bg-surface-2 text-[11px] uppercase tracking-wide text-text-secondary">
+                          <th className="px-3 py-2 text-start">{t("rams.data.colSource")}</th>
+                          <th className="px-3 py-2 text-start">{t("rams.data.colAsset")}</th>
+                          <th className="px-3 py-2 text-start">{t("rams.quality.closedAt")}</th>
+                          <th className="px-3 py-2 text-start">{t("rams.quality.gap")}</th>
+                          <th className="px-3 py-2" />
+                        </tr>
+                      </thead>
+                      <tbody>
+                        {gaps.shown.map((g) => (
+                          <tr
+                            key={`${g.work_order_id}-${g.gap}`}
+                            className="h-11 border-t border-surface-border"
+                          >
+                            <td className="px-3">
+                              <LinkedEntityBadge
+                                entity="work_order"
+                                code={g.work_order_code}
+                                entityId={g.work_order_id}
+                              />
+                            </td>
+                            <td className="px-3 font-mono text-xs">{g.asset_code ?? "—"}</td>
+                            <td className="px-3">{g.closed_at ? formatDate(g.closed_at) : "—"}</td>
+                            <td className="px-3">
+                              <StatusChip
+                                tone="warning"
+                                label={t(`rams.quality.gapKind.${g.gap}`)}
+                              />
+                            </td>
+                            <td className="px-3 text-end">
+                              <Button
+                                variant="outline"
+                                className="h-10"
+                                onClick={() => navigate(`/work-orders?openWo=${g.work_order_id}`)}
+                              >
+                                {t("rams.checks.openWo")}
+                              </Button>
+                            </td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
+                </div>
+              )}
+              {gaps.toggle}
+            </RamsCard>
+          ) : null}
+
+          {section === "hours" ? (
+            <RamsCard
+              title={t("rams.quality.hoursTitle")}
+              subtitle={t("rams.quality.hoursHint")}
+              headingId="dq-hours"
+            >
+              {view.no_operating_hours.length === 0 ? (
+                <p className="text-sm text-text-muted">{t("rams.quality.noHoursGap")}</p>
+              ) : (
+                <div className={RAMS_TABLE_FRAME}>
+                  <table className="w-full text-sm" aria-labelledby="dq-hours">
                     <thead>
                       <tr className="bg-surface-2 text-[11px] uppercase tracking-wide text-text-secondary">
-                        <th className="px-3 py-2 text-start">{t("rams.data.colSource")}</th>
-                        <th className="px-3 py-2 text-start">{t("rams.data.colAsset")}</th>
-                        <th className="px-3 py-2 text-start">{t("rams.quality.closedAt")}</th>
-                        <th className="px-3 py-2 text-start">{t("rams.quality.gap")}</th>
+                        <th className="px-3 py-2 text-start">{t("rams.fleet.colAsset")}</th>
+                        <th className="px-3 py-2 text-end">{t("rams.fleet.colFailures")}</th>
                         <th className="px-3 py-2" />
                       </tr>
                     </thead>
                     <tbody>
-                      {view.coding_gaps.map((g) => (
-                        <tr
-                          key={`${g.work_order_id}-${g.gap}`}
-                          className="h-11 border-t border-surface-border"
-                        >
+                      {noHours.shown.map((e) => (
+                        <tr key={e.equipment_id} className="h-11 border-t border-surface-border">
                           <td className="px-3">
-                            <LinkedEntityBadge
-                              entity="work_order"
-                              code={g.work_order_code}
-                              entityId={g.work_order_id}
-                            />
+                            <span className="font-mono text-xs font-semibold">{e.asset_code}</span>{" "}
+                            {e.asset_name}
                           </td>
-                          <td className="px-3 font-mono text-xs">{g.asset_code ?? "—"}</td>
-                          <td className="px-3">{g.closed_at ? formatDate(g.closed_at) : "—"}</td>
-                          <td className="px-3">
-                            <StatusChip tone="warning" label={t(`rams.quality.gapKind.${g.gap}`)} />
-                          </td>
+                          <td className="px-3 text-end font-mono">{formatNumber(e.failures)}</td>
                           <td className="px-3 text-end">
-                            <Button
-                              variant="outline"
-                              className="h-10"
-                              onClick={() => navigate(`/work-orders?openWo=${g.work_order_id}`)}
-                            >
-                              {t("rams.checks.openWo")}
-                            </Button>
+                            <PermissionGate permission={P.RAM_MANAGE}>
+                              <Button
+                                variant="outline"
+                                className="h-10"
+                                onClick={() => {
+                                  // Today in the site's local calendar (not the UTC day).
+                                  setDay(localDay(new Date()));
+                                  setHours("");
+                                  setHoursTarget({ id: e.equipment_id, code: e.asset_code });
+                                }}
+                              >
+                                {t("rams.quality.addHours")}
+                              </Button>
+                            </PermissionGate>
                           </td>
                         </tr>
                       ))}
                     </tbody>
                   </table>
                 </div>
-              </div>
-            )}
-          </RamsCard>
+              )}
+              {noHours.toggle}
+            </RamsCard>
+          ) : null}
 
-          <RamsCard
-            title={t("rams.quality.hoursTitle")}
-            subtitle={t("rams.quality.hoursHint")}
-            headingId="dq-hours"
-          >
-            {view.no_operating_hours.length === 0 ? (
-              <p className="text-sm text-text-muted">{t("rams.quality.noHoursGap")}</p>
-            ) : (
-              <div className={RAMS_TABLE_FRAME}>
-                <table className="w-full text-sm" aria-labelledby="dq-hours">
-                  <thead>
-                    <tr className="bg-surface-2 text-[11px] uppercase tracking-wide text-text-secondary">
-                      <th className="px-3 py-2 text-start">{t("rams.fleet.colAsset")}</th>
-                      <th className="px-3 py-2 text-end">{t("rams.fleet.colFailures")}</th>
-                      <th className="px-3 py-2" />
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {view.no_operating_hours.map((e) => (
-                      <tr key={e.equipment_id} className="h-11 border-t border-surface-border">
-                        <td className="px-3">
-                          <span className="font-mono text-xs font-semibold">{e.asset_code}</span>{" "}
-                          {e.asset_name}
-                        </td>
-                        <td className="px-3 text-end font-mono">{formatNumber(e.failures)}</td>
-                        <td className="px-3 text-end">
-                          <PermissionGate permission={P.RAM_MANAGE}>
+          {section === "review" ? (
+            <RamsCard
+              title={t("rams.quality.reviewTitle")}
+              subtitle={t("rams.quality.reviewHint")}
+              headingId="dq-review"
+            >
+              {view.review_issues.length === 0 ? (
+                <p className="text-sm text-text-muted">{t("rams.quality.noReview")}</p>
+              ) : (
+                <ul className="grid gap-2">
+                  {reviews.shown.map((i) => {
+                    const key = `${i.issue_code}:${i.equipment_id}`;
+                    return (
+                      <li
+                        key={key}
+                        className="flex flex-wrap items-center justify-between gap-2 rounded-md border border-surface-border px-3 py-2"
+                      >
+                        <div className="min-w-0">
+                          <p className="text-sm font-medium">
+                            <span className="font-mono text-xs">{i.asset_code}</span> {i.asset_name}
+                          </p>
+                          <p className="text-xs text-text-muted">
+                            {t(`rams.quality.issue.${i.issue_code}`)}
+                          </p>
+                        </div>
+                        <div className={cn("flex flex-wrap gap-2")}>
+                          {i.issue_code === "MISSING_INSPECTION_COVERAGE" ? (
                             <Button
                               variant="outline"
                               className="h-10"
-                              onClick={() => {
-                                // Today in the site's local calendar (not the UTC day).
-                                setDay(localDay(new Date()));
-                                setHours("");
-                                setHoursTarget({ id: e.equipment_id, code: e.asset_code });
-                              }}
+                              onClick={() => navigate("/inspections")}
                             >
-                              {t("rams.quality.addHours")}
-                            </Button>
-                          </PermissionGate>
-                        </td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
-            )}
-          </RamsCard>
-
-          <RamsCard
-            title={t("rams.quality.reviewTitle")}
-            subtitle={t("rams.quality.reviewHint")}
-            headingId="dq-review"
-          >
-            {view.review_issues.length === 0 ? (
-              <p className="text-sm text-text-muted">{t("rams.quality.noReview")}</p>
-            ) : (
-              <ul className="grid gap-2">
-                {view.review_issues.map((i) => {
-                  const key = `${i.issue_code}:${i.equipment_id}`;
-                  return (
-                    <li
-                      key={key}
-                      className="flex flex-wrap items-center justify-between gap-2 rounded-md border border-surface-border px-3 py-2"
-                    >
-                      <div className="min-w-0">
-                        <p className="text-sm font-medium">
-                          <span className="font-mono text-xs">{i.asset_code}</span> {i.asset_name}
-                        </p>
-                        <p className="text-xs text-text-muted">
-                          {t(`rams.quality.issue.${i.issue_code}`)}
-                        </p>
-                      </div>
-                      <div className={cn("flex flex-wrap gap-2")}>
-                        {i.issue_code === "MISSING_INSPECTION_COVERAGE" ? (
-                          <Button
-                            variant="outline"
-                            className="h-10"
-                            onClick={() => navigate("/inspections")}
-                          >
-                            <ClipboardCheck className="h-4 w-4" aria-hidden />
-                            {t("rams.quality.openInspections")}
-                          </Button>
-                        ) : null}
-                        <PermissionGate permission={P.RAM_MANAGE}>
-                          {i.issue_code === "LOW_SAMPLE" ? (
-                            <Button
-                              variant="outline"
-                              className="h-10"
-                              disabled={busy != null}
-                              onClick={() =>
-                                void act(
-                                  key,
-                                  () => {
-                                    const end = new Date();
-                                    const start = new Date(end);
-                                    start.setMonth(start.getMonth() - months);
-                                    return refreshReliabilityKpiSnapshot({
-                                      equipment_id: i.equipment_id,
-                                      period_start: start.toISOString(),
-                                      period_end: end.toISOString(),
-                                      min_sample_n: null,
-                                      repeat_lookback_days: null,
-                                    });
-                                  },
-                                  t("rams.quality.refreshKpiDone", { code: i.asset_code }),
-                                )
-                              }
-                            >
-                              {t("rams.quality.refreshKpi")}
+                              <ClipboardCheck className="h-4 w-4" aria-hidden />
+                              {t("rams.quality.openInspections")}
                             </Button>
                           ) : null}
-                          <Button
-                            variant="ghost"
-                            className="h-10"
-                            disabled={busy != null}
-                            title={t("rams.quality.dismissHint")}
-                            onClick={() =>
-                              setDismissTarget({
-                                equipment_id: i.equipment_id,
-                                issue_code: i.issue_code,
-                                asset_code: i.asset_code,
-                              })
-                            }
-                          >
-                            {t("rams.quality.dismiss")}
-                          </Button>
-                        </PermissionGate>
-                      </div>
-                    </li>
-                  );
-                })}
-              </ul>
-            )}
-          </RamsCard>
+                          <PermissionGate permission={P.RAM_MANAGE}>
+                            {i.issue_code === "LOW_SAMPLE" ? (
+                              <Button
+                                variant="outline"
+                                className="h-10"
+                                disabled={busy != null}
+                                onClick={() =>
+                                  void act(
+                                    key,
+                                    () => {
+                                      const end = new Date();
+                                      const start = new Date(end);
+                                      start.setMonth(start.getMonth() - months);
+                                      return refreshReliabilityKpiSnapshot({
+                                        equipment_id: i.equipment_id,
+                                        period_start: start.toISOString(),
+                                        period_end: end.toISOString(),
+                                        min_sample_n: null,
+                                        repeat_lookback_days: null,
+                                      });
+                                    },
+                                    t("rams.quality.refreshKpiDone", { code: i.asset_code }),
+                                  )
+                                }
+                              >
+                                {t("rams.quality.refreshKpi")}
+                              </Button>
+                            ) : null}
+                            <Button
+                              variant="ghost"
+                              className="h-10"
+                              disabled={busy != null}
+                              title={t("rams.quality.dismissHint")}
+                              onClick={() =>
+                                setDismissTarget({
+                                  equipment_id: i.equipment_id,
+                                  issue_code: i.issue_code,
+                                  asset_code: i.asset_code,
+                                })
+                              }
+                            >
+                              {t("rams.quality.dismiss")}
+                            </Button>
+                          </PermissionGate>
+                        </div>
+                      </li>
+                    );
+                  })}
+                </ul>
+              )}
+              {reviews.toggle}
+            </RamsCard>
+          ) : null}
         </div>
       )}
       <Dialog open={hoursTarget != null} onOpenChange={(o) => !o && setHoursTarget(null)}>
