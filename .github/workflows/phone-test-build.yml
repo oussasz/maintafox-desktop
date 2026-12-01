@@ -101,6 +101,15 @@ jobs:
           set -euo pipefail
           export NDK_HOME="$ANDROID_NDK_LATEST_HOME"
           export ANDROID_HOME="${ANDROID_HOME:-$ANDROID_SDK_ROOT}"
+          # SQLCipher's vendored OpenSSL calls the old GNU tool names (aarch64-linux-android-ranlib,
+          # -ar); current NDKs ship only the LLVM ones. Same mapping as scripts/android/env.sh.
+          tc="$NDK_HOME/toolchains/llvm/prebuilt/linux-x86_64/bin"
+          shim="$RUNNER_TEMP/ndk-shim"
+          mkdir -p "$shim"
+          ln -sf "$tc/llvm-ranlib" "$shim/aarch64-linux-android-ranlib"
+          ln -sf "$tc/llvm-ar" "$shim/aarch64-linux-android-ar"
+          export PATH="$shim:$tc:$PATH"
+          export AR_aarch64_linux_android="$tc/llvm-ar" RANLIB_aarch64_linux_android="$tc/llvm-ranlib"
           pnpm tauri android build --target aarch64 --apk --ci \
             -c '{"build":{"beforeBuildCommand":"pnpm exec vite build"}}'
           so=src-tauri/target/aarch64-linux-android/release/libmaintafox_lib.so
