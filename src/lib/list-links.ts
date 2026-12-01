@@ -107,8 +107,9 @@ export const listLinks = {
   workOrder: (id: number) => `/work-orders${query([[LIST_PARAM.openWo, id]])}`,
   /** One equipment's record (the equipment page opens it from the address). */
   asset: (id: number) => `/equipment${query([["assetId", id]])}`,
-  /** The reliability (RAMS) fleet page with one equipment handed over (selected, named). */
-  ramsAsset: (equipmentId: number) => `/reliability${query([[LIST_PARAM.equipment, equipmentId]])}`,
+  /** The guided new reliability (RAMS) study with one equipment handed over (ticked). */
+  ramsAsset: (equipmentId: number) =>
+    `/reliability/new${query([[LIST_PARAM.equipment, equipmentId]])}`,
   requests: (f: DiListLinkFilter = {}) =>
     `/requests${query([
       [LIST_PARAM.queue, f.queue],

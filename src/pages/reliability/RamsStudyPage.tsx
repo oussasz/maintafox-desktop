@@ -2,12 +2,23 @@
  * Reliability study workspace: scope bar (equipment, period, failure mode, time base) and the six
  * steps — data, life (Weibull), FMECA, RCM decision, system model, decisions.
  */
-import { ArrowLeft, ArrowRight, ClipboardCheck, Pencil } from "lucide-react";
+import {
+  ArrowLeft,
+  ArrowRight,
+  ClipboardCheck,
+  GitBranch,
+  LineChart,
+  ListChecks,
+  Network,
+  Pencil,
+} from "lucide-react";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { useNavigate, useParams, useSearchParams } from "react-router-dom";
+import { useParams, useSearchParams } from "react-router-dom";
 
 import { ModulePageShell } from "@/components/layout/ModulePageShell";
+import { RamsStepper } from "@/components/reliability/RamsStepper";
+import { RAMS_PATH, RamsPageHeader } from "@/components/reliability/rams-nav";
 import {
   DecisionDialog,
   type DecisionPrefill,
@@ -29,7 +40,7 @@ import {
   useRamsRight,
 } from "@/components/reliability/study/rams-ui";
 import { type SummaryRecord, summarizeStudy } from "@/components/reliability/study/study-summary";
-import { hasScreenToReturnTo } from "@/components/ui/back-to-origin-button";
+import { useFailureModes } from "@/components/reliability/use-failure-modes";
 import { Button } from "@/components/ui/button";
 import { ErrorState, LoadingState } from "@/components/ui/data-state";
 import { DateField } from "@/components/ui/date-field";
@@ -37,7 +48,6 @@ import { StatusChip } from "@/components/ui/status-chip";
 import { mfLayout } from "@/design-system/tokens";
 import { useFormatters } from "@/hooks/use-formatters";
 import { cn } from "@/lib/utils";
-import { listFailureCodes, listFailureHierarchies } from "@/services/reliability-service";
 import {
   type StudyDataset,
   type StudyDecision,
@@ -45,11 +55,28 @@ import {
   getReliabilityStudyDataset,
   updateReliabilityStudy,
 } from "@/services/reliability-study-service";
-import type { FailureCode } from "@shared/ipc-types";
 import { P } from "@shared/rbac/permissions.generated";
 
 export const STUDY_STEPS = ["data", "life", "fmeca", "rcm", "system", "decisions"] as const;
 export type StudyStep = (typeof STUDY_STEPS)[number];
+
+/** The analysis modules of a study, each a workspace of its own (toolbar of the "Analyse" stage). */
+const ANALYSIS_MODULES = [
+  { step: "life", icon: LineChart },
+  { step: "fmeca", icon: ListChecks },
+  { step: "rcm", icon: GitBranch },
+  { step: "system", icon: Network },
+] as const;
+type AnalysisStep = (typeof ANALYSIS_MODULES)[number]["step"];
+function isAnalysis(s: StudyStep): s is AnalysisStep {
+  return ANALYSIS_MODULES.some((m) => m.step === s);
+}
+/** The three stages of a study: the data, one analysis module, the decisions. */
+type Stage = "data" | "analysis" | "decisions";
+const STAGES: readonly Stage[] = ["data", "analysis", "decisions"];
+function stageOf(s: StudyStep): Stage {
+  return s === "data" ? "data" : s === "decisions" ? "decisions" : "analysis";
+}
 
 /**
  * A period date of the study: typed or picked, then saved when the field is left. `onCommit`
@@ -128,10 +155,6 @@ function StudyDateField({
 
 export function RamsStudyPage() {
   const { t } = useTranslation("reliability");
-  const { t: tc } = useTranslation("common");
-  const navigate = useNavigate();
-  // Opened from another screen (the fleet, a link): "Retour" goes back there, filters intact.
-  const [cameFromScreen] = useState(hasScreenToReturnTo);
   const { studyId: raw } = useParams();
   const studyId = Number(raw);
   const [params, setParams] = useSearchParams();
@@ -144,7 +167,9 @@ export function RamsStudyPage() {
   const [dataset, setDataset] = useState<StudyDataset | null>(null);
   const [error, setError] = useState<unknown>(null);
   const [loading, setLoading] = useState(true);
-  const [modes, setModes] = useState<FailureCode[]>([]);
+  const modes = useFailureModes();
+  /** The analysis module last opened: "Analyse" in the stages comes back to it. */
+  const [lastAnalysis, setLastAnalysis] = useState<AnalysisStep>("life");
   const [decisionOpen, setDecisionOpen] = useState(false);
   const [prefill, setPrefill] = useState<DecisionPrefill | null>(null);
   /** A proposed decision its proposer edits in the decision dialog. */
@@ -172,24 +197,8 @@ export function RamsStudyPage() {
   }, [load]);
 
   useEffect(() => {
-    let cancelled = false;
-    void (async () => {
-      try {
-        const hierarchies = await listFailureHierarchies();
-        const all: FailureCode[] = [];
-        for (const h of hierarchies.filter((x) => x.is_active)) {
-          const codes = await listFailureCodes({ hierarchy_id: h.id, include_inactive: false });
-          all.push(...codes.filter((c) => c.code_type === "mode"));
-        }
-        if (!cancelled) setModes(all);
-      } catch {
-        if (!cancelled) setModes([]);
-      }
-    })();
-    return () => {
-      cancelled = true;
-    };
-  }, []);
+    if (isAnalysis(step)) setLastAnalysis(step);
+  }, [step]);
 
   const goStep = (s: StudyStep) =>
     setParams(
@@ -245,33 +254,30 @@ export function RamsStudyPage() {
   return (
     <ModulePageShell
       headerLeft={
-        <div className="flex min-w-0 items-center gap-3">
-          <Button
-            variant="outline"
-            className="h-11"
-            onClick={() => (cameFromScreen ? navigate(-1) : navigate("/reliability"))}
-          >
-            <ArrowLeft className="h-4 w-4" aria-hidden />
-            {cameFromScreen ? tc("action.back") : t("rams.study.back")}
-          </Button>
-          <h1 className={cn(mfLayout.moduleTitle, "truncate")}>
-            {study ? t("rams.study.title", { title: study.title }) : t("rams.title")}
-          </h1>
-          {archived ? <StatusChip tone="neutral" label={t("rams.study.archived")} /> : null}
-          {study && !archived ? (
-            <Button
-              variant="ghost"
-              className="h-10"
-              disabled={!canAnalyze}
-              title={reasonFor(P.RAM_ANALYZE)}
-              aria-label={t("rams.studies.renameNamed", { title: study.title })}
-              onClick={() => setRenameOpen(true)}
-            >
-              <Pencil className="h-4 w-4" aria-hidden />
-              {t("rams.studies.rename")}
-            </Button>
-          ) : null}
-        </div>
+        <RamsPageHeader
+          title={study ? study.title : t("rams.title")}
+          crumbs={[{ label: t("rams.home.studies.title"), to: RAMS_PATH.studies }]}
+          backTo={RAMS_PATH.studies}
+          backLabel={t("rams.home.studies.title")}
+          trailing={
+            <>
+              {archived ? <StatusChip tone="neutral" label={t("rams.study.archived")} /> : null}
+              {study && !archived ? (
+                <Button
+                  variant="ghost"
+                  className="h-10"
+                  disabled={!canAnalyze}
+                  title={reasonFor(P.RAM_ANALYZE)}
+                  aria-label={t("rams.studies.renameNamed", { title: study.title })}
+                  onClick={() => setRenameOpen(true)}
+                >
+                  <Pencil className="h-4 w-4" aria-hidden />
+                  {t("rams.studies.rename")}
+                </Button>
+              ) : null}
+            </>
+          }
+        />
       }
       actions={
         study ? (
@@ -431,66 +437,56 @@ export function RamsStudyPage() {
         <LoadingState />
       ) : (
         <>
-          <div
-            role="tablist"
-            aria-label={t("rams.study.stepsLabel")}
-            className="flex gap-0.5 overflow-x-auto border-b border-surface-border bg-surface-1 px-6"
-          >
-            {STUDY_STEPS.map((s, i) => (
-              <button
-                key={s}
-                type="button"
-                role="tab"
-                id={`rams-tab-${s}`}
-                aria-selected={step === s}
-                aria-controls={`rams-panel-${s}`}
-                tabIndex={step === s ? 0 : -1}
-                onClick={() => goStep(s)}
-                onKeyDown={(e) => {
-                  // Tabs pattern: arrows move between steps, Home / End to the first / last.
-                  const last = STUDY_STEPS.length - 1;
-                  const to =
-                    e.key === "ArrowRight"
-                      ? Math.min(i + 1, last)
-                      : e.key === "ArrowLeft"
-                        ? Math.max(i - 1, 0)
-                        : e.key === "Home"
-                          ? 0
-                          : e.key === "End"
-                            ? last
-                            : null;
-                  if (to == null) return;
-                  e.preventDefault();
-                  const next = STUDY_STEPS[to];
-                  if (next) {
-                    goStep(next);
-                    document.getElementById(`rams-tab-${next}`)?.focus();
-                  }
-                }}
-                className={cn(
-                  "inline-flex min-h-[44px] items-center gap-1.5 whitespace-nowrap border-b-2 px-3 text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
-                  step === s
-                    ? "border-primary font-semibold text-primary"
-                    : "border-transparent text-text-secondary hover:text-text-primary",
-                )}
-              >
-                <span
-                  aria-hidden
-                  className={cn(
-                    "inline-flex h-5 w-5 items-center justify-center rounded-full text-[11px] font-semibold",
-                    step === s ? "bg-primary text-white" : "bg-surface-2 text-text-secondary",
-                  )}
-                >
-                  {i + 1}
-                </span>
-                {t(`rams.steps.${s}`)}
-              </button>
-            ))}
-          </div>
+          <RamsStepper
+            label={t("rams.study.stepsLabel")}
+            idPrefix="rams-stage"
+            steps={STAGES.map((st) => ({ key: st, label: t(`rams.study.stage.${st}`) }))}
+            current={stageOf(step)}
+            onSelect={(st) =>
+              goStep(st === "data" ? "data" : st === "decisions" ? "decisions" : lastAnalysis)
+            }
+          />
+          {stageOf(step) === "analysis" ? (
+            <div
+              role="tablist"
+              aria-label={t("rams.study.modulesLabel")}
+              className="flex shrink-0 flex-wrap items-center gap-1 border-b border-surface-border bg-surface-0 px-6 py-2"
+            >
+              <span className="me-2 text-[11px] font-medium uppercase tracking-wide text-text-muted">
+                {t("rams.study.modulesLabel")}
+              </span>
+              {ANALYSIS_MODULES.map((m) => {
+                const on = step === m.step;
+                const Icon = m.icon;
+                return (
+                  <button
+                    key={m.step}
+                    type="button"
+                    role="tab"
+                    id={`rams-tab-${m.step}`}
+                    aria-selected={on}
+                    aria-controls={`rams-panel-${m.step}`}
+                    onClick={() => goStep(m.step)}
+                    className={cn(
+                      "inline-flex min-h-[40px] items-center gap-2 rounded-md border px-3 text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+                      on
+                        ? "border-primary bg-primary-bg font-semibold text-primary"
+                        : "border-surface-border text-text-secondary hover:text-text-primary",
+                    )}
+                  >
+                    <Icon className="h-4 w-4" aria-hidden />
+                    {t(`rams.steps.${m.step}`)}
+                  </button>
+                );
+              })}
+            </div>
+          ) : null}
           <div
             role="tabpanel"
             id={`rams-panel-${step}`}
-            aria-labelledby={`rams-tab-${step}`}
+            aria-labelledby={
+              isAnalysis(step) ? `rams-tab-${step}` : `rams-stage-tab-${stageOf(step)}`
+            }
             className="p-4"
           >
             <StudyPlainSummary records={dataset.records} />
@@ -536,6 +532,7 @@ export function RamsStudyPage() {
                 onRevise={reviseDecision}
               />
             ) : null}
+            <StageNav step={step} onGo={(s) => goStep(s)} lastAnalysis={lastAnalysis} />
           </div>
         </>
       )}
@@ -570,6 +567,42 @@ export function RamsStudyPage() {
         />
       ) : null}
     </ModulePageShell>
+  );
+}
+
+/** "Précédent / Suivant" at the foot of a stage: the guided order data → analysis → decisions. */
+function StageNav({
+  step,
+  onGo,
+  lastAnalysis,
+}: {
+  step: StudyStep;
+  onGo: (s: StudyStep) => void;
+  lastAnalysis: StudyStep;
+}) {
+  const { t } = useTranslation("reliability");
+  const stage = stageOf(step);
+  const prev: StudyStep | null =
+    stage === "data" ? null : stage === "analysis" ? "data" : lastAnalysis;
+  const next: StudyStep | null =
+    stage === "data" ? lastAnalysis : stage === "analysis" ? "decisions" : null;
+  return (
+    <div className="mt-6 flex flex-wrap items-center justify-between gap-2 border-t border-surface-border pt-4">
+      {prev ? (
+        <Button variant="outline" className="h-11" onClick={() => onGo(prev)}>
+          <ArrowLeft className="h-4 w-4" aria-hidden />
+          {t(`rams.study.stage.${stageOf(prev)}`)}
+        </Button>
+      ) : (
+        <span />
+      )}
+      {next ? (
+        <Button variant="outline" className="h-11" onClick={() => onGo(next)}>
+          {t(`rams.study.stage.${stageOf(next)}`)}
+          <ArrowRight className="h-4 w-4" aria-hidden />
+        </Button>
+      ) : null}
+    </div>
   );
 }
 

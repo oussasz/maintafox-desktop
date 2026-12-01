@@ -2551,3 +2551,36 @@ Displayed:
 
 Status:
 Implemented
+
+---
+
+# KPI-062
+
+Nom:
+Downtime Concentration (top-5 equipment share)
+
+Module:
+Reliability (RAMS)
+
+Description:
+Share of the scope's unplanned downtime hours caused by the 5 equipment with the most downtime over the window. Answers "which equipment costs me the most stops" on the RAMS home card "Pires équipements"; the full Pareto (bars per equipment + cumulative share, 80 % mark) is on `/reliability/bad-actors`.
+
+Formula:
+Σ downtime_share of the 5 first rows of the fleet ranking ordered by downtime (desc)
+= Σ downtime_hours(top 5) / Σ downtime_hours(scope)
+Rows and shares come from the live `study::fleet_kpis` fleet view (`get_reliability_fleet_view`, `sort_by = downtime`, `limit = 5`); the share is summed client-side, no new stored value.
+
+Inputs:
+- Fleet view rows of the scope (period, site, class): `downtime_hours`, `downtime_share`
+
+Required fields:
+- `failure_events` unplanned records with their downtime (as for KPI-033 / KPI-034)
+
+Displayed:
+- RAMS home, card "Pires équipements" (figure), Pareto chart of the worst-equipment screen
+
+Derived metrics:
+- Per-class MTBF / MTTR / A_o (RAMS indicators screen, "Par classe d'équipement"): the KPI-033/034/A_o calculation run once per equipment class of the scope, so classes are compared instead of read as one fleet average.
+
+Status:
+Implemented

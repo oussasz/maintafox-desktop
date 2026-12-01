@@ -6,7 +6,11 @@ import { StudyDataStep } from "@/components/reliability/study/StudyDataStep";
 import { StudyLifeStep } from "@/components/reliability/study/StudyLifeStep";
 import enCommon from "@/i18n/en/common.json";
 import enReliability from "@/i18n/locale-data/en/reliability.json";
-import { RamsFleetPage } from "@/pages/reliability/RamsFleetPage";
+import { RamsBadActorsPage } from "@/pages/reliability/RamsBadActorsPage";
+import { RamsHomePage } from "@/pages/reliability/RamsHomePage";
+import { RamsIndicatorsPage } from "@/pages/reliability/RamsIndicatorsPage";
+import { RamsNewStudyPage } from "@/pages/reliability/RamsNewStudyPage";
+import { RamsStudiesPage } from "@/pages/reliability/RamsStudiesPage";
 import type { ReliabilityStudy, StudyDataset } from "@/services/reliability-study-service";
 import { useLocaleStore } from "@/stores/locale-store";
 import { mockInvoke } from "@/test/mocks/tauri";
@@ -179,91 +183,168 @@ beforeEach(() => {
   useLocaleStore.setState({ activeLocale: "en", activeCurrencyCode: "DZD" });
 });
 
-describe("RamsFleetPage", () => {
-  it("shows fleet KPIs and opens a study for the selected equipment", async () => {
-    mockInvoke.mockImplementation(async (cmd: string) => {
-      if (cmd === "get_reliability_fleet_view") return fleetView;
-      if (cmd === "list_reliability_studies") return [];
-      if (cmd === "create_reliability_study") return study;
-      throw new Error(`unexpected ${cmd}`);
-    });
+function mockFleet(view: unknown = fleetView, extra: Record<string, unknown> = {}) {
+  mockInvoke.mockImplementation(async (cmd: string) => {
+    if (cmd === "get_reliability_fleet_view") return view;
+    if (cmd === "list_reliability_studies") return [];
+    if (cmd in extra) return extra[cmd];
+    throw new Error(`unexpected ${cmd}`);
+  });
+}
+
+describe("RamsHomePage", () => {
+  it("shows one card per feature with its figure and opens each screen with the same scope", async () => {
+    mockFleet();
     render(
-      <MemoryRouter initialEntries={["/reliability"]}>
+      <MemoryRouter initialEntries={["/reliability?site=1"]}>
         <Routes>
-          <Route path="/reliability" element={<RamsFleetPage />} />
-          <Route path="/reliability/studies/:id" element={<p>study opened</p>} />
+          <Route path="/reliability" element={<RamsHomePage />} />
+          <Route path="/reliability/indicators" element={<LocationProbe />} />
         </Routes>
       </MemoryRouter>,
     );
-    expect(await screen.findByText("P-101")).toBeInTheDocument();
-    expect(screen.getByText("96.4")).toBeInTheDocument();
-    expect(screen.getByText("2,310")).toBeInTheDocument();
-    expect(screen.getByText("2 to check")).toBeInTheDocument();
-    // Each figure states its definition, its hours basis and what it left out.
-    expect(
-      screen.getByText(
-        "all unplanned failures, Last 12 months, operating hours: 2 equipment / calendar: 1 · 2 excluded: outside service period · 1 excluded (all periods): failure date missing",
-      ),
-    ).toBeInTheDocument();
-    expect(
-      screen.getByText(
-        "from work start to work-order close, or from failure to back in service for imported records; Last 12 months, in clock hours · 2 excluded: back-in-service time missing",
-      ),
-    ).toBeInTheDocument();
-    expect(screen.getByText("Mean repair person-hours")).toBeInTheDocument();
-    expect(screen.getByText("3.2")).toBeInTheDocument();
-    expect(
-      screen.getByText(
-        "Last 12 months; complete = mode + cause + mechanism; 1 without mode, 1 without cause, 2 without mechanism",
-      ),
-    ).toBeInTheDocument();
-    expect(
-      screen.getByText(
-        "Aₒ = MTBF / (MTBF + MTTR), Last 12 months, operating hours: 2 equipment / calendar: 1",
-      ),
-    ).toBeInTheDocument();
-    expect(
-      screen.getByText("unplanned, Last 12 months; 244 h of downtime (clock hours)"),
-    ).toBeInTheDocument();
-    // Default window: the last 12 months.
-    expect(screen.getByRole("combobox", { name: "Period" })).toHaveValue("12");
-    const start = screen.getByRole("button", { name: /Study the selection/ });
-    expect(start).toBeDisabled();
-    // The grey button says what is missing, in a sentence (not only a tooltip).
-    expect(screen.getByTestId("rams-study-reason")).toHaveTextContent(
-      "Tick at least one equipment in the table",
-    );
-    expect(start).toHaveAttribute("aria-describedby", "rams-study-reason");
+    const indicators = await screen.findByTestId("rams-card-indicators");
+    expect(within(indicators).getByText("96.4")).toBeInTheDocument();
+    expect(within(screen.getByTestId("rams-card-bad-actors")).getByText("100")).toBeInTheDocument();
+    expect(within(screen.getByTestId("rams-card-quality")).getByText("82")).toBeInTheDocument();
+    expect(screen.getByTestId("rams-method-weibull")).toBeInTheDocument();
+    expect(mockInvoke).toHaveBeenCalledWith("get_reliability_fleet_view", {
+      filter: expect.objectContaining({ org_node_id: 1, limit: 5, sort_by: "downtime" }),
+    });
+    fireEvent.click(within(indicators).getByRole("button", { name: /See the indicators/ }));
+    expect(await screen.findByText("?site=1")).toBeInTheDocument();
+  });
 
-    fireEvent.click(screen.getByRole("checkbox", { name: "Select P-101" }));
-    expect(screen.queryByTestId("rams-study-reason")).not.toBeInTheDocument();
-    const row = screen.getByText("P-102").closest("tr");
-    if (!row) throw new Error("P-102 row missing");
-    fireEvent.keyDown(row, { key: " " });
-    const go = screen.getByRole("button", { name: /Study 2 equipment/ });
-    fireEvent.click(go);
-    // The study is named before it is created (left empty: named automatically).
-    const dialog = await screen.findByRole("dialog");
-    expect(
-      within(dialog).getByText(/Left empty: the study is named after its equipment/),
-    ).toBeInTheDocument();
-    fireEvent.change(within(dialog).getByLabelText("Study name"), {
+  it("starts the guided study of a method from its card", async () => {
+    mockFleet();
+    render(
+      <MemoryRouter initialEntries={["/reliability"]}>
+        <Routes>
+          <Route path="/reliability" element={<RamsHomePage />} />
+          <Route path="/reliability/new" element={<LocationProbe />} />
+        </Routes>
+      </MemoryRouter>,
+    );
+    const card = await screen.findByTestId("rams-method-weibull");
+    fireEvent.click(within(card).getByRole("button", { name: /Start/ }));
+    expect(await screen.findByText("?method=weibull")).toBeInTheDocument();
+  });
+
+  it("keeps the start buttons visible but disabled without the right to analyse", async () => {
+    deniedRights = [P.RAM_ANALYZE];
+    try {
+      mockFleet();
+      render(
+        <MemoryRouter>
+          <RamsHomePage />
+        </MemoryRouter>,
+      );
+      const card = await screen.findByTestId("rams-method-fmeca");
+      expect(within(card).getByRole("button", { name: /Start/ })).toBeDisabled();
+      expect(screen.getByRole("button", { name: /New study/ })).toBeDisabled();
+    } finally {
+      deniedRights = [];
+    }
+  });
+
+  it("sends an equipment handed over (asset record) to the guided new study", async () => {
+    mockFleet();
+    render(
+      <MemoryRouter initialEntries={["/reliability?equipment=11"]}>
+        <Routes>
+          <Route path="/reliability" element={<RamsHomePage />} />
+          <Route path="/reliability/new" element={<LocationProbe />} />
+        </Routes>
+      </MemoryRouter>,
+    );
+    expect(await screen.findByText("?equipment=11")).toBeInTheDocument();
+  });
+
+  it("keeps period, site and class in the address: applied on load, updated on change", async () => {
+    mockFleet({
+      ...fleetView,
+      org_nodes: [{ id: 4, label: "Usine", depth: 0 }],
+      equipment_classes: [{ id: 7, label: "Pump", depth: 0 }],
+    });
+    render(
+      <MemoryRouter initialEntries={["/reliability?months=24&site=4&class=7"]}>
+        <RamsHomePage />
+        <LocationProbe />
+      </MemoryRouter>,
+    );
+    expect(await screen.findByTestId("rams-card-indicators")).toBeInTheDocument();
+    expect(mockInvoke).toHaveBeenCalledWith("get_reliability_fleet_view", {
+      filter: expect.objectContaining({ org_node_id: 4, equipment_class_id: 7 }),
+    });
+    expect(screen.getByRole("combobox", { name: "Period" })).toHaveValue("24");
+    expect(screen.getByRole("combobox", { name: "Site" })).toHaveValue("4");
+    fireEvent.change(screen.getByRole("combobox", { name: "Class" }), { target: { value: "" } });
+    fireEvent.change(screen.getByRole("combobox", { name: "Period" }), { target: { value: "12" } });
+    await waitFor(() => expect(screen.getByText("?site=4")).toBeInTheDocument());
+  });
+
+  it("opens the quality page on the same site and class", async () => {
+    mockFleet({
+      ...fleetView,
+      org_nodes: [{ id: 4, label: "Usine", depth: 0 }],
+      equipment_classes: [{ id: 7, label: "Pump", depth: 0 }],
+    });
+    render(
+      <MemoryRouter initialEntries={["/reliability?site=4&class=7"]}>
+        <Routes>
+          <Route path="/reliability" element={<RamsHomePage />} />
+          <Route path="/reliability/data-quality" element={<LocationProbe />} />
+        </Routes>
+      </MemoryRouter>,
+    );
+    const card = await screen.findByTestId("rams-card-quality");
+    fireEvent.click(within(card).getByRole("button", { name: /Fix the data/ }));
+    expect(await screen.findByText("?site=4&class=7")).toBeInTheDocument();
+  });
+});
+
+describe("RamsNewStudyPage", () => {
+  function mountWizard(entry: string) {
+    render(
+      <MemoryRouter initialEntries={[entry]}>
+        <Routes>
+          <Route path="/reliability/new" element={<RamsNewStudyPage />} />
+          <Route path="/reliability/studies/:id" element={<LocationProbe />} />
+        </Routes>
+      </MemoryRouter>,
+    );
+  }
+
+  it("guides a Weibull study: equipment, check of the failures, then opens the life step", async () => {
+    mockFleet(fleetView, { create_reliability_study: study });
+    mountWizard("/reliability/new?method=weibull");
+    // Weibull starts on 24 months: more failures for a life law.
+    expect(await screen.findByRole("combobox", { name: "Period" })).toHaveValue("24");
+    const next = screen.getByRole("button", { name: /Next/ });
+    expect(next).toBeDisabled();
+    fireEvent.click(await screen.findByRole("checkbox", { name: "Select P-102" }));
+    fireEvent.click(next);
+    // 4 failures: below 6, the result is only indicative.
+    expect(await screen.findByText("Indicative result (4 failures)")).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: /Previous/ }));
+    fireEvent.click(await screen.findByRole("checkbox", { name: "Select P-101" }));
+    fireEvent.click(screen.getByRole("button", { name: /Next/ }));
+    expect(await screen.findByText("Approximate estimate (10 failures)")).toBeInTheDocument();
+    expect(screen.getByText("One failure mode")).toBeInTheDocument();
+    fireEvent.change(screen.getByLabelText(/Study name/), {
       target: { value: "Pump bearings 2026" },
     });
-    fireEvent.click(within(dialog).getByRole("button", { name: "Create the study" }));
+    fireEvent.click(screen.getByRole("button", { name: /Create the study/ }));
     await waitFor(() =>
       expect(mockInvoke).toHaveBeenCalledWith("create_reliability_study", {
         input: expect.objectContaining({
-          equipment_ids: [10, 11],
+          equipment_ids: [11, 10],
           title: "Pump bearings 2026",
           accept_mixed_classes: false,
         }),
       }),
     );
-    expect(await screen.findByText("study opened")).toBeInTheDocument();
-    expect(mockInvoke).toHaveBeenCalledWith("get_reliability_fleet_view", {
-      filter: expect.objectContaining({ org_node_id: null, equipment_class_id: null, limit: 50 }),
-    });
+    expect(await screen.findByText("?step=life")).toBeInTheDocument();
   });
 
   it("asks to confirm a selection of different classes before creating the study (L2-18)", async () => {
@@ -280,33 +361,16 @@ describe("RamsFleetPage", () => {
         },
       ],
     };
-    mockInvoke.mockImplementation(async (cmd: string) => {
-      if (cmd === "get_reliability_fleet_view") return mixed;
-      if (cmd === "list_reliability_studies") return [];
-      if (cmd === "create_reliability_study") return study;
-      throw new Error(`unexpected ${cmd}`);
-    });
-    render(
-      <MemoryRouter initialEntries={["/reliability"]}>
-        <Routes>
-          <Route path="/reliability" element={<RamsFleetPage />} />
-          <Route path="/reliability/studies/:id" element={<p>study opened</p>} />
-        </Routes>
-      </MemoryRouter>,
-    );
+    mockFleet(mixed, { create_reliability_study: study });
+    mountWizard("/reliability/new?method=fmeca");
     fireEvent.click(await screen.findByRole("checkbox", { name: "Select P-101" }));
     fireEvent.click(screen.getByRole("checkbox", { name: "Select PR-1" }));
-    fireEvent.click(screen.getByRole("button", { name: /Study 2 equipment/ }));
-    const dialog = await screen.findByRole("dialog");
-    expect(
-      within(dialog).getByText(
-        /The selection mixes several classes \(Centrifugal pump, Overhead crane\)/,
-      ),
-    ).toBeInTheDocument();
-    const create = within(dialog).getByRole("button", { name: "Create the study" });
+    expect(screen.getAllByText(/Centrifugal pump, Overhead crane/).length).toBeGreaterThan(0);
+    fireEvent.click(screen.getByRole("button", { name: /Next/ }));
+    const create = await screen.findByRole("button", { name: /Create the study/ });
     expect(create).toBeDisabled();
     fireEvent.click(
-      within(dialog).getByRole("checkbox", { name: /I confirm studying these equipment together/ }),
+      screen.getByRole("checkbox", { name: /I confirm studying these equipment together/ }),
     );
     expect(create).toBeEnabled();
     fireEvent.click(create);
@@ -319,203 +383,72 @@ describe("RamsFleetPage", () => {
         }),
       }),
     );
-    expect(await screen.findByText("study opened")).toBeInTheDocument();
+    expect(await screen.findByText("?step=fmeca")).toBeInTheDocument();
   });
 
-  it("searches the saved studies and renames one (L2-13)", async () => {
-    const other = {
-      ...study,
-      id: 8,
-      title: "Crane hoist",
-      assets: study.assets.slice(0, 1).map((a) => ({ ...a, asset_code: "PR-1" })),
-    };
-    mockInvoke.mockImplementation(async (cmd: string) => {
-      if (cmd === "get_reliability_fleet_view") return fleetView;
-      if (cmd === "list_reliability_studies") return [study, other];
-      if (cmd === "update_reliability_study") return { ...study, title: "Pump bearings" };
-      throw new Error(`unexpected ${cmd}`);
+  it("ticks the equipment handed over, or says it could not be loaded", async () => {
+    mockFleet();
+    assetSvc.getAssetById.mockResolvedValueOnce({
+      id: 11,
+      asset_code: "P-102",
+      class_id: 3,
+      class_name: "Centrifugal pump",
     });
-    render(
-      <MemoryRouter initialEntries={["/reliability"]}>
-        <RamsFleetPage />
+    const { unmount } = render(
+      <MemoryRouter initialEntries={["/reliability/new?equipment=11"]}>
+        <RamsNewStudyPage />
       </MemoryRouter>,
     );
-    expect(await screen.findByText("Crane hoist")).toBeInTheDocument();
-    const search = screen.getByRole("searchbox", { name: "Search a study" });
-    fireEvent.change(search, { target: { value: "pr-1" } });
-    expect(screen.getByText("Crane hoist")).toBeInTheDocument();
-    expect(screen.queryByText(study.title)).not.toBeInTheDocument();
-    fireEvent.change(search, { target: { value: "nothing like it" } });
-    expect(screen.getByText('No study matches "nothing like it".')).toBeInTheDocument();
-    fireEvent.change(search, { target: { value: "" } });
-
-    fireEvent.click(screen.getByRole("button", { name: `Rename the study ${study.title}` }));
-    const dialog = await screen.findByRole("dialog");
-    const name = within(dialog).getByLabelText("Study name");
-    expect(name).toHaveValue(study.title);
-    fireEvent.change(name, { target: { value: "  " } });
-    expect(within(dialog).getByRole("button", { name: "Rename" })).toBeDisabled();
-    fireEvent.change(name, { target: { value: "Pump bearings" } });
-    fireEvent.click(within(dialog).getByRole("button", { name: "Rename" }));
+    // No method in the address: the flow starts on the question.
+    fireEvent.click(await screen.findByTestId("rams-choice-weibull"));
+    fireEvent.click(screen.getByRole("button", { name: /Next/ }));
+    expect(await screen.findByText("1 asset ticked")).toBeInTheDocument();
+    expect(screen.getByRole("checkbox", { name: "Select P-102" })).toBeChecked();
     await waitFor(() =>
-      expect(mockInvoke).toHaveBeenCalledWith("update_reliability_study", {
-        input: { id: 7, expected_row_version: 2, title: "Pump bearings" },
+      expect(mockInvoke).toHaveBeenCalledWith("get_reliability_fleet_view", {
+        filter: expect.objectContaining({ equipment_class_id: 3 }),
       }),
     );
-  });
-
-  it("selects the equipment handed over in the address, or says it could not be loaded", async () => {
-    mockInvoke.mockImplementation(async (cmd: string) => {
-      if (cmd === "get_reliability_fleet_view") return fleetView;
-      if (cmd === "list_reliability_studies") return [];
-      throw new Error(`unexpected ${cmd}`);
-    });
-    assetSvc.getAssetById.mockResolvedValueOnce({ id: 11, asset_code: "P-102" });
-    const { unmount } = render(
-      <MemoryRouter initialEntries={["/reliability?equipment=11"]}>
-        <RamsFleetPage />
-      </MemoryRouter>,
-    );
-    expect(await screen.findByText("P-102 is selected for a study.")).toBeInTheDocument();
-    expect(await screen.findByRole("button", { name: /Study 1 equipment/ })).toBeEnabled();
     unmount();
 
     assetSvc.getAssetById.mockRejectedValueOnce({ code: "NOT_FOUND", message: "x" });
     render(
-      <MemoryRouter initialEntries={["/reliability?equipment=99"]}>
-        <RamsFleetPage />
+      <MemoryRouter initialEntries={["/reliability/new?method=rcm&equipment=99"]}>
+        <RamsNewStudyPage />
       </MemoryRouter>,
     );
     expect(
       await screen.findByText("The equipment handed over could not be loaded"),
     ).toBeInTheDocument();
   });
-
-  it("explains an empty period instead of showing an empty table", async () => {
-    mockInvoke.mockImplementation(async (cmd: string) => {
-      if (cmd === "get_reliability_fleet_view")
-        return {
-          ...fleetView,
-          rows: [],
-          total_rows: 0,
-          kpis: { ...fleetView.kpis, failure_count: 0, data_quality: null },
-        };
-      if (cmd === "list_reliability_studies") return [];
-      throw new Error(`unexpected ${cmd}`);
-    });
-    render(
-      <MemoryRouter>
-        <RamsFleetPage />
-      </MemoryRouter>,
-    );
-    expect(await screen.findByText("No failures in the period")).toBeInTheDocument();
-  });
-
-  it("gives counts only on a window too short for the MTBF", async () => {
-    mockInvoke.mockImplementation(async (cmd: string) => {
-      if (cmd === "get_reliability_fleet_view")
-        return {
-          ...fleetView,
-          kpis: {
-            ...fleetView.kpis,
-            window_too_short: true,
-            mtbf_hours: null,
-            mttr_hours: null,
-            mean_active_repair_hours: null,
-            availability_operational: null,
-          },
-        };
-      if (cmd === "list_reliability_studies") return [];
-      throw new Error(`unexpected ${cmd}`);
-    });
-    render(
-      <MemoryRouter>
-        <RamsFleetPage />
-      </MemoryRouter>,
-    );
-    expect(await screen.findByText("P-101")).toBeInTheDocument();
-    expect(screen.getAllByText("period too short for the MTBF (under 90 days)").length).toBe(4);
-  });
-
-  it("keeps period, site and class in the address: applied on load, updated on change", async () => {
-    mockInvoke.mockImplementation(async (cmd: string) => {
-      if (cmd === "get_reliability_fleet_view")
-        return {
-          ...fleetView,
-          org_nodes: [{ id: 4, label: "Usine", depth: 0 }],
-          equipment_classes: [{ id: 7, label: "Pump", depth: 0 }],
-        };
-      if (cmd === "list_reliability_studies") return [];
-      throw new Error(`unexpected ${cmd}`);
-    });
-    render(
-      <MemoryRouter initialEntries={["/reliability?months=24&site=4&class=7"]}>
-        <RamsFleetPage />
-        <LocationProbe />
-      </MemoryRouter>,
-    );
-    expect(await screen.findByText("P-101")).toBeInTheDocument();
-    expect(mockInvoke).toHaveBeenCalledWith("get_reliability_fleet_view", {
-      filter: expect.objectContaining({ org_node_id: 4, equipment_class_id: 7 }),
-    });
-    expect(screen.getByRole("combobox", { name: "Period" })).toHaveValue("24");
-    expect(screen.getByRole("combobox", { name: "Site" })).toHaveValue("4");
-    fireEvent.change(screen.getByRole("combobox", { name: "Class" }), { target: { value: "" } });
-    fireEvent.change(screen.getByRole("combobox", { name: "Period" }), { target: { value: "12" } });
-    await waitFor(() => expect(screen.getByText("?site=4")).toBeInTheDocument());
-  });
-
-  it("opens the quality page on the same period, site and class", async () => {
-    mockInvoke.mockImplementation(async (cmd: string) => {
-      if (cmd === "get_reliability_fleet_view")
-        return {
-          ...fleetView,
-          org_nodes: [{ id: 4, label: "Usine", depth: 0 }],
-          equipment_classes: [{ id: 7, label: "Pump", depth: 0 }],
-        };
-      if (cmd === "list_reliability_studies") return [];
-      throw new Error(`unexpected ${cmd}`);
-    });
-    render(
-      <MemoryRouter initialEntries={["/reliability"]}>
-        <Routes>
-          <Route path="/reliability" element={<RamsFleetPage />} />
-          <Route path="/reliability/data-quality" element={<LocationProbe />} />
-        </Routes>
-      </MemoryRouter>,
-    );
-    expect(await screen.findByText("P-101")).toBeInTheDocument();
-    fireEvent.change(screen.getByRole("combobox", { name: "Site" }), { target: { value: "4" } });
-    fireEvent.change(screen.getByRole("combobox", { name: "Class" }), { target: { value: "7" } });
-    await waitFor(() =>
-      expect(mockInvoke).toHaveBeenCalledWith("get_reliability_fleet_view", {
-        filter: expect.objectContaining({ org_node_id: 4, equipment_class_id: 7 }),
-      }),
-    );
-    fireEvent.click(await screen.findByRole("button", { name: "Data quality" }));
-    expect(await screen.findByText("?months=12&site=4&class=7")).toBeInTheDocument();
-  });
 });
 
-describe("RamsFleetPage ranking (L2-17 / L2-23)", () => {
-  function mountFleet(entry = "/reliability") {
-    mockInvoke.mockImplementation(async (cmd: string) => {
-      if (cmd === "get_reliability_fleet_view") return fleetView;
-      if (cmd === "list_reliability_studies") return [];
-      throw new Error(`unexpected ${cmd}`);
-    });
+describe("RamsBadActorsPage (L2-17 / L2-23)", () => {
+  function mountRanking(entry = "/reliability/bad-actors") {
+    mockFleet();
     render(
       <MemoryRouter initialEntries={[entry]}>
-        <RamsFleetPage />
+        <Routes>
+          <Route path="/reliability/bad-actors" element={<RamsBadActorsPage />} />
+          <Route path="/reliability/new" element={<p>new study</p>} />
+        </Routes>
         <LocationProbe />
       </MemoryRouter>,
     );
   }
 
+  it("shows the 10 with the most downtime by default, with the Pareto", async () => {
+    mountRanking();
+    expect(await screen.findAllByText("P-101")).not.toHaveLength(0);
+    expect(mockInvoke).toHaveBeenCalledWith("get_reliability_fleet_view", {
+      filter: expect.objectContaining({ sort_by: "downtime", sort_desc: true, limit: 10 }),
+    });
+    expect(screen.getByRole("img", { name: "Downtime hours Pareto by asset" })).toBeInTheDocument();
+  });
+
   it("sorts by a column on the backend and reverses on a second click", async () => {
-    mountFleet();
-    expect(await screen.findByText("P-101")).toBeInTheDocument();
-    // The column header's sort button (rows also carry a "failures → OTs" button, L2-21).
+    mountRanking();
+    expect(await screen.findAllByText("P-101")).not.toHaveLength(0);
     const failuresSort = () => {
       const header = screen
         .getAllByRole("columnheader")
@@ -538,36 +471,147 @@ describe("RamsFleetPage ranking (L2-17 / L2-23)", () => {
     );
   });
 
-  it("offers the 10 most failing and 10 most costly views", async () => {
-    mountFleet();
-    expect(await screen.findByText("P-101")).toBeInTheDocument();
+  it("offers the 10 most costly and the whole ranking", async () => {
+    mountRanking();
+    expect(await screen.findAllByText("P-101")).not.toHaveLength(0);
     fireEvent.click(screen.getByRole("button", { name: "10 most costly" }));
     await waitFor(() =>
       expect(mockInvoke).toHaveBeenCalledWith("get_reliability_fleet_view", {
         filter: expect.objectContaining({ sort_by: "cost", sort_desc: true, limit: 10 }),
       }),
     );
+    fireEvent.click(screen.getByRole("button", { name: "Whole ranking" }));
+    await waitFor(() =>
+      expect(mockInvoke).toHaveBeenCalledWith("get_reliability_fleet_view", {
+        filter: expect.objectContaining({ limit: 50 }),
+      }),
+    );
   });
 
-  it("shows the cost column and the percentage on the share bar", async () => {
-    mountFleet();
-    expect(await screen.findByText("P-101")).toBeInTheDocument();
+  it("shows the cost and share, and starts a study on a row with Analyse", async () => {
+    mountRanking();
+    expect(await screen.findAllByText("P-101")).not.toHaveLength(0);
     expect(screen.getByRole("columnheader", { name: /Cost/ })).toBeInTheDocument();
-    // 0.6066 of the fleet downtime, in text next to the bar.
-    expect(screen.getByText(/60[.,]7\s?%/)).toBeInTheDocument();
+    expect(screen.getAllByText(/60[.,]7\s?%/).length).toBeGreaterThan(0);
+    fireEvent.click(screen.getByRole("button", { name: "Analyse P-101 in a new study" }));
+    expect(await screen.findByText("new study")).toBeInTheDocument();
+    // The study keeps the period of the ranking the row was read on.
+    expect(screen.getByText("?equipment=10&months=12")).toBeInTheDocument();
   });
 
-  it("keeps the ticked equipment in the address, restored when coming back", async () => {
-    mountFleet("/reliability?sel=10,11");
-    expect(await screen.findByRole("button", { name: /Study 2 equipment/ })).toBeEnabled();
-    fireEvent.click(screen.getByRole("checkbox", { name: "Select P-101" }));
-    await waitFor(() => expect(screen.getByText(/sel=11/)).toBeInTheDocument());
+  it("explains an empty period instead of showing an empty table", async () => {
+    mockFleet({
+      ...fleetView,
+      rows: [],
+      total_rows: 0,
+      kpis: { ...fleetView.kpis, failure_count: 0, data_quality: null },
+    });
+    render(
+      <MemoryRouter>
+        <RamsBadActorsPage />
+      </MemoryRouter>,
+    );
+    expect((await screen.findAllByText("No failures in the period")).length).toBeGreaterThan(0);
   });
+});
 
-  it("names the filter in the availability tile and says when the figures were calculated", async () => {
-    mountFleet("/reliability?site=1");
+describe("RamsIndicatorsPage", () => {
+  it("states each definition, names the filter and gives the figures per class", async () => {
+    mockFleet();
+    render(
+      <MemoryRouter initialEntries={["/reliability/indicators?site=1"]}>
+        <RamsIndicatorsPage />
+      </MemoryRouter>,
+    );
     expect(await screen.findByText("Operational availability — Main plant")).toBeInTheDocument();
+    expect(screen.getByText("96.4")).toBeInTheDocument();
+    expect(screen.getAllByText("2,310").length).toBeGreaterThan(0);
+    expect(
+      screen.getByText(
+        "all unplanned failures, Last 12 months, operating hours: 2 equipment / calendar: 1 · 2 excluded: outside service period · 1 excluded (all periods): failure date missing",
+      ),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByText(
+        "from work start to work-order close, or from failure to back in service for imported records; Last 12 months, in clock hours · 2 excluded: back-in-service time missing",
+      ),
+    ).toBeInTheDocument();
+    expect(screen.getByText("Mean repair person-hours")).toBeInTheDocument();
+    expect(
+      screen.getByText(
+        "Last 12 months; complete = mode + cause + mechanism; 1 without mode, 1 without cause, 2 without mechanism",
+      ),
+    ).toBeInTheDocument();
     expect(screen.getByTestId("rams-calculated-at")).toHaveTextContent(/Calculated on/);
+    expect(await screen.findByRole("button", { name: "Centrifugal pump" })).toBeInTheDocument();
+    expect(mockInvoke).toHaveBeenCalledWith("get_reliability_fleet_view", {
+      filter: expect.objectContaining({ equipment_class_id: 3, org_node_id: 1 }),
+    });
+  });
+
+  it("gives counts only on a window too short for the MTBF", async () => {
+    mockFleet({
+      ...fleetView,
+      kpis: {
+        ...fleetView.kpis,
+        window_too_short: true,
+        mtbf_hours: null,
+        mttr_hours: null,
+        mean_active_repair_hours: null,
+        availability_operational: null,
+      },
+    });
+    render(
+      <MemoryRouter>
+        <RamsIndicatorsPage />
+      </MemoryRouter>,
+    );
+    expect(await screen.findByText("Mean repair person-hours")).toBeInTheDocument();
+    expect(screen.getAllByText("period too short for the MTBF (under 90 days)").length).toBe(4);
+  });
+});
+
+describe("RamsStudiesPage", () => {
+  it("searches the saved studies and renames one (L2-13)", async () => {
+    const other = {
+      ...study,
+      id: 8,
+      title: "Crane hoist",
+      assets: study.assets.slice(0, 1).map((a) => ({ ...a, asset_code: "PR-1" })),
+    };
+    mockInvoke.mockImplementation(async (cmd: string) => {
+      if (cmd === "list_reliability_studies") return [study, other];
+      if (cmd === "update_reliability_study") return { ...study, title: "Pump bearings" };
+      throw new Error(`unexpected ${cmd}`);
+    });
+    render(
+      <MemoryRouter>
+        <RamsStudiesPage />
+      </MemoryRouter>,
+    );
+    expect(await screen.findByText("Crane hoist")).toBeInTheDocument();
+    const search = screen.getByLabelText("Name, equipment or mode");
+    fireEvent.change(search, { target: { value: "pr-1" } });
+    await waitFor(() => expect(screen.queryByText(study.title)).not.toBeInTheDocument());
+    expect(screen.getByText("Crane hoist")).toBeInTheDocument();
+    fireEvent.change(search, { target: { value: "nothing like it" } });
+    expect(await screen.findByText('No study matches "nothing like it".')).toBeInTheDocument();
+    fireEvent.change(search, { target: { value: "" } });
+    await waitFor(() => expect(screen.getByText(study.title)).toBeInTheDocument());
+
+    fireEvent.click(screen.getByRole("button", { name: `Rename the study ${study.title}` }));
+    const dialog = await screen.findByRole("dialog");
+    const name = within(dialog).getByLabelText("Study name");
+    expect(name).toHaveValue(study.title);
+    fireEvent.change(name, { target: { value: "  " } });
+    expect(within(dialog).getByRole("button", { name: "Rename" })).toBeDisabled();
+    fireEvent.change(name, { target: { value: "Pump bearings" } });
+    fireEvent.click(within(dialog).getByRole("button", { name: "Rename" }));
+    await waitFor(() =>
+      expect(mockInvoke).toHaveBeenCalledWith("update_reliability_study", {
+        input: { id: 7, expected_row_version: 2, title: "Pump bearings" },
+      }),
+    );
   });
 });
 
