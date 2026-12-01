@@ -313,6 +313,23 @@ describe("RamsNewStudyPage", () => {
     expect(screen.getByText("?step=life")).toBeInTheDocument();
   });
 
+  it("sends equipment with data to check to the data-quality list", async () => {
+    mockFleet();
+    render(
+      <MemoryRouter initialEntries={["/reliability/new?method=weibull"]}>
+        <Routes>
+          <Route path="/reliability/new" element={<RamsNewStudyPage />} />
+          <Route path="/reliability/data-quality" element={<LocationProbe />} />
+        </Routes>
+      </MemoryRouter>,
+    );
+    // P-101 has records to check.
+    fireEvent.click(await screen.findByRole("checkbox", { name: "Select P-101" }));
+    fireEvent.click(screen.getByRole("button", { name: /Next/ }));
+    fireEvent.click(await screen.findByRole("button", { name: "Data quality" }));
+    expect(await screen.findByTestId("probe-path")).toHaveTextContent("/reliability/data-quality");
+  });
+
   it("asks to confirm a selection of different classes before creating the study (L2-18)", async () => {
     const mixed = {
       ...fleetView,

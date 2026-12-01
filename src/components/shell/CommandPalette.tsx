@@ -34,7 +34,7 @@ interface CommandPaletteProps {
 
 /**
  * The reliability methods are searchable by their own names (Weibull, AMDEC, RCM, Ishikawa); each
- * opens the reliability home page, whose first card explains and starts each analysis.
+ * opens the reliability studies filtered on that method (a method is a tab of a study).
  */
 const RAMS_METHOD_ITEMS: NavItem[] = (
   [
