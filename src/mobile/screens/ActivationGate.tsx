@@ -283,7 +283,7 @@ export function ActivationGate({ children }: { children: ReactNode }) {
 
   if (phase.kind === "error") {
     return (
-      <OnboardingScreen title={t("activation.title")}>
+      <OnboardingScreen title={t("activation.title")} language>
         <Hero title={t("activation.title")} />
         <ErrorBanner
           error={phase.error}
