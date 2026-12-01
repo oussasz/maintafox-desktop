@@ -194,11 +194,37 @@ async fn the_marker_is_final_and_the_other_causes_follow_the_server() {
 #[tokio::test]
 async fn an_unreadable_record_locks_the_phone_and_erases_nothing() {
     let db = crate::db::test_db::seeded().await;
+    crate::commands::product_license::record_enrolled_claim_for_tests(&db, "tenant-1", "fp-phone", OLD_TOKEN, None)
+        .await
+        .expect("activated");
     crate::settings::set_setting(&db, REMOVAL_KEY, REMOVAL_SCOPE, "{\"kind\":\"???\"}", None, "test")
         .await
         .expect("write");
     let read = pending(&db).await.expect("read").expect("pending");
     assert_eq!(read.kind, RemovalKind::RevokedUnconfirmed);
+}
+
+#[tokio::test]
+async fn an_unreadable_record_without_licence_record_reads_as_erased() {
+    // After the erase (no licence record, so no device token) the record cannot lock the phone
+    // for good: the phone is back at its enrolment.
+    let db = crate::db::test_db::seeded().await;
+    crate::settings::set_setting(&db, REMOVAL_KEY, REMOVAL_SCOPE, "{\"kind\":\"???\"}", None, "test")
+        .await
+        .expect("write");
+    assert_eq!(pending(&db).await.expect("read"), None);
+    assert!(
+        crate::settings::get_setting(&db, REMOVAL_KEY, REMOVAL_SCOPE)
+            .await
+            .expect("read")
+            .is_none(),
+        "the unreadable record goes"
+    );
+    // Enrolled again, nothing left from it locks the phone.
+    crate::commands::product_license::record_enrolled_claim_for_tests(&db, "tenant-1", "fp-new", OLD_TOKEN, None)
+        .await
+        .expect("enrolled");
+    assert_eq!(pending(&db).await.expect("read"), None);
 }
 
 #[tokio::test]

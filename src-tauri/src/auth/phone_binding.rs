@@ -177,7 +177,8 @@ pub(crate) async fn enforce_phone_sign_in_on(db: &DatabaseConnection, user_id: i
         )),
         PhoneSignIn::Locked => Err(phone_refusal(
             PHONE_LOCKED,
-            "Ce téléphone est bloqué : le serveur l'a refusé sans confirmation. Les données sont conservées.              Contactez votre administrateur.",
+            "Ce téléphone est bloqué : le serveur l'a refusé sans confirmation. Les données sont conservées. \
+             Contactez votre administrateur.",
         )),
     }
 }

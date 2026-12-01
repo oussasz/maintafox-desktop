@@ -26,6 +26,7 @@
 use std::future::Future;
 use std::path::{Component, Path, PathBuf};
 use std::pin::Pin;
+use std::sync::atomic::{AtomicI64, Ordering};
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
@@ -660,6 +661,10 @@ pub struct SyncWorker {
     /// Whether this worker runs on a phone (`removal::applies_on_this_device`): it then removes
     /// itself when its server says so. Tests set it on any host (`as_phone`).
     phone: bool,
+    /// Outbox items per exchange of a phone's final upload: halved, down to one item, when the
+    /// server refuses a request for what one of its items may carry
+    /// (`removal_exchange_failure`); back to `SYNC_OUTBOX_BATCH_SIZE` once that item is given up.
+    removal_batch_limit: AtomicI64,
 }
 
 impl SyncWorker {
@@ -682,6 +687,7 @@ impl SyncWorker {
             removal_seen: Mutex::new(None),
             removal_probed_at: Mutex::new(None),
             phone: removal::applies_on_this_device(),
+            removal_batch_limit: AtomicI64::new(SYNC_OUTBOX_BATCH_SIZE),
         })
     }
 
@@ -1289,9 +1295,10 @@ impl SyncWorker {
         Ok(())
     }
 
-    /// Build the next exchange request and store it (with the media manifest) before it is sent.
-    async fn build_exchange(&self) -> AppResult<PendingExchange> {
-        let payload = queries::get_sync_push_payload(&self.db, Some(SYNC_OUTBOX_BATCH_SIZE)).await?;
+    /// Build the next exchange request (at most `limit` outbox items) and store it (with the media
+    /// manifest) before it is sent.
+    async fn build_exchange(&self, limit: i64) -> AppResult<PendingExchange> {
+        let payload = queries::get_sync_push_payload(&self.db, Some(limit)).await?;
         let tenant_id = payload.tenant_config.as_ref().map(|t| t.tenant_id.clone());
         let mut manifest: Vec<SyncMediaManifestItem> = Vec::new();
         for item in payload.media_manifest.clone().unwrap_or_default() {
@@ -1346,7 +1353,13 @@ impl SyncWorker {
                 queries::mark_outbox_items_resent(&self.db, &pending.outbox_ids).await?;
                 pending
             }
-            None => self.build_exchange().await?,
+            None => {
+                self.build_exchange(match mode {
+                    ExchangeMode::Normal => SYNC_OUTBOX_BATCH_SIZE,
+                    ExchangeMode::Removal => self.removal_batch_limit.load(Ordering::SeqCst),
+                })
+                .await?
+            }
         };
         if mode == ExchangeMode::Normal {
             self.upload_pending_media(token, false).await?;
@@ -1409,7 +1422,7 @@ impl SyncWorker {
         let error = worker_error(err);
         let ids = &pending.outbox_ids;
         if mode == ExchangeMode::Removal {
-            return self.removal_exchange_failure(err, error, pending).await.map(Step::Stop);
+            return self.removal_exchange_failure(err, error, pending, token).await;
         }
         let outcome = match classify(err) {
             FailureKind::Offline => {
@@ -1492,43 +1505,85 @@ impl SyncWorker {
     }
 
     /// A failed exchange of a phone's final upload (`removal`). The data is kept for every failure
-    /// but one: the server refused the request itself as invalid ([`removal_refusal_is_final`]),
-    /// whose items are given up at once, logged, and counted as dropped at the erase. Nothing is
-    /// ever given up for a server error or a lost answer, however often it happens.
+    /// but one: the server refused an item by name. A request refused with the server's JSON item
+    /// code ([`removal_item_refusal`]) is split, down to single items, before anything is given
+    /// up; a single item is given up (logged, counted as dropped at the erase) only when the same
+    /// request without it is accepted ([`Self::envelope_accepted`]). Anything else (a refusal that
+    /// is not the server's JSON, an unknown code, a refusal of the request itself, a server error,
+    /// a lost answer) keeps the data and the lock, however often it happens.
     async fn removal_exchange_failure(
         &self,
         err: &TransportError,
         error: SyncWorkerError,
         pending: &PendingExchange,
-    ) -> AppResult<CycleOutcome> {
+        token: &str,
+    ) -> AppResult<Step> {
         let ids = &pending.outbox_ids;
-        Ok(match classify(err) {
+        let kind = classify(err);
+        let item_refusal = kind == FailureKind::Permanent && removal_item_refusal(err);
+        if item_refusal && ids.len() > 1 {
+            // Which item (if any) the server refuses is unknown: the batch is halved and sent again
+            // at once, nothing given up.
+            let half = i64::try_from(ids.len() / 2).unwrap_or(1).max(1);
+            queries::return_unsent_outbox_items(&self.db, ids).await?;
+            store::clear_pending(&self.db).await?;
+            self.removal_batch_limit.store(half, Ordering::SeqCst);
+            warn!(
+                target: "maintafox::sync",
+                items = ids.len(),
+                next = half,
+                code = error.code.as_str(),
+                "phone removal: a request refused for one of its items is split; nothing is given up"
+            );
+            return Ok(Step::Continue);
+        }
+        let item_refused = item_refusal && ids.len() == 1 && self.envelope_accepted(token, pending).await?;
+        let outcome = match kind {
             FailureKind::Offline => {
                 queries::return_unsent_outbox_items(&self.db, ids).await?;
                 CycleOutcome::Offline { error }
             }
-            FailureKind::Permanent if removal_refusal_is_final(err) => {
+            FailureKind::Permanent if item_refused => {
                 let dropped = queries::give_up_outbox_items(&self.db, ids, &error.message).await?;
                 store::clear_pending(&self.db).await?;
+                self.removal_batch_limit.store(SYNC_OUTBOX_BATCH_SIZE, Ordering::SeqCst);
                 error!(
                     target: "maintafox::sync",
                     dropped,
                     code = error.code.as_str(),
                     http_status = ?error.http_status,
-                    "phone removal: the server refused this request as invalid; its items are left behind and counted as dropped"
+                    "phone removal: the server refused this item (the same request without it is accepted); it is left behind and counted as dropped"
                 );
                 CycleOutcome::Failed { error }
             }
             FailureKind::Retryable | FailureKind::Permanent => {
-                // Same key and body next time; never given up during a removal.
+                // Same key and body next time; never given up during a removal. A refusal of the
+                // request itself (a proxy's 413, a firewall's 400, a code of the server that is not
+                // an item's, the same refusal without the item) comes back for every item: the
+                // phone stays locked with its data, retried with backoff.
                 queries::keep_outbox_items_after_failure(&self.db, ids, &error.message).await?;
                 CycleOutcome::Retry {
                     retry_after: retry_after_of(err),
                     error,
                 }
             }
-            FailureKind::TenantMismatch | FailureKind::CheckpointRefused | FailureKind::IdempotencyKeyReused => {
-                // The stored request is rebuilt (a removed phone's push needs no checkpoint).
+            FailureKind::CheckpointRefused => {
+                // Refused again on every resend (a server restored from a backup, an operator's
+                // full resynchronisation): forgotten, and the push goes again from sequence 0 (a
+                // removed phone takes no snapshot). Not sent again in this round: the files of
+                // the refused request wait for their records.
+                queries::return_unsent_outbox_items(&self.db, ids).await?;
+                store::clear_pending(&self.db).await?;
+                queries::clear_sync_checkpoint(&self.db).await?;
+                store::clear_snapshot_progress(&self.db).await?;
+                warn!(target: "maintafox::sync", code = error.code.as_str(), "phone removal: checkpoint refused; forgotten, the push goes again from sequence 0");
+                CycleOutcome::Retry {
+                    retry_after: retry_after_of(err),
+                    error,
+                }
+            }
+            FailureKind::TenantMismatch | FailureKind::IdempotencyKeyReused => {
+                // The stored request is rebuilt.
                 queries::return_unsent_outbox_items(&self.db, ids).await?;
                 store::clear_pending(&self.db).await?;
                 CycleOutcome::Retry {
@@ -1544,16 +1599,47 @@ impl SyncWorker {
                     error,
                 }
             }
-        })
+        };
+        Ok(Step::Stop(outcome))
+    }
+
+    /// Whether the server accepts the request `pending` stores without its items and media
+    /// manifest (same checkpoint, users, device class and tenant; a new key): tells a refusal of
+    /// the one item it carries from a refusal of the request itself. Its answer is not applied (the
+    /// next exchange receives the same changes again).
+    async fn envelope_accepted(&self, token: &str, pending: &PendingExchange) -> AppResult<bool> {
+        let mut body: serde_json::Value = serde_json::from_str(&pending.body)?;
+        let Some(fields) = body.as_object_mut() else {
+            return Ok(false);
+        };
+        fields.insert(
+            "idempotency_key".to_string(),
+            serde_json::Value::from(uuid::Uuid::new_v4().to_string()),
+        );
+        fields.insert("outbox_batch".to_string(), serde_json::Value::Array(Vec::new()));
+        fields.remove("media_manifest");
+        match self.client.exchange(token, &body.to_string()).await {
+            Ok(_) => Ok(true),
+            Err(e) => {
+                self.note_removal(&e);
+                warn!(
+                    target: "maintafox::sync",
+                    code = e.code(),
+                    http_status = ?e.http_status(),
+                    "phone removal: the request is refused without its item too; nothing is given up"
+                );
+                Ok(false)
+            }
+        }
     }
 
     /// Uploads the files due. `removal`: a phone's final upload, where a failed file is never given
-    /// up unless it can never be uploaded (missing, altered, refused for good by the server).
+    /// up unless the server refuses it as not this phone's or it is missing or altered on the phone.
     async fn upload_pending_media(&self, token: &str, removal: bool) -> AppResult<MediaPass> {
         let mut pass = MediaPass::default();
         let uploads = store::list_pending_media(&self.db, SYNC_MEDIA_UPLOADS_PER_CYCLE).await?;
         for upload in uploads {
-            match self.upload_one(token, &upload).await {
+            match self.upload_one(token, &upload, removal).await {
                 Ok(()) => store::mark_media_uploaded(&self.db, &upload.object_key).await?,
                 // Nothing more can be uploaded now; not counted as an attempt.
                 Err(MediaFailure::Offline) => {
@@ -1575,7 +1661,10 @@ impl SyncWorker {
         Ok(pass)
     }
 
-    async fn upload_one(&self, token: &str, upload: &PendingMediaUpload) -> Result<(), MediaFailure> {
+    /// `removal`: a phone's final upload, where a file is dropped (`MediaFailure::Permanent`) only
+    /// for a local cause (row or file missing, content altered) or the server's explicit
+    /// `media_not_from_this_device`; any other refusal keeps it, retried with backoff.
+    async fn upload_one(&self, token: &str, upload: &PendingMediaUpload, removal: bool) -> Result<(), MediaFailure> {
         let (Some(parent_type), Some(parent_sync_id), Some(relative_path)) = (
             upload.parent_entity_type.as_deref(),
             upload.parent_entity_sync_id.as_deref(),
@@ -1608,7 +1697,9 @@ impl SyncWorker {
                 // A removed phone's file the server does not take from it (not its own work).
                 (MEDIA_NOT_FROM_THIS_DEVICE, _) => MediaFailure::Permanent(e.message()),
                 (_, FailureKind::Offline) => MediaFailure::Offline,
-                (_, FailureKind::Permanent) => MediaFailure::Permanent(e.message()),
+                // During a removal a refusal without the server's word (object storage's 400
+                // RequestTimeout / BadDigest, a proxy's 404, a presign 400) never drops a file.
+                (_, FailureKind::Permanent) if !removal => MediaFailure::Permanent(e.message()),
                 _ => MediaFailure::Retry(e.message()),
             }
         };
@@ -1634,10 +1725,15 @@ impl SyncWorker {
             Err(e) => return Err(media_failure(e)),
         };
         if !presigned.method.eq_ignore_ascii_case("PUT") || presigned.object_key != upload.object_key {
-            return Err(MediaFailure::Permanent(format!(
+            let message = format!(
                 "presign answered {} {} for {}",
                 presigned.method, presigned.object_key, upload.object_key
-            )));
+            );
+            return Err(if removal {
+                MediaFailure::Retry(message)
+            } else {
+                MediaFailure::Permanent(message)
+            });
         }
         self.client
             .put_object(&presigned.url, bytes, &presigned.headers)
@@ -1839,11 +1935,28 @@ const MEDIA_NOT_FROM_THIS_DEVICE: &str = "media_not_from_this_device";
 /// presign-put answer for an object already stored (keys are content-addressed): uploaded.
 const MEDIA_ALREADY_STORED: &str = "media_already_stored";
 
-/// Whether a removed phone's exchange refused as invalid is left behind (its items given up and
-/// counted as dropped): only a refusal of the request's content (400, 409, 413, 422). Any other
-/// status (a missing route behind a proxy, a gone server) keeps the data.
-fn removal_refusal_is_final(err: &TransportError) -> bool {
-    matches!(err.http_status(), Some(400 | 409 | 413 | 422))
+/// The server's JSON refusals of a whole exchange that one outbox item can cause, by status: 400
+/// `validation_error` (the exchange body's schema checks every item's fields). Every other refusal
+/// of an exchange is the request's own (`device_class_mismatch`, `tenant_config_mismatch`,
+/// `media_manifest_invalid`, `recovery_refused`, …); an item the server refuses on its content is
+/// answered in `rejected_items`, never by a refused request.
+const REMOVAL_ITEM_REFUSALS: [(u16, &str); 1] = [(400, "validation_error")];
+
+/// Whether a removed phone's refused exchange may be refused for one of its items: the server's
+/// JSON error (its `error` code: `TransportError::Http::code` is read from the JSON body only)
+/// with a code of [`REMOVAL_ITEM_REFUSALS`]. A status alone (a proxy's 413, a firewall's 400) or
+/// any other code is never read as one.
+fn removal_item_refusal(err: &TransportError) -> bool {
+    match err {
+        TransportError::Http {
+            status,
+            code: Some(code),
+            ..
+        } => REMOVAL_ITEM_REFUSALS
+            .iter()
+            .any(|(s, c)| *s == *status && *c == code.as_str()),
+        _ => false,
+    }
 }
 
 fn removal_error(code: &str, message: String) -> SyncWorkerError {
@@ -1935,7 +2048,12 @@ impl RemovalSteps for WorkerRemoval<'_> {
                 failure = failure_of(outcome);
             }
         }
-        if failure.is_none() && removal::work_by_kind(&worker.db).await?.unsent_files() > 0 {
+        let now = removal::work_by_kind(&worker.db).await?;
+        // While a refused request is split, its files wait for their records: the server takes a
+        // removed phone's file only once its record is in.
+        let split_under_way =
+            worker.removal_batch_limit.load(Ordering::SeqCst) < SYNC_OUTBOX_BATCH_SIZE && now.unsent_records() > 0;
+        if failure.is_none() && !split_under_way && now.unsent_files() > 0 {
             let pass = worker.upload_pending_media(token, true).await?;
             if pass.offline {
                 failure = Some((offline_error(), None));

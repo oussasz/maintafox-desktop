@@ -25,9 +25,11 @@
 //!    first), then the files of the phone's own records, until nothing is left unsent, the server
 //!    having acknowledged each item and object storage each file. An exchange that fails stops the
 //!    attempt: the data is kept and the worker retries with its backoff, for as long as it takes
-//!    (never erased on a timer; a server error never gives an item up during a removal). Only a
-//!    request the server refuses as invalid (400, 409, 413, 422) or a file it refuses for good is
-//!    left behind, logged and counted as dropped. Revoked: nothing is sent.
+//!    (never erased on a timer; a server error never gives an item up during a removal). Only an
+//!    item the server refuses by name (its JSON item code, on a request of that one item, the same
+//!    request without it being accepted) or a file it refuses as not this phone's
+//!    (`media_not_from_this_device`) or missing / altered on the phone is left behind, logged and
+//!    counted as dropped; any other refusal keeps the data and the lock. Revoked: nothing is sent.
 //! 3. Right before the erase, newly captured work sends the procedure back to step 2. What will
 //!    not reach the server is counted per kind (Revoked: everything unsent; otherwise items and
 //!    files refused for good) and logged.
@@ -58,6 +60,9 @@ pub const PHONE_REMOVAL_STATUS_EVENT: &str = "phone-removal-status";
 
 const REMOVAL_KEY: &str = "mobile.phone_removal";
 const REMOVAL_SCOPE: &str = "device";
+/// The licence record (`commands::product_license`), which holds the device token.
+const LICENCE_RECORD_KEY: &str = "product.license_onboarding";
+const LICENCE_RECORD_SCOPE: &str = "device";
 
 /// Exchanges in one attempt before the worker yields (it starts the next attempt at once).
 pub const REMOVAL_UPLOAD_ROUNDS_PER_ATTEMPT: u32 = 50;
@@ -219,15 +224,30 @@ pub async fn pending(db: &impl ConnectionTrait) -> AppResult<Option<PendingRemov
     let Some(row) = crate::settings::get_setting(db, REMOVAL_KEY, REMOVAL_SCOPE).await? else {
         return Ok(None);
     };
-    match serde_json::from_str(&row.setting_value_json) {
-        Ok(removal) => Ok(Some(removal)),
-        // Unreadable: the phone is never left unlocked, nor erased on a guess. Read as a refusal
-        // without marker: locked, data kept, and the server is asked what this phone is.
-        Err(e) => {
-            tracing::error!(target: "maintafox::sync", error = %e, "phone removal record unreadable: the phone is locked and asks the server");
-            Ok(Some(PendingRemoval::new(RemovalKind::RevokedUnconfirmed)))
-        }
+    let error = match serde_json::from_str::<PendingRemoval>(&row.setting_value_json) {
+        Ok(removal) => return Ok(Some(removal)),
+        Err(e) => e,
+    };
+    // Unreadable, on a phone with no licence record (so no device token: the erase removes both):
+    // nothing is left to upload or to ask the server with. Read as erased: the record goes and the
+    // phone is back at its first start (enrolment), never locked for good.
+    if crate::settings::get_setting(db, LICENCE_RECORD_KEY, LICENCE_RECORD_SCOPE)
+        .await?
+        .is_none()
+    {
+        tracing::warn!(target: "maintafox::sync", error = %error, "phone removal record unreadable on a phone without licence record: read as erased");
+        db.execute(Statement::from_sql_and_values(
+            DatabaseBackend::Sqlite,
+            "DELETE FROM app_settings WHERE setting_key = ? AND setting_scope = ? AND setting_value_json = ?",
+            [REMOVAL_KEY.into(), REMOVAL_SCOPE.into(), row.setting_value_json.into()],
+        ))
+        .await?;
+        return Ok(None);
     }
+    // Unreadable: the phone is never left unlocked, nor erased on a guess. Read as a refusal
+    // without marker: locked, data kept, and the server is asked what this phone is.
+    tracing::error!(target: "maintafox::sync", error = %error, "phone removal record unreadable: the phone is locked and asks the server");
+    Ok(Some(PendingRemoval::new(RemovalKind::RevokedUnconfirmed)))
 }
 
 async fn save(db: &DatabaseConnection, removal: &PendingRemoval, summary: &str) -> AppResult<()> {

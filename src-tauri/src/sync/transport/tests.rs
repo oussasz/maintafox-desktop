@@ -1986,11 +1986,108 @@ mod phone_removal {
     }
 
     #[tokio::test]
-    async fn a_request_refused_as_invalid_is_dropped_counted_and_reported() {
+    async fn a_file_refused_without_the_servers_word_is_kept_and_nothing_is_erased() {
+        const PRESIGN: &str = "/api/v1/sync/media/presign-put";
+        const PUT: &str = "/object-storage/photo";
+        // A proxy's 404 page in front of the presign route; object storage's own 400
+        // (RequestTimeout): neither is the server's `media_not_from_this_device`.
+        for (refused_path, body) in [
+            (PRESIGN, b"<html>Not Found</html>".to_vec()),
+            (PUT, b"<Error><Code>RequestTimeout</Code></Error>".to_vec()),
+        ] {
+            let db = removed_phone(true).await;
+            let bytes = b"photo".to_vec();
+            let sha = crate::sync::media::content_sha256_hex(&bytes);
+            let object_key = format!("prod/media/tenant-1/work_orders/wo-3/{sha}");
+            let root = media_root();
+            std::fs::create_dir_all(root.join("asset_photos/3")).expect("dir");
+            std::fs::write(root.join("asset_photos/3/p.jpg"), &bytes).expect("file");
+            crate::sync::media::upsert_media_attachment_row(
+                &db,
+                &crate::sync::domain::MediaAttachmentSyncPayload {
+                    entity_sync_id: "media-3".into(),
+                    row_version: 1,
+                    parent_entity_type: "work_orders".into(),
+                    parent_entity_sync_id: "wo-3".into(),
+                    content_sha256: sha.clone(),
+                    mime_type: "image/jpeg".into(),
+                    byte_size: 5,
+                    object_key: object_key.clone(),
+                    file_name: "p.jpg".into(),
+                    relative_path: Some("asset_photos/3/p.jpg".into()),
+                    capture_meta_json: None,
+                    updated_at: None,
+                },
+            )
+            .await
+            .expect("media row");
+            store::record_media_manifest(
+                &db,
+                &[crate::sync::domain::SyncMediaManifestItem {
+                    entity_sync_id: "media-3".into(),
+                    content_sha256: sha,
+                    object_key: object_key.clone(),
+                    byte_size: 5,
+                }],
+            )
+            .await
+            .expect("manifest");
+            let listener = TcpListener::bind("127.0.0.1:0").await.expect("bind");
+            let upload_url = format!("http://{}{PUT}", listener.local_addr().expect("addr"));
+            let key = object_key.clone();
+            let stub = start_stub_on(listener, move |req| match req.path.as_str() {
+                path if path == refused_path => Reply::Bytes {
+                    status: if path == PRESIGN { 404 } else { 400 },
+                    body: body.clone(),
+                },
+                PRESIGN => ok(json!({
+                    "url": upload_url,
+                    "method": "PUT",
+                    "bucket": "media",
+                    "object_key": key,
+                    "expires_in_seconds": 900,
+                    "headers": {},
+                })),
+                WIPE_CONFIRMED => ok(json!({ "ok": true })),
+                _ => status(404, json!({ "error": "not_found" })),
+            })
+            .await;
+            let (worker, handle) = phone_worker(&db, &stub.base_url, root.clone());
+            for _ in 0..3 {
+                let (outcome, _) = worker.cycle_once().await;
+                assert!(
+                    matches!(outcome, CycleOutcome::Retry { .. }),
+                    "{refused_path}: {outcome:?}"
+                );
+            }
+            assert_eq!(stub.requests_to(refused_path).len(), 3, "{refused_path}: tried again");
+            let upload_status: String = scalar(
+                &db,
+                "SELECT status FROM sync_media_uploads WHERE object_key = ?",
+                vec![object_key.into()],
+            )
+            .await;
+            assert_eq!(upload_status, "pending", "{refused_path}: the file is kept");
+            assert!(stub.requests_to(WIPE_CONFIRMED).is_empty(), "{refused_path}");
+            assert!(!removal::pending(&db).await.expect("read").expect("pending").erased);
+            assert_eq!(handle.removal_status().phase, RemovalPhase::WaitingToUpload);
+            assert!(
+                root.join("asset_photos/3/p.jpg").exists(),
+                "{refused_path}: nothing erased"
+            );
+        }
+    }
+
+    #[tokio::test]
+    async fn an_item_the_server_refuses_by_name_is_split_out_dropped_counted_and_reported() {
         let db = removed_phone(true).await;
-        let staged = stage_team(&db, "team-refused").await;
+        let good = stage_team(&db, "team-good").await;
+        let refused = stage_team(&db, "team-refused").await;
         let stub = start_stub(|req| match req.path.as_str() {
-            EXCHANGE => status(400, json!({ "error": "validation_error", "message": "bad item" })),
+            EXCHANGE if outbox_of(req).iter().any(|i| i["entity_sync_id"] == "team-refused") => {
+                status(400, json!({ "error": "validation_error", "message": "bad item" }))
+            }
+            EXCHANGE => acked(req),
             WIPE_CONFIRMED => ok(json!({ "ok": true })),
             _ => status(404, json!({ "error": "not_found" })),
         })
@@ -1998,17 +2095,135 @@ mod phone_removal {
         let (worker, handle) = phone_worker(&db, &stub.base_url, media_root());
         let (outcome, _) = worker.cycle_once().await;
         assert!(matches!(outcome, CycleOutcome::Retry { .. }), "{outcome:?}");
-        assert_eq!(outbox_status(&db, staged.id).await, "dead_letter");
+        assert_eq!(outbox_status(&db, good.id).await, "acked");
+        assert_eq!(outbox_status(&db, refused.id).await, "dead_letter");
+        let sizes: Vec<usize> = stub.requests_to(EXCHANGE).iter().map(|r| outbox_of(r).len()).collect();
+        // Both refused, split; the good one alone; the refused one alone; the same request
+        // without it, accepted.
+        assert_eq!(sizes, [2, 1, 1, 0]);
         assert!(stub.requests_to(WIPE_CONFIRMED).is_empty(), "never in the same attempt");
 
         worker.cycle_once().await;
         let done = handle.removal_status();
         assert_eq!(done.phase, RemovalPhase::Done);
+        assert_eq!(done.uploaded_by_kind.get("teams"), Some(&1));
         assert_eq!(done.dropped_by_kind.get("teams"), Some(&1));
         assert_eq!(
             stub.requests_to(WIPE_CONFIRMED)[0].json(),
             json!({ "dropped": { "total": 1, "by_kind": { "teams": 1 } } })
         );
+    }
+
+    /// No erase, the lock kept, every item still to be sent.
+    async fn assert_kept(db: &DatabaseConnection, stub: &Stub, handle: &SyncWorkerHandle, ids: &[i64]) {
+        for id in ids {
+            assert_eq!(outbox_status(db, *id).await, "pending", "item {id} kept");
+        }
+        assert!(stub.requests_to(WIPE_CONFIRMED).is_empty());
+        assert!(!removal::pending(db).await.expect("read").expect("pending").erased);
+        assert_eq!(handle.removal_status().phase, RemovalPhase::WaitingToUpload);
+    }
+
+    #[tokio::test]
+    async fn a_refusal_without_the_servers_item_code_gives_nothing_up() {
+        // A proxy's 413 page, a firewall's 400: a status without the server's JSON.
+        for refusal in [413_u16, 400] {
+            let db = removed_phone(true).await;
+            let a = stage_team(&db, "team-a").await;
+            let b = stage_team(&db, "team-b").await;
+            let stub = start_stub(move |req| match req.path.as_str() {
+                EXCHANGE => Reply::Bytes {
+                    status: refusal,
+                    body: b"<html><body>Request refused</body></html>".to_vec(),
+                },
+                WIPE_CONFIRMED => ok(json!({ "ok": true })),
+                _ => status(404, json!({ "error": "not_found" })),
+            })
+            .await;
+            let (worker, handle) = phone_worker(&db, &stub.base_url, media_root());
+            for _ in 0..3 {
+                let (outcome, _) = worker.cycle_once().await;
+                assert!(matches!(outcome, CycleOutcome::Retry { .. }), "{refusal}: {outcome:?}");
+            }
+            assert!(
+                stub.requests_to(EXCHANGE).iter().all(|r| outbox_of(r).len() == 2),
+                "{refusal}: the same request again, never split"
+            );
+            assert_kept(&db, &stub, &handle, &[a.id, b.id]).await;
+        }
+    }
+
+    #[tokio::test]
+    async fn a_refusal_of_the_request_itself_keeps_every_item_and_the_lock() {
+        // The server's item code, but for the request (it comes back without the item too).
+        let db = removed_phone(true).await;
+        let a = stage_team(&db, "team-a").await;
+        let b = stage_team(&db, "team-b").await;
+        let stub = start_stub(|req| match req.path.as_str() {
+            EXCHANGE => status(
+                400,
+                json!({ "error": "validation_error", "message": "current_user_sync_ids" }),
+            ),
+            WIPE_CONFIRMED => ok(json!({ "ok": true })),
+            _ => status(404, json!({ "error": "not_found" })),
+        })
+        .await;
+        let (worker, handle) = phone_worker(&db, &stub.base_url, media_root());
+        for _ in 0..3 {
+            let (outcome, _) = worker.cycle_once().await;
+            assert!(matches!(outcome, CycleOutcome::Retry { .. }), "{outcome:?}");
+        }
+        let exchanges = stub.requests_to(EXCHANGE);
+        assert!(
+            exchanges.iter().any(|r| outbox_of(r).is_empty()),
+            "asked without the item"
+        );
+        assert_eq!(
+            scalar::<i64>(
+                &db,
+                "SELECT COUNT(*) FROM sync_outbox WHERE status = 'dead_letter'",
+                vec![]
+            )
+            .await,
+            0
+        );
+        assert_kept(&db, &stub, &handle, &[a.id, b.id]).await;
+    }
+
+    #[tokio::test]
+    async fn a_refused_checkpoint_is_forgotten_and_the_push_goes_again_from_zero() {
+        for (refusal, code) in [
+            (409_u16, "checkpoint_ahead_of_server"),
+            (400, "invalid_checkpoint_token"),
+        ] {
+            let db = removed_phone(true).await;
+            let staged = stage_team(&db, "team-after-restore").await;
+            let stub = start_stub(move |req| match req.path.as_str() {
+                EXCHANGE if req.json()["checkpoint_token"].is_null() => acked(req),
+                EXCHANGE => status(refusal, json!({ "error": code })),
+                WIPE_CONFIRMED => ok(json!({ "ok": true })),
+                _ => status(404, json!({ "error": "not_found" })),
+            })
+            .await;
+            let (worker, handle) = phone_worker(&db, &stub.base_url, media_root());
+            let (outcome, _) = worker.cycle_once().await;
+            assert!(matches!(outcome, CycleOutcome::Retry { .. }), "{code}: {outcome:?}");
+            assert_eq!(checkpoint(&db).await, None, "{code}: forgotten");
+            assert_eq!(outbox_status(&db, staged.id).await, "pending");
+
+            worker.cycle_once().await;
+            let exchanges = stub.requests_to(EXCHANGE);
+            assert_eq!(exchanges.len(), 2, "{code}");
+            assert_eq!(exchanges[0].json()["checkpoint_token"], "v2.start");
+            assert!(
+                exchanges[1].json()["checkpoint_token"].is_null(),
+                "{code}: from sequence 0"
+            );
+            let done = handle.removal_status();
+            assert_eq!(done.phase, RemovalPhase::Done, "{code}");
+            assert_eq!(done.uploaded_by_kind.get("teams"), Some(&1));
+            assert_eq!(done.dropped_count, 0);
+        }
     }
 
     #[tokio::test]
