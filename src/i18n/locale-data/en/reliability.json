@@ -847,24 +847,37 @@
       "start": "Analyse the selection ({{count}})",
       "weibull": {
         "title": "Life analysis (Weibull)",
-        "line": "Estimates when and how the asset fails: wear-out, early failure or random failure."
+        "line": "Estimates when and how the asset fails: wear-out, early failure or random failure.",
+        "question": "Is this failure wear-out, random or early-life? At what age to replace?",
+        "needs": "Needs at least 3 failures of one mode on assets of one class (6 or more advised)."
       },
       "fmeca": {
         "title": "FMECA",
-        "line": "Lists the possible failures, their cause and severity, to decide where to act first."
+        "line": "Lists the possible failures, their cause and severity, to decide where to act first.",
+        "question": "Which failures are the most serious, and where to act first?",
+        "needs": "No minimum number of failures: it starts from the functions and failure modes."
       },
       "rcm": {
         "title": "RCM (reliability-centred maintenance)",
-        "line": "Picks the right action for each failure: inspection, planned replacement or nothing."
+        "line": "Picks the right action for each failure: inspection, planned replacement or nothing.",
+        "question": "Which maintenance task is justified for each failure?",
+        "needs": "Builds on the study's FMECA: each mode gets a task or “none”."
       },
       "ishikawa": {
         "title": "Ishikawa (cause tree)",
-        "line": "Looks for the causes of a repeating failure: people, method, equipment, environment, material."
+        "line": "Looks for the causes of a repeating failure: people, method, equipment, environment, material.",
+        "question": "Why does this failure keep coming back?",
+        "needs": "A repeating failure: its causes are sorted (people, method, machine, environment, material)."
       },
       "studies": {
         "title": "Saved studies",
         "line": "Resume a study in progress or review the decisions already taken.",
         "open": "See the studies"
+      },
+      "system": {
+        "title": "System model (RBD / fault tree)",
+        "question": "Which local failure stops the whole line?",
+        "needs": "At least two assets: you draw how they depend on each other."
       }
     },
     "studies": {
@@ -914,7 +927,13 @@
       "competingIgnore": "Other modes: ignored",
       "competingSuspend": "Other modes: suspensions",
       "competingNeedsMode": "Choose a failure mode first",
-      "periodOrder": "The period must start before it ends."
+      "periodOrder": "The period must start before it ends.",
+      "stage": {
+        "data": "Data",
+        "analysis": "Analysis",
+        "decisions": "Decisions"
+      },
+      "modulesLabel": "Method"
     },
     "data": {
       "title": "Failures and suspensions",
@@ -1827,6 +1846,174 @@
       "topAsset_other": "Most affected equipment: {{code}} ({{count}} times).",
       "topMode_one": "Most frequent failure: {{mode}} ({{count}} time).",
       "topMode_other": "Most frequent failure: {{mode}} ({{count}} times)."
+    },
+    "nav": {
+      "breadcrumb": "Breadcrumb",
+      "backTo": "Back to {{screen}}"
+    },
+    "home": {
+      "subtitle": "Pick a question: each card opens its own screen.",
+      "newStudy": "New study",
+      "fleetTitle": "How is my fleet doing?",
+      "fleetHint": "Figures over {{period}}, with the site and class chosen above.",
+      "studyTitle": "Start a study",
+      "studyHint": "Pick the question; the assistant guides you: assets, period, check, then results.",
+      "followTitle": "Follow up",
+      "followHint": "Your saved studies and the inspection round signals.",
+      "startMethod": "Start",
+      "badActors": {
+        "title": "Worst assets",
+        "question": "Which assets cost me the most downtime?",
+        "line_one": "of the downtime hours come from {{count}} asset",
+        "line_other": "of the downtime hours come from {{count}} assets",
+        "none": "No failure in the period",
+        "open": "See the ranking"
+      },
+      "indicators": {
+        "title": "MTBF · MTTR · availability",
+        "question": "Do my assets fail often, and how long do they stay down?",
+        "line_one": "operational availability · MTBF {{mtbf}} h · MTTR {{mttr}} h · {{count}} failure",
+        "line_other": "operational availability · MTBF {{mtbf}} h · MTTR {{mttr}} h · {{count}} failures",
+        "tooShort": "Period too short for rates (under 90 days)",
+        "open": "See the indicators"
+      },
+      "quality": {
+        "title": "Failure data quality",
+        "question": "Are my failures coded well enough to be analysed?",
+        "line": "of failures complete · missing: mode {{mode}}, cause {{cause}}, mechanism {{mechanism}}",
+        "open": "Fix the data"
+      },
+      "studies": {
+        "title": "My studies",
+        "question": "Where are my studies and their decisions?",
+        "line_one": "active study",
+        "line_other": "active studies",
+        "open": "All my studies"
+      },
+      "signals": {
+        "title": "Round signals",
+        "question": "Which inspection readings announce a failure?",
+        "open": "Open the signals"
+      }
+    },
+    "badActors": {
+      "paretoTitle": "Downtime Pareto",
+      "paretoHint": "Bars: downtime hours of each asset. Line: cumulative share of downtime. Assets left of the 80 % line come first.",
+      "paretoLabel": "Downtime hours Pareto by asset",
+      "paretoAxis": "Assets ranked by downtime hours",
+      "pareto80": "80 % of downtime",
+      "legendHours": "Downtime hours",
+      "legendCumulative": "Cumulative share of downtime",
+      "tableHint": "Ranked by downtime hours over the period. “Analyse” starts a guided study on the asset; the code opens its record.",
+      "view": {
+        "topDowntime": "{{count}} most downtime",
+        "topFailing": "{{count}} most failing",
+        "topCostly": "{{count}} most costly",
+        "all": "Whole ranking"
+      },
+      "seeAll": "See the whole ranking ({{count}})",
+      "colAction": "Action",
+      "analyze": "Analyse",
+      "analyzeNamed": "Analyse {{code}} in a new study"
+    },
+    "indicators": {
+      "byClassTitle": "By asset class",
+      "byClassHint": "The same indicators, class by class. Click a class to show only that one.",
+      "mixNoteTitle": "Compare by class",
+      "mixNoteBody": "A fleet-wide MTBF mixes very different assets (pumps, conveyors…). Read the table class by class instead.",
+      "colAssets": "Assets",
+      "colAvailability": "Availability",
+      "filterClass": "Show only {{label}}"
+    },
+    "studiesPage": {
+      "status": "Status",
+      "statusActive": "Active",
+      "statusArchived": "Archived",
+      "restore": "Restore",
+      "emptyHint": "Start a study from the Reliability home or the “New study” button."
+    },
+    "wizard": {
+      "title": "New study",
+      "stepsLabel": "Steps of the new study",
+      "step": {
+        "method": "Question",
+        "equipment": "Assets and period",
+        "check": "Check and create"
+      },
+      "noRightTitle": "Read only",
+      "methodTitle": "Which question do you want to answer?",
+      "methodHint": "Each method answers one question. You can switch between methods inside the study.",
+      "dataChoice": {
+        "title": "Not sure yet",
+        "question": "Look at the recorded failures first, then choose the method.",
+        "needs": "The study opens on its failure data."
+      },
+      "equipmentTitle": "Which assets to study?",
+      "equipmentHint": "Tick one or more assets of the same class. They are ranked by number of failures over the period.",
+      "periodWeibull": "For a life law, a long period (24 to 36 months) gives more failures.",
+      "searchPlaceholder": "Asset code or name",
+      "emptyBody": "No asset matches. Change the class, the site or the search.",
+      "mixedBody": "Assets of different classes ({{classes}}): their failures do not follow the same law. Keep one class if you can.",
+      "picked_one": "{{count}} asset ticked",
+      "picked_other": "{{count}} assets ticked",
+      "unpick": "Remove {{code}}",
+      "checkTitle": "Check before creating",
+      "checkHint": "What data the study will have, and what the method needs.",
+      "factMethod": "Method",
+      "factEquipment": "Assets",
+      "factPeriod": "Period",
+      "factFailures": "Failures in the period",
+      "finishTitle": "Name and failure mode",
+      "namePlaceholder": "E.g. Boiler pumps — seal leaks",
+      "modeWeibullHint": "A life law is fitted on one failure mode (IEC 61649): choose it if you know it.",
+      "modeHint": "Optional: limit the study to one failure mode.",
+      "previous": "Previous",
+      "next": "Next",
+      "create": "Create the study",
+      "checks": {
+        "weibullTooFew": {
+          "title": "Too few failures ({{count}})",
+          "body": "At least {{min}} are needed to fit a Weibull law. Lengthen the period or add assets of the same class."
+        },
+        "weibullIndicative": {
+          "title": "Indicative result ({{count}} failures)",
+          "body": "With fewer than 6 failures the parameters are very uncertain: read the confidence interval."
+        },
+        "weibullApproximate": {
+          "title": "Approximate estimate ({{count}} failures)",
+          "body": "Below 20 failures the confidence interval stays wide."
+        },
+        "weibullEnough": {
+          "title": "Enough failures ({{count}})",
+          "body": "The number of failures allows a reliable estimate."
+        },
+        "weibullOneMode": {
+          "title": "One failure mode",
+          "body": "Mixing different causes distorts the shape parameter β. Choose a mode on the right, or filter it in the study."
+        },
+        "functionsFirst": {
+          "title": "Start from the functions",
+          "body": "FMECA and RCM start from the asset's functions and failure modes (SAE JA1011), not from a minimum number of failures."
+        },
+        "systemTwo": {
+          "title": "Only one asset",
+          "body": "A system model links at least two assets. Go back one step to tick more."
+        },
+        "systemBoundary": {
+          "title": "Set the system boundary",
+          "body": "The model tells which failures stop the whole: series, parallel or redundancy."
+        },
+        "noFailures": {
+          "title": "No failure in the period",
+          "body": "The study will have no failures: lengthen the period if needed."
+        },
+        "dataToCheck": {
+          "title": "Data to check",
+          "body_one": "{{count}} asset has incomplete failures (mode, cause or operating hours).",
+          "body_other": "{{count}} assets have incomplete failures (mode, cause or operating hours).",
+          "body": "Some failures are incomplete (mode, cause or operating hours)."
+        }
+      }
     }
   },
   "errors": {

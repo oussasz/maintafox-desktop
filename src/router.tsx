@@ -83,9 +83,25 @@ const AnalyticsHistoryPage = lazy(() =>
     default: m.AnalyticsHistoryPage,
   })),
 );
-const RamsFleetPage = lazy(() =>
-  import("@/pages/reliability/RamsFleetPage").then((m) => ({
-    default: m.RamsFleetPage,
+const RamsHomePage = lazy(() =>
+  import("@/pages/reliability/RamsHomePage").then((m) => ({ default: m.RamsHomePage })),
+);
+const RamsBadActorsPage = lazy(() =>
+  import("@/pages/reliability/RamsBadActorsPage").then((m) => ({
+    default: m.RamsBadActorsPage,
+  })),
+);
+const RamsIndicatorsPage = lazy(() =>
+  import("@/pages/reliability/RamsIndicatorsPage").then((m) => ({
+    default: m.RamsIndicatorsPage,
+  })),
+);
+const RamsStudiesPage = lazy(() =>
+  import("@/pages/reliability/RamsStudiesPage").then((m) => ({ default: m.RamsStudiesPage })),
+);
+const RamsNewStudyPage = lazy(() =>
+  import("@/pages/reliability/RamsNewStudyPage").then((m) => ({
+    default: m.RamsNewStudyPage,
   })),
 );
 const RamsDataQualityPage = lazy(() =>
@@ -289,7 +305,12 @@ const routes: RouteObject[] = [
                       {
                         path: "reliability",
                         children: [
-                          { index: true, element: <RamsFleetPage /> },
+                          // One screen per feature, each reached from the RAMS home.
+                          { index: true, element: <RamsHomePage /> },
+                          { path: "bad-actors", element: <RamsBadActorsPage /> },
+                          { path: "indicators", element: <RamsIndicatorsPage /> },
+                          { path: "studies", element: <RamsStudiesPage /> },
+                          { path: "new", element: <RamsNewStudyPage /> },
                           { path: "studies/:studyId", element: <RamsStudyPage /> },
                           { path: "data-quality", element: <RamsDataQualityPage /> },
                           // Former screens, now inside the module (study steps, data quality).

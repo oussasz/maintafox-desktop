@@ -847,24 +847,37 @@
       "start": "Analyser la sélection ({{count}})",
       "weibull": {
         "title": "Durée de vie (Weibull)",
-        "line": "Estime quand et comment l'équipement tombe en panne : usure, panne précoce ou panne au hasard."
+        "line": "Estime quand et comment l'équipement tombe en panne : usure, panne précoce ou panne au hasard.",
+        "question": "Cette panne vient-elle de l'usure, du hasard ou de la jeunesse ? À quel âge remplacer ?",
+        "needs": "Il faut au moins 3 pannes du même mode sur des équipements de même classe (6 ou plus conseillé)."
       },
       "fmeca": {
         "title": "AMDEC",
-        "line": "Liste les défaillances possibles, leur cause et leur gravité, pour décider où agir en premier."
+        "line": "Liste les défaillances possibles, leur cause et leur gravité, pour décider où agir en premier.",
+        "question": "Quelles défaillances sont les plus graves, et où agir en premier ?",
+        "needs": "Pas de nombre minimum de pannes : on part des fonctions et des modes de défaillance."
       },
       "rcm": {
         "title": "RCM (maintenance fondée sur la fiabilité)",
-        "line": "Choisit pour chaque défaillance la bonne action : inspection, remplacement planifié ou rien."
+        "line": "Choisit pour chaque défaillance la bonne action : inspection, remplacement planifié ou rien.",
+        "question": "Quelle tâche de maintenance est justifiée pour chaque défaillance ?",
+        "needs": "S'appuie sur l'AMDEC de l'étude : chaque mode reçoit une tâche ou « aucune »."
       },
       "ishikawa": {
         "title": "Ishikawa (arbre des causes)",
-        "line": "Cherche les causes d'une panne qui se répète : main-d'œuvre, méthode, matériel, milieu, matière."
+        "line": "Cherche les causes d'une panne qui se répète : main-d'œuvre, méthode, matériel, milieu, matière.",
+        "question": "Pourquoi cette panne se répète-t-elle ?",
+        "needs": "Une panne qui revient : on range ses causes (main-d'œuvre, méthode, matériel, milieu, matière)."
       },
       "studies": {
         "title": "Études enregistrées",
         "line": "Reprenez une étude commencée ou consultez les décisions déjà prises.",
         "open": "Voir les études"
+      },
+      "system": {
+        "title": "Modèle système (RBD / arbre de défaillance)",
+        "question": "Quelle panne locale arrête toute la ligne ?",
+        "needs": "Au moins deux équipements : on dessine comment ils dépendent l'un de l'autre."
       }
     },
     "studies": {
@@ -914,7 +927,13 @@
       "competingIgnore": "Autres modes : ignorés",
       "competingSuspend": "Autres modes : suspensions",
       "competingNeedsMode": "Choisissez d'abord un mode de défaillance",
-      "periodOrder": "La période doit commencer avant de se terminer."
+      "periodOrder": "La période doit commencer avant de se terminer.",
+      "stage": {
+        "data": "Données",
+        "analysis": "Analyse",
+        "decisions": "Décisions"
+      },
+      "modulesLabel": "Méthode"
     },
     "data": {
       "title": "Défaillances et suspensions",
@@ -1827,6 +1846,174 @@
       "topAsset_other": "Équipement le plus touché : {{code}} ({{count}} fois).",
       "topMode_one": "Panne la plus fréquente : {{mode}} ({{count}} fois).",
       "topMode_other": "Panne la plus fréquente : {{mode}} ({{count}} fois)."
+    },
+    "nav": {
+      "breadcrumb": "Fil d'Ariane",
+      "backTo": "Retour à {{screen}}"
+    },
+    "home": {
+      "subtitle": "Choisissez une question : chaque carte ouvre son propre écran.",
+      "newStudy": "Nouvelle étude",
+      "fleetTitle": "Où en est mon parc ?",
+      "fleetHint": "Chiffres calculés sur {{period}}, avec le site et la classe choisis ci-dessus.",
+      "studyTitle": "Lancer une étude",
+      "studyHint": "Choisissez la question ; l'assistant vous guide : équipements, période, contrôle, puis résultats.",
+      "followTitle": "Suivre",
+      "followHint": "Vos études enregistrées et les signaux des rondes d'inspection.",
+      "startMethod": "Commencer",
+      "badActors": {
+        "title": "Pires équipements",
+        "question": "Quels équipements me coûtent le plus d'arrêts ?",
+        "line_one": "des heures d'arrêt viennent de {{count}} équipement",
+        "line_other": "des heures d'arrêt viennent de {{count}} équipements",
+        "none": "Aucune panne sur la période",
+        "open": "Voir le classement"
+      },
+      "indicators": {
+        "title": "Indicateurs MTBF · MTTR · disponibilité",
+        "question": "Mes équipements tombent-ils souvent, et combien de temps restent-ils arrêtés ?",
+        "line_one": "disponibilité opérationnelle · MTBF {{mtbf}} h · MTTR {{mttr}} h · {{count}} panne",
+        "line_other": "disponibilité opérationnelle · MTBF {{mtbf}} h · MTTR {{mttr}} h · {{count}} pannes",
+        "tooShort": "Période trop courte pour les taux (moins de 90 jours)",
+        "open": "Voir les indicateurs"
+      },
+      "quality": {
+        "title": "Qualité des données de panne",
+        "question": "Mes pannes sont-elles assez bien codées pour être analysées ?",
+        "line": "de pannes complètes · manquent : mode {{mode}}, cause {{cause}}, mécanisme {{mechanism}}",
+        "open": "Corriger les données"
+      },
+      "studies": {
+        "title": "Mes études",
+        "question": "Où en sont mes études et leurs décisions ?",
+        "line_one": "étude en cours",
+        "line_other": "études en cours",
+        "open": "Toutes mes études"
+      },
+      "signals": {
+        "title": "Signaux des rondes",
+        "question": "Quelles mesures d'inspection annoncent une panne ?",
+        "open": "Ouvrir les signaux"
+      }
+    },
+    "badActors": {
+      "paretoTitle": "Pareto des heures d'arrêt",
+      "paretoHint": "Barres : heures d'arrêt de chaque équipement. Ligne : part cumulée des arrêts. Les équipements à gauche de la ligne des 80 % sont à traiter en premier.",
+      "paretoLabel": "Pareto des heures d'arrêt par équipement",
+      "paretoAxis": "Équipements classés par heures d'arrêt",
+      "pareto80": "80 % des arrêts",
+      "legendHours": "Heures d'arrêt",
+      "legendCumulative": "Part cumulée des arrêts",
+      "tableHint": "Classés par heures d'arrêt sur la période. « Analyser » lance une étude guidée sur l'équipement ; le code ouvre sa fiche.",
+      "view": {
+        "topDowntime": "{{count}} plus d'arrêt",
+        "topFailing": "{{count}} plus en panne",
+        "topCostly": "{{count}} plus coûteux",
+        "all": "Tout le classement"
+      },
+      "seeAll": "Voir tout le classement ({{count}})",
+      "colAction": "Action",
+      "analyze": "Analyser",
+      "analyzeNamed": "Analyser {{code}} dans une nouvelle étude"
+    },
+    "indicators": {
+      "byClassTitle": "Par classe d'équipement",
+      "byClassHint": "Les mêmes indicateurs, classe par classe. Cliquez une classe pour n'afficher qu'elle.",
+      "mixNoteTitle": "Comparez par classe",
+      "mixNoteBody": "Le MTBF de tout le parc mélange des équipements très différents (pompes, convoyeurs…). Lisez plutôt le tableau classe par classe.",
+      "colAssets": "Équipements",
+      "colAvailability": "Disponibilité",
+      "filterClass": "N'afficher que {{label}}"
+    },
+    "studiesPage": {
+      "status": "État",
+      "statusActive": "En cours",
+      "statusArchived": "Archivées",
+      "restore": "Restaurer",
+      "emptyHint": "Lancez une étude depuis l'accueil Fiabilité ou le bouton « Nouvelle étude »."
+    },
+    "wizard": {
+      "title": "Nouvelle étude",
+      "stepsLabel": "Étapes de la nouvelle étude",
+      "step": {
+        "method": "Question",
+        "equipment": "Équipements et période",
+        "check": "Contrôle et création"
+      },
+      "noRightTitle": "Lecture seule",
+      "methodTitle": "Quelle question voulez-vous traiter ?",
+      "methodHint": "Chaque méthode répond à une question. Vous pourrez passer d'une méthode à l'autre dans l'étude.",
+      "dataChoice": {
+        "title": "Je ne sais pas encore",
+        "question": "Regarder d'abord les pannes enregistrées, puis choisir la méthode.",
+        "needs": "L'étude s'ouvre sur ses données de panne."
+      },
+      "equipmentTitle": "Quels équipements étudier ?",
+      "equipmentHint": "Cochez un ou plusieurs équipements de la même classe. Ils sont classés par nombre de pannes sur la période.",
+      "periodWeibull": "Pour une loi de vie, une période longue (24 à 36 mois) donne plus de pannes.",
+      "searchPlaceholder": "Code ou nom d'équipement",
+      "emptyBody": "Aucun équipement ne correspond. Changez la classe, le site ou la recherche.",
+      "mixedBody": "Équipements de classes différentes ({{classes}}) : leurs pannes ne suivent pas la même loi. Gardez une seule classe si possible.",
+      "picked_one": "{{count}} équipement coché",
+      "picked_other": "{{count}} équipements cochés",
+      "unpick": "Retirer {{code}}",
+      "checkTitle": "Contrôle avant création",
+      "checkHint": "Ce que l'étude aura comme données, et ce que la méthode demande.",
+      "factMethod": "Méthode",
+      "factEquipment": "Équipements",
+      "factPeriod": "Période",
+      "factFailures": "Pannes sur la période",
+      "finishTitle": "Nom et mode de défaillance",
+      "namePlaceholder": "Ex. : Pompes chaudière — fuites garniture",
+      "modeWeibullHint": "Une loi de vie se calcule sur un seul mode de défaillance (IEC 61649) : choisissez-le si vous le connaissez.",
+      "modeHint": "Facultatif : limiter l'étude à un mode de défaillance.",
+      "previous": "Précédent",
+      "next": "Suivant",
+      "create": "Créer l'étude",
+      "checks": {
+        "weibullTooFew": {
+          "title": "Trop peu de pannes ({{count}})",
+          "body": "Il en faut au moins {{min}} pour ajuster une loi de Weibull. Allongez la période ou ajoutez des équipements de la même classe."
+        },
+        "weibullIndicative": {
+          "title": "Résultat indicatif ({{count}} pannes)",
+          "body": "Avec moins de 6 pannes, les paramètres sont très incertains : lisez l'intervalle de confiance."
+        },
+        "weibullApproximate": {
+          "title": "Estimation approchée ({{count}} pannes)",
+          "body": "Au-dessous de 20 pannes, l'intervalle de confiance reste large."
+        },
+        "weibullEnough": {
+          "title": "Assez de pannes ({{count}})",
+          "body": "Le nombre de pannes permet une estimation fiable."
+        },
+        "weibullOneMode": {
+          "title": "Un seul mode de défaillance",
+          "body": "Mélanger des causes différentes fausse le paramètre de forme β. Choisissez un mode à droite, ou filtrez-le dans l'étude."
+        },
+        "functionsFirst": {
+          "title": "Commencez par les fonctions",
+          "body": "L'AMDEC et la RCM partent des fonctions de l'équipement et de ses modes de défaillance (SAE JA1011), pas d'un nombre minimum de pannes."
+        },
+        "systemTwo": {
+          "title": "Un seul équipement",
+          "body": "Un modèle système relie au moins deux équipements. Revenez à l'étape précédente pour en cocher d'autres."
+        },
+        "systemBoundary": {
+          "title": "Définissez les limites du système",
+          "body": "Le modèle dit quelles pannes arrêtent l'ensemble : série, parallèle ou redondance."
+        },
+        "noFailures": {
+          "title": "Aucune panne sur la période",
+          "body": "L'étude sera vide de pannes : allongez la période si besoin."
+        },
+        "dataToCheck": {
+          "title": "Données à vérifier",
+          "body_one": "{{count}} équipement a des pannes incomplètes (mode, cause ou heures de marche).",
+          "body_other": "{{count}} équipements ont des pannes incomplètes (mode, cause ou heures de marche).",
+          "body": "Des pannes sont incomplètes (mode, cause ou heures de marche)."
+        }
+      }
     }
   },
   "errors": {

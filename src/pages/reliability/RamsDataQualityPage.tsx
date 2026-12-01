@@ -3,7 +3,7 @@
  * the record to open or the action that fixes it (replaces the former "foundation" screen).
  * Period, site and class come from the RAMS home page (same filters, same completeness figure).
  */
-import { ArrowLeft, ClipboardCheck } from "lucide-react";
+import { ClipboardCheck } from "lucide-react";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { useNavigate, useSearchParams } from "react-router-dom";
@@ -13,6 +13,7 @@ import { LinkedEntityBadge } from "@/components/common/LinkedEntityBadge";
 import { RefreshButton } from "@/components/layout/ModuleHeaderControls";
 import { ModulePageShell } from "@/components/layout/ModulePageShell";
 import { KpiTile } from "@/components/metrics/KpiTile";
+import { RAMS_PATH, RamsPageHeader, useRamsScope } from "@/components/reliability/rams-nav";
 import {
   RAMS_FILTER_LABEL,
   RAMS_PERIOD_MONTHS,
@@ -79,6 +80,7 @@ export function RamsDataQualityPage() {
       { replace: true },
     );
   const period = useMemo(() => periodFromMonths(months), [months]);
+  const homeHref = useRamsScope().href(RAMS_PATH.home);
   const [view, setView] = useState<DataQualityView | null>(null);
   const [error, setError] = useState<unknown>(null);
   const [loading, setLoading] = useState(true);
@@ -147,13 +149,11 @@ export function RamsDataQualityPage() {
   return (
     <ModulePageShell
       headerLeft={
-        <div className="flex min-w-0 items-center gap-3">
-          <Button variant="outline" className="h-11" onClick={() => navigate("/reliability")}>
-            <ArrowLeft className="h-4 w-4" aria-hidden />
-            {t("rams.study.back")}
-          </Button>
-          <h1 className={mfLayout.moduleTitle}>{t("rams.quality.title")}</h1>
-        </div>
+        <RamsPageHeader
+          title={t("rams.quality.title")}
+          backTo={homeHref}
+          backLabel={t("rams.title")}
+        />
       }
       actions={<RefreshButton onRefresh={() => void load()} loading={loading} />}
       filterBar={
