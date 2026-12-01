@@ -47,6 +47,14 @@ jobs:
         with:
           persist-credentials: false
 
+      # The engine build nearly fills the runner's disk (it ran out on 2026-12-01). Removes
+      # preinstalled tools this job never uses; the Android SDK/NDK and Java stay.
+      - name: Free disk space
+        run: |
+          sudo rm -rf /usr/share/dotnet /opt/ghc /usr/local/.ghcup /opt/hostedtoolcache/CodeQL \
+            /usr/share/swift /usr/local/share/powershell /usr/local/share/chromium /opt/microsoft /opt/google
+          df -h /
+
       - name: Add swap
         run: |
           sudo swapoff -a || true
@@ -102,7 +110,7 @@ jobs:
           export NDK_HOME="$ANDROID_NDK_LATEST_HOME"
           export ANDROID_HOME="${ANDROID_HOME:-$ANDROID_SDK_ROOT}"
           # SQLCipher's vendored OpenSSL calls the old GNU tool names (aarch64-linux-android-ranlib,
-          # -ar); current NDKs ship only the LLVM ones. Same mapping as scripts/android/env.sh.
+          # -ar); current NDKs ship only the LLVM ones (scripts/android/env.sh sets the same AR_/RANLIB_).
           tc="$NDK_HOME/toolchains/llvm/prebuilt/linux-x86_64/bin"
           shim="$RUNNER_TEMP/ndk-shim"
           mkdir -p "$shim"
@@ -143,6 +151,14 @@ jobs:
         uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
         with:
           persist-credentials: false
+
+      # The engine build nearly fills the runner's disk (it ran out on 2026-12-01). Removes
+      # preinstalled tools this job never uses.
+      - name: Free disk space
+        run: |
+          sudo rm -rf /usr/share/dotnet /opt/ghc /usr/local/.ghcup /opt/hostedtoolcache/CodeQL /usr/local/lib/android \
+            /usr/share/swift /usr/local/share/powershell /usr/local/share/chromium /opt/microsoft /opt/google
+          df -h /
 
       - name: Add swap
         run: |
