@@ -1,0 +1,181 @@
+# Phone TEST builds: the Android field app (arm64 APK) and a Linux desktop (AppImage), both talking
+# to a LOCAL test server, so the phone enrolment can be walked end to end without touching the real
+# server or real data (the owner's Linux PC has no Android SDK and cannot build the desktop).
+#
+# - The licence/sync server compiled into both apps is TEST_SERVER_URL (http on the loopback
+#   address, which the apps accept only for 127.0.0.1/localhost). The desktop reaches it directly;
+#   the phone reaches it over USB with `adb reverse tcp:8787 tcp:8787`. Every screen shows the red
+#   "test server" marker.
+# - The APK is the Gradle *debug* package (cleartext allowed only for this loopback test server)
+#   around the *release* engine; it is signed with the runner's throwaway debug key. Not for release.
+# - Nothing is published; the packages are kept 7 days as a workflow artifact.
+#
+# Runs on a push to a `phone-test-build/**` branch (push the commit to test there), or by hand once
+# this file is on the default branch.
+name: Phone test build
+
+on:
+  push:
+    branches:
+      - "phone-test-build/**"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: phone-test-build-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  CARGO_TERM_COLOR: always
+  SQLX_OFFLINE: "true"
+  FORCE_JAVASCRIPT_ACTIONS_TO_NODE24: "true"
+  CARGO_BUILD_JOBS: "2"
+  CARGO_INCREMENTAL: "0"
+  TEST_SERVER_URL: "http://127.0.0.1:8787"
+
+jobs:
+  android:
+    name: Android field app (arm64 APK, local test server)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 120
+    steps:
+      - name: Checkout
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
+
+      - name: Add swap
+        run: |
+          sudo swapoff -a || true
+          sudo fallocate -l 8G /mnt/swapfile
+          sudo chmod 600 /mnt/swapfile
+          sudo mkswap /mnt/swapfile
+          sudo swapon /mnt/swapfile
+
+      - name: Read the Rust toolchain
+        id: rust
+        run: echo "toolchain=$(sed -n 's/^channel = "\(.*\)"/\1/p' src-tauri/rust-toolchain.toml | head -n 1)" >> "$GITHUB_OUTPUT"
+
+      - name: Install Rust with the Android target
+        uses: dtolnay/rust-toolchain@e2a55d2ffb04f378e9626c28d38b36d230d1e12f # master 2026-10-09
+        with:
+          toolchain: ${{ steps.rust.outputs.toolchain }}
+          targets: aarch64-linux-android
+
+      - name: Setup Java 17
+        uses: actions/setup-java@c5195efecf7bdfc987ee8bae7a71cb8b11521c00 # v4.7.1
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - name: Setup pnpm
+        uses: pnpm/action-setup@fc06bc1257f339d1d5d8b3a19a8cae5388b55320 # v4.4.0
+
+      - name: Setup Node.js
+        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version: "22"
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      # Release engine (small, fast), then the Gradle debug package around it (the Tauri debug
+      # package would carry an unoptimised engine of several hundred MB).
+      - name: Build the engine and the APK
+        env:
+          VITE_ADMIN_API_BASE_URL: ${{ env.TEST_SERVER_URL }}
+        run: |
+          set -euo pipefail
+          export NDK_HOME="$ANDROID_NDK_LATEST_HOME"
+          export ANDROID_HOME="${ANDROID_HOME:-$ANDROID_SDK_ROOT}"
+          pnpm tauri android build --target aarch64 --apk --ci \
+            -c '{"build":{"beforeBuildCommand":"pnpm exec vite build"}}'
+          so=src-tauri/target/aarch64-linux-android/release/libmaintafox_lib.so
+          test -f "$so"
+          mkdir -p src-tauri/gen/android/app/src/main/jniLibs/arm64-v8a
+          cp "$so" src-tauri/gen/android/app/src/main/jniLibs/arm64-v8a/
+          cd src-tauri/gen/android
+          ./gradlew assembleArm64Debug -x rustBuildArm64Debug --console=plain
+
+      - name: Collect the APK
+        run: |
+          set -euo pipefail
+          mkdir -p dist-phone
+          find src-tauri/gen/android/app/build/outputs/apk/arm64/debug -name '*.apk' -exec cp {} dist-phone/maintafox-terrain-TEST-arm64.apk \;
+          ( cd dist-phone && sha256sum -- * > SHA256SUMS.txt && cat SHA256SUMS.txt && ls -l )
+
+      - name: Keep the APK
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: maintafox-phone-TEST-arm64
+          path: dist-phone/
+          if-no-files-found: error
+          retention-days: 7
+
+  desktop:
+    name: Linux desktop (AppImage, local test server)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 120
+    steps:
+      - name: Checkout
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
+
+      - name: Add swap
+        run: |
+          sudo swapoff -a || true
+          sudo fallocate -l 8G /mnt/swapfile
+          sudo chmod 600 /mnt/swapfile
+          sudo mkswap /mnt/swapfile
+          sudo swapon /mnt/swapfile
+
+      - name: Install system libraries (WebKitGTK, GTK, AppImage tools)
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y build-essential curl wget file libwebkit2gtk-4.1-dev libgtk-3-dev \
+            libayatana-appindicator3-dev librsvg2-dev libsqlite3-dev libssl-dev libxdo-dev
+
+      - name: Read the Rust toolchain
+        id: rust
+        run: echo "toolchain=$(sed -n 's/^channel = "\(.*\)"/\1/p' src-tauri/rust-toolchain.toml | head -n 1)" >> "$GITHUB_OUTPUT"
+
+      - name: Install Rust
+        uses: dtolnay/rust-toolchain@e2a55d2ffb04f378e9626c28d38b36d230d1e12f # master 2026-10-09
+        with:
+          toolchain: ${{ steps.rust.outputs.toolchain }}
+
+      - name: Setup pnpm
+        uses: pnpm/action-setup@fc06bc1257f339d1d5d8b3a19a8cae5388b55320 # v4.4.0
+
+      - name: Setup Node.js
+        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version: "22"
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Build the AppImage
+        env:
+          VITE_ADMIN_API_BASE_URL: ${{ env.TEST_SERVER_URL }}
+          TAURI_SIGNING_PRIVATE_KEY: ""
+          TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ""
+        run: |
+          set -euo pipefail
+          conf="$RUNNER_TEMP/test.conf.json"
+          printf '%s\n' '{"bundle":{"createUpdaterArtifacts":false}}' > "$conf"
+          pnpm tauri build --bundles appimage --config "$conf"
+          mkdir -p dist-desktop
+          cp src-tauri/target/release/bundle/appimage/*.AppImage dist-desktop/
+          ( cd dist-desktop && sha256sum -- * > SHA256SUMS.txt && ls -l )
+
+      - name: Keep the AppImage
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: maintafox-desktop-TEST-linux
+          path: dist-desktop/
+          if-no-files-found: error
+          retention-days: 7
