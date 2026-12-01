@@ -49,12 +49,15 @@ import {
 export function StudyFmecaStep({
   study,
   onGoRcm,
-  rootCauseOnly = false,
+  part = "all",
 }: {
   study: ReliabilityStudy;
   onGoRcm: () => void;
-  /** The Ishikawa sub-module: only the root-cause diagrams (a cause still becomes an FMECA row). */
-  rootCauseOnly?: boolean;
+  /**
+   * `worksheet`: the FMECA tab (worksheet, matrix, proposals); `rootCause`: the Ishikawa tab (the
+   * root-cause diagrams; a cause still becomes an FMECA row); `all`: both.
+   */
+  part?: "all" | "worksheet" | "rootCause";
 }) {
   const { t } = useTranslation("reliability");
   const { formatDecimal } = useFormatters();
@@ -177,7 +180,7 @@ export function StudyFmecaStep({
   const classes = ws.scales.matrix.classes;
   return (
     <div className="grid gap-4">
-      {rootCauseOnly ? null : (
+      {part === "rootCause" ? null : (
         <>
           {ws.scales.review ? (
             // RPN, zones and criticality below come from substitute grids until they are reviewed.
@@ -522,15 +525,17 @@ export function StudyFmecaStep({
         </>
       )}
 
-      <RootCausePanel
-        study={study}
-        {...(canAnalyze
-          ? {
-              onPromoteToFmeca: (link: NonNullable<FmecaDraft["rootCause"]>) =>
-                setDraft(blankDraft(link)),
-            }
-          : {})}
-      />
+      {part === "worksheet" ? null : (
+        <RootCausePanel
+          study={study}
+          {...(canAnalyze
+            ? {
+                onPromoteToFmeca: (link: NonNullable<FmecaDraft["rootCause"]>) =>
+                  setDraft(blankDraft(link)),
+              }
+            : {})}
+        />
+      )}
 
       {draft ? (
         <FmecaItemDialog

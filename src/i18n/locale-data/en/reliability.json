@@ -902,7 +902,8 @@
       "fmeca": "FMECA",
       "rcm": "RCM decision",
       "system": "System model",
-      "decisions": "Decisions"
+      "decisions": "Decisions",
+      "ishikawa": "Ishikawa (causes)"
     },
     "study": {
       "back": "Fleet",
@@ -933,7 +934,8 @@
         "analysis": "Analysis",
         "decisions": "Decisions"
       },
-      "modulesLabel": "Method"
+      "modulesLabel": "Method",
+      "goTo": "Open {{tab}}"
     },
     "data": {
       "title": "Failures and suspensions",
@@ -1857,7 +1859,11 @@
     },
     "nav": {
       "breadcrumb": "Breadcrumb",
-      "backTo": "Back to {{screen}}"
+      "backTo": "Back to {{screen}}",
+      "badActors": "Bad actors",
+      "studies": "Reliability studies",
+      "decisions": "Reliability decisions",
+      "dataQuality": "Data quality"
     },
     "home": {
       "subtitle": "Pick a module: each has its own studies, workspace and report.",
@@ -1923,7 +1929,13 @@
       "seeAll": "See the whole ranking ({{count}})",
       "colAction": "Action",
       "analyze": "Analyse",
-      "analyzeNamed": "Analyse {{code}} in a new study"
+      "analyzeNamed": "Analyse {{code}} in a new study",
+      "viewList": "List",
+      "viewPareto": "Pareto",
+      "viewClasses": "By class",
+      "analyzeSelection": "Analyse the selection",
+      "analyzeN_one": "Analyse {{count}} asset",
+      "analyzeN_other": "Analyse {{count}} assets"
     },
     "indicators": {
       "byClassTitle": "By asset class",
@@ -1939,7 +1951,14 @@
       "statusActive": "Active",
       "statusArchived": "Archived",
       "restore": "Restore",
-      "emptyHint": "Start a study from the Reliability home or the “New study” button."
+      "emptyHint": "Start a study from the Reliability home or the “New study” button.",
+      "method": "Method",
+      "noMethod": "—",
+      "colTitle": "Study",
+      "colAssets": "Assets",
+      "colPeriod": "Period",
+      "colDecisions": "Decisions",
+      "colUpdated": "Updated"
     },
     "wizard": {
       "title": "New study",
@@ -2048,6 +2067,32 @@
       "newStudy": "New {{method}} study",
       "backLabel": "RAMS",
       "analyse": "Open {{method}}"
+    },
+    "methodShort": {
+      "weibull": "Weibull",
+      "fmeca": "FMECA",
+      "rcm": "RCM",
+      "system": "System model",
+      "ishikawa": "Ishikawa"
+    },
+    "decisionsPage": {
+      "status": "Status",
+      "kind": "Type",
+      "kinds": {
+        "pm_interval": "PM interval",
+        "one_off_wo": "One-off WO",
+        "modification_wo": "Modification WO"
+      },
+      "colDecision": "Decision",
+      "colStudy": "Study",
+      "colTarget": "Applied to",
+      "colChange": "New interval",
+      "colPeople": "Proposed → decided by",
+      "colDate": "Proposed on",
+      "pending_one": "{{count}} awaiting approval",
+      "pending_other": "{{count}} awaiting approval",
+      "searchPlaceholder": "Decision, study, asset or plan",
+      "empty": "No decision recorded. Decisions are taken in a study's Decisions tab."
     }
   },
   "errors": {

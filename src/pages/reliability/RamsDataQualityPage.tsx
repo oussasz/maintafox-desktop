@@ -3,7 +3,7 @@
  * the record to open or the action that fixes it (replaces the former "foundation" screen).
  * Period, site and class come from the RAMS home page (same filters, same completeness figure).
  */
-import { ClipboardCheck } from "lucide-react";
+import { ClipboardCheck, ShieldCheck } from "lucide-react";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { useNavigate, useSearchParams } from "react-router-dom";
@@ -13,12 +13,6 @@ import { LinkedEntityBadge } from "@/components/common/LinkedEntityBadge";
 import { RefreshButton } from "@/components/layout/ModuleHeaderControls";
 import { ModulePageShell } from "@/components/layout/ModulePageShell";
 import { KpiTile } from "@/components/metrics/KpiTile";
-import {
-  RAMS_PATH,
-  RamsDataTabs,
-  RamsPageHeader,
-  useRamsScope,
-} from "@/components/reliability/rams-nav";
 import {
   RAMS_FILTER_LABEL,
   RAMS_PERIOD_MONTHS,
@@ -90,7 +84,6 @@ export function RamsDataQualityPage() {
       { replace: true },
     );
   const period = useMemo(() => periodFromMonths(months), [months]);
-  const homeHref = useRamsScope().href(RAMS_PATH.home);
   const [view, setView] = useState<DataQualityView | null>(null);
   const [error, setError] = useState<unknown>(null);
   const [loading, setLoading] = useState(true);
@@ -172,17 +165,11 @@ export function RamsDataQualityPage() {
   const reviews = useShortList(view?.review_issues ?? [], LIST_SHOWN);
   return (
     <ModulePageShell
-      headerLeft={
-        <RamsPageHeader
-          title={t("rams.modules.data.title")}
-          backTo={homeHref}
-          backLabel={t("rams.module.backLabel")}
-        />
-      }
+      icon={ShieldCheck}
+      title={t("rams.nav.dataQuality")}
       actions={<RefreshButton onRefresh={() => void load()} loading={loading} />}
       filterBar={
         <>
-          <RamsDataTabs current="quality" search={`?${searchParams.toString()}`} />
           <div className={mfLayout.moduleFilterBar}>
             <label className="flex items-center gap-2">
               <span className={RAMS_FILTER_LABEL}>{t("rams.fleet.period")}</span>

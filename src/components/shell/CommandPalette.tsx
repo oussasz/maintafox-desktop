@@ -38,15 +38,16 @@ interface CommandPaletteProps {
  */
 const RAMS_METHOD_ITEMS: NavItem[] = (
   [
-    ["rams-weibull", "nav.ramsWeibull"],
-    ["rams-fmeca", "nav.ramsFmeca"],
-    ["rams-rcm", "nav.ramsRcm"],
-    ["rams-ishikawa", "nav.ramsIshikawa"],
+    ["rams-weibull", "nav.ramsWeibull", "weibull"],
+    ["rams-fmeca", "nav.ramsFmeca", "fmeca"],
+    ["rams-rcm", "nav.ramsRcm", "rcm"],
+    ["rams-ishikawa", "nav.ramsIshikawa", "ishikawa"],
   ] as const
-).map(([key, labelKey]) => ({
+).map(([key, labelKey, method]) => ({
   key,
   labelKey,
-  path: "/reliability",
+  // The studies of that method (a method is a tab of a study, not a screen of its own).
+  path: `/reliability/studies?method=${method}`,
   icon: <Activity className="h-4 w-4" />,
   requiredPermission: P.RAM_VIEW,
 }));

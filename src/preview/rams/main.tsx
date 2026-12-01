@@ -12,9 +12,8 @@ import { installFakeEngine } from "@/mobile/preview/fake-engine";
 import { defaultNavItems } from "@/navigation/nav-registry";
 import { RamsBadActorsPage } from "@/pages/reliability/RamsBadActorsPage";
 import { RamsDataQualityPage } from "@/pages/reliability/RamsDataQualityPage";
+import { RamsDecisionsPage } from "@/pages/reliability/RamsDecisionsPage";
 import { RamsHomePage } from "@/pages/reliability/RamsHomePage";
-import { RamsIndicatorsPage } from "@/pages/reliability/RamsIndicatorsPage";
-import { RamsModulePage } from "@/pages/reliability/RamsModulePage";
 import { RamsNewStudyPage } from "@/pages/reliability/RamsNewStudyPage";
 import { RamsStudiesPage } from "@/pages/reliability/RamsStudiesPage";
 import { RamsStudyPage } from "@/pages/reliability/RamsStudyPage";
@@ -47,16 +46,9 @@ function Preview() {
                 <Routes>
                   <Route path="/" element={<Navigate to="/reliability" replace />} />
                   <Route path="/reliability" element={<RamsHomePage />} />
-                  <Route path="/reliability/data" element={<RamsIndicatorsPage />} />
-                  <Route path="/reliability/data/bad-actors" element={<RamsBadActorsPage />} />
-                  <Route path="/reliability/data/quality" element={<RamsDataQualityPage />} />
-                  {(["weibull", "fmeca", "rcm", "system", "ishikawa"] as const).map((m) => (
-                    <Route
-                      key={m}
-                      path={`/reliability/${m}`}
-                      element={<RamsModulePage method={m} />}
-                    />
-                  ))}
+                  <Route path="/reliability/bad-actors" element={<RamsBadActorsPage />} />
+                  <Route path="/reliability/decisions" element={<RamsDecisionsPage />} />
+                  <Route path="/reliability/data-quality" element={<RamsDataQualityPage />} />
                   <Route path="/reliability/studies" element={<RamsStudiesPage />} />
                   <Route path="/reliability/new" element={<RamsNewStudyPage />} />
                   <Route path="/reliability/studies/:studyId" element={<RamsStudyPage />} />

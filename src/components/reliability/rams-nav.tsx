@@ -23,19 +23,19 @@ import { mfLayout } from "@/design-system/tokens";
 import { cn } from "@/lib/utils";
 import type { FilterOption } from "@/services/reliability-study-service";
 
-/** Addresses of the RAMS screens. */
+/**
+ * Addresses of the RAMS screens: four lists, as in every other module (worst equipment, studies,
+ * decisions, data quality), a study record with one tab per method, and the new-study flow.
+ */
 export const RAMS_PATH = {
   home: "/reliability",
-  /** Sub-module "Données & indicateurs": indicators, worst equipment, data quality. */
-  indicators: "/reliability/data",
-  badActors: "/reliability/data/bad-actors",
-  dataQuality: "/reliability/data/quality",
+  badActors: "/reliability/bad-actors",
   studies: "/reliability/studies",
+  decisions: "/reliability/decisions",
+  dataQuality: "/reliability/data-quality",
   newStudy: "/reliability/new",
-  study: (id: number) => `/reliability/studies/${id}`,
-  /** Sub-module of one analysis method, optionally with a study open in it. */
-  module: (method: RamsMethod, studyId?: number) =>
-    `/reliability/${method}${studyId != null ? `?study=${studyId}` : ""}`,
+  /** A study record, optionally on one tab (`data`, `life`, `fmeca`, `rcm`, `ishikawa`, …). */
+  study: (id: number, step?: string) => `/reliability/studies/${id}${step ? `?step=${step}` : ""}`,
 } as const;
 
 /** The analysis methods a study is started for, each with the study step it opens on. */
@@ -44,7 +44,7 @@ export const RAMS_METHODS = [
   { key: "fmeca", step: "fmeca" },
   { key: "rcm", step: "rcm" },
   { key: "system", step: "system" },
-  { key: "ishikawa", step: "fmeca" },
+  { key: "ishikawa", step: "ishikawa" },
 ] as const;
 export type RamsMethod = (typeof RAMS_METHODS)[number]["key"];
 
@@ -54,11 +54,20 @@ export function isRamsMethod(v: string | null | undefined): v is RamsMethod {
 
 /** Address of the guided new-study flow, optionally for one method and equipment. */
 export function newStudyHref(
-  opts: { method?: RamsMethod; equipmentId?: number; months?: number } = {},
+  opts: {
+    method?: RamsMethod;
+    equipmentId?: number;
+    equipmentIds?: number[];
+    months?: number;
+  } = {},
 ): string {
   const q = new URLSearchParams();
   if (opts.method) q.set("method", opts.method);
-  if (opts.equipmentId != null) q.set("equipment", String(opts.equipmentId));
+  const ids = [
+    ...(opts.equipmentIds ?? []),
+    ...(opts.equipmentId != null ? [opts.equipmentId] : []),
+  ];
+  if (ids.length > 0) q.set("equipment", ids.join(","));
   if (opts.months != null) q.set("months", String(opts.months));
   const s = q.toString();
   return s ? `${RAMS_PATH.newStudy}?${s}` : RAMS_PATH.newStudy;
@@ -263,54 +272,12 @@ export function RamsPageHeader({
   );
 }
 
-const DATA_VIEWS = [
-  { key: "indicators", path: RAMS_PATH.indicators },
-  { key: "badActors", path: RAMS_PATH.badActors },
-  { key: "quality", path: RAMS_PATH.dataQuality },
-] as const;
-
-/**
- * Toolbar of the "Données & indicateurs" sub-module: its three views, keeping the period, site
- * and class of the address.
- */
-export function RamsDataTabs({
-  current,
-  search,
-}: {
-  current: (typeof DATA_VIEWS)[number]["key"];
-  /** Query of the scope (`?months=…&site=…`) carried to the other views. */
-  search: string;
-}) {
-  const { t } = useTranslation("reliability");
-  return (
-    <nav
-      aria-label={t("rams.modules.data.title")}
-      className="flex shrink-0 flex-wrap items-center gap-1 border-b border-surface-border bg-surface-1 px-6 py-2"
-    >
-      {DATA_VIEWS.map((v) => {
-        const on = v.key === current;
-        return (
-          <Link
-            key={v.key}
-            to={`${v.path}${search}`}
-            aria-current={on ? "page" : undefined}
-            className={cn(
-              "inline-flex min-h-[40px] items-center rounded-md border px-3 text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
-              on
-                ? "border-primary bg-primary-bg font-semibold text-primary"
-                : "border-surface-border text-text-secondary hover:text-text-primary",
-            )}
-          >
-            {t(`rams.modules.data.view.${v.key}`)}
-          </Link>
-        );
-      })}
-    </nav>
-  );
-}
-
 /** Redirect of a former RAMS address that keeps its query (period, site, class…). */
 export function KeepQueryRedirect({ to }: { to: string }) {
   const { search } = useLocation();
-  return <Navigate to={`${to}${search}`} replace />;
+  const [path, own = ""] = to.split("?");
+  const q = new URLSearchParams(own);
+  new URLSearchParams(search).forEach((v, k) => q.set(k, v));
+  const qs = q.toString();
+  return <Navigate to={qs ? `${path}?${qs}` : (path ?? to)} replace />;
 }

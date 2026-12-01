@@ -486,6 +486,119 @@ function lifeAnalysis() {
   };
 }
 
+function decisions(studyId: number) {
+  const evidence = {
+    time_basis: "calendar",
+    n_failures: 12,
+    n_suspensions: 2,
+    beta: 2.3,
+    eta: 1800,
+    beta_lower: 1.6,
+    beta_upper: 3.2,
+    b10: 677,
+    mean_life: 1595,
+    rho: 0.98,
+    pattern: "wear_out",
+    optimal_interval: 1100,
+    current_interval: 2000,
+    proposed_cost_rate: 96,
+    current_cost_rate: 118,
+    run_to_failure_cost_rate: 150,
+    annual_saving_vs_current: 192_720,
+    planned_cost: 45_000,
+    failure_cost: 240_000,
+    currency_code: "DZD",
+    operating_ratio: 1,
+    study_period_start: iso(monthsAgo(24)),
+    study_period_end: iso(NOW),
+    fmeca_mode_label: null,
+    rpn: null,
+    rcm_tactic: null,
+  };
+  const base = {
+    study_id: studyId,
+    equipment_id: 1,
+    asset_code: "P-101",
+    pm_plan_id: 3,
+    pm_plan_code: "MP-0042",
+    proposed_interval_hours: 1100,
+    proposed_trigger_interval_value: null,
+    proposed_trigger_interval_unit: null,
+    wo_type_code: null,
+    justification: "Usure des garnitures (β = 2,3)",
+    fmeca_item_id: null,
+    rcm_decision_id: null,
+    evidence,
+    approver_id: 2,
+    approver_name: "Kaci M.",
+    proposed_by_id: 1,
+    proposed_by_name: "Brahimi O.",
+    decided_by_id: null,
+    self_approved: false,
+    site_allows_self_approval: false,
+    decided_by_name: null,
+    decided_at: null,
+    decision_note: null,
+    applied_at: null,
+    linked_pm_plan_id: null,
+    linked_pm_plan_version_id: null,
+    linked_pm_version_no: null,
+    linked_work_order_id: null,
+    linked_work_order_code: null,
+    effect: {
+      state: "not_applied",
+      mtbf_before: null,
+      mtbf_after: null,
+      after_is_lower_bound: false,
+      change: null,
+      failures_after: 0,
+      hours_after: 0,
+    },
+    row_version: 1,
+  };
+  if (studyId === 1)
+    return [
+      {
+        ...base,
+        id: 11,
+        title: "Remplacer les garnitures P-101 toutes les 1 100 h",
+        action_kind: "pm_interval",
+        status: "proposed",
+        proposed_at: iso(daysAgo(3)),
+      },
+    ];
+  if (studyId === 2)
+    return [
+      {
+        ...base,
+        id: 21,
+        title: "Contrôle vibratoire mensuel C-201",
+        action_kind: "one_off_wo",
+        pm_plan_id: null,
+        pm_plan_code: null,
+        proposed_interval_hours: null,
+        asset_code: "C-201",
+        wo_type_code: "INSP",
+        status: "applied",
+        decided_by_name: "Kaci M.",
+        proposed_at: iso(daysAgo(20)),
+      },
+      {
+        ...base,
+        id: 22,
+        title: "Plan MP compresseur : 2 000 h → 1 500 h",
+        action_kind: "pm_interval",
+        pm_plan_code: "MP-0051",
+        proposed_interval_hours: 1500,
+        asset_code: "C-202",
+        status: "approved",
+        decided_by_name: "Kaci M.",
+        proposed_at: iso(daysAgo(12)),
+      },
+    ];
+  return [];
+}
+
 const MODES = [
   {
     id: 5,
@@ -521,7 +634,7 @@ export const RAMS_ANSWERS: Record<string, (args: Args) => unknown> = {
   list_reliability_studies: () => [study(1), study(2), study(3)],
   get_reliability_study_dataset: dataset,
   get_reliability_study_life_analysis: lifeAnalysis,
-  list_reliability_study_decisions: () => [],
+  list_reliability_study_decisions: (args) => decisions(Number(args?.["studyId"] ?? 0)),
   list_reliability_decision_approvers: () => [],
   list_failure_hierarchies: () => [{ id: 1, code: "ISO14224", name: "ISO 14224", is_active: true }],
   list_failure_codes: () => MODES,
