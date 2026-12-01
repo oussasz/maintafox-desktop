@@ -1058,7 +1058,7 @@ async fn an_open_item_follows_a_retirement_it_received_without_the_return_to_ser
     let ev1 = recommission_on(&y, "2026-11-01T00:00:00Z", "First return").await;
     let in_service = wire(&y, "equipment", "test-eq-co-001").await;
     let ev1_row = wire(&y, "equipment_lifecycle_events", &ev1).await;
-    retire_here_at(&y, "2026-12-01T00:00:00Z").await;
+    retire_here_at(&y, "2030-12-01T00:00:00Z").await;
     let retired_again = wire(&y, "equipment", "test-eq-co-001").await;
 
     // B saw every version; A only the latest equipment row (and the first event).
@@ -1075,9 +1075,9 @@ async fn an_open_item_follows_a_retirement_it_received_without_the_return_to_ser
     ));
     let a_open = list(&a, false).await;
     assert_eq!(a_open.len(), 1);
-    assert_eq!(a_open[0].opened_at, "2026-12-01T00:00:00Z", "the retirement in force");
+    assert_eq!(a_open[0].opened_at, "2030-12-01T00:00:00Z", "the retirement in force");
 
-    let ev2 = recommission_on(&y, "2026-12-02T00:00:00Z", "Second return").await;
+    let ev2 = recommission_on(&y, "2030-12-02T00:00:00Z", "Second return").await;
     let back = wire(&y, "equipment", "test-eq-co-001").await;
     let ev2_row = wire(&y, "equipment_lifecycle_events", &ev2).await;
     for db in [&a, &b] {
@@ -1092,14 +1092,14 @@ async fn an_open_item_follows_a_retirement_it_received_without_the_return_to_ser
     assert_eq!(on_b.len(), 2, "B closed one item and opened another");
     let latest_b = on_b
         .iter()
-        .find(|i| i.opened_at == "2026-12-01T00:00:00Z")
+        .find(|i| i.opened_at == "2030-12-01T00:00:00Z")
         .expect("B's item of the second retirement");
     assert_eq!(closure_of(&on_a[0]), closure_of(latest_b));
-    assert_eq!(on_a[0].closed_at.as_deref(), Some("2026-12-02T00:00:00Z"));
+    assert_eq!(on_a[0].closed_at.as_deref(), Some("2030-12-02T00:00:00Z"));
     assert_eq!(on_a[0].closure_note.as_deref(), Some("Second return"));
     let first_b = on_b
         .iter()
-        .find(|i| i.opened_at != "2026-12-01T00:00:00Z")
+        .find(|i| i.opened_at != "2030-12-01T00:00:00Z")
         .expect("B's first item");
     assert_eq!(first_b.closure_note.as_deref(), Some("First return"));
 }
