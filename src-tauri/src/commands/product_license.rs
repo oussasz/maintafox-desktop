@@ -2969,7 +2969,7 @@ pub(crate) async fn reset_to_first_run_in(
         let mut session_guard = session.write().await;
         session_guard.clear_session();
     }
-    crate::sync::signing::end_signing_session_logged(&state.db, "activation_reset").await;
+    crate::sync::signing::end_signing_session_logged(db, "activation_reset").await;
     Ok(wiped_rows)
 }
 
