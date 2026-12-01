@@ -73,6 +73,9 @@ export function ActivationGate({ children }: { children: ReactNode }) {
   const lastInput = useRef<RedeemMobileEnrolmentInput | null>(null);
   const removalNotice = useRemovalNotice();
   const [busy, setBusy] = useState(false);
+  // The permission request and the scan are one-at-a-time (a double tap must not start a second).
+  const scanning = useRef(false);
+  const [scanPending, setScanPending] = useState(false);
   const [formError, setFormError] = useState<UserError | null>(null);
   const requestedJoin = useRef(false);
   const [slow, setSlow] = useState(false);
@@ -184,6 +187,19 @@ export function ActivationGate({ children }: { children: ReactNode }) {
     }
   }
 
+  /** Runs `job` unless a permission request or scan is already in flight. */
+  async function exclusive(job: () => Promise<void>) {
+    if (scanning.current) return;
+    scanning.current = true;
+    setScanPending(true);
+    try {
+      await job();
+    } finally {
+      scanning.current = false;
+      setScanPending(false);
+    }
+  }
+
   async function scanNow() {
     let content: string | undefined;
     try {
@@ -199,6 +215,8 @@ export function ActivationGate({ children }: { children: ReactNode }) {
       setMode("choose");
       return;
     }
+    // Back on the choice screen first: its banners show the progress, the refusal and the timeout.
+    setMode("choose");
     // The raw text goes to the engine untouched: it alone decides whether it is a valid code.
     await redeem({ qr_payload: content });
   }
@@ -208,7 +226,11 @@ export function ActivationGate({ children }: { children: ReactNode }) {
     setMode("code");
   }
 
-  async function onScan() {
+  function onScan() {
+    return exclusive(scanFlow);
+  }
+
+  async function scanFlow() {
     setNotice(null);
     setFormError(null);
     let permission: string;
@@ -223,7 +245,11 @@ export function ActivationGate({ children }: { children: ReactNode }) {
     else setMode("camera");
   }
 
-  async function onAllowCamera() {
+  function onAllowCamera() {
+    return exclusive(allowCameraFlow);
+  }
+
+  async function allowCameraFlow() {
     let permission: string;
     try {
       permission = await requestPermissions();
@@ -386,8 +412,8 @@ export function ActivationGate({ children }: { children: ReactNode }) {
         />
         {steps(0)}
         <Actions>
-          <Button onClick={() => void onAllowCamera()}>{t("activation.enrol.cameraAllow")}</Button>
-          <Button variant="plain" onClick={() => setMode("code")}>
+          <Button disabled={scanPending} onClick={() => void onAllowCamera()}>{t("activation.enrol.cameraAllow")}</Button>
+          <Button variant="plain" disabled={scanPending} onClick={() => setMode("code")}>
             {t("activation.enrol.typeCode")}
           </Button>
         </Actions>
@@ -445,13 +471,13 @@ export function ActivationGate({ children }: { children: ReactNode }) {
       {steps(0)}
       {banners}
       <Actions>
-        <Button disabled={busy} onClick={() => void onScan()}>
+        <Button disabled={busy || scanPending} onClick={() => void onScan()}>
           <QrCode size={20} aria-hidden />
           {t("activation.enrol.scan")}
         </Button>
         <Button
           variant="gray"
-          disabled={busy}
+          disabled={busy || scanPending}
           onClick={() => {
             setFormError(null);
             setNotice(null);

@@ -445,7 +445,6 @@
     "uploaded": "Travaux envoyés : {{n}}",
     "dropped": "Non envoyés : {{n}} (enregistrés dans le journal)",
     "droppedPhotos": "dont photos non envoyées : {{n}}",
-    "lastError": "Dernier échec d'envoi",
     "waiting": "Nouvelle tentative dès que la connexion revient.",
     "blocked": "Le serveur sera interrogé à nouveau régulièrement ; rien n'est effacé.",
     "uploadedPhotos": "dont photos envoyées : {{n}}"

@@ -445,7 +445,6 @@
     "uploaded": "Work sent: {{n}}",
     "dropped": "Not sent: {{n}} (recorded in the log)",
     "droppedPhotos": "of which photos not sent: {{n}}",
-    "lastError": "Last sending failure",
     "waiting": "Retrying as soon as the connection returns.",
     "blocked": "The server will be asked again regularly; nothing is erased.",
     "uploadedPhotos": "including photos sent: {{n}}"

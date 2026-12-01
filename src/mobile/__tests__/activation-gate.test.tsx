@@ -201,6 +201,49 @@ describe("phone enrolment screen", () => {
     expect(screen.getByLabelText("Code d'activation")).toBeInTheDocument();
   });
 
+  it("first run: after the camera is allowed, a server refusal shows its banner", async () => {
+    renderGate({
+      redeem_mobile_enrolment: () => {
+        throw refusal("ENROLMENT_RATE_LIMITED");
+      },
+    });
+    scanner.checkPermissions.mockResolvedValue("prompt");
+    scanner.requestPermissions.mockResolvedValue("granted");
+    scanner.scan.mockResolvedValue({ content: SCANNED, format: "QR_CODE" });
+
+    await advance(0);
+    fireEvent.click(screen.getByRole("button", { name: "Scanner le QR code" }));
+    await advance(0);
+    fireEvent.click(screen.getByRole("button", { name: "Autoriser l'appareil photo" }));
+    await advance(0);
+
+    expect(redeemCalls()).toEqual([
+      ["redeem_mobile_enrolment", { input: { qr_payload: SCANNED } }],
+    ]);
+    expect(screen.getByRole("alert")).toHaveTextContent(
+      "Trop de tentatives. Patientez quelques minutes, puis réessayez.",
+    );
+    expect(screen.getByRole("button", { name: "Scanner le QR code" })).toBeEnabled();
+  });
+
+  it("a second tap on 'Autoriser' while the permission is asked does not ask twice", async () => {
+    renderGate({});
+    scanner.checkPermissions.mockResolvedValue("prompt");
+    scanner.requestPermissions.mockImplementation(never);
+
+    await advance(0);
+    fireEvent.click(screen.getByRole("button", { name: "Scanner le QR code" }));
+    await advance(0);
+    const allow = screen.getByRole("button", { name: "Autoriser l'appareil photo" });
+    fireEvent.click(allow);
+    await advance(0);
+
+    expect(allow).toBeDisabled();
+    fireEvent.click(allow);
+    await advance(0);
+    expect(scanner.requestPermissions).toHaveBeenCalledTimes(1);
+  });
+
   it("a camera already refused goes straight to the code", async () => {
     renderGate({});
     scanner.checkPermissions.mockResolvedValue("denied");
@@ -293,6 +336,8 @@ describe("activation gate never waits forever", () => {
     vi.useFakeTimers();
     mockInvoke.mockReset();
     scanner.checkPermissions.mockReset();
+    scanner.requestPermissions.mockReset();
+    scanner.scan.mockReset();
   });
   afterEach(() => {
     vi.useRealTimers();
@@ -317,6 +362,27 @@ describe("activation gate never waits forever", () => {
       ["redeem_mobile_enrolment", { input: { code: "K7M2-93QA" } }],
       ["redeem_mobile_enrolment", { input: { code: "K7M2-93QA" } }],
     ]);
+  });
+
+  it("first run: after the camera is allowed, an enrolment with no answer ends on 'Serveur injoignable'", async () => {
+    renderGate({ redeem_mobile_enrolment: never });
+    scanner.checkPermissions.mockResolvedValue("prompt");
+    scanner.requestPermissions.mockResolvedValue("granted");
+    scanner.scan.mockResolvedValue({ content: SCANNED, format: "QR_CODE" });
+
+    await advance(0);
+    fireEvent.click(screen.getByRole("button", { name: "Scanner le QR code" }));
+    await advance(0);
+    fireEvent.click(screen.getByRole("button", { name: "Autoriser l'appareil photo" }));
+    await advance(0);
+    expect(screen.getByText("Activation du téléphone…")).toBeInTheDocument();
+
+    await advance(SLOW_HINT_MS);
+    expect(screen.getByText("Le serveur met du temps à répondre…")).toBeInTheDocument();
+
+    await advance(UI_DEADLINE_MS - SLOW_HINT_MS);
+    expect(screen.getByText("Serveur injoignable")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Réessayer" })).toBeInTheDocument();
   });
 
   it("a first state check with no answer ends on an error with a retry", async () => {

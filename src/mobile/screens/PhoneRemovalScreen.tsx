@@ -1,5 +1,5 @@
 import { CloudUpload, Eraser, Lock, PhoneOff, ShieldAlert } from "lucide-react";
-import { Fragment, type ReactNode, useEffect, useMemo, useState } from "react";
+import { Fragment, type ReactNode, useEffect, useMemo, useRef, useState } from "react";
 
 import { RemovalNoticeContext } from "../hooks/removal-notice";
 import { useMobileT } from "../i18n";
@@ -116,16 +116,17 @@ export function PhoneRemovalGate({ children }: { children: ReactNode }) {
   const [status, setStatus] = useState<PhoneRemovalStatus | null>(null);
   const [rounds, setRounds] = useState(0);
   const [unboundErased, setUnboundErased] = useState(false);
+  const lastPhase = useRef<PhoneRemovalStatus["phase"] | null>(null);
 
   useEffect(() => {
     let cancelled = false;
     let unlisten: (() => void) | undefined;
     const apply = (next: PhoneRemovalStatus) => {
       if (cancelled) return;
-      setStatus((previous) => {
-        if (next.phase === "done" && previous?.phase !== "done") setRounds((n) => n + 1);
-        return next;
-      });
+      // The ref (not the updater) tells whether this is the first "done": updaters must stay pure.
+      if (next.phase === "done" && lastPhase.current !== "done") setRounds((n) => n + 1);
+      lastPhase.current = next.phase;
+      setStatus(next);
       if (next.phase === "done" && next.kind === "unbound") setUnboundErased(true);
     };
     // Subscribe first, then read: a change between the two is never missed.
@@ -138,7 +139,10 @@ export function PhoneRemovalGate({ children }: { children: ReactNode }) {
     getPhoneRemovalStatus()
       .then((current) => {
         // An event that arrived first is newer than this answer.
-        if (!cancelled) setStatus((previous) => previous ?? current);
+        if (!cancelled) {
+          setStatus((previous) => previous ?? current);
+          lastPhase.current ??= current.phase;
+        }
         if (!cancelled && current.phase === "done" && current.kind === "unbound") {
           setUnboundErased(true);
         }
