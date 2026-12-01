@@ -6,7 +6,7 @@
 import { ArrowLeft, ChevronRight } from "lucide-react";
 import { type ReactNode, useMemo } from "react";
 import { useTranslation } from "react-i18next";
-import { Link, useNavigate, useSearchParams } from "react-router-dom";
+import { Link, Navigate, useLocation, useNavigate, useSearchParams } from "react-router-dom";
 
 import {
   RAMS_DEFAULT_MONTHS,
@@ -26,12 +26,16 @@ import type { FilterOption } from "@/services/reliability-study-service";
 /** Addresses of the RAMS screens. */
 export const RAMS_PATH = {
   home: "/reliability",
-  badActors: "/reliability/bad-actors",
-  indicators: "/reliability/indicators",
+  /** Sub-module "Données & indicateurs": indicators, worst equipment, data quality. */
+  indicators: "/reliability/data",
+  badActors: "/reliability/data/bad-actors",
+  dataQuality: "/reliability/data/quality",
   studies: "/reliability/studies",
   newStudy: "/reliability/new",
-  dataQuality: "/reliability/data-quality",
   study: (id: number) => `/reliability/studies/${id}`,
+  /** Sub-module of one analysis method, optionally with a study open in it. */
+  module: (method: RamsMethod, studyId?: number) =>
+    `/reliability/${method}${studyId != null ? `?study=${studyId}` : ""}`,
 } as const;
 
 /** The analysis methods a study is started for, each with the study step it opens on. */
@@ -117,6 +121,12 @@ export function useRamsScope(): RamsScope {
       return s ? `${path}?${s}` : path;
     },
   };
+}
+
+/** `?months=…&site=…&class=…` of a scope ("" for the default scope). */
+export function scopeSearch(scope: RamsScope): string {
+  const path = scope.href("");
+  return path.startsWith("?") ? path : "";
 }
 
 /** The period / site / class selects of an overview screen. */
@@ -251,4 +261,56 @@ export function RamsPageHeader({
       </div>
     </div>
   );
+}
+
+const DATA_VIEWS = [
+  { key: "indicators", path: RAMS_PATH.indicators },
+  { key: "badActors", path: RAMS_PATH.badActors },
+  { key: "quality", path: RAMS_PATH.dataQuality },
+] as const;
+
+/**
+ * Toolbar of the "Données & indicateurs" sub-module: its three views, keeping the period, site
+ * and class of the address.
+ */
+export function RamsDataTabs({
+  current,
+  search,
+}: {
+  current: (typeof DATA_VIEWS)[number]["key"];
+  /** Query of the scope (`?months=…&site=…`) carried to the other views. */
+  search: string;
+}) {
+  const { t } = useTranslation("reliability");
+  return (
+    <nav
+      aria-label={t("rams.modules.data.title")}
+      className="flex shrink-0 flex-wrap items-center gap-1 border-b border-surface-border bg-surface-1 px-6 py-2"
+    >
+      {DATA_VIEWS.map((v) => {
+        const on = v.key === current;
+        return (
+          <Link
+            key={v.key}
+            to={`${v.path}${search}`}
+            aria-current={on ? "page" : undefined}
+            className={cn(
+              "inline-flex min-h-[40px] items-center rounded-md border px-3 text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+              on
+                ? "border-primary bg-primary-bg font-semibold text-primary"
+                : "border-surface-border text-text-secondary hover:text-text-primary",
+            )}
+          >
+            {t(`rams.modules.data.view.${v.key}`)}
+          </Link>
+        );
+      })}
+    </nav>
+  );
+}
+
+/** Redirect of a former RAMS address that keeps its query (period, site, class…). */
+export function KeepQueryRedirect({ to }: { to: string }) {
+  const { search } = useLocation();
+  return <Navigate to={`${to}${search}`} replace />;
 }

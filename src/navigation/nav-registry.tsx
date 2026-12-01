@@ -1,5 +1,11 @@
 import {
   Activity,
+  Database,
+  GitBranch,
+  LineChart,
+  ListChecks,
+  Network,
+  Search,
   LayoutDashboard,
   Cog,
   Building2,
@@ -143,13 +149,6 @@ export const defaultNavItems: NavItem[] = [
     isGroupHeader: true,
   },
   {
-    key: "reliability",
-    labelKey: "nav.reliability",
-    path: "/reliability",
-    icon: <Activity className="h-4 w-4" />,
-    requiredPermission: P.RAM_VIEW,
-  },
-  {
     key: "analytics",
     labelKey: "nav.analytics",
     path: "/analytics",
@@ -162,6 +161,59 @@ export const defaultNavItems: NavItem[] = [
     path: "/budget",
     icon: <DollarSign className="h-4 w-4" />,
     requiredPermission: P.FIN_VIEW,
+  },
+
+  // ── Reliability (RAMS): one entry per sub-module, as in a GRIF suite ──
+  { key: "g-rams", labelKey: "nav.groups.rams", path: "#", icon: null, isGroupHeader: true },
+  {
+    key: "reliability",
+    labelKey: "nav.ramsHome",
+    path: "/reliability",
+    exact: true,
+    icon: <Activity className="h-4 w-4" />,
+    requiredPermission: P.RAM_VIEW,
+  },
+  {
+    key: "rams-data",
+    labelKey: "nav.ramsData",
+    path: "/reliability/data",
+    icon: <Database className="h-4 w-4" />,
+    requiredPermission: P.RAM_VIEW,
+  },
+  {
+    key: "rams-weibull",
+    labelKey: "nav.ramsWeibull",
+    path: "/reliability/weibull",
+    icon: <LineChart className="h-4 w-4" />,
+    requiredPermission: P.RAM_VIEW,
+  },
+  {
+    key: "rams-fmeca",
+    labelKey: "nav.ramsFmeca",
+    path: "/reliability/fmeca",
+    icon: <ListChecks className="h-4 w-4" />,
+    requiredPermission: P.RAM_VIEW,
+  },
+  {
+    key: "rams-rcm",
+    labelKey: "nav.ramsRcm",
+    path: "/reliability/rcm",
+    icon: <GitBranch className="h-4 w-4" />,
+    requiredPermission: P.RAM_VIEW,
+  },
+  {
+    key: "rams-system",
+    labelKey: "nav.ramsSystem",
+    path: "/reliability/system",
+    icon: <Network className="h-4 w-4" />,
+    requiredPermission: P.RAM_VIEW,
+  },
+  {
+    key: "rams-ishikawa",
+    labelKey: "nav.ramsIshikawa",
+    path: "/reliability/ishikawa",
+    icon: <Search className="h-4 w-4" />,
+    requiredPermission: P.RAM_VIEW,
   },
 
   // ── Administration ────────────────────────────────────────

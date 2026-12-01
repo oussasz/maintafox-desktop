@@ -178,6 +178,9 @@ pub struct ReliabilityStudy {
     pub pm_plan_id: Option<i64>,
     /// `active` | `archived`.
     pub status: String,
+    /// RAMS sub-module the study was created in (`weibull`, `fmeca`, `rcm`, `system`,
+    /// `ishikawa`); `None` for studies made before the sub-modules (listed in every one).
+    pub method: Option<String>,
     pub assets: Vec<StudyAsset>,
     pub decision_count: i64,
     pub created_by_name: Option<String>,
@@ -199,6 +202,9 @@ pub struct CreateStudyInput {
     /// data are pooled as if alike). Without it, a mixed selection is refused (L2-18).
     #[serde(default)]
     pub accept_mixed_classes: bool,
+    /// RAMS sub-module the study is created in (see `ReliabilityStudy::method`).
+    #[serde(default)]
+    pub method: Option<String>,
 }
 
 #[derive(Debug, Clone, Deserialize)]

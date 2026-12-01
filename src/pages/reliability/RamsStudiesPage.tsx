@@ -10,7 +10,12 @@ import { useNavigate } from "react-router-dom";
 import { SmartFilterBar } from "@/components/filters/SmartFilterBar";
 import type { SmartFilterDef } from "@/components/filters/smart-filter-types";
 import { ModulePageShell } from "@/components/layout/ModulePageShell";
-import { RAMS_PATH, RamsPageHeader, newStudyHref } from "@/components/reliability/rams-nav";
+import {
+  RAMS_PATH,
+  RamsPageHeader,
+  isRamsMethod,
+  newStudyHref,
+} from "@/components/reliability/rams-nav";
 import { StudyNameDialog } from "@/components/reliability/study/StudyNameDialog";
 import { useRamsRight } from "@/components/reliability/study/rams-ui";
 import { Button } from "@/components/ui/button";
@@ -28,6 +33,11 @@ import {
 import { P } from "@shared/rbac/permissions.generated";
 
 type StatusFilter = "active" | "archived";
+
+/** A study opens in the sub-module of its method; an older study (no method) on its own page. */
+function studyHref(s: ReliabilityStudy): string {
+  return isRamsMethod(s.method) ? RAMS_PATH.module(s.method, s.id) : RAMS_PATH.study(s.id);
+}
 
 export function RamsStudiesPage() {
   const { t } = useTranslation("reliability");
@@ -107,7 +117,7 @@ export function RamsStudiesPage() {
         <RamsPageHeader
           title={t("rams.home.studies.title")}
           backTo={RAMS_PATH.home}
-          backLabel={t("rams.title")}
+          backLabel={t("rams.module.backLabel")}
         />
       }
       actions={
@@ -160,7 +170,7 @@ export function RamsStudiesPage() {
               <button
                 type="button"
                 className="min-w-0 flex-1 text-start focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-                onClick={() => navigate(RAMS_PATH.study(s.id))}
+                onClick={() => navigate(studyHref(s))}
               >
                 <p className="flex items-center gap-2 truncate text-sm font-semibold text-text-primary">
                   {s.title}
@@ -179,11 +189,7 @@ export function RamsStudiesPage() {
                 </p>
               </button>
               <div className="flex gap-2">
-                <Button
-                  variant="outline"
-                  className="h-10"
-                  onClick={() => navigate(RAMS_PATH.study(s.id))}
-                >
+                <Button variant="outline" className="h-10" onClick={() => navigate(studyHref(s))}>
                   <FolderOpen className="h-4 w-4" aria-hidden />
                   {t("rams.studies.open")}
                 </Button>

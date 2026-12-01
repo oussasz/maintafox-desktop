@@ -5,13 +5,16 @@ import React, { Suspense } from "react";
 import ReactDOM from "react-dom/client";
 import { HashRouter, Navigate, Route, Routes } from "react-router-dom";
 
+import { Sidebar } from "@/components/layout/Sidebar";
 import { PermissionContext, type PermissionContextValue } from "@/contexts/PermissionContext";
 import { initI18n } from "@/i18n";
 import { installFakeEngine } from "@/mobile/preview/fake-engine";
+import { defaultNavItems } from "@/navigation/nav-registry";
 import { RamsBadActorsPage } from "@/pages/reliability/RamsBadActorsPage";
 import { RamsDataQualityPage } from "@/pages/reliability/RamsDataQualityPage";
 import { RamsHomePage } from "@/pages/reliability/RamsHomePage";
 import { RamsIndicatorsPage } from "@/pages/reliability/RamsIndicatorsPage";
+import { RamsModulePage } from "@/pages/reliability/RamsModulePage";
 import { RamsNewStudyPage } from "@/pages/reliability/RamsNewStudyPage";
 import { RamsStudiesPage } from "@/pages/reliability/RamsStudiesPage";
 import { RamsStudyPage } from "@/pages/reliability/RamsStudyPage";
@@ -35,21 +38,32 @@ function Preview() {
   return (
     <PermissionContext.Provider value={allRights}>
       <HashRouter>
-        <div className="flex h-screen bg-surface-0">
-          <main className="min-w-0 flex-1 overflow-hidden">
-            <Suspense fallback={null}>
-              <Routes>
-                <Route path="/" element={<Navigate to="/reliability" replace />} />
-                <Route path="/reliability" element={<RamsHomePage />} />
-                <Route path="/reliability/bad-actors" element={<RamsBadActorsPage />} />
-                <Route path="/reliability/indicators" element={<RamsIndicatorsPage />} />
-                <Route path="/reliability/studies" element={<RamsStudiesPage />} />
-                <Route path="/reliability/new" element={<RamsNewStudyPage />} />
-                <Route path="/reliability/studies/:studyId" element={<RamsStudyPage />} />
-                <Route path="/reliability/data-quality" element={<RamsDataQualityPage />} />
-              </Routes>
-            </Suspense>
-          </main>
+        {/* Same frame as the app shell: top bar and status bar heights, menu on the left. */}
+        <div className="flex h-screen flex-col bg-surface-0">
+          <div className="flex flex-1 overflow-hidden pt-topbar pb-statusbar">
+            <Sidebar items={defaultNavItems} />
+            <main className="ml-sidebar min-w-0 flex-1 overflow-hidden">
+              <Suspense fallback={null}>
+                <Routes>
+                  <Route path="/" element={<Navigate to="/reliability" replace />} />
+                  <Route path="/reliability" element={<RamsHomePage />} />
+                  <Route path="/reliability/data" element={<RamsIndicatorsPage />} />
+                  <Route path="/reliability/data/bad-actors" element={<RamsBadActorsPage />} />
+                  <Route path="/reliability/data/quality" element={<RamsDataQualityPage />} />
+                  {(["weibull", "fmeca", "rcm", "system", "ishikawa"] as const).map((m) => (
+                    <Route
+                      key={m}
+                      path={`/reliability/${m}`}
+                      element={<RamsModulePage method={m} />}
+                    />
+                  ))}
+                  <Route path="/reliability/studies" element={<RamsStudiesPage />} />
+                  <Route path="/reliability/new" element={<RamsNewStudyPage />} />
+                  <Route path="/reliability/studies/:studyId" element={<RamsStudyPage />} />
+                </Routes>
+              </Suspense>
+            </main>
+          </div>
         </div>
       </HashRouter>
     </PermissionContext.Provider>

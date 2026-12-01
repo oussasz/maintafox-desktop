@@ -598,7 +598,8 @@
       "compliance": "Compliance",
       "inventory": "Inventory",
       "analytics": "Analytics",
-      "admin": "Administration"
+      "admin": "Administration",
+      "rams": "Reliability (RAMS)"
     },
     "dashboard": "Overview",
     "vendorConsole": "Vendor console",
@@ -614,10 +615,10 @@
     "training": "Training & Habilitation",
     "analytics": "Analytics",
     "reliability": "Reliability (RAMS)",
-    "ramsWeibull": "Life analysis (Weibull)",
-    "ramsFmeca": "FMECA (failures, causes, severity)",
-    "ramsRcm": "RCM (reliability-centred maintenance)",
-    "ramsIshikawa": "Ishikawa (cause tree)",
+    "ramsWeibull": "Weibull · life data",
+    "ramsFmeca": "FMECA · criticality",
+    "ramsRcm": "RCM",
+    "ramsIshikawa": "Ishikawa · causes",
     "budget": "Budget & Costs",
     "archive": "Archive",
     "lookups": "Reference Data",
@@ -633,7 +634,10 @@
     "help": "Help",
     "reports": "Reports",
     "admin": "Administration",
-    "myPadlocks": "My padlocks"
+    "myPadlocks": "My padlocks",
+    "ramsHome": "RAMS home",
+    "ramsData": "Data & indicators",
+    "ramsSystem": "System model"
   },
   "notFound": {
     "title": "This page does not exist",

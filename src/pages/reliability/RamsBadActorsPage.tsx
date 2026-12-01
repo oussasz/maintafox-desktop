@@ -13,7 +13,9 @@ import { ParetoChart } from "@/components/reliability/ParetoChart";
 import {
   RAMS_PATH,
   RamsPageHeader,
+  RamsDataTabs,
   RamsScopeBar,
+  scopeSearch,
   newStudyHref,
   useRamsScope,
 } from "@/components/reliability/rams-nav";
@@ -171,18 +173,21 @@ export function RamsBadActorsPage() {
     <ModulePageShell
       headerLeft={
         <RamsPageHeader
-          title={t("rams.home.badActors.title")}
+          title={t("rams.modules.data.title")}
           backTo={scope.href(RAMS_PATH.home)}
-          backLabel={t("rams.title")}
+          backLabel={t("rams.module.backLabel")}
         />
       }
       actions={<RefreshButton onRefresh={() => void refresh()} loading={loading} />}
       filterBar={
-        <RamsScopeBar
-          scope={scope}
-          orgNodes={view?.org_nodes ?? []}
-          classes={view?.equipment_classes ?? []}
-        />
+        <>
+          <RamsDataTabs current="badActors" search={scopeSearch(scope)} />
+          <RamsScopeBar
+            scope={scope}
+            orgNodes={view?.org_nodes ?? []}
+            classes={view?.equipment_classes ?? []}
+          />
+        </>
       }
     >
       {error != null && view == null ? (

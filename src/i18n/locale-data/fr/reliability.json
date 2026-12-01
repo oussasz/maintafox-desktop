@@ -1860,7 +1860,7 @@
       "backTo": "Retour à {{screen}}"
     },
     "home": {
-      "subtitle": "Choisissez une question : chaque carte ouvre son propre écran.",
+      "subtitle": "Choisissez un module : chacun a ses études, son espace de travail et son rapport.",
       "newStudy": "Nouvelle étude",
       "fleetTitle": "Où en est mon parc ?",
       "fleetHint": "Chiffres calculés sur {{period}}, avec le site et la classe choisis ci-dessus.",
@@ -1902,7 +1902,8 @@
         "title": "Signaux des rondes",
         "question": "Quelles mesures d'inspection annoncent une panne ?",
         "open": "Ouvrir les signaux"
-      }
+      },
+      "modulesLabel": "Modules RAMS"
     },
     "badActors": {
       "paretoTitle": "Pareto des heures d'arrêt",
@@ -2026,6 +2027,27 @@
     "list": {
       "showAll": "Voir tout ({{count}})",
       "showLess": "Réduire"
+    },
+    "modules": {
+      "data": {
+        "title": "Données & indicateurs",
+        "line": "MTBF, MTTR, disponibilité, pires équipements et qualité des données de panne.",
+        "view": {
+          "indicators": "Indicateurs",
+          "badActors": "Pires équipements",
+          "quality": "Qualité des données"
+        }
+      }
+    },
+    "module": {
+      "listLabel": "Études {{method}}",
+      "studies": "Études",
+      "noStudy": "Aucune étude dans ce module pour l'instant.",
+      "allStudies": "Toutes les études",
+      "pickOrCreate": "Ouvrez une étude dans la liste, ou créez-en une.",
+      "newStudy": "Nouvelle étude {{method}}",
+      "backLabel": "RAMS",
+      "analyse": "Ouvrir {{method}}"
     }
   },
   "errors": {
@@ -2095,6 +2117,7 @@
     "DECISION_NO_SECOND_APPROVER": "Personne d'autre ne peut approuver cette décision, et son site exige une deuxième personne (quatre yeux). Demandez à un administrateur de donner le droit d'approbation fiabilité (ram.manage) à une autre personne, ou d'autoriser l'auto-approbation pour ce site dans Paramètres › Général › Règles par site.",
     "DECISION_SELF_APPROVAL_SITE_UNKNOWN": "Les quatre yeux s'appliquent : le site de cette décision ne peut pas être déterminé (un équipement n'a pas de site de planification, ou l'étude couvre plusieurs sites). Une autre personne doit l'approuver.",
     "RATING_SCALE_SCORES": "Chaque grille doit coter chaque note de 1 à 10 une seule fois.",
-    "RATING_SCALE_LABEL": "Chaque cotation doit avoir une définition en français et en anglais."
+    "RATING_SCALE_LABEL": "Chaque cotation doit avoir une définition en français et en anglais.",
+    "STUDY_METHOD_INVALID": "Méthode d'étude inconnue."
   }
 }

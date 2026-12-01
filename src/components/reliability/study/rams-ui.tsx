@@ -118,7 +118,7 @@ export type RamsPeriodMonths = (typeof RAMS_PERIOD_MONTHS)[number];
 export const RAMS_DEFAULT_MONTHS: RamsPeriodMonths = 12;
 
 /** Data-quality worklist of the reliability module. */
-export const RAMS_DATA_QUALITY_PATH = "/reliability/data-quality";
+export const RAMS_DATA_QUALITY_PATH = "/reliability/data/quality";
 
 /** Query of the quality page carrying a period, site and class (read by `dataQualityParams`). */
 export function dataQualitySearch(

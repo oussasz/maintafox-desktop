@@ -13,7 +13,9 @@ import { KpiTile } from "@/components/metrics/KpiTile";
 import {
   RAMS_PATH,
   RamsPageHeader,
+  RamsDataTabs,
   RamsScopeBar,
+  scopeSearch,
   useRamsScope,
 } from "@/components/reliability/rams-nav";
 import { RAMS_TABLE_FRAME, RamsCallout, RamsCard } from "@/components/reliability/study/rams-ui";
@@ -113,18 +115,21 @@ export function RamsIndicatorsPage() {
     <ModulePageShell
       headerLeft={
         <RamsPageHeader
-          title={t("rams.home.indicators.title")}
+          title={t("rams.modules.data.title")}
           backTo={scope.href(RAMS_PATH.home)}
-          backLabel={t("rams.title")}
+          backLabel={t("rams.module.backLabel")}
         />
       }
       actions={<RefreshButton onRefresh={() => void refresh()} loading={loading} />}
       filterBar={
-        <RamsScopeBar
-          scope={scope}
-          orgNodes={view?.org_nodes ?? []}
-          classes={view?.equipment_classes ?? []}
-        />
+        <>
+          <RamsDataTabs current="indicators" search={scopeSearch(scope)} />
+          <RamsScopeBar
+            scope={scope}
+            orgNodes={view?.org_nodes ?? []}
+            classes={view?.equipment_classes ?? []}
+          />
+        </>
       }
     >
       {error != null && view == null ? (

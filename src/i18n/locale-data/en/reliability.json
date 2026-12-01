@@ -1860,7 +1860,7 @@
       "backTo": "Back to {{screen}}"
     },
     "home": {
-      "subtitle": "Pick a question: each card opens its own screen.",
+      "subtitle": "Pick a module: each has its own studies, workspace and report.",
       "newStudy": "New study",
       "fleetTitle": "How is my fleet doing?",
       "fleetHint": "Figures over {{period}}, with the site and class chosen above.",
@@ -1902,7 +1902,8 @@
         "title": "Round signals",
         "question": "Which inspection readings announce a failure?",
         "open": "Open the signals"
-      }
+      },
+      "modulesLabel": "RAMS modules"
     },
     "badActors": {
       "paretoTitle": "Downtime Pareto",
@@ -2026,6 +2027,27 @@
     "list": {
       "showAll": "See all ({{count}})",
       "showLess": "Show less"
+    },
+    "modules": {
+      "data": {
+        "title": "Data & indicators",
+        "line": "MTBF, MTTR, availability, worst assets and failure data quality.",
+        "view": {
+          "indicators": "Indicators",
+          "badActors": "Worst assets",
+          "quality": "Data quality"
+        }
+      }
+    },
+    "module": {
+      "listLabel": "{{method}} studies",
+      "studies": "Studies",
+      "noStudy": "No study in this module yet.",
+      "allStudies": "All studies",
+      "pickOrCreate": "Open a study from the list, or create one.",
+      "newStudy": "New {{method}} study",
+      "backLabel": "RAMS",
+      "analyse": "Open {{method}}"
     }
   },
   "errors": {
@@ -2095,6 +2117,7 @@
     "DECISION_NO_SECOND_APPROVER": "Nobody else can approve this decision, and its site requires a second person (four-eyes). Ask an administrator to give the reliability approve right (ram.manage) to another person, or to allow self-approval for this site in Settings › General › Rules per site.",
     "DECISION_SELF_APPROVAL_SITE_UNKNOWN": "Four-eyes applies: the site of this decision cannot be determined (an equipment has no planning site, or the study spans several sites). Another person must approve it.",
     "RATING_SCALE_SCORES": "Each grid must rate every score from 1 to 10 exactly once.",
-    "RATING_SCALE_LABEL": "Every rating needs a definition in French and in English."
+    "RATING_SCALE_LABEL": "Every rating needs a definition in French and in English.",
+    "STUDY_METHOD_INVALID": "Unknown study method."
   }
 }

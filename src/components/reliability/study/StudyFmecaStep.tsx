@@ -49,9 +49,12 @@ import {
 export function StudyFmecaStep({
   study,
   onGoRcm,
+  rootCauseOnly = false,
 }: {
   study: ReliabilityStudy;
   onGoRcm: () => void;
+  /** The Ishikawa sub-module: only the root-cause diagrams (a cause still becomes an FMECA row). */
+  rootCauseOnly?: boolean;
 }) {
   const { t } = useTranslation("reliability");
   const { formatDecimal } = useFormatters();
@@ -174,331 +177,350 @@ export function StudyFmecaStep({
   const classes = ws.scales.matrix.classes;
   return (
     <div className="grid gap-4">
-      {ws.scales.review ? (
-        // RPN, zones and criticality below come from substitute grids until they are reviewed.
-        <RamsCallout tone="attention" title={t("rams.scales.substituteTitle")}>
-          {t("rams.scales.substituteBody")}
-        </RamsCallout>
-      ) : null}
-      <div className="grid gap-4 xl:grid-cols-[minmax(0,1.5fr)_minmax(0,1fr)]">
-        <RamsCard
-          title={t("rams.fmeca.title", {
-            classes: ws.class_names.join(", ") || study.assets.map((a) => a.asset_code).join(", "),
-          })}
-          subtitle={t("rams.fmeca.hint")}
-          headingId="rams-fmeca"
-          actions={
-            <Button variant="outline" className="h-11" onClick={() => setScalesOpen(true)}>
-              <SlidersHorizontal className="h-4 w-4" aria-hidden />
-              {t("rams.fmeca.scales")}
-            </Button>
-          }
-        >
-          {canEdit && !can(P.RAM_ANALYZE) ? (
-            <div className="mb-2">
-              <RamsReadOnlyNote right={P.RAM_ANALYZE} />
-            </div>
+      {rootCauseOnly ? null : (
+        <>
+          {ws.scales.review ? (
+            // RPN, zones and criticality below come from substitute grids until they are reviewed.
+            <RamsCallout tone="attention" title={t("rams.scales.substituteTitle")}>
+              {t("rams.scales.substituteBody")}
+            </RamsCallout>
           ) : null}
-          {ws.rows.length === 0 ? (
-            <EmptyState
-              title={t("rams.fmeca.emptyTitle")}
-              description={t("rams.fmeca.emptyBody")}
-            />
-          ) : (
-            <div className={RAMS_TABLE_FRAME}>
-              <div className="overflow-x-auto">
-                <table className="w-full text-sm" aria-labelledby="rams-fmeca">
-                  <thead>
-                    <tr className="bg-surface-2 text-[11px] uppercase tracking-wide text-text-secondary">
-                      <th className="px-3 py-2 text-start">{t("rams.fmeca.colElement")}</th>
-                      <th className="px-3 py-2 text-start">{t("rams.fmeca.colMode")}</th>
-                      <th className="px-3 py-2 text-start">{t("rams.fmeca.colEffect")}</th>
-                      <th className="px-3 py-2 text-start">{t("rams.fmeca.colMechanism")}</th>
-                      <th className="px-3 py-2 text-end" title={t("rams.fmeca.severity")}>
-                        {t("rams.fmeca.colS")}
-                      </th>
-                      <th className="px-3 py-2 text-end" title={t("rams.fmeca.occurrence")}>
-                        {t("rams.fmeca.colO")}
-                      </th>
-                      <th className="px-3 py-2 text-end" title={t("rams.fmeca.detection")}>
-                        {t("rams.fmeca.colD")}
-                      </th>
-                      <th className="px-3 py-2 text-end">{t("rams.fmeca.colRpn")}</th>
-                      <th className="px-3 py-2 text-start">{t("rams.fmeca.colAction")}</th>
-                      <th className="px-3 py-2">
-                        <span className="sr-only">{t("rams.fmeca.colEdit")}</span>
-                      </th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {ws.rows.map((r) => (
-                      <tr key={r.item_id} className="h-11 border-t border-surface-border align-top">
-                        <td className="px-3 py-2">
-                          {r.component_label || "—"}
-                          {r.functional_failure ? (
-                            <div className="text-xs text-text-muted">
-                              {t("rams.fmeca.functionalFailureShort", {
-                                text: r.functional_failure,
-                              })}
-                            </div>
-                          ) : null}
-                        </td>
-                        <td className="px-3 py-2">
-                          <span className="font-mono text-xs">{r.mode_code}</span> {r.mode_label}
-                        </td>
-                        <td className="px-3 py-2 text-text-secondary">{r.failure_effect || "—"}</td>
-                        <td className="px-3 py-2 text-text-secondary">
-                          {[r.mechanism_label, r.cause_label].filter(Boolean).join(" · ") || "—"}
-                        </td>
-                        <td
-                          className="px-3 py-2 text-end font-mono"
-                          title={scaleLabel(level("severity", r.severity))}
-                        >
-                          {r.severity}
-                        </td>
-                        <td
-                          className="px-3 py-2 text-end font-mono"
-                          title={`${scaleLabel(level("occurrence", r.occurrence))}${
-                            r.occurrence_source &&
-                            r.occurrence_source !== "analyst" &&
-                            r.occurrence_proposal
-                              ? ` — ${basisText(r.occurrence_proposal)}`
-                              : ""
-                          }`}
-                        >
-                          {r.occurrence}
-                          {r.occurrence_source === "weibull" ? (
-                            <span className="ms-1 text-[10px] text-text-muted">
-                              {t("rams.fmeca.weibullTag")}
-                            </span>
-                          ) : null}
-                        </td>
-                        <td
-                          className="px-3 py-2 text-end font-mono"
-                          title={scaleLabel(level("detection", r.detectability))}
-                        >
-                          {r.detectability}
-                        </td>
-                        <td className="px-3 py-2 text-end">
-                          {r.review_required ? (
-                            <StatusChip
-                              tone="attention"
-                              label={t("rams.fmeca.toReview")}
-                              title={t("rams.fmeca.toReviewHint")}
-                            />
-                          ) : (
-                            <StatusChip
-                              tone={toneOf(RELIABILITY_ZONE_TONE, r.zone)}
-                              label={String(r.rpn)}
-                              title={t(`rams.fmeca.zone.${r.zone}`)}
-                            />
-                          )}
-                        </td>
-                        <td className="px-3 py-2">
-                          {r.decision_status ? (
-                            <StatusChip
-                              tone={toneOf(RELIABILITY_DECISION_STATUS_TONE, r.decision_status)}
-                              label={t(`rams.decisions.status.${r.decision_status}`)}
-                            />
-                          ) : r.rcm_tactic ? (
-                            <StatusChip
-                              tone={toneOf(RELIABILITY_TACTIC_TONE, r.rcm_tactic)}
-                              label={t(`rams.rcm.tactic.${r.rcm_tactic}`)}
-                            />
-                          ) : r.recommended_action ? (
-                            <span
-                              className="line-clamp-2 max-w-56 text-xs text-text-secondary"
-                              title={r.recommended_action}
-                            >
-                              {r.recommended_action}
-                            </span>
-                          ) : (
-                            <StatusChip tone="neutral" label={t("rams.fmeca.noAction")} />
-                          )}
-                        </td>
-                        <td className="px-3 py-2">
-                          {canEdit && can(P.RAM_ANALYZE) ? (
-                            <div className="flex justify-end gap-1">
-                              <Button
-                                variant="ghost"
-                                className="h-10 w-10 p-0"
-                                aria-label={t("rams.fmeca.editRow", { mode: r.mode_label ?? "" })}
-                                onClick={() => setDraft(fromRow(r))}
-                              >
-                                <Pencil className="h-4 w-4" aria-hidden />
-                              </Button>
-                              <Button
-                                variant="ghost"
-                                className="h-10 w-10 p-0"
-                                aria-label={t("rams.fmeca.deleteRow", { mode: r.mode_label ?? "" })}
-                                disabled={r.decision_id != null || r.rcm_decision_id != null}
-                                title={
-                                  r.decision_id != null || r.rcm_decision_id != null
-                                    ? t("rams.fmeca.deleteBlocked")
-                                    : undefined
-                                }
-                                onClick={() => setDeleteTarget(r)}
-                              >
-                                <Trash2 className="h-4 w-4" aria-hidden />
-                              </Button>
-                            </div>
-                          ) : null}
-                        </td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
-            </div>
-          )}
-          {ws.rows_to_review > 0 ? (
-            <div className="mt-3">
-              <RamsCallout
-                tone="attention"
-                title={t("rams.fmeca.rowsToReview", { count: ws.rows_to_review })}
-              >
-                {t("rams.fmeca.rowsToReviewBody")}
-              </RamsCallout>
-            </div>
-          ) : null}
-          <div className="mt-3 flex flex-wrap justify-between gap-2">
-            {canEdit ? (
-              <Button
-                variant="outline"
-                className="h-11"
-                disabled={!can(P.RAM_ANALYZE)}
-                title={reasonFor(P.RAM_ANALYZE)}
-                onClick={() => setDraft(blankDraft(null))}
-              >
-                <Plus className="h-4 w-4" aria-hidden />
-                {t("rams.fmeca.addOther")}
-              </Button>
-            ) : (
-              <span />
-            )}
-            <Button
-              className={mfLayout.primaryAction}
-              onClick={onGoRcm}
-              disabled={ws.rows.length === 0}
+          <div className="grid gap-4 xl:grid-cols-[minmax(0,1.5fr)_minmax(0,1fr)]">
+            <RamsCard
+              title={t("rams.fmeca.title", {
+                classes:
+                  ws.class_names.join(", ") || study.assets.map((a) => a.asset_code).join(", "),
+              })}
+              subtitle={t("rams.fmeca.hint")}
+              headingId="rams-fmeca"
+              actions={
+                <Button variant="outline" className="h-11" onClick={() => setScalesOpen(true)}>
+                  <SlidersHorizontal className="h-4 w-4" aria-hidden />
+                  {t("rams.fmeca.scales")}
+                </Button>
+              }
             >
-              {t("rams.fmeca.toRcm")}
-              <ArrowRight className="h-4 w-4" aria-hidden />
-            </Button>
-          </div>
-        </RamsCard>
-
-        <div className="grid content-start gap-4">
-          <RamsCard
-            title={t("rams.fmeca.matrixTitle")}
-            subtitle={t("rams.fmeca.matrixHint", { classes })}
-          >
-            <div
-              className="grid gap-1 text-[11px]"
-              style={{ gridTemplateColumns: `2rem repeat(${classes}, minmax(0, 1fr))` }}
-              role="table"
-              aria-label={t("rams.fmeca.matrixTitle")}
-            >
-              <div role="row" className="contents">
-                <span role="columnheader" />
-                {Array.from({ length: classes }, (_, i) => (
-                  <span key={i} role="columnheader" className="text-center text-text-muted">
-                    {t("rams.fmeca.occurrenceClass", { n: i + 1 })}
-                  </span>
-                ))}
-              </div>
-              {Array.from({ length: classes }, (_, si) => classes - si).map((sc) => (
-                <div key={sc} role="row" className="contents">
-                  <span role="rowheader" className="flex items-center text-text-muted">
-                    {t("rams.fmeca.severityClass", { n: sc })}
-                  </span>
-                  {Array.from({ length: classes }, (_, oi) => oi + 1).map((oc) => {
-                    const cell = ws.matrix.find(
-                      (m) => m.severity_class === sc && m.occurrence_class === oc,
-                    );
-                    const tone = toneOf(RELIABILITY_ZONE_TONE, cell?.zone);
-                    return (
-                      <span
-                        key={oc}
-                        role="cell"
-                        title={t("rams.fmeca.cellTitle", {
-                          s: sc,
-                          o: oc,
-                          zone: t(`rams.fmeca.zone.${cell?.zone ?? "acceptable"}`),
-                          count: cell?.count ?? 0,
-                        })}
-                        className={cn(
-                          "flex aspect-[1.7] items-center justify-center rounded-md border font-mono text-sm font-semibold",
-                          mfTone[tone].chip,
-                        )}
-                      >
-                        {cell && cell.count > 0 ? cell.count : ""}
-                      </span>
-                    );
-                  })}
+              {canEdit && !can(P.RAM_ANALYZE) ? (
+                <div className="mb-2">
+                  <RamsReadOnlyNote right={P.RAM_ANALYZE} />
                 </div>
-              ))}
-            </div>
-            <div className="mt-3 flex flex-wrap gap-2 text-xs">
-              {["unacceptable", "reduce", "monitor", "acceptable"].map((z) => (
-                <StatusChip
-                  key={z}
-                  tone={toneOf(RELIABILITY_ZONE_TONE, z)}
-                  label={t(`rams.fmeca.zone.${z}`)}
+              ) : null}
+              {ws.rows.length === 0 ? (
+                <EmptyState
+                  title={t("rams.fmeca.emptyTitle")}
+                  description={t("rams.fmeca.emptyBody")}
                 />
-              ))}
-            </div>
-            <p className="mt-2 text-xs text-text-muted">
-              {t("rams.fmeca.rpnThreshold", { threshold: ws.rpn_threshold })}
-            </p>
-            {ws.rows_to_review > 0 ? (
-              <p className="mt-1 text-xs font-medium text-tone-attention-fg">
-                {t("rams.fmeca.rowsToReview", { count: ws.rows_to_review })}
-              </p>
-            ) : null}
-          </RamsCard>
-
-          <RamsCard title={t("rams.fmeca.proposalsTitle")} subtitle={t("rams.fmeca.proposalsHint")}>
-            {ws.proposals.length === 0 ? (
-              <p className="text-sm text-text-muted">{t("rams.fmeca.noProposals")}</p>
-            ) : (
-              <ul className="grid gap-2">
-                {ws.proposals.map((p) => (
-                  <li
-                    key={p.failure_mode_id}
-                    className="flex flex-wrap items-center justify-between gap-2 rounded-md border border-surface-border px-3 py-2"
+              ) : (
+                <div className={RAMS_TABLE_FRAME}>
+                  <div className="overflow-x-auto">
+                    <table className="w-full text-sm" aria-labelledby="rams-fmeca">
+                      <thead>
+                        <tr className="bg-surface-2 text-[11px] uppercase tracking-wide text-text-secondary">
+                          <th className="px-3 py-2 text-start">{t("rams.fmeca.colElement")}</th>
+                          <th className="px-3 py-2 text-start">{t("rams.fmeca.colMode")}</th>
+                          <th className="px-3 py-2 text-start">{t("rams.fmeca.colEffect")}</th>
+                          <th className="px-3 py-2 text-start">{t("rams.fmeca.colMechanism")}</th>
+                          <th className="px-3 py-2 text-end" title={t("rams.fmeca.severity")}>
+                            {t("rams.fmeca.colS")}
+                          </th>
+                          <th className="px-3 py-2 text-end" title={t("rams.fmeca.occurrence")}>
+                            {t("rams.fmeca.colO")}
+                          </th>
+                          <th className="px-3 py-2 text-end" title={t("rams.fmeca.detection")}>
+                            {t("rams.fmeca.colD")}
+                          </th>
+                          <th className="px-3 py-2 text-end">{t("rams.fmeca.colRpn")}</th>
+                          <th className="px-3 py-2 text-start">{t("rams.fmeca.colAction")}</th>
+                          <th className="px-3 py-2">
+                            <span className="sr-only">{t("rams.fmeca.colEdit")}</span>
+                          </th>
+                        </tr>
+                      </thead>
+                      <tbody>
+                        {ws.rows.map((r) => (
+                          <tr
+                            key={r.item_id}
+                            className="h-11 border-t border-surface-border align-top"
+                          >
+                            <td className="px-3 py-2">
+                              {r.component_label || "—"}
+                              {r.functional_failure ? (
+                                <div className="text-xs text-text-muted">
+                                  {t("rams.fmeca.functionalFailureShort", {
+                                    text: r.functional_failure,
+                                  })}
+                                </div>
+                              ) : null}
+                            </td>
+                            <td className="px-3 py-2">
+                              <span className="font-mono text-xs">{r.mode_code}</span>{" "}
+                              {r.mode_label}
+                            </td>
+                            <td className="px-3 py-2 text-text-secondary">
+                              {r.failure_effect || "—"}
+                            </td>
+                            <td className="px-3 py-2 text-text-secondary">
+                              {[r.mechanism_label, r.cause_label].filter(Boolean).join(" · ") ||
+                                "—"}
+                            </td>
+                            <td
+                              className="px-3 py-2 text-end font-mono"
+                              title={scaleLabel(level("severity", r.severity))}
+                            >
+                              {r.severity}
+                            </td>
+                            <td
+                              className="px-3 py-2 text-end font-mono"
+                              title={`${scaleLabel(level("occurrence", r.occurrence))}${
+                                r.occurrence_source &&
+                                r.occurrence_source !== "analyst" &&
+                                r.occurrence_proposal
+                                  ? ` — ${basisText(r.occurrence_proposal)}`
+                                  : ""
+                              }`}
+                            >
+                              {r.occurrence}
+                              {r.occurrence_source === "weibull" ? (
+                                <span className="ms-1 text-[10px] text-text-muted">
+                                  {t("rams.fmeca.weibullTag")}
+                                </span>
+                              ) : null}
+                            </td>
+                            <td
+                              className="px-3 py-2 text-end font-mono"
+                              title={scaleLabel(level("detection", r.detectability))}
+                            >
+                              {r.detectability}
+                            </td>
+                            <td className="px-3 py-2 text-end">
+                              {r.review_required ? (
+                                <StatusChip
+                                  tone="attention"
+                                  label={t("rams.fmeca.toReview")}
+                                  title={t("rams.fmeca.toReviewHint")}
+                                />
+                              ) : (
+                                <StatusChip
+                                  tone={toneOf(RELIABILITY_ZONE_TONE, r.zone)}
+                                  label={String(r.rpn)}
+                                  title={t(`rams.fmeca.zone.${r.zone}`)}
+                                />
+                              )}
+                            </td>
+                            <td className="px-3 py-2">
+                              {r.decision_status ? (
+                                <StatusChip
+                                  tone={toneOf(RELIABILITY_DECISION_STATUS_TONE, r.decision_status)}
+                                  label={t(`rams.decisions.status.${r.decision_status}`)}
+                                />
+                              ) : r.rcm_tactic ? (
+                                <StatusChip
+                                  tone={toneOf(RELIABILITY_TACTIC_TONE, r.rcm_tactic)}
+                                  label={t(`rams.rcm.tactic.${r.rcm_tactic}`)}
+                                />
+                              ) : r.recommended_action ? (
+                                <span
+                                  className="line-clamp-2 max-w-56 text-xs text-text-secondary"
+                                  title={r.recommended_action}
+                                >
+                                  {r.recommended_action}
+                                </span>
+                              ) : (
+                                <StatusChip tone="neutral" label={t("rams.fmeca.noAction")} />
+                              )}
+                            </td>
+                            <td className="px-3 py-2">
+                              {canEdit && can(P.RAM_ANALYZE) ? (
+                                <div className="flex justify-end gap-1">
+                                  <Button
+                                    variant="ghost"
+                                    className="h-10 w-10 p-0"
+                                    aria-label={t("rams.fmeca.editRow", {
+                                      mode: r.mode_label ?? "",
+                                    })}
+                                    onClick={() => setDraft(fromRow(r))}
+                                  >
+                                    <Pencil className="h-4 w-4" aria-hidden />
+                                  </Button>
+                                  <Button
+                                    variant="ghost"
+                                    className="h-10 w-10 p-0"
+                                    aria-label={t("rams.fmeca.deleteRow", {
+                                      mode: r.mode_label ?? "",
+                                    })}
+                                    disabled={r.decision_id != null || r.rcm_decision_id != null}
+                                    title={
+                                      r.decision_id != null || r.rcm_decision_id != null
+                                        ? t("rams.fmeca.deleteBlocked")
+                                        : undefined
+                                    }
+                                    onClick={() => setDeleteTarget(r)}
+                                  >
+                                    <Trash2 className="h-4 w-4" aria-hidden />
+                                  </Button>
+                                </div>
+                              ) : null}
+                            </td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
+                </div>
+              )}
+              {ws.rows_to_review > 0 ? (
+                <div className="mt-3">
+                  <RamsCallout
+                    tone="attention"
+                    title={t("rams.fmeca.rowsToReview", { count: ws.rows_to_review })}
                   >
-                    <div className="min-w-0">
-                      <p className="text-sm font-medium text-text-primary">
-                        <span className="font-mono text-xs">{p.code}</span> {p.label}
-                      </p>
-                      <p className="text-xs text-text-muted">
-                        {t("rams.fmeca.proposalCounts", {
-                          period: p.failures_in_period,
-                          classCount: p.failures_on_class,
-                        })}{" "}
-                        · {t("rams.fmeca.proposedO", { score: p.occurrence.score })} —{" "}
-                        {basisText(p.occurrence)}
-                      </p>
+                    {t("rams.fmeca.rowsToReviewBody")}
+                  </RamsCallout>
+                </div>
+              ) : null}
+              <div className="mt-3 flex flex-wrap justify-between gap-2">
+                {canEdit ? (
+                  <Button
+                    variant="outline"
+                    className="h-11"
+                    disabled={!can(P.RAM_ANALYZE)}
+                    title={reasonFor(P.RAM_ANALYZE)}
+                    onClick={() => setDraft(blankDraft(null))}
+                  >
+                    <Plus className="h-4 w-4" aria-hidden />
+                    {t("rams.fmeca.addOther")}
+                  </Button>
+                ) : (
+                  <span />
+                )}
+                <Button
+                  className={mfLayout.primaryAction}
+                  onClick={onGoRcm}
+                  disabled={ws.rows.length === 0}
+                >
+                  {t("rams.fmeca.toRcm")}
+                  <ArrowRight className="h-4 w-4" aria-hidden />
+                </Button>
+              </div>
+            </RamsCard>
+
+            <div className="grid content-start gap-4">
+              <RamsCard
+                title={t("rams.fmeca.matrixTitle")}
+                subtitle={t("rams.fmeca.matrixHint", { classes })}
+              >
+                <div
+                  className="grid gap-1 text-[11px]"
+                  style={{ gridTemplateColumns: `2rem repeat(${classes}, minmax(0, 1fr))` }}
+                  role="table"
+                  aria-label={t("rams.fmeca.matrixTitle")}
+                >
+                  <div role="row" className="contents">
+                    <span role="columnheader" />
+                    {Array.from({ length: classes }, (_, i) => (
+                      <span key={i} role="columnheader" className="text-center text-text-muted">
+                        {t("rams.fmeca.occurrenceClass", { n: i + 1 })}
+                      </span>
+                    ))}
+                  </div>
+                  {Array.from({ length: classes }, (_, si) => classes - si).map((sc) => (
+                    <div key={sc} role="row" className="contents">
+                      <span role="rowheader" className="flex items-center text-text-muted">
+                        {t("rams.fmeca.severityClass", { n: sc })}
+                      </span>
+                      {Array.from({ length: classes }, (_, oi) => oi + 1).map((oc) => {
+                        const cell = ws.matrix.find(
+                          (m) => m.severity_class === sc && m.occurrence_class === oc,
+                        );
+                        const tone = toneOf(RELIABILITY_ZONE_TONE, cell?.zone);
+                        return (
+                          <span
+                            key={oc}
+                            role="cell"
+                            title={t("rams.fmeca.cellTitle", {
+                              s: sc,
+                              o: oc,
+                              zone: t(`rams.fmeca.zone.${cell?.zone ?? "acceptable"}`),
+                              count: cell?.count ?? 0,
+                            })}
+                            className={cn(
+                              "flex aspect-[1.7] items-center justify-center rounded-md border font-mono text-sm font-semibold",
+                              mfTone[tone].chip,
+                            )}
+                          >
+                            {cell && cell.count > 0 ? cell.count : ""}
+                          </span>
+                        );
+                      })}
                     </div>
-                    {canEdit ? (
-                      <Button
-                        variant="outline"
-                        className="h-10"
-                        disabled={!can(P.RAM_ANALYZE)}
-                        title={reasonFor(P.RAM_ANALYZE)}
-                        onClick={() => setDraft(fromProposal(p))}
+                  ))}
+                </div>
+                <div className="mt-3 flex flex-wrap gap-2 text-xs">
+                  {["unacceptable", "reduce", "monitor", "acceptable"].map((z) => (
+                    <StatusChip
+                      key={z}
+                      tone={toneOf(RELIABILITY_ZONE_TONE, z)}
+                      label={t(`rams.fmeca.zone.${z}`)}
+                    />
+                  ))}
+                </div>
+                <p className="mt-2 text-xs text-text-muted">
+                  {t("rams.fmeca.rpnThreshold", { threshold: ws.rpn_threshold })}
+                </p>
+                {ws.rows_to_review > 0 ? (
+                  <p className="mt-1 text-xs font-medium text-tone-attention-fg">
+                    {t("rams.fmeca.rowsToReview", { count: ws.rows_to_review })}
+                  </p>
+                ) : null}
+              </RamsCard>
+
+              <RamsCard
+                title={t("rams.fmeca.proposalsTitle")}
+                subtitle={t("rams.fmeca.proposalsHint")}
+              >
+                {ws.proposals.length === 0 ? (
+                  <p className="text-sm text-text-muted">{t("rams.fmeca.noProposals")}</p>
+                ) : (
+                  <ul className="grid gap-2">
+                    {ws.proposals.map((p) => (
+                      <li
+                        key={p.failure_mode_id}
+                        className="flex flex-wrap items-center justify-between gap-2 rounded-md border border-surface-border px-3 py-2"
                       >
-                        <Plus className="h-4 w-4" aria-hidden />
-                        {t("rams.fmeca.add")}
-                      </Button>
-                    ) : null}
-                  </li>
-                ))}
-              </ul>
-            )}
-          </RamsCard>
-        </div>
-      </div>
+                        <div className="min-w-0">
+                          <p className="text-sm font-medium text-text-primary">
+                            <span className="font-mono text-xs">{p.code}</span> {p.label}
+                          </p>
+                          <p className="text-xs text-text-muted">
+                            {t("rams.fmeca.proposalCounts", {
+                              period: p.failures_in_period,
+                              classCount: p.failures_on_class,
+                            })}{" "}
+                            · {t("rams.fmeca.proposedO", { score: p.occurrence.score })} —{" "}
+                            {basisText(p.occurrence)}
+                          </p>
+                        </div>
+                        {canEdit ? (
+                          <Button
+                            variant="outline"
+                            className="h-10"
+                            disabled={!can(P.RAM_ANALYZE)}
+                            title={reasonFor(P.RAM_ANALYZE)}
+                            onClick={() => setDraft(fromProposal(p))}
+                          >
+                            <Plus className="h-4 w-4" aria-hidden />
+                            {t("rams.fmeca.add")}
+                          </Button>
+                        ) : null}
+                      </li>
+                    ))}
+                  </ul>
+                )}
+              </RamsCard>
+            </div>
+          </div>
+        </>
+      )}
 
       <RootCausePanel
         study={study}

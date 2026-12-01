@@ -13,7 +13,12 @@ import { LinkedEntityBadge } from "@/components/common/LinkedEntityBadge";
 import { RefreshButton } from "@/components/layout/ModuleHeaderControls";
 import { ModulePageShell } from "@/components/layout/ModulePageShell";
 import { KpiTile } from "@/components/metrics/KpiTile";
-import { RAMS_PATH, RamsPageHeader, useRamsScope } from "@/components/reliability/rams-nav";
+import {
+  RAMS_PATH,
+  RamsDataTabs,
+  RamsPageHeader,
+  useRamsScope,
+} from "@/components/reliability/rams-nav";
 import {
   RAMS_FILTER_LABEL,
   RAMS_PERIOD_MONTHS,
@@ -169,63 +174,66 @@ export function RamsDataQualityPage() {
     <ModulePageShell
       headerLeft={
         <RamsPageHeader
-          title={t("rams.quality.title")}
+          title={t("rams.modules.data.title")}
           backTo={homeHref}
-          backLabel={t("rams.title")}
+          backLabel={t("rams.module.backLabel")}
         />
       }
       actions={<RefreshButton onRefresh={() => void load()} loading={loading} />}
       filterBar={
-        <div className={mfLayout.moduleFilterBar}>
-          <label className="flex items-center gap-2">
-            <span className={RAMS_FILTER_LABEL}>{t("rams.fleet.period")}</span>
-            <select
-              className={RAMS_SELECT_CLASS}
-              value={months}
-              onChange={(e) => setFilters({ months: Number(e.target.value) })}
-            >
-              {RAMS_PERIOD_MONTHS.map((m) => (
-                <option key={m} value={m}>
-                  {t("rams.fleet.periodMonths", { count: m })}
-                </option>
-              ))}
-            </select>
-          </label>
-          <label className="flex items-center gap-2">
-            <span className={RAMS_FILTER_LABEL}>{t("rams.fleet.site")}</span>
-            <select
-              className={RAMS_SELECT_CLASS}
-              value={orgNodeId ?? ""}
-              onChange={(e) =>
-                setFilters({ orgNodeId: e.target.value ? Number(e.target.value) : null })
-              }
-            >
-              <option value="">{t("rams.fleet.allSites")}</option>
-              {(view?.org_nodes ?? []).map((n) => (
-                <option key={n.id} value={n.id}>
-                  {`${"  ".repeat(Math.max(0, n.depth))}${n.label}`}
-                </option>
-              ))}
-            </select>
-          </label>
-          <label className="flex items-center gap-2">
-            <span className={RAMS_FILTER_LABEL}>{t("rams.fleet.class")}</span>
-            <select
-              className={RAMS_SELECT_CLASS}
-              value={classId ?? ""}
-              onChange={(e) =>
-                setFilters({ classId: e.target.value ? Number(e.target.value) : null })
-              }
-            >
-              <option value="">{t("rams.fleet.allClasses")}</option>
-              {(view?.equipment_classes ?? []).map((c) => (
-                <option key={c.id} value={c.id}>
-                  {c.label}
-                </option>
-              ))}
-            </select>
-          </label>
-        </div>
+        <>
+          <RamsDataTabs current="quality" search={`?${searchParams.toString()}`} />
+          <div className={mfLayout.moduleFilterBar}>
+            <label className="flex items-center gap-2">
+              <span className={RAMS_FILTER_LABEL}>{t("rams.fleet.period")}</span>
+              <select
+                className={RAMS_SELECT_CLASS}
+                value={months}
+                onChange={(e) => setFilters({ months: Number(e.target.value) })}
+              >
+                {RAMS_PERIOD_MONTHS.map((m) => (
+                  <option key={m} value={m}>
+                    {t("rams.fleet.periodMonths", { count: m })}
+                  </option>
+                ))}
+              </select>
+            </label>
+            <label className="flex items-center gap-2">
+              <span className={RAMS_FILTER_LABEL}>{t("rams.fleet.site")}</span>
+              <select
+                className={RAMS_SELECT_CLASS}
+                value={orgNodeId ?? ""}
+                onChange={(e) =>
+                  setFilters({ orgNodeId: e.target.value ? Number(e.target.value) : null })
+                }
+              >
+                <option value="">{t("rams.fleet.allSites")}</option>
+                {(view?.org_nodes ?? []).map((n) => (
+                  <option key={n.id} value={n.id}>
+                    {`${"  ".repeat(Math.max(0, n.depth))}${n.label}`}
+                  </option>
+                ))}
+              </select>
+            </label>
+            <label className="flex items-center gap-2">
+              <span className={RAMS_FILTER_LABEL}>{t("rams.fleet.class")}</span>
+              <select
+                className={RAMS_SELECT_CLASS}
+                value={classId ?? ""}
+                onChange={(e) =>
+                  setFilters({ classId: e.target.value ? Number(e.target.value) : null })
+                }
+              >
+                <option value="">{t("rams.fleet.allClasses")}</option>
+                {(view?.equipment_classes ?? []).map((c) => (
+                  <option key={c.id} value={c.id}>
+                    {c.label}
+                  </option>
+                ))}
+              </select>
+            </label>
+          </div>
+        </>
       }
     >
       {error != null && view == null ? (

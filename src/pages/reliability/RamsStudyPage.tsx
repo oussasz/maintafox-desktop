@@ -6,19 +6,20 @@ import {
   ArrowLeft,
   ArrowRight,
   ClipboardCheck,
+  FileText,
   GitBranch,
   LineChart,
   ListChecks,
   Network,
   Pencil,
 } from "lucide-react";
-import { useCallback, useEffect, useRef, useState } from "react";
+import { type ReactNode, useCallback, useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { useParams, useSearchParams } from "react-router-dom";
 
 import { ModulePageShell } from "@/components/layout/ModulePageShell";
 import { RamsStepper } from "@/components/reliability/RamsStepper";
-import { RAMS_PATH, RamsPageHeader } from "@/components/reliability/rams-nav";
+import { RAMS_PATH, type RamsMethod, RamsPageHeader } from "@/components/reliability/rams-nav";
 import {
   DecisionDialog,
   type DecisionPrefill,
@@ -153,15 +154,51 @@ function StudyDateField({
   );
 }
 
+/** The study page of an address (`/reliability/studies/:id`): every method in one workspace. */
 export function RamsStudyPage() {
-  const { t } = useTranslation("reliability");
   const { studyId: raw } = useParams();
-  const studyId = Number(raw);
+  return <StudyWorkspace studyId={Number(raw)} />;
+}
+
+/** Study step of the analysis of a sub-module (Ishikawa lives in the FMECA step). */
+export function moduleStep(module: RamsMethod): AnalysisStep {
+  return module === "weibull" ? "life" : module === "ishikawa" ? "fmeca" : module;
+}
+
+/**
+ * One study: scope, the three stages (data → analysis → decisions), results and dialogs. On its
+ * own address it shows every analysis method; inside a sub-module (`module`) only that method,
+ * beside the sub-module's list of studies (`aside`).
+ */
+export function StudyWorkspace({
+  studyId,
+  module,
+  moduleHeader,
+  moduleActions,
+  aside,
+  emptyBody,
+  onOpenInModule,
+}: {
+  studyId: number | null;
+  module?: RamsMethod;
+  /** Header of the sub-module; given, the workspace is laid out as a sub-module. */
+  moduleHeader?: ReactNode;
+  moduleActions?: ReactNode;
+  aside?: ReactNode;
+  /** Shown instead of a study when none is open. */
+  emptyBody?: ReactNode;
+  /** Opens this study in another sub-module (FMECA feeds RCM). */
+  onOpenInModule?: (module: RamsMethod) => void;
+}) {
+  const { t } = useTranslation("reliability");
   const [params, setParams] = useSearchParams();
   const stepParam = params.get("step");
-  const step: StudyStep = (STUDY_STEPS as readonly string[]).includes(stepParam ?? "")
+  const fixed = module ? moduleStep(module) : null;
+  const rawStep: StudyStep = (STUDY_STEPS as readonly string[]).includes(stepParam ?? "")
     ? (stepParam as StudyStep)
-    : "data";
+    : (fixed ?? "data");
+  // In a sub-module the analysis is the sub-module's method, whatever the address says.
+  const step: StudyStep = fixed && isAnalysis(rawStep) ? fixed : rawStep;
   const { can, reasonFor } = useRamsRight();
   const canAnalyze = can(P.RAM_ANALYZE);
   const [dataset, setDataset] = useState<StudyDataset | null>(null);
@@ -169,7 +206,8 @@ export function RamsStudyPage() {
   const [loading, setLoading] = useState(true);
   const modes = useFailureModes();
   /** The analysis module last opened: "Analyse" in the stages comes back to it. */
-  const [lastAnalysis, setLastAnalysis] = useState<AnalysisStep>("life");
+  const [lastAnalysisState, setLastAnalysis] = useState<AnalysisStep>(fixed ?? "life");
+  const lastAnalysis: AnalysisStep = fixed ?? lastAnalysisState;
   const [decisionOpen, setDecisionOpen] = useState(false);
   const [prefill, setPrefill] = useState<DecisionPrefill | null>(null);
   /** A proposed decision its proposer edits in the decision dialog. */
@@ -180,7 +218,10 @@ export function RamsStudyPage() {
   const [dateError, setDateError] = useState<string | null>(null);
 
   const load = useCallback(async () => {
-    if (!Number.isFinite(studyId) || studyId <= 0) return;
+    if (studyId == null || !Number.isFinite(studyId) || studyId <= 0) {
+      setDataset(null);
+      return;
+    }
     setLoading(true);
     setError(null);
     try {
@@ -239,7 +280,10 @@ export function RamsStudyPage() {
     setDecisionOpen(true);
   };
 
-  if (!Number.isFinite(studyId) || studyId <= 0) {
+  if (
+    moduleHeader === undefined &&
+    (studyId == null || !Number.isFinite(studyId) || studyId <= 0)
+  ) {
     return (
       <ModulePageShell title={t("rams.title")}>
         <ErrorState error={t("rams.study.notFound")} />
@@ -251,184 +295,168 @@ export function RamsStudyPage() {
   const archived = study?.status === "archived";
   const editable = canAnalyze && !archived;
 
-  return (
-    <ModulePageShell
-      headerLeft={
-        <RamsPageHeader
-          title={study ? study.title : t("rams.title")}
-          crumbs={[{ label: t("rams.home.studies.title"), to: RAMS_PATH.studies }]}
-          backTo={RAMS_PATH.studies}
-          backLabel={t("rams.home.studies.title")}
-          trailing={
-            <>
-              {archived ? <StatusChip tone="neutral" label={t("rams.study.archived")} /> : null}
-              {study && !archived ? (
-                <Button
-                  variant="ghost"
-                  className="h-10"
-                  disabled={!canAnalyze}
-                  title={reasonFor(P.RAM_ANALYZE)}
-                  aria-label={t("rams.studies.renameNamed", { title: study.title })}
-                  onClick={() => setRenameOpen(true)}
-                >
-                  <Pencil className="h-4 w-4" aria-hidden />
-                  {t("rams.studies.rename")}
-                </Button>
-              ) : null}
-            </>
-          }
+  const trailing = (
+    <>
+      {archived ? <StatusChip tone="neutral" label={t("rams.study.archived")} /> : null}
+      {study && !archived ? (
+        <Button
+          variant="ghost"
+          className="h-10"
+          disabled={!canAnalyze}
+          title={reasonFor(P.RAM_ANALYZE)}
+          aria-label={t("rams.studies.renameNamed", { title: study.title })}
+          onClick={() => setRenameOpen(true)}
+        >
+          <Pencil className="h-4 w-4" aria-hidden />
+          {t("rams.studies.rename")}
+        </Button>
+      ) : null}
+    </>
+  );
+  const studyActions = study ? (
+    <>
+      <StudyExportMenu study={study} scope="study" />
+      {step === "data" ? (
+        // The main action of the first step stays in the header: no scrolling to find it.
+        <Button className={mfLayout.primaryAction} onClick={() => goStep(lastAnalysis)}>
+          {module
+            ? t("rams.module.analyse", { method: t(`rams.methods.${module}.title`) })
+            : t("rams.data.next")}
+          <ArrowRight className="h-4 w-4" aria-hidden />
+        </Button>
+      ) : null}
+      {!archived ? (
+        <Button
+          variant={step === "data" ? "outline" : "default"}
+          className={step === "data" ? "h-11" : mfLayout.primaryAction}
+          disabled={!canAnalyze}
+          title={reasonFor(P.RAM_ANALYZE)}
+          onClick={() => openDecision(null)}
+        >
+          <ClipboardCheck className="h-4 w-4" aria-hidden />
+          {t("rams.study.recordDecision")}
+        </Button>
+      ) : null}
+    </>
+  ) : null;
+  const scopeBar = study ? (
+    <div className={cn(mfLayout.moduleFilterBar, "gap-3")}>
+      <span className={RAMS_FILTER_LABEL}>{t("rams.study.scope")}</span>
+      <span className="text-sm font-medium text-text-primary">
+        {study.assets.map((a) => a.asset_code).join(", ")}
+      </span>
+      <label className="flex items-center gap-1.5">
+        <span className="sr-only">{t("rams.study.periodStart")}</span>
+        <StudyDateField
+          key={`s-${study.row_version}`}
+          saved={isoDay(study.period_start)}
+          disabled={!editable || saving}
+          label={t("rams.study.periodStart")}
+          invalid={dateError != null}
+          describedBy={dateError ? "rams-period-error" : undefined}
+          onCommit={(v) => {
+            // The period must start before it ends: refused here, not saved.
+            if (v > isoDay(study.period_end)) {
+              setDateError(t("rams.study.periodOrder"));
+              return false;
+            }
+            setDateError(null);
+            void updateScope({ period_start: dayToIso(v, false) });
+            return true;
+          }}
         />
-      }
-      actions={
-        study ? (
-          <>
-            <StudyExportMenu study={study} scope="study" />
-            {step === "data" ? (
-              // The main action of the first step stays in the header: no scrolling to find it.
-              <Button className={mfLayout.primaryAction} onClick={() => goStep("life")}>
-                {t("rams.data.next")}
-                <ArrowRight className="h-4 w-4" aria-hidden />
-              </Button>
-            ) : null}
-            {!archived ? (
-              <Button
-                variant={step === "data" ? "outline" : "default"}
-                className={step === "data" ? "h-11" : mfLayout.primaryAction}
-                disabled={!canAnalyze}
-                title={reasonFor(P.RAM_ANALYZE)}
-                onClick={() => openDecision(null)}
-              >
-                <ClipboardCheck className="h-4 w-4" aria-hidden />
-                {t("rams.study.recordDecision")}
-              </Button>
-            ) : null}
-          </>
-        ) : null
-      }
-      bodyClassName={null}
-      filterBar={
-        study ? (
-          <div className={cn(mfLayout.moduleFilterBar, "gap-3")}>
-            <span className={RAMS_FILTER_LABEL}>{t("rams.study.scope")}</span>
-            <span className="text-sm font-medium text-text-primary">
-              {study.assets.map((a) => a.asset_code).join(", ")}
-            </span>
-            <label className="flex items-center gap-1.5">
-              <span className="sr-only">{t("rams.study.periodStart")}</span>
-              <StudyDateField
-                key={`s-${study.row_version}`}
-                saved={isoDay(study.period_start)}
-                disabled={!editable || saving}
-                label={t("rams.study.periodStart")}
-                invalid={dateError != null}
-                describedBy={dateError ? "rams-period-error" : undefined}
-                onCommit={(v) => {
-                  // The period must start before it ends: refused here, not saved.
-                  if (v > isoDay(study.period_end)) {
-                    setDateError(t("rams.study.periodOrder"));
-                    return false;
-                  }
-                  setDateError(null);
-                  void updateScope({ period_start: dayToIso(v, false) });
-                  return true;
-                }}
-              />
-              <span aria-hidden>–</span>
-              <StudyDateField
-                key={`e-${study.row_version}`}
-                saved={isoDay(study.period_end)}
-                disabled={!editable || saving}
-                label={t("rams.study.periodEnd")}
-                invalid={dateError != null}
-                describedBy={dateError ? "rams-period-error" : undefined}
-                onCommit={(v) => {
-                  if (v < isoDay(study.period_start)) {
-                    setDateError(t("rams.study.periodOrder"));
-                    return false;
-                  }
-                  setDateError(null);
-                  void updateScope({ period_end: dayToIso(v, true) });
-                  return true;
-                }}
-              />
-            </label>
-            {dateError ? (
-              <p id="rams-period-error" role="alert" className="text-xs text-tone-danger-fg">
-                {dateError}
-              </p>
-            ) : null}
-            <label className="flex items-center gap-1.5">
-              <span className="sr-only">{t("rams.study.failureMode")}</span>
-              <select
-                className={RAMS_SELECT_CLASS}
-                value={study.failure_mode_id ?? ""}
-                disabled={!editable || saving}
-                aria-label={t("rams.study.failureMode")}
-                onChange={(e) =>
-                  void updateScope(
-                    e.target.value
-                      ? { failure_mode_id: Number(e.target.value) }
-                      : { clear_failure_mode: true },
-                  )
-                }
-              >
-                <option value="">{t("rams.study.allModes")}</option>
-                {modes.map((m) => (
-                  <option key={m.id} value={m.id}>
-                    {`${m.code} · ${m.label}`}
-                  </option>
-                ))}
-              </select>
-            </label>
-            <label className="flex items-center gap-1.5">
-              <span className="sr-only">{t("rams.study.timeBasis")}</span>
-              <select
-                className={RAMS_SELECT_CLASS}
-                value={study.time_basis}
-                disabled={!editable || saving}
-                aria-label={t("rams.study.timeBasis")}
-                onChange={(e) =>
-                  void updateScope({ time_basis: e.target.value as "auto" | "calendar" })
-                }
-              >
-                <option value="auto">{t("rams.study.basisAuto")}</option>
-                <option value="calendar">{t("rams.study.basisCalendar")}</option>
-              </select>
-            </label>
-            <label className="flex items-center gap-1.5">
-              <span className="sr-only">{t("rams.study.competingModes")}</span>
-              <select
-                className={RAMS_SELECT_CLASS}
-                value={study.competing_modes}
-                disabled={!editable || saving || study.failure_mode_id == null}
-                title={
-                  study.failure_mode_id == null ? t("rams.study.competingNeedsMode") : undefined
-                }
-                aria-label={t("rams.study.competingModes")}
-                onChange={(e) =>
-                  void updateScope({ competing_modes: e.target.value as "ignore" | "suspend" })
-                }
-              >
-                <option value="ignore">{t("rams.study.competingIgnore")}</option>
-                <option value="suspend">{t("rams.study.competingSuspend")}</option>
-              </select>
-            </label>
-            <StatusChip
-              tone={dataset?.effective_time_basis === "operating" ? "success" : "warning"}
-              label={
-                dataset?.effective_time_basis === "operating"
-                  ? t("rams.study.basisUsedOperating")
-                  : t("rams.study.basisUsedCalendar")
-              }
-            />
-            {toCheck > 0 ? (
-              <StatusChip tone="warning" dot label={t("rams.study.toCheck", { count: toCheck })} />
-            ) : null}
-            {!canAnalyze ? <RamsReadOnlyNote right={P.RAM_ANALYZE} /> : null}
-          </div>
-        ) : null
-      }
-    >
+        <span aria-hidden>–</span>
+        <StudyDateField
+          key={`e-${study.row_version}`}
+          saved={isoDay(study.period_end)}
+          disabled={!editable || saving}
+          label={t("rams.study.periodEnd")}
+          invalid={dateError != null}
+          describedBy={dateError ? "rams-period-error" : undefined}
+          onCommit={(v) => {
+            if (v < isoDay(study.period_start)) {
+              setDateError(t("rams.study.periodOrder"));
+              return false;
+            }
+            setDateError(null);
+            void updateScope({ period_end: dayToIso(v, true) });
+            return true;
+          }}
+        />
+      </label>
+      {dateError ? (
+        <p id="rams-period-error" role="alert" className="text-xs text-tone-danger-fg">
+          {dateError}
+        </p>
+      ) : null}
+      <label className="flex items-center gap-1.5">
+        <span className="sr-only">{t("rams.study.failureMode")}</span>
+        <select
+          className={RAMS_SELECT_CLASS}
+          value={study.failure_mode_id ?? ""}
+          disabled={!editable || saving}
+          aria-label={t("rams.study.failureMode")}
+          onChange={(e) =>
+            void updateScope(
+              e.target.value
+                ? { failure_mode_id: Number(e.target.value) }
+                : { clear_failure_mode: true },
+            )
+          }
+        >
+          <option value="">{t("rams.study.allModes")}</option>
+          {modes.map((m) => (
+            <option key={m.id} value={m.id}>
+              {`${m.code} · ${m.label}`}
+            </option>
+          ))}
+        </select>
+      </label>
+      <label className="flex items-center gap-1.5">
+        <span className="sr-only">{t("rams.study.timeBasis")}</span>
+        <select
+          className={RAMS_SELECT_CLASS}
+          value={study.time_basis}
+          disabled={!editable || saving}
+          aria-label={t("rams.study.timeBasis")}
+          onChange={(e) => void updateScope({ time_basis: e.target.value as "auto" | "calendar" })}
+        >
+          <option value="auto">{t("rams.study.basisAuto")}</option>
+          <option value="calendar">{t("rams.study.basisCalendar")}</option>
+        </select>
+      </label>
+      <label className="flex items-center gap-1.5">
+        <span className="sr-only">{t("rams.study.competingModes")}</span>
+        <select
+          className={RAMS_SELECT_CLASS}
+          value={study.competing_modes}
+          disabled={!editable || saving || study.failure_mode_id == null}
+          title={study.failure_mode_id == null ? t("rams.study.competingNeedsMode") : undefined}
+          aria-label={t("rams.study.competingModes")}
+          onChange={(e) =>
+            void updateScope({ competing_modes: e.target.value as "ignore" | "suspend" })
+          }
+        >
+          <option value="ignore">{t("rams.study.competingIgnore")}</option>
+          <option value="suspend">{t("rams.study.competingSuspend")}</option>
+        </select>
+      </label>
+      <StatusChip
+        tone={dataset?.effective_time_basis === "operating" ? "success" : "warning"}
+        label={
+          dataset?.effective_time_basis === "operating"
+            ? t("rams.study.basisUsedOperating")
+            : t("rams.study.basisUsedCalendar")
+        }
+      />
+      {toCheck > 0 ? (
+        <StatusChip tone="warning" dot label={t("rams.study.toCheck", { count: toCheck })} />
+      ) : null}
+      {!canAnalyze ? <RamsReadOnlyNote right={P.RAM_ANALYZE} /> : null}
+    </div>
+  ) : null;
+  const body = (
+    <>
       {error != null && dataset == null ? (
         <div className="p-4">
           <ErrorState error={error} onRetry={() => void load()} retrying={loading} />
@@ -440,13 +468,19 @@ export function RamsStudyPage() {
           <RamsStepper
             label={t("rams.study.stepsLabel")}
             idPrefix="rams-stage"
-            steps={STAGES.map((st) => ({ key: st, label: t(`rams.study.stage.${st}`) }))}
+            steps={STAGES.map((st) => ({
+              key: st,
+              label:
+                st === "analysis" && module
+                  ? t(`rams.methods.${module}.title`)
+                  : t(`rams.study.stage.${st}`),
+            }))}
             current={stageOf(step)}
             onSelect={(st) =>
               goStep(st === "data" ? "data" : st === "decisions" ? "decisions" : lastAnalysis)
             }
           />
-          {stageOf(step) === "analysis" ? (
+          {stageOf(step) === "analysis" && !module ? (
             <div
               role="tablist"
               aria-label={t("rams.study.modulesLabel")}
@@ -485,7 +519,7 @@ export function RamsStudyPage() {
             role="tabpanel"
             id={`rams-panel-${step}`}
             aria-labelledby={
-              isAnalysis(step) ? `rams-tab-${step}` : `rams-stage-tab-${stageOf(step)}`
+              isAnalysis(step) && !module ? `rams-tab-${step}` : `rams-stage-tab-${stageOf(step)}`
             }
             className="p-4"
           >
@@ -495,7 +529,7 @@ export function RamsStudyPage() {
                 dataset={dataset}
                 editable={editable}
                 onChanged={setDataset}
-                onNext={() => goStep("life")}
+                onNext={() => goStep(lastAnalysis)}
               />
             ) : null}
             {step === "life" ? (
@@ -511,14 +545,18 @@ export function RamsStudyPage() {
               />
             ) : null}
             {step === "fmeca" ? (
-              <StudyFmecaStep study={dataset.study} onGoRcm={() => goStep("rcm")} />
+              <StudyFmecaStep
+                study={dataset.study}
+                rootCauseOnly={module === "ishikawa"}
+                onGoRcm={() => (onOpenInModule ? onOpenInModule("rcm") : goStep("rcm"))}
+              />
             ) : null}
             {step === "rcm" ? (
               <StudyRcmStep
                 study={dataset.study}
                 editable={editable}
                 onDecide={(p) => openDecision(p)}
-                onGoFmeca={() => goStep("fmeca")}
+                onGoFmeca={() => (onOpenInModule ? onOpenInModule("fmeca") : goStep("fmeca"))}
               />
             ) : null}
             {step === "system" ? (
@@ -536,6 +574,10 @@ export function RamsStudyPage() {
           </div>
         </>
       )}
+    </>
+  );
+  const dialogs = (
+    <>
       {study ? (
         <DecisionDialog
           open={decisionOpen}
@@ -566,6 +608,59 @@ export function RamsStudyPage() {
           }}
         />
       ) : null}
+    </>
+  );
+
+  if (moduleHeader !== undefined) {
+    // A sub-module: its studies on the left, the open study on the right (toolbar, scope,
+    // stages, results), as in a GRIF module.
+    return (
+      <ModulePageShell headerLeft={moduleHeader} actions={moduleActions} bodyClassName={null}>
+        <div className="flex h-full min-h-0 w-full">
+          {aside}
+          <div className="flex min-w-0 flex-1 flex-col overflow-auto">
+            {studyId == null ? (
+              emptyBody
+            ) : (
+              <>
+                <div className="flex shrink-0 flex-wrap items-center justify-between gap-2 border-b border-surface-border bg-surface-1 px-4 py-2">
+                  <div className="flex min-w-0 items-center gap-2">
+                    <FileText className="h-4 w-4 shrink-0 text-text-muted" aria-hidden />
+                    <h2 className="truncate text-base font-semibold text-text-primary">
+                      {study ? study.title : null}
+                    </h2>
+                    {trailing}
+                  </div>
+                  <div className="flex flex-wrap items-center gap-2">{studyActions}</div>
+                </div>
+                {scopeBar}
+                {body}
+              </>
+            )}
+          </div>
+        </div>
+        {dialogs}
+      </ModulePageShell>
+    );
+  }
+
+  return (
+    <ModulePageShell
+      headerLeft={
+        <RamsPageHeader
+          title={study ? study.title : t("rams.title")}
+          crumbs={[{ label: t("rams.home.studies.title"), to: RAMS_PATH.studies }]}
+          backTo={RAMS_PATH.studies}
+          backLabel={t("rams.home.studies.title")}
+          trailing={trailing}
+        />
+      }
+      actions={studyActions}
+      bodyClassName={null}
+      filterBar={scopeBar}
+    >
+      {body}
+      {dialogs}
     </ModulePageShell>
   );
 }

@@ -5,6 +5,7 @@ import { AuthGuard } from "@/components/auth/AuthGuard";
 import { PermissionRoute } from "@/components/auth/PermissionRoute";
 import { ProductLicenseGate } from "@/components/auth/ProductLicenseGate";
 import { AppShell } from "@/components/layout/AppShell";
+import { KeepQueryRedirect } from "@/components/reliability/rams-nav";
 import { DashboardPage } from "@/pages/DashboardPage";
 import { NotFoundPage, RouteErrorPage } from "@/pages/NotFoundPage";
 import { P } from "@shared/rbac/permissions.generated";
@@ -98,6 +99,9 @@ const RamsIndicatorsPage = lazy(() =>
 );
 const RamsStudiesPage = lazy(() =>
   import("@/pages/reliability/RamsStudiesPage").then((m) => ({ default: m.RamsStudiesPage })),
+);
+const RamsModulePage = lazy(() =>
+  import("@/pages/reliability/RamsModulePage").then((m) => ({ default: m.RamsModulePage })),
 );
 const RamsNewStudyPage = lazy(() =>
   import("@/pages/reliability/RamsNewStudyPage").then((m) => ({
@@ -305,19 +309,37 @@ const routes: RouteObject[] = [
                       {
                         path: "reliability",
                         children: [
-                          // One screen per feature, each reached from the RAMS home.
+                          // The RAMS launcher, then one sub-module per feature (as in GRIF).
                           { index: true, element: <RamsHomePage /> },
-                          { path: "bad-actors", element: <RamsBadActorsPage /> },
-                          { path: "indicators", element: <RamsIndicatorsPage /> },
+                          { path: "data", element: <RamsIndicatorsPage /> },
+                          { path: "data/bad-actors", element: <RamsBadActorsPage /> },
+                          { path: "data/quality", element: <RamsDataQualityPage /> },
+                          { path: "weibull", element: <RamsModulePage method="weibull" /> },
+                          { path: "fmeca", element: <RamsModulePage method="fmeca" /> },
+                          { path: "rcm", element: <RamsModulePage method="rcm" /> },
+                          { path: "system", element: <RamsModulePage method="system" /> },
+                          { path: "ishikawa", element: <RamsModulePage method="ishikawa" /> },
                           { path: "studies", element: <RamsStudiesPage /> },
                           { path: "new", element: <RamsNewStudyPage /> },
                           { path: "studies/:studyId", element: <RamsStudyPage /> },
-                          { path: "data-quality", element: <RamsDataQualityPage /> },
+                          // Earlier addresses of the data views, query kept.
+                          {
+                            path: "indicators",
+                            element: <KeepQueryRedirect to="/reliability/data" />,
+                          },
+                          {
+                            path: "bad-actors",
+                            element: <KeepQueryRedirect to="/reliability/data/bad-actors" />,
+                          },
+                          {
+                            path: "data-quality",
+                            element: <KeepQueryRedirect to="/reliability/data/quality" />,
+                          },
                           // Former screens, now inside the module (study steps, data quality).
                           { path: "dashboard", element: <Navigate to="/reliability" replace /> },
                           {
                             path: "foundation",
-                            element: <Navigate to="/reliability/data-quality" replace />,
+                            element: <Navigate to="/reliability/data/quality" replace />,
                           },
                           { path: "lab", element: <Navigate to="/reliability" replace /> },
                           { path: "advanced", element: <Navigate to="/reliability" replace /> },
@@ -333,7 +355,7 @@ const routes: RouteObject[] = [
                           { path: "dashboard", element: <Navigate to="/reliability" replace /> },
                           {
                             path: "foundation",
-                            element: <Navigate to="/reliability/data-quality" replace />,
+                            element: <Navigate to="/reliability/data/quality" replace />,
                           },
                           { path: "lab", element: <Navigate to="/reliability" replace /> },
                           { path: "advanced", element: <Navigate to="/reliability" replace /> },

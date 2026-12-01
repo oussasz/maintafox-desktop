@@ -252,6 +252,7 @@ export function RamsNewStudyPage() {
         period_start: period.start,
         period_end: period.end,
         accept_mixed_classes: mixed && mixedAck,
+        method: choice != null && choice !== "data" ? choice : null,
       });
       if (modeId != null) {
         try {
@@ -265,7 +266,12 @@ export function RamsNewStudyPage() {
           // in its scope bar.
         }
       }
-      navigate(`${RAMS_PATH.study(study.id)}?step=${stepOf(choice)}`);
+      // A method opens its sub-module on the new study; "not sure yet" opens the study's data.
+      navigate(
+        choice != null && choice !== "data"
+          ? RAMS_PATH.module(choice, study.id)
+          : `${RAMS_PATH.study(study.id)}?step=${stepOf(choice)}`,
+      );
     } catch {
       // The global IPC toast reports the refusal; the flow stays on the check.
     } finally {
@@ -304,8 +310,10 @@ export function RamsNewStudyPage() {
       headerLeft={
         <RamsPageHeader
           title={t("rams.wizard.title")}
-          backTo={RAMS_PATH.home}
-          backLabel={t("rams.title")}
+          backTo={isRamsMethod(methodParam) ? RAMS_PATH.module(methodParam) : RAMS_PATH.home}
+          backLabel={
+            isRamsMethod(methodParam) ? t(`rams.methods.${methodParam}.title`) : t("rams.title")
+          }
         />
       }
       bodyClassName={null}
