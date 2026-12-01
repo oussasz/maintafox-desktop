@@ -6,6 +6,7 @@
 #   address, which the apps accept only for 127.0.0.1/localhost). The desktop reaches it directly;
 #   the phone reaches it over USB with `adb reverse tcp:8787 tcp:8787`. Every screen shows the red
 #   "test server" marker.
+# - Screenshots are allowed in this test APK only (FLAG_SECURE removed on the runner).
 # - The APK is the Gradle *debug* package (cleartext allowed only for this loopback test server)
 #   around the *release* engine; it is signed with the runner's throwaway debug key. Not for release.
 # - Nothing is published; the packages are kept 7 days as a workflow artifact.
@@ -80,6 +81,16 @@ jobs:
 
       - name: Install dependencies
         run: pnpm install --frozen-lockfile
+
+      # TEST build only: screenshots allowed, so the walk-through can be documented. The product
+      # (MainActivity.kt in the repository) keeps FLAG_SECURE; this edit exists only on the runner.
+      - name: Allow screenshots in this test build
+        run: |
+          set -euo pipefail
+          f=src-tauri/gen/android/app/src/main/java/systems/maintafox/mobile/MainActivity.kt
+          grep -q 'FLAG_SECURE, WindowManager' "$f"
+          sed -i '/window.setFlags(WindowManager.LayoutParams.FLAG_SECURE/d' "$f"
+          ! grep -q 'setFlags(WindowManager.LayoutParams.FLAG_SECURE' "$f"
 
       # Release engine (small, fast), then the Gradle debug package around it (the Tauri debug
       # package would carry an unoptimised engine of several hundred MB).
