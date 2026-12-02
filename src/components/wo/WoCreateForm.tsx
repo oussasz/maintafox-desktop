@@ -454,7 +454,7 @@ export function WoCreateForm({
   // ── Render ────────────────────────────────────────────────────────────
 
   return (
-    <div className="flex flex-col gap-6 overflow-y-auto max-h-[70vh] px-1 py-2">
+    <div className="flex flex-col gap-6 overflow-y-auto max-h-[70vh] px-1 pt-2">
       {/* ── Section 1: Work Order Info ───────────────────────────────── */}
       <section className="space-y-4">
         <h3 className="text-sm font-semibold text-text-primary">{t("detail.sections.general")}</h3>

@@ -37,6 +37,7 @@ import { DateTimeField } from "@/components/ui/date-time-field";
 import { Input } from "@/components/ui/input";
 import { Separator } from "@/components/ui/separator";
 import { StatusChip } from "@/components/ui/status-chip";
+import { StickyActionBar } from "@/components/ui/sticky-action-bar";
 import { Textarea } from "@/components/ui/textarea";
 import { useUnsavedFormGuard } from "@/components/ui/unsaved-changes-guard";
 import { DI_STATUS_TONE, mfTone, toneOf } from "@/design-system/tone";
@@ -509,7 +510,7 @@ export function DiCreateForm({
   // ── Render ────────────────────────────────────────────────────────────
 
   return (
-    <div className="flex flex-col gap-6 overflow-y-auto max-h-[70vh] px-1 py-2">
+    <div className="flex flex-col gap-6 overflow-y-auto max-h-[70vh] px-1 pt-2">
       {/* ── Section 1: Requester (read-only) ─────────────────────────── */}
       {short ? null : (
         <>
@@ -929,7 +930,7 @@ export function DiCreateForm({
       )}
 
       {/* ── Footer ───────────────────────────────────────────────────── */}
-      <div className="flex items-center justify-end gap-2 pt-2 border-t border-surface-border">
+      <StickyActionBar>
         <Button variant="outline" onClick={requestCancel} disabled={busy}>
           {t("form.cancel")}
         </Button>
@@ -940,7 +941,7 @@ export function DiCreateForm({
           {busy && <Loader2 className="mr-1.5 h-3.5 w-3.5 animate-spin" />}
           {isEdit ? t("form.update") : t("form.submit")}
         </Button>
-      </div>
+      </StickyActionBar>
       {guard}
     </div>
   );
