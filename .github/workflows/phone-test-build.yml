@@ -135,6 +135,7 @@ jobs:
           status=$?
           set -e
           mv -f "$gw.real" "$gw"
+          chmod +x "$gw"  # stored without the execute bit (mode 100644) in the repository
           so=src-tauri/target/aarch64-linux-android/release/libmaintafox_lib.so
           # The CLI may report a failure when it finds no APK after the skipped Gradle; only a freshly
           # built engine counts.
