@@ -253,7 +253,7 @@ export function WoDepannageForm({ onClose, onOpenWo, onCreated }: FormProps) {
   }
 
   return (
-    <div className="flex flex-col gap-4 overflow-y-auto max-h-[70vh] px-1 py-2">
+    <div className="flex flex-col gap-4 overflow-y-auto max-h-[70vh] px-1 pt-2">
       <p className="text-xs text-text-muted">{t("depannage.intro")}</p>
 
       <FormField

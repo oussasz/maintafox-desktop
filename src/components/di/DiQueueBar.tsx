@@ -78,7 +78,7 @@ export function DiQueueBar({ value, counts, onChange }: DiQueueBarProps) {
   return (
     <nav
       aria-label={t("queues.label")}
-      className="flex items-center gap-1 overflow-x-auto border-b border-surface-border bg-surface-1 px-6 py-2"
+      className="flex flex-wrap items-center gap-1 border-b border-surface-border bg-surface-1 px-6 py-2"
     >
       {visible.map((q) => {
         const selected = q.id === value;

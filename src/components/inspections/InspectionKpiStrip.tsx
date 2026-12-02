@@ -75,7 +75,7 @@ export function InspectionKpiStrip({
           </Select>
         </div>
       </div>
-      <div className="grid grid-cols-2 gap-3 md:grid-cols-3 xl:grid-cols-6">
+      <div className="grid grid-cols-2 gap-3 md:grid-cols-3 2xl:grid-cols-6">
         <KpiTile
           label={t("kpi.due")}
           value={value(kpis?.due_count)}

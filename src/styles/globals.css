@@ -188,6 +188,15 @@
     box-sizing: border-box;
   }
 
+  /*
+   * A table is the containing block of its screen-reader-only spans (they are absolutely
+   * positioned): without it a span in the last column of a wide, scrolling table sits outside
+   * the table's scroll box and widens the whole page with a horizontal scrollbar.
+   */
+  table {
+    position: relative;
+  }
+
   html,
   body,
   #root {
