@@ -62,12 +62,8 @@ jobs:
           sudo chmod 600 /mnt/swapfile
           sudo mkswap /mnt/swapfile
           sudo swapon /mnt/swapfile
-          # Runners of a private repository have about 7 GB of RAM: the test build of the one large
-          # crate needs more, so a second swap file on the root disk (freed above).
-          sudo fallocate -l 8G /swapfile2
-          sudo chmod 600 /swapfile2
-          sudo mkswap /swapfile2
-          sudo swapon /swapfile2
+          # No second swap file: on the public repository's 16 GB runner, a lot of swap lets the build
+          # thrash until the runner stops answering instead of failing (ci.yml, Rust Quality).
 
       - name: Read the Rust toolchain
         id: rust
@@ -124,10 +120,26 @@ jobs:
           ln -sf "$tc/llvm-ar" "$shim/aarch64-linux-android-ar"
           export PATH="$shim:$tc:$PATH"
           export AR_aarch64_linux_android="$tc/llvm-ar" RANLIB_aarch64_linux_android="$tc/llvm-ranlib"
+          # The CLI compiles the engine, then calls Gradle, whose Rust step compiled the whole engine a
+          # second time from scratch next to the Gradle daemons; the runner was lost there twice
+          # (2026-12-02). While the CLI runs, gradlew is a no-op, so the engine is compiled once (as on
+          # Windows, scripts/android/build-apk.sh); the real Gradle runs below without its Rust step.
+          gw=src-tauri/gen/android/gradlew
+          mv "$gw" "$gw.real"
+          printf '#!/bin/sh\necho "Gradle skipped while the Tauri CLI runs (the workflow runs it next)"\n' > "$gw"
+          chmod +x "$gw"
+          touch "$RUNNER_TEMP/engine-start"
+          set +e
           pnpm tauri android build --target aarch64 --apk --ci \
             -c '{"build":{"beforeBuildCommand":"pnpm exec vite build"}}'
+          status=$?
+          set -e
+          mv -f "$gw.real" "$gw"
           so=src-tauri/target/aarch64-linux-android/release/libmaintafox_lib.so
-          test -f "$so"
+          # The CLI may report a failure when it finds no APK after the skipped Gradle; only a freshly
+          # built engine counts.
+          [ "$so" -nt "$RUNNER_TEMP/engine-start" ] || { echo "engine not built (CLI exit $status)" >&2; exit 1; }
+          echo "Tauri CLI exit $status; engine built"
           # On Linux the Tauri CLI already links the engine into jniLibs (on Windows it cannot).
           dest=src-tauri/gen/android/app/src/main/jniLibs/arm64-v8a/libmaintafox_lib.so
           mkdir -p "$(dirname "$dest")"
