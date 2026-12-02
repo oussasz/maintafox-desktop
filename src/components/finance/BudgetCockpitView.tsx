@@ -357,7 +357,7 @@ export function BudgetCockpitView({
         </Notice>
       ) : null}
 
-      <div className="grid grid-cols-2 gap-3 md:grid-cols-3 xl:grid-cols-6">
+      <div className="grid grid-cols-2 gap-3 md:grid-cols-3 2xl:grid-cols-6">
         <KpiTile
           label={t("kpi.budget")}
           value={money(totals.budget)}

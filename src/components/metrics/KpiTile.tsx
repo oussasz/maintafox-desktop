@@ -72,7 +72,9 @@ export function KpiTile({
       </div>
       {hint || onOpen ? (
         <div className="mt-1.5 flex items-center justify-between gap-2 text-xs text-text-muted">
-          <span className="truncate">{hint}</span>
+          <span className="line-clamp-2 min-w-0" title={hint}>
+            {hint}
+          </span>
           {onOpen ? <ChevronRight className="h-3.5 w-3.5 shrink-0" aria-hidden /> : null}
         </div>
       ) : null}

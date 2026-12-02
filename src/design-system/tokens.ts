@@ -270,7 +270,7 @@ export const mfVisualMetric = {
   cardStatic:
     "relative overflow-hidden rounded-xl border border-surface-border bg-surface-1/80 backdrop-blur-md",
   body: "flex flex-row items-center justify-between gap-4 px-4 py-3",
-  data: "min-w-0 shrink-0",
+  data: "min-w-0 flex-1",
   dataWithViz: "min-w-0 flex-1 basis-[48%]",
   title: "text-[11px] font-medium uppercase tracking-[0.12em] text-text-muted",
   context: "mt-0.5 text-[11px] leading-snug text-text-secondary",
