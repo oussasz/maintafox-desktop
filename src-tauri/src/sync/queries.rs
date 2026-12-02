@@ -923,11 +923,14 @@ pub async fn get_sync_push_payload(db: &DatabaseConnection, limit: Option<i64>) 
             [],
         ))
         .await?;
-    let checkpoint_token = checkpoint_row
+    // NULL once a refused checkpoint is forgotten: a phone being removed then pushes from sequence 0
+    // without a snapshot (`sync::transport::worker`), so NULL is read as "no checkpoint".
+    let checkpoint_token: Option<String> = checkpoint_row
         .as_ref()
-        .map(|row| row.try_get("", "checkpoint_token"))
+        .map(|row| row.try_get::<Option<String>>("", "checkpoint_token"))
         .transpose()
-        .map_err(|e| decode_err("checkpoint_token", e))?;
+        .map_err(|e| decode_err("checkpoint_token", e))?
+        .flatten();
 
     // Unsent changes in staging order. An entity whose earlier change is waiting for a person
     // (`conflict`) is held back: its later changes were built on the refused one. A count reversal
