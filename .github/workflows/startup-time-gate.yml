@@ -33,6 +33,13 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v4
 
+      # The debug test build of the one large crate nearly fills the runner's disk (the linker
+      # crashed with a bus error when it filled). Removes preinstalled tools this job never uses.
+      - name: Free disk space
+        run: |
+          sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc /usr/local/.ghcup /opt/hostedtoolcache/CodeQL
+          df -h /
+
       # Safety net against an out-of-memory kill during the test build. On the runner's temporary disk.
       - name: Add swap
         run: |
@@ -41,6 +48,12 @@ jobs:
           sudo chmod 600 /mnt/swapfile
           sudo mkswap /mnt/swapfile
           sudo swapon /mnt/swapfile
+          # Runners of a private repository have about 7 GB of RAM: the test build of the one large
+          # crate needs more, so a second swap file on the root disk (freed above).
+          sudo fallocate -l 10G /swapfile2
+          sudo chmod 600 /swapfile2
+          sudo mkswap /swapfile2
+          sudo swapon /swapfile2
           free -m
           df -h / /mnt
 

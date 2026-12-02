@@ -1428,6 +1428,21 @@
     "MOBILE_ENROL_PERSON_INVALID": "Cette personne ne peut pas recevoir de téléphone : son compte doit être actif et se connecter avec son propre mot de passe.",
     "MOBILE_ENROL_SITE_INVALID": "Ce site ne peut pas être choisi pour un téléphone.",
     "MOBILE_ENROL_ID_INVALID": "Cet identifiant n'est pas valable.",
-    "MOBILE_ENROL_SERVER_ANSWER_INVALID": "La réponse du serveur de licence n'a pas pu être lue."
+    "MOBILE_ENROL_SERVER_ANSWER_INVALID": "La réponse du serveur de licence n'a pas pu être lue.",
+    "ENROLMENT_ALREADY_ACTIVATED": "Ce téléphone est déjà activé. Connectez-vous.",
+    "ENROLMENT_CODE_INVALID": "Code invalide ou expiré. Demandez un nouveau QR code à votre administrateur.",
+    "ENROLMENT_DESKTOP_REFUSED": "L'enrôlement se fait sur le téléphone du technicien, pas sur un PC.",
+    "ENROLMENT_DEVICE_ID_UNAVAILABLE": "L'identifiant de ce téléphone est illisible. Redémarrez l'application ; si cela continue, prévenez votre administrateur.",
+    "ENROLMENT_INPUT_REQUIRED": "Scannez le QR code ou saisissez le code de votre administrateur.",
+    "ENROLMENT_INVALID_ANSWER": "Réessayez dans quelques minutes. Si cela continue, prévenez votre administrateur.",
+    "ENROLMENT_OFFLINE": "Vérifiez la connexion du téléphone (Wi-Fi ou données mobiles), puis réessayez.",
+    "ENROLMENT_PHONE_NOT_EMPTY": "Ce téléphone contient déjà des données. Prévenez votre administrateur.",
+    "ENROLMENT_QR_INVALID": "Ce QR code n'est pas un code d'activation Maintafox. Scannez celui de votre administrateur ou saisissez le code.",
+    "ENROLMENT_QR_OTHER_SERVER": "Ce QR code ne vient pas de votre serveur Maintafox.",
+    "ENROLMENT_REMOVAL_IN_PROGRESS": "Ce téléphone termine son effacement. Patientez, puis réessayez.",
+    "PHONE_ASSIGNED_TO_OTHER_PERSON": "Ce téléphone est attribué à {{person}}. Seule cette personne peut s'y connecter.",
+    "PHONE_LOCKED": "Ce téléphone est bloqué : le serveur l'a refusé sans confirmation. Les données sont conservées. Contactez votre administrateur.",
+    "PHONE_NOT_ENROLLED": "Ce téléphone doit être enrôlé par votre administrateur. Ses travaux en attente vont être envoyés, puis il sera réinitialisé.",
+    "PHONE_REMOVAL_IN_PROGRESS": "Ce téléphone envoie ses travaux en attente puis s'efface. Connexion impossible pour l'instant."
   }
 }

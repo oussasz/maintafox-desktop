@@ -92,7 +92,7 @@ use tracing_subscriber::EnvFilter;
 
 /// Plugins that exist on one platform only. Desktop: single instance (focus the existing window on
 /// a second launch). Android field app: secrets (database key, device and activation secrets) in
-/// the Keystore.
+/// the Keystore; barcode scanner (QR code of the phone enrolment).
 fn register_platform_plugins(builder: tauri::Builder<tauri::Wry>) -> tauri::Builder<tauri::Wry> {
     #[cfg(desktop)]
     let builder = builder.plugin(tauri_plugin_single_instance::init(|app, _args, _cwd| {
@@ -102,7 +102,9 @@ fn register_platform_plugins(builder: tauri::Builder<tauri::Wry>) -> tauri::Buil
         }
     }));
     #[cfg(target_os = "android")]
-    let builder = builder.plugin(platform::secret_store::plugin());
+    let builder = builder
+        .plugin(platform::secret_store::plugin())
+        .plugin(tauri_plugin_barcode_scanner::init());
     builder
 }
 
@@ -175,6 +177,9 @@ pub fn run() {
         // Android field app shell (src/mobile/): phone lock check before activation
         commands::mobile::get_mobile_device_security,
         commands::mobile::get_last_startup_event,
+        // Phone enrolment with the administrator's QR or code (no licence key), and its removal
+        commands::product_license::phone_enrolment::redeem_mobile_enrolment,
+        commands::mobile::get_phone_removal_status,
         // Ã¢â€â‚¬Ã¢â€â‚¬ Auth Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬
         commands::auth::login,
         commands::auth::logout,
