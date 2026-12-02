@@ -367,7 +367,7 @@ export function OrganizationTreePanel({
                 onKeyDown={(e) => handleKeyDown(e, node)}
                 onFocus={() => setFocusedId(node.node_id)}
                 className={cn(
-                  "flex min-h-11 items-center gap-2 px-3 py-2 cursor-pointer border-b border-surface-border transition-colors",
+                  "flex min-h-11 flex-wrap items-center gap-x-2 gap-y-1 px-3 py-2 cursor-pointer border-b border-surface-border transition-colors",
                   "hover:bg-surface-1 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-inset",
                   isSelected && "bg-primary/10 border-l-2 border-l-primary",
                 )}
@@ -399,14 +399,16 @@ export function OrganizationTreePanel({
                 ) : (
                   <span className="h-8 w-8 shrink-0" aria-hidden />
                 )}
-                <div className="flex-1 min-w-0">
+                <div className="min-w-[10rem] flex-1">
                   <div className="flex items-center gap-2">
                     {!isTechnicalRootCode(node) && (
-                      <span className="font-mono text-xs text-text-muted">{node.code}</span>
+                      <span className="shrink-0 whitespace-nowrap font-mono text-xs text-text-muted">
+                        {node.code}
+                      </span>
                     )}
                     <span
                       className={cn(
-                        "text-sm font-medium truncate",
+                        "min-w-0 truncate text-sm font-medium",
                         isInactive ? "text-text-secondary" : "text-text-primary",
                       )}
                     >
@@ -434,7 +436,7 @@ export function OrganizationTreePanel({
                   </div>
                 </div>
 
-                <div className="flex items-center gap-3 shrink-0 text-xs text-text-muted">
+                <div className="flex shrink-0 flex-wrap items-center gap-x-3 text-xs text-text-muted">
                   {node.child_count > 0 && (
                     <span title={t("designer.childCount")}>
                       {t("designer.childrenCount", {

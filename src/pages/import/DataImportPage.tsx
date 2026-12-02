@@ -182,7 +182,7 @@ export function DataImportPage() {
             <CardDescription>{t("guide.intro")}</CardDescription>
           </CardHeader>
           <CardContent>
-            <ol className="list-decimal space-y-1 pl-5 text-sm">
+            <ol className="list-none space-y-1 text-sm">
               {GUIDE_STEPS.map((s) => (
                 <li key={s}>{t(`guide.${s}`)}</li>
               ))}
