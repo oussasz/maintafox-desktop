@@ -12,7 +12,7 @@ export interface ModulePageShellProps {
   title?: ReactNode;
   /** Total number of records behind the page (rendered as a count badge next to the title). */
   count?: number | null;
-  /** What the count is, shown after it ("56 Ã©quipements") when the number alone is unclear. */
+  /** What the count is, shown after it ("56 équipements") when the number alone is unclear. */
   countLabel?: string;
   description?: ReactNode;
   actions?: ReactNode;
@@ -75,7 +75,9 @@ export function ModulePageShell({
   return (
     <div className={cn(mfLayout.moduleRoot, className)}>
       <header className={mfLayout.moduleHeader}>
-        <div className="min-w-0 flex-1">{left}</div>
+        {/* flex-1 without min-w-0: never narrower than the one-line title, so the
+            actions wrap to a second row first; the description still wraps. */}
+        <div className="flex-1">{left}</div>
         {actions ? <div className={mfLayout.moduleHeaderActions}>{actions}</div> : null}
       </header>
       {filterBar}
