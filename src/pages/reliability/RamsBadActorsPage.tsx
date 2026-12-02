@@ -1,18 +1,32 @@
 /**
- * Reliability (RAMS) — worst equipment ("Pires équipements"): the Pareto of downtime and the
- * equipment ranked over the period (10 by default), each with "Analyser" to start a study on it.
+ * Reliability (RAMS) — "Mauvais acteurs": the equipment that cost the most downtime over the
+ * period, laid out like every list of the app: header with count and main action, the indicator
+ * strip and the period / site / class filters, then the list, the Pareto or the figures per class.
+ * Ticked equipment (or one row's "Analyser") start a study.
  */
-import { ArrowDown, ArrowRight, ArrowUp, ArrowUpDown } from "lucide-react";
+import {
+  ArrowDown,
+  ArrowUp,
+  ArrowUpDown,
+  BarChart3,
+  LayoutList,
+  Layers,
+  Search,
+} from "lucide-react";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { useNavigate, useSearchParams } from "react-router-dom";
 
-import { RefreshButton } from "@/components/layout/ModuleHeaderControls";
+import {
+  RefreshButton,
+  type ViewOption,
+  ViewToggle,
+} from "@/components/layout/ModuleHeaderControls";
 import { ModulePageShell } from "@/components/layout/ModulePageShell";
 import { ParetoChart } from "@/components/reliability/ParetoChart";
+import { ClassFiguresTable, FleetKpiStrip } from "@/components/reliability/RamsFleetFigures";
 import {
   RAMS_PATH,
-  RamsPageHeader,
   RamsScopeBar,
   newStudyHref,
   useRamsScope,
@@ -22,10 +36,12 @@ import { Button } from "@/components/ui/button";
 import { ErrorState, LoadingState, TruncationNotice } from "@/components/ui/data-state";
 import { EmptyState } from "@/components/ui/empty-state";
 import { StatusChip } from "@/components/ui/status-chip";
+import { mfLayout } from "@/design-system/tokens";
 import { RELIABILITY_DATA_QUALITY_TONE, toneOf } from "@/design-system/tone";
 import { useFormatters } from "@/hooks/use-formatters";
 import { usePermissions } from "@/hooks/use-permissions";
 import { listLinks } from "@/lib/list-links";
+import { cn } from "@/lib/utils";
 import {
   type FleetAssetRow,
   type FleetSortKey,
@@ -36,16 +52,11 @@ import { pushAppToast } from "@/store/app-toast-store";
 import { P } from "@shared/rbac/permissions.generated";
 
 const PAGE = 50;
-/** Rows of the default views ("10 with the most downtime", …). */
+/** Rows of the default ranking ("10 with the most downtime"). */
 const TOP_N = 10;
 const SORT_KEYS: readonly FleetSortKey[] = ["failures", "downtime", "mtbf", "cost"];
-/** The ranking views: key, order and whether only the first 10 are shown. */
-const VIEWS = [
-  ["topDowntime", "downtime", true],
-  ["topFailing", "failures", true],
-  ["topCostly", "cost", true],
-  ["all", "downtime", false],
-] as const;
+type View = "list" | "pareto" | "classes";
+const VIEWS: readonly View[] = ["list", "pareto", "classes"];
 
 export function RamsBadActorsPage() {
   const { t } = useTranslation("reliability");
@@ -57,7 +68,11 @@ export function RamsBadActorsPage() {
   const scope = useRamsScope();
   const { period, orgNodeId, classId } = scope;
   const [searchParams, setSearchParams] = useSearchParams();
-  // Order and view live in the address: opening an equipment or a study and coming back keeps them.
+  // View, order and "all rows" live in the address: opening an equipment and coming back keeps them.
+  const viewParam = searchParams.get("view");
+  const view: View = (VIEWS as readonly string[]).includes(viewParam ?? "")
+    ? (viewParam as View)
+    : "list";
   const sortParam = searchParams.get("sort");
   const sortKey: FleetSortKey = (SORT_KEYS as readonly string[]).includes(sortParam ?? "")
     ? (sortParam as FleetSortKey)
@@ -66,6 +81,16 @@ export function RamsBadActorsPage() {
     ? searchParams.get("dir") === "desc"
     : sortKey !== "mtbf";
   const topOnly = searchParams.get("top") !== "all";
+  const setParam = (key: string, value: string | null) =>
+    setSearchParams(
+      (prev) => {
+        const next = new URLSearchParams(prev);
+        if (value == null) next.delete(key);
+        else next.set(key, value);
+        return next;
+      },
+      { replace: true },
+    );
   const setRanking = (key: FleetSortKey, desc: boolean, top: boolean) =>
     setSearchParams(
       (prev) => {
@@ -86,13 +111,15 @@ export function RamsBadActorsPage() {
   const sortBy = (key: FleetSortKey) =>
     setRanking(key, sortKey === key ? !sortDesc : key !== "mtbf", topOnly);
 
-  const [view, setView] = useState<FleetView | null>(null);
+  const [fleet, setFleet] = useState<FleetView | null>(null);
   const [error, setError] = useState<unknown>(null);
   const [loading, setLoading] = useState(true);
   const [loadingMore, setLoadingMore] = useState(false);
   const [calculatedAt, setCalculatedAt] = useState<string | null>(null);
+  const [picked, setPicked] = useState<number[]>([]);
   const canOpenOts = can(P.OT_VIEW);
   const canAnalyze = can(P.RAM_ANALYZE);
+  const analyzeReason = reasonFor(P.RAM_ANALYZE);
   const failureOtsHref = (equipmentId: number) =>
     listLinks.workOrders({
       equipmentId,
@@ -115,7 +142,7 @@ export function RamsBadActorsPage() {
     setLoading(true);
     setError(null);
     try {
-      setView(
+      setFleet(
         await getReliabilityFleetView({ ...filter, limit: topOnly ? TOP_N : PAGE, offset: 0 }),
       );
       setCalculatedAt(new Date().toISOString());
@@ -133,15 +160,15 @@ export function RamsBadActorsPage() {
   }, [load]);
 
   const loadMore = async () => {
-    if (!view) return;
+    if (!fleet) return;
     setLoadingMore(true);
     try {
       const next = await getReliabilityFleetView({
         ...filter,
         limit: PAGE,
-        offset: view.rows.length,
+        offset: fleet.rows.length,
       });
-      setView((v) =>
+      setFleet((v) =>
         v ? { ...v, rows: [...v.rows, ...next.rows], total_rows: next.total_rows } : next,
       );
     } catch {
@@ -160,37 +187,78 @@ export function RamsBadActorsPage() {
     }
   };
 
-  const rows = view?.rows ?? [];
+  const rows = fleet?.rows ?? [];
   const pareto = [...rows]
     .filter((r) => r.downtime_hours > 0)
     .sort((a, b) => b.downtime_hours - a.downtime_hours)
     .slice(0, TOP_N)
     .map((r) => ({ label: r.asset_code, hours: r.downtime_hours, share: r.downtime_share }));
+  const toggle = (id: number) =>
+    setPicked((prev) => (prev.includes(id) ? prev.filter((x) => x !== id) : [...prev, id]));
+  const viewOptions: ViewOption<View>[] = [
+    { value: "list", label: t("rams.badActors.viewList"), icon: LayoutList },
+    { value: "pareto", label: t("rams.badActors.viewPareto"), icon: BarChart3 },
+    { value: "classes", label: t("rams.badActors.viewClasses"), icon: Layers },
+  ];
 
   return (
     <ModulePageShell
-      headerLeft={
-        <RamsPageHeader
-          title={t("rams.home.badActors.title")}
-          backTo={scope.href(RAMS_PATH.home)}
-          backLabel={t("rams.title")}
-        />
+      icon={BarChart3}
+      title={t("rams.nav.badActors")}
+      count={fleet?.total_rows ?? null}
+      countLabel={t("rams.fleet.countLabel", { count: fleet?.total_rows ?? 0 })}
+      bodyClassName={null}
+      actions={
+        <>
+          <Button
+            className={mfLayout.primaryAction}
+            disabled={!canAnalyze || picked.length === 0}
+            title={analyzeReason ?? (picked.length === 0 ? t("rams.fleet.selectFirst") : undefined)}
+            onClick={() => navigate(newStudyHref({ equipmentIds: picked, months: scope.months }))}
+          >
+            <Search className="h-4 w-4" aria-hidden />
+            {picked.length === 0
+              ? t("rams.badActors.analyzeSelection")
+              : t("rams.badActors.analyzeN", { count: picked.length })}
+          </Button>
+          <ViewToggle
+            value={view}
+            options={viewOptions}
+            onChange={(v) => setParam("view", v === "list" ? null : v)}
+          />
+          <RefreshButton onRefresh={() => void refresh()} loading={loading} />
+        </>
       }
-      actions={<RefreshButton onRefresh={() => void refresh()} loading={loading} />}
       filterBar={
-        <RamsScopeBar
-          scope={scope}
-          orgNodes={view?.org_nodes ?? []}
-          classes={view?.equipment_classes ?? []}
-        />
+        <>
+          <div className="px-4 pt-3">
+            <FleetKpiStrip view={fleet} scope={scope} />
+          </div>
+          <RamsScopeBar
+            scope={scope}
+            orgNodes={fleet?.org_nodes ?? []}
+            classes={fleet?.equipment_classes ?? []}
+          >
+            {calculatedAt ? (
+              <span className="ms-auto text-xs text-text-muted" data-testid="rams-calculated-at">
+                {t("rams.fleet.calculatedAt", {
+                  date: formatDate(calculatedAt),
+                  time: formatTime(calculatedAt),
+                })}
+              </span>
+            ) : null}
+          </RamsScopeBar>
+        </>
       }
     >
-      {error != null && view == null ? (
-        <ErrorState error={error} onRetry={() => void load()} retrying={loading} />
-      ) : view == null ? (
-        <LoadingState />
-      ) : (
-        <div className="grid gap-4">
+      <div className="p-4">
+        {error != null && fleet == null ? (
+          <ErrorState error={error} onRetry={() => void load()} retrying={loading} />
+        ) : fleet == null ? (
+          <LoadingState />
+        ) : view === "classes" ? (
+          <ClassFiguresTable view={fleet} scope={scope} />
+        ) : view === "pareto" ? (
           <RamsCard
             title={t("rams.badActors.paretoTitle")}
             subtitle={t("rams.badActors.paretoHint")}
@@ -205,42 +273,35 @@ export function RamsBadActorsPage() {
               <ParetoChart bars={pareto} />
             )}
           </RamsCard>
-
-          <RamsCard
-            title={t("rams.fleet.badActorsTitle")}
-            subtitle={t("rams.badActors.tableHint")}
-            headingId="rams-bad-actors"
-            actions={
-              <div
-                className="flex flex-wrap gap-2"
-                role="group"
-                aria-label={t("rams.fleet.viewsLabel")}
-              >
-                {VIEWS.map(([id, key, top]) => {
-                  const active = top === topOnly && (top ? key === sortKey : true);
-                  return (
-                    <Button
-                      key={id}
-                      variant={active ? "default" : "outline"}
-                      className="h-9"
-                      aria-pressed={active}
-                      onClick={() => setRanking(key, true, top)}
-                    >
-                      {t(`rams.badActors.view.${id}`, { count: TOP_N })}
-                    </Button>
-                  );
-                })}
-              </div>
-            }
-          >
-            {calculatedAt ? (
-              <p className="mb-2 text-xs text-text-muted" data-testid="rams-calculated-at">
-                {t("rams.fleet.calculatedAt", {
-                  date: formatDate(calculatedAt),
-                  time: formatTime(calculatedAt),
-                })}
-              </p>
-            ) : null}
+        ) : (
+          <>
+            <div
+              className="mb-3 flex flex-wrap items-center gap-2"
+              role="group"
+              aria-label={t("rams.fleet.viewsLabel")}
+            >
+              {(
+                [
+                  ["topDowntime", "downtime", true],
+                  ["topFailing", "failures", true],
+                  ["topCostly", "cost", true],
+                  ["all", "downtime", false],
+                ] as const
+              ).map(([id, key, top]) => {
+                const active = top === topOnly && (top ? key === sortKey : true);
+                return (
+                  <Button
+                    key={id}
+                    variant={active ? "default" : "outline"}
+                    className="h-9"
+                    aria-pressed={active}
+                    onClick={() => setRanking(key, true, top)}
+                  >
+                    {t(`rams.badActors.view.${id}`, { count: TOP_N })}
+                  </Button>
+                );
+              })}
+            </div>
             {rows.length === 0 ? (
               <EmptyState
                 title={t("rams.fleet.emptyTitle")}
@@ -249,9 +310,12 @@ export function RamsBadActorsPage() {
             ) : (
               <div className={RAMS_TABLE_FRAME}>
                 <div className="overflow-x-auto">
-                  <table className="w-full text-sm" aria-labelledby="rams-bad-actors">
+                  <table className="w-full text-sm" aria-label={t("rams.nav.badActors")}>
                     <thead>
                       <tr className="bg-surface-2 text-[11px] uppercase tracking-wide text-text-secondary">
+                        <th className="w-11 px-3 py-2">
+                          <span className="sr-only">{t("rams.fleet.colSelect")}</span>
+                        </th>
                         <th className="px-3 py-2 text-start">{t("rams.fleet.colAsset")}</th>
                         <th className="px-3 py-2 text-start">{t("rams.fleet.colClass")}</th>
                         <SortTh
@@ -296,8 +360,10 @@ export function RamsBadActorsPage() {
                         <FleetRow
                           key={r.equipment_id}
                           row={r}
+                          picked={picked.includes(r.equipment_id)}
+                          onToggle={() => toggle(r.equipment_id)}
                           canAnalyze={canAnalyze}
-                          analyzeReason={reasonFor(P.RAM_ANALYZE)}
+                          analyzeReason={analyzeReason}
                           onAnalyze={() =>
                             navigate(
                               newStudyHref({ equipmentId: r.equipment_id, months: scope.months }),
@@ -320,34 +386,35 @@ export function RamsBadActorsPage() {
                 </div>
               </div>
             )}
-            {topOnly && rows.length < view.total_rows ? (
+            {topOnly && rows.length < fleet.total_rows ? (
               <Button
                 variant="ghost"
                 className="mt-2 h-10"
                 onClick={() => setRanking(sortKey, sortDesc, false)}
               >
-                {t("rams.badActors.seeAll", { count: view.total_rows })}
-                <ArrowRight className="h-4 w-4" aria-hidden />
+                {t("rams.badActors.seeAll", { count: fleet.total_rows })}
               </Button>
             ) : null}
-            {!topOnly && rows.length < view.total_rows ? (
+            {!topOnly && rows.length < fleet.total_rows ? (
               <TruncationNotice
                 className="mt-3"
                 shown={rows.length}
-                total={view.total_rows}
+                total={fleet.total_rows}
                 onLoadMore={() => void loadMore()}
                 loadingMore={loadingMore}
               />
             ) : null}
-          </RamsCard>
-        </div>
-      )}
+          </>
+        )}
+      </div>
     </ModulePageShell>
   );
 }
 
 function FleetRow({
   row,
+  picked,
+  onToggle,
   canAnalyze,
   analyzeReason,
   onAnalyze,
@@ -361,6 +428,8 @@ function FleetRow({
   formatCurrency,
 }: {
   row: FleetAssetRow;
+  picked: boolean;
+  onToggle: () => void;
   canAnalyze: boolean;
   analyzeReason: string | undefined;
   onAnalyze: () => void;
@@ -376,7 +445,18 @@ function FleetRow({
 }) {
   const { t } = useTranslation("reliability");
   return (
-    <tr className="h-11 border-t border-surface-border">
+    <tr className={cn("h-11 border-t border-surface-border", picked && "bg-primary-bg/60")}>
+      <td className="px-3">
+        {canAnalyze ? (
+          <input
+            type="checkbox"
+            className="h-4 w-4 accent-primary"
+            checked={picked}
+            aria-label={t("rams.fleet.selectAsset", { code: row.asset_code })}
+            onChange={onToggle}
+          />
+        ) : null}
+      </td>
       <td className="px-3">
         <span className="flex flex-wrap items-center gap-1.5">
           <button

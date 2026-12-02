@@ -13,6 +13,8 @@ use crate::reliability::study::domain::{
 
 pub const STUDY_ACTIVE: &str = "active";
 pub const STUDY_ARCHIVED: &str = "archived";
+/// RAMS sub-modules a study can be created in (`reliability_studies.method`).
+pub const STUDY_METHODS: &[&str] = &["weibull", "fmeca", "rcm", "system", "ishikawa"];
 pub const BASIS_AUTO: &str = "auto";
 pub const BASIS_CALENDAR: &str = "calendar";
 pub const COMPETING_IGNORE: &str = "ignore";
@@ -77,7 +79,7 @@ async fn load_assets(db: &impl ConnectionTrait, study_id: i64) -> AppResult<Vec<
 
 const STUDY_SELECT: &str = "SELECT s.id, s.title, s.period_start, s.period_end, s.failure_mode_id,
         fc.code AS mode_code, fc.label AS mode_label, s.time_basis, s.competing_modes, s.mission_hours, s.planned_cost, s.failure_cost,
-        s.cost_currency_code, s.pm_plan_id, s.status, s.row_version, s.created_at, s.updated_at,
+        s.cost_currency_code, s.pm_plan_id, s.status, s.method, s.row_version, s.created_at, s.updated_at,
         COALESCE(ua.display_name, ua.username) AS creator,
         (SELECT COUNT(*) FROM reliability_study_decisions d WHERE d.study_id = s.id) AS decision_count
      FROM reliability_studies s
@@ -102,6 +104,7 @@ async fn map_study(db: &impl ConnectionTrait, r: &QueryResult) -> AppResult<Reli
         cost_currency_code: get(r, "cost_currency_code")?,
         pm_plan_id: get(r, "pm_plan_id")?,
         status: get(r, "status")?,
+        method: get(r, "method")?,
         assets: load_assets(db, id).await?,
         decision_count: get(r, "decision_count")?,
         created_by_name: get(r, "creator")?,
@@ -320,6 +323,11 @@ pub async fn create_study(
     validate_mode(db, input.failure_mode_id).await?;
     let ids = validate_assets(db, &input.equipment_ids).await?;
     check_classes(db, &ids, input.accept_mixed_classes).await?;
+    let method = match input.method.as_deref().map(str::trim).filter(|m| !m.is_empty()) {
+        None => None,
+        Some(m) if STUDY_METHODS.contains(&m) => Some(m.to_string()),
+        Some(_) => return Err(invalid("STUDY_METHOD_INVALID")),
+    };
     let title = match input.title.as_deref().map(str::trim).filter(|t| !t.is_empty()) {
         Some(t) => t.to_string(),
         None => default_title(db, &ids, input.failure_mode_id).await?,
@@ -330,14 +338,15 @@ pub async fn create_study(
     txn.execute(Statement::from_sql_and_values(
         DbBackend::Sqlite,
         "INSERT INTO reliability_studies (entity_sync_id, title, period_start, period_end, failure_mode_id,
-            time_basis, status, created_by_id, row_version, created_at, updated_at)
-         VALUES (?, ?, ?, ?, ?, 'auto', 'active', ?, 1, ?, ?)",
+            time_basis, status, method, created_by_id, row_version, created_at, updated_at)
+         VALUES (?, ?, ?, ?, ?, 'auto', 'active', ?, ?, 1, ?, ?)",
         [
             sync_id.clone().into(),
             title.into(),
             input.period_start.into(),
             input.period_end.into(),
             opt_i64(input.failure_mode_id),
+            method.into(),
             actor_id.into(),
             ts.clone().into(),
             ts.into(),

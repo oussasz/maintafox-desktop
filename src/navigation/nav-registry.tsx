@@ -1,5 +1,6 @@
 import {
-  Activity,
+  ClipboardCheck,
+  FolderOpen,
   LayoutDashboard,
   Cog,
   Building2,
@@ -143,13 +144,6 @@ export const defaultNavItems: NavItem[] = [
     isGroupHeader: true,
   },
   {
-    key: "reliability",
-    labelKey: "nav.reliability",
-    path: "/reliability",
-    icon: <Activity className="h-4 w-4" />,
-    requiredPermission: P.RAM_VIEW,
-  },
-  {
     key: "analytics",
     labelKey: "nav.analytics",
     path: "/analytics",
@@ -162,6 +156,37 @@ export const defaultNavItems: NavItem[] = [
     path: "/budget",
     icon: <DollarSign className="h-4 w-4" />,
     requiredPermission: P.FIN_VIEW,
+  },
+
+  // ── Reliability (RAMS): four lists, like every module ─────────
+  { key: "g-rams", labelKey: "nav.groups.rams", path: "#", icon: null, isGroupHeader: true },
+  {
+    key: "reliability",
+    labelKey: "nav.ramsBadActors",
+    path: "/reliability/bad-actors",
+    icon: <BarChart3 className="h-4 w-4" />,
+    requiredPermission: P.RAM_VIEW,
+  },
+  {
+    key: "rams-studies",
+    labelKey: "nav.ramsStudies",
+    path: "/reliability/studies",
+    icon: <FolderOpen className="h-4 w-4" />,
+    requiredPermission: P.RAM_VIEW,
+  },
+  {
+    key: "rams-decisions",
+    labelKey: "nav.ramsDecisions",
+    path: "/reliability/decisions",
+    icon: <ClipboardCheck className="h-4 w-4" />,
+    requiredPermission: P.RAM_VIEW,
+  },
+  {
+    key: "rams-quality",
+    labelKey: "nav.ramsQuality",
+    path: "/reliability/data-quality",
+    icon: <ShieldCheck className="h-4 w-4" />,
+    requiredPermission: P.RAM_VIEW,
   },
 
   // ── Administration ────────────────────────────────────────

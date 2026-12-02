@@ -598,7 +598,8 @@
       "compliance": "Conformité",
       "inventory": "Stocks",
       "analytics": "Analytique",
-      "admin": "Administration"
+      "admin": "Administration",
+      "rams": "Fiabilité (RAMS)"
     },
     "dashboard": "Vue d'ensemble",
     "vendorConsole": "Console fournisseur",
@@ -633,7 +634,11 @@
     "help": "Aide",
     "reports": "Rapports",
     "admin": "Administration",
-    "myPadlocks": "Mes cadenas"
+    "myPadlocks": "Mes cadenas",
+    "ramsBadActors": "Mauvais acteurs",
+    "ramsStudies": "Études de fiabilité",
+    "ramsDecisions": "Décisions de fiabilité",
+    "ramsQuality": "Qualité des données"
   },
   "notFound": {
     "title": "Cette page n'existe pas",

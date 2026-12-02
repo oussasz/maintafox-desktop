@@ -228,6 +228,7 @@ async fn scenario(f: &Fixture) -> i64 {
             period_end: "2025-12-31T00:00:00Z".into(),
             failure_mode_id: Some(f.mode_id),
             accept_mixed_classes: false,
+            method: None,
         },
         f.admin,
     )
@@ -451,6 +452,7 @@ async fn run_hours_meter_gives_operating_ages() {
             period_end: "2025-12-31T00:00:00Z".into(),
             failure_mode_id: m,
             accept_mixed_classes: false,
+            method: None,
         },
         f.admin,
     )
@@ -527,6 +529,7 @@ async fn life_fixture(f: &Fixture) -> i64 {
             period_end: day.and_hms_opt(0, 0, 0).expect("t").and_utc().to_rfc3339(),
             failure_mode_id: m,
             accept_mixed_classes: false,
+            method: None,
         },
         f.admin,
     )
@@ -3775,6 +3778,7 @@ async fn a_study_of_mixed_classes_needs_the_acknowledgement() {
         period_end: "2025-12-31T00:00:00Z".into(),
         failure_mode_id: None,
         accept_mixed_classes: accept,
+        method: None,
     };
     assert_eq!(
         refusal_code(create_study(&f.db, input(false), f.admin).await),

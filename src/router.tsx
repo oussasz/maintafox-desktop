@@ -5,6 +5,7 @@ import { AuthGuard } from "@/components/auth/AuthGuard";
 import { PermissionRoute } from "@/components/auth/PermissionRoute";
 import { ProductLicenseGate } from "@/components/auth/ProductLicenseGate";
 import { AppShell } from "@/components/layout/AppShell";
+import { KeepQueryRedirect } from "@/components/reliability/rams-nav";
 import { DashboardPage } from "@/pages/DashboardPage";
 import { NotFoundPage, RouteErrorPage } from "@/pages/NotFoundPage";
 import { P } from "@shared/rbac/permissions.generated";
@@ -91,9 +92,9 @@ const RamsBadActorsPage = lazy(() =>
     default: m.RamsBadActorsPage,
   })),
 );
-const RamsIndicatorsPage = lazy(() =>
-  import("@/pages/reliability/RamsIndicatorsPage").then((m) => ({
-    default: m.RamsIndicatorsPage,
+const RamsDecisionsPage = lazy(() =>
+  import("@/pages/reliability/RamsDecisionsPage").then((m) => ({
+    default: m.RamsDecisionsPage,
   })),
 );
 const RamsStudiesPage = lazy(() =>
@@ -305,14 +306,22 @@ const routes: RouteObject[] = [
                       {
                         path: "reliability",
                         children: [
-                          // One screen per feature, each reached from the RAMS home.
+                          // Four lists, like every module (worst equipment, studies, decisions,
+                          // data quality), and the study record with one tab per method.
                           { index: true, element: <RamsHomePage /> },
                           { path: "bad-actors", element: <RamsBadActorsPage /> },
-                          { path: "indicators", element: <RamsIndicatorsPage /> },
                           { path: "studies", element: <RamsStudiesPage /> },
-                          { path: "new", element: <RamsNewStudyPage /> },
                           { path: "studies/:studyId", element: <RamsStudyPage /> },
+                          { path: "decisions", element: <RamsDecisionsPage /> },
                           { path: "data-quality", element: <RamsDataQualityPage /> },
+                          { path: "new", element: <RamsNewStudyPage /> },
+                          // Earlier addresses, query kept.
+                          {
+                            path: "indicators",
+                            element: (
+                              <KeepQueryRedirect to="/reliability/bad-actors?view=classes" />
+                            ),
+                          },
                           // Former screens, now inside the module (study steps, data quality).
                           { path: "dashboard", element: <Navigate to="/reliability" replace /> },
                           {

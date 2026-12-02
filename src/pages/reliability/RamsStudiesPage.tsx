@@ -1,25 +1,34 @@
 /**
- * Reliability (RAMS) — "Mes études": the saved studies, searched by name, equipment or failure
- * mode, with open, rename, archive and restore.
+ * Reliability (RAMS) — "Études": the reliability studies, one row each, like every list of the
+ * app (header with count and "Nouvelle étude", search and filters, table). A row opens the study
+ * record, on the tab of its method.
  */
+import type { ColumnDef } from "@tanstack/react-table";
 import { Archive, ArchiveRestore, FolderOpen, Pencil, Plus } from "lucide-react";
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { type MouseEvent, useCallback, useEffect, useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { useNavigate } from "react-router-dom";
+import { useNavigate, useSearchParams } from "react-router-dom";
 
+import { DataTable } from "@/components/data/DataTable";
 import { SmartFilterBar } from "@/components/filters/SmartFilterBar";
 import type { SmartFilterDef } from "@/components/filters/smart-filter-types";
+import { RefreshButton } from "@/components/layout/ModuleHeaderControls";
 import { ModulePageShell } from "@/components/layout/ModulePageShell";
-import { RAMS_PATH, RamsPageHeader, newStudyHref } from "@/components/reliability/rams-nav";
+import {
+  RAMS_METHODS,
+  RAMS_PATH,
+  isRamsMethod,
+  newStudyHref,
+} from "@/components/reliability/rams-nav";
 import { StudyNameDialog } from "@/components/reliability/study/StudyNameDialog";
 import { useRamsRight } from "@/components/reliability/study/rams-ui";
 import { Button } from "@/components/ui/button";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
-import { ErrorState, LoadingState } from "@/components/ui/data-state";
-import { EmptyState } from "@/components/ui/empty-state";
+import { ErrorState } from "@/components/ui/data-state";
 import { StatusChip } from "@/components/ui/status-chip";
 import { mfLayout } from "@/design-system/tokens";
 import { useFormatters } from "@/hooks/use-formatters";
+import { methodStep } from "@/pages/reliability/RamsStudyPage";
 import {
   type ReliabilityStudy,
   listReliabilityStudies,
@@ -29,10 +38,16 @@ import { P } from "@shared/rbac/permissions.generated";
 
 type StatusFilter = "active" | "archived";
 
+/** A study opens on the tab of its method; an older study (no method) on its data. */
+export function studyHref(s: ReliabilityStudy): string {
+  return RAMS_PATH.study(s.id, methodStep(s.method) ?? undefined);
+}
+
 export function RamsStudiesPage() {
   const { t } = useTranslation("reliability");
   const { formatDate } = useFormatters();
   const navigate = useNavigate();
+  const [params] = useSearchParams();
   const { can, reasonFor } = useRamsRight();
   const canAnalyze = can(P.RAM_ANALYZE);
   const [all, setAll] = useState<ReliabilityStudy[] | null>(null);
@@ -41,6 +56,11 @@ export function RamsStudiesPage() {
   const [searchInput, setSearchInput] = useState("");
   const [query, setQuery] = useState("");
   const [status, setStatus] = useState<StatusFilter | null>(null);
+  // A method handed over in the address (former method screens, other modules) preselects it.
+  const [method, setMethod] = useState<string | null>(() => {
+    const m = params.get("method");
+    return isRamsMethod(m) ? m : null;
+  });
   const [renameTarget, setRenameTarget] = useState<ReliabilityStudy | null>(null);
   const [archiveTarget, setArchiveTarget] = useState<ReliabilityStudy | null>(null);
 
@@ -65,6 +85,7 @@ export function RamsStudiesPage() {
     const needle = query.trim().toLocaleLowerCase();
     return (all ?? [])
       .filter((s) => (effectiveStatus === "archived") === (s.status === "archived"))
+      .filter((s) => method == null || s.method === method)
       .filter(
         (s) =>
           needle === "" ||
@@ -76,9 +97,29 @@ export function RamsStudiesPage() {
           ].some((v) => v.toLocaleLowerCase().includes(needle)),
       )
       .sort((a, b) => b.updated_at.localeCompare(a.updated_at));
-  }, [all, query, effectiveStatus]);
+  }, [all, query, effectiveStatus, method]);
+
+  const setArchived = useCallback(
+    async (s: ReliabilityStudy, archived: boolean) => {
+      await updateReliabilityStudy({
+        id: s.id,
+        expected_row_version: s.row_version,
+        status: archived ? "archived" : "active",
+      });
+      await load();
+    },
+    [load],
+  );
 
   const filters: SmartFilterDef[] = [
+    {
+      id: "method",
+      kind: "select",
+      label: t("rams.studiesPage.method"),
+      options: RAMS_METHODS.map((m) => ({ value: m.key, label: t(`rams.methodShort.${m.key}`) })),
+      value: method,
+      onChange: (v) => setMethod(isRamsMethod(v) ? v : null),
+    },
     {
       id: "status",
       kind: "select",
@@ -92,34 +133,146 @@ export function RamsStudiesPage() {
     },
   ];
 
-  const setArchived = async (s: ReliabilityStudy, archived: boolean) => {
-    await updateReliabilityStudy({
-      id: s.id,
-      expected_row_version: s.row_version,
-      status: archived ? "archived" : "active",
-    });
-    await load();
-  };
+  const columns: ColumnDef<ReliabilityStudy>[] = useMemo(
+    () => [
+      {
+        accessorKey: "title",
+        header: t("rams.studiesPage.colTitle"),
+        cell: ({ row }) => (
+          <span className="flex items-center gap-2">
+            <span className="block max-w-[320px] truncate font-medium">{row.original.title}</span>
+            {row.original.status === "archived" ? (
+              <StatusChip tone="neutral" label={t("rams.study.archived")} />
+            ) : null}
+          </span>
+        ),
+      },
+      {
+        id: "method",
+        accessorFn: (s) => s.method ?? "",
+        header: t("rams.studiesPage.method"),
+        cell: ({ row }) =>
+          isRamsMethod(row.original.method) ? (
+            <StatusChip tone="info" label={t(`rams.methodShort.${row.original.method}`)} />
+          ) : (
+            <span className="text-xs text-text-muted">{t("rams.studiesPage.noMethod")}</span>
+          ),
+      },
+      {
+        id: "assets",
+        accessorFn: (s) => s.assets.map((a) => a.asset_code).join(", "),
+        header: t("rams.studiesPage.colAssets"),
+        cell: ({ row }) => (
+          <span className="block max-w-[220px] truncate font-mono text-xs">
+            {row.original.assets.map((a) => a.asset_code).join(", ")}
+          </span>
+        ),
+      },
+      {
+        id: "class",
+        accessorFn: (s) => [...new Set(s.assets.map((a) => a.class_name ?? ""))].join(", "),
+        header: t("rams.fleet.colClass"),
+        cell: ({ getValue }) => (
+          <span className="text-text-secondary">{String(getValue() || "—")}</span>
+        ),
+      },
+      {
+        id: "period",
+        accessorFn: (s) => s.period_start,
+        header: t("rams.studiesPage.colPeriod"),
+        cell: ({ row }) =>
+          `${formatDate(row.original.period_start)} – ${formatDate(row.original.period_end)}`,
+      },
+      {
+        accessorKey: "decision_count",
+        header: t("rams.studiesPage.colDecisions"),
+        cell: ({ row }) => <span className="font-mono">{row.original.decision_count}</span>,
+      },
+      {
+        accessorKey: "updated_at",
+        header: t("rams.studiesPage.colUpdated"),
+        cell: ({ row }) => formatDate(row.original.updated_at),
+      },
+      {
+        id: "actions",
+        header: () => <span className="sr-only">{t("rams.badActors.colAction")}</span>,
+        enableSorting: false,
+        cell: ({ row }) => {
+          const s = row.original;
+          // The row opens the study; these buttons must not.
+          const stop = (e: MouseEvent) => e.stopPropagation();
+          return (
+            <div className="flex justify-end gap-1">
+              {s.status === "archived" ? (
+                <Button
+                  variant="ghost"
+                  className="h-9"
+                  disabled={!canAnalyze}
+                  title={reasonFor(P.RAM_ANALYZE)}
+                  onClick={(e) => {
+                    stop(e);
+                    void setArchived(s, false).catch(() => undefined);
+                  }}
+                >
+                  <ArchiveRestore className="h-4 w-4" aria-hidden />
+                  {t("rams.studiesPage.restore")}
+                </Button>
+              ) : (
+                <>
+                  <Button
+                    variant="ghost"
+                    className="h-9 w-9 p-0"
+                    disabled={!canAnalyze}
+                    title={reasonFor(P.RAM_ANALYZE) ?? t("rams.studies.rename")}
+                    aria-label={t("rams.studies.renameNamed", { title: s.title })}
+                    onClick={(e) => {
+                      stop(e);
+                      setRenameTarget(s);
+                    }}
+                  >
+                    <Pencil className="h-4 w-4" aria-hidden />
+                  </Button>
+                  <Button
+                    variant="ghost"
+                    className="h-9 w-9 p-0"
+                    disabled={!canAnalyze}
+                    title={reasonFor(P.RAM_ANALYZE) ?? t("rams.studies.archive")}
+                    aria-label={t("rams.studies.archiveNamed", { title: s.title })}
+                    onClick={(e) => {
+                      stop(e);
+                      setArchiveTarget(s);
+                    }}
+                  >
+                    <Archive className="h-4 w-4" aria-hidden />
+                  </Button>
+                </>
+              )}
+            </div>
+          );
+        },
+      },
+    ],
+    [t, formatDate, canAnalyze, reasonFor, setArchived],
+  );
 
   return (
     <ModulePageShell
-      headerLeft={
-        <RamsPageHeader
-          title={t("rams.home.studies.title")}
-          backTo={RAMS_PATH.home}
-          backLabel={t("rams.title")}
-        />
-      }
+      icon={FolderOpen}
+      title={t("rams.nav.studies")}
+      count={all == null ? null : shown.length}
       actions={
-        <Button
-          className={mfLayout.primaryAction}
-          disabled={!canAnalyze}
-          title={reasonFor(P.RAM_ANALYZE)}
-          onClick={() => navigate(newStudyHref())}
-        >
-          <Plus className="h-4 w-4" aria-hidden />
-          {t("rams.home.newStudy")}
-        </Button>
+        <>
+          <Button
+            className={mfLayout.primaryAction}
+            disabled={!canAnalyze}
+            title={reasonFor(P.RAM_ANALYZE)}
+            onClick={() => navigate(newStudyHref(isRamsMethod(method) ? { method } : {}))}
+          >
+            <Plus className="h-4 w-4" aria-hidden />
+            {t("rams.home.newStudy")}
+          </Button>
+          <RefreshButton onRefresh={() => void load()} loading={loading} />
+        </>
       }
       filterBar={
         <SmartFilterBar
@@ -133,101 +286,26 @@ export function RamsStudiesPage() {
             setSearchInput("");
             setQuery("");
             setStatus(null);
+            setMethod(null);
           }}
         />
       }
     >
       {error != null && all == null ? (
         <ErrorState error={error} onRetry={() => void load()} retrying={loading} />
-      ) : all == null ? (
-        <LoadingState />
-      ) : shown.length === 0 ? (
-        <EmptyState
-          title={
+      ) : (
+        <DataTable
+          columns={columns}
+          data={shown}
+          isLoading={all == null}
+          pageSize={20}
+          onRowClick={(s) => navigate(studyHref(s))}
+          emptyMessage={
             query.trim() !== ""
               ? t("rams.studies.noMatch", { query: query.trim() })
               : t("rams.studies.empty")
           }
-          description={t("rams.studiesPage.emptyHint")}
         />
-      ) : (
-        <ul className="grid gap-2">
-          {shown.map((s) => (
-            <li
-              key={s.id}
-              className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-surface-border bg-surface-1 px-4 py-3"
-            >
-              <button
-                type="button"
-                className="min-w-0 flex-1 text-start focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-                onClick={() => navigate(RAMS_PATH.study(s.id))}
-              >
-                <p className="flex items-center gap-2 truncate text-sm font-semibold text-text-primary">
-                  {s.title}
-                  {s.status === "archived" ? (
-                    <StatusChip tone="neutral" label={t("rams.study.archived")} />
-                  ) : null}
-                </p>
-                <p className="text-xs text-text-muted">
-                  {t("rams.studies.meta", {
-                    assets: s.assets.map((a) => a.asset_code).join(", "),
-                    from: formatDate(s.period_start),
-                    to: formatDate(s.period_end),
-                    updated: formatDate(s.updated_at),
-                    decisions: s.decision_count,
-                  })}
-                </p>
-              </button>
-              <div className="flex gap-2">
-                <Button
-                  variant="outline"
-                  className="h-10"
-                  onClick={() => navigate(RAMS_PATH.study(s.id))}
-                >
-                  <FolderOpen className="h-4 w-4" aria-hidden />
-                  {t("rams.studies.open")}
-                </Button>
-                {s.status === "archived" ? (
-                  <Button
-                    variant="ghost"
-                    className="h-10"
-                    disabled={!canAnalyze}
-                    title={reasonFor(P.RAM_ANALYZE)}
-                    onClick={() => void setArchived(s, false).catch(() => undefined)}
-                  >
-                    <ArchiveRestore className="h-4 w-4" aria-hidden />
-                    {t("rams.studiesPage.restore")}
-                  </Button>
-                ) : (
-                  <>
-                    <Button
-                      variant="ghost"
-                      className="h-10"
-                      disabled={!canAnalyze}
-                      title={reasonFor(P.RAM_ANALYZE)}
-                      onClick={() => setRenameTarget(s)}
-                      aria-label={t("rams.studies.renameNamed", { title: s.title })}
-                    >
-                      <Pencil className="h-4 w-4" aria-hidden />
-                      {t("rams.studies.rename")}
-                    </Button>
-                    <Button
-                      variant="ghost"
-                      className="h-10"
-                      disabled={!canAnalyze}
-                      title={reasonFor(P.RAM_ANALYZE)}
-                      onClick={() => setArchiveTarget(s)}
-                      aria-label={t("rams.studies.archiveNamed", { title: s.title })}
-                    >
-                      <Archive className="h-4 w-4" aria-hidden />
-                      {t("rams.studies.archive")}
-                    </Button>
-                  </>
-                )}
-              </div>
-            </li>
-          ))}
-        </ul>
       )}
       <StudyNameDialog
         open={renameTarget != null}

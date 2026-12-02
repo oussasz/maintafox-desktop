@@ -6,7 +6,7 @@
 import { ArrowLeft, ChevronRight } from "lucide-react";
 import { type ReactNode, useMemo } from "react";
 import { useTranslation } from "react-i18next";
-import { Link, useNavigate, useSearchParams } from "react-router-dom";
+import { Link, Navigate, useLocation, useNavigate, useSearchParams } from "react-router-dom";
 
 import {
   RAMS_DEFAULT_MONTHS,
@@ -23,15 +23,19 @@ import { mfLayout } from "@/design-system/tokens";
 import { cn } from "@/lib/utils";
 import type { FilterOption } from "@/services/reliability-study-service";
 
-/** Addresses of the RAMS screens. */
+/**
+ * Addresses of the RAMS screens: four lists, as in every other module (worst equipment, studies,
+ * decisions, data quality), a study record with one tab per method, and the new-study flow.
+ */
 export const RAMS_PATH = {
   home: "/reliability",
   badActors: "/reliability/bad-actors",
-  indicators: "/reliability/indicators",
   studies: "/reliability/studies",
-  newStudy: "/reliability/new",
+  decisions: "/reliability/decisions",
   dataQuality: "/reliability/data-quality",
-  study: (id: number) => `/reliability/studies/${id}`,
+  newStudy: "/reliability/new",
+  /** A study record, optionally on one tab (`data`, `life`, `fmeca`, `rcm`, `ishikawa`, …). */
+  study: (id: number, step?: string) => `/reliability/studies/${id}${step ? `?step=${step}` : ""}`,
 } as const;
 
 /** The analysis methods a study is started for, each with the study step it opens on. */
@@ -40,7 +44,7 @@ export const RAMS_METHODS = [
   { key: "fmeca", step: "fmeca" },
   { key: "rcm", step: "rcm" },
   { key: "system", step: "system" },
-  { key: "ishikawa", step: "fmeca" },
+  { key: "ishikawa", step: "ishikawa" },
 ] as const;
 export type RamsMethod = (typeof RAMS_METHODS)[number]["key"];
 
@@ -50,11 +54,20 @@ export function isRamsMethod(v: string | null | undefined): v is RamsMethod {
 
 /** Address of the guided new-study flow, optionally for one method and equipment. */
 export function newStudyHref(
-  opts: { method?: RamsMethod; equipmentId?: number; months?: number } = {},
+  opts: {
+    method?: RamsMethod;
+    equipmentId?: number;
+    equipmentIds?: number[];
+    months?: number;
+  } = {},
 ): string {
   const q = new URLSearchParams();
   if (opts.method) q.set("method", opts.method);
-  if (opts.equipmentId != null) q.set("equipment", String(opts.equipmentId));
+  const ids = [
+    ...(opts.equipmentIds ?? []),
+    ...(opts.equipmentId != null ? [opts.equipmentId] : []),
+  ];
+  if (ids.length > 0) q.set("equipment", ids.join(","));
   if (opts.months != null) q.set("months", String(opts.months));
   const s = q.toString();
   return s ? `${RAMS_PATH.newStudy}?${s}` : RAMS_PATH.newStudy;
@@ -117,6 +130,12 @@ export function useRamsScope(): RamsScope {
       return s ? `${path}?${s}` : path;
     },
   };
+}
+
+/** `?months=…&site=…&class=…` of a scope ("" for the default scope). */
+export function scopeSearch(scope: RamsScope): string {
+  const path = scope.href("");
+  return path.startsWith("?") ? path : "";
 }
 
 /** The period / site / class selects of an overview screen. */
@@ -251,4 +270,14 @@ export function RamsPageHeader({
       </div>
     </div>
   );
+}
+
+/** Redirect of a former RAMS address that keeps its query (period, site, class…). */
+export function KeepQueryRedirect({ to }: { to: string }) {
+  const { search } = useLocation();
+  const [path, own = ""] = to.split("?");
+  const q = new URLSearchParams(own);
+  new URLSearchParams(search).forEach((v, k) => q.set(k, v));
+  const qs = q.toString();
+  return <Navigate to={qs ? `${path}?${qs}` : (path ?? to)} replace />;
 }

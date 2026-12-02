@@ -2,9 +2,10 @@
  * Shared pieces of the reliability (RAMS) module screens: section card, callout, field and the
  * period presets of the fleet view.
  */
-import { type ReactNode, useCallback } from "react";
+import { type ReactNode, useCallback, useState } from "react";
 import { useTranslation } from "react-i18next";
 
+import { Button } from "@/components/ui/button";
 import { mfCard } from "@/design-system/tokens";
 import { type Tone, mfTone } from "@/design-system/tone";
 import { usePermissions } from "@/hooks/use-permissions";
@@ -131,7 +132,7 @@ export function dataQualitySearch(
   return q;
 }
 
-/** Address of the quality page with the same period, site and class as the RAMS home page. */
+/** Address of the quality list with the same period, site and class as the other RAMS lists. */
 export function dataQualityHref(
   months: number,
   orgNodeId: number | null,
@@ -221,4 +222,35 @@ export function useScaleLabel(): (
   const { i18n } = useTranslation("reliability");
   const fr = (i18n.resolvedLanguage ?? i18n.language ?? "fr").toLowerCase().startsWith("fr");
   return (level) => (level ? (fr ? level.label_fr : level.label_en) : "");
+}
+
+/**
+ * Short lists: the first `limit` items, then "Voir tout (N)" (and "Réduire" once open), so a
+ * screen never opens on a wall of rows.
+ */
+export function useShortList<T>(items: readonly T[], limit: number) {
+  const [open, setOpen] = useState(false);
+  const shown = open ? items : items.slice(0, limit);
+  const toggle =
+    items.length > limit ? (
+      <ShowAllButton open={open} total={items.length} onToggle={() => setOpen((o) => !o)} />
+    ) : null;
+  return { shown, toggle };
+}
+
+function ShowAllButton({
+  open,
+  total,
+  onToggle,
+}: {
+  open: boolean;
+  total: number;
+  onToggle: () => void;
+}) {
+  const { t } = useTranslation("reliability");
+  return (
+    <Button variant="ghost" className="mt-2 h-10" aria-expanded={open} onClick={onToggle}>
+      {open ? t("rams.list.showLess") : t("rams.list.showAll", { count: total })}
+    </Button>
+  );
 }

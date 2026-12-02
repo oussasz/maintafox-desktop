@@ -598,7 +598,8 @@
       "compliance": "Compliance",
       "inventory": "Inventory",
       "analytics": "Analytics",
-      "admin": "Administration"
+      "admin": "Administration",
+      "rams": "Reliability (RAMS)"
     },
     "dashboard": "Overview",
     "vendorConsole": "Vendor console",
@@ -633,7 +634,11 @@
     "help": "Help",
     "reports": "Reports",
     "admin": "Administration",
-    "myPadlocks": "My padlocks"
+    "myPadlocks": "My padlocks",
+    "ramsBadActors": "Bad actors",
+    "ramsStudies": "Reliability studies",
+    "ramsDecisions": "Reliability decisions",
+    "ramsQuality": "Data quality"
   },
   "notFound": {
     "title": "This page does not exist",

@@ -16,6 +16,8 @@ export interface NavItem {
   icon: ReactNode;
   groupKey?: string;
   isGroupHeader?: boolean;
+  /** Active only on its own address, not on the addresses below it (a module launcher). */
+  exact?: boolean;
   /**
    * Permission required to see this nav item. If undefined, always visible.
    * Sidebar only supports a single permission (no anyOf); use the primary
@@ -112,10 +114,12 @@ export function Sidebar({ items }: SidebarProps) {
                   ? location.pathname === "/"
                   : item.key === "documentation"
                     ? location.pathname.startsWith("/documentation")
-                    : item.path.includes("?")
-                      ? `${location.pathname}${location.search}` === item.path
-                      : location.pathname === item.path ||
-                        location.pathname.startsWith(`${item.path}/`);
+                    : item.exact
+                      ? location.pathname === item.path
+                      : item.path.includes("?")
+                        ? `${location.pathname}${location.search}` === item.path
+                        : location.pathname === item.path ||
+                          location.pathname.startsWith(`${item.path}/`);
               return (
                 <Link
                   key={item.key}

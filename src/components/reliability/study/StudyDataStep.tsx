@@ -33,7 +33,12 @@ import {
   setReliabilityStudyRecord,
 } from "@/services/reliability-study-service";
 
-import { RAMS_TABLE_FRAME, RamsCallout, RamsCard } from "./rams-ui";
+import { RAMS_TABLE_FRAME, RamsCallout, RamsCard, useShortList } from "./rams-ui";
+
+/** Records shown before "Voir tout": a study can hold hundreds of failures. */
+const RECORDS_SHOWN = 20;
+const RECORD_FILTERS = ["all", "failure", "suspension", "excluded", "toCheck"] as const;
+type RecordFilter = (typeof RECORD_FILTERS)[number];
 
 export function StudyDataStep({
   dataset,
@@ -53,6 +58,20 @@ export function StudyDataStep({
   const [reason, setReason] = useState("");
   const [busy, setBusy] = useState<string | null>(null);
   const [showHistory, setShowHistory] = useState(false);
+  const [recordFilter, setRecordFilter] = useState<RecordFilter>("all");
+  const toCheck = (r: StudyRecord) => r.flags.some((f) => f !== "no_known_start");
+  const filtered = dataset.records.filter((r) =>
+    recordFilter === "failure"
+      ? r.kind === "failure"
+      : recordFilter === "suspension"
+        ? r.kind !== "failure"
+        : recordFilter === "excluded"
+          ? !r.included
+          : recordFilter === "toCheck"
+            ? toCheck(r)
+            : true,
+  );
+  const records = useShortList(filtered, RECORDS_SHOWN);
 
   const act = async (key: string, action: StudyRecordAction, why?: string) => {
     setBusy(key);
@@ -89,128 +108,163 @@ export function StudyDataStep({
         {dataset.records.length === 0 ? (
           <EmptyState title={t("rams.data.emptyTitle")} description={t("rams.data.emptyBody")} />
         ) : (
-          <div className={RAMS_TABLE_FRAME}>
-            <div className="overflow-x-auto">
-              <table className="w-full text-sm" aria-labelledby="rams-records">
-                <thead>
-                  <tr className="bg-surface-2 text-[11px] uppercase tracking-wide text-text-secondary">
-                    <th className="px-3 py-2 text-start">{t("rams.data.colUsed")}</th>
-                    <th className="px-3 py-2 text-start">{t("rams.data.colSource")}</th>
-                    <th className="px-3 py-2 text-start">{t("rams.data.colAsset")}</th>
-                    <th className="px-3 py-2 text-start">{t("rams.data.colEventAt")}</th>
-                    <th className="px-3 py-2 text-start">{t("rams.data.colRestored")}</th>
-                    <th className="px-3 py-2 text-end">{t("rams.data.colAge", { unit })}</th>
-                    <th className="px-3 py-2 text-start">{t("rams.data.colType")}</th>
-                    <th className="px-3 py-2 text-start">{t("rams.data.colCoding")}</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {dataset.records.map((r) => {
-                    const canToggle = editable && hasAge(r) && busy == null;
-                    const label = t("rams.data.useRecord", {
-                      record: r.work_order_code ?? r.asset_code,
-                    });
-                    return (
-                      <tr
-                        key={r.key}
-                        className={cn(
-                          "h-11 border-t border-surface-border",
-                          !r.included && "text-text-muted",
-                        )}
-                      >
-                        <td className="px-3">
-                          <input
-                            type="checkbox"
-                            className="h-5 w-5 accent-primary"
-                            checked={r.included}
-                            disabled={!canToggle}
-                            aria-label={label}
-                            title={
-                              !editable
-                                ? t("rams.data.readOnlyReason")
-                                : !hasAge(r)
-                                  ? t("rams.data.reason.no_known_start")
-                                  : undefined
-                            }
-                            onChange={() => {
-                              if (r.included) {
-                                setReason("");
-                                setExcludeTarget(r);
-                              } else {
-                                void act(r.key, "include");
-                              }
-                            }}
-                          />
-                        </td>
-                        <td className="px-3">
-                          {r.work_order_code ? (
-                            <LinkedEntityBadge
-                              entity="work_order"
-                              code={r.work_order_code}
-                              entityId={r.work_order_id}
-                            />
-                          ) : (
-                            <span className="text-xs">{t("rams.data.endSource")}</span>
-                          )}
-                        </td>
-                        <td className="px-3 font-mono text-xs">{r.asset_code}</td>
-                        <td className={cn("px-3", !r.included && "line-through")}>
-                          {formatDateTime(r.event_at)}
-                          <span className="block text-[11px] text-text-muted">
-                            {t(`rams.data.timeSource.${r.event_time_source}`)}
-                          </span>
-                        </td>
-                        <td className="px-3">
-                          {r.restored_at ? formatDateTime(r.restored_at) : "—"}
-                        </td>
-                        <td className="px-3 text-end font-mono tabular-nums">
-                          {r.age_hours == null ? "—" : formatNumber(Math.round(r.age_hours))}
-                        </td>
-                        <td className="px-3">
-                          <div className="flex flex-wrap gap-1">
-                            <StatusChip
-                              tone={r.kind === "failure" ? "danger" : "neutral"}
-                              label={t(`rams.data.kind.${r.kind}`)}
-                            />
-                            {r.flags.some((f) => f !== "no_known_start") ? (
-                              <StatusChip tone="warning" label={t("rams.data.toCheck")} />
-                            ) : null}
-                          </div>
-                          {r.flags.some((f) => f !== "no_known_start") ? (
-                            <span className="mt-0.5 block text-[11px] text-tone-attention-fg">
-                              {r.flags
-                                .filter((f) => f !== "no_known_start")
-                                .map((f) => t(`rams.data.flag.${f}`, { defaultValue: f }))
-                                .join(" Â· ")}
-                            </span>
-                          ) : null}
-                          {r.state_reason ? (
-                            <span className="mt-0.5 block text-[11px] text-text-muted">
-                              {t(`rams.data.reason.${r.state_reason}`)}
-                              {r.analyst_note ? ` — ${r.analyst_note}` : ""}
-                            </span>
-                          ) : null}
-                        </td>
-                        <td className="px-3 text-xs">
-                          {r.kind === "failure"
-                            ? [
-                                r.failure_mode_code
-                                  ? `${r.failure_mode_code} ${r.failure_mode_label ?? ""}`.trim()
-                                  : t("rams.data.modeMissing"),
-                                r.failure_cause_label ??
-                                  (r.cause_not_determined
-                                    ? t("rams.data.causeNotDetermined")
-                                    : t("rams.data.causeMissing")),
-                              ].join(" · ")
-                            : t(`rams.data.kindHint.${r.kind}`)}
-                        </td>
-                      </tr>
-                    );
-                  })}
-                </tbody>
-              </table>
+          <>
+            <div
+              className="mb-3 flex flex-wrap gap-2"
+              role="group"
+              aria-label={t("rams.data.filterLabel")}
+            >
+              {RECORD_FILTERS.map((f) => {
+                const n =
+                  f === "all"
+                    ? dataset.records.length
+                    : dataset.records.filter((r) =>
+                        f === "failure"
+                          ? r.kind === "failure"
+                          : f === "suspension"
+                            ? r.kind !== "failure"
+                            : f === "excluded"
+                              ? !r.included
+                              : toCheck(r),
+                      ).length;
+                const on = recordFilter === f;
+                return (
+                  <Button
+                    key={f}
+                    variant={on ? "default" : "outline"}
+                    className="h-9"
+                    aria-pressed={on}
+                    onClick={() => setRecordFilter(f)}
+                  >
+                    {t(`rams.data.filter.${f}`, { count: n })}
+                  </Button>
+                );
+              })}
             </div>
-          </div>
+            <div className={RAMS_TABLE_FRAME}>
+              <div className="overflow-x-auto">
+                <table className="w-full text-sm" aria-labelledby="rams-records">
+                  <thead>
+                    <tr className="bg-surface-2 text-[11px] uppercase tracking-wide text-text-secondary">
+                      <th className="px-3 py-2 text-start">{t("rams.data.colUsed")}</th>
+                      <th className="px-3 py-2 text-start">{t("rams.data.colSource")}</th>
+                      <th className="px-3 py-2 text-start">{t("rams.data.colAsset")}</th>
+                      <th className="px-3 py-2 text-start">{t("rams.data.colEventAt")}</th>
+                      <th className="px-3 py-2 text-start">{t("rams.data.colRestored")}</th>
+                      <th className="px-3 py-2 text-end">{t("rams.data.colAge", { unit })}</th>
+                      <th className="px-3 py-2 text-start">{t("rams.data.colType")}</th>
+                      <th className="px-3 py-2 text-start">{t("rams.data.colCoding")}</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {records.shown.map((r) => {
+                      const canToggle = editable && hasAge(r) && busy == null;
+                      const label = t("rams.data.useRecord", {
+                        record: r.work_order_code ?? r.asset_code,
+                      });
+                      return (
+                        <tr
+                          key={r.key}
+                          className={cn(
+                            "h-11 border-t border-surface-border",
+                            !r.included && "text-text-muted",
+                          )}
+                        >
+                          <td className="px-3">
+                            <input
+                              type="checkbox"
+                              className="h-5 w-5 accent-primary"
+                              checked={r.included}
+                              disabled={!canToggle}
+                              aria-label={label}
+                              title={
+                                !editable
+                                  ? t("rams.data.readOnlyReason")
+                                  : !hasAge(r)
+                                    ? t("rams.data.reason.no_known_start")
+                                    : undefined
+                              }
+                              onChange={() => {
+                                if (r.included) {
+                                  setReason("");
+                                  setExcludeTarget(r);
+                                } else {
+                                  void act(r.key, "include");
+                                }
+                              }}
+                            />
+                          </td>
+                          <td className="px-3">
+                            {r.work_order_code ? (
+                              <LinkedEntityBadge
+                                entity="work_order"
+                                code={r.work_order_code}
+                                entityId={r.work_order_id}
+                              />
+                            ) : (
+                              <span className="text-xs">{t("rams.data.endSource")}</span>
+                            )}
+                          </td>
+                          <td className="px-3 font-mono text-xs">{r.asset_code}</td>
+                          <td className={cn("px-3", !r.included && "line-through")}>
+                            {formatDateTime(r.event_at)}
+                            <span className="block text-[11px] text-text-muted">
+                              {t(`rams.data.timeSource.${r.event_time_source}`)}
+                            </span>
+                          </td>
+                          <td className="px-3">
+                            {r.restored_at ? formatDateTime(r.restored_at) : "—"}
+                          </td>
+                          <td className="px-3 text-end font-mono tabular-nums">
+                            {r.age_hours == null ? "—" : formatNumber(Math.round(r.age_hours))}
+                          </td>
+                          <td className="px-3">
+                            <div className="flex flex-wrap gap-1">
+                              <StatusChip
+                                tone={r.kind === "failure" ? "danger" : "neutral"}
+                                label={t(`rams.data.kind.${r.kind}`)}
+                              />
+                              {r.flags.some((f) => f !== "no_known_start") ? (
+                                <StatusChip tone="warning" label={t("rams.data.toCheck")} />
+                              ) : null}
+                            </div>
+                            {r.flags.some((f) => f !== "no_known_start") ? (
+                              <span className="mt-0.5 block text-[11px] text-tone-attention-fg">
+                                {r.flags
+                                  .filter((f) => f !== "no_known_start")
+                                  .map((f) => t(`rams.data.flag.${f}`, { defaultValue: f }))
+                                  .join(" · ")}
+                              </span>
+                            ) : null}
+                            {r.state_reason ? (
+                              <span className="mt-0.5 block text-[11px] text-text-muted">
+                                {t(`rams.data.reason.${r.state_reason}`)}
+                                {r.analyst_note ? ` — ${r.analyst_note}` : ""}
+                              </span>
+                            ) : null}
+                          </td>
+                          <td className="px-3 text-xs">
+                            {r.kind === "failure"
+                              ? [
+                                  r.failure_mode_code
+                                    ? `${r.failure_mode_code} ${r.failure_mode_label ?? ""}`.trim()
+                                    : t("rams.data.modeMissing"),
+                                  r.failure_cause_label ??
+                                    (r.cause_not_determined
+                                      ? t("rams.data.causeNotDetermined")
+                                      : t("rams.data.causeMissing")),
+                                ].join(" · ")
+                              : t(`rams.data.kindHint.${r.kind}`)}
+                          </td>
+                        </tr>
+                      );
+                    })}
+                  </tbody>
+                </table>
+              </div>
+            </div>
+            {records.toggle}
+          </>
         )}
       </RamsCard>
 

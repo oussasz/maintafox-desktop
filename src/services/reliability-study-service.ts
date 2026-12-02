@@ -167,6 +167,8 @@ const StudySchema = z.object({
   cost_currency_code: optStr,
   pm_plan_id: optNum,
   status: z.string(),
+  /** Method (sub-module) the study was created for; null for studies made before sub-modules. */
+  method: optStr.optional(),
   assets: z.array(StudyAssetSchema),
   decision_count: num,
   created_by_name: optStr,
@@ -190,6 +192,8 @@ export interface CreateStudyInput {
   failure_mode_id?: number | null;
   /** The person confirmed studying equipment of different classes together (L2-18). */
   accept_mixed_classes?: boolean;
+  /** Sub-module (method) the study is created in: weibull, fmeca, rcm, system or ishikawa. */
+  method?: string | null;
 }
 
 export async function createReliabilityStudy(input: CreateStudyInput): Promise<ReliabilityStudy> {

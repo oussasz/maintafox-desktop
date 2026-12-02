@@ -87,7 +87,16 @@ export function RamsNewStudyPage() {
   const { can, reasonFor } = useRamsRight();
   const canAnalyze = can(P.RAM_ANALYZE);
   const methodParam = params.get("method");
-  const handedId = idParam(params.get("equipment"));
+  // Equipment handed over: one (asset record, work order) or several (ticked in "Mauvais acteurs").
+  const handedParam = params.get("equipment") ?? "";
+  const handedIds = useMemo(
+    () =>
+      handedParam
+        .split(",")
+        .map((x) => idParam(x))
+        .filter((n): n is number => n != null),
+    [handedParam],
+  );
   const [choice, setChoice] = useState<Choice | null>(
     isRamsMethod(methodParam) ? methodParam : null,
   );
@@ -118,30 +127,28 @@ export function RamsNewStudyPage() {
   const modes = useFailureModes();
   const period = useMemo(() => periodFromMonths(months), [months]);
 
-  // An equipment handed over (asset record, work order, worst-equipment list): ticked, and the
-  // list shows its class.
+  // Equipment handed over are ticked, and the list shows the class of the first one.
   useEffect(() => {
-    if (handedId == null) return;
+    if (handedIds.length === 0) return;
     let cancelled = false;
-    getAssetById(handedId)
-      .then((a) => {
+    Promise.all(handedIds.map((id) => getAssetById(id)))
+      .then((assets) => {
         if (cancelled) return;
-        if (a.class_id != null) setClassId(a.class_id);
-        setPicked((prev) =>
-          prev.some((p) => p.id === a.id)
-            ? prev
-            : [
-                ...prev,
-                {
-                  id: a.id,
-                  code: a.asset_code,
-                  classId: a.class_id,
-                  className: a.class_name,
-                  failures: null,
-                  dataQuality: null,
-                },
-              ],
-        );
+        const first = assets[0];
+        if (first?.class_id != null) setClassId(first.class_id);
+        setPicked((prev) => [
+          ...prev,
+          ...assets
+            .filter((a) => !prev.some((p) => p.id === a.id))
+            .map((a) => ({
+              id: a.id,
+              code: a.asset_code,
+              classId: a.class_id,
+              className: a.class_name,
+              failures: null,
+              dataQuality: null,
+            })),
+        ]);
       })
       .catch((e: unknown) => {
         if (!cancelled) setHandedError(e);
@@ -149,7 +156,7 @@ export function RamsNewStudyPage() {
     return () => {
       cancelled = true;
     };
-  }, [handedId]);
+  }, [handedIds]);
 
   const filter = useMemo(
     () => ({
@@ -252,6 +259,7 @@ export function RamsNewStudyPage() {
         period_start: period.start,
         period_end: period.end,
         accept_mixed_classes: mixed && mixedAck,
+        method: choice != null && choice !== "data" ? choice : null,
       });
       if (modeId != null) {
         try {
@@ -265,7 +273,8 @@ export function RamsNewStudyPage() {
           // in its scope bar.
         }
       }
-      navigate(`${RAMS_PATH.study(study.id)}?step=${stepOf(choice)}`);
+      // The study opens on the tab of its method ("not sure yet": on its data).
+      navigate(RAMS_PATH.study(study.id, stepOf(choice)));
     } catch {
       // The global IPC toast reports the refusal; the flow stays on the check.
     } finally {
@@ -304,8 +313,8 @@ export function RamsNewStudyPage() {
       headerLeft={
         <RamsPageHeader
           title={t("rams.wizard.title")}
-          backTo={RAMS_PATH.home}
-          backLabel={t("rams.title")}
+          backTo={RAMS_PATH.studies}
+          backLabel={t("rams.nav.studies")}
         />
       }
       bodyClassName={null}
@@ -324,11 +333,7 @@ export function RamsNewStudyPage() {
 
         {step === "method" ? (
           <RamsCard title={t("rams.wizard.methodTitle")} subtitle={t("rams.wizard.methodHint")}>
-            <div
-              role="radiogroup"
-              aria-label={t("rams.wizard.methodTitle")}
-              className="grid grid-cols-[repeat(auto-fill,minmax(260px,1fr))] gap-3"
-            >
+            <div role="radiogroup" aria-label={t("rams.wizard.methodTitle")} className="grid gap-2">
               {[...RAMS_METHODS.map((m) => m.key), "data" as const].map((key) => {
                 const on = choice === key;
                 return (
@@ -340,7 +345,7 @@ export function RamsNewStudyPage() {
                     data-testid={`rams-choice-${key}`}
                     onClick={() => setChoice(key)}
                     className={cn(
-                      "flex min-h-[96px] flex-col gap-1 rounded-lg border p-3 text-start focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+                      "grid grid-cols-[minmax(0,14rem)_minmax(0,1fr)_minmax(0,1fr)] items-center gap-3 rounded-md border px-3 py-2 text-start focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
                       on
                         ? "border-primary bg-primary-bg"
                         : "border-surface-border bg-surface-1 hover:border-primary/60",
@@ -643,12 +648,12 @@ export function RamsNewStudyPage() {
             className="h-11"
             onClick={() =>
               stepIndex === 0
-                ? navigate(RAMS_PATH.home)
+                ? navigate(RAMS_PATH.studies)
                 : setStep(WIZARD_STEPS[stepIndex - 1] ?? "method")
             }
           >
             <ArrowLeft className="h-4 w-4" aria-hidden />
-            {stepIndex === 0 ? t("rams.title") : t("rams.wizard.previous")}
+            {stepIndex === 0 ? t("rams.nav.studies") : t("rams.wizard.previous")}
           </Button>
           {step === "check" ? (
             <Button

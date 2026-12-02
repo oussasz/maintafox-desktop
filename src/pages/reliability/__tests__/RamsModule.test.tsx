@@ -7,8 +7,8 @@ import { StudyLifeStep } from "@/components/reliability/study/StudyLifeStep";
 import enCommon from "@/i18n/en/common.json";
 import enReliability from "@/i18n/locale-data/en/reliability.json";
 import { RamsBadActorsPage } from "@/pages/reliability/RamsBadActorsPage";
+import { RamsDecisionsPage } from "@/pages/reliability/RamsDecisionsPage";
 import { RamsHomePage } from "@/pages/reliability/RamsHomePage";
-import { RamsIndicatorsPage } from "@/pages/reliability/RamsIndicatorsPage";
 import { RamsNewStudyPage } from "@/pages/reliability/RamsNewStudyPage";
 import { RamsStudiesPage } from "@/pages/reliability/RamsStudiesPage";
 import type { ReliabilityStudy, StudyDataset } from "@/services/reliability-study-service";
@@ -192,63 +192,21 @@ function mockFleet(view: unknown = fleetView, extra: Record<string, unknown> = {
   });
 }
 
-describe("RamsHomePage", () => {
-  it("shows one card per feature with its figure and opens each screen with the same scope", async () => {
-    mockFleet();
+describe("RamsHomePage (/reliability)", () => {
+  it("opens the first list of the menu, keeping the scope of the address", async () => {
     render(
-      <MemoryRouter initialEntries={["/reliability?site=1"]}>
+      <MemoryRouter initialEntries={["/reliability?site=4"]}>
         <Routes>
           <Route path="/reliability" element={<RamsHomePage />} />
-          <Route path="/reliability/indicators" element={<LocationProbe />} />
+          <Route path="/reliability/bad-actors" element={<LocationProbe />} />
         </Routes>
       </MemoryRouter>,
     );
-    const indicators = await screen.findByTestId("rams-card-indicators");
-    expect(within(indicators).getByText("96.4")).toBeInTheDocument();
-    expect(within(screen.getByTestId("rams-card-bad-actors")).getByText("100")).toBeInTheDocument();
-    expect(within(screen.getByTestId("rams-card-quality")).getByText("82")).toBeInTheDocument();
-    expect(screen.getByTestId("rams-method-weibull")).toBeInTheDocument();
-    expect(mockInvoke).toHaveBeenCalledWith("get_reliability_fleet_view", {
-      filter: expect.objectContaining({ org_node_id: 1, limit: 5, sort_by: "downtime" }),
-    });
-    fireEvent.click(within(indicators).getByRole("button", { name: /See the indicators/ }));
-    expect(await screen.findByText("?site=1")).toBeInTheDocument();
-  });
-
-  it("starts the guided study of a method from its card", async () => {
-    mockFleet();
-    render(
-      <MemoryRouter initialEntries={["/reliability"]}>
-        <Routes>
-          <Route path="/reliability" element={<RamsHomePage />} />
-          <Route path="/reliability/new" element={<LocationProbe />} />
-        </Routes>
-      </MemoryRouter>,
-    );
-    const card = await screen.findByTestId("rams-method-weibull");
-    fireEvent.click(within(card).getByRole("button", { name: /Start/ }));
-    expect(await screen.findByText("?method=weibull")).toBeInTheDocument();
-  });
-
-  it("keeps the start buttons visible but disabled without the right to analyse", async () => {
-    deniedRights = [P.RAM_ANALYZE];
-    try {
-      mockFleet();
-      render(
-        <MemoryRouter>
-          <RamsHomePage />
-        </MemoryRouter>,
-      );
-      const card = await screen.findByTestId("rams-method-fmeca");
-      expect(within(card).getByRole("button", { name: /Start/ })).toBeDisabled();
-      expect(screen.getByRole("button", { name: /New study/ })).toBeDisabled();
-    } finally {
-      deniedRights = [];
-    }
+    expect(await screen.findByTestId("probe-path")).toHaveTextContent("/reliability/bad-actors");
+    expect(screen.getByText("?site=4")).toBeInTheDocument();
   });
 
   it("sends an equipment handed over (asset record) to the guided new study", async () => {
-    mockFleet();
     render(
       <MemoryRouter initialEntries={["/reliability?equipment=11"]}>
         <Routes>
@@ -259,47 +217,52 @@ describe("RamsHomePage", () => {
     );
     expect(await screen.findByText("?equipment=11")).toBeInTheDocument();
   });
+});
 
-  it("keeps period, site and class in the address: applied on load, updated on change", async () => {
-    mockFleet({
-      ...fleetView,
-      org_nodes: [{ id: 4, label: "Usine", depth: 0 }],
-      equipment_classes: [{ id: 7, label: "Pump", depth: 0 }],
+describe("RamsStudiesPage (list of studies, a method is a filter)", () => {
+  const weibullStudy = { ...study, method: "weibull" };
+  const fmecaStudy = { ...study, id: 8, title: "Compressors FMECA", method: "fmeca" };
+
+  it("filters the studies by method and opens one on the tab of its method", async () => {
+    mockInvoke.mockImplementation(async (cmd: string) => {
+      if (cmd === "list_reliability_studies") return [weibullStudy, fmecaStudy];
+      throw new Error(`unexpected ${cmd}`);
     });
     render(
-      <MemoryRouter initialEntries={["/reliability?months=24&site=4&class=7"]}>
-        <RamsHomePage />
-        <LocationProbe />
-      </MemoryRouter>,
-    );
-    expect(await screen.findByTestId("rams-card-indicators")).toBeInTheDocument();
-    expect(mockInvoke).toHaveBeenCalledWith("get_reliability_fleet_view", {
-      filter: expect.objectContaining({ org_node_id: 4, equipment_class_id: 7 }),
-    });
-    expect(screen.getByRole("combobox", { name: "Period" })).toHaveValue("24");
-    expect(screen.getByRole("combobox", { name: "Site" })).toHaveValue("4");
-    fireEvent.change(screen.getByRole("combobox", { name: "Class" }), { target: { value: "" } });
-    fireEvent.change(screen.getByRole("combobox", { name: "Period" }), { target: { value: "12" } });
-    await waitFor(() => expect(screen.getByText("?site=4")).toBeInTheDocument());
-  });
-
-  it("opens the quality page on the same site and class", async () => {
-    mockFleet({
-      ...fleetView,
-      org_nodes: [{ id: 4, label: "Usine", depth: 0 }],
-      equipment_classes: [{ id: 7, label: "Pump", depth: 0 }],
-    });
-    render(
-      <MemoryRouter initialEntries={["/reliability?site=4&class=7"]}>
+      <MemoryRouter initialEntries={["/reliability/studies?method=fmeca"]}>
         <Routes>
-          <Route path="/reliability" element={<RamsHomePage />} />
-          <Route path="/reliability/data-quality" element={<LocationProbe />} />
+          <Route path="/reliability/studies" element={<RamsStudiesPage />} />
+          <Route path="/reliability/studies/:id" element={<LocationProbe />} />
         </Routes>
       </MemoryRouter>,
     );
-    const card = await screen.findByTestId("rams-card-quality");
-    fireEvent.click(within(card).getByRole("button", { name: /Fix the data/ }));
-    expect(await screen.findByText("?site=4&class=7")).toBeInTheDocument();
+    // The method of the address is preselected.
+    expect(await screen.findByText("Compressors FMECA")).toBeInTheDocument();
+    expect(screen.queryByText(study.title)).not.toBeInTheDocument();
+    fireEvent.click(screen.getByText("Compressors FMECA"));
+    expect(await screen.findByTestId("probe-path")).toHaveTextContent("/reliability/studies/8");
+    expect(screen.getByText("?step=fmeca")).toBeInTheDocument();
+  });
+});
+
+describe("RamsDecisionsPage", () => {
+  it("lists the decisions of every study and opens one on its study's Decisions tab", async () => {
+    mockInvoke.mockImplementation(async (cmd: string) => {
+      if (cmd === "list_reliability_studies") return [{ ...study, decision_count: 1 }];
+      if (cmd === "list_reliability_study_decisions") return [];
+      throw new Error(`unexpected ${cmd}`);
+    });
+    render(
+      <MemoryRouter initialEntries={["/reliability/decisions"]}>
+        <RamsDecisionsPage />
+      </MemoryRouter>,
+    );
+    expect(
+      await screen.findByText(
+        "No decision recorded. Decisions are taken in a study's Decisions tab.",
+      ),
+    ).toBeInTheDocument();
+    expect(mockInvoke).toHaveBeenCalledWith("list_reliability_study_decisions", { studyId: 7 });
   });
 });
 
@@ -341,10 +304,30 @@ describe("RamsNewStudyPage", () => {
           equipment_ids: [11, 10],
           title: "Pump bearings 2026",
           accept_mixed_classes: false,
+          method: "weibull",
         }),
       }),
     );
-    expect(await screen.findByText("?step=life")).toBeInTheDocument();
+    // The study opens on the tab of its method.
+    expect(await screen.findByTestId("probe-path")).toHaveTextContent("/reliability/studies/7");
+    expect(screen.getByText("?step=life")).toBeInTheDocument();
+  });
+
+  it("sends equipment with data to check to the data-quality list", async () => {
+    mockFleet();
+    render(
+      <MemoryRouter initialEntries={["/reliability/new?method=weibull"]}>
+        <Routes>
+          <Route path="/reliability/new" element={<RamsNewStudyPage />} />
+          <Route path="/reliability/data-quality" element={<LocationProbe />} />
+        </Routes>
+      </MemoryRouter>,
+    );
+    // P-101 has records to check.
+    fireEvent.click(await screen.findByRole("checkbox", { name: "Select P-101" }));
+    fireEvent.click(screen.getByRole("button", { name: /Next/ }));
+    fireEvent.click(await screen.findByRole("button", { name: "Data quality" }));
+    expect(await screen.findByTestId("probe-path")).toHaveTextContent("/reliability/data-quality");
   });
 
   it("asks to confirm a selection of different classes before creating the study (L2-18)", async () => {
@@ -380,6 +363,7 @@ describe("RamsNewStudyPage", () => {
           equipment_ids: [10, 12],
           title: null,
           accept_mixed_classes: true,
+          method: "fmeca",
         }),
       }),
     );
@@ -437,13 +421,16 @@ describe("RamsBadActorsPage (L2-17 / L2-23)", () => {
     );
   }
 
-  it("shows the 10 with the most downtime by default, with the Pareto", async () => {
+  it("shows the 10 with the most downtime by default, and the Pareto as a view", async () => {
     mountRanking();
     expect(await screen.findAllByText("P-101")).not.toHaveLength(0);
     expect(mockInvoke).toHaveBeenCalledWith("get_reliability_fleet_view", {
       filter: expect.objectContaining({ sort_by: "downtime", sort_desc: true, limit: 10 }),
     });
-    expect(screen.getByRole("img", { name: "Downtime hours Pareto by asset" })).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("radio", { name: "Pareto" }));
+    expect(
+      await screen.findByRole("img", { name: "Downtime hours Pareto by asset" }),
+    ).toBeInTheDocument();
   });
 
   it("sorts by a column on the backend and reverses on a second click", async () => {
@@ -515,12 +502,12 @@ describe("RamsBadActorsPage (L2-17 / L2-23)", () => {
   });
 });
 
-describe("RamsIndicatorsPage", () => {
+describe("RamsBadActorsPage indicators and views", () => {
   it("states each definition, names the filter and gives the figures per class", async () => {
     mockFleet();
     render(
-      <MemoryRouter initialEntries={["/reliability/indicators?site=1"]}>
-        <RamsIndicatorsPage />
+      <MemoryRouter initialEntries={["/reliability/bad-actors?site=1&view=classes"]}>
+        <RamsBadActorsPage />
       </MemoryRouter>,
     );
     expect(await screen.findByText("Operational availability — Main plant")).toBeInTheDocument();
@@ -563,11 +550,40 @@ describe("RamsIndicatorsPage", () => {
     });
     render(
       <MemoryRouter>
-        <RamsIndicatorsPage />
+        <RamsBadActorsPage />
       </MemoryRouter>,
     );
     expect(await screen.findByText("Mean repair person-hours")).toBeInTheDocument();
     expect(screen.getAllByText("period too short for the MTBF (under 90 days)").length).toBe(4);
+  });
+
+  it("keeps period, site and class in the address and analyses the ticked equipment", async () => {
+    mockFleet({
+      ...fleetView,
+      org_nodes: [{ id: 4, label: "Usine", depth: 0 }],
+      equipment_classes: [{ id: 7, label: "Pump", depth: 0 }],
+    });
+    render(
+      <MemoryRouter initialEntries={["/reliability/bad-actors?months=24&site=4&class=7"]}>
+        <Routes>
+          <Route path="/reliability/bad-actors" element={<RamsBadActorsPage />} />
+          <Route path="/reliability/new" element={<p>new study</p>} />
+        </Routes>
+        <LocationProbe />
+      </MemoryRouter>,
+    );
+    expect(await screen.findAllByText("P-101")).not.toHaveLength(0);
+    expect(mockInvoke).toHaveBeenCalledWith("get_reliability_fleet_view", {
+      filter: expect.objectContaining({ org_node_id: 4, equipment_class_id: 7 }),
+    });
+    expect(screen.getByRole("combobox", { name: "Period" })).toHaveValue("24");
+    const analyse = screen.getByRole("button", { name: /Analyse the selection/ });
+    expect(analyse).toBeDisabled();
+    fireEvent.click(screen.getByRole("checkbox", { name: "Select P-101" }));
+    fireEvent.click(screen.getByRole("checkbox", { name: "Select P-102" }));
+    fireEvent.click(screen.getByRole("button", { name: /Analyse 2 assets/ }));
+    expect(await screen.findByText("new study")).toBeInTheDocument();
+    expect(screen.getByText("?equipment=10%2C11&months=24")).toBeInTheDocument();
   });
 });
 
@@ -617,7 +633,12 @@ describe("RamsStudiesPage", () => {
 
 function LocationProbe() {
   const location = useLocation();
-  return <p>{location.search}</p>;
+  return (
+    <>
+      <p data-testid="probe-path">{location.pathname}</p>
+      <p>{location.search}</p>
+    </>
+  );
 }
 
 const dataset: StudyDataset = {
