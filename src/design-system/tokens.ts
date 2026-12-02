@@ -11,10 +11,14 @@
 /** Full-height module shell (DI, OT, Settings, Admin, …) */
 export const mfLayout = {
   moduleRoot: "flex h-full flex-col min-h-0",
-  /** Top toolbar strip — matches DI/OT page header */
-  moduleHeader: "flex items-center justify-between gap-4 px-6 py-3 border-b border-surface-border",
+  /**
+   * Top toolbar strip — matches DI/OT page header. Wraps: on a narrow window the
+   * actions drop to a second row instead of squeezing the title word by word.
+   */
+  moduleHeader:
+    "flex flex-wrap items-center justify-between gap-x-4 gap-y-2 px-6 py-3 border-b border-surface-border",
   /** Right cluster — primary/outline buttons, view toggles, refresh (DI/OT pattern) */
-  moduleHeaderActions: "flex shrink-0 items-center gap-2",
+  moduleHeaderActions: "flex min-w-0 flex-wrap items-center justify-end gap-2",
   /** Optional secondary strip — search / filters */
   moduleFilterBar: "flex flex-wrap items-center gap-2 px-6 py-2 border-b border-surface-border",
   moduleWorkspace: "flex flex-1 min-h-0",
@@ -25,8 +29,9 @@ export const mfLayout = {
   moduleWorkspaceSplit: "flex min-h-0 flex-1 overflow-hidden",
   /** Scrollable content below header (Settings, Admin tabs body, …) */
   moduleContent: "flex flex-1 flex-col gap-6 overflow-auto p-6 min-h-0",
-  moduleTitleRow: "flex items-center gap-3",
-  moduleTitle: "text-xl font-semibold text-text-primary tracking-tight",
+  moduleTitleRow: "flex shrink-0 items-center gap-3",
+  /** Never wraps: the module name stays on one line at any window width. */
+  moduleTitle: "whitespace-nowrap text-xl font-semibold text-text-primary tracking-tight",
   /** Icon in module header (ClipboardList, Wrench, …) */
   moduleHeaderIcon: "h-5 w-5 shrink-0 text-text-muted",
   /** Segmented view control (list / kanban / …) */
