@@ -146,6 +146,12 @@ export interface SessionStoreActions {
    */
   applyAccountLockout: (lockedUntil: string | null) => void;
   /**
+   * The engine closed the session because it belongs to another organisation than the one
+   * activated now (`SESSION_CLAIM_INVALID` from a silent session read): signed out at once, with
+   * that reason for the sign-in screen, and nothing of it left to resume.
+   */
+  applySessionOfOtherOrganisation: (message: string) => void;
+  /**
    * A command was refused as unauthenticated but the session is valid: raise the generation once
    * so the screens that failed load again. A second race before a new session changes nothing.
    */
@@ -196,6 +202,19 @@ export const useSessionStore = create<SessionStore>((set, get) => ({
       hasBootstrapped: true,
       sessionGeneration: generationAfter(s.info, info, s.sessionGeneration),
     }));
+  },
+
+  applySessionOfOtherOrganisation: (message: string): void => {
+    clearPermissionCache();
+    forgetEndedSession();
+    set({
+      info: UNAUTHENTICATED_SESSION,
+      isLoading: false,
+      error: message,
+      errorCode: "SESSION_CLAIM_INVALID",
+      lockedUntil: null,
+      hasBootstrapped: true,
+    });
   },
 
   applyAccountLockout: (lockedUntil: string | null): void => {

@@ -14,7 +14,11 @@ import {
 } from "@/lib/step-up-bridge";
 import { pushAppToast } from "@/store/app-toast-store";
 import { useAuthInterceptorStore } from "@/store/auth-interceptor-store";
+import type * as SessionStoreModuleType from "@/store/session-store";
 import { AUTH_UPDATE_IN_PROGRESS, toErrorMessage } from "@/utils/errors";
+
+/** The session store module, imported on demand (a static import would make a cycle). */
+type SessionStoreModule = typeof SessionStoreModuleType;
 
 /** Commands invoked during bootstrap where a toast would be noisy or misleading. */
 const SILENT_IPC_COMMANDS = new Set([
@@ -80,19 +84,27 @@ async function refreshSessionStoreSilent(): Promise<
   | "stale"
   | null
 > {
-  const { sessionReadTicket, useSessionStore } = await import("@/store/session-store");
-  const ticket = sessionReadTicket();
+  let store: SessionStoreModule | null = null;
+  let ticket = 0;
   try {
+    store = await import("@/store/session-store");
+    ticket = store.sessionReadTicket();
     const { getSessionInfo } = await import("@/services/auth-service");
     const info = await getSessionInfo();
-    if (ticket !== sessionReadTicket()) return "stale";
-    useSessionStore.getState().applySessionInfo(info, ticket);
+    if (ticket !== store.sessionReadTicket()) return "stale";
+    store.useSessionStore.getState().applySessionInfo(info, ticket);
     return { is_authenticated: info.is_authenticated, is_locked: info.is_locked };
   } catch (err) {
-    // The engine closed a session of another organisation than the one activated now
-    // (`get_session_info`): nothing of it is to be resumed, so sign-in, not the overlay.
-    if (extractIpcErrorMeta(err).code === "SESSION_CLAIM_INVALID") {
-      useAuthInterceptorStore.getState().forgetSession();
+    if (store === null) return null;
+    // A session ended while the read ran: its failure says nothing about the session now.
+    if (ticket !== store.sessionReadTicket()) return "stale";
+    const { code, rawMsg } = extractIpcErrorMeta(err);
+    if (code === "SESSION_CLAIM_INVALID") {
+      // The engine closed a session of another organisation than the one activated now
+      // (`get_session_info`): signed out at once, so sign-in shows the reason; no overlay, since
+      // nothing of it is to be resumed. Later reads of this run are stale and change nothing.
+      store.useSessionStore.getState().applySessionOfOtherOrganisation(rawMsg);
+      return "stale";
     }
     return null;
   }

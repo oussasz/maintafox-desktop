@@ -111,6 +111,61 @@ describe("a session that ended", () => {
     expect(mockInvoke).toHaveBeenCalledWith("get_session_info", undefined);
     await new Promise((r) => setTimeout(r, 20));
     expect(useAuthInterceptorStore.getState().isLockOpen).toBe(false);
+    // Signed out at once, with the reason for the sign-in screen: AuthGuard sends to sign-in.
+    expect(useSessionStore.getState().info?.is_authenticated).toBe(false);
+    expect(useSessionStore.getState().errorCode).toBe("SESSION_CLAIM_INVALID");
+  });
+
+  it("two commands refused at once for another organisation's session still reach sign-in", async () => {
+    useSessionStore.setState({ info: signedIn, isLoading: false, hasBootstrapped: true });
+    useAuthInterceptorStore.getState().rememberPreInterrupt(signedIn);
+    const refused = {
+      code: "AUTH_ERROR",
+      message: "Authentication error: Session expirée ou absente. Veuillez vous reconnecter.",
+    };
+    mockInvoke.mockImplementation(async (cmd: string) => {
+      if (cmd === "get_session_info") {
+        // The first read finds the other organisation's session and closes it; the next finds none.
+        if (mockInvoke.mock.calls.filter(([c]) => c === "get_session_info").length === 1) {
+          throw { code: "SESSION_CLAIM_INVALID", message: "Session tenant claim is stale." };
+        }
+        return noSession;
+      }
+      throw refused;
+    });
+    await Promise.all([
+      expect(invoke("list_work_orders")).rejects.toBeTruthy(),
+      expect(invoke("get_dashboard_layout")).rejects.toBeTruthy(),
+    ]);
+    await vi.waitFor(() => expect(useSessionStore.getState().info?.is_authenticated).toBe(false));
+    await new Promise((r) => setTimeout(r, 20));
+    expect(useSessionStore.getState().info?.is_authenticated).toBe(false);
+    expect(useAuthInterceptorStore.getState().isLockOpen).toBe(false);
+    mockInvoke.mockReset();
+  });
+
+  it("a read failing after a sign-out and a new sign-in opens no overlay over the new session", async () => {
+    useAuthInterceptorStore.getState().rememberPreInterrupt(signedIn);
+    let fail: (err: unknown) => void = () => undefined;
+    mockInvoke
+      .mockRejectedValueOnce({
+        code: "AUTH_ERROR",
+        message: "Authentication error: Session expirée ou absente. Veuillez vous reconnecter.",
+      })
+      .mockImplementationOnce(
+        () =>
+          new Promise((_resolve, reject) => {
+            fail = reject;
+          }),
+      );
+    await expect(invoke("list_work_orders")).rejects.toBeTruthy();
+    await vi.waitFor(() => expect(mockInvoke).toHaveBeenCalledTimes(2));
+    useAuthInterceptorStore.getState().forgetSession();
+    useAuthInterceptorStore.getState().rememberPreInterrupt({ ...signedIn, username: "chef" });
+    fail({ code: "DATABASE_ERROR", message: "busy" });
+    await new Promise((r) => setTimeout(r, 20));
+    expect(useAuthInterceptorStore.getState().isLockOpen).toBe(false);
+    expect(useAuthInterceptorStore.getState().preInterruptSnapshot?.username).toBe("chef");
   });
 
   it("a read that a sign-out overtook opens no overlay over the next session", async () => {
