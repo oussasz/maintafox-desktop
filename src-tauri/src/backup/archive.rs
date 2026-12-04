@@ -608,13 +608,13 @@ pub struct WrittenArchive {
     pub manifest: ArchiveManifest,
 }
 
-/// Copies `size` bytes of `input` into the archive and returns their SHA-256.
 /// Compares without stopping at the first difference (the key check is not secret, being a
 /// one-way HKDF output, but nothing is lost by not leaking where it differs).
 fn same_bytes(a: &[u8], b: &[u8]) -> bool {
     a.len() == b.len() && a.iter().zip(b).fold(0u8, |acc, (x, y)| acc | (x ^ y)) == 0
 }
 
+/// Copies `size` bytes of `input` into the archive and returns their SHA-256.
 fn copy_in<W: Write>(
     writer: &mut SealWriter<W>,
     input: &mut impl Read,

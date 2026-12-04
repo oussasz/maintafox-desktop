@@ -291,8 +291,16 @@ pub fn cancel_pending_restore(live_db_path: &Path) -> AppResult<bool> {
         && data_dir.join(PENDING_FILES_DIR).join(COVERED_FILE).is_file()
     {
         // A swap that stopped half-way: the current folders go back before the restored ones
-        // (and the copies put aside) are deleted below.
-        swap_back_all(&folder_swaps(data_dir)?);
+        // (and the copies put aside) are deleted below. If one cannot go back (a file held open),
+        // nothing is deleted: the staged restore stays, and the next start finishes it.
+        if !swap_back_all(&folder_swaps(data_dir)?) {
+            return Err(AppError::Internal(anyhow::anyhow!(
+                "a folder of the staged restore could not be put back; the staged restore is kept"
+            )));
+        }
+    }
+    if staged {
+        put_back_replaced_database(live_db_path)?;
     }
     if staged {
         // First: without it, nothing is applied whatever else stays behind.
@@ -380,12 +388,42 @@ fn swap_back(s: &FolderSwap) -> AppResult<()> {
     Ok(())
 }
 
-fn swap_back_all(swaps: &[FolderSwap]) {
+/// Puts every folder back; returns whether all of them went back.
+fn swap_back_all(swaps: &[FolderSwap]) -> bool {
+    let mut all_back = true;
     for s in swaps.iter().rev() {
         if let Err(e) = swap_back(s) {
             tracing::error!(folder = %s.live.display(), error = %e, "restore: a folder could not be put back");
+            all_back = false;
         }
     }
+    all_back
+}
+
+/// The replaced database's WAL/SHM, and where they wait while a restore is applied.
+fn journal_pairs(live_db_path: &Path) -> Vec<(PathBuf, PathBuf)> {
+    let previous = sibling(live_db_path, PREVIOUS_SUFFIX);
+    ["-wal", "-shm"]
+        .iter()
+        .map(|suffix| (sibling(live_db_path, suffix), sibling(&previous, suffix)))
+        .collect()
+}
+
+/// Puts back a database (and its journal) moved aside by a swap that stopped before the
+/// restored database took its place.
+fn put_back_replaced_database(live_db_path: &Path) -> AppResult<()> {
+    let previous = sibling(live_db_path, PREVIOUS_SUFFIX);
+    if !live_db_path.exists() && previous.exists() {
+        fs::rename(&previous, live_db_path)?;
+    }
+    if live_db_path.exists() {
+        for (live, aside) in journal_pairs(live_db_path) {
+            if aside.exists() && !live.exists() {
+                fs::rename(&aside, &live)?;
+            }
+        }
+    }
+    Ok(())
 }
 
 /// Swaps a staged restore into place. Must run before the database is opened.
@@ -433,10 +471,13 @@ pub fn apply_pending_restore(live_db_path: &Path) -> AppResult<bool> {
     let previous = sibling(live_db_path, PREVIOUS_SUFFIX);
     // The WAL/SHM belong to the replaced database: they move aside with it, before the restored
     // one arrives, so SQLite never replays them into the restored file.
-    let journal: Vec<(PathBuf, PathBuf)> = ["-wal", "-shm"]
-        .iter()
-        .map(|suffix| (sibling(live_db_path, suffix), sibling(&previous, suffix)))
-        .collect();
+    let journal = journal_pairs(live_db_path);
+    // Resuming after a cut between moving the journal and moving the database: the journal
+    // aside is still the live database's, so it goes back before stale copies are removed.
+    if let Err(e) = put_back_replaced_database(live_db_path) {
+        swap_back_all(&swaps);
+        return Err(e);
+    }
     let journal_back = || {
         for (live, aside) in &journal {
             if aside.exists() {
@@ -1007,6 +1048,25 @@ mod tests {
         assert!(cancel_pending_restore(&live).unwrap());
         assert_eq!(plant_files(data), before);
         assert_eq!(leftovers(data, &live), Vec::<String>::new());
+    }
+
+    /// A cut after the database was moved aside, then a cancel: the database goes back in place.
+    #[tokio::test]
+    async fn cancelling_after_the_database_was_moved_aside_puts_it_back() {
+        let dir = tempfile::tempdir().unwrap();
+        let data = dir.path();
+        let (live, key) = staged_archive(data).await;
+        let live_db_before = fs::read(&live).unwrap();
+        fs::rename(&live, sibling(&live, PREVIOUS_SUFFIX)).unwrap();
+
+        assert!(cancel_pending_restore(&live).unwrap());
+        assert_eq!(fs::read(&live).unwrap(), live_db_before);
+        crate::db::connect_sqlcipher(&live, Some(&key), false)
+            .await
+            .unwrap()
+            .close()
+            .await
+            .unwrap();
     }
 
     /// The replaced database's WAL never meets the restored database.
