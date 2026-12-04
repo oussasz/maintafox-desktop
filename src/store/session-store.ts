@@ -148,6 +148,8 @@ export const useSessionStore = create<SessionStore>((set, get) => ({
   raceGeneration: null,
 
   applySessionInfo: (info: SessionInfo): void => {
+    // A session the engine reports open is one the interceptor may resume later in this run.
+    useAuthInterceptorStore.getState().rememberPreInterrupt(info);
     set((s) => ({
       info,
       isLoading: false,

@@ -25,6 +25,7 @@ import {
 import { verifyStepUp } from "@/services/rbac-service";
 import { checkForUpdate } from "@/services/updater-service";
 import { useAppStore } from "@/store/app-store";
+import { useAuthInterceptorStore } from "@/store/auth-interceptor-store";
 import { useSessionStore } from "@/store/session-store";
 import { useUpdaterStore } from "@/stores/updater-store";
 import type { SessionInfo } from "@shared/ipc-types";
@@ -313,6 +314,47 @@ describe("ProductLicenseGate", () => {
 
     expect(await screen.findByText("app content")).toBeInTheDocument();
     expect(screen.queryByText("Product activation")).not.toBeInTheDocument();
+  });
+
+  it("shows the sign-in-again overlay over the app when a session of this run is lost", async () => {
+    // Phone walk 2026-12-04: the overlay was mounted only in a branch no state reaches, so a lost
+    // session left the shell on screen with no way back but signing out.
+    useAuthInterceptorStore.getState().clear();
+    mockedGetAppInfo.mockResolvedValue(appInfo);
+    mockedGetProductLicenseOnboardingState.mockResolvedValue({
+      complete: true,
+      status: "active",
+      pending_online_validation: false,
+      tenant_id: "ten_test",
+      last_reconciled_at: new Date().toISOString(),
+    });
+    mockedGetProductLicenseDiagnostics.mockResolvedValue({
+      status: "active",
+      pending_online_validation: false,
+      reconciliation: { retry_attempt: 0 },
+      diagnostics: [],
+      has_activation_claim: true,
+    });
+
+    renderWithRouter(
+      <ProductLicenseGate>
+        <div>app content</div>
+      </ProductLicenseGate>,
+    );
+    expect(await screen.findByText("app content")).toBeInTheDocument();
+    expect(screen.queryByRole("dialog", { name: "interceptor.session.title" })).toBeNull();
+
+    act(() => {
+      useAuthInterceptorStore.getState().rememberPreInterrupt(adminSession);
+      useAuthInterceptorStore.getState().openFromAuthFailure({
+        mode: "session",
+        failure: { atMs: 1, command: "get_dashboard_layout", code: "AUTH_ERROR", message: "x" },
+      });
+    });
+    expect(
+      await screen.findByRole("dialog", { name: "interceptor.session.title" }),
+    ).toBeInTheDocument();
+    act(() => useAuthInterceptorStore.getState().clear());
   });
 
   it("keeps degraded offline mode available for activated devices", async () => {

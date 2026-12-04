@@ -90,13 +90,32 @@ export function isLostSessionError(err: unknown): boolean {
   return isLostSessionCode(extractIpcErrorMeta(err).code);
 }
 
-/** Opens the sign-in-again dialog for a command refused because the session is lost. */
+/**
+ * "Se reconnecter" for a command refused because the session is lost: the sign-in-again dialog
+ * when someone was signed in during this run. Otherwise there is nothing to resume: the session is
+ * read again (no answer counts as signed out) and `AuthGuard` sends to sign-in, or to the
+ * first-administrator screen offered there.
+ */
 export function openSignInAgain(cmd: string, err: unknown): void {
   const { code, rawMsg } = extractIpcErrorMeta(err);
+  if (useAuthInterceptorStore.getState().preInterruptSnapshot === null) {
+    void rereadSessionForSignIn();
+    return;
+  }
   useAuthInterceptorStore.getState().openFromAuthFailure({
     mode: "session",
     failure: { atMs: Date.now(), command: cmd, code: code || null, message: rawMsg },
   });
+}
+
+/** Reads the session again; a session still open was a race, and the screens reload once. */
+async function rereadSessionForSignIn(): Promise<void> {
+  const { useSessionStore } = await import("@/store/session-store");
+  await useSessionStore.getState().refresh();
+  const info = useSessionStore.getState().info;
+  if (info?.is_authenticated && !info.is_locked) {
+    useSessionStore.getState().noteAuthRace();
+  }
 }
 
 /** A command was refused as unauthenticated while the session is valid: screens reload once. */

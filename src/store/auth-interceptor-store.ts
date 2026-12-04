@@ -26,6 +26,11 @@ export interface AuthInterceptorState {
 /**
  * Global "session lost" interceptor: a single lock screen the user resolves by signing in again.
  * Permission refusals do not come here (one toast with the reason, see `ipc-invoke`).
+ *
+ * It only resumes a session that existed during this run of the app (`preInterruptSnapshot`):
+ * with nobody signed in since the app started there is no context to keep, so it never opens and
+ * `AuthGuard` sends to sign-in (or the first-administrator screen) instead. Otherwise the shell
+ * stayed on screen with no session after a restart (phone walk 2026-12-04).
  */
 export const useAuthInterceptorStore = create<AuthInterceptorState>((set, get) => ({
   isLockOpen: false,
@@ -48,6 +53,10 @@ export const useAuthInterceptorStore = create<AuthInterceptorState>((set, get) =
     failure: LastAuthFailure;
   }): void => {
     const s = get();
+    // Nobody signed in during this run: nothing to resume.
+    if (s.preInterruptSnapshot === null) {
+      return;
+    }
     // Already open: keep the mode unless a session loss replaces an unknown one.
     if (s.isLockOpen) {
       const shouldUpgrade = mode === "session" && s.mode === "unknown";

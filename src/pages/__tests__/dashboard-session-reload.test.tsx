@@ -69,12 +69,27 @@ describe("dashboard after a lost session", () => {
   beforeEach(() => {
     useSessionStore.getState().resetForTests();
     useAuthInterceptorStore.getState().clear();
+    useAuthInterceptorStore.setState({ preInterruptSnapshot: null });
     dashboard.getDashboardLayout.mockReset();
     dashboard.getOverviewKpiLayout.mockReset();
     dashboard.getOverviewKpiLayout.mockResolvedValue({ layout_json: "{}" });
   });
 
   it("offers to sign in again, and reloads the saved layout once a new session starts", async () => {
+    // Someone was signed in during this run: the sign-in-again dialog resumes their session.
+    useAuthInterceptorStore.getState().rememberPreInterrupt({
+      is_authenticated: true,
+      is_locked: false,
+      user_id: 7,
+      username: "chef",
+      display_name: "Chef",
+      is_admin: true,
+      force_password_change: false,
+      expires_at: null,
+      last_activity_at: null,
+      password_expires_in_days: null,
+      pin_configured: false,
+    });
     dashboard.getDashboardLayout.mockRejectedValueOnce(AUTH_ERROR);
     renderPage();
 
