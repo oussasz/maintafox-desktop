@@ -201,3 +201,55 @@ describe("progress", () => {
     expect(bar).toHaveAttribute("aria-valuenow", "25");
   });
 });
+
+describe("checking a backup", () => {
+  it("asks for the other PC's recovery key too, and never offers a restore", async () => {
+    dialog.open.mockResolvedValue("/usb/old-pc.mfxbackup");
+    service.validateBackupFile
+      .mockRejectedValueOnce(new Error("GATE_BACKUP_OTHER_KEY: made by another installation"))
+      .mockResolvedValueOnce(checked({ backup_path: "/usb/old-pc.mfxbackup" }));
+    renderPanel();
+
+    fireEvent.click(screen.getByRole("button", { name: "backupOps.validate" }));
+
+    const keyInput = await screen.findByLabelText("backupOps.recoveryKeyLabel");
+    fireEvent.change(keyInput, { target: { value: "ABCD-1234" } });
+    fireEvent.click(screen.getByRole("button", { name: "backupOps.checkWithKey" }));
+
+    expect(await screen.findByText("backupOps.summary.archive")).toBeInTheDocument();
+    expect(service.validateBackupFile).toHaveBeenLastCalledWith(
+      "/usb/old-pc.mfxbackup",
+      "ABCD-1234",
+    );
+    expect(
+      screen.queryByRole("button", { name: "backupOps.restoreConfirmAction" }),
+    ).not.toBeInTheDocument();
+  });
+});
+
+describe("a check answering late", () => {
+  it("does not fill the dialog of another backup", async () => {
+    let answerFirst: (r: RestoreTestResult) => void = () => undefined;
+    dialog.open.mockResolvedValueOnce("/usb/a.mfxbackup").mockResolvedValueOnce("/usb/b.mfxbackup");
+    service.validateBackupFile
+      .mockImplementationOnce(
+        () =>
+          new Promise<RestoreTestResult>((resolve) => {
+            answerFirst = resolve;
+          }),
+      )
+      .mockImplementationOnce(() => new Promise<RestoreTestResult>(() => undefined));
+    renderPanel();
+
+    fireEvent.click(screen.getByRole("button", { name: "backupOps.restore" }));
+    fireEvent.click(await screen.findByRole("button", { name: "backupOps.cancel" }));
+    fireEvent.click(screen.getByRole("button", { name: "backupOps.restore" }));
+    await screen.findByText("/usb/b.mfxbackup");
+
+    answerFirst(checked({ backup_path: "/usb/a.mfxbackup" }));
+    await new Promise((r) => setTimeout(r, 0));
+
+    expect(screen.queryByText("backupOps.summary.archive")).not.toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "backupOps.restoreConfirmAction" })).toBeDisabled();
+  });
+});

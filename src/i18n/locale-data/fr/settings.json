@@ -334,7 +334,6 @@
       "pre_factory_reset": "Avant réinitialisation",
       "pre_update": "Avant mise à jour"
     },
-    "validateFailed": "Cette sauvegarde ne peut pas être restaurée",
     "fileType": "Sauvegarde Maintafox",
     "runSuccessDetail_one": "Base de données et {{count}} fichier joint ({{size}} au total).",
     "runSuccessDetail_other": "Base de données et {{count}} fichiers joints ({{size}} au total).",
@@ -349,7 +348,8 @@
       "database": "Copie de la base de données…",
       "backup": "Copie des pièces jointes, photos et documents…",
       "check": "Vérification de la sauvegarde…",
-      "restore": "Préparation de la restauration…"
+      "restore": "Préparation de la restauration…",
+      "safety": "Enregistrement préalable des données et fichiers actuels…"
     },
     "summary": {
       "archive": "Sauvegarde complète : base de données et fichiers joints",
@@ -366,7 +366,9 @@
       "notRecorded": "Non faite sur ce PC (ou absente de son historique).",
       "skipped_one": "{{count}} fichier n'a pas pu être lu et n'est pas dans la sauvegarde",
       "skipped_other": "{{count}} fichiers n'ont pas pu être lus et ne sont pas dans la sauvegarde"
-    }
+    },
+    "close": "Fermer",
+    "checkTitle": "Vérifier une sauvegarde"
   },
   "integrations": {
     "profilesTitle": "Profils de connexion",

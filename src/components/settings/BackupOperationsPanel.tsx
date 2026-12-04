@@ -6,7 +6,7 @@ import {
   RotateCcw,
   Search,
 } from "lucide-react";
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 
 import { BackupDestinationCard } from "@/components/settings/BackupDestinationCard";
@@ -59,8 +59,12 @@ function needsRecoveryKey(err: unknown): boolean {
   );
 }
 
-/** A restore in preparation: the file, its check, and the other PC's recovery key if needed. */
+/**
+ * The backup dialog: `check` only checks a backup, `restore` checks it then offers to restore it.
+ * Both ask for the other PC's recovery key when the backup does not open with this PC's key.
+ */
 interface RestoreState {
+  mode: "check" | "restore";
   path: string;
   checking: boolean;
   result: RestoreTestResult | null;
@@ -71,7 +75,14 @@ interface RestoreState {
 }
 
 /** Progress of a backup, a check or a restore (from `backup://progress`). */
-export function BackupProgressBar({ progress }: { progress: BackupProgress | null }) {
+export function BackupProgressBar({
+  progress,
+  restoring = false,
+}: {
+  progress: BackupProgress | null;
+  /** During a restore, a backup is the safety copy of the current data. */
+  restoring?: boolean;
+}) {
   const { t } = useTranslation("settings");
   const { formatBytes } = useFormatters();
   if (!progress) return null;
@@ -80,9 +91,11 @@ export function BackupProgressBar({ progress }: { progress: BackupProgress | nul
       ? Math.min(100, Math.round((progress.done_bytes / progress.total_bytes) * 100))
       : null;
   const label =
-    progress.phase === "database"
-      ? t("backupOps.progress.database")
-      : t(`backupOps.progress.${progress.operation}`);
+    restoring && progress.operation === "backup"
+      ? t("backupOps.progress.safety")
+      : progress.phase === "database"
+        ? t("backupOps.progress.database")
+        : t(`backupOps.progress.${progress.operation}`);
   return (
     <div className="space-y-1" data-testid="backup-progress">
       <div className="flex justify-between text-xs text-text-muted">
@@ -200,9 +213,10 @@ export function BackupOperationsPanel({ onToast }: BackupOperationsPanelProps) {
   const [loadingRuns, setLoadingRuns] = useState(true);
   const [busy, setBusy] = useState(false);
   const [progress, setProgress] = useState<BackupProgress | null>(null);
-  const [validation, setValidation] = useState<RestoreTestResult | null>(null);
   const [resetPhrase, setResetPhrase] = useState("");
   const [restore, setRestore] = useState<RestoreState | null>(null);
+  /** Bumped by every check and every close: a check answering late is ignored. */
+  const checkSeq = useRef(0);
   /** Bumped after a backup: the outside-copy status is read again. */
   const [backupsMade, setBackupsMade] = useState(0);
 
@@ -286,126 +300,102 @@ export function BackupOperationsPanel({ onToast }: BackupOperationsPanelProps) {
     }
   }, [formatBytes, onToast, reloadRuns, t, withStepUp]);
 
-  const handleValidate = useCallback(async () => {
-    setBusy(true);
-    setValidation(null);
-    setProgress(null);
-    try {
-      const { open } = await import("@tauri-apps/plugin-dialog");
-      const selected = await open({
-        title: t("backupOps.chooseBackup"),
-        multiple: false,
-        filters: BACKUP_OPEN_FILTERS,
-      });
-      const path = Array.isArray(selected) ? selected[0] : selected;
-      if (!path || typeof path !== "string") return;
-
-      const result = await validateBackupFile(path);
-      setValidation(result);
-      onToast({
-        title: result.integrity_ok ? t("backupOps.validateOk") : t("backupOps.validateFailed"),
-        variant: result.integrity_ok ? "success" : "destructive",
-      });
-    } catch (err) {
-      onToast({
-        title: t("backupOps.validateError"),
-        description: appErrorReason(err),
-        variant: "destructive",
-      });
-    } finally {
-      setBusy(false);
-      setProgress(null);
-    }
-  }, [onToast, t]);
-
   /** Checks the chosen backup (with the other PC's recovery key when one is typed). */
   const checkForRestore = useCallback(
     async (path: string, recoveryKey: string) => {
+      const seq = ++checkSeq.current;
+      const key = recoveryKey.trim();
+      /** Only the latest check of this same file may fill the dialog. */
+      const update = (change: (r: RestoreState) => RestoreState) =>
+        setRestore((r) => (r && r.path === path && checkSeq.current === seq ? change(r) : r));
       setProgress(null);
-      setRestore((r) => r && { ...r, checking: true, error: null, result: null });
+      update((r) => ({ ...r, checking: true, error: null, result: null }));
       try {
-        const result = await validateBackupFile(path, recoveryKey.trim() || undefined);
+        const result = await validateBackupFile(path, key || undefined);
+        // A database-only file that does not open with this PC's key may come from another PC.
         const foreignDatabaseOnly = !result.integrity_ok && result.format === "database_only";
-        setRestore(
-          (r) =>
-            r && {
-              ...r,
-              checking: false,
-              result: result.integrity_ok ? result : null,
-              // A database-only file that does not open with this PC's key may come from another PC.
-              needsKey: r.needsKey || foreignDatabaseOnly,
-              error: result.integrity_ok ? null : t("backupOps.restoreCheckFailed"),
-            },
-        );
+        update((r) => ({
+          ...r,
+          checking: false,
+          result: result.integrity_ok ? result : null,
+          needsKey: r.needsKey || foreignDatabaseOnly,
+          error:
+            result.integrity_ok || (foreignDatabaseOnly && !key)
+              ? null
+              : t("backupOps.restoreCheckFailed"),
+        }));
       } catch (err) {
-        setRestore(
-          (r) =>
-            r && {
-              ...r,
-              checking: false,
-              needsKey: r.needsKey || needsRecoveryKey(err),
-              error: needsRecoveryKey(err) && !recoveryKey.trim() ? null : appErrorReason(err),
-            },
-        );
+        const otherPc = needsRecoveryKey(err);
+        update((r) => ({
+          ...r,
+          checking: false,
+          needsKey: r.needsKey || otherPc,
+          error: otherPc && !key ? null : appErrorReason(err),
+        }));
       } finally {
-        setProgress(null);
+        if (checkSeq.current === seq) setProgress(null);
       }
     },
     [t],
   );
 
-  const handleChooseRestore = useCallback(async () => {
-    try {
-      const { open } = await import("@tauri-apps/plugin-dialog");
-      const selected = await open({
-        title: t("backupOps.chooseRestore"),
-        multiple: false,
-        filters: BACKUP_OPEN_FILTERS,
-      });
-      const path = Array.isArray(selected) ? selected[0] : selected;
-      if (!path || typeof path !== "string") return;
-      setRestore({
-        path,
-        checking: true,
-        result: null,
-        needsKey: false,
-        recoveryKey: "",
-        error: null,
-        restoring: false,
-      });
-      await checkForRestore(path, "");
-    } catch (err) {
-      onToast({
-        title: t("backupOps.restoreError"),
-        description: appErrorReason(err),
-        variant: "destructive",
-      });
-    }
-  }, [checkForRestore, onToast, t]);
+  const closeDialog = useCallback(() => {
+    checkSeq.current += 1;
+    setRestore(null);
+  }, []);
+
+  /** Picks a backup file, then checks it in the dialog (`restore` also offers to restore it). */
+  const handleChooseBackup = useCallback(
+    async (mode: RestoreState["mode"]) => {
+      try {
+        const { open } = await import("@tauri-apps/plugin-dialog");
+        const selected = await open({
+          title: mode === "restore" ? t("backupOps.chooseRestore") : t("backupOps.chooseBackup"),
+          multiple: false,
+          filters: BACKUP_OPEN_FILTERS,
+        });
+        const path = Array.isArray(selected) ? selected[0] : selected;
+        if (!path || typeof path !== "string") return;
+        setRestore({
+          mode,
+          path,
+          checking: true,
+          result: null,
+          needsKey: false,
+          recoveryKey: "",
+          error: null,
+          restoring: false,
+        });
+        await checkForRestore(path, "");
+      } catch (err) {
+        onToast({
+          title: mode === "restore" ? t("backupOps.restoreError") : t("backupOps.validateError"),
+          description: appErrorReason(err),
+          variant: "destructive",
+        });
+      }
+    },
+    [checkForRestore, onToast, t],
+  );
 
   const handleConfirmRestore = useCallback(async () => {
-    if (!restore?.result) return;
+    if (restore?.mode !== "restore" || !restore.result) return;
     const { path, recoveryKey } = restore;
-    setRestore({ ...restore, restoring: true });
+    setRestore({ ...restore, restoring: true, error: null });
     setBusy(true);
     setProgress(null);
     try {
       // On success the application restarts; this call does not return.
       await withStepUp(() => restoreFromBackup(path, recoveryKey.trim() || undefined));
     } catch (err) {
-      setRestore((r) => r && { ...r, restoring: false });
-      if (isStepUpCancelled(err)) return;
-      setRestore(null);
-      onToast({
-        title: t("backupOps.restoreError"),
-        description: appErrorReason(err),
-        variant: "destructive",
-      });
+      // The dialog stays open with the reason: the file and the key need not be chosen again.
+      const reason = isStepUpCancelled(err) ? null : appErrorReason(err);
+      setRestore((r) => r && { ...r, restoring: false, error: reason });
     } finally {
       setBusy(false);
       setProgress(null);
     }
-  }, [onToast, restore, t, withStepUp]);
+  }, [restore, withStepUp]);
 
   const handleFactoryReset = useCallback(async () => {
     setBusy(true);
@@ -447,7 +437,7 @@ export function BackupOperationsPanel({ onToast }: BackupOperationsPanelProps) {
         <Button
           type="button"
           variant="outline"
-          onClick={() => void handleValidate()}
+          onClick={() => void handleChooseBackup("check")}
           disabled={busy}
         >
           <Search className="mr-2 h-4 w-4" />
@@ -456,7 +446,7 @@ export function BackupOperationsPanel({ onToast }: BackupOperationsPanelProps) {
         <Button
           type="button"
           variant="outline"
-          onClick={() => void handleChooseRestore()}
+          onClick={() => void handleChooseBackup("restore")}
           disabled={busy}
         >
           <ArchiveRestore className="mr-2 h-4 w-4" />
@@ -467,8 +457,6 @@ export function BackupOperationsPanel({ onToast }: BackupOperationsPanelProps) {
       {busy && restore === null ? <BackupProgressBar progress={progress} /> : null}
 
       <BackupDestinationCard onToast={onToast} withStepUp={withStepUp} refreshKey={backupsMade} />
-
-      {validation ? <BackupSummary result={validation} /> : null}
 
       <div>
         <h4 className="mb-2 flex items-center gap-2 text-sm font-medium">
@@ -543,14 +531,20 @@ export function BackupOperationsPanel({ onToast }: BackupOperationsPanelProps) {
         </div>
       </details>
 
-      <Dialog open={restore !== null} onOpenChange={(o) => !o && !restoreBusy && setRestore(null)}>
+      <Dialog open={restore !== null} onOpenChange={(o) => !o && !restoreBusy && closeDialog()}>
         <DialogContent className="max-w-lg">
           <DialogHeader>
-            <DialogTitle>{t("backupOps.restoreConfirmTitle")}</DialogTitle>
+            <DialogTitle>
+              {restore?.mode === "check"
+                ? t("backupOps.checkTitle")
+                : t("backupOps.restoreConfirmTitle")}
+            </DialogTitle>
             <DialogDescription className="break-all">{restore?.path}</DialogDescription>
           </DialogHeader>
 
-          {restore && restoreBusy ? <BackupProgressBar progress={progress} /> : null}
+          {restore && restoreBusy ? (
+            <BackupProgressBar progress={progress} restoring={restore.restoring} />
+          ) : null}
           {restore?.checking && !progress ? (
             <p className="flex items-center gap-2 text-sm text-text-muted">
               <Loader2 className="h-4 w-4 animate-spin" />
@@ -591,9 +585,11 @@ export function BackupOperationsPanel({ onToast }: BackupOperationsPanelProps) {
             <>
               <BackupSummary result={restore.result} />
               <p className="text-sm">
-                {restore.result.format === "archive"
-                  ? t("backupOps.restoreConfirmBody")
-                  : t("backupOps.restoreConfirmBodyDatabaseOnly")}
+                {restore.mode === "check"
+                  ? t("backupOps.validateOk")
+                  : restore.result.format === "archive"
+                    ? t("backupOps.restoreConfirmBody")
+                    : t("backupOps.restoreConfirmBodyDatabaseOnly")}
               </p>
             </>
           ) : null}
@@ -603,19 +599,21 @@ export function BackupOperationsPanel({ onToast }: BackupOperationsPanelProps) {
               type="button"
               variant="outline"
               disabled={restore?.restoring}
-              onClick={() => setRestore(null)}
+              onClick={closeDialog}
             >
-              {t("backupOps.cancel")}
+              {restore?.mode === "check" ? t("backupOps.close") : t("backupOps.cancel")}
             </Button>
-            <Button
-              type="button"
-              variant="destructive"
-              disabled={!restore?.result || restoreBusy}
-              onClick={() => void handleConfirmRestore()}
-            >
-              {restore?.restoring ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : null}
-              {t("backupOps.restoreConfirmAction")}
-            </Button>
+            {restore?.mode === "restore" ? (
+              <Button
+                type="button"
+                variant="destructive"
+                disabled={!restore.result || restoreBusy}
+                onClick={() => void handleConfirmRestore()}
+              >
+                {restore.restoring ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : null}
+                {t("backupOps.restoreConfirmAction")}
+              </Button>
+            ) : null}
           </DialogFooter>
         </DialogContent>
       </Dialog>

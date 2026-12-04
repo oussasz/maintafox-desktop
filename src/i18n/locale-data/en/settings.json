@@ -334,7 +334,6 @@
       "pre_factory_reset": "Before factory reset",
       "pre_update": "Before update"
     },
-    "validateFailed": "This backup cannot be restored",
     "fileType": "Maintafox backup",
     "runSuccessDetail_one": "Database and {{count}} attached file ({{size}} in all).",
     "runSuccessDetail_other": "Database and {{count}} attached files ({{size}} in all).",
@@ -349,7 +348,8 @@
       "database": "Copying the database…",
       "backup": "Copying attachments, photos and documents…",
       "check": "Checking the backup…",
-      "restore": "Preparing the restore…"
+      "restore": "Preparing the restore…",
+      "safety": "Saving the current data and files first…"
     },
     "summary": {
       "archive": "Full backup: database and attached files",
@@ -366,7 +366,9 @@
       "notRecorded": "Not made on this PC (or not in its history).",
       "skipped_one": "{{count}} file could not be read and is not in the backup",
       "skipped_other": "{{count}} files could not be read and are not in the backup"
-    }
+    },
+    "close": "Close",
+    "checkTitle": "Check a backup"
   },
   "integrations": {
     "profilesTitle": "Connection profiles",
