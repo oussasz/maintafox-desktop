@@ -83,6 +83,9 @@ impl std::fmt::Display for WoMacroState {
 pub struct RequiredPermitView {
     pub permit_type_code: String,
     pub permit_type_name: String,
+    /// Arabic name of the type, for the phone (`permit_types.name_ar`); `None` when it has none.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub permit_type_name_ar: Option<String>,
     pub rule_code: String,
     pub primary: bool,
     pub cleared_at: Option<String>,
@@ -241,6 +244,9 @@ pub struct WorkOrder {
     pub type_code: Option<String>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub type_label: Option<String>,
+    /// Arabic label of the OT type, for the phone (`reference::label_ar`); `None` when it has none.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub type_label_ar: Option<String>,
     /// The plant's sub-type (`WORK.ORDER_SUBTYPES`), under the nature of the OT type.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub subtype_id: Option<i64>,
@@ -261,6 +267,9 @@ pub struct WorkOrder {
     pub urgency_rank: Option<i64>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub urgency_label: Option<String>,
+    /// Arabic label of the urgency level, for the phone; `None` when it has none.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub urgency_label_ar: Option<String>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub urgency_color: Option<String>,
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -672,6 +681,7 @@ pub fn map_work_order(row: &QueryResult) -> AppResult<WorkOrder> {
         status_color: row.try_get::<Option<String>>("", "status_color").unwrap_or(None),
         type_code: row.try_get::<Option<String>>("", "type_code").unwrap_or(None),
         type_label: row.try_get::<Option<String>>("", "type_label").unwrap_or(None),
+        type_label_ar: row.try_get::<Option<String>>("", "type_label_ar").unwrap_or(None),
         subtype_id: row.try_get::<Option<i64>>("", "subtype_id").unwrap_or(None),
         subtype_code: row.try_get::<Option<String>>("", "subtype_code").unwrap_or(None),
         subtype_label: row.try_get::<Option<String>>("", "subtype_label").unwrap_or(None),
@@ -680,6 +690,7 @@ pub fn map_work_order(row: &QueryResult) -> AppResult<WorkOrder> {
         urgency_code: row.try_get::<Option<String>>("", "urgency_code").unwrap_or(None),
         urgency_rank: row.try_get::<Option<i64>>("", "urgency_rank").unwrap_or(None),
         urgency_label: row.try_get::<Option<String>>("", "urgency_label").unwrap_or(None),
+        urgency_label_ar: row.try_get::<Option<String>>("", "urgency_label_ar").unwrap_or(None),
         urgency_color: row.try_get::<Option<String>>("", "urgency_color").unwrap_or(None),
         asset_code: row.try_get::<Option<String>>("", "asset_code").unwrap_or(None),
         asset_label: row.try_get::<Option<String>>("", "asset_label").unwrap_or(None),

@@ -18,6 +18,7 @@ import { useAfterBackgroundSync, useSyncStatus } from "../hooks/use-sync-status"
 import { useMobileT } from "../i18n";
 import { useBackStep } from "../lib/back-steps";
 import { formatDateTime, formatHours, formatList } from "../lib/format";
+import { permitTypeText, woTypeText, woUrgencyText } from "../lib/list-labels";
 import { type UserError, toUserError } from "../lib/user-error";
 import { woStatusText } from "../lib/wo-status";
 import { ErrorBanner } from "../ui/feedback";
@@ -46,6 +47,7 @@ function WorkOrderRow({ wo, onOpen }: { wo: WorkOrder; onOpen: () => void }) {
   const equipment = wo.asset_label ?? wo.asset_code ?? null;
   const planned = formatDateTime(wo.planned_start, language);
   const status = woStatusText(wo, t);
+  const urgency = woUrgencyText(wo, language);
   return (
     <button type="button" className="mf-wo" onClick={onOpen}>
       <span className="mf-wo__main">
@@ -65,14 +67,14 @@ function WorkOrderRow({ wo, onOpen }: { wo: WorkOrder; onOpen: () => void }) {
               {planned}
             </span>
           ) : null}
-          {wo.urgency_label ? (
+          {urgency ? (
             <span>
               <span
                 className="mf-pill__dot"
                 style={wo.urgency_color ? { background: wo.urgency_color } : undefined}
                 aria-hidden
               />
-              {wo.urgency_label}
+              {urgency}
             </span>
           ) : null}
           {wo.requires_permit || wo.requires_shutdown ? (
@@ -90,11 +92,13 @@ function WorkOrderRow({ wo, onOpen }: { wo: WorkOrder; onOpen: () => void }) {
 
 /**
  * The permit types the plant's rules still require of a work order, by their reference-data name
- * (Données de référence › Types de permis). The list read does not carry them: they come from the
- * work order's own read (`get_wo`, `required_permits`), as on the desktop. Empty until read, and
- * when the read fails (the banner then says a permit is required, without naming a code).
+ * (Données de référence › Types de permis; `lib/list-labels`, Arabic on an Arabic screen). The list
+ * read does not carry them: they come from the work order's own read (`get_wo`,
+ * `required_permits`), as on the desktop. Empty until read, and when the read fails (the banner
+ * then says a permit is required, without naming a code).
  */
 function useRequiredPermitNames(wo: WorkOrder): string[] {
+  const { t, language } = useMobileT();
   const [names, setNames] = useState<string[]>([]);
   useEffect(() => {
     if (!wo.requires_permit) return undefined;
@@ -103,7 +107,7 @@ function useRequiredPermitNames(wo: WorkOrder): string[] {
       .then(({ wo: full }) => {
         if (cancelled) return;
         const required = (full.required_permits ?? []).filter((p) => p.state !== "cleared");
-        setNames([...new Set(required.map((p) => p.permit_type_name))]);
+        setNames([...new Set(required.map((p) => permitTypeText(p, language, t)))]);
       })
       .catch((err: unknown) => {
         // Only a label: the banner still says a permit is required.
@@ -112,7 +116,7 @@ function useRequiredPermitNames(wo: WorkOrder): string[] {
     return () => {
       cancelled = true;
     };
-  }, [wo.id, wo.requires_permit]);
+  }, [wo.id, wo.requires_permit, language, t]);
   return names;
 }
 
@@ -123,6 +127,8 @@ function WorkOrderDetail({ wo, onBack }: { wo: WorkOrder; onBack: () => void }) 
   const planned = formatDateTime(wo.planned_start, language);
   const status = woStatusText(wo, t);
   const permitNames = useRequiredPermitNames(wo);
+  const urgency = woUrgencyText(wo, language);
+  const type = woTypeText(wo, language);
   return (
     <Screen
       title={wo.code}
@@ -135,8 +141,8 @@ function WorkOrderDetail({ wo, onBack }: { wo: WorkOrder; onBack: () => void }) 
         <h2 className="mf-detail-head__title">{wo.title}</h2>
         <div className="mf-detail-head__pills">
           {status ? <Pill dotColor={wo.status_color}>{status}</Pill> : null}
-          {wo.urgency_label ? <Pill dotColor={wo.urgency_color}>{wo.urgency_label}</Pill> : null}
-          {wo.type_label ? <Pill>{wo.type_label}</Pill> : null}
+          {urgency ? <Pill dotColor={wo.urgency_color}>{urgency}</Pill> : null}
+          {type ? <Pill>{type}</Pill> : null}
         </div>
       </div>
 

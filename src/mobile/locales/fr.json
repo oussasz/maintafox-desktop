@@ -285,6 +285,14 @@
     "safetyTitle": "Sécurité avant intervention",
     "permitRequired": "Permis de travail requis",
     "permitRequiredType": "Permis de travail requis : {{type}}",
+    "shippedPermit": {
+      "loto": "Consignation / déconsignation (LOTO)",
+      "hot_work": "Travail par point chaud",
+      "confined_space": "Espace confiné",
+      "cold_work": "Travail à froid",
+      "electrical_lv": "Électricité basse tension",
+      "work_at_height": "Travail en hauteur"
+    },
     "shutdownRequired": "Arrêt de l'équipement requis",
     "executionSoonTitle": "Exécution sur le téléphone : prochaine étape",
     "executionSoon": "Démarrer, pointer, saisir les résultats et clôturer l'OT depuis le téléphone arrive avec la version terrain 1. En attendant, utilisez un PC Maintafox.",

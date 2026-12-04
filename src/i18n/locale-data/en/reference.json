@@ -308,6 +308,7 @@
     "colLevel": "Level",
     "colLabelFr": "Label (FR)",
     "colLabelEn": "Label (EN)",
+    "colLabelAr": "Arabic label (phone)",
     "colResponse": "Response",
     "colCompletion": "Completion",
     "colEscalation": "Alert threshold",

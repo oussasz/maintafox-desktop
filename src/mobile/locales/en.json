@@ -285,6 +285,14 @@
     "safetyTitle": "Safety before work",
     "permitRequired": "Work permit required",
     "permitRequiredType": "Work permit required: {{type}}",
+    "shippedPermit": {
+      "loto": "Lockout / tagout (LOTO)",
+      "hot_work": "Hot work",
+      "confined_space": "Confined space",
+      "cold_work": "Cold work",
+      "electrical_lv": "Low-voltage electrical work",
+      "work_at_height": "Work at height"
+    },
     "shutdownRequired": "Equipment shutdown required",
     "executionSoonTitle": "Execution on the phone: next step",
     "executionSoon": "Starting, timing, entering results and closing the work order from the phone come with field version 1. Until then, use a Maintafox PC.",

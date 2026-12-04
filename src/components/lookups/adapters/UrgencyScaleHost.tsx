@@ -31,6 +31,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { StatusChip } from "@/components/ui/status-chip";
 import { usePermissions } from "@/hooks/use-permissions";
+import { LABEL_AR_MAX_CHARS } from "@/lib/label-ar";
 import { listUrgencyLevels, updateUrgencyLevel } from "@/services/urgency-scale-service";
 import { referenceErrorText } from "@/stores/reference-error-text";
 import { refreshUrgencyScale } from "@/stores/urgency-scale-store";
@@ -40,6 +41,8 @@ import { P } from "@shared/rbac/permissions.generated";
 interface Draft {
   label_fr: string;
   label_en: string;
+  /** Arabic label for the phone; optional. */
+  label_ar: string;
   response: string;
   completion: string;
   escalation: string;
@@ -49,6 +52,7 @@ function draftOf(level: UrgencyLevel): Draft {
   return {
     label_fr: level.label_fr,
     label_en: level.label_en,
+    label_ar: level.label_ar ?? "",
     response: level.response_target_hours?.toString() ?? "",
     completion: level.completion_target_hours?.toString() ?? "",
     escalation: level.escalation_threshold_hours?.toString() ?? "",
@@ -120,6 +124,7 @@ export function UrgencyScaleHost() {
       await updateUrgencyLevel(level.code, {
         label_fr: draft.label_fr.trim(),
         label_en: draft.label_en.trim(),
+        label_ar: draft.label_ar.trim(),
         response_target_hours: parsed.response as number,
         completion_target_hours: parsed.completion as number,
         escalation_threshold_hours: parsed.escalation as number,
@@ -207,6 +212,9 @@ export function UrgencyScaleHost() {
               {t("urgencyScale.colLabelEn")}
             </ReferenceValueTableHeadCell>
             <ReferenceValueTableHeadCell>
+              {t("urgencyScale.colLabelAr")}
+            </ReferenceValueTableHeadCell>
+            <ReferenceValueTableHeadCell>
               {t("urgencyScale.colResponse")}
             </ReferenceValueTableHeadCell>
             <ReferenceValueTableHeadCell>
@@ -268,6 +276,25 @@ export function UrgencyScaleHost() {
                     />
                   ) : (
                     row.label_en
+                  )}
+                </ReferenceValueTableCell>
+                <ReferenceValueTableCell>
+                  {editing ? (
+                    <Input
+                      className="h-10 text-sm"
+                      aria-label={t("urgencyScale.colLabelAr")}
+                      dir="rtl"
+                      lang="ar"
+                      maxLength={LABEL_AR_MAX_CHARS}
+                      value={draft.label_ar}
+                      onChange={(e) =>
+                        setDraft((d) => (d ? { ...d, label_ar: e.target.value } : d))
+                      }
+                    />
+                  ) : (
+                    <bdi dir="rtl" lang="ar">
+                      {row.label_ar ?? ""}
+                    </bdi>
                   )}
                 </ReferenceValueTableCell>
                 <ReferenceValueTableCell>

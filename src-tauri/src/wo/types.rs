@@ -20,7 +20,8 @@
 //! reliability studies, spare-part demand source) tests the **nature**, never a type code, so a
 //! type added later under an existing nature follows the same rules.
 //!
-//! Labels: `reference_values.label` is French, `metadata_json.label_en` English.
+//! Labels: `reference_values.label` is French, `metadata_json.label_en` English and
+//! `metadata_json.label_ar` Arabic (shown by the phone; `reference::label_ar`).
 //!
 //! Company sub-types (`WORK.ORDER_SUBTYPES`, owner decision 2026-10-15): a plant's own types, each
 //! under one protected nature; an OT may carry one, the rules keep reading the nature.
@@ -211,6 +212,8 @@ struct TypeSeed {
     code: &'static str,
     label_fr: &'static str,
     label_en: &'static str,
+    /// Arabic label the phone shows (`metadata_json.label_ar`, `reference::label_ar`).
+    label_ar: &'static str,
     nature: MaintenanceNature,
     /// Type used when the program creates an OT of this nature.
     nature_default: bool,
@@ -224,6 +227,7 @@ const TYPE_SEEDS: &[TypeSeed] = &[
         code: "emergency",
         label_fr: "Dépannage d'urgence",
         label_en: "Emergency repair",
+        label_ar: "إصلاح طارئ",
         nature: MaintenanceNature::CorrectiveImmediate,
         nature_default: true,
     },
@@ -231,6 +235,7 @@ const TYPE_SEEDS: &[TypeSeed] = &[
         code: "corrective",
         label_fr: "Corrective",
         label_en: "Corrective",
+        label_ar: "صيانة تصحيحية",
         nature: MaintenanceNature::CorrectiveDeferred,
         nature_default: true,
     },
@@ -238,6 +243,7 @@ const TYPE_SEEDS: &[TypeSeed] = &[
         code: "preventive",
         label_fr: "Préventive systématique",
         label_en: "Preventive (time-based)",
+        label_ar: "صيانة وقائية دورية",
         nature: MaintenanceNature::PreventivePredetermined,
         nature_default: true,
     },
@@ -245,6 +251,7 @@ const TYPE_SEEDS: &[TypeSeed] = &[
         code: "overhaul",
         label_fr: "Révision générale",
         label_en: "Overhaul",
+        label_ar: "إصلاح شامل",
         nature: MaintenanceNature::PreventivePredetermined,
         nature_default: false,
     },
@@ -252,6 +259,7 @@ const TYPE_SEEDS: &[TypeSeed] = &[
         code: "condition_based",
         label_fr: "Préventive conditionnelle",
         label_en: "Condition-based",
+        label_ar: "صيانة وقائية حسب الحالة",
         nature: MaintenanceNature::PreventiveConditionBased,
         nature_default: true,
     },
@@ -259,6 +267,7 @@ const TYPE_SEEDS: &[TypeSeed] = &[
         code: "inspection",
         label_fr: "Inspection",
         label_en: "Inspection",
+        label_ar: "تفتيش",
         nature: MaintenanceNature::PreventiveConditionBased,
         nature_default: false,
     },
@@ -266,6 +275,7 @@ const TYPE_SEEDS: &[TypeSeed] = &[
         code: "predictive",
         label_fr: "Préventive prévisionnelle",
         label_en: "Predictive",
+        label_ar: "صيانة تنبؤية",
         nature: MaintenanceNature::PreventivePredictive,
         nature_default: true,
     },
@@ -273,6 +283,7 @@ const TYPE_SEEDS: &[TypeSeed] = &[
         code: "improvement",
         label_fr: "Amélioration / modification",
         label_en: "Improvement / modification",
+        label_ar: "تحسين / تعديل",
         nature: MaintenanceNature::Improvement,
         nature_default: true,
     },
@@ -369,9 +380,12 @@ pub async fn ensure_work_order_type_catalog(conn: &impl ConnectionTrait) -> AppR
     ensure_published_set(conn, WORK_ORDER_TYPES_DOMAIN).await?;
     ensure_subtype_catalog(conn).await?;
     for (i, seed) in TYPE_SEEDS.iter().enumerate() {
+        // The labels of a shipped type belong to the product (the domain is SYSTEM: a plant does
+        // not edit them), the Arabic one included, so they are re-asserted with its nature below.
         let meta = serde_json::json!({
             "origin": "system",
             "label_en": seed.label_en,
+            "label_ar": seed.label_ar,
             "nature_default": seed.nature_default,
         });
         insert_value(

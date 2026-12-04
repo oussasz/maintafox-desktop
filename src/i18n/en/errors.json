@@ -191,6 +191,7 @@
     "GATE_REF_PARENT_REQUIRED": "Value refused: every value of this list must be linked to a value of the parent list.",
     "GATE_SLA_RULE_NEEDS_SCOPE": "Rule refused: a delay rule applies to an origin and/or a criticality. Delays of a level for all requests are set in the urgency scale.",
     "GATE_URGENCY_SCALE_INVALID": "Urgency refused: it is not a level of the urgency scale. Choose a level from the list.",
+    "GATE_LABEL_AR_TOO_LONG": "Arabic label too long: {{max}} characters at most.",
     "GATE_WO_SUBTYPE_INVALID": "Sub-type refused: it does not exist, is inactive or does not belong to the nature of the chosen work order type.",
     "GATE_REOPEN_WINDOW_NOT_SET": "Cannot reopen: the reopen window is not set. Ask an administrator to set it in the settings.",
     "GATE_REOPEN_WINDOW_INVALID": "Cannot reopen: the reopen window setting is not a whole number of days. Fix it in the settings.",

@@ -249,6 +249,10 @@ fn map_permit_type(row: &sea_orm::QueryResult) -> AppResult<PermitType> {
             .map_err(|e| decode_err("entity_sync_id", e))?,
         code: row.try_get("", "code").map_err(|e| decode_err("code", e))?,
         name: row.try_get("", "name").map_err(|e| decode_err("name", e))?,
+        name_ar: row
+            .try_get::<Option<String>>("", "name_ar")
+            .map_err(|e| decode_err("name_ar", e))?
+            .filter(|n| !n.trim().is_empty()),
         description: row
             .try_get("", "description")
             .map_err(|e| decode_err("description", e))?,
@@ -918,7 +922,7 @@ pub async fn list_permit_types(db: &impl ConnectionTrait) -> AppResult<Vec<Permi
             "SELECT id, entity_sync_id, code, name, description, requires_hse_approval, \
              requires_operations_approval, requires_atmospheric_test, max_duration_hours, \
              mandatory_ppe_ids_json, mandatory_control_rules_json, requires_energy_isolation, \
-             requires_three_person_removal, row_version \
+             requires_three_person_removal, name_ar, row_version \
              FROM permit_types ORDER BY code ASC"
                 .to_string(),
         ))
@@ -937,7 +941,7 @@ pub async fn get_permit_type(db: &impl ConnectionTrait, id: i64) -> AppResult<Op
             "SELECT id, entity_sync_id, code, name, description, requires_hse_approval, \
              requires_operations_approval, requires_atmospheric_test, max_duration_hours, \
              mandatory_ppe_ids_json, mandatory_control_rules_json, requires_energy_isolation, \
-             requires_three_person_removal, row_version \
+             requires_three_person_removal, name_ar, row_version \
              FROM permit_types WHERE id = ?",
             [id.into()],
         ))
@@ -1299,6 +1303,13 @@ async fn upsert_permit_type_in(
     let ppe = input.mandatory_ppe_ids_json.unwrap_or_else(|| "[]".to_string());
     let rules = input.mandatory_control_rules_json.unwrap_or_else(|| "{}".to_string());
     let desc = input.description.unwrap_or_default();
+    // The Arabic name for the phone: only its length is checked; empty is stored as NULL.
+    let name_ar = input
+        .name_ar
+        .as_deref()
+        .map(crate::reference::label_ar::clean_label_ar)
+        .transpose()?
+        .map(|n| (!n.is_empty()).then_some(n));
 
     if input.code.trim().is_empty() {
         return Err(AppError::ValidationFailed(vec![
@@ -1336,7 +1347,7 @@ async fn upsert_permit_type_in(
         let affected = db
             .execute(Statement::from_sql_and_values(
                 DbBackend::Sqlite,
-                "UPDATE permit_types SET code = ?, name = ?, description = ?, \
+                "UPDATE permit_types SET code = ?, name = ?, name_ar = ?, description = ?, \
                  requires_hse_approval = ?, requires_operations_approval = ?, requires_atmospheric_test = ?, \
                  max_duration_hours = ?, mandatory_ppe_ids_json = ?, mandatory_control_rules_json = ?, \
                  requires_energy_isolation = ?, requires_three_person_removal = ?, \
@@ -1350,6 +1361,8 @@ async fn upsert_permit_type_in(
                 [
                     current.code.clone().into(),
                     input.name.into(),
+                    // Left out of the save: the Arabic name stays as stored.
+                    name_ar.unwrap_or_else(|| current.name_ar.clone()).into(),
                     desc.into(),
                     i64::from(input.requires_hse_approval).into(),
                     i64::from(input.requires_operations_approval).into(),
@@ -1404,16 +1417,17 @@ async fn upsert_permit_type_in(
     let insert_result = db
         .execute(Statement::from_sql_and_values(
             DbBackend::Sqlite,
-            "INSERT INTO permit_types (entity_sync_id, code, name, description, \
+            "INSERT INTO permit_types (entity_sync_id, code, name, name_ar, description, \
          requires_hse_approval, requires_operations_approval, requires_atmospheric_test, \
          max_duration_hours, mandatory_ppe_ids_json, mandatory_control_rules_json, \
          requires_energy_isolation, requires_three_person_removal, three_person_changed_by_id, \
          three_person_changed_at, three_person_change_reason, row_version) \
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1)",
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1)",
             [
                 sync_id.into(),
                 input.code.into(),
                 input.name.into(),
+                name_ar.flatten().into(),
                 desc.into(),
                 i64::from(input.requires_hse_approval).into(),
                 i64::from(input.requires_operations_approval).into(),

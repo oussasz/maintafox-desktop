@@ -138,6 +138,11 @@ describe("UrgencyScaleHost", () => {
     const urgentRow = rows[2] as HTMLElement;
     const labelEn = within(urgentRow).getByLabelText(enReference.urgencyScale.colLabelEn);
     fireEvent.change(labelEn, { target: { value: "Priority" } });
+    // The Arabic label for the phone: optional, typed right to left, length-limited.
+    const labelAr = within(urgentRow).getByLabelText(enReference.urgencyScale.colLabelAr);
+    expect(labelAr).toHaveAttribute("dir", "rtl");
+    expect(labelAr).toHaveAttribute("maxLength", "120");
+    fireEvent.change(labelAr, { target: { value: " عاجل جداً " } });
     const completion = within(urgentRow).getByLabelText(enReference.urgencyScale.colCompletion);
 
     // A target that is not a whole number of hours keeps the save disabled.
@@ -153,6 +158,7 @@ describe("UrgencyScaleHost", () => {
       expect(scale.updateUrgencyLevel).toHaveBeenCalledWith("urgent", {
         label_fr: "Urgent",
         label_en: "Priority",
+        label_ar: "عاجل جداً",
         response_target_hours: 2,
         completion_target_hours: 12,
         escalation_threshold_hours: 8,

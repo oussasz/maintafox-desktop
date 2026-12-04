@@ -153,6 +153,7 @@ export const WorkOrderSchema = z.object({
   status_color: z.string().nullable().optional(),
   type_code: z.string().nullable().optional(),
   type_label: z.string().nullable().optional(),
+  type_label_ar: z.string().nullable().optional(),
   nature_code: z
     .enum([
       "corrective_immediate",
@@ -171,6 +172,7 @@ export const WorkOrderSchema = z.object({
   urgency_code: z.enum(["emergency", "urgent", "high", "normal", "low"]).nullable().optional(),
   urgency_rank: z.number().nullable().optional(),
   urgency_label: z.string().nullable().optional(),
+  urgency_label_ar: z.string().nullable().optional(),
   urgency_color: z.string().nullable().optional(),
   asset_code: z.string().nullable().optional(),
   asset_label: z.string().nullable().optional(),
@@ -193,6 +195,7 @@ export const WorkOrderSchema = z.object({
       z.object({
         permit_type_code: z.string(),
         permit_type_name: z.string(),
+        permit_type_name_ar: z.string().nullable().optional(),
         rule_code: z.string(),
         primary: z.boolean(),
         cleared_at: z.string().nullable(),

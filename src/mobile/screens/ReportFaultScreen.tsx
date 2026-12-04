@@ -10,7 +10,8 @@ import type { AssetSearchResult, DiCreateInput, UrgencyLevel } from "@shared/ipc
 
 import { SyncFreshness } from "../components/SyncFreshness";
 import { useAfterBackgroundSync, useSyncStatus } from "../hooks/use-sync-status";
-import { type MobileLanguage, useMobileT } from "../i18n";
+import { useMobileT } from "../i18n";
+import { urgencyLevelText } from "../lib/list-labels";
 import { type UserError, toUserError } from "../lib/user-error";
 import { ErrorBanner } from "../ui/feedback";
 import {
@@ -78,11 +79,6 @@ async function readFormLists(): Promise<FormLists> {
  * offers only it or a more urgent level.
  */
 const SAFETY_MIN_URGENCY = "urgent";
-
-/** The urgency scale has French and English labels; Arabic screens show the French one. */
-function urgencyLabel(level: UrgencyLevel, language: MobileLanguage): string {
-  return language === "en" ? level.label_en : level.label_fr;
-}
 
 /** Equipment search in a bottom sheet; the engine ranks the matches. */
 function EquipmentPicker({
@@ -413,7 +409,7 @@ export function ReportFaultScreen({ userId }: { userId: number | null }) {
                 .filter((u) => !safety || safetyMinRank == null || u.rank <= safetyMinRank)
                 .map((u) => ({
                   value: u.code,
-                  label: urgencyLabel(u, language),
+                  label: urgencyLevelText(u, language),
                   color: u.color_hex,
                 }))}
               value={urgency}

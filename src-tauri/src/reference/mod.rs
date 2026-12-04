@@ -22,6 +22,7 @@
 //!   `search`     — alias-aware ranked search across canonical fields and aliases
 //!   `publish`    — publish readiness engine and impact preview
 //!   `urgency_scale` — shared DI / OT urgency scale (`WORK.URGENCY`) and its company attributes
+//!   `label_ar`   — Arabic labels of the list values the phone shows
 //!   `retirement` — moving links off a merged list and deleting it (data migrations)
 //!   `units`      — units of measure `MEASURE.UNITS` and their physical dimensions
 //!   `currencies` — ISO 4217 currencies `INVENTORY.CURRENCY` and their operational copy
@@ -33,6 +34,7 @@ pub mod domains;
 pub mod governance;
 pub mod impact;
 pub mod imports;
+pub mod label_ar;
 pub mod migrations;
 pub mod protected;
 pub mod publish;
@@ -60,6 +62,8 @@ mod governance_tests;
 mod impact_tests;
 #[cfg(test)]
 mod imports_tests;
+#[cfg(test)]
+mod label_ar_sync_tests;
 #[cfg(test)]
 mod migrations_tests;
 #[cfg(test)]

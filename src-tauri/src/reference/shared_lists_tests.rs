@@ -741,6 +741,7 @@ fn level_input(fr: &str, en: &str, response: i64, completion: i64, escalation: i
     UpdateUrgencyLevelInput {
         label_fr: fr.into(),
         label_en: en.into(),
+        label_ar: None,
         response_target_hours: response,
         completion_target_hours: completion,
         escalation_threshold_hours: escalation,
@@ -749,6 +750,85 @@ fn level_input(fr: &str, en: &str, response: i64, completion: i64, escalation: i
 
 fn is_scale_refusal(err: AppError) -> bool {
     matches!(err, AppError::ValidationFailed(ref m) if m.iter().any(|s| s.contains(urgency_scale::GATE_URGENCY_SCALE_INVALID)))
+}
+
+/// The raw `metadata_json.label_ar` of a level (`None`: no key).
+async fn raw_label_ar(db: &DatabaseConnection, code: &str) -> Option<String> {
+    db.query_one(Statement::from_sql_and_values(
+        DbBackend::Sqlite,
+        "SELECT json_extract(rv.metadata_json, '$.label_ar') AS ar FROM reference_values rv \
+           JOIN reference_sets rs ON rs.id = rv.set_id JOIN reference_domains d ON d.id = rs.domain_id \
+          WHERE d.code = 'WORK.URGENCY' AND rv.code = ?",
+        [code.into()],
+    ))
+    .await
+    .expect("read")
+    .expect("level")
+    .try_get::<Option<String>>("", "ar")
+    .expect("ar")
+}
+
+#[tokio::test]
+async fn the_arabic_label_of_a_level_is_a_starter_the_plant_may_change_or_clear() {
+    let db = crate::db::test_db::seeded().await;
+    let levels = urgency_scale::list_urgency_levels(&db).await.expect("levels");
+    let arabic: Vec<Option<&str>> = levels.iter().map(|l| l.label_ar.as_deref()).collect();
+    assert_eq!(
+        arabic,
+        [Some("طارئ"), Some("عاجل"), Some("مرتفع"), Some("عادي"), Some("منخفض")],
+        "starter Arabic labels on every level"
+    );
+
+    // A level saved before the Arabic label existed (no key) gets the starter one at the next start.
+    db.execute(Statement::from_string(
+        DbBackend::Sqlite,
+        "UPDATE reference_values SET metadata_json = json_remove(metadata_json, '$.label_ar') \
+          WHERE code = 'high' AND set_id IN (SELECT rs.id FROM reference_sets rs \
+                JOIN reference_domains d ON d.id = rs.domain_id WHERE d.code = 'WORK.URGENCY')"
+            .to_string(),
+    ))
+    .await
+    .expect("remove");
+    assert_eq!(raw_label_ar(&db, "high").await, None);
+    urgency_scale::ensure_urgency_scale(&db).await.expect("reseed");
+    assert_eq!(raw_label_ar(&db, "high").await.as_deref(), Some("مرتفع"));
+
+    // The plant's label is saved, kept by a save that leaves it out, and never reseeded.
+    let mut input = level_input("Urgent", "Urgent", 2, 16, 8);
+    input.label_ar = Some("  عاجل جداً ".into());
+    let saved = urgency_scale::update_urgency_level(&db, "urgent", input)
+        .await
+        .expect("save");
+    assert_eq!(saved.label_ar.as_deref(), Some("عاجل جداً"));
+    let kept = urgency_scale::update_urgency_level(&db, "urgent", level_input("Urgent", "Urgent", 2, 16, 8))
+        .await
+        .expect("save without the Arabic label");
+    assert_eq!(kept.label_ar.as_deref(), Some("عاجل جداً"));
+    urgency_scale::ensure_urgency_scale(&db).await.expect("reseed");
+    assert_eq!(raw_label_ar(&db, "urgent").await.as_deref(), Some("عاجل جداً"));
+
+    // Cleared: the phone shows French, and the starter label does not come back.
+    let mut cleared = level_input("Urgent", "Urgent", 2, 16, 8);
+    cleared.label_ar = Some(" ".into());
+    let saved = urgency_scale::update_urgency_level(&db, "urgent", cleared)
+        .await
+        .expect("clear");
+    assert_eq!(saved.label_ar, None);
+    urgency_scale::ensure_urgency_scale(&db).await.expect("reseed");
+    assert_eq!(raw_label_ar(&db, "urgent").await.as_deref(), Some(""));
+    let level = urgency_scale::get_urgency_level(&db, "urgent").await.unwrap().unwrap();
+    assert_eq!(level.label_ar, None);
+
+    // Only its length is checked.
+    let mut long = level_input("Urgent", "Urgent", 2, 16, 8);
+    long.label_ar = Some("ع".repeat(crate::reference::label_ar::LABEL_AR_MAX_CHARS + 1));
+    let err = urgency_scale::update_urgency_level(&db, "urgent", long)
+        .await
+        .expect_err("too long");
+    assert!(
+        format!("{err:?}").contains(crate::reference::label_ar::CODE_LABEL_AR_TOO_LONG),
+        "{err:?}"
+    );
 }
 
 #[tokio::test]
