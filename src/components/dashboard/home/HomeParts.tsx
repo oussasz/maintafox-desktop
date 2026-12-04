@@ -83,24 +83,24 @@ export function HomePanel(props: {
     >
       <header
         className={cn(
-          "flex flex-wrap items-center gap-3",
-          props.bare ? "px-1 pb-2" : "px-5 pb-2 pt-4",
+          "flex flex-wrap items-center gap-f13",
+          props.bare ? "px-f5 pb-f13" : "px-f21 pb-f13 pt-f21",
         )}
       >
-        <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-primary/10 text-primary dark:bg-primary/15 dark:text-primary-light">
-          <Icon className="h-[18px] w-[18px]" aria-hidden />
+        <span className="flex h-f34 w-f34 shrink-0 items-center justify-center rounded-control bg-primary/10 text-primary dark:bg-primary/15 dark:text-primary-light">
+          <Icon className="size-f21" aria-hidden />
         </span>
         <div className="min-w-0 flex-1">
           <h2
             id={`${props.testId ?? title}-title`}
-            className="text-base font-semibold text-text-primary"
+            className="text-title font-semibold tracking-tight text-text-primary"
           >
             {title}
           </h2>
-          {subtitle ? <p className="text-xs text-text-muted">{subtitle}</p> : null}
+          {subtitle ? <p className="text-sm text-text-muted">{subtitle}</p> : null}
         </div>
         {period !== undefined && onPeriodChange ? (
-          <div role="radiogroup" aria-label={t("home.period.label")} className="flex gap-1">
+          <div role="radiogroup" aria-label={t("home.period.label")} className="flex gap-f5">
             {HOME_PERIODS.map((p) => (
               <Button
                 key={p}
@@ -109,7 +109,7 @@ export function HomePanel(props: {
                 role="radio"
                 aria-checked={period === p}
                 variant={period === p ? "default" : "outline"}
-                className="h-9 min-w-[44px] rounded-full"
+                className="h-f34 min-w-f34 rounded-control"
                 onClick={() => onPeriodChange(p)}
               >
                 {t("home.period.days", { count: p })}
@@ -121,16 +121,16 @@ export function HomePanel(props: {
           type="button"
           variant="ghost"
           size="icon"
-          className="h-11 w-11 text-text-muted"
+          className="h-f34 w-f34 text-text-muted"
           onClick={state.reload}
           disabled={state.loading}
           aria-label={t("home.refresh", { title })}
           title={t("home.refresh", { title })}
         >
-          <RefreshCw className={cn("h-4 w-4", state.loading && "animate-spin")} aria-hidden />
+          <RefreshCw className={cn("h-f13 w-f13", state.loading && "animate-spin")} aria-hidden />
         </Button>
       </header>
-      <div className={props.bare ? undefined : "px-5 pb-5 pt-2"}>
+      <div className={props.bare ? undefined : "px-f21 pb-f21 pt-f8"}>
         {state.error != null && state.data == null ? (
           <ErrorState error={state.error} onRetry={state.reload} retrying={state.loading} />
         ) : state.data == null ? (
@@ -139,7 +139,7 @@ export function HomePanel(props: {
           <>
             {state.error != null ? (
               <ErrorState
-                className="mb-4 py-4"
+                className="mb-f13 py-f13"
                 error={state.error}
                 title={t("home.staleTitle")}
                 onRetry={state.reload}
@@ -170,8 +170,8 @@ export function HomeSection(props: {
   const { t } = useTranslation("dashboard");
   const navigate = useNavigate();
   return (
-    <div className={cn("space-y-3", props.className)}>
-      <div className="flex items-center gap-2">
+    <div className={cn("space-y-f13", props.className)}>
+      <div className="flex items-center gap-f8">
         <h3 className="flex-1 text-sm font-semibold text-text-primary">{props.title}</h3>
         <Popover>
           <PopoverTrigger asChild>
@@ -179,15 +179,15 @@ export function HomeSection(props: {
               type="button"
               variant="ghost"
               size="icon"
-              className="h-9 w-9 text-text-muted"
+              className="h-f34 w-f34 text-text-muted"
               aria-label={t("home.definitionsAria", { title: props.title })}
             >
-              <Info className="h-4 w-4" aria-hidden />
+              <Info className="h-f13 w-f13" aria-hidden />
             </Button>
           </PopoverTrigger>
           <PopoverContent align="end" className="w-80 text-sm">
             <p className="font-medium text-text-primary">{props.title}</p>
-            <dl className="mt-2 space-y-2 text-xs">
+            <dl className="mt-f8 space-y-f8 text-xs">
               {props.definitions.map((d) => (
                 <div key={d.label}>
                   <dt className="font-medium text-text-secondary">{d.label}</dt>
@@ -201,11 +201,11 @@ export function HomeSection(props: {
           <Button
             type="button"
             variant="link"
-            className="h-9 px-1 text-xs"
+            className="h-f34 px-f5 text-xs"
             onClick={() => void navigate(props.openTo as string)}
           >
             {props.openLabel}
-            <ChevronRight className="ml-0.5 h-3.5 w-3.5" aria-hidden />
+            <ChevronRight className="ml-f3 h-f13 w-f13" aria-hidden />
           </Button>
         ) : null}
       </div>
@@ -232,22 +232,22 @@ export function HomeFigure(props: {
       </span>
       <span
         className={cn(
-          "mt-1 block font-mono text-2xl font-semibold tabular-nums leading-none",
+          "mt-f5 block font-mono text-figure font-semibold tabular-nums leading-none",
           tone ? mfTone[tone].text : "text-text-primary",
         )}
       >
         {props.value}
       </span>
       {props.hint || props.to ? (
-        <span className="mt-1.5 flex items-center justify-between gap-2 text-xs text-text-muted">
+        <span className="mt-f5 flex items-center justify-between gap-f8 text-xs text-text-muted">
           <span className="truncate">{props.hint}</span>
-          {props.to ? <ChevronRight className="h-3.5 w-3.5 shrink-0" aria-hidden /> : null}
+          {props.to ? <ChevronRight className="h-f13 w-f13 shrink-0" aria-hidden /> : null}
         </span>
       ) : null}
     </>
   );
   const frame = cn(
-    "flex flex-col rounded-2xl border bg-surface-1 p-3 text-start",
+    "flex flex-col rounded-tile border bg-surface-1 p-f13 text-start",
     tone && tone !== "neutral" ? mfTone[tone].panel : "border-surface-border",
   );
   if (props.to) {
@@ -259,7 +259,7 @@ export function HomeFigure(props: {
         aria-label={`${props.label}: ${props.value}. ${t("ds.kpi.open")}`}
         className={cn(
           frame,
-          "min-h-[44px] w-full transition-colors hover:border-primary/40 hover:bg-surface-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+          "w-full transition-colors hover:border-primary/40 hover:bg-surface-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
         )}
       >
         {body}
@@ -298,15 +298,15 @@ export function HomeRecordList(props: {
   const more = props.total != null ? props.total - props.rows.length : 0;
   if (props.rows.length === 0) {
     return (
-      <p className="rounded-2xl border border-dashed border-surface-border px-3 py-4 text-center text-xs text-text-muted">
+      <p className="rounded-tile border border-dashed border-surface-border px-f13 py-f13 text-center text-xs text-text-muted">
         {props.emptyText}
       </p>
     );
   }
   return (
-    <div className="space-y-1.5">
+    <div className="space-y-f5">
       <ul
-        className="divide-y divide-surface-border overflow-hidden rounded-2xl border border-surface-border"
+        className="divide-y divide-surface-border overflow-hidden rounded-tile border border-surface-border"
         aria-label={props.ariaLabel}
       >
         {props.rows.map((r) => (
@@ -314,7 +314,7 @@ export function HomeRecordList(props: {
             <button
               type="button"
               onClick={() => void navigate(r.to)}
-              className="flex min-h-[44px] w-full items-center gap-3 px-3 py-2 text-start text-sm hover:bg-surface-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
+              className="flex min-h-f34 w-full items-center gap-f13 px-f13 py-f8 text-start text-sm hover:bg-surface-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
             >
               <span className="min-w-0 flex-1">
                 <span className="block truncate font-medium text-text-primary">{r.primary}</span>
@@ -326,7 +326,7 @@ export function HomeRecordList(props: {
               {r.badge ? (
                 <span
                   className={cn(
-                    "shrink-0 rounded-full border px-2 py-0.5 text-[11px] font-medium",
+                    "inline-flex h-f21 shrink-0 items-center rounded-chip border px-f8 text-xs font-medium",
                     mfTone[r.tone ?? "neutral"].chip,
                   )}
                 >
@@ -334,7 +334,7 @@ export function HomeRecordList(props: {
                 </span>
               ) : null}
               {r.meta ? <span className="shrink-0 text-xs text-text-muted">{r.meta}</span> : null}
-              <ChevronRight className="h-3.5 w-3.5 shrink-0 text-text-muted" aria-hidden />
+              <ChevronRight className="h-f13 w-f13 shrink-0 text-text-muted" aria-hidden />
             </button>
           </li>
         ))}
@@ -343,7 +343,7 @@ export function HomeRecordList(props: {
         props.moreTo ? (
           <HomeMoreLink count={more} to={props.moreTo} />
         ) : (
-          <p className="px-1 text-xs text-text-muted">{t("home.more", { count: more })}</p>
+          <p className="px-f5 text-xs text-text-muted">{t("home.more", { count: more })}</p>
         )
       ) : null}
     </div>
@@ -356,14 +356,14 @@ function RowGauge(props: { value: number; tone?: Tone | undefined; label: string
   const tone = props.tone ?? "neutral";
   return (
     <span
-      className="hidden h-1.5 w-16 shrink-0 overflow-hidden rounded-full bg-surface-3 sm:block"
+      className="hidden h-f5 w-f55 shrink-0 overflow-hidden rounded-full bg-surface-3 sm:block"
       role="img"
       aria-label={props.label}
       title={props.label}
     >
       <span
         className={cn(
-          "block h-full rounded-full",
+          "block h-full rounded-chip",
           tone === "neutral" ? "bg-primary" : mfTone[tone].dot,
         )}
         style={{ width: `${pct}%` }}
@@ -379,11 +379,11 @@ export function HomeMoreLink(props: { count: number; to: string }) {
   return (
     <button
       type="button"
-      className="inline-flex items-center px-1 text-xs font-medium text-text-secondary underline underline-offset-2"
+      className="inline-flex items-center px-f5 text-xs font-medium text-text-secondary underline underline-offset-2"
       onClick={() => void navigate(props.to)}
     >
       {t("home.more", { count: props.count })}
-      <ChevronRight className="h-3.5 w-3.5" aria-hidden />
+      <ChevronRight className="h-f13 w-f13" aria-hidden />
     </button>
   );
 }
@@ -400,7 +400,7 @@ export function HomeNote(props: {
   return (
     <p
       className={cn(
-        "rounded-xl border px-3 py-2 text-xs",
+        "rounded-tile border px-f13 py-f8 text-xs",
         props.tone ? mfTone[props.tone].chip : "border-surface-border text-text-muted",
       )}
     >
@@ -414,7 +414,7 @@ export function HomeNote(props: {
             onClick={() => void navigate(link.to)}
           >
             {link.label}
-            <ChevronRight className="h-3.5 w-3.5" aria-hidden />
+            <ChevronRight className="h-f13 w-f13" aria-hidden />
           </button>
         </>
       ) : null}

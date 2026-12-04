@@ -165,13 +165,26 @@ export default {
       fontSize: {
         "2xs": ["0.625rem", { lineHeight: "1rem" }],
         xs: ["0.75rem", { lineHeight: "1rem" }],
-        sm: ["0.8125rem", { lineHeight: "1.25rem" }],
+        /** Body text: 13 on a 21 line. */
+        sm: ["0.8125rem", { lineHeight: "1.3125rem" }],
         base: ["0.875rem", { lineHeight: "1.5rem" }],
         lg: ["1rem", { lineHeight: "1.5rem" }],
         xl: ["1.125rem", { lineHeight: "1.75rem" }],
         "2xl": ["1.25rem", { lineHeight: "1.75rem" }],
+        /** Section titles: 21 on a 34 line (Fibonacci scale). */
+        title: ["1.3125rem", { lineHeight: "2.125rem" }],
+        /** Large figures (KPIs, counts to act on): 34. */
+        figure: ["2.125rem", { lineHeight: "2.125rem" }],
       },
       spacing: {
+        /** The Fibonacci size scale — `h-f34`, `px-f13`, `gap-f8`, `size-f21` … */
+        f3: "var(--fib-3)",
+        f5: "var(--fib-5)",
+        f8: "var(--fib-8)",
+        f13: "var(--fib-13)",
+        f21: "var(--fib-21)",
+        f34: "var(--fib-34)",
+        f55: "var(--fib-55)",
         sidebar: "240px",
         "sidebar-sm": "64px",
         topbar: "52px",
@@ -196,10 +209,16 @@ export default {
         md: "6px",
         lg: "8px",
         xl: "12px",
-        /** Cards and widgets of the 2026-12 redesign. */
+        /** Cards and panels (21). */
         card: "var(--radius-card)",
-        /** The page canvas inside the navy frame. */
+        /** The page canvas inside the navy frame (34). */
         frame: "var(--radius-frame)",
+        /** Tiles inside a card (13). */
+        tile: "var(--radius-tile)",
+        /** Buttons, inputs, selects, icon buttons, the search field (8). */
+        control: "var(--radius-control)",
+        /** Chips, tags and key caps inside a control (5). */
+        chip: "var(--radius-chip)",
       },
       borderColor: {
         DEFAULT: "var(--border)",
@@ -209,6 +228,8 @@ export default {
         panel: "var(--shadow-panel)",
         focus: "var(--shadow-focus)",
         soft: "var(--shadow-soft)",
+        /** Alias of `panel`: menus, dialogs, anything floating. */
+        floating: "var(--shadow-panel)",
       },
       transitionTimingFunction: {
         spring: "var(--ease-spring)",

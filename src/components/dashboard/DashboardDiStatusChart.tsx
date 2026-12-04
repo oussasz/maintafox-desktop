@@ -65,21 +65,21 @@ function DiStatusBody({ model }: { model: Model }) {
       {model.segments.length === 0 ? (
         <HomeNote>{t("widgets.diStatus.empty")}</HomeNote>
       ) : (
-        <ul className="space-y-2" aria-label={t("widgets.diStatus.aria")}>
+        <ul className="space-y-f8" aria-label={t("widgets.diStatus.aria")}>
           {model.segments.map((s) => {
             const tone = toneOf(DI_WORKFLOW_STATUS_TONE, s.status);
             return (
-              <li key={s.status} className="flex items-center gap-2 text-xs">
+              <li key={s.status} className="flex items-center gap-f8 text-xs">
                 <span className="w-44 truncate text-text-secondary">
                   {diStatusLabel(tr, s.status)}
                 </span>
-                <div className="h-2.5 flex-1 rounded bg-surface-2" aria-hidden>
+                <div className="h-f8 flex-1 rounded-chip bg-surface-2" aria-hidden>
                   <div
-                    className={cn("h-2.5 rounded", mfTone[tone].bar)}
+                    className={cn("h-f8 rounded-chip", mfTone[tone].bar)}
                     style={{ width: `${(s.count / max) * 100}%` }}
                   />
                 </div>
-                <span className="w-10 text-end font-mono tabular-nums text-text-primary">
+                <span className="w-f34 text-end font-mono tabular-nums text-text-primary">
                   {formatNumber(s.count)}
                 </span>
                 <span className="w-24 text-end text-text-muted">

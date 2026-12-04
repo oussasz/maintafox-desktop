@@ -74,9 +74,9 @@ export function AppShell({ children }: AppShellProps) {
   if (appStatus === "loading" && startupStalled) {
     return (
       <div className={mfAuth.startupShell} role="alert">
-        <p className="text-lg font-semibold text-text-primary">{t("startup.stalledTitle")}</p>
+        <p className="text-title font-semibold text-text-primary">{t("startup.stalledTitle")}</p>
         <p className="text-sm text-text-secondary max-w-md">{t("startup.stalledBody")}</p>
-        <button className="btn-primary mt-2" onClick={() => window.location.reload()}>
+        <button className="btn-primary mt-f8" onClick={() => window.location.reload()}>
           {t("startup.retry")}
         </button>
       </div>
@@ -87,10 +87,10 @@ export function AppShell({ children }: AppShellProps) {
     return (
       <div
         className="flex h-screen flex-col items-center justify-center
-                   bg-surface-0 gap-4"
+                   bg-surface-0 gap-f13"
       >
         <div
-          className="h-8 w-8 animate-spin rounded-full border-2
+          className="h-f34 w-f34 animate-spin rounded-full border-2
                      border-surface-3 border-t-primary"
         />
         <p className="text-sm text-text-secondary">{startupMsg || t("startup.loading")}</p>
@@ -105,9 +105,9 @@ export function AppShell({ children }: AppShellProps) {
   if (appStatus === "error") {
     return (
       <div className={mfAuth.startupShell}>
-        <p className="text-lg font-semibold text-text-danger">{t("startup.errorTitle")}</p>
+        <p className="text-title font-semibold text-text-danger">{t("startup.errorTitle")}</p>
         <p className="text-sm text-text-secondary max-w-md">{startupMsg}</p>
-        <button className="btn-primary mt-2" onClick={() => window.location.reload()}>
+        <button className="btn-primary mt-f8" onClick={() => window.location.reload()}>
           {t("startup.retry")}
         </button>
       </div>
@@ -123,7 +123,7 @@ export function AppShell({ children }: AppShellProps) {
         data-testid="app-shell"
       >
         <Sidebar items={defaultNavItems} />
-        <div className="flex min-w-0 flex-1 flex-col py-3 pr-3">
+        <div className="flex min-w-0 flex-1 flex-col py-f13 pr-f13">
           <div
             className="relative flex min-h-0 flex-1 flex-col overflow-hidden rounded-frame bg-surface-0"
             data-testid="app-canvas"
@@ -131,10 +131,10 @@ export function AppShell({ children }: AppShellProps) {
             <TopBar />
             <main className="min-h-0 flex-1 overflow-auto">
               <UpdateBanner />
-              <BuiltinAdminWarning sessionUserId={sessionUserId} className="m-4" />
-              <SingleAdministratorWarning sessionUserId={sessionUserId} className="m-4" />
-              <AdminRecoveryNotice sessionUserId={sessionUserId} className="m-4" />
-              <SafetyRuleNotice sessionUserId={sessionUserId} className="m-4" />
+              <BuiltinAdminWarning sessionUserId={sessionUserId} className="m-f13" />
+              <SingleAdministratorWarning sessionUserId={sessionUserId} className="m-f13" />
+              <AdminRecoveryNotice sessionUserId={sessionUserId} className="m-f13" />
+              <SafetyRuleNotice sessionUserId={sessionUserId} className="m-f13" />
               {children}
             </main>
             <StatusBar />

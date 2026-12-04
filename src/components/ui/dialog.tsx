@@ -11,13 +11,13 @@ const Dialog = DialogPrimitive.Root;
 const DialogTrigger = DialogPrimitive.Trigger;
 
 /**
- * Padded dialogs (the default `p-6`) keep their action row in view: a `DialogFooter` that is a
+ * Padded dialogs (the default `p-f21`) keep their action row in view: a `DialogFooter` that is a
  * direct child sticks to the bottom edge of the scrolling dialog, so "Annuler / Créer" never
  * sits below the fold of a long form on a 768 px window. Dialogs that set `p-0` lay out their own
  * header / body / footer and are left alone.
  */
 const STICKY_FOOTER =
-  "[&:not(.p-0)>[data-dialog-footer]]:sticky [&:not(.p-0)>[data-dialog-footer]]:bottom-[-1.5rem] [&:not(.p-0)>[data-dialog-footer]]:z-10 [&:not(.p-0)>[data-dialog-footer]]:-mx-6 [&:not(.p-0)>[data-dialog-footer]]:-mb-6 [&:not(.p-0)>[data-dialog-footer]]:border-t [&:not(.p-0)>[data-dialog-footer]]:border-surface-border [&:not(.p-0)>[data-dialog-footer]]:bg-surface-1 [&:not(.p-0)>[data-dialog-footer]]:px-6 [&:not(.p-0)>[data-dialog-footer]]:py-4";
+  "[&:not(.p-0)>[data-dialog-footer]]:sticky [&:not(.p-0)>[data-dialog-footer]]:-bottom-f21 [&:not(.p-0)>[data-dialog-footer]]:z-10 [&:not(.p-0)>[data-dialog-footer]]:-mx-f21 [&:not(.p-0)>[data-dialog-footer]]:-mb-f21 [&:not(.p-0)>[data-dialog-footer]]:border-t [&:not(.p-0)>[data-dialog-footer]]:border-surface-border [&:not(.p-0)>[data-dialog-footer]]:bg-surface-1 [&:not(.p-0)>[data-dialog-footer]]:px-f21 [&:not(.p-0)>[data-dialog-footer]]:py-f13";
 
 const DialogPortal = DialogPrimitive.Portal;
 
@@ -163,20 +163,20 @@ const DialogContent = React.forwardRef<
           {guarded ? (
             <button
               type="button"
-              className="absolute right-3 top-3 inline-flex h-9 w-9 items-center justify-center rounded-md text-text-muted transition-colors hover:bg-surface-2 hover:text-text-primary focus:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+              className="absolute right-f13 top-f13 inline-flex h-f34 w-f34 items-center justify-center rounded-control text-text-muted transition-colors hover:bg-surface-2 hover:text-text-primary focus:outline-none focus-visible:ring-2 focus-visible:ring-ring"
               aria-label={closeLabel}
               title={closeLabel}
               onClick={() => setAsking(true)}
             >
-              <X className="h-4 w-4" aria-hidden />
+              <X className="size-f21" aria-hidden />
             </button>
           ) : (
             <DialogPrimitive.Close
-              className="absolute right-3 top-3 inline-flex h-9 w-9 items-center justify-center rounded-md text-text-muted transition-colors hover:bg-surface-2 hover:text-text-primary focus:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:pointer-events-none"
+              className="absolute right-f13 top-f13 inline-flex h-f34 w-f34 items-center justify-center rounded-control text-text-muted transition-colors hover:bg-surface-2 hover:text-text-primary focus:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:pointer-events-none"
               aria-label={closeLabel}
               title={closeLabel}
             >
-              <X className="h-4 w-4" aria-hidden />
+              <X className="size-f21" aria-hidden />
             </DialogPrimitive.Close>
           )}
           {asking ? (
@@ -186,23 +186,23 @@ const DialogContent = React.forwardRef<
               aria-label={t("discardGuard.title")}
               aria-describedby={descriptionId}
               data-discard-ask=""
-              className="absolute inset-0 z-10 flex items-center justify-center rounded-[inherit] bg-background/90 p-6"
+              className="absolute inset-0 z-10 flex items-center justify-center rounded-[inherit] bg-background/90 p-f21"
             >
-              <div className="max-w-sm space-y-4 text-center">
-                <p className="text-base font-semibold">{t("discardGuard.title")}</p>
+              <div className="max-w-sm space-y-f13 text-center">
+                <p className="text-sm font-semibold">{t("discardGuard.title")}</p>
                 <p id={descriptionId} className="text-sm text-text-muted">
                   {t("discardGuard.description")}
                 </p>
-                <div className="flex justify-center gap-2">
+                <div className="flex justify-center gap-f8">
                   <button
                     type="button"
                     autoFocus
-                    className="inline-flex h-9 items-center rounded-md border border-surface-border px-4 text-sm hover:bg-surface-2"
+                    className="inline-flex h-f34 items-center rounded-control border border-surface-border px-f13 text-sm hover:bg-surface-2"
                     onClick={keepEditing}
                   >
                     {t("discardGuard.keep")}
                   </button>
-                  <DialogPrimitive.Close className="inline-flex h-9 items-center rounded-md bg-destructive px-4 text-sm text-white hover:opacity-90">
+                  <DialogPrimitive.Close className="inline-flex h-f34 items-center rounded-control bg-destructive px-f13 text-sm text-white hover:opacity-90">
                     {t("discardGuard.leave")}
                   </DialogPrimitive.Close>
                 </div>
@@ -217,14 +217,14 @@ const DialogContent = React.forwardRef<
 DialogContent.displayName = DialogPrimitive.Content.displayName;
 
 const DialogHeader = ({ className, ...props }: React.HTMLAttributes<HTMLDivElement>) => (
-  <div className={cn("flex flex-col space-y-1.5 text-center sm:text-left", className)} {...props} />
+  <div className={cn("flex flex-col space-y-f5 text-center sm:text-left", className)} {...props} />
 );
 DialogHeader.displayName = "DialogHeader";
 
 const DialogFooter = ({ className, ...props }: React.HTMLAttributes<HTMLDivElement>) => (
   <div
     data-dialog-footer=""
-    className={cn("flex flex-col-reverse sm:flex-row sm:justify-end sm:space-x-2", className)}
+    className={cn("flex flex-col-reverse sm:flex-row sm:justify-end sm:space-x-f8", className)}
     {...props}
   />
 );
@@ -236,7 +236,7 @@ const DialogTitle = React.forwardRef<
 >(({ className, ...props }, ref) => (
   <DialogPrimitive.Title
     ref={ref}
-    className={cn("text-lg font-semibold leading-none tracking-tight", className)}
+    className={cn("text-title font-semibold leading-none tracking-tight", className)}
     {...props}
   />
 ));

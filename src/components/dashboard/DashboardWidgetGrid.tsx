@@ -85,7 +85,7 @@ export function DashboardWidgetGrid(props: {
   return (
     <div
       ref={gridRef}
-      className="grid grid-cols-1 gap-4 xl:grid-cols-2"
+      className="grid grid-cols-1 gap-f13 xl:grid-cols-2"
       data-testid="home-widget-grid"
     >
       <p className="sr-only" aria-live="polite" role="status">
@@ -134,39 +134,39 @@ export function DashboardWidgetGrid(props: {
               : {})}
           >
             {arranging ? (
-              <div className="absolute right-3 top-3 z-20 flex items-center gap-1 rounded-full bg-surface-1 p-1 shadow-panel">
+              <div className="absolute right-f13 top-f13 z-20 flex items-center gap-f5 rounded-tile bg-surface-1 p-f5 shadow-panel">
                 <span
-                  className="flex h-11 w-11 cursor-grab items-center justify-center text-text-muted active:cursor-grabbing"
+                  className="flex h-f34 w-f34 cursor-grab items-center justify-center text-text-muted active:cursor-grabbing"
                   aria-hidden
                   title={t("layout.dragHandle", { name: label })}
                 >
-                  <GripVertical className="h-4 w-4" />
+                  <GripVertical className="size-f21" />
                 </span>
                 <Button
                   type="button"
                   variant="ghost"
                   size="icon"
-                  className="h-11 w-11 rounded-full"
+                  className="h-f34 w-f34 rounded-control"
                   data-move={id}
                   data-dir="up"
                   disabled={index === 0}
                   onClick={() => move(id, index - 1, "up")}
                   aria-label={`${t("layout.moveUp")} — ${label}`}
                 >
-                  <ArrowUp className="h-4 w-4" aria-hidden />
+                  <ArrowUp className="h-f13 w-f13" aria-hidden />
                 </Button>
                 <Button
                   type="button"
                   variant="ghost"
                   size="icon"
-                  className="h-11 w-11 rounded-full"
+                  className="h-f34 w-f34 rounded-control"
                   data-move={id}
                   data-dir="down"
                   disabled={index === ids.length - 1}
                   onClick={() => move(id, index + 1, "down")}
                   aria-label={`${t("layout.moveDown")} — ${label}`}
                 >
-                  <ArrowDown className="h-4 w-4" aria-hidden />
+                  <ArrowDown className="h-f13 w-f13" aria-hidden />
                 </Button>
               </div>
             ) : null}

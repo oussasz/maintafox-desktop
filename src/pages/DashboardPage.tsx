@@ -248,13 +248,13 @@ export function DashboardPage() {
             aria-pressed={arranging}
             // A failed reload never traps the user in Disposer: "Terminer" stays available.
             disabled={layouts.error != null && !arranging}
-            className="h-11 gap-1.5 rounded-full"
+            className="h-f34 gap-f8 rounded-control"
             data-testid="home-arrange"
           >
             {arranging ? (
-              <Check className="h-4 w-4" aria-hidden />
+              <Check className="h-f13 w-f13" aria-hidden />
             ) : (
-              <LayoutGrid className="h-4 w-4" aria-hidden />
+              <LayoutGrid className="h-f13 w-f13" aria-hidden />
             )}
             {arranging ? t("layout.arrangeDone") : t("layout.arrange")}
           </Button>
@@ -262,14 +262,14 @@ export function DashboardPage() {
             type="button"
             variant="outline"
             onClick={() => setCustomOpen(true)}
-            className="h-11 gap-1.5 rounded-full"
+            className="h-f34 gap-f8 rounded-control"
           >
-            <Settings2 className="h-4 w-4" aria-hidden />
+            <Settings2 className="h-f13 w-f13" aria-hidden />
             {t("layout.customize")}
           </Button>
         </>
       }
-      bodyClassName="space-y-4 p-4"
+      bodyClassName="space-y-f13 p-f13"
     >
       <DashboardCustomizeDialog
         open={customOpen}
@@ -282,7 +282,7 @@ export function DashboardPage() {
 
       {layouts.error != null ? (
         <ErrorState
-          className="py-4"
+          className="py-f13"
           error={layouts.error}
           title={t("home.layoutError")}
           onRetry={layouts.reload}
@@ -293,7 +293,7 @@ export function DashboardPage() {
         <div className="flex justify-end">
           <Button
             type="button"
-            className="h-11"
+            className="h-f34"
             data-testid="dashboard-sign-in-again"
             onClick={() => openSignInAgain("get_dashboard_layout", layouts.error)}
           >
@@ -303,14 +303,14 @@ export function DashboardPage() {
       ) : null}
 
       <div
-        className="flex flex-wrap items-center gap-3"
+        className="flex flex-wrap items-center gap-f13"
         aria-label={t("quickActions.title")}
         role="group"
       >
         <PermissionGate permission={P.DI_CREATE}>
           <Button
             variant="outline"
-            className="h-11 rounded-full"
+            className="h-f34 rounded-control"
             onClick={() => {
               useDiStore.getState().openCreateForm();
               void navigate("/requests");
@@ -322,7 +322,7 @@ export function DashboardPage() {
         <PermissionGate permission={P.OT_CREATE}>
           <Button
             variant="outline"
-            className="h-11 rounded-full"
+            className="h-f34 rounded-control"
             onClick={() => {
               useWoStore.getState().openCreateForm();
               void navigate("/work-orders");
@@ -334,7 +334,7 @@ export function DashboardPage() {
         <PermissionGate permission={P.EQ_MANAGE}>
           <Button
             variant="outline"
-            className="h-11 rounded-full"
+            className="h-f34 rounded-control"
             onClick={() => {
               useAssetStore.getState().openCreateForm();
               void navigate("/equipment");
@@ -346,7 +346,7 @@ export function DashboardPage() {
         <PermissionGate permission={P.REP_VIEW}>
           <Button
             variant="ghost"
-            className="h-11 rounded-full"
+            className="h-f34 rounded-control"
             onClick={() => void navigate("/analytics")}
           >
             {t("quickActions.openAnalytics")}
@@ -355,13 +355,16 @@ export function DashboardPage() {
       </div>
 
       {ready && visibleWidgets.length === 0 ? (
-        <p className="rounded-card border border-dashed border-surface-border px-4 py-8 text-center text-sm text-text-muted">
+        <p className="rounded-card border border-dashed border-surface-border px-f13 py-f34 text-center text-sm text-text-muted">
           {t("home.nothingToShow")}
         </p>
       ) : null}
 
       {arranging ? (
-        <p className="rounded-2xl bg-primary/5 px-4 py-3 text-sm text-text-secondary" role="status">
+        <p
+          className="rounded-tile bg-primary/5 px-f13 py-f13 text-sm text-text-secondary"
+          role="status"
+        >
           {t("layout.arrangeHint")}
         </p>
       ) : null}

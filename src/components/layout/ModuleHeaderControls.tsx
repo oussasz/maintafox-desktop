@@ -2,7 +2,7 @@
  * Module header controls — the right-hand toolbar of every module page (OT/DI pattern):
  *   [primary create action] [view switcher] [filter toggle] [refresh]
  *
- * Icon-only controls always carry an accessible name (aria-label + tooltip) and a 44 px target.
+ * Icon-only controls always carry an accessible name (aria-label + tooltip) and are 34 × 34.
  */
 import type { LucideIcon } from "lucide-react";
 import { Filter, RefreshCw } from "lucide-react";

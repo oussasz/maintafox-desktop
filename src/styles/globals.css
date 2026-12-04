@@ -40,8 +40,26 @@
   /* App frame (2026-12 redesign): the menu rail and the rounded page canvas. */
   --rail-width: 264px;
   --rail-width-sm: 84px;
-  --radius-frame: 28px;
-  --radius-card: 22px;
+  /*
+   * One size scale (2026-12, Fibonacci): every radius, padding, gap, control height and icon
+   * size comes from 3 · 5 · 8 · 13 · 21 · 34 · 55. Radii are concentric: inner = outer − gap,
+   * so a shape inside another always keeps the same curve (frame 34 → card 21 → tile 13 →
+   * control 8 → chip 5).
+   */
+  --fib-3: 3px;
+  --fib-5: 5px;
+  --fib-8: 8px;
+  --fib-13: 13px;
+  --fib-21: 21px;
+  --fib-34: 34px;
+  --fib-55: 55px;
+  --radius-frame: var(--fib-34);
+  --radius-card: var(--fib-21);
+  --radius-tile: var(--fib-13);
+  --radius-control: var(--fib-8);
+  --radius-chip: var(--fib-5);
+  --control-height: var(--fib-34);
+  --control-height-compact: var(--fib-21);
   --ease-spring: cubic-bezier(0.2, 0.9, 0.25, 1);
 
   /* Transitions — invariant across themes */
@@ -92,7 +110,8 @@
   --tone-danger-fg: #ff9a92;
   --tone-danger-border: #6b2a2a;
 
-  --shadow-card: 0 1px 3px 0 rgba(0, 0, 0, 0.4);
+  /* Two shadow levels only: card (soft) and floating (panel). */
+  --shadow-card: var(--shadow-soft);
   --shadow-panel: 0 4px 16px 0 rgba(0, 0, 0, 0.5);
   --shadow-focus: 0 0 0 2px #4d7fd0;
   --shadow-soft: 0 1px 2px rgba(0, 0, 0, 0.3), 0 8px 24px -12px rgba(0, 0, 0, 0.5);
@@ -160,7 +179,7 @@
   --tone-danger-fg: #b42318;
   --tone-danger-border: #f3b8b3;
 
-  --shadow-card: 0 1px 3px 0 rgba(0, 0, 0, 0.07), 0 1px 2px -1px rgba(0, 0, 0, 0.04);
+  --shadow-card: var(--shadow-soft);
   --shadow-panel: 0 4px 20px 0 rgba(0, 0, 0, 0.09), 0 2px 6px -1px rgba(0, 0, 0, 0.05);
   --shadow-soft: 0 1px 2px rgba(11, 31, 58, 0.05), 0 8px 24px -12px rgba(11, 31, 58, 0.12);
   --frame-bg: #0b1f3a;
@@ -397,14 +416,14 @@
 }
 .mf-rail-notch {
   position: absolute;
-  left: 12px;
+  left: 13px;
   right: 0;
   top: 0;
   height: 40px;
   z-index: 0;
   pointer-events: none;
   background: var(--surface-0);
-  border-radius: 14px 0 0 14px;
+  border-radius: 13px 0 0 13px;
   will-change: transform, height;
   transition:
     right 0.4s var(--ease-spring),
@@ -416,32 +435,32 @@
   content: "";
   position: absolute;
   right: 0;
-  width: 18px;
-  height: 18px;
+  width: 21px;
+  height: 21px;
   transition: opacity 0.2s ease;
 }
 .mf-rail-notch::before {
-  top: -18px;
-  background: radial-gradient(circle at 0 0, transparent 17.4px, var(--surface-0) 18px);
+  top: -21px;
+  background: radial-gradient(circle at 0 0, transparent 20.4px, var(--surface-0) 21px);
 }
 .mf-rail-notch::after {
-  bottom: -18px;
-  background: radial-gradient(circle at 0 100%, transparent 17.4px, var(--surface-0) 18px);
+  bottom: -21px;
+  background: radial-gradient(circle at 0 100%, transparent 20.4px, var(--surface-0) 21px);
 }
 .mf-rail-notch > i {
   position: absolute;
   left: 5px;
   top: 50%;
-  width: 4px;
-  height: 16px;
-  margin-top: -8px;
-  border-radius: 2px;
+  width: 3px;
+  height: 13px;
+  margin-top: -6.5px;
+  border-radius: 3px;
   background: var(--color-accent);
 }
 /* Folded rail opened over the page: the tab floats, it no longer joins the canvas. */
 .mf-rail-notch[data-floating="true"] {
-  right: 12px;
-  border-radius: 14px;
+  right: 13px;
+  border-radius: 13px;
 }
 .mf-rail-notch[data-floating="true"]::before,
 .mf-rail-notch[data-floating="true"]::after {
@@ -470,4 +489,23 @@
   .mf-rail-fade {
     transition: none;
   }
+}
+
+/*
+ * Apple-like continuous corners where the engine supports them (WebView2 / Chromium); other
+ * engines keep the plain radius. Only the scale's radius tokens get it.
+ */
+@supports (corner-shape: squircle) {
+  .rounded-frame,
+  .rounded-card,
+  .rounded-tile,
+  .rounded-control,
+  .rounded-chip {
+    corner-shape: squircle;
+  }
+}
+
+/* One icon stroke everywhere (Lucide): the CSS property wins over each icon's attribute. */
+svg.lucide {
+  stroke-width: 1.75;
 }

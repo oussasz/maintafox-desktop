@@ -60,18 +60,18 @@ export function NotificationBell() {
           variant="ghost"
           size="icon"
           aria-label={t("bell.aria", { count })}
-          className="relative h-11 w-11 rounded-full bg-surface-1 text-text-secondary shadow-soft hover:bg-surface-1 hover:text-text-primary"
+          className="relative h-f34 w-f34 rounded-control bg-surface-1 text-text-secondary shadow-soft hover:bg-surface-1 hover:text-text-primary"
         >
-          <Bell className="h-[18px] w-[18px]" aria-hidden />
+          <Bell className="size-f21" aria-hidden />
           {count > 0 && (
-            <span className="absolute -right-0.5 -top-0.5 flex h-4 min-w-4 items-center justify-center rounded-full bg-accent px-1 text-[10px] font-semibold text-brand-navy">
+            <span className="absolute -right-f3 -top-f3 flex h-f13 min-w-f13 items-center justify-center rounded-chip bg-accent px-f3 text-2xs font-semibold leading-none text-brand-navy">
               {count > 99 ? "99+" : count}
             </span>
           )}
         </Button>
       </DropdownMenuTrigger>
-      <DropdownMenuContent align="end" sideOffset={8} className="w-[34rem] p-3">
-        <div className="mb-2 flex items-center justify-between gap-2">
+      <DropdownMenuContent align="end" sideOffset={8} className="w-[34rem] p-f13">
+        <div className="mb-f8 flex items-center justify-between gap-f8">
           <h3 className="text-sm font-semibold">{t("bell.title")}</h3>
           <span className="text-xs text-text-muted">
             {t("bell.unread", { count: counts.unread })}
@@ -88,8 +88,8 @@ export function NotificationBell() {
           />
         ) : null}
         {open ? <NotificationInbox variant="compact" onNavigate={() => setOpen(false)} /> : null}
-        <div className="mt-2 flex justify-end">
-          <Button asChild variant="link" size="sm" className="h-8 px-0">
+        <div className="mt-f8 flex justify-end">
+          <Button asChild variant="link" size="sm" className="h-f34 px-0">
             <Link to="/notifications" onClick={() => setOpen(false)}>
               {t("bell.openInbox")}
             </Link>

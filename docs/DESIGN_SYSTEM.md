@@ -23,6 +23,30 @@ One look and one behaviour for every module, extracted from the **Work Orders (O
   `mfEntityForm`, `mfTable`, `mfKanban`, `mfTimeline`, …). Never hard-code hex or raw palette colours
   (`bg-amber-100`, `text-red-700`) in feature code.
 
+### 1b. Size scale (Fibonacci, 2026-12)
+
+Every length comes from one scale: **3 · 5 · 8 · 13 · 21 · 34 · 55 px** — CSS variables `--fib-*` in
+`globals.css`, Tailwind spacing `f3 … f55` (`h-f34`, `px-f13`, `gap-f8`, `size-f21`). Do not use other
+spacing, radius, height or icon values in shared components.
+
+| What | Value | Token |
+|---|---|---|
+| Window frame (page canvas) | radius 34 | `rounded-frame` |
+| Panels and cards | radius 21 (frame 34 − gap 13) | `rounded-card` |
+| Tiles inside a card | radius 13 | `rounded-tile` |
+| Buttons, inputs, selects, search, icon buttons, avatar | radius 8 (card 21 − padding 13) | `rounded-control` |
+| Chips, tags, key caps inside a control | radius 5 | `rounded-chip` |
+| Control height | 34 (compact 21 only in dense rows) | `h-f34`, Button `size="compact"` |
+| Horizontal padding of a control / icon–label gap | 13 / 8 | `px-f13`, `gap-f8` |
+| Icons | 21 in an icon-only 34 control (and menu-rail rows), 13 beside text | `size-f21`, `size-f13` |
+| Type | body 13, section titles 21, large figures 34; captions and chips 12 | `text-sm`, `text-title`, `text-figure`, `text-xs` |
+| Shadows | two levels: card (`shadow-soft` = `shadow-card`), floating (`shadow-panel` = `shadow-floating`) | |
+
+- Radii are concentric: inner radius = outer radius − gap, so nested shapes keep the same curve.
+- One shape family: rounded rectangles only — no pills and no circles for controls (small status dots excepted).
+- `corner-shape: squircle` is added to the radius tokens where the engine supports it (WebView2).
+- One Lucide stroke width (1.75) everywhere, set once in `globals.css`.
+
 ## 2. Status tones — one colour vocabulary
 
 `src/design-system/tone.ts`. Every business status maps to one of seven tones; the same meaning has the
@@ -61,7 +85,7 @@ ModulePageShell
   `bodyClassName={null}` when the view manages its own padding.
 - `ModuleHeaderControls`: `ViewToggle` (radio group, hides permission-gated views), `FilterToggleButton`
   (shows the active-filter count when closed), `RefreshButton`. All icon-only controls have an accessible
-  name and a 44 px target. The create button uses `mfLayout.primaryAction`, inside `PermissionGate`.
+  name and are 34 × 34 (the one control height, §1b). The create button uses `mfLayout.primaryAction`, inside `PermissionGate`.
 - One search box per page: the `SmartFilterBar`. Do not also turn on `DataTable searchable`.
 - Lists: load pages from the backend (`limit` ≤ backend maximum, `offset`) and show `TruncationNotice`
   with "load more" whenever `items.length < total`. Never cap silently.
@@ -101,7 +125,8 @@ behind it, pass `onOpen` so the tile opens that filtered list. Every KPI states 
 
 ## 7. Accessibility
 
-- Targets: 44 px for module chrome (header actions, toggles, dialog buttons); dense table cells and form
-  controls at least 36 px with spacing per WCAG 2.5.8.
+- Targets: one control height of 34 px for module chrome, top bar and form controls (owner decision,
+  2026-12, replacing the earlier 44 px chrome targets); compact 21 px only in dense rows, always with
+  spacing so neighbouring targets stay apart (WCAG 2.5.8, minimum 24 px).
 - Keyboard: every action reachable by Tab; visible focus ring (`ring-ring`); dialogs trap focus (Radix).
 - Contrast: AA for text; status is never colour-only (chips carry a label).

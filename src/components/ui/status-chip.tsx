@@ -32,15 +32,15 @@ export function StatusChip({
     <span
       title={title}
       className={cn(
-        "inline-flex max-w-full items-center gap-1 whitespace-nowrap rounded-full border font-medium",
-        size === "sm" ? "px-2 py-0.5 text-[11px]" : "px-2.5 py-1 text-xs",
+        "inline-flex max-w-full items-center gap-f5 whitespace-nowrap rounded-chip border font-medium",
+        size === "sm" ? "h-f21 px-f8 text-xs" : "h-f21 px-f8 text-sm",
         mfTone[tone].chip,
         className,
       )}
     >
-      {Icon ? <Icon className="h-3 w-3 shrink-0" aria-hidden /> : null}
+      {Icon ? <Icon className="h-f13 w-f13 shrink-0" aria-hidden /> : null}
       {!Icon && dot ? (
-        <span className={cn("h-1.5 w-1.5 shrink-0 rounded-full", mfTone[tone].dot)} aria-hidden />
+        <span className={cn("h-f5 w-f5 shrink-0 rounded-full", mfTone[tone].dot)} aria-hidden />
       ) : null}
       <span className="truncate">{label}</span>
     </span>

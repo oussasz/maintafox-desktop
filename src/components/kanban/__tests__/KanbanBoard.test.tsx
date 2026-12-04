@@ -220,7 +220,7 @@ describe("KanbanBoard", () => {
         ]}
       />,
     );
-    expect(screen.getByText("Overdue").closest("span.rounded-full")?.className).toContain(
+    expect(screen.getByText("Overdue").closest("span.rounded-chip")?.className).toContain(
       "bg-tone-danger-bg",
     );
     expect(container.querySelector(".bg-tone-danger-fg")).not.toBeNull();

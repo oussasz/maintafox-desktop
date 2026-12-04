@@ -20,6 +20,7 @@ const buttonVariants = cva(mfButton.base, {
       sm: mfButton.sizeSm,
       lg: mfButton.sizeLg,
       icon: mfButton.sizeIcon,
+      compact: mfButton.sizeCompact,
     },
   },
   defaultVariants: {
