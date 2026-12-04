@@ -18,8 +18,9 @@ certification**, for the resubmission after the review of 12/04/2026 (policy 10.
   (code d'essai, compte de test ou mode démo), sinon le refus « l'application ne fonctionne pas »
   est possible. Si la première soumission l'expliquait déjà, reprendre la même phrase.
 - Ce qui change pour les données : voir `docs/store/MICROSOFT_STORE.md`, section « Data folder and
-  uninstall ». Désinstaller l'application du Store efface la base locale : il faut une sauvegarde
-  dans un dossier externe (autre disque, clé USB ou partage réseau).
+  uninstall ». Désinstaller l'application du Store efface la base locale et les fichiers joints :
+  il faut une sauvegarde dans un dossier externe (autre disque, clé USB ou partage réseau). Une
+  sauvegarde contient la base et les fichiers joints ; aucun dossier n'est à copier à la main.
 
 ## Text to paste (EN)
 
