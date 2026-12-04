@@ -215,6 +215,7 @@ async fn a_three_person_setting_changed_on_another_pc_is_announced_once() {
         disable_isolation_reason: None,
         requires_three_person_removal: Some(true),
         three_person_change_reason: Some("Hot work on the tank farm needs a third person".into()),
+        name_ar: None,
     };
     crate::permit::queries::upsert_permit_type(
         &a,

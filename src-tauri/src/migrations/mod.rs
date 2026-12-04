@@ -274,6 +274,7 @@ mod m20261113_000297_sync_user_signing;
 mod m20261118_000298_weekly_automatic_freeze_time;
 mod m20261201_000037_observability_permissions;
 mod m20261201_000299_reliability_study_method;
+mod m20261204_000300_permit_type_name_ar;
 mod m_test;
 
 pub struct Migrator;
@@ -552,6 +553,7 @@ impl MigratorTrait for Migrator {
             Box::new(m20261113_000297_sync_user_signing::Migration),
             Box::new(m20261118_000298_weekly_automatic_freeze_time::Migration),
             Box::new(m20261201_000299_reliability_study_method::Migration),
+            Box::new(m20261204_000300_permit_type_name_ar::Migration),
         ]
     }
 }

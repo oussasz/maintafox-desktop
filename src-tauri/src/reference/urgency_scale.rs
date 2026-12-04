@@ -20,6 +20,7 @@
 //! company-editable attributes of each level, maintained through [`update_urgency_level`] (the
 //! "Échelle d'urgence" screen, permission `ref.manage`) and nowhere else:
 //! - the French label (`reference_values.label`) and the English label (`metadata_json.label_en`);
+//! - the Arabic label the phone shows (`metadata_json.label_ar`, optional; `reference::label_ar`);
 //! - the target response time, target completion time and escalation (at-risk) threshold, in
 //!   hours (`metadata_json.response_target_hours` / `completion_target_hours` /
 //!   `escalation_threshold_hours`).
@@ -29,7 +30,9 @@
 //! are the request SLA times Maintafox already shipped for critical / high / medium / low
 //! (1 h / 8 h, 4 h / 24 h, 24 h / 72 h, 72 h / 168 h); `urgent` had no earlier value and gets
 //! 2 h / 16 h, between emergency and high. The seeder only inserts missing levels; it never
-//! rewrites labels or targets a plant has set.
+//! rewrites labels or targets a plant has set. It also gives a level its starter Arabic label
+//! when the level never had one (no `label_ar` key): an Arabic label the plant typed or cleared is
+//! kept.
 //!
 //! **Legacy codes.** Before migration 198, OT used `urgency_levels` (very_low … critical) and DI
 //! the governed `DI.PRIORITY` list (low / medium / high / critical). Both map to this scale by
@@ -140,6 +143,8 @@ struct LevelSeed {
     code: UrgencyCode,
     label_fr: &'static str,
     label_en: &'static str,
+    /// Starter Arabic label (phone).
+    label_ar: &'static str,
     color_hex: &'static str,
     description: &'static str,
     response_h: i64,
@@ -152,6 +157,7 @@ const LEVEL_SEEDS: &[LevelSeed] = &[
         code: UrgencyCode::Emergency,
         label_fr: "Urgence",
         label_en: "Emergency",
+        label_ar: "طارئ",
         color_hex: "#DC2626",
         description: "Danger pour les personnes ou l'environnement, ou arrêt de production : intervention immédiate.",
         response_h: 1,
@@ -162,6 +168,7 @@ const LEVEL_SEEDS: &[LevelSeed] = &[
         code: UrgencyCode::Urgent,
         label_fr: "Urgent",
         label_en: "Urgent",
+        label_ar: "عاجل",
         color_hex: "#F97316",
         description: "Risque de panne ou de perte de production à court terme : à traiter dans la journée.",
         response_h: 2,
@@ -172,6 +179,7 @@ const LEVEL_SEEDS: &[LevelSeed] = &[
         code: UrgencyCode::High,
         label_fr: "Haute",
         label_en: "High",
+        label_ar: "مرتفع",
         color_hex: "#F59E0B",
         description: "Dégradation constatée : à planifier en priorité dans le prochain programme.",
         response_h: 4,
@@ -182,6 +190,7 @@ const LEVEL_SEEDS: &[LevelSeed] = &[
         code: UrgencyCode::Normal,
         label_fr: "Normale",
         label_en: "Normal",
+        label_ar: "عادي",
         color_hex: "#3B82F6",
         description: "Travail planifié dans le programme habituel.",
         response_h: 24,
@@ -192,6 +201,7 @@ const LEVEL_SEEDS: &[LevelSeed] = &[
         code: UrgencyCode::Low,
         label_fr: "Basse",
         label_en: "Low",
+        label_ar: "منخفض",
         color_hex: "#64748B",
         description: "À réaliser à l'occasion (arrêt programmé, temps disponible).",
         response_h: 72,
@@ -211,6 +221,10 @@ pub const TARGETS_SOURCE_DI_SLA_RULE: &str = "di_sla_rule";
 pub struct LevelMetadata {
     pub origin: String,
     pub label_en: String,
+    /// Arabic label for the phone. Absent on levels saved before it existed; `""` once cleared
+    /// (the phone then shows the French label and the starter label is not put back).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub label_ar: Option<String>,
     pub response_target_hours: Option<i64>,
     pub completion_target_hours: Option<i64>,
     pub escalation_threshold_hours: Option<i64>,
@@ -227,6 +241,7 @@ fn seed_metadata(seed: &LevelSeed) -> LevelMetadata {
     LevelMetadata {
         origin: "system".into(),
         label_en: seed.label_en.into(),
+        label_ar: Some(seed.label_ar.into()),
         response_target_hours: Some(seed.response_h),
         completion_target_hours: Some(seed.completion_h),
         escalation_threshold_hours: Some(seed.escalation_h),
@@ -279,6 +294,23 @@ pub async fn ensure_urgency_scale(conn: &impl ConnectionTrait) -> AppResult<()> 
             ],
         ))
         .await?;
+        // A level that never had an Arabic label gets the starter one; a label the plant typed or
+        // cleared (`""`) is kept. Metadata that is not a JSON object is left as it is.
+        conn.execute(Statement::from_sql_and_values(
+            DbBackend::Sqlite,
+            "UPDATE reference_values \
+                SET metadata_json = json_set(COALESCE(metadata_json, '{}'), '$.label_ar', ?) \
+              WHERE id IN ( \
+                    SELECT rv.id FROM reference_values rv \
+                      JOIN reference_sets rs ON rs.id = rv.set_id \
+                      JOIN reference_domains d ON d.id = rs.domain_id \
+                     WHERE UPPER(TRIM(d.code)) = ? AND LOWER(TRIM(rv.code)) = ?) \
+                AND (metadata_json IS NULL \
+                     OR (json_valid(metadata_json) AND json_type(metadata_json) = 'object' \
+                         AND IFNULL(json_type(metadata_json, '$.label_ar'), 'null') = 'null'))",
+            [seed.label_ar.into(), URGENCY_DOMAIN.into(), seed.code.as_str().into()],
+        ))
+        .await?;
     }
     Ok(())
 }
@@ -295,6 +327,8 @@ pub struct UrgencyLevel {
     pub rank: i64,
     pub label_fr: String,
     pub label_en: String,
+    /// Arabic label for the phone; `None` when the level has none (the phone shows French).
+    pub label_ar: Option<String>,
     pub description: Option<String>,
     pub color_hex: Option<String>,
     pub response_target_hours: Option<i64>,
@@ -331,6 +365,12 @@ fn map_level(row: &QueryResult) -> AppResult<UrgencyLevel> {
             .map(|m| m.label_en.clone())
             .filter(|l| !l.trim().is_empty())
             .unwrap_or_else(|| label_fr.clone()),
+        label_ar: meta
+            .as_ref()
+            .and_then(|m| m.label_ar.as_deref())
+            .map(str::trim)
+            .filter(|l| !l.is_empty())
+            .map(str::to_string),
         label_fr,
         description: row.try_get("", "description").map_err(decode)?,
         color_hex: row.try_get("", "color_hex").map_err(decode)?,
@@ -417,6 +457,9 @@ pub async fn assert_urgency_value_id(conn: &impl ConnectionTrait, id: i64) -> Ap
 pub struct UpdateUrgencyLevelInput {
     pub label_fr: String,
     pub label_en: String,
+    /// Arabic label for the phone (optional; `""` clears it). Omitted: kept as stored.
+    #[serde(default)]
+    pub label_ar: Option<String>,
     pub response_target_hours: i64,
     pub completion_target_hours: i64,
     pub escalation_threshold_hours: i64,
@@ -449,6 +492,11 @@ pub async fn update_urgency_level(
     let level_code = validate_urgency_code(code)?;
     let label_fr = clean_label(&input.label_fr, "Libellé (FR)")?;
     let label_en = clean_label(&input.label_en, "Label (EN)")?;
+    let label_ar = input
+        .label_ar
+        .as_deref()
+        .map(crate::reference::label_ar::clean_label_ar)
+        .transpose()?;
     let (response, completion, escalation) = (
         input.response_target_hours,
         input.completion_target_hours,
@@ -492,9 +540,15 @@ pub async fn update_urgency_level(
         }
     }
 
+    // An Arabic label left out of the save keeps the one stored (absent, typed or cleared).
+    let label_ar = match label_ar {
+        Some(label) => Some(label),
+        None => stored_label_ar(db, current.id).await?,
+    };
     let meta = LevelMetadata {
         origin: "system".into(),
         label_en,
+        label_ar,
         response_target_hours: Some(response),
         completion_target_hours: Some(completion),
         escalation_threshold_hours: Some(escalation),
@@ -510,6 +564,29 @@ pub async fn update_urgency_level(
     get_urgency_level_by_id(db, current.id)
         .await?
         .ok_or_else(|| unknown_level(code))
+}
+
+/// The Arabic label stored on a level as it is (`None`: never set; `Some("")`: cleared).
+async fn stored_label_ar(db: &impl ConnectionTrait, id: i64) -> AppResult<Option<String>> {
+    let raw: Option<String> = db
+        .query_one(Statement::from_sql_and_values(
+            DbBackend::Sqlite,
+            "SELECT metadata_json FROM reference_values WHERE id = ?",
+            [id.into()],
+        ))
+        .await?
+        .map(|r| r.try_get::<Option<String>>("", "metadata_json"))
+        .transpose()
+        .map_err(decode)?
+        .flatten();
+    Ok(raw
+        .as_deref()
+        .and_then(|m| serde_json::from_str::<serde_json::Value>(m).ok())
+        .and_then(|m| {
+            m.get("label_ar")
+                .and_then(serde_json::Value::as_str)
+                .map(str::to_string)
+        }))
 }
 
 /// Target times of a level as stored, for the SLA fallback and the work-order due dates.
@@ -545,6 +622,7 @@ pub(crate) async fn set_level_targets_from_migration(
     let meta = LevelMetadata {
         origin: "system".into(),
         label_en: level.label_en.clone(),
+        label_ar: stored_label_ar(conn, level.id).await?,
         response_target_hours: Some(targets.response_hours),
         completion_target_hours: Some(targets.completion_hours),
         escalation_threshold_hours: Some(targets.escalation_hours),

@@ -6,6 +6,9 @@ pub struct PermitType {
     pub entity_sync_id: String,
     pub code: String,
     pub name: String,
+    /// Arabic name for the phone (`permit_types.name_ar`, migration 300); `None` when it has none.
+    #[serde(default)]
+    pub name_ar: Option<String>,
     pub description: String,
     pub requires_hse_approval: bool,
     pub requires_operations_approval: bool,
@@ -321,6 +324,10 @@ pub struct PermitTypeUpsertInput {
     pub id: Option<i64>,
     pub code: String,
     pub name: String,
+    /// Arabic name for the phone: `""` clears it. Omitted on update: unchanged. Omitted on
+    /// create: none.
+    #[serde(default)]
+    pub name_ar: Option<String>,
     pub description: Option<String>,
     pub requires_hse_approval: bool,
     pub requires_operations_approval: bool,

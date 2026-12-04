@@ -1369,6 +1369,7 @@ async fn the_isolation_rule_is_the_type_flag_and_the_loto_type_keeps_it() {
             disable_isolation_reason: None,
             requires_three_person_removal: None,
             three_person_change_reason: None,
+            name_ar: None,
         },
         EDITOR,
     )
@@ -1397,6 +1398,7 @@ async fn the_isolation_rule_is_the_type_flag_and_the_loto_type_keeps_it() {
             disable_isolation_reason: None,
             requires_three_person_removal: None,
             three_person_change_reason: None,
+            name_ar: None,
         },
         EDITOR,
     )
@@ -1637,6 +1639,7 @@ fn type_input(
         disable_isolation_reason: reason.map(str::to_string),
         requires_three_person_removal: None,
         three_person_change_reason: None,
+        name_ar: None,
     }
 }
 
@@ -1989,7 +1992,73 @@ fn new_type_input(
         disable_isolation_reason: None,
         requires_three_person_removal: chain,
         three_person_change_reason: reason.map(str::to_string),
+        name_ar: None,
     }
+}
+
+#[tokio::test]
+async fn a_permit_type_keeps_an_optional_arabic_name_for_the_phone() {
+    let db = setup().await;
+    // Migration 300 is additive: every type existing before it has no Arabic name.
+    let types = queries::list_permit_types(&db).await.expect("types");
+    assert!(types.iter().all(|t| t.name_ar.is_none()), "{types:?}");
+
+    let mut input = new_type_input("ar_name", None, None);
+    input.name_ar = Some("  عمل على الخزانات ".into());
+    let created = queries::upsert_permit_type(&db, input, EDITOR).await.expect("create");
+    assert_eq!(created.name_ar.as_deref(), Some("عمل على الخزانات"));
+
+    // A save that leaves it out keeps it; an empty one clears it (stored NULL).
+    let kept = queries::upsert_permit_type(&db, type_input(&created, None, None), EDITOR)
+        .await
+        .expect("save without it");
+    assert_eq!(kept.name_ar.as_deref(), Some("عمل على الخزانات"));
+    let mut clear = type_input(&kept, None, None);
+    clear.name_ar = Some(" ".into());
+    let cleared = queries::upsert_permit_type(&db, clear, EDITOR).await.expect("clear");
+    assert_eq!(cleared.name_ar, None);
+    assert_eq!(
+        scalar_i64(
+            &db,
+            "SELECT COUNT(*) FROM permit_types WHERE code = 'ar_name' AND name_ar IS NULL"
+        )
+        .await,
+        1
+    );
+
+    // Only its length is checked.
+    let mut long = type_input(&cleared, None, None);
+    long.name_ar = Some("ع".repeat(crate::reference::label_ar::LABEL_AR_MAX_CHARS + 1));
+    let err = queries::upsert_permit_type(&db, long, EDITOR)
+        .await
+        .expect_err("too long");
+    assert_eq!(refusal_code(err), crate::reference::label_ar::CODE_LABEL_AR_TOO_LONG);
+
+    // The work order's required permits carry it for the phone.
+    let mut named = type_input(&cleared, None, None);
+    named.name_ar = Some("عمل على الخزانات".into());
+    queries::upsert_permit_type(&db, named, EDITOR)
+        .await
+        .expect("name again");
+    assert_eq!(
+        crate::permit::wo_gate::permit_type_name_ar(&db, "ar_name")
+            .await
+            .expect("read")
+            .as_deref(),
+        Some("عمل على الخزانات")
+    );
+    assert_eq!(
+        crate::permit::wo_gate::permit_type_name_ar(&db, "loto")
+            .await
+            .expect("read"),
+        None
+    );
+    assert_eq!(
+        crate::permit::wo_gate::permit_type_name_ar(&db, "unknown")
+            .await
+            .expect("read"),
+        None
+    );
 }
 
 #[tokio::test]

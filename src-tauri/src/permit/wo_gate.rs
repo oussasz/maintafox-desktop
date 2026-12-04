@@ -505,6 +505,7 @@ pub async fn required_permit_views(
         views.push(crate::wo::domain::RequiredPermitView {
             permit_type_code: item.permit_type_code.clone(),
             permit_type_name: permit_type_name(db, &item.permit_type_code).await?,
+            permit_type_name_ar: permit_type_name_ar(db, &item.permit_type_code).await?,
             rule_code: item.rule_code.clone(),
             primary: set.primary() == Some(item.permit_type_code.as_str()),
             cleared_at: item.clearing.as_ref().map(|c| c.at.clone()),
@@ -530,6 +531,20 @@ pub(crate) async fn permit_type_name(db: &impl ConnectionTrait, code: &str) -> A
         .await?
         .and_then(|r| r.try_get::<String>("", "name").ok())
         .unwrap_or_else(|| code.to_string()))
+}
+
+/// The Arabic name of a permit type here, for the phone (`permit_types.name_ar`, migration 300);
+/// `None` when it has none or is not known here yet.
+pub(crate) async fn permit_type_name_ar(db: &impl ConnectionTrait, code: &str) -> AppResult<Option<String>> {
+    Ok(db
+        .query_one(Statement::from_sql_and_values(
+            DbBackend::Sqlite,
+            "SELECT NULLIF(TRIM(name_ar), '') AS name_ar FROM permit_types WHERE code = ?",
+            [code.into()],
+        ))
+        .await?
+        .and_then(|r| r.try_get::<Option<String>>("", "name_ar").ok())
+        .flatten())
 }
 
 /// What the permits of a work order still hold on the plant at the end of the work (owner decision

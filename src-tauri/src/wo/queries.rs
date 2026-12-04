@@ -197,10 +197,10 @@ fn wo_join_cols() -> String {
     format!(
         "\
     wos.code  AS status_code,  wos.label AS status_label,  wos.color AS status_color, \
-    wot.code  AS type_code,    wot.label AS type_label, \
+    wot.code  AS type_code,    wot.label AS type_label, {type_ar} AS type_label_ar, \
     {nature} AS nature_code, wnat.label AS nature_label, \
     wst.code AS subtype_code, wst.label AS subtype_label, \
-    ul.code AS urgency_code, ul.sort_order AS urgency_rank, ul.label AS urgency_label, ul.color_hex AS urgency_color, \
+    ul.code AS urgency_code, ul.sort_order AS urgency_rank, ul.label AS urgency_label, {urgency_ar} AS urgency_label_ar, ul.color_hex AS urgency_color, \
     src_round.id AS source_inspection_round_id, src_tpl.code AS source_inspection_round_code, \
     src_tpl.name AS source_inspection_round_title, src_round.scheduled_at AS source_inspection_round_scheduled_at, \
     src_pm.plan_id AS source_pm_plan_id, src_pm.plan_code AS source_pm_plan_code, \
@@ -222,7 +222,9 @@ fn wo_join_cols() -> String {
     CASE WHEN (SELECT sc.frozen_at FROM schedule_commitments sc \
       WHERE sc.source_type = 'work_order' AND sc.source_id = wo.id \
       ORDER BY sc.id DESC LIMIT 1) IS NOT NULL THEN 1 ELSE 0 END AS schedule_frozen",
-        nature = crate::wo::types::nature_code_sql("wot.semantic_tag")
+        nature = crate::wo::types::nature_code_sql("wot.semantic_tag"),
+        type_ar = crate::reference::label_ar::metadata_label_ar_sql("wot"),
+        urgency_ar = crate::reference::label_ar::metadata_label_ar_sql("ul"),
     )
 }
 
