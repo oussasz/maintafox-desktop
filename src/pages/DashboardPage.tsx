@@ -246,7 +246,8 @@ export function DashboardPage() {
             variant={arranging ? "default" : "outline"}
             onClick={() => setArranging((v) => !v)}
             aria-pressed={arranging}
-            disabled={layouts.error != null}
+            // A failed reload never traps the user in Disposer: "Terminer" stays available.
+            disabled={layouts.error != null && !arranging}
             className="h-11 gap-1.5 rounded-full"
             data-testid="home-arrange"
           >

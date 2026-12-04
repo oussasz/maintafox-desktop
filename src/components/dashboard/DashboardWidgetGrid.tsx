@@ -65,6 +65,8 @@ export function DashboardWidgetGrid(props: {
         `[data-move="${lastMove.id}"][data-dir="${dir}"]:not(:disabled)`,
       );
     (pick(lastMove.dir) ?? pick(lastMove.dir === "up" ? "down" : "up"))?.focus();
+    // Once only: a later order change (a failed save put back) must not move focus again.
+    setLastMove(null);
   }, [ids, lastMove]);
 
   const move = (id: string, to: number, dir?: "up" | "down") => {
