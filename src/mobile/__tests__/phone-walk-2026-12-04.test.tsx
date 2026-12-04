@@ -167,6 +167,59 @@ describe("work-order status in the phone's language", () => {
   });
 });
 
+describe("plant list labels in the phone's language (follow-up of the walk)", () => {
+  const labelled = {
+    urgency_label: "Urgent",
+    urgency_label_ar: "عاجل",
+    type_label: "Dépannage d'urgence",
+    type_label_ar: "إصلاح طارئ",
+  };
+
+  it("shows the urgency and type in Arabic on an Arabic phone", async () => {
+    mockInvoke.mockImplementation(workOrderHandlers(makeWo(labelled), []));
+    renderMobile(<WorkOrdersScreen userId={4} name={null} />, "ar");
+    expect(await screen.findByText("عاجل")).toBeTruthy();
+    expect(screen.queryByText("Urgent")).toBeNull();
+    fireEvent.click(await screen.findByRole("button", { name: /OT-W2XG-0001/ }));
+    expect(await screen.findByText("إصلاح طارئ")).toBeTruthy();
+    expect(screen.queryByText("Dépannage d'urgence")).toBeNull();
+  });
+
+  it("shows the French label on a French phone, and on an Arabic one when there is no Arabic label", async () => {
+    mockInvoke.mockImplementation(workOrderHandlers(makeWo(labelled), []));
+    const { unmount } = renderMobile(<WorkOrdersScreen userId={4} name={null} />, "fr");
+    expect(await screen.findByText("Urgent")).toBeTruthy();
+    unmount();
+    mockInvoke.mockImplementation(
+      workOrderHandlers(makeWo({ ...labelled, urgency_label_ar: null }), []),
+    );
+    renderMobile(<WorkOrdersScreen userId={4} name={null} />, "ar");
+    expect(await screen.findByText("Urgent")).toBeTruthy();
+  });
+
+  it("names required permits in Arabic, and a shipped type by its translated name", async () => {
+    mockInvoke.mockImplementation(
+      workOrderHandlers(makeWo(), [
+        permit({ permit_type_name_ar: "عزل كهربائي" }),
+        permit({ permit_type_code: "hot_work", permit_type_name: "Hot work", primary: false }),
+      ]),
+    );
+    renderMobile(<WorkOrdersScreen userId={4} name={null} />, "ar");
+    fireEvent.click(await screen.findByRole("button", { name: /OT-W2XG-0001/ }));
+    expect(
+      await screen.findByText((_c, el) =>
+        Boolean(el?.textContent?.startsWith("تصريح العمل مطلوب:") && el.children.length === 0),
+      ),
+    ).toBeTruthy();
+    const line = screen.getByText((_c, el) =>
+      Boolean(el?.textContent?.startsWith("تصريح العمل مطلوب:") && el.children.length === 0),
+    );
+    expect(line.textContent).toContain("عزل كهربائي");
+    expect(line.textContent).toContain("أعمال ساخنة");
+    expect(line.textContent).not.toContain("Hot work");
+  });
+});
+
 describe("required permits by their reference-data name", () => {
   it("names the permit types still required, never their code", async () => {
     mockInvoke.mockImplementation(

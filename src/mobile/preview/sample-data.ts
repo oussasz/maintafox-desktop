@@ -25,9 +25,12 @@ function workOrder(
     status_label: string;
     status_color: string;
     type_label: string;
+    /** Arabic labels of the plant's lists (`reference::label_ar`), shown on an Arabic phone. */
+    type_label_ar: string;
     urgency_code: "emergency" | "urgent" | "high" | "normal" | "low";
     urgency_rank: number;
     urgency_label: string;
+    urgency_label_ar: string;
     urgency_color: string;
     planned_start: string;
     expected_duration_hours: number;
@@ -103,9 +106,11 @@ export const SAMPLE_WORK_ORDERS = [
     status_label: "Planifié",
     status_color: "#1570ef",
     type_label: "Correctif",
+    type_label_ar: "صيانة تصحيحية",
     urgency_code: "urgent",
     urgency_rank: 2,
     urgency_label: "Urgent",
+    urgency_label_ar: "عاجل",
     urgency_color: "#d92d20",
     planned_start: at(0, 9),
     expected_duration_hours: 2.5,
@@ -122,9 +127,11 @@ export const SAMPLE_WORK_ORDERS = [
     status_label: "Planifié",
     status_color: "#1570ef",
     type_label: "Préventif",
+    type_label_ar: "صيانة وقائية",
     urgency_code: "normal",
     urgency_rank: 4,
     urgency_label: "Normal",
+    urgency_label_ar: "عادي",
     urgency_color: "#1570ef",
     planned_start: at(0, 14),
     expected_duration_hours: 1,
@@ -141,9 +148,11 @@ export const SAMPLE_WORK_ORDERS = [
     status_label: "En attente pièces",
     status_color: "#f79009",
     type_label: "Préventif",
+    type_label_ar: "صيانة وقائية",
     urgency_code: "high",
     urgency_rank: 3,
     urgency_label: "Élevée",
+    urgency_label_ar: "مرتفع",
     urgency_color: "#f79009",
     planned_start: at(1, 8),
     expected_duration_hours: 0.5,
@@ -181,17 +190,18 @@ export const SAMPLE_REFERENCE: Record<string, Array<[string, string]>> = {
 };
 
 export const SAMPLE_URGENCY = [
-  ["emergency", 1, "Immédiate", "Immediate", "#b42318"],
-  ["urgent", 2, "Urgent", "Urgent", "#d92d20"],
-  ["high", 3, "Élevée", "High", "#f79009"],
-  ["normal", 4, "Normal", "Normal", "#1570ef"],
-  ["low", 5, "Faible", "Low", "#667085"],
-].map(([code, rank, fr, en, color]) => ({
+  ["emergency", 1, "Immédiate", "Immediate", "طارئ", "#b42318"],
+  ["urgent", 2, "Urgent", "Urgent", "عاجل", "#d92d20"],
+  ["high", 3, "Élevée", "High", "مرتفع", "#f79009"],
+  ["normal", 4, "Normal", "Normal", "عادي", "#1570ef"],
+  ["low", 5, "Faible", "Low", "منخفض", "#667085"],
+].map(([code, rank, fr, en, ar, color]) => ({
   id: rank as number,
   code,
   rank,
   label_fr: fr,
   label_en: en,
+  label_ar: ar,
   description: null,
   color_hex: color,
   response_target_hours: null,
