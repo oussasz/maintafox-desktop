@@ -101,7 +101,7 @@ const KEPT_BY_ACTION: &[(&str, &str)] = &[
 /// purpose), then removed from this list. Routed by the Coordinator to the lead that owns each one.
 const KNOWN_GAPS: &[(&str, &str)] = &[];
 
-fn source_files(dir: &Path, out: &mut Vec<std::path::PathBuf>) {
+pub(super) fn source_files(dir: &Path, out: &mut Vec<std::path::PathBuf>) {
     for entry in std::fs::read_dir(dir).expect("read src") {
         let path = entry.expect("entry").path();
         if path.is_dir() {
@@ -128,7 +128,7 @@ struct Scan {
 
 /// The text between the `{` that opens a construction (the text starts right after it) and its
 /// matching `}`; string and character literals are skipped so their braces do not count.
-fn construction_body(text: &str) -> &str {
+pub(super) fn construction_body(text: &str) -> &str {
     let bytes = text.as_bytes();
     let (mut depth, mut i) = (1usize, 0usize);
     while i < bytes.len() {
