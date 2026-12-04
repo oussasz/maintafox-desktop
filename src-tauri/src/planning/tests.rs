@@ -1499,8 +1499,8 @@ async fn commitment_rejects_when_work_order_not_planning_or_ready() {
         CreateScheduleCommitmentInput {
             schedule_candidate_id: candidate_id,
             expected_candidate_row_version: None,
-            committed_start: "2026-12-10T08:00:00Z".to_string(),
-            committed_end: "2026-12-10T10:00:00Z".to_string(),
+            committed_start: "2030-12-10T08:00:00Z".to_string(),
+            committed_end: "2030-12-10T10:00:00Z".to_string(),
             assigned_team_id: team_id,
             assigned_personnel_id: None,
             allow_double_booking_override: Some(false),

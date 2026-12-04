@@ -832,6 +832,100 @@ async fn tenant_wide_assignment_with_tenant_id_reaches_other_devices() {
     assert_eq!(on_b.as_deref(), Some("tenant:tenant-plant-01"));
 }
 
+/// The phone-enrolment notice (`source_module = 'system'`) names the server's enrolment
+/// (`enr_…`), not a local row: it stages and reaches the other device unchanged. Before
+/// `system` was mapped it could not be staged ("holds 'enr_…', not a local id"), every capture round.
+#[tokio::test]
+async fn phone_enrolment_notice_reaches_other_devices() {
+    use super::test_support::scalar_opt_text;
+
+    let a = started_device_db().await;
+    let b = started_device_db().await;
+    let mut server = TestServer::new();
+    let mut factory = RowFactory::new();
+    let event = factory.create(&a, "notification_events").await.expect("notice");
+    exec(
+        &a,
+        "UPDATE notification_events SET source_module = 'system', source_record_id = 'enr_3d9fe95784393e70'
+          WHERE id = ?",
+        vec![event.rowid.into()],
+    )
+    .await;
+
+    let mut problems = Vec::new();
+    check_exchange(&server.exchange("A", &a).await, "push", &mut problems);
+    check_exchange(&server.exchange("B", &b).await, "receive", &mut problems);
+    problems.extend(stage_errors(&a).await);
+    assert!(problems.is_empty(), "{problems:?}");
+
+    let on_b = scalar_opt_text(
+        &b,
+        "SELECT source_module || ':' || source_record_id FROM notification_events WHERE entity_sync_id = ?",
+        vec![event.entity_sync_id.clone().into()],
+    )
+    .await;
+    assert_eq!(on_b.as_deref(), Some("system:enr_3d9fe95784393e70"));
+}
+
+/// The recount notice of a refused stale count approval (`source_module = 'inventory_count_lines'`,
+/// `inventory::negative_stock`) names the count line by its local id: it travels as the line's sync
+/// id and names the same line on the other device. Before the type was mapped it could not be staged.
+#[tokio::test]
+async fn recount_notice_names_the_count_line_on_other_devices() {
+    use super::test_support::scalar_opt_text;
+
+    let a = started_device_db().await;
+    let b = started_device_db().await;
+    let mut server = TestServer::new();
+    let mut factory = RowFactory::new();
+    let line = factory.create(&a, "inventory_count_lines").await.expect("count line");
+    let event = factory.create(&a, "notification_events").await.expect("notice");
+    exec(
+        &a,
+        "UPDATE notification_events SET source_module = 'inventory_count_lines', source_record_id = CAST(? AS TEXT)
+          WHERE id = ?",
+        vec![line.rowid.into(), event.rowid.into()],
+    )
+    .await;
+    // B numbers its count lines from 5001 (AUTOINCREMENT; SQLite creates `sqlite_sequence` with the
+    // table), so A's line gets another local id there: a notice copied word for word would name no line.
+    exec(
+        &b,
+        "DELETE FROM sqlite_sequence WHERE name = 'inventory_count_lines'",
+        vec![],
+    )
+    .await;
+    exec(
+        &b,
+        "INSERT INTO sqlite_sequence (name, seq) VALUES ('inventory_count_lines', 5000)",
+        vec![],
+    )
+    .await;
+
+    let mut problems = Vec::new();
+    check_exchange(&server.exchange("A", &a).await, "push", &mut problems);
+    check_exchange(&server.exchange("B", &b).await, "receive", &mut problems);
+    problems.extend(stage_errors(&a).await);
+    assert!(problems.is_empty(), "{problems:?}");
+
+    let named_on_b = scalar_opt_text(
+        &b,
+        "SELECT l.entity_sync_id FROM notification_events e
+           JOIN inventory_count_lines l ON l.id = CAST(e.source_record_id AS INTEGER)
+          WHERE e.entity_sync_id = ? AND e.source_module = 'inventory_count_lines'",
+        vec![event.entity_sync_id.clone().into()],
+    )
+    .await;
+    assert_eq!(named_on_b.as_deref(), Some(line.entity_sync_id.as_str()));
+    let id_on_b = scalar_i64(
+        &b,
+        "SELECT CAST(source_record_id AS INTEGER) FROM notification_events WHERE entity_sync_id = ?",
+        vec![event.entity_sync_id.clone().into()],
+    )
+    .await;
+    assert_ne!(id_on_b, line.rowid, "B names the line by its own local id");
+}
+
 /// The `STAGE_ERROR` conflict follows the change: closed when it stages, open again when it fails
 /// again later; a person who resolves it keeps the decision and is recorded as its author.
 #[tokio::test]

@@ -188,12 +188,8 @@ jobs:
           sudo chmod 600 /mnt/swapfile
           sudo mkswap /mnt/swapfile
           sudo swapon /mnt/swapfile
-          # Runners of a private repository have about 7 GB of RAM: the test build of the one large
-          # crate needs more, so a second swap file on the root disk (freed above).
-          sudo fallocate -l 8G /swapfile2
-          sudo chmod 600 /swapfile2
-          sudo mkswap /swapfile2
-          sudo swapon /swapfile2
+          # No second swap file: on the public repository's 16 GB runner, 16 GB of swap let the build
+          # thrash until the runner stopped answering (lost on 2026-12-02, as in ci.yml Rust Quality).
 
       - name: Install system libraries (WebKitGTK, GTK, AppImage tools)
         run: |
@@ -231,6 +227,8 @@ jobs:
           conf="$RUNNER_TEMP/test.conf.json"
           printf '%s\n' '{"bundle":{"createUpdaterArtifacts":false}}' > "$conf"
           pnpm tauri build --bundles appimage --config "$conf"
+          # Without its bundled libwayland, so the window is not blank on newer Linux (the script says why).
+          for f in src-tauri/target/release/bundle/appimage/*.AppImage; do scripts/linux/drop-bundled-wayland.sh "$f"; done
           mkdir -p dist-desktop
           cp src-tauri/target/release/bundle/appimage/*.AppImage dist-desktop/
           ( cd dist-desktop && sha256sum -- * > SHA256SUMS.txt && ls -l )
