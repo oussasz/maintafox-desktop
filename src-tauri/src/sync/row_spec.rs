@@ -1354,6 +1354,9 @@ pub const ROW_SPECS: &[RowSpec] = &[
                         ("inspection", "inspection_rounds"),
                         ("inventory", "articles"),
                         ("permit", "work_permits"),
+                        // The recount asked when a stale count approval is refused
+                        // (`inventory::negative_stock`) names the count line.
+                        ("inventory_count_lines", "inventory_count_lines"),
                         // The daily digest names its day (`2026-10-15`); conflicts carry no record.
                         ("notifications", NOT_A_ROW),
                         ("sync", NOT_A_ROW),

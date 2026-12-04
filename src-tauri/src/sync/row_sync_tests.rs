@@ -867,6 +867,44 @@ async fn phone_enrolment_notice_reaches_other_devices() {
     assert_eq!(on_b.as_deref(), Some("system:enr_3d9fe95784393e70"));
 }
 
+/// The recount notice of a refused stale count approval (`source_module = 'inventory_count_lines'`,
+/// `inventory::negative_stock`) names the count line by its local id: it travels as the line's sync
+/// id and names the same line on the other device. Before the type was mapped it could not be staged.
+#[tokio::test]
+async fn recount_notice_names_the_count_line_on_other_devices() {
+    use super::test_support::scalar_opt_text;
+
+    let a = started_device_db().await;
+    let b = started_device_db().await;
+    let mut server = TestServer::new();
+    let mut factory = RowFactory::new();
+    let line = factory.create(&a, "inventory_count_lines").await.expect("count line");
+    let event = factory.create(&a, "notification_events").await.expect("notice");
+    exec(
+        &a,
+        "UPDATE notification_events SET source_module = 'inventory_count_lines', source_record_id = CAST(? AS TEXT)
+          WHERE id = ?",
+        vec![line.rowid.into(), event.rowid.into()],
+    )
+    .await;
+
+    let mut problems = Vec::new();
+    check_exchange(&server.exchange("A", &a).await, "push", &mut problems);
+    check_exchange(&server.exchange("B", &b).await, "receive", &mut problems);
+    problems.extend(stage_errors(&a).await);
+    assert!(problems.is_empty(), "{problems:?}");
+
+    let named_on_b = scalar_opt_text(
+        &b,
+        "SELECT l.entity_sync_id FROM notification_events e
+           JOIN inventory_count_lines l ON l.id = CAST(e.source_record_id AS INTEGER)
+          WHERE e.entity_sync_id = ? AND e.source_module = 'inventory_count_lines'",
+        vec![event.entity_sync_id.clone().into()],
+    )
+    .await;
+    assert_eq!(named_on_b.as_deref(), Some(line.entity_sync_id.as_str()));
+}
+
 /// The `STAGE_ERROR` conflict follows the change: closed when it stages, open again when it fails
 /// again later; a person who resolves it keeps the decision and is recorded as its author.
 #[tokio::test]
