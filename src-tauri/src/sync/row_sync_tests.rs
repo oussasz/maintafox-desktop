@@ -887,6 +887,15 @@ async fn recount_notice_names_the_count_line_on_other_devices() {
         vec![line.rowid.into(), event.rowid.into()],
     )
     .await;
+    // B numbers its count lines from 5001 (AUTOINCREMENT; SQLite creates `sqlite_sequence` with the
+    // table), so A's line gets another local id there: a notice copied word for word would name no line.
+    exec(&b, "DELETE FROM sqlite_sequence WHERE name = 'inventory_count_lines'", vec![]).await;
+    exec(
+        &b,
+        "INSERT INTO sqlite_sequence (name, seq) VALUES ('inventory_count_lines', 5000)",
+        vec![],
+    )
+    .await;
 
     let mut problems = Vec::new();
     check_exchange(&server.exchange("A", &a).await, "push", &mut problems);
@@ -903,6 +912,13 @@ async fn recount_notice_names_the_count_line_on_other_devices() {
     )
     .await;
     assert_eq!(named_on_b.as_deref(), Some(line.entity_sync_id.as_str()));
+    let id_on_b = scalar_i64(
+        &b,
+        "SELECT CAST(source_record_id AS INTEGER) FROM notification_events WHERE entity_sync_id = ?",
+        vec![event.entity_sync_id.clone().into()],
+    )
+    .await;
+    assert_ne!(id_on_b, line.rowid, "B names the line by its own local id");
 }
 
 /// The `STAGE_ERROR` conflict follows the change: closed when it stages, open again when it fails
