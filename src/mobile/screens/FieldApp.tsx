@@ -86,7 +86,12 @@ export function FieldApp({
         <ReportFaultScreen userId={session.user_id} />
       </div>
       <div hidden={tab !== "settings"}>
-        <SettingsScreen session={session} onSignOut={signOut} signOutError={signOutError} />
+        <SettingsScreen
+          session={session}
+          onSignOut={signOut}
+          signOutError={signOutError}
+          active={tab === "settings"}
+        />
       </div>
       <TabBar label={t("tabs.label")} items={tabs} active={tab} onSelect={setTab} />
     </SyncStatusProvider>

@@ -1760,7 +1760,7 @@ mod phone_removal {
             }
         };
         assert!(probes_reach(1).await, "asked on the first cycle after start");
-        // Idle cycles run every 50 ms in tests: several pass without asking again.
+        // Idle cycles run every 50 ms in tests: three more exchanges pass without asking again.
         let idle_cycles = tokio::time::timeout(Duration::from_secs(10), async {
             while stub.requests_to(EXCHANGE).len() < 4 {
                 tokio::time::sleep(Duration::from_millis(10)).await;

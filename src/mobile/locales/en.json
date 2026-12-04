@@ -467,16 +467,18 @@
       "problem": "Synchronisation problem"
     },
     "allSent": "Your work has been sent.",
-    "waitingCount": "Waiting to be sent: {{count}}",
-    "automatic": "Sending happens on its own, nothing to do.",
+    "waitingCount": "{{count}} waiting to be sent",
+    "automatic": "Sending is automatic: nothing for you to do.",
     "retrying": "Trying again automatically in a moment.",
     "paused": "Synchronisation is paused.",
     "offline": "Offline — will be sent when the network is back.",
-    "rejected": "Not sent: {{count}}. Tell your supervisor.",
-    "rejectedTitle": "Work not sent",
+    "rejected": "Work refused by the server: {{count}}. Tell your supervisor.",
+    "rejectedTitle": "Work refused",
     "conflicts": "Changes for your supervisor to check: {{count}}",
     "photosFailed": "Photos not sent: {{count}}",
-    "failed": "Synchronisation failed. Trying again automatically."
+    "failed": "Synchronisation failed. Trying again automatically.",
+    "offlineNothing": "Offline. Synchronisation resumes when the network is back.",
+    "starting": "Synchronisation is starting…"
   },
   "diagnostic": {
     "title": "Diagnostics",

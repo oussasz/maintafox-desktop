@@ -31,8 +31,11 @@ export function SettingsScreen({
   session,
   onSignOut,
   signOutError,
+  active = true,
 }: {
   session: SessionInfo;
+  /** The settings tab is on screen: the diagnostic closes when the user leaves the tab. */
+  active?: boolean;
   onSignOut: () => Promise<void>;
   signOutError: UserError | null;
 }) {
@@ -42,8 +45,12 @@ export function SettingsScreen({
   const [confirming, setConfirming] = useState(false);
   const [signingOut, setSigningOut] = useState(false);
   const [diagnostic, setDiagnostic] = useState(false);
-  // Android Back on the diagnostic returns to the settings.
-  useBackStep(diagnostic, () => setDiagnostic(false));
+  // Android Back on the diagnostic returns to the settings. Leaving the tab closes it, so a hidden
+  // diagnostic never takes a Back press.
+  useBackStep(diagnostic && active, () => setDiagnostic(false));
+  useEffect(() => {
+    if (!active) setDiagnostic(false);
+  }, [active]);
 
   useEffect(() => {
     let cancelled = false;

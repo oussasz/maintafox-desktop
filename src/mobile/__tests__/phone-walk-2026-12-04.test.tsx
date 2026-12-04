@@ -14,6 +14,7 @@ import { resetBackStepsForTests } from "../lib/back-steps";
 import { DiagnosticScreen } from "../screens/DiagnosticScreen";
 import { FieldApp } from "../screens/FieldApp";
 import { WorkOrdersScreen } from "../screens/WorkOrdersScreen";
+import { Screen } from "../ui/kit";
 
 import { ipcAnswering, renderMobile } from "./helpers";
 
@@ -316,8 +317,8 @@ describe("the field app has no sync tab", () => {
       name: "État de la synchronisation : Envoi en attente",
     });
     fireEvent.click(icon as HTMLElement);
-    expect(await screen.findByText("En attente d'envoi : 3")).toBeTruthy();
-    expect(screen.getByText("L'envoi se fait tout seul, sans rien faire.")).toBeTruthy();
+    expect(await screen.findByText("3 en attente d'envoi")).toBeTruthy();
+    expect(screen.getByText("L'envoi est automatique : vous n'avez rien à faire.")).toBeTruthy();
     expect(screen.queryByText("Vos travaux sont envoyés.")).toBeNull();
     fireEvent.click(screen.getByRole("button", { name: "Synchroniser maintenant" }));
     await waitFor(() => expect(mockInvoke).toHaveBeenCalledWith("run_sync_now", undefined));
@@ -341,8 +342,10 @@ describe("the field app has no sync tab", () => {
       </SyncStatusProvider>,
       "fr",
     );
-    expect(await screen.findByText("Travail non envoyé")).toBeTruthy();
-    expect(screen.getByText("Non envoyés : 2. Prévenez votre responsable.")).toBeTruthy();
+    expect(await screen.findByText("Travail refusé")).toBeTruthy();
+    expect(
+      screen.getByText("Travaux refusés par le serveur : 2. Prévenez votre responsable."),
+    ).toBeTruthy();
   });
 
   it("no banner while items only wait to be sent", async () => {
@@ -354,7 +357,7 @@ describe("the field app has no sync tab", () => {
       "fr",
     );
     await screen.findAllByRole("button", { name: "État de la synchronisation : Envoi en attente" });
-    expect(screen.queryByText("Travail non envoyé")).toBeNull();
+    expect(screen.queryByText("Travail refusé")).toBeNull();
   });
 
   it("the counters are in Settings › Diagnostic, for IT support", async () => {
@@ -374,6 +377,82 @@ describe("the field app has no sync tab", () => {
     mockInvoke.mockImplementation(fieldHandlers());
     renderMobile(<DiagnosticScreen onBack={() => undefined} />, "ar");
     expect(await screen.findByText("بانتظار الإرسال")).toBeTruthy();
-    expect(screen.getByText("لفريق الدعم المعلوماتي.")).toBeTruthy();
+    expect(screen.getByText("لفريق الدعم التقني.")).toBeTruthy();
+  });
+
+  it("Android Back on the diagnostic returns to the settings", async () => {
+    mockInvoke.mockImplementation(fieldHandlers());
+    renderMobile(<FieldApp session={SESSION} onSignedOut={() => undefined} />, "fr");
+    fireEvent.click(screen.getByRole("button", { name: "Réglages" }));
+    fireEvent.click(await screen.findByRole("button", { name: /Diagnostic/ }));
+    expect(await screen.findByText("Contrôle de retrait du téléphone")).toBeTruthy();
+    await act(async () => {
+      window.history.back();
+    });
+    await waitFor(() => expect(screen.queryByText("Contrôle de retrait du téléphone")).toBeNull());
+    expect(screen.getByRole("button", { name: /Diagnostic/ })).toBeTruthy();
+  });
+
+  it("leaving the settings tab closes the diagnostic, so Back never lands on a hidden screen", async () => {
+    mockInvoke.mockImplementation(fieldHandlers());
+    renderMobile(<FieldApp session={SESSION} onSignedOut={() => undefined} />, "fr");
+    fireEvent.click(screen.getByRole("button", { name: "Réglages" }));
+    fireEvent.click(await screen.findByRole("button", { name: /Diagnostic/ }));
+    await screen.findByText("Contrôle de retrait du téléphone");
+    const go = vi.spyOn(window.history, "go");
+    fireEvent.click(screen.getByRole("button", { name: "Mes OT" }));
+    // Both the tab step and the diagnostic step are removed from the history.
+    await waitFor(() => expect(go).toHaveBeenCalledWith(-2));
+    go.mockRestore();
+    fireEvent.click(screen.getByRole("button", { name: "Réglages" }));
+    expect(await screen.findByRole("button", { name: /Diagnostic/ })).toBeTruthy();
+  });
+
+  it("Android Back closes the sync sheet", async () => {
+    mockInvoke.mockImplementation(fieldHandlers({ pending_outbox_count: 1 }));
+    renderMobile(<FieldApp session={SESSION} onSignedOut={() => undefined} />, "fr");
+    const [icon] = await screen.findAllByRole("button", {
+      name: "État de la synchronisation : Envoi en attente",
+    });
+    fireEvent.click(icon as HTMLElement);
+    expect(await screen.findByText("1 en attente d'envoi")).toBeTruthy();
+    await act(async () => {
+      window.history.back();
+    });
+    await waitFor(() => expect(screen.queryByText("1 en attente d'envoi")).toBeNull());
+  });
+
+  it("a blocked sync is a plain banner; a removed phone has its own screen, no banner", async () => {
+    mockInvoke.mockImplementation(fieldHandlers({ state: "blocked", blocker: "not_licensed" }));
+    const { unmount } = renderMobile(
+      <SyncStatusProvider>
+        <WorkOrdersScreen userId={4} name={null} />
+      </SyncStatusProvider>,
+      "fr",
+    );
+    expect(await screen.findByText("Synchronisation impossible")).toBeTruthy();
+    unmount();
+
+    mockInvoke.mockImplementation(fieldHandlers({ state: "blocked", blocker: "phone_removed" }));
+    renderMobile(
+      <SyncStatusProvider>
+        <WorkOrdersScreen userId={4} name={null} />
+      </SyncStatusProvider>,
+      "fr",
+    );
+    await screen.findAllByRole("button", {
+      name: "État de la synchronisation : Problème de synchronisation",
+    });
+    expect(screen.queryByText("Synchronisation impossible")).toBeNull();
+  });
+
+  it("screens outside the signed-in app (onboarding) show no sync icon", () => {
+    renderMobile(
+      <Screen title="Connexion">
+        <p>form</p>
+      </Screen>,
+      "fr",
+    );
+    expect(screen.queryByRole("button", { name: /État de la synchronisation/ })).toBeNull();
   });
 });

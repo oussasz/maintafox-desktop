@@ -12,6 +12,7 @@ import type { SyncWorkerStatus } from "@shared/ipc-types";
 
 import { useNow, useSyncStatus } from "../hooks/use-sync-status";
 import { useMobileT } from "../i18n";
+import { useBackStep } from "../lib/back-steps";
 import { formatRelativeTime } from "../lib/format";
 import { type UserError, toUserError } from "../lib/user-error";
 import { ErrorBanner } from "../ui/feedback";
@@ -91,7 +92,10 @@ function plainLines(status: SyncWorkerStatus, health: SyncHealth, t: MobileTFn):
     lines.push(t("syncStatus.photosFailed", { count: status.media_failed_count }));
   }
   if (status.state === "error" && !status.blocker) lines.push(t("syncStatus.failed"));
-  if (health === "offline") lines.push(t("syncStatus.offline"));
+  if (health === "offline") {
+    lines.push(waiting > 0 ? t("syncStatus.offline") : t("syncStatus.offlineNothing"));
+  }
+  if (status.state === "starting" && health === "waiting") lines.push(t("syncStatus.starting"));
   if (waiting > 0) lines.push(t("syncStatus.waitingCount", { count: waiting }));
   if (health === "waiting" && waiting > 0) lines.push(t("syncStatus.automatic"));
   if (status.state === "retrying" && health === "waiting") lines.push(t("syncStatus.retrying"));
@@ -110,7 +114,7 @@ type SyncStatusValue = {
 
 const SyncStatusContext = createContext<SyncStatusValue | null>(null);
 
-/** The sync status of the signed-in app, read once (one engine subscription). */
+/** The sync status of the signed-in app, as the header icon, its sheet and the banner read it. */
 export function useFieldSyncStatus(): SyncStatusValue | null {
   return useContext(SyncStatusContext);
 }
@@ -142,6 +146,8 @@ export function SyncStatusProvider({ children }: { children: ReactNode }) {
   const [open, setOpen] = useState(false);
   const [starting, setStarting] = useState(false);
   const [runError, setRunError] = useState<UserError | null>(null);
+  // Android Back closes the sheet first.
+  useBackStep(open, () => setOpen(false));
 
   const health = status ? syncHealth(status) : null;
   const value = useMemo<SyncStatusValue>(

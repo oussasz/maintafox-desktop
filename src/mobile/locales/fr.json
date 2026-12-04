@@ -467,16 +467,18 @@
       "problem": "Problème de synchronisation"
     },
     "allSent": "Vos travaux sont envoyés.",
-    "waitingCount": "En attente d'envoi : {{count}}",
-    "automatic": "L'envoi se fait tout seul, sans rien faire.",
+    "waitingCount": "{{count}} en attente d'envoi",
+    "automatic": "L'envoi est automatique : vous n'avez rien à faire.",
     "retrying": "Nouvel essai automatique dans un instant.",
     "paused": "La synchronisation est en pause.",
     "offline": "Hors ligne — sera envoyé au retour du réseau.",
-    "rejected": "Non envoyés : {{count}}. Prévenez votre responsable.",
-    "rejectedTitle": "Travail non envoyé",
+    "rejected": "Travaux refusés par le serveur : {{count}}. Prévenez votre responsable.",
+    "rejectedTitle": "Travail refusé",
     "conflicts": "Modifications à vérifier par votre responsable : {{count}}",
     "photosFailed": "Photos non envoyées : {{count}}",
-    "failed": "La synchronisation a échoué. Nouvel essai automatique."
+    "failed": "La synchronisation a échoué. Nouvel essai automatique.",
+    "offlineNothing": "Hors ligne. La synchronisation reprendra au retour du réseau.",
+    "starting": "Démarrage de la synchronisation…"
   },
   "diagnostic": {
     "title": "Diagnostic",
