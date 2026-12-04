@@ -191,6 +191,13 @@ pub async fn stage_restore(
     // Whatever an earlier, interrupted restore left is removed before anything is written.
     cancel_pending_restore(live_db_path)?;
     remove_dir_if_present(&data_dir.join(PREVIOUS_FILES_DIR))?;
+    // A database or journal left aside by an earlier restore must be gone before this one is
+    // staged: any one found while applying or cancelling then belongs to this restore, and an
+    // old journal can never be put back next to the live database.
+    remove_file_if_present(&sibling(live_db_path, PREVIOUS_SUFFIX))?;
+    for (_, aside) in journal_pairs(live_db_path) {
+        remove_file_if_present(&aside)?;
+    }
     let mut staging = Staging {
         db: sibling(live_db_path, STAGING_SUFFIX),
         files: data_dir.join(STAGING_FILES_DIR),
