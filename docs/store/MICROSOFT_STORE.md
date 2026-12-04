@@ -16,8 +16,9 @@ Maintafox reaches Windows users two ways, built from the same code:
 - no updater key is embedded and the updater plugin is not registered (`updater::STORE_DISTRIBUTION`);
 - an update check answers `store_managed`: the update screens say the Store installs updates
   (Microsoft Store > Library > Get updates); the licence's forced-update screen says the same;
-- before migrating an existing database to a new version, the app backs it up itself (a
-  `pre_update` run, file `maintafox-pre-store-update-<version>-<time>.db` in the backup folder),
+- before migrating an existing database to a new version, the app backs up the database and the
+  attached files itself (a `pre_update` run, file
+  `maintafox-pre-store-update-<version>-<time>.mfxbackup` in the backup folder),
   because the Store replaced the app without the in-app updater's pre-update backup. If that
   backup fails, the database is not touched and the start-up screen says why.
 
@@ -58,13 +59,14 @@ there. Store updates keep it. Protection:
   warns when the last copy outside the PC is older than 7 days. A manual backup can be saved to
   any folder the user picks (Documents, USB disk). These folders are not redirected and survive
   an uninstall. Restore picks a backup file from any folder.
-- A backup is the database only. **Attachment, photo and document files are not in it.** Before
-  uninstalling, copy the folder
-  `%LOCALAPPDATA%\Packages\<package family name>\LocalCache\Roaming\systems.maintafox.desktop`
-  (the package family name starts with the Store identity name) to a safe place.
+- A backup (`.mfxbackup` file) holds the database **and** the attachment, photo, document,
+  inspection evidence, site logo and report files, and a restore brings them back together. No
+  folder has to be copied by hand before uninstalling: a recent backup in a folder outside the
+  package is enough. Older `.db` backups hold the database only.
 - Backups are encrypted with this PC's database key, kept in Windows Credential Manager, which an
-  uninstall does not touch. Keep the recovery key (Settings > Backup & Ops) safe: it is needed if the
-  credential entry is lost (new PC, Windows reinstall, profile reset).
+  uninstall does not touch. Keep the recovery key (Settings > Backup & Ops, Database encryption
+  section) safe: when the credential entry is lost (new PC, Windows reinstall, profile reset),
+  Restore from backup… (Restaurer une sauvegarde…) asks for it and opens the backup with it.
 - The backups screen shows the application backup folder as `%APPDATA%\systems.maintafox.desktop\backups`;
   in File Explorer those files are in the `LocalCache\Roaming` folder above.
 
@@ -72,7 +74,7 @@ there. Store updates keep it. Protection:
 file that already exists in the real AppData folder, while the files it creates go to the private
 folder. A Store install next to an existing direct-download data folder would therefore use the
 old database but put new files in the private folder. To move a PC from the direct-download build
-to the Store build: back up to an external folder, copy the attachment folders, uninstall the
+to the Store build: back up to an external folder, uninstall the
 direct-download build and move its `%APPDATA%\systems.maintafox.desktop` folder out of AppData,
 install the Store build, then restore the backup. Skipping the move leaves the app working on two
 folders at once (not tested on Windows): new personnel photos and the site logo would be refused
@@ -117,6 +119,6 @@ needs this today.
 - **Uninstall deletes data.** See [Data folder and uninstall](#data-folder-and-uninstall).
 - **To check on the first Store test install:** Windows notifications (toast) from the packaged
   app; the database, attachments and logs created in the `LocalCache` folder; a Store update
-  keeping them; a backup to a USB disk and its restore after uninstall and reinstall; the database
-  key still in Credential Manager after uninstall. Run the Windows App Certification Kit on the
-  `.msix` before submitting.
+  keeping them; a backup to a USB disk and its restore after uninstall and reinstall, attachments
+  and photos included; the database key still in Credential Manager after uninstall. Run the
+  Windows App Certification Kit on the `.msix` before submitting.
