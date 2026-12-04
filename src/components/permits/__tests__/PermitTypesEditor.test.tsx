@@ -84,6 +84,39 @@ describe("PermitTypesEditor — the code of an existing type", () => {
   });
 });
 
+describe("PermitTypesEditor — the Arabic name for the phone", () => {
+  beforeEach(() => vi.clearAllMocks());
+
+  it("is optional, typed right to left, and saved with the type", async () => {
+    svc.upsertPermitType.mockResolvedValue({ ...HOT_WORK, name_ar: "أعمال ساخنة" });
+    render(<PermitTypesEditor types={[HOT_WORK]} canEdit onSaved={vi.fn()} />);
+    fireEvent.click(await screen.findByRole("button", { name: enPermits.actions.edit }));
+    const nameAr = screen.getByLabelText(enPermits.types.nameAr);
+    expect(nameAr).toHaveValue("");
+    expect(nameAr).toHaveAttribute("dir", "rtl");
+    expect(nameAr).toHaveAttribute("maxLength", "120");
+    fireEvent.change(nameAr, { target: { value: " أعمال ساخنة " } });
+    fireEvent.submit(nameAr.closest("form") as HTMLFormElement);
+    await waitFor(() =>
+      expect(svc.upsertPermitType).toHaveBeenCalledWith(
+        expect.objectContaining({ id: 2, code: "hot_work", name_ar: "أعمال ساخنة" }),
+      ),
+    );
+  });
+
+  it("shows the stored Arabic name of a type", async () => {
+    render(
+      <PermitTypesEditor
+        types={[{ ...HOT_WORK, name_ar: "أعمال ساخنة" }]}
+        canEdit
+        onSaved={vi.fn()}
+      />,
+    );
+    fireEvent.click(await screen.findByRole("button", { name: enPermits.actions.edit }));
+    expect(screen.getByLabelText(enPermits.types.nameAr)).toHaveValue("أعمال ساخنة");
+  });
+});
+
 describe("PermitTypesEditor — energy isolation without the settings right", () => {
   beforeEach(() => {
     vi.clearAllMocks();

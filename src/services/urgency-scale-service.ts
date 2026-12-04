@@ -16,6 +16,7 @@ export const UrgencyLevelSchema = z.object({
   rank: z.number().int(),
   label_fr: z.string(),
   label_en: z.string(),
+  label_ar: z.string().nullable().optional(),
   description: z.string().nullable(),
   color_hex: z.string().nullable(),
   response_target_hours: z.number().int().nullable(),

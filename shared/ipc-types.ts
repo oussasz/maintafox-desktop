@@ -4507,6 +4507,8 @@ export interface UrgencyLevel {
   rank: number;
   label_fr: string;
   label_en: string;
+  /** Arabic label shown by the phone; null when the level has none (the phone shows French). */
+  label_ar?: string | null;
   description: string | null;
   color_hex: string | null;
   response_target_hours: number | null;
@@ -4520,6 +4522,8 @@ export interface UrgencyLevel {
 export interface UpdateUrgencyLevelInput {
   label_fr: string;
   label_en: string;
+  /** Arabic label for the phone (optional; "" clears it). Omitted: kept as stored. */
+  label_ar?: string | null;
   response_target_hours: number;
   completion_target_hours: number;
   escalation_threshold_hours: number;
@@ -5529,6 +5533,8 @@ export type WoMacroState = "open" | "executing" | "completed" | "closed" | "canc
 export interface RequiredPermitView {
   permit_type_code: string;
   permit_type_name: string;
+  /** Arabic name of the type, for the phone (`permit_types.name_ar`); absent when it has none. */
+  permit_type_name_ar?: string | null;
   rule_code: string;
   /** The primary rule (`permit_rule_code`): shown first. */
   primary: boolean;
@@ -5650,6 +5656,8 @@ export interface WorkOrder {
   status_color?: string | null;
   type_code?: string | null;
   type_label?: string | null;
+  /** Arabic label of the OT type, for the phone; absent when it has none. */
+  type_label_ar?: string | null;
   /** The plant's sub-type (`WORK.ORDER_SUBTYPES`), under the nature of the OT type. */
   subtype_id?: number | null;
   subtype_code?: string | null;
@@ -5662,6 +5670,8 @@ export interface WorkOrder {
   /** 1 = most urgent … 5 = least urgent. */
   urgency_rank?: number | null;
   urgency_label?: string | null;
+  /** Arabic label of the urgency level, for the phone; absent when it has none. */
+  urgency_label_ar?: string | null;
   urgency_color?: string | null;
   asset_code?: string | null;
   asset_label?: string | null;
@@ -11533,6 +11543,8 @@ export interface PermitTypeUpsertInput {
   id: number | null;
   code: string;
   name: string;
+  /** Arabic name for the phone (optional; "" clears it). Update: omitted/null = unchanged. */
+  name_ar?: string | null;
   description: string | null;
   requires_hse_approval: boolean;
   requires_operations_approval: boolean;

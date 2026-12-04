@@ -16,6 +16,7 @@ import { Switch } from "@/components/ui/switch";
 import { usePermissions } from "@/hooks/use-permissions";
 import { useStepUp } from "@/hooks/use-step-up";
 import { appErrorReason } from "@/lib/app-error";
+import { LABEL_AR_MAX_CHARS } from "@/lib/label-ar";
 import { type PermitTypeRecord, upsertPermitType } from "@/services/permit-service";
 import { P } from "@shared/rbac/permissions.generated";
 
@@ -50,6 +51,8 @@ interface TypeDraft {
   id: number | null;
   code: string;
   name: string;
+  /** Arabic name shown by the phone; optional. */
+  nameAr: string;
   description: string;
   hse: boolean;
   operations: boolean;
@@ -75,6 +78,7 @@ const EMPTY: TypeDraft = {
   id: null,
   code: "",
   name: "",
+  nameAr: "",
   description: "",
   hse: false,
   operations: false,
@@ -96,6 +100,7 @@ function toDraft(ty: PermitTypeRecord): TypeDraft {
     id: ty.id,
     code: ty.code,
     name: ty.name,
+    nameAr: ty.name_ar ?? "",
     description: ty.description,
     hse: ty.requires_hse_approval,
     operations: ty.requires_operations_approval,
@@ -155,6 +160,8 @@ export function PermitTypesEditor({ types, canEdit, onSaved }: PermitTypesEditor
           id: draft.id,
           code: draft.code.trim(),
           name: draft.name.trim(),
+          // "" clears it on the server; the phone then shows the name above.
+          name_ar: draft.nameAr.trim(),
           description: draft.description,
           requires_hse_approval: draft.hse,
           requires_operations_approval: draft.operations,
@@ -285,6 +292,16 @@ export function PermitTypesEditor({ types, canEdit, onSaved }: PermitTypesEditor
                 id="type-name"
                 value={draft.name}
                 onChange={(e) => setDraft((d) => ({ ...d, name: e.target.value }))}
+              />
+            </FormField>
+            <FormField name="type-name-ar" label={t("types.nameAr")}>
+              <Input
+                id="type-name-ar"
+                dir="rtl"
+                lang="ar"
+                maxLength={LABEL_AR_MAX_CHARS}
+                value={draft.nameAr}
+                onChange={(e) => setDraft((d) => ({ ...d, nameAr: e.target.value }))}
               />
             </FormField>
           </div>

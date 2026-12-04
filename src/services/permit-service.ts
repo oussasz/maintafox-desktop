@@ -26,6 +26,8 @@ const PermitTypeSchema = z.object({
   entity_sync_id: z.string(),
   code: z.string(),
   name: z.string(),
+  /** Arabic name for the phone (`permit_types.name_ar`); null when it has none. */
+  name_ar: z.string().nullable().optional(),
   description: z.string(),
   requires_hse_approval: z.boolean(),
   requires_operations_approval: z.boolean(),

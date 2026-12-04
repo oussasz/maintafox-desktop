@@ -312,6 +312,7 @@
     "new": "New type",
     "code": "Code",
     "name": "Name",
+    "nameAr": "Arabic name (phone)",
     "description": "Description",
     "hse": "HSE approval required",
     "operations": "Operations approval required",

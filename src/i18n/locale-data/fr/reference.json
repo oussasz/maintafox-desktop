@@ -308,6 +308,7 @@
     "colLevel": "Niveau",
     "colLabelFr": "Libellé (FR)",
     "colLabelEn": "Libellé (EN)",
+    "colLabelAr": "Libellé arabe (téléphone)",
     "colResponse": "Prise en charge",
     "colCompletion": "Réalisation",
     "colEscalation": "Seuil d'alerte",
