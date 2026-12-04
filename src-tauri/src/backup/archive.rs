@@ -919,6 +919,13 @@ pub fn read_archive(
     Ok(ReadArchive { manifest, sha256 })
 }
 
+/// Tests: checks `archive` in full and writes the database it holds to `db_out`.
+#[cfg(test)]
+pub(crate) fn database_of(archive: &Path, key: &DatabaseKey, db_out: &Path) {
+    let mut meter = Meter::new(no_progress(), "check");
+    read_archive(archive, key, db_out, &FileSink::Discard, &mut meter).unwrap();
+}
+
 // ─── Disk space ───────────────────────────────────────────────────────────────
 
 /// Free bytes on the disk holding `path` (or its nearest existing parent). `None` when the disk is

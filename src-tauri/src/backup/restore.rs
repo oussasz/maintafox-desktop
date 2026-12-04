@@ -627,7 +627,10 @@ mod tests {
         assert_eq!(marker(&reopened).await.as_deref(), Some("old"));
         reopened.close().await.unwrap();
 
-        let safety = crate::db::connect_sqlcipher(Path::new(&staged.safety_backup_path), Some(&key), false)
+        // The safety backup is an archive: its database is read out to be opened.
+        let safety_db = dir.path().join("safety-check.db");
+        archive::database_of(Path::new(&staged.safety_backup_path), &key, &safety_db);
+        let safety = crate::db::connect_sqlcipher(&safety_db, Some(&key), false)
             .await
             .unwrap();
         assert_eq!(
@@ -842,6 +845,16 @@ mod tests {
             "nothing live changes before the restart"
         );
         assert_eq!(marker(&db).await.as_deref(), Some("new"));
+
+        // The safety backup holds the database and the files as they were before the restore.
+        // Checked against the database it was recorded in: the restore replaces that record.
+        let check =
+            crate::backup::validate_backup_file(&db, &staged.safety_backup_path, Some(&key), archive::no_progress())
+                .await
+                .unwrap();
+        assert_eq!(check.format, crate::backup::BACKUP_FORMAT_ARCHIVE);
+        assert!(check.integrity_ok && check.checksum_match);
+        assert_eq!(check.file_count as usize, before_restore.len());
         db.close().await.unwrap();
 
         assert!(apply_pending_restore(&live).unwrap());
@@ -855,19 +868,6 @@ mod tests {
         assert_eq!(leftovers(data, &live), Vec::<String>::new());
         let reopened = crate::db::connect_sqlcipher(&live, Some(&key), false).await.unwrap();
         assert_eq!(marker(&reopened).await.as_deref(), Some("old"));
-
-        // The safety backup holds the database and the files as they were before the restore.
-        let check = crate::backup::validate_backup_file(
-            &reopened,
-            &staged.safety_backup_path,
-            Some(&key),
-            archive::no_progress(),
-        )
-        .await
-        .unwrap();
-        assert_eq!(check.format, crate::backup::BACKUP_FORMAT_ARCHIVE);
-        assert!(check.integrity_ok && check.checksum_match);
-        assert_eq!(check.file_count as usize, before_restore.len());
         reopened.close().await.unwrap();
     }
 

@@ -2643,12 +2643,17 @@ mod tests {
             install_log.lock().unwrap().push("install".into());
             Ok(())
         };
+        // The pre-update archive is encrypted with the database key.
+        let load_key = {
+            let key = key.clone();
+            move || Ok(key.clone())
+        };
         let outcome = run_install(
             &db,
             &paths,
             &upgrade_target(),
             Some(1),
-            &no_key,
+            &load_key,
             &progress,
             &BARRIER,
             download,
@@ -2664,7 +2669,11 @@ mod tests {
         );
         let entry = journal::load(&paths.data_dir).unwrap().unwrap();
         let backup = PathBuf::from(entry.backup_path.unwrap());
-        let copy = crate::db::connect_sqlcipher(&backup, Some(&key), false).await.unwrap();
+        let backup_db = dir.path().join("pre-update-check.db");
+        crate::backup::archive::database_of(&backup, &key, &backup_db);
+        let copy = crate::db::connect_sqlcipher(&backup_db, Some(&key), false)
+            .await
+            .unwrap();
         assert_eq!(
             marker(&copy).await.as_deref(),
             Some("closed during the download"),
@@ -2879,7 +2888,9 @@ mod tests {
             .staged_restore
             .clone()
             .expect("the journal names the staged restore");
-        assert!(backup_matches_checksum(&pending, &record.sha256).unwrap());
+        // The staged database comes out of the archive: the sidecar names the archive it came from.
+        assert!(pending.is_file());
+        assert!(crate::backup::restore::staged_restore_source_matches(&paths.live_db, &record.sha256).unwrap());
         assert!(
             !reconcile_staged_restore(&paths.data_dir, &paths.live_db, "1.0.0").unwrap(),
             "applied by the rollback's version"
