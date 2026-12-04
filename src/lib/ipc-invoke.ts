@@ -76,9 +76,10 @@ async function refreshSessionStoreSilent(): Promise<{
 } | null> {
   try {
     const { getSessionInfo } = await import("@/services/auth-service");
-    const { useSessionStore } = await import("@/store/session-store");
+    const { sessionReadTicket, useSessionStore } = await import("@/store/session-store");
+    const ticket = sessionReadTicket();
     const info = await getSessionInfo();
-    useSessionStore.getState().applySessionInfo(info);
+    useSessionStore.getState().applySessionInfo(info, ticket);
     return { is_authenticated: info.is_authenticated, is_locked: info.is_locked };
   } catch {
     return null;
@@ -166,6 +167,12 @@ function handleSessionFailures(cmd: string, err: unknown): void {
     // the refreshed session routes AuthGuard to the change-password screen (no lock, no toast).
     void refreshSessionStoreSilent();
     return;
+  }
+
+  if (code === "SESSION_CLAIM_INVALID") {
+    // The session belongs to another organisation than the one activated now: nothing of it is
+    // to be resumed, so the refreshed session sends to sign-in instead of the overlay.
+    useAuthInterceptorStore.getState().forgetSession();
   }
 
   if (isSessionConfirmCode(code)) {

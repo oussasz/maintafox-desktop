@@ -3,10 +3,11 @@
  * (lockout) is never resumed by the sign-in-again overlay, and the background reads that keep
  * failing while nobody is signed in never wipe what the sign-in screen or overlay shows.
  */
-import { beforeEach, describe, expect, it } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 
+import { invoke } from "@/lib/ipc-invoke";
 import { useAuthInterceptorStore } from "@/store/auth-interceptor-store";
-import { useSessionStore } from "@/store/session-store";
+import { sessionReadTicket, useSessionStore } from "@/store/session-store";
 import { fixtures, mockInvoke } from "@/test/mocks/tauri";
 import type { SessionInfo } from "@shared/ipc-types";
 
@@ -16,6 +17,8 @@ const signedIn: SessionInfo = {
   password_expires_in_days: null,
   pin_configured: false,
 };
+/** A session past its end: the engine keeps its user until a new sign-in. */
+const expired: SessionInfo = { ...signedIn, is_authenticated: false, is_locked: false };
 const noSession: SessionInfo = {
   ...fixtures.noSession,
   password_expires_in_days: null,
@@ -64,6 +67,42 @@ describe("a session that ended", () => {
     const state = useSessionStore.getState();
     expect(state.error).toBe("Identifiant ou mot de passe invalide.");
     expect(state.isLoading).toBe(true);
+  });
+
+  it("an expired session's background reads keep the overlay's error and its sign-in running", () => {
+    useSessionStore.setState({
+      info: expired,
+      isLoading: true,
+      error: "Identifiant ou mot de passe invalide.",
+      errorCode: "AUTH_ERROR",
+      hasBootstrapped: true,
+    });
+    useSessionStore.getState().applySessionInfo(expired);
+    expect(useSessionStore.getState().error).toBe("Identifiant ou mot de passe invalide.");
+    expect(useSessionStore.getState().isLoading).toBe(true);
+  });
+
+  it("a read answered before a sign-out never brings the session back", () => {
+    useSessionStore.setState({ info: noSession, isLoading: false, hasBootstrapped: true });
+    const ticket = sessionReadTicket();
+    useAuthInterceptorStore.getState().forgetSession();
+    useSessionStore.getState().applySessionInfo(signedIn, ticket);
+    expect(useSessionStore.getState().info?.is_authenticated).toBe(false);
+    expect(useAuthInterceptorStore.getState().preInterruptSnapshot).toBeNull();
+  });
+
+  it("a session of another organisation is forgotten: sign-in, not the overlay", async () => {
+    useAuthInterceptorStore.getState().rememberPreInterrupt(signedIn);
+    mockInvoke
+      .mockRejectedValueOnce({
+        code: "SESSION_CLAIM_INVALID",
+        message: "Session tenant claim is stale.",
+      })
+      .mockResolvedValueOnce(noSession);
+    await expect(invoke("list_work_orders")).rejects.toBeTruthy();
+    await vi.waitFor(() => expect(useSessionStore.getState().info?.is_authenticated).toBe(false));
+    expect(useAuthInterceptorStore.getState().preInterruptSnapshot).toBeNull();
+    expect(useAuthInterceptorStore.getState().isLockOpen).toBe(false);
   });
 
   it("a refresh the user asked for still settles the store", async () => {

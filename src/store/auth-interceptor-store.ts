@@ -18,10 +18,18 @@ export interface AuthInterceptorState {
   lastFailure: LastAuthFailure | null;
   /** Best-effort snapshot of the last known good session, used to personalize recovery UI. */
   preInterruptSnapshot: SessionInfo | null;
+  /**
+   * Sessions ended by the user or the server so far (`forgetSession`). A session read started
+   * before the last end is stale: it never brings the ended session back.
+   */
+  endedSessions: number;
   openFromAuthFailure: (args: { mode: AuthSessionLockMode; failure: LastAuthFailure }) => void;
   rememberPreInterrupt: (info: SessionInfo) => void;
   clear: () => void;
-  /** Sign-out or lockout: the lock closes and nobody of this run is left to resume. */
+  /**
+   * Sign-out, lockout or a change of organisation: the lock closes and nobody of this run is left
+   * to resume.
+   */
   forgetSession: () => void;
 }
 
@@ -39,6 +47,7 @@ export const useAuthInterceptorStore = create<AuthInterceptorState>((set, get) =
   mode: "unknown",
   lastFailure: null,
   preInterruptSnapshot: null,
+  endedSessions: 0,
 
   rememberPreInterrupt: (info: SessionInfo): void => {
     if (!info.is_authenticated) {
@@ -75,7 +84,13 @@ export const useAuthInterceptorStore = create<AuthInterceptorState>((set, get) =
   },
 
   forgetSession: (): void => {
-    set({ isLockOpen: false, mode: "unknown", lastFailure: null, preInterruptSnapshot: null });
+    set((s) => ({
+      isLockOpen: false,
+      mode: "unknown",
+      lastFailure: null,
+      preInterruptSnapshot: null,
+      endedSessions: s.endedSessions + 1,
+    }));
   },
 
   clear: (): void => {

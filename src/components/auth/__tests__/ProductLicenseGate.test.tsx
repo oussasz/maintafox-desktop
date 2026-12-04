@@ -227,6 +227,7 @@ describe("ProductLicenseGate", () => {
     mockedRefreshProductActivationPolicy.mockResolvedValue({ kind: "no_token" });
     mockedReclaimProductActivation.mockResolvedValue({ kind: "not_activated" });
     useSessionStore.getState().resetForTests();
+    useAuthInterceptorStore.getState().forgetSession();
     mockedGetSessionInfo.mockResolvedValue(signedOutSession);
   });
 
@@ -319,7 +320,6 @@ describe("ProductLicenseGate", () => {
   it("shows the sign-in-again overlay over the app when a session of this run is lost", async () => {
     // Phone walk 2026-12-04: the overlay was mounted only in a branch no state reaches, so a lost
     // session left the shell on screen with no way back but signing out.
-    useAuthInterceptorStore.getState().clear();
     mockedGetAppInfo.mockResolvedValue(appInfo);
     mockedGetProductLicenseOnboardingState.mockResolvedValue({
       complete: true,
@@ -354,7 +354,6 @@ describe("ProductLicenseGate", () => {
     expect(
       await screen.findByRole("dialog", { name: "interceptor.session.title" }),
     ).toBeInTheDocument();
-    act(() => useAuthInterceptorStore.getState().forgetSession());
   });
 
   it("keeps degraded offline mode available for activated devices", async () => {

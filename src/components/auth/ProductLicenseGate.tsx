@@ -50,6 +50,7 @@ import {
   submitProductLicenseKey,
   toUserFacingActivationError,
 } from "@/services/product-license-service";
+import { useAuthInterceptorStore } from "@/store/auth-interceptor-store";
 import { useSessionStore } from "@/store/session-store";
 import {
   extractIpcValidationDetails,
@@ -524,6 +525,8 @@ export function ProductLicenseGate({ children }: ProductLicenseGateProps) {
       // tenant data is never wiped for a claim the key entry would then fail to record.
       if (activationRequiresLocalDataReset(stateRef.current?.tenant_id, claim.tenant_id)) {
         await resetLocalTenantRuntimeData();
+        // Another organisation's data replaces this one: nobody of it is to be resumed.
+        useAuthInterceptorStore.getState().forgetSession();
       }
       await submitProductLicenseKey({
         key: trimmed,

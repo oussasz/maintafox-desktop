@@ -221,7 +221,10 @@ describe("ipc-invoke auth lock gating", () => {
       pin_configured: false,
     });
     mockInvoke
-      .mockRejectedValueOnce({ code: "SESSION_CLAIM_INVALID", message: "Session claim invalid" })
+      .mockRejectedValueOnce({
+        code: "AUTH_ERROR",
+        message: "Authentication error: Session expirée.",
+      })
       .mockResolvedValueOnce(fixtures.noSession);
 
     await expect(invoke("list_work_orders")).rejects.toBeTruthy();

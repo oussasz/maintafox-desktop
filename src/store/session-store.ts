@@ -70,9 +70,20 @@ function generationAfter(prev: SessionInfo | null, next: SessionInfo, generation
   return isActive(next) && !isActive(prev) ? generation + 1 : generation;
 }
 
-/** No session at all: not signed in, not locked, no user. */
+/**
+ * Not usable and not idle-locked: no session, or one the server ended (an expired session keeps
+ * its user). Both route the same way (sign-in, or the overlay holding the shell).
+ */
 function isSignedOut(info: SessionInfo | null): boolean {
-  return info !== null && !info.is_authenticated && !info.is_locked && info.user_id == null;
+  return info !== null && !info.is_authenticated && !info.is_locked;
+}
+
+/**
+ * Taken before a silent session read; `applySessionInfo` ignores the answer when a session ended
+ * since (a read the engine answered before a sign-out must not bring that session back).
+ */
+export function sessionReadTicket(): number {
+  return useAuthInterceptorStore.getState().endedSessions;
 }
 
 /**
@@ -122,8 +133,12 @@ export interface SessionStoreActions {
   logout: () => Promise<void>;
   unlock: (password: string) => Promise<void>;
   changePassword: (newPassword: string) => Promise<void>;
-  /** Session info read outside the actions (silent refresh after a refused command). */
-  applySessionInfo: (info: SessionInfo) => void;
+  /**
+   * Session info read outside the actions (silent refresh after a refused command). With the
+   * `sessionReadTicket` taken before the read, an answer older than the last session end is
+   * ignored.
+   */
+  applySessionInfo: (info: SessionInfo, ticket?: number) => void;
   /**
    * Too many wrong passwords at unlock or step-up locked the account (`ACCOUNT_LOCKED`): the
    * server ended the session. Back to sign-in, which shows the same lockout message as a
@@ -160,7 +175,10 @@ export const useSessionStore = create<SessionStore>((set, get) => ({
   sessionGeneration: 0,
   raceGeneration: null,
 
-  applySessionInfo: (info: SessionInfo): void => {
+  applySessionInfo: (info: SessionInfo, ticket?: number): void => {
+    if (ticket !== undefined && ticket !== sessionReadTicket()) {
+      return;
+    }
     // A session the engine reports open is one the interceptor may resume later in this run.
     useAuthInterceptorStore.getState().rememberPreInterrupt(info);
     // A silent read finding the same signed-out state brings nothing new: the sign-in screen or
@@ -234,6 +252,9 @@ export const useSessionStore = create<SessionStore>((set, get) => ({
       }));
     } catch (e) {
       const { message, code } = extractTauriError(e, "Erreur de session.");
+      // The session belongs to another organisation than the one activated now: nothing of it
+      // is to be resumed.
+      if (code === "SESSION_CLAIM_INVALID") forgetEndedSession();
       set({
         info: UNAUTHENTICATED_SESSION,
         isLoading: false,
