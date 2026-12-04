@@ -437,9 +437,16 @@ async fn run_background_jobs(path: &Path) -> Vec<String> {
     // As if the app had run across the nightly backup time since a day: a scheduled backup is due.
     // A test database has no encryption key, so the backup is refused and recorded as a failed run
     // (`backup_runs`, like a successful one): not asserted, the run row is what matters here.
+    let no_key = || {
+        Err(crate::errors::AppError::DatabaseKeyUnavailable(
+            "a test database has no key".to_string(),
+        ))
+    };
     let backup = crate::backup::scheduler::run_due_backup(
         &db,
         dir.path(),
+        dir.path(),
+        &no_key,
         chrono::Local::now() - chrono::Duration::days(1),
         None,
     )

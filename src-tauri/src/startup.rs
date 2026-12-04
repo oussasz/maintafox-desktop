@@ -142,6 +142,10 @@ pub async fn run_startup_sequence(app: AppHandle) -> AppResult<()> {
             return Err(e);
         }
     };
+    if let Some(data_dir) = std::path::Path::new(&db_path).parent() {
+        // What a backup interrupted by a shutdown left behind (no backup runs yet).
+        crate::backup::remove_leftover_work(data_dir);
+    }
     match crate::db::init_db(&db_path).await {
         Ok(conn) => {
             let state = crate::state::AppState::new(conn);
@@ -554,8 +558,18 @@ pub async fn run_startup_sequence(app: AppHandle) -> AppResult<()> {
     {
         let backup_db = app_state.db.clone();
         let backup_dir = crate::commands::backup::app_backup_dir(&app)?;
+        let data_dir = app
+            .path()
+            .app_data_dir()
+            .map_err(|e| crate::errors::AppError::Internal(anyhow::anyhow!("app_data_dir: {e}")))?;
         tauri::async_runtime::spawn(async move {
-            crate::backup::scheduler::start_backup_scheduler(backup_db, backup_dir).await;
+            crate::backup::scheduler::start_backup_scheduler(
+                backup_db,
+                backup_dir,
+                data_dir,
+                Box::new(crate::commands::backup::require_database_key),
+            )
+            .await;
         });
         info!("startup: backup scheduler started");
     }

@@ -162,7 +162,7 @@ mod tests {
         // Create a temp directory for the test DB and backup
         let temp_dir = tempfile::tempdir().expect("create temp dir");
         let db_path = temp_dir.path().join("test_live.db");
-        let backup_path = temp_dir.path().join("test_backup.db");
+        let backup_path = temp_dir.path().join("test_backup.mfxbackup");
 
         // Production databases are SQLCipher-encrypted; backups must stay encrypted too.
         let key = crate::db::encryption::DatabaseKey::generate();
@@ -180,9 +180,16 @@ mod tests {
 
         // Run the manual backup
         let backup_path_str = backup_path.to_string_lossy().to_string();
-        let result = backup::run_manual_backup(&db, &backup_path_str, backup::TRIGGER_MANUAL, Some(1))
-            .await
-            .expect("run_manual_backup should succeed");
+        let result = backup::run_manual_backup(
+            &db,
+            &backup_path_str,
+            backup::TRIGGER_MANUAL,
+            Some(1),
+            temp_dir.path(),
+            &key,
+        )
+        .await
+        .expect("run_manual_backup should succeed");
 
         // V3 check: SHA-256 checksum is a 64-character lowercase hex string
         assert_eq!(
@@ -235,9 +242,10 @@ mod tests {
             runs[0].encryption_mode, "aes256",
             "backup must be recorded as encrypted"
         );
-        let validation = backup::validate_backup_file(&db, &backup_path_str, Some(&key))
-            .await
-            .expect("validate_backup_file should succeed");
+        let validation =
+            backup::validate_backup_file(&db, &backup_path_str, Some(&key), backup::archive::no_progress())
+                .await
+                .expect("validate_backup_file should succeed");
 
         assert!(validation.integrity_ok, "backup file should pass integrity check");
         assert!(
@@ -262,9 +270,14 @@ mod tests {
 
         let db = crate::db::test_db::migrated().await;
 
-        let err = backup::validate_backup_file(&db, "/nonexistent/path/does_not_exist.db", None)
-            .await
-            .expect_err("should fail for non-existent file");
+        let err = backup::validate_backup_file(
+            &db,
+            "/nonexistent/path/does_not_exist.db",
+            None,
+            backup::archive::no_progress(),
+        )
+        .await
+        .expect_err("should fail for non-existent file");
 
         assert!(
             matches!(err, crate::errors::AppError::NotFound { .. }),

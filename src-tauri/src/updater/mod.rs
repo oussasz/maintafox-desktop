@@ -759,13 +759,23 @@ pub async fn prepare_install(
             progress(UpdateProgressEvent::BackingUp);
             let stamp = chrono::Utc::now().format("%Y%m%d-%H%M%S");
             let path = paths.backup_dir.join(format!(
-                "maintafox-pre-update-{}-to-{}-{stamp}.db",
-                target.running, target.version
+                "maintafox-pre-update-{}-to-{}-{stamp}.{}",
+                target.running,
+                target.version,
+                crate::backup::archive::ARCHIVE_EXTENSION
             ));
-            // The backup service's own run (encrypted copy, checksum, `backup_runs` record).
-            let backup =
-                crate::backup::run_manual_backup(db, &path.to_string_lossy(), crate::backup::TRIGGER_PRE_UPDATE, actor)
-                    .await?;
+            // The backup service's own run (encrypted archive of the database and the plant's
+            // files, checksum, `backup_runs` record).
+            let key = load_key()?;
+            let backup = crate::backup::run_manual_backup(
+                db,
+                &path.to_string_lossy(),
+                crate::backup::TRIGGER_PRE_UPDATE,
+                actor,
+                &paths.data_dir,
+                &key,
+            )
+            .await?;
             entry.backup_path = Some(backup.output_path);
             entry.backup_sha256 = Some(backup.sha256_checksum);
         }
@@ -805,8 +815,10 @@ pub async fn prepare_install(
                             &paths.live_db,
                             &backup_path,
                             &key,
+                            None,
                             &paths.backup_dir,
                             actor,
+                            crate::backup::archive::no_progress(),
                         )
                         .await
                         .map(|_| ()),
@@ -1297,7 +1309,7 @@ pub fn reconcile_staged_restore(data_dir: &Path, live_db: &Path, running: &str) 
         // The updater staged nothing for this entry: an administrator's restore.
         return Ok(false);
     };
-    if !backup_matches_checksum(&pending, &record.sha256)? {
+    if !crate::backup::restore::staged_restore_source_matches(live_db, &record.sha256)? {
         // Another file replaced the updater's: an administrator staged it afterwards.
         return Ok(false);
     }
@@ -1400,8 +1412,22 @@ pub async fn store_pre_migration_backup(
         tracing::warn!(path = %existing.display(), "update: Store update, keeping the backup taken before this version's first migration");
         return Ok(Some(existing));
     }
-    let path = backup_dir.join(format!("{prefix}{}.db", chrono::Utc::now().format("%Y%m%dT%H%M%SZ")));
-    crate::backup::run_manual_backup(db, &path.to_string_lossy(), crate::backup::TRIGGER_PRE_UPDATE, None).await?;
+    let path = backup_dir.join(format!(
+        "{prefix}{}.{}",
+        chrono::Utc::now().format("%Y%m%dT%H%M%SZ"),
+        crate::backup::archive::ARCHIVE_EXTENSION
+    ));
+    let data_dir = app_data_dir(app)?;
+    let key = crate::commands::backup::require_database_key()?;
+    crate::backup::run_manual_backup(
+        db,
+        &path.to_string_lossy(),
+        crate::backup::TRIGGER_PRE_UPDATE,
+        None,
+        &data_dir,
+        &key,
+    )
+    .await?;
     tracing::info!(path = %path.display(), "update: Store update, database backed up before migrating");
     Ok(Some(path))
 }
@@ -1420,10 +1446,10 @@ async fn recorded_store_backup(db: &sea_orm::DatabaseConnection, prefix: &str) -
         .await?;
     for row in rows {
         let path = PathBuf::from(row.try_get::<String>("", "output_path")?);
-        let named_for_version = path
-            .file_name()
-            .and_then(|n| n.to_str())
-            .is_some_and(|n| n.starts_with(prefix) && n.ends_with(".db"));
+        let named_for_version = path.file_name().and_then(|n| n.to_str()).is_some_and(|n| {
+            n.starts_with(prefix)
+                && (n.ends_with(".db") || n.ends_with(&format!(".{}", crate::backup::archive::ARCHIVE_EXTENSION)))
+        });
         if !named_for_version || !path.is_file() {
             continue;
         }
@@ -1497,7 +1523,17 @@ pub async fn stage_pre_update_backup(
             tracing::error!(from = %j.from_version, to = %j.to_version, "update: database update failed; pre-update backup NOT restored: {why}");
         }
         Ok(backup) => {
-            crate::backup::restore::stage_restore(db, &paths.live_db, &backup, key, &paths.backup_dir, None).await?;
+            crate::backup::restore::stage_restore(
+                db,
+                &paths.live_db,
+                &backup,
+                key,
+                None,
+                &paths.backup_dir,
+                None,
+                crate::backup::archive::no_progress(),
+            )
+            .await?;
             j.backup_refusal = None;
             // `RollbackRequired` justifies it whichever version starts next.
             j.staged_restore = j.backup_sha256.clone().map(|sha256| journal::StagedRestore {
@@ -1709,7 +1745,8 @@ mod tests {
         journal::save(&paths.data_dir, &earlier).unwrap();
 
         let (seen, progress) = recording();
-        let outcome = prepare_install(&db, &paths, &upgrade_target(), Some(1), &no_key, &progress).await;
+        let any_key = || Ok(crate::db::encryption::DatabaseKey::generate());
+        let outcome = prepare_install(&db, &paths, &upgrade_target(), Some(1), &any_key, &progress).await;
         assert!(outcome.is_err(), "the install must stop: {outcome:?}");
         assert_eq!(
             journal::load(&paths.data_dir).unwrap(),
@@ -1795,9 +1832,13 @@ mod tests {
             .await
             .unwrap();
 
-        // 1.0.0 prepares the update to 1.1.0.
+        // 1.0.0 prepares the update to 1.1.0 (its pre-update archive is encrypted with the key).
         let (seen, progress) = recording();
-        let entry = match prepare_install(&db, &paths, &upgrade_target(), Some(1), &no_key, &progress)
+        let load_key = {
+            let key = key.clone();
+            move || Ok(key.clone())
+        };
+        let entry = match prepare_install(&db, &paths, &upgrade_target(), Some(1), &load_key, &progress)
             .await
             .unwrap()
         {
@@ -2678,12 +2719,14 @@ mod tests {
             .await
             .unwrap();
         std::fs::create_dir_all(&paths.backup_dir).unwrap();
-        let backup_path = paths.backup_dir.join("maintafox-pre-update-1.0.0-to-1.1.0.db");
+        let backup_path = paths.backup_dir.join("maintafox-pre-update-1.0.0-to-1.1.0.mfxbackup");
         let backup = crate::backup::run_manual_backup(
             &db,
             &backup_path.to_string_lossy(),
             crate::backup::TRIGGER_PRE_UPDATE,
             None,
+            &paths.data_dir,
+            &key,
         )
         .await
         .unwrap();

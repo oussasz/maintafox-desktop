@@ -6,7 +6,7 @@
 //! explicit confirmation phrase. Both restart the application.
 
 use serde::Deserialize;
-use tauri::{AppHandle, Manager, State};
+use tauri::{AppHandle, Emitter, Manager, State};
 
 use crate::auth::rbac::PermissionScope;
 use crate::backup::{self, BackupRunRecord, BackupRunResult, RestoreTestResult};
@@ -15,15 +15,45 @@ use crate::errors::{AppError, AppResult};
 use crate::state::AppState;
 use crate::{require_permission, require_session, require_step_up};
 
+/// Window event carrying `backup::archive::BackupProgress` while a backup, a check or a restore
+/// runs (`src/services/backup-service.ts`).
+pub const BACKUP_PROGRESS_EVENT: &str = "backup://progress";
+
+fn progress_to_window(app: &AppHandle) -> backup::archive::ProgressSink {
+    let app = app.clone();
+    std::sync::Arc::new(move |p: backup::archive::BackupProgress| {
+        if let Err(e) = app.emit(BACKUP_PROGRESS_EVENT, p) {
+            tracing::debug!("backup progress not sent to the window: {e}");
+        }
+    })
+}
+
+fn app_data_dir(app: &AppHandle) -> AppResult<std::path::PathBuf> {
+    app.path()
+        .app_data_dir()
+        .map_err(|e| AppError::Internal(anyhow::anyhow!("app_data_dir: {e}")))
+}
+
+/// The recovery key of the installation that made a backup, typed by the user when the backup
+/// comes from another PC; `None` (or blank): this PC's key.
+fn backup_key_from(recovery_key: Option<&str>) -> AppResult<Option<encryption::DatabaseKey>> {
+    match recovery_key.map(str::trim).filter(|k| !k.is_empty()) {
+        Some(k) => encryption::DatabaseKey::parse_recovery_string(k).map(Some),
+        None => Ok(None),
+    }
+}
+
 #[derive(Debug, Deserialize)]
 pub struct RunManualBackupPayload {
     pub target_path: String,
 }
 
-/// Run a manual backup to the specified target path.
+/// Run a manual backup (database and the plant's files, one archive) to the target path.
+/// Progress goes to the window as `BACKUP_PROGRESS_EVENT`.
 /// Requires: active session + adm.settings + recent step-up
 #[tauri::command]
 pub async fn run_manual_backup(
+    app: AppHandle,
     state: State<'_, AppState>,
     payload: RunManualBackupPayload,
 ) -> AppResult<BackupRunResult> {
@@ -44,7 +74,16 @@ pub async fn run_manual_backup(
         ]));
     }
 
-    backup::run_manual_backup(&state.db, target, backup::TRIGGER_MANUAL, Some(user.user_id)).await
+    let key = require_database_key()?;
+    let data_dir = app_data_dir(&app)?;
+    let req = backup::BackupRequest {
+        target_path: target,
+        trigger: backup::TRIGGER_MANUAL,
+        initiated_by_id: Some(user.user_id),
+        data_dir: &data_dir,
+        key: &key,
+    };
+    backup::run_backup(&state.db, &req, progress_to_window(&app)).await
 }
 
 /// List recent backup runs for the audit/history UI.
@@ -61,10 +100,15 @@ pub async fn list_backup_runs(state: State<'_, AppState>, limit: Option<i64>) ->
     backup::list_backup_runs(&state.db, limit.unwrap_or(20)).await
 }
 
-/// Validate a backup file's integrity without restoring it.
+/// Check a backup file in full without restoring it (progress as `BACKUP_PROGRESS_EVENT`).
 /// Requires: active session + adm.settings
 #[tauri::command]
-pub async fn validate_backup_file(state: State<'_, AppState>, backup_path: String) -> AppResult<RestoreTestResult> {
+pub async fn validate_backup_file(
+    app: AppHandle,
+    state: State<'_, AppState>,
+    backup_path: String,
+    recovery_key: Option<String>,
+) -> AppResult<RestoreTestResult> {
     let user = require_session!(state);
     require_permission!(
         state,
@@ -72,8 +116,11 @@ pub async fn validate_backup_file(state: State<'_, AppState>, backup_path: Strin
         crate::rbac::permissions::ADM_SETTINGS,
         PermissionScope::Global
     );
-    let key = crate::db::encryption::load_stored_key()?;
-    backup::validate_backup_file(&state.db, &backup_path, key.as_ref()).await
+    let key = match backup_key_from(recovery_key.as_deref())? {
+        Some(k) => Some(k),
+        None => crate::db::encryption::load_stored_key()?,
+    };
+    backup::validate_backup_file(&state.db, &backup_path, key.as_ref(), progress_to_window(&app)).await
 }
 
 /// Where scheduled backups go and when the last copy outside the PC was made (L7-03).
@@ -139,14 +186,23 @@ pub(crate) fn require_database_key() -> AppResult<encryption::DatabaseKey> {
         .ok_or_else(|| AppError::DatabaseKeyUnavailable("no database key is stored in the OS credential store".into()))
 }
 
-/// Restores the database from `backup_path` and restarts the application.
+/// Restores the database and the plant's files from `backup_path` and restarts the application.
 ///
-/// The backup is validated (integrity, this installation's key, schema not newer than this
-/// build) and the current database is first saved as a `pre_restore` backup. The swap happens at
-/// the next startup, before the database is opened (see `backup::restore`).
+/// The backup is checked in full (archive checks, integrity, this installation's key, schema not
+/// newer than this build) and the current database and files are first saved as a `pre_restore`
+/// backup. The swap happens at the next startup, before the database is opened (see
+/// `backup::restore`). A database-only backup (made before archives) restores the database and
+/// keeps this PC's files. `recovery_key`: the recovery key of the PC that made the backup, when it
+/// is another one (the restored database is re-encrypted with this PC's key). Progress goes to the
+/// window as `BACKUP_PROGRESS_EVENT`.
 /// Requires: active session + adm.settings + recent step-up
 #[tauri::command]
-pub async fn restore_from_backup(app: AppHandle, state: State<'_, AppState>, backup_path: String) -> AppResult<()> {
+pub async fn restore_from_backup(
+    app: AppHandle,
+    state: State<'_, AppState>,
+    backup_path: String,
+    recovery_key: Option<String>,
+) -> AppResult<()> {
     let user = require_session!(state);
     require_permission!(
         state,
@@ -163,14 +219,17 @@ pub async fn restore_from_backup(app: AppHandle, state: State<'_, AppState>, bac
         ]));
     }
     let key = require_database_key()?;
+    let backup_key = backup_key_from(recovery_key.as_deref())?;
     let db_path = crate::startup::resolve_db_path(&app)?;
     backup::restore::stage_restore(
         &state.db,
         std::path::Path::new(&db_path),
         std::path::Path::new(backup_path),
         &key,
+        backup_key.as_ref(),
         &app_backup_dir(&app)?,
         Some(user.user_id),
+        progress_to_window(&app),
     )
     .await?;
     // This restore replaced any the updater had staged: the update journal no longer names one,
@@ -216,14 +275,21 @@ pub async fn factory_reset(app: AppHandle, state: State<'_, AppState>, payload: 
     }
 
     let stamp = chrono::Utc::now().format("%Y%m%d-%H%M%S");
-    let final_backup = app_backup_dir(&app)?.join(format!("maintafox-pre-factory-reset-{stamp}.db"));
-    backup::run_manual_backup(
-        &state.db,
-        &final_backup.to_string_lossy(),
-        backup::TRIGGER_PRE_FACTORY_RESET,
-        Some(user.user_id),
-    )
-    .await?;
+    let final_backup = app_backup_dir(&app)?.join(format!(
+        "maintafox-pre-factory-reset-{stamp}.{}",
+        backup::archive::ARCHIVE_EXTENSION
+    ));
+    let key = require_database_key()?;
+    let data_dir = app_data_dir(&app)?;
+    let final_backup_str = final_backup.to_string_lossy().to_string();
+    let req = backup::BackupRequest {
+        target_path: &final_backup_str,
+        trigger: backup::TRIGGER_PRE_FACTORY_RESET,
+        initiated_by_id: Some(user.user_id),
+        data_dir: &data_dir,
+        key: &key,
+    };
+    backup::run_backup(&state.db, &req, progress_to_window(&app)).await?;
 
     let wiped_rows = crate::commands::product_license::reset_to_first_run(&state, "factory reset").await?;
     tracing::warn!(
@@ -300,11 +366,12 @@ mod tests {
         // If the signatures change, this test will fail at compile time.
         fn _assert_run_manual_backup_exists() {
             let _: fn(
+                AppHandle,
                 State<'_, AppState>,
                 RunManualBackupPayload,
             )
                 -> std::pin::Pin<Box<dyn std::future::Future<Output = AppResult<BackupRunResult>> + Send>> =
-                |_, _| Box::pin(async { unreachable!() });
+                |_, _, _| Box::pin(async { unreachable!() });
         }
     }
 }

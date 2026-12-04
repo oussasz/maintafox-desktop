@@ -11,7 +11,7 @@ use crate::planning::domain::ExportedBinaryDocument;
 use crate::reports::domain::ReportArtifact;
 use crate::reports::queries::finish_run_success;
 
-const ARTIFACTS_SUBDIR: &str = "reports/artifacts";
+pub(crate) const ARTIFACTS_SUBDIR: &str = "reports/artifacts";
 
 pub fn reports_artifacts_dir(app_data_dir: &Path) -> PathBuf {
     app_data_dir.join("reports").join("artifacts")

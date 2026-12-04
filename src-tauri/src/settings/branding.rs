@@ -16,7 +16,7 @@ use super::{get_setting, set_setting};
 
 pub const DOCUMENT_HEADER_SETTING_KEY: &str = "documents.default_header";
 pub const DOCUMENT_HEADER_SCOPE: &str = "tenant";
-const BRANDING_DIR: &str = "tenant_branding";
+pub(crate) const BRANDING_DIR: &str = "tenant_branding";
 const MAX_FILE_BYTES: u64 = 5 * 1024 * 1024; // 5 MB
 
 /// Inline logo preview for the webview (`data:` URL).
