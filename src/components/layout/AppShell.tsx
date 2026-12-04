@@ -125,7 +125,7 @@ export function AppShell({ children }: AppShellProps) {
         <Sidebar items={defaultNavItems} />
         <div className="flex min-w-0 flex-1 flex-col py-3 pr-3">
           <div
-            className="relative isolate flex min-h-0 flex-1 flex-col overflow-hidden rounded-frame bg-surface-0"
+            className="relative flex min-h-0 flex-1 flex-col overflow-hidden rounded-frame bg-surface-0"
             data-testid="app-canvas"
           >
             <TopBar />

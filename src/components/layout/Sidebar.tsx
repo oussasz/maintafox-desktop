@@ -390,7 +390,9 @@ export function Sidebar({ items }: SidebarProps) {
   return (
     <div
       className={cn(
-        "relative z-20 h-full shrink-0 transition-[width] duration-[450ms] ease-spring",
+        // Above the top bar (z-30), so the folded rail opened on hover covers it; below the
+        // page overlays (z-50), so a lightbox or an in-page dialog still covers the menu.
+        "relative z-40 h-full shrink-0 transition-[width] duration-[450ms] ease-spring",
         "motion-reduce:transition-none",
         folded ? "w-rail-sm" : "w-rail",
       )}
@@ -487,6 +489,7 @@ export function Sidebar({ items }: SidebarProps) {
                     className="grid transition-[grid-template-rows] duration-[450ms] ease-spring motion-reduce:transition-none"
                     style={{ gridTemplateRows: open ? "1fr" : "0fr" }}
                     // A closed group is out of the keyboard order and of the accessibility tree.
+                    // React 18 passes `inert=""` through; React 19 needs `inert={true}` here.
                     {...(open ? {} : { inert: "" })}
                   >
                     <div className="overflow-hidden">

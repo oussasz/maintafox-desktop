@@ -251,6 +251,17 @@ describe("Sidebar - menu rail (2026-12 redesign)", () => {
     expect(screen.getByRole("link", { name: /nav\.pm/ })).not.toHaveAttribute("data-notch-host");
   });
 
+  it("an entry hidden by permissions stays hidden when its group is opened", async () => {
+    const { fireEvent } = await import("@testing-library/react");
+    mockCan.mockImplementation((permission: PermissionName) => permission !== P.PM_VIEW);
+    renderAt("/");
+    const planning = screen.getByRole("button", { name: /nav\.groups\.planning/ });
+    fireEvent.click(planning);
+    expect(planning).toHaveAttribute("aria-expanded", "true");
+    expect(screen.getByRole("link", { name: /nav\.planning/ })).toBeInTheDocument();
+    expect(screen.queryByRole("link", { name: /nav\.pm/ })).not.toBeInTheDocument();
+  });
+
   it("folds and unfolds the menu from its own button", async () => {
     const { fireEvent } = await import("@testing-library/react");
     const { useAppStore } = await import("@/store/app-store");
