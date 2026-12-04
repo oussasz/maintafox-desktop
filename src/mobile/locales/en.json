@@ -264,7 +264,6 @@
     "work": "My WOs",
     "report": "Report",
     "scan": "Scan",
-    "sync": "Sync",
     "settings": "Settings"
   },
   "wo": {
@@ -413,9 +412,7 @@
       "not_configured": "Synchronisation is not set up yet.",
       "other": "Synchronisation is stopped. Tell your administrator.",
       "phone_removed": "This phone was removed: pending work is being sent, then the data is erased."
-    },
-    "pendingTitle": "Items waiting to be sent",
-    "attentionTitle": "Some items need attention"
+    }
   },
   "settings": {
     "title": "Settings",
@@ -460,5 +457,36 @@
     "waiting": "Retrying as soon as the connection returns.",
     "blocked": "The server will be asked again regularly; nothing is erased.",
     "uploadedPhotos": "including photos sent: {{n}}"
+  },
+  "syncStatus": {
+    "button": "Synchronisation status: {{state}}",
+    "state": {
+      "synced": "Everything is sent",
+      "waiting": "Waiting to send",
+      "offline": "Offline",
+      "problem": "Synchronisation problem"
+    },
+    "allSent": "Your work has been sent.",
+    "waitingCount": "Waiting to be sent: {{count}}",
+    "automatic": "Sending happens on its own, nothing to do.",
+    "retrying": "Trying again automatically in a moment.",
+    "paused": "Synchronisation is paused.",
+    "offline": "Offline — will be sent when the network is back.",
+    "rejected": "Not sent: {{count}}. Tell your supervisor.",
+    "rejectedTitle": "Work not sent",
+    "conflicts": "Changes for your supervisor to check: {{count}}",
+    "photosFailed": "Photos not sent: {{count}}",
+    "failed": "Synchronisation failed. Trying again automatically."
+  },
+  "diagnostic": {
+    "title": "Diagnostics",
+    "forSupport": "For IT support.",
+    "state": "State",
+    "lastSuccess": "Last successful synchronisation",
+    "lastExchange": "Last exchange with the server",
+    "photosPending": "Photos waiting to be sent",
+    "photosFailed": "Photos that failed",
+    "removal": "Phone removal check",
+    "removalNone": "No removal requested"
   }
 }

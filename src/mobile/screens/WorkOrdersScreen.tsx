@@ -13,6 +13,7 @@ import { getWo, listWos } from "@/services/wo-service";
 import type { WorkOrder } from "@shared/ipc-types";
 
 import { SyncFreshness } from "../components/SyncFreshness";
+import { SyncProblemBanner } from "../components/SyncStatus";
 import { useAfterBackgroundSync, useSyncStatus } from "../hooks/use-sync-status";
 import { useMobileT } from "../i18n";
 import { useBackStep } from "../lib/back-steps";
@@ -265,6 +266,7 @@ export function WorkOrdersScreen({ userId, name }: { userId: number; name: strin
         />
       }
     >
+      <SyncProblemBanner />
       {load.kind === "loading" ? <Progress text={t("common.loading")} /> : null}
       {load.kind === "error" ? <ErrorBanner error={load.error} onRetry={() => void run()} /> : null}
       {load.kind === "ok" && load.items.length === 0 ? (

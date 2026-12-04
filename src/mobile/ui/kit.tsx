@@ -9,6 +9,7 @@ import {
   type PointerEvent,
   type ReactNode,
   type TextareaHTMLAttributes,
+  useContext,
   useEffect,
   useId,
   useRef,
@@ -18,6 +19,8 @@ import { createPortal } from "react-dom";
 
 import { useMobileT } from "../i18n";
 import { isTestServer, serverAddress } from "../lib/server";
+
+import { HeaderStatusContext } from "./header-status";
 
 function cx(...names: Array<string | false | null | undefined>): string {
   return names.filter(Boolean).join(" ");
@@ -87,6 +90,7 @@ export function Screen({
 }) {
   const scrolled = useScrolledPast(LARGE_TITLE_SCROLL);
   const showLarge = !inlineTitle && !hideTitle;
+  const headerStatus = useContext(HeaderStatusContext);
   return (
     <div className={cx("mf-screen", withTabs && "mf-screen--tabs", pushed && "mf-screen--push")}>
       <header
@@ -102,6 +106,7 @@ export function Screen({
         </div>
         <div className="mf-navbar__trailing">
           <TestServerFlag />
+          {headerStatus}
           {trailing}
         </div>
       </header>

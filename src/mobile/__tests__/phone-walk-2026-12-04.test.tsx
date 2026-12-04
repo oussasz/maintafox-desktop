@@ -1,14 +1,18 @@
 // Defects found in the phone walk of 2026-12-04 (Arabic, French): Android Back, untranslated
-// work-order status, raw permit code, and a sync header that said "up to date" with work waiting.
+// work-order status, raw permit code, and a sync status that said "up to date" with work waiting.
+// Owner decision of the same day: no sync tab; a header icon, a plain-words sheet, Settings ›
+// Diagnostic for IT support, and a banner only for what the technician must act on.
 
-import { act, fireEvent, screen, waitFor } from "@testing-library/react";
+import { act, fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { mockInvoke } from "@/test/mocks/tauri";
 import type { RequiredPermitView, SyncWorkerStatus, WorkOrder } from "@shared/ipc-types";
 
+import { SyncStatusProvider, syncHealth } from "../components/SyncStatus";
 import { resetBackStepsForTests } from "../lib/back-steps";
-import { SyncScreen } from "../screens/SyncScreen";
+import { DiagnosticScreen } from "../screens/DiagnosticScreen";
+import { FieldApp } from "../screens/FieldApp";
 import { WorkOrdersScreen } from "../screens/WorkOrdersScreen";
 
 import { ipcAnswering, renderMobile } from "./helpers";
@@ -234,42 +238,142 @@ describe("Android Back on an opened work order", () => {
   });
 });
 
-describe("sync header", () => {
-  it("does not say everything is up to date while items wait to be sent", async () => {
-    mockInvoke.mockImplementation(
-      ipcAnswering({ get_sync_worker_status: () => status({ pending_outbox_count: 2 }) }),
-    );
-    renderMobile(<SyncScreen />, "fr");
-    expect(await screen.findByRole("heading", { name: "Envois en attente" })).toBeTruthy();
-    expect(screen.queryByText("Tout est à jour")).toBeNull();
-  });
+const SESSION = {
+  is_authenticated: true,
+  is_locked: false,
+  user_id: 4,
+  username: "karim",
+  display_name: "Karim B.",
+  is_admin: false,
+  force_password_change: false,
+  expires_at: null,
+  last_activity_at: null,
+  password_expires_in_days: null,
+  pin_configured: false,
+};
 
-  it.each([
-    { dead_letter_outbox_count: 1 },
-    { unresolved_conflict_count: 1 },
-    { media_failed_count: 1 },
-  ])("asks for attention, not up to date, with %o", async (overrides) => {
-    mockInvoke.mockImplementation(
-      ipcAnswering({ get_sync_worker_status: () => status(overrides) }),
-    );
-    renderMobile(<SyncScreen />, "fr");
+function fieldHandlers(overrides: Partial<SyncWorkerStatus> = {}) {
+  return ipcAnswering({
+    get_sync_worker_status: () => status(overrides),
+    list_wo: () => ({ items: [], total: 0, hidden_outside_scope: 0, hidden_without_site: 0 }),
+    get_app_info: () => ({
+      version: "0.4.0",
+      build_mode: "release",
+      os: "android",
+      arch: "aarch64",
+      app_name: "Maintafox",
+      default_locale: "fr",
+    }),
+    get_phone_removal_status: () => ({
+      phase: "none",
+      kind: null,
+      uploaded_count: 0,
+      uploaded_by_kind: {},
+      dropped_count: 0,
+      dropped_by_kind: {},
+      last_error: null,
+      wipe_confirmed: null,
+    }),
+    run_sync_now: () => null,
+  });
+}
+
+describe("sync status: one rule for the header icon", () => {
+  it("is synced only when nothing waits and nothing went wrong", () => {
+    expect(syncHealth(status())).toBe("synced");
+    expect(syncHealth(status({ pending_outbox_count: 2 }))).toBe("waiting");
+    expect(syncHealth(status({ media_pending_count: 1 }))).toBe("waiting");
+    expect(syncHealth(status({ state: "retrying" }))).toBe("waiting");
+    expect(syncHealth(status({ state: "offline", pending_outbox_count: 3 }))).toBe("offline");
+    expect(syncHealth(status({ dead_letter_outbox_count: 1 }))).toBe("problem");
+    expect(syncHealth(status({ unresolved_conflict_count: 1 }))).toBe("problem");
+    expect(syncHealth(status({ media_failed_count: 1 }))).toBe("problem");
+    expect(syncHealth(status({ state: "blocked", blocker: "not_licensed" }))).toBe("problem");
+  });
+});
+
+describe("the field app has no sync tab", () => {
+  it("shows three tabs and a sync icon in the header", async () => {
+    mockInvoke.mockImplementation(fieldHandlers());
+    renderMobile(<FieldApp session={SESSION} onSignedOut={() => undefined} />, "fr");
+    const tabs = within(screen.getByRole("navigation", { name: "Navigation" }));
+    expect(tabs.getAllByRole("button").map((b) => b.textContent)).toEqual([
+      "Mes OT",
+      "Signaler",
+      "Réglages",
+    ]);
     expect(
-      await screen.findByRole("heading", { name: "Des éléments demandent votre attention" }),
-    ).toBeTruthy();
-    expect(screen.queryByText("Tout est à jour")).toBeNull();
+      await screen.findAllByRole("button", {
+        name: "État de la synchronisation : Tout est envoyé",
+      }),
+    ).not.toHaveLength(0);
   });
 
-  it("counts photos still to send as waiting", async () => {
-    mockInvoke.mockImplementation(
-      ipcAnswering({ get_sync_worker_status: () => status({ media_pending_count: 1 }) }),
+  it("the header icon says items wait, never 'everything is sent', and its sheet says how many", async () => {
+    mockInvoke.mockImplementation(fieldHandlers({ pending_outbox_count: 3 }));
+    renderMobile(<FieldApp session={SESSION} onSignedOut={() => undefined} />, "fr");
+    const [icon] = await screen.findAllByRole("button", {
+      name: "État de la synchronisation : Envoi en attente",
+    });
+    fireEvent.click(icon as HTMLElement);
+    expect(await screen.findByText("En attente d'envoi : 3")).toBeTruthy();
+    expect(screen.getByText("L'envoi se fait tout seul, sans rien faire.")).toBeTruthy();
+    expect(screen.queryByText("Vos travaux sont envoyés.")).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Synchroniser maintenant" }));
+    await waitFor(() => expect(mockInvoke).toHaveBeenCalledWith("run_sync_now", undefined));
+  });
+
+  it("offline: the sheet says it will be sent when the network is back (Arabic, right to left)", async () => {
+    mockInvoke.mockImplementation(fieldHandlers({ state: "offline", pending_outbox_count: 2 }));
+    renderMobile(<FieldApp session={SESSION} onSignedOut={() => undefined} />, "ar");
+    expect(document.documentElement.dir).toBe("rtl");
+    const [icon] = await screen.findAllByRole("button", { name: "حالة المزامنة: غير متصل" });
+    fireEvent.click(icon as HTMLElement);
+    expect(await screen.findByText("غير متصل — سيتم الإرسال عند عودة الشبكة.")).toBeTruthy();
+    expect(screen.getByText("بانتظار الإرسال: 2")).toBeTruthy();
+  });
+
+  it("rejected work is a plain banner on my work orders; what only waits is not", async () => {
+    mockInvoke.mockImplementation(fieldHandlers({ dead_letter_outbox_count: 2 }));
+    renderMobile(
+      <SyncStatusProvider>
+        <WorkOrdersScreen userId={4} name={null} />
+      </SyncStatusProvider>,
+      "fr",
     );
-    renderMobile(<SyncScreen />, "fr");
-    expect(await screen.findByRole("heading", { name: "Envois en attente" })).toBeTruthy();
+    expect(await screen.findByText("Travail non envoyé")).toBeTruthy();
+    expect(screen.getByText("Non envoyés : 2. Prévenez votre responsable.")).toBeTruthy();
   });
 
-  it("says everything is up to date when nothing waits", async () => {
-    mockInvoke.mockImplementation(ipcAnswering({ get_sync_worker_status: () => status() }));
-    renderMobile(<SyncScreen />, "fr");
-    expect(await screen.findByRole("heading", { name: "Tout est à jour" })).toBeTruthy();
+  it("no banner while items only wait to be sent", async () => {
+    mockInvoke.mockImplementation(fieldHandlers({ pending_outbox_count: 4 }));
+    renderMobile(
+      <SyncStatusProvider>
+        <WorkOrdersScreen userId={4} name={null} />
+      </SyncStatusProvider>,
+      "fr",
+    );
+    await screen.findAllByRole("button", { name: "État de la synchronisation : Envoi en attente" });
+    expect(screen.queryByText("Travail non envoyé")).toBeNull();
+  });
+
+  it("the counters are in Settings › Diagnostic, for IT support", async () => {
+    mockInvoke.mockImplementation(
+      fieldHandlers({ pending_outbox_count: 2, unresolved_conflict_count: 1 }),
+    );
+    renderMobile(<FieldApp session={SESSION} onSignedOut={() => undefined} />, "fr");
+    fireEvent.click(screen.getByRole("button", { name: "Réglages" }));
+    fireEvent.click(await screen.findByRole("button", { name: /Diagnostic/ }));
+    expect(await screen.findByText("Conflits à résoudre")).toBeTruthy();
+    expect(screen.getByText("Contrôle de retrait du téléphone")).toBeTruthy();
+    expect(await screen.findByText("Aucun retrait demandé")).toBeTruthy();
+    expect(screen.getByText("Dernier échange avec le serveur")).toBeTruthy();
+  });
+
+  it("the diagnostic screen renders in Arabic", async () => {
+    mockInvoke.mockImplementation(fieldHandlers());
+    renderMobile(<DiagnosticScreen onBack={() => undefined} />, "ar");
+    expect(await screen.findByText("بانتظار الإرسال")).toBeTruthy();
+    expect(screen.getByText("لفريق الدعم المعلوماتي.")).toBeTruthy();
   });
 });

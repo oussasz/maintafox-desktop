@@ -264,7 +264,6 @@
     "work": "Mes OT",
     "report": "Signaler",
     "scan": "Scanner",
-    "sync": "Synchro",
     "settings": "Réglages"
   },
   "wo": {
@@ -413,9 +412,7 @@
       "not_configured": "La synchronisation n'est pas encore configurée.",
       "other": "La synchronisation est arrêtée. Prévenez votre administrateur.",
       "phone_removed": "Ce téléphone a été retiré : les travaux en attente sont envoyés, puis les données sont effacées."
-    },
-    "pendingTitle": "Envois en attente",
-    "attentionTitle": "Des éléments demandent votre attention"
+    }
   },
   "settings": {
     "title": "Réglages",
@@ -460,5 +457,36 @@
     "waiting": "Nouvelle tentative dès que la connexion revient.",
     "blocked": "Le serveur sera interrogé à nouveau régulièrement ; rien n'est effacé.",
     "uploadedPhotos": "dont photos envoyées : {{n}}"
+  },
+  "syncStatus": {
+    "button": "État de la synchronisation : {{state}}",
+    "state": {
+      "synced": "Tout est envoyé",
+      "waiting": "Envoi en attente",
+      "offline": "Hors ligne",
+      "problem": "Problème de synchronisation"
+    },
+    "allSent": "Vos travaux sont envoyés.",
+    "waitingCount": "En attente d'envoi : {{count}}",
+    "automatic": "L'envoi se fait tout seul, sans rien faire.",
+    "retrying": "Nouvel essai automatique dans un instant.",
+    "paused": "La synchronisation est en pause.",
+    "offline": "Hors ligne — sera envoyé au retour du réseau.",
+    "rejected": "Non envoyés : {{count}}. Prévenez votre responsable.",
+    "rejectedTitle": "Travail non envoyé",
+    "conflicts": "Modifications à vérifier par votre responsable : {{count}}",
+    "photosFailed": "Photos non envoyées : {{count}}",
+    "failed": "La synchronisation a échoué. Nouvel essai automatique."
+  },
+  "diagnostic": {
+    "title": "Diagnostic",
+    "forSupport": "Pour le support informatique.",
+    "state": "État",
+    "lastSuccess": "Dernière synchronisation réussie",
+    "lastExchange": "Dernier échange avec le serveur",
+    "photosPending": "Photos en attente d'envoi",
+    "photosFailed": "Photos en échec",
+    "removal": "Contrôle de retrait du téléphone",
+    "removalNone": "Aucun retrait demandé"
   }
 }

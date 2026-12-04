@@ -1,4 +1,4 @@
-import { Globe, LogOut, Moon, Server, Smartphone } from "lucide-react";
+import { Globe, LogOut, Moon, Server, Smartphone, Stethoscope } from "lucide-react";
 import { useEffect, useState } from "react";
 
 import { getAppInfo } from "@/services/app.service";
@@ -7,10 +7,13 @@ import type { SessionInfo } from "@shared/ipc-types";
 import { LanguageSwitch } from "../components/LanguageSwitch";
 import { useMobileT } from "../i18n";
 import { type Appearance, setAppearance, storedAppearance } from "../lib/appearance";
+import { useBackStep } from "../lib/back-steps";
 import { isTestServer, serverAddress } from "../lib/server";
 import type { UserError } from "../lib/user-error";
 import { ErrorBanner } from "../ui/feedback";
 import { Banner, Row, Screen, Section, Segmented, Sheet } from "../ui/kit";
+
+import { DiagnosticScreen } from "./DiagnosticScreen";
 
 /** Two letters of the user's name for the account avatar. */
 function initials(name: string): string {
@@ -23,7 +26,7 @@ function initials(name: string): string {
     .toLocaleUpperCase();
 }
 
-/** Account, language, appearance, server, version, sign out. */
+/** Account, language, appearance, server, version, diagnostic (IT support), sign out. */
 export function SettingsScreen({
   session,
   onSignOut,
@@ -38,6 +41,9 @@ export function SettingsScreen({
   const [version, setVersion] = useState<string | null>(null);
   const [confirming, setConfirming] = useState(false);
   const [signingOut, setSigningOut] = useState(false);
+  const [diagnostic, setDiagnostic] = useState(false);
+  // Android Back on the diagnostic returns to the settings.
+  useBackStep(diagnostic, () => setDiagnostic(false));
 
   useEffect(() => {
     let cancelled = false;
@@ -54,6 +60,8 @@ export function SettingsScreen({
   }, []);
 
   const name = session.display_name ?? session.username ?? "";
+
+  if (diagnostic) return <DiagnosticScreen onBack={() => setDiagnostic(false)} />;
 
   return (
     <Screen title={t("settings.title")} withTabs>
@@ -133,6 +141,13 @@ export function SettingsScreen({
             detail={<span className="mf-ltr">{version}</span>}
           />
         ) : null}
+        <Row
+          icon={<Stethoscope aria-hidden />}
+          iconColor="var(--mf-label-3)"
+          title={t("diagnostic.title")}
+          subtitle={t("diagnostic.forSupport")}
+          onClick={() => setDiagnostic(true)}
+        />
       </Section>
       {isTestServer ? (
         <Banner tone="warning" title={t("server.testTitle")}>
