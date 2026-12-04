@@ -5,7 +5,7 @@
 import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import { MobilePhonesPanel } from "@/components/admin/MobilePhonesPanel";
+import { MobilePhonesPanel, PHONES_REFRESH_MS } from "@/components/admin/MobilePhonesPanel";
 import type {
   EnrolmentCandidates,
   IssuedMobileEnrolment,
@@ -170,6 +170,47 @@ describe("MobilePhonesPanel list", () => {
     svc.listMobilePhones.mockResolvedValueOnce(view);
     fireEvent.click(screen.getByRole("button", { name: /retry|réessayer|ds\.state/i }));
     expect(await screen.findByText("Karim B.")).toBeInTheDocument();
+  });
+});
+
+describe("MobilePhonesPanel refresh while open", () => {
+  it("reads the phones again while open, so the last sync follows the phone's first sync", async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    const { unmount } = render(<MobilePhonesPanel />);
+    expect(await screen.findByText("Karim B.")).toBeInTheDocument();
+    expect(screen.getByText("phones.never")).toBeInTheDocument();
+
+    const synced = view.devices.map((d) =>
+      d.device_id === "act_1" ? { ...d, last_sync_at: "2026-10-05T07:30:00Z" } : d,
+    );
+    svc.listMobilePhones.mockResolvedValue({ ...view, devices: synced });
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(PHONES_REFRESH_MS);
+    });
+    expect(await screen.findByText("dt:2026-10-05T07:30:00Z")).toBeInTheDocument();
+    expect(screen.queryByText("phones.never")).not.toBeInTheDocument();
+    expect(svc.listMobilePhones).toHaveBeenCalledTimes(2);
+
+    // Closed: no more reads.
+    unmount();
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(PHONES_REFRESH_MS * 2);
+    });
+    expect(svc.listMobilePhones).toHaveBeenCalledTimes(2);
+  });
+
+  it("keeps the list on screen when a background read fails", async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    render(<MobilePhonesPanel />);
+    expect(await screen.findByText("Karim B.")).toBeInTheDocument();
+
+    svc.listMobilePhones.mockRejectedValueOnce(new Error("offline"));
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(PHONES_REFRESH_MS);
+    });
+    expect(svc.listMobilePhones).toHaveBeenCalledTimes(2);
+    expect(screen.getByText("Karim B.")).toBeInTheDocument();
+    expect(screen.queryByRole("alert")).not.toBeInTheDocument();
   });
 });
 
