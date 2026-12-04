@@ -75,6 +75,8 @@ jobs:
           if ! git rev-parse -q --verify "refs/tags/$tag" >/dev/null; then
             echo "::error::Tag $tag does not exist."; exit 1
           fi
+          # The AppImage fix-up script comes from this workflow's commit: older tags do not have it.
+          cp scripts/linux/drop-bundled-wayland.sh "$RUNNER_TEMP/drop-bundled-wayland.sh"
           git -c advice.detachedHead=false checkout --quiet "refs/tags/$tag"
           version="${tag#v}"
           # Same version rule as release.yml: tauri.conf.json, Cargo.toml and package.json all match the tag.
@@ -142,7 +144,7 @@ jobs:
           printf '%s\n' '{"bundle":{"createUpdaterArtifacts":false}}' > "$conf"
           pnpm tauri build --bundles deb,appimage --config "$conf"
           # Without its bundled libwayland, so the window is not blank on newer Linux (the script says why).
-          for f in src-tauri/target/release/bundle/appimage/*.AppImage; do scripts/linux/drop-bundled-wayland.sh "$f"; done
+          for f in src-tauri/target/release/bundle/appimage/*.AppImage; do "$RUNNER_TEMP/drop-bundled-wayland.sh" "$f"; done
 
       - name: Collect the packages
         run: |
