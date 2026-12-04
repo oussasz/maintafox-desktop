@@ -13,7 +13,8 @@
   "sidebar": {
     "toggle": "Afficher/masquer le menu",
     "expand": "Développer le menu",
-    "collapse": "Réduire le menu"
+    "collapse": "Réduire le menu",
+    "mainMenu": "Menu principal"
   },
   "search": {
     "placeholder": "Recherche globale...",

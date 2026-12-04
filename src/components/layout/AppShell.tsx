@@ -12,7 +12,6 @@ import { UpdateBanner } from "@/components/updates/UpdateBanner";
 import { mfAuth } from "@/design-system/tokens";
 import { useIdleLock } from "@/hooks/use-idle-lock";
 import { useUpdateScheduler } from "@/hooks/use-updater";
-import { cn } from "@/lib/utils";
 import { defaultNavItems } from "@/navigation/nav-registry";
 import { useAppStore } from "@/store/app-store";
 import { useSessionStore } from "@/store/session-store";
@@ -22,7 +21,6 @@ import { useSyncOrchestratorStore } from "@/stores/sync-orchestrator-store";
 import { Sidebar } from "./Sidebar";
 import { StatusBar } from "./StatusBar";
 import { TopBar } from "./TopBar";
-import { useSidebarFolded } from "./use-sidebar-folded";
 
 interface AppShellProps {
   children: ReactNode;
@@ -33,7 +31,6 @@ export function AppShell({ children }: AppShellProps) {
   const appStatus = useAppStore((s) => s.appStatus);
   const startupMsg = useAppStore((s) => s.startupMessage);
   const startupStalled = useAppStore((s) => s.startupStalled);
-  const collapsed = useSidebarFolded();
   const initializeSync = useSyncOrchestratorStore((s) => s.initialize);
   const shutdownSync = useSyncOrchestratorStore((s) => s.shutdown);
   const refreshCurrency = useLocaleStore((s) => s.refreshCurrency);
@@ -119,25 +116,30 @@ export function AppShell({ children }: AppShellProps) {
 
   return (
     <>
-      <div ref={shellRef} className="flex h-screen flex-col bg-surface-0" data-testid="app-shell">
-        <TopBar />
-        <div className={cn("flex flex-1 overflow-hidden", "pt-topbar pb-statusbar")}>
-          <Sidebar items={defaultNavItems} />
-          <main
-            className={cn(
-              "flex-1 overflow-auto transition-all duration-normal",
-              collapsed ? "ml-sidebar-sm" : "ml-sidebar",
-            )}
+      {/* The app sits in a navy frame: the menu rail on the left and the page on a rounded canvas. */}
+      <div
+        ref={shellRef}
+        className="flex h-screen overflow-hidden bg-frame"
+        data-testid="app-shell"
+      >
+        <Sidebar items={defaultNavItems} />
+        <div className="flex min-w-0 flex-1 flex-col py-3 pr-3">
+          <div
+            className="relative flex min-h-0 flex-1 flex-col overflow-hidden rounded-frame bg-surface-0"
+            data-testid="app-canvas"
           >
-            <UpdateBanner />
-            <BuiltinAdminWarning sessionUserId={sessionUserId} className="m-4" />
-            <SingleAdministratorWarning sessionUserId={sessionUserId} className="m-4" />
-            <AdminRecoveryNotice sessionUserId={sessionUserId} className="m-4" />
-            <SafetyRuleNotice sessionUserId={sessionUserId} className="m-4" />
-            {children}
-          </main>
+            <TopBar />
+            <main className="min-h-0 flex-1 overflow-auto">
+              <UpdateBanner />
+              <BuiltinAdminWarning sessionUserId={sessionUserId} className="m-4" />
+              <SingleAdministratorWarning sessionUserId={sessionUserId} className="m-4" />
+              <AdminRecoveryNotice sessionUserId={sessionUserId} className="m-4" />
+              <SafetyRuleNotice sessionUserId={sessionUserId} className="m-4" />
+              {children}
+            </main>
+            <StatusBar />
+          </div>
         </div>
-        <StatusBar />
         <AppToastHost />
       </div>
       {/* A lock of the signed-in worker taken off by a forced removal: acknowledged before anything else. */}

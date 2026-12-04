@@ -13,7 +13,8 @@
   "sidebar": {
     "toggle": "Toggle sidebar",
     "expand": "Expand menu",
-    "collapse": "Collapse menu"
+    "collapse": "Collapse menu",
+    "mainMenu": "Main menu"
   },
   "search": {
     "placeholder": "Global search...",

@@ -19,7 +19,7 @@ export function AppToastHost() {
   return (
     <div
       // Top right, under the header: where the eye is after clicking "Enregistrer" / "Créer".
-      className="pointer-events-none fixed right-4 top-16 z-[200] flex w-[min(28rem,calc(100vw-2rem))] flex-col gap-2"
+      className="pointer-events-none fixed right-4 top-24 z-[200] flex w-[min(28rem,calc(100vw-2rem))] flex-col gap-2"
       aria-live="polite"
     >
       {items.map((item) => (

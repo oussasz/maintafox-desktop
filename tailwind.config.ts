@@ -77,6 +77,11 @@ export default {
         },
         /** Brand identity colours (sidebar, charts, print). Literal hex so opacity modifiers work;
          keep in sync with --color-* in globals.css. Prefer semantic tokens in UI. */
+        /** Navy frame around the page and the menu rail (theme aware). */
+        frame: {
+          DEFAULT: "var(--frame-bg)",
+          elevated: "var(--frame-elevated)",
+        },
         brand: {
           navy: "#0b1f3a",
           primary: "#0049ac",
@@ -171,6 +176,8 @@ export default {
         "sidebar-sm": "64px",
         topbar: "52px",
         statusbar: "24px",
+        rail: "var(--rail-width)",
+        "rail-sm": "var(--rail-width-sm)",
       },
       animation: {
         "fade-in": "fadeIn 120ms ease-in",
@@ -189,6 +196,10 @@ export default {
         md: "6px",
         lg: "8px",
         xl: "12px",
+        /** Cards and widgets of the 2026-12 redesign. */
+        card: "var(--radius-card)",
+        /** The page canvas inside the navy frame. */
+        frame: "var(--radius-frame)",
       },
       borderColor: {
         DEFAULT: "var(--border)",
@@ -197,6 +208,10 @@ export default {
         card: "var(--shadow-card)",
         panel: "var(--shadow-panel)",
         focus: "var(--shadow-focus)",
+        soft: "var(--shadow-soft)",
+      },
+      transitionTimingFunction: {
+        spring: "var(--ease-spring)",
       },
       transitionDuration: {
         fast: "100ms",
