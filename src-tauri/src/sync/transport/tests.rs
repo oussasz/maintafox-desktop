@@ -1675,6 +1675,13 @@ mod phone_removal {
 
     /// An enrolled phone with a delta checkpoint, removed by its administrator.
     async fn removed_phone(with_token: bool) -> DatabaseConnection {
+        let db = enrolled_phone(with_token).await;
+        removal::record(&db, RemovalKind::Removed).await.expect("removed");
+        db
+    }
+
+    /// An enrolled phone with a delta checkpoint (with its device token, or without one).
+    async fn enrolled_phone(with_token: bool) -> DatabaseConnection {
         let db = setup_db().await;
         seed_checkpoint(&db, "v2.start").await;
         if with_token {
@@ -1695,7 +1702,6 @@ mod phone_removal {
             .await
             .expect("activated");
         }
-        removal::record(&db, RemovalKind::Removed).await.expect("removed");
         db
     }
 
@@ -1722,6 +1728,48 @@ mod phone_removal {
 
     fn acked(req: &Recorded) -> Reply {
         ok(exchange_answer("v2.start", acks_for(req, 1), vec![], false))
+    }
+
+    /// The removal check runs on the first cycle after the app starts and again on "Sync now",
+    /// not on every idle cycle (phone walk 2026-12-04: a removed phone kept reporting "up to date"
+    /// until its 15-minute check).
+    #[tokio::test]
+    async fn the_removal_check_runs_at_start_and_on_sync_now() {
+        let db = enrolled_phone(true).await;
+        let stub = start_stub(|req| match req.path.as_str() {
+            EXCHANGE => ok(exchange_answer("v2.start", vec![], vec![], false)),
+            PROBE => ok(json!({ "is_initialized": true })),
+            _ => status(404, json!({ "error": "not_found" })),
+        })
+        .await;
+        let (worker, handle) = phone_worker(&db, &stub.base_url, media_root());
+        let commands = handle.take_receiver().expect("receiver");
+        let cancel = CancellationToken::new();
+        let task = tokio::spawn(worker.run(commands, cancel.clone()));
+
+        let probes_reach = |n: usize| {
+            let stub = &stub;
+            async move {
+                tokio::time::timeout(Duration::from_secs(10), async {
+                    while stub.requests_to(PROBE).len() < n {
+                        tokio::time::sleep(Duration::from_millis(10)).await;
+                    }
+                })
+                .await
+                .is_ok()
+            }
+        };
+        assert!(probes_reach(1).await, "asked on the first cycle after start");
+        // Idle cycles run every 50 ms in tests: several pass without asking again.
+        tokio::time::sleep(Duration::from_millis(400)).await;
+        assert!(stub.requests_to(EXCHANGE).len() >= 3, "several idle cycles ran");
+        assert_eq!(stub.requests_to(PROBE).len(), 1, "not on every idle cycle");
+
+        handle.send(SyncCommand::RunNow);
+        assert!(probes_reach(2).await, "asked again on Sync now");
+
+        cancel.cancel();
+        let _ = tokio::time::timeout(Duration::from_secs(5), task).await;
     }
 
     #[tokio::test]

@@ -740,6 +740,7 @@ impl SyncWorker {
                             if let Err(e) = store::reset_failures(&self.db).await {
                                 warn!(target: "maintafox::sync", "cannot reset the sync failure count: {e}");
                             }
+                            self.probe_removal_next_cycle();
                             break;
                         }
                         Some(SyncCommand::Reevaluate) => break,
@@ -1087,9 +1088,19 @@ impl SyncWorker {
         }
     }
 
+    /// The next cycle asks the server whether this phone was removed, whatever the interval: an
+    /// operator's "Sync now" must not report "up to date" from a phone its administrator removed
+    /// (phone walk 2026-12-04). The first cycle after the app starts always asks (nothing recorded).
+    fn probe_removal_next_cycle(&self) {
+        if let Ok(mut last) = self.removal_probed_at.lock() {
+            *last = None;
+        }
+    }
+
     /// At most every [`REMOVAL_PROBE_INTERVAL`], asks the server whether this phone was removed (a
-    /// removed phone's exchanges are still answered). A failure says nothing: the next probe asks
-    /// again.
+    /// removed phone's exchanges are still answered); at once after a "Sync now"
+    /// ([`Self::probe_removal_next_cycle`]) and on the first cycle after the app starts. A failure
+    /// says nothing: the next probe asks again.
     async fn probe_removal(&self, token: &str) {
         let due = self.removal_probed_at.lock().is_ok_and(|mut last| {
             let due = last.is_none_or(|at| at.elapsed() >= REMOVAL_PROBE_INTERVAL);
