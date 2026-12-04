@@ -114,7 +114,7 @@ pub struct BackupProgress {
     /// `backup`, `check` or `restore`.
     pub operation: &'static str,
     /// `database` (copy of the database), `files` (writing the archive), `reading` (reading and
-    /// checking an archive), `safety` (the safety backup before a restore).
+    /// checking an archive). The safety backup before a restore reports as a `backup`.
     pub phase: &'static str,
     pub done_bytes: u64,
     pub total_bytes: u64,
@@ -320,7 +320,17 @@ pub fn scan_files(data_dir: &Path) -> AppResult<FileScan> {
                     });
                     continue;
                 }
-                let meta = entry.metadata()?;
+                let meta = match entry.metadata() {
+                    Ok(meta) => meta,
+                    Err(e) if e.kind() == io::ErrorKind::NotFound => {
+                        scan.skipped.push(SkippedFile {
+                            path: relative,
+                            reason: "removed while the backup was running".to_string(),
+                        });
+                        continue;
+                    }
+                    Err(e) => return Err(e.into()),
+                };
                 if meta.is_dir() {
                     stack.push((entry.path(), relative));
                 } else if meta.is_file() {
@@ -599,6 +609,12 @@ pub struct WrittenArchive {
 }
 
 /// Copies `size` bytes of `input` into the archive and returns their SHA-256.
+/// Compares without stopping at the first difference (the key check is not secret, being a
+/// one-way HKDF output, but nothing is lost by not leaking where it differs).
+fn same_bytes(a: &[u8], b: &[u8]) -> bool {
+    a.len() == b.len() && a.iter().zip(b).fold(0u8, |acc, (x, y)| acc | (x ^ y)) == 0
+}
+
 fn copy_in<W: Write>(
     writer: &mut SealWriter<W>,
     input: &mut impl Read,
@@ -620,6 +636,12 @@ fn copy_in<W: Write>(
         writer.put(&buf[..n])?;
         meter.advance(n as u64);
         remaining -= n as u64;
+    }
+    // A file that grew since it was opened would be stored cut short: refused like one that shrank.
+    if read_full(input, &mut buf[..1])? != 0 {
+        return Err(AppError::Internal(anyhow::anyhow!(
+            "a file became longer while it was being backed up"
+        )));
     }
     Ok(format!("{:x}", hasher.finalize()))
 }
@@ -788,7 +810,7 @@ pub fn read_archive(
     }
     let salt = &header[24..24 + SALT_LEN];
     let expected_check = key_check(key, salt)?;
-    if ring::constant_time::verify_slices_are_equal(&expected_check, &header[24 + SALT_LEN..]).is_err() {
+    if !same_bytes(&expected_check, &header[24 + SALT_LEN..]) {
         return Err(other_key());
     }
 
@@ -843,6 +865,8 @@ pub fn read_archive(
                         let mut out = BufWriter::new(File::options().write(true).create_new(true).open(&target)?);
                         let sha = reader.copy_out(size, Some(&mut out))?;
                         out.flush()?;
+                        // On disk before the restore can replace (and delete) the current files.
+                        out.get_ref().sync_all()?;
                         sha
                     }
                 };

@@ -285,12 +285,22 @@ fn same_file(a: &Path, b: &Path) -> bool {
 pub fn cancel_pending_restore(live_db_path: &Path) -> AppResult<bool> {
     let pending = pending_restore_path(live_db_path);
     let staged = pending.exists();
+    let data_dir = data_dir_of(live_db_path)?;
+    if staged
+        && data_dir.join(PREVIOUS_FILES_DIR).is_dir()
+        && data_dir.join(PENDING_FILES_DIR).join(COVERED_FILE).is_file()
+    {
+        // A swap that stopped half-way: the current folders go back before the restored ones
+        // (and the copies put aside) are deleted below.
+        swap_back_all(&folder_swaps(data_dir)?);
+    }
     if staged {
         // First: without it, nothing is applied whatever else stays behind.
         fs::remove_file(&pending)?;
     }
     remove_file_if_present(&sibling(live_db_path, SOURCE_SUFFIX))?;
-    remove_dir_if_present(&data_dir_of(live_db_path)?.join(PENDING_FILES_DIR))?;
+    remove_dir_if_present(&data_dir.join(PENDING_FILES_DIR))?;
+    remove_dir_if_present(&data_dir.join(PREVIOUS_FILES_DIR))?;
     if staged {
         tracing::warn!(event = "restore_cancelled", "staged restore removed");
     }
@@ -356,15 +366,17 @@ fn swap_in(s: &FolderSwap) -> AppResult<()> {
     Ok(())
 }
 
-/// Puts one folder back as it was before [`swap_in`].
+/// Puts one folder back as it was before [`swap_in`]. Without `aside` the first move never
+/// happened: `live` is still the user's own folder and stays where it is.
 fn swap_back(s: &FolderSwap) -> AppResult<()> {
+    if !s.aside.exists() {
+        return Ok(());
+    }
     if s.live.exists() {
         create_parent(&s.restored)?;
         fs::rename(&s.live, &s.restored)?;
     }
-    if s.aside.exists() {
-        fs::rename(&s.aside, &s.live)?;
-    }
+    fs::rename(&s.aside, &s.live)?;
     Ok(())
 }
 
@@ -391,7 +403,15 @@ pub fn apply_pending_restore(live_db_path: &Path) -> AppResult<bool> {
                 tracing::warn!(folder = dir, error = %e, "restore: a leftover folder could not be removed");
             }
         }
-        remove_file_if_present(&sibling(live_db_path, SOURCE_SUFFIX)).ok();
+        for leftover in [
+            sibling(live_db_path, SOURCE_SUFFIX),
+            sibling(live_db_path, STAGING_SUFFIX),
+            sibling(&sibling(live_db_path, STAGING_SUFFIX), ".rekeying"),
+            sibling(&sibling(live_db_path, PREVIOUS_SUFFIX), "-wal"),
+            sibling(&sibling(live_db_path, PREVIOUS_SUFFIX), "-shm"),
+        ] {
+            remove_file_if_present(&leftover).ok();
+        }
         return Ok(false);
     }
 
@@ -411,12 +431,37 @@ pub fn apply_pending_restore(live_db_path: &Path) -> AppResult<bool> {
     }
 
     let previous = sibling(live_db_path, PREVIOUS_SUFFIX);
-    if previous.exists() {
-        fs::remove_file(&previous)?;
+    // The WAL/SHM belong to the replaced database: they move aside with it, before the restored
+    // one arrives, so SQLite never replays them into the restored file.
+    let journal: Vec<(PathBuf, PathBuf)> = ["-wal", "-shm"]
+        .iter()
+        .map(|suffix| (sibling(live_db_path, suffix), sibling(&previous, suffix)))
+        .collect();
+    let journal_back = || {
+        for (live, aside) in &journal {
+            if aside.exists() {
+                fs::rename(aside, live).ok();
+            }
+        }
+    };
+    for path in std::iter::once(&previous).chain(journal.iter().map(|(_, aside)| aside)) {
+        if path.exists() {
+            fs::remove_file(path)?;
+        }
     }
     let had_live = live_db_path.exists();
     if had_live {
+        for (live, aside) in &journal {
+            if live.exists() {
+                if let Err(e) = fs::rename(live, aside) {
+                    journal_back();
+                    swap_back_all(&swaps);
+                    return Err(e.into());
+                }
+            }
+        }
         if let Err(e) = fs::rename(live_db_path, &previous) {
+            journal_back();
             swap_back_all(&swaps);
             return Err(e.into());
         }
@@ -424,13 +469,14 @@ pub fn apply_pending_restore(live_db_path: &Path) -> AppResult<bool> {
     if let Err(e) = fs::rename(&pending, live_db_path) {
         if had_live {
             fs::rename(&previous, live_db_path).ok();
+            journal_back();
         }
         swap_back_all(&swaps);
         return Err(AppError::Internal(anyhow::anyhow!(
             "could not apply the staged restore (original database and files kept): {e}"
         )));
     }
-    // The old WAL/SHM belong to the replaced file; SQLite would replay them into the restored one.
+    // Without a live database there was nothing to move aside; a stray journal still must go.
     for stale in [sibling(live_db_path, "-wal"), sibling(live_db_path, "-shm")] {
         if stale.exists() {
             fs::remove_file(stale)?;
@@ -439,6 +485,9 @@ pub fn apply_pending_restore(live_db_path: &Path) -> AppResult<bool> {
     // `stage_restore` wrote a safety backup (database and files): what was replaced is not needed.
     if had_live {
         fs::remove_file(&previous).ok();
+        for (_, aside) in &journal {
+            fs::remove_file(aside).ok();
+        }
     }
     for dir in [PREVIOUS_FILES_DIR, PENDING_FILES_DIR] {
         if let Err(e) = remove_dir_if_present(&data_dir.join(dir)) {
@@ -936,6 +985,44 @@ mod tests {
             ["reports/artifacts/at-backup.pdf", "wo_attachments/1/at-backup.pdf"]
         );
         assert_eq!(leftovers(data, &live), Vec::<String>::new());
+        crate::db::connect_sqlcipher(&live, Some(&key), false)
+            .await
+            .unwrap()
+            .close()
+            .await
+            .unwrap();
+    }
+
+    /// A staged restore cancelled after its swap stopped half-way puts the current folders back
+    /// before anything is deleted.
+    #[tokio::test]
+    async fn cancelling_a_half_done_swap_keeps_the_current_files() {
+        let dir = tempfile::tempdir().unwrap();
+        let data = dir.path();
+        let (live, _key) = staged_archive(data).await;
+        let before = plant_files(data);
+        let swaps = folder_swaps(data).unwrap();
+        swap_in(&swaps[0]).unwrap();
+
+        assert!(cancel_pending_restore(&live).unwrap());
+        assert_eq!(plant_files(data), before);
+        assert_eq!(leftovers(data, &live), Vec::<String>::new());
+    }
+
+    /// The replaced database's WAL never meets the restored database.
+    #[tokio::test]
+    async fn the_old_journal_is_not_replayed_into_the_restored_database() {
+        let dir = tempfile::tempdir().unwrap();
+        let data = dir.path();
+        let (live, key) = staged_archive(data).await;
+        fs::write(sibling(&live, "-wal"), b"not a journal of the restored database").unwrap();
+        fs::write(sibling(&live, "-shm"), b"shm").unwrap();
+
+        assert!(apply_pending_restore(&live).unwrap());
+        for suffix in ["-wal", "-shm"] {
+            assert!(!sibling(&live, suffix).exists(), "{suffix}");
+            assert!(!sibling(&sibling(&live, PREVIOUS_SUFFIX), suffix).exists(), "{suffix}");
+        }
         crate::db::connect_sqlcipher(&live, Some(&key), false)
             .await
             .unwrap()

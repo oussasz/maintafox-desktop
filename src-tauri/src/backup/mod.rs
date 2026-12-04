@@ -169,6 +169,8 @@ fn map_backup_run(row: sea_orm::QueryResult) -> AppResult<BackupRunRecord> {
 
 /// Folder of the application data folder where a backup prepares its database copy.
 const WORK_DIR: &str = "backup-work";
+/// Extension of a backup being written (renamed to its final name once complete).
+const PARTIAL_EXTENSION: &str = "partial";
 
 /// What a backup needs to know.
 pub struct BackupRequest<'a> {
@@ -200,6 +202,20 @@ pub fn remove_leftover_work(data_dir: &Path) {
     if work.exists() {
         if let Err(e) = std::fs::remove_dir_all(&work) {
             tracing::warn!(path = %work.display(), error = %e, "could not remove the backup work folder");
+        }
+    }
+    // A backup stopped mid-write (power cut, app killed) leaves `<name>.partial` behind, as large
+    // as the database and the files. Only the application's own backup folder is cleaned: a folder
+    // the user picked is theirs.
+    let Ok(entries) = std::fs::read_dir(data_dir.join("backups")) else {
+        return;
+    };
+    for entry in entries.flatten() {
+        let path = entry.path();
+        if path.extension().is_some_and(|e| e == PARTIAL_EXTENSION) && path.is_file() {
+            if let Err(e) = std::fs::remove_file(&path) {
+                tracing::warn!(path = %path.display(), error = %e, "could not remove an unfinished backup");
+            }
         }
     }
 }

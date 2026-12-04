@@ -406,7 +406,10 @@ mod tests {
 
         // The scheduler started two days ago: the nightly run is overdue.
         let started = Local::now() - chrono::Duration::days(2);
-        let load_key = || Ok(key.clone());
+        let load_key = {
+            let key = key.clone();
+            move || Ok(key.clone())
+        };
         assert!(run_due_backup(&db, &backups, dir.path(), &load_key, started, None)
             .await
             .unwrap());
