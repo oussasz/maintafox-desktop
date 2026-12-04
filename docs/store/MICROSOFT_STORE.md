@@ -23,8 +23,8 @@ Maintafox reaches Windows users two ways, built from the same code:
 
 Everything else is the direct-download app: same identifier, OS credential store entries
 (database key, device secret, activation), device fingerprint (MachineGuid, host name, OS). Store
-updates keep data and activation. The data folder is not shared with the direct-download build
-(next section): one PC runs one edition, never both side by side.
+updates keep data and activation. One PC runs one edition, never both side by side (next
+section explains why).
 
 ## Data folder and uninstall
 
@@ -37,7 +37,7 @@ Tauri paths; Windows keeps every file the app creates there in the package's pri
 |---|---|---|
 | Database `maintafox.db` (SQLCipher-encrypted), restore staging files | `%APPDATA%\systems.maintafox.desktop` | `...\LocalCache\Roaming\systems.maintafox.desktop` |
 | Work-order and request attachments, personnel and asset photos, library documents, inspection evidence, report files | sub-folders of the same folder | same |
-| Backups the app writes by itself (no external folder set, or it is unreachable) | `...\systems.maintafox.desktop\backups` | same |
+| Backups the app writes by itself: scheduled ones when no external folder is set or it is unreachable, and the safety copies before a restore, a factory reset or a Store update | `...\systems.maintafox.desktop\backups` | same |
 | Window size and position `window_state.json` | same folder | same |
 | Logs `maintafox.log.*` | `%LOCALAPPDATA%\systems.maintafox.desktop\logs` | `...\LocalCache\Local\systems.maintafox.desktop\logs` |
 | WebView2 profile | `%LOCALAPPDATA%\systems.maintafox.desktop\EBWebView` | `...\LocalCache\Local\...` |

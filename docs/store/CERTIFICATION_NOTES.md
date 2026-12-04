@@ -34,8 +34,9 @@ Data: the app keeps its data under its own AppData folders (%APPDATA%\systems.ma
 and %LOCALAPPDATA%\systems.maintafox.desktop), with the standard MSIX AppData redirection, so it
 stays in the package's private folder. It writes no registry keys; it only reads
 HKLM\SOFTWARE\Microsoft\Cryptography\MachineGuid. Secrets (database key, activation) are stored in
-Windows Credential Manager. Automatic backups stay in the app's AppData folder unless the user
-sets an external backup folder; manual backups and exports go only where the user picks.
+Windows Credential Manager. Scheduled backups go to an external folder if the user sets one
+(otherwise, or when it is unreachable, to the app's AppData folder); safety copies before a
+restore or reset stay in AppData; manual backups and exports go where the user picks.
 
 Supported Windows versions: Windows 10 version 1903 (build 18362) or later, and Windows 11, x64.
 
