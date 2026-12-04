@@ -103,7 +103,8 @@
     "arrangeDone": "Terminer",
     "arrangeHint": "Faites glisser un bloc à sa nouvelle place, ou utilisez Monter et Descendre. L'ordre est enregistré pour votre compte.",
     "dragHandle": "Faire glisser le bloc {{name}}",
-    "saveError": "La nouvelle disposition n'a pas pu être enregistrée ; l'ordre précédent est rétabli."
+    "saveError": "La nouvelle disposition n'a pas pu être enregistrée ; l'ordre précédent est rétabli.",
+    "moved": "{{name}} : position {{position}} sur {{total}}"
   },
   "overviewKpi": {
     "expand": "Voir plus (+{{count}})",
@@ -421,7 +422,8 @@
       "overdueMine": "Mes OT en retard",
       "toApprove": "Demandes à approuver",
       "nothingWaiting": "Rien en attente",
-      "noModule": "Aucun des modules suivis ici (équipements, OT, demandes) ne vous est ouvert."
+      "noModule": "Aucun des modules suivis ici (équipements, OT, demandes) ne vous est ouvert.",
+      "figureAria": "{{label}} : {{value}}. {{state}}"
     }
   }
 }

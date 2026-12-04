@@ -20,6 +20,7 @@ import { cn } from "@/lib/utils";
 import { getHomeMyWork, getHomeSupervision } from "@/services/home-service";
 import { DASHBOARD_WIDGET_IDS, DASHBOARD_WIDGET_PERMISSIONS } from "@shared/dashboard-layout";
 import type { HomeMyWork, HomeSupervision } from "@shared/ipc-types";
+import { P } from "@shared/rbac/permissions.generated";
 
 import { HomeEquipmentTiles } from "./HomeEquipmentTiles";
 import { HomeNote, HomePanel, usePanelLoad } from "./HomeParts";
@@ -32,9 +33,10 @@ interface AttentionData {
 
 export function HomeAttentionPanel({ refreshSignal = 0 }: { refreshSignal?: number }) {
   const { t } = useTranslation("dashboard");
-  const { canAny } = usePermissions();
+  const { can, canAny } = usePermissions();
   const canSupervise = canAny(...DASHBOARD_WIDGET_PERMISSIONS[DASHBOARD_WIDGET_IDS.SUPERVISION]);
-  const canMyWork = canAny(...DASHBOARD_WIDGET_PERMISSIONS[DASHBOARD_WIDGET_IDS.MY_WORK]);
+  // Only the work-order section of My work is read here.
+  const canMyWork = can(P.OT_VIEW);
   const load = useCallback(async (): Promise<AttentionData> => {
     const [supervision, myWork] = await Promise.all([
       canSupervise ? getHomeSupervision(30) : Promise.resolve(null),
@@ -151,7 +153,7 @@ function AttentionFigure(props: {
               ? "text-text-primary"
               : props.tone === "danger"
                 ? "text-status-danger"
-                : "text-accent-dark dark:text-accent",
+                : "text-amber-700 dark:text-accent",
           )}
         >
           {props.display}
@@ -181,7 +183,11 @@ function AttentionFigure(props: {
       <button
         type="button"
         onClick={() => void navigate(to)}
-        aria-label={`${props.label} : ${props.display}`}
+        aria-label={t("home.attention.figureAria", {
+          label: props.label,
+          value: props.display,
+          state: active ? "" : t("home.attention.nothingWaiting"),
+        }).trim()}
         className={cn(
           frame,
           "transition-shadow hover:shadow-soft focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",

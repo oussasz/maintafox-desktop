@@ -5,14 +5,19 @@
  * Which blocks show is decided by the page (layout + permissions), never here.
  */
 import { ArrowDown, ArrowUp, GripVertical } from "lucide-react";
-import { type DragEvent, type ReactNode, useState } from "react";
+import { type DragEvent, type ReactNode, useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
+import { DASHBOARD_WIDGET_IDS } from "@shared/dashboard-layout";
 
 /** Blocks that read best across the whole width. */
-const WIDE = new Set(["attention", "kpis", "supervision"]);
+const WIDE = new Set<string>([
+  DASHBOARD_WIDGET_IDS.ATTENTION,
+  DASHBOARD_WIDGET_IDS.KPIS,
+  DASHBOARD_WIDGET_IDS.SUPERVISION,
+]);
 
 /** A half-width block with no half-width neighbour to pair with takes the whole row. */
 function columnSpans(ids: string[]): Map<string, boolean> {
@@ -47,18 +52,43 @@ export function DashboardWidgetGrid(props: {
   const [dragId, setDragId] = useState<string | null>(null);
   const [overId, setOverId] = useState<string | null>(null);
   const wide = columnSpans(ids);
+  const gridRef = useRef<HTMLDivElement>(null);
+  // After a keyboard move: give focus back to the moved block's button (the browser drops it when
+  // the node moves) and say where the block went.
+  const [lastMove, setLastMove] = useState<{ id: string; dir: "up" | "down" } | null>(null);
+  const [announce, setAnnounce] = useState("");
 
-  const move = (id: string, to: number) => {
+  useEffect(() => {
+    if (!lastMove || !gridRef.current) return;
+    const pick = (dir: string) =>
+      gridRef.current?.querySelector<HTMLButtonElement>(
+        `[data-move="${lastMove.id}"][data-dir="${dir}"]:not(:disabled)`,
+      );
+    (pick(lastMove.dir) ?? pick(lastMove.dir === "up" ? "down" : "up"))?.focus();
+  }, [ids, lastMove]);
+
+  const move = (id: string, to: number, dir?: "up" | "down") => {
     const from = ids.indexOf(id);
     if (from < 0 || to < 0 || to >= ids.length || from === to) return;
     const next = [...ids];
     next.splice(from, 1);
     next.splice(to, 0, id);
     props.onReorder(next);
+    setLastMove(dir ? { id, dir } : null);
+    setAnnounce(
+      t("layout.moved", { name: props.labelOf(id), position: to + 1, total: ids.length }),
+    );
   };
 
   return (
-    <div className="grid grid-cols-1 gap-4 xl:grid-cols-2" data-testid="home-widget-grid">
+    <div
+      ref={gridRef}
+      className="grid grid-cols-1 gap-4 xl:grid-cols-2"
+      data-testid="home-widget-grid"
+    >
+      <p className="sr-only" aria-live="polite" role="status">
+        {announce}
+      </p>
       {ids.map((id, index) => {
         const label = props.labelOf(id);
         // One tree in both modes, so switching "Disposer" on or off never reloads a block.
@@ -104,7 +134,7 @@ export function DashboardWidgetGrid(props: {
             {arranging ? (
               <div className="absolute right-3 top-3 z-20 flex items-center gap-1 rounded-full bg-surface-1 p-1 shadow-panel">
                 <span
-                  className="flex h-9 w-9 cursor-grab items-center justify-center text-text-muted active:cursor-grabbing"
+                  className="flex h-11 w-11 cursor-grab items-center justify-center text-text-muted active:cursor-grabbing"
                   aria-hidden
                   title={t("layout.dragHandle", { name: label })}
                 >
@@ -114,9 +144,11 @@ export function DashboardWidgetGrid(props: {
                   type="button"
                   variant="ghost"
                   size="icon"
-                  className="h-9 w-9 rounded-full"
+                  className="h-11 w-11 rounded-full"
+                  data-move={id}
+                  data-dir="up"
                   disabled={index === 0}
-                  onClick={() => move(id, index - 1)}
+                  onClick={() => move(id, index - 1, "up")}
                   aria-label={`${t("layout.moveUp")} — ${label}`}
                 >
                   <ArrowUp className="h-4 w-4" aria-hidden />
@@ -125,9 +157,11 @@ export function DashboardWidgetGrid(props: {
                   type="button"
                   variant="ghost"
                   size="icon"
-                  className="h-9 w-9 rounded-full"
+                  className="h-11 w-11 rounded-full"
+                  data-move={id}
+                  data-dir="down"
                   disabled={index === ids.length - 1}
-                  onClick={() => move(id, index + 1)}
+                  onClick={() => move(id, index + 1, "down")}
                   aria-label={`${t("layout.moveDown")} — ${label}`}
                 >
                   <ArrowDown className="h-4 w-4" aria-hidden />

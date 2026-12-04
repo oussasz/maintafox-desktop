@@ -103,7 +103,8 @@
     "arrangeDone": "Done",
     "arrangeHint": "Drag a block to its new place, or use Move up and Move down. The order is saved for your account.",
     "dragHandle": "Drag the {{name}} block",
-    "saveError": "The new layout could not be saved; the previous order is back."
+    "saveError": "The new layout could not be saved; the previous order is back.",
+    "moved": "{{name}}: position {{position}} of {{total}}"
   },
   "overviewKpi": {
     "expand": "Show more (+{{count}})",
@@ -421,7 +422,8 @@
       "overdueMine": "My overdue work orders",
       "toApprove": "Requests to approve",
       "nothingWaiting": "Nothing waiting",
-      "noModule": "None of the modules followed here (equipment, work orders, requests) is open to you."
+      "noModule": "None of the modules followed here (equipment, work orders, requests) is open to you.",
+      "figureAria": "{{label}}: {{value}}. {{state}}"
     }
   }
 }

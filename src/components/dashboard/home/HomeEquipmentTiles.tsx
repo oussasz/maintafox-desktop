@@ -5,7 +5,7 @@
  * nothing is computed or made up. "Créer un OT" needs `ot.create`, exactly like the quick action.
  */
 import { ArrowUpRight, Cog, Wrench } from "lucide-react";
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { useNavigate } from "react-router-dom";
 
@@ -24,11 +24,18 @@ import { homeLinks } from "./home-links";
 /** Opens the new-OT form on the work-order page with the asset filled in (existing read only). */
 function useCreateWoForAsset() {
   const navigate = useNavigate();
+  const busy = useRef(false);
   return (assetId: number) => {
-    void getAssetByIdSilent(assetId).then((asset) => {
-      useWoStore.getState().openCreateForm(undefined, asset ? assetToSearchResult(asset) : null);
-      void navigate("/work-orders");
-    });
+    if (busy.current) return; // a double click opens the form once
+    busy.current = true;
+    void getAssetByIdSilent(assetId)
+      .then((asset) => {
+        useWoStore.getState().openCreateForm(undefined, asset ? assetToSearchResult(asset) : null);
+        void navigate("/work-orders");
+      })
+      .finally(() => {
+        busy.current = false;
+      });
   };
 }
 
@@ -49,7 +56,7 @@ export function HomeEquipmentTiles({ assets }: { assets: HomeSupervisionAssets }
   }
 
   return (
-    <div className="grid gap-3 lg:grid-cols-[minmax(0,1fr)_260px]">
+    <div className="grid gap-3 lg:grid-cols-[minmax(0,1fr)_320px]">
       <div className="space-y-2">
         <ul
           className="grid grid-cols-1 gap-3 sm:grid-cols-2"
@@ -70,28 +77,30 @@ export function HomeEquipmentTiles({ assets }: { assets: HomeSupervisionAssets }
       </div>
 
       <aside
-        className="flex flex-col rounded-card bg-frame p-5 text-white shadow-soft"
+        className="flex flex-col rounded-[20px] bg-frame p-4 text-white shadow-soft"
         aria-label={t("home.supervision.assets.selected")}
         data-testid="home-equipment-detail"
       >
         <p className="text-xs text-white/60">{t("home.supervision.assets.selected")}</p>
-        <p className="mt-1 truncate text-2xl font-bold tracking-tight">{selected.asset_code}</p>
+        <p className="mt-1 flex items-center gap-2">
+          <span className="truncate text-xl font-bold tracking-tight">{selected.asset_code}</span>
+          {selected.status_label ? (
+            <span className="shrink-0 rounded-full bg-status-danger px-2.5 py-0.5 text-[11px] font-semibold">
+              {selected.status_label}
+            </span>
+          ) : null}
+        </p>
         <p className="truncate text-sm text-white/75">{selected.name}</p>
-        {selected.status_label ? (
-          <p className="mt-4 rounded-2xl bg-status-danger px-4 py-3 text-sm font-semibold">
-            {selected.status_label}
-          </p>
-        ) : null}
         {assets.criticality_label ? (
-          <p className="mt-3 text-xs text-white/60">
+          <p className="mt-1 text-xs text-white/60">
             {t("home.supervision.assets.criticality", { level: assets.criticality_label })}
           </p>
         ) : null}
-        <div className="mt-auto space-y-2 pt-5">
+        <div className="mt-auto grid grid-cols-2 gap-2 pt-4">
           <PermissionGate permission={P.OT_CREATE}>
             <Button
               type="button"
-              className="h-11 w-full gap-2 rounded-2xl bg-accent text-white hover:bg-accent-dark"
+              className="h-11 w-full gap-1.5 rounded-xl bg-accent px-2 text-[13px] font-semibold text-accent-foreground hover:bg-accent-dark"
               onClick={() => createWo(selected.id)}
             >
               <Wrench className="h-4 w-4" aria-hidden />
@@ -101,7 +110,7 @@ export function HomeEquipmentTiles({ assets }: { assets: HomeSupervisionAssets }
           <Button
             type="button"
             variant="outline"
-            className="h-11 w-full gap-2 rounded-2xl border-white/20 bg-transparent text-white hover:bg-white/10 hover:text-white"
+            className="h-11 w-full gap-1.5 rounded-xl px-2 text-[13px] border-white/20 bg-transparent text-white hover:bg-white/10 hover:text-white"
             onClick={() => void navigate(homeLinks.asset(selected.id))}
           >
             <ArrowUpRight className="h-4 w-4" aria-hidden />
@@ -125,7 +134,7 @@ function EquipmentTile(props: {
     <div
       className={cn(
         "relative flex h-full flex-col rounded-[20px] bg-gradient-to-br from-status-danger to-status-danger/85 p-4 text-white shadow-soft transition-shadow",
-        selected && "ring-2 ring-frame ring-offset-2 ring-offset-surface-1",
+        selected && "ring-2 ring-frame ring-offset-2 ring-offset-surface-1 dark:ring-white/80",
       )}
     >
       <button

@@ -1677,6 +1677,7 @@ Stable band:
 
 Displayed:
 - Vue d'ensemble Overview strip
+- Home « À traiter maintenant » block (2026-12): the home panels' own figure, `get_home_supervision.work_orders.overdue` for a supervisor, else the user's `get_home_my_work.work_orders.overdue` ("Mes OT en retard")
 
 Status:
 Implemented
@@ -1815,6 +1816,7 @@ Stable band:
 
 Displayed:
 - Vue d'ensemble Overview strip (when enabled)
+- Home « À traiter maintenant » block (2026-12): `get_home_supervision.assets.critical_down`, with the stopped critical equipment as tiles (code, name, status label)
 
 Status:
 Partial

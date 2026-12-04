@@ -55,6 +55,34 @@ describe("DashboardWidgetGrid", () => {
     ).toBe(true);
   });
 
+  it("keeps focus on the moved block and announces its new place", () => {
+    const onReorder = vi.fn();
+    const { rerender } = render(
+      <DashboardWidgetGrid
+        ids={ids}
+        arranging
+        labelOf={(id) => `label:${id}`}
+        render={(id) => <span>{`block:${id}`}</span>}
+        onReorder={onReorder}
+      />,
+    );
+    fireEvent.click(screen.getByRole("button", { name: "layout.moveDown — label:kpis" }));
+    const next = onReorder.mock.calls[0]?.[0] as string[];
+    rerender(
+      <DashboardWidgetGrid
+        ids={next}
+        arranging
+        labelOf={(id) => `label:${id}`}
+        render={(id) => <span>{`block:${id}`}</span>}
+        onReorder={onReorder}
+      />,
+    );
+    expect(document.activeElement).toBe(
+      screen.getByRole("button", { name: "layout.moveDown — label:kpis" }),
+    );
+    expect(screen.getByRole("status").textContent).toBe("layout.moved");
+  });
+
   it("keeps the blocks out of reach while arranging, without hiding them", () => {
     renderGrid(true);
     for (const id of ids) {

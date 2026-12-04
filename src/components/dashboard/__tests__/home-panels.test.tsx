@@ -305,14 +305,14 @@ describe("HomeAttentionPanel", () => {
       },
     });
     renderAt(<HomeAttentionPanel />);
-    const critical = await screen.findByRole("button", {
-      name: "home.attention.criticalDown : 1",
-    });
+    const critical = (await screen.findByText("home.attention.criticalDown")).closest("button");
     // No supervisor backlog in the answer: the user's own overdue count, with no list behind it.
     expect(screen.getByText("home.attention.overdueMine")).toBeTruthy();
-    fireEvent.click(screen.getByRole("button", { name: "home.attention.toApprove : 3" }));
+    const toApprove = screen.getByText("home.attention.toApprove").closest("button");
+    expect(toApprove?.textContent).toContain("3");
+    fireEvent.click(toApprove as HTMLButtonElement);
     expect(screen.getByTestId("where").textContent).toBe("/requests?queue=to_approve");
-    expect(critical).toBeTruthy();
+    expect(critical?.textContent).toContain("1");
   });
 
   it("does not call the supervision figures without a supervising right", async () => {
@@ -321,6 +321,21 @@ describe("HomeAttentionPanel", () => {
     expect(await screen.findByText("home.attention.overdueMine")).toBeTruthy();
     expect(svc.getHomeSupervision).not.toHaveBeenCalled();
     expect(screen.queryByText("home.attention.criticalDown")).toBeNull();
+  });
+
+  it("reads My work only for the work-order figure (work orders module)", async () => {
+    perms.denied = new Set([
+      P.OT_VIEW,
+      P.OT_APPROVE,
+      P.DI_SCREEN,
+      P.DI_REVIEW,
+      P.DI_APPROVE,
+      P.PM_APPROVE,
+    ]);
+    renderAt(<HomeAttentionPanel />);
+    expect(await screen.findByText("home.attention.noModule")).toBeTruthy();
+    expect(svc.getHomeMyWork).not.toHaveBeenCalled();
+    expect(svc.getHomeSupervision).not.toHaveBeenCalled();
   });
 
   it("shows a critical asset down as a tile and opens its record from the detail card", async () => {

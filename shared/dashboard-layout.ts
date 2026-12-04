@@ -109,13 +109,10 @@ export function widgetsForRolePreset(preset: DashboardRolePreset): DashboardWidg
  * - Planning: the planning module.
  */
 export const DASHBOARD_WIDGET_PERMISSIONS: Record<DashboardWidgetId, readonly PermissionName[]> = {
-  // Shown to whoever sees My work or Supervision; each figure comes from the call the user may
-  // already make, and a section the server withholds is simply absent.
+  // Shown only to users it can give a figure to: their own overdue work orders (work orders module)
+  // or the supervising figures; a section the server withholds is simply absent.
   [DASHBOARD_WIDGET_IDS.ATTENTION]: [
     P.OT_VIEW,
-    P.DI_VIEW,
-    P.INS_VIEW,
-    P.PM_VIEW,
     P.OT_APPROVE,
     P.DI_SCREEN,
     P.DI_REVIEW,

@@ -246,6 +246,7 @@ export function DashboardPage() {
             variant={arranging ? "default" : "outline"}
             onClick={() => setArranging((v) => !v)}
             aria-pressed={arranging}
+            disabled={layouts.error != null}
             className="h-11 gap-1.5 rounded-full"
             data-testid="home-arrange"
           >
