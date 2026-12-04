@@ -4,7 +4,8 @@
 //!   5-field form (`0 2 * * *`) and the `cron` crate's 6/7-field form (seconds first) are accepted.
 //! - A run is due when a scheduled time has passed since the last successful scheduled backup, so
 //!   a backup missed while the app was closed runs at the next tick.
-//! - Output: `maintafox-<PC>-YYYYMMDD-HHMMSS.db` in this PC's external backup folder when one is set and
+//! - Output: `maintafox-<PC>-YYYYMMDD-HHMMSS.mfxbackup` (the database and the plant's files,
+//!   `backup::archive`) in this PC's external backup folder when one is set and
 //!   reachable (`destination`), else in `<app_data_dir>/backups/`, recorded with
 //!   `trigger = 'scheduled'`. A failure is recorded as a `failed` run and retried after
 //!   `RETRY_AFTER_FAILURE`.
@@ -23,6 +24,7 @@ use cron::Schedule;
 use sea_orm::{ConnectionTrait, DatabaseConnection, DbBackend, Statement};
 use tokio::time::{interval, Duration as TokioDuration};
 
+use crate::db::encryption::DatabaseKey;
 use crate::errors::{AppError, AppResult};
 use crate::settings::BackupPolicy;
 
@@ -97,13 +99,21 @@ pub fn select_for_pruning(runs: &[(i64, DateTime<Local>)], retention: Retention)
         .collect()
 }
 
-pub async fn start_backup_scheduler(db: DatabaseConnection, backup_dir: PathBuf) {
+/// This installation's database key, read when a backup is due (the archive is encrypted with it).
+pub type KeyLoader = dyn Fn() -> AppResult<DatabaseKey> + Send + Sync;
+
+pub async fn start_backup_scheduler(
+    db: DatabaseConnection,
+    backup_dir: PathBuf,
+    data_dir: PathBuf,
+    load_key: Box<KeyLoader>,
+) {
     let started = Local::now();
     let mut last_failure: Option<DateTime<Local>> = None;
     let mut ticker = interval(TICK);
     loop {
         ticker.tick().await;
-        match run_due_backup(&db, &backup_dir, started, last_failure).await {
+        match run_due_backup(&db, &backup_dir, &data_dir, load_key.as_ref(), started, last_failure).await {
             Ok(_) => last_failure = None,
             Err(err) => {
                 tracing::error!(error = %err, "backup::scheduler tick failed");
@@ -162,6 +172,8 @@ fn pc_name() -> String {
 pub async fn run_due_backup(
     db: &DatabaseConnection,
     backup_dir: &Path,
+    data_dir: &Path,
+    load_key: &KeyLoader,
     scheduler_started: DateTime<Local>,
     last_failure: Option<DateTime<Local>>,
 ) -> AppResult<bool> {
@@ -179,9 +191,18 @@ pub async fn run_due_backup(
     }
 
     let target_dir = super::destination::scheduled_target_dir(db, backup_dir).await;
-    let target = target_dir.join(format!("maintafox-{}-{}.db", pc_name(), now.format("%Y%m%d-%H%M%S")));
+    let target = target_dir.join(format!(
+        "maintafox-{}-{}.{}",
+        pc_name(),
+        now.format("%Y%m%d-%H%M%S"),
+        super::archive::ARCHIVE_EXTENSION
+    ));
     let target_str = target.to_string_lossy().to_string();
-    if let Err(err) = super::run_manual_backup(db, &target_str, super::TRIGGER_SCHEDULED, None).await {
+    let result = match load_key() {
+        Ok(key) => super::run_manual_backup(db, &target_str, super::TRIGGER_SCHEDULED, None, data_dir, &key).await,
+        Err(e) => Err(e),
+    };
+    if let Err(err) = result {
         record_failed_run(db, &target_str, &err.to_string()).await;
         return Err(err);
     }
@@ -385,17 +406,32 @@ mod tests {
 
         // The scheduler started two days ago: the nightly run is overdue.
         let started = Local::now() - chrono::Duration::days(2);
-        assert!(run_due_backup(&db, &backups, started, None).await.unwrap());
+        let load_key = {
+            let key = key.clone();
+            move || Ok(key.clone())
+        };
+        assert!(run_due_backup(&db, &backups, dir.path(), &load_key, started, None)
+            .await
+            .unwrap());
         assert!(
-            !run_due_backup(&db, &backups, started, None).await.unwrap(),
+            !run_due_backup(&db, &backups, dir.path(), &load_key, started, None)
+                .await
+                .unwrap(),
             "not due again"
         );
 
         // An older scheduled backup in the same folder is pruned (retention 1/1/1).
         let old = backups.join("maintafox-old.db");
-        crate::backup::run_manual_backup(&db, &old.to_string_lossy(), crate::backup::TRIGGER_SCHEDULED, None)
-            .await
-            .unwrap();
+        crate::backup::run_manual_backup(
+            &db,
+            &old.to_string_lossy(),
+            crate::backup::TRIGGER_SCHEDULED,
+            None,
+            dir.path(),
+            &key,
+        )
+        .await
+        .unwrap();
         db.execute_unprepared(
             "UPDATE backup_runs SET started_at = '2020-01-01T02:00:00+00:00' WHERE output_path LIKE '%maintafox-old.db'",
         )

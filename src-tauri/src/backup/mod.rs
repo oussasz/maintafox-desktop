@@ -1,18 +1,18 @@
-//! Backup and restore preflight module.
+//! Backups and their check.
 //!
 //! Responsibilities:
-//! 1. Manual backup: copy the live `SQLite` DB to a target path via VACUUM INTO (WAL-safe)
-//! 2. Backup run logging: insert a row in `backup_runs` for every execution
-//! 3. Restore test mode: integrity check on a backup file without touching live DB
-//! 4. Backup run listing: return run history for the Settings UI
+//! 1. Backup: the database (`VACUUM INTO`, WAL-safe) and the plant's files (attachments, photos,
+//!    documents) written together into one encrypted archive (`archive`, `.mfxbackup`)
+//! 2. Backup run logging: a row in `backup_runs` for every execution
+//! 3. Backup check: an archive (or a database-only backup made before archives) read and checked
+//!    in full without touching the live data
+//! 4. Backup run listing for the Settings screen
 //!
 //! Architecture notes:
-//! - All database access goes through `sea_orm::DatabaseConnection`, consistent with
-//!   the rest of the codebase. No direct `sqlx::SqlitePool` usage.
-//! - `VACUUM INTO` is the WAL-safe approach for hot-copying a `SQLite` database.
-//!   It produces a point-in-time consistent copy without locking other readers.
-//! - Backups inherit the live database's SQLCipher encryption (`encryption_mode = "aes256"`);
-//!   validation opens them with this device's key (see `db::encryption`).
+//! - All database access goes through `sea_orm::DatabaseConnection`.
+//! - The database inside an archive keeps its SQLCipher encryption (`encryption_mode = "aes256"`);
+//!   the archive itself is AES-256-GCM with a key derived from the same database key, so the
+//!   database key (or its recovery key) opens both (see `db::encryption`, `archive`).
 
 use crate::errors::{AppError, AppResult};
 use sea_orm::{ConnectionTrait, DatabaseConnection, DbBackend, Statement};
@@ -20,6 +20,7 @@ use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};
 use std::path::Path;
 
+pub mod archive;
 pub mod destination;
 pub mod restore;
 pub mod scheduler;
@@ -33,6 +34,12 @@ pub const TRIGGER_PRE_RESTORE: &str = "pre_restore";
 pub const TRIGGER_PRE_FACTORY_RESET: &str = "pre_factory_reset";
 /// Taken by the running version just before it installs an update (`updater`, Phase 5.5).
 pub const TRIGGER_PRE_UPDATE: &str = "pre_update";
+
+/// `RestoreTestResult.format`: the database and the plant's files (`archive`).
+pub const BACKUP_FORMAT_ARCHIVE: &str = "archive";
+/// `RestoreTestResult.format`: a database file alone, made before archives. Restoring it keeps the
+/// files that are on this PC.
+pub const BACKUP_FORMAT_DATABASE_ONLY: &str = "database_only";
 
 // ─── Types ────────────────────────────────────────────────────────────────────
 
@@ -59,16 +66,32 @@ pub struct BackupRunResult {
     pub file_size_bytes: u64,
     pub sha256_checksum: String,
     pub status: String,
+    /// Files of the plant in the archive (attachments, photos, documents) and their total size.
+    pub file_count: u64,
+    pub files_bytes: u64,
+    /// Files that were in a covered folder but could not be included, with why.
+    pub skipped_files: Vec<archive::SkippedFile>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct RestoreTestResult {
     pub backup_path: String,
+    /// `BACKUP_FORMAT_ARCHIVE` or `BACKUP_FORMAT_DATABASE_ONLY`.
+    pub format: String,
+    /// Integrity of the database in the backup (`PRAGMA integrity_check` is `ok`). An archive that
+    /// fails its own checks is refused with an error before this.
     pub integrity_ok: bool,
     pub stored_checksum: Option<String>,
     pub computed_checksum: String,
     pub checksum_match: bool,
     pub integrity_check_output: String,
+    /// When the archive was made and by which version (`None` for a database-only backup).
+    pub created_at: Option<String>,
+    pub app_version: Option<String>,
+    pub database_bytes: u64,
+    pub file_count: u64,
+    pub files_bytes: u64,
+    pub skipped_files: Vec<archive::SkippedFile>,
     pub warnings: Vec<String>,
 }
 
@@ -142,79 +165,162 @@ fn map_backup_run(row: sea_orm::QueryResult) -> AppResult<BackupRunRecord> {
     })
 }
 
-// ─── Manual Backup ────────────────────────────────────────────────────────────
+// ─── Backup ───────────────────────────────────────────────────────────────────
 
-/// Execute a backup of the `SQLite` database (`trigger` is one of the `TRIGGER_*` constants).
-///
-/// Algorithm:
-/// 1. Execute `VACUUM INTO '<target_path>'` on the live connection (WAL-safe)
-/// 2. Compute SHA-256 of the output file
-/// 3. Insert a `backup_runs` record with status, checksum, and file size
-///
-/// `encryption_mode` is `"aes256"`: VACUUM INTO on a SQLCipher database writes an encrypted copy
-/// with the same key (verified; a plaintext output is deleted and the backup fails).
-#[allow(clippy::cast_possible_truncation)]
-pub async fn run_manual_backup(
-    db: &DatabaseConnection,
-    target_path: &str,
-    trigger: &str,
-    initiated_by_id: Option<i32>,
-) -> AppResult<BackupRunResult> {
-    use std::fs;
+/// Folder of the application data folder where a backup prepares its database copy.
+const WORK_DIR: &str = "backup-work";
+/// Extension of a backup being written (renamed to its final name once complete).
+const PARTIAL_EXTENSION: &str = "partial";
 
-    let started_at = chrono::Utc::now().to_rfc3339();
-    tracing::info!(
-        target_path = target_path,
-        trigger = trigger,
-        actor = ?initiated_by_id,
-        "backup started"
-    );
+/// What a backup needs to know.
+pub struct BackupRequest<'a> {
+    /// The archive to write (created or replaced). Its folder is created if missing.
+    pub target_path: &'a str,
+    /// One of the `TRIGGER_*` constants.
+    pub trigger: &'a str,
+    pub initiated_by_id: Option<i32>,
+    /// The application data folder: the database's folder, which holds the attachment folders
+    /// (`archive::FILE_DIRECTORIES`).
+    pub data_dir: &'a Path,
+    /// This installation's database key: the archive is encrypted with a key derived from it.
+    pub key: &'a crate::db::encryption::DatabaseKey,
+}
 
-    let target = Path::new(target_path);
+/// Removes a folder when dropped (the backup's work folder, a check's temporary copy).
+struct RemoveOnDrop(std::path::PathBuf);
 
-    // Ensure the target directory exists
-    if let Some(parent) = target.parent() {
-        fs::create_dir_all(parent)?;
+impl Drop for RemoveOnDrop {
+    fn drop(&mut self) {
+        let _ = std::fs::remove_dir_all(&self.0);
     }
+}
 
-    // VACUUM INTO is the recommended WAL-safe approach for hot-copying a SQLite
-    // database. It creates a point-in-time consistent copy without locking readers.
-    // Note: VACUUM INTO does not support parameter binding — the path must be
-    // interpolated as a string literal. Single quotes are escaped to prevent injection.
-    let target_path_sql = target_path.replace('\'', "''");
-    db.execute_unprepared(&format!("VACUUM INTO '{target_path_sql}'"))
-        .await?;
-
-    // The live database is SQLCipher-encrypted (db::encryption); a backup must never be a
-    // plaintext copy of it. Refuse (and delete) rather than leave readable data on disk.
-    let encryption_mode = match crate::db::encryption::detect_file_state(target)? {
-        crate::db::encryption::DatabaseFileState::Encrypted => "aes256",
-        _ => {
-            fs::remove_file(target).ok();
-            return Err(AppError::Internal(anyhow::anyhow!(
-                "backup output was not encrypted; the file was deleted and the backup aborted"
-            )));
+/// Removes what an interrupted backup left in its work folder. Only at startup, when no backup
+/// runs.
+pub fn remove_leftover_work(data_dir: &Path) {
+    let work = data_dir.join(WORK_DIR);
+    if work.exists() {
+        if let Err(e) = std::fs::remove_dir_all(&work) {
+            tracing::warn!(path = %work.display(), error = %e, "could not remove the backup work folder");
         }
+    }
+    // A backup stopped mid-write (power cut, app killed) leaves `<name>.partial` behind, as large
+    // as the database and the files. Only the application's own backup folder is cleaned: a folder
+    // the user picked is theirs.
+    let Ok(entries) = std::fs::read_dir(data_dir.join("backups")) else {
+        return;
     };
+    for entry in entries.flatten() {
+        let path = entry.path();
+        if path.extension().is_some_and(|e| e == PARTIAL_EXTENSION) && path.is_file() {
+            if let Err(e) = std::fs::remove_file(&path) {
+                tracing::warn!(path = %path.display(), error = %e, "could not remove an unfinished backup");
+            }
+        }
+    }
+}
 
-    // Compute checksum and file size
-    let metadata = fs::metadata(target)?;
-    let file_size = metadata.len();
-    let checksum = compute_file_sha256(target)?;
-
-    // Get current schema version (number of applied SeaORM migrations)
-    let db_schema_version: i64 = db
+async fn applied_migration_count(db: &DatabaseConnection) -> AppResult<i64> {
+    Ok(db
         .query_one(Statement::from_string(
             DbBackend::Sqlite,
             "SELECT COUNT(*) AS cnt FROM seaql_migrations".to_string(),
         ))
         .await?
-        .map_or(0, |r| r.try_get::<i64>("", "cnt").unwrap_or(0));
+        .map_or(0, |r| r.try_get::<i64>("", "cnt").unwrap_or(0)))
+}
+
+/// Backs up the database and the plant's files into one archive (`archive`), then records the run
+/// in `backup_runs`.
+///
+/// 1. `VACUUM INTO` a private work folder: a WAL-safe, point-in-time copy of the database, which
+///    stays SQLCipher-encrypted (a plaintext copy is refused and deleted).
+/// 2. The files of the covered folders are listed after that copy, so every file the copied
+///    database names is there (files are written before their rows and never rewritten).
+/// 3. The archive is written next to the target as `<target>.partial`, flushed, then renamed: a
+///    failed or interrupted backup never leaves a file under the backup's name.
+///
+/// A disk known to be too small is refused before anything is written.
+#[allow(clippy::cast_possible_truncation, clippy::cast_possible_wrap)]
+pub async fn run_backup(
+    db: &DatabaseConnection,
+    req: &BackupRequest<'_>,
+    progress: archive::ProgressSink,
+) -> AppResult<BackupRunResult> {
+    use std::fs;
+
+    let started_at = chrono::Utc::now().to_rfc3339();
+    tracing::info!(
+        target_path = req.target_path,
+        trigger = req.trigger,
+        actor = ?req.initiated_by_id,
+        "backup started"
+    );
+
+    let target = Path::new(req.target_path);
+    if let Some(parent) = target.parent() {
+        fs::create_dir_all(parent)?;
+    }
+
+    let work = req.data_dir.join(WORK_DIR).join(uuid::Uuid::new_v4().to_string());
+    fs::create_dir_all(&work)?;
+    let _work_guard = RemoveOnDrop(work.clone());
+    let snapshot = work.join("snapshot.db");
+
+    let mut meter = archive::Meter::new(progress.clone(), "backup");
+    meter.phase("database", 0);
+    // VACUUM INTO does not support parameter binding: the path is a string literal with its
+    // single quotes doubled.
+    let snapshot_sql = snapshot.to_string_lossy().replace('\'', "''");
+    db.execute_unprepared(&format!("VACUUM INTO '{snapshot_sql}'")).await?;
+
+    // The live database is SQLCipher-encrypted (db::encryption); a backup must never hold a
+    // plaintext copy of it. The work folder (and the copy) is removed on return.
+    if crate::db::encryption::detect_file_state(&snapshot)? != crate::db::encryption::DatabaseFileState::Encrypted {
+        return Err(AppError::Internal(anyhow::anyhow!(
+            "backup output was not encrypted; the file was deleted and the backup aborted"
+        )));
+    }
+    let encryption_mode = "aes256";
+    let db_schema_version = applied_migration_count(db).await?;
+
+    let data_dir = req.data_dir.to_path_buf();
+    let scan = tokio::task::spawn_blocking(move || archive::scan_files(&data_dir))
+        .await
+        .map_err(|e| AppError::Internal(anyhow::anyhow!("file scan task: {e}")))??;
+    let db_size = fs::metadata(&snapshot)?.len();
+    archive::ensure_space(
+        target,
+        archive::estimated_archive_size(db_size.saturating_add(scan.total_bytes), scan.files.len()),
+    )?;
+
+    let partial = crate::db::encryption::sibling(target, ".partial");
+    let meta = archive::ArchiveMeta {
+        created_at: started_at.clone(),
+        app_version: crate::commands::product_license::running_app_version().to_string(),
+        trigger: req.trigger.to_string(),
+        db_schema_version,
+    };
+    let written = {
+        let partial = partial.clone();
+        let key = req.key.clone();
+        let snapshot = snapshot.clone();
+        tokio::task::spawn_blocking(move || {
+            let mut meter = archive::Meter::new(progress, "backup");
+            archive::write_archive(&partial, &key, &snapshot, scan, meta, &mut meter)
+        })
+        .await
+        .map_err(|e| AppError::Internal(anyhow::anyhow!("backup task: {e}")))?
+    };
+    let written = match written.and_then(|w| fs::rename(&partial, target).map(|()| w).map_err(Into::into)) {
+        Ok(w) => w,
+        Err(e) => {
+            let _ = fs::remove_file(&partial);
+            return Err(e);
+        }
+    };
 
     let completed_at = chrono::Utc::now().to_rfc3339();
-    let file_size_i64 = file_size as i64;
-
-    // Insert immutable backup_runs audit record
     let result = db
         .execute(Statement::from_sql_and_values(
             DbBackend::Sqlite,
@@ -224,69 +330,136 @@ pub async fn run_manual_backup(
                 initiated_by_id)
                VALUES (?, 'success', ?, ?, ?, ?, ?, ?, ?, ?)",
             [
-                trigger.into(),
-                target_path.into(),
-                file_size_i64.into(),
-                checksum.clone().into(),
+                req.trigger.into(),
+                req.target_path.into(),
+                (written.size as i64).into(),
+                written.sha256.clone().into(),
                 encryption_mode.into(),
                 db_schema_version.into(),
                 started_at.into(),
                 completed_at.into(),
-                initiated_by_id.map(i64::from).into(),
+                req.initiated_by_id.map(i64::from).into(),
             ],
         ))
         .await?;
-
     let run_id = result.last_insert_id() as i64;
 
+    let manifest = written.manifest;
     tracing::info!(
         run_id = run_id,
-        checksum = %checksum,
-        file_size_bytes = file_size,
+        checksum = %written.sha256,
+        file_size_bytes = written.size,
+        files = manifest.files.len(),
+        skipped = manifest.skipped.len(),
         "backup completed successfully"
     );
+    if !manifest.skipped.is_empty() {
+        tracing::warn!(skipped = ?manifest.skipped, "backup: some files could not be included");
+    }
 
     Ok(BackupRunResult {
         run_id,
-        output_path: target_path.to_string(),
-        file_size_bytes: file_size,
-        sha256_checksum: checksum,
+        output_path: req.target_path.to_string(),
+        file_size_bytes: written.size,
+        sha256_checksum: written.sha256,
         status: "success".to_string(),
+        file_count: manifest.files.len() as u64,
+        files_bytes: manifest.files_bytes(),
+        skipped_files: manifest.skipped,
     })
 }
 
-// ─── Restore Test ─────────────────────────────────────────────────────────────
+/// [`run_backup`] without progress reports (scheduled, pre-update and safety backups).
+pub async fn run_manual_backup(
+    db: &DatabaseConnection,
+    target_path: &str,
+    trigger: &str,
+    initiated_by_id: Option<i32>,
+    data_dir: &Path,
+    key: &crate::db::encryption::DatabaseKey,
+) -> AppResult<BackupRunResult> {
+    let req = BackupRequest {
+        target_path,
+        trigger,
+        initiated_by_id,
+        data_dir,
+        key,
+    };
+    run_backup(db, &req, archive::no_progress()).await
+}
 
-/// Validate a backup file without modifying the live database.
+// ─── Backup check ─────────────────────────────────────────────────────────────
+
+/// Copies `db_file` into a private temporary folder and runs `PRAGMA integrity_check` on the copy
+/// (opened with `key` when the file is encrypted). Returns the check's output, or why the file
+/// could not be opened. The file itself is never opened.
+pub(crate) async fn integrity_check_copy(
+    db_file: &Path,
+    key: Option<&crate::db::encryption::DatabaseKey>,
+) -> AppResult<String> {
+    use std::fs;
+    // Each check gets its own folder: two checks at the same moment never share a copy, and
+    // SQLite's side files go away with the folder.
+    let temp_dir = std::env::temp_dir().join(format!("maintafox_restore_check_{}", uuid::Uuid::new_v4()));
+    fs::create_dir_all(&temp_dir)?;
+    let _guard = RemoveOnDrop(temp_dir.clone());
+    let temp_path = temp_dir.join("backup.db");
+    fs::copy(db_file, &temp_path)?;
+    integrity_check_in_place(&temp_path, key).await
+}
+
+/// `PRAGMA integrity_check` on a database file that is already a private copy.
+async fn integrity_check_in_place(
+    db_file: &Path,
+    key: Option<&crate::db::encryption::DatabaseKey>,
+) -> AppResult<String> {
+    let open_key = match crate::db::encryption::detect_file_state(db_file)? {
+        crate::db::encryption::DatabaseFileState::Encrypted => key,
+        _ => None,
+    };
+    Ok(match crate::db::connect_sqlcipher(db_file, open_key, false).await {
+        Ok(test_db) => {
+            let result = test_db
+                .query_one(Statement::from_string(
+                    DbBackend::Sqlite,
+                    "PRAGMA integrity_check".to_string(),
+                ))
+                .await;
+            let output = match result {
+                Ok(Some(row)) => row
+                    .try_get::<String>("", "integrity_check")
+                    .unwrap_or_else(|e| format!("integrity_check decode failed: {e}")),
+                Ok(None) => "no result from integrity_check".to_string(),
+                Err(e) => format!("integrity_check failed: {e}"),
+            };
+            test_db.close().await?;
+            output
+        }
+        Err(e) => format!("could not open backup file: {e}"),
+    })
+}
+
+/// Checks a backup without changing anything: an archive is read in full (key, every part,
+/// every file against its checksum) and its database checked in a temporary copy; a
+/// database-only backup (before archives) is checked in a temporary copy.
 ///
-/// Steps:
-/// 1. Confirm the file exists and compute its SHA-256 checksum
-/// 2. Look up the stored checksum from `backup_runs` (if a record exists)
-/// 3. Copy the backup file to a temporary path
-/// 4. Open a read-only `sea_orm` connection to the temp copy
-/// 5. Run `PRAGMA integrity_check`
-/// 6. Return validation results — never replace the live DB
-///
-/// `key` is this device's database key (backups are encrypted with it); `None` only for
-/// plaintext files.
+/// `key` is this device's database key (backups are encrypted with it); `None` only for plaintext
+/// database-only files.
 pub async fn validate_backup_file(
     db: &DatabaseConnection,
     backup_path: &str,
     key: Option<&crate::db::encryption::DatabaseKey>,
+    progress: archive::ProgressSink,
 ) -> AppResult<RestoreTestResult> {
-    use std::fs;
-
     let path = Path::new(backup_path);
-    if !path.exists() {
+    if !path.is_file() {
         return Err(AppError::NotFound {
             entity: "backup_file".to_string(),
             id: backup_path.to_string(),
         });
     }
 
-    let computed_checksum = compute_file_sha256(path)?;
-
-    // Look up stored checksum from the most recent backup_runs entry for this path
+    // The most recent backup_runs entry for this path, when this PC made it.
     let stored_checksum: Option<String> = db
         .query_one(Statement::from_sql_and_values(
             DbBackend::Sqlite,
@@ -297,72 +470,73 @@ pub async fn validate_backup_file(
         .and_then(|r| r.try_get::<Option<String>>("", "sha256_checksum").ok())
         .flatten();
 
-    let checksum_match = stored_checksum.as_deref().is_some_and(|s| s == computed_checksum);
-
-    // Copy to a temp path for isolated read-only integrity check.
-    // This ensures the live database is never touched. Each check gets its own directory: two
-    // checks in the same second (parallel tests, or two restores in a row) must never open,
-    // overwrite or delete each other's copy, and SQLite's side files go away with the directory.
-    let temp_dir = std::env::temp_dir().join(format!("maintafox_restore_check_{}", uuid::Uuid::new_v4()));
-    fs::create_dir_all(&temp_dir)?;
-    let temp_path = temp_dir.join("backup.db");
-    if let Err(e) = fs::copy(path, &temp_path) {
-        let _ = fs::remove_dir_all(&temp_dir);
-        return Err(e.into());
-    }
-
-    // Open an isolated read-only sea_orm connection to the temp copy
-    let integrity_output = {
-        // Encrypted backups are opened with this device's database key (same key as the live DB).
-        let open_key = match crate::db::encryption::detect_file_state(&temp_path)? {
-            crate::db::encryption::DatabaseFileState::Encrypted => key,
-            _ => None,
+    let mut result = if archive::is_archive(path)? {
+        let key = key.cloned().ok_or_else(|| {
+            AppError::DatabaseKeyUnavailable("no database key is stored in the OS credential store".into())
+        })?;
+        let temp_dir = std::env::temp_dir().join(format!("maintafox_restore_check_{}", uuid::Uuid::new_v4()));
+        std::fs::create_dir_all(&temp_dir)?;
+        let _guard = RemoveOnDrop(temp_dir.clone());
+        let db_copy = temp_dir.join("backup.db");
+        let read = {
+            let (path, db_copy, key) = (path.to_path_buf(), db_copy.clone(), key.clone());
+            tokio::task::spawn_blocking(move || {
+                let mut meter = archive::Meter::new(progress, "check");
+                archive::read_archive(&path, &key, &db_copy, &archive::FileSink::Discard, &mut meter)
+            })
+            .await
+            .map_err(|e| AppError::Internal(anyhow::anyhow!("backup check task: {e}")))??
         };
-        match crate::db::connect_sqlcipher(&temp_path, open_key, false).await {
-            Ok(test_db) => {
-                let result = test_db
-                    .query_one(Statement::from_string(
-                        DbBackend::Sqlite,
-                        "PRAGMA integrity_check".to_string(),
-                    ))
-                    .await;
-
-                let output = match result {
-                    Ok(Some(row)) => row
-                        .try_get::<String>("", "integrity_check")
-                        .unwrap_or_else(|e| format!("integrity_check decode failed: {e}")),
-                    Ok(None) => "no result from integrity_check".to_string(),
-                    Err(e) => format!("integrity_check failed: {e}"),
-                };
-
-                test_db.close().await?;
-                output
-            }
-            Err(e) => format!("could not open backup file: {e}"),
+        let integrity_output = integrity_check_in_place(&db_copy, Some(&key)).await?;
+        let m = read.manifest;
+        RestoreTestResult {
+            backup_path: backup_path.to_string(),
+            format: BACKUP_FORMAT_ARCHIVE.to_string(),
+            integrity_ok: integrity_output.trim() == "ok",
+            stored_checksum: stored_checksum.clone(),
+            checksum_match: false,
+            computed_checksum: read.sha256,
+            integrity_check_output: integrity_output,
+            created_at: Some(m.created_at.clone()),
+            app_version: Some(m.app_version.clone()),
+            database_bytes: m.database.size,
+            file_count: m.files.len() as u64,
+            files_bytes: m.files_bytes(),
+            skipped_files: m.skipped,
+            warnings: vec![],
+        }
+    } else {
+        let computed_checksum = compute_file_sha256(path)?;
+        let integrity_output = integrity_check_copy(path, key).await?;
+        RestoreTestResult {
+            backup_path: backup_path.to_string(),
+            format: BACKUP_FORMAT_DATABASE_ONLY.to_string(),
+            integrity_ok: integrity_output.trim() == "ok",
+            stored_checksum: stored_checksum.clone(),
+            checksum_match: false,
+            computed_checksum,
+            integrity_check_output: integrity_output,
+            created_at: None,
+            app_version: None,
+            database_bytes: std::fs::metadata(path)?.len(),
+            file_count: 0,
+            files_bytes: 0,
+            skipped_files: vec![],
+            warnings: vec![],
         }
     };
-
-    // Clean up the temp copy and its side files (non-fatal if removal fails)
-    let _ = fs::remove_dir_all(&temp_dir);
-
-    let integrity_ok = integrity_output.trim() == "ok";
+    result.checksum_match = stored_checksum
+        .as_deref()
+        .is_some_and(|s| s == result.computed_checksum);
 
     tracing::info!(
         backup_path = backup_path,
-        integrity_ok = integrity_ok,
-        checksum_match = checksum_match,
+        format = %result.format,
+        integrity_ok = result.integrity_ok,
+        checksum_match = result.checksum_match,
         "restore preflight completed"
     );
-
-    Ok(RestoreTestResult {
-        backup_path: backup_path.to_string(),
-        integrity_ok,
-        stored_checksum,
-        computed_checksum,
-        checksum_match,
-        integrity_check_output: integrity_output,
-        warnings: vec![],
-    })
+    Ok(result)
 }
 
 // ─── List backup runs ─────────────────────────────────────────────────────────

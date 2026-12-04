@@ -70,6 +70,22 @@ impl DatabaseKey {
             .join("-")
     }
 
+    /// A separate 256-bit key for another use of this key (HKDF-SHA256, `salt` and `info` given by
+    /// that use). Backup archives encrypt their content with it (`backup::archive`), so the
+    /// database key, and its recovery key, open them; the database key itself never leaves here.
+    pub(crate) fn derive_subkey(&self, salt: &[u8], info: &[u8]) -> AppResult<[u8; KEY_LEN]> {
+        use ring::hkdf;
+        let prk = hkdf::Salt::new(hkdf::HKDF_SHA256, salt).extract(&self.0);
+        let info = [info];
+        let okm = prk
+            .expand(&info, hkdf::HKDF_SHA256)
+            .map_err(|_| AppError::Internal(anyhow::anyhow!("HKDF expand failed")))?;
+        let mut out = [0u8; KEY_LEN];
+        okm.fill(&mut out)
+            .map_err(|_| AppError::Internal(anyhow::anyhow!("HKDF fill failed")))?;
+        Ok(out)
+    }
+
     /// Parses a recovery key typed by a user (case, spaces and dashes are ignored).
     pub fn parse_recovery_string(input: &str) -> AppResult<Self> {
         let compact: String = input.chars().filter(char::is_ascii_hexdigit).collect();
@@ -216,6 +232,55 @@ pub async fn encrypt_plaintext_in_place(path: &Path, key: &DatabaseKey) -> AppRe
     }
     fs::remove_file(&backup)?;
     tracing::info!("database encrypted at rest (one-time migration of plaintext file)");
+    Ok(())
+}
+
+/// Re-encrypts the database file `path` (opened with `from`) under `to`, in place: a backup made
+/// on another PC becomes readable with this PC's key when it is restored. Same steps as
+/// [`encrypt_plaintext_in_place`]: `sqlcipher_export` into `<path>.rekeying`, verified, then
+/// renamed over `path`. `path` must be a private copy (a staged restore), never the live database.
+pub(crate) async fn reencrypt_copy_in_place(path: &Path, from: &DatabaseKey, to: &DatabaseKey) -> AppResult<()> {
+    let staging = sibling(path, ".rekeying");
+    if staging.exists() {
+        fs::remove_file(&staging)?;
+    }
+    let exported = async {
+        // ATTACH inherits the main connection's open flags: it must be allowed to create the target.
+        let source = super::connect_sqlcipher(path, Some(from), true).await?;
+        let result = async {
+            source
+                .execute_unprepared(&format!(
+                    "ATTACH DATABASE '{}' AS rekeyed KEY {};",
+                    sql_quote_path(&staging),
+                    to.pragma_value()
+                ))
+                .await?;
+            source.execute_unprepared("SELECT sqlcipher_export('rekeyed');").await?;
+            source.execute_unprepared("DETACH DATABASE rekeyed;").await?;
+            Ok::<(), AppError>(())
+        }
+        .await;
+        source.close().await.ok();
+        result?;
+        verify_key_opens(&staging, to).await?;
+        if detect_file_state(&staging)? != DatabaseFileState::Encrypted {
+            return Err(AppError::DatabaseKeyUnavailable(
+                "re-encryption produced a plaintext file; aborted".into(),
+            ));
+        }
+        Ok(())
+    }
+    .await;
+    if let Err(e) = exported {
+        fs::remove_file(&staging).ok();
+        return Err(e);
+    }
+    fs::rename(&staging, path)?;
+    for stale in [sibling(path, "-wal"), sibling(path, "-shm")] {
+        if stale.exists() {
+            fs::remove_file(stale).ok();
+        }
+    }
     Ok(())
 }
 

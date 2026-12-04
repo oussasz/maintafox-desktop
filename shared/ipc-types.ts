@@ -1528,22 +1528,50 @@ export interface BackupRunRecord {
   initiated_by_id: number | null;
 }
 
+/** A file of a covered folder that a backup could not include, and why (backend English text). */
+export interface BackupSkippedFile {
+  path: string;
+  reason: string;
+}
+
 export interface BackupRunResult {
   run_id: number;
   output_path: string;
   file_size_bytes: number;
   sha256_checksum: string;
   status: string;
+  /** Attachments, photos and documents in the backup, and their total size. */
+  file_count: number;
+  files_bytes: number;
+  skipped_files: BackupSkippedFile[];
 }
+
+/** `archive`: database and files (`.mfxbackup`); `database_only`: a backup made before archives. */
+export type BackupFormat = "archive" | "database_only";
 
 export interface RestoreTestResult {
   backup_path: string;
+  format: BackupFormat;
   integrity_ok: boolean;
   stored_checksum: string | null;
   computed_checksum: string;
   checksum_match: boolean;
   integrity_check_output: string;
+  created_at: string | null;
+  app_version: string | null;
+  database_bytes: number;
+  file_count: number;
+  files_bytes: number;
+  skipped_files: BackupSkippedFile[];
   warnings: string[];
+}
+
+/** `backup://progress`: progress of a backup, a check or a restore. */
+export interface BackupProgress {
+  operation: "backup" | "check" | "restore";
+  phase: "database" | "files" | "reading";
+  done_bytes: number;
+  total_bytes: number;
 }
 
 // â”€â”€â”€ Organization â€” Structure Model & Config â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
