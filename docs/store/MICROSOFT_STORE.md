@@ -24,7 +24,7 @@ Maintafox reaches Windows users two ways, built from the same code:
 Everything else is the direct-download app: same identifier, OS credential store entries
 (database key, device secret, activation), device fingerprint (MachineGuid, host name, OS). Store
 updates keep data and activation. The data folder is not shared with the direct-download build
-(next section): one PC runs one edition.
+(next section): one PC runs one edition, never both side by side.
 
 ## Data folder and uninstall
 
@@ -52,7 +52,8 @@ opened in another program from there; "open folder" is used only on files the us
 private folder: the plant database, attachments, photos, documents and the backups the app wrote
 there. Store updates keep it. Protection:
 
-- In Settings > Backup (Paramètres › Sauvegarde), set the external backup folder on another disk, a USB disk or a network
+- In Settings > Backup & Ops (Paramètres › Sauvegarde & Ops; shown to users who can manage
+  settings), set the external backup folder on another disk, a USB disk or a network
   share (a folder on the data's own drive is refused). Scheduled backups go there; the screen
   warns when the last copy outside the PC is older than 7 days. A manual backup can be saved to
   any folder the user picks (Documents, USB disk). These folders are not redirected and survive
@@ -62,7 +63,7 @@ there. Store updates keep it. Protection:
   `%LOCALAPPDATA%\Packages\<package family name>\LocalCache\Roaming\systems.maintafox.desktop`
   (the package family name starts with the Store identity name) to a safe place.
 - Backups are encrypted with this PC's database key, kept in Windows Credential Manager, which an
-  uninstall does not touch. Keep the recovery key (Settings > Backup, administrator) safe: it is needed if the
+  uninstall does not touch. Keep the recovery key (Settings > Backup & Ops) safe: it is needed if the
   credential entry is lost (new PC, Windows reinstall, profile reset).
 - The backups screen shows the application backup folder as `%APPDATA%\systems.maintafox.desktop\backups`;
   in File Explorer those files are in the `LocalCache\Roaming` folder above.
@@ -73,7 +74,10 @@ folder. A Store install next to an existing direct-download data folder would th
 old database but put new files in the private folder. To move a PC from the direct-download build
 to the Store build: back up to an external folder, copy the attachment folders, uninstall the
 direct-download build and move its `%APPDATA%\systems.maintafox.desktop` folder out of AppData,
-install the Store build, then restore the backup. There are no customer installs yet, so no PC
+install the Store build, then restore the backup. Skipping the move leaves the app working on two
+folders at once (not tested on Windows): new personnel photos and the site logo would be refused
+as "outside the data folder", and old scheduled backups would no longer be pruned. There are no
+customer installs yet, so no PC
 needs this today.
 
 ## Package

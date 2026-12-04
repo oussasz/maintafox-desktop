@@ -13,6 +13,10 @@ certification**, for the resubmission after the review of 12/04/2026 (policy 10.
 - Soumettre le paquet construit à partir de cette version (le manifeste n'a plus
   `unvirtualizedResources`). Dans « Restricted capabilities », Partner Center ne doit plus demander
   de justification que pour `runFullTrust`.
+- **Accès des testeurs Microsoft** : si le premier lancement demande une activation, une licence
+  ou une connexion, ajouter à la fin du texte comment les testeurs entrent dans l'application
+  (code d'essai, compte de test ou mode démo), sinon le refus « l'application ne fonctionne pas »
+  est possible. Si la première soumission l'expliquait déjà, reprendre la même phrase.
 - Ce qui change pour les données : voir `docs/store/MICROSOFT_STORE.md`, section « Data folder and
   uninstall ». Désinstaller l'application du Store efface la base locale : il faut une sauvegarde
   dans un dossier externe (autre disque, clé USB ou partage réseau).
@@ -30,11 +34,14 @@ Data: the app keeps its data under its own AppData folders (%APPDATA%\systems.ma
 and %LOCALAPPDATA%\systems.maintafox.desktop), with the standard MSIX AppData redirection, so it
 stays in the package's private folder. It writes no registry keys; it only reads
 HKLM\SOFTWARE\Microsoft\Cryptography\MachineGuid. Secrets (database key, activation) are stored in
-Windows Credential Manager. Backups and exports go only to a folder or file the user picks.
+Windows Credential Manager. Automatic backups stay in the app's AppData folder unless the user
+sets an external backup folder; manual backups and exports go only where the user picks.
 
 Supported Windows versions: Windows 10 version 1903 (build 18362) or later, and Windows 11, x64.
 
-The Store edition does not share data with our direct-download edition; each PC uses one edition.
+We support one edition per PC: the Store edition is not meant to run alongside our
+direct-download edition. Moving a PC from one edition to the other is done with a backup and a
+restore in the app.
 
 Maintafox is a maintenance management (CMMS) app for industrial sites. Conuron is the individual
 developer account that publishes Maintafox.
