@@ -1360,6 +1360,9 @@ pub const ROW_SPECS: &[RowSpec] = &[
                         // The safety rule notice names the received row by its sync id; it stays on
                         // the PC (row filter above).
                         ("settings", NOT_A_ROW),
+                        // The phone-enrolment notice names the server's enrolment (`enr_…`), not a
+                        // row (`commands::mobile_enrolment::notify_enrolled`).
+                        ("system", NOT_A_ROW),
                     ],
                 ),
             ],

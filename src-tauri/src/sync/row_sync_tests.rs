@@ -832,6 +832,41 @@ async fn tenant_wide_assignment_with_tenant_id_reaches_other_devices() {
     assert_eq!(on_b.as_deref(), Some("tenant:tenant-plant-01"));
 }
 
+/// The phone-enrolment notice (`source_module = 'system'`) names the server's enrolment
+/// (`enr_…`), not a local row: it stages and reaches the other device unchanged. Before
+/// `system` was mapped it could not be staged ("holds 'enr_…', not a local id"), every capture round.
+#[tokio::test]
+async fn phone_enrolment_notice_reaches_other_devices() {
+    use super::test_support::scalar_opt_text;
+
+    let a = started_device_db().await;
+    let b = started_device_db().await;
+    let mut server = TestServer::new();
+    let mut factory = RowFactory::new();
+    let event = factory.create(&a, "notification_events").await.expect("notice");
+    exec(
+        &a,
+        "UPDATE notification_events SET source_module = 'system', source_record_id = 'enr_3d9fe95784393e70'
+          WHERE id = ?",
+        vec![event.rowid.into()],
+    )
+    .await;
+
+    let mut problems = Vec::new();
+    check_exchange(&server.exchange("A", &a).await, "push", &mut problems);
+    check_exchange(&server.exchange("B", &b).await, "receive", &mut problems);
+    problems.extend(stage_errors(&a).await);
+    assert!(problems.is_empty(), "{problems:?}");
+
+    let on_b = scalar_opt_text(
+        &b,
+        "SELECT source_module || ':' || source_record_id FROM notification_events WHERE entity_sync_id = ?",
+        vec![event.entity_sync_id.clone().into()],
+    )
+    .await;
+    assert_eq!(on_b.as_deref(), Some("system:enr_3d9fe95784393e70"));
+}
+
 /// The `STAGE_ERROR` conflict follows the change: closed when it stages, open again when it fails
 /// again later; a person who resolves it keeps the decision and is recorded as its author.
 #[tokio::test]
