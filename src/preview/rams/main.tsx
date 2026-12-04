@@ -37,11 +37,11 @@ function Preview() {
   return (
     <PermissionContext.Provider value={allRights}>
       <HashRouter>
-        {/* Same frame as the app shell: top bar and status bar heights, menu on the left. */}
-        <div className="flex h-screen flex-col bg-surface-0">
-          <div className="flex flex-1 overflow-hidden pt-topbar pb-statusbar">
-            <Sidebar items={defaultNavItems} />
-            <main className="ml-sidebar min-w-0 flex-1 overflow-hidden">
+        {/* Same frame as the app shell: navy frame, menu rail, rounded page canvas. */}
+        <div className="flex h-screen overflow-hidden bg-frame">
+          <Sidebar items={defaultNavItems} />
+          <div className="flex min-w-0 flex-1 flex-col py-3 pr-3">
+            <main className="min-h-0 flex-1 overflow-hidden rounded-frame bg-surface-0">
               <Suspense fallback={null}>
                 <Routes>
                   <Route path="/" element={<Navigate to="/reliability" replace />} />

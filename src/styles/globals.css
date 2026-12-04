@@ -37,6 +37,12 @@
   --sidebar-width-sm: 64px;
   --topbar-height: 52px;
   --statusbar-height: 24px;
+  /* App frame (2026-12 redesign): the menu rail and the rounded page canvas. */
+  --rail-width: 264px;
+  --rail-width-sm: 84px;
+  --radius-frame: 28px;
+  --radius-card: 22px;
+  --ease-spring: cubic-bezier(0.2, 0.9, 0.25, 1);
 
   /* Transitions — invariant across themes */
   --transition-fast: 100ms;
@@ -89,6 +95,10 @@
   --shadow-card: 0 1px 3px 0 rgba(0, 0, 0, 0.4);
   --shadow-panel: 0 4px 16px 0 rgba(0, 0, 0, 0.5);
   --shadow-focus: 0 0 0 2px #4d7fd0;
+  --shadow-soft: 0 1px 2px rgba(0, 0, 0, 0.3), 0 8px 24px -12px rgba(0, 0, 0, 0.5);
+  /* The navy frame around the page and the menu rail. */
+  --frame-bg: #070f1d;
+  --frame-elevated: #0b1f3a;
 
   /* ── Shadcn/ui semantic bridge — maps to Maintafox tokens above ─────── */
   --background: var(--surface-0);
@@ -152,6 +162,9 @@
 
   --shadow-card: 0 1px 3px 0 rgba(0, 0, 0, 0.07), 0 1px 2px -1px rgba(0, 0, 0, 0.04);
   --shadow-panel: 0 4px 20px 0 rgba(0, 0, 0, 0.09), 0 2px 6px -1px rgba(0, 0, 0, 0.05);
+  --shadow-soft: 0 1px 2px rgba(11, 31, 58, 0.05), 0 8px 24px -12px rgba(11, 31, 58, 0.12);
+  --frame-bg: #0b1f3a;
+  --frame-elevated: #0f2748;
 
   /* ── Shadcn/ui semantic bridge — maps to Maintafox tokens above ─────── */
   --background: var(--surface-0);
@@ -369,5 +382,92 @@
   }
   .tbl-cell {
     @apply px-3 py-2 text-sm text-text-primary;
+  }
+}
+
+/* ── Menu rail (2026-12 redesign) ───────────────────────────────────────────
+   The active page is a tab cut out of the page canvas: same colour as the canvas,
+   with two inverted curves where it meets it, and a small orange marker. The tab
+   is moved by a spring in `Sidebar.tsx`; the classes below only draw it. */
+.mf-rail-scroll {
+  scrollbar-width: none;
+}
+.mf-rail-scroll::-webkit-scrollbar {
+  display: none;
+}
+.mf-rail-notch {
+  position: absolute;
+  left: 12px;
+  right: 0;
+  top: 0;
+  height: 40px;
+  z-index: 0;
+  pointer-events: none;
+  background: var(--surface-0);
+  border-radius: 14px 0 0 14px;
+  will-change: transform, height;
+  transition:
+    right 0.4s var(--ease-spring),
+    border-radius 0.4s var(--ease-spring),
+    opacity 0.2s ease;
+}
+.mf-rail-notch::before,
+.mf-rail-notch::after {
+  content: "";
+  position: absolute;
+  right: 0;
+  width: 18px;
+  height: 18px;
+  transition: opacity 0.2s ease;
+}
+.mf-rail-notch::before {
+  top: -18px;
+  background: radial-gradient(circle at 0 0, transparent 17.4px, var(--surface-0) 18px);
+}
+.mf-rail-notch::after {
+  bottom: -18px;
+  background: radial-gradient(circle at 0 100%, transparent 17.4px, var(--surface-0) 18px);
+}
+.mf-rail-notch > i {
+  position: absolute;
+  left: 5px;
+  top: 50%;
+  width: 4px;
+  height: 16px;
+  margin-top: -8px;
+  border-radius: 2px;
+  background: var(--color-accent);
+}
+/* Folded rail opened over the page: the tab floats, it no longer joins the canvas. */
+.mf-rail-notch[data-floating="true"] {
+  right: 12px;
+  border-radius: 14px;
+}
+.mf-rail-notch[data-floating="true"]::before,
+.mf-rail-notch[data-floating="true"]::after {
+  opacity: 0;
+}
+.mf-rail-notch[data-visible="false"] {
+  opacity: 0;
+}
+/* Labels fade and slide in one after the other when the folded rail opens. */
+.mf-rail-fade {
+  transition:
+    opacity 0.25s ease,
+    transform 0.4s var(--ease-spring);
+  transition-delay: calc(var(--i, 0) * 16ms);
+}
+[data-rail-expanded="false"] .mf-rail-fade {
+  opacity: 0;
+  transform: translateX(-8px);
+  transition-delay: 0s;
+  pointer-events: none;
+}
+@media (prefers-reduced-motion: reduce) {
+  .mf-rail-notch,
+  .mf-rail-notch::before,
+  .mf-rail-notch::after,
+  .mf-rail-fade {
+    transition: none;
   }
 }

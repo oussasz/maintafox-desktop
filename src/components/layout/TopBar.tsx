@@ -3,8 +3,8 @@ import {
   Clock,
   Cloud,
   LogOut,
-  Menu,
   RefreshCw,
+  Search,
   Settings,
   Shield,
   ShieldAlert,
@@ -15,7 +15,6 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Link, useNavigate } from "react-router-dom";
 
-import { MaintafoxWordmark } from "@/components/branding/MaintafoxWordmark";
 import { UserQuickSettings } from "@/components/layout/UserQuickSettings";
 import { NotificationBell } from "@/components/notifications/NotificationBell";
 import { OPEN_SYNC_CENTER_EVENT } from "@/components/notifications/notification-links";
@@ -32,7 +31,6 @@ import { P } from "@shared/rbac/permissions.generated";
 
 export function TopBar() {
   const { t } = useTranslation("shell");
-  const toggleSidebar = useAppStore((s) => s.toggleSidebar);
   const syncStatus = useAppStore((s) => s.syncStatus);
   const syncErrorMessage = syncStatus.errorMessage;
   const isOnline = useAppStore((s) => s.isOnline);
@@ -104,36 +102,25 @@ export function TopBar() {
   }, [navigate, sessionLogout]);
 
   return (
+    // Top of the page canvas (the menu toggle and the logo live in the menu rail).
     <header
-      className="fixed inset-x-0 top-0 z-30 flex h-topbar items-center
-                 border-b border-surface-border bg-surface-1 px-3 gap-2"
+      className="relative z-30 flex h-[66px] shrink-0 items-center gap-2.5 px-5 pt-2.5"
       data-tauri-drag-region
     >
-      {/* Sidebar toggle */}
-      <button
-        onClick={toggleSidebar}
-        aria-label={t("sidebar.toggle")}
-        className="btn-ghost px-2 py-1.5"
-      >
-        <Menu className="h-4 w-4" />
-      </button>
-
-      {/* Logo + wordmark (desktop shell) */}
-      <MaintafoxWordmark size="sm" className="mr-4 shrink-0" />
-
       {/* Search — opens command palette */}
       <div className="flex-1 hidden md:flex items-center">
         <button
           type="button"
           onClick={() => setCommandPaletteOpen(true)}
           aria-keyshortcuts="Control+K"
-          className="flex h-9 w-72 items-center gap-2 rounded-md border border-surface-border
-                     bg-surface-2 px-3 text-sm text-text-muted transition-colors duration-fast
-                     hover:border-primary-light focus-visible:outline-none focus-visible:ring-2
+          className="flex h-11 w-[330px] max-w-full items-center gap-2.5 rounded-2xl bg-surface-1
+                     px-4 text-sm text-text-muted shadow-soft transition-shadow duration-fast
+                     hover:shadow-card focus-visible:outline-none focus-visible:ring-2
                      focus-visible:ring-ring"
         >
+          <Search className="h-[17px] w-[17px] shrink-0" aria-hidden />
           <span className="truncate">{t("commandPalette.open")}</span>
-          <kbd className="ms-auto rounded border border-surface-border bg-surface-1 px-1.5 font-mono text-2xs">
+          <kbd className="ms-auto rounded-md border border-surface-border bg-surface-2 px-1.5 font-mono text-2xs">
             Ctrl K
           </kbd>
         </button>
@@ -141,7 +128,7 @@ export function TopBar() {
       <CommandPalette open={commandPaletteOpen} onOpenChange={setCommandPaletteOpen} />
 
       {/* Right controls */}
-      <div className="ml-auto flex items-center gap-1">
+      <div className="ml-auto flex items-center gap-2">
         {/* Sync status indicator */}
         <SyncIndicator
           state={syncStatus.state}
@@ -155,14 +142,14 @@ export function TopBar() {
               type="button"
               onClick={() => setSyncCenterOpen(true)}
               title={t("sync.syncCenter")}
-              className={`btn-ghost relative px-2 py-1.5 ${syncNeedsAttention ? "text-status-danger" : ""}`}
+              className={`relative flex h-11 w-11 items-center justify-center rounded-full bg-surface-1 text-text-secondary shadow-soft transition-colors hover:text-text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${syncNeedsAttention ? "text-status-danger" : ""}`}
               aria-label={t("sync.syncCenter")}
             >
               <Cloud
                 className={`h-4 w-4 ${syncNeedsAttention ? "animate-pulse drop-shadow-[0_0_6px_rgba(239,68,68,0.85)]" : ""}`}
               />
               {syncNeedsAttention ? (
-                <span className="absolute right-1 top-1 h-2 w-2 rounded-full bg-status-danger ring-2 ring-surface-1" />
+                <span className="absolute right-2.5 top-2.5 h-2 w-2 rounded-full bg-status-danger ring-2 ring-surface-1" />
               ) : null}
             </button>
             <SyncCenterModal open={syncCenterOpen} onOpenChange={setSyncCenterOpen} />
@@ -179,16 +166,18 @@ export function TopBar() {
             aria-label={displayName ?? t("user.menu")}
             aria-expanded={userMenuOpen}
             aria-haspopup="true"
-            className="btn-ghost flex items-center gap-2 px-2 py-1.5"
+            className="flex items-center gap-2.5 rounded-full py-0.5 pl-0.5 pr-2 transition-colors
+                       hover:bg-surface-1 focus-visible:outline-none focus-visible:ring-2
+                       focus-visible:ring-ring"
           >
             <div
-              className="flex h-6 w-6 items-center justify-center
-                         rounded-full bg-primary text-xs font-semibold text-white"
+              className="flex h-11 w-11 items-center justify-center rounded-full
+                         bg-gradient-to-br from-primary to-brand-navy text-sm font-bold text-white"
             >
               {displayName ? displayName.charAt(0).toUpperCase() : <User className="h-3.5 w-3.5" />}
             </div>
             {displayName && (
-              <span className="hidden lg:inline text-sm text-text-secondary max-w-32 truncate">
+              <span className="hidden lg:inline text-[13.5px] font-semibold text-text-primary max-w-40 truncate">
                 {displayName}
               </span>
             )}
@@ -197,8 +186,8 @@ export function TopBar() {
           {/* Dropdown */}
           {userMenuOpen && (
             <div
-              className="absolute right-0 top-full mt-1 w-60 rounded-md border
-                         border-surface-border bg-surface-1 py-1 shadow-lg z-50"
+              className="absolute right-0 top-full mt-2 w-60 overflow-hidden rounded-2xl border
+                         border-surface-border bg-surface-1 py-1 shadow-panel z-50"
               role="menu"
             >
               {displayName && (

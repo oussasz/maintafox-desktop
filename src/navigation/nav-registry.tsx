@@ -1,4 +1,10 @@
 import {
+  Activity,
+  Box,
+  CalendarDays,
+  LayoutGrid,
+  Settings2,
+  Shield,
   ClipboardCheck,
   FolderOpen,
   LayoutDashboard,
@@ -29,7 +35,13 @@ import { P } from "@shared/rbac/permissions.generated";
 
 export const defaultNavItems: NavItem[] = [
   // ── Core Operations ───────────────────────────────────────
-  { key: "g-core", labelKey: "nav.groups.core", path: "#", icon: null, isGroupHeader: true },
+  {
+    key: "g-core",
+    labelKey: "nav.groups.core",
+    path: "#",
+    icon: <LayoutGrid className="h-4 w-4" />,
+    isGroupHeader: true,
+  },
   {
     key: "dashboard",
     labelKey: "nav.dashboard",
@@ -63,7 +75,7 @@ export const defaultNavItems: NavItem[] = [
     key: "g-planning",
     labelKey: "nav.groups.planning",
     path: "#",
-    icon: null,
+    icon: <CalendarDays className="h-4 w-4" />,
     isGroupHeader: true,
   },
   {
@@ -86,7 +98,7 @@ export const defaultNavItems: NavItem[] = [
     key: "g-compliance",
     labelKey: "nav.groups.compliance",
     path: "#",
-    icon: null,
+    icon: <Shield className="h-4 w-4" />,
     isGroupHeader: true,
   },
   {
@@ -124,7 +136,7 @@ export const defaultNavItems: NavItem[] = [
     key: "g-inventory",
     labelKey: "nav.groups.inventory",
     path: "#",
-    icon: null,
+    icon: <Box className="h-4 w-4" />,
     isGroupHeader: true,
   },
   {
@@ -140,7 +152,7 @@ export const defaultNavItems: NavItem[] = [
     key: "g-analytics",
     labelKey: "nav.groups.analytics",
     path: "#",
-    icon: null,
+    icon: <BarChart3 className="h-4 w-4" />,
     isGroupHeader: true,
   },
   {
@@ -159,7 +171,13 @@ export const defaultNavItems: NavItem[] = [
   },
 
   // ── Reliability (RAMS): four lists, like every module ─────────
-  { key: "g-rams", labelKey: "nav.groups.rams", path: "#", icon: null, isGroupHeader: true },
+  {
+    key: "g-rams",
+    labelKey: "nav.groups.rams",
+    path: "#",
+    icon: <Activity className="h-4 w-4" />,
+    isGroupHeader: true,
+  },
   {
     key: "reliability",
     labelKey: "nav.ramsBadActors",
@@ -190,7 +208,13 @@ export const defaultNavItems: NavItem[] = [
   },
 
   // ── Administration ────────────────────────────────────────
-  { key: "g-admin", labelKey: "nav.groups.admin", path: "#", icon: null, isGroupHeader: true },
+  {
+    key: "g-admin",
+    labelKey: "nav.groups.admin",
+    path: "#",
+    icon: <Settings2 className="h-4 w-4" />,
+    isGroupHeader: true,
+  },
   {
     key: "personnel",
     labelKey: "nav.personnel",

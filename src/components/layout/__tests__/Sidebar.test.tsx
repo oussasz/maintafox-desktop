@@ -173,3 +173,92 @@ describe("Sidebar - same-window navigation", () => {
     openSpy.mockRestore();
   });
 });
+
+describe("Sidebar - menu rail (2026-12 redesign)", () => {
+  beforeEach(() => {
+    mockCan.mockReset();
+    mockCan.mockImplementation(() => true);
+    window.localStorage.clear();
+  });
+
+  function renderAt(path: string) {
+    return render(
+      <MemoryRouter initialEntries={[path]}>
+        <Sidebar items={defaultNavItems} />
+      </MemoryRouter>,
+    );
+  }
+
+  it("keeps every group title, in the registry order", () => {
+    renderAt("/");
+    const titles = screen
+      .getAllByRole("button", { expanded: false })
+      .concat(screen.getAllByRole("button", { expanded: true }))
+      .map((b) => b.textContent);
+    const expected = defaultNavItems.filter((i) => i.isGroupHeader).map((i) => i.labelKey);
+    for (const key of expected) expect(titles).toContain(key);
+    const order = screen
+      .getAllByRole("button")
+      .map((b) => b.textContent ?? "")
+      .filter((text) => text.startsWith("nav.groups."));
+    expect(order).toEqual(expected);
+  });
+
+  it("opens Operations and the active page's group; other groups start closed and inert", () => {
+    renderAt("/inventory");
+    const core = screen.getByRole("button", { name: /nav\.groups\.core/ });
+    const inventory = screen.getByRole("button", { name: /nav\.groups\.inventory/ });
+    const planning = screen.getByRole("button", { name: /nav\.groups\.planning/ });
+    expect(core).toHaveAttribute("aria-expanded", "true");
+    expect(inventory).toHaveAttribute("aria-expanded", "true");
+    expect(planning).toHaveAttribute("aria-expanded", "false");
+    const planningBody = document.getElementById(planning.getAttribute("aria-controls") as string);
+    expect(planningBody).toHaveAttribute("inert");
+    // Still in the menu, one click away.
+    expect(planningBody?.querySelector('a[href="/planning"]')).not.toBeNull();
+  });
+
+  it("a group title opens and closes its group, and the choice is kept", async () => {
+    const { fireEvent } = await import("@testing-library/react");
+    renderAt("/");
+    const planning = screen.getByRole("button", { name: /nav\.groups\.planning/ });
+    fireEvent.click(planning);
+    expect(planning).toHaveAttribute("aria-expanded", "true");
+    const body = document.getElementById(planning.getAttribute("aria-controls") as string);
+    expect(body).not.toHaveAttribute("inert");
+    expect(
+      JSON.parse(window.localStorage.getItem("maintafox.menu.openGroups") ?? "{}"),
+    ).toMatchObject({ "g-planning": true });
+    fireEvent.click(planning);
+    expect(planning).toHaveAttribute("aria-expanded", "false");
+  });
+
+  it("marks the active page for the cut-out tab and for assistive technology", () => {
+    renderAt("/work-orders/12");
+    const link = screen.getByRole("link", { name: /nav\.workOrders/ });
+    expect(link).toHaveAttribute("aria-current", "page");
+    expect(link).toHaveAttribute("data-notch-host", "true");
+    expect(document.querySelectorAll('[data-notch-host="true"]')).toHaveLength(1);
+  });
+
+  it("puts the tab on the group title while the active page's group is closed", async () => {
+    const { fireEvent } = await import("@testing-library/react");
+    renderAt("/pm");
+    const planning = screen.getByRole("button", { name: /nav\.groups\.planning/ });
+    expect(planning).toHaveAttribute("aria-expanded", "true");
+    fireEvent.click(planning);
+    expect(planning).toHaveAttribute("data-notch-host", "true");
+    expect(screen.getByRole("link", { name: /nav\.pm/ })).not.toHaveAttribute("data-notch-host");
+  });
+
+  it("folds and unfolds the menu from its own button", async () => {
+    const { fireEvent } = await import("@testing-library/react");
+    const { useAppStore } = await import("@/store/app-store");
+    useAppStore.setState({ sidebarCollapsed: false });
+    renderAt("/");
+    fireEvent.click(screen.getByRole("button", { name: "sidebar.collapse" }));
+    expect(useAppStore.getState().sidebarCollapsed).toBe(true);
+    fireEvent.click(screen.getByRole("button", { name: "sidebar.expand" }));
+    expect(useAppStore.getState().sidebarCollapsed).toBe(false);
+  });
+});

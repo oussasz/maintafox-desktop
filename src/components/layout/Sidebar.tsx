@@ -1,12 +1,26 @@
-import type { MouseEvent, ReactNode } from "react";
+import { ChevronRight, ChevronsLeft } from "lucide-react";
+import {
+  type CSSProperties,
+  type FocusEvent,
+  type MouseEvent,
+  type ReactNode,
+  type RefObject,
+  useCallback,
+  useEffect,
+  useLayoutEffect,
+  useRef,
+  useState,
+} from "react";
 import { useTranslation } from "react-i18next";
-import { Link, useLocation, useNavigate } from "react-router-dom";
+import { Link, type Location, useLocation, useNavigate } from "react-router-dom";
 
+import { logoWhite } from "@/assets/logo";
 import { useSidebarFolded } from "@/components/layout/use-sidebar-folded";
 import { useModuleCapabilities } from "@/hooks/use-module-capabilities";
 import { usePermissions } from "@/hooks/use-permissions";
 import { isModuleCapabilityAllowed } from "@/lib/module-capability";
 import { cn } from "@/lib/utils";
+import { useAppStore } from "@/store/app-store";
 import type { PermissionName } from "@shared/rbac/permissions.generated";
 
 export interface NavItem {
@@ -37,13 +51,171 @@ export function canSeeNavItem(item: NavItem, can: (p: PermissionName) => boolean
   return can(item.requiredPermission) || (item.alsoVisibleWith ?? []).some((p) => can(p));
 }
 
+/** Whether the menu entry matches the current address (same rule as the former menu). */
+function isNavItemActive(item: NavItem, location: Location): boolean {
+  if (item.path === "/") return location.pathname === "/";
+  if (item.key === "documentation") return location.pathname.startsWith("/documentation");
+  if (item.exact) return location.pathname === item.path;
+  if (item.path.includes("?")) return `${location.pathname}${location.search}` === item.path;
+  return location.pathname === item.path || location.pathname.startsWith(`${item.path}/`);
+}
+
 interface SidebarProps {
   items: NavItem[];
 }
 
+type Group = { header: NavItem | null; children: NavItem[] };
+
+/** Menu groups the user opened or closed, kept on this computer (a display preference only). */
+const OPEN_GROUPS_KEY = "maintafox.menu.openGroups";
+const DEFAULT_OPEN_GROUPS: Record<string, boolean> = { "g-core": true };
+
+function readOpenGroups(): Record<string, boolean> {
+  try {
+    const raw = window.localStorage.getItem(OPEN_GROUPS_KEY);
+    if (raw) {
+      const parsed: unknown = JSON.parse(raw);
+      if (parsed && typeof parsed === "object" && !Array.isArray(parsed)) {
+        return parsed as Record<string, boolean>;
+      }
+    }
+  } catch {
+    // Storage unavailable or unreadable: the default layout is used.
+  }
+  return { ...DEFAULT_OPEN_GROUPS };
+}
+
+function writeOpenGroups(value: Record<string, boolean>): void {
+  try {
+    window.localStorage.setItem(OPEN_GROUPS_KEY, JSON.stringify(value));
+  } catch {
+    // Not kept: the menu still works.
+  }
+}
+
+function prefersReducedMotion(): boolean {
+  return (
+    typeof window !== "undefined" &&
+    typeof window.matchMedia === "function" &&
+    window.matchMedia("(prefers-reduced-motion: reduce)").matches
+  );
+}
+
+/** Top of `el` inside `container` (sum of offsets; transforms are ignored on purpose). */
+function offsetWithin(el: HTMLElement, container: HTMLElement): number {
+  let top = 0;
+  let node: HTMLElement | null = el;
+  while (node && node !== container) {
+    top += node.offsetTop;
+    node = node.offsetParent as HTMLElement | null;
+  }
+  return top;
+}
+
+/**
+ * The cut-out tab that marks the active page. It follows its target on a spring and stretches
+ * while it moves; `follow` keeps re-measuring for a few frames while a group opens or closes.
+ * With reduced motion it jumps straight to its place.
+ */
+function useNotchSpring(listRef: RefObject<HTMLDivElement>, notchRef: RefObject<HTMLDivElement>) {
+  const state = useRef({
+    y: 0,
+    v: 0,
+    target: 0,
+    h: 40,
+    follow: 0,
+    raf: 0,
+    running: false,
+    placed: false,
+  });
+
+  const measure = useCallback((): boolean => {
+    const list = listRef.current;
+    const notch = notchRef.current;
+    if (!list || !notch) return false;
+    const host = list.querySelector<HTMLElement>('[data-notch-host="true"]');
+    if (!host) {
+      notch.setAttribute("data-visible", "false");
+      return false;
+    }
+    notch.setAttribute("data-visible", "true");
+    state.current.target = offsetWithin(host, list);
+    state.current.h = host.offsetHeight || 40;
+    return true;
+  }, [listRef, notchRef]);
+
+  const paint = useCallback(
+    (stretch: number) => {
+      const notch = notchRef.current;
+      if (!notch) return;
+      const s = state.current;
+      notch.style.transform = `translateY(${s.v > 0 ? s.y - stretch : s.y}px)`;
+      notch.style.height = `${s.h + stretch}px`;
+    },
+    [notchRef],
+  );
+
+  const place = useCallback(() => {
+    if (!measure()) return;
+    const s = state.current;
+    s.y = s.target;
+    s.v = 0;
+    s.placed = true;
+    paint(0);
+  }, [measure, paint]);
+
+  const kick = useCallback(
+    (follow = 0) => {
+      const s = state.current;
+      if (!s.placed || prefersReducedMotion()) {
+        place();
+        return;
+      }
+      s.follow = Math.max(s.follow, follow);
+      if (!measure() || s.running) return;
+      s.running = true;
+      const step = () => {
+        const dt = 1 / 60;
+        const a = -420 * (s.y - s.target) - 30 * s.v;
+        s.v += a * dt;
+        s.y += s.v * dt;
+        if (s.follow > 0) {
+          s.follow -= 1;
+          measure();
+        }
+        paint(Math.min(Math.abs(s.v) * 0.03, 18));
+        if (Math.abs(s.v) < 0.05 && Math.abs(s.y - s.target) < 0.1 && s.follow <= 0) {
+          s.y = s.target;
+          s.v = 0;
+          paint(0);
+          s.running = false;
+          return;
+        }
+        s.raf = window.requestAnimationFrame(step);
+      };
+      s.raf = window.requestAnimationFrame(step);
+    },
+    [measure, paint, place],
+  );
+
+  useEffect(() => {
+    const s = state.current;
+    return () => {
+      window.cancelAnimationFrame(s.raf);
+      s.running = false;
+    };
+  }, []);
+
+  return { kick, place };
+}
+
+const focusRing =
+  "focus-visible:outline focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-accent";
+
 export function Sidebar({ items }: SidebarProps) {
   const { t } = useTranslation("shell");
-  const collapsed = useSidebarFolded();
+  const folded = useSidebarFolded();
+  const toggleSidebar = useAppStore((s) => s.toggleSidebar);
   const { can } = usePermissions();
   const { capabilityMap } = useModuleCapabilities();
   const location = useLocation();
@@ -69,7 +241,6 @@ export function Sidebar({ items }: SidebarProps) {
         isModuleCapabilityAllowed(capabilityMap, item.requiredPermission)),
   );
 
-  type Group = { header: NavItem | null; children: NavItem[] };
   const groups = visibleItems
     .reduce<Group[]>((acc, item) => {
       if (item.isGroupHeader) {
@@ -86,66 +257,274 @@ export function Sidebar({ items }: SidebarProps) {
     }, [])
     .filter((group) => group.children.length > 0);
 
+  const activeItem = groups
+    .flatMap((g) => g.children)
+    .find((item) => isNavItemActive(item, location));
+  const activeGroupKey =
+    groups.find((g) => activeItem && g.children.includes(activeItem))?.header?.key ?? null;
+
+  // ── Groups: open / closed ───────────────────────────────────────────
+  const [openGroups, setOpenGroups] = useState<Record<string, boolean>>(() => {
+    const initial = readOpenGroups();
+    // The active page's group is open from the first paint (no opening animation at start).
+    return activeGroupKey ? { ...initial, [activeGroupKey]: true } : initial;
+  });
+  // Going to a page opens its group: the active page is never left inside a closed group.
+  useEffect(() => {
+    if (!activeGroupKey) return;
+    setOpenGroups((prev) => (prev[activeGroupKey] ? prev : { ...prev, [activeGroupKey]: true }));
+  }, [activeGroupKey, location.pathname]);
+  const toggleGroup = (key: string) => {
+    setOpenGroups((prev) => {
+      const next = { ...prev, [key]: !prev[key] };
+      writeOpenGroups(next);
+      return next;
+    });
+  };
+
+  // ── Folded rail: hovering (or tabbing into) it opens it over the page ──
+  const [peek, setPeek] = useState(false);
+  const peekTimer = useRef<number | undefined>(undefined);
+  useEffect(() => {
+    if (!folded) setPeek(false);
+  }, [folded]);
+  useEffect(() => () => window.clearTimeout(peekTimer.current), []);
+  const onRailEnter = () => {
+    if (!folded) return;
+    window.clearTimeout(peekTimer.current);
+    peekTimer.current = window.setTimeout(() => setPeek(true), 90);
+  };
+  const onRailLeave = () => {
+    window.clearTimeout(peekTimer.current);
+    setPeek(false);
+  };
+  const onRailFocus = () => {
+    if (folded) setPeek(true);
+  };
+  const onRailBlur = (e: FocusEvent<HTMLElement>) => {
+    if (!e.currentTarget.contains(e.relatedTarget as Node | null)) setPeek(false);
+  };
+  const expanded = !folded || peek;
+  const floating = folded && peek;
+
+  // ── Cut-out tab ──────────────────────────────────────────────────────
+  const listRef = useRef<HTMLDivElement>(null);
+  const notchRef = useRef<HTMLDivElement>(null);
+  const { kick, place } = useNotchSpring(listRef, notchRef);
+  const activeGroupOpen = activeGroupKey ? openGroups[activeGroupKey] === true : true;
+  // The tab sits on the active page, or on its group's title while that group is closed.
+  const hostKey = activeItem ? (activeGroupOpen ? activeItem.key : activeGroupKey) : null;
+  const openSignature = groups
+    .map((g) => (g.header && openGroups[g.header.key] ? "1" : "0"))
+    .join("");
+
+  useLayoutEffect(() => {
+    place();
+    if (typeof document !== "undefined" && document.fonts?.ready) {
+      void document.fonts.ready.then(() => place());
+    }
+  }, [place]);
+  useLayoutEffect(() => {
+    kick();
+  }, [hostKey, kick]);
+  useEffect(() => {
+    // Group heights and the rail width animate for ~450 ms: the tab follows them.
+    kick(32);
+  }, [openSignature, folded, peek, kick]);
+  useEffect(() => {
+    const list = listRef.current;
+    if (!list || typeof ResizeObserver === "undefined") return;
+    const ro = new ResizeObserver(() => kick(0));
+    ro.observe(list);
+    return () => ro.disconnect();
+  }, [kick]);
+
+  // Labels fade in one after the other when the folded rail opens.
+  let fadeIndex = 0;
+  const fadeStyle = (): CSSProperties => ({ "--i": fadeIndex++ }) as CSSProperties;
+
+  const renderItem = (item: NavItem, groupOpen: boolean, indexInGroup: number) => {
+    const isActive = isNavItemActive(item, location);
+    const label = t(item.labelKey as never);
+    return (
+      <Link
+        key={item.key}
+        to={item.path}
+        target="_self"
+        onClick={(e) => openInPlace(e, item.path)}
+        onAuxClick={(e) => openInPlace(e, item.path)}
+        title={expanded ? undefined : label}
+        aria-current={isActive ? "page" : undefined}
+        data-notch-host={hostKey === item.key ? "true" : undefined}
+        style={{ transitionDelay: groupOpen ? `${indexInGroup * 25}ms` : "0ms" }}
+        className={cn(
+          "group/it relative z-[1] mx-3 my-px flex h-10 w-[calc(100%-24px)] items-center gap-3",
+          "whitespace-nowrap rounded-xl pl-5 pr-3 text-[13.5px]",
+          "transition-[color,background-color,opacity,transform] duration-300 ease-spring",
+          "motion-reduce:transition-none",
+          focusRing,
+          isActive
+            ? "font-semibold text-text-primary"
+            : "text-white/80 hover:bg-white/[0.07] hover:text-white",
+          !groupOpen && "-translate-y-2 opacity-0",
+        )}
+      >
+        <span
+          className={cn(
+            "flex h-[18px] w-[18px] shrink-0 items-center justify-center",
+            "transition-transform duration-300 ease-spring group-hover/it:scale-110",
+            "motion-reduce:transition-none motion-reduce:group-hover/it:scale-100",
+            "[&>svg]:h-[18px] [&>svg]:w-[18px]",
+            isActive && "text-primary dark:text-primary-light",
+          )}
+        >
+          {item.icon}
+        </span>
+        <span className="mf-rail-fade truncate" style={fadeStyle()}>
+          {label}
+        </span>
+      </Link>
+    );
+  };
+
   return (
-    <nav
+    <div
       className={cn(
-        "fixed left-0 top-topbar bottom-statusbar z-20 flex flex-col",
-        "border-r border-surface-border bg-surface-1",
-        "overflow-y-auto overflow-x-hidden transition-all duration-normal",
-        collapsed ? "w-sidebar-sm" : "w-sidebar",
+        "relative z-20 h-full shrink-0 transition-[width] duration-[450ms] ease-spring",
+        "motion-reduce:transition-none",
+        folded ? "w-rail-sm" : "w-rail",
       )}
+      data-testid="app-rail"
     >
-      <div className="flex flex-col gap-0.5 py-2 px-1.5">
-        {groups.map((group, gi) => (
-          <div key={group.header?.key ?? `g-${gi}`}>
-            {/* Group header — hidden when collapsed */}
-            {group.header && !collapsed && (
-              <div
-                className="px-2 pt-3 pb-1 text-2xs font-semibold uppercase
-                           tracking-wider text-text-muted"
-              >
-                {t(group.header.labelKey as never)}
-              </div>
-            )}
-            {/* Nav items */}
-            {group.children.map((item) => {
-              const isActive =
-                item.path === "/"
-                  ? location.pathname === "/"
-                  : item.key === "documentation"
-                    ? location.pathname.startsWith("/documentation")
-                    : item.exact
-                      ? location.pathname === item.path
-                      : item.path.includes("?")
-                        ? `${location.pathname}${location.search}` === item.path
-                        : location.pathname === item.path ||
-                          location.pathname.startsWith(`${item.path}/`);
+      <nav
+        aria-label={t("sidebar.mainMenu")}
+        data-rail-expanded={expanded ? "true" : "false"}
+        onMouseEnter={onRailEnter}
+        onMouseLeave={onRailLeave}
+        onFocus={onRailFocus}
+        onBlur={onRailBlur}
+        onKeyDown={(e) => {
+          if (e.key === "Escape" && floating) setPeek(false);
+        }}
+        className={cn(
+          "absolute inset-y-0 left-0 flex flex-col overflow-hidden bg-frame pb-3 pt-4 text-white",
+          "transition-[width,box-shadow,border-radius] duration-[450ms] ease-spring",
+          "motion-reduce:transition-none",
+          expanded ? "w-rail" : "w-rail-sm",
+          floating && "rounded-r-[26px] shadow-[18px_0_50px_-10px_rgba(5,15,30,0.55)]",
+        )}
+      >
+        <div className="flex h-10 shrink-0 select-none items-center gap-3 whitespace-nowrap pl-6">
+          <img
+            src={logoWhite}
+            alt=""
+            aria-hidden
+            decoding="async"
+            className="h-[30px] w-8 shrink-0 object-contain"
+          />
+          <span className="mf-rail-fade text-[16.5px] font-bold tracking-tight" style={fadeStyle()}>
+            Maintafox
+          </span>
+        </div>
+
+        <div className="mf-rail-scroll relative mt-4 min-h-0 flex-1 overflow-y-auto overflow-x-hidden">
+          <div ref={listRef} className="relative pb-2">
+            <div
+              ref={notchRef}
+              aria-hidden
+              className="mf-rail-notch"
+              data-floating={floating ? "true" : "false"}
+            >
+              <i />
+            </div>
+            {groups.map((group, gi) => {
+              if (!group.header) {
+                return (
+                  <div key={`g-${gi}`} className="relative mt-1">
+                    {group.children.map((item, i) => renderItem(item, true, i))}
+                  </div>
+                );
+              }
+              const header = group.header;
+              const open = openGroups[header.key] === true;
+              const isHost = hostKey === header.key;
+              const label = t(header.labelKey as never);
+              const bodyId = `rail-group-${header.key}`;
               return (
-                <Link
-                  key={item.key}
-                  to={item.path}
-                  target="_self"
-                  onClick={(e) => openInPlace(e, item.path)}
-                  onAuxClick={(e) => openInPlace(e, item.path)}
-                  title={collapsed ? t(item.labelKey as never) : undefined}
-                  className={cn(
-                    "flex items-center gap-2.5 rounded-md px-2 py-1.5",
-                    "text-sm transition-colors duration-fast",
-                    "hover:bg-surface-3",
-                    isActive
-                      ? "bg-primary-bg text-primary font-medium dark:bg-primary/20 dark:text-primary-light"
-                      : "text-text-secondary",
-                    collapsed && "justify-center",
-                  )}
-                >
-                  <span className="h-4 w-4 shrink-0">{item.icon}</span>
-                  {!collapsed && <span className="truncate">{t(item.labelKey as never)}</span>}
-                </Link>
+                <div key={header.key} className="relative mt-1">
+                  <button
+                    type="button"
+                    onClick={() => toggleGroup(header.key)}
+                    aria-expanded={open}
+                    aria-controls={bodyId}
+                    title={expanded ? undefined : label}
+                    data-notch-host={isHost ? "true" : undefined}
+                    className={cn(
+                      "relative z-[1] mx-3 flex h-[34px] w-[calc(100%-24px)] items-center gap-3",
+                      "whitespace-nowrap rounded-xl pl-5 pr-3.5 text-left text-[11.5px] font-semibold",
+                      "tracking-[0.03em] transition-colors duration-200",
+                      focusRing,
+                      isHost ? "text-text-primary" : "text-white/50 hover:text-white",
+                    )}
+                  >
+                    <span className="flex h-4 w-4 shrink-0 items-center justify-center [&>svg]:h-[15px] [&>svg]:w-[15px]">
+                      {header.icon}
+                    </span>
+                    <span className="mf-rail-fade" style={fadeStyle()}>
+                      {label}
+                    </span>
+                    <ChevronRight
+                      aria-hidden
+                      className={cn(
+                        "mf-rail-fade ms-auto h-3.5 w-3.5 shrink-0",
+                        "transition-transform duration-[400ms] ease-spring motion-reduce:transition-none",
+                        open && "rotate-90",
+                      )}
+                    />
+                  </button>
+                  <div
+                    id={bodyId}
+                    className="grid transition-[grid-template-rows] duration-[450ms] ease-spring motion-reduce:transition-none"
+                    style={{ gridTemplateRows: open ? "1fr" : "0fr" }}
+                    // A closed group is out of the keyboard order and of the accessibility tree.
+                    {...(open ? {} : { inert: "" })}
+                  >
+                    <div className="overflow-hidden">
+                      {group.children.map((item, i) => renderItem(item, open, i))}
+                    </div>
+                  </div>
+                </div>
               );
             })}
           </div>
-        ))}
-      </div>
-    </nav>
+        </div>
+
+        <div className="mx-3 shrink-0 border-t border-white/[0.08] pt-2">
+          <button
+            type="button"
+            onClick={toggleSidebar}
+            aria-label={folded ? t("sidebar.expand") : t("sidebar.collapse")}
+            title={expanded ? undefined : t("sidebar.expand")}
+            className={cn(
+              "flex h-10 w-full items-center gap-3 whitespace-nowrap rounded-xl pl-5 pr-3.5 text-[12.5px]",
+              "text-white/55 transition-colors duration-200 hover:bg-white/[0.07] hover:text-white",
+              focusRing,
+            )}
+          >
+            <ChevronsLeft
+              aria-hidden
+              className={cn(
+                "h-[18px] w-[18px] shrink-0 transition-transform duration-[450ms] ease-spring",
+                "motion-reduce:transition-none",
+                folded && "rotate-180",
+              )}
+            />
+            <span className="mf-rail-fade">
+              {folded ? t("sidebar.expand") : t("sidebar.collapse")}
+            </span>
+          </button>
+        </div>
+      </nav>
+    </div>
   );
 }

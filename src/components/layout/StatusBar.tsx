@@ -18,9 +18,8 @@ export function StatusBar() {
 
   return (
     <footer
-      className="fixed inset-x-0 bottom-0 z-30 flex h-statusbar items-center
-                 justify-between border-t border-surface-border bg-surface-0
-                 px-3 text-2xs text-text-muted select-none"
+      className="flex h-statusbar shrink-0 items-center justify-between
+                 border-t border-surface-border px-7 text-2xs text-text-muted select-none"
     >
       {/* Left: connectivity */}
       <div className="flex items-center gap-3">
