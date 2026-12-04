@@ -21,6 +21,8 @@ export interface AuthInterceptorState {
   openFromAuthFailure: (args: { mode: AuthSessionLockMode; failure: LastAuthFailure }) => void;
   rememberPreInterrupt: (info: SessionInfo) => void;
   clear: () => void;
+  /** Sign-out or lockout: the lock closes and nobody of this run is left to resume. */
+  forgetSession: () => void;
 }
 
 /**
@@ -70,6 +72,10 @@ export const useAuthInterceptorStore = create<AuthInterceptorState>((set, get) =
       mode,
       lastFailure: failure,
     });
+  },
+
+  forgetSession: (): void => {
+    set({ isLockOpen: false, mode: "unknown", lastFailure: null, preInterruptSnapshot: null });
   },
 
   clear: (): void => {

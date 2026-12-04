@@ -354,7 +354,7 @@ describe("ProductLicenseGate", () => {
     expect(
       await screen.findByRole("dialog", { name: "interceptor.session.title" }),
     ).toBeInTheDocument();
-    act(() => useAuthInterceptorStore.getState().clear());
+    act(() => useAuthInterceptorStore.getState().forgetSession());
   });
 
   it("keeps degraded offline mode available for activated devices", async () => {

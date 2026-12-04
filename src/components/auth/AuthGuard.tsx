@@ -61,6 +61,8 @@ export function AuthGuard() {
   const handleLogout = useCallback(async () => {
     await authLogout();
     clearPermissionCache();
+    // Signed out on purpose: nothing left for the sign-in-again overlay to resume.
+    useAuthInterceptorStore.getState().forgetSession();
     // After logout, session.info becomes UNAUTHENTICATED on next render
     await session.refresh();
   }, [session]);

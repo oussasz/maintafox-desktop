@@ -70,6 +70,19 @@ function generationAfter(prev: SessionInfo | null, next: SessionInfo, generation
   return isActive(next) && !isActive(prev) ? generation + 1 : generation;
 }
 
+/** No session at all: not signed in, not locked, no user. */
+function isSignedOut(info: SessionInfo | null): boolean {
+  return info !== null && !info.is_authenticated && !info.is_locked && info.user_id == null;
+}
+
+/**
+ * The session ended by the user (sign-out) or by the server (lockout): nothing of it is to be
+ * resumed by the sign-in-again overlay.
+ */
+function forgetEndedSession(): void {
+  useAuthInterceptorStore.getState().forgetSession();
+}
+
 function applyAuthenticatedSideEffects(info: SessionInfo): void {
   if (!info.is_authenticated) {
     return;
@@ -150,6 +163,12 @@ export const useSessionStore = create<SessionStore>((set, get) => ({
   applySessionInfo: (info: SessionInfo): void => {
     // A session the engine reports open is one the interceptor may resume later in this run.
     useAuthInterceptorStore.getState().rememberPreInterrupt(info);
+    // A silent read finding the same signed-out state brings nothing new: the sign-in screen or
+    // the sign-in-again overlay keeps its error, its lockout end and a sign-in still running
+    // (background polls keep failing while nobody is signed in).
+    if (isSignedOut(info) && isSignedOut(get().info)) {
+      return;
+    }
     set((s) => ({
       info,
       isLoading: false,
@@ -163,6 +182,7 @@ export const useSessionStore = create<SessionStore>((set, get) => ({
 
   applyAccountLockout: (lockedUntil: string | null): void => {
     clearPermissionCache();
+    forgetEndedSession();
     set({
       info: UNAUTHENTICATED_SESSION,
       isLoading: false,
@@ -202,7 +222,16 @@ export const useSessionStore = create<SessionStore>((set, get) => ({
     try {
       const info = await getSessionInfo();
       applyAuthenticatedSideEffects(info);
-      get().applySessionInfo(info);
+      // Not `applySessionInfo`: this read was asked for, so it always settles the store.
+      set((s) => ({
+        info,
+        isLoading: false,
+        error: null,
+        errorCode: null,
+        lockedUntil: null,
+        hasBootstrapped: true,
+        sessionGeneration: generationAfter(s.info, info, s.sessionGeneration),
+      }));
     } catch (e) {
       const { message, code } = extractTauriError(e, "Erreur de session.");
       set({
@@ -250,6 +279,7 @@ export const useSessionStore = create<SessionStore>((set, get) => ({
     try {
       await authLogout();
       clearPermissionCache();
+      forgetEndedSession();
       set({
         info: UNAUTHENTICATED_SESSION,
         isLoading: false,

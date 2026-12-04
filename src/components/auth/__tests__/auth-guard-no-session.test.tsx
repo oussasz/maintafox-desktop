@@ -18,6 +18,7 @@ vi.mock("@/contexts/PermissionContext", async (importOriginal) => {
 });
 
 import { AuthGuard } from "@/components/auth/AuthGuard";
+import { AuthLockLayer } from "@/components/auth/AuthLockLayer";
 import { invoke, openSignInAgain } from "@/lib/ipc-invoke";
 import { useAuthInterceptorStore } from "@/store/auth-interceptor-store";
 import { useSessionStore } from "@/store/session-store";
@@ -68,8 +69,7 @@ describe("no valid session routes to sign-in", () => {
   beforeEach(() => {
     mockInvoke.mockReset();
     useSessionStore.getState().resetForTests();
-    useAuthInterceptorStore.getState().clear();
-    useAuthInterceptorStore.setState({ preInterruptSnapshot: null });
+    useAuthInterceptorStore.getState().forgetSession();
   });
 
   it("never opens the sign-in-again lock when nobody signed in during this run", () => {
@@ -136,5 +136,25 @@ describe("no valid session routes to sign-in", () => {
       fireEvent.click(screen.getByRole("button", { name: "overview" }));
     });
     expect(await screen.findByText("login screen")).toBeInTheDocument();
+  });
+
+  it("the overlay never covers the first-administrator screen", async () => {
+    useAuthInterceptorStore.getState().rememberPreInterrupt(signedIn);
+    useAuthInterceptorStore.getState().openFromAuthFailure({
+      mode: "session",
+      failure: { atMs: 1, command: "get_dashboard_layout", code: "AUTH_ERROR", message: "x" },
+    });
+    render(
+      <MemoryRouter initialEntries={["/admin-setup"]}>
+        <Routes>
+          <Route path="/admin-setup" element={<p>first administrator screen</p>} />
+        </Routes>
+        <AuthLockLayer />
+      </MemoryRouter>,
+    );
+    expect(screen.getByText("first administrator screen")).toBeInTheDocument();
+    await act(async () => undefined);
+    expect(useAuthInterceptorStore.getState().isLockOpen).toBe(false);
+    expect(screen.queryByRole("dialog")).toBeNull();
   });
 });
