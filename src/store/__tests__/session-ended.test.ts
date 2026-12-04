@@ -92,16 +92,48 @@ describe("a session that ended", () => {
   });
 
   it("a session of another organisation is forgotten: sign-in, not the overlay", async () => {
+    // As the engine does it: a command is refused, and the session read that follows finds the
+    // session belongs to another organisation (`get_session_info` closes it and says so).
     useAuthInterceptorStore.getState().rememberPreInterrupt(signedIn);
     mockInvoke
       .mockRejectedValueOnce({
-        code: "SESSION_CLAIM_INVALID",
-        message: "Session tenant claim is stale.",
+        code: "AUTH_ERROR",
+        message: "Authentication error: Session expirée ou absente. Veuillez vous reconnecter.",
       })
-      .mockResolvedValueOnce(noSession);
+      .mockRejectedValueOnce({
+        code: "SESSION_CLAIM_INVALID",
+        message: "Session tenant claim is stale. Please sign in again.",
+      });
     await expect(invoke("list_work_orders")).rejects.toBeTruthy();
-    await vi.waitFor(() => expect(useSessionStore.getState().info?.is_authenticated).toBe(false));
-    expect(useAuthInterceptorStore.getState().preInterruptSnapshot).toBeNull();
+    await vi.waitFor(() =>
+      expect(useAuthInterceptorStore.getState().preInterruptSnapshot).toBeNull(),
+    );
+    expect(mockInvoke).toHaveBeenCalledWith("get_session_info", undefined);
+    await new Promise((r) => setTimeout(r, 20));
+    expect(useAuthInterceptorStore.getState().isLockOpen).toBe(false);
+  });
+
+  it("a read that a sign-out overtook opens no overlay over the next session", async () => {
+    useAuthInterceptorStore.getState().rememberPreInterrupt(signedIn);
+    let answer: (info: SessionInfo) => void = () => undefined;
+    mockInvoke
+      .mockRejectedValueOnce({
+        code: "AUTH_ERROR",
+        message: "Authentication error: Session expirée ou absente. Veuillez vous reconnecter.",
+      })
+      .mockImplementationOnce(
+        () =>
+          new Promise((resolve) => {
+            answer = resolve as (info: SessionInfo) => void;
+          }),
+      );
+    await expect(invoke("list_work_orders")).rejects.toBeTruthy();
+    await vi.waitFor(() => expect(mockInvoke).toHaveBeenCalledTimes(2));
+    // Sign-out, then another user signs in, while the read is still out.
+    useAuthInterceptorStore.getState().forgetSession();
+    useAuthInterceptorStore.getState().rememberPreInterrupt({ ...signedIn, username: "chef" });
+    answer(noSession);
+    await new Promise((r) => setTimeout(r, 20));
     expect(useAuthInterceptorStore.getState().isLockOpen).toBe(false);
   });
 

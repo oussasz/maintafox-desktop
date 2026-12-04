@@ -69,19 +69,31 @@ function isSessionConfirmCode(code: string): boolean {
 /**
  * Refresh session via silent IPC and push into the shared session store.
  * Dynamic import avoids a static cycle: session-store → auth-service → ipc-invoke.
+ * `"stale"`: a session ended while the read ran (sign-out, lockout, other organisation); its
+ * answer says nothing about the session now, and callers do nothing with it.
  */
-async function refreshSessionStoreSilent(): Promise<{
-  is_authenticated: boolean;
-  is_locked: boolean;
-} | null> {
+async function refreshSessionStoreSilent(): Promise<
+  | {
+      is_authenticated: boolean;
+      is_locked: boolean;
+    }
+  | "stale"
+  | null
+> {
+  const { sessionReadTicket, useSessionStore } = await import("@/store/session-store");
+  const ticket = sessionReadTicket();
   try {
     const { getSessionInfo } = await import("@/services/auth-service");
-    const { sessionReadTicket, useSessionStore } = await import("@/store/session-store");
-    const ticket = sessionReadTicket();
     const info = await getSessionInfo();
+    if (ticket !== sessionReadTicket()) return "stale";
     useSessionStore.getState().applySessionInfo(info, ticket);
     return { is_authenticated: info.is_authenticated, is_locked: info.is_locked };
-  } catch {
+  } catch (err) {
+    // The engine closed a session of another organisation than the one activated now
+    // (`get_session_info`): nothing of it is to be resumed, so sign-in, not the overlay.
+    if (extractIpcErrorMeta(err).code === "SESSION_CLAIM_INVALID") {
+      useAuthInterceptorStore.getState().forgetSession();
+    }
     return null;
   }
 }
@@ -137,7 +149,7 @@ export async function confirmSessionAfterSilentFailure(err: unknown): Promise<vo
     return;
   }
   const snapshot = await refreshSessionStoreSilent();
-  if (snapshot?.is_authenticated && !snapshot.is_locked) {
+  if (snapshot !== "stale" && snapshot?.is_authenticated && !snapshot.is_locked) {
     await noteAuthRace();
   }
 }
@@ -169,15 +181,12 @@ function handleSessionFailures(cmd: string, err: unknown): void {
     return;
   }
 
-  if (code === "SESSION_CLAIM_INVALID") {
-    // The session belongs to another organisation than the one activated now: nothing of it is
-    // to be resumed, so the refreshed session sends to sign-in instead of the overlay.
-    useAuthInterceptorStore.getState().forgetSession();
-  }
-
   if (isSessionConfirmCode(code)) {
     void (async () => {
       const snapshot = await refreshSessionStoreSilent();
+      if (snapshot === "stale") {
+        return;
+      }
       if (!snapshot) {
         // Could not refresh — only open AuthLock for true AUTH-style codes, not idle-lock.
         if (code === "SESSION_LOCKED") {
