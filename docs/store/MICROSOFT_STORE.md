@@ -62,11 +62,11 @@ there. Store updates keep it. Protection:
 - A backup (`.mfxbackup` file) holds the database **and** the attachment, photo, document,
   inspection evidence, site logo and report files, and a restore brings them back together. No
   folder has to be copied by hand before uninstalling: a recent backup in a folder outside the
-  package is enough. Older `.db` backups (made before v0.9.4) hold the database only.
+  package is enough. Older `.db` backups hold the database only.
 - Backups are encrypted with this PC's database key, kept in Windows Credential Manager, which an
-  uninstall does not touch. Keep the recovery key (Settings > Backup & Ops) safe: when the
-  credential entry is lost (new PC, Windows reinstall, profile reset), Restore a backup… asks for
-  it and opens the backup with it.
+  uninstall does not touch. Keep the recovery key (Settings > Backup & Ops, Database encryption
+  section) safe: when the credential entry is lost (new PC, Windows reinstall, profile reset),
+  Restore from backup… (Restaurer une sauvegarde…) asks for it and opens the backup with it.
 - The backups screen shows the application backup folder as `%APPDATA%\systems.maintafox.desktop\backups`;
   in File Explorer those files are in the `LocalCache\Roaming` folder above.
 
@@ -120,6 +120,5 @@ needs this today.
 - **To check on the first Store test install:** Windows notifications (toast) from the packaged
   app; the database, attachments and logs created in the `LocalCache` folder; a Store update
   keeping them; a backup to a USB disk and its restore after uninstall and reinstall, attachments
-  and photos included; the database
-  key still in Credential Manager after uninstall. Run the Windows App Certification Kit on the
-  `.msix` before submitting.
+  and photos included; the database key still in Credential Manager after uninstall. Run the
+  Windows App Certification Kit on the `.msix` before submitting.
