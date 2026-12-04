@@ -227,6 +227,8 @@ jobs:
           conf="$RUNNER_TEMP/test.conf.json"
           printf '%s\n' '{"bundle":{"createUpdaterArtifacts":false}}' > "$conf"
           pnpm tauri build --bundles appimage --config "$conf"
+          # Without its bundled libwayland, so the window is not blank on newer Linux (the script says why).
+          for f in src-tauri/target/release/bundle/appimage/*.AppImage; do scripts/linux/drop-bundled-wayland.sh "$f"; done
           mkdir -p dist-desktop
           cp src-tauri/target/release/bundle/appimage/*.AppImage dist-desktop/
           ( cd dist-desktop && sha256sum -- * > SHA256SUMS.txt && ls -l )

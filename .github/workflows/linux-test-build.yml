@@ -141,6 +141,8 @@ jobs:
           conf="$RUNNER_TEMP/linux-test.conf.json"
           printf '%s\n' '{"bundle":{"createUpdaterArtifacts":false}}' > "$conf"
           pnpm tauri build --bundles deb,appimage --config "$conf"
+          # Without its bundled libwayland, so the window is not blank on newer Linux (the script says why).
+          for f in src-tauri/target/release/bundle/appimage/*.AppImage; do scripts/linux/drop-bundled-wayland.sh "$f"; done
 
       - name: Collect the packages
         run: |
