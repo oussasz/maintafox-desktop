@@ -414,7 +414,8 @@
       "other": "Synchronisation is stopped. Tell your administrator.",
       "phone_removed": "This phone was removed: pending work is being sent, then the data is erased."
     },
-    "pendingTitle": "Items waiting to be sent"
+    "pendingTitle": "Items waiting to be sent",
+    "attentionTitle": "Some items need attention"
   },
   "settings": {
     "title": "Settings",

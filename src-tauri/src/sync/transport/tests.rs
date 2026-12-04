@@ -1761,8 +1761,13 @@ mod phone_removal {
         };
         assert!(probes_reach(1).await, "asked on the first cycle after start");
         // Idle cycles run every 50 ms in tests: several pass without asking again.
-        tokio::time::sleep(Duration::from_millis(400)).await;
-        assert!(stub.requests_to(EXCHANGE).len() >= 3, "several idle cycles ran");
+        let idle_cycles = tokio::time::timeout(Duration::from_secs(10), async {
+            while stub.requests_to(EXCHANGE).len() < 4 {
+                tokio::time::sleep(Duration::from_millis(10)).await;
+            }
+        })
+        .await;
+        assert!(idle_cycles.is_ok(), "several idle cycles ran");
         assert_eq!(stub.requests_to(PROBE).len(), 1, "not on every idle cycle");
 
         handle.send(SyncCommand::RunNow);

@@ -414,7 +414,8 @@
       "other": "La synchronisation est arrêtée. Prévenez votre administrateur.",
       "phone_removed": "Ce téléphone a été retiré : les travaux en attente sont envoyés, puis les données sont effacées."
     },
-    "pendingTitle": "Envois en attente"
+    "pendingTitle": "Envois en attente",
+    "attentionTitle": "Des éléments demandent votre attention"
   },
   "settings": {
     "title": "Réglages",

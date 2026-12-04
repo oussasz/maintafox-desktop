@@ -72,9 +72,24 @@ function StateHeader({ status }: { status: SyncWorkerStatus }) {
         />
       );
     default:
-      // "Everything is up to date" only when nothing waits to be sent (phone walk 2026-12-04: the
-      // header said up to date above "2 waiting to be sent").
-      if (status.pending_outbox_count > 0) {
+      // "Everything is up to date" only when nothing is left (phone walk 2026-12-04: the header said
+      // up to date above "2 waiting to be sent"). Items refused, conflicts and photos that failed
+      // need someone; items and photos still to send only wait.
+      if (
+        status.dead_letter_outbox_count > 0 ||
+        status.unresolved_conflict_count > 0 ||
+        status.media_failed_count > 0
+      ) {
+        return (
+          <EmptyState
+            icon={<AlertTriangle size={36} aria-hidden />}
+            tone="orange"
+            title={t("sync.attentionTitle")}
+            text={subtitle}
+          />
+        );
+      }
+      if (status.pending_outbox_count > 0 || status.media_pending_count > 0) {
         return (
           <EmptyState
             icon={<CloudUpload size={36} aria-hidden />}

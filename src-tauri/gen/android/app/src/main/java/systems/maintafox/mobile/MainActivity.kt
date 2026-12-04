@@ -3,6 +3,7 @@ package systems.maintafox.mobile
 import android.os.Bundle
 import android.view.View
 import android.view.WindowManager
+import android.webkit.WebView
 import androidx.activity.OnBackPressedCallback
 import androidx.activity.enableEdgeToEdge
 
@@ -28,5 +29,12 @@ class MainActivity : TauriActivity() {
       },
     )
     super.onCreate(savedInstanceState)
+  }
+
+  // The web view reports its HTML fields to the autofill service itself (virtual views), so the
+  // exclusion is set on it too, not only on the decor view above it.
+  override fun onWebViewCreate(webView: WebView) {
+    super.onWebViewCreate(webView)
+    webView.importantForAutofill = View.IMPORTANT_FOR_AUTOFILL_NO_EXCLUDE_DESCENDANTS
   }
 }

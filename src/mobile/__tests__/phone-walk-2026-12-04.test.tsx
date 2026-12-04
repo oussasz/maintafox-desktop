@@ -244,6 +244,29 @@ describe("sync header", () => {
     expect(screen.queryByText("Tout est à jour")).toBeNull();
   });
 
+  it.each([
+    { dead_letter_outbox_count: 1 },
+    { unresolved_conflict_count: 1 },
+    { media_failed_count: 1 },
+  ])("asks for attention, not up to date, with %o", async (overrides) => {
+    mockInvoke.mockImplementation(
+      ipcAnswering({ get_sync_worker_status: () => status(overrides) }),
+    );
+    renderMobile(<SyncScreen />, "fr");
+    expect(
+      await screen.findByRole("heading", { name: "Des éléments demandent votre attention" }),
+    ).toBeTruthy();
+    expect(screen.queryByText("Tout est à jour")).toBeNull();
+  });
+
+  it("counts photos still to send as waiting", async () => {
+    mockInvoke.mockImplementation(
+      ipcAnswering({ get_sync_worker_status: () => status({ media_pending_count: 1 }) }),
+    );
+    renderMobile(<SyncScreen />, "fr");
+    expect(await screen.findByRole("heading", { name: "Envois en attente" })).toBeTruthy();
+  });
+
   it("says everything is up to date when nothing waits", async () => {
     mockInvoke.mockImplementation(ipcAnswering({ get_sync_worker_status: () => status() }));
     renderMobile(<SyncScreen />, "fr");
