@@ -889,7 +889,12 @@ async fn recount_notice_names_the_count_line_on_other_devices() {
     .await;
     // B numbers its count lines from 5001 (AUTOINCREMENT; SQLite creates `sqlite_sequence` with the
     // table), so A's line gets another local id there: a notice copied word for word would name no line.
-    exec(&b, "DELETE FROM sqlite_sequence WHERE name = 'inventory_count_lines'", vec![]).await;
+    exec(
+        &b,
+        "DELETE FROM sqlite_sequence WHERE name = 'inventory_count_lines'",
+        vec![],
+    )
+    .await;
     exec(
         &b,
         "INSERT INTO sqlite_sequence (name, seq) VALUES ('inventory_count_lines', 5000)",
