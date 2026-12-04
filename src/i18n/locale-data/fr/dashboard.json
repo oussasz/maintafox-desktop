@@ -89,7 +89,8 @@
       "diStatus": "Demandes ouvertes par statut",
       "myWork": "Mon travail",
       "supervision": "Supervision",
-      "planning": "Planification"
+      "planning": "Planification",
+      "attention": "À traiter maintenant"
     },
     "presets": {
       "heading": "Profils prêts à l'emploi",
@@ -97,7 +98,12 @@
       "technician": "Technicien",
       "planner": "Planificateur",
       "manager": "Responsable maintenance"
-    }
+    },
+    "arrange": "Disposer",
+    "arrangeDone": "Terminer",
+    "arrangeHint": "Faites glisser un bloc à sa nouvelle place, ou utilisez Monter et Descendre. L'ordre est enregistré pour votre compte.",
+    "dragHandle": "Faire glisser le bloc {{name}}",
+    "saveError": "La nouvelle disposition n'a pas pu être enregistrée ; l'ordre précédent est rétabli."
   },
   "overviewKpi": {
     "expand": "Voir plus (+{{count}})",
@@ -308,7 +314,8 @@
         "line": "{{warehouse}} · disponible {{available}} · seuil {{threshold}}",
         "outBadge": "Rupture",
         "listAria": "Articles à réapprovisionner",
-        "empty": "Aucun article sous son seuil."
+        "empty": "Aucun article sous son seuil.",
+        "gauge": "{{available}} disponible pour un seuil de {{threshold}}"
       },
       "safety": {
         "title": "Sécurité : permis et consignations",
@@ -338,7 +345,12 @@
         "noLevel": "aucun niveau défini",
         "noDownStatus": "aucun statut marqué « à l'arrêt »",
         "listAria": "Équipements critiques à l'arrêt",
-        "empty": "Aucun équipement critique à l'arrêt."
+        "empty": "Aucun équipement critique à l'arrêt.",
+        "selected": "Équipement sélectionné",
+        "createWo": "Créer un OT",
+        "createWoFor": "Créer un OT pour {{code}}",
+        "openRecord": "Ouvrir la fiche",
+        "criticality": "Criticité : {{level}}"
       },
       "repeatFailures": {
         "title": "Pannes répétitives",
@@ -400,6 +412,16 @@
       "repeatFailuresRule": "Équipements ayant au moins N défaillances non planifiées dans les D derniers jours (règle réglée dans Paramètres > Fiabilité)."
     },
     "more_one": "+{{count}} autre — voir la liste complète",
-    "more_other": "+{{count}} autres — voir la liste complète"
+    "more_other": "+{{count}} autres — voir la liste complète",
+    "attention": {
+      "title": "À traiter maintenant",
+      "subtitle": "Ce qui demande une action aujourd'hui",
+      "criticalDown": "Équipements critiques à l'arrêt",
+      "overdueAll": "OT en retard",
+      "overdueMine": "Mes OT en retard",
+      "toApprove": "Demandes à approuver",
+      "nothingWaiting": "Rien en attente",
+      "noModule": "Aucun des modules suivis ici (équipements, OT, demandes) ne vous est ouvert."
+    }
   }
 }

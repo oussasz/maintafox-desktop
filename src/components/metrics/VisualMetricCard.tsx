@@ -24,6 +24,8 @@ export interface VisualMetricCardProps {
   series?: number[] | undefined;
   /** 0–100 for gauge. */
   gaugeValue?: number | undefined;
+  /** "ring": full ring instead of the half gauge (home page). */
+  gaugeStyle?: "semi" | "ring" | undefined;
   /** Count for alert micro-viz. */
   alertCount?: number | undefined;
   alertNormalLabel?: string | undefined;
@@ -48,6 +50,7 @@ export function VisualMetricCard(props: VisualMetricCardProps) {
     vizKind,
     series,
     gaugeValue,
+    gaugeStyle,
     alertCount,
     alertNormalLabel,
     alertAttentionLabel,
@@ -96,11 +99,18 @@ export function VisualMetricCard(props: VisualMetricCardProps) {
         </div>
       </div>
       {showViz && vizKind ? (
-        <div className={cn(mfVisualMetric.vizWrap, accentTone)}>
+        <div
+          className={cn(
+            mfVisualMetric.vizWrap,
+            gaugeStyle === "ring" && vizKind === "gauge" && "min-w-0 flex-none basis-auto",
+            accentTone,
+          )}
+        >
           <VisualMetricViz
             kind={vizKind}
             {...(usableSeries ? { series: usableSeries } : {})}
             {...(gaugeValue != null ? { gaugeValue } : {})}
+            {...(gaugeStyle ? { gaugeStyle } : {})}
             {...(alertCount != null ? { alertCount } : {})}
             {...(alertNormalLabel ? { alertNormalLabel } : {})}
             {...(alertAttentionLabel ? { alertAttentionLabel } : {})}

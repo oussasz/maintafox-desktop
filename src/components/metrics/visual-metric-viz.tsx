@@ -195,6 +195,38 @@ function SemiGauge({ value }: { value: number }) {
   );
 }
 
+/** Full ring (home page, 2026-12 redesign): the same 0–100 value as the half gauge. */
+function RingGauge({ value }: { value: number }) {
+  const pct = Math.max(0, Math.min(100, value)) / 100;
+  const r = 22;
+  const c = 2 * Math.PI * r;
+  return (
+    <svg viewBox="0 0 56 56" className="h-14 w-14 shrink-0 -rotate-90" aria-hidden>
+      <circle
+        cx={28}
+        cy={28}
+        r={r}
+        fill="none"
+        stroke="currentColor"
+        strokeOpacity={0.15}
+        strokeWidth={6}
+      />
+      {pct > 0 ? (
+        <circle
+          cx={28}
+          cy={28}
+          r={r}
+          fill="none"
+          stroke="currentColor"
+          strokeWidth={6}
+          strokeLinecap="round"
+          strokeDasharray={`${c * pct} ${c}`}
+        />
+      ) : null}
+    </svg>
+  );
+}
+
 export function VisualMetricAlertBadge(props: {
   count: number;
   normalLabel: string;
@@ -211,6 +243,8 @@ export function VisualMetricViz(props: {
   kind: OverviewKpiVizKind;
   series?: number[] | undefined;
   gaugeValue?: number | undefined;
+  /** "ring" draws the gauge as a full ring (home page); default: half gauge. */
+  gaugeStyle?: "semi" | "ring" | undefined;
   alertCount?: number | undefined;
   alertNormalLabel?: string | undefined;
   alertAttentionLabel?: string | undefined;
@@ -223,7 +257,11 @@ export function VisualMetricViz(props: {
     case "histogram":
       return props.series ? <DensityHistogram values={props.series} /> : null;
     case "gauge":
-      return <SemiGauge value={props.gaugeValue ?? 0} />;
+      return props.gaugeStyle === "ring" ? (
+        <RingGauge value={props.gaugeValue ?? 0} />
+      ) : (
+        <SemiGauge value={props.gaugeValue ?? 0} />
+      );
     case "alert":
       return (
         <VisualMetricAlertBadge

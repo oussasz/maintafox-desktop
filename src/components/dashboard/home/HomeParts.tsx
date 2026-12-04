@@ -70,17 +70,26 @@ export function HomePanel(props: {
   state: PanelLoad<unknown>;
   children: ReactNode;
   testId?: string;
+  /** No card around it: for blocks made of their own cards (the indicators). */
+  bare?: boolean;
 }) {
   const { t } = useTranslation("dashboard");
   const { icon: Icon, title, subtitle, period, onPeriodChange, state } = props;
   return (
     <section
-      className="rounded-lg border border-surface-border bg-surface-1 shadow-sm"
+      className={props.bare ? undefined : "rounded-card bg-surface-1 shadow-soft"}
       aria-labelledby={`${props.testId ?? title}-title`}
       data-testid={props.testId}
     >
-      <header className="flex flex-wrap items-center gap-3 border-b border-surface-border px-4 py-3">
-        <Icon className="h-5 w-5 shrink-0 text-primary" aria-hidden />
+      <header
+        className={cn(
+          "flex flex-wrap items-center gap-3",
+          props.bare ? "px-1 pb-2" : "px-5 pb-2 pt-4",
+        )}
+      >
+        <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-primary/10 text-primary dark:bg-primary/15 dark:text-primary-light">
+          <Icon className="h-[18px] w-[18px]" aria-hidden />
+        </span>
         <div className="min-w-0 flex-1">
           <h2
             id={`${props.testId ?? title}-title`}
@@ -100,7 +109,7 @@ export function HomePanel(props: {
                 role="radio"
                 aria-checked={period === p}
                 variant={period === p ? "default" : "outline"}
-                className="h-9 min-w-[44px]"
+                className="h-9 min-w-[44px] rounded-full"
                 onClick={() => onPeriodChange(p)}
               >
                 {t("home.period.days", { count: p })}
@@ -121,7 +130,7 @@ export function HomePanel(props: {
           <RefreshCw className={cn("h-4 w-4", state.loading && "animate-spin")} aria-hidden />
         </Button>
       </header>
-      <div className="p-4">
+      <div className={props.bare ? undefined : "px-5 pb-5 pt-2"}>
         {state.error != null && state.data == null ? (
           <ErrorState error={state.error} onRetry={state.reload} retrying={state.loading} />
         ) : state.data == null ? (
@@ -238,7 +247,7 @@ export function HomeFigure(props: {
     </>
   );
   const frame = cn(
-    "flex flex-col rounded-md border bg-surface-1 p-3 text-start",
+    "flex flex-col rounded-2xl border bg-surface-1 p-3 text-start",
     tone && tone !== "neutral" ? mfTone[tone].panel : "border-surface-border",
   );
   if (props.to) {
@@ -262,6 +271,8 @@ export function HomeFigure(props: {
 
 export interface RecordRow {
   key: string | number;
+  /** Optional 0–1 gauge drawn under the row (e.g. stock on hand against its threshold). */
+  progress?: { value: number; tone?: Tone | undefined; label: string } | undefined;
   primary: string;
   secondary?: string | undefined;
   meta?: string | undefined;
@@ -287,7 +298,7 @@ export function HomeRecordList(props: {
   const more = props.total != null ? props.total - props.rows.length : 0;
   if (props.rows.length === 0) {
     return (
-      <p className="rounded-md border border-dashed border-surface-border px-3 py-4 text-center text-xs text-text-muted">
+      <p className="rounded-2xl border border-dashed border-surface-border px-3 py-4 text-center text-xs text-text-muted">
         {props.emptyText}
       </p>
     );
@@ -295,7 +306,7 @@ export function HomeRecordList(props: {
   return (
     <div className="space-y-1.5">
       <ul
-        className="divide-y divide-surface-border rounded-md border border-surface-border"
+        className="divide-y divide-surface-border overflow-hidden rounded-2xl border border-surface-border"
         aria-label={props.ariaLabel}
       >
         {props.rows.map((r) => (
@@ -311,6 +322,7 @@ export function HomeRecordList(props: {
                   <span className="block truncate text-xs text-text-muted">{r.secondary}</span>
                 ) : null}
               </span>
+              {r.progress ? <RowGauge {...r.progress} /> : null}
               {r.badge ? (
                 <span
                   className={cn(
@@ -335,6 +347,28 @@ export function HomeRecordList(props: {
         )
       ) : null}
     </div>
+  );
+}
+
+/** A small horizontal gauge; the label carries the figures for screen readers and on hover. */
+function RowGauge(props: { value: number; tone?: Tone | undefined; label: string }) {
+  const pct = Math.round(Math.max(0, Math.min(1, props.value)) * 100);
+  const tone = props.tone ?? "neutral";
+  return (
+    <span
+      className="hidden h-1.5 w-16 shrink-0 overflow-hidden rounded-full bg-surface-3 sm:block"
+      role="img"
+      aria-label={props.label}
+      title={props.label}
+    >
+      <span
+        className={cn(
+          "block h-full rounded-full",
+          tone === "neutral" ? "bg-primary" : mfTone[tone].dot,
+        )}
+        style={{ width: `${pct}%` }}
+      />
+    </span>
   );
 }
 
@@ -366,7 +400,7 @@ export function HomeNote(props: {
   return (
     <p
       className={cn(
-        "rounded-md border px-3 py-2 text-xs",
+        "rounded-xl border px-3 py-2 text-xs",
         props.tone ? mfTone[props.tone].chip : "border-surface-border text-text-muted",
       )}
     >
