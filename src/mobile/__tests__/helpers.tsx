@@ -20,3 +20,19 @@ export function ipcAnswering(handlers: IpcHandlers) {
     return handler(args as Record<string, unknown> | undefined);
   };
 }
+
+/**
+ * Finds the element whose whole text is `sentence`, even when parts of it sit in child elements
+ * (names isolated in `<bdi>`, `lib/bidi`): the innermost such element only.
+ */
+export function sentence(text: string) {
+  return (_content: string, element: Element | null): boolean =>
+    element !== null &&
+    element.textContent === text &&
+    Array.from(element.children).every((child) => child.textContent !== text);
+}
+
+/** The texts of the `<bdi>` isolates inside an element. */
+export function isolates(element: Element): string[] {
+  return Array.from(element.querySelectorAll("bdi")).map((b) => b.textContent ?? "");
+}

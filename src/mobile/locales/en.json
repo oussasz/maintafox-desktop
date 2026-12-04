@@ -288,7 +288,17 @@
     "permitRequiredType": "Work permit required: {{type}}",
     "shutdownRequired": "Equipment shutdown required",
     "executionSoonTitle": "Execution on the phone: next step",
-    "executionSoon": "Starting, timing, entering results and closing the work order from the phone come with field version 1. Until then, use a Maintafox PC."
+    "executionSoon": "Starting, timing, entering results and closing the work order from the phone come with field version 1. Until then, use a Maintafox PC.",
+    "status": {
+      "draft": "Draft",
+      "planning": "Planning",
+      "ready": "Ready",
+      "inProgress": "In progress",
+      "onHold": "On hold",
+      "completed": "Completed",
+      "closed": "Closed",
+      "cancelled": "Cancelled"
+    }
   },
   "exec": {
     "inProgress": "In progress",
@@ -403,7 +413,8 @@
       "not_configured": "Synchronisation is not set up yet.",
       "other": "Synchronisation is stopped. Tell your administrator.",
       "phone_removed": "This phone was removed: pending work is being sent, then the data is erased."
-    }
+    },
+    "pendingTitle": "Items waiting to be sent"
   },
   "settings": {
     "title": "Settings",

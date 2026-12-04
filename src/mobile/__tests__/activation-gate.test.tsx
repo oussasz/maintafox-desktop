@@ -6,7 +6,7 @@ import { mockInvoke } from "@/test/mocks/tauri";
 import { SLOW_HINT_MS, UI_DEADLINE_MS } from "../lib/ui-deadline";
 import { ActivationGate } from "../screens/ActivationGate";
 
-import { type IpcHandlers, ipcAnswering, renderMobile } from "./helpers";
+import { type IpcHandlers, ipcAnswering, renderMobile, sentence } from "./helpers";
 
 // The camera plugin is the only thing replaced besides the IPC boundary.
 const scanner = vi.hoisted(() => ({
@@ -141,7 +141,7 @@ describe("phone enrolment screen", () => {
       ["redeem_mobile_enrolment", { input: { qr_payload: SCANNED } }],
     ]);
     expect(
-      screen.getByText("Téléphone attribué à Karim Benali — Atelier Nord"),
+      screen.getByText(sentence("Téléphone attribué à Karim Benali — Atelier Nord")),
     ).toBeInTheDocument();
     expect(screen.queryByText("FLOW")).toBeNull();
 
@@ -278,7 +278,7 @@ describe("phone enrolment screen", () => {
     await advance(0);
     expect(redeemCalls()).toEqual([["redeem_mobile_enrolment", { input: { code: "K7M2-93QA" } }]]);
     expect(
-      screen.getByText("Téléphone attribué à Karim Benali — Atelier Nord"),
+      screen.getByText(sentence("Téléphone attribué à Karim Benali — Atelier Nord")),
     ).toBeInTheDocument();
   });
 

@@ -9,14 +9,16 @@ import {
 } from "lucide-react";
 import { useCallback, useEffect, useRef, useState } from "react";
 
-import { listWos } from "@/services/wo-service";
+import { getWo, listWos } from "@/services/wo-service";
 import type { WorkOrder } from "@shared/ipc-types";
 
 import { SyncFreshness } from "../components/SyncFreshness";
 import { useAfterBackgroundSync, useSyncStatus } from "../hooks/use-sync-status";
 import { useMobileT } from "../i18n";
-import { formatDateTime, formatHours } from "../lib/format";
+import { useBackStep } from "../lib/back-steps";
+import { formatDateTime, formatHours, formatList } from "../lib/format";
 import { type UserError, toUserError } from "../lib/user-error";
+import { woStatusText } from "../lib/wo-status";
 import { ErrorBanner } from "../ui/feedback";
 import {
   BackButton,
@@ -42,14 +44,13 @@ function WorkOrderRow({ wo, onOpen }: { wo: WorkOrder; onOpen: () => void }) {
   const { t, language } = useMobileT();
   const equipment = wo.asset_label ?? wo.asset_code ?? null;
   const planned = formatDateTime(wo.planned_start, language);
+  const status = woStatusText(wo, t);
   return (
     <button type="button" className="mf-wo" onClick={onOpen}>
       <span className="mf-wo__main">
         <span className="mf-wo__top">
           <span className="mf-wo__code mf-ltr">{wo.code}</span>
-          {(wo.status_label ?? wo.status_code) ? (
-            <Pill dotColor={wo.status_color}>{wo.status_label ?? wo.status_code}</Pill>
-          ) : null}
+          {status ? <Pill dotColor={wo.status_color}>{status}</Pill> : null}
         </span>
         <span className="mf-wo__title">{wo.title}</span>
         <span className="mf-wo__meta">
@@ -86,11 +87,41 @@ function WorkOrderRow({ wo, onOpen }: { wo: WorkOrder; onOpen: () => void }) {
   );
 }
 
+/**
+ * The permit types the plant's rules still require of a work order, by their reference-data name
+ * (Données de référence › Types de permis). The list read does not carry them: they come from the
+ * work order's own read (`get_wo`, `required_permits`), as on the desktop. Empty until read, and
+ * when the read fails (the banner then says a permit is required, without naming a code).
+ */
+function useRequiredPermitNames(wo: WorkOrder): string[] {
+  const [names, setNames] = useState<string[]>([]);
+  useEffect(() => {
+    if (!wo.requires_permit) return undefined;
+    let cancelled = false;
+    getWo(wo.id)
+      .then(({ wo: full }) => {
+        if (cancelled) return;
+        const required = (full.required_permits ?? []).filter((p) => p.state !== "cleared");
+        setNames([...new Set(required.map((p) => p.permit_type_name))]);
+      })
+      .catch((err: unknown) => {
+        // Only a label: the banner still says a permit is required.
+        toUserError(err, "wo.permits");
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [wo.id, wo.requires_permit]);
+  return names;
+}
+
 /** Read-only detail of one work order, with the safety requirements first. */
 function WorkOrderDetail({ wo, onBack }: { wo: WorkOrder; onBack: () => void }) {
   const { t, language } = useMobileT();
   const equipment = [wo.asset_code, wo.asset_label].filter(Boolean).join(" — ");
   const planned = formatDateTime(wo.planned_start, language);
+  const status = woStatusText(wo, t);
+  const permitNames = useRequiredPermitNames(wo);
   return (
     <Screen
       title={wo.code}
@@ -102,9 +133,7 @@ function WorkOrderDetail({ wo, onBack }: { wo: WorkOrder; onBack: () => void }) 
       <div className="mf-detail-head">
         <h2 className="mf-detail-head__title">{wo.title}</h2>
         <div className="mf-detail-head__pills">
-          {(wo.status_label ?? wo.status_code) ? (
-            <Pill dotColor={wo.status_color}>{wo.status_label ?? wo.status_code}</Pill>
-          ) : null}
+          {status ? <Pill dotColor={wo.status_color}>{status}</Pill> : null}
           {wo.urgency_label ? <Pill dotColor={wo.urgency_color}>{wo.urgency_label}</Pill> : null}
           {wo.type_label ? <Pill>{wo.type_label}</Pill> : null}
         </div>
@@ -115,8 +144,8 @@ function WorkOrderDetail({ wo, onBack }: { wo: WorkOrder; onBack: () => void }) 
           <ul style={{ margin: 0, paddingInlineStart: 18 }}>
             {wo.requires_permit ? (
               <li>
-                {wo.permit_rule_permit_type
-                  ? t("wo.permitRequiredType", { type: wo.permit_rule_permit_type })
+                {permitNames.length > 0
+                  ? t("wo.permitRequiredType", { type: formatList(permitNames, language) })
                   : t("wo.permitRequired")}
               </li>
             ) : null}
@@ -199,6 +228,9 @@ export function WorkOrdersScreen({ userId, name }: { userId: number; name: strin
   }, [run]);
 
   useAfterBackgroundSync(status, () => void run(true));
+
+  // Android Back on an opened work order returns to the list (it used to close the app).
+  useBackStep(opened !== null, () => setOpened(null));
 
   useEffect(() => {
     window.scrollTo(0, 0);

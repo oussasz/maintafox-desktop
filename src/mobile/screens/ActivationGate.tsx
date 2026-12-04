@@ -25,6 +25,7 @@ import { toErrorMessage as toErrorText } from "@/utils/errors";
 
 import { useRemovalNotice } from "../hooks/removal-notice";
 import { useMobileT } from "../i18n";
+import { isolatedT } from "../lib/bidi";
 import { formatEnrolmentCode, isCompleteEnrolmentCode } from "../lib/enrolment-code";
 import { SLOW_HINT_MS, withUiDeadline } from "../lib/ui-deadline";
 import { type UserError, licenceDenial, toUserError } from "../lib/user-error";
@@ -353,7 +354,7 @@ export function ActivationGate({ children }: { children: ReactNode }) {
         <Hero
           icon={<CircleCheck size={40} strokeWidth={2.2} aria-hidden />}
           title={t("activation.enrol.successTitle")}
-          text={t("activation.enrol.assigned", {
+          text={isolatedT(t, "activation.enrol.assigned", {
             person: result.person_label,
             site: result.site_label,
           })}

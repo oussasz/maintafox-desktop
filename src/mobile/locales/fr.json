@@ -288,7 +288,17 @@
     "permitRequiredType": "Permis de travail requis : {{type}}",
     "shutdownRequired": "Arrêt de l'équipement requis",
     "executionSoonTitle": "Exécution sur le téléphone : prochaine étape",
-    "executionSoon": "Démarrer, pointer, saisir les résultats et clôturer l'OT depuis le téléphone arrive avec la version terrain 1. En attendant, utilisez un PC Maintafox."
+    "executionSoon": "Démarrer, pointer, saisir les résultats et clôturer l'OT depuis le téléphone arrive avec la version terrain 1. En attendant, utilisez un PC Maintafox.",
+    "status": {
+      "draft": "Brouillon",
+      "planning": "En planification",
+      "ready": "Prêt",
+      "inProgress": "En cours",
+      "onHold": "En attente",
+      "completed": "Terminé",
+      "closed": "Clôturé",
+      "cancelled": "Annulé"
+    }
   },
   "exec": {
     "inProgress": "En cours",
@@ -403,7 +413,8 @@
       "not_configured": "La synchronisation n'est pas encore configurée.",
       "other": "La synchronisation est arrêtée. Prévenez votre administrateur.",
       "phone_removed": "Ce téléphone a été retiré : les travaux en attente sont envoyés, puis les données sont effacées."
-    }
+    },
+    "pendingTitle": "Envois en attente"
   },
   "settings": {
     "title": "Réglages",

@@ -1,6 +1,7 @@
 import { AlertTriangle, WifiOff } from "lucide-react";
 
 import { useMobileT } from "../i18n";
+import { isolatedT } from "../lib/bidi";
 import type { UserError } from "../lib/user-error";
 
 import { Banner, Button } from "./kit";
@@ -29,7 +30,7 @@ export function ErrorBanner({ error, onRetry }: { error: UserError; onRetry?: ()
         icon={<Icon size={22} aria-hidden />}
         title={t(`errors.${error.kind}.title`)}
       >
-        {t(`errors.${error.kind}.text`, { person: error.person ?? "" })}
+        {isolatedT(t, `errors.${error.kind}.text`, { person: error.person ?? "" })}
         {until ? ` ${t("errors.lockedUntil", { time: until })}` : null}
       </Banner>
       {onRetry ? (

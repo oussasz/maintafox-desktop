@@ -5,6 +5,7 @@ import { getActivationBootstrapState } from "@/services/product-license-service"
 import type { SessionInfo } from "@shared/ipc-types";
 
 import { useMobileT } from "../i18n";
+import { isolatedT } from "../lib/bidi";
 import { type UserError, toUserError } from "../lib/user-error";
 import { OnboardingScreen } from "../ui/OnboardingScreen";
 import { ErrorBanner } from "../ui/feedback";
@@ -68,18 +69,24 @@ export function SignInScreen({
         title={t("signin.title")}
         text={
           binding
-            ? t("signin.phoneOf", { person: binding.person_label, site: binding.site_label })
+            ? isolatedT(t, "signin.phoneOf", {
+                person: binding.person_label,
+                site: binding.site_label,
+              })
             : t("signin.subtitle")
         }
       />
       <Steps count={ONBOARDING_STEPS} current={2} label={t("onboarding.steps")} />
-      <form className="mf-form-stack" onSubmit={(e) => void onSubmit(e)}>
+      {/* No password manager here: every Tauri app shares the `tauri.localhost` origin, so a saved
+          login would be offered to other apps and a company password kept in a personal account.
+          The Android activity also excludes the web view from autofill (`MainActivity`). */}
+      <form className="mf-form-stack" autoComplete="off" onSubmit={(e) => void onSubmit(e)}>
         <Section>
           <TextCell
             label={t("signin.username")}
             value={username}
             placeholder={t("signin.usernamePlaceholder")}
-            autoComplete="username"
+            autoComplete="off"
             autoCapitalize="none"
             spellCheck={false}
             dir="ltr"
@@ -90,7 +97,7 @@ export function SignInScreen({
             type="password"
             value={password}
             placeholder={t("signin.passwordPlaceholder")}
-            autoComplete="current-password"
+            autoComplete="off"
             dir="ltr"
             onChange={(e) => setPassword(e.target.value)}
           />

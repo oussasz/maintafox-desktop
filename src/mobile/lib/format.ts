@@ -52,3 +52,10 @@ export function formatRelativeTime(
   const date = formatDateTime(value, language);
   return date ? t("time.on", { date }) : null;
 }
+
+/** Names as one phrase in the app language ("A, B et C"; Arabic "A وB"). */
+export function formatList(items: string[], language: MobileLanguage): string {
+  return new Intl.ListFormat(intlLocale(language), { style: "long", type: "conjunction" }).format(
+    items,
+  );
+}

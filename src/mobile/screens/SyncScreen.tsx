@@ -72,6 +72,18 @@ function StateHeader({ status }: { status: SyncWorkerStatus }) {
         />
       );
     default:
+      // "Everything is up to date" only when nothing waits to be sent (phone walk 2026-12-04: the
+      // header said up to date above "2 waiting to be sent").
+      if (status.pending_outbox_count > 0) {
+        return (
+          <EmptyState
+            icon={<CloudUpload size={36} aria-hidden />}
+            tone="orange"
+            title={t("sync.pendingTitle")}
+            text={subtitle}
+          />
+        );
+      }
       return (
         <EmptyState
           icon={<CheckCircle2 size={36} aria-hidden />}

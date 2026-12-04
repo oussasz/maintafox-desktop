@@ -5,6 +5,7 @@ import { logout } from "@/services/auth-service";
 import type { SessionInfo } from "@shared/ipc-types";
 
 import { useMobileT } from "../i18n";
+import { useBackStep } from "../lib/back-steps";
 import { type UserError, toUserError } from "../lib/user-error";
 import { OnboardingScreen } from "../ui/OnboardingScreen";
 import { ErrorBanner } from "../ui/feedback";
@@ -33,6 +34,8 @@ export function FieldApp({
   const { t } = useMobileT();
   const [tab, setTab] = useState<FieldTab>(initialTab);
   const [signOutError, setSignOutError] = useState<UserError | null>(null);
+  // Android Back on another tab returns to "my work orders"; only from there does it leave the app.
+  useBackStep(tab !== "work", () => setTab("work"));
 
   async function signOut() {
     setSignOutError(null);

@@ -11,7 +11,7 @@ import fr from "../locales/fr.json";
 import { SignInScreen } from "../screens/SignInScreen";
 import { ENROLMENT_ERROR_CODES, PHONE_SIGN_IN_ERROR_CODES } from "../services/enrolment";
 
-import { ipcAnswering, renderMobile } from "./helpers";
+import { ipcAnswering, isolates, renderMobile, sentence } from "./helpers";
 
 function phoneRefusal(code: string, params: Record<string, string> = {}) {
   return {
@@ -122,7 +122,9 @@ describe("the phone's person before sign-in", () => {
       }),
     );
     renderMobile(<SignInScreen onSignedIn={() => undefined} />);
-    expect(await screen.findByText("Téléphone de Amina Benali — Usine Nord")).toBeInTheDocument();
+    const subtitle = await screen.findByText(sentence("Téléphone de Amina Benali — Usine Nord"));
+    // Each name is isolated, so an Arabic sentence keeps its order around Latin names.
+    expect(isolates(subtitle)).toEqual(["Amina Benali", "Usine Nord"]);
   });
 
   it("a phone without binding keeps the usual subtitle", async () => {
