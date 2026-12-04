@@ -186,7 +186,7 @@ export function TopBar() {
           {/* Dropdown */}
           {userMenuOpen && (
             <div
-              className="absolute right-0 top-full mt-f8 w-60 overflow-hidden rounded-tile border
+              className="absolute right-0 top-full mt-f8 w-60 overflow-hidden rounded-card border
                          border-surface-border bg-surface-1 py-f5 shadow-panel z-50"
               role="menu"
             >

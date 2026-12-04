@@ -466,7 +466,7 @@ function WoBacklogSection({ wo }: { wo: HomeSupervisionWorkOrders }) {
       {wo.cells.length === 0 ? (
         <HomeNote>{t("home.supervision.wo.empty")}</HomeNote>
       ) : (
-        <div className="overflow-x-auto rounded-control border border-surface-border">
+        <div className="overflow-x-auto rounded-tile border border-surface-border">
           <table className="w-full text-xs">
             <caption className="sr-only">{t("home.supervision.wo.matrixCaption")}</caption>
             <thead className="bg-surface-2 text-text-secondary">

@@ -76,17 +76,11 @@ export function ConfirmDialog({
         </DialogHeader>
         {children}
         <DialogFooter className="gap-2">
-          <Button
-            variant="outline"
-            className="h-11"
-            onClick={() => onOpenChange(false)}
-            disabled={pending}
-          >
+          <Button variant="outline" onClick={() => onOpenChange(false)} disabled={pending}>
             {dismissLabel ?? t("ds.confirm.cancel")}
           </Button>
           <Button
             variant={destructive ? "destructive" : "default"}
-            className="h-11"
             onClick={() => void run()}
             disabled={pending || confirmDisabled}
           >

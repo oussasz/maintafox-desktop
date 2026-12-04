@@ -240,7 +240,7 @@ const PopoverContent = React.forwardRef<HTMLDivElement, PopoverContentProps>(
         data-mf-popover-content=""
         data-side={side}
         className={cn(
-          "z-[200] w-auto rounded-tile border border-surface-border bg-surface-1 p-f13 text-text-primary shadow-floating outline-none",
+          "z-[200] w-auto rounded-card border border-surface-border bg-surface-1 p-f13 text-text-primary shadow-floating outline-none",
           className,
         )}
         style={{

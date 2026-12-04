@@ -19,7 +19,7 @@ export const FileInput = React.forwardRef<HTMLInputElement, FileInputProps>(
     return (
       <label
         className={cn(
-          "inline-flex min-h-10 max-w-full cursor-pointer items-center gap-3 text-sm",
+          "inline-flex min-h-f34 max-w-full cursor-pointer items-center gap-f13 text-sm",
           disabled && "cursor-not-allowed opacity-60",
           className,
         )}
@@ -38,9 +38,9 @@ export const FileInput = React.forwardRef<HTMLInputElement, FileInputProps>(
         />
         <span
           aria-hidden
-          className="inline-flex h-10 shrink-0 items-center gap-1.5 rounded-md border border-surface-border bg-surface-1 px-3 font-medium text-text-primary hover:bg-surface-2 peer-focus-visible:ring-2 peer-focus-visible:ring-ring"
+          className="inline-flex h-f34 shrink-0 items-center gap-f8 rounded-control border border-surface-border bg-surface-1 px-f13 font-medium text-text-primary hover:bg-surface-2 peer-focus-visible:ring-2 peer-focus-visible:ring-ring"
         >
-          <Paperclip className="h-4 w-4" />
+          <Paperclip className="size-f13" />
           {multiple ? t("fileInput.chooseMany") : t("fileInput.choose")}
         </span>
         <span className="min-w-0 truncate text-text-secondary">

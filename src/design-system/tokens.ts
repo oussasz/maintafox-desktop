@@ -174,16 +174,16 @@ export const mfEntityForm = {
   fieldGroup: "space-y-f13 rounded-tile border border-surface-border/60 bg-surface-2/40 p-f13",
   fieldGroupTitle: "text-xs font-semibold uppercase tracking-wide text-text-secondary",
   divider: "border-t border-surface-border",
-  hint: "rounded-control border border-status-warning/30 bg-status-warning/10 px-f13 py-f8 text-sm text-status-warning",
+  hint: "rounded-tile border border-status-warning/30 bg-status-warning/10 px-f13 py-f8 text-sm text-status-warning",
   hintInfo:
-    "rounded-control border border-primary/20 bg-primary-bg/80 px-f13 py-f8 text-sm text-text-primary",
+    "rounded-tile border border-primary/20 bg-primary-bg/80 px-f13 py-f8 text-sm text-text-primary",
   collapsibleTrigger:
-    "flex w-full items-center justify-between rounded-control border border-surface-border bg-surface-2/50 px-f13 py-f8 text-left text-sm font-semibold text-text-primary hover:bg-surface-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+    "flex w-full items-center justify-between rounded-tile border border-surface-border bg-surface-2/50 px-f13 py-f8 text-left text-sm font-semibold text-text-primary hover:bg-surface-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
   mediaDropzone:
     "flex min-h-[120px] cursor-pointer flex-col items-center justify-center gap-f8 rounded-tile border border-dashed border-surface-border bg-surface-2/40 px-f13 py-f21 text-center text-sm text-text-muted transition-colors hover:border-primary/40 hover:bg-surface-2/70",
   mediaGrid: "grid grid-cols-3 gap-f8 sm:grid-cols-4",
   mediaTile:
-    "group relative aspect-square overflow-hidden rounded-control border border-surface-border bg-surface-2",
+    "group relative aspect-square overflow-hidden rounded-tile border border-surface-border bg-surface-2",
 } as const;
 
 /**
@@ -233,7 +233,7 @@ export const mfTable = {
  * Canonical renderer: `src/components/metrics/CompactMetricGrid.tsx`.
  */
 export const mfMetric = {
-  panel: "overflow-hidden rounded-control border border-surface-border bg-surface-1",
+  panel: "overflow-hidden rounded-tile border border-surface-border bg-surface-1",
   header:
     "flex items-baseline justify-between gap-f13 border-b border-surface-border bg-surface-2/40 px-f13 py-f5",
   title: "font-mono text-xs font-semibold uppercase tracking-[0.14em] text-text-muted",
@@ -389,7 +389,7 @@ export const mfKanban = {
   columnEmpty: "py-f13 text-center text-xs text-text-muted",
   loadMore: "border-t p-f8",
   loadMoreButton: "w-full gap-f5 text-xs",
-  card: "group cursor-pointer overflow-hidden rounded-control border border-surface-border bg-surface-1 shadow-card transition-shadow hover:shadow-floating focus:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+  card: "group cursor-pointer overflow-hidden rounded-tile border border-surface-border bg-surface-1 shadow-card transition-shadow hover:shadow-floating focus:outline-none focus-visible:ring-2 focus-visible:ring-ring",
   cardSelected: "ring-2 ring-primary",
   cardDisabled: "pointer-events-none opacity-50",
   cardDraggable: "cursor-grab active:cursor-grabbing",
@@ -423,7 +423,7 @@ export const mfTimeline = {
   connector: "absolute left-f13 top-f34 h-full w-px bg-surface-border",
   marker: "z-10 flex shrink-0 items-center justify-center rounded-chip border-2 transition-colors",
   icon: "[&_svg]:h-f13 [&_svg]:w-f13",
-  content: "rounded-control transition-colors hover:bg-surface-2/40",
+  content: "rounded-tile transition-colors hover:bg-surface-2/40",
   title: "text-sm font-medium text-text-primary",
   subtitle: "text-sm text-text-secondary",
   description: "text-sm text-muted-foreground",
@@ -431,7 +431,7 @@ export const mfTimeline = {
   badge: "h-f21 px-f5 text-xs font-normal",
   groupHeader: "text-xs font-semibold uppercase tracking-wide text-text-muted",
   olderNotice:
-    "flex flex-wrap items-center justify-between gap-f8 rounded-control border border-tone-info-border bg-tone-info-bg px-f13 py-f8 text-xs text-tone-info-fg",
+    "flex flex-wrap items-center justify-between gap-f8 rounded-tile border border-tone-info-border bg-tone-info-bg px-f13 py-f8 text-xs text-tone-info-fg",
 } as const;
 
 /** Recharts / export — use CSS vars in SVG where supported; PNG needs resolved hex */

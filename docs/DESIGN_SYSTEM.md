@@ -34,17 +34,22 @@ spacing, radius, height or icon values in shared components.
 | Window frame (page canvas) | radius 34 | `rounded-frame` |
 | Panels and cards | radius 21 (frame 34 − gap 13) | `rounded-card` |
 | Tiles inside a card | radius 13 | `rounded-tile` |
-| Buttons, inputs, selects, search, icon buttons, avatar | radius 8 (card 21 − padding 13) | `rounded-control` |
-| Chips, tags, key caps inside a control | radius 5 | `rounded-chip` |
+| Buttons, inputs, selects, search, view switcher, tabs, menu items | capsule: radius = half the height | `rounded-control` |
+| Icon buttons and the avatar | 34 × 34 circle | `rounded-control` + `size-f34` |
+| Chips, badges, status chips, the Ctrl K key cap | capsule: radius = half the height | `rounded-chip` |
+| Textareas, multi-line fields, hints, info strips, kanban cards | radius 13 | `rounded-tile` |
+| Popovers, menus, select lists, dialogs | radius 21 | `rounded-card` |
 | Control height | 34 (compact 21 only in dense rows) | `h-f34`, Button `size="compact"` |
 | Horizontal padding of a control / icon–label gap | 13 / 8 | `px-f13`, `gap-f8` |
 | Icons | 21 in an icon-only 34 control (and menu-rail rows), 13 beside text | `size-f21`, `size-f13` |
 | Type | body 13, section titles 21, large figures 34; captions and chips 12 | `text-sm`, `text-title`, `text-figure`, `text-xs` |
 | Shadows | two levels: card (`shadow-soft` = `shadow-card`), floating (`shadow-panel` = `shadow-floating`) | |
 
-- Radii are concentric: inner radius = outer radius − gap, so nested shapes keep the same curve.
-- One shape family: rounded rectangles only — no pills and no circles for controls (small status dots excepted).
-- `corner-shape: squircle` is added to the radius tokens where the engine supports it (WebView2).
+- One shape family (owner decision, 2026-12): **everything small is a capsule or a circle, everything large
+  is a soft rounded panel.** The control and chip tokens are `9999px`, so the browser draws half the
+  height whatever the height — a 34 button, a 21 chip and the rail's orange bar share the same curve.
+- Panels stay concentric: frame 34 → cards and panels 21 → tiles 13.
+- Plain round corners only — no `corner-shape: squircle`.
 - One Lucide stroke width (1.75) everywhere, set once in `globals.css`.
 
 ## 2. Status tones — one colour vocabulary

@@ -80,13 +80,7 @@ export function ErrorState({
         </details>
       ) : null}
       {onRetry ? (
-        <Button
-          size="sm"
-          variant="outline"
-          className="mt-2 h-10"
-          onClick={onRetry}
-          disabled={retrying}
-        >
+        <Button size="sm" variant="outline" className="mt-f8" onClick={onRetry} disabled={retrying}>
           {t("ds.state.retry")}
         </Button>
       ) : null}
@@ -123,13 +117,7 @@ export function TruncationNotice({
     >
       <span>{t("ds.state.truncated", { shown, total })}</span>
       {onLoadMore ? (
-        <Button
-          size="sm"
-          variant="outline"
-          className="h-10"
-          onClick={onLoadMore}
-          disabled={loadingMore}
-        >
+        <Button size="sm" variant="outline" onClick={onLoadMore} disabled={loadingMore}>
           {loadingMore ? t("ds.state.loading") : t("ds.state.loadMore")}
         </Button>
       ) : null}

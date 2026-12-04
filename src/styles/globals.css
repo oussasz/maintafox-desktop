@@ -56,8 +56,9 @@
   --radius-frame: var(--fib-34);
   --radius-card: var(--fib-21);
   --radius-tile: var(--fib-13);
-  --radius-control: var(--fib-8);
-  --radius-chip: var(--fib-5);
+  /* Everything small is a capsule or a circle: radius = half the height, whatever the height. */
+  --radius-control: 9999px;
+  --radius-chip: 9999px;
   --control-height: var(--fib-34);
   --control-height-compact: var(--fib-21);
   --ease-spring: cubic-bezier(0.2, 0.9, 0.25, 1);
@@ -423,7 +424,8 @@
   z-index: 0;
   pointer-events: none;
   background: var(--surface-0);
-  border-radius: 13px 0 0 13px;
+  /* Capsule end on the left (half the tab's height), flat where it joins the canvas. */
+  border-radius: 9999px 0 0 9999px;
   will-change: transform, height;
   transition:
     right 0.4s var(--ease-spring),
@@ -454,13 +456,13 @@
   width: 3px;
   height: 13px;
   margin-top: -6.5px;
-  border-radius: 3px;
+  border-radius: 9999px;
   background: var(--color-accent);
 }
 /* Folded rail opened over the page: the tab floats, it no longer joins the canvas. */
 .mf-rail-notch[data-floating="true"] {
   right: 13px;
-  border-radius: 13px;
+  border-radius: 9999px;
 }
 .mf-rail-notch[data-floating="true"]::before,
 .mf-rail-notch[data-floating="true"]::after {
@@ -488,20 +490,6 @@
   .mf-rail-notch::after,
   .mf-rail-fade {
     transition: none;
-  }
-}
-
-/*
- * Apple-like continuous corners where the engine supports them (WebView2 / Chromium); other
- * engines keep the plain radius. Only the scale's radius tokens get it.
- */
-@supports (corner-shape: squircle) {
-  .rounded-frame,
-  .rounded-card,
-  .rounded-tile,
-  .rounded-control,
-  .rounded-chip {
-    corner-shape: squircle;
   }
 }
 

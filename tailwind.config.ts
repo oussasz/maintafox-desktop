@@ -215,9 +215,9 @@ export default {
         frame: "var(--radius-frame)",
         /** Tiles inside a card (13). */
         tile: "var(--radius-tile)",
-        /** Buttons, inputs, selects, icon buttons, the search field (8). */
+        /** Buttons, inputs, selects, search, tabs, icon buttons, avatar: capsule or circle (half the height). */
         control: "var(--radius-control)",
-        /** Chips, tags and key caps inside a control (5). */
+        /** Chips, badges, status chips, key caps: capsule (half the height). */
         chip: "var(--radius-chip)",
       },
       borderColor: {
