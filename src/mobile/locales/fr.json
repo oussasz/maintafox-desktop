@@ -477,7 +477,7 @@
     "conflicts": "Modifications à vérifier par votre responsable : {{count}}",
     "photosFailed": "Photos non envoyées : {{count}}",
     "failed": "La synchronisation a échoué. Nouvel essai automatique.",
-    "offlineNothing": "Hors ligne. La synchronisation reprendra au retour du réseau.",
+    "offlineNothing": "La synchronisation reprendra au retour du réseau.",
     "starting": "Démarrage de la synchronisation…"
   },
   "diagnostic": {

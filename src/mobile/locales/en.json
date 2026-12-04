@@ -477,7 +477,7 @@
     "conflicts": "Changes for your supervisor to check: {{count}}",
     "photosFailed": "Photos not sent: {{count}}",
     "failed": "Synchronisation failed. Trying again automatically.",
-    "offlineNothing": "Offline. Synchronisation resumes when the network is back.",
+    "offlineNothing": "Synchronisation resumes when the network is back.",
     "starting": "Synchronisation is starting…"
   },
   "diagnostic": {

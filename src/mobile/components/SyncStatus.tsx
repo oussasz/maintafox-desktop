@@ -92,11 +92,12 @@ function plainLines(status: SyncWorkerStatus, health: SyncHealth, t: MobileTFn):
     lines.push(t("syncStatus.photosFailed", { count: status.media_failed_count }));
   }
   if (status.state === "error" && !status.blocker) lines.push(t("syncStatus.failed"));
+  // What waits first, then what happens to it ("3 en attente d'envoi", "Hors ligne — sera envoyé…").
+  if (waiting > 0) lines.push(t("syncStatus.waitingCount", { count: waiting }));
   if (health === "offline") {
     lines.push(waiting > 0 ? t("syncStatus.offline") : t("syncStatus.offlineNothing"));
   }
   if (status.state === "starting" && health === "waiting") lines.push(t("syncStatus.starting"));
-  if (waiting > 0) lines.push(t("syncStatus.waitingCount", { count: waiting }));
   if (health === "waiting" && waiting > 0) lines.push(t("syncStatus.automatic"));
   if (status.state === "retrying" && health === "waiting") lines.push(t("syncStatus.retrying"));
   if (status.state === "paused") lines.push(t("syncStatus.paused"));

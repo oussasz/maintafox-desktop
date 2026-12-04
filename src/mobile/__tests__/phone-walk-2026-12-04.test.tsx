@@ -446,6 +446,27 @@ describe("the field app has no sync tab", () => {
     expect(screen.queryByText("Synchronisation impossible")).toBeNull();
   });
 
+  it.each([
+    [
+      { state: "offline" as const },
+      "Hors ligne",
+      "La synchronisation reprendra au retour du réseau.",
+    ],
+    [
+      { state: "starting" as const, pending_outbox_count: 1 },
+      "Envoi en attente",
+      "Démarrage de la synchronisation…",
+    ],
+  ])("the sheet explains %o in plain words", async (overrides, state, line) => {
+    mockInvoke.mockImplementation(fieldHandlers(overrides));
+    renderMobile(<FieldApp session={SESSION} onSignedOut={() => undefined} />, "fr");
+    const [icon] = await screen.findAllByRole("button", {
+      name: `État de la synchronisation : ${state}`,
+    });
+    fireEvent.click(icon as HTMLElement);
+    expect(await screen.findByText(line)).toBeTruthy();
+  });
+
   it("screens outside the signed-in app (onboarding) show no sync icon", () => {
     renderMobile(
       <Screen title="Connexion">
