@@ -28,6 +28,8 @@ chmod +x "$appimage"
 removed=$(find squashfs-root/usr/lib -maxdepth 1 -name 'libwayland-*.so*' -print -delete | wc -l)
 [ "$removed" -gt 0 ] || { echo "no bundled libwayland found: nothing to do"; exit 0; }
 echo "removed $removed bundled libwayland libraries"
+# Extracted under mktemp's 0700 directory: appimagetool refuses an AppDir other users could not read.
+chmod -R a+rX squashfs-root
 
 out="$work/repacked.AppImage"
 APPIMAGE_EXTRACT_AND_RUN=1 ARCH=x86_64 NO_APPSTREAM=1 LDAI_NO_APPSTREAM=1 LDAI_OUTPUT="$out" OUTPUT="$out" \
