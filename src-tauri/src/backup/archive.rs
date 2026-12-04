@@ -16,9 +16,9 @@
 //!   SQLCipher-encrypted with the database key. The same database key, or its recovery key on
 //!   another PC, opens both, exactly as for the database-only backups of earlier versions.
 //! - Plaintext stream: one `DATABASE` record (size u64 + bytes), then one `FILE` record per file
-//!   (path length u16, UTF-8 path with `/`, size u64, bytes), then one `MANIFEST` record (length u32
-//!   + JSON) listing the database and every file with its size and SHA-256, the folders the archive
-//!   covers and the files that could not be read. Nothing may follow the manifest.
+//!   (path length u16, UTF-8 path with `/`, size u64, bytes), then one `MANIFEST` record (length
+//!   u32, then JSON) listing the database and every file with its size and SHA-256, the folders the
+//!   archive covers and the files that could not be read. Nothing may follow the manifest.
 //!
 //! Reading checks everything before anything is used: the key, every chunk, every record against
 //! the manifest, and that every path is a plain relative path inside one of the covered folders.
