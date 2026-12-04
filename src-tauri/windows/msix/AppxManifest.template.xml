@@ -8,19 +8,22 @@
   - VERSION: tauri.conf.json's version as X.Y.Z.0 (the Store requires the last part to be 0);
   - EXECUTABLE: the app binary copied into the package.
 
-  Full-trust desktop app (runFullTrust): same file, network and credential-store access as the
-  installer build. AppData write virtualisation is OFF (desktop6:FileSystemWriteVirtualization,
-  restricted capability unvirtualizedResources): the database, attachments and backups stay in
-  the user's real AppData folder, the same folder as the direct-download build, so they survive an
-  uninstall/reinstall and a move from the installer build to the Store build. Without it, Windows
-  would keep the files the app creates in a private package folder that uninstalling deletes.
+  Full-trust desktop app (runFullTrust): same network and credential-store access as the
+  installer build. No restricted capability other than runFullTrust: Windows' normal MSIX AppData
+  redirection applies. Files the app creates under %APPDATA%\systems.maintafox.desktop (database,
+  attachments, photos, documents, report files, default backups, window state) and its logs and
+  WebView2 data under %LOCALAPPDATA%\systems.maintafox.desktop are kept by Windows in the package's
+  private folder (%LOCALAPPDATA%\Packages\<package family name>\LocalCache). That folder survives
+  Store updates; uninstalling or resetting the app deletes it, so plant data is protected by
+  backups to a folder the user chooses (another disk, USB disk or network share), which Windows
+  does not redirect. unvirtualizedResources was refused at certification (policy 10.6.3, review of
+  12/04/2026); see docs/store/MICROSOFT_STORE.md before adding any restricted capability.
 -->
 <Package
   xmlns="http://schemas.microsoft.com/appx/manifest/foundation/windows10"
   xmlns:uap="http://schemas.microsoft.com/appx/manifest/uap/windows10"
   xmlns:rescap="http://schemas.microsoft.com/appx/manifest/foundation/windows10/restrictedcapabilities"
-  xmlns:desktop6="http://schemas.microsoft.com/appx/manifest/desktop/windows10/6"
-  IgnorableNamespaces="uap rescap desktop6">
+  IgnorableNamespaces="uap rescap">
 
   <Identity
     Name="{{IDENTITY_NAME}}"
@@ -32,11 +35,11 @@
     <DisplayName>Maintafox</DisplayName>
     <PublisherDisplayName>{{PUBLISHER_DISPLAY_NAME}}</PublisherDisplayName>
     <Logo>Assets\StoreLogo.png</Logo>
-    <desktop6:FileSystemWriteVirtualization>disabled</desktop6:FileSystemWriteVirtualization>
   </Properties>
 
   <Dependencies>
-    <!-- Windows 10 version 1903: first version honouring FileSystemWriteVirtualization. -->
+    <!-- Windows 10 version 1903 or later (Windows 11 included): from 1903 Windows keeps only new
+         AppData files in the package folder, the behaviour docs/store/MICROSOFT_STORE.md describes. -->
     <TargetDeviceFamily Name="Windows.Desktop" MinVersion="10.0.18362.0" MaxVersionTested="10.0.26100.0" />
   </Dependencies>
 
@@ -65,6 +68,5 @@
   <Capabilities>
     <Capability Name="internetClient" />
     <rescap:Capability Name="runFullTrust" />
-    <rescap:Capability Name="unvirtualizedResources" />
   </Capabilities>
 </Package>
