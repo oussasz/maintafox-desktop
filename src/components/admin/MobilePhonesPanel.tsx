@@ -53,6 +53,12 @@ import { pushAppToast } from "@/store/app-toast-store";
 /** How often the open QR dialog asks the licence server whether the phone used the enrolment. */
 const STATUS_POLL_MS = 3000;
 
+/**
+ * How often the open panel reads the phones again, so "Dernière synchro" follows the phones'
+ * syncs instead of staying at its value when the panel opened (same period as the sessions panel).
+ */
+export const PHONES_REFRESH_MS = 30_000;
+
 function minutesSeconds(totalSeconds: number): string {
   const s = Math.max(0, totalSeconds);
   const mm = String(Math.floor(s / 60)).padStart(2, "0");
@@ -421,20 +427,39 @@ export function MobilePhonesPanel() {
   const [revoking, setRevoking] = useState(false);
   const revokingRef = useRef(false);
 
-  const refresh = useCallback(async () => {
-    setLoading(true);
-    setLoadError(null);
+  // Only the latest read may update the panel (an older or unmounted one is ignored). A background
+  // read is skipped while another read runs: it would otherwise supersede a visible reload.
+  const latestRead = useRef(0);
+  const readsRunning = useRef(0);
+  const refresh = useCallback(async (background = false) => {
+    if (background && readsRunning.current > 0) return;
+    const read = ++latestRead.current;
+    readsRunning.current += 1;
+    if (!background) {
+      setLoading(true);
+      setLoadError(null);
+    }
     try {
-      setView(await listMobilePhones());
+      const next = await listMobilePhones();
+      if (read !== latestRead.current) return;
+      setView(next);
+      setLoadError(null);
     } catch (err) {
-      setLoadError(err);
+      // A failed background read keeps the list on screen; the next one tries again.
+      if (read === latestRead.current && !background) setLoadError(err);
     } finally {
-      setLoading(false);
+      readsRunning.current -= 1;
+      if (read === latestRead.current && !background) setLoading(false);
     }
   }, []);
 
   useEffect(() => {
     void refresh();
+    const timer = setInterval(() => void refresh(true), PHONES_REFRESH_MS);
+    return () => {
+      clearInterval(timer);
+      latestRead.current += 1;
+    };
   }, [refresh]);
 
   const handleRevoke = useCallback(async () => {

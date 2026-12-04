@@ -14,7 +14,11 @@ import {
 } from "@/lib/step-up-bridge";
 import { pushAppToast } from "@/store/app-toast-store";
 import { useAuthInterceptorStore } from "@/store/auth-interceptor-store";
+import type * as SessionStoreModuleType from "@/store/session-store";
 import { AUTH_UPDATE_IN_PROGRESS, toErrorMessage } from "@/utils/errors";
+
+/** The session store module, imported on demand (a static import would make a cycle). */
+type SessionStoreModule = typeof SessionStoreModuleType;
 
 /** Commands invoked during bootstrap where a toast would be noisy or misleading. */
 const SILENT_IPC_COMMANDS = new Set([
@@ -69,18 +73,39 @@ function isSessionConfirmCode(code: string): boolean {
 /**
  * Refresh session via silent IPC and push into the shared session store.
  * Dynamic import avoids a static cycle: session-store → auth-service → ipc-invoke.
+ * `"stale"`: a session ended while the read ran (sign-out, lockout, other organisation); its
+ * answer says nothing about the session now, and callers do nothing with it.
  */
-async function refreshSessionStoreSilent(): Promise<{
-  is_authenticated: boolean;
-  is_locked: boolean;
-} | null> {
+async function refreshSessionStoreSilent(): Promise<
+  | {
+      is_authenticated: boolean;
+      is_locked: boolean;
+    }
+  | "stale"
+  | null
+> {
+  let store: SessionStoreModule | null = null;
+  let ticket = 0;
   try {
+    store = await import("@/store/session-store");
+    ticket = store.sessionReadTicket();
     const { getSessionInfo } = await import("@/services/auth-service");
-    const { useSessionStore } = await import("@/store/session-store");
     const info = await getSessionInfo();
-    useSessionStore.getState().applySessionInfo(info);
+    if (ticket !== store.sessionReadTicket()) return "stale";
+    store.useSessionStore.getState().applySessionInfo(info, ticket);
     return { is_authenticated: info.is_authenticated, is_locked: info.is_locked };
-  } catch {
+  } catch (err) {
+    if (store === null) return null;
+    // A session ended while the read ran: its failure says nothing about the session now.
+    if (ticket !== store.sessionReadTicket()) return "stale";
+    const { code, rawMsg } = extractIpcErrorMeta(err);
+    if (code === "SESSION_CLAIM_INVALID") {
+      // The engine closed a session of another organisation than the one activated now
+      // (`get_session_info`): signed out at once, so sign-in shows the reason; no overlay, since
+      // nothing of it is to be resumed. Later reads of this run are stale and change nothing.
+      store.useSessionStore.getState().applySessionOfOtherOrganisation(rawMsg);
+      return "stale";
+    }
     return null;
   }
 }
@@ -90,13 +115,32 @@ export function isLostSessionError(err: unknown): boolean {
   return isLostSessionCode(extractIpcErrorMeta(err).code);
 }
 
-/** Opens the sign-in-again dialog for a command refused because the session is lost. */
+/**
+ * "Se reconnecter" for a command refused because the session is lost: the sign-in-again dialog
+ * when someone was signed in during this run. Otherwise there is nothing to resume: the session is
+ * read again (no answer counts as signed out) and `AuthGuard` sends to sign-in, or to the
+ * first-administrator screen offered there.
+ */
 export function openSignInAgain(cmd: string, err: unknown): void {
   const { code, rawMsg } = extractIpcErrorMeta(err);
+  if (useAuthInterceptorStore.getState().preInterruptSnapshot === null) {
+    void rereadSessionForSignIn();
+    return;
+  }
   useAuthInterceptorStore.getState().openFromAuthFailure({
     mode: "session",
     failure: { atMs: Date.now(), command: cmd, code: code || null, message: rawMsg },
   });
+}
+
+/** Reads the session again; a session still open was a race, and the screens reload once. */
+async function rereadSessionForSignIn(): Promise<void> {
+  const { useSessionStore } = await import("@/store/session-store");
+  await useSessionStore.getState().refresh();
+  const info = useSessionStore.getState().info;
+  if (info?.is_authenticated && !info.is_locked) {
+    useSessionStore.getState().noteAuthRace();
+  }
 }
 
 /** A command was refused as unauthenticated while the session is valid: screens reload once. */
@@ -117,7 +161,7 @@ export async function confirmSessionAfterSilentFailure(err: unknown): Promise<vo
     return;
   }
   const snapshot = await refreshSessionStoreSilent();
-  if (snapshot?.is_authenticated && !snapshot.is_locked) {
+  if (snapshot !== "stale" && snapshot?.is_authenticated && !snapshot.is_locked) {
     await noteAuthRace();
   }
 }
@@ -152,6 +196,9 @@ function handleSessionFailures(cmd: string, err: unknown): void {
   if (isSessionConfirmCode(code)) {
     void (async () => {
       const snapshot = await refreshSessionStoreSilent();
+      if (snapshot === "stale") {
+        return;
+      }
       if (!snapshot) {
         // Could not refresh — only open AuthLock for true AUTH-style codes, not idle-lock.
         if (code === "SESSION_LOCKED") {

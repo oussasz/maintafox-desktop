@@ -15,7 +15,8 @@ import { useAuthInterceptorStore } from "@/store/auth-interceptor-store";
  *
  * Sits between the router root and the ShellLayout. Renders one of:
  * 1. Loading spinner — while session state is being fetched
- * 2. Navigate to /login — if not authenticated and not locked
+ * 2. Navigate to /login — if not authenticated and not locked, unless the session-lost
+ *    interceptor holds the shell for someone signed in earlier in this run
  * 3. LockScreen — if session is idle-locked (has user but locked)
  * 4. ForcePasswordChangePage — if authenticated but must change password
  * 5. <Outlet /> — normal authenticated state → ShellLayout renders
@@ -28,7 +29,11 @@ export function AuthGuard() {
   const { t } = useTranslation("auth");
   const session = useSession();
   const isBootstrapping = session.isLoading && session.info === null;
-  const isAuthLockOpen = useAuthInterceptorStore((s) => s.isLockOpen);
+  // The interceptor keeps the shell (and its unsaved work) under its sign-in-again overlay only
+  // for a session that existed in this run; with nobody to resume, no session means sign-in.
+  const isAuthLockOpen = useAuthInterceptorStore(
+    (s) => s.isLockOpen && s.preInterruptSnapshot !== null,
+  );
 
   const handleUnlock = useCallback(
     async (password: string) => {
@@ -56,6 +61,8 @@ export function AuthGuard() {
   const handleLogout = useCallback(async () => {
     await authLogout();
     clearPermissionCache();
+    // Signed out on purpose: nothing left for the sign-in-again overlay to resume.
+    useAuthInterceptorStore.getState().forgetSession();
     // After logout, session.info becomes UNAUTHENTICATED on next render
     await session.refresh();
   }, [session]);

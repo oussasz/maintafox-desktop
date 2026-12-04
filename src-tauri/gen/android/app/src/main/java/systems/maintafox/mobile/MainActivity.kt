@@ -1,7 +1,10 @@
 package systems.maintafox.mobile
 
 import android.os.Bundle
+import android.view.View
 import android.view.WindowManager
+import android.webkit.WebView
+import androidx.activity.OnBackPressedCallback
 import androidx.activity.enableEdgeToEdge
 
 class MainActivity : TauriActivity() {
@@ -9,6 +12,29 @@ class MainActivity : TauriActivity() {
     enableEdgeToEdge()
     // BYOD: no screenshots or recent-apps previews of work data (OWASP MASVS-PLATFORM).
     window.setFlags(WindowManager.LayoutParams.FLAG_SECURE, WindowManager.LayoutParams.FLAG_SECURE)
+    // No password manager on the company sign-in: every Tauri app shares the web view origin
+    // `tauri.localhost`, so a saved login would be offered to (and from) other apps, and a company
+    // password would land in a personal account (phone walk 2026-12-04). The web view sits under
+    // the decor view, so it is excluded with everything else from the autofill service.
+    window.decorView.importantForAutofill = View.IMPORTANT_FOR_AUTOFILL_NO_EXCLUDE_DESCENDANTS
+    // Back with nothing left to undo in the app sends the app to the background (like Home) instead
+    // of closing it: closing ends the signed-in session, which lives in the engine's memory.
+    // Registered before Tauri's own handler (added during `super.onCreate`), so it runs only when
+    // Tauri hands Back on (its web view has no history left to go back to).
+    onBackPressedDispatcher.addCallback(
+      object : OnBackPressedCallback(true) {
+        override fun handleOnBackPressed() {
+          moveTaskToBack(true)
+        }
+      },
+    )
     super.onCreate(savedInstanceState)
+  }
+
+  // The web view reports its HTML fields to the autofill service itself (virtual views), so the
+  // exclusion is set on it too, not only on the decor view above it.
+  override fun onWebViewCreate(webView: WebView) {
+    super.onWebViewCreate(webView)
+    webView.importantForAutofill = View.IMPORTANT_FOR_AUTOFILL_NO_EXCLUDE_DESCENDANTS
   }
 }

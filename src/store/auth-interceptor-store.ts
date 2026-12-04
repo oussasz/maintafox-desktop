@@ -18,20 +18,36 @@ export interface AuthInterceptorState {
   lastFailure: LastAuthFailure | null;
   /** Best-effort snapshot of the last known good session, used to personalize recovery UI. */
   preInterruptSnapshot: SessionInfo | null;
+  /**
+   * Sessions ended by the user or the server so far (`forgetSession`). A session read started
+   * before the last end is stale: it never brings the ended session back.
+   */
+  endedSessions: number;
   openFromAuthFailure: (args: { mode: AuthSessionLockMode; failure: LastAuthFailure }) => void;
   rememberPreInterrupt: (info: SessionInfo) => void;
   clear: () => void;
+  /**
+   * Sign-out, lockout or a change of organisation: the lock closes and nobody of this run is left
+   * to resume.
+   */
+  forgetSession: () => void;
 }
 
 /**
  * Global "session lost" interceptor: a single lock screen the user resolves by signing in again.
  * Permission refusals do not come here (one toast with the reason, see `ipc-invoke`).
+ *
+ * It only resumes a session that existed during this run of the app (`preInterruptSnapshot`):
+ * with nobody signed in since the app started there is no context to keep, so it never opens and
+ * `AuthGuard` sends to sign-in (or the first-administrator screen) instead. Otherwise the shell
+ * stayed on screen with no session after a restart (phone walk 2026-12-04).
  */
 export const useAuthInterceptorStore = create<AuthInterceptorState>((set, get) => ({
   isLockOpen: false,
   mode: "unknown",
   lastFailure: null,
   preInterruptSnapshot: null,
+  endedSessions: 0,
 
   rememberPreInterrupt: (info: SessionInfo): void => {
     if (!info.is_authenticated) {
@@ -48,6 +64,10 @@ export const useAuthInterceptorStore = create<AuthInterceptorState>((set, get) =
     failure: LastAuthFailure;
   }): void => {
     const s = get();
+    // Nobody signed in during this run: nothing to resume.
+    if (s.preInterruptSnapshot === null) {
+      return;
+    }
     // Already open: keep the mode unless a session loss replaces an unknown one.
     if (s.isLockOpen) {
       const shouldUpgrade = mode === "session" && s.mode === "unknown";
@@ -61,6 +81,16 @@ export const useAuthInterceptorStore = create<AuthInterceptorState>((set, get) =
       mode,
       lastFailure: failure,
     });
+  },
+
+  forgetSession: (): void => {
+    set((s) => ({
+      isLockOpen: false,
+      mode: "unknown",
+      lastFailure: null,
+      preInterruptSnapshot: null,
+      endedSessions: s.endedSessions + 1,
+    }));
   },
 
   clear: (): void => {

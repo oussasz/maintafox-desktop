@@ -3,7 +3,7 @@ import { useEffect } from "react";
 import { confirmSessionAfterSilentFailure } from "@/lib/ipc-invoke";
 import { isTrustedInput } from "@/lib/trusted-input";
 import { getSessionInfo, touchSession } from "@/services/auth-service";
-import { useSessionStore } from "@/store/session-store";
+import { sessionReadTicket, useSessionStore } from "@/store/session-store";
 
 /** Real user input in the app window: only these keep the session from idle-locking. */
 export const USER_INPUT_EVENTS = [
@@ -53,9 +53,10 @@ export function useIdleLock(): void {
 
     const send = () => {
       lastSentAt = Date.now();
+      const ticket = sessionReadTicket();
       touchSession()
         .then((info) => {
-          if (!stopped) useSessionStore.getState().applySessionInfo(info);
+          if (!stopped) useSessionStore.getState().applySessionInfo(info, ticket);
         })
         .catch((err: unknown) => {
           // Locked past its deadline, or ended: the re-read session shows the right screen.
@@ -109,10 +110,11 @@ export function useIdleLock(): void {
     function check() {
       if (timer !== null) window.clearTimeout(timer);
       timer = null;
+      const ticket = sessionReadTicket();
       getSessionInfo()
         .then((info) => {
           if (stopped) return;
-          useSessionStore.getState().applySessionInfo(info);
+          useSessionStore.getState().applySessionInfo(info, ticket);
           // Still open with the same activity time (should not happen): look again shortly.
           if (
             info.is_authenticated &&

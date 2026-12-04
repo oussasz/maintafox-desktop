@@ -70,6 +70,30 @@ function generationAfter(prev: SessionInfo | null, next: SessionInfo, generation
   return isActive(next) && !isActive(prev) ? generation + 1 : generation;
 }
 
+/**
+ * Not usable and not idle-locked: no session, or one the server ended (an expired session keeps
+ * its user). Both route the same way (sign-in, or the overlay holding the shell).
+ */
+function isSignedOut(info: SessionInfo | null): boolean {
+  return info !== null && !info.is_authenticated && !info.is_locked;
+}
+
+/**
+ * Taken before a silent session read; `applySessionInfo` ignores the answer when a session ended
+ * since (a read the engine answered before a sign-out must not bring that session back).
+ */
+export function sessionReadTicket(): number {
+  return useAuthInterceptorStore.getState().endedSessions;
+}
+
+/**
+ * The session ended by the user (sign-out) or by the server (lockout): nothing of it is to be
+ * resumed by the sign-in-again overlay.
+ */
+function forgetEndedSession(): void {
+  useAuthInterceptorStore.getState().forgetSession();
+}
+
 function applyAuthenticatedSideEffects(info: SessionInfo): void {
   if (!info.is_authenticated) {
     return;
@@ -109,14 +133,24 @@ export interface SessionStoreActions {
   logout: () => Promise<void>;
   unlock: (password: string) => Promise<void>;
   changePassword: (newPassword: string) => Promise<void>;
-  /** Session info read outside the actions (silent refresh after a refused command). */
-  applySessionInfo: (info: SessionInfo) => void;
+  /**
+   * Session info read outside the actions (silent refresh after a refused command). With the
+   * `sessionReadTicket` taken before the read, an answer older than the last session end is
+   * ignored.
+   */
+  applySessionInfo: (info: SessionInfo, ticket?: number) => void;
   /**
    * Too many wrong passwords at unlock or step-up locked the account (`ACCOUNT_LOCKED`): the
    * server ended the session. Back to sign-in, which shows the same lockout message as a
    * sign-in refusal. `lockedUntil` is the end the server sent (`lockoutUntil`), null when absent.
    */
   applyAccountLockout: (lockedUntil: string | null) => void;
+  /**
+   * The engine closed the session because it belongs to another organisation than the one
+   * activated now (`SESSION_CLAIM_INVALID` from a silent session read): signed out at once, with
+   * that reason for the sign-in screen, and nothing of it left to resume.
+   */
+  applySessionOfOtherOrganisation: (message: string) => void;
   /**
    * A command was refused as unauthenticated but the session is valid: raise the generation once
    * so the screens that failed load again. A second race before a new session changes nothing.
@@ -147,7 +181,18 @@ export const useSessionStore = create<SessionStore>((set, get) => ({
   sessionGeneration: 0,
   raceGeneration: null,
 
-  applySessionInfo: (info: SessionInfo): void => {
+  applySessionInfo: (info: SessionInfo, ticket?: number): void => {
+    if (ticket !== undefined && ticket !== sessionReadTicket()) {
+      return;
+    }
+    // A session the engine reports open is one the interceptor may resume later in this run.
+    useAuthInterceptorStore.getState().rememberPreInterrupt(info);
+    // A silent read finding the same signed-out state brings nothing new: the sign-in screen or
+    // the sign-in-again overlay keeps its error, its lockout end and a sign-in still running
+    // (background polls keep failing while nobody is signed in).
+    if (isSignedOut(info) && isSignedOut(get().info)) {
+      return;
+    }
     set((s) => ({
       info,
       isLoading: false,
@@ -159,8 +204,22 @@ export const useSessionStore = create<SessionStore>((set, get) => ({
     }));
   },
 
+  applySessionOfOtherOrganisation: (message: string): void => {
+    clearPermissionCache();
+    forgetEndedSession();
+    set({
+      info: UNAUTHENTICATED_SESSION,
+      isLoading: false,
+      error: message,
+      errorCode: "SESSION_CLAIM_INVALID",
+      lockedUntil: null,
+      hasBootstrapped: true,
+    });
+  },
+
   applyAccountLockout: (lockedUntil: string | null): void => {
     clearPermissionCache();
+    forgetEndedSession();
     set({
       info: UNAUTHENTICATED_SESSION,
       isLoading: false,
@@ -200,9 +259,21 @@ export const useSessionStore = create<SessionStore>((set, get) => ({
     try {
       const info = await getSessionInfo();
       applyAuthenticatedSideEffects(info);
-      get().applySessionInfo(info);
+      // Not `applySessionInfo`: this read was asked for, so it always settles the store.
+      set((s) => ({
+        info,
+        isLoading: false,
+        error: null,
+        errorCode: null,
+        lockedUntil: null,
+        hasBootstrapped: true,
+        sessionGeneration: generationAfter(s.info, info, s.sessionGeneration),
+      }));
     } catch (e) {
       const { message, code } = extractTauriError(e, "Erreur de session.");
+      // The session belongs to another organisation than the one activated now: nothing of it
+      // is to be resumed.
+      if (code === "SESSION_CLAIM_INVALID") forgetEndedSession();
       set({
         info: UNAUTHENTICATED_SESSION,
         isLoading: false,
@@ -248,6 +319,7 @@ export const useSessionStore = create<SessionStore>((set, get) => ({
     try {
       await authLogout();
       clearPermissionCache();
+      forgetEndedSession();
       set({
         info: UNAUTHENTICATED_SESSION,
         isLoading: false,

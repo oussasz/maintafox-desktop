@@ -49,10 +49,10 @@ function AuthLockSurface() {
     }
   }, [isOpen]);
 
-  // If the user explicitly navigates to the full sign-in page, don't keep a global lock on top of it.
+  // On the full sign-in page or the first-administrator screen, don't keep a global lock on top.
   useEffect(() => {
     if (!isOpen) return;
-    if (location.pathname === "/login") {
+    if (location.pathname === "/login" || location.pathname === "/admin-setup") {
       clearLock();
     }
   }, [clearLock, isOpen, location.pathname]);

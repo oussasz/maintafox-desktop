@@ -19,9 +19,16 @@ describe("ipc-invoke auth lock gating", () => {
     mockInvoke.mockReset();
     useSessionStore.getState().resetForTests();
     useAuthInterceptorStore.getState().clear();
+    useAuthInterceptorStore.setState({ preInterruptSnapshot: null });
   });
 
   it("opens AuthLock when AUTH_ERROR and silent refresh confirms unauthenticated", async () => {
+    // Someone was signed in during this run: their session is the one to resume.
+    useAuthInterceptorStore.getState().rememberPreInterrupt({
+      ...fixtures.authenticatedSession,
+      password_expires_in_days: null,
+      pin_configured: false,
+    });
     mockInvoke
       .mockRejectedValueOnce({
         code: "AUTH_ERROR",
@@ -36,6 +43,22 @@ describe("ipc-invoke auth lock gating", () => {
       expect(useAuthInterceptorStore.getState().mode).toBe("session");
     });
     expect(useSessionStore.getState().info?.is_authenticated).toBe(false);
+  });
+
+  it("does not open AuthLock when nobody signed in during this run: the guard sends to sign-in", async () => {
+    mockInvoke
+      .mockRejectedValueOnce({
+        code: "AUTH_ERROR",
+        message: "Authentication error: Session expirée ou absente. Veuillez vous reconnecter.",
+      })
+      .mockResolvedValueOnce(fixtures.noSession);
+
+    await expect(invoke("list_work_orders")).rejects.toBeTruthy();
+
+    await vi.waitFor(() => {
+      expect(useSessionStore.getState().info?.is_authenticated).toBe(false);
+    });
+    expect(useAuthInterceptorStore.getState().isLockOpen).toBe(false);
   });
 
   it("does not open AuthLock when AUTH_ERROR refresh shows idle-locked session", async () => {
@@ -192,8 +215,16 @@ describe("ipc-invoke auth lock gating", () => {
   });
 
   it("still opens the lock, without a toast, for a lost session", async () => {
+    useAuthInterceptorStore.getState().rememberPreInterrupt({
+      ...fixtures.authenticatedSession,
+      password_expires_in_days: null,
+      pin_configured: false,
+    });
     mockInvoke
-      .mockRejectedValueOnce({ code: "SESSION_CLAIM_INVALID", message: "Session claim invalid" })
+      .mockRejectedValueOnce({
+        code: "AUTH_ERROR",
+        message: "Authentication error: Session expirée.",
+      })
       .mockResolvedValueOnce(fixtures.noSession);
 
     await expect(invoke("list_work_orders")).rejects.toBeTruthy();

@@ -264,7 +264,6 @@
     "work": "My WOs",
     "report": "Report",
     "scan": "Scan",
-    "sync": "Sync",
     "settings": "Settings"
   },
   "wo": {
@@ -288,7 +287,17 @@
     "permitRequiredType": "Work permit required: {{type}}",
     "shutdownRequired": "Equipment shutdown required",
     "executionSoonTitle": "Execution on the phone: next step",
-    "executionSoon": "Starting, timing, entering results and closing the work order from the phone come with field version 1. Until then, use a Maintafox PC."
+    "executionSoon": "Starting, timing, entering results and closing the work order from the phone come with field version 1. Until then, use a Maintafox PC.",
+    "status": {
+      "draft": "Draft",
+      "planning": "Planning",
+      "ready": "Ready",
+      "inProgress": "In progress",
+      "onHold": "On hold",
+      "completed": "Completed",
+      "closed": "Closed",
+      "cancelled": "Cancelled"
+    }
   },
   "exec": {
     "inProgress": "In progress",
@@ -448,5 +457,38 @@
     "waiting": "Retrying as soon as the connection returns.",
     "blocked": "The server will be asked again regularly; nothing is erased.",
     "uploadedPhotos": "including photos sent: {{n}}"
+  },
+  "syncStatus": {
+    "button": "Synchronisation status: {{state}}",
+    "state": {
+      "synced": "Everything is sent",
+      "waiting": "Waiting to send",
+      "offline": "Offline",
+      "problem": "Synchronisation problem"
+    },
+    "allSent": "Your work has been sent.",
+    "waitingCount": "{{count}} waiting to be sent",
+    "automatic": "Sending is automatic: nothing for you to do.",
+    "retrying": "Trying again automatically in a moment.",
+    "paused": "Synchronisation is paused.",
+    "offline": "Offline — will be sent when the network is back.",
+    "rejected": "Work refused by the server: {{count}}. Tell your supervisor.",
+    "rejectedTitle": "Work refused",
+    "conflicts": "Changes for your supervisor to check: {{count}}",
+    "photosFailed": "Photos not sent: {{count}}",
+    "failed": "Synchronisation failed. Trying again automatically.",
+    "offlineNothing": "Synchronisation resumes when the network is back.",
+    "starting": "Synchronisation is starting…"
+  },
+  "diagnostic": {
+    "title": "Diagnostics",
+    "forSupport": "For IT support.",
+    "state": "State",
+    "lastSuccess": "Last successful synchronisation",
+    "lastExchange": "Last exchange with the server",
+    "photosPending": "Photos waiting to be sent",
+    "photosFailed": "Photos that failed",
+    "removal": "Phone removal check",
+    "removalNone": "No removal requested"
   }
 }

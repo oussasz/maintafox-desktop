@@ -362,6 +362,53 @@ button {
   color: var(--mf-label-2);
 }
 
+/* The sync status icon of the header (components/SyncStatus): discreet, coloured by state. */
+.mf-sync-icon[data-health="synced"] .mf-navbtn {
+  color: var(--mf-green);
+}
+
+.mf-sync-icon[data-health="waiting"] .mf-navbtn,
+.mf-sync-icon[data-health="offline"] .mf-navbtn {
+  color: var(--mf-orange);
+}
+
+.mf-sync-icon[data-health="problem"] .mf-navbtn {
+  color: var(--mf-red);
+}
+
+.mf-sync-sheet {
+  align-items: flex-start;
+  gap: 12px;
+}
+
+.mf-sync-sheet__icon {
+  display: grid;
+  flex: none;
+  place-items: center;
+  inline-size: 36px;
+  block-size: 36px;
+  border-radius: 50%;
+  background: var(--mf-green-soft);
+  color: var(--mf-green);
+}
+
+.mf-sync-sheet[data-health="waiting"] .mf-sync-sheet__icon,
+.mf-sync-sheet[data-health="offline"] .mf-sync-sheet__icon {
+  background: var(--mf-orange-soft);
+  color: var(--mf-orange);
+}
+
+.mf-sync-sheet[data-health="problem"] .mf-sync-sheet__icon {
+  background: var(--mf-red-soft);
+  color: var(--mf-red);
+}
+
+.mf-sync-sheet .mf-row__subtitle {
+  display: block;
+  margin-block-start: 4px;
+  white-space: normal;
+}
+
 .mf-sync-fresh {
   display: block;
   margin-block-start: 2px;

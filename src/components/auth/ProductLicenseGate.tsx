@@ -50,6 +50,7 @@ import {
   submitProductLicenseKey,
   toUserFacingActivationError,
 } from "@/services/product-license-service";
+import { useAuthInterceptorStore } from "@/store/auth-interceptor-store";
 import { useSessionStore } from "@/store/session-store";
 import {
   extractIpcValidationDetails,
@@ -524,6 +525,8 @@ export function ProductLicenseGate({ children }: ProductLicenseGateProps) {
       // tenant data is never wiped for a claim the key entry would then fail to record.
       if (activationRequiresLocalDataReset(stateRef.current?.tenant_id, claim.tenant_id)) {
         await resetLocalTenantRuntimeData();
+        // Another organisation's data replaces this one: nobody of it is to be resumed.
+        useAuthInterceptorStore.getState().forgetSession();
       }
       await submitProductLicenseKey({
         key: trimmed,
@@ -846,6 +849,8 @@ export function ProductLicenseGate({ children }: ProductLicenseGateProps) {
 
   const stepNumber = stepId === "activate" ? 2 : 1;
 
+  /** The app itself is on screen (not the licence screens). */
+  const appShown = !loading && !allowLoginEscape && complete && !denied && !needsMarkRetry;
   const activationOrOutlet = loading ? (
     <div className={mfAuth.shell}>
       <MaintafoxWordmark size="md" tone="auth" align="center" />
@@ -860,7 +865,7 @@ export function ProductLicenseGate({ children }: ProductLicenseGateProps) {
     </div>
   ) : allowLoginEscape ? (
     children
-  ) : complete && !denied && !needsMarkRetry ? (
+  ) : appShown ? (
     <>
       {children}
       {/* A licence update refused in the background while the app is open (renewal, upgrade):
@@ -1085,15 +1090,16 @@ export function ProductLicenseGate({ children }: ProductLicenseGateProps) {
       )}
     </AuthShell>
   ) : (
-    <>
-      {children}
-      <AuthLockLayer />
-    </>
+    children
   );
 
   return (
     <ProductLicenseGateContext.Provider value={gateContextValue}>
       {activationOrOutlet}
+      {/* Wherever the app renders: the session-lost overlay (sign in again) and the global
+          step-up host. They were mounted only in a branch no state reaches, so a lost session
+          left the shell with no way back but signing out (phone walk 2026-12-04). */}
+      {!loading && (allowLoginEscape || appShown) ? <AuthLockLayer /> : null}
       {StepUpDialogElement}
     </ProductLicenseGateContext.Provider>
   );

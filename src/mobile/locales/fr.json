@@ -264,7 +264,6 @@
     "work": "Mes OT",
     "report": "Signaler",
     "scan": "Scanner",
-    "sync": "Synchro",
     "settings": "Réglages"
   },
   "wo": {
@@ -288,7 +287,17 @@
     "permitRequiredType": "Permis de travail requis : {{type}}",
     "shutdownRequired": "Arrêt de l'équipement requis",
     "executionSoonTitle": "Exécution sur le téléphone : prochaine étape",
-    "executionSoon": "Démarrer, pointer, saisir les résultats et clôturer l'OT depuis le téléphone arrive avec la version terrain 1. En attendant, utilisez un PC Maintafox."
+    "executionSoon": "Démarrer, pointer, saisir les résultats et clôturer l'OT depuis le téléphone arrive avec la version terrain 1. En attendant, utilisez un PC Maintafox.",
+    "status": {
+      "draft": "Brouillon",
+      "planning": "En planification",
+      "ready": "Prêt",
+      "inProgress": "En cours",
+      "onHold": "En attente",
+      "completed": "Terminé",
+      "closed": "Clôturé",
+      "cancelled": "Annulé"
+    }
   },
   "exec": {
     "inProgress": "En cours",
@@ -448,5 +457,38 @@
     "waiting": "Nouvelle tentative dès que la connexion revient.",
     "blocked": "Le serveur sera interrogé à nouveau régulièrement ; rien n'est effacé.",
     "uploadedPhotos": "dont photos envoyées : {{n}}"
+  },
+  "syncStatus": {
+    "button": "État de la synchronisation : {{state}}",
+    "state": {
+      "synced": "Tout est envoyé",
+      "waiting": "Envoi en attente",
+      "offline": "Hors ligne",
+      "problem": "Problème de synchronisation"
+    },
+    "allSent": "Vos travaux sont envoyés.",
+    "waitingCount": "{{count}} en attente d'envoi",
+    "automatic": "L'envoi est automatique : vous n'avez rien à faire.",
+    "retrying": "Nouvel essai automatique dans un instant.",
+    "paused": "La synchronisation est en pause.",
+    "offline": "Hors ligne — sera envoyé au retour du réseau.",
+    "rejected": "Travaux refusés par le serveur : {{count}}. Prévenez votre responsable.",
+    "rejectedTitle": "Travail refusé",
+    "conflicts": "Modifications à vérifier par votre responsable : {{count}}",
+    "photosFailed": "Photos non envoyées : {{count}}",
+    "failed": "La synchronisation a échoué. Nouvel essai automatique.",
+    "offlineNothing": "La synchronisation reprendra au retour du réseau.",
+    "starting": "Démarrage de la synchronisation…"
+  },
+  "diagnostic": {
+    "title": "Diagnostic",
+    "forSupport": "Pour le support informatique.",
+    "state": "État",
+    "lastSuccess": "Dernière synchronisation réussie",
+    "lastExchange": "Dernier échange avec le serveur",
+    "photosPending": "Photos en attente d'envoi",
+    "photosFailed": "Photos en échec",
+    "removal": "Contrôle de retrait du téléphone",
+    "removalNone": "Aucun retrait demandé"
   }
 }

@@ -3,7 +3,7 @@
 // screens of features not built yet as labelled mockups. Pick one with the URL hash:
 //   /mobile-preview.html#s=wo-list&lang=ar&theme=dark
 
-import { AlertTriangle, ClipboardList, RefreshCw, ScanLine, Settings } from "lucide-react";
+import { AlertTriangle, ClipboardList, ScanLine, Settings } from "lucide-react";
 import React, { type ReactNode, useState } from "react";
 import ReactDOM from "react-dom/client";
 import { I18nextProvider } from "react-i18next";
@@ -33,6 +33,10 @@ interface Scenario {
 
 const TAB = ".mf-tabbar .mf-tab";
 const SUBMIT = "button[type=submit]";
+/** The sync status icon in the header of the work-order list. */
+const SYNC_ICON = ".mf-sync-icon .mf-navbtn";
+/** Settings › Diagnostic: the only plain button row of the visible settings tab. */
+const DIAGNOSTIC_ROW = "div:not([hidden]) > .mf-screen button.mf-row:not(.mf-row--destructive)";
 
 export const SCENARIOS: Record<string, Scenario> = {
   "security-refused": { view: "app" },
@@ -114,12 +118,13 @@ export const SCENARIOS: Record<string, Scenario> = {
     ],
   },
   "report-missing": { view: "app", steps: [{ click: TAB, index: 1 }, { click: SUBMIT }] },
-  sync: { view: "app", steps: [{ click: TAB, index: 2 }] },
-  "sync-offline": { view: "app", steps: [{ click: TAB, index: 2 }] },
-  settings: { view: "app", steps: [{ click: TAB, index: 3 }] },
+  sync: { view: "app", steps: [{ click: SYNC_ICON }] },
+  "sync-offline": { view: "app", steps: [{ click: SYNC_ICON }] },
+  diagnostic: { view: "app", steps: [{ click: TAB, index: 2 }, { click: DIAGNOSTIC_ROW }] },
+  settings: { view: "app", steps: [{ click: TAB, index: 2 }] },
   "settings-signout": {
     view: "app",
-    steps: [{ click: TAB, index: 3 }, { click: ".mf-row--destructive" }],
+    steps: [{ click: TAB, index: 2 }, { click: ".mf-row--destructive" }],
   },
 };
 
@@ -158,7 +163,7 @@ async function play(steps: Step[]) {
   document.body.dataset["previewReady"] = "1";
 }
 
-/** The five-tab bar of field version 1 (with Scan), under the mockup screens. */
+/** The four-tab bar of field version 1 (with Scan), under the mockup screens. */
 function FutureTabBar({ active }: { active: string }) {
   const { t } = useMobileT();
   return (
@@ -170,7 +175,6 @@ function FutureTabBar({ active }: { active: string }) {
         { key: "work", label: t("tabs.work"), icon: <ClipboardList aria-hidden /> },
         { key: "report", label: t("tabs.report"), icon: <AlertTriangle aria-hidden /> },
         { key: "scan", label: t("tabs.scan"), icon: <ScanLine aria-hidden /> },
-        { key: "sync", label: t("tabs.sync"), icon: <RefreshCw aria-hidden /> },
         { key: "settings", label: t("tabs.settings"), icon: <Settings aria-hidden /> },
       ]}
     />
