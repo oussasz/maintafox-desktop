@@ -2,7 +2,7 @@
  * Shared pieces of the reliability (RAMS) module screens: section card, callout, field and the
  * period presets of the fleet view.
  */
-import { type ReactNode, useCallback, useState } from "react";
+import { type ReactNode, useCallback, useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 
 import { Button } from "@/components/ui/button";
@@ -127,6 +127,52 @@ export const RAMS_SELECT_CLASS = cn(mfInput.nativeSelect, "w-auto min-w-[10rem]"
 
 export const RAMS_TABLE_FRAME =
   "overflow-hidden rounded-tile border border-surface-border bg-surface-1";
+
+/**
+ * Horizontal scroll area of a wide table: a shadow on the side where more columns are hidden,
+ * so a table cut by the card edge reads as "scroll for more", never as a missing column.
+ */
+export function RamsScrollFrame({ children }: { children: ReactNode }) {
+  const ref = useRef<HTMLDivElement>(null);
+  const [edges, setEdges] = useState({ start: false, end: false });
+  const measure = useCallback(() => {
+    const el = ref.current;
+    if (!el) return;
+    const left = Math.abs(el.scrollLeft);
+    const more = el.scrollWidth - el.clientWidth - left;
+    setEdges((e) => {
+      const next = { start: left > 1, end: more > 1 };
+      return e.start === next.start && e.end === next.end ? e : next;
+    });
+  }, []);
+  useEffect(() => {
+    const el = ref.current;
+    measure();
+    if (!el || typeof ResizeObserver === "undefined") return;
+    const ro = new ResizeObserver(measure);
+    ro.observe(el);
+    if (el.firstElementChild) ro.observe(el.firstElementChild);
+    return () => ro.disconnect();
+  }, [measure]);
+  return (
+    <div
+      ref={ref}
+      onScroll={measure}
+      className={cn(
+        "overflow-x-auto",
+        edges.start && edges.end
+          ? "shadow-[inset_21px_0_21px_-13px_rgb(0_0_0/0.45),inset_-21px_0_21px_-13px_rgb(0_0_0/0.45)]"
+          : edges.start
+            ? "shadow-[inset_21px_0_21px_-13px_rgb(0_0_0/0.45)]"
+            : edges.end
+              ? "shadow-[inset_-21px_0_21px_-13px_rgb(0_0_0/0.45)]"
+              : null,
+      )}
+    >
+      {children}
+    </div>
+  );
+}
 
 export const RAMS_FILTER_LABEL = "text-[11px] font-medium uppercase tracking-wide text-text-muted";
 
