@@ -47,7 +47,7 @@ export function AppToastHost() {
             </p>
             <button
               type="button"
-              className="shrink-0 rounded p-0.5 text-text-muted hover:text-text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+              className="shrink-0 rounded-control p-0.5 text-text-muted hover:text-text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
               aria-label={t("toast.dismiss")}
               title={t("toast.dismiss")}
               onClick={() => dismiss(item.id)}

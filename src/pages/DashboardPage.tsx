@@ -251,11 +251,7 @@ export function DashboardPage() {
             className="h-f34 gap-f8 rounded-control"
             data-testid="home-arrange"
           >
-            {arranging ? (
-              <Check className="h-f13 w-f13" aria-hidden />
-            ) : (
-              <LayoutGrid className="h-f13 w-f13" aria-hidden />
-            )}
+            {arranging ? <Check aria-hidden /> : <LayoutGrid aria-hidden />}
             {arranging ? t("layout.arrangeDone") : t("layout.arrange")}
           </Button>
           <Button
@@ -264,7 +260,7 @@ export function DashboardPage() {
             onClick={() => setCustomOpen(true)}
             className="h-f34 gap-f8 rounded-control"
           >
-            <Settings2 className="h-f13 w-f13" aria-hidden />
+            <Settings2 aria-hidden />
             {t("layout.customize")}
           </Button>
         </>

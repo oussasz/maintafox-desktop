@@ -216,7 +216,7 @@ export function RecordsWithoutSitePanel({
           <Tabs value={kind} onValueChange={(v) => setKind(v as NoSiteKind)}>
             <TabsList className="h-auto w-full flex-wrap justify-start">
               {KINDS.map((k) => (
-                <TabsTrigger key={k} value={k} className="min-h-10">
+                <TabsTrigger key={k} value={k} className="min-h-f34">
                   {t(`org:noSite.kinds.${k}`, { count: countOf(counts, k) })}
                 </TabsTrigger>
               ))}

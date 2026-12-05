@@ -14,7 +14,7 @@ export function ArchivePage() {
       {/* L7-19: say what is (and is not) archived, where closed records are, and how to restore. */}
       <section
         aria-labelledby="archive-about-title"
-        className="mb-4 space-y-1 rounded-md border border-tone-info-border bg-tone-info-bg px-3 py-2 text-sm text-tone-info-fg"
+        className="mb-4 space-y-1 rounded-tile border border-tone-info-border bg-tone-info-bg px-3 py-2 text-sm text-tone-info-fg"
       >
         <h2 id="archive-about-title" className="font-medium">
           {t("page.about.title")}

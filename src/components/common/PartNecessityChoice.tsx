@@ -45,7 +45,7 @@ export function PartNecessityChoice({
           <label
             key={String(option.value)}
             className={cn(
-              "flex min-h-[36px] items-center gap-1.5 text-sm",
+              "flex min-h-f34 items-center gap-1.5 text-sm",
               disabled ? "cursor-not-allowed opacity-60" : "cursor-pointer",
             )}
           >

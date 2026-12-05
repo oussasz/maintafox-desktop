@@ -672,7 +672,7 @@ export function PlanningPage() {
               disabled={saving}
               className="gap-1.5"
             >
-              <RefreshCw className="h-3.5 w-3.5" />
+              <RefreshCw />
               {t("actions.refreshBacklog")}
             </Button>
           </PermissionGate>
@@ -681,9 +681,9 @@ export function PlanningPage() {
             <DropdownMenu>
               <DropdownMenuTrigger asChild>
                 <Button size="sm" variant="outline" className="gap-1.5">
-                  <Wrench className="h-3.5 w-3.5" />
+                  <Wrench />
                   {t("actions.plannerTools")}
-                  <ChevronDown className="h-3.5 w-3.5 opacity-60" />
+                  <ChevronDown className="opacity-60" />
                 </Button>
               </DropdownMenuTrigger>
               <DropdownMenuContent align="end" className="min-w-[220px]">
@@ -734,7 +734,7 @@ export function PlanningPage() {
               title={t("views.gantt")}
               aria-label={t("views.gantt")}
             >
-              <GanttChart className="h-3.5 w-3.5" />
+              <GanttChart />
             </Button>
             <Button
               variant={pageView === "calendar" ? "default" : "ghost"}
@@ -744,7 +744,7 @@ export function PlanningPage() {
               title={t("views.calendar")}
               aria-label={t("views.calendar")}
             >
-              <CalendarDays className="h-3.5 w-3.5" />
+              <CalendarDays />
             </Button>
             <Button
               variant={pageView === "week" ? "default" : "ghost"}
@@ -754,14 +754,14 @@ export function PlanningPage() {
               title={t("views.week")}
               aria-label={t("views.week")}
             >
-              <CalendarCheck className="h-3.5 w-3.5" />
+              <CalendarCheck />
             </Button>
           </div>
 
           <div
             role="radiogroup"
             aria-label="A4 / A3"
-            className="flex items-center rounded-md border border-surface-border"
+            className="flex items-center rounded-tile border border-surface-border"
           >
             {(["A4", "A3"] as const).map((size) => (
               <button
@@ -787,7 +787,7 @@ export function PlanningPage() {
             onClick={() => void exportGanttPdf(periodStartIso, periodEndIso, teamId, pdfPaper)}
             className="gap-1.5"
           >
-            <Download className="h-3.5 w-3.5" />
+            <Download />
             {t("actions.exportPdf")}
           </Button>
         </div>
@@ -821,7 +821,7 @@ export function PlanningPage() {
                 if (Number.isFinite(id)) selectBoardScope({ kind: "crew", teamId: id });
               }}
             >
-              <SelectTrigger id="planning-board-crew" className="h-8 w-full min-w-[220px] text-sm">
+              <SelectTrigger id="planning-board-crew" className="w-full min-w-[220px] text-sm">
                 <SelectValue placeholder={t("context.allCrews")} />
               </SelectTrigger>
               <SelectContent className="z-[200]">
@@ -844,7 +844,7 @@ export function PlanningPage() {
             </Label>
             <DateField
               id="planning-date-from"
-              className="h-8 w-[150px] text-sm"
+              className="w-[150px] text-sm"
               value={dateFrom}
               onChange={(v) => setDateFrom(v)}
             />
@@ -858,7 +858,7 @@ export function PlanningPage() {
             </Label>
             <DateField
               id="planning-date-to"
-              className="h-8 w-[150px] text-sm"
+              className="w-[150px] text-sm"
               value={dateTo}
               onChange={(v) => setDateTo(v)}
             />
@@ -870,7 +870,7 @@ export function PlanningPage() {
                 type="button"
                 size="sm"
                 variant="outline"
-                className="h-8 text-xs"
+                className="text-xs"
                 onClick={() => {
                   const from = toLocalIsoDate();
                   setDateFrom(from);
@@ -905,18 +905,12 @@ export function PlanningPage() {
               <Button
                 size="sm"
                 variant="outline"
-                className="h-9"
                 onClick={() => void navigate(`/work-orders?openWo=${deepLinkMissWoId}`)}
               >
                 {t("deepLink.openWo")}
               </Button>
             ) : null}
-            <Button
-              size="sm"
-              variant="ghost"
-              className="h-9"
-              onClick={() => setDeepLinkMissWoId(null)}
-            >
+            <Button size="sm" variant="ghost" onClick={() => setDeepLinkMissWoId(null)}>
               {t("deepLink.dismiss")}
             </Button>
           </div>

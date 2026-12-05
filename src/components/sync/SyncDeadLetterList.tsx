@@ -58,7 +58,7 @@ export function SyncDeadLetterList({ count }: SyncDeadLetterListProps) {
   if (items.length === 0) return null;
 
   return (
-    <section className="rounded-md border border-surface-border bg-surface-0 p-3">
+    <section className="rounded-tile border border-surface-border bg-surface-0 p-3">
       <h3 className="mb-2 text-sm font-medium text-text-primary">
         {t("sync.replay.deadLetterTitle", { count })}
       </h3>
@@ -71,7 +71,7 @@ export function SyncDeadLetterList({ count }: SyncDeadLetterListProps) {
           return (
             <li
               key={item.id}
-              className="rounded-md border border-surface-border bg-surface-1 p-3 text-sm text-text-primary"
+              className="rounded-tile border border-surface-border bg-surface-1 p-3 text-sm text-text-primary"
             >
               <p>
                 <span>{entity}</span>
@@ -85,12 +85,12 @@ export function SyncDeadLetterList({ count }: SyncDeadLetterListProps) {
                 <summary className="cursor-pointer select-none">
                   {t("sync.technicalDetails")}
                 </summary>
-                <p className="mt-1 break-all font-mono">
+                <p className="mt-1 break-all font-code">
                   {item.entity_type} · {item.entity_sync_id} · {item.operation}
                 </p>
                 {/* Server-controlled text (the delivery failure): shown only here, for support. */}
                 {item.last_error ? (
-                  <p className="mt-1 break-all font-mono">{item.last_error}</p>
+                  <p className="mt-1 break-all font-code">{item.last_error}</p>
                 ) : null}
               </details>
               {canReplay ? (

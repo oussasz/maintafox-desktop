@@ -248,7 +248,7 @@ export function PmMeterReadingDialog({ open, onClose, onRecorded }: PmMeterReadi
           {jumpAsk ? (
             <div
               role="alert"
-              className="space-y-2 rounded-md border border-status-warning/40 bg-status-warning/10 p-3 text-sm"
+              className="space-y-2 rounded-tile border border-status-warning/40 bg-status-warning/10 p-3 text-sm"
             >
               <p className="font-medium">{t("errors.jumpTitle")}</p>
               <p>{t("errors.jumpBody")}</p>

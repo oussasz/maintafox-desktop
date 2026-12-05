@@ -53,7 +53,7 @@ export function SyncFeedbackPanel() {
   };
 
   return (
-    <section className="rounded-xl border border-surface-border bg-surface-1 p-4 space-y-4">
+    <section className="rounded-card border border-surface-border bg-surface-1 p-4 space-y-4">
       <header className="flex flex-wrap items-center justify-between gap-3">
         <div>
           <h2 className="text-base font-semibold text-text-primary">{t("sync.panel.title")}</h2>
@@ -63,20 +63,20 @@ export function SyncFeedbackPanel() {
           <Button
             type="button"
             variant="outline"
-            className="h-10 gap-2"
+            className="gap-2"
             disabled={exporting}
             onClick={() => void exportFile()}
           >
-            <Download className="h-4 w-4" aria-hidden />
+            <Download aria-hidden />
             {t("sync.panel.export")}
           </Button>
           <Button
             type="button"
             variant="outline"
-            className="h-10 gap-2"
+            className="gap-2"
             onClick={() => setSupportOpen(true)}
           >
-            <LifeBuoy className="h-4 w-4" aria-hidden />
+            <LifeBuoy aria-hidden />
             {t("sync.panel.support")}
           </Button>
         </div>
@@ -89,7 +89,7 @@ export function SyncFeedbackPanel() {
         <SyncDeadLetterList count={deadLetterCount} />
       </PermissionGate>
       <PermissionGate permission={P.SYNC_VIEW}>
-        <div className="rounded-md border border-surface-border bg-surface-0 p-3">
+        <div className="rounded-tile border border-surface-border bg-surface-0 p-3">
           <h3 className="mb-2 flex items-center gap-2 text-sm font-medium text-text-primary">
             <ShieldAlert className="h-4 w-4 text-tone-warning-fg" aria-hidden />
             {t("sync.panel.conflictsTitle")}

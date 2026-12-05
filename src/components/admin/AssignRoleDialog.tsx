@@ -214,7 +214,7 @@ export function AssignRoleDialog({
 
           {plantWide.length > 0 ? (
             <div
-              className="space-y-2 rounded-md border border-tone-attention-border bg-tone-attention-bg p-3 text-sm text-tone-attention-fg"
+              className="space-y-2 rounded-tile border border-tone-attention-border bg-tone-attention-bg p-3 text-sm text-tone-attention-fg"
               data-testid="assign-plant-wide"
             >
               <p className="font-medium">
@@ -238,7 +238,7 @@ export function AssignRoleDialog({
 
           {stillPlantWide.length > 0 ? (
             <div
-              className="flex items-start gap-2 rounded-md border border-tone-danger-border bg-tone-danger-bg p-3 text-sm text-tone-danger-fg"
+              className="flex items-start gap-2 rounded-tile border border-tone-danger-border bg-tone-danger-bg p-3 text-sm text-tone-danger-fg"
               role="alert"
             >
               <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" aria-hidden />
@@ -253,7 +253,7 @@ export function AssignRoleDialog({
 
           {replaced.length > 0 ? (
             <div
-              className="flex items-start gap-2 rounded-md border border-tone-attention-border bg-tone-attention-bg p-3 text-sm text-tone-attention-fg"
+              className="flex items-start gap-2 rounded-tile border border-tone-attention-border bg-tone-attention-bg p-3 text-sm text-tone-attention-fg"
               role="status"
             >
               <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-accent" aria-hidden />

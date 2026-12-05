@@ -172,7 +172,7 @@ export function WoIntegrityWorkbench({ reloadSignal = 0 }: { reloadSignal?: numb
             disabled={running || loading}
             onClick={() => void onRunDetectors()}
           >
-            <RefreshCw className={`h-3.5 w-3.5 ${running ? "animate-spin" : ""}`} />
+            <RefreshCw className={running ? "animate-spin" : undefined} />
             {t("integrity.runDetectors")}
           </Button>
         </div>
@@ -275,7 +275,7 @@ function FindingRow({
       : "bg-tone-warning-bg text-tone-warning-fg";
 
   return (
-    <div className="rounded-md border border-surface-border p-2 text-xs space-y-2 bg-background">
+    <div className="rounded-tile border border-surface-border p-2 text-xs space-y-2 bg-background">
       <div className="flex flex-wrap items-center gap-2">
         <Badge variant="outline" className={`text-[10px] border-0 ${severityClass}`}>
           {tText(`integrity.severity.${row.severity}`, row.severity)}
@@ -303,7 +303,7 @@ function FindingRow({
               value={approverId || "__none"}
               onValueChange={(v) => setApproverId(v === "__none" ? "" : v)}
             >
-              <SelectTrigger className="h-10 w-48 text-xs">
+              <SelectTrigger className="w-48 text-xs">
                 <SelectValue />
               </SelectTrigger>
               <SelectContent>
@@ -325,7 +325,7 @@ function FindingRow({
         <div className="flex flex-col gap-0.5 flex-1 min-w-[160px]">
           <label className="text-[10px] text-text-muted">{t("integrity.waiverReason")}</label>
           <Input
-            className="h-10 text-xs"
+            className="text-xs"
             value={reason}
             onChange={(e) => setReason(e.target.value)}
             placeholder={t("integrity.waiverReasonPlaceholder")}
@@ -334,7 +334,6 @@ function FindingRow({
         <Button
           size="sm"
           variant="secondary"
-          className="h-10"
           disabled={busy || (row.severity === "error" && !approverId)}
           title={
             row.severity === "error" && !approverId ? t("integrity.waiveNeedsApprover") : undefined
@@ -349,7 +348,7 @@ function FindingRow({
           <div className="flex flex-col gap-0.5">
             <label className="text-[10px] text-text-muted">{t(P.INTEGRITY_REPAIR)}</label>
             <Select value={repairKind} onValueChange={setRepairKind}>
-              <SelectTrigger className="h-10 w-[200px] text-xs">
+              <SelectTrigger className="w-[200px] text-xs">
                 <SelectValue />
               </SelectTrigger>
               <SelectContent>
@@ -361,12 +360,7 @@ function FindingRow({
               </SelectContent>
             </Select>
           </div>
-          <Button
-            size="sm"
-            className="h-10"
-            disabled={busy || !repairKind}
-            onClick={() => void onApply()}
-          >
+          <Button size="sm" disabled={busy || !repairKind} onClick={() => void onApply()}>
             {t("integrity.applyRepair")}
           </Button>
         </div>

@@ -68,7 +68,7 @@ export function PmArchivePanel({ plans, onOpenPlan }: PmArchivePanelProps) {
     <div className="border-t border-border bg-muted/20">
       <button
         type="button"
-        className="flex min-h-11 w-full items-center gap-2 px-4 py-2 text-sm font-medium focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+        className="flex min-h-f34 w-full items-center gap-2 px-4 py-2 text-sm font-medium focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
         aria-expanded={open}
         onClick={() => setOpen((v) => !v)}
       >

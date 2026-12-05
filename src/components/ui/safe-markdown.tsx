@@ -77,7 +77,7 @@ function renderInline(text: string, keyPrefix: string): ReactNode[] {
     }
     if (part.startsWith("`")) {
       return (
-        <code key={key} className="rounded bg-surface-2 px-1 font-mono text-[0.9em]">
+        <code key={key} className="rounded bg-surface-2 px-1 font-code text-[0.9em]">
           {part.slice(1, -1)}
         </code>
       );

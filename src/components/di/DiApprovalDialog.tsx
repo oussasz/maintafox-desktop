@@ -411,7 +411,7 @@ export function DiApprovalDialog() {
 
           <div className="flex-1 overflow-y-auto px-6 py-4 space-y-4">
             {/* Conversion notice — WO code is assigned only on convert */}
-            <div className="rounded-lg bg-tone-success-bg border border-tone-success-border py-3 px-4 space-y-1">
+            <div className="rounded-tile bg-tone-success-bg border border-tone-success-border py-3 px-4 space-y-1">
               <p className="text-center font-mono font-bold text-tone-success-fg">{di.code}</p>
               <p className="text-center text-sm text-tone-success-fg">
                 {t("review.woCodeAssignedOnConvert")}
@@ -523,7 +523,7 @@ export function DiApprovalDialog() {
             {isDeclarer && (di.status === "awaiting_approval" || di.status === "approved") && (
               <p
                 role="note"
-                className="rounded-md border border-tone-warning-border bg-tone-warning-bg px-3 py-2 text-sm text-tone-warning-fg"
+                className="rounded-tile border border-tone-warning-border bg-tone-warning-bg px-3 py-2 text-sm text-tone-warning-fg"
               >
                 {t("review.selfDecision")}
               </p>
@@ -533,7 +533,7 @@ export function DiApprovalDialog() {
             {storeError && (
               <div
                 role="alert"
-                className="rounded-md bg-destructive/10 px-3 py-2 text-sm text-destructive"
+                className="rounded-tile bg-destructive/10 px-3 py-2 text-sm text-destructive"
               >
                 {storeError}
               </div>
@@ -542,7 +542,7 @@ export function DiApprovalDialog() {
             {conversionResult?.woCode && !conversionResult.conversionError && (
               <div
                 role="status"
-                className="rounded-md bg-tone-success-bg border border-tone-success-border px-4 py-3 text-sm text-tone-success-fg flex items-center gap-2"
+                className="rounded-tile bg-tone-success-bg border border-tone-success-border px-4 py-3 text-sm text-tone-success-fg flex items-center gap-2"
               >
                 <CheckCircle2 className="h-4 w-4 shrink-0" />
                 <span>
@@ -554,7 +554,7 @@ export function DiApprovalDialog() {
             {conversionResult?.conversionError && (
               <div
                 role="alert"
-                className="rounded-md bg-tone-warning-bg border border-tone-warning-border px-4 py-3 text-sm text-tone-warning-fg flex items-start gap-2"
+                className="rounded-tile bg-tone-warning-bg border border-tone-warning-border px-4 py-3 text-sm text-tone-warning-fg flex items-start gap-2"
               >
                 <TriangleAlert className="h-4 w-4 shrink-0 mt-0.5" />
                 <div>
@@ -562,12 +562,7 @@ export function DiApprovalDialog() {
                   <p className="text-xs mt-1">{conversionResult.conversionError}</p>
                   {retryRowVersion != null && (
                     <div className="mt-2">
-                      <Button
-                        size="sm"
-                        variant="outline"
-                        onClick={() => void handleRetryConversion()}
-                        className="h-7"
-                      >
+                      <Button variant="outline" onClick={() => void handleRetryConversion()}>
                         {t("review.retryConversion")}
                       </Button>
                     </div>
@@ -581,7 +576,7 @@ export function DiApprovalDialog() {
 
           <DialogFooter className="px-6 py-3 flex items-center justify-between">
             <Button variant="outline" size="sm" onClick={handlePrint} className="gap-1.5">
-              <Printer className="h-3.5 w-3.5" />
+              <Printer />
               {t("review.print")}
             </Button>
             <div className="flex items-center gap-2">
@@ -604,7 +599,7 @@ export function DiApprovalDialog() {
                     disabled={saving}
                     className="gap-1.5"
                   >
-                    {saving && <Loader2 className="h-3.5 w-3.5 animate-spin" />}
+                    {saving && <Loader2 className="animate-spin" />}
                     {t("review.approveAndConvert")}
                   </Button>
                 </>
@@ -616,7 +611,7 @@ export function DiApprovalDialog() {
                   disabled={saving}
                   className="gap-1.5"
                 >
-                  {saving && <Loader2 className="h-3.5 w-3.5 animate-spin" />}
+                  {saving && <Loader2 className="animate-spin" />}
                   {t("action.approve")}
                 </Button>
               )}
@@ -630,7 +625,7 @@ export function DiApprovalDialog() {
                     disabled={saving}
                     className="gap-1.5"
                   >
-                    {saving && <Loader2 className="h-3.5 w-3.5 animate-spin" />}
+                    {saving && <Loader2 className="animate-spin" />}
                     {t("review.convertToWo")}
                   </Button>
                 )}

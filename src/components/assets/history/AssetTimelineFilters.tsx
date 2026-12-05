@@ -47,9 +47,9 @@ export function AssetTimelineFilters({
           <Button
             key={filter}
             type="button"
-            size="sm"
+            size="compact"
             variant={typeFilter === filter ? "default" : "outline"}
-            className="h-7 px-2.5 text-xs"
+            className="px-2.5 text-xs"
             onClick={() => onTypeFilterChange(filter)}
           >
             {t(`history.filters.types.${filter}`)}
@@ -61,9 +61,9 @@ export function AssetTimelineFilters({
           <Button
             key={value}
             type="button"
-            size="sm"
+            size="compact"
             variant={period === value ? "default" : "outline"}
-            className="h-7 px-2.5 text-xs"
+            className="px-2.5 text-xs"
             onClick={() => onPeriodChange(value)}
           >
             {t(`history.filters.periods.${value}`)}
@@ -73,7 +73,7 @@ export function AssetTimelineFilters({
           value={search}
           onChange={(e) => onSearchChange(e.target.value)}
           placeholder={t("history.searchPlaceholder")}
-          className="h-8 text-sm w-full sm:w-60"
+          className="text-sm w-full sm:w-60"
         />
       </div>
     </div>

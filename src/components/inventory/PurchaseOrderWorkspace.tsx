@@ -335,7 +335,7 @@ export function PurchaseOrderWorkspace({
           ) : (
             <>
               {order.status === "SUBMITTED" ? (
-                <div className="mb-3 space-y-1 rounded-md border p-3">
+                <div className="mb-3 space-y-1 rounded-tile border p-3">
                   <ApproverRolesLine
                     documentType="PURCHASE_ORDER"
                     documentId={order.id}
@@ -441,14 +441,14 @@ export function PurchaseOrderWorkspace({
                   </div>
 
                   {order.posting_error ? (
-                    <p className="rounded-md border border-destructive/30 bg-destructive/10 p-2 text-xs">
+                    <p className="rounded-tile border border-destructive/30 bg-destructive/10 p-2 text-xs">
                       <span className="font-medium">{t("procurement.posting.error")}: </span>
                       {order.posting_error}
                     </p>
                   ) : null}
 
                   <PermissionGate permission={P.ERP_RECONCILE}>
-                    <div className="space-y-2 rounded-md border p-3">
+                    <div className="space-y-2 rounded-tile border p-3">
                       <div className="text-sm font-semibold">{t("procurement.posting.title")}</div>
                       <p className="text-xs text-text-muted">{t("procurement.posting.hint")}</p>
                       <div className="grid gap-2 sm:grid-cols-[180px_1fr_auto]">
@@ -508,7 +508,7 @@ export function PurchaseOrderWorkspace({
                             key={line.id}
                             type="button"
                             className={cn(
-                              "w-full rounded-md border p-3 text-left text-sm hover:bg-accent/40",
+                              "w-full rounded-tile border p-3 text-left text-sm hover:bg-accent/40",
                               selected && "ring-2 ring-primary",
                             )}
                             onClick={() => setSelectedLineId(line.id)}
@@ -554,7 +554,7 @@ export function PurchaseOrderWorkspace({
                       })}
                       {selectedLine && order.status === "DRAFT" ? (
                         <PermissionGate permission={P.INV_PROCURE}>
-                          <div className="space-y-1 rounded-md border border-dashed p-3">
+                          <div className="space-y-1 rounded-tile border border-dashed p-3">
                             <Label htmlFor="po-line-price">
                               {t("procurement.poWorkspace.price.label", {
                                 article: selectedLine.article_code,
@@ -565,14 +565,13 @@ export function PurchaseOrderWorkspace({
                               <Input
                                 id="po-line-price"
                                 inputMode="decimal"
-                                className="h-11 tabular-nums"
+                                className="tabular-nums"
                                 value={priceDraft}
                                 onChange={(e) => setPriceDraft(e.target.value)}
                                 aria-describedby="po-line-price-hint"
                               />
                               <Button
                                 type="button"
-                                className="h-11"
                                 disabled={priceSaving || priceInvalid}
                                 onClick={() => void savePrice()}
                               >
@@ -678,7 +677,7 @@ export function PurchaseOrderWorkspace({
                       );
                       if (!onOpenGoodsReceipt) {
                         return (
-                          <div key={gr.id} className="rounded-md border p-3 text-sm">
+                          <div key={gr.id} className="rounded-tile border p-3 text-sm">
                             {body}
                           </div>
                         );
@@ -688,7 +687,7 @@ export function PurchaseOrderWorkspace({
                           key={gr.id}
                           type="button"
                           title={t("procurement.poWorkspace.receipts.open")}
-                          className="w-full rounded-md border p-3 text-left text-sm hover:bg-accent/40"
+                          className="w-full rounded-tile border p-3 text-left text-sm hover:bg-accent/40"
                           onClick={() => {
                             onOpenChange(false);
                             onOpenGoodsReceipt(gr.id);
@@ -711,7 +710,7 @@ export function PurchaseOrderWorkspace({
                       {documents.map((doc) => (
                         <li
                           key={doc.id}
-                          className="flex flex-wrap items-center justify-between gap-2 rounded border px-3 py-2 text-sm"
+                          className="flex flex-wrap items-center justify-between gap-2 rounded-tile border px-3 py-2 text-sm"
                         >
                           <span className="truncate font-medium">{doc.document_ref}</span>
                           <Badge variant="outline">
@@ -727,7 +726,7 @@ export function PurchaseOrderWorkspace({
                     </ul>
                   )}
                   <PermissionGate permission={P.INV_PROCURE}>
-                    <div className="grid gap-2 rounded-md border p-3 sm:grid-cols-[1fr_160px_auto]">
+                    <div className="grid gap-2 rounded-tile border p-3 sm:grid-cols-[1fr_160px_auto]">
                       <div className="space-y-1">
                         <Label>{t("procurement.poWorkspace.documents.fields.ref")}</Label>
                         <Input
@@ -788,17 +787,12 @@ export function PurchaseOrderWorkspace({
               disabled={!detail}
               onClick={handlePrint}
             >
-              <Printer className="mr-1.5 h-3.5 w-3.5" aria-hidden />
+              <Printer className="mr-1.5" aria-hidden />
               {t("procurement.poWorkspace.actions.print")}
             </Button>
           </div>
           <div className="flex flex-wrap gap-2">
-            <Button
-              type="button"
-              variant="outline"
-              className="h-11"
-              onClick={() => onOpenChange(false)}
-            >
+            <Button type="button" variant="outline" onClick={() => onOpenChange(false)}>
               {t("procurement.poWorkspace.actions.close")}
             </Button>
             {order ? (
@@ -808,7 +802,6 @@ export function PurchaseOrderWorkspace({
                   {order.status === "DRAFT" ? (
                     <Button
                       variant="outline"
-                      className="h-11"
                       disabled={saving}
                       onClick={() => void runTransition("SUBMITTED")}
                     >
@@ -817,7 +810,6 @@ export function PurchaseOrderWorkspace({
                   ) : null}
                   {order.status === "SUBMITTED" ? (
                     <Button
-                      className="h-11"
                       title={approvalBlocker ?? undefined}
                       aria-describedby={approvalBlocker ? "po-approval-blocker" : undefined}
                       disabled={saving || approvalBlocker !== null}
@@ -829,7 +821,6 @@ export function PurchaseOrderWorkspace({
                   {cancelTarget ? (
                     <Button
                       variant="destructive"
-                      className="h-11"
                       disabled={saving}
                       onClick={() => setCancelConfirmOpen(true)}
                     >
@@ -844,7 +835,6 @@ export function PurchaseOrderWorkspace({
               <PermissionGate permission={P.INV_RECEIVE}>
                 <Button
                   variant="outline"
-                  className="h-11"
                   disabled={saving}
                   onClick={() => onReceiveGoods(order.id)}
                 >

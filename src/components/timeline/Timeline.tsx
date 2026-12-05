@@ -97,7 +97,7 @@ function TimelineItemRow({
         mfTimeline.item,
         rowPad,
         isLast && "pb-0",
-        entry.tone === "danger" && "rounded-md bg-tone-danger-bg px-2 py-2",
+        entry.tone === "danger" && "rounded-tile bg-tone-danger-bg px-2 py-2",
       )}
       data-testid={itemTestId}
     >
@@ -153,8 +153,8 @@ function TimelineItemRow({
               <Button
                 type="button"
                 variant="ghost"
-                size="sm"
-                className="h-7 px-2 text-xs"
+                size="compact"
+                className="px-2 text-xs"
                 disabled={entry.link.disabled}
                 onClick={entry.link.onClick}
               >
@@ -171,7 +171,7 @@ function TimelineItemRow({
               type="button"
               onClick={toggleDetails}
               aria-expanded={detailsOpen}
-              className="flex items-center gap-1 text-xs font-medium text-primary hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring rounded-sm"
+              className="flex items-center gap-1 text-xs font-medium text-primary hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring rounded-control"
             >
               {detailsOpen ? (
                 <ChevronDown className="h-3 w-3" aria-hidden />
@@ -257,8 +257,8 @@ export function Timeline<T = TimelineEntry>({
           <div key={i} className="flex items-start gap-3">
             <div className="h-8 w-8 animate-pulse rounded-full bg-muted" />
             <div className="flex-1 space-y-2">
-              <div className="h-4 w-3/4 animate-pulse rounded bg-muted" />
-              <div className="h-3 w-1/2 animate-pulse rounded bg-muted" />
+              <div className="h-4 w-3/4 animate-pulse rounded-full bg-muted" />
+              <div className="h-3 w-1/2 animate-pulse rounded-full bg-muted" />
             </div>
           </div>
         ))}
@@ -301,7 +301,6 @@ export function Timeline<T = TimelineEntry>({
               type="button"
               size="sm"
               variant="outline"
-              className="h-9"
               onClick={onLoadOlder}
               disabled={loadingOlder}
             >

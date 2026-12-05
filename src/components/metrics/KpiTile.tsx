@@ -6,14 +6,22 @@
  * figure, so every number on a dashboard leads somewhere.
  */
 import type { LucideIcon } from "lucide-react";
-import { ChevronRight, Info } from "lucide-react";
+import { ChevronRight } from "lucide-react";
+import type { ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 
+import { KeepGreekCase } from "@/components/metrics/KeepGreekCase";
+import { HelpHint } from "@/components/ui/help-hint";
 import { type Tone, mfTone } from "@/design-system/tone";
 import { cn } from "@/lib/utils";
 
 export interface KpiTileProps {
   label: string;
+  /**
+   * The figure's full name when `label` is a short form (e.g. "Forme β" for "Paramètre de forme
+   * β"): shown in the tooltip and read by screen readers in place of the short label.
+   */
+  fullLabel?: string;
   /** Pre-formatted value (use `useFormatters`); "—" when unknown. */
   value: string;
   unit?: string;
@@ -23,13 +31,19 @@ export interface KpiTileProps {
   /** Exception colour; omit for a normal value. */
   tone?: Tone;
   onOpen?: () => void;
-  /** How the figure is calculated, shown on an "i" mark next to the label (hover or reader). */
+  /**
+   * How the figure is calculated: behind a "?" help at the end of the label row (hover, focus or
+   * click). Longer definitions go here rather than in `hint`, which stays one short line.
+   */
   formula?: string;
+  /** More of the figure's definition (scope, exclusions), behind the same "?" after `formula`. */
+  help?: ReactNode;
   className?: string;
 }
 
 export function KpiTile({
   label,
+  fullLabel,
   value,
   unit,
   hint,
@@ -37,21 +51,44 @@ export function KpiTile({
   tone,
   onOpen,
   formula,
+  help,
   className,
 }: KpiTileProps) {
   const { t } = useTranslation("common");
+  const name = fullLabel ?? label;
+  const explained = formula != null || help != null;
+  const explanation = (
+    <>
+      {formula ? <p>{formula}</p> : null}
+      {help}
+    </>
+  );
   const body = (
     <>
       <div className="flex items-center justify-between gap-2">
+        {/* One line in every tile of a row, so the figures and their sub-lines line up; the full
+            label stays in the tooltip and for screen readers. Greek symbols keep their case. */}
         <span className="flex min-w-0 items-center gap-1 text-xs font-medium uppercase tracking-wide text-text-muted">
-          {label}
-          {formula ? (
-            <span title={formula} className="inline-flex shrink-0 normal-case">
-              <Info className="h-3.5 w-3.5" aria-hidden />
-              <span className="sr-only">{formula}</span>
-            </span>
-          ) : null}
+          <span
+            className="min-w-0 truncate"
+            title={name}
+            {...(fullLabel ? { "aria-hidden": true } : {})}
+          >
+            <KeepGreekCase text={label} />
+          </span>
+          {fullLabel ? <span className="sr-only">{fullLabel}</span> : null}
         </span>
+        {/* The help cannot sit inside the tile's button: there it keeps an empty slot and the
+            real "?" is laid over it (see below). */}
+        {explained ? (
+          onOpen ? (
+            <span className="ms-auto h-4 w-f21 shrink-0" aria-hidden />
+          ) : (
+            <HelpHint label={name} className="-my-f3 ms-auto">
+              {explanation}
+            </HelpHint>
+          )
+        ) : null}
         {Icon ? (
           <Icon
             className={cn("h-4 w-4 shrink-0", tone ? mfTone[tone].text : "text-text-muted")}
@@ -68,7 +105,7 @@ export function KpiTile({
         >
           {value}
         </span>
-        {unit ? <span className="text-sm text-text-muted">{unit}</span> : null}
+        {unit ? <span className="text-sm leading-none text-text-muted">{unit}</span> : null}
       </div>
       {hint || onOpen ? (
         <div className="mt-1.5 flex items-center justify-between gap-2 text-xs text-text-muted">
@@ -82,25 +119,36 @@ export function KpiTile({
   );
 
   const frame = cn(
-    "rounded-lg border bg-surface-1 p-3 text-start shadow-sm",
+    "flex h-full flex-col rounded-tile border bg-surface-1 p-3 text-start shadow-sm",
     tone && tone !== "neutral" ? mfTone[tone].panel : "border-surface-border",
     className,
   );
 
   if (onOpen) {
-    return (
+    const tile = (
       <button
         type="button"
         onClick={onOpen}
         title={t("ds.kpi.open")}
-        aria-label={`${label}: ${value}${unit ? ` ${unit}` : ""}. ${t("ds.kpi.open")}`}
+        aria-label={`${name}: ${value}${unit ? ` ${unit}` : ""}. ${t("ds.kpi.open")}`}
         className={cn(
           frame,
-          "min-h-[44px] w-full transition-colors hover:border-primary/40 hover:bg-surface-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+          "min-h-f34 w-full transition-colors hover:border-primary/40 hover:bg-surface-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
         )}
       >
         {body}
       </button>
+    );
+    if (!explained) return tile;
+    return (
+      <div className="relative h-full">
+        {tile}
+        {/* Over the empty slot of the label row: the tile's padding (12) less half of what the
+            21 px button overhangs the 16 px label line; then the icon (16) and its gap (8). */}
+        <HelpHint label={name} className={cn("absolute top-[10px]", Icon ? "end-[36px]" : "end-3")}>
+          {explanation}
+        </HelpHint>
+      </div>
     );
   }
   return <div className={frame}>{body}</div>;

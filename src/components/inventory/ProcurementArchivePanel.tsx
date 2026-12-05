@@ -200,10 +200,10 @@ export function ProcurementArchivePanel({
   ];
 
   return (
-    <div className="rounded-md border">
+    <div className="rounded-tile border">
       <button
         type="button"
-        className="flex min-h-11 w-full items-center gap-2 px-4 py-2.5 text-left transition-colors hover:bg-muted/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+        className="flex min-h-f34 w-full items-center gap-2 px-4 py-2.5 text-left transition-colors hover:bg-muted/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
         onClick={() => setOpen(!open)}
         aria-expanded={open}
       >
@@ -231,8 +231,8 @@ export function ProcurementArchivePanel({
                 onClick={() => setKind(s.id)}
                 className={
                   kind === s.id
-                    ? "min-h-9 rounded-md bg-primary px-2.5 py-1 text-xs text-primary-foreground"
-                    : "min-h-9 rounded-md border px-2.5 py-1 text-xs hover:bg-muted"
+                    ? "h-f34 rounded-control bg-primary px-2.5 py-1 text-xs text-primary-foreground"
+                    : "h-f34 rounded-control border px-2.5 py-1 text-xs hover:bg-muted"
                 }
               >
                 {`${s.label} (${s.count})`}

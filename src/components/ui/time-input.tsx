@@ -9,7 +9,7 @@ export type TimeInputProps = Omit<InputProps, "type" | "step" | "value" | "onCha
   /** Controlled value in `HH:mm` (24h). Empty string when unset. */
   value: string;
   onChange: (value: string) => void;
-  /** `sm` matches compact dialogs (h-8). */
+  /** `sm`: smaller text in compact dialogs; the field stays the one control height (34). */
   size?: "sm" | "md";
 };
 

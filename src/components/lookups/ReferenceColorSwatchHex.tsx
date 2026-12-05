@@ -33,13 +33,13 @@ export function ReferenceColorSwatchHex({
     <div className={cn("flex items-center gap-2 align-middle", className)}>
       <span
         className={cn(
-          "inline-block shrink-0 rounded-md border border-surface-border bg-surface-2",
+          "inline-block shrink-0 rounded-tile border border-surface-border bg-surface-2",
           swatchClass,
         )}
         style={{ backgroundColor: raw }}
         aria-hidden
       />
-      <span className="font-mono text-sm text-text-primary tabular-nums tracking-tight">
+      <span className="font-code text-sm text-text-primary tabular-nums tracking-tight">
         {formatHexDisplay(raw)}
       </span>
     </div>

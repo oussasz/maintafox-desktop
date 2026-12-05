@@ -224,7 +224,7 @@ export function DataImportPage() {
                 <p className="text-sm text-text-muted">
                   {t("choose.needs")} {entity.needs}
                 </p>
-                <div className="overflow-auto rounded-md border">
+                <div className="overflow-auto rounded-tile border">
                   <Table>
                     <TableHeader>
                       <TableRow>
@@ -236,7 +236,7 @@ export function DataImportPage() {
                     <TableBody>
                       {entity.columns.map((c) => (
                         <TableRow key={c.key}>
-                          <TableCell className="font-mono text-xs">{c.header}</TableCell>
+                          <TableCell className="font-code text-xs">{c.header}</TableCell>
                           <TableCell>{c.required ? t("columns.yes") : t("columns.no")}</TableCell>
                           <TableCell className="text-sm text-text-muted">{c.hint}</TableCell>
                         </TableRow>
@@ -251,7 +251,7 @@ export function DataImportPage() {
                     disabled={busy}
                     onClick={() => void saveTable("template")}
                   >
-                    <Download className="mr-2 h-4 w-4" />
+                    <Download className="mr-2" />
                     {t("file.template")}
                   </Button>
                   <Button
@@ -260,7 +260,7 @@ export function DataImportPage() {
                     disabled={busy}
                     onClick={() => void saveTable("export")}
                   >
-                    <Download className="mr-2 h-4 w-4" />
+                    <Download className="mr-2" />
                     {t("file.export")}
                   </Button>
                   <input
@@ -272,11 +272,7 @@ export function DataImportPage() {
                     data-testid="bulk-import-file"
                   />
                   <Button size="sm" disabled={busy} onClick={() => fileInput.current?.click()}>
-                    {busy ? (
-                      <Loader2 className="mr-2 h-4 w-4 animate-spin" />
-                    ) : (
-                      <FileUp className="mr-2 h-4 w-4" />
-                    )}
+                    {busy ? <Loader2 className="mr-2 animate-spin" /> : <FileUp className="mr-2" />}
                     {t("file.choose")}
                   </Button>
                 </div>
@@ -328,7 +324,7 @@ export function DataImportPage() {
                   {t("preview.ignored", { columns: preview.batch.ignored_columns.join(", ") })}
                 </p>
               )}
-              <div className="max-h-[420px] overflow-auto rounded-md border">
+              <div className="max-h-[420px] overflow-auto rounded-tile border">
                 <Table>
                   <TableHeader>
                     <TableRow>
@@ -349,7 +345,7 @@ export function DataImportPage() {
                         )}
                       >
                         <TableCell className="text-text-muted">{row.row_no}</TableCell>
-                        <TableCell className="font-mono text-xs">
+                        <TableCell className="font-code text-xs">
                           {(entities.find((e) => e.code === preview.batch.entity)?.columns ?? [])
                             .map((c) => row.raw[c.key])
                             .filter(Boolean)
@@ -427,16 +423,12 @@ export function DataImportPage() {
                     onClick={() => setConfirmApply(true)}
                     data-testid="bulk-import-apply"
                   >
-                    {busy ? (
-                      <Loader2 className="mr-2 h-4 w-4 animate-spin" />
-                    ) : (
-                      <Play className="mr-2 h-4 w-4" />
-                    )}
+                    {busy ? <Loader2 className="mr-2 animate-spin" /> : <Play className="mr-2" />}
                     {t("apply.run", { n: importable })}
                   </Button>
                 )}
                 <Button variant="outline" disabled={busy} onClick={reset}>
-                  <RotateCcw className="mr-2 h-4 w-4" />
+                  <RotateCcw className="mr-2" />
                   {closed ? t("apply.another") : t("apply.cancel")}
                 </Button>
               </div>

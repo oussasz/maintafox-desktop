@@ -52,11 +52,11 @@ function MetricStripSkeleton() {
         <div key={i} className={cn(mfVisualMetric.cardStatic, "animate-pulse")} aria-hidden>
           <div className={mfVisualMetric.body}>
             <div className="min-w-0 flex-1 space-y-2">
-              <div className="h-3 w-24 rounded bg-surface-2" />
-              <div className="h-2.5 w-32 rounded bg-surface-2/80" />
-              <div className="h-7 w-16 rounded bg-surface-2" />
+              <div className="h-3 w-24 rounded-full bg-surface-2" />
+              <div className="h-2.5 w-32 rounded-full bg-surface-2/80" />
+              <div className="h-7 w-16 rounded-tile bg-surface-2" />
             </div>
-            <div className="h-[3.25rem] w-[7rem] shrink-0 rounded bg-surface-2/60" />
+            <div className="h-[3.25rem] w-[7rem] shrink-0 rounded-tile bg-surface-2/60" />
           </div>
         </div>
       ))}
@@ -166,7 +166,7 @@ export function EquipmentRegistryMetricCards() {
     >
       {loading && payload ? (
         <div
-          className="pointer-events-none absolute inset-0 z-10 animate-pulse rounded-xl bg-surface-1/40"
+          className="pointer-events-none absolute inset-0 z-10 animate-pulse rounded-tile bg-surface-1/40"
           aria-hidden
         />
       ) : null}

@@ -285,7 +285,7 @@ export function AvailabilityInspectorWorkspace({
                 className={ENTITY_DETAIL_HEADER_ACTION_BTN}
                 onClick={() => onCreateBlock(person.personnel_id)}
               >
-                <Plus className="h-3.5 w-3.5" />
+                <Plus />
                 {t("availability.actions.createBlock")}
               </Button>
             </PermissionGate>
@@ -308,7 +308,7 @@ export function AvailabilityInspectorWorkspace({
               onClick={onClose}
               aria-label={t("availability.actions.closeDetail")}
             >
-              <X className="h-3.5 w-3.5" />
+              <X />
               {t("availability.actions.closeDetail")}
             </Button>
           </>
@@ -391,7 +391,7 @@ export function AvailabilityInspectorWorkspace({
                     key={d}
                     type="button"
                     className={cn(
-                      "rounded border px-1.5 py-1 text-left text-[10px] leading-tight",
+                      "rounded-tile border px-1.5 py-1 text-left text-[10px] leading-tight",
                       CELL_STATE_CLASS[state],
                     )}
                     title={t(`availability.cell.${state}`)}
@@ -478,7 +478,7 @@ export function AvailabilityInspectorWorkspace({
                     <button
                       type="button"
                       className={cn(
-                        "w-full rounded border px-2 py-1.5 text-left",
+                        "w-full rounded-tile border px-2 py-1.5 text-left",
                         selectedBlock?.id === b.id
                           ? "border-primary bg-primary/5"
                           : "border-surface-border",
@@ -511,7 +511,7 @@ export function AvailabilityInspectorWorkspace({
                 {skills.map((row) => (
                   <li
                     key={`${row.skill_code ?? "none"}-${row.coverage_status}`}
-                    className="flex flex-wrap items-center justify-between gap-2 rounded border border-surface-border px-2 py-1.5"
+                    className="flex flex-wrap items-center justify-between gap-2 rounded-tile border border-surface-border px-2 py-1.5"
                   >
                     <span>{formatOrDash(row.skill_label ?? row.skill_code)}</span>
                     <div className="flex items-center gap-2">

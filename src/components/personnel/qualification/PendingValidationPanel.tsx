@@ -263,7 +263,7 @@ export function PendingValidationPanel({ refreshKey = 0, onChanged }: PendingVal
           description={t("validation.emptyHint")}
         />
       ) : (
-        <div className="rounded-md border border-surface-border">
+        <div className="rounded-tile border border-surface-border">
           <div className="flex flex-wrap items-center justify-between gap-2 border-b border-surface-border bg-surface-1 px-3 py-2">
             {canCertify ? (
               <label className="flex items-center gap-2 text-sm">

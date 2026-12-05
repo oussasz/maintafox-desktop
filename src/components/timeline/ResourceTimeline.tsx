@@ -285,36 +285,33 @@ export function ResourceTimeline({
       <div className="mf-rt-toolbar">
         <Button
           type="button"
-          size="sm"
+          size="icon"
           variant="outline"
-          className="h-7 px-2"
           onClick={() => zoomBy(0.7)}
           title={t("resourceTimeline.zoomIn")}
           aria-label={t("resourceTimeline.zoomIn")}
         >
-          <ZoomIn className="h-3.5 w-3.5" />
+          <ZoomIn />
         </Button>
         <Button
           type="button"
-          size="sm"
+          size="icon"
           variant="outline"
-          className="h-7 px-2"
           onClick={() => zoomBy(1.4)}
           title={t("resourceTimeline.zoomOut")}
           aria-label={t("resourceTimeline.zoomOut")}
         >
-          <ZoomOut className="h-3.5 w-3.5" />
+          <ZoomOut />
         </Button>
         <Button
           type="button"
-          size="sm"
+          size="icon"
           variant="outline"
-          className="h-7 px-2"
           onClick={fitHorizon}
           title={t("resourceTimeline.fitHorizon")}
           aria-label={t("resourceTimeline.fitHorizon")}
         >
-          <Maximize2 className="h-3.5 w-3.5" />
+          <Maximize2 />
         </Button>
       </div>
     ) : null;

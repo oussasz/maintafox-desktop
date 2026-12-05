@@ -181,7 +181,7 @@ export function InventoryTaxCategoryHost() {
             }}
             disabled={saving || !!newDraft}
           >
-            <Plus className="h-3.5 w-3.5" />
+            <Plus />
             {t("synthetic.taxCategories.add")}
           </Button>
         ) : null
@@ -232,7 +232,7 @@ export function InventoryTaxCategoryHost() {
                   onChange={(e) =>
                     setNewDraft((s) => ({ ...(s ?? EMPTY_DRAFT), code: e.target.value }))
                   }
-                  className="h-10 text-sm"
+                  className="text-sm"
                   autoFocus
                 />
               </ReferenceValueTableCell>
@@ -243,7 +243,7 @@ export function InventoryTaxCategoryHost() {
                   onChange={(e) =>
                     setNewDraft((s) => ({ ...(s ?? EMPTY_DRAFT), label: e.target.value }))
                   }
-                  className="h-10 text-sm"
+                  className="text-sm"
                 />
               </ReferenceValueTableCell>
               <ReferenceValueTableCell>
@@ -253,7 +253,7 @@ export function InventoryTaxCategoryHost() {
                   onChange={(e) =>
                     setNewDraft((s) => ({ ...(s ?? EMPTY_DRAFT), fr_label: e.target.value }))
                   }
-                  className="h-10 text-sm"
+                  className="text-sm"
                 />
               </ReferenceValueTableCell>
               <ReferenceValueTableCell>
@@ -263,7 +263,7 @@ export function InventoryTaxCategoryHost() {
                   onChange={(e) =>
                     setNewDraft((s) => ({ ...(s ?? EMPTY_DRAFT), en_label: e.target.value }))
                   }
-                  className="h-10 text-sm"
+                  className="text-sm"
                 />
               </ReferenceValueTableCell>
               <ReferenceValueTableCell>
@@ -282,7 +282,7 @@ export function InventoryTaxCategoryHost() {
                     onClick={() => void submitCreate()}
                     disabled={saving || !newDraft.code?.trim() || !newDraft.label?.trim()}
                   >
-                    <Check className="h-3.5 w-3.5 text-status-success" />
+                    <Check className="text-status-success" />
                   </Button>
                   <Button
                     aria-label={String(t("editor.cancel"))}
@@ -292,7 +292,7 @@ export function InventoryTaxCategoryHost() {
                     className={refTableIconButtonClass()}
                     onClick={() => setNewDraft(null)}
                   >
-                    <X className="h-3.5 w-3.5" />
+                    <X />
                   </Button>
                 </div>
               </ReferenceValueTableCell>
@@ -305,7 +305,7 @@ export function InventoryTaxCategoryHost() {
                 <ReferenceValueTableCell>
                   {isEditing ? (
                     <Input
-                      className="h-10 text-sm"
+                      className="text-sm"
                       value={editingDraft.code}
                       onChange={(e) => setEditingDraft((s) => ({ ...s, code: e.target.value }))}
                     />
@@ -316,7 +316,7 @@ export function InventoryTaxCategoryHost() {
                 <ReferenceValueTableCell>
                   {isEditing ? (
                     <Input
-                      className="h-10 text-sm"
+                      className="text-sm"
                       value={editingDraft.label}
                       onChange={(e) => setEditingDraft((s) => ({ ...s, label: e.target.value }))}
                     />
@@ -327,7 +327,7 @@ export function InventoryTaxCategoryHost() {
                 <ReferenceValueTableCell>
                   {isEditing ? (
                     <Input
-                      className="h-10 text-sm"
+                      className="text-sm"
                       value={editingDraft.fr_label ?? ""}
                       onChange={(e) => setEditingDraft((s) => ({ ...s, fr_label: e.target.value }))}
                     />
@@ -338,7 +338,7 @@ export function InventoryTaxCategoryHost() {
                 <ReferenceValueTableCell>
                   {isEditing ? (
                     <Input
-                      className="h-10 text-sm"
+                      className="text-sm"
                       value={editingDraft.en_label ?? ""}
                       onChange={(e) => setEditingDraft((s) => ({ ...s, en_label: e.target.value }))}
                     />
@@ -366,7 +366,7 @@ export function InventoryTaxCategoryHost() {
                         onClick={() => void submitEdit(row)}
                         disabled={saving || !editingDraft.code.trim() || !editingDraft.label.trim()}
                       >
-                        <Check className="h-3.5 w-3.5 text-status-success" />
+                        <Check className="text-status-success" />
                       </Button>
                       <Button
                         aria-label={String(t("editor.cancel"))}
@@ -376,7 +376,7 @@ export function InventoryTaxCategoryHost() {
                         className={refTableIconButtonClass()}
                         onClick={cancelEdit}
                       >
-                        <X className="h-3.5 w-3.5" />
+                        <X />
                       </Button>
                     </div>
                   ) : capabilities.canUpdate ? (
@@ -390,7 +390,7 @@ export function InventoryTaxCategoryHost() {
                         disabled={saving}
                         aria-label={t("editor.edit")}
                       >
-                        <Pencil className="h-3.5 w-3.5" />
+                        <Pencil />
                       </Button>
                       {capabilities.canDeactivateOrDelete && row.is_active === 1 ? (
                         <Button
@@ -402,7 +402,7 @@ export function InventoryTaxCategoryHost() {
                           disabled={saving}
                           aria-label={t("editor.deactivate")}
                         >
-                          <Trash2 className="h-3.5 w-3.5" />
+                          <Trash2 />
                         </Button>
                       ) : null}
                     </div>

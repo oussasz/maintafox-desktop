@@ -181,7 +181,7 @@ export function CertificationCatalogPanel({
         <p className="text-sm text-text-muted">{t("catalog.intro")}</p>
         <PermissionGate permission={P.TRN_MANAGE}>
           <Button className={mfLayout.primaryAction} onClick={() => setDraft(toDraft(null))}>
-            <Plus className="h-4 w-4" aria-hidden />
+            <Plus aria-hidden />
             {t("catalog.add")}
           </Button>
         </PermissionGate>

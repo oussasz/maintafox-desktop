@@ -317,7 +317,7 @@ export function DiAttachmentPanel({ diId, canUpload, canDelete }: DiAttachmentPa
       <h3 className="text-sm font-semibold text-text-primary">{t("attachments.heading")}</h3>
 
       {error && (
-        <div className="flex items-start gap-2 rounded-md border border-destructive/50 bg-destructive/10 p-3 text-sm text-destructive">
+        <div className="flex items-start gap-2 rounded-tile border border-destructive/50 bg-destructive/10 p-3 text-sm text-destructive">
           <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" />
           <span>{error}</span>
         </div>
@@ -328,7 +328,7 @@ export function DiAttachmentPanel({ diId, canUpload, canDelete }: DiAttachmentPa
           role="button"
           tabIndex={0}
           className={cn(
-            "flex cursor-pointer flex-col items-center justify-center gap-2 rounded-lg border-2 border-dashed p-6 text-center transition-colors",
+            "flex cursor-pointer flex-col items-center justify-center gap-2 rounded-tile border-2 border-dashed p-6 text-center transition-colors",
             dragOver
               ? "border-primary bg-primary/5"
               : "border-surface-border hover:border-primary/50",
@@ -375,7 +375,7 @@ export function DiAttachmentPanel({ diId, canUpload, canDelete }: DiAttachmentPa
       ) : attachments.length === 0 ? (
         <p className="py-4 text-center text-sm text-muted-foreground">{t("attachments.empty")}</p>
       ) : (
-        <ul className="divide-y divide-surface-border rounded-md border border-surface-border">
+        <ul className="divide-y divide-surface-border rounded-tile border border-surface-border">
           {attachments.map((att) => {
             const previewUrl = previews[att.id];
             return (
@@ -383,7 +383,7 @@ export function DiAttachmentPanel({ diId, canUpload, canDelete }: DiAttachmentPa
                 {previewUrl ? (
                   <button
                     type="button"
-                    className="h-12 w-12 shrink-0 overflow-hidden rounded border border-surface-border"
+                    className="h-12 w-12 shrink-0 overflow-hidden rounded-tile border border-surface-border"
                     onClick={() => setLightbox(previewUrl)}
                     title={att.file_name}
                   >
@@ -430,7 +430,7 @@ export function DiAttachmentPanel({ diId, canUpload, canDelete }: DiAttachmentPa
                         onClick={() => setConfirmDeleteId(att.id)}
                         title={t("attachments.deleteTitle")}
                       >
-                        <Trash2 className="h-4 w-4 text-muted-foreground" />
+                        <Trash2 className="text-muted-foreground" />
                       </Button>
                     )}
                   </>
@@ -454,7 +454,7 @@ export function DiAttachmentPanel({ diId, canUpload, canDelete }: DiAttachmentPa
           <img
             src={lightbox}
             alt=""
-            className="max-h-[90vh] max-w-[90vw] rounded shadow-lg"
+            className="max-h-[90vh] max-w-[90vw] rounded-tile shadow-lg"
             onClick={(e) => e.stopPropagation()}
           />
         </div>

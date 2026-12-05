@@ -224,17 +224,17 @@ export function PlanningCalendarView({
   }
 
   return (
-    <div className="flex h-full min-h-0 flex-col rounded-lg border border-surface-border bg-surface-0">
+    <div className="flex h-full min-h-0 flex-col rounded-tile border border-surface-border bg-surface-0">
       <div className="flex items-center justify-between border-b border-surface-border px-4 py-2">
         <div className="flex items-center gap-2">
-          <Button variant="outline" size="sm" className="h-7 px-2" onClick={goPrev}>
-            <ChevronLeft className="h-3.5 w-3.5" />
+          <Button variant="outline" size="icon" onClick={goPrev}>
+            <ChevronLeft />
           </Button>
-          <Button variant="outline" size="sm" className="h-7 px-3 text-xs" onClick={goToday}>
+          <Button variant="outline" onClick={goToday}>
             {t("calendar.today")}
           </Button>
-          <Button variant="outline" size="sm" className="h-7 px-2" onClick={goNext}>
-            <ChevronRight className="h-3.5 w-3.5" />
+          <Button variant="outline" size="icon" onClick={goNext}>
+            <ChevronRight />
           </Button>
           <span className="text-sm font-semibold capitalize text-text-primary">
             {mode === "day"
@@ -251,13 +251,13 @@ export function PlanningCalendarView({
           ) : null}
         </div>
 
-        <div className="flex items-center gap-0.5 rounded-md border border-surface-border p-0.5">
+        <div className="flex items-center gap-f3 h-f34 rounded-control border border-surface-border p-f3">
           {(["month", "week", "day"] as PlanningCalendarMode[]).map((m) => (
             <Button
               key={m}
               variant={mode === m ? "default" : "ghost"}
               size="sm"
-              className="h-6 px-2 text-xs"
+              className="h-full px-2 text-xs"
               onClick={() => setMode(m)}
             >
               {t(`calendar.mode.${m}`)}
@@ -338,7 +338,10 @@ export function PlanningCalendarView({
               const items = byDate.get(key) ?? [];
               const isToday = isSameDay(day, today);
               return (
-                <div key={key} className="min-h-[200px] rounded border border-surface-border p-2">
+                <div
+                  key={key}
+                  className="min-h-[200px] rounded-tile border border-surface-border p-2"
+                >
                   <div
                     className={`mb-2 text-xs font-medium ${isToday ? "text-brand-primary" : "text-text-muted"}`}
                   >
@@ -373,7 +376,7 @@ export function PlanningCalendarView({
                   <button
                     key={chipKey(chip)}
                     type="button"
-                    className={`w-full cursor-pointer rounded-lg border border-surface-border border-l-4 p-3 text-left transition-colors hover:bg-surface-1 ${chipBorderClass(chip)}`}
+                    className={`w-full cursor-pointer rounded-tile border border-surface-border border-l-4 p-3 text-left transition-colors hover:bg-surface-1 ${chipBorderClass(chip)}`}
                     onClick={() => handleChipClick(chip)}
                   >
                     <div className="flex flex-wrap items-center gap-2">

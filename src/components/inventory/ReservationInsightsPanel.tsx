@@ -59,7 +59,7 @@ export function ReservationInsightsPanel({ reservations }: ReservationInsightsPa
   return (
     <div className="space-y-3">
       {groups.map((group) => (
-        <div key={group.key} className="rounded border border-surface-border p-2.5">
+        <div key={group.key} className="rounded-tile border border-surface-border p-2.5">
           <div className="mb-2 flex flex-wrap items-center gap-2">
             {group.workOrderCode ? (
               <LinkedEntityBadge
@@ -78,7 +78,7 @@ export function ReservationInsightsPanel({ reservations }: ReservationInsightsPa
           </div>
           <div className="space-y-2">
             {group.rows.map((r) => (
-              <div key={r.id} className="rounded bg-surface-2/40 p-2 text-sm">
+              <div key={r.id} className="rounded-tile bg-surface-2/40 p-2 text-sm">
                 <div className="flex flex-wrap items-center gap-2">
                   <StatusChip
                     label={t(`detail.reservationStatuses.${r.status}`, { defaultValue: r.status })}

@@ -137,12 +137,7 @@ export function DiScreenDialog({ di, open, onOpenChange, onScreened }: DiScreenD
         <div className="space-y-4 py-2">
           <div className="space-y-1.5">
             <Label htmlFor="di-screen-urgency">{t("screening.validatedUrgency")}</Label>
-            <UrgencySelect
-              id="di-screen-urgency"
-              value={urgency || null}
-              onChange={setUrgency}
-              className="h-11"
-            />
+            <UrgencySelect id="di-screen-urgency" value={urgency || null} onChange={setUrgency} />
             <p className="text-xs text-text-muted">
               {urgencyChanged
                 ? t("screening.urgencyChanged", { reported: urgencyLabel(di.reported_urgency) })
@@ -166,7 +161,7 @@ export function DiScreenDialog({ di, open, onOpenChange, onScreened }: DiScreenD
               onValueChange={setClassificationId}
               disabled={catalogState !== "ready"}
             >
-              <SelectTrigger id="di-screen-classification" className="h-11">
+              <SelectTrigger id="di-screen-classification">
                 <SelectValue
                   placeholder={
                     catalogState === "loading"
@@ -208,23 +203,18 @@ export function DiScreenDialog({ di, open, onOpenChange, onScreened }: DiScreenD
         </div>
 
         <DialogFooter className="gap-2">
-          <Button
-            variant="outline"
-            className="h-11"
-            disabled={pending}
-            onClick={() => onOpenChange(false)}
-          >
+          <Button variant="outline" disabled={pending} onClick={() => onOpenChange(false)}>
             {t("screening.cancel")}
           </Button>
           <Button
-            className="h-11 gap-1.5"
+            className="gap-1.5"
             disabled={pending || reasonMissing}
             onClick={() => void handleSubmit()}
           >
             {pending ? (
-              <Loader2 className="h-4 w-4 animate-spin" aria-hidden />
+              <Loader2 className="animate-spin" aria-hidden />
             ) : (
-              <ClipboardCheck className="h-4 w-4" aria-hidden />
+              <ClipboardCheck aria-hidden />
             )}
             {t("screening.submit")}
           </Button>

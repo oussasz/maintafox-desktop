@@ -181,7 +181,7 @@ export function AnalyticsSchedulesPage() {
           <ErrorState error={loadError} title={t("schedule.loadError")} onRetry={load} />
         ) : (
           <>
-            <fieldset className="space-y-3 rounded-md border border-surface-border p-3">
+            <fieldset className="space-y-3 rounded-tile border border-surface-border p-3">
               <legend className="px-1 text-sm font-medium text-text-primary">
                 {t("schedule.newTitle")}
               </legend>
@@ -195,7 +195,7 @@ export function AnalyticsSchedulesPage() {
                         value={templateId !== null ? String(templateId) : ""}
                         onValueChange={(v) => setTemplateId(Number(v))}
                       >
-                        <SelectTrigger id="sched-template" className="h-10 w-64">
+                        <SelectTrigger id="sched-template" className="w-64">
                           <SelectValue>
                             {selectedTemplate ? reportTemplateTitle(t, selectedTemplate) : null}
                           </SelectValue>
@@ -214,7 +214,7 @@ export function AnalyticsSchedulesPage() {
                         value={spec.frequency}
                         onValueChange={(v) => setFrequency(v as ScheduleFrequency)}
                       >
-                        <SelectTrigger id="sched-frequency" className="h-10 w-44">
+                        <SelectTrigger id="sched-frequency" className="w-44">
                           <SelectValue />
                         </SelectTrigger>
                         <SelectContent>
@@ -232,7 +232,7 @@ export function AnalyticsSchedulesPage() {
                           value={String(spec.weekday)}
                           onValueChange={(v) => setSpec((s) => ({ ...s, weekday: Number(v) }))}
                         >
-                          <SelectTrigger id="sched-weekday" className="h-10 w-40">
+                          <SelectTrigger id="sched-weekday" className="w-40">
                             <SelectValue />
                           </SelectTrigger>
                           <SelectContent>
@@ -251,7 +251,7 @@ export function AnalyticsSchedulesPage() {
                           value={String(spec.monthDay)}
                           onValueChange={(v) => setSpec((s) => ({ ...s, monthDay: Number(v) }))}
                         >
-                          <SelectTrigger id="sched-monthday" className="h-10 w-28">
+                          <SelectTrigger id="sched-monthday" className="w-28">
                             <SelectValue />
                           </SelectTrigger>
                           <SelectContent>
@@ -267,7 +267,7 @@ export function AnalyticsSchedulesPage() {
                     <Field label={t("schedule.time")} id="sched-time">
                       <TimeInput
                         id="sched-time"
-                        className="h-10 w-32"
+                        className="w-32"
                         value={spec.time}
                         onChange={(time) => setSpec((s) => ({ ...s, time }))}
                       />
@@ -277,7 +277,7 @@ export function AnalyticsSchedulesPage() {
                         value={exportFormat}
                         onValueChange={(v) => setExportFormat(v as ExportFormat)}
                       >
-                        <SelectTrigger id="sched-format" className="h-10 w-36">
+                        <SelectTrigger id="sched-format" className="w-36">
                           <SelectValue />
                         </SelectTrigger>
                         <SelectContent>
@@ -286,7 +286,7 @@ export function AnalyticsSchedulesPage() {
                         </SelectContent>
                       </Select>
                     </Field>
-                    <label className="flex h-10 items-center gap-2 text-sm">
+                    <label className="flex h-f34 items-center gap-2 text-sm">
                       <Switch
                         checked={enabled}
                         onCheckedChange={setEnabled}
@@ -305,11 +305,10 @@ export function AnalyticsSchedulesPage() {
                   ) : null}
                   <Button
                     type="button"
-                    className="h-10"
                     disabled={saving || templateId === null || !built.ok}
                     onClick={() => void onAdd()}
                   >
-                    <Plus className="mr-1.5 h-4 w-4" aria-hidden />
+                    <Plus className="mr-1.5" aria-hidden />
                     {saving ? t("schedule.saving") : t("schedule.save")}
                   </Button>
                 </>
@@ -323,7 +322,7 @@ export function AnalyticsSchedulesPage() {
                 description={t("schedule.emptyHint")}
               />
             ) : (
-              <div className="overflow-x-auto rounded-md border border-surface-border">
+              <div className="overflow-x-auto rounded-tile border border-surface-border">
                 <table className="w-full border-collapse text-left text-sm">
                   <thead>
                     <tr className={cn("border-b border-surface-border", mfTable.header)}>
@@ -354,7 +353,7 @@ export function AnalyticsSchedulesPage() {
                                 <summary className="cursor-pointer select-none text-sm text-text-primary">
                                   {t("schedule.custom")}
                                 </summary>
-                                <p className="mt-1 font-mono">{s.cron_expr}</p>
+                                <p className="mt-1 font-code">{s.cron_expr}</p>
                               </details>
                             )}
                           </td>
@@ -374,13 +373,8 @@ export function AnalyticsSchedulesPage() {
                             />
                           </td>
                           <td className="px-3 py-2 text-right">
-                            <Button
-                              type="button"
-                              variant="ghost"
-                              className="h-10"
-                              onClick={() => setToDelete(s)}
-                            >
-                              <Trash2 className="mr-1.5 h-4 w-4" aria-hidden />
+                            <Button type="button" variant="ghost" onClick={() => setToDelete(s)}>
+                              <Trash2 className="mr-1.5" aria-hidden />
                               {t("schedule.delete")}
                             </Button>
                           </td>

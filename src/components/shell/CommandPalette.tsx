@@ -357,11 +357,7 @@ export function CommandPalette({ open, onOpenChange }: CommandPaletteProps) {
             autoComplete="off"
             spellCheck={false}
           />
-          <kbd
-            className="hidden sm:inline-flex h-5 items-center rounded border
-                       border-surface-border bg-surface-2 px-1.5 text-2xs
-                       text-text-muted font-mono"
-          >
+          <kbd className="hidden sm:inline-flex h-5 items-center rounded-chip border border-surface-border bg-surface-2 px-1.5 text-2xs text-text-muted font-mono">
             Esc
           </kbd>
         </div>
@@ -390,7 +386,7 @@ export function CommandPalette({ open, onOpenChange }: CommandPaletteProps) {
                 data-selected={i === selectedIndex}
                 onClick={() => selectItem(item)}
                 className={cn(
-                  "flex min-h-10 w-full items-center gap-3 px-3 py-2 text-sm text-start",
+                  "flex min-h-f34 w-full items-center gap-3 px-3 py-2 text-sm text-start",
                   "transition-colors duration-fast",
                   i === selectedIndex
                     ? "bg-primary-bg text-primary"

@@ -70,7 +70,7 @@ function QrSvg({
 }) {
   return (
     <div
-      className="flex items-center justify-center rounded-sm bg-white p-1"
+      className="flex items-center justify-center rounded-tile bg-white p-1"
       style={{ width: size, height: size }}
     >
       {loading ? (
@@ -227,16 +227,16 @@ export function EntityQrCode({
     <PermissionGate permission={viewPermission}>
       <ToastProvider>
         <Popover open={open} onOpenChange={setOpen}>
-          <div className="relative flex w-[124px] flex-col items-center gap-1.5 rounded-md border border-surface-border bg-surface-1 p-2.5 shadow-sm">
+          <div className="relative flex w-[124px] flex-col items-center gap-1.5 rounded-tile border border-surface-border bg-surface-1 p-2.5 shadow-sm">
             <PopoverTrigger asChild>
               <Button
                 type="button"
                 variant="ghost"
-                size="icon"
-                className="absolute right-0.5 top-0.5 h-7 w-7 text-text-muted"
+                size="iconCompact"
+                className="absolute right-0.5 top-0.5 text-text-muted"
                 aria-label={L.expand}
               >
-                <Maximize2 className="h-3.5 w-3.5" />
+                <Maximize2 />
               </Button>
             </PopoverTrigger>
 
@@ -246,7 +246,7 @@ export function EntityQrCode({
 
             <button
               type="button"
-              className="rounded-sm outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2"
+              className="rounded-control outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2"
               aria-label={L.expand}
               onClick={() => setOpen(true)}
             >
@@ -279,7 +279,7 @@ export function EntityQrCode({
                 disabled={!canExport || exportBusy}
                 onClick={() => void handlePrint()}
               >
-                <Printer className="mr-1.5 h-3.5 w-3.5" />
+                <Printer className="mr-1.5" />
                 {L.printLabel}
               </Button>
               <Button
@@ -289,9 +289,9 @@ export function EntityQrCode({
                 onClick={() => void handleDownload()}
               >
                 {exportBusy ? (
-                  <Loader2 className="mr-1.5 h-3.5 w-3.5 animate-spin" />
+                  <Loader2 className="mr-1.5 animate-spin" />
                 ) : (
-                  <Download className="mr-1.5 h-3.5 w-3.5" />
+                  <Download className="mr-1.5" />
                 )}
                 {L.downloadPng}
               </Button>
@@ -313,7 +313,7 @@ export function EntityQrCode({
               <div className="grid gap-1">
                 <ToastTitle>{tm.title}</ToastTitle>
                 {tm.description ? (
-                  <ToastDescription className="break-all font-mono text-[11px]">
+                  <ToastDescription className="break-all font-code text-[11px]">
                     {tm.description}
                   </ToastDescription>
                 ) : null}

@@ -83,12 +83,12 @@ export function OrganizationLicenseCard({ fields, labels }: OrganizationLicenseC
 
   return (
     <section
-      className="rounded-lg border border-surface-border bg-[var(--mfa-ice)]/70 p-4"
+      className="rounded-card border border-surface-border bg-[var(--mfa-ice)]/70 p-4"
       aria-labelledby="activation-org-heading"
     >
       <div className="flex items-start gap-3">
         <span
-          className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-white text-[var(--mfa-blue)] ring-1 ring-surface-border"
+          className="flex h-9 w-9 shrink-0 items-center justify-center rounded-tile bg-white text-[var(--mfa-blue)] ring-1 ring-surface-border"
           aria-hidden
         >
           <Building2 className="h-[18px] w-[18px]" />
@@ -114,7 +114,7 @@ export function OrganizationLicenseCard({ fields, labels }: OrganizationLicenseC
             <dd
               className={cn(
                 "mt-0.5 truncate text-sm font-medium text-text-primary",
-                row.mono && "font-mono text-[13px]",
+                row.mono && "font-code text-[13px]",
               )}
               title={row.value}
             >

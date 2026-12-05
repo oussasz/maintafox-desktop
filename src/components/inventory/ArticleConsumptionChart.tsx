@@ -56,7 +56,7 @@ export function ArticleConsumptionChart({ articleId, months = 12 }: ArticleConsu
   );
 
   return (
-    <div className="rounded border border-surface-border p-3">
+    <div className="rounded-tile border border-surface-border p-3">
       <h4 className="mb-2 text-sm font-medium">
         {t("article.consumption.title", { defaultValue: "Monthly consumption" })}
       </h4>

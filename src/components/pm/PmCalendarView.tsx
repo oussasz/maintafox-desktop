@@ -185,26 +185,24 @@ export function PmCalendarView({
         <div className="flex items-center gap-2">
           <Button
             variant="outline"
-            size="sm"
-            className="h-9 w-9 p-0"
+            size="icon"
             onClick={goPrev}
             aria-label={t("calendar.previous")}
             title={t("calendar.previous")}
           >
-            <ChevronLeft className="h-3.5 w-3.5" aria-hidden />
+            <ChevronLeft aria-hidden />
           </Button>
-          <Button variant="outline" size="sm" className="h-9 px-3 text-xs" onClick={goToday}>
+          <Button variant="outline" size="sm" className="px-3 text-xs" onClick={goToday}>
             {t("calendar.today")}
           </Button>
           <Button
             variant="outline"
-            size="sm"
-            className="h-9 w-9 p-0"
+            size="icon"
             onClick={goNext}
             aria-label={t("calendar.next")}
             title={t("calendar.next")}
           >
-            <ChevronRight className="h-3.5 w-3.5" aria-hidden />
+            <ChevronRight aria-hidden />
           </Button>
           <span className="text-sm font-semibold capitalize text-text-primary">
             {mode === "day"
@@ -223,13 +221,13 @@ export function PmCalendarView({
           ) : null}
         </div>
 
-        <div className="flex items-center gap-0.5 rounded-md border p-0.5" role="group">
+        <div className="flex items-center gap-f3 h-f34 rounded-control border p-f3" role="group">
           {(["month", "week", "day"] as CalendarMode[]).map((m) => (
             <Button
               key={m}
               variant={mode === m ? "default" : "ghost"}
               size="sm"
-              className="h-8 px-2 text-xs"
+              className="h-full px-2 text-xs"
               aria-pressed={mode === m}
               onClick={() => setMode(m)}
             >
@@ -316,7 +314,10 @@ export function PmCalendarView({
               const items = byDate.get(key) ?? [];
               const isToday = isSameDay(day, today);
               return (
-                <div key={key} className="min-h-[200px] rounded border border-surface-border p-2">
+                <div
+                  key={key}
+                  className="min-h-[200px] rounded-tile border border-surface-border p-2"
+                >
                   <div
                     className={`mb-2 text-xs font-medium ${isToday ? "text-primary" : "text-text-muted"}`}
                   >
@@ -367,7 +368,7 @@ export function PmCalendarView({
                   <button
                     key={occ.id}
                     type="button"
-                    className={`w-full cursor-pointer rounded-lg border border-surface-border border-l-4 p-3 text-left transition-colors hover:bg-surface-1 ${chipBorderClass(occ)}`}
+                    className={`w-full cursor-pointer rounded-tile border border-surface-border border-l-4 p-3 text-left transition-colors hover:bg-surface-1 ${chipBorderClass(occ)}`}
                     onClick={() => onChipClick(occ)}
                   >
                     <div className="flex flex-wrap items-center gap-2">

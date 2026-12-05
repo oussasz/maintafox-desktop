@@ -32,7 +32,7 @@ export function AssigneeCapacityDetails({
           {capacity.days.map((d) => (
             <li
               key={d.day}
-              className="rounded border border-surface-border bg-surface-1 px-1.5 py-0.5 text-[10px] text-text-secondary"
+              className="rounded-chip border border-surface-border bg-surface-1 px-1.5 py-0.5 text-[10px] text-text-secondary"
             >
               <span className="font-medium text-text-primary">
                 {dayLabel(d.day, i18n.language)}

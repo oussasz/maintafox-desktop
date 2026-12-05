@@ -377,7 +377,7 @@ export function PmDuplicatePlanDialog({
           >
             {busy ? (
               <>
-                <Loader2 className="mr-2 h-4 w-4 animate-spin" aria-hidden />
+                <Loader2 className="mr-2 animate-spin" aria-hidden />
                 {t("dialogs.duplicatePlan.saving")}
               </>
             ) : (

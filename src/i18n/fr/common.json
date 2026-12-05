@@ -330,6 +330,9 @@
     "kpi": {
       "open": "Ouvrir la liste"
     },
+    "help": {
+      "open": "Aide : {{label}}"
+    },
     "chart": {
       "bar": "Graphique en barres",
       "line": "Graphique en courbe"

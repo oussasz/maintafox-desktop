@@ -312,17 +312,17 @@ export function AssetRegistryPage() {
         <>
           <PermissionGate permission={P.EQ_MANAGE}>
             <Button className={mfLayout.primaryAction} onClick={() => openCreateForm()}>
-              <Plus className="h-4 w-4" aria-hidden />
+              <Plus aria-hidden />
               {t("createForm.button")}
             </Button>
           </PermissionGate>
           <PermissionGate permission={P.EQ_IMPORT}>
             <Button
               variant="outline"
-              className="h-11 gap-1.5"
+              className="gap-1.5"
               onClick={() => void navigate("/equipment/import")}
             >
-              <Upload className="h-4 w-4" aria-hidden />
+              <Upload aria-hidden />
               {t("registry.import")}
             </Button>
           </PermissionGate>

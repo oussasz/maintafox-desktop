@@ -248,23 +248,23 @@ function DependencyViewer({
   const warnDeps = deps.filter((d) => d.dependency_type !== "hard");
 
   return (
-    <div className="w-72 shrink-0 rounded-lg border border-surface-border bg-surface-1 p-4">
+    <div className="w-72 shrink-0 rounded-card border border-surface-border bg-surface-1 p-4">
       <div className="flex items-center justify-between">
         <h4 className="text-sm font-semibold text-text-primary">
           {t("permissions.dependencies.title")}
         </h4>
         <Button
+          size="icon"
           variant="ghost"
-          className="h-10 w-10 p-0"
           onClick={onClose}
           aria-label={t("permissions.dependencies.close")}
           title={t("permissions.dependencies.close")}
         >
-          <X className="h-4 w-4" aria-hidden />
+          <X aria-hidden />
         </Button>
       </div>
       <p className="mt-1 text-xs text-text-primary">{text.label(permissionName)}</p>
-      <p className="font-mono text-[11px] text-text-muted">{permissionName}</p>
+      <p className="font-code text-[11px] text-text-muted">{permissionName}</p>
 
       {loading && <LoadingState className="mt-3 py-4" />}
 
@@ -290,7 +290,7 @@ function DependencyViewer({
           {hardDeps.map((d) => (
             <div
               key={d.id}
-              className="rounded-md border border-tone-danger-border bg-tone-danger-bg px-2 py-1 text-xs"
+              className="rounded-tile border border-tone-danger-border bg-tone-danger-bg px-2 py-1 text-xs"
             >
               {d.permission_name === permissionName ? (
                 <span>
@@ -319,7 +319,7 @@ function DependencyViewer({
           {warnDeps.map((d) => (
             <div
               key={d.id}
-              className="rounded-md border border-tone-warning-border bg-tone-warning-bg px-2 py-1 text-xs"
+              className="rounded-tile border border-tone-warning-border bg-tone-warning-bg px-2 py-1 text-xs"
             >
               {d.permission_name === permissionName ? (
                 <span>
@@ -466,7 +466,7 @@ export function PermissionCatalogPanel() {
               disabled={loading || loadError != null}
               title={t("permissions.export")}
             >
-              <Download className="h-4 w-4" />
+              <Download />
             </Button>
           )}
         </div>
@@ -482,7 +482,7 @@ export function PermissionCatalogPanel() {
                 setSearchQuery("");
               }}
               className={cn(
-                "flex w-full items-center justify-between rounded-md px-3 py-2 text-left text-sm transition-colors",
+                "flex w-full items-center justify-between rounded-tile px-3 py-2 text-left text-sm transition-colors",
                 selectedDomain === domain
                   ? "bg-primary/10 text-primary"
                   : "text-text-primary hover:bg-surface-2",
@@ -491,7 +491,7 @@ export function PermissionCatalogPanel() {
               <div className="flex items-center gap-2">
                 <span
                   className={cn(
-                    "inline-flex h-5 items-center rounded px-1.5 text-[10px] font-semibold uppercase",
+                    "inline-flex h-5 items-center rounded-chip px-1.5 text-[10px] font-semibold uppercase",
                     mfPermissionDomainChip[domain] ?? mfChip.neutral,
                   )}
                 >
@@ -508,7 +508,7 @@ export function PermissionCatalogPanel() {
       </div>
 
       {/* Right main area: permission table */}
-      <div className="min-w-0 flex-1 rounded-lg border border-surface-border bg-surface-1 p-4">
+      <div className="min-w-0 flex-1 rounded-card border border-surface-border bg-surface-1 p-4">
         {/* Header */}
         <div className="mb-4 flex items-center justify-between">
           <div>
@@ -516,7 +516,7 @@ export function PermissionCatalogPanel() {
               <Shield className="h-5 w-5" />
               <span
                 className={cn(
-                  "inline-flex items-center rounded px-2 py-0.5 text-xs font-semibold uppercase",
+                  "inline-flex items-center rounded-chip px-2 py-0.5 text-xs font-semibold uppercase",
                   mfPermissionDomainChip[selectedDomain] ?? mfChip.neutral,
                 )}
               >
@@ -538,7 +538,7 @@ export function PermissionCatalogPanel() {
             </div>
             {can(P.ADM_PERMISSIONS) && (
               <Button size="sm" onClick={() => setShowCreate(true)}>
-                <Plus className="mr-1.5 h-4 w-4" />
+                <Plus className="mr-1.5" />
                 {t("permissions.addCustom")}
               </Button>
             )}
@@ -589,7 +589,7 @@ export function PermissionCatalogPanel() {
                       {/* The row action is a real button: reachable with Tab, opened with Enter. */}
                       <button
                         type="button"
-                        className="min-h-9 rounded text-start text-sm text-primary underline-offset-2 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                        className="min-h-f34 rounded-control text-start text-sm text-primary underline-offset-2 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                         aria-label={t("permissions.dependencies.open", {
                           name: text.label(perm.name, perm.description),
                         })}
@@ -597,7 +597,7 @@ export function PermissionCatalogPanel() {
                       >
                         {text.label(perm.name, perm.description)}
                       </button>
-                      <span className="block font-mono text-[11px] text-text-muted">
+                      <span className="block font-code text-[11px] text-text-muted">
                         {perm.name}
                       </span>
                     </td>

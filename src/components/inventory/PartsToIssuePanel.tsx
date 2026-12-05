@@ -174,7 +174,7 @@ export function PartsToIssuePanel({
   return (
     <section
       aria-labelledby="inv-parts-to-issue-title"
-      className="rounded-lg border border-surface-border p-4"
+      className="rounded-card border border-surface-border p-4"
     >
       <div className="mb-3 flex items-start gap-3">
         <ClipboardList className="mt-0.5 h-5 w-5 text-text-muted" aria-hidden />

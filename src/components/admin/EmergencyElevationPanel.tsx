@@ -363,7 +363,7 @@ export function EmergencyElevationPanel() {
                 setRevokeTarget(row.original);
               }}
             >
-              <ShieldX className="mr-1 h-3.5 w-3.5" />
+              <ShieldX className="mr-1" />
               {t("emergency.revoke", "Revoke")}
             </Button>
           );
@@ -395,7 +395,7 @@ export function EmergencyElevationPanel() {
               setShowGrant(true);
             }}
           >
-            <ShieldAlert className="mr-1.5 h-4 w-4" />
+            <ShieldAlert className="mr-1.5" />
             {t("emergency.grant", "Emergency Access")}
           </Button>
         )}

@@ -391,12 +391,12 @@ export function NodeInspectorPanel({ readOnly = false }: NodeInspectorPanelProps
         className="flex min-h-0 flex-1 flex-col overflow-hidden"
       >
         <div className="shrink-0 overflow-x-auto overscroll-x-contain border-b border-surface-border">
-          <TabsList className="mx-0 mt-0 inline-flex h-11 w-max max-w-none justify-start gap-0.5 rounded-none bg-transparent p-1">
-            <TabsTrigger value="details" className="h-9 shrink-0 px-2.5">
+          <TabsList className="mx-0 mt-0 inline-flex w-max max-w-none justify-start gap-0.5 rounded-none bg-transparent">
+            <TabsTrigger value="details" className="shrink-0 px-2.5">
               {t("designer.inspector.details")}
             </TabsTrigger>
             {hasAssetCapability && (
-              <TabsTrigger value="equipment" className="h-9 shrink-0 px-2.5">
+              <TabsTrigger value="equipment" className="shrink-0 px-2.5">
                 {t("designer.inspector.equipment")}
                 {equipment.length > 0 && (
                   <Badge variant="secondary" className="ml-1 h-4 shrink-0 px-1 text-[10px]">
@@ -405,13 +405,13 @@ export function NodeInspectorPanel({ readOnly = false }: NodeInspectorPanelProps
                 )}
               </TabsTrigger>
             )}
-            <TabsTrigger value="responsibilities" className="h-9 shrink-0 px-2.5">
+            <TabsTrigger value="responsibilities" className="shrink-0 px-2.5">
               {t("designer.inspector.responsibilities")}
             </TabsTrigger>
-            <TabsTrigger value="bindings" className="h-9 shrink-0 px-2.5">
+            <TabsTrigger value="bindings" className="shrink-0 px-2.5">
               {t("designer.inspector.bindings")}
             </TabsTrigger>
-            <TabsTrigger value="actions" className="h-9 shrink-0 px-2.5">
+            <TabsTrigger value="actions" className="shrink-0 px-2.5">
               {t("designer.inspector.actions")}
             </TabsTrigger>
           </TabsList>
@@ -447,7 +447,7 @@ export function NodeInspectorPanel({ readOnly = false }: NodeInspectorPanelProps
               {activeResponsibilities.length === 0 ? (
                 <button
                   type="button"
-                  className="text-left text-primary underline-offset-2 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring rounded"
+                  className="text-left text-primary underline-offset-2 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring rounded-control"
                   onClick={() => setTab("responsibilities")}
                 >
                   {t("designer.inspector.nobodyResponsible")}
@@ -474,7 +474,7 @@ export function NodeInspectorPanel({ readOnly = false }: NodeInspectorPanelProps
                   // A failed load is not "0 equipment".
                   <button
                     type="button"
-                    className="text-left text-tone-danger-fg underline-offset-2 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring rounded"
+                    className="text-left text-tone-danger-fg underline-offset-2 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring rounded-control"
                     onClick={() => setTab("equipment")}
                   >
                     {t("designer.inspector.equipmentCountUnavailable")}
@@ -482,7 +482,7 @@ export function NodeInspectorPanel({ readOnly = false }: NodeInspectorPanelProps
                 ) : (
                   <button
                     type="button"
-                    className="text-left text-primary underline-offset-2 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring rounded"
+                    className="text-left text-primary underline-offset-2 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring rounded-control"
                     onClick={() => setTab("equipment")}
                   >
                     {t("designer.inspector.equipmentCountValue", { count: equipment.length })}
@@ -511,7 +511,7 @@ export function NodeInspectorPanel({ readOnly = false }: NodeInspectorPanelProps
           {!readOnly && (
             <PermissionGate permission={P.ORG_MANAGE}>
               <Separator className="my-2" />
-              <div className="mt-3 space-y-2 rounded-lg border border-surface-border p-3">
+              <div className="mt-3 space-y-2 rounded-tile border border-surface-border p-3">
                 <p className="text-xs font-medium text-text-muted">
                   {t("designer.metadata.title")}
                 </p>
@@ -528,7 +528,7 @@ export function NodeInspectorPanel({ readOnly = false }: NodeInspectorPanelProps
                           id="org-meta-name"
                           value={metaName}
                           onChange={(e) => setMetaName(e.target.value)}
-                          className="h-9 text-sm"
+                          className="text-sm"
                           disabled={metaSaving}
                         />
                       </div>
@@ -553,7 +553,7 @@ export function NodeInspectorPanel({ readOnly = false }: NodeInspectorPanelProps
                             id="org-meta-cost"
                             value={metaCostCenter}
                             onChange={(e) => setMetaCostCenter(e.target.value)}
-                            className="h-9 text-sm font-mono"
+                            className="text-sm font-mono"
                             disabled={metaSaving}
                           />
                         </div>
@@ -566,7 +566,7 @@ export function NodeInspectorPanel({ readOnly = false }: NodeInspectorPanelProps
                           id="org-meta-extref"
                           value={metaExternalRef}
                           onChange={(e) => setMetaExternalRef(e.target.value)}
-                          className="h-9 text-sm"
+                          className="text-sm"
                           disabled={metaSaving}
                         />
                       </div>
@@ -578,7 +578,7 @@ export function NodeInspectorPanel({ readOnly = false }: NodeInspectorPanelProps
                           id="org-meta-erp"
                           value={metaErpRef}
                           onChange={(e) => setMetaErpRef(e.target.value)}
-                          className="h-9 text-sm"
+                          className="text-sm"
                           disabled={metaSaving}
                         />
                       </div>
@@ -603,7 +603,6 @@ export function NodeInspectorPanel({ readOnly = false }: NodeInspectorPanelProps
                         type="button"
                         onClick={() => void handleMetadataSave()}
                         disabled={!isMetaDirty || !selectedNode || metaSaving}
-                        className="h-10"
                       >
                         {metaSaving ? t("designer.metadata.saving") : t("designer.metadata.save")}
                       </Button>
@@ -637,12 +636,12 @@ export function NodeInspectorPanel({ readOnly = false }: NodeInspectorPanelProps
                 {equipment.map((eq) => (
                   <li
                     key={eq.id}
-                    className="flex items-center justify-between gap-2 rounded-lg border border-surface-border p-3 text-sm"
+                    className="flex items-center justify-between gap-2 rounded-tile border border-surface-border p-3 text-sm"
                   >
                     <div className="min-w-0">
                       <Link
                         to={`/equipment?assetId=${eq.id}`}
-                        className="inline-flex max-w-full items-center gap-1.5 rounded text-primary underline-offset-2 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                        className="inline-flex max-w-full items-center gap-1.5 rounded-control text-primary underline-offset-2 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                         title={t("designer.inspector.openEquipment", { code: eq.asset_id_code })}
                       >
                         <span className="font-mono text-xs">{eq.asset_id_code}</span>
@@ -656,9 +655,9 @@ export function NodeInspectorPanel({ readOnly = false }: NodeInspectorPanelProps
                     {canEditOps && (
                       <PermissionGate permission={P.ORG_MANAGE}>
                         <Button
-                          size="sm"
+                          size="icon"
                           variant="ghost"
-                          className="h-9 w-9 shrink-0 p-0"
+                          className="shrink-0"
                           onClick={() => setUnassignTarget(eq)}
                           aria-label={t("designer.inspector.unassignEquipment", {
                             code: eq.asset_id_code,
@@ -667,7 +666,7 @@ export function NodeInspectorPanel({ readOnly = false }: NodeInspectorPanelProps
                             code: eq.asset_id_code,
                           })}
                         >
-                          <X className="h-4 w-4 text-status-danger" aria-hidden />
+                          <X className="text-status-danger" aria-hidden />
                         </Button>
                       </PermissionGate>
                     )}
@@ -687,7 +686,7 @@ export function NodeInspectorPanel({ readOnly = false }: NodeInspectorPanelProps
                     value={equipSearch}
                     onChange={(e) => void handleEquipSearch(e.target.value)}
                     placeholder={t("designer.inspector.equipSearchPlaceholder")}
-                    className="h-10 text-sm"
+                    className="text-sm"
                   />
                   {equipSearching && (
                     <p className="text-xs text-text-muted">{t("designer.inspector.searching")}</p>
@@ -698,12 +697,12 @@ export function NodeInspectorPanel({ readOnly = false }: NodeInspectorPanelProps
                     </p>
                   )}
                   {equipResults.length > 0 && (
-                    <div className="space-y-1 max-h-48 overflow-y-auto border border-surface-border rounded-md p-1">
+                    <div className="space-y-1 max-h-48 overflow-y-auto border border-surface-border rounded-tile p-1">
                       {equipResults.map((eq) => (
                         <button
                           key={eq.id}
                           type="button"
-                          className="min-h-11 w-full text-left rounded-md px-3 py-2 text-sm hover:bg-surface-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                          className="min-h-f34 w-full text-left rounded-tile px-3 py-2 text-sm hover:bg-surface-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                           onClick={() => void handleAssign(eq.id)}
                         >
                           <div className="flex items-center gap-2">
@@ -737,8 +736,8 @@ export function NodeInspectorPanel({ readOnly = false }: NodeInspectorPanelProps
           {opsNote && <p className="mb-3 text-xs text-text-secondary">{opsNote}</p>}
           {canEditOps && opsNodeId != null && (
             <PermissionGate permission={P.ORG_MANAGE}>
-              <Button className="mb-3 h-10 w-full gap-2" onClick={() => openAssign(null)}>
-                <Users className="h-4 w-4" aria-hidden />
+              <Button className="mb-3 w-full gap-2" onClick={() => openAssign(null)}>
+                <Users aria-hidden />
                 {t("responsibilities.assign")}
               </Button>
             </PermissionGate>
@@ -752,7 +751,7 @@ export function NodeInspectorPanel({ readOnly = false }: NodeInspectorPanelProps
           ) : (
             <ul className="space-y-2">
               {activeResponsibilities.map((r) => (
-                <li key={r.id} className="rounded-lg border border-surface-border p-3 text-sm">
+                <li key={r.id} className="rounded-tile border border-surface-border p-3 text-sm">
                   <div className="font-medium text-text-primary">
                     {responsibilityTypes.labelOf(r.responsibility_type)}
                   </div>
@@ -769,16 +768,12 @@ export function NodeInspectorPanel({ readOnly = false }: NodeInspectorPanelProps
                   {canEditOps && (
                     <PermissionGate permission={P.ORG_MANAGE}>
                       <div className="mt-2 flex flex-wrap gap-2">
-                        <Button
-                          variant="outline"
-                          className="h-9"
-                          onClick={() => openAssign(r.responsibility_type)}
-                        >
+                        <Button variant="outline" onClick={() => openAssign(r.responsibility_type)}>
                           {t("responsibilities.replace")}
                         </Button>
                         <Button
                           variant="outline"
-                          className="h-9 text-status-danger hover:text-status-danger"
+                          className="text-status-danger hover:text-status-danger"
                           onClick={() => setEndTarget(r)}
                         >
                           {t("responsibilities.end")}
@@ -805,7 +800,7 @@ export function NodeInspectorPanel({ readOnly = false }: NodeInspectorPanelProps
           ) : (
             <ul className="space-y-2">
               {bindings.map((b) => (
-                <li key={b.id} className="rounded-lg border border-surface-border p-3 text-sm">
+                <li key={b.id} className="rounded-tile border border-surface-border p-3 text-sm">
                   <div className="flex items-center justify-between gap-2">
                     <span className="font-medium text-text-primary">{b.binding_type}</span>
                     {b.is_primary && (
@@ -813,7 +808,7 @@ export function NodeInspectorPanel({ readOnly = false }: NodeInspectorPanelProps
                     )}
                   </div>
                   <div className="text-xs text-text-secondary mt-1">
-                    {b.external_system} → <span className="font-mono">{b.external_id}</span>
+                    {b.external_system} → <span className="font-code">{b.external_id}</span>
                   </div>
                   {b.valid_from && (
                     <div className="text-xs text-text-muted mt-0.5">
@@ -836,7 +831,7 @@ export function NodeInspectorPanel({ readOnly = false }: NodeInspectorPanelProps
               {t("designer.inspector.actionsDescription")}
             </p>
             {readOnly && (
-              <div className="space-y-2 rounded-md border border-surface-border px-3 py-2">
+              <div className="space-y-2 rounded-tile border border-surface-border px-3 py-2">
                 <p className="text-sm text-text-secondary">
                   {t("designer.inspector.actionsNeedDraft")}
                 </p>
@@ -844,19 +839,15 @@ export function NodeInspectorPanel({ readOnly = false }: NodeInspectorPanelProps
                   {snapshot?.draft_model_id != null ? (
                     <Button
                       variant="outline"
-                      className="h-10 gap-1.5"
+                      className="gap-1.5"
                       onClick={() => setWorkspaceMode("draft")}
                     >
-                      <PenLine className="h-4 w-4" aria-hidden />
+                      <PenLine aria-hidden />
                       {t("lifecycle.openDraft")}
                     </Button>
                   ) : snapshot?.active_model_id != null ? (
-                    <Button
-                      variant="outline"
-                      className="h-10 gap-1.5"
-                      onClick={() => setForkOpen(true)}
-                    >
-                      <PenLine className="h-4 w-4" aria-hidden />
+                    <Button variant="outline" className="gap-1.5" onClick={() => setForkOpen(true)}>
+                      <PenLine aria-hidden />
                       {t("lifecycle.startVersionFromPublished")}
                     </Button>
                   ) : null}
@@ -866,23 +857,23 @@ export function NodeInspectorPanel({ readOnly = false }: NodeInspectorPanelProps
             <PermissionGate permission={P.ORG_ADMIN}>
               <Button
                 variant="outline"
-                className="h-11 w-full justify-start gap-2"
+                className="w-full justify-start gap-2"
                 onClick={() => setMoveOpen(true)}
                 disabled={readOnly}
               >
-                <ArrowRightLeft className="h-4 w-4" aria-hidden />
+                <ArrowRightLeft aria-hidden />
                 {t("designer.actions.moveNode")}
               </Button>
 
               <Button
                 variant="outline"
-                className="h-11 w-full justify-start gap-2 text-status-danger hover:text-status-danger"
+                className="w-full justify-start gap-2 text-status-danger hover:text-status-danger"
                 onClick={() =>
                   void openPreview({ action: "DeactivateNode", node_id: selectedRow.node_id })
                 }
                 disabled={readOnly || selectedRow.status !== "active"}
               >
-                <ShieldAlert className="h-4 w-4" aria-hidden />
+                <ShieldAlert aria-hidden />
                 {t("designer.actions.deactivateNode")}
               </Button>
               {selectedRow.status !== "active" && (
@@ -891,10 +882,10 @@ export function NodeInspectorPanel({ readOnly = false }: NodeInspectorPanelProps
             </PermissionGate>
             <Button
               variant="outline"
-              className="h-11 w-full justify-start gap-2"
+              className="w-full justify-start gap-2"
               onClick={() => setTab("responsibilities")}
             >
-              <Users className="h-4 w-4" aria-hidden />
+              <Users aria-hidden />
               {t("designer.actions.reassignResponsibility")}
             </Button>
           </div>

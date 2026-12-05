@@ -138,7 +138,7 @@ export function DiReturnDialog() {
           </div>
 
           {/* Info banner */}
-          <div className="flex items-center gap-2 rounded-md border border-surface-border bg-surface-2 px-3 py-2 text-xs text-text-secondary">
+          <div className="flex items-center gap-2 rounded-tile border border-surface-border bg-surface-2 px-3 py-2 text-xs text-text-secondary">
             <Info className="h-4 w-4 shrink-0" />
             <span>{t("review.returnInfo")}</span>
           </div>
@@ -151,7 +151,7 @@ export function DiReturnDialog() {
             {t("form.cancel")}
           </Button>
           <Button size="sm" onClick={handleReturn} disabled={saving} className="gap-1.5">
-            {saving && <Loader2 className="h-3.5 w-3.5 animate-spin" />}
+            {saving && <Loader2 className="animate-spin" />}
             {t("review.returnAction")}
           </Button>
         </DialogFooter>

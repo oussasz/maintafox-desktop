@@ -136,7 +136,7 @@ export function StepUpDialog({
           {error && (
             <div
               role="alert"
-              className="rounded-md border border-tone-danger-border bg-tone-danger-bg px-3 py-2 text-sm text-tone-danger-fg"
+              className="rounded-tile border border-tone-danger-border bg-tone-danger-bg px-3 py-2 text-sm text-tone-danger-fg"
             >
               {error}
             </div>

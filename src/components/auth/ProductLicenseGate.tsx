@@ -1033,13 +1033,13 @@ export function ProductLicenseGate({ children }: ProductLicenseGateProps) {
               }}
               placeholder={t("activation.keyPlaceholder")}
               hint={t("activation.keyHint")}
-              inputClassName="pr-[5.5rem] font-mono text-sm tracking-wide"
+              inputClassName="pr-[5.5rem] font-code text-sm tracking-wide"
               trailing={
                 <button
                   type="button"
                   onClick={() => void pasteKeyFromClipboard()}
                   aria-label={t("activation.pasteKeyLabel")}
-                  className="inline-flex h-9 items-center gap-1.5 rounded-md px-2.5 text-[13px] font-medium text-[var(--mfa-blue)] transition-colors hover:bg-[var(--mfa-blue-tint)]"
+                  className="inline-flex h-f34 items-center gap-1.5 rounded-control px-2.5 text-[13px] font-medium text-[var(--mfa-blue)] transition-colors hover:bg-[var(--mfa-blue-tint)]"
                 >
                   <ClipboardPaste className="h-4 w-4" aria-hidden />
                   {t("activation.pasteKey")}

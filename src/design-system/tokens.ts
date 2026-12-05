@@ -114,8 +114,14 @@ export const mfInput = {
    * A native `<select>` that stays in a form (long or dynamic option lists): same height, border,
    * surface and focus ring as the design-system `Select` trigger.
    */
+  /*
+   * `@tailwindcss/forms` pads a select by 8 px top and bottom and 40 px on the right for its
+   * chevron: inside 34 px that leaves the text too little room, so it sits low and is clipped.
+   * `py-0` centres the line; `pr-f34` keeps the chevron (8 px from the edge) clear of the text,
+   * which ends in an ellipsis when the option is too long.
+   */
   nativeSelect:
-    "h-f34 w-full rounded-control border border-surface-border bg-surface-0 px-f13 text-sm text-text-primary shadow-card focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-60",
+    "h-f34 w-full truncate rounded-control border border-surface-border bg-surface-0 py-0 pl-f13 pr-f34 text-sm text-text-primary shadow-card focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-60",
 } as const;
 
 /**
@@ -327,6 +333,8 @@ export const mfButton = {
   sizeLg: "h-f34 px-f21 [&_svg]:size-f13 [&_svg]:shrink-0",
   /** Icon-only control: 34 × 34, icon 21. */
   sizeIcon: "size-f34 p-0 [&_svg]:size-f21 [&_svg]:shrink-0",
+  /** Compact icon-only control (21 circle, icon 13), only in dense rows like `sizeCompact`. */
+  sizeIconCompact: "size-f21 p-0 [&_svg]:size-f13 [&_svg]:shrink-0",
   /** Compact (21), only where a full control does not fit (dense rows). */
   sizeCompact: "h-f21 gap-f5 rounded-chip px-f8 text-xs [&_svg]:size-f13 [&_svg]:shrink-0",
 } as const;

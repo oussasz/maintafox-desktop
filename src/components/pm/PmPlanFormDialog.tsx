@@ -450,7 +450,7 @@ function ListLoadFailed({ onRetry }: { onRetry: () => void }) {
   return (
     <p role="alert" className="flex flex-wrap items-center gap-2 text-xs text-tone-danger-fg">
       {t("errors.listLoad")}
-      <Button type="button" variant="outline" className="h-8 px-2 text-xs" onClick={onRetry}>
+      <Button type="button" variant="outline" className="px-2 text-xs" onClick={onRetry}>
         {t("actions.retry")}
       </Button>
     </p>

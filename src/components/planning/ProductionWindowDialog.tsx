@@ -163,7 +163,7 @@ export function ProductionWindowDialog({
           <div>
             <Label>{t("windows.type")}</Label>
             <Select value={windowType} onValueChange={setWindowType}>
-              <SelectTrigger className="h-8 text-sm" aria-label={t("windows.type")}>
+              <SelectTrigger className="text-sm" aria-label={t("windows.type")}>
                 <SelectValue placeholder={t("windows.typePlaceholder")} />
               </SelectTrigger>
               <SelectContent>
@@ -182,7 +182,7 @@ export function ProductionWindowDialog({
                 value={siteId == null ? PLANT_WIDE : String(siteId)}
                 onValueChange={(v) => setSiteId(v === PLANT_WIDE ? null : Number(v))}
               >
-                <SelectTrigger className="h-8 text-sm" aria-label={t("windows.site")}>
+                <SelectTrigger className="text-sm" aria-label={t("windows.site")}>
                   <SelectValue />
                 </SelectTrigger>
                 <SelectContent>
@@ -205,11 +205,11 @@ export function ProductionWindowDialog({
           <div className="grid gap-3 sm:grid-cols-2">
             <div>
               <Label>{t("windows.start")}</Label>
-              <DateTimeField className="h-8 text-sm" value={start} onChange={(v) => setStart(v)} />
+              <DateTimeField className="text-sm" value={start} onChange={(v) => setStart(v)} />
             </div>
             <div>
               <Label>{t("windows.end")}</Label>
-              <DateTimeField className="h-8 text-sm" value={end} onChange={(v) => setEnd(v)} />
+              <DateTimeField className="text-sm" value={end} onChange={(v) => setEnd(v)} />
             </div>
           </div>
           <div className="flex items-start gap-2">
@@ -228,18 +228,14 @@ export function ProductionWindowDialog({
           </div>
           <div>
             <Label>{t("windows.reason")}</Label>
-            <Input
-              className="h-8 text-sm"
-              value={reason}
-              onChange={(e) => setReason(e.target.value)}
-            />
+            <Input className="text-sm" value={reason} onChange={(e) => setReason(e.target.value)} />
           </div>
 
           <div className="max-h-40 space-y-1 overflow-y-auto text-xs">
             {windows.map((window) => (
               <div
                 key={window.id}
-                className="rounded-lg border border-surface-border p-2 text-text-secondary"
+                className="rounded-tile border border-surface-border p-2 text-text-secondary"
               >
                 <span className="font-medium text-text-primary">
                   {typeLabel(window.window_type)}

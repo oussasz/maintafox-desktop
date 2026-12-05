@@ -245,7 +245,7 @@ function SettingRow({ def, currencies, canEdit, onSaved, onToast }: RowProps) {
         }
         disabled={disabled}
       >
-        <SelectTrigger id={inputId} className="h-9 w-full" aria-label={label}>
+        <SelectTrigger id={inputId} className="w-full" aria-label={label}>
           {currencyUnavailable && currencies.error == null ? (
             <span className="text-text-muted">{t("catalog.currencyLoading")}</span>
           ) : (
@@ -271,7 +271,7 @@ function SettingRow({ def, currencies, canEdit, onSaved, onToast }: RowProps) {
         }
         {...(def.kind === "decimal" || def.kind === "optional_decimal" ? { step: "any" } : {})}
         {...(def.kind === "optional_decimal" ? { placeholder: t("catalog.notSet") } : {})}
-        className="h-9 w-full"
+        className="w-full"
         aria-label={label}
         value={draft ?? currentText}
         {...(def.min != null ? { min: def.min } : {})}
@@ -326,7 +326,7 @@ function SettingRow({ def, currencies, canEdit, onSaved, onToast }: RowProps) {
                 requestSave(def.shipped_value_json, t("catalog.restoredSummary", { key: def.key }))
               }
             >
-              <RotateCcw className="h-4 w-4" aria-hidden />
+              <RotateCcw aria-hidden />
             </Button>
           ) : null}
         </div>
@@ -342,7 +342,7 @@ function SettingRow({ def, currencies, canEdit, onSaved, onToast }: RowProps) {
       ) : null}
 
       {locked ? (
-        <p className="flex items-start gap-1.5 rounded-md border border-tone-attention-border bg-tone-attention-bg px-2.5 py-1.5 text-xs text-tone-attention-fg">
+        <p className="flex items-start gap-1.5 rounded-tile border border-tone-attention-border bg-tone-attention-bg px-2.5 py-1.5 text-xs text-tone-attention-fg">
           <Lock className="mt-0.5 h-3.5 w-3.5 shrink-0" aria-hidden />
           {t(`catalog.locked.${def.key}`)}
         </p>

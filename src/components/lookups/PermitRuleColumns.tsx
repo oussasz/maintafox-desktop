@@ -21,7 +21,6 @@ import { ListAccessNote } from "@/components/ui/list-access-note";
 import { StatusChip } from "@/components/ui/status-chip";
 import { mfInput } from "@/design-system/tokens";
 import { useCanReadList } from "@/lib/list-access";
-import { cn } from "@/lib/utils";
 import { listPermitTypes } from "@/services/permit-service";
 import { listPublishedReferenceValuesByDomainCode } from "@/services/reference-service";
 import type { ReferenceValue } from "@shared/ipc-types";
@@ -303,7 +302,7 @@ function RuleSelect({
       value={value}
       onChange={(e) => onChange(e.target.value)}
       aria-label={label}
-      className={cn(mfInput.nativeSelect, "h-9")}
+      className={mfInput.nativeSelect}
     >
       <option value="">{noneLabel}</option>
       {options.map((o) => (

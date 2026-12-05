@@ -120,7 +120,7 @@ export function AnalyticsCustomizeDialog(props: {
         {sorted.map((w) => (
           <div
             key={w.id}
-            className="flex items-center justify-between gap-2 rounded-md border border-surface-border px-3 py-2"
+            className="flex items-center justify-between gap-2 rounded-tile border border-surface-border px-3 py-2"
           >
             <label className="flex min-w-0 flex-1 items-center gap-2 text-sm">
               <Checkbox
@@ -140,9 +140,9 @@ export function AnalyticsCustomizeDialog(props: {
             </label>
             <div className="flex shrink-0 gap-1">
               <Button
+                size="icon"
                 type="button"
                 variant="ghost"
-                className="h-11 w-11 p-0"
                 aria-label={t("hub.customize.moveUp", {
                   widget: t(ANALYTICS_WIDGET_LABEL_KEYS[w.id] ?? w.id, { defaultValue: w.id }),
                 })}
@@ -153,12 +153,12 @@ export function AnalyticsCustomizeDialog(props: {
                   }))
                 }
               >
-                <ArrowUp className="h-4 w-4" aria-hidden />
+                <ArrowUp aria-hidden />
               </Button>
               <Button
+                size="icon"
                 type="button"
                 variant="ghost"
-                className="h-11 w-11 p-0"
                 aria-label={t("hub.customize.moveDown", {
                   widget: t(ANALYTICS_WIDGET_LABEL_KEYS[w.id] ?? w.id, { defaultValue: w.id }),
                 })}
@@ -169,7 +169,7 @@ export function AnalyticsCustomizeDialog(props: {
                   }))
                 }
               >
-                <ArrowDown className="h-4 w-4" aria-hidden />
+                <ArrowDown aria-hidden />
               </Button>
             </div>
           </div>

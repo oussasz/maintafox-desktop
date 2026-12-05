@@ -59,14 +59,14 @@ export function SyncReplayButton({ target, record, disabled = false }: SyncRepla
       <Button
         type="button"
         variant="outline"
-        className="h-10 gap-2"
+        className="gap-2"
         disabled={disabled}
         onClick={() => {
           setError(null);
           setOpen(true);
         }}
       >
-        <RotateCcw className="h-4 w-4" aria-hidden />
+        <RotateCcw aria-hidden />
         {t("sync.replay.action")}
       </Button>
       <ConfirmDialog

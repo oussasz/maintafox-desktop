@@ -253,7 +253,7 @@ export function DomainBrowserPanel({ onCreateDraftSet }: DomainBrowserPanelProps
             value={searchFilter}
             onChange={(e) => setSearchFilter(e.target.value)}
             placeholder={t("browser.searchPlaceholder")}
-            className="h-9 pl-9 text-sm"
+            className="pl-9 text-sm"
           />
         </div>
       </div>
@@ -403,29 +403,22 @@ export function DomainBrowserPanel({ onCreateDraftSet }: DomainBrowserPanelProps
                               type="button"
                               variant="ghost"
                               size="icon"
-                              className="h-9 w-9"
                               aria-label={t("browser.domainActions", { domain: domainLabel })}
                               onClick={(e) => e.stopPropagation()}
                             >
-                              <MoreVertical className="h-4 w-4" aria-hidden />
+                              <MoreVertical aria-hidden />
                             </Button>
                           </DropdownMenuTrigger>
                           <DropdownMenuContent align="end" className="w-56">
                             {candidate ? (
-                              <DropdownMenuItem
-                                className="min-h-9"
-                                onClick={() => selectSet(candidate.id, domain.id)}
-                              >
+                              <DropdownMenuItem onClick={() => selectSet(candidate.id, domain.id)}>
                                 <FolderOpen className="mr-2 h-4 w-4" aria-hidden />
                                 {t("governance.readOnly.openCandidate", {
                                   version: candidate.version_no,
                                 })}
                               </DropdownMenuItem>
                             ) : (
-                              <DropdownMenuItem
-                                className="min-h-9"
-                                onClick={() => onCreateDraftSet?.(domain.id)}
-                              >
+                              <DropdownMenuItem onClick={() => onCreateDraftSet?.(domain.id)}>
                                 <Plus className="mr-2 h-4 w-4" aria-hidden />
                                 {t("browser.newSet")}
                               </DropdownMenuItem>

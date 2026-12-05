@@ -176,7 +176,7 @@ export function InspectionAnomaliesPanel({
         cell: ({ row }) => (
           <Button
             variant="link"
-            className="h-11 px-0 text-left text-xs"
+            className="px-0 text-left text-xs"
             onClick={(e) => {
               e.stopPropagation();
               onOpenRound(row.original.anomaly.round_id);
@@ -231,7 +231,6 @@ export function InspectionAnomaliesPanel({
                 <Button
                   size="sm"
                   variant="outline"
-                  className="h-11"
                   onClick={(e) => {
                     e.stopPropagation();
                     setCreated(null);
@@ -245,27 +244,25 @@ export function InspectionAnomaliesPanel({
                 <Button
                   size="sm"
                   variant="outline"
-                  className="h-11"
                   onClick={(e) => {
                     e.stopPropagation();
                     setCreated(null);
                     setFollowUp({ id: r.anomaly.id, kind: "wo" });
                   }}
                 >
-                  <Hammer className="mr-1.5 h-4 w-4" aria-hidden />
+                  <Hammer className="mr-1.5" aria-hidden />
                   {t("review.toWo")}
                 </Button>
               ) : null}
               <Button
                 size="sm"
                 variant="ghost"
-                className="h-11"
                 onClick={(e) => {
                   e.stopPropagation();
                   setDeferTarget(r);
                 }}
               >
-                <PauseCircle className="mr-1.5 h-4 w-4" aria-hidden />
+                <PauseCircle className="mr-1.5" aria-hidden />
                 {t("review.defer")}
               </Button>
             </div>

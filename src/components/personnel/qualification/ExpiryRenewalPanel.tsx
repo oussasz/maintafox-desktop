@@ -157,7 +157,7 @@ export function ExpiryRenewalPanel({ refreshKey = 0, onPlanSession }: ExpiryRene
         />
       ) : (
         groups.map((g) => (
-          <section key={g.column.key} className="rounded-md border border-surface-border">
+          <section key={g.column.key} className="rounded-tile border border-surface-border">
             <header className="flex flex-wrap items-center justify-between gap-2 border-b border-surface-border bg-surface-1 px-3 py-2">
               <h3 className="text-sm font-semibold text-text-primary">
                 {g.column.label}
@@ -172,7 +172,7 @@ export function ExpiryRenewalPanel({ refreshKey = 0, onPlanSession }: ExpiryRene
                   className="gap-1"
                   onClick={() => onPlanSession(g.column.id)}
                 >
-                  <GraduationCap className="h-3.5 w-3.5" aria-hidden />
+                  <GraduationCap aria-hidden />
                   {t("expiry.planSession")}
                 </Button>
               ) : null}

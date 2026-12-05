@@ -188,7 +188,7 @@ export function SyncConflictList({
           return (
             <li
               key={c.id}
-              className="rounded-md border border-surface-border bg-surface-1 p-3 text-sm text-text-primary"
+              className="rounded-tile border border-surface-border bg-surface-1 p-3 text-sm text-text-primary"
             >
               <div className="flex flex-wrap items-start justify-between gap-2">
                 <p className="font-medium">
@@ -335,11 +335,11 @@ export function SyncConflictList({
                 <summary className="cursor-pointer select-none">
                   {t("sync.technicalDetails")}
                 </summary>
-                <p className="mt-1 break-all font-mono">
+                <p className="mt-1 break-all font-code">
                   {c.entity_type} · {c.entity_sync_id} · {c.conflict_type}
                 </p>
                 {c.detail_message ? (
-                  <p className="mt-1 break-all font-mono">
+                  <p className="mt-1 break-all font-code">
                     {t("sync.applyReason.recordedText", { message: c.detail_message })}
                   </p>
                 ) : null}
@@ -362,7 +362,7 @@ export function SyncConflictList({
                           variant={
                             isRecommended ? "default" : action === "dismiss" ? "ghost" : "outline"
                           }
-                          className="h-10 justify-start"
+                          className="justify-start"
                           disabled={disabled}
                           title={noRemote ? t("sync.actionDisabledRemote") : undefined}
                           onClick={() => choose(c, action)}

@@ -54,7 +54,7 @@ function BannerBox({
   closeLabel?: string;
 }) {
   return (
-    <div className={cn("flex items-start gap-3 rounded-md border px-4 py-3", TONE_CLASSES[tone])}>
+    <div className={cn("flex items-start gap-3 rounded-card border px-4 py-3", TONE_CLASSES[tone])}>
       <span className="mt-0.5 shrink-0" aria-hidden>
         {icon}
       </span>
@@ -62,7 +62,7 @@ function BannerBox({
       {onClose ? (
         <button
           type="button"
-          className="shrink-0 rounded-sm p-1 text-text-muted hover:text-text-primary"
+          className="shrink-0 rounded-control p-1 text-text-muted hover:text-text-primary"
           onClick={onClose}
           aria-label={closeLabel}
           title={closeLabel}
@@ -213,7 +213,7 @@ export function UpdateBanner({ embedded = false }: { embedded?: boolean } = {}) 
             <p className="whitespace-pre-line text-text-secondary">{result.mandatory_message}</p>
           ) : null}
           {notes ? (
-            <details className="rounded-md border border-surface-border bg-surface-0/60 px-2 py-1">
+            <details className="rounded-tile border border-surface-border bg-surface-0/60 px-2 py-1">
               <summary className="cursor-pointer select-none text-xs font-medium text-text-secondary hover:text-text-primary">
                 {t("updates.banner.notes")}
               </summary>

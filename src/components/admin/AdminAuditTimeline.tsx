@@ -291,7 +291,7 @@ export function AdminAuditTimeline({ fixedFilter, compact = false }: AdminAuditT
           badges,
           tone: isBlocked ? ("danger" as TimelineTone) : undefined,
           details: evt.diff_json ? (
-            <pre className="mt-1 max-h-64 overflow-auto rounded-md border border-surface-border bg-surface-2 p-3 text-xs text-text-secondary">
+            <pre className="mt-1 max-h-64 overflow-auto rounded-tile border border-surface-border bg-surface-2 p-3 text-xs text-text-secondary">
               {formatDiffJson(evt.diff_json)}
             </pre>
           ) : undefined,
@@ -319,7 +319,7 @@ export function AdminAuditTimeline({ fixedFilter, compact = false }: AdminAuditT
       </Label>
       {/* The filter choices come from the ledger: disabled until they are loaded. */}
       <Select value={value} onValueChange={onChange} disabled={facets == null}>
-        <SelectTrigger id={id} className="h-9">
+        <SelectTrigger id={id}>
           <SelectValue />
         </SelectTrigger>
         <SelectContent>
@@ -345,7 +345,7 @@ export function AdminAuditTimeline({ fixedFilter, compact = false }: AdminAuditT
         />
       ) : null}
       {!compact ? (
-        <div className="space-y-3 rounded-lg border border-surface-border bg-surface-0 p-3">
+        <div className="space-y-3 rounded-tile border border-surface-border bg-surface-0 p-3">
           <div className="flex flex-wrap items-end gap-3">
             {facetSelect(
               "audit-action",
@@ -399,7 +399,6 @@ export function AdminAuditTimeline({ fixedFilter, compact = false }: AdminAuditT
               </Label>
               <DateField
                 id="audit-from"
-                className="h-9"
                 value={filter.dateFrom}
                 onChange={(v) => set({ dateFrom: v })}
               />
@@ -408,12 +407,7 @@ export function AdminAuditTimeline({ fixedFilter, compact = false }: AdminAuditT
               <Label htmlFor="audit-to" className="text-xs text-text-secondary">
                 {t("console.audit.to")}
               </Label>
-              <DateField
-                id="audit-to"
-                className="h-9"
-                value={filter.dateTo}
-                onChange={(v) => set({ dateTo: v })}
-              />
+              <DateField id="audit-to" value={filter.dateTo} onChange={(v) => set({ dateTo: v })} />
             </div>
             <div className="ml-auto flex gap-2">
               <Button
@@ -430,7 +424,7 @@ export function AdminAuditTimeline({ fixedFilter, compact = false }: AdminAuditT
                 disabled={exporting || rangeInvalid}
                 onClick={() => void handleExport()}
               >
-                <Download className="mr-1.5 h-3.5 w-3.5" aria-hidden />
+                <Download className="mr-1.5" aria-hidden />
                 {t("console.audit.exportCsv")}
               </Button>
             </div>
@@ -456,7 +450,7 @@ export function AdminAuditTimeline({ fixedFilter, compact = false }: AdminAuditT
         empty={t("audit.empty")}
         error={
           error ? (
-            <div className="flex items-start gap-2 rounded-md border border-destructive/50 bg-destructive/10 p-3 text-sm text-destructive">
+            <div className="flex items-start gap-2 rounded-tile border border-destructive/50 bg-destructive/10 p-3 text-sm text-destructive">
               <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" />
               <span>{t("audit.loadError", { error })}</span>
             </div>

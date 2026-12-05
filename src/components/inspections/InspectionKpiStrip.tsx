@@ -62,7 +62,7 @@ export function InspectionKpiStrip({
             {t("kpi.period")}
           </label>
           <Select value={String(periodDays)} onValueChange={(v) => onPeriodChange(Number(v))}>
-            <SelectTrigger id="inspection-kpi-period" className="h-11 w-40">
+            <SelectTrigger id="inspection-kpi-period" className="w-40">
               <SelectValue />
             </SelectTrigger>
             <SelectContent>

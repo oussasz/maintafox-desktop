@@ -193,7 +193,7 @@ function DomainCard({
   const isAvailable = entry.status === "available";
 
   return (
-    <div className="flex items-center gap-2 rounded-md border border-border/50 px-3 py-2">
+    <div className="flex items-center gap-2 rounded-tile border border-border/50 px-3 py-2">
       {icon}
       <div className="flex flex-1 flex-col min-w-0">
         <span className="text-xs font-medium truncate">{label}</span>
@@ -202,7 +202,7 @@ function DomainCard({
             <Link
               to={to}
               aria-label={`${label} — ${formatNumber(entry.count)}`}
-              className="w-fit rounded text-xs text-primary underline-offset-2 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+              className="w-fit rounded-control text-xs text-primary underline-offset-2 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
             >
               {formatNumber(entry.count)}
             </Link>

@@ -290,7 +290,7 @@ export function InspectionsPage() {
       return (
         <PermissionGate permission={P.INS_ADMIN}>
           <Button className={mfLayout.primaryAction} onClick={() => setScheduleRoundOpen(true)}>
-            <CalendarPlus className="h-4 w-4" aria-hidden />
+            <CalendarPlus aria-hidden />
             {t("rounds.schedule")}
           </Button>
         </PermissionGate>
@@ -305,19 +305,19 @@ export function InspectionsPage() {
               setScheduleTarget("new");
             }}
           >
-            <Plus className="h-4 w-4" aria-hidden />
+            <Plus aria-hidden />
             {t("schedules.new")}
           </Button>
           <Button
             variant="outline"
-            className="h-11 gap-1.5"
+            className="gap-1.5"
             disabled={generating}
             onClick={() => void generate()}
           >
             {generating ? (
-              <Loader2 className="h-4 w-4 animate-spin" aria-hidden />
+              <Loader2 className="animate-spin" aria-hidden />
             ) : (
-              <RefreshCcw className="h-4 w-4" aria-hidden />
+              <RefreshCcw aria-hidden />
             )}
             {t("schedules.generate")}
           </Button>
@@ -327,7 +327,7 @@ export function InspectionsPage() {
       return (
         <PermissionGate permission={P.INS_ADMIN}>
           <Button className={mfLayout.primaryAction} onClick={() => setTemplateTarget("new")}>
-            <Plus className="h-4 w-4" aria-hidden />
+            <Plus aria-hidden />
             {t("templates.new")}
           </Button>
         </PermissionGate>
@@ -399,7 +399,7 @@ export function InspectionsPage() {
           {generated ? (
             <div
               role="status"
-              className="space-y-1 rounded-md border border-tone-info-border bg-tone-info-bg px-3 py-2 text-sm text-tone-info-fg"
+              className="space-y-1 rounded-tile border border-tone-info-border bg-tone-info-bg px-3 py-2 text-sm text-tone-info-fg"
               data-testid="generation-result"
             >
               <p>
@@ -428,9 +428,9 @@ export function InspectionsPage() {
             }}
             className="space-y-4"
           >
-            <TabsList className="h-12 flex-wrap">
+            <TabsList className="h-auto flex-wrap rounded-tile">
               {TABS.map((key) => (
-                <TabsTrigger key={key} value={key} className="min-h-11 px-4 text-sm">
+                <TabsTrigger key={key} value={key} className="min-h-f34">
                   {t(`tabs.${key}`)}
                 </TabsTrigger>
               ))}

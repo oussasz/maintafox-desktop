@@ -86,8 +86,8 @@ export function AssetRepeatFailureTab({ assetId }: { assetId: number }) {
         role="status"
         className={
           status.is_repeat_failure
-            ? "flex items-start gap-2 rounded-md border border-status-danger/40 bg-status-danger/10 p-3 text-sm"
-            : "flex items-start gap-2 rounded-md bg-surface-2 p-3 text-sm"
+            ? "flex items-start gap-2 rounded-tile border border-status-danger/40 bg-status-danger/10 p-3 text-sm"
+            : "flex items-start gap-2 rounded-tile bg-surface-2 p-3 text-sm"
         }
       >
         {status.is_repeat_failure ? (
@@ -232,7 +232,10 @@ function FiveWhySection({
             <p className="text-sm text-text-muted">{t("repeatFailures.fiveWhy.empty")}</p>
           ) : (
             whys.map((a) => (
-              <article key={a.id} className="space-y-1 rounded-md border border-surface-border p-3">
+              <article
+                key={a.id}
+                className="space-y-1 rounded-tile border border-surface-border p-3"
+              >
                 <p className="text-sm font-medium">{a.problem_statement}</p>
                 <ol className="list-decimal space-y-0.5 pl-5 text-sm">
                   {WHY_KEYS.map((k) => (a[k] ? <li key={k}>{a[k]}</li> : null))}
@@ -251,7 +254,7 @@ function FiveWhySection({
                     })}
                   </p>
                   <PermissionGate permission={P.EQ_MANAGE}>
-                    <Button variant="outline" className="h-8" onClick={() => setDraft(draftOf(a))}>
+                    <Button variant="outline" onClick={() => setDraft(draftOf(a))}>
                       {t("repeatFailures.fiveWhy.edit")}
                     </Button>
                   </PermissionGate>
@@ -261,12 +264,8 @@ function FiveWhySection({
           )}
           <PermissionGate permission={P.EQ_MANAGE}>
             <div className="flex justify-end">
-              <Button
-                variant="outline"
-                className="h-9 gap-1.5"
-                onClick={() => setDraft(draftOf(null))}
-              >
-                <Plus className="h-4 w-4" aria-hidden />
+              <Button variant="outline" className="gap-1.5" onClick={() => setDraft(draftOf(null))}>
+                <Plus aria-hidden />
                 {t("repeatFailures.fiveWhy.add")}
               </Button>
             </div>
@@ -391,11 +390,7 @@ function ActionsSection({
                 </td>
                 <td className="py-1.5 text-right">
                   <PermissionGate permission={P.EQ_MANAGE}>
-                    <Button
-                      variant="outline"
-                      className="h-8"
-                      onClick={() => setDraft(actionDraftOf(a))}
-                    >
+                    <Button variant="outline" onClick={() => setDraft(actionDraftOf(a))}>
                       {t("repeatFailures.actions.edit")}
                     </Button>
                   </PermissionGate>
@@ -407,7 +402,7 @@ function ActionsSection({
       )}
       {draft ? (
         <form
-          className="grid gap-3 rounded-md border border-surface-border p-3 sm:grid-cols-2"
+          className="grid gap-3 rounded-tile border border-surface-border p-3 sm:grid-cols-2"
           onSubmit={(e) => {
             e.preventDefault();
             void save();
@@ -436,7 +431,7 @@ function ActionsSection({
               value={draft.status}
               onValueChange={(v) => setDraft({ ...draft, status: v as CorrectiveActionStatus })}
             >
-              <SelectTrigger id="action-status" className="h-10">
+              <SelectTrigger id="action-status">
                 <SelectValue />
               </SelectTrigger>
               <SelectContent>
@@ -462,10 +457,10 @@ function ActionsSection({
           <div className="flex justify-end">
             <Button
               variant="outline"
-              className="h-9 gap-1.5"
+              className="gap-1.5"
               onClick={() => setDraft(actionDraftOf(null))}
             >
-              <Plus className="h-4 w-4" aria-hidden />
+              <Plus aria-hidden />
               {t("repeatFailures.actions.add")}
             </Button>
           </div>
@@ -499,7 +494,7 @@ function OwnerPicker({
   if (value) {
     return (
       <FormField name="action-owner" label={label} required>
-        <div className="flex min-h-10 items-center justify-between rounded-md border border-surface-border px-3">
+        <div className="flex min-h-10 items-center justify-between rounded-tile border border-surface-border px-3">
           <span>
             {value.full_name}
             {value.employee_code ? (
@@ -509,11 +504,10 @@ function OwnerPicker({
           <Button
             type="button"
             variant="ghost"
-            className="h-8"
             aria-label={t("repeatFailures.actions.cancel")}
             onClick={() => onChange(null)}
           >
-            <X className="h-4 w-4" aria-hidden />
+            <X aria-hidden />
           </Button>
         </div>
       </FormField>
@@ -546,21 +540,24 @@ function OwnerPicker({
   return (
     <FormField name="action-owner" label={label} required error={problem ?? undefined}>
       <div className="relative">
-        <Search className="absolute left-2.5 top-3 h-4 w-4 text-text-muted" aria-hidden />
+        <Search
+          className="absolute left-f13 top-1/2 size-f13 -translate-y-1/2 text-text-muted"
+          aria-hidden
+        />
         <Input
           id="action-owner"
-          className="pl-9"
+          className="pl-f34"
           value={query}
           onChange={(e) => search(e.target.value)}
         />
       </div>
       {results.length > 0 ? (
-        <ul className="max-h-48 overflow-y-auto rounded-md border border-surface-border">
+        <ul className="max-h-48 overflow-y-auto rounded-tile border border-surface-border">
           {results.map((p) => (
             <li key={p.id}>
               <button
                 type="button"
-                className="flex min-h-10 w-full items-center gap-2 px-3 text-left text-sm hover:bg-surface-2"
+                className="flex min-h-f34 w-full items-center gap-2 px-3 text-left text-sm hover:bg-surface-2"
                 onClick={() => {
                   onChange({ id: p.id, full_name: p.full_name, employee_code: p.employee_code });
                   setResults([]);

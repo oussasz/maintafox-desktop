@@ -243,7 +243,6 @@ export function ProcurementRulesPanel({ reloadToken = 0 }: { reloadToken?: numbe
             <PermissionGate permission={P.ADM_ROLES}>
               <Button
                 variant="ghost"
-                className="h-11"
                 onClick={(e) => {
                   e.stopPropagation();
                   setRetiring(row.original);
@@ -332,7 +331,6 @@ export function ProcurementRulesPanel({ reloadToken = 0 }: { reloadToken?: numbe
               <PermissionGate permission={P.ADM_ROLES}>
                 <Button
                   variant="ghost"
-                  className="h-11"
                   aria-label={t("rules.limits.editFor", {
                     role: row.original.name,
                     doc: t(`rules.limits.docTypes.${doc}`),
@@ -358,7 +356,7 @@ export function ProcurementRulesPanel({ reloadToken = 0 }: { reloadToken?: numbe
     <div className="space-y-6">
       <section
         aria-labelledby="inv-fx-title"
-        className="rounded-lg border border-surface-border p-4"
+        className="rounded-card border border-surface-border p-4"
       >
         <div className="mb-3 flex flex-wrap items-start justify-between gap-3">
           <div>
@@ -370,8 +368,8 @@ export function ProcurementRulesPanel({ reloadToken = 0 }: { reloadToken?: numbe
             </p>
           </div>
           <PermissionGate permission={P.ADM_ROLES}>
-            <Button className="h-11" onClick={openRateForm}>
-              <Plus className="mr-1 h-4 w-4" aria-hidden />
+            <Button onClick={openRateForm}>
+              <Plus className="mr-1" aria-hidden />
               {t("rules.fx.add")}
             </Button>
           </PermissionGate>
@@ -396,7 +394,7 @@ export function ProcurementRulesPanel({ reloadToken = 0 }: { reloadToken?: numbe
 
       <section
         aria-labelledby="inv-limits-title"
-        className="rounded-lg border border-surface-border p-4"
+        className="rounded-card border border-surface-border p-4"
       >
         <div className="mb-3">
           <h2 id="inv-limits-title" className="text-base font-semibold">
@@ -410,7 +408,7 @@ export function ProcurementRulesPanel({ reloadToken = 0 }: { reloadToken?: numbe
         {!limitsError && !limitsLoading && onlySeededLimits ? (
           <p
             role="status"
-            className="mb-3 max-w-3xl rounded-md border border-status-warning/40 bg-status-warning/10 p-3 text-sm"
+            className="mb-3 max-w-3xl rounded-tile border border-status-warning/40 bg-status-warning/10 p-3 text-sm"
           >
             {t("rules.limits.firstUse", { currency: currencyCode })}
           </p>
@@ -453,7 +451,7 @@ export function ProcurementRulesPanel({ reloadToken = 0 }: { reloadToken?: numbe
               <Label htmlFor="inv-fx-from">{t("rules.fx.form.from")}</Label>
               <Input
                 id="inv-fx-from"
-                className="h-11 font-mono uppercase"
+                className="font-mono uppercase"
                 maxLength={3}
                 value={rateFrom}
                 onChange={(e) => setRateFrom(e.target.value.toUpperCase())}
@@ -467,7 +465,7 @@ export function ProcurementRulesPanel({ reloadToken = 0 }: { reloadToken?: numbe
               <Input
                 id="inv-fx-rate"
                 inputMode="decimal"
-                className="h-11 tabular-nums"
+                className="tabular-nums"
                 value={rateValue}
                 onChange={(e) => setRateValue(e.target.value)}
               />
@@ -476,7 +474,6 @@ export function ProcurementRulesPanel({ reloadToken = 0 }: { reloadToken?: numbe
               <Label htmlFor="inv-fx-valid-from">{t("rules.fx.form.validFrom")}</Label>
               <DateField
                 id="inv-fx-valid-from"
-                className="h-11"
                 value={rateValidFrom}
                 onChange={(v) => setRateValidFrom(v)}
               />
@@ -485,7 +482,6 @@ export function ProcurementRulesPanel({ reloadToken = 0 }: { reloadToken?: numbe
               <Label htmlFor="inv-fx-source">{t("rules.fx.form.source")}</Label>
               <Input
                 id="inv-fx-source"
-                className="h-11"
                 value={rateSource}
                 onChange={(e) => setRateSource(e.target.value)}
               />
@@ -506,16 +502,10 @@ export function ProcurementRulesPanel({ reloadToken = 0 }: { reloadToken?: numbe
           )}
           {rateError ? <ErrorState error={rateError} title={t("rules.fx.form.error")} /> : null}
           <DialogFooter className="gap-2">
-            <Button
-              variant="outline"
-              className="h-11"
-              disabled={rateSaving}
-              onClick={() => setRateFormOpen(false)}
-            >
+            <Button variant="outline" disabled={rateSaving} onClick={() => setRateFormOpen(false)}>
               {tc("action.cancel")}
             </Button>
             <Button
-              className="h-11"
               disabled={rateSaving || rateBlocker !== null}
               aria-describedby={rateBlocker ? "inv-fx-blocker" : undefined}
               onClick={() => void saveRate()}
@@ -574,7 +564,7 @@ export function ProcurementRulesPanel({ reloadToken = 0 }: { reloadToken?: numbe
               <Input
                 id="inv-limit-amount"
                 inputMode="decimal"
-                className="h-11 tabular-nums"
+                className="tabular-nums"
                 value={limitAmount}
                 onChange={(e) => setLimitAmount(e.target.value)}
                 aria-describedby="inv-limit-amount-hint"
@@ -601,16 +591,10 @@ export function ProcurementRulesPanel({ reloadToken = 0 }: { reloadToken?: numbe
             <ErrorState error={limitError} title={t("rules.limits.form.error")} />
           ) : null}
           <DialogFooter className="gap-2">
-            <Button
-              variant="outline"
-              className="h-11"
-              disabled={limitSaving}
-              onClick={() => setLimitEdit(null)}
-            >
+            <Button variant="outline" disabled={limitSaving} onClick={() => setLimitEdit(null)}>
               {tc("action.cancel")}
             </Button>
             <Button
-              className="h-11"
               disabled={limitSaving || limitBlocker !== null}
               onClick={() => void saveLimit()}
             >

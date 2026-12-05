@@ -801,7 +801,7 @@ export function InventoryPage() {
               setCreateArticleOpen(true);
             }}
           >
-            <Plus className="h-4 w-4" aria-hidden />
+            <Plus aria-hidden />
             {t("page.actions.createArticle")}
           </Button>
         </PermissionGate>
@@ -812,7 +812,7 @@ export function InventoryPage() {
             className={mfLayout.primaryAction}
             onClick={() => warehousePanelRef.current?.openCreateWarehouse()}
           >
-            <Plus className="h-4 w-4" aria-hidden />
+            <Plus aria-hidden />
             {t("topology.actions.createWarehouse")}
           </Button>
         </PermissionGate>
@@ -823,7 +823,7 @@ export function InventoryPage() {
             className={mfLayout.primaryAction}
             onClick={() => procurementPanelRef.current?.openCreateRequisition()}
           >
-            <Plus className="h-4 w-4" aria-hidden />
+            <Plus aria-hidden />
             {t("page.actions.newRequisition")}
           </Button>
           <Button
@@ -1053,12 +1053,11 @@ export function InventoryPage() {
             </p>
           ) : null}
           <DialogFooter className="gap-2">
-            <Button variant="outline" className="h-11" onClick={() => setEditingInDialog(false)}>
+            <Button variant="outline" onClick={() => setEditingInDialog(false)}>
               {t("common:action.cancel")}
             </Button>
             <PermissionGate permission={P.INV_MANAGE}>
               <Button
-                className="h-11"
                 onClick={() => void saveEditedArticle()}
                 disabled={saving || !isArticleFormValid}
               >
@@ -1093,22 +1092,16 @@ export function InventoryPage() {
             </p>
           ) : null}
           <DialogFooter className="gap-2">
-            <Button
-              type="button"
-              variant="outline"
-              className="h-11"
-              onClick={() => setCreateArticleOpen(false)}
-            >
+            <Button type="button" variant="outline" onClick={() => setCreateArticleOpen(false)}>
               {t("common:action.cancel")}
             </Button>
             <PermissionGate permission={P.INV_MANAGE}>
               <Button
                 type="button"
-                className="h-11"
                 onClick={() => void createNewArticle()}
                 disabled={saving || !isArticleFormValid}
               >
-                <Plus className="mr-1 h-4 w-4" aria-hidden />
+                <Plus className="mr-1" aria-hidden />
                 {t("page.actions.createArticle")}
               </Button>
             </PermissionGate>

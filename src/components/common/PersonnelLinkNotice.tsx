@@ -26,7 +26,7 @@ export function PersonnelLinkNotice({ context }: PersonnelLinkNoticeProps) {
   return (
     <div
       role="alert"
-      className="flex items-start gap-2 rounded-md border border-tone-warning-border bg-tone-warning-bg px-3 py-2 text-sm text-tone-warning-fg"
+      className="flex items-start gap-2 rounded-tile border border-tone-warning-border bg-tone-warning-bg px-3 py-2 text-sm text-tone-warning-fg"
       data-testid="personnel-link-notice"
     >
       <UserX className="mt-0.5 h-4 w-4 shrink-0" aria-hidden />

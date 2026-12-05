@@ -38,7 +38,7 @@ export function WoShutdownRequirementField({
   return (
     <div
       className={cn(
-        "rounded-md border px-3 py-2",
+        "rounded-tile border px-3 py-2",
         checked ? mfTone.warning.panel : "border-surface-border",
         className,
       )}
@@ -47,7 +47,7 @@ export function WoShutdownRequirementField({
       <label
         htmlFor={id}
         className={cn(
-          "flex min-h-[44px] items-center gap-3",
+          "flex min-h-f34 items-center gap-3",
           disabled ? "cursor-not-allowed" : "cursor-pointer",
         )}
       >

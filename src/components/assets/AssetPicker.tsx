@@ -110,7 +110,7 @@ export function highlightMatch(text: string, query: string): ReactNode {
   return (
     <>
       {before}
-      <mark className="rounded-sm bg-tone-attention-bg px-0.5 text-inherit">{match}</mark>
+      <mark className="rounded-tile bg-tone-attention-bg px-0.5 text-inherit">{match}</mark>
       {after}
     </>
   );
@@ -165,7 +165,7 @@ export interface AssetPickerProps {
   autoFocus?: boolean;
   id?: string;
   className?: string;
-  /** `sm` matches compact dialogs (`h-8`) so the picker lines up with their other fields. */
+  /** Kept for compact dialogs; the field and the scan button stay on the shared 34 px control height in both sizes. */
   size?: "sm" | "md";
 }
 
@@ -436,7 +436,7 @@ export function AssetPicker({
   if (value) {
     return (
       <div className={cn("space-y-1", className)} ref={rootRef}>
-        <div className="flex items-start gap-2 rounded-md border border-surface-border bg-surface-1 px-3 py-2">
+        <div className="flex items-start gap-2 rounded-tile border border-surface-border bg-surface-1 px-3 py-2">
           <div className="min-w-0 flex-1 space-y-0.5">
             <div className="flex items-center gap-2 flex-wrap">
               <span className="font-mono text-sm font-semibold">{value.asset_code}</span>
@@ -459,12 +459,12 @@ export function AssetPicker({
             <Button
               type="button"
               variant="ghost"
-              size="sm"
-              className="h-9 w-9 p-0 shrink-0"
+              size="icon"
+              className="shrink-0"
               onClick={clearSelection}
               aria-label={t("assetPicker.clear")}
             >
-              <X className="h-3.5 w-3.5" />
+              <X />
             </Button>
           )}
         </div>
@@ -481,7 +481,7 @@ export function AssetPicker({
           id={id}
           disabled
           placeholder={t("assetPicker.searchPlaceholder")}
-          className={compact ? "h-8 text-sm" : undefined}
+          className={compact ? "text-sm" : undefined}
         />
         <ListAccessNote list="assets" />
       </div>
@@ -492,12 +492,7 @@ export function AssetPicker({
     <div className={cn("relative space-y-1", className)} ref={rootRef}>
       <div className="flex gap-2">
         <div className="relative flex-1">
-          <Search
-            className={cn(
-              "absolute left-2.5 h-4 w-4 text-text-muted pointer-events-none",
-              compact ? "top-2" : "top-2.5",
-            )}
-          />
+          <Search className="pointer-events-none absolute left-f13 top-1/2 size-f13 -translate-y-1/2 text-text-muted" />
           <Input
             ref={inputRef}
             id={id}
@@ -508,7 +503,7 @@ export function AssetPicker({
             aria-activedescendant={
               open && items[activeIndex] ? `${listId}-opt-${activeIndex}` : undefined
             }
-            className={cn("pl-9 pr-9", compact && "h-8 text-sm")}
+            className={cn("pl-f34 pr-f34", compact && "text-sm")}
             placeholder={scanMode ? t("assetPicker.scanHint") : t("assetPicker.searchPlaceholder")}
             value={query}
             disabled={disabled}
@@ -518,19 +513,13 @@ export function AssetPicker({
             onKeyDown={handleKeyDown}
           />
           {loading && (
-            <Loader2
-              className={cn(
-                "absolute right-2.5 h-4 w-4 animate-spin text-text-muted",
-                compact ? "top-2" : "top-2.5",
-              )}
-            />
+            <Loader2 className="absolute right-f13 top-1/2 size-f13 -translate-y-1/2 animate-spin text-text-muted" />
           )}
         </div>
         <Button
           type="button"
           variant="outline"
           size="icon"
-          className={compact ? "h-8 w-8" : undefined}
           disabled={disabled}
           title={t("assetPicker.scan")}
           aria-label={t("assetPicker.scan")}
@@ -540,7 +529,7 @@ export function AssetPicker({
             inputRef.current?.focus();
           }}
         >
-          <ScanLine className="h-4 w-4" />
+          <ScanLine />
         </Button>
       </div>
 
@@ -548,7 +537,7 @@ export function AssetPicker({
         <div
           id={listId}
           role="listbox"
-          className="absolute z-50 left-0 right-0 mt-1 rounded-md border border-surface-border bg-surface-0 shadow-lg max-h-72 overflow-y-auto"
+          className="absolute z-50 left-0 right-0 mt-1 rounded-card border border-surface-border bg-surface-0 shadow-lg max-h-72 overflow-y-auto"
         >
           {groupLabel && items.length > 0 && (
             <div className="px-3 py-1.5 text-[11px] font-semibold uppercase tracking-wide text-text-muted border-b border-surface-border">
@@ -564,7 +553,6 @@ export function AssetPicker({
                 type="button"
                 variant="outline"
                 size="sm"
-                className={compact ? "h-8" : "h-9"}
                 onMouseDown={(ev) => ev.preventDefault()}
                 onClick={() => void loadSuggestions(query)}
               >

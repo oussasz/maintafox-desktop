@@ -63,7 +63,7 @@ export function PersonnelStatusReviewNotice({
 
   return (
     <div
-      className={`rounded-md border border-tone-warning-border bg-tone-warning-bg px-3 py-2 text-sm ${className ?? ""}`}
+      className={`rounded-tile border border-tone-warning-border bg-tone-warning-bg px-3 py-2 text-sm ${className ?? ""}`}
     >
       <button
         type="button"
@@ -95,7 +95,7 @@ export function PersonnelStatusReviewNotice({
                 </button>
                 <span className="text-xs text-text-secondary">
                   {t("statusReview.stored")}{" "}
-                  <code className="font-mono text-text-primary">{r.stored_status}</code>
+                  <code className="font-code text-text-primary">{r.stored_status}</code>
                 </span>
               </li>
             ))}

@@ -172,7 +172,10 @@ export function TeamTimetablePanel({
   return (
     <div className="space-y-3">
       {toReview ? (
-        <div role="status" className={cn("rounded-md border p-3 text-sm", mfTone.attention.panel)}>
+        <div
+          role="status"
+          className={cn("rounded-tile border p-3 text-sm", mfTone.attention.panel)}
+        >
           <p className="font-medium text-text-primary">{t("timetable.review.teamTitle")}</p>
           <p className="mt-1 text-text-secondary">
             {t("timetable.review.teamBody", { name: current?.schedule_label ?? "—" })}
@@ -191,7 +194,7 @@ export function TeamTimetablePanel({
         </div>
       ) : null}
       {unscheduled.length > 0 ? (
-        <div role="alert" className={cn("rounded-md border p-3 text-sm", mfTone.warning.panel)}>
+        <div role="alert" className={cn("rounded-tile border p-3 text-sm", mfTone.warning.panel)}>
           <p className="font-medium text-text-primary">
             {t("timetable.team.withoutTitle", { count: unscheduled.length })}
           </p>
@@ -257,7 +260,7 @@ export function TeamTimetablePanel({
       <p className="text-xs text-text-muted">{t("timetable.team.inheritHint")}</p>
 
       {canManage ? (
-        <div className="flex flex-wrap items-end gap-3 rounded-md border border-surface-border p-3">
+        <div className="flex flex-wrap items-end gap-3 rounded-tile border border-surface-border p-3">
           <FormField name="team-class" label={t("timetable.team.choose")} className="min-w-[16rem]">
             <Select value={choice} onValueChange={setChoice}>
               <SelectTrigger id="team-class">
@@ -277,13 +280,7 @@ export function TeamTimetablePanel({
             </Select>
           </FormField>
           <FormField name="team-class-from" label={t("timetable.editor.effectiveFrom")}>
-            <DateField
-              id="team-class-from"
-              min={today}
-              value={from}
-              onChange={(v) => setFrom(v)}
-              className="h-9"
-            />
+            <DateField id="team-class-from" min={today} value={from} onChange={(v) => setFrom(v)} />
           </FormField>
           <Button disabled={saving || from < today} onClick={() => void apply()}>
             {t("timetable.team.apply")}

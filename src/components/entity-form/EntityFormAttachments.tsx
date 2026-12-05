@@ -44,7 +44,7 @@ export function EntityFormAttachments({
     return (
       <div
         className={cn(
-          "rounded-md border border-dashed border-surface-border bg-surface-2/30 px-3 py-4 text-sm text-text-muted",
+          "rounded-card border border-dashed border-surface-border bg-surface-2/30 px-3 py-4 text-sm text-text-muted",
           className,
         )}
       >
@@ -62,14 +62,14 @@ export function EntityFormAttachments({
         <span className="text-xs text-text-muted">{items.length === 0 ? emptyLabel : null}</span>
         {onAdd && (
           <Button type="button" variant="outline" size="sm" disabled={disabled} onClick={onAdd}>
-            <Upload className="mr-1.5 h-3.5 w-3.5" />
+            <Upload className="mr-1.5" />
             {addLabel}
           </Button>
         )}
       </div>
 
       {items.length > 0 && (
-        <ul className="divide-y divide-surface-border rounded-md border border-surface-border">
+        <ul className="divide-y divide-surface-border rounded-tile border border-surface-border">
           {items.map((item) => (
             <li
               key={item.id}
@@ -85,12 +85,12 @@ export function EntityFormAttachments({
                   type="button"
                   size="icon"
                   variant="ghost"
-                  className="h-8 w-8 shrink-0"
+                  className="shrink-0"
                   disabled={disabled}
                   title={String(removeLabel)}
                   onClick={() => onRemove(item.id)}
                 >
-                  <Trash2 className="h-3.5 w-3.5" />
+                  <Trash2 />
                   <span className="sr-only">{removeLabel}</span>
                 </Button>
               )}

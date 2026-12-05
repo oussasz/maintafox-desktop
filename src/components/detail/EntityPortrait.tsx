@@ -32,7 +32,7 @@ export function EntityPortrait({
 }: EntityPortraitProps) {
   return (
     <div
-      className="flex shrink-0 items-center justify-center overflow-hidden rounded-md border border-surface-border bg-surface-2"
+      className="flex shrink-0 items-center justify-center overflow-hidden rounded-tile border border-surface-border bg-surface-2"
       style={{ width: sizePx, height: sizePx }}
       role="img"
       aria-label={alt}

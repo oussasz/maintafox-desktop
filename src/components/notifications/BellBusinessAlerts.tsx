@@ -54,13 +54,13 @@ export function BellBusinessAlerts({
       <h4 className="mb-1 text-xs font-semibold uppercase tracking-wide text-text-muted">
         {t("bell.alerts.heading")}
       </h4>
-      <ul className="divide-y divide-surface-border rounded-md border border-surface-border bg-surface-1">
+      <ul className="divide-y divide-surface-border rounded-tile border border-surface-border bg-surface-1">
         {rows.map(({ key, Icon, title, body, action, to }) => (
           <li key={key}>
             <button
               type="button"
               data-testid={`bell-alert-${key}`}
-              className="flex w-full items-start gap-2 rounded-md p-3 text-start hover:bg-surface-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+              className="flex w-full items-start gap-2 rounded-tile p-3 text-start hover:bg-surface-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
               onClick={() => {
                 navigate(to);
                 onNavigate?.();

@@ -20,7 +20,7 @@ export function NotificationsPage() {
       actions={
         <Button asChild variant="outline" size="sm">
           <Link to="/settings?tab=notifications">
-            <Settings2 className="me-1 h-4 w-4" aria-hidden />
+            <Settings2 className="me-1" aria-hidden />
             {t("page.preferences")}
           </Link>
         </Button>

@@ -178,7 +178,7 @@ export function InventoryArticleFamilyHost() {
             }}
             disabled={saving || !!newDraft}
           >
-            <Plus className="h-3.5 w-3.5" />
+            <Plus />
             {t("synthetic.articleFamilies.add")}
           </Button>
         ) : null
@@ -226,7 +226,7 @@ export function InventoryArticleFamilyHost() {
                   onChange={(e) =>
                     setNewDraft((s) => ({ ...(s ?? EMPTY_DRAFT), code: e.target.value }))
                   }
-                  className="h-10 text-sm"
+                  className="text-sm"
                   autoFocus
                 />
               </ReferenceValueTableCell>
@@ -237,7 +237,7 @@ export function InventoryArticleFamilyHost() {
                   onChange={(e) =>
                     setNewDraft((s) => ({ ...(s ?? EMPTY_DRAFT), name: e.target.value }))
                   }
-                  className="h-10 text-sm"
+                  className="text-sm"
                 />
               </ReferenceValueTableCell>
               <ReferenceValueTableCell>
@@ -247,7 +247,7 @@ export function InventoryArticleFamilyHost() {
                   onChange={(e) =>
                     setNewDraft((s) => ({ ...(s ?? EMPTY_DRAFT), description: e.target.value }))
                   }
-                  className="h-10 text-sm"
+                  className="text-sm"
                 />
               </ReferenceValueTableCell>
               <ReferenceValueTableCell>
@@ -266,7 +266,7 @@ export function InventoryArticleFamilyHost() {
                     onClick={() => void submitCreate()}
                     disabled={saving || !newDraft.code.trim() || !newDraft.name.trim()}
                   >
-                    <Check className="h-3.5 w-3.5 text-status-success" />
+                    <Check className="text-status-success" />
                   </Button>
                   <Button
                     aria-label={String(t("editor.cancel"))}
@@ -276,7 +276,7 @@ export function InventoryArticleFamilyHost() {
                     className={refTableIconButtonClass()}
                     onClick={() => setNewDraft(null)}
                   >
-                    <X className="h-3.5 w-3.5" />
+                    <X />
                   </Button>
                 </div>
               </ReferenceValueTableCell>
@@ -289,7 +289,7 @@ export function InventoryArticleFamilyHost() {
                 <ReferenceValueTableCell>
                   {isEditing ? (
                     <Input
-                      className="h-10 bg-surface-1 text-sm"
+                      className="bg-surface-1 text-sm"
                       value={editingDraft.code}
                       onChange={(e) => setEditingDraft((s) => ({ ...s, code: e.target.value }))}
                     />
@@ -300,7 +300,7 @@ export function InventoryArticleFamilyHost() {
                 <ReferenceValueTableCell>
                   {isEditing ? (
                     <Input
-                      className="h-10 text-sm"
+                      className="text-sm"
                       value={editingDraft.name}
                       onChange={(e) => setEditingDraft((s) => ({ ...s, name: e.target.value }))}
                     />
@@ -311,7 +311,7 @@ export function InventoryArticleFamilyHost() {
                 <ReferenceValueTableCell>
                   {isEditing ? (
                     <Input
-                      className="h-10 text-sm"
+                      className="text-sm"
                       value={editingDraft.description}
                       onChange={(e) =>
                         setEditingDraft((s) => ({ ...s, description: e.target.value }))
@@ -343,7 +343,7 @@ export function InventoryArticleFamilyHost() {
                         onClick={() => void submitEdit(family.id)}
                         disabled={saving || !editingDraft.code.trim() || !editingDraft.name.trim()}
                       >
-                        <Check className="h-3.5 w-3.5 text-status-success" />
+                        <Check className="text-status-success" />
                       </Button>
                       <Button
                         aria-label={String(t("editor.cancel"))}
@@ -353,7 +353,7 @@ export function InventoryArticleFamilyHost() {
                         className={refTableIconButtonClass()}
                         onClick={cancelEdit}
                       >
-                        <X className="h-3.5 w-3.5" />
+                        <X />
                       </Button>
                     </div>
                   ) : capabilities.canUpdate ? (
@@ -367,7 +367,7 @@ export function InventoryArticleFamilyHost() {
                         disabled={saving}
                         aria-label={t("editor.edit")}
                       >
-                        <Pencil className="h-3.5 w-3.5" />
+                        <Pencil />
                       </Button>
                       {capabilities.canDeactivateOrDelete && family.is_active === 1 ? (
                         <Button
@@ -379,7 +379,7 @@ export function InventoryArticleFamilyHost() {
                           disabled={saving}
                           aria-label={t("editor.deactivate")}
                         >
-                          <Trash2 className="h-3.5 w-3.5" />
+                          <Trash2 />
                         </Button>
                       ) : null}
                     </div>

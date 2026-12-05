@@ -223,7 +223,7 @@ export function BudgetCockpitView({
                 <Button
                   size="sm"
                   variant="outline"
-                  className="h-10 text-xs"
+                  className="text-xs"
                   onClick={(e) => {
                     e.stopPropagation();
                     analyseRef.current(r, cockpit);
@@ -336,7 +336,7 @@ export function BudgetCockpitView({
             <Button
               size="sm"
               variant="outline"
-              className="h-10 text-xs"
+              className="text-xs"
               onClick={() => onNavigate("settlements")}
             >
               {t("cockpit.notice.openPending")}
@@ -414,7 +414,7 @@ export function BudgetCockpitView({
             onClick={() => void exportCsv()}
             disabled={cockpit.rows.length === 0}
           >
-            <Download className="h-3.5 w-3.5" aria-hidden />
+            <Download aria-hidden />
             {t("cockpit.export")}
           </Button>
         ) : null}
@@ -486,7 +486,7 @@ function Notice({
   return (
     <div
       className={cn(
-        "flex flex-wrap items-center justify-between gap-2 rounded-md border px-3 py-2 text-sm",
+        "flex flex-wrap items-center justify-between gap-2 rounded-tile border px-3 py-2 text-sm",
         mfTone[tone].panel,
       )}
       role="status"
@@ -553,7 +553,7 @@ function MonthlyBurn({ cockpit, money }: { cockpit: BudgetCockpit; money: (v: nu
   return (
     <section
       aria-labelledby="burn-title"
-      className="rounded-lg border border-surface-border bg-surface-1 p-3"
+      className="rounded-tile border border-surface-border bg-surface-1 p-3"
     >
       <div className="mb-2 flex flex-wrap items-baseline justify-between gap-2">
         <h3 id="burn-title" className="text-sm font-semibold text-text-primary">
@@ -566,10 +566,10 @@ function MonthlyBurn({ cockpit, money }: { cockpit: BudgetCockpit; money: (v: nu
         </h3>
         <div className="flex items-center gap-3 text-xs text-text-muted">
           <span className="flex items-center gap-1">
-            <span className="h-2 w-3 rounded-sm bg-surface-3" aria-hidden /> {t("burn.budget")}
+            <span className="h-2 w-3 rounded-full bg-surface-3" aria-hidden /> {t("burn.budget")}
           </span>
           <span className="flex items-center gap-1">
-            <span className={cn("h-2 w-3 rounded-sm", mfTone.progress.bar)} aria-hidden />{" "}
+            <span className={cn("h-2 w-3 rounded-full", mfTone.progress.bar)} aria-hidden />{" "}
             {t("burn.actual")}
           </span>
         </div>

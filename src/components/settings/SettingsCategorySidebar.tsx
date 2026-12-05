@@ -107,7 +107,7 @@ export function SettingsCategorySidebar({
           value={search}
           onChange={(e) => setSearch(e.target.value)}
           placeholder={t("sidebar.search")}
-          className="h-10 pl-8 text-xs"
+          className="pl-8 text-xs"
         />
       </div>
       <div className="space-y-1">
@@ -121,7 +121,7 @@ export function SettingsCategorySidebar({
                   type="button"
                   onClick={() => onSelectTab?.(tab.id)}
                   className={cn(
-                    "flex w-full items-center gap-3 rounded-md px-3 py-2 text-sm font-medium transition-colors",
+                    "flex w-full items-center gap-3 rounded-tile px-3 py-2 text-sm font-medium transition-colors",
                     isActive
                       ? "bg-primary/10 text-primary"
                       : "text-text-muted hover:bg-muted hover:text-text-primary",
@@ -142,7 +142,7 @@ export function SettingsCategorySidebar({
                   type="button"
                   onClick={() => onSelect?.(cat)}
                   className={cn(
-                    "flex w-full items-center gap-3 rounded-md px-3 py-2 text-sm font-medium transition-colors",
+                    "flex w-full items-center gap-3 rounded-tile px-3 py-2 text-sm font-medium transition-colors",
                     isActive
                       ? "bg-primary/10 text-primary"
                       : "text-text-muted hover:bg-muted hover:text-text-primary",

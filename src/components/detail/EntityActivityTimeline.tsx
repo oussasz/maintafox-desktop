@@ -92,13 +92,13 @@ export function EntityActivityTimeline({
     <div className="space-y-3">
       <div className="flex flex-wrap gap-2">
         <Input
-          className="h-8 max-w-xs text-xs"
+          className="max-w-xs text-xs"
           placeholder={searchPlaceholder}
           value={search}
           onChange={(e) => setSearch(e.target.value)}
         />
         <Select value={kind} onValueChange={setKind}>
-          <SelectTrigger className="h-8 w-[160px] text-xs">
+          <SelectTrigger className="w-[160px] text-xs">
             <SelectValue />
           </SelectTrigger>
           <SelectContent>
@@ -110,7 +110,7 @@ export function EntityActivityTimeline({
           </SelectContent>
         </Select>
         <Select value={period} onValueChange={setPeriod}>
-          <SelectTrigger className="h-8 w-[140px] text-xs">
+          <SelectTrigger className="w-[140px] text-xs">
             <SelectValue />
           </SelectTrigger>
           <SelectContent>

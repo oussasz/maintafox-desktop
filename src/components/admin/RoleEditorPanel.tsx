@@ -207,7 +207,7 @@ function CreateRoleDialog({
                 </SelectContent>
               </Select>
               {chosen ? (
-                <div className="space-y-1 rounded-md border border-surface-border bg-surface-1 px-3 py-2 text-xs text-text-secondary">
+                <div className="space-y-1 rounded-tile border border-surface-border bg-surface-1 px-3 py-2 text-xs text-text-secondary">
                   <p>{roleText.templateDescription(chosen.name, chosen.description)}</p>
                   {chosenRights ? (
                     <p>{t("roles.create.templateRights", { count: chosenRights.length })}</p>
@@ -236,7 +236,7 @@ function CreateRoleDialog({
           {templateUnreadable ? (
             <p
               role="alert"
-              className="rounded-md border border-tone-danger-border bg-tone-danger-bg px-3 py-2 text-sm text-tone-danger-fg"
+              className="rounded-tile border border-tone-danger-border bg-tone-danger-bg px-3 py-2 text-sm text-tone-danger-fg"
             >
               {t("console.roleEditor.templateUnreadable")}
             </p>
@@ -535,7 +535,7 @@ function PermissionMatrix({
         return (
           <details
             key={module}
-            className="rounded-md border border-surface-border bg-surface-0"
+            className="rounded-tile border border-surface-border bg-surface-0"
             open={filter.trim() !== "" || granted > 0}
           >
             <summary className="flex cursor-pointer items-center justify-between gap-2 px-3 py-2 text-sm font-medium text-text-primary">
@@ -904,7 +904,7 @@ export function RoleEditorPanel() {
         onClick={() => requestSelect(role.id)}
         aria-current={selectedId === role.id ? "true" : undefined}
         className={cn(
-          "flex w-full items-center gap-2 rounded-md px-3 py-2 text-left text-sm transition-colors",
+          "flex w-full items-center gap-2 rounded-tile px-3 py-2 text-left text-sm transition-colors",
           selectedId === role.id
             ? "bg-primary/10 text-primary"
             : "text-text-primary hover:bg-surface-2",
@@ -935,7 +935,7 @@ export function RoleEditorPanel() {
           <h3 className="text-sm font-semibold text-text-primary">{t("roles.list")}</h3>
           {canEdit ? (
             <Button variant="outline" size="sm" onClick={() => requestLeave({ kind: "create" })}>
-              <Plus className="mr-1 h-3.5 w-3.5" aria-hidden />
+              <Plus className="mr-1" aria-hidden />
               {t("console.roleEditor.new")}
             </Button>
           ) : null}
@@ -952,7 +952,7 @@ export function RoleEditorPanel() {
         <ul className="space-y-1">{listedRoles.map(renderRole)}</ul>
         {formerRoles.length > 0 ? (
           <details
-            className="rounded-md border border-surface-border"
+            className="rounded-tile border border-surface-border"
             open={selectedIsFormer || undefined}
           >
             <summary className="cursor-pointer px-3 py-2 text-xs font-medium text-text-secondary">
@@ -966,7 +966,7 @@ export function RoleEditorPanel() {
         ) : null}
       </aside>
 
-      <section className="min-w-0 flex-1 rounded-lg border border-surface-border bg-surface-0 p-4">
+      <section className="min-w-0 flex-1 rounded-card border border-surface-border bg-surface-0 p-4">
         {!selected ? (
           <p className="text-sm text-text-secondary">{t("roles.selectRole")}</p>
         ) : catalog ? (
@@ -987,7 +987,7 @@ export function RoleEditorPanel() {
               </div>
               <div className="flex flex-wrap gap-2">
                 <Button variant="outline" size="sm" onClick={() => setCompareBase(selected)}>
-                  <ArrowLeftRight className="mr-1.5 h-3.5 w-3.5" aria-hidden />
+                  <ArrowLeftRight className="mr-1.5" aria-hidden />
                   {t("console.roleEditor.compare")}
                 </Button>
                 {canEdit ? (
@@ -996,7 +996,7 @@ export function RoleEditorPanel() {
                     size="sm"
                     onClick={() => requestLeave({ kind: "clone", source: selected })}
                   >
-                    <Copy className="mr-1.5 h-3.5 w-3.5" aria-hidden />
+                    <Copy className="mr-1.5" aria-hidden />
                     {t("console.roleEditor.clone")}
                   </Button>
                 ) : null}
@@ -1008,7 +1008,7 @@ export function RoleEditorPanel() {
                     title={holderCount > 0 ? t("console.roleEditor.retireBlocked") : undefined}
                     onClick={() => setRetireTarget(selected)}
                   >
-                    <Trash2 className="mr-1.5 h-3.5 w-3.5" aria-hidden />
+                    <Trash2 className="mr-1.5" aria-hidden />
                     {t("console.roleEditor.retire")}
                   </Button>
                 ) : null}
@@ -1037,7 +1037,7 @@ export function RoleEditorPanel() {
             )}
 
             {selected.is_system ? (
-              <p className="rounded-md border border-surface-border bg-surface-1 p-3 text-xs text-text-secondary">
+              <p className="rounded-tile border border-surface-border bg-surface-1 p-3 text-xs text-text-secondary">
                 {t("console.roleEditor.systemReadOnly")}
               </p>
             ) : null}
@@ -1053,7 +1053,7 @@ export function RoleEditorPanel() {
 
             {ruleNotice ? (
               <div
-                className="rounded-md border border-tone-attention-border bg-tone-attention-bg p-3 text-sm text-tone-attention-fg"
+                className="rounded-tile border border-tone-attention-border bg-tone-attention-bg p-3 text-sm text-tone-attention-fg"
                 role="status"
               >
                 {ruleNotice.notAdded.length > 0 ? (
@@ -1096,8 +1096,8 @@ export function RoleEditorPanel() {
                 ) : null}
                 <Button
                   variant="ghost"
-                  size="sm"
-                  className="mt-1 h-7 px-2 text-xs"
+                  size="compact"
+                  className="mt-1 px-2 text-xs"
                   onClick={() => setRuleNotice(null)}
                 >
                   {t("console.roleEditor.noticeDismiss")}
@@ -1107,7 +1107,7 @@ export function RoleEditorPanel() {
 
             {hardMissing.length > 0 ? (
               <div
-                className="rounded-md border border-tone-danger-border bg-tone-danger-bg p-3 text-sm text-tone-danger-fg"
+                className="rounded-tile border border-tone-danger-border bg-tone-danger-bg p-3 text-sm text-tone-danger-fg"
                 role="alert"
               >
                 <p className="flex items-center gap-1.5 font-medium">

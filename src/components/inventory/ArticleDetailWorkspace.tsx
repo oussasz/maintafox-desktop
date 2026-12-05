@@ -447,7 +447,7 @@ export function ArticleDetailWorkspace({
                 disabled={article.is_active !== 1}
                 title={article.is_active !== 1 ? t("detail.inactiveHint") : undefined}
               >
-                <Package className="h-3.5 w-3.5" aria-hidden />
+                <Package aria-hidden />
                 {t("detail.actions.adjustStock")}
               </Button>
             </PermissionGate>
@@ -460,7 +460,7 @@ export function ArticleDetailWorkspace({
                 disabled={article.is_active !== 1}
                 title={article.is_active !== 1 ? t("detail.inactiveHint") : undefined}
               >
-                <ClipboardList className="h-3.5 w-3.5" aria-hidden />
+                <ClipboardList aria-hidden />
                 {t("detail.actions.createRequisition")}
               </Button>
             </PermissionGate>
@@ -470,13 +470,8 @@ export function ArticleDetailWorkspace({
           <PermissionGate permission={P.INV_MANAGE}>
             <DropdownMenu>
               <DropdownMenuTrigger asChild>
-                <Button
-                  variant="outline"
-                  size="sm"
-                  className="h-10 w-10 px-0"
-                  aria-label={t("detail.actions.more")}
-                >
-                  <MoreHorizontal className="h-4 w-4" aria-hidden />
+                <Button variant="outline" size="icon" aria-label={t("detail.actions.more")}>
+                  <MoreHorizontal aria-hidden />
                 </Button>
               </DropdownMenuTrigger>
               <DropdownMenuContent align="start" className="w-52">
@@ -603,7 +598,10 @@ export function ArticleDetailWorkspace({
                 <p className="text-sm text-text-muted">{t("detail.stockPositions.empty")}</p>
               ) : (
                 balances.data.map((b) => (
-                  <div key={b.id} className="rounded border border-surface-border p-2.5 text-sm">
+                  <div
+                    key={b.id}
+                    className="rounded-tile border border-surface-border p-2.5 text-sm"
+                  >
                     <div className="flex items-start justify-between gap-2">
                       <div className="font-medium">
                         {formatSiteLabel(b.warehouse_code, b.warehouse_name)}
@@ -659,13 +657,13 @@ export function ArticleDetailWorkspace({
                   {purchaseHistory.data.map((row) => (
                     <div
                       key={row.purchase_order_id}
-                      className="rounded border border-surface-border p-2.5 text-sm"
+                      className="rounded-tile border border-surface-border p-2.5 text-sm"
                     >
                       <div className="flex flex-wrap items-center gap-2">
                         {onOpenPurchaseOrder ? (
                           <button
                             type="button"
-                            className="min-h-6 font-mono font-medium text-primary hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                            className="min-h-f21 font-mono font-medium text-primary hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                             onClick={() => onOpenPurchaseOrder(row.purchase_order_id)}
                           >
                             {row.po_number}
@@ -767,7 +765,6 @@ export function ArticleDetailWorkspace({
               <PermissionGate permission={P.INV_MANAGE}>
                 <Button
                   variant="outline"
-                  className="h-10"
                   onClick={() => {
                     setEquivArticleId(0);
                     setEquivType(equivalenceTypes.options[0]?.code ?? "");
@@ -788,7 +785,7 @@ export function ArticleDetailWorkspace({
                   {equivalents.data.map((eq) => (
                     <div
                       key={eq.id}
-                      className="flex flex-wrap items-center gap-2 rounded border border-surface-border p-2.5 text-sm"
+                      className="flex flex-wrap items-center gap-2 rounded-tile border border-surface-border p-2.5 text-sm"
                     >
                       <span className="font-medium">
                         {eq.equivalent_code} — {eq.equivalent_name}
@@ -807,7 +804,7 @@ export function ArticleDetailWorkspace({
                       <PermissionGate permission={P.INV_MANAGE}>
                         <Button
                           variant="ghost"
-                          className="ml-auto h-9 px-2 text-xs text-status-danger hover:text-status-danger"
+                          className="ml-auto px-2 text-xs text-status-danger hover:text-status-danger"
                           onClick={() => setEquivToRemove(eq)}
                         >
                           {t("article.equivalents.remove")}
@@ -834,7 +831,7 @@ export function ArticleDetailWorkspace({
                   {repairableHistory.data.map((row) => (
                     <div
                       key={row.order_id}
-                      className="rounded border border-surface-border p-2.5 text-sm"
+                      className="rounded-tile border border-surface-border p-2.5 text-sm"
                     >
                       <div className="flex flex-wrap items-center gap-2">
                         <span className="font-mono font-medium">{row.order_code}</span>
@@ -875,7 +872,6 @@ export function ArticleDetailWorkspace({
               <PermissionGate permission={P.INV_MANAGE}>
                 <Button
                   variant="outline"
-                  className="h-10"
                   onClick={() => {
                     setDocRef("");
                     setDocPurpose(documentPurposes.options[0]?.code ?? "");
@@ -895,7 +891,7 @@ export function ArticleDetailWorkspace({
                   {documentLinks.data.map((doc) => (
                     <div
                       key={doc.id}
-                      className="flex flex-wrap items-center gap-2 rounded border border-surface-border p-2.5 text-sm"
+                      className="flex flex-wrap items-center gap-2 rounded-tile border border-surface-border p-2.5 text-sm"
                     >
                       <span className="break-all font-medium">{doc.document_ref}</span>
                       <Badge variant="outline" className="text-[10px]">
@@ -1134,11 +1130,10 @@ export function ArticleDetailWorkspace({
             </div>
           </div>
           <DialogFooter className="gap-2">
-            <Button variant="outline" className="h-11" onClick={() => setEquivFormOpen(false)}>
+            <Button variant="outline" onClick={() => setEquivFormOpen(false)}>
               {tc("action.cancel")}
             </Button>
             <Button
-              className="h-11"
               disabled={equivSaving || equivArticleId <= 0 || !equivType}
               onClick={() => void saveEquivalent()}
             >
@@ -1214,11 +1209,10 @@ export function ArticleDetailWorkspace({
             </div>
           </div>
           <DialogFooter className="gap-2">
-            <Button variant="outline" className="h-11" onClick={() => setDocFormOpen(false)}>
+            <Button variant="outline" onClick={() => setDocFormOpen(false)}>
               {tc("action.cancel")}
             </Button>
             <Button
-              className="h-11"
               disabled={docSaving || !docRef.trim() || !docPurpose}
               onClick={() => void saveDocLink()}
             >
@@ -1238,7 +1232,7 @@ function SupplierPriceTable({ rows }: { rows: readonly PricedPurchase[] }) {
   const summaries = summarizeSupplierPrices(rows);
   if (summaries.length === 0) return null;
   return (
-    <div className="overflow-x-auto rounded border border-surface-border">
+    <div className="overflow-x-auto rounded-tile border border-surface-border">
       <table className="w-full text-xs">
         <caption className="px-2.5 pt-2 text-left text-sm font-medium">
           {t("article.priceHistory.title")}

@@ -9,6 +9,7 @@ import { useTranslation } from "react-i18next";
 
 import { KpiTile } from "@/components/metrics/KpiTile";
 import { Button } from "@/components/ui/button";
+import { HelpHint } from "@/components/ui/help-hint";
 import { Input } from "@/components/ui/input";
 import { useFormatters } from "@/hooks/use-formatters";
 import { describeAppError } from "@/lib/app-error";
@@ -275,7 +276,7 @@ export function SystemFtaEditor({
         title={t("rams.system.ftaTitle", {
           top: spec.nodes.find((n) => n.id === spec.top_id)?.label ?? "",
         })}
-        subtitle={t("rams.system.ftaHint")}
+        help={t("rams.system.ftaHint")}
         actions={
           <label className="flex items-center gap-2 text-xs text-text-secondary">
             {t("rams.system.topEvent")}
@@ -322,7 +323,6 @@ export function SystemFtaEditor({
               <label className="grid gap-1 text-xs font-medium text-text-secondary">
                 {t("rams.system.label")}
                 <Input
-                  className="h-10"
                   value={node.label}
                   disabled={!editable}
                   onChange={(e) => patch(node.id, { label: e.target.value })}
@@ -347,7 +347,7 @@ export function SystemFtaEditor({
               ) : (
                 <>
                   <div
-                    className="inline-flex rounded-md border border-surface-border p-0.5"
+                    className="inline-flex h-f34 items-center rounded-control border border-surface-border p-f3"
                     role="group"
                     aria-label={t("rams.system.gate")}
                   >
@@ -359,7 +359,7 @@ export function SystemFtaEditor({
                         disabled={!editable}
                         onClick={() => patch(node.id, { node_type: k })}
                         className={cn(
-                          "min-h-9 rounded px-3 text-sm",
+                          "h-full rounded-control px-3 text-sm",
                           node.node_type === k
                             ? "bg-primary text-white"
                             : "text-text-secondary hover:bg-surface-2",
@@ -371,20 +371,12 @@ export function SystemFtaEditor({
                   </div>
                   {editable ? (
                     <div className="flex flex-wrap gap-2">
-                      <Button
-                        variant="outline"
-                        className="h-10"
-                        onClick={() => addInput(node.id, "basic")}
-                      >
-                        <CircleDot className="h-4 w-4" aria-hidden />
+                      <Button variant="outline" onClick={() => addInput(node.id, "basic")}>
+                        <CircleDot aria-hidden />
                         {t("rams.system.addEvent")}
                       </Button>
-                      <Button
-                        variant="outline"
-                        className="h-10"
-                        onClick={() => addInput(node.id, "or")}
-                      >
-                        <GitMerge className="h-4 w-4" aria-hidden />
+                      <Button variant="outline" onClick={() => addInput(node.id, "or")}>
+                        <GitMerge aria-hidden />
                         {t("rams.system.addGate")}
                       </Button>
                       <label className="grid gap-1 text-xs font-medium text-text-secondary">
@@ -411,10 +403,10 @@ export function SystemFtaEditor({
               {editable && node.id !== spec.top_id ? (
                 <Button
                   variant="ghost"
-                  className="h-10 justify-self-start"
+                  className="justify-self-start"
                   onClick={() => remove(node.id)}
                 >
-                  <Trash2 className="h-4 w-4" aria-hidden />
+                  <Trash2 aria-hidden />
                   {t("rams.system.remove")}
                 </Button>
               ) : null}
@@ -484,14 +476,29 @@ export function SystemFtaEditor({
                     <tr className="bg-surface-2 text-[11px] uppercase tracking-wide text-text-secondary">
                       <th className="px-3 py-2 text-start">{t("rams.system.colEvent")}</th>
                       <th className="px-3 py-2 text-end">p</th>
-                      <th className="px-3 py-2 text-end" title={t("rams.system.fvHint")}>
-                        FV
+                      <th className="px-3 py-2 text-end">
+                        <span className="inline-flex items-center gap-f3">
+                          FV
+                          <HelpHint label={"FV"} align="end">
+                            {t("rams.system.fvHint")}
+                          </HelpHint>
+                        </span>
                       </th>
-                      <th className="px-3 py-2 text-end" title={t("rams.system.birnbaumHint")}>
-                        {t("rams.system.colBirnbaum")}
+                      <th className="px-3 py-2 text-end">
+                        <span className="inline-flex items-center gap-f3">
+                          {t("rams.system.colBirnbaum")}
+                          <HelpHint label={t("rams.system.colBirnbaum")} align="end">
+                            {t("rams.system.birnbaumHint")}
+                          </HelpHint>
+                        </span>
                       </th>
-                      <th className="px-3 py-2 text-end" title={t("rams.system.rawHint")}>
-                        RAW
+                      <th className="px-3 py-2 text-end">
+                        <span className="inline-flex items-center gap-f3">
+                          RAW
+                          <HelpHint label={"RAW"} align="end">
+                            {t("rams.system.rawHint")}
+                          </HelpHint>
+                        </span>
                       </th>
                     </tr>
                   </thead>

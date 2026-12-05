@@ -86,7 +86,6 @@ export function StudyNameDialog({
             <label className="grid gap-1 text-xs font-medium text-text-secondary">
               {t("rams.studyName.name")}
               <Input
-                className="h-10"
                 value={name}
                 autoFocus
                 maxLength={200}
@@ -103,7 +102,7 @@ export function StudyNameDialog({
           {mixed ? (
             <RamsCallout tone="warning" title={t("rams.fleet.mixedClassesTitle")}>
               <p>{t("rams.studyName.mixedBody", { classes: mixedClasses.join(", ") })}</p>
-              <label className="mt-2 flex min-h-[36px] items-start gap-2 text-sm text-text-primary">
+              <label className="mt-2 flex min-h-f34 items-start gap-2 text-sm text-text-primary">
                 <input
                   type="checkbox"
                   className="mt-0.5 h-4 w-4 accent-primary"
@@ -118,13 +117,12 @@ export function StudyNameDialog({
             <Button
               type="button"
               variant="outline"
-              className="h-11"
               disabled={busy}
               onClick={() => onOpenChange(false)}
             >
               {t("rams.common.cancel")}
             </Button>
-            <Button type="submit" className="h-11" disabled={!valid || busy}>
+            <Button type="submit" disabled={!valid || busy}>
               {mode === "create" ? t("rams.studyName.create") : t("rams.studyName.renameAction")}
             </Button>
           </DialogFooter>
