@@ -34,8 +34,9 @@ spacing, radius, height or icon values in shared components.
 | Window frame (page canvas) | radius 34, squircle | `rounded-frame` |
 | Panels, cards, popovers, menus, select lists, dialogs | radius 21 (frame 34 − gap 13), squircle | `rounded-card` |
 | Tiles, textareas, multi-line fields, hints, info strips, kanban cards | radius 13, squircle | `rounded-tile` |
-| Anything up to 34 high: buttons, inputs, selects, search, view switcher, tabs, menu items | 17 (half of 34): capsule; 34 × 34 is a circle | `rounded-control` |
-| Anything up to 21 high: chips, badges, status chips, the Ctrl K key cap | 10.5 (half of 21): capsule | `rounded-chip` |
+| Buttons, inputs, selects, search, view switcher, tabs, menu items | capsule at any single-line height; square ones are circles | `rounded-control` |
+| Chips, badges, status chips, the Ctrl K key cap | capsule | `rounded-chip` |
+| A capsule control whose height follows its content (`h-auto`: wrapping tab list, multi-line button) | 17 (half of 34) | automatic (`--radius-grow`) |
 | Control height | 34 (compact 21 only in dense rows) | `h-f34`, Button `size="compact"` |
 | Horizontal padding of a control / icon–label gap | 13 / 8 | `px-f13`, `gap-f8` |
 | Icons | 21 in an icon-only 34 control (and menu-rail rows), 13 beside text | `size-f21`, `size-f13` |
@@ -43,7 +44,7 @@ spacing, radius, height or icon values in shared components.
 | Shadows | two levels: card (`shadow-soft` = `shadow-card`), floating (`shadow-panel` = `shadow-floating`) | |
 
 - One shape family (owner decision, 2026-12): **everything small is a capsule or a circle, everything large
-  is a soft rounded panel.** Pick the token by the element's standard height, not by what it is.
+  is a soft rounded panel.**
 - Panels stay concentric: frame 34 → cards and panels 21 → tiles 13.
 
 ### 1c. Corner study (2026-12)
@@ -63,10 +64,14 @@ Why the values above, and why they hold when an element grows:
    measured continuous corner with a circle's depth). The owner chose **B**: panels use
    `corner-shape: squircle` at radius 34 / 21 / 13 — continuous curvature, crisper corners.
    Engines without `corner-shape` (WebKitGTK on Linux) fall back to the plain radius.
-4. **Capsules that grow.** A `9999px` radius makes anything that wraps (a tab list on two lines, a
-   two-line link) a large stadium. The control and chip radii are therefore half of the standard
-   height (17, 10.5): capsule or circle at that height or below, a soft corner above it.
-   Capsules keep circular ends (no superellipse), like Apple's buttons.
+4. **Capsules that grow.** A capsule radius on something whose height follows its content (a tab list
+   on two lines, a multi-line button) turns it into a large stadium. Such controls (`h-auto` with
+   `rounded-control` / `rounded-chip`) get a fixed 17 (half of 34) instead; single-line controls stay
+   capsules at any height (34, or the 40–44 px some screens still set), and square ones stay circles.
+   Capsules keep circular ends (no squircle), like Apple's buttons.
+5. **The rail mark follows its tab.** The active tab has a capsule end (radius 17); the orange mark
+   inside it is a short curved line concentric with that end (radius 12 = 17 − 5), 13 px tall, an even
+   3 px thick with round ends, instead of a straight bar inside a curve.
 
 - One Lucide stroke width (1.75) everywhere, set once in `globals.css`.
 

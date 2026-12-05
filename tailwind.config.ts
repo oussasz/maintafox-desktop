@@ -215,9 +215,9 @@ export default {
         frame: "var(--radius-frame)",
         /** Tiles, textareas, notices inside a card: radius 13, squircle where supported. */
         tile: "var(--radius-tile)",
-        /** 17 = half of 34: capsule for anything up to 34 high (buttons, inputs, tabs, menu items), circle for 34 × 34. */
+        /** Capsule (circle when square) for single-line controls: buttons, inputs, selects, tabs, menu items. */
         control: "var(--radius-control)",
-        /** 10.5 = half of 21: capsule for anything up to 21 high (chips, badges, status chips, key caps). */
+        /** Capsule for chips, badges, status chips, key caps. */
         chip: "var(--radius-chip)",
       },
       borderColor: {

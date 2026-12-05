@@ -61,12 +61,13 @@
   --radius-card: var(--fib-21);
   --radius-tile: var(--fib-13);
   /*
-   * Controls and chips: half of their standard height (34 → 17, 21 → 10.5). At that height, or
-   * smaller, they are capsules and circles; if one grows (a tab list that wraps, a two-line link)
-   * the corner stays soft instead of turning into a large stadium.
+   * Controls and chips: a capsule (circle when square) at whatever single-line height a screen
+   * gives them. A control whose height follows its content (h-auto: a tab list that wraps, a
+   * multi-line button) gets --radius-grow instead, so it never turns into a large stadium.
    */
-  --radius-control: calc(var(--fib-34) / 2);
-  --radius-chip: calc(var(--fib-21) / 2);
+  --radius-control: 9999px;
+  --radius-chip: 9999px;
+  --radius-grow: calc(var(--fib-34) / 2);
   --control-height: var(--fib-34);
   --control-height-compact: var(--fib-21);
   --ease-spring: cubic-bezier(0.2, 0.9, 0.25, 1);
@@ -457,15 +458,23 @@
   bottom: -21px;
   background: radial-gradient(circle at 0 100%, transparent 20.4px, var(--surface-0) 21px);
 }
+/*
+ * The orange indicator is a short, even curved line that follows the tab's capsule end: an arc
+ * concentric with it (centre 17 px from the tab's left edge, radius 12 = 17 − 5 inset), 13 px
+ * tall, 3 px thick with round ends. Drawn as a mask so it takes the accent colour of the theme.
+ */
 .mf-rail-notch > i {
   position: absolute;
-  left: 5px;
+  left: 3px;
   top: 50%;
-  width: 3px;
+  width: 5px;
   height: 13px;
   margin-top: -6.5px;
-  border-radius: 9999px;
   background: var(--color-accent);
+  -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 5 13'%3E%3Cpath d='M3.09 1.5A12 12 0 0 0 3.09 11.5' fill='none' stroke='black' stroke-width='3' stroke-linecap='round'/%3E%3C/svg%3E")
+    center / 100% 100% no-repeat;
+  mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 5 13'%3E%3Cpath d='M3.09 1.5A12 12 0 0 0 3.09 11.5' fill='none' stroke='black' stroke-width='3' stroke-linecap='round'/%3E%3C/svg%3E")
+    center / 100% 100% no-repeat;
 }
 /* Folded rail opened over the page: the tab floats, it no longer joins the canvas. */
 .mf-rail-notch[data-floating="true"] {
@@ -512,9 +521,20 @@
   [class*="rounded-r-frame"],
   [class*="rounded-card"],
   [class*="rounded-tile"],
-  [class*="rounded-t-tile"] {
+  [class*="rounded-t-tile"],
+  [class*="after:rounded-tile"]::after,
+  [class*="after:rounded-card"]::after {
     corner-shape: squircle;
   }
+}
+
+/*
+ * A capsule control whose height follows its content (a tab list that wraps, a multi-line
+ * button) keeps a soft corner, half of the standard 34 control, instead of a growing stadium.
+ */
+.h-auto.rounded-control,
+.h-auto.rounded-chip {
+  border-radius: var(--radius-grow);
 }
 
 /* One icon stroke everywhere (Lucide): the CSS property wins over each icon's attribute. */
