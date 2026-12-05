@@ -11,12 +11,13 @@
 //!   figures), `recorded` (typed by a person). NULL on records not raised from a work order and on
 //!   work-order records whose time was typed before this migration.
 //! - Re-derivation of the work-order records (`reliability::queries::rederive_wo_restore_times`):
-//!   a record still carrying the close as `restored_at` (the value the ingestion wrote; a time
-//!   typed by a person differs and is left alone) gets the return to service of
-//!   `queries::restore_time`. Nothing is lost: the previous value is the work order's `closed_at`,
+//!   a record carrying the close as `restored_at` (the value the ingestion wrote), or the time
+//!   `queries::restore_time` works out now (a dépannage restore at its verification), gets that
+//!   return to service with its source; any other time was typed by a person and is left alone. Nothing is lost: the previous value is the work order's `closed_at`,
 //!   still stored. Every PC runs this itself on the same synchronised work orders, so the change
-//!   is not sent (capture suppressed, as in migration 268), and works the time out again when the
-//!   record or its work order's times arrive (`sync::apply_hooks::after_upsert`), so PCs agree.
+//!   is not sent (capture suppressed, as in migration 268), and works the time out again wherever
+//!   a work order's times change (close, reopen, verification, segment repair, arrival by sync in
+//!   `sync::apply_hooks::after_upsert`), so PCs agree.
 
 use sea_orm::{ConnectionTrait, DatabaseBackend, Statement, TransactionTrait};
 use sea_orm_migration::prelude::*;

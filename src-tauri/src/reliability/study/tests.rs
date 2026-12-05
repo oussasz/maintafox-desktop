@@ -2137,6 +2137,34 @@ async fn work_order_failures_are_restored_at_the_return_to_service() {
         (some("2026-03-01T20:00:00Z"), some("downtime_segment")),
         "no drift back to the close"
     );
+
+    // Reopened (`wo::closeout::reopen_wo` clears the close and the work end, then re-derives):
+    // no longer restored at that close. Closed again (`close_wo` re-derives the record the
+    // ingestion does not write twice): restored at the new work end.
+    exec(
+        &f.db,
+        &format!("UPDATE work_orders SET closed_at = NULL, actual_end = NULL WHERE id = {end}"),
+    )
+    .await;
+    crate::reliability::queries::rederive_restore_of_wo(&f.db, end)
+        .await
+        .expect("reopen");
+    assert_eq!(row("g5end").await, (None, None), "reopened: not restored yet");
+    exec(
+        &f.db,
+        &format!(
+            "UPDATE work_orders SET actual_end = '2026-04-03T11:00:00Z', closed_at = '2026-04-03T16:00:00Z' WHERE id = {end}"
+        ),
+    )
+    .await;
+    crate::reliability::queries::rederive_restore_of_wo(&f.db, end)
+        .await
+        .expect("close again");
+    assert_eq!(
+        row("g5end").await,
+        (some("2026-04-03T11:00:00Z"), some("work_end")),
+        "closed again: the new work end"
+    );
 }
 
 /// RAMS G4 (IEC 60050-192): the repair time of a work-order failure leaves out only its logistic

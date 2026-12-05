@@ -60,11 +60,12 @@
 //!   it, end of the last downtime segment, work end; the work-order close only as a last resort,
 //!   counted in `restore_close_fallback_count` so the screen can say how many MTTRs run to the
 //!   close). Imported records carry failure → restore.
-//! - **MRT** (mean repair time, IEC 60050-192 / IEC 61703): per failure, time to restore minus the
-//!   logistic and administrative delay inside that window (a work order: its `prerequisite`
-//!   holds clipped to failure → return to service; a typed record: its `waiting_hours`), never
-//!   below 0; mean over the failures counted in the MTTR. Fault localisation and `pause` holds
-//!   stay in the repair time.
+//! - **MRT** (mean repair time for A_i, IEC 61703): per failure, time to restore minus the
+//!   logistic and administrative delay inside that window — strictly the corrective maintenance
+//!   time less that delay (IEC 60050-192), since fault localisation and `pause` holds stay in it.
+//!   The delay: for a record raised from a work order, its `prerequisite` holds clipped to
+//!   failure → return to service (holds that overlap count twice, so MRT is then low, never below
+//!   0); for any other record, its `waiting_hours`. Mean over the failures counted in the MTTR.
 //! - **Mean repair person-hours** (second, separately labelled figure): mean of
 //!   `active_repair_hours` (for a work order: the Σ of the interveners' hours worked) over the
 //!   failures where it is recorded (> 0); the others are counted in
@@ -238,11 +239,10 @@ pub(crate) fn complete_sql() -> String {
 /// Restore time of a record in hours (only meaningful when both times exist).
 const RESTORE_HOURS_SQL: &str = "((julianday(fe.restored_at) - julianday(fe.failed_at)) * 24.0)";
 
-/// Logistic and administrative delay inside the restore window of a record (IEC 60050-192: the
-/// time to restoration less the logistic and administrative delay is the repair time). For a
+/// Logistic and administrative delay inside the restore window of a record (IEC 60050-192). For a
 /// record raised from a work order: its `prerequisite` holds (parts, permit, access: the work could
-/// not go on; a `pause` is not a logistic delay), each clipped to failure → return to service. For
-/// a record typed by a person: the waiting typed with it.
+/// not go on; a `pause` is not a logistic delay), each clipped to failure → return to service
+/// (overlapping holds are not merged). For any other record: the waiting recorded with it.
 const LOGISTIC_DELAY_HOURS_SQL: &str = "(CASE WHEN fe.source_type = 'work_order' THEN COALESCE((
         SELECT SUM(MAX(0.0, (MIN(julianday(COALESCE(d.ended_at, fe.restored_at)), julianday(fe.restored_at))
                              - MAX(julianday(d.started_at), julianday(fe.failed_at))) * 24.0))
