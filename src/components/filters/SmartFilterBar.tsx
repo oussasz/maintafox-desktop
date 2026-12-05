@@ -145,17 +145,34 @@ export function SmartFilterBar({
           {t("smartFilter.activeCount", { count: activeCount })}
         </Badge>
       )}
-      <Button
-        type="button"
-        variant="outline"
-        size="sm"
-        className="gap-1.5 text-xs"
-        onClick={onReset}
-        disabled={activeCount === 0 && !searchActive}
-      >
-        <RotateCcw />
-        {t("smartFilter.reset")}
-      </Button>
+      {toolsInFilterRow ? (
+        // On the filter row the reset is an icon (its name in the tooltip and for screen
+        // readers), so five filters, the count and the page actions share one line at 1280.
+        <Button
+          type="button"
+          variant="outline"
+          size="icon"
+          className="[&_svg]:size-4"
+          title={t("smartFilter.reset")}
+          aria-label={t("smartFilter.reset")}
+          onClick={onReset}
+          disabled={activeCount === 0 && !searchActive}
+        >
+          <RotateCcw />
+        </Button>
+      ) : (
+        <Button
+          type="button"
+          variant="outline"
+          size="sm"
+          className="gap-1.5 text-xs"
+          onClick={onReset}
+          disabled={activeCount === 0 && !searchActive}
+        >
+          <RotateCcw />
+          {t("smartFilter.reset")}
+        </Button>
+      )}
       {actions}
     </div>
   );
