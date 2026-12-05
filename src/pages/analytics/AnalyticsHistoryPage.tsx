@@ -99,11 +99,11 @@ export function AnalyticsHistoryPage() {
             <table className="w-full border-collapse text-left text-sm">
               <thead>
                 <tr className={cn("border-b border-surface-border", mfTable.header)}>
-                  <th className="px-3 py-2">{t("runs.report")}</th>
-                  <th className="px-3 py-2">{t("runs.origin")}</th>
-                  <th className="px-3 py-2">{t("runs.status")}</th>
-                  <th className="px-3 py-2">{t("runs.format")}</th>
-                  <th className="px-3 py-2">{t("runs.started")}</th>
+                  <th className="whitespace-nowrap px-3 py-2">{t("runs.report")}</th>
+                  <th className="whitespace-nowrap px-3 py-2">{t("runs.origin")}</th>
+                  <th className="whitespace-nowrap px-3 py-2">{t("runs.status")}</th>
+                  <th className="whitespace-nowrap px-3 py-2">{t("runs.format")}</th>
+                  <th className="whitespace-nowrap px-3 py-2">{t("runs.started")}</th>
                   <th className="px-3 py-2">
                     <span className="sr-only">{t("runs.download")}</span>
                   </th>
@@ -122,7 +122,7 @@ export function AnalyticsHistoryPage() {
                       )}
                     >
                       <td className="px-3 py-2 text-text-primary">{templateName(r.template_id)}</td>
-                      <td className="px-3 py-2 text-xs text-text-muted">
+                      <td className="whitespace-nowrap px-3 py-2 text-text-muted">
                         {r.schedule_id != null ? t("runs.originScheduled") : t("runs.originManual")}
                       </td>
                       <td className="px-3 py-2">
@@ -146,8 +146,10 @@ export function AnalyticsHistoryPage() {
                           </details>
                         ) : null}
                       </td>
-                      <td className="px-3 py-2">{reportFormatLabel(t, r.export_format)}</td>
-                      <td className="whitespace-nowrap px-3 py-2 text-xs">
+                      <td className="whitespace-nowrap px-3 py-2">
+                        {reportFormatLabel(t, r.export_format)}
+                      </td>
+                      <td className="whitespace-nowrap px-3 py-2 tabular-nums">
                         {formatDateTime(r.started_at)}
                       </td>
                       <td className="px-3 py-2 text-right">
@@ -155,6 +157,7 @@ export function AnalyticsHistoryPage() {
                           <Button
                             type="button"
                             variant="outline"
+                            className="-my-f8"
                             disabled={downloadingRunId !== null}
                             onClick={() => void onDownload(r)}
                           >

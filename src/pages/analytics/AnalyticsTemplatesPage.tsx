@@ -12,6 +12,7 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { ErrorState, LoadingState } from "@/components/ui/data-state";
 import { EmptyState } from "@/components/ui/empty-state";
+import { HelpHint } from "@/components/ui/help-hint";
 import { useFormatters } from "@/hooks/use-formatters";
 import { usePermissions } from "@/hooks/use-permissions";
 import { exportReportNow, listReportTemplates, toReportLocale } from "@/services/reports-service";
@@ -64,9 +65,14 @@ export function AnalyticsTemplatesPage() {
 
   return (
     <Card>
-      <CardHeader>
-        <CardTitle className="text-base">{t("templates.title")}</CardTitle>
-        <p className="text-xs text-text-muted">{t("templates.subtitle")}</p>
+      <CardHeader className="pb-2">
+        {/* What a template covers (fixed period and scope) behind the title's "?". */}
+        <div className="flex min-h-f21 items-center gap-f5">
+          <CardTitle className="text-base">{t("templates.title")}</CardTitle>
+          <HelpHint label={t("templates.title")}>
+            <p>{t("templates.subtitle")}</p>
+          </HelpHint>
+        </div>
       </CardHeader>
       <CardContent className="space-y-3">
         {savedPath ? <SavedReportNotice path={savedPath} onDismiss={clearSaved} /> : null}
@@ -95,11 +101,14 @@ export function AnalyticsTemplatesPage() {
                     <p className="text-sm font-medium text-text-primary">{title}</p>
                     <p className="text-xs text-text-muted">{reportTemplateDescription(t, x)}</p>
                     <p className="mt-0.5 text-xs text-text-muted">
-                      {t("templates.defaultFormat")}: {reportFormatLabel(t, x.default_format)}
+                      {t("templates.defaultFormatValue", {
+                        format: reportFormatLabel(t, x.default_format),
+                      })}
                     </p>
                   </div>
                   {canExport ? (
-                    <div className="flex flex-wrap gap-2">
+                    // Two columns: the PDF and Excel buttons share one width.
+                    <div className="grid shrink-0 grid-cols-2 gap-2">
                       {(["pdf", "xlsx"] as const).map((fmt) => (
                         <Button
                           key={fmt}

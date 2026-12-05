@@ -121,7 +121,7 @@
     "title": "Report templates",
     "code": "Code",
     "name": "Title",
-    "defaultFormat": "Default format",
+    "defaultFormatValue": "Default format: {{format}}",
     "actions": "Export now",
     "subtitle": "Generate a report now as PDF or Excel. You choose where the file is saved. Each template covers a fixed period and scope (the whole plant): for another period or line, use the export of the relevant module (filtered list) or the dashboard.",
     "loading": "Loading the report templates…",

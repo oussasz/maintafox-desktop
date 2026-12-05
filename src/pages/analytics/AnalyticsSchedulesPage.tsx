@@ -21,6 +21,7 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { ErrorState, LoadingState } from "@/components/ui/data-state";
 import { EmptyState } from "@/components/ui/empty-state";
+import { HelpHint } from "@/components/ui/help-hint";
 import {
   Select,
   SelectContent,
@@ -170,9 +171,14 @@ export function AnalyticsSchedulesPage() {
 
   return (
     <Card>
-      <CardHeader>
-        <CardTitle className="text-base">{t("schedule.title")}</CardTitle>
-        <p className="text-xs text-text-muted">{t("schedule.subtitle")}</p>
+      <CardHeader className="pb-2">
+        {/* How schedules run (archive only, while Maintafox is open) behind the title's "?". */}
+        <div className="flex min-h-f21 items-center gap-f5">
+          <CardTitle className="text-base">{t("schedule.title")}</CardTitle>
+          <HelpHint label={t("schedule.title")}>
+            <p>{t("schedule.subtitle")}</p>
+          </HelpHint>
+        </div>
       </CardHeader>
       <CardContent className="space-y-4">
         {loading && schedules.length === 0 && templates.length === 0 ? (
@@ -326,13 +332,15 @@ export function AnalyticsSchedulesPage() {
                 <table className="w-full border-collapse text-left text-sm">
                   <thead>
                     <tr className={cn("border-b border-surface-border", mfTable.header)}>
-                      <th className="px-3 py-2">{t("schedule.template")}</th>
-                      <th className="px-3 py-2">{t("schedule.when")}</th>
-                      <th className="px-3 py-2">{t("schedule.format")}</th>
-                      <th className="px-3 py-2">{t("schedule.next")}</th>
-                      <th className="px-3 py-2">{t("schedule.last")}</th>
-                      <th className="px-3 py-2">{t("schedule.enabled")}</th>
-                      <th className="px-3 py-2">
+                      {/* Fixed-content columns shrink to their content (w-px); the template name and the
+                          "when" sentence share the rest. At 1280 the long headers wrap, the cells do not. */}
+                      <th className="whitespace-nowrap px-3 py-2">{t("schedule.template")}</th>
+                      <th className="whitespace-nowrap px-3 py-2">{t("schedule.when")}</th>
+                      <th className="w-px whitespace-nowrap px-3 py-2">{t("schedule.format")}</th>
+                      <th className="w-px px-3 py-2">{t("schedule.next")}</th>
+                      <th className="w-px px-3 py-2">{t("schedule.last")}</th>
+                      <th className="w-px whitespace-nowrap px-3 py-2">{t("schedule.enabled")}</th>
+                      <th className="w-px px-3 py-2">
                         <span className="sr-only">{t("schedule.delete")}</span>
                       </th>
                     </tr>
@@ -343,7 +351,7 @@ export function AnalyticsSchedulesPage() {
                       const name = tpl ? reportTemplateTitle(t, tpl) : t("runs.unknownTemplate");
                       const parsed = parseScheduleCron(s.cron_expr, offset);
                       return (
-                        <tr key={s.id} className="border-b border-surface-border/60 align-top">
+                        <tr key={s.id} className="border-b border-surface-border/60 align-middle">
                           <td className="px-3 py-2 text-text-primary">{name}</td>
                           <td className="px-3 py-2">
                             {parsed ? (
@@ -357,11 +365,13 @@ export function AnalyticsSchedulesPage() {
                               </details>
                             )}
                           </td>
-                          <td className="px-3 py-2">{reportFormatLabel(t, s.export_format)}</td>
-                          <td className="whitespace-nowrap px-3 py-2 text-xs">
+                          <td className="whitespace-nowrap px-3 py-2">
+                            {reportFormatLabel(t, s.export_format)}
+                          </td>
+                          <td className="whitespace-nowrap px-3 py-2 tabular-nums">
                             {s.enabled ? formatDateTime(s.next_run_at) : t("schedule.paused")}
                           </td>
-                          <td className="whitespace-nowrap px-3 py-2 text-xs">
+                          <td className="whitespace-nowrap px-3 py-2 tabular-nums">
                             {s.last_run_at ? formatDateTime(s.last_run_at) : t("schedule.never")}
                           </td>
                           <td className="px-3 py-2">
