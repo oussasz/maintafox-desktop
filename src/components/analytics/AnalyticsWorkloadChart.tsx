@@ -77,6 +77,8 @@ export function AnalyticsWorkloadChart(props: {
             .tickValues(days.filter((_, i) => i % tickEvery === 0).map((d) => d.date))
             .tickFormat((v) => formatDate(String(v))) as never,
         )
+        // The app font, not the "sans-serif" d3 writes on the axis.
+        .attr("font-family", null)
         .selectAll("text")
         .attr("class", "fill-current text-[10px]");
     }

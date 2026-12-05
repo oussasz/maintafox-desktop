@@ -110,7 +110,8 @@ export function renderYAxis(
     const format = options.format;
     axis.tickFormat((v) => format(Number(v)));
   }
-  sel.call(axis as never);
+  // d3 writes font-family="sans-serif" on the axis: drop it so the ticks use the app font.
+  sel.call(axis as never).attr("font-family", null);
   sel.selectAll("text").attr("class", "fill-current text-[10px]");
 }
 
