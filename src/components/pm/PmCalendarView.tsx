@@ -221,13 +221,13 @@ export function PmCalendarView({
           ) : null}
         </div>
 
-        <div className="flex items-center gap-0.5 rounded-tile border p-0.5" role="group">
+        <div className="flex items-center gap-f3 h-f34 rounded-control border p-f3" role="group">
           {(["month", "week", "day"] as CalendarMode[]).map((m) => (
             <Button
               key={m}
               variant={mode === m ? "default" : "ghost"}
               size="sm"
-              className="px-2 text-xs"
+              className="h-full px-2 text-xs"
               aria-pressed={mode === m}
               onClick={() => setMode(m)}
             >

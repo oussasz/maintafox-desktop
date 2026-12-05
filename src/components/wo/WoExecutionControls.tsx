@@ -1393,7 +1393,6 @@ export const WoExecutionControls = forwardRef<WoExecutionControlsHandle, WoExecu
               </p>
               <div className="flex flex-wrap gap-2">
                 <Button
-                  size="compact"
                   variant="outline"
                   className="text-xs"
                   onClick={() => setShowAddPartDialog(true)}
@@ -1402,7 +1401,6 @@ export const WoExecutionControls = forwardRef<WoExecutionControlsHandle, WoExecu
                   {t("execution.parts.add.cta")}
                 </Button>
                 <Button
-                  size="compact"
                   variant="outline"
                   className="text-xs"
                   onClick={() => setShowNonStockDialog(true)}
@@ -1412,7 +1410,6 @@ export const WoExecutionControls = forwardRef<WoExecutionControlsHandle, WoExecu
                 </Button>
                 {plannedParts.length === 0 && !wo.parts_actuals_confirmed && (
                   <Button
-                    size="compact"
                     variant="ghost"
                     className="text-xs"
                     onClick={() => void handleNoParts()}
@@ -1430,7 +1427,6 @@ export const WoExecutionControls = forwardRef<WoExecutionControlsHandle, WoExecu
               <div className="flex flex-wrap items-center justify-between gap-2 rounded-card border border-tone-success-border bg-tone-success-bg px-4 py-3 text-sm text-tone-success-fg">
                 <span className="font-medium">{t("execution.parts.noneConfirmed")}</span>
                 <Button
-                  size="compact"
                   variant="outline"
                   className="text-xs"
                   onClick={() => void handleUndoNoParts()}
@@ -1871,7 +1867,6 @@ export const WoExecutionControls = forwardRef<WoExecutionControlsHandle, WoExecu
               {t("execution.sectionTools")}
             </h3>
             <Button
-              size="compact"
               variant="outline"
               className="text-xs"
               onClick={() => {

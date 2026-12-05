@@ -227,13 +227,13 @@ export function PlanningCalendarView({
     <div className="flex h-full min-h-0 flex-col rounded-tile border border-surface-border bg-surface-0">
       <div className="flex items-center justify-between border-b border-surface-border px-4 py-2">
         <div className="flex items-center gap-2">
-          <Button variant="outline" size="compact" className="px-2" onClick={goPrev}>
+          <Button variant="outline" size="icon" onClick={goPrev}>
             <ChevronLeft />
           </Button>
-          <Button variant="outline" size="compact" className="px-3 text-xs" onClick={goToday}>
+          <Button variant="outline" onClick={goToday}>
             {t("calendar.today")}
           </Button>
-          <Button variant="outline" size="compact" className="px-2" onClick={goNext}>
+          <Button variant="outline" size="icon" onClick={goNext}>
             <ChevronRight />
           </Button>
           <span className="text-sm font-semibold capitalize text-text-primary">
@@ -251,13 +251,13 @@ export function PlanningCalendarView({
           ) : null}
         </div>
 
-        <div className="flex items-center gap-0.5 rounded-tile border border-surface-border p-0.5">
+        <div className="flex items-center gap-f3 h-f34 rounded-control border border-surface-border p-f3">
           {(["month", "week", "day"] as PlanningCalendarMode[]).map((m) => (
             <Button
               key={m}
               variant={mode === m ? "default" : "ghost"}
-              size="compact"
-              className="px-2 text-xs"
+              size="sm"
+              className="h-full px-2 text-xs"
               onClick={() => setMode(m)}
             >
               {t(`calendar.mode.${m}`)}

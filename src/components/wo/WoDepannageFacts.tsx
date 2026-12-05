@@ -146,9 +146,8 @@ export function WoDepannageFacts({
             </span>
             {editable ? (
               <Button
-                size="compact"
+                size="iconCompact"
                 variant="ghost"
-                className="px-1.5"
                 aria-label={t("depannage.breakdownAt.edit")}
                 title={t("depannage.breakdownAt.edit")}
                 onClick={() => {

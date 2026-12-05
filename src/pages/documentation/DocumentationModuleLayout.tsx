@@ -60,7 +60,7 @@ export function DocumentationModuleLayout() {
                   to={documentCategoryPath(category.code)}
                   className={({ isActive }) =>
                     cn(
-                      "flex min-h-f34 items-center gap-2 rounded-control px-3 py-2 text-sm transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+                      "flex min-h-f34 items-center gap-2 rounded-tile px-3 py-2 text-sm transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
                       isActive
                         ? "border border-primary/30 bg-surface-2 text-text-primary shadow-sm"
                         : "border border-transparent text-text-muted hover:border-surface-border hover:bg-surface-2/80 hover:text-text-primary",

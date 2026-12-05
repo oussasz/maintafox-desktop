@@ -131,13 +131,13 @@ export function DiCalendarView({ items, onChipClick, onChipContextMenu }: DiCale
       {/* ── Header ────────────────────────────────────────────────── */}
       <div className="flex items-center justify-between px-4 py-2 border-b border-surface-border">
         <div className="flex items-center gap-2">
-          <Button variant="outline" size="compact" className="px-2" onClick={goPrev}>
+          <Button variant="outline" size="icon" onClick={goPrev}>
             <ChevronLeft />
           </Button>
-          <Button variant="outline" size="compact" className="px-3 text-xs" onClick={goToday}>
+          <Button variant="outline" onClick={goToday}>
             {t("calendar.today")}
           </Button>
-          <Button variant="outline" size="compact" className="px-2" onClick={goNext}>
+          <Button variant="outline" size="icon" onClick={goNext}>
             <ChevronRight />
           </Button>
           <span className="text-sm font-semibold text-text-primary capitalize">
@@ -152,13 +152,13 @@ export function DiCalendarView({ items, onChipClick, onChipContextMenu }: DiCale
           </span>
         </div>
 
-        <div className="flex items-center rounded-tile border p-0.5 gap-0.5">
+        <div className="flex h-f34 items-center rounded-control border p-f3 gap-f3">
           {(["month", "week", "day"] as CalendarMode[]).map((m) => (
             <Button
               key={m}
               variant={mode === m ? "default" : "ghost"}
-              size="compact"
-              className="px-2 text-xs"
+              size="sm"
+              className="h-full px-2 text-xs"
               onClick={() => setMode(m)}
             >
               {t(`calendar.mode.${m}`)}

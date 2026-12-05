@@ -51,7 +51,7 @@ export function AdvancedTools({
   return (
     <div className="grid gap-4">
       <div
-        className="inline-flex w-fit rounded-tile border border-surface-border bg-surface-1 p-0.5"
+        className="inline-flex w-fit h-f34 items-center rounded-control border border-surface-border bg-surface-1 p-f3"
         role="group"
         aria-label={t("rams.advanced.tools")}
       >
@@ -62,7 +62,7 @@ export function AdvancedTools({
             aria-pressed={tool === k}
             onClick={() => setTool(k)}
             className={cn(
-              "h-f34 rounded-control px-3 text-sm",
+              "h-full rounded-control px-3 text-sm",
               tool === k ? "bg-primary text-white" : "text-text-secondary hover:bg-surface-2",
             )}
           >

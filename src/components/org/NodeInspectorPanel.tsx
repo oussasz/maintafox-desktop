@@ -391,7 +391,7 @@ export function NodeInspectorPanel({ readOnly = false }: NodeInspectorPanelProps
         className="flex min-h-0 flex-1 flex-col overflow-hidden"
       >
         <div className="shrink-0 overflow-x-auto overscroll-x-contain border-b border-surface-border">
-          <TabsList className="mx-0 mt-0 inline-flex w-max max-w-none justify-start gap-0.5 rounded-none bg-transparent p-1">
+          <TabsList className="mx-0 mt-0 inline-flex w-max max-w-none justify-start gap-0.5 rounded-none bg-transparent">
             <TabsTrigger value="details" className="shrink-0 px-2.5">
               {t("designer.inspector.details")}
             </TabsTrigger>

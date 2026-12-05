@@ -246,7 +246,7 @@ export function StudySystemStep({
     <div className="grid gap-4">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div
-          className="inline-flex rounded-tile border border-surface-border bg-surface-1 p-0.5"
+          className="inline-flex h-f34 items-center rounded-control border border-surface-border bg-surface-1 p-f3"
           role="group"
           aria-label={t("rams.system.tool")}
         >
@@ -257,7 +257,7 @@ export function StudySystemStep({
               aria-pressed={tab === k}
               onClick={() => setTab(k)}
               className={cn(
-                "h-f34 rounded-control px-3 text-sm",
+                "h-full rounded-control px-3 text-sm",
                 tab === k ? "bg-primary text-white" : "text-text-secondary hover:bg-surface-2",
               )}
             >

@@ -562,11 +562,7 @@ export function DiApprovalDialog() {
                   <p className="text-xs mt-1">{conversionResult.conversionError}</p>
                   {retryRowVersion != null && (
                     <div className="mt-2">
-                      <Button
-                        size="compact"
-                        variant="outline"
-                        onClick={() => void handleRetryConversion()}
-                      >
+                      <Button variant="outline" onClick={() => void handleRetryConversion()}>
                         {t("review.retryConversion")}
                       </Button>
                     </div>

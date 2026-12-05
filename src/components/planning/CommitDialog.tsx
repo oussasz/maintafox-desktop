@@ -914,7 +914,6 @@ export function CommitDialog({
                   {pendingOverrideInput ? (
                     <Button
                       type="button"
-                      size="compact"
                       variant="outline"
                       className="text-xs"
                       onClick={() => setOverrideOpen(true)}

@@ -410,7 +410,7 @@ function RcmEditor({
                   ) : null}
                 </div>
                 <div
-                  className="inline-flex rounded-tile border border-surface-border p-0.5"
+                  className="inline-flex h-f34 items-center rounded-control border border-surface-border p-f3"
                   role="group"
                   aria-label={t(`rams.rcm.q.${q}.text`)}
                 >
@@ -422,7 +422,7 @@ function RcmEditor({
                       disabled={!editable}
                       onClick={() => answer(q, v)}
                       className={cn(
-                        "h-f34 rounded-control px-3 text-sm",
+                        "h-full rounded-control px-3 text-sm",
                         isAnswered && answers[q] === v
                           ? "bg-primary text-white"
                           : "text-text-secondary hover:bg-surface-2",

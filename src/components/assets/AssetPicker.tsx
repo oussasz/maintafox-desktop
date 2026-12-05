@@ -492,12 +492,7 @@ export function AssetPicker({
     <div className={cn("relative space-y-1", className)} ref={rootRef}>
       <div className="flex gap-2">
         <div className="relative flex-1">
-          <Search
-            className={cn(
-              "absolute left-2.5 h-4 w-4 text-text-muted pointer-events-none",
-              compact ? "top-2" : "top-2.5",
-            )}
-          />
+          <Search className="pointer-events-none absolute left-f13 top-1/2 size-f13 -translate-y-1/2 text-text-muted" />
           <Input
             ref={inputRef}
             id={id}
@@ -508,7 +503,7 @@ export function AssetPicker({
             aria-activedescendant={
               open && items[activeIndex] ? `${listId}-opt-${activeIndex}` : undefined
             }
-            className={cn("pl-9 pr-9", compact && "text-sm")}
+            className={cn("pl-f34 pr-f34", compact && "text-sm")}
             placeholder={scanMode ? t("assetPicker.scanHint") : t("assetPicker.searchPlaceholder")}
             value={query}
             disabled={disabled}
@@ -518,19 +513,13 @@ export function AssetPicker({
             onKeyDown={handleKeyDown}
           />
           {loading && (
-            <Loader2
-              className={cn(
-                "absolute right-2.5 h-4 w-4 animate-spin text-text-muted",
-                compact ? "top-2" : "top-2.5",
-              )}
-            />
+            <Loader2 className="absolute right-f13 top-1/2 size-f13 -translate-y-1/2 animate-spin text-text-muted" />
           )}
         </div>
         <Button
           type="button"
           variant="outline"
           size="icon"
-          className={compact ? "" : undefined}
           disabled={disabled}
           title={t("assetPicker.scan")}
           aria-label={t("assetPicker.scan")}
@@ -564,7 +553,6 @@ export function AssetPicker({
                 type="button"
                 variant="outline"
                 size="sm"
-                className={compact ? "" : ""}
                 onMouseDown={(ev) => ev.preventDefault()}
                 onClick={() => void loadSuggestions(query)}
               >

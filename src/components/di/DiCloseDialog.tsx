@@ -156,7 +156,6 @@ function RelatedDiPicker({
       {exactMatch && resolvedId == null && (
         <Button
           type="button"
-          size="compact"
           variant="outline"
           className="text-xs"
           onClick={() => {
