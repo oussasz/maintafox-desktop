@@ -389,7 +389,7 @@ export function CommandPalette({ open, onOpenChange }: CommandPaletteProps) {
                   "flex min-h-f34 w-full items-center gap-3 px-3 py-2 text-sm text-start",
                   "transition-colors duration-fast",
                   i === selectedIndex
-                    ? "bg-primary-bg text-primary"
+                    ? "bg-primary-bg text-tone-info-fg"
                     : "text-text-secondary hover:bg-surface-2",
                 )}
               >

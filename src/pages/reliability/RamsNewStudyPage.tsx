@@ -360,7 +360,7 @@ export function RamsNewStudyPage() {
                     >
                       <span className="flex items-center justify-between gap-2 text-sm font-semibold text-text-primary">
                         {title}
-                        {on ? <Check className="h-4 w-4 text-primary" aria-hidden /> : null}
+                        {on ? <Check className="h-4 w-4 text-tone-info-fg" aria-hidden /> : null}
                       </span>
                       <span className="text-sm text-text-secondary">
                         {key === "data"
@@ -704,7 +704,7 @@ function PickedChips({
       {picked.map((p) => (
         <span
           key={p.id}
-          className="inline-flex items-center gap-1 rounded-full border border-primary/40 bg-primary-bg px-2.5 py-1 font-mono text-xs font-semibold text-primary"
+          className="inline-flex items-center gap-1 rounded-full border border-primary/40 bg-primary-bg px-2.5 py-1 font-mono text-xs font-semibold text-tone-info-fg"
         >
           {p.code}
           <button

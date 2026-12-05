@@ -66,7 +66,8 @@ export default {
           DEFAULT: "#0049ac",
           dark: "#003a8c",
           light: "#4d7fd0",
-          bg: "#e6eefb",
+          /** Theme aware (dark under .dark); channels keep opacity modifiers working. */
+          bg: "rgb(var(--color-primary-bg-rgb) / <alpha-value>)",
           foreground: "var(--primary-foreground)",
         },
         /** Logo orange — alerts and the single primary attention point of a screen. */

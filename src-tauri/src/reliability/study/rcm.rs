@@ -7,7 +7,12 @@
 //! - scheduled restoration / discard feasible: a wear-out pattern of the fitted life (β lower
 //!   bound > 1) for the study mode; ruled out when the fit shows no wear-out;
 //! - on-condition feasible: a P-F interval stated by the analyst (task every P-F / 2);
-//! - failure finding and combination of tasks: left to the analyst.
+//! - failure finding and combination of tasks: left to the analyst;
+//! - safety or environmental consequence (evident, or the multiple failure of a hidden one): a
+//!   task is worth doing only if it brings the risk to a tolerable level (SAE JA1011 §5.7). A
+//!   P-F interval or a wear-out shows the task can be done, not that the risk becomes tolerable,
+//!   so the task questions are left to the analyst (`tolerable_risk_analyst`) with that evidence
+//!   kept in `evidence` and `value`.
 //!
 //! The decision is recorded in `rcm_decisions` (linked to the FMECA item) and sent to the study
 //! decision log by the analyst.
@@ -39,10 +44,15 @@ pub struct AnswerBasis {
     /// `RcmAnswers` field.
     pub question: String,
     /// `detection` | `severity` | `weibull_wear_out` | `weibull_no_wear_out` | `no_fit`
-    /// | `pf_interval` | `pf_unknown` | `analyst`.
+    /// | `pf_interval` | `pf_unknown` | `analyst` | `tolerable_risk_analyst`.
     pub basis: String,
     pub score: Option<i64>,
     pub value: Option<f64>,
+    /// With `tolerable_risk_analyst`: what the data say about the task (`pf_interval` |
+    /// `pf_unknown` | `weibull_wear_out` | `weibull_no_wear_out` | `no_fit`); `value` is the P-F
+    /// interval or β.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub evidence: Option<String>,
 }
 
 #[derive(Debug, Clone, Serialize)]
@@ -144,16 +154,46 @@ pub fn prefill_answers(
         basis: basis.into(),
         score,
         value,
+        evidence: None,
+    };
+    // Tolerable risk, not cost, decides here (`rcm_loop::worth_doing_criterion`): the data show a
+    // task can be done; whether it makes the risk tolerable is the analyst's judgement.
+    let judged_on_risk = safety;
+    let task = |q: &str, data_basis: &str, data_yes: bool, value: Option<f64>| {
+        if judged_on_risk {
+            (
+                false,
+                AnswerBasis {
+                    question: q.into(),
+                    basis: "tolerable_risk_analyst".into(),
+                    score: None,
+                    value,
+                    evidence: Some(data_basis.to_string()),
+                },
+            )
+        } else {
+            (data_yes, b(q, data_basis, None, value))
+        }
     };
     let beta = fit.map(|f| f.0);
+    let (on_condition, on_condition_basis) = task(
+        "on_condition_feasible",
+        if pf.is_some() { "pf_interval" } else { "pf_unknown" },
+        pf.is_some(),
+        pf,
+    );
+    let (restoration, restoration_basis) = task("scheduled_restoration_feasible", fit_basis, wear_out, beta);
+    let (discard, discard_basis) = task("scheduled_discard_feasible", fit_basis, wear_out, beta);
     let answers = RcmAnswers {
         failure_evident: !hidden,
         safety_or_environmental: safety,
         operational_impact: operational,
-        multiple_failure_affects_safety: hidden && safety,
-        on_condition_feasible: pf.is_some(),
-        scheduled_restoration_feasible: wear_out,
-        scheduled_discard_feasible: wear_out,
+        // Asked only for a hidden failure: the severity says whether its multiple failure is dangerous,
+        // also when the analyst finds hidden a failure the detection grid rated evident.
+        multiple_failure_affects_safety: safety,
+        on_condition_feasible: on_condition,
+        scheduled_restoration_feasible: restoration,
+        scheduled_discard_feasible: discard,
         failure_finding_feasible: false,
         combination_feasible: false,
         weibull_beta: beta,
@@ -163,14 +203,9 @@ pub fn prefill_answers(
         b("safety_or_environmental", "severity", Some(severity), None),
         b("operational_impact", "severity", Some(severity), None),
         b("multiple_failure_affects_safety", "severity", Some(severity), None),
-        b(
-            "on_condition_feasible",
-            if pf.is_some() { "pf_interval" } else { "pf_unknown" },
-            None,
-            pf,
-        ),
-        b("scheduled_restoration_feasible", fit_basis, None, beta),
-        b("scheduled_discard_feasible", fit_basis, None, beta),
+        on_condition_basis,
+        restoration_basis,
+        discard_basis,
         b("failure_finding_feasible", "analyst", None, None),
         b("combination_feasible", "analyst", None, None),
     ];
@@ -490,5 +525,88 @@ mod tests {
         assert_eq!(rec.consequence_category, "hidden");
         assert_eq!(rec.recommended_tactic, "redesign");
         assert!(rec.redesign_compulsory);
+        assert_eq!(rec.worth_doing_criterion, "tolerable_risk");
+    }
+
+    /// The dangerous multiple failure follows the severity, also on a row the detection grid rates
+    /// evident: if the analyst finds the failure hidden, the suggestion is already right.
+    #[test]
+    fn multiple_failure_prefill_follows_the_severity() {
+        let s = default_scales();
+        // G 10 (safety), D 5 (evident).
+        let (a, _) = prefill_answers(&s, 10, 5, None, None);
+        assert!(a.failure_evident && a.safety_or_environmental && a.multiple_failure_affects_safety);
+        // G 8 (operational): no safety either way.
+        let (a, _) = prefill_answers(&s, 8, 5, None, None);
+        assert!(!a.multiple_failure_affects_safety);
+    }
+
+    /// G6 (SAE JA1011 §5.7): with a safety consequence a P-F interval or a wear-out shows that a
+    /// task can be done, not that it brings the risk to a tolerable level. The task questions are
+    /// left to the analyst, the evidence is kept, and until answered the logic asks for redesign.
+    #[test]
+    fn safety_tasks_are_judged_on_tolerable_risk_not_pre_answered_from_data() {
+        let s = default_scales();
+        // G 9 (injury or environmental breach), D 5 evident, wear-out β = 3, P-F 400 h.
+        let (a, bases) = prefill_answers(&s, 9, 5, Some((3.0, PATTERN_WEAR_OUT)), Some(400.0));
+        assert!(a.failure_evident && a.safety_or_environmental);
+        assert!(!a.on_condition_feasible && !a.scheduled_restoration_feasible && !a.scheduled_discard_feasible);
+        let on_condition = bases
+            .iter()
+            .find(|b| b.question == "on_condition_feasible")
+            .expect("basis");
+        assert_eq!(on_condition.basis, "tolerable_risk_analyst");
+        assert_eq!(on_condition.evidence.as_deref(), Some("pf_interval"));
+        assert_eq!(on_condition.value, Some(400.0));
+        let restoration = bases
+            .iter()
+            .find(|b| b.question == "scheduled_restoration_feasible")
+            .expect("basis");
+        assert_eq!(restoration.evidence.as_deref(), Some("weibull_wear_out"));
+        assert_eq!(restoration.value, Some(3.0));
+        let rec = recommend_tactic(&a);
+        assert_eq!(rec.worth_doing_criterion, "tolerable_risk");
+        assert_eq!(rec.recommended_tactic, "redesign");
+        assert!(rec.redesign_compulsory);
+
+        // The analyst judges that the on-condition task makes the risk tolerable.
+        let mut judged = a.clone();
+        judged.on_condition_feasible = true;
+        assert_eq!(recommend_tactic(&judged).recommended_tactic, "condition_based");
+
+        // No data, or no wear-out: the analyst still sees why.
+        let (_, bases) = prefill_answers(&s, 9, 5, Some((0.9, "random")), None);
+        let b = bases
+            .iter()
+            .find(|b| b.question == "on_condition_feasible")
+            .expect("basis");
+        assert_eq!((b.evidence.as_deref(), b.value), (Some("pf_unknown"), None));
+        let b = bases
+            .iter()
+            .find(|b| b.question == "scheduled_discard_feasible")
+            .expect("basis");
+        assert_eq!(
+            (b.evidence.as_deref(), b.value),
+            (Some("weibull_no_wear_out"), Some(0.9))
+        );
+
+        // Hidden failure whose multiple failure is dangerous (G 10, D 9): judged on risk too.
+        let (a, bases) = prefill_answers(&s, 10, 9, Some((3.0, PATTERN_WEAR_OUT)), Some(400.0));
+        assert!(!a.failure_evident && a.multiple_failure_affects_safety && !a.on_condition_feasible);
+        for q in [
+            "on_condition_feasible",
+            "scheduled_restoration_feasible",
+            "scheduled_discard_feasible",
+        ] {
+            let b = bases.iter().find(|b| b.question == q).expect("basis");
+            assert_eq!(b.basis, "tolerable_risk_analyst", "{q}");
+        }
+        assert_eq!(recommend_tactic(&a).worth_doing_criterion, "tolerable_risk");
+
+        // Operational consequence: data still pre-answer the tasks (cost is the test).
+        let (a, bases) = prefill_answers(&s, 8, 5, Some((3.0, PATTERN_WEAR_OUT)), Some(400.0));
+        assert!(a.on_condition_feasible);
+        assert!(bases.iter().all(|b| b.evidence.is_none()));
+        assert_eq!(recommend_tactic(&a).worth_doing_criterion, "cost_effective");
     }
 }

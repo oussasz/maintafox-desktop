@@ -70,7 +70,7 @@ const variantIcon: Record<DraftBannerVariant, typeof Info> = {
 };
 
 const variantIconClass: Record<DraftBannerVariant, string> = {
-  info: "text-primary",
+  info: "text-tone-info-fg",
   success: "text-status-success",
   warning: "text-status-warning",
   error: "text-status-danger",

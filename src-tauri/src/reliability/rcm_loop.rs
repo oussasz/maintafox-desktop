@@ -4,7 +4,11 @@
 //!   Moubray RCM II). Consequence first (hidden, safety/environmental, operational,
 //!   non-operational), then the proactive tasks in order of preference: on-condition, scheduled
 //!   restoration, scheduled discard, failure finding (hidden failures), combination (safety),
-//!   then the default action (redesign when compulsory, otherwise run to failure). A Weibull
+//!   then the default action (redesign when compulsory, otherwise run to failure). What "worth
+//!   doing" means follows the consequence (SAE JA1011 §5.7, [`worth_doing_criterion`]): for a
+//!   safety or environmental consequence, or a hidden failure whose multiple failure has one, a
+//!   task is worth doing only if it brings the risk to a tolerable level; cost is not the test.
+//!   For the other consequences it must cost less than the failures it prevents. A Weibull
 //!   shape β ≤ 1 (no wear-out) rules out age-based tasks. Every answer is kept in the decision
 //!   path so the choice can be audited and challenged later.
 //! - **Actions with traceability**: an FMECA item or an RCM decision creates a work order or a
@@ -29,6 +33,11 @@ pub const TACTIC_FAILURE_FINDING: &str = "failure_finding";
 pub const TACTIC_RUN_TO_FAILURE: &str = "run_to_failure";
 pub const TACTIC_REDESIGN: &str = "redesign";
 
+/// The task must bring the risk of the failure (or of the multiple failure) to a tolerable level.
+pub const CRITERION_TOLERABLE_RISK: &str = "tolerable_risk";
+/// The task must cost less over time than the consequences and repair of the failures it prevents.
+pub const CRITERION_COST_EFFECTIVE: &str = "cost_effective";
+
 /// Tactics that are carried out by preventive maintenance (a PM plan revision makes sense).
 pub const PM_TACTICS: &[&str] = &[TACTIC_CONDITION_BASED, TACTIC_TIME_BASED, TACTIC_FAILURE_FINDING];
 
@@ -47,6 +56,7 @@ pub struct RcmAnswers {
     #[serde(default)]
     pub multiple_failure_affects_safety: bool,
     /// Is an on-condition task technically feasible (detectable P-F interval) and worth doing?
+    /// "Worth doing" follows [`worth_doing_criterion`] for the four task questions below.
     pub on_condition_feasible: bool,
     /// Is a scheduled restoration task feasible (identifiable wear-out age) and worth doing?
     pub scheduled_restoration_feasible: bool,
@@ -71,6 +81,25 @@ pub struct RcmRecommendation {
     pub redesign_compulsory: bool,
     /// Ordered decision path (`step:answer` codes, translated in the UI).
     pub path: Vec<String>,
+    /// What makes a task worth doing here: `tolerable_risk` | `cost_effective`.
+    #[serde(default)]
+    pub worth_doing_criterion: String,
+}
+
+/// SAE JA1011 §5.7: a safety or environmental consequence, or a hidden failure whose multiple
+/// failure has one, is judged on tolerable risk; every other consequence on cost.
+#[must_use]
+pub fn worth_doing_criterion(a: &RcmAnswers) -> &'static str {
+    let safety = if a.failure_evident {
+        a.safety_or_environmental
+    } else {
+        a.multiple_failure_affects_safety
+    };
+    if safety {
+        CRITERION_TOLERABLE_RISK
+    } else {
+        CRITERION_COST_EFFECTIVE
+    }
 }
 
 fn step(path: &mut Vec<String>, code: &str, yes: bool) {
@@ -83,6 +112,8 @@ pub fn recommend_tactic(a: &RcmAnswers) -> RcmRecommendation {
     let mut path = Vec::new();
     step(&mut path, "evident", a.failure_evident);
     let consequence = if !a.failure_evident {
+        // Asked before the tasks: it decides whether a task is judged on risk or on cost.
+        step(&mut path, "multiple_failure_safety", a.multiple_failure_affects_safety);
         CONSEQUENCE_HIDDEN
     } else {
         step(&mut path, "safety_environmental", a.safety_or_environmental);
@@ -106,11 +137,13 @@ pub fn recommend_tactic(a: &RcmAnswers) -> RcmRecommendation {
     let restoration = a.scheduled_restoration_feasible && !no_wear_out;
     let discard = a.scheduled_discard_feasible && !no_wear_out;
 
+    let criterion = worth_doing_criterion(a);
     let done = |tactic: &str, compulsory: bool, path: Vec<String>| RcmRecommendation {
         consequence_category: consequence.to_string(),
         recommended_tactic: tactic.to_string(),
         redesign_compulsory: compulsory,
         path,
+        worth_doing_criterion: criterion.to_string(),
     };
 
     step(&mut path, "on_condition", a.on_condition_feasible);
@@ -131,7 +164,6 @@ pub fn recommend_tactic(a: &RcmAnswers) -> RcmRecommendation {
             if a.failure_finding_feasible {
                 return done(TACTIC_FAILURE_FINDING, false, path);
             }
-            step(&mut path, "multiple_failure_safety", a.multiple_failure_affects_safety);
             if a.multiple_failure_affects_safety {
                 return done(TACTIC_REDESIGN, true, path);
             }
@@ -1043,6 +1075,7 @@ mod tests {
         let r = recommend_tactic(&a);
         assert_eq!(r.consequence_category, CONSEQUENCE_OPERATIONAL);
         assert_eq!(r.recommended_tactic, TACTIC_CONDITION_BASED);
+        assert_eq!(r.worth_doing_criterion, CRITERION_COST_EFFECTIVE);
         assert_eq!(
             r.path,
             vec![
@@ -1084,12 +1117,26 @@ mod tests {
         let r = recommend_tactic(&a);
         assert_eq!(r.consequence_category, CONSEQUENCE_HIDDEN);
         assert_eq!(r.recommended_tactic, TACTIC_FAILURE_FINDING);
+        assert_eq!(r.worth_doing_criterion, CRITERION_COST_EFFECTIVE);
 
         a.failure_finding_feasible = false;
         a.multiple_failure_affects_safety = true;
         let r = recommend_tactic(&a);
         assert_eq!(r.recommended_tactic, TACTIC_REDESIGN);
         assert!(r.redesign_compulsory);
+        assert_eq!(r.worth_doing_criterion, CRITERION_TOLERABLE_RISK);
+        // The multiple-failure question comes before the tasks it governs.
+        assert_eq!(
+            r.path,
+            vec![
+                "evident:no",
+                "multiple_failure_safety:yes",
+                "on_condition:no",
+                "scheduled_restoration:no",
+                "scheduled_discard:no",
+                "failure_finding:no"
+            ]
+        );
 
         a.multiple_failure_affects_safety = false;
         assert_eq!(recommend_tactic(&a).recommended_tactic, TACTIC_RUN_TO_FAILURE);
@@ -1103,6 +1150,7 @@ mod tests {
         assert_eq!(r.consequence_category, CONSEQUENCE_SAFETY);
         assert_eq!(r.recommended_tactic, TACTIC_REDESIGN);
         assert!(r.redesign_compulsory);
+        assert_eq!(r.worth_doing_criterion, CRITERION_TOLERABLE_RISK);
         a.combination_feasible = true;
         assert_eq!(recommend_tactic(&a).recommended_tactic, TACTIC_TIME_BASED);
     }
@@ -1111,7 +1159,12 @@ mod tests {
     fn non_operational_consequence() {
         let mut a = answers();
         a.operational_impact = false;
-        assert_eq!(recommend_tactic(&a).consequence_category, CONSEQUENCE_NON_OPERATIONAL);
+        let r = recommend_tactic(&a);
+        assert_eq!(r.consequence_category, CONSEQUENCE_NON_OPERATIONAL);
+        assert_eq!(r.worth_doing_criterion, CRITERION_COST_EFFECTIVE);
+        // A stray answer to the hidden-failure question does not change an evident failure.
+        a.multiple_failure_affects_safety = true;
+        assert_eq!(recommend_tactic(&a).worth_doing_criterion, CRITERION_COST_EFFECTIVE);
     }
 
     #[test]

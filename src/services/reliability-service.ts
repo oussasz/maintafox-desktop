@@ -839,6 +839,8 @@ export async function previewRcmRecommendation(answers: RcmAnswers): Promise<Rcm
       recommended_tactic: z.string(),
       redesign_compulsory: z.boolean(),
       path: z.array(z.string()),
+      /** `tolerable_risk` | `cost_effective` (SAE JA1011 §5.7). */
+      worth_doing_criterion: z.string(),
     })
     .parse(raw);
 }
