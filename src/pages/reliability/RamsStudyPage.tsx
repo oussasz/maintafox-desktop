@@ -327,7 +327,8 @@ export function RamsStudyPage() {
           {study && dataset ? (
             <StudyMetaLine
               dataset={dataset}
-              editable={editable && !saving}
+              editable={editable}
+              busy={saving}
               dateError={dateError}
               onPeriod={(patch) => {
                 if (patch == null) return;
@@ -416,7 +417,7 @@ export function RamsStudyPage() {
                         )}
                         title={t("rams.study.toCheck", { count: toCheck })}
                       >
-                        {toCheck}
+                        <span aria-hidden>{toCheck}</span>
                         <span className="sr-only">{t("rams.study.toCheck", { count: toCheck })}</span>
                       </span>
                     ) : null}
@@ -591,12 +592,15 @@ type ScopePatch = Omit<UpdateStudyInput, "id" | "expected_row_version">;
 function StudyMetaLine({
   dataset,
   editable,
+  busy,
   dateError,
   setDateError,
   onPeriod,
 }: {
   dataset: StudyDataset;
   editable: boolean;
+  /** A change is being saved: the date fields wait, the popover stays open. */
+  busy: boolean;
   dateError: string | null;
   setDateError: (e: string | null) => void;
   onPeriod: (patch: ScopePatch | null) => void;
@@ -614,7 +618,7 @@ function StudyMetaLine({
         <StudyDateField
           key={`s-${study.row_version}`}
           saved={isoDay(study.period_start)}
-          disabled={!editable}
+          disabled={!editable || busy}
           label={t("rams.study.periodStart")}
           invalid={dateError != null}
           describedBy={dateError ? "rams-period-error" : undefined}
@@ -633,7 +637,7 @@ function StudyMetaLine({
         <StudyDateField
           key={`e-${study.row_version}`}
           saved={isoDay(study.period_end)}
-          disabled={!editable}
+          disabled={!editable || busy}
           label={t("rams.study.periodEnd")}
           invalid={dateError != null}
           describedBy={dateError ? "rams-period-error" : undefined}
@@ -828,17 +832,21 @@ function StudyPlainSummary({
   const { formatNumber } = useFormatters();
   const s = summarizeStudy(records);
   if (s.failures === 0) return null;
-  const parts = [
-    t("rams.summary.failuresShort", { count: s.failures }),
-    t("rams.summary.downtimeShort", { hours: formatNumber(Math.round(s.downtimeHours)) }),
-    s.topAsset
-      ? t("rams.summary.topAssetShort", { code: s.topAsset.code, count: s.topAsset.count })
-      : null,
-    s.topMode
-      ? t("rams.summary.topModeShort", { mode: s.topMode.label, count: s.topMode.count })
-      : null,
-  ].filter((p): p is string => p != null);
-  const title = t("rams.summary.title").replace(/\s*:\s*$/, "");
+  const parts: string[] = [
+    String(t("rams.summary.failuresShort", { count: s.failures })),
+    String(t("rams.summary.downtimeShort", { hours: formatNumber(Math.round(s.downtimeHours)) })),
+  ];
+  if (s.topAsset) {
+    parts.push(
+      String(t("rams.summary.topAssetShort", { code: s.topAsset.code, count: s.topAsset.count })),
+    );
+  }
+  if (s.topMode) {
+    parts.push(
+      String(t("rams.summary.topModeShort", { mode: s.topMode.label, count: s.topMode.count })),
+    );
+  }
+  const title = String(t("rams.summary.title")).replace(/\s*:\s*$/, "");
   return (
     <div className={rowClass}>
       <span className={labelClass}>{title}</span>

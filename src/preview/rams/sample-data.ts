@@ -845,7 +845,7 @@ function rcmWorksheet(args: Args) {
   ];
   const rows = fm.rows.map((r, i) => {
     const p = plans[i % plans.length]!;
-    const answers = RCM_ANSWERS({ ...p.over, weibull_beta: p.beta ?? 0 });
+    const answers = { ...RCM_ANSWERS(p.over), weibull_beta: p.beta };
     const done = i < 4;
     return {
       item_id: r.item_id,
