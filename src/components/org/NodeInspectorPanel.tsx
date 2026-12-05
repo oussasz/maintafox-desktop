@@ -808,7 +808,7 @@ export function NodeInspectorPanel({ readOnly = false }: NodeInspectorPanelProps
                     )}
                   </div>
                   <div className="text-xs text-text-secondary mt-1">
-                    {b.external_system} → <span className="font-mono">{b.external_id}</span>
+                    {b.external_system} → <span className="font-code">{b.external_id}</span>
                   </div>
                   {b.valid_from && (
                     <div className="text-xs text-text-muted mt-0.5">

@@ -48,7 +48,7 @@ export function DatabaseRecoveryScreen({ reason }: DatabaseRecoveryScreenProps) 
         </label>
         <textarea
           id="db-recovery-key"
-          className="min-h-20 rounded-tile border border-border bg-surface-1 p-2 font-mono text-sm"
+          className="min-h-20 rounded-tile border border-border bg-surface-1 p-2 font-code text-sm"
           value={recoveryKey}
           onChange={(e) => setRecoveryKey(e.target.value)}
           placeholder="XXXX-XXXX-XXXX-…"

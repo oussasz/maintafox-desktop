@@ -13,6 +13,14 @@
 @tailwind components;
 @tailwind utilities;
 
+/* Figures and codes: UI font with tabular figures so columns of numbers line up
+   (the font itself comes from `fontFamily.mono` in tailwind.config). */
+@layer utilities {
+  .font-mono {
+    font-variant-numeric: tabular-nums;
+  }
+}
+
 /* ── CSS Custom Properties (design tokens, referenced by JS where Tailwind is
        insufficient, e.g. D3 chart rendering) ───────────────────────────── */
 :root {

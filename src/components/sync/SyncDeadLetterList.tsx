@@ -85,12 +85,12 @@ export function SyncDeadLetterList({ count }: SyncDeadLetterListProps) {
                 <summary className="cursor-pointer select-none">
                   {t("sync.technicalDetails")}
                 </summary>
-                <p className="mt-1 break-all font-mono">
+                <p className="mt-1 break-all font-code">
                   {item.entity_type} · {item.entity_sync_id} · {item.operation}
                 </p>
                 {/* Server-controlled text (the delivery failure): shown only here, for support. */}
                 {item.last_error ? (
-                  <p className="mt-1 break-all font-mono">{item.last_error}</p>
+                  <p className="mt-1 break-all font-code">{item.last_error}</p>
                 ) : null}
               </details>
               {canReplay ? (

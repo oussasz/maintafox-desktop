@@ -344,7 +344,7 @@ function PreviewStep() {
                   <TableCell className="font-mono text-xs">
                     {row.normalized_asset_code ?? "—"}
                   </TableCell>
-                  <TableCell className="font-mono text-xs">
+                  <TableCell className="font-code text-xs">
                     {row.normalized_external_key ?? "—"}
                   </TableCell>
                   <TableCell>

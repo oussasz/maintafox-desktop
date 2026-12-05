@@ -178,7 +178,7 @@ export function IdentificationLabelDialog({
                 aria-hidden={!barcodeEnabled}
               >
                 {barcodeEnabled ? (
-                  <p className="text-center font-mono text-xs text-text-muted">{barcode?.value}</p>
+                  <p className="text-center font-code text-xs text-text-muted">{barcode?.value}</p>
                 ) : null}
               </div>
 
@@ -230,7 +230,7 @@ export function IdentificationLabelDialog({
             <div className="grid gap-1">
               <ToastTitle>{tm.title}</ToastTitle>
               {tm.description ? (
-                <ToastDescription className="break-all font-mono text-[11px]">
+                <ToastDescription className="break-all font-code text-[11px]">
                   {tm.description}
                 </ToastDescription>
               ) : null}

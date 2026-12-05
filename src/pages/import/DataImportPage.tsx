@@ -236,7 +236,7 @@ export function DataImportPage() {
                     <TableBody>
                       {entity.columns.map((c) => (
                         <TableRow key={c.key}>
-                          <TableCell className="font-mono text-xs">{c.header}</TableCell>
+                          <TableCell className="font-code text-xs">{c.header}</TableCell>
                           <TableCell>{c.required ? t("columns.yes") : t("columns.no")}</TableCell>
                           <TableCell className="text-sm text-text-muted">{c.hint}</TableCell>
                         </TableRow>
@@ -345,7 +345,7 @@ export function DataImportPage() {
                         )}
                       >
                         <TableCell className="text-text-muted">{row.row_no}</TableCell>
-                        <TableCell className="font-mono text-xs">
+                        <TableCell className="font-code text-xs">
                           {(entities.find((e) => e.code === preview.batch.entity)?.columns ?? [])
                             .map((c) => row.raw[c.key])
                             .filter(Boolean)

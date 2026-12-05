@@ -264,7 +264,7 @@ function DependencyViewer({
         </Button>
       </div>
       <p className="mt-1 text-xs text-text-primary">{text.label(permissionName)}</p>
-      <p className="font-mono text-[11px] text-text-muted">{permissionName}</p>
+      <p className="font-code text-[11px] text-text-muted">{permissionName}</p>
 
       {loading && <LoadingState className="mt-3 py-4" />}
 
@@ -597,7 +597,7 @@ export function PermissionCatalogPanel() {
                       >
                         {text.label(perm.name, perm.description)}
                       </button>
-                      <span className="block font-mono text-[11px] text-text-muted">
+                      <span className="block font-code text-[11px] text-text-muted">
                         {perm.name}
                       </span>
                     </td>
