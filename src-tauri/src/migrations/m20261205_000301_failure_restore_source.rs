@@ -51,6 +51,7 @@ impl MigrationTrait for Migration {
         let txn = db.begin().await?;
         txn.execute_unprepared("ALTER TABLE failure_events ADD COLUMN restored_at_source TEXT NULL")
             .await?;
+        // Always present (migration 162); the re-derivation reads it too.
         let capture = txn
             .query_one(Statement::from_string(
                 DatabaseBackend::Sqlite,

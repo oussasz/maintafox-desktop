@@ -785,6 +785,9 @@ pub async fn upsert_failure_event(db: &DatabaseConnection, input: UpsertFailureE
                 "GATE_RECORD_CHANGED_ELSEWHERE: failure_events update conflict or not found.".into(),
             ]));
         }
+        // The failure time bounds the return to service (G5): a derived restore time is worked out
+        // again here, as the receiving PCs do. A time typed in this save is `recorded` and kept.
+        rederive_restore_of_event(&txn, id).await?;
         txn.query_one(Statement::from_sql_and_values(
             DbBackend::Sqlite,
             "SELECT id, entity_sync_id, source_type, source_id, equipment_id, component_id,
@@ -1139,11 +1142,17 @@ pub(crate) async fn wo_restore_inputs(conn: &impl ConnectionTrait, wo_id: i64) -
 /// counter, not the sync version) is bumped, so a form opened before the change cannot save the
 /// old time over it.
 ///
-/// Known edge of the no-source rule: a typed time that happens to equal the derived one is taken
-/// as derived and moves with later work-order changes; and a record from a PC that has not
-/// upgraded can end "derived" on one PC and "typed, kept" on another depending on whether it
-/// arrives before or after a change of its work order's derived time. Both need a PC that has not
-/// upgraded and end once every PC carries migration 301.
+/// Known edges of the no-source rule, both needing a PC that has not upgraded:
+/// - a typed time that happens to equal the derived one is taken as derived and moves with later
+///   work-order changes;
+/// - such a PC never receives a re-derived time (it is not sent) and keeps the time of the first
+///   close. When it edits the record after the work order was reopened and closed again, it sends
+///   that stale time without a source; it matches neither the close nor the derived time, so every
+///   PC keeps it as typed, and it stays so after that PC upgrades (a person corrects it). Upgrade
+///   every PC before work orders with failure records are reopened.
+///
+/// Must run inside a transaction: capture is suppressed for the update, and outside a transaction
+/// the suppression would be visible to writes from other connections meanwhile.
 pub(crate) async fn rederive_restore_of_event(conn: &impl ConnectionTrait, event_id: i64) -> AppResult<bool> {
     let Some(row) = conn
         .query_one(Statement::from_sql_and_values(
@@ -1210,12 +1219,18 @@ pub(crate) async fn rederive_restore_of_event(conn: &impl ConnectionTrait, event
             ],
         ))
         .await;
-    // Capture back on even when the update failed: a caller outside a transaction must not be
-    // left with capture off.
+    // Capture back on even when the update failed (the transaction may still be committed by a
+    // caller that handles the error); the update's error is the one reported.
     if !suppressed {
-        crate::sync::capture::end_suppression(conn).await?;
+        let ended = crate::sync::capture::end_suppression(conn).await;
+        if let (Err(update_err), Err(end_err)) = (&updated, &ended) {
+            tracing::warn!("restore re-derivation failed ({update_err}); capture not turned back on: {end_err}");
+        }
+        updated?;
+        ended?;
+    } else {
+        updated?;
     }
-    updated?;
     Ok(true)
 }
 
