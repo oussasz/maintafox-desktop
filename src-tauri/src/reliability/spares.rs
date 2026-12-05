@@ -75,6 +75,9 @@ pub fn size_stock(input: &SparesInput) -> AppResult<SparesResult> {
         return Err(invalid("GATE_REL_SPARES_SERVICE_LEVEL"));
     }
     let m = f64::from(input.installed_quantity) * input.failure_rate_per_hour * input.lead_time_hours;
+    if !m.is_finite() {
+        return Err(invalid("GATE_REL_SPARES_DEMAND_TOO_HIGH"));
+    }
     let mut s = 0u32;
     while poisson_cdf(s, m) < input.target_service_level {
         s += 1;
@@ -160,6 +163,14 @@ mod tests {
         .is_err());
         assert!(size_stock(&SparesInput {
             lead_time_hours: -1.0,
+            ..base.clone()
+        })
+        .is_err());
+        // Demand that overflows to infinity is refused, not sized as zero stock.
+        assert!(size_stock(&SparesInput {
+            installed_quantity: u32::MAX,
+            failure_rate_per_hour: f64::MAX,
+            lead_time_hours: 1e300,
             ..base
         })
         .is_err());

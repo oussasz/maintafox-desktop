@@ -30,6 +30,23 @@ use crate::reliability::weibull_fit::{fit_weibull_mle_censored, neg_log_likeliho
 
 /// Bootstrap replicates of the AD p-value.
 pub const GOF_BOOTSTRAP_REPLICATES: usize = 1000;
+/// Simulated observations allowed for one bootstrap (replicates × n): 1000 replicates up to
+/// 2000 observations, fewer above.
+pub const GOF_BOOTSTRAP_BUDGET: usize = 2_000_000;
+/// Below this many replicates the p-value is too coarse: none is computed (the statistic, the
+/// critical value of complete samples and the β = 1 test remain).
+pub const GOF_MIN_REPLICATES: usize = 200;
+
+/// Replicates for a sample of `n` observations within [`GOF_BOOTSTRAP_BUDGET`].
+#[must_use]
+pub fn bootstrap_replicates(n: usize) -> usize {
+    let r = (GOF_BOOTSTRAP_BUDGET / n.max(1)).min(GOF_BOOTSTRAP_REPLICATES);
+    if r < GOF_MIN_REPLICATES {
+        0
+    } else {
+        r
+    }
+}
 /// Fixed seed: a study report printed twice shows the same p-value.
 pub const GOF_BOOTSTRAP_SEED: u64 = 0x4D41_494E_5441_4658; // "MAINTAFX"
 /// D'Agostino & Stephens (1986) Table 4.17, extreme-value / Weibull, both parameters estimated,
@@ -306,7 +323,7 @@ pub fn exponential_comparison(obs: &[WeibullObservation], beta: f64, eta: f64) -
 /// Goodness of fit of `(β, η)` (the MLE of `obs`).
 #[must_use]
 pub fn goodness_of_fit(obs: &[WeibullObservation], beta: f64, eta: f64) -> Option<GoodnessOfFit> {
-    goodness_of_fit_with(obs, beta, eta, GOF_BOOTSTRAP_REPLICATES, GOF_BOOTSTRAP_SEED)
+    goodness_of_fit_with(obs, beta, eta, bootstrap_replicates(obs.len()), GOF_BOOTSTRAP_SEED)
 }
 
 #[must_use]
@@ -427,6 +444,16 @@ mod tests {
         let g = goodness_of_fit_with(&obs(&bad, &[]), b, e, 400, 1).expect("gof");
         assert_eq!(g.anderson_darling.verdict.as_deref(), Some(VERDICT_REJECTED));
         assert!(g.anderson_darling.modified.unwrap() > AD_WEIBULL_CRITICAL[4].1);
+    }
+
+    #[test]
+    fn bootstrap_size_stays_within_budget() {
+        assert_eq!(bootstrap_replicates(0), GOF_BOOTSTRAP_REPLICATES);
+        assert_eq!(bootstrap_replicates(30), GOF_BOOTSTRAP_REPLICATES);
+        assert_eq!(bootstrap_replicates(2000), GOF_BOOTSTRAP_REPLICATES);
+        assert_eq!(bootstrap_replicates(4000), 500);
+        assert_eq!(bootstrap_replicates(10_000), GOF_MIN_REPLICATES);
+        assert_eq!(bootstrap_replicates(10_001), 0, "too coarse: no p-value");
     }
 
     #[test]

@@ -4,7 +4,7 @@ use sea_orm::{ConnectionTrait, DatabaseConnection, DbBackend, Statement};
 
 use crate::errors::{AppError, AppResult};
 use crate::pm::domain::{CreatePmPlanInput, CreatePmPlanVersionInput};
-use crate::reliability::study::analysis::{life_analysis, life_analysis_with_diagnostics};
+use crate::reliability::study::analysis::{life_analysis, life_diagnostics};
 use crate::reliability::study::decisions::{
     apply_decision, approve_decision, create_decision, inbound_self_approval_check, list_decisions, reject_decision,
     InboundDecisionVerdict, SELF_APPROVAL_SETTING,
@@ -538,22 +538,25 @@ async fn life_fixture(f: &Fixture) -> i64 {
     .id
 }
 
-/// The study screen gets the diagnostics; the other steps skip them (no bootstrap).
+/// The diagnostics are asked for apart from the analysis (no bootstrap on each cost change).
 #[tokio::test]
 async fn life_analysis_diagnostics_trend_fit_and_competing_modes() {
     let f = setup().await;
     let study_id = life_fixture(&f).await;
-    let req = || LifeAnalysisRequest {
-        study_id,
-        planned_cost: None,
-        failure_cost: None,
-        pm_plan_id: None,
-    };
-    let (plain, _) = life_analysis(&f.db, req()).await.expect("analysis");
-    assert!(plain.goodness_of_fit.is_none() && plain.trend.is_none() && plain.competing_sensitivity.is_none());
+    let (plain, _) = life_analysis(
+        &f.db,
+        LifeAnalysisRequest {
+            study_id,
+            planned_cost: None,
+            failure_cost: None,
+            pm_plan_id: None,
+        },
+    )
+    .await
+    .expect("analysis");
+    let fit = plain.fit.as_ref().expect("fit");
 
-    let a = life_analysis_with_diagnostics(&f.db, req()).await.expect("diagnostics");
-    let fit = a.fit.as_ref().expect("fit");
+    let a = life_diagnostics(&f.db, study_id).await.expect("diagnostics");
     let gof = a.goodness_of_fit.as_ref().expect("goodness of fit");
     let p = gof.anderson_darling.p_value.expect("p-value");
     assert!(p > 0.0 && p <= 1.0);
@@ -581,7 +584,7 @@ async fn life_analysis_diagnostics_trend_fit_and_competing_modes() {
         .await
         .expect("study");
     assert_ne!(s.alternative, study.competing_modes);
-    assert_eq!((s.n_failures, s.n_suspensions), (a.n_failures, a.n_suspensions));
+    assert_eq!((s.n_failures, s.n_suspensions), (plain.n_failures, plain.n_suspensions));
     close(s.beta.expect("beta"), fit.beta, 1e-12);
     close(s.eta.expect("eta"), fit.eta, 1e-9);
 }

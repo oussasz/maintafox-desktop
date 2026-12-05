@@ -504,18 +504,21 @@ pub struct LifeAnalysis {
     pub asset_count: i64,
     /// Study hours per calendar hour (1 for calendar basis), averaged over equipment.
     pub operating_ratio: Option<f64>,
-    /// Anderson–Darling and Weibull-vs-exponential tests of the fit (study screen and report
-    /// only: `analysis::life_analysis_with_diagnostics`).
-    #[serde(skip_serializing_if = "Option::is_none")]
+}
+
+/// Checks of the life analysis's assumptions, asked for apart from the analysis (its bootstrap
+/// does not depend on costs, so it is not rerun while costs are typed):
+/// `analysis::life_diagnostics`.
+#[derive(Debug, Clone, Serialize, PartialEq)]
+pub struct LifeDiagnostics {
+    /// Anderson–Darling and Weibull-vs-exponential tests of the fit; `None` without a fit.
     pub goodness_of_fit: Option<GoodnessOfFit>,
     /// Trend of the failures per equipment over the period, and Crow-AMSAA.
-    #[serde(skip_serializing_if = "Option::is_none")]
     pub trend: Option<TrendAnalysis>,
     /// A significant trend: repairs do not renew the equipment as assumed by the Weibull of
     /// times between failures.
     pub renewal_doubtful: bool,
     /// Single-mode study: the fit with the other competing-modes choice.
-    #[serde(skip_serializing_if = "Option::is_none")]
     pub competing_sensitivity: Option<CompetingSensitivity>,
 }
 

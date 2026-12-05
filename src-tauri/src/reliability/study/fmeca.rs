@@ -21,7 +21,7 @@ use crate::reliability::advanced_rams::queries as fmeca_queries;
 use crate::reliability::study::analysis::{life_analysis, HOURS_PER_YEAR};
 use crate::reliability::study::clock::parse_instant;
 use crate::reliability::study::domain::{LifeAnalysisRequest, ReliabilityStudy};
-use crate::reliability::study::scales::{load_scales, RatingScales};
+use crate::reliability::study::scales::{load_scales, RatingScales, ZONE_UNACCEPTABLE};
 use crate::reliability::study::store::{get, get_study, opt_f64, opt_i64, opt_str, STUDY_ACTIVE};
 
 pub const SOURCE_WEIBULL: &str = "weibull";
@@ -161,13 +161,20 @@ pub struct FmecaInterpretation {
 #[must_use]
 pub fn interpret_fmeca(rows: &[FmecaRow], rpn_threshold: i64) -> FmecaInterpretation {
     let rated: Vec<&FmecaRow> = rows.iter().filter(|r| !r.review_required).collect();
-    let priority = |r: &&FmecaRow| r.rpn >= rpn_threshold || r.zone == "unacceptable";
-    let top = rated.iter().copied().max_by_key(|r| r.rpn);
+    let priority = |r: &&FmecaRow| r.rpn >= rpn_threshold || r.zone == ZONE_UNACCEPTABLE;
+    // The first row (worksheet order) among equal RPNs, not the last as `max_by_key` gives.
+    let top = rated
+        .iter()
+        .copied()
+        .fold(None, |best: Option<&FmecaRow>, r| match best {
+            Some(b) if b.rpn >= r.rpn => Some(b),
+            _ => Some(r),
+        });
     let n_priority = rated.iter().copied().filter(priority).count();
     FmecaInterpretation {
         rows_rated: rated.len() as i64,
         rows_at_or_above_threshold: rated.iter().copied().filter(|r| r.rpn >= rpn_threshold).count() as i64,
-        rows_unacceptable: rated.iter().copied().filter(|r| r.zone == "unacceptable").count() as i64,
+        rows_unacceptable: rated.iter().copied().filter(|r| r.zone == ZONE_UNACCEPTABLE).count() as i64,
         priority_rows_untreated: rated
             .iter()
             .copied()

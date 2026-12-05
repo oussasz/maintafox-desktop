@@ -474,11 +474,15 @@ const LifeAnalysisSchema = z.object({
   operating_hours_per_year: optNum,
   asset_count: num,
   operating_ratio: optNum,
-  goodness_of_fit: GoodnessOfFitSchema.optional(),
-  trend: TrendAnalysisSchema.optional(),
+});
+
+/** Checks of the life analysis (`analysis::life_diagnostics`): asked for once, not per cost change. */
+const LifeDiagnosticsSchema = z.object({
+  goodness_of_fit: GoodnessOfFitSchema.nullable(),
+  trend: TrendAnalysisSchema.nullable(),
   /** A significant trend: the Weibull of times between failures assumes renewal. */
-  renewal_doubtful: z.boolean().optional(),
-  competing_sensitivity: CompetingSensitivitySchema.optional(),
+  renewal_doubtful: z.boolean(),
+  competing_sensitivity: CompetingSensitivitySchema.nullable(),
 });
 
 export type LifeFit = z.infer<typeof LifeFitSchema>;
@@ -488,6 +492,7 @@ export type PmPlanCandidate = z.infer<typeof PmPlanCandidateSchema>;
 export type GoodnessOfFit = z.infer<typeof GoodnessOfFitSchema>;
 export type TrendAnalysis = z.infer<typeof TrendAnalysisSchema>;
 export type CompetingSensitivity = z.infer<typeof CompetingSensitivitySchema>;
+export type LifeDiagnostics = z.infer<typeof LifeDiagnosticsSchema>;
 
 export async function getReliabilityStudyLifeAnalysis(input: {
   study_id: number;
@@ -497,6 +502,13 @@ export async function getReliabilityStudyLifeAnalysis(input: {
 }): Promise<LifeAnalysis> {
   const raw = await invoke<unknown>("get_reliability_study_life_analysis", { input });
   return LifeAnalysisSchema.parse(raw);
+}
+
+export async function getReliabilityStudyLifeDiagnostics(
+  studyId: number,
+): Promise<LifeDiagnostics> {
+  const raw = await invoke<unknown>("get_reliability_study_life_diagnostics", { studyId });
+  return LifeDiagnosticsSchema.parse(raw);
 }
 
 // ── Spare parts (Poisson) ──────────────────────────────────────────────────────────────────

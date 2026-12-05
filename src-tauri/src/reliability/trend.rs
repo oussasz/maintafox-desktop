@@ -169,6 +169,14 @@ fn profile_score(systems: &[SystemHistory], beta: f64, n: f64, sum_ln_t: f64, sc
 #[must_use]
 pub fn crow_amsaa(systems: &[SystemHistory], confidence: f64) -> Option<CrowAmsaa> {
     let systems: Vec<&SystemHistory> = systems.iter().filter(|s| s.end > 0.0).collect();
+    // Failure times must lie in (0, end]: a direct caller may not have cleaned them.
+    if systems.iter().any(|s| {
+        s.failures
+            .iter()
+            .any(|&t| !(t.is_finite() && t > 0.0 && t <= s.end * (1.0 + 1e-12)))
+    }) {
+        return None;
+    }
     let k = systems.len();
     let n_usize: usize = systems.iter().map(|s| s.failures.len()).sum();
     if k == 0 || n_usize < 2 || !(confidence > 0.0 && confidence < 1.0) {
@@ -446,5 +454,10 @@ mod tests {
             analyse_trend(&one(500.0, &[600.0]), 0.9).is_none(),
             "failure after the end"
         );
+        assert!(
+            crow_amsaa(&one(500.0, &[100.0, 200.0, 600.0]), 0.9).is_none(),
+            "crow_amsaa checks failure times itself"
+        );
+        assert!(crow_amsaa(&one(500.0, &[0.0, 200.0, 300.0]), 0.9).is_none());
     }
 }

@@ -5,11 +5,11 @@ use std::collections::{BTreeMap, HashMap};
 
 use sea_orm::{ConnectionTrait, DatabaseConnection, DbBackend, Statement};
 
-use crate::errors::AppResult;
+use crate::errors::{AppError, AppResult};
 use crate::reliability::study::clock::{parse_instant, StudyClock};
 use crate::reliability::study::domain::{
-    CompetingSensitivity, LifeAnalysis, LifeAnalysisRequest, PmPlanCandidate, ReliabilityStudy, StudyRecord,
-    RECORD_FAILURE,
+    CompetingSensitivity, LifeAnalysis, LifeAnalysisRequest, LifeDiagnostics, PmPlanCandidate, ReliabilityStudy,
+    StudyRecord, RECORD_FAILURE,
 };
 use crate::reliability::study::life::{analyse_life, LifeInputs, LIFE_CONFIDENCE};
 use crate::reliability::study::pm_interval::PlanTrigger;
@@ -230,10 +230,6 @@ pub async fn life_analysis(
         operating_hours_per_year: hours_per_year,
         asset_count: study.assets.len() as i64,
         operating_ratio,
-        goodness_of_fit: None,
-        trend: None,
-        renewal_doubtful: false,
-        competing_sensitivity: None,
     };
     Ok((analysis, built))
 }
@@ -255,8 +251,10 @@ pub fn study_trend(built: &BuiltDataset) -> AppResult<Option<TrendAnalysis>> {
     let mut failures: BTreeMap<i64, Vec<f64>> = BTreeMap::new();
     for r in built.dataset.records.iter().filter(|r| counts_in_trend(r)) {
         let at = parse_instant(&r.event_at)?;
-        let t = clock_of(r.equipment_id).hours_between(built.period_start, at);
-        if t > 0.0 {
+        let clock = clock_of(r.equipment_id);
+        let t = clock.hours_between(built.period_start, at);
+        // A failure outside the period is not part of the trend (it would void the whole test).
+        if t > 0.0 && t <= clock.hours_between(built.period_start, built.period_end) {
             failures.entry(r.equipment_id).or_default().push(t);
         }
     }
@@ -308,22 +306,37 @@ async fn competing_sensitivity(
     }))
 }
 
-/// [`life_analysis`] with its diagnostics — goodness of fit, trend, competing-modes sensitivity —
-/// for the study screen and its report. The other steps (FMECA, RCM, system, decisions) call
-/// [`life_analysis`], which skips the bootstrap.
-pub async fn life_analysis_with_diagnostics(
-    db: &DatabaseConnection,
-    req: LifeAnalysisRequest,
-) -> AppResult<LifeAnalysis> {
-    let (mut analysis, built) = life_analysis(db, req).await?;
-    if let Some(fit) = &analysis.fit {
-        analysis.goodness_of_fit = goodness_of_fit(&positive_observations(&built.observations), fit.beta, fit.eta);
-    }
+/// Diagnostics of a study's life analysis — goodness of fit, trend, competing-modes
+/// sensitivity — for the study screen and its report. Costs play no part, so the screen asks for
+/// them once, not on every cost change. The bootstrap runs on a blocking thread, within
+/// `weibull_gof::GOF_BOOTSTRAP_BUDGET`.
+pub async fn life_diagnostics(db: &DatabaseConnection, study_id: i64) -> AppResult<LifeDiagnostics> {
+    let (analysis, built) = life_analysis(
+        db,
+        LifeAnalysisRequest {
+            study_id,
+            ..LifeAnalysisRequest::default()
+        },
+    )
+    .await?;
+    let goodness_of_fit = match &analysis.fit {
+        Some(fit) => {
+            let obs = positive_observations(&built.observations);
+            let (beta, eta) = (fit.beta, fit.eta);
+            tokio::task::spawn_blocking(move || goodness_of_fit(&obs, beta, eta))
+                .await
+                .map_err(|e| AppError::Internal(anyhow::anyhow!("goodness-of-fit task: {e}")))?
+        }
+        None => None,
+    };
     let trend = study_trend(&built)?;
-    analysis.renewal_doubtful = trend
+    let renewal_doubtful = trend
         .as_ref()
         .is_some_and(|t| t.verdict == TREND_DETERIORATING || t.verdict == TREND_IMPROVING);
-    analysis.trend = trend;
-    analysis.competing_sensitivity = competing_sensitivity(db, &built).await?;
-    Ok(analysis)
+    Ok(LifeDiagnostics {
+        goodness_of_fit,
+        trend,
+        renewal_doubtful,
+        competing_sensitivity: competing_sensitivity(db, &built).await?,
+    })
 }
