@@ -200,7 +200,7 @@ export function StudyDecisionsStep({
   return (
     <RamsCard
       title={t("rams.decisions.title")}
-      subtitle={t("rams.decisions.hint")}
+      help={t("rams.decisions.hint")}
       headingId="rams-decisions"
       actions={
         study.status === "active" ? (

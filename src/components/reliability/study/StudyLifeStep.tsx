@@ -259,7 +259,7 @@ export function StudyLifeStep({
 
       {fit ? (
         <div className="grid gap-4 xl:grid-cols-[minmax(0,1.35fr)_minmax(0,1fr)]">
-          <RamsCard title={t("rams.life.plotTitle")} subtitle={t("rams.life.plotHint")}>
+          <RamsCard title={t("rams.life.plotTitle")} help={t("rams.life.plotHint")}>
             <WeibullProbabilityPlot
               points={analysis.plot_points}
               band={analysis.band}
@@ -279,6 +279,8 @@ export function StudyLifeStep({
           </RamsCard>
           <div className="grid content-start gap-4">
             <RamsCard title={t("rams.life.readingTitle")}>
+              {/* The verdict and what it means for the maintenance strategy stay on screen: it is
+                  the advice the engineer acts on. */}
               <RamsCallout
                 tone={toneOf(RELIABILITY_PATTERN_TONE, fit.pattern)}
                 title={t(`rams.life.pattern.${fit.pattern}.title`)}
@@ -300,23 +302,33 @@ export function StudyLifeStep({
                   : t("rams.life.noPm")}
               </p>
             </RamsCard>
-            <RamsCard title={t("rams.life.methodTitle")}>
-              <ul className="grid list-disc gap-1 ps-4 text-xs text-text-secondary">
-                <li>{t("rams.life.method.mle")}</li>
-                <li>
-                  {t(
-                    analysis.effective_time_basis === "operating"
-                      ? "rams.life.method.operating"
-                      : "rams.life.method.calendar",
-                  )}
-                </li>
-                <li>{t("rams.life.method.renewal")}</li>
-                {analysis.asset_count > 1 ? (
-                  <li>{t("rams.life.method.pooled", { count: analysis.asset_count })}</li>
-                ) : null}
-                <li>{t("rams.life.method.bounds")}</li>
-                {analysis.n_failures < 10 ? <li>{t("rams.life.method.small")}</li> : null}
-              </ul>
+            {/* The method on one line; every assumption stays behind the "?" (and in the
+                report). A small sample is a warning, so it stays on screen. */}
+            <RamsCard
+              title={t("rams.life.methodTitle")}
+              help={
+                <ul className="grid list-disc gap-1 ps-4">
+                  <li>{t("rams.life.method.mle")}</li>
+                  <li>
+                    {t(
+                      analysis.effective_time_basis === "operating"
+                        ? "rams.life.method.operating"
+                        : "rams.life.method.calendar",
+                    )}
+                  </li>
+                  <li>{t("rams.life.method.renewal")}</li>
+                  {analysis.asset_count > 1 ? (
+                    <li>{t("rams.life.method.pooled", { count: analysis.asset_count })}</li>
+                  ) : null}
+                  <li>{t("rams.life.method.bounds")}</li>
+                  {analysis.n_failures < 10 ? <li>{t("rams.life.method.small")}</li> : null}
+                </ul>
+              }
+            >
+              <p className="text-sm text-text-secondary">{t("rams.life.methodLine")}</p>
+              {analysis.n_failures < 10 ? (
+                <p className="mt-1 text-sm text-tone-attention-fg">{t("rams.life.method.small")}</p>
+              ) : null}
             </RamsCard>
           </div>
         </div>
@@ -324,7 +336,7 @@ export function StudyLifeStep({
 
       {fit ? (
         <div className="grid gap-4 xl:grid-cols-2">
-          <RamsCard title={t("rams.life.curveTitle")} subtitle={t("rams.life.curveHint")}>
+          <RamsCard title={t("rams.life.curveTitle")} help={t("rams.life.curveHint")}>
             <ReliabilityHazardChart
               curve={analysis.curve}
               proposedInterval={proposed}
@@ -341,7 +353,7 @@ export function StudyLifeStep({
               }}
             />
           </RamsCard>
-          <RamsCard title={t("rams.cost.title")} subtitle={t("rams.cost.hint")}>
+          <RamsCard title={t("rams.cost.title")} help={t("rams.cost.hint")}>
             <div className="grid gap-3 sm:grid-cols-2">
               <label className="grid gap-1 text-xs font-medium text-text-secondary">
                 {t("rams.cost.planned", { currency })}

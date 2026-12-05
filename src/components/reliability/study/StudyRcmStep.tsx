@@ -376,7 +376,7 @@ function RcmEditor({
             ? `${row.component_label} · ${row.mode_label ?? ""}`
             : (row.mode_label ?? ""),
         })}
-        subtitle={t("rams.rcm.hint")}
+        help={t("rams.rcm.hint")}
       >
         <div className="grid gap-1.5">
           {questions.map((q) => {

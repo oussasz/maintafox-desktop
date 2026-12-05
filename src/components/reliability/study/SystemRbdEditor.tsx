@@ -11,6 +11,7 @@ import { useTranslation } from "react-i18next";
 import { KpiTile } from "@/components/metrics/KpiTile";
 import { Button } from "@/components/ui/button";
 import { DecimalField } from "@/components/ui/decimal-field";
+import { HelpHint } from "@/components/ui/help-hint";
 import { Input } from "@/components/ui/input";
 import { useFormatters } from "@/hooks/use-formatters";
 import { describeAppError } from "@/lib/app-error";
@@ -350,7 +351,7 @@ export function SystemRbdEditor({
 
   return (
     <div className="grid gap-4 xl:grid-cols-[minmax(0,1.4fr)_minmax(0,1fr)]">
-      <RamsCard title={t("rams.system.rbdTitle")} subtitle={t("rams.system.rbdHint")}>
+      <RamsCard title={t("rams.system.rbdTitle")} help={t("rams.system.rbdHint")}>
         <RbdDiagram
           spec={spec}
           selected={selected}
@@ -567,11 +568,21 @@ export function SystemRbdEditor({
                     <tr className="bg-surface-2 text-[11px] uppercase tracking-wide text-text-secondary">
                       <th className="px-3 py-2 text-start">{t("rams.system.colBlock")}</th>
                       <th className="px-3 py-2 text-end">R</th>
-                      <th className="px-3 py-2 text-end" title={t("rams.system.birnbaumHint")}>
-                        {t("rams.system.colBirnbaum")}
+                      <th className="px-3 py-2 text-end">
+                        <span className="inline-flex items-center gap-f3">
+                          {t("rams.system.colBirnbaum")}
+                          <HelpHint label={t("rams.system.colBirnbaum")} align="end">
+                            {t("rams.system.birnbaumHint")}
+                          </HelpHint>
+                        </span>
                       </th>
-                      <th className="px-3 py-2 text-end" title={t("rams.system.criticalityHint")}>
-                        {t("rams.system.colCriticality")}
+                      <th className="px-3 py-2 text-end">
+                        <span className="inline-flex items-center gap-f3">
+                          {t("rams.system.colCriticality")}
+                          <HelpHint label={t("rams.system.colCriticality")} align="end">
+                            {t("rams.system.criticalityHint")}
+                          </HelpHint>
+                        </span>
                       </th>
                     </tr>
                   </thead>

@@ -267,7 +267,7 @@ export function RamsDataQualityPage() {
           {section === "coding" ? (
             <RamsCard
               title={t("rams.quality.codingTitle")}
-              subtitle={t("rams.quality.codingHint")}
+              help={t("rams.quality.codingHint")}
               headingId="dq-coding"
             >
               {incomplete === 0 ? (
@@ -337,7 +337,7 @@ export function RamsDataQualityPage() {
           {section === "hours" ? (
             <RamsCard
               title={t("rams.quality.hoursTitle")}
-              subtitle={t("rams.quality.hoursHint")}
+              help={t("rams.quality.hoursHint")}
               headingId="dq-hours"
             >
               {view.no_operating_hours.length === 0 ? (
@@ -388,7 +388,7 @@ export function RamsDataQualityPage() {
           {section === "review" ? (
             <RamsCard
               title={t("rams.quality.reviewTitle")}
-              subtitle={t("rams.quality.reviewHint")}
+              help={t("rams.quality.reviewHint")}
               headingId="dq-review"
             >
               {view.review_issues.length === 0 ? (

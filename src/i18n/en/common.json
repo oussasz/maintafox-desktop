@@ -330,6 +330,9 @@
     "kpi": {
       "open": "Open the list"
     },
+    "help": {
+      "open": "Help: {{label}}"
+    },
     "chart": {
       "bar": "Bar chart",
       "line": "Line chart"
