@@ -335,19 +335,19 @@ export function AnalyticsSchedulesPage() {
                       {/* One line per schedule: the template name takes the free width (cut, full
                           name in its tooltip); every other column fits its content. The two date
                           headers use their short form, the full one in the tooltip. */}
-                      <th className="w-full px-3 py-2">{t("schedule.template")}</th>
-                      <th className="w-px whitespace-nowrap px-3 py-2">{t("schedule.when")}</th>
-                      <th className="w-px whitespace-nowrap px-3 py-2">{t("schedule.format")}</th>
-                      <th className="w-px whitespace-nowrap px-3 py-2" title={t("schedule.next")}>
+                      <th className="w-full px-f8 py-2">{t("schedule.template")}</th>
+                      <th className="w-px whitespace-nowrap px-f8 py-2">{t("schedule.when")}</th>
+                      <th className="w-px whitespace-nowrap px-f8 py-2">{t("schedule.format")}</th>
+                      <th className="w-px whitespace-nowrap px-f8 py-2" title={t("schedule.next")}>
                         <span aria-hidden>{t("schedule.nextShort")}</span>
                         <span className="sr-only">{t("schedule.next")}</span>
                       </th>
-                      <th className="w-px whitespace-nowrap px-3 py-2" title={t("schedule.last")}>
+                      <th className="w-px whitespace-nowrap px-f8 py-2" title={t("schedule.last")}>
                         <span aria-hidden>{t("schedule.lastShort")}</span>
                         <span className="sr-only">{t("schedule.last")}</span>
                       </th>
-                      <th className="w-px whitespace-nowrap px-3 py-2">{t("schedule.enabled")}</th>
-                      <th className="w-px px-3 py-2">
+                      <th className="w-px whitespace-nowrap px-f8 py-2">{t("schedule.enabled")}</th>
+                      <th className="w-px px-f8 py-2">
                         <span className="sr-only">{t("schedule.delete")}</span>
                       </th>
                     </tr>
@@ -359,12 +359,12 @@ export function AnalyticsSchedulesPage() {
                       const parsed = parseScheduleCron(s.cron_expr, offset);
                       return (
                         <tr key={s.id} className="border-b border-surface-border/60 align-middle">
-                          <td className="max-w-0 px-3 py-2 text-text-primary">
+                          <td className="max-w-0 px-f8 py-2 text-text-primary">
                             <span className="block truncate" title={name}>
                               {name}
                             </span>
                           </td>
-                          <td className="whitespace-nowrap px-3 py-2">
+                          <td className="whitespace-nowrap px-f8 py-2">
                             {parsed ? (
                               describe(parsed)
                             ) : (
@@ -376,16 +376,16 @@ export function AnalyticsSchedulesPage() {
                               </details>
                             )}
                           </td>
-                          <td className="whitespace-nowrap px-3 py-2">
+                          <td className="whitespace-nowrap px-f8 py-2">
                             {reportFormatLabel(t, s.export_format)}
                           </td>
-                          <td className="whitespace-nowrap px-3 py-2 tabular-nums">
+                          <td className="whitespace-nowrap px-f8 py-2 tabular-nums">
                             {s.enabled ? formatDateTime(s.next_run_at) : t("schedule.paused")}
                           </td>
-                          <td className="whitespace-nowrap px-3 py-2 tabular-nums">
+                          <td className="whitespace-nowrap px-f8 py-2 tabular-nums">
                             {s.last_run_at ? formatDateTime(s.last_run_at) : t("schedule.never")}
                           </td>
-                          <td className="px-3 py-2">
+                          <td className="px-f8 py-2">
                             <Switch
                               checked={s.enabled}
                               disabled={togglingId === s.id}
@@ -393,10 +393,19 @@ export function AnalyticsSchedulesPage() {
                               onCheckedChange={(next) => void onToggle(s, next)}
                             />
                           </td>
-                          <td className="px-3 py-2 text-right">
-                            <Button type="button" variant="ghost" onClick={() => setToDelete(s)}>
-                              <Trash2 className="mr-1.5" aria-hidden />
-                              {t("schedule.delete")}
+                          <td className="px-f8 py-2 text-right">
+                            {/* Icon button, its name in the tooltip and for screen readers,
+                                so the template name keeps the width at 1280. */}
+                            <Button
+                              type="button"
+                              variant="ghost"
+                              size="icon"
+                              className="[&_svg]:size-4"
+                              title={t("schedule.delete")}
+                              aria-label={t("schedule.delete")}
+                              onClick={() => setToDelete(s)}
+                            >
+                              <Trash2 aria-hidden />
                             </Button>
                           </td>
                         </tr>

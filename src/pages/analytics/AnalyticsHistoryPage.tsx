@@ -107,12 +107,12 @@ export function AnalyticsHistoryPage() {
             <table className="w-full border-collapse text-left text-sm">
               <thead>
                 <tr className={cn("border-b border-surface-border", mfTable.header)}>
-                  <th className="w-full px-3 py-2">{t("runs.report")}</th>
-                  <th className="w-px whitespace-nowrap px-3 py-2">{t("runs.origin")}</th>
-                  <th className="w-px whitespace-nowrap px-3 py-2">{t("runs.status")}</th>
-                  <th className="w-px whitespace-nowrap px-3 py-2">{t("runs.format")}</th>
-                  <th className="w-px whitespace-nowrap px-3 py-2">{t("runs.started")}</th>
-                  <th className="w-px px-3 py-2">
+                  <th className="w-full px-f8 py-2">{t("runs.report")}</th>
+                  <th className="w-px whitespace-nowrap px-f8 py-2">{t("runs.origin")}</th>
+                  <th className="w-px whitespace-nowrap px-f8 py-2">{t("runs.status")}</th>
+                  <th className="w-px whitespace-nowrap px-f8 py-2">{t("runs.format")}</th>
+                  <th className="w-px whitespace-nowrap px-f8 py-2">{t("runs.started")}</th>
+                  <th className="w-px px-f8 py-2">
                     <span className="sr-only">{t("runs.download")}</span>
                   </th>
                 </tr>
@@ -131,15 +131,15 @@ export function AnalyticsHistoryPage() {
                         mfTable.rowHover,
                       )}
                     >
-                      <td className="max-w-0 px-3 py-f8 text-text-primary">
+                      <td className="max-w-0 px-f8 py-f8 text-text-primary">
                         <span className="block truncate" title={name}>
                           {name}
                         </span>
                       </td>
-                      <td className="whitespace-nowrap px-3 py-f8 text-text-muted">
+                      <td className="whitespace-nowrap px-f8 py-f8 text-text-muted">
                         {r.schedule_id != null ? t("runs.originScheduled") : t("runs.originManual")}
                       </td>
-                      <td className="whitespace-nowrap px-3 py-f8">
+                      <td className="whitespace-nowrap px-f8 py-f8">
                         {/* "Kept in the local archive" in the chip's tooltip; a failure's
                             technical details behind the "?" beside it. */}
                         <span className="inline-flex items-center gap-f5">
@@ -158,13 +158,13 @@ export function AnalyticsHistoryPage() {
                           ) : null}
                         </span>
                       </td>
-                      <td className="whitespace-nowrap px-3 py-f8">
+                      <td className="whitespace-nowrap px-f8 py-f8">
                         {reportFormatLabel(t, r.export_format)}
                       </td>
-                      <td className="whitespace-nowrap px-3 py-f8 tabular-nums">
+                      <td className="whitespace-nowrap px-f8 py-f8 tabular-nums">
                         {formatDateTime(r.started_at)}
                       </td>
-                      <td className="px-3 py-f8">
+                      <td className="px-f8 py-f8">
                         <div className="flex h-f34 items-center justify-end">
                           {downloadable ? (
                             <Button

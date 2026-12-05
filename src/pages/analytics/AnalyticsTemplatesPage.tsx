@@ -109,8 +109,8 @@ export function AnalyticsTemplatesPage() {
                     </HelpHint>
                   </div>
                   {canExport ? (
-                    // Two columns: the PDF and Excel buttons share one width.
-                    <div className="grid shrink-0 grid-cols-2 gap-2">
+                    // Fixed width, two columns: PDF and Excel share one width on every row.
+                    <div className="grid w-72 shrink-0 grid-cols-2 gap-2">
                       {(["pdf", "xlsx"] as const).map((fmt) => {
                         const isDefault = fmt === x.default_format;
                         return (
