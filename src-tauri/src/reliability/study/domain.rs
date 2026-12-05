@@ -50,8 +50,16 @@ pub struct FleetKpis {
     pub downtime_hours: f64,
     /// Σ hours of the fleet over the window (operating or calendar, see the basis counts).
     pub exposure_hours: f64,
-    /// A_o = MTBF / (MTBF + MTTR restore).
+    /// A_o = MTBF / (MTBF + MTTR restore): IEC 61703 operational availability, corrective
+    /// downtime (waiting included).
     pub availability_operational: Option<f64>,
+    /// A_i = MTBF / (MTBF + MRT): inherent availability, logged waiting left out.
+    pub availability_inherent: Option<f64>,
+    /// MRT: mean of (time to restore − logged waiting), over the failures counted in the MTTR.
+    pub mean_repair_time_hours: Option<f64>,
+    /// Failures counted in the MTTR whose restore time is the work-order close (no return to
+    /// service recorded): their MTTR includes the administrative time up to the close.
+    pub restore_close_fallback_count: i64,
     /// Σ hours / unplanned failures of the scope (every one, whatever its coding).
     pub mtbf_hours: Option<f64>,
     /// Failures counted in the MTBF (every unplanned failure of the scope: = `failure_count`).
@@ -61,8 +69,8 @@ pub struct FleetKpis {
     /// Unplanned records of the window dated outside their equipment's service period (before
     /// commissioning, after decommissioning): out of every figure of the scope.
     pub mtbf_excluded_outside_service: i64,
-    /// Mean time to restore (EN 13306) over failures with both times: work start → work-order
-    /// close for records raised from a work order, failure → back in service for imported ones.
+    /// Mean time to restore (EN 13306) over failures with both times: failure (work start or
+    /// breakdown) → back in service (`queries::restore_time`; the close only as a last resort).
     pub mttr_hours: Option<f64>,
     pub restore_count: i64,
     pub restore_excluded_missing_failed_at: i64,

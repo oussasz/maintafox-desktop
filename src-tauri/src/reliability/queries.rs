@@ -739,7 +739,9 @@ pub async fn upsert_failure_event(db: &DatabaseConnection, input: UpsertFailureE
             .execute(Statement::from_sql_and_values(
                 DbBackend::Sqlite,
                 "UPDATE failure_events SET source_type = ?, source_id = ?, equipment_id = ?, component_id = ?,
-                 detected_at = ?, failed_at = ?, restored_at = ?,
+                 detected_at = ?, failed_at = ?,
+                 restored_at_source = CASE WHEN restored_at IS ? THEN restored_at_source ELSE 'recorded' END,
+                 restored_at = ?,
                  downtime_duration_hours = ?, active_repair_hours = ?, waiting_hours = ?,
                  is_planned = ?,
                  failure_class_id = ?, failure_mode_id = ?, failure_cause_id = ?, failure_effect_id = ?, failure_mechanism_id = ?,
@@ -754,6 +756,7 @@ pub async fn upsert_failure_event(db: &DatabaseConnection, input: UpsertFailureE
                     opt_i64(input.component_id),
                     opt_string(input.detected_at.clone()),
                     opt_string(input.failed_at.clone()),
+                    opt_string(input.restored_at.clone()),
                     opt_string(input.restored_at.clone()),
                     input.downtime_duration_hours.into(),
                     input.active_repair_hours.into(),
@@ -802,14 +805,14 @@ pub async fn upsert_failure_event(db: &DatabaseConnection, input: UpsertFailureE
             DbBackend::Sqlite,
             "INSERT INTO failure_events (
                 entity_sync_id, source_type, source_id, equipment_id, component_id,
-                detected_at, failed_at, restored_at,
+                detected_at, failed_at, restored_at, restored_at_source,
                 downtime_duration_hours, active_repair_hours, waiting_hours,
                 is_planned,
                 failure_class_id, failure_mode_id, failure_cause_id, failure_effect_id, failure_mechanism_id,
                 cause_not_determined, production_impact_level, safety_impact_level,
                 recorded_by_id, verification_status, eligible_flags_json,
                 row_version, created_at, updated_at
-            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1, ?, ?)",
+            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1, ?, ?)",
             [
                 eid.into(),
                 st.into(),
@@ -818,7 +821,8 @@ pub async fn upsert_failure_event(db: &DatabaseConnection, input: UpsertFailureE
                 opt_i64(input.component_id),
                 opt_string(input.detected_at),
                 opt_string(input.failed_at),
-                opt_string(input.restored_at),
+                opt_string(input.restored_at.clone()),
+                opt_string(input.restored_at.as_ref().map(|_| RESTORED_FROM_RECORDED.to_string())),
                 input.downtime_duration_hours.into(),
                 input.active_repair_hours.into(),
                 input.waiting_hours.into(),
@@ -881,6 +885,145 @@ async fn is_failure_mode_active_mode<C: ConnectionTrait>(db: &C, mode_id: Option
     Ok(row.is_some())
 }
 
+/// `failure_events.restored_at_source` values (RAMS G5).
+pub const RESTORED_FROM_DEPANNAGE: &str = "depannage";
+pub const RESTORED_FROM_DOWNTIME_SEGMENT: &str = "downtime_segment";
+pub const RESTORED_FROM_WORK_END: &str = "work_end";
+pub const RESTORED_FROM_CLOSE: &str = "close";
+pub const RESTORED_FROM_RECORDED: &str = "recorded";
+
+/// Return to service of a failure raised from a work order (EN 13306: time to restoration ends
+/// when the item is back in service, not at the administrative close): the dépannage restore
+/// (its verification; the close it falls back to does not count), else the end of the last closed downtime segment, else the work end, else the close. A segment
+/// end or work end is used only between the failure (when known) and the close; an unreadable
+/// time is skipped.
+#[must_use]
+pub fn restore_time(
+    depannage_restored: Option<String>,
+    last_downtime_end: Option<String>,
+    actual_end: Option<String>,
+    closed_at: Option<String>,
+    failed_at: Option<&str>,
+) -> (Option<String>, Option<&'static str>) {
+    let parse = crate::settings::site::instant;
+    // `depannage_times` falls back to the close when no verification is recorded: not a restore.
+    if let Some(d) = depannage_restored.filter(|d| closed_at.as_deref() != Some(d.as_str())) {
+        return (Some(d), Some(RESTORED_FROM_DEPANNAGE));
+    }
+    let failed = failed_at.and_then(parse);
+    let close = closed_at.as_deref().and_then(parse);
+    let fits = |t: &str| parse(t).is_some_and(|t| failed.is_none_or(|f| t >= f) && close.is_none_or(|c| t <= c));
+    for (candidate, source) in [
+        (last_downtime_end, RESTORED_FROM_DOWNTIME_SEGMENT),
+        (actual_end, RESTORED_FROM_WORK_END),
+    ] {
+        if let Some(t) = candidate.filter(|t| fits(t)) {
+            return (Some(t), Some(source));
+        }
+    }
+    match closed_at {
+        Some(c) => (Some(c), Some(RESTORED_FROM_CLOSE)),
+        None => (None, None),
+    }
+}
+
+#[cfg(test)]
+mod restore_time_tests {
+    use super::*;
+
+    const FAILED: &str = "2026-03-01T10:00:00Z";
+    const CLOSE: &str = "2026-03-02T08:00:00Z";
+
+    fn s(v: &str) -> Option<String> {
+        Some(v.to_string())
+    }
+
+    #[test]
+    fn back_in_service_before_the_close() {
+        // Dépannage verification first.
+        let r = restore_time(
+            s("2026-03-01T18:00:00Z"),
+            s("2026-03-01T20:00:00Z"),
+            None,
+            s(CLOSE),
+            Some(FAILED),
+        );
+        assert_eq!(r, (s("2026-03-01T18:00:00Z"), Some(RESTORED_FROM_DEPANNAGE)));
+        // A dépannage "restore" equal to the close is its fallback: not a restore.
+        let r = restore_time(s(CLOSE), s("2026-03-01T20:00:00Z"), None, s(CLOSE), Some(FAILED));
+        assert_eq!(r, (s("2026-03-01T20:00:00Z"), Some(RESTORED_FROM_DOWNTIME_SEGMENT)));
+        // Then the work end.
+        let r = restore_time(None, None, s("2026-03-01T22:00:00Z"), s(CLOSE), Some(FAILED));
+        assert_eq!(r, (s("2026-03-01T22:00:00Z"), Some(RESTORED_FROM_WORK_END)));
+        // A segment end before the failure or after the close is not a return to service.
+        let r = restore_time(
+            None,
+            s("2026-03-01T09:00:00Z"),
+            s("2026-03-01T22:00:00Z"),
+            s(CLOSE),
+            Some(FAILED),
+        );
+        assert_eq!(r.1, Some(RESTORED_FROM_WORK_END));
+        let r = restore_time(None, s("2026-03-03T09:00:00Z"), None, s(CLOSE), Some(FAILED));
+        assert_eq!(r, (s(CLOSE), Some(RESTORED_FROM_CLOSE)));
+        // Unreadable time: skipped.
+        let r = restore_time(None, s("not a time"), None, s(CLOSE), Some(FAILED));
+        assert_eq!(r.1, Some(RESTORED_FROM_CLOSE));
+        // Nothing at all.
+        assert_eq!(restore_time(None, None, None, None, Some(FAILED)), (None, None));
+        // Failure time unknown: only the close bounds the candidate.
+        let r = restore_time(None, s("2026-03-01T20:00:00Z"), None, s(CLOSE), None);
+        assert_eq!(r.1, Some(RESTORED_FROM_DOWNTIME_SEGMENT));
+    }
+}
+
+/// Work-order rows whose `restored_at` is still the work-order close.
+const RESTORE_AT_CLOSE: &str = "failure_events.source_type = 'work_order'
+     AND failure_events.restored_at_source IS NULL
+     AND failure_events.restored_at IS NOT NULL
+     AND failure_events.restored_at = (SELECT wo.closed_at FROM work_orders wo WHERE wo.id = failure_events.source_id)";
+
+/// `candidate` lies between the failure (when known) and the close.
+fn restore_within(candidate: &str) -> String {
+    format!(
+        "{candidate} IS NOT NULL
+         AND julianday({candidate}) IS NOT NULL
+         AND (failure_events.failed_at IS NULL OR julianday({candidate}) >= julianday(failure_events.failed_at))
+         AND julianday({candidate}) <= julianday(failure_events.restored_at)"
+    )
+}
+
+const RESTORE_LAST_SEGMENT_END: &str = "(SELECT MAX(s.ended_at) FROM work_order_downtime_segments s
+      WHERE s.work_order_id = failure_events.source_id AND s.ended_at IS NOT NULL)";
+
+const RESTORE_WORK_END: &str = "(SELECT wo.actual_end FROM work_orders wo WHERE wo.id = failure_events.source_id)";
+
+/// Re-derives the restore time of failure records raised from a work order that still carry the
+/// work-order close (migration 301, RAMS G5): the end of the last closed downtime segment, else the
+/// work end, when it lies between the failure and the close ([`restore_time`] in SQL); the others
+/// are tagged `close`. A time typed by a person (≠ the close) or already derived is left alone.
+pub(crate) async fn rederive_wo_restore_times(db: &impl ConnectionTrait) -> AppResult<()> {
+    db.execute_unprepared(&format!(
+        "UPDATE failure_events
+                SET restored_at = {RESTORE_LAST_SEGMENT_END}, restored_at_source = 'downtime_segment'
+              WHERE {RESTORE_AT_CLOSE} AND {within}",
+        within = restore_within(RESTORE_LAST_SEGMENT_END)
+    ))
+    .await?;
+    db.execute_unprepared(&format!(
+        "UPDATE failure_events
+                SET restored_at = {RESTORE_WORK_END}, restored_at_source = 'work_end'
+              WHERE {RESTORE_AT_CLOSE} AND {within}",
+        within = restore_within(RESTORE_WORK_END)
+    ))
+    .await?;
+    db.execute_unprepared(&format!(
+        "UPDATE failure_events SET restored_at_source = 'close' WHERE {RESTORE_AT_CLOSE}"
+    ))
+    .await?;
+    Ok(())
+}
+
 /// Ingest the governed failure event for a closed corrective / emergency WO.
 ///
 /// Generic over the connection so `wo::closeout` runs it inside the close transaction (audit P1-6):
@@ -895,7 +1038,10 @@ pub async fn ingest_failure_event_from_closed_wo<C: ConnectionTrait>(
     let wo_row = db
         .query_one(Statement::from_sql_and_values(
             DbBackend::Sqlite,
-            "SELECT wo.equipment_id, wo.closed_at, wo.actual_start, wo.created_at, wot.semantic_tag AS nature_code \
+            "SELECT wo.equipment_id, wo.closed_at, wo.actual_start, wo.actual_end, wo.created_at, \
+                    wot.semantic_tag AS nature_code, \
+                    (SELECT MAX(s.ended_at) FROM work_order_downtime_segments s \
+                      WHERE s.work_order_id = wo.id AND s.ended_at IS NOT NULL) AS last_downtime_end \
              FROM work_orders wo \
              LEFT JOIN reference_values wot ON wot.id = wo.type_id \
              WHERE wo.id = ?",
@@ -935,6 +1081,12 @@ pub async fn ingest_failure_event_from_closed_wo<C: ConnectionTrait>(
     let created_at: String = wo_row
         .try_get("", "created_at")
         .map_err(|e| decode_err("created_at", e))?;
+    let actual_end: Option<String> = wo_row
+        .try_get::<Option<String>>("", "actual_end")
+        .map_err(|e| decode_err("actual_end", e))?;
+    let last_downtime_end: Option<String> = wo_row
+        .try_get::<Option<String>>("", "last_downtime_end")
+        .map_err(|e| decode_err("last_downtime_end", e))?;
 
     let t_detect = actual_start.clone().or_else(|| Some(created_at.clone()));
     // A dépannage carries its own times (EN 13306, CMMS Advisor decision 2026-11-04): found at its
@@ -993,14 +1145,21 @@ pub async fn ingest_failure_event_from_closed_wo<C: ConnectionTrait>(
         Some(stopped) => stopped.max(segments_downtime_h),
         None => segments_downtime_h,
     };
-    let (detected_at, failed_at, restored_at) = match &depannage {
+    let (detected_at, failed_at) = match &depannage {
         Some(d) => (
             d.breakdown_at.clone().or(t_detect),
             d.downtime_start.clone().or_else(|| d.breakdown_at.clone()),
-            d.restored_at.clone().or_else(|| closed_at.clone()),
         ),
-        None => (t_detect, actual_start.clone(), closed_at.clone()),
+        None => (t_detect, actual_start.clone()),
     };
+    // EN 13306: restored when back in service, not at the close (RAMS G5).
+    let (restored_at, restored_at_source) = restore_time(
+        depannage.as_ref().and_then(|d| d.restored_at.clone()),
+        last_downtime_end,
+        actual_end,
+        closed_at.clone(),
+        failed_at.as_deref(),
+    );
 
     let wh_row = db
         .query_one(Statement::from_sql_and_values(
@@ -1058,7 +1217,7 @@ pub async fn ingest_failure_event_from_closed_wo<C: ConnectionTrait>(
             DbBackend::Sqlite,
             "INSERT OR IGNORE INTO failure_events (
                 entity_sync_id, source_type, source_id, equipment_id, component_id,
-                detected_at, failed_at, restored_at,
+                detected_at, failed_at, restored_at, restored_at_source,
                 downtime_duration_hours, active_repair_hours, waiting_hours,
                 is_planned,
                 failure_class_id, failure_mode_id, failure_cause_id, failure_effect_id, failure_mechanism_id,
@@ -1068,7 +1227,7 @@ pub async fn ingest_failure_event_from_closed_wo<C: ConnectionTrait>(
                 row_version, created_at, updated_at
             ) VALUES (
                 ?, ?, ?, ?, NULL,
-                ?, ?, ?,
+                ?, ?, ?, ?,
                 ?, ?, ?,
                 ?,
                 NULL, ?, ?, ?, NULL,
@@ -1085,6 +1244,7 @@ pub async fn ingest_failure_event_from_closed_wo<C: ConnectionTrait>(
                 opt_string(detected_at),
                 opt_string(failed_at),
                 opt_string(restored_at),
+                opt_string(restored_at_source.map(str::to_string)),
                 downtime_h.into(),
                 labor_h.into(),
                 waiting_h.into(),

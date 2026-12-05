@@ -1971,6 +1971,8 @@ fn fleet_kpis_hours_mix_counts() {
         failures: 3,
         restore_hours: 9.0,
         restore_count: 3,
+        repair_time_hours: 6.0,
+        restore_close_fallback: 1,
         repair_hours: 4.5,
         repair_count: 3,
         ..AssetAgg::default()
@@ -1984,10 +1986,115 @@ fn fleet_kpis_hours_mix_counts() {
     close(k.mtbf_hours.expect("mtbf"), 14736.0 / 3.0, 1e-9);
     close(k.mttr_hours.expect("mttr"), 3.0, 1e-12);
     close(k.mean_active_repair_hours.expect("repair"), 1.5, 1e-12);
+    // G4: A_o with the restore time, A_i with the repair time (waiting left out).
+    let mtbf = 14736.0 / 3.0;
+    close(k.mean_repair_time_hours.expect("mrt"), 2.0, 1e-12);
+    close(k.availability_operational.expect("ao"), mtbf / (mtbf + 3.0), 1e-12);
+    close(k.availability_inherent.expect("ai"), mtbf / (mtbf + 2.0), 1e-12);
+    assert!(k.availability_inherent > k.availability_operational);
+    assert_eq!(k.restore_close_fallback_count, 1);
     // No failure: no MTBF and no A_o (never a made-up 100 %).
     let k = kpis_of(&scope, &[], &hours, 0, 0);
     assert!(k.mtbf_hours.is_none() && k.availability_operational.is_none());
+    assert!(k.availability_inherent.is_none() && k.mean_repair_time_hours.is_none());
     assert_eq!(k.calendar_basis_count, 1);
+}
+
+/// RAMS G5 (EN 13306): a failure raised from a work order is restored when the equipment is back
+/// in service, not at the close. Migration 301 re-derives the rows still carrying the close; a
+/// time typed by a person is left alone.
+#[tokio::test]
+async fn work_order_failures_are_restored_at_the_return_to_service() {
+    let f = setup().await;
+    let m = Some(f.mode_id);
+    let wo = |code: &'static str, di_at: &'static str| wo_from_di(&f, code, f.p101, di_at);
+    let seg = wo("OT-G5-SEG", "2026-03-01T08:00:00Z").await;
+    let end = wo("OT-G5-END", "2026-04-01T08:00:00Z").await;
+    let close = wo("OT-G5-CLOSE", "2026-05-01T08:00:00Z").await;
+    let typed = wo("OT-G5-TYPED", "2026-06-01T08:00:00Z").await;
+    for (id, actual_end, closed_at) in [
+        (seg, "'2026-03-01T22:00:00Z'", "2026-03-02T08:00:00Z"),
+        (end, "'2026-04-01T15:00:00Z'", "2026-04-02T08:00:00Z"),
+        (close, "NULL", "2026-05-02T08:00:00Z"),
+        (typed, "NULL", "2026-06-02T08:00:00Z"),
+    ] {
+        exec(
+            &f.db,
+            &format!("UPDATE work_orders SET actual_end = {actual_end}, closed_at = '{closed_at}' WHERE id = {id}"),
+        )
+        .await;
+    }
+    exec(
+        &f.db,
+        &format!(
+            "INSERT INTO work_order_downtime_segments (work_order_id, started_at, ended_at, downtime_type) VALUES \
+             ({seg}, '2026-03-01T10:00:00Z', '2026-03-01T16:00:00Z', 'full'), \
+             ({seg}, '2026-03-01T17:00:00Z', '2026-03-01T20:00:00Z', 'full'), \
+             ({end}, '2026-04-01T09:00:00Z', NULL, 'full')"
+        ),
+    )
+    .await;
+    let rows = [
+        ("g5seg", seg, "2026-03-01T10:00:00Z", "2026-03-02T08:00:00Z"),
+        ("g5end", end, "2026-04-01T10:00:00Z", "2026-04-02T08:00:00Z"),
+        ("g5close", close, "2026-05-01T10:00:00Z", "2026-05-02T08:00:00Z"),
+        ("g5typed", typed, "2026-06-01T10:00:00Z", "2026-06-01T12:00:00Z"),
+    ];
+    for (tag, wo_id, failed, restored) in rows {
+        failure(&f.db, tag, f.p101, failed, Some(restored), m, Some(wo_id), 1.0).await;
+    }
+    // As written before migration 301: no source.
+    exec(
+        &f.db,
+        "UPDATE failure_events SET restored_at_source = NULL WHERE entity_sync_id LIKE 'st-fe-g5%'",
+    )
+    .await;
+
+    crate::reliability::queries::rederive_wo_restore_times(&f.db)
+        .await
+        .expect("re-derive");
+    crate::reliability::queries::rederive_wo_restore_times(&f.db)
+        .await
+        .expect("idempotent");
+
+    let row = |tag: &'static str| {
+        let db = &f.db;
+        async move {
+            let r = db
+                .query_one(Statement::from_string(
+                    DbBackend::Sqlite,
+                    format!("SELECT restored_at, restored_at_source FROM failure_events WHERE entity_sync_id = 'st-fe-{tag}'"),
+                ))
+                .await
+                .expect("query")
+                .expect("row");
+            (
+                r.try_get::<Option<String>>("", "restored_at").expect("restored_at"),
+                r.try_get::<Option<String>>("", "restored_at_source").expect("source"),
+            )
+        }
+    };
+    let some = |v: &str| Some(v.to_string());
+    assert_eq!(
+        row("g5seg").await,
+        (some("2026-03-01T20:00:00Z"), some("downtime_segment")),
+        "last segment end"
+    );
+    assert_eq!(
+        row("g5end").await,
+        (some("2026-04-01T15:00:00Z"), some("work_end")),
+        "open segment: work end"
+    );
+    assert_eq!(
+        row("g5close").await,
+        (some("2026-05-02T08:00:00Z"), some("close")),
+        "nothing better: the close"
+    );
+    assert_eq!(
+        row("g5typed").await,
+        (some("2026-06-01T12:00:00Z"), None),
+        "typed by a person: untouched"
+    );
 }
 
 /// CMMS Advisor ruling 2026-11-05: MTBF eligibility is evaluated live; every unplanned failure

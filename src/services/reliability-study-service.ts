@@ -27,8 +27,14 @@ export const FleetKpisSchema = z.object({
   failure_count: num,
   downtime_hours: num,
   exposure_hours: num,
-  /** Aₒ = MTBF / (MTBF + MTTR restore). */
+  /** Aₒ = MTBF / (MTBF + MTTR restore): IEC 61703 operational availability, corrective downtime. */
   availability_operational: optNum,
+  /** Aᵢ = MTBF / (MTBF + MRT): inherent availability, logged waiting left out (RAMS G4). */
+  availability_inherent: optNum.optional(),
+  /** MRT: mean of (time to restore − logged waiting). */
+  mean_repair_time_hours: optNum.optional(),
+  /** Failures in the MTTR restored at the work-order close (no return to service recorded). */
+  restore_close_fallback_count: num.optional(),
   /** Σ hours / every unplanned failure of the scope, whatever its coding. */
   mtbf_hours: optNum,
   eligible_failure_count: num,
@@ -36,7 +42,7 @@ export const FleetKpisSchema = z.object({
   mtbf_excluded_missing_date: num,
   /** Records of the window dated outside their equipment's service period: out of every figure. */
   mtbf_excluded_outside_service: num,
-  /** Mean time to restore: work start → WO close (work orders), failure → back in service (imported). */
+  /** Mean time to restore: failure → back in service (the WO close only as a last resort, counted). */
   mttr_hours: optNum,
   restore_count: num,
   restore_excluded_missing_failed_at: num,

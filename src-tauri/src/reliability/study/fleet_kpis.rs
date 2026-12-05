@@ -54,15 +54,25 @@
 //! - **MTTR** = mean time to RESTORE (EN 13306): mean of `restored_at − failed_at` over the
 //!   failures that have both times in the right order. Failures without `failed_at`, without
 //!   `restored_at`, or restored before they failed (or with an unreadable time) are left out and
-//!   counted, each under the first reason that applies. For a record raised from a work order the
-//!   stored times are the work start (`actual_start`) and the work-order close (`closed_at`), so
-//!   the MTTR of those records is work start → close; imported records carry failure → restore.
+//!   counted, each under the first reason that applies. For a record raised from a work order
+//!   `failed_at` is the work start (`actual_start`, or the breakdown of a dépannage) and
+//!   `restored_at` the return to service (`queries::restore_time`: dépannage verification, end of
+//!   the last downtime segment, work end; the work-order close only as a last resort, counted in
+//!   `restore_close_fallback_count` so the screen can say how many MTTRs run to the close).
+//!   Imported records carry failure → restore.
+//! - **MRT** (mean repair time, IEC 61703 / EN 13306): per failure, time to restore minus the
+//!   waiting logged on it (`waiting_hours`: logistic and administrative delay segments), never
+//!   below 0; mean over the failures counted in the MTTR.
 //! - **Mean repair person-hours** (second, separately labelled figure): mean of
 //!   `active_repair_hours` (for a work order: the Σ of the interveners' hours worked) over the
 //!   failures where it is recorded (> 0); the others are counted in
 //!   `repair_excluded_missing_hours`.
-//! - **A_o** = MTBF / (MTBF + MTTR) with the two figures above (decision: A_o uses the restore
-//!   MTTR). Undefined when either is undefined.
+//! - **A_o** = MTBF / (MTBF + MTTR) with the two figures above (decision L2-11: A_o uses the
+//!   restore MTTR). With the MTTR running to the return to service this is IEC 61703 operational
+//!   availability for corrective downtime, mean up time / (mean up time + mean down time);
+//!   preventive downtime is not in the failure records and not in A_o.
+//! - **A_i** = MTBF / (MTBF + MRT): inherent availability, without the logged waiting (RAMS G4).
+//!   Undefined when either is undefined.
 //! - MTBF, MTTR, mean repair person-hours and A_o are given only for windows of at least
 //!   [`MIN_RATE_WINDOW_DAYS`] days; shorter windows give counts only (`window_too_short`).
 //! - **Complete record** (data quality): a failure mode (a reference code), a cause or "cause not
@@ -235,6 +245,10 @@ pub(crate) struct AssetAgg {
     pub downtime: f64,
     pub restore_hours: f64,
     pub restore_count: i64,
+    /// Σ over the failures counted in the MTTR of max(0, restore − waiting).
+    pub repair_time_hours: f64,
+    /// Failures counted in the MTTR whose restore time is the work-order close.
+    pub restore_close_fallback: i64,
     pub missing_failed_at: i64,
     pub missing_restored_at: i64,
     pub restore_inconsistent: i64,
@@ -259,6 +273,11 @@ pub(crate) async fn load_asset_aggs(db: &impl ConnectionTrait, scope: &FleetScop
                 COALESCE(SUM(CASE WHEN {has_times} AND {RESTORE_HOURS_SQL} >= 0 THEN {RESTORE_HOURS_SQL} ELSE 0.0 END), 0.0)
                     AS restore_hours,
                 SUM(CASE WHEN {has_times} AND {RESTORE_HOURS_SQL} >= 0 THEN 1 ELSE 0 END) AS restore_count,
+                COALESCE(SUM(CASE WHEN {has_times} AND {RESTORE_HOURS_SQL} >= 0
+                                  THEN MAX(0.0, {RESTORE_HOURS_SQL} - COALESCE(fe.waiting_hours, 0.0))
+                                  ELSE 0.0 END), 0.0) AS repair_time_hours,
+                SUM(CASE WHEN {has_times} AND {RESTORE_HOURS_SQL} >= 0 AND fe.restored_at_source = 'close'
+                         THEN 1 ELSE 0 END) AS restore_close_fallback,
                 SUM(CASE WHEN fe.failed_at IS NULL THEN 1 ELSE 0 END) AS missing_failed_at,
                 SUM(CASE WHEN fe.failed_at IS NOT NULL AND fe.restored_at IS NULL THEN 1 ELSE 0 END)
                     AS missing_restored_at,
@@ -295,6 +314,8 @@ pub(crate) async fn load_asset_aggs(db: &impl ConnectionTrait, scope: &FleetScop
                 downtime: get(r, "downtime")?,
                 restore_hours: get(r, "restore_hours")?,
                 restore_count: get(r, "restore_count")?,
+                repair_time_hours: get(r, "repair_time_hours")?,
+                restore_close_fallback: get(r, "restore_close_fallback")?,
                 missing_failed_at: get(r, "missing_failed_at")?,
                 missing_restored_at: get(r, "missing_restored_at")?,
                 restore_inconsistent: get(r, "restore_inconsistent")?,
@@ -509,10 +530,12 @@ pub(crate) fn kpis_of(
     let mtbf = rate((eligible > 0 && exposure > 0.0).then(|| exposure / eligible as f64));
     let mttr = rate(mean(sum_f(|a| a.restore_hours), sum_i(|a| a.restore_count)));
     let repair = rate(mean(sum_f(|a| a.repair_hours), sum_i(|a| a.repair_count)));
-    let ao = match (mtbf, mttr) {
+    let mrt = rate(mean(sum_f(|a| a.repair_time_hours), sum_i(|a| a.restore_count)));
+    let availability = |down: Option<f64>| match (mtbf, down) {
         (Some(b), Some(r)) if b + r > 0.0 => Some(b / (b + r)),
         _ => None,
     };
+    let ao = availability(mttr);
     FleetKpis {
         period_start: scope.start.to_rfc3339(),
         period_end: scope.end.to_rfc3339(),
@@ -522,6 +545,9 @@ pub(crate) fn kpis_of(
         downtime_hours: sum_f(|a| a.downtime),
         exposure_hours: exposure,
         availability_operational: ao,
+        availability_inherent: availability(mrt),
+        mean_repair_time_hours: mrt,
+        restore_close_fallback_count: sum_i(|a| a.restore_close_fallback),
         mtbf_hours: mtbf,
         eligible_failure_count: eligible,
         mtbf_excluded_missing_date: missing_date,

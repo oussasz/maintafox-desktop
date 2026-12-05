@@ -1359,7 +1359,7 @@ Module:
 Reliability / RAMS & Analytics
 
 Description:
-Mean time to restore (EN 13306), live calculation `study::fleet_kpis` (same scope as KPI-033). For a failure raised from a work order the stored times are the work start and the work-order close, so its MTTR is work start → work-order close; for imported records it is failure → back in service. Labelled that way on every card. Mean repair person-hours (Σ of the interveners' hours worked) is a separate, separately labelled figure on the RAMS home.
+Mean time to restore (EN 13306), live calculation `study::fleet_kpis` (same scope as KPI-033). For a failure raised from a work order `failed_at` is the work start (or the dépannage breakdown) and `restored_at` the return to service (RAMS G5, `reliability::queries::restore_time`): the dépannage verification, else the end of the last closed downtime segment, else the work end; the work-order close only as a last resort, tagged `restored_at_source = close` and counted (`restore_close_fallback_count`) so a card can say how many MTTRs still run to the close. Migration 301 re-derived the rows that carried the close. Imported records: failure → back in service. Mean repair person-hours (Σ of the interveners' hours worked) is a separate, separately labelled figure on the RAMS home.
 
 Formula:
 MTTR_hours = mean(restored_at − failed_at) over the unplanned failures of the scope that have both times in the right order; the others are left out and shown ("N exclus : heure de panne manquante / heure de remise en service manquante / remise en service avant la panne"). Not given for windows under 90 days.
@@ -1399,7 +1399,7 @@ Operational availability A_o (PRD §6.10.2, MIL-HDBK-911 aligned): uptime over u
 Inherent availability A_i is reported alongside (not under this id): A_i = t_exp / (t_exp + Σ active_repair_hours) — corrective repair time only, no logistics delay (equivalent to MTBF / (MTBF + MTTR)).
 
 Formula:
-Fleet (RAMS home, Analytique, Vue d'ensemble; live `study::fleet_kpis`): A_o = MTBF / (MTBF + MTTR) with KPI-033 and KPI-034 above (decision L2-11: A_o uses the restore MTTR). Not given for windows under 90 days.
+Fleet (RAMS home, Analytique, Vue d'ensemble; live `study::fleet_kpis`): A_o = MTBF / (MTBF + MTTR) with KPI-033 and KPI-034 above (decision L2-11: A_o uses the restore MTTR). With the MTTR ending at the return to service (KPI-034, RAMS G5) this is IEC 61703 operational availability for corrective downtime, mean up time / (mean up time + mean down time), waiting included; preventive downtime is not in the failure records. Alongside it (RAMS G4): A_i = MTBF / (MTBF + MRT), MRT = mean of (time to restore − logged waiting `waiting_hours`, ≥ 0) — `availability_inherent`, `mean_repair_time_hours`. Not given for windows under 90 days.
 KPI snapshots (`reliability/compute.rs`, reports only): A_o = t_exp_hours / (t_exp_hours + downtime_hours); A_i = t_exp_hours / (t_exp_hours + active_repair_hours).
 
 Inputs:
