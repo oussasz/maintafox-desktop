@@ -132,9 +132,8 @@ describe("AssetPicker", () => {
     expect(screen.queryByText("assetPicker.emptySuggestions")).not.toBeInTheDocument();
   });
 
-  it("sizes the field and the scan button together in compact dialogs", () => {
+  it("keeps the field and the scan button on the shared control height in every size", () => {
     const { rerender } = render(<AssetPicker value={null} onChange={vi.fn()} size="sm" />);
-    // Both sit on the shared 34 px control height in every size.
     expect(screen.getByRole("combobox").className).toContain("h-f34");
     expect(screen.getByRole("button", { name: "assetPicker.scan" }).className).toContain(
       "size-f34",

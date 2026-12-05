@@ -165,7 +165,7 @@ export interface AssetPickerProps {
   autoFocus?: boolean;
   id?: string;
   className?: string;
-  /** `sm` matches compact dialogs (small text, the shared 34 px control height) so the picker lines up with their other fields. */
+  /** Kept for compact dialogs; the field and the scan button stay on the shared 34 px control height in both sizes. */
   size?: "sm" | "md";
 }
 
