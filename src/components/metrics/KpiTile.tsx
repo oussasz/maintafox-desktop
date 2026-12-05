@@ -6,10 +6,12 @@
  * figure, so every number on a dashboard leads somewhere.
  */
 import type { LucideIcon } from "lucide-react";
-import { ChevronRight, Info } from "lucide-react";
+import { ChevronRight } from "lucide-react";
+import type { ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 
 import { KeepGreekCase } from "@/components/metrics/KeepGreekCase";
+import { HelpHint } from "@/components/ui/help-hint";
 import { type Tone, mfTone } from "@/design-system/tone";
 import { cn } from "@/lib/utils";
 
@@ -29,8 +31,13 @@ export interface KpiTileProps {
   /** Exception colour; omit for a normal value. */
   tone?: Tone;
   onOpen?: () => void;
-  /** How the figure is calculated, shown on an "i" mark next to the label (hover or reader). */
+  /**
+   * How the figure is calculated: behind a "?" help at the end of the label row (hover, focus or
+   * click). Longer definitions go here rather than in `hint`, which stays one short line.
+   */
   formula?: string;
+  /** More of the figure's definition (scope, exclusions), behind the same "?" after `formula`. */
+  help?: ReactNode;
   className?: string;
 }
 
@@ -44,10 +51,18 @@ export function KpiTile({
   tone,
   onOpen,
   formula,
+  help,
   className,
 }: KpiTileProps) {
   const { t } = useTranslation("common");
   const name = fullLabel ?? label;
+  const explained = formula != null || help != null;
+  const explanation = (
+    <>
+      {formula ? <p>{formula}</p> : null}
+      {help}
+    </>
+  );
   const body = (
     <>
       <div className="flex items-center justify-between gap-2">
@@ -62,13 +77,18 @@ export function KpiTile({
             <KeepGreekCase text={label} />
           </span>
           {fullLabel ? <span className="sr-only">{fullLabel}</span> : null}
-          {formula ? (
-            <span title={formula} className="inline-flex shrink-0 normal-case">
-              <Info className="h-3.5 w-3.5" aria-hidden />
-              <span className="sr-only">{formula}</span>
-            </span>
-          ) : null}
         </span>
+        {/* The help cannot sit inside the tile's button: there it keeps an empty slot and the
+            real "?" is laid over it (see below). */}
+        {explained ? (
+          onOpen ? (
+            <span className="ms-auto h-4 w-f21 shrink-0" aria-hidden />
+          ) : (
+            <HelpHint label={name} className="-my-f3 ms-auto">
+              {explanation}
+            </HelpHint>
+          )
+        ) : null}
         {Icon ? (
           <Icon
             className={cn("h-4 w-4 shrink-0", tone ? mfTone[tone].text : "text-text-muted")}
@@ -105,7 +125,7 @@ export function KpiTile({
   );
 
   if (onOpen) {
-    return (
+    const tile = (
       <button
         type="button"
         onClick={onOpen}
@@ -118,6 +138,20 @@ export function KpiTile({
       >
         {body}
       </button>
+    );
+    if (!explained) return tile;
+    return (
+      <div className="relative h-full">
+        {tile}
+        {/* Over the empty slot of the label row: the tile's padding (12) less half of what the
+            21 px button overhangs the 16 px label line; then the icon (16) and its gap (8). */}
+        <HelpHint
+          label={name}
+          className={cn("absolute top-[10px]", Icon ? "end-[36px]" : "end-3")}
+        >
+          {explanation}
+        </HelpHint>
+      </div>
     );
   }
   return <div className={frame}>{body}</div>;
