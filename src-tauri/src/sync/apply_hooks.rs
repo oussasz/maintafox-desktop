@@ -873,8 +873,40 @@ pub(crate) async fn after_upsert(
                 _ => false,
             };
             after_received_work_order(conn, id, sent_without_origin, held_rule, first_join_history).await?;
+            // Its work end or close changed here: the return to service of its failure record
+            // (RAMS G5, `reliability::queries::rederive_restore_of_event`).
+            crate::reliability::queries::rederive_restore_of_wo(conn, id).await?;
             // Open on retired equipment here, or no longer: its review item (AU-73b).
             crate::wo::retired_equipment_review::reconcile_work_order_in(conn, id).await
+        }
+        // The return to service of a failure record raised from a work order is worked out on each
+        // PC from the synchronised work order (RAMS G5): again when the record, a downtime segment
+        // or a verification of its work order arrives here.
+        "failure_events" => {
+            let id = located_row_id(conn, layout, row)
+                .await?
+                .ok_or_else(|| hook_err(layout.table(), "failure record not found after apply"))?;
+            let sent_with_source = payload.contains_key("restored_at_source");
+            crate::reliability::queries::after_failure_event_received(conn, id, sent_with_source).await
+        }
+        "work_order_downtime_segments" | "work_order_verifications" => {
+            let id = located_row_id(conn, layout, row)
+                .await?
+                .ok_or_else(|| hook_err(layout.table(), "work order time not found after apply"))?;
+            let wo_id: Option<i64> = conn
+                .query_one(Statement::from_sql_and_values(
+                    DatabaseBackend::Sqlite,
+                    format!("SELECT work_order_id FROM {} WHERE id = ?", layout.table()),
+                    [id.into()],
+                ))
+                .await?
+                .map(|r| r.try_get("", "work_order_id"))
+                .transpose()
+                .map_err(|e| hook_err(layout.table(), e))?;
+            match wo_id {
+                Some(wo_id) => crate::reliability::queries::rederive_restore_of_wo(conn, wo_id).await,
+                None => Ok(()),
+            }
         }
         // A request received flagged "sécurité" protects its work orders not started yet, as the PC
         // that flagged it did (`permit_requirement::raise_work_orders_of_safety_request`).

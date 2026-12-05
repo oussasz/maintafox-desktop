@@ -2095,6 +2095,86 @@ async fn work_order_failures_are_restored_at_the_return_to_service() {
         (some("2026-06-01T12:00:00Z"), None),
         "typed by a person: untouched"
     );
+
+    // Arrival of the work order's times on this PC (sync hooks): the return to service confirmed by
+    // a passed verification comes first, for every corrective work order.
+    exec(
+        &f.db,
+        &format!(
+            "INSERT INTO work_order_verifications (work_order_id, verified_by_id, verified_at, result, \
+             return_to_service_confirmed) VALUES ({close}, {admin}, '2026-05-01T18:00:00Z', 'pass', 1), \
+             ({typed}, {admin}, '2026-06-01T18:00:00Z', 'pass', 1)",
+            admin = f.admin
+        ),
+    )
+    .await;
+    for id in [close, typed] {
+        crate::reliability::queries::rederive_restore_of_wo(&f.db, id)
+            .await
+            .expect("re-derive work order");
+    }
+    assert_eq!(
+        row("g5close").await,
+        (some("2026-05-01T18:00:00Z"), some("verification")),
+        "derived source worked out again"
+    );
+    assert_eq!(
+        row("g5typed").await,
+        (some("2026-06-01T12:00:00Z"), None),
+        "typed by a person: still untouched"
+    );
+    // A PC that has not upgraded sends the close back over a derived time: worked out again here.
+    exec(
+        &f.db,
+        "UPDATE failure_events SET restored_at = '2026-03-02T08:00:00Z' WHERE entity_sync_id = 'st-fe-g5seg'",
+    )
+    .await;
+    crate::reliability::queries::rederive_restore_of_wo(&f.db, seg)
+        .await
+        .expect("re-derive work order");
+    assert_eq!(
+        row("g5seg").await,
+        (some("2026-03-01T20:00:00Z"), some("downtime_segment")),
+        "no drift back to the close"
+    );
+}
+
+/// RAMS G4 (IEC 60050-192): the repair time of a work-order failure leaves out only its logistic
+/// and administrative delay inside the restore window — `prerequisite` holds clipped to failure →
+/// return to service; a `pause` stays in the repair time.
+#[tokio::test]
+async fn fleet_repair_time_leaves_out_prerequisite_holds_inside_the_window() {
+    use crate::reliability::study::fleet_kpis::{fleet_kpis, FleetScope};
+    let f = setup().await;
+    let wo = wo_from_di(&f, "OT-G4-MRT", f.p101, "2026-03-01T08:00:00Z").await;
+    failure(
+        &f.db,
+        "g4mrt",
+        f.p101,
+        "2026-03-01T10:00:00Z",
+        Some("2026-03-01T20:00:00Z"),
+        Some(f.mode_id),
+        Some(wo),
+        10.0,
+    )
+    .await;
+    exec(
+        &f.db,
+        &format!(
+            "INSERT INTO work_order_delay_segments (work_order_id, started_at, ended_at, delay_reason_id, hold_kind) VALUES \
+             ({wo}, '2026-03-01T08:00:00Z', '2026-03-01T12:00:00Z', {r}, 'prerequisite'), \
+             ({wo}, '2026-03-01T13:00:00Z', '2026-03-01T14:00:00Z', {r}, 'prerequisite'), \
+             ({wo}, '2026-03-01T15:00:00Z', '2026-03-01T17:00:00Z', {r}, 'pause'), \
+             ({wo}, '2026-03-01T19:00:00Z', NULL, {r}, 'prerequisite')",
+            r = f.mode_id
+        ),
+    )
+    .await;
+    let scope = FleetScope::new("2026-01-01T00:00:00Z", "2026-12-31T00:00:00Z", Some(f.class_id), None).expect("scope");
+    let k = fleet_kpis(&f.db, &scope).await.expect("kpis");
+    close(k.mttr_hours.expect("mttr"), 10.0, 1e-9);
+    // 10 h − (2 h clipped from the first hold + 1 h + 1 h of the open hold up to the restore).
+    close(k.mean_repair_time_hours.expect("mrt"), 6.0, 1e-9);
 }
 
 /// CMMS Advisor ruling 2026-11-05: MTBF eligibility is evaluated live; every unplanned failure

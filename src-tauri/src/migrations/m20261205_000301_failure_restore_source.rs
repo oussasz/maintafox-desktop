@@ -5,17 +5,18 @@
 //! restore was recorded, so its MTTR held the administrative time up to the close.
 //!
 //! - `failure_events.restored_at_source` (synced, NULL): where `restored_at` comes from —
-//!   `depannage` (verification of the dépannage), `downtime_segment` (end of the last closed
-//!   downtime segment of the work order), `work_end` (work-order `actual_end`), `close` (the close,
-//!   last resort, counted apart by the fleet figures), `recorded` (typed by a person). NULL on rows
-//!   written before this migration and not re-derived (imported history, dépannage restores).
-//! - Re-derivation of work-order rows still carrying the close as `restored_at` (the value the
-//!   ingestion wrote; a time typed by a person differs and is left alone): the end of the last
-//!   closed downtime segment, else the work end, when it lies between the failure and the close.
-//!   Nothing is lost: the previous value is the work order's `closed_at`, still stored, and the
-//!   rows left at the close are tagged `close`. Every PC runs this itself on the same
-//!   synchronised work orders, so the change is not sent to the others (capture suppressed, as in
-//!   migration 268).
+//!   `verification` (the verification passed with the return to service confirmed),
+//!   `downtime_segment` (end of the last closed downtime segment of the work order), `work_end`
+//!   (work-order `actual_end`), `close` (the close, last resort, counted apart by the fleet
+//!   figures), `recorded` (typed by a person). NULL on records not raised from a work order and on
+//!   work-order records whose time was typed before this migration.
+//! - Re-derivation of the work-order records (`reliability::queries::rederive_wo_restore_times`):
+//!   a record still carrying the close as `restored_at` (the value the ingestion wrote; a time
+//!   typed by a person differs and is left alone) gets the return to service of
+//!   `queries::restore_time`. Nothing is lost: the previous value is the work order's `closed_at`,
+//!   still stored. Every PC runs this itself on the same synchronised work orders, so the change
+//!   is not sent (capture suppressed, as in migration 268), and works the time out again when the
+//!   record or its work order's times arrive (`sync::apply_hooks::after_upsert`), so PCs agree.
 
 use sea_orm::{ConnectionTrait, DatabaseBackend, Statement, TransactionTrait};
 use sea_orm_migration::prelude::*;

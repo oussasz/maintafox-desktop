@@ -51,11 +51,13 @@ pub struct FleetKpis {
     /// Σ hours of the fleet over the window (operating or calendar, see the basis counts).
     pub exposure_hours: f64,
     /// A_o = MTBF / (MTBF + MTTR restore): IEC 61703 operational availability, corrective
-    /// downtime (waiting included).
+    /// downtime from the recorded failure time (see `fleet_kpis`: an upper bound when the clock
+    /// starts at the work start).
     pub availability_operational: Option<f64>,
-    /// A_i = MTBF / (MTBF + MRT): inherent availability, logged waiting left out.
+    /// A_i = MTBF / (MTBF + MRT): inherent availability, logistic and administrative delay left out.
     pub availability_inherent: Option<f64>,
-    /// MRT: mean of (time to restore − logged waiting), over the failures counted in the MTTR.
+    /// MRT: mean of (time to restore − logistic and administrative delay inside it), over the
+    /// failures counted in the MTTR.
     pub mean_repair_time_hours: Option<f64>,
     /// Failures counted in the MTTR whose restore time is the work-order close (no return to
     /// service recorded): their MTTR includes the administrative time up to the close.
