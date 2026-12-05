@@ -30,7 +30,7 @@ export function StockTransferAction({ article, balance, onTransferred }: StockTr
         disabled={balance.available_qty <= 0}
         onClick={() => setOpen(true)}
       >
-        <ArrowRightLeft className="h-3.5 w-3.5" aria-hidden />
+        <ArrowRightLeft aria-hidden />
         {t("transfer.action")}
       </Button>
       <StockTransferDialog

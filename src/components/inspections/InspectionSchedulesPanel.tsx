@@ -240,14 +240,13 @@ export function InspectionSchedulesPanel({
                 <Button
                   size="sm"
                   variant="outline"
-                  className="h-11"
                   aria-label={t("schedules.editNamed", { name: row.original.schedule.name })}
                   onClick={(e) => {
                     e.stopPropagation();
                     onEdit(row.original);
                   }}
                 >
-                  <Pencil className="mr-1.5 h-4 w-4" aria-hidden />
+                  <Pencil className="mr-1.5" aria-hidden />
                   {t("schedules.edit")}
                 </Button>
               ),
@@ -468,7 +467,7 @@ export function InspectionScheduleDialog({
             error={err("templateId")}
           >
             <Select value={form.templateId} onValueChange={(v) => set({ templateId: v })}>
-              <SelectTrigger id="sched-template" className="h-11">
+              <SelectTrigger id="sched-template">
                 <SelectValue placeholder={t("schedule.templatePlaceholder")} />
               </SelectTrigger>
               <SelectContent>
@@ -524,7 +523,7 @@ export function InspectionScheduleDialog({
               </FormField>
               <FormField name="sched-unit" label={t("schedules.unit")} required>
                 <Select value={form.intervalUnit} onValueChange={(v) => set({ intervalUnit: v })}>
-                  <SelectTrigger id="sched-unit" className="h-11">
+                  <SelectTrigger id="sched-unit">
                     <SelectValue />
                   </SelectTrigger>
                   <SelectContent>
@@ -575,7 +574,6 @@ export function InspectionScheduleDialog({
                     <Button
                       type="button"
                       variant="ghost"
-                      className="h-11"
                       onClick={() => {
                         setAsset(null);
                         set({ meterId: null });
@@ -617,7 +615,7 @@ export function InspectionScheduleDialog({
                     onValueChange={(v) => set({ meterId: Number(v) })}
                     disabled={!asset}
                   >
-                    <SelectTrigger id="sched-meter" className="h-11">
+                    <SelectTrigger id="sched-meter">
                       <SelectValue placeholder={t("schedules.meterPlaceholder")} />
                     </SelectTrigger>
                     <SelectContent>
@@ -709,11 +707,11 @@ export function InspectionScheduleDialog({
           </label>
 
           <DialogFooter>
-            <Button type="button" variant="outline" className="h-11" onClick={onClose}>
+            <Button type="button" variant="outline" onClick={onClose}>
               {t("followUp.cancel")}
             </Button>
-            <Button type="submit" className="h-11" disabled={busy}>
-              {busy ? <Loader2 className="mr-2 h-4 w-4 animate-spin" aria-hidden /> : null}
+            <Button type="submit" disabled={busy}>
+              {busy ? <Loader2 className="mr-2 animate-spin" aria-hidden /> : null}
               {t("schedules.save")}
             </Button>
           </DialogFooter>

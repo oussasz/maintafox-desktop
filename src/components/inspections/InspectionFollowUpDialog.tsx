@@ -259,7 +259,7 @@ export function InspectionFollowUpDialog({
               {kind === "wo" ? (
                 <FormField name="follow-up-wo-type" label={t("review.woType")} required>
                   <Select value={effectiveWoType} onValueChange={setWoType}>
-                    <SelectTrigger id="follow-up-wo-type" className="h-11">
+                    <SelectTrigger id="follow-up-wo-type">
                       <SelectValue placeholder={t("followUp.woTypePlaceholder")} />
                     </SelectTrigger>
                     <SelectContent>
@@ -276,11 +276,11 @@ export function InspectionFollowUpDialog({
           )}
 
           <DialogFooter>
-            <Button type="button" variant="outline" className="h-11" onClick={onClose}>
+            <Button type="button" variant="outline" onClick={onClose}>
               {t("followUp.cancel")}
             </Button>
-            <Button type="submit" className="h-11" disabled={!canSubmit}>
-              {busy ? <Loader2 className="mr-2 h-4 w-4 animate-spin" aria-hidden /> : null}
+            <Button type="submit" disabled={!canSubmit}>
+              {busy ? <Loader2 className="mr-2 animate-spin" aria-hidden /> : null}
               {kind === "di" ? t("followUp.createDi") : t("followUp.createWo")}
             </Button>
           </DialogFooter>

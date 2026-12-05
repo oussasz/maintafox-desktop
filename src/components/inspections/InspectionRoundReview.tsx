@@ -174,7 +174,7 @@ export function InspectionRoundReview({ runner, onChanged }: InspectionRoundRevi
                         setFollowUp({ id: anomaly.id, kind: "wo" });
                       }}
                     >
-                      <Hammer className="mr-2 h-4 w-4" aria-hidden />
+                      <Hammer className="mr-2" aria-hidden />
                       {t("review.toWo")}
                     </Button>
                   ) : null}
@@ -184,7 +184,7 @@ export function InspectionRoundReview({ runner, onChanged }: InspectionRoundRevi
                     disabled={busy}
                     onClick={() => setDeferTarget(anomaly)}
                   >
-                    <PauseCircle className="mr-2 h-4 w-4" aria-hidden />
+                    <PauseCircle className="mr-2" aria-hidden />
                     {t("review.defer")}
                   </Button>
                 </div>
@@ -252,7 +252,7 @@ export function InspectionRoundReview({ runner, onChanged }: InspectionRoundRevi
               disabled={busy || findings.length > 0}
               onClick={() => void review()}
             >
-              {busy ? <Loader2 className="mr-2 h-4 w-4 animate-spin" aria-hidden /> : null}
+              {busy ? <Loader2 className="mr-2 animate-spin" aria-hidden /> : null}
               {t("review.submit")}
             </Button>
             {findings.length > 0 ? (

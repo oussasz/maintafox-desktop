@@ -562,25 +562,21 @@ export function ArticleEditorFields({
             <Button
               type="button"
               variant="outline"
-              className="h-10 gap-1.5"
+              className="gap-1.5"
               disabled={recalculating !== null}
               onClick={() => void recalculate("abc")}
             >
-              {recalculating === "abc" ? (
-                <Loader2 className="h-4 w-4 animate-spin" aria-hidden />
-              ) : null}
+              {recalculating === "abc" ? <Loader2 className="animate-spin" aria-hidden /> : null}
               {t("article.actions.calculateAbc")}
             </Button>
             <Button
               type="button"
               variant="outline"
-              className="h-10 gap-1.5"
+              className="gap-1.5"
               disabled={recalculating !== null}
               onClick={() => void recalculate("xyz")}
             >
-              {recalculating === "xyz" ? (
-                <Loader2 className="h-4 w-4 animate-spin" aria-hidden />
-              ) : null}
+              {recalculating === "xyz" ? <Loader2 className="animate-spin" aria-hidden /> : null}
               {t("article.actions.calculateXyz")}
             </Button>
           </div>

@@ -131,11 +131,11 @@ export function AssetStructureTab({ asset, onOpenAsset, onMoved }: AssetStructur
           <div className="flex justify-end pt-2">
             <Button
               variant="outline"
-              className="h-11 gap-1.5"
+              className="gap-1.5"
               disabled={severalParents}
               onClick={() => setShowMove(true)}
             >
-              <ArrowRightLeft className="h-4 w-4" aria-hidden />
+              <ArrowRightLeft aria-hidden />
               {t("moveComponent.action")}
             </Button>
           </div>
@@ -162,12 +162,8 @@ export function AssetStructureTab({ asset, onOpenAsset, onMoved }: AssetStructur
         )}
         <PermissionGate permission={P.EQ_MANAGE}>
           <div className="flex justify-end pt-2">
-            <Button
-              variant="outline"
-              className="h-11 gap-1.5"
-              onClick={() => openCreateForm(asset)}
-            >
-              <Plus className="h-4 w-4" aria-hidden />
+            <Button variant="outline" className="gap-1.5" onClick={() => openCreateForm(asset)}>
+              <Plus aria-hidden />
               {t("structure.addComponent")}
             </Button>
           </div>

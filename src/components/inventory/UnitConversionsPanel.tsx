@@ -34,7 +34,7 @@ import {
 import type { InventoryArticle, ReferenceValue } from "@shared/ipc-types";
 import { P } from "@shared/rbac/permissions.generated";
 
-const selectClass = cn(mfInput.nativeSelect, "h-9 w-auto");
+const selectClass = cn(mfInput.nativeSelect, "w-auto");
 
 /** Positive finite number from a text field (comma or dot), or null. */
 export function parseFactor(raw: string): number | null {

@@ -147,7 +147,7 @@ export function RequisitionLinesEditor({
                 onValueChange={(v) => v && chooseArticle(line, Number(v))}
                 disabled={disabled}
               >
-                <SelectTrigger id={id("article")} className="h-11">
+                <SelectTrigger id={id("article")}>
                   <SelectValue placeholder={t("procurement.requisitionForm.selectArticle")} />
                 </SelectTrigger>
                 <SelectContent>
@@ -178,7 +178,7 @@ export function RequisitionLinesEditor({
                 onValueChange={(v) => v && update(line.key, { locationId: Number(v) })}
                 disabled={disabled}
               >
-                <SelectTrigger id={id("location")} className="h-11">
+                <SelectTrigger id={id("location")}>
                   <SelectValue placeholder={t("procurement.requisitionForm.noLocation")} />
                 </SelectTrigger>
                 <SelectContent>
@@ -197,7 +197,6 @@ export function RequisitionLinesEditor({
                 id={id("qty")}
                 decimals={3}
                 min={0}
-                className="h-11"
                 value={line.qty}
                 disabled={disabled}
                 onValueChange={(v) => update(line.key, { qty: v ?? 0 })}
@@ -212,7 +211,6 @@ export function RequisitionLinesEditor({
                 decimals={2}
                 fixed
                 min={0}
-                className="h-11"
                 value={cost !== null && !Number.isNaN(cost) ? cost : null}
                 disabled={disabled}
                 onValueChange={(v) =>
@@ -229,14 +227,14 @@ export function RequisitionLinesEditor({
             </div>
             <div className="flex items-end">
               <Button
+                size="icon"
                 type="button"
                 variant="ghost"
-                className="h-11 w-11 p-0"
                 disabled={disabled || lines.length === 1}
                 aria-label={t("procurement.requisitionForm.removeLine", { n: index + 1 })}
                 onClick={() => onChange(lines.filter((l) => l.key !== line.key))}
               >
-                <Trash2 className="h-4 w-4" aria-hidden />
+                <Trash2 aria-hidden />
               </Button>
             </div>
           </fieldset>
@@ -246,11 +244,10 @@ export function RequisitionLinesEditor({
         <Button
           type="button"
           variant="outline"
-          className="h-11"
           disabled={disabled}
           onClick={() => onChange([...lines, emptyRequisitionLine()])}
         >
-          <Plus className="mr-1 h-4 w-4" aria-hidden />
+          <Plus className="mr-1" aria-hidden />
           {t("procurement.requisitionForm.addLine")}
         </Button>
         <p className="text-sm tabular-nums" role="status">

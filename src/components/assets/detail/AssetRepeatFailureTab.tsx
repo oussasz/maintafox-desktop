@@ -266,7 +266,7 @@ function FiveWhySection({
                 className="h-9 gap-1.5"
                 onClick={() => setDraft(draftOf(null))}
               >
-                <Plus className="h-4 w-4" aria-hidden />
+                <Plus aria-hidden />
                 {t("repeatFailures.fiveWhy.add")}
               </Button>
             </div>
@@ -436,7 +436,7 @@ function ActionsSection({
               value={draft.status}
               onValueChange={(v) => setDraft({ ...draft, status: v as CorrectiveActionStatus })}
             >
-              <SelectTrigger id="action-status" className="h-10">
+              <SelectTrigger id="action-status">
                 <SelectValue />
               </SelectTrigger>
               <SelectContent>
@@ -465,7 +465,7 @@ function ActionsSection({
               className="h-9 gap-1.5"
               onClick={() => setDraft(actionDraftOf(null))}
             >
-              <Plus className="h-4 w-4" aria-hidden />
+              <Plus aria-hidden />
               {t("repeatFailures.actions.add")}
             </Button>
           </div>
@@ -513,7 +513,7 @@ function OwnerPicker({
             aria-label={t("repeatFailures.actions.cancel")}
             onClick={() => onChange(null)}
           >
-            <X className="h-4 w-4" aria-hidden />
+            <X aria-hidden />
           </Button>
         </div>
       </FormField>

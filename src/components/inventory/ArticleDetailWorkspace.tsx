@@ -447,7 +447,7 @@ export function ArticleDetailWorkspace({
                 disabled={article.is_active !== 1}
                 title={article.is_active !== 1 ? t("detail.inactiveHint") : undefined}
               >
-                <Package className="h-3.5 w-3.5" aria-hidden />
+                <Package aria-hidden />
                 {t("detail.actions.adjustStock")}
               </Button>
             </PermissionGate>
@@ -460,7 +460,7 @@ export function ArticleDetailWorkspace({
                 disabled={article.is_active !== 1}
                 title={article.is_active !== 1 ? t("detail.inactiveHint") : undefined}
               >
-                <ClipboardList className="h-3.5 w-3.5" aria-hidden />
+                <ClipboardList aria-hidden />
                 {t("detail.actions.createRequisition")}
               </Button>
             </PermissionGate>
@@ -470,13 +470,8 @@ export function ArticleDetailWorkspace({
           <PermissionGate permission={P.INV_MANAGE}>
             <DropdownMenu>
               <DropdownMenuTrigger asChild>
-                <Button
-                  variant="outline"
-                  size="sm"
-                  className="h-10 w-10 px-0"
-                  aria-label={t("detail.actions.more")}
-                >
-                  <MoreHorizontal className="h-4 w-4" aria-hidden />
+                <Button variant="outline" size="icon" aria-label={t("detail.actions.more")}>
+                  <MoreHorizontal aria-hidden />
                 </Button>
               </DropdownMenuTrigger>
               <DropdownMenuContent align="start" className="w-52">
@@ -767,7 +762,6 @@ export function ArticleDetailWorkspace({
               <PermissionGate permission={P.INV_MANAGE}>
                 <Button
                   variant="outline"
-                  className="h-10"
                   onClick={() => {
                     setEquivArticleId(0);
                     setEquivType(equivalenceTypes.options[0]?.code ?? "");
@@ -875,7 +869,6 @@ export function ArticleDetailWorkspace({
               <PermissionGate permission={P.INV_MANAGE}>
                 <Button
                   variant="outline"
-                  className="h-10"
                   onClick={() => {
                     setDocRef("");
                     setDocPurpose(documentPurposes.options[0]?.code ?? "");
@@ -1134,11 +1127,10 @@ export function ArticleDetailWorkspace({
             </div>
           </div>
           <DialogFooter className="gap-2">
-            <Button variant="outline" className="h-11" onClick={() => setEquivFormOpen(false)}>
+            <Button variant="outline" onClick={() => setEquivFormOpen(false)}>
               {tc("action.cancel")}
             </Button>
             <Button
-              className="h-11"
               disabled={equivSaving || equivArticleId <= 0 || !equivType}
               onClick={() => void saveEquivalent()}
             >
@@ -1214,11 +1206,10 @@ export function ArticleDetailWorkspace({
             </div>
           </div>
           <DialogFooter className="gap-2">
-            <Button variant="outline" className="h-11" onClick={() => setDocFormOpen(false)}>
+            <Button variant="outline" onClick={() => setDocFormOpen(false)}>
               {tc("action.cancel")}
             </Button>
             <Button
-              className="h-11"
               disabled={docSaving || !docRef.trim() || !docPurpose}
               onClick={() => void saveDocLink()}
             >

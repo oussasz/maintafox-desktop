@@ -123,7 +123,7 @@ export function DormantStockPanel({ reloadToken = 0, onOpenArticle }: DormantSto
         <div className="space-y-1">
           <Label htmlFor="inv-dormant-months">{t("dormant.period.label")}</Label>
           <Select value={String(months)} onValueChange={(v) => v && setMonths(Number(v))}>
-            <SelectTrigger id="inv-dormant-months" className="h-11 w-44">
+            <SelectTrigger id="inv-dormant-months" className="w-44">
               <SelectValue />
             </SelectTrigger>
             <SelectContent>

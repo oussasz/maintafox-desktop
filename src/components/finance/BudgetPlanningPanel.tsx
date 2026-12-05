@@ -195,7 +195,7 @@ function CostCentersSection({
         </div>
         {canEdit ? (
           <Button size="sm" className="gap-1.5" onClick={() => setEditing("new")}>
-            <Plus className="h-3.5 w-3.5" aria-hidden />
+            <Plus aria-hidden />
             {t("planning.newCostCenter")}
           </Button>
         ) : null}
@@ -254,7 +254,7 @@ function CostCentersSection({
                         aria-label={t("planning.editCostCenter", { code: c.code })}
                         onClick={() => setEditing(c)}
                       >
-                        <Pencil className="h-3.5 w-3.5" aria-hidden />
+                        <Pencil aria-hidden />
                       </Button>
                     ) : null}
                   </td>
@@ -545,7 +545,7 @@ function VersionsSection({
         </div>
         {canEdit ? (
           <Button size="sm" className="gap-1.5" onClick={() => setCreating(true)}>
-            <Plus className="h-3.5 w-3.5" aria-hidden />
+            <Plus aria-hidden />
             {t("planning.newVersion")}
           </Button>
         ) : null}
@@ -801,7 +801,7 @@ function LinesSection({
             onClick={() => setEditing("new")}
             disabled={centers.length === 0}
           >
-            <Plus className="h-3.5 w-3.5" aria-hidden />
+            <Plus aria-hidden />
             {t("planning.newLine")}
           </Button>
         ) : null}
@@ -882,7 +882,7 @@ function LinesSection({
                                 aria-label={t("planning.editLine")}
                                 onClick={() => setEditing(l)}
                               >
-                                <Pencil className="h-3.5 w-3.5" aria-hidden />
+                                <Pencil aria-hidden />
                               </Button>
                             ) : null}
                           </td>

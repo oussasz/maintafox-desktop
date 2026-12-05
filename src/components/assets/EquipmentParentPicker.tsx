@@ -154,7 +154,7 @@ export function EquipmentParentPicker({
               ? `${selectedAsset.asset_code} — ${selectedAsset.asset_name}`
               : t("createForm.parentPlaceholder")}
           </span>
-          <ChevronsUpDown className="ml-2 h-4 w-4 shrink-0 opacity-50" />
+          <ChevronsUpDown className="ml-2 shrink-0 opacity-50" />
         </Button>
         {(value != null || selectedAsset) && (
           <Button
@@ -166,7 +166,7 @@ export function EquipmentParentPicker({
             onClick={handleClear}
             aria-label={t("createForm.clearParent")}
           >
-            <X className="h-4 w-4" />
+            <X />
           </Button>
         )}
       </div>

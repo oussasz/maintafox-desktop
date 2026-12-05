@@ -464,7 +464,7 @@ export function AssetPicker({
               onClick={clearSelection}
               aria-label={t("assetPicker.clear")}
             >
-              <X className="h-3.5 w-3.5" />
+              <X />
             </Button>
           )}
         </div>
@@ -540,7 +540,7 @@ export function AssetPicker({
             inputRef.current?.focus();
           }}
         >
-          <ScanLine className="h-4 w-4" />
+          <ScanLine />
         </Button>
       </div>
 

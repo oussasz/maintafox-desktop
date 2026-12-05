@@ -93,7 +93,7 @@ export function AssetLibraryDocumentList({
             aria-label={t("documents.downloadNamed", { name: doc.title })}
             onClick={() => void download(doc)}
           >
-            <Download className="h-4 w-4" aria-hidden />
+            <Download aria-hidden />
             {t("documents.download")}
           </Button>
         </li>

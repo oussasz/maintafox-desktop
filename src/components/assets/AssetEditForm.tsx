@@ -496,7 +496,7 @@ export function AssetEditForm() {
                 <Button
                   type="button"
                   variant="outline"
-                  className="h-10 gap-1.5"
+                  className="gap-1.5"
                   disabled={busy || isDirty}
                   title={isDirty ? t("transfer.saveEditFirst") : undefined}
                   onClick={() => {
@@ -505,7 +505,7 @@ export function AssetEditForm() {
                     openAssetDetail(asset.id);
                   }}
                 >
-                  <ArrowRightLeft className="h-4 w-4" aria-hidden />
+                  <ArrowRightLeft aria-hidden />
                   {t("transfer.action")}
                 </Button>
               </div>

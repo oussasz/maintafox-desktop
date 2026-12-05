@@ -341,7 +341,7 @@ export function InventoryValuationPanel({ reloadToken = 0 }: InventoryValuationP
             <div className="space-y-1">
               <Label htmlFor="inv-valuation-group">{t("valuation.groupBy.label")}</Label>
               <Select value={groupBy} onValueChange={(v) => v && setGroupBy(v as ValuationGroupBy)}>
-                <SelectTrigger id="inv-valuation-group" className="h-11 w-44">
+                <SelectTrigger id="inv-valuation-group" className="w-44">
                   <SelectValue />
                 </SelectTrigger>
                 <SelectContent>
@@ -357,7 +357,7 @@ export function InventoryValuationPanel({ reloadToken = 0 }: InventoryValuationP
               <Label htmlFor="inv-valuation-asat">{t("valuation.asAt.label")}</Label>
               <DateField
                 id="inv-valuation-asat"
-                className="h-11 w-44"
+                className="w-44"
                 max={today}
                 value={asAt ?? today}
                 onChange={(v) => setAsAt(v === today ? null : v)}
@@ -429,8 +429,8 @@ export function InventoryValuationPanel({ reloadToken = 0 }: InventoryValuationP
             <p className="text-sm text-text-muted">{t("valuation.periods.description")}</p>
           </div>
           <PermissionGate permission={P.FIN_POST}>
-            <Button className="h-11" onClick={openClose}>
-              <Lock className="mr-1 h-4 w-4" aria-hidden />
+            <Button onClick={openClose}>
+              <Lock className="mr-1" aria-hidden />
               {t("valuation.periods.close")}
             </Button>
           </PermissionGate>
@@ -465,19 +465,13 @@ export function InventoryValuationPanel({ reloadToken = 0 }: InventoryValuationP
               <Label htmlFor="inv-close-start">{t("valuation.close.start")}</Label>
               <DateField
                 id="inv-close-start"
-                className="h-11"
                 value={closeStart}
                 onChange={(v) => setCloseStart(v)}
               />
             </div>
             <div className="space-y-1">
               <Label htmlFor="inv-close-end">{t("valuation.close.end")}</Label>
-              <DateField
-                id="inv-close-end"
-                className="h-11"
-                value={closeEnd}
-                onChange={(v) => setCloseEnd(v)}
-              />
+              <DateField id="inv-close-end" value={closeEnd} onChange={(v) => setCloseEnd(v)} />
             </div>
             <div className="space-y-1 sm:col-span-2">
               <Label htmlFor="inv-close-notes">{t("valuation.close.notes")}</Label>
@@ -496,16 +490,10 @@ export function InventoryValuationPanel({ reloadToken = 0 }: InventoryValuationP
           ) : null}
           {closeError ? <ErrorState error={closeError} title={t("valuation.close.error")} /> : null}
           <DialogFooter className="gap-2">
-            <Button
-              variant="outline"
-              className="h-11"
-              disabled={closing}
-              onClick={() => setCloseOpen(false)}
-            >
+            <Button variant="outline" disabled={closing} onClick={() => setCloseOpen(false)}>
               {tc("action.cancel")}
             </Button>
             <Button
-              className="h-11"
               disabled={closing || blocker !== null}
               aria-describedby={blocker ? "inv-close-blocker" : undefined}
               onClick={() => void submitClose()}

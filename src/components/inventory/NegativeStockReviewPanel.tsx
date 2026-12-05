@@ -356,7 +356,6 @@ export function NegativeStockReviewPanel({ reloadToken = 0 }: NegativeStockRevie
                 <PermissionGate permission={P.INV_MANAGE}>
                   <Button
                     variant="outline"
-                    className="h-11"
                     onClick={() => {
                       setApproving(p);
                       setApprovalNote("");
@@ -409,9 +408,7 @@ export function NegativeStockReviewPanel({ reloadToken = 0 }: NegativeStockRevie
                 </p>
               </div>
               <PermissionGate permission={P.INV_MANAGE}>
-                <Button className="h-11" onClick={() => openCount(item)}>
-                  {t("negativeStock.recordCount")}
-                </Button>
+                <Button onClick={() => openCount(item)}>{t("negativeStock.recordCount")}</Button>
               </PermissionGate>
             </li>
           ))}
@@ -450,9 +447,7 @@ export function NegativeStockReviewPanel({ reloadToken = 0 }: NegativeStockRevie
                 </ul>
               </div>
               <PermissionGate permission={P.INV_MANAGE}>
-                <Button className="h-11" onClick={() => openCount(item)}>
-                  {t("negativeStock.recordCount")}
-                </Button>
+                <Button onClick={() => openCount(item)}>{t("negativeStock.recordCount")}</Button>
               </PermissionGate>
             </li>
           ))}
@@ -496,9 +491,7 @@ export function NegativeStockReviewPanel({ reloadToken = 0 }: NegativeStockRevie
                 </ul>
               </div>
               <PermissionGate permission={P.INV_MANAGE}>
-                <Button className="h-11" onClick={() => openCount(item)}>
-                  {t("negativeStock.recordCount")}
-                </Button>
+                <Button onClick={() => openCount(item)}>{t("negativeStock.recordCount")}</Button>
               </PermissionGate>
             </li>
           ))}
@@ -548,9 +541,7 @@ export function NegativeStockReviewPanel({ reloadToken = 0 }: NegativeStockRevie
                 </ul>
               </div>
               <PermissionGate permission={P.INV_MANAGE}>
-                <Button className="h-11" onClick={() => openCount(item)}>
-                  {t("negativeStock.recordCount")}
-                </Button>
+                <Button onClick={() => openCount(item)}>{t("negativeStock.recordCount")}</Button>
               </PermissionGate>
             </li>
           ))}
@@ -705,15 +696,10 @@ export function NegativeStockReviewPanel({ reloadToken = 0 }: NegativeStockRevie
             ) : null}
           </div>
           <DialogFooter className="gap-2">
-            <Button
-              variant="outline"
-              className="h-11"
-              disabled={saving}
-              onClick={() => setCounting(null)}
-            >
+            <Button variant="outline" disabled={saving} onClick={() => setCounting(null)}>
               {tc("action.cancel")}
             </Button>
-            <Button className="h-11" disabled={!canSave} onClick={() => void recordCount()}>
+            <Button disabled={!canSave} onClick={() => void recordCount()}>
               {t("negativeStock.dialog.confirm")}
             </Button>
           </DialogFooter>
@@ -762,19 +748,10 @@ export function NegativeStockReviewPanel({ reloadToken = 0 }: NegativeStockRevie
             ) : null}
           </div>
           <DialogFooter className="gap-2">
-            <Button
-              variant="outline"
-              className="h-11"
-              disabled={saving}
-              onClick={() => setApproving(null)}
-            >
+            <Button variant="outline" disabled={saving} onClick={() => setApproving(null)}>
               {tc("action.cancel")}
             </Button>
-            <Button
-              className="h-11"
-              disabled={!approvalValid || saving}
-              onClick={() => void approvePending()}
-            >
+            <Button disabled={!approvalValid || saving} onClick={() => void approvePending()}>
               {t("negativeStock.pending.confirm")}
             </Button>
           </DialogFooter>

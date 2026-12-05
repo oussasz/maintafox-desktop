@@ -292,7 +292,7 @@ export function AssetDecommissionModal({
                         void navigate(href);
                       }}
                     >
-                      <ExternalLink className="mr-1 h-3 w-3" aria-hidden />
+                      <ExternalLink className="mr-1" aria-hidden />
                       {t("decommission.openBlockers")}
                     </Button>
                   )}
@@ -354,8 +354,8 @@ export function AssetDecommissionModal({
               disabled={!canConfirm}
               onClick={() => void handleConfirm()}
             >
-              {submitting && <Loader2 className="mr-2 h-3.5 w-3.5 animate-spin" />}
-              <AlertTriangle className="mr-1.5 h-3.5 w-3.5" />
+              {submitting && <Loader2 className="mr-2 animate-spin" />}
+              <AlertTriangle className="mr-1.5" />
               {t("decommission.confirm")}
             </Button>
           )}

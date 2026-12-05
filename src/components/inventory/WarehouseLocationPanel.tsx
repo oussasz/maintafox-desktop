@@ -346,7 +346,6 @@ export const WarehouseLocationPanel = forwardRef<WarehouseLocationPanelHandle>(
                     </div>
                     <Button
                       type="button"
-                      className="h-10"
                       onClick={() => void handleSaveWarehouse()}
                       disabled={saving || whSaving || !whName.trim()}
                     >
@@ -392,7 +391,6 @@ export const WarehouseLocationPanel = forwardRef<WarehouseLocationPanelHandle>(
                     <Button
                       type="button"
                       variant="secondary"
-                      className="h-10"
                       disabled={locSaving || !newLocCode.trim() || !newLocName.trim()}
                       onClick={() => void handleAddLocation()}
                     >
@@ -459,18 +457,12 @@ export const WarehouseLocationPanel = forwardRef<WarehouseLocationPanelHandle>(
                     <div className="flex gap-2">
                       <Button
                         type="button"
-                        className="h-10"
                         disabled={locSaving || !editLocCode.trim() || !editLocName.trim()}
                         onClick={() => void saveEditLocation()}
                       >
                         {t("topology.actions.saveLocation")}
                       </Button>
-                      <Button
-                        type="button"
-                        variant="outline"
-                        className="h-10"
-                        onClick={cancelEditLocation}
-                      >
+                      <Button type="button" variant="outline" onClick={cancelEditLocation}>
                         {tc("action.cancel")}
                       </Button>
                     </div>
@@ -522,18 +514,12 @@ export const WarehouseLocationPanel = forwardRef<WarehouseLocationPanelHandle>(
               </div>
             </PermissionGate>
             <DialogFooter className="gap-2">
-              <Button
-                type="button"
-                variant="outline"
-                className="h-11"
-                onClick={() => setCreateOpen(false)}
-              >
+              <Button type="button" variant="outline" onClick={() => setCreateOpen(false)}>
                 {tc("action.cancel")}
               </Button>
               <PermissionGate permission={P.INV_MANAGE}>
                 <Button
                   type="button"
-                  className="h-11"
                   disabled={saving || whSaving || !createCode.trim() || !createName.trim()}
                   onClick={() => void handleCreateWarehouse()}
                 >

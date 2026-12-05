@@ -207,7 +207,7 @@ function CharacteristicInput({
     <FormField name={id} label={label} required={item.required} error={errorText}>
       {item.data_type === "boolean" ? (
         <Select value={value} onValueChange={onChange}>
-          <SelectTrigger id={id} className="h-10">
+          <SelectTrigger id={id}>
             <SelectValue placeholder={t("characteristics.notSet")} />
           </SelectTrigger>
           <SelectContent>

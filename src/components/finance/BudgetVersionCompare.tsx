@@ -107,7 +107,7 @@ export function BudgetVersionCompare({
     <div className="space-y-1">
       <Label>{label}</Label>
       <Select value={value == null ? "" : String(value)} onValueChange={(v) => onChange(Number(v))}>
-        <SelectTrigger className="h-10 w-64" aria-label={label}>
+        <SelectTrigger className="w-64" aria-label={label}>
           <SelectValue placeholder={t("compare.choose")} />
         </SelectTrigger>
         <SelectContent>

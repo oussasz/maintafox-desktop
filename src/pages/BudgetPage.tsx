@@ -158,7 +158,7 @@ export function BudgetPage() {
               setPlanningChoice(null);
             }}
           >
-            <SelectTrigger className="h-11 w-28" aria-label={t("page.fiscalYear")}>
+            <SelectTrigger className="w-28" aria-label={t("page.fiscalYear")}>
               <SelectValue />
             </SelectTrigger>
             <SelectContent>
@@ -170,7 +170,7 @@ export function BudgetPage() {
             </SelectContent>
           </Select>
           <Select value={versionChoice} onValueChange={setVersionChoice}>
-            <SelectTrigger className="h-11 w-64" aria-label={t("page.version")}>
+            <SelectTrigger className="w-64" aria-label={t("page.version")}>
               <SelectValue />
             </SelectTrigger>
             <SelectContent>

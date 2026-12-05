@@ -140,7 +140,6 @@ function ReceiptUnitField({
         value={unitId ?? stockUnitId}
         units={units}
         onChange={(next) => onChange(next === stockUnitId ? null : next)}
-        className="h-10 w-full rounded-md border border-surface-border bg-surface-0 px-2 text-sm"
       />
     </div>
   );
@@ -748,9 +747,9 @@ export function ReceiveGoodsDialog({
                               />
                             </div>
                             <Button
+                              size="icon"
                               type="button"
                               variant="ghost"
-                              className="h-11 w-11 p-0"
                               aria-label={t("procurement.receive.lots.remove", { n: index + 1 })}
                               onClick={() =>
                                 patchDraft(line.id, {
@@ -758,7 +757,7 @@ export function ReceiveGoodsDialog({
                                 })
                               }
                             >
-                              <Trash2 className="h-4 w-4" aria-hidden />
+                              <Trash2 aria-hidden />
                             </Button>
                           </div>
                         ))}
@@ -766,14 +765,13 @@ export function ReceiveGoodsDialog({
                           <Button
                             type="button"
                             variant="outline"
-                            className="h-11"
                             onClick={() =>
                               patchDraft(line.id, {
                                 lots: [...draft.lots, newLot(tracking.serial ? "1" : "")],
                               })
                             }
                           >
-                            <Plus className="mr-1 h-4 w-4" aria-hidden />
+                            <Plus className="mr-1" aria-hidden />
                             {tracking.serial
                               ? t("procurement.receive.lots.addSerial")
                               : t("procurement.receive.lots.add")}
@@ -822,17 +820,11 @@ export function ReceiveGoodsDialog({
               {validationError}
             </span>
           ) : null}
-          <Button
-            type="button"
-            variant="outline"
-            className="h-11"
-            onClick={() => onOpenChange(false)}
-          >
+          <Button type="button" variant="outline" onClick={() => onOpenChange(false)}>
             {t("procurement.receive.cancel")}
           </Button>
           <Button
             type="button"
-            className="h-11"
             disabled={saving || poId <= 0 || validationError != null}
             onClick={() => void post()}
           >

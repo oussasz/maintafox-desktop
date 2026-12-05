@@ -565,14 +565,13 @@ export function PurchaseOrderWorkspace({
                               <Input
                                 id="po-line-price"
                                 inputMode="decimal"
-                                className="h-11 tabular-nums"
+                                className="tabular-nums"
                                 value={priceDraft}
                                 onChange={(e) => setPriceDraft(e.target.value)}
                                 aria-describedby="po-line-price-hint"
                               />
                               <Button
                                 type="button"
-                                className="h-11"
                                 disabled={priceSaving || priceInvalid}
                                 onClick={() => void savePrice()}
                               >
@@ -788,17 +787,12 @@ export function PurchaseOrderWorkspace({
               disabled={!detail}
               onClick={handlePrint}
             >
-              <Printer className="mr-1.5 h-3.5 w-3.5" aria-hidden />
+              <Printer className="mr-1.5" aria-hidden />
               {t("procurement.poWorkspace.actions.print")}
             </Button>
           </div>
           <div className="flex flex-wrap gap-2">
-            <Button
-              type="button"
-              variant="outline"
-              className="h-11"
-              onClick={() => onOpenChange(false)}
-            >
+            <Button type="button" variant="outline" onClick={() => onOpenChange(false)}>
               {t("procurement.poWorkspace.actions.close")}
             </Button>
             {order ? (
@@ -808,7 +802,6 @@ export function PurchaseOrderWorkspace({
                   {order.status === "DRAFT" ? (
                     <Button
                       variant="outline"
-                      className="h-11"
                       disabled={saving}
                       onClick={() => void runTransition("SUBMITTED")}
                     >
@@ -817,7 +810,6 @@ export function PurchaseOrderWorkspace({
                   ) : null}
                   {order.status === "SUBMITTED" ? (
                     <Button
-                      className="h-11"
                       title={approvalBlocker ?? undefined}
                       aria-describedby={approvalBlocker ? "po-approval-blocker" : undefined}
                       disabled={saving || approvalBlocker !== null}
@@ -829,7 +821,6 @@ export function PurchaseOrderWorkspace({
                   {cancelTarget ? (
                     <Button
                       variant="destructive"
-                      className="h-11"
                       disabled={saving}
                       onClick={() => setCancelConfirmOpen(true)}
                     >
@@ -844,7 +835,6 @@ export function PurchaseOrderWorkspace({
               <PermissionGate permission={P.INV_RECEIVE}>
                 <Button
                   variant="outline"
-                  className="h-11"
                   disabled={saving}
                   onClick={() => onReceiveGoods(order.id)}
                 >

@@ -391,7 +391,7 @@ export function InspectionRunner({
     >
       <div className="flex flex-wrap items-center gap-3">
         <Button variant="outline" className="h-12" onClick={onClose}>
-          <ArrowLeft className="mr-2 h-5 w-5" aria-hidden />
+          <ArrowLeft className="mr-2" aria-hidden />
           {backToOrigin ? tc("action.back") : t("runner.back")}
         </Button>
         <div className="min-w-0 flex-1">
@@ -684,7 +684,7 @@ export function InspectionRunner({
               onClick={() => fileRef.current?.click()}
               aria-keyshortcuts="P"
             >
-              <Camera className="mr-2 h-5 w-5" aria-hidden />
+              <Camera className="mr-2" aria-hidden />
               {t("runner.photo")}
             </Button>
             {!current.result && editable ? (
@@ -725,7 +725,6 @@ export function InspectionRunner({
               {canDi && current.asset_code ? (
                 <Button
                   size="sm"
-                  className="h-11"
                   onClick={() => {
                     setCreated(null);
                     setFollowUp({ id: a.id, kind: "di" });
@@ -765,7 +764,7 @@ export function InspectionRunner({
               onClick={() => goTo(index - 1)}
               aria-keyshortcuts="ArrowLeft"
             >
-              <ChevronLeft className="mr-1 h-5 w-5" aria-hidden />
+              <ChevronLeft className="mr-1" aria-hidden />
               {t("runner.previous")}
             </Button>
             <div className="flex flex-wrap gap-3">
@@ -777,7 +776,7 @@ export function InspectionRunner({
                   aria-keyshortcuts="ArrowRight"
                 >
                   {t("runner.next")}
-                  <ChevronRight className="ml-1 h-5 w-5" aria-hidden />
+                  <ChevronRight className="ml-1" aria-hidden />
                 </Button>
               ) : null}
               {editable ? (
@@ -786,7 +785,7 @@ export function InspectionRunner({
                   disabled={!readyToSave}
                   onClick={() => void save(true)}
                 >
-                  {busy ? <Loader2 className="mr-2 h-5 w-5 animate-spin" aria-hidden /> : null}
+                  {busy ? <Loader2 className="mr-2 animate-spin" aria-hidden /> : null}
                   {index < total - 1 ? t("runner.saveAndNext") : t("runner.save")}
                 </Button>
               ) : null}
@@ -808,7 +807,7 @@ export function InspectionRunner({
             disabled={!editable || busy || !completable}
             onClick={() => setConfirmComplete(true)}
           >
-            <CheckCircle2 className="mr-2 h-5 w-5" aria-hidden />
+            <CheckCircle2 className="mr-2" aria-hidden />
             {t("runner.complete")}
           </Button>
           {!completable ? (

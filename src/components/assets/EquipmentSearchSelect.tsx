@@ -99,7 +99,7 @@ export function EquipmentSearchSelect({
         onClick={() => !disabled && setOpen((o) => !o)}
       >
         <span className="truncate">{selected ? displayLabel : placeholder || emptyLabel}</span>
-        <ChevronsUpDown className="ml-2 h-4 w-4 shrink-0 opacity-50" />
+        <ChevronsUpDown className="ml-2 shrink-0 opacity-50" />
       </Button>
 
       {open && (

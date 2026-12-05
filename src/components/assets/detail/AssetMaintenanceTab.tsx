@@ -88,10 +88,10 @@ export function AssetMaintenanceTab({ asset }: { asset: Asset }) {
         <PermissionGate permission={P.RAM_VIEW}>
           <Button
             variant="outline"
-            className="h-11 gap-1.5"
+            className="gap-1.5"
             onClick={() => void navigate(listLinks.ramsAsset(asset.id))}
           >
-            <Activity className="h-4 w-4" aria-hidden />
+            <Activity aria-hidden />
             {t("maintenance.openRams")}
           </Button>
         </PermissionGate>

@@ -223,7 +223,7 @@ export function BudgetCockpitView({
                 <Button
                   size="sm"
                   variant="outline"
-                  className="h-10 text-xs"
+                  className="text-xs"
                   onClick={(e) => {
                     e.stopPropagation();
                     analyseRef.current(r, cockpit);
@@ -336,7 +336,7 @@ export function BudgetCockpitView({
             <Button
               size="sm"
               variant="outline"
-              className="h-10 text-xs"
+              className="text-xs"
               onClick={() => onNavigate("settlements")}
             >
               {t("cockpit.notice.openPending")}
@@ -414,7 +414,7 @@ export function BudgetCockpitView({
             onClick={() => void exportCsv()}
             disabled={cockpit.rows.length === 0}
           >
-            <Download className="h-3.5 w-3.5" aria-hidden />
+            <Download aria-hidden />
             {t("cockpit.export")}
           </Button>
         ) : null}

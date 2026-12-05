@@ -189,7 +189,7 @@ function UploadStep() {
             data-testid="file-input"
           />
           <Button onClick={() => inputRef.current?.click()} disabled={loading}>
-            {loading && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
+            {loading && <Loader2 className="mr-2 animate-spin" />}
             {t("import.upload.selectFile")}
           </Button>
           <Button
@@ -198,7 +198,7 @@ function UploadStep() {
             onClick={() => void downloadTemplate()}
             data-testid="template-button"
           >
-            <Download className="mr-2 h-4 w-4" />
+            <Download className="mr-2" />
             {t("import.upload.template")}
           </Button>
           <p className="max-w-xl text-center text-xs text-text-muted">
@@ -257,7 +257,7 @@ function ValidateStep() {
       </CardContent>
       <CardFooter>
         <Button onClick={() => void validateBatch()} disabled={loading}>
-          {loading && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
+          {loading && <Loader2 className="mr-2 animate-spin" />}
           {t("import.validate.run")}
         </Button>
       </CardFooter>
@@ -429,8 +429,8 @@ function PreviewStep() {
           disabled={!canApply || saving}
           data-testid="apply-button"
         >
-          {saving && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
-          <Play className="mr-2 h-4 w-4" />
+          {saving && <Loader2 className="mr-2 animate-spin" />}
+          <Play className="mr-2" />
           {t("import.apply.run")}
         </Button>
         {!canApply && !saving ? (
@@ -502,7 +502,7 @@ function DoneStep() {
       </CardContent>
       <CardFooter>
         <Button variant="outline" onClick={resetFlow}>
-          <RotateCcw className="mr-2 h-4 w-4" />
+          <RotateCcw className="mr-2" />
           {t("import.done.newImport")}
         </Button>
       </CardFooter>

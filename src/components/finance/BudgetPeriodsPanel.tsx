@@ -195,7 +195,7 @@ export function BudgetPeriodsPanel({
                       <Button
                         size="sm"
                         variant="outline"
-                        className="h-10 gap-1 text-xs"
+                        className="gap-1 text-xs"
                         disabled={blocker != null}
                         title={
                           blocker
@@ -207,7 +207,7 @@ export function BudgetPeriodsPanel({
                           setClosing(p);
                         }}
                       >
-                        <Lock className="h-3.5 w-3.5" aria-hidden />
+                        <Lock aria-hidden />
                         {t("periods.close")}
                       </Button>
                     ) : null}
@@ -215,13 +215,13 @@ export function BudgetPeriodsPanel({
                       <Button
                         size="sm"
                         variant="outline"
-                        className="h-10 gap-1 text-xs"
+                        className="gap-1 text-xs"
                         onClick={() => {
                           setText("");
                           setReopening(p);
                         }}
                       >
-                        <LockOpen className="h-3.5 w-3.5" aria-hidden />
+                        <LockOpen aria-hidden />
                         {t("periods.reopen")}
                       </Button>
                     ) : null}

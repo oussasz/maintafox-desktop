@@ -88,11 +88,11 @@ export function AssetSparePartsTab({ asset }: { asset: Asset }) {
             ) : null}
             <Button
               variant="outline"
-              className="h-11 gap-1.5"
+              className="gap-1.5"
               disabled={!canPickArticles}
               onClick={() => setEditing("new")}
             >
-              <Plus className="h-4 w-4" aria-hidden />
+              <Plus aria-hidden />
               {t("spares.add")}
             </Button>
           </div>
@@ -177,7 +177,7 @@ export function AssetSparePartsTab({ asset }: { asset: Asset }) {
                             aria-label={t("spares.editLine", { code: line.article_code })}
                             onClick={() => setEditing(line)}
                           >
-                            <Pencil className="h-4 w-4" aria-hidden />
+                            <Pencil aria-hidden />
                           </Button>
                           <Button
                             variant="ghost"
@@ -185,7 +185,7 @@ export function AssetSparePartsTab({ asset }: { asset: Asset }) {
                             aria-label={t("spares.removeLine", { code: line.article_code })}
                             onClick={() => setRemoving(line)}
                           >
-                            <Trash2 className="h-4 w-4" aria-hidden />
+                            <Trash2 aria-hidden />
                           </Button>
                         </div>
                       </PermissionGate>

@@ -139,13 +139,13 @@ export function AssetIsolationPointsTab({ asset }: { asset: Asset }) {
         <PermissionGate permission={P.EQ_MANAGE}>
           <Button
             variant="outline"
-            className="h-11 gap-1.5"
+            className="gap-1.5"
             onClick={() => {
               setSubmitted(false);
               setDraft(EMPTY);
             }}
           >
-            <Plus className="h-4 w-4" aria-hidden />
+            <Plus aria-hidden />
             {t("isolationPoints.add")}
           </Button>
         </PermissionGate>

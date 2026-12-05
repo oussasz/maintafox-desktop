@@ -19,6 +19,7 @@ import { ErrorState, LoadingState } from "@/components/ui/data-state";
 import { EmptyState } from "@/components/ui/empty-state";
 import { Input } from "@/components/ui/input";
 import { StatusChip } from "@/components/ui/status-chip";
+import { mfInput } from "@/design-system/tokens";
 import { mfTone } from "@/design-system/tone";
 import { useFormatters } from "@/hooks/use-formatters";
 import { useDebouncedValue } from "@/hooks/useDebouncedValue";
@@ -307,7 +308,7 @@ export function AssetCostPanel({ reloadToken = 0 }: AssetCostPanelProps) {
           <label className="flex items-center gap-2 text-sm text-text-secondary">
             {t("assets.lineFilter")}
             <select
-              className="h-10 rounded-md border border-surface-border bg-surface-1 px-2 text-sm"
+              className={cn(mfInput.nativeSelect, "w-auto")}
               value={activeCentre}
               onChange={(e) => setCentre(e.target.value)}
             >

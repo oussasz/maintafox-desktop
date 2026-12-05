@@ -311,11 +311,10 @@ function RowActionsMenu({
       <Button
         variant="ghost"
         size="icon"
-        className="h-10 w-10"
         aria-label={label}
         onClick={(event) => event.stopPropagation()}
       >
-        <MoreHorizontal className="h-4 w-4" aria-hidden />
+        <MoreHorizontal aria-hidden />
       </Button>
     </ProcurementContextMenu>
   );
@@ -2535,7 +2534,6 @@ export const ProcurementRepairablePanel = forwardRef<
                                   <PermissionGate permission={P.INV_RECEIVE}>
                                     <Button
                                       variant="outline"
-                                      className="h-11"
                                       disabled={line.accepted_qty - line.returned_qty <= 0}
                                       onClick={() => setReturnLine(line)}
                                     >
@@ -2559,7 +2557,7 @@ export const ProcurementRepairablePanel = forwardRef<
                   <div className="mb-3 flex items-center justify-between">
                     <h3 className="text-sm font-semibold">{t("procurement.suppliers.title")}</h3>
                     <PermissionGate permission={P.INV_MANAGE}>
-                      <Button className="h-11" onClick={openNewSupplierForm}>
+                      <Button onClick={openNewSupplierForm}>
                         {t("procurement.suppliers.new")}
                       </Button>
                     </PermissionGate>
@@ -2621,7 +2619,6 @@ export const ProcurementRepairablePanel = forwardRef<
                                 <>
                                   <Button
                                     variant="outline"
-                                    className="h-11"
                                     onClick={() => openEditSupplierForm(selectedSupplier)}
                                   >
                                     {t("common:action.edit")}
@@ -2629,7 +2626,6 @@ export const ProcurementRepairablePanel = forwardRef<
                                   {selectedSupplier.is_active === 1 ? (
                                     <Button
                                       variant="destructive"
-                                      className="h-11"
                                       disabled={saving}
                                       onClick={() =>
                                         setPendingConfirm({
@@ -2922,7 +2918,6 @@ export const ProcurementRepairablePanel = forwardRef<
                             <PermissionGate permission={P.INV_MANAGE}>
                               <Button
                                 variant="outline"
-                                className="h-10"
                                 onClick={() => {
                                   setPriceFormArticleId(0);
                                   setPriceFormUnitPrice("");
@@ -2981,7 +2976,6 @@ export const ProcurementRepairablePanel = forwardRef<
                             <PermissionGate permission={P.INV_MANAGE}>
                               <Button
                                 variant="outline"
-                                className="h-10"
                                 onClick={() => {
                                   setDocLinkFormRef("");
                                   setDocLinkFormPurpose(documentPurposes.options[0]?.code ?? "");
@@ -3035,7 +3029,7 @@ export const ProcurementRepairablePanel = forwardRef<
                         {t("procurement.lifecycle.filters.article")}
                       </Label>
                       <Select value={eventArticleFilter} onValueChange={setEventArticleFilter}>
-                        <SelectTrigger id="inv-event-article" className="h-10 text-sm">
+                        <SelectTrigger id="inv-event-article" className="text-sm">
                           <SelectValue />
                         </SelectTrigger>
                         <SelectContent>
@@ -3055,7 +3049,7 @@ export const ProcurementRepairablePanel = forwardRef<
                         {t("procurement.lifecycle.filters.warehouse")}
                       </Label>
                       <Select value={eventWarehouseFilter} onValueChange={setEventWarehouseFilter}>
-                        <SelectTrigger id="inv-event-warehouse" className="h-10 text-sm">
+                        <SelectTrigger id="inv-event-warehouse" className="text-sm">
                           <SelectValue />
                         </SelectTrigger>
                         <SelectContent>
@@ -3250,7 +3244,7 @@ export const ProcurementRepairablePanel = forwardRef<
             <p className="text-sm text-text-muted">{t("procurement.requisitions.noSelection")}</p>
           )}
           <DialogFooter className="flex-wrap gap-2">
-            <Button variant="outline" className="h-11" onClick={() => setReqDetailOpen(false)}>
+            <Button variant="outline" onClick={() => setReqDetailOpen(false)}>
               {t("common:action.close")}
             </Button>
             {selectedRequisition ? (
@@ -3259,7 +3253,6 @@ export const ProcurementRepairablePanel = forwardRef<
                   {selectedRequisition.status === "DRAFT" ? (
                     <Button
                       variant="outline"
-                      className="h-11"
                       disabled={saving || reqLinesError !== null}
                       onClick={() => openEditRequisitionLines(selectedRequisition)}
                     >
@@ -3268,7 +3261,6 @@ export const ProcurementRepairablePanel = forwardRef<
                   ) : null}
                   <Button
                     variant="outline"
-                    className="h-11"
                     aria-describedby="inv-req-step-hint"
                     disabled={saving || selectedRequisition.status !== "DRAFT"}
                     onClick={() => void runRequisitionTransition(selectedRequisition, "SUBMITTED")}
@@ -3276,7 +3268,6 @@ export const ProcurementRepairablePanel = forwardRef<
                     {t("procurement.requisitions.actions.submit")}
                   </Button>
                   <Button
-                    className="h-11"
                     aria-describedby={
                       selectedRequisition.status === "SUBMITTED" && requisitionApprovalBlocker
                         ? "inv-req-approval-blocker"
@@ -3299,7 +3290,6 @@ export const ProcurementRepairablePanel = forwardRef<
                   {selectedRequisition.status === "SUBMITTED" ? (
                     <Button
                       variant="destructive"
-                      className="h-11"
                       // Rejecting needs the approval right too (not the separation of duties).
                       title={approvalBlockerFor(null, false) ?? undefined}
                       disabled={saving || approvalBlockerFor(null, false) !== null}
@@ -3313,7 +3303,6 @@ export const ProcurementRepairablePanel = forwardRef<
                   ) : null}
                   {selectedRequisition.status === "APPROVED" ? (
                     <Button
-                      className="h-11"
                       disabled={saving}
                       onClick={() => openCreatePoForm(selectedRequisition.id)}
                     >
@@ -3326,7 +3315,6 @@ export const ProcurementRepairablePanel = forwardRef<
                     return (
                       <Button
                         variant="destructive"
-                        className="h-11"
                         disabled={saving}
                         onClick={() => confirmRequisitionDecline(selectedRequisition, target)}
                       >
@@ -3366,17 +3354,11 @@ export const ProcurementRepairablePanel = forwardRef<
             {disabledText(rejectBlockerKey)}
           </ActionReason>
           <DialogFooter className="gap-2">
-            <Button
-              variant="outline"
-              className="h-11"
-              disabled={saving}
-              onClick={() => setRejectOpen(false)}
-            >
+            <Button variant="outline" disabled={saving} onClick={() => setRejectOpen(false)}>
               {t("common:action.cancel")}
             </Button>
             <Button
               variant="destructive"
-              className="h-11"
               disabled={rejectBlockerKey !== null}
               onClick={() => void rejectSelectedRequisition()}
             >
@@ -3471,17 +3453,11 @@ export const ProcurementRepairablePanel = forwardRef<
             </p>
           ) : null}
           <DialogFooter className="gap-2">
-            <Button
-              type="button"
-              variant="outline"
-              className="h-11"
-              onClick={() => setCreateReqOpen(false)}
-            >
+            <Button type="button" variant="outline" onClick={() => setCreateReqOpen(false)}>
               {t("common:action.cancel")}
             </Button>
             <Button
               type="button"
-              className="h-11"
               aria-describedby={reqFormBlocker ? "inv-req-form-blocker" : undefined}
               disabled={saving || reqFormBlocker !== null}
               onClick={() => void submitRequisition()}
@@ -3579,17 +3555,11 @@ export const ProcurementRepairablePanel = forwardRef<
             {disabledText(poBlockerKey)}
           </ActionReason>
           <DialogFooter className="gap-2">
-            <Button
-              type="button"
-              variant="outline"
-              className="h-11"
-              onClick={() => setCreatePoOpen(false)}
-            >
+            <Button type="button" variant="outline" onClick={() => setCreatePoOpen(false)}>
               {t("common:action.cancel")}
             </Button>
             <Button
               type="button"
-              className="h-11"
               disabled={poBlockerKey !== null}
               onClick={() =>
                 void (async () => {
@@ -3788,17 +3758,11 @@ export const ProcurementRepairablePanel = forwardRef<
             {disabledText(repairBlockerKey)}
           </ActionReason>
           <DialogFooter className="gap-2">
-            <Button
-              type="button"
-              variant="outline"
-              className="h-11"
-              onClick={() => setRepairOpen(false)}
-            >
+            <Button type="button" variant="outline" onClick={() => setRepairOpen(false)}>
               {t("procurement.repairables.form.cancel")}
             </Button>
             <Button
               type="button"
-              className="h-11"
               disabled={repairBlockerKey !== null}
               onClick={() =>
                 void (async () => {
@@ -3937,14 +3901,10 @@ export const ProcurementRepairablePanel = forwardRef<
             {disabledText(supplierBlockerKey)}
           </ActionReason>
           <DialogFooter className="gap-2">
-            <Button variant="outline" className="h-11" onClick={() => setSupplierEditOpen(false)}>
+            <Button variant="outline" onClick={() => setSupplierEditOpen(false)}>
               {t("common:action.cancel")}
             </Button>
-            <Button
-              className="h-11"
-              disabled={supplierBlockerKey !== null}
-              onClick={() => void saveSupplierForm()}
-            >
+            <Button disabled={supplierBlockerKey !== null} onClick={() => void saveSupplierForm()}>
               {t("common:action.save")}
             </Button>
           </DialogFooter>
@@ -4021,14 +3981,10 @@ export const ProcurementRepairablePanel = forwardRef<
             {disabledText(priceBlockerKey)}
           </ActionReason>
           <DialogFooter className="gap-2">
-            <Button variant="outline" className="h-11" onClick={() => setPriceFormOpen(false)}>
+            <Button variant="outline" onClick={() => setPriceFormOpen(false)}>
               {t("common:action.cancel")}
             </Button>
-            <Button
-              className="h-11"
-              disabled={priceBlockerKey !== null}
-              onClick={() => void savePriceForm()}
-            >
+            <Button disabled={priceBlockerKey !== null} onClick={() => void savePriceForm()}>
               {t("common:action.save")}
             </Button>
           </DialogFooter>
@@ -4108,14 +4064,10 @@ export const ProcurementRepairablePanel = forwardRef<
             {disabledText(docLinkBlockerKey)}
           </ActionReason>
           <DialogFooter className="gap-2">
-            <Button variant="outline" className="h-11" onClick={() => setDocLinkFormOpen(false)}>
+            <Button variant="outline" onClick={() => setDocLinkFormOpen(false)}>
               {t("common:action.cancel")}
             </Button>
-            <Button
-              className="h-11"
-              disabled={docLinkBlockerKey !== null}
-              onClick={() => void saveDocLinkForm()}
-            >
+            <Button disabled={docLinkBlockerKey !== null} onClick={() => void saveDocLinkForm()}>
               {t("common:action.save")}
             </Button>
           </DialogFooter>

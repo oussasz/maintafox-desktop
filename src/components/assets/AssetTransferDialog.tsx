@@ -245,7 +245,7 @@ export function AssetTransferDialog({
                 {t("transfer.cancel")}
               </Button>
               <Button type="submit" disabled={busy || options.length === 0} className="gap-1.5">
-                <ArrowRightLeft className="h-4 w-4" aria-hidden />
+                <ArrowRightLeft aria-hidden />
                 {t("transfer.confirm")}
               </Button>
             </DialogFooter>

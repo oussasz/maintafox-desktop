@@ -626,7 +626,7 @@ export function InventoryAdjustmentDialog({
                   {t("adjustStock.lots.choice")}
                 </label>
                 <Select value={effectiveLotChoice} onValueChange={(v) => v && setLotChoice(v)}>
-                  <SelectTrigger id="adjust-lot" className="h-11">
+                  <SelectTrigger id="adjust-lot">
                     <SelectValue />
                   </SelectTrigger>
                   <SelectContent>
@@ -659,7 +659,7 @@ export function InventoryAdjustmentDialog({
                     </label>
                     <Input
                       id="adjust-lot-number"
-                      className="h-11 font-mono"
+                      className="font-mono"
                       value={lotNumber}
                       onChange={(e) => setLotNumber(e.target.value)}
                     />
@@ -672,7 +672,6 @@ export function InventoryAdjustmentDialog({
                     </label>
                     <DateField
                       id="adjust-lot-expiry"
-                      className="h-11"
                       value={lotExpiry}
                       onChange={(v) => setLotExpiry(v)}
                     />
@@ -688,7 +687,6 @@ export function InventoryAdjustmentDialog({
             </label>
             <DateField
               id="adjust-posting-date"
-              className="h-11"
               max={todayIso()}
               value={postingDate}
               onChange={(v) => setPostingDate(v)}
@@ -750,7 +748,6 @@ export function InventoryAdjustmentDialog({
           <Button
             type="button"
             variant="outline"
-            className="h-11"
             onClick={() => onOpenChange(false)}
             disabled={saving}
           >
@@ -758,12 +755,11 @@ export function InventoryAdjustmentDialog({
           </Button>
           <Button
             type="button"
-            className="h-11"
             aria-describedby={blocker ? "adjust-blocker" : undefined}
             onClick={() => void handleSubmit()}
             disabled={!canSubmit}
           >
-            {saving ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : null}
+            {saving ? <Loader2 className="mr-2 animate-spin" /> : null}
             {t("adjustStock.actions.validate")}
           </Button>
         </DialogFooter>
