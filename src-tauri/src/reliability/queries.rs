@@ -735,16 +735,23 @@ pub async fn upsert_failure_event(db: &DatabaseConnection, input: UpsertFailureE
             .expected_row_version
             .ok_or_else(|| AppError::ValidationFailed(vec!["GATE_INV_ROW_VERSION_REQUIRED: expected_row_version required.".into()]))?;
         let now = utc_now_rfc3339();
+        // Internal constants, written into the SQL as literals.
+        let derived_sources = DERIVED_RESTORE_SOURCES
+            .iter()
+            .map(|s| format!("'{s}'"))
+            .collect::<Vec<_>>()
+            .join(", ");
         let n = txn
             .execute(Statement::from_sql_and_values(
                 DbBackend::Sqlite,
+                format!(
                 "UPDATE failure_events SET source_type = ?, source_id = ?, equipment_id = ?, component_id = ?,
                  detected_at = ?, failed_at = ?,
                  restored_at_source = CASE
                      WHEN ? IS NULL THEN NULL
                      WHEN restored_at IS NOT ? THEN 'recorded'
                      WHEN ? <> 'work_order'
-                          AND restored_at_source IN ('verification', 'downtime_segment', 'work_end', 'close')
+                          AND restored_at_source IN ({derived_sources})
                           THEN 'recorded'
                      ELSE restored_at_source END,
                  restored_at = ?,
@@ -754,7 +761,8 @@ pub async fn upsert_failure_event(db: &DatabaseConnection, input: UpsertFailureE
                  cause_not_determined = ?, production_impact_level = ?, safety_impact_level = ?,
                  recorded_by_id = ?, verification_status = ?, eligible_flags_json = ?,
                  row_version = row_version + 1, updated_at = ?
-                 WHERE id = ? AND row_version = ?",
+                 WHERE id = ? AND row_version = ?"
+                ),
                 [
                     st.clone().into(),
                     input.source_id.into(),

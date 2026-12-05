@@ -4485,7 +4485,10 @@ async fn validation_freezes_the_report_and_keeps_every_revision() {
     assert_eq!(report["study"]["revision_state"], "validated");
     assert_eq!(report["study"]["editable"], false);
     // Stored in a synchronised row: no local id of this PC, labels kept.
-    assert!(report["study"].get("id").is_none() && report["study"].get("row_version").is_none());
+    assert!(
+        report["study"]["id"].as_str().is_some_and(|t| t.starts_with('#'))
+            && report["study"].get("row_version").is_none()
+    );
     assert!(report["study"]["title"].is_string());
     fn local_ids(v: &serde_json::Value, out: &mut Vec<String>) {
         match v {
@@ -4510,14 +4513,22 @@ async fn validation_freezes_the_report_and_keeps_every_revision() {
         "nothing changed since the validation"
     );
     assert_eq!(report["validation"]["content_version"], 1);
-    assert_eq!(
-        report["validation"]["content_sha256"],
-        crate::reliability::study::revision::study_content_digest(&f.db, id)
-            .await
-            .expect("fingerprint")
+    let content = &report["validation"]["content"];
+    assert!(
+        content["reliability_studies"].as_object().is_some_and(|m| m.len() == 1)
+            && content["reliability_study_assets"]
+                .as_object()
+                .is_some_and(|m| !m.is_empty()),
+        "the study's own rows are frozen with the report: {content}"
     );
-    // A decision proposed on the validated study, and plant data the study only reads (a new
-    // failure on its equipment), are not a change of the study.
+    assert!(
+        content["reliability_studies"]
+            .as_object()
+            .and_then(|m| m.values().next())
+            .is_some_and(|row| row.get("status").is_none() && row.get("title").is_some()),
+        "the study status is not content, its title is"
+    ); // A decision proposed on the validated study, and plant data the study only reads (a new
+       // failure on its equipment), are not a change of the study.
     create_decision(
         &f.db,
         CreateDecisionInput {

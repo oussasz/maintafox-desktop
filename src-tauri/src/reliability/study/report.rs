@@ -61,17 +61,18 @@ pub struct SystemReport {
 }
 
 /// Who validated the revision a frozen report belongs to (names, not ids: the report is printed),
-/// and the fingerprint of what the study held then (`revision::study_content_digest`).
+/// and what the study held then (`revision::study_content`).
 #[derive(Debug, Clone, Serialize, PartialEq, Eq)]
 pub struct ReportValidation {
     pub revision_no: i64,
     pub validated_by_name: Option<String>,
     pub validated_at: String,
     pub note: String,
-    /// Version of the fingerprint below (`revision::CONTENT_VERSION`).
+    /// Version of the content below (`revision::CONTENT_VERSION`).
     pub content_version: u32,
-    /// SHA-256 of the study's own rows in their synchronised form when it was validated.
-    pub content_sha256: String,
+    /// The study's own rows in their synchronised form when it was validated, by entity type and
+    /// sync id (no local id: references are sync ids or reference codes).
+    pub content: serde_json::Value,
 }
 
 #[derive(Debug, Clone, Serialize)]
@@ -199,7 +200,9 @@ fn id_token(value: &serde_json::Value) -> serde_json::Value {
     }
 }
 
-fn strip_local(value: &mut serde_json::Value) {
+/// Turns local ids into tokens, drops `record_key` and `row_version`, sets every `editable` to
+/// false (the frozen form, see the module documentation).
+pub(crate) fn strip_local(value: &mut serde_json::Value) {
     use serde_json::Value;
     match value {
         Value::Object(map) => {
