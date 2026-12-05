@@ -2187,14 +2187,15 @@ async fn work_order_failures_are_restored_at_the_return_to_service() {
     );
 
     // The record form (`queries::upsert_failure_event`). A derived time cleared is not kept empty
-    // as if typed: no time is typed, so it is derived again. A record created against the work
-    // order without a time gets the derived one at once.
-    let form = |id: Option<i64>, version: Option<i64>, failed_at: &str, restored_at: Option<&str>| {
+    // as if typed: no time is typed, so it is derived again. A record created against a work
+    // order without a time gets the derived one at once (one record per work order: the
+    // UNIQUE (source_type, source_id) of `failure_events`, so a work order of its own).
+    let form = |id: Option<i64>, version: Option<i64>, wo_id: i64, failed_at: &str, restored_at: Option<&str>| {
         crate::reliability::domain::UpsertFailureEventInput {
             id,
             expected_row_version: version,
             source_type: "work_order".into(),
-            source_id: end,
+            source_id: wo_id,
             equipment_id: f.p101,
             component_id: None,
             detected_at: Some(failed_at.into()),
@@ -2235,7 +2236,7 @@ async fn work_order_failures_are_restored_at_the_return_to_service() {
     };
     crate::reliability::queries::upsert_failure_event(
         &f.db,
-        form(Some(end_event), Some(end_version), &end_failed, None),
+        form(Some(end_event), Some(end_version), end, &end_failed, None),
     )
     .await
     .expect("clear the time");
@@ -2244,8 +2245,25 @@ async fn work_order_failures_are_restored_at_the_return_to_service() {
         (some("2026-04-03T09:00:00Z"), some("downtime_segment")),
         "cleared: derived again"
     );
+    let fresh = wo("OT-G5-FORM", "2026-07-01T08:00:00Z").await;
+    exec(
+        &f.db,
+        &format!(
+            "UPDATE work_orders SET actual_end = '2026-07-01T16:00:00Z', closed_at = '2026-07-02T08:00:00Z' \
+             WHERE id = {fresh}"
+        ),
+    )
+    .await;
+    exec(
+        &f.db,
+        &format!(
+            "INSERT INTO work_order_downtime_segments (work_order_id, started_at, ended_at, downtime_type) \
+             VALUES ({fresh}, '2026-07-01T09:00:00Z', '2026-07-01T14:00:00Z', 'full')"
+        ),
+    )
+    .await;
     let created =
-        crate::reliability::queries::upsert_failure_event(&f.db, form(None, None, "2026-04-01T09:00:00Z", None))
+        crate::reliability::queries::upsert_failure_event(&f.db, form(None, None, fresh, "2026-07-01T09:00:00Z", None))
             .await
             .expect("record created against the work order");
     let created_source: Option<String> =
@@ -2263,7 +2281,7 @@ async fn work_order_failures_are_restored_at_the_return_to_service() {
         .expect("source");
     assert_eq!(
         (created.restored_at.as_deref(), created_source.as_deref()),
-        (Some("2026-04-03T09:00:00Z"), Some("downtime_segment")),
+        (Some("2026-07-01T14:00:00Z"), Some("downtime_segment")),
         "created: derived at once"
     );
 }
@@ -2301,9 +2319,11 @@ async fn fleet_repair_time_leaves_out_prerequisite_holds_inside_the_window() {
     .await;
     let scope = FleetScope::new("2026-01-01T00:00:00Z", "2026-12-31T00:00:00Z", Some(f.class_id), None).expect("scope");
     let k = fleet_kpis(&f.db, &scope).await.expect("kpis");
-    close(k.mttr_hours.expect("mttr"), 10.0, 1e-9);
+    // Hours come from SQLite `julianday` (a day count near 2.46e6 in an f64: one step is about
+    // 1e-8 h), so compare to 1e-6 h like the other fleet figures.
+    close(k.mttr_hours.expect("mttr"), 10.0, 1e-6);
     // 10 h − (2 h clipped from the first hold + 1 h + 1 h of the open hold up to the restore).
-    close(k.mean_repair_time_hours.expect("mrt"), 6.0, 1e-9);
+    close(k.mean_repair_time_hours.expect("mrt"), 6.0, 1e-6);
 }
 
 /// CMMS Advisor ruling 2026-11-05: MTBF eligibility is evaluated live; every unplanned failure
