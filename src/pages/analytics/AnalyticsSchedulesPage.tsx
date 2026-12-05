@@ -332,13 +332,20 @@ export function AnalyticsSchedulesPage() {
                 <table className="w-full border-collapse text-left text-sm">
                   <thead>
                     <tr className={cn("border-b border-surface-border", mfTable.header)}>
-                      {/* Fixed-content columns shrink to their content (w-px); the template name and the
-                          "when" sentence share the rest. At 1280 the long headers wrap, the cells do not. */}
-                      <th className="whitespace-nowrap px-3 py-2">{t("schedule.template")}</th>
-                      <th className="whitespace-nowrap px-3 py-2">{t("schedule.when")}</th>
+                      {/* One line per schedule: the template name takes the free width (cut, full
+                          name in its tooltip); every other column fits its content. The two date
+                          headers use their short form, the full one in the tooltip. */}
+                      <th className="w-full px-3 py-2">{t("schedule.template")}</th>
+                      <th className="w-px whitespace-nowrap px-3 py-2">{t("schedule.when")}</th>
                       <th className="w-px whitespace-nowrap px-3 py-2">{t("schedule.format")}</th>
-                      <th className="w-px px-3 py-2">{t("schedule.next")}</th>
-                      <th className="w-px px-3 py-2">{t("schedule.last")}</th>
+                      <th className="w-px whitespace-nowrap px-3 py-2" title={t("schedule.next")}>
+                        <span aria-hidden>{t("schedule.nextShort")}</span>
+                        <span className="sr-only">{t("schedule.next")}</span>
+                      </th>
+                      <th className="w-px whitespace-nowrap px-3 py-2" title={t("schedule.last")}>
+                        <span aria-hidden>{t("schedule.lastShort")}</span>
+                        <span className="sr-only">{t("schedule.last")}</span>
+                      </th>
                       <th className="w-px whitespace-nowrap px-3 py-2">{t("schedule.enabled")}</th>
                       <th className="w-px px-3 py-2">
                         <span className="sr-only">{t("schedule.delete")}</span>
@@ -352,8 +359,12 @@ export function AnalyticsSchedulesPage() {
                       const parsed = parseScheduleCron(s.cron_expr, offset);
                       return (
                         <tr key={s.id} className="border-b border-surface-border/60 align-middle">
-                          <td className="px-3 py-2 text-text-primary">{name}</td>
-                          <td className="px-3 py-2">
+                          <td className="max-w-0 px-3 py-2 text-text-primary">
+                            <span className="block truncate" title={name}>
+                              {name}
+                            </span>
+                          </td>
+                          <td className="whitespace-nowrap px-3 py-2">
                             {parsed ? (
                               describe(parsed)
                             ) : (

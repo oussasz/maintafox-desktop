@@ -161,6 +161,7 @@
     "save": "Ajouter",
     "delete": "Supprimer",
     "next": "Prochaine exécution",
+    "nextShort": "Prochaine",
     "noAccess": "Permission insuffisante pour gérer les planifications de rapports.",
     "subtitle": "Rapports générés automatiquement et conservés dans l'historique, d'où vous pouvez les télécharger. Ils ne sont pas envoyés par e-mail et ne se génèrent que lorsque Maintafox est ouvert à l'heure prévue ; un rapport manqué est généré au prochain démarrage.",
     "newTitle": "Nouvelle planification",
@@ -176,6 +177,7 @@
     "saving": "Ajout…",
     "when": "Quand",
     "last": "Dernière exécution",
+    "lastShort": "Dernière",
     "paused": "En pause",
     "never": "Pas encore",
     "custom": "Planification personnalisée",
@@ -207,6 +209,7 @@
     "path": "Fichier / erreur",
     "detail": "Détail",
     "download": "Télécharger",
+    "noDownload": "Aucun fichier à télécharger",
     "archived": "Stocké dans l’archive locale",
     "statusValues": {
       "pending": "En attente",

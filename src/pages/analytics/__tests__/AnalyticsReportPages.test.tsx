@@ -189,7 +189,10 @@ describe("AnalyticsHistoryPage", () => {
     await screen.findAllByText("templates.catalog.dashboard_summary.title");
     expect(screen.queryByText(/AppData/)).not.toBeInTheDocument();
     expect(screen.queryByText("2026-10-14T06:30:00Z")).not.toBeInTheDocument();
-    expect(screen.getByText("runs.technicalDetails")).toBeInTheDocument();
+    // The failed run: its technical details behind a "?" and no download (an em-dash).
+    const failedRow = screen.getByText("runs.noDownload").closest("tr") as HTMLElement;
+    expect(within(failedRow).getByRole("button", { name: /ds\.help\.open/ })).toBeInTheDocument();
+    expect(within(failedRow).queryByRole("button", { name: "runs.download" })).toBeNull();
 
     fireEvent.click(screen.getByRole("button", { name: "runs.download" }));
     await waitFor(() => expect(svc.downloadReportRunArtifact).toHaveBeenCalledWith(11));

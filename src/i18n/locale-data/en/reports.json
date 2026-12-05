@@ -161,6 +161,7 @@
     "save": "Add schedule",
     "delete": "Delete",
     "next": "Next run",
+    "nextShort": "Next run",
     "noAccess": "You do not have permission to manage report schedules.",
     "subtitle": "Reports generated automatically and kept in the history, where you can download them. They are not sent by email and only run while Maintafox is open at the scheduled time; a missed report is generated at the next start.",
     "newTitle": "New schedule",
@@ -176,6 +177,7 @@
     "saving": "Adding…",
     "when": "When",
     "last": "Last run",
+    "lastShort": "Last run",
     "paused": "Paused",
     "never": "Not yet",
     "custom": "Custom schedule",
@@ -207,6 +209,7 @@
     "path": "Artifact / error",
     "detail": "Detail",
     "download": "Download",
+    "noDownload": "No file to download",
     "archived": "Stored in local archive",
     "statusValues": {
       "pending": "Pending",

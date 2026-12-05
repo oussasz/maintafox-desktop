@@ -92,45 +92,51 @@ export function AnalyticsTemplatesPage() {
           <ul className="divide-y divide-surface-border rounded-tile border border-surface-border">
             {templates.map((x) => {
               const title = reportTemplateTitle(t, x);
+              const defaultFormatText = t("templates.defaultFormatValue", {
+                format: reportFormatLabel(t, x.default_format),
+              });
               return (
-                <li
-                  key={x.code}
-                  className="flex flex-wrap items-center justify-between gap-3 px-3 py-3"
-                >
-                  <div className="min-w-0 flex-1">
-                    <p className="text-sm font-medium text-text-primary">{title}</p>
-                    <p className="text-xs text-text-muted">{reportTemplateDescription(t, x)}</p>
-                    <p className="mt-0.5 text-xs text-text-muted">
-                      {t("templates.defaultFormatValue", {
-                        format: reportFormatLabel(t, x.default_format),
-                      })}
-                    </p>
+                // One line per template: its name with the description and the default format
+                // behind its "?"; the default format's button is the primary one.
+                <li key={x.code} className="flex items-center gap-f13 px-3 py-f8">
+                  <div className="flex min-w-0 flex-1 items-center gap-f5">
+                    <span className="truncate text-sm font-medium text-text-primary" title={title}>
+                      {title}
+                    </span>
+                    <HelpHint label={title}>
+                      <p>{reportTemplateDescription(t, x)}</p>
+                      <p>{defaultFormatText}</p>
+                    </HelpHint>
                   </div>
                   {canExport ? (
                     // Two columns: the PDF and Excel buttons share one width.
                     <div className="grid shrink-0 grid-cols-2 gap-2">
-                      {(["pdf", "xlsx"] as const).map((fmt) => (
-                        <Button
-                          key={fmt}
-                          type="button"
-                          variant="outline"
-                          disabled={busy !== null}
-                          aria-label={t("templates.exportAria", {
-                            title,
-                            format: reportFormatLabel(t, fmt),
-                          })}
-                          onClick={() => void onExport(x.code, fmt)}
-                        >
-                          {fmt === "pdf" ? (
-                            <FileText className="mr-1.5" aria-hidden />
-                          ) : (
-                            <FileSpreadsheet className="mr-1.5" aria-hidden />
-                          )}
-                          {busy === `${x.code}:${fmt}`
-                            ? t("templates.exporting")
-                            : reportFormatLabel(t, fmt)}
-                        </Button>
-                      ))}
+                      {(["pdf", "xlsx"] as const).map((fmt) => {
+                        const isDefault = fmt === x.default_format;
+                        return (
+                          <Button
+                            key={fmt}
+                            type="button"
+                            variant={isDefault ? "default" : "outline"}
+                            disabled={busy !== null}
+                            aria-label={t("templates.exportAria", {
+                              title,
+                              format: reportFormatLabel(t, fmt),
+                            })}
+                            {...(isDefault ? { title: defaultFormatText } : {})}
+                            onClick={() => void onExport(x.code, fmt)}
+                          >
+                            {fmt === "pdf" ? (
+                              <FileText className="mr-1.5" aria-hidden />
+                            ) : (
+                              <FileSpreadsheet className="mr-1.5" aria-hidden />
+                            )}
+                            {busy === `${x.code}:${fmt}`
+                              ? t("templates.exporting")
+                              : reportFormatLabel(t, fmt)}
+                          </Button>
+                        );
+                      })}
                     </div>
                   ) : null}
                 </li>
