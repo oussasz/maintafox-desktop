@@ -234,14 +234,14 @@ describe("AnalyticsDashboardsPage", () => {
     expect(await screen.findByText(mtbf)).toBeInTheDocument();
     expect(screen.getByText(mtbf).closest("button")).toBeNull();
     expect(screen.getByText("rams.kpi.failures").closest("button")).toBeNull();
-    expect(screen.queryByText("widgets.reliability.openEvidence")).not.toBeInTheDocument();
+    expect(screen.queryByText("kpi.openEvidence")).not.toBeInTheDocument();
     first.unmount();
     // ram.view held: the same tile is a link.
     rights.can = () => true;
     renderPage();
     expect(await screen.findByText(mtbf)).toBeInTheDocument();
     expect(screen.getByText(mtbf).closest("button")).not.toBeNull();
-    expect(screen.getByText("widgets.reliability.openEvidence")).toBeInTheDocument();
+    expect(screen.getByText("kpi.openEvidence")).toBeInTheDocument();
   });
 
   it("does not colour a rising PM-due-today or PM-due-in-7-days count; only overdue is red", async () => {

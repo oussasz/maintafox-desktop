@@ -419,7 +419,7 @@ export function AnalyticsDashboardsPage() {
                   className="px-2 text-xs"
                   onClick={openRamsEvidence}
                 >
-                  {td("widgets.reliability.openEvidence")}
+                  {td("kpi.openEvidence")}
                 </Button>
               ) : null}
             </CardHeader>
