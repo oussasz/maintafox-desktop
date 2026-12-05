@@ -952,7 +952,16 @@
         "decisions": "Decisions"
       },
       "modulesLabel": "Method",
-      "goTo": "Open {{tab}}"
+      "goTo": "Open {{tab}}",
+      "scopeTitle": "Scope and data",
+      "sampleShort": "{{failures}} fail. · {{suspensions}} susp.",
+      "periodEdit": "Period {{period}}: change the dates",
+      "aboutLabel": "About the study",
+      "excluded_one": "1 row excluded from the analyses (reason in the history).",
+      "excluded_other": "{{count}} rows excluded from the analyses (reasons in the history).",
+      "createdBy": "Created on {{date}} by {{name}}.",
+      "created": "Created on {{date}}.",
+      "updated": "Modified on {{date}}."
     },
     "data": {
       "title": "Failures and suspensions",

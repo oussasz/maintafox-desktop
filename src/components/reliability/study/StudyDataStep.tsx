@@ -45,11 +45,14 @@ export function StudyDataStep({
   editable,
   onChanged,
   onNext,
+  nextLabel,
 }: {
   dataset: StudyDataset;
   editable: boolean;
   onChanged: (d: StudyDataset) => void;
   onNext: () => void;
+  /** Names the analysis the data hands over to (the study's method); default: life analysis. */
+  nextLabel?: string;
 }) {
   const { t } = useTranslation("reliability");
   const { formatNumber, formatDateTime, formatDecimal } = useFormatters();
@@ -307,7 +310,7 @@ export function StudyDataStep({
               {t("rams.data.history", { count: dataset.history.length })}
             </Button>
             <Button className={mfLayout.primaryAction} onClick={onNext}>
-              {t("rams.data.next")}
+              {nextLabel ?? t("rams.data.next")}
               <ArrowRight aria-hidden />
             </Button>
           </div>

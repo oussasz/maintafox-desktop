@@ -952,7 +952,16 @@
         "decisions": "Décisions"
       },
       "modulesLabel": "Méthode",
-      "goTo": "Ouvrir {{tab}}"
+      "goTo": "Ouvrir {{tab}}",
+      "scopeTitle": "Périmètre et données",
+      "sampleShort": "{{failures}} déf. · {{suspensions}} susp.",
+      "periodEdit": "Période {{period}} : modifier les dates",
+      "aboutLabel": "À propos de l'étude",
+      "excluded_one": "1 ligne exclue des analyses (motif dans l'historique).",
+      "excluded_other": "{{count}} lignes exclues des analyses (motifs dans l'historique).",
+      "createdBy": "Créée le {{date}} par {{name}}.",
+      "created": "Créée le {{date}}.",
+      "updated": "Modifiée le {{date}}."
     },
     "data": {
       "title": "Défaillances et suspensions",
