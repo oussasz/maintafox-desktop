@@ -1033,7 +1033,7 @@ export function ProductLicenseGate({ children }: ProductLicenseGateProps) {
               }}
               placeholder={t("activation.keyPlaceholder")}
               hint={t("activation.keyHint")}
-              inputClassName="pr-[5.5rem] font-mono text-sm tracking-wide"
+              inputClassName="pr-[5.5rem] font-code text-sm tracking-wide"
               trailing={
                 <button
                   type="button"

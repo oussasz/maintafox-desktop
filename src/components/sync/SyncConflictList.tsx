@@ -335,11 +335,11 @@ export function SyncConflictList({
                 <summary className="cursor-pointer select-none">
                   {t("sync.technicalDetails")}
                 </summary>
-                <p className="mt-1 break-all font-mono">
+                <p className="mt-1 break-all font-code">
                   {c.entity_type} · {c.entity_sync_id} · {c.conflict_type}
                 </p>
                 {c.detail_message ? (
-                  <p className="mt-1 break-all font-mono">
+                  <p className="mt-1 break-all font-code">
                     {t("sync.applyReason.recordedText", { message: c.detail_message })}
                   </p>
                 ) : null}

@@ -160,7 +160,24 @@ export default {
           "Roboto",
           "sans-serif",
         ],
-        mono: ['"JetBrains Mono"', '"Fira Code"', "ui-monospace", "monospace"],
+        /**
+         * Numbers and business codes (KPI values, amounts, OT / equipment codes) use the UI font
+         * with tabular figures (see `.font-mono` in globals.css), never a monospace face: mixed
+         * with sans text it looked broken ("99 , 4 %"). Kept as `font-mono` so every existing
+         * figure and code switches in one place.
+         */
+        mono: [
+          "Inter",
+          "ui-sans-serif",
+          "system-ui",
+          "-apple-system",
+          "BlinkMacSystemFont",
+          '"Segoe UI"',
+          "Roboto",
+          "sans-serif",
+        ],
+        /** Real monospace, only for raw technical text: code, cron, payloads, keys, passwords. */
+        code: ['"JetBrains Mono"', '"Fira Code"', "ui-monospace", "monospace"],
       },
       fontSize: {
         "2xs": ["0.625rem", { lineHeight: "1rem" }],

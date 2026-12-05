@@ -353,7 +353,7 @@ export function AnalyticsSchedulesPage() {
                                 <summary className="cursor-pointer select-none text-sm text-text-primary">
                                   {t("schedule.custom")}
                                 </summary>
-                                <p className="mt-1 font-mono">{s.cron_expr}</p>
+                                <p className="mt-1 font-code">{s.cron_expr}</p>
                               </details>
                             )}
                           </td>

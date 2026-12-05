@@ -118,10 +118,10 @@ export function UpdateRecoveryScreen({
             {t("updates.recovery.technical")}
           </summary>
           {reason ? (
-            <p className="mt-1 whitespace-pre-wrap break-words font-mono">{reason}</p>
+            <p className="mt-1 whitespace-pre-wrap break-words font-code">{reason}</p>
           ) : null}
           {backupRefusal ? (
-            <p className="mt-1 whitespace-pre-wrap break-words font-mono">{backupRefusal}</p>
+            <p className="mt-1 whitespace-pre-wrap break-words font-code">{backupRefusal}</p>
           ) : null}
         </details>
       ) : null}

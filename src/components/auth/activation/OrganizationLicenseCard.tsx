@@ -114,7 +114,7 @@ export function OrganizationLicenseCard({ fields, labels }: OrganizationLicenseC
             <dd
               className={cn(
                 "mt-0.5 truncate text-sm font-medium text-text-primary",
-                row.mono && "font-mono text-[13px]",
+                row.mono && "font-code text-[13px]",
               )}
               title={row.value}
             >

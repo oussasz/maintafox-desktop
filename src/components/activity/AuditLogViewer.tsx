@@ -517,16 +517,16 @@ export function AuditLogViewer({ className }: AuditLogViewerProps) {
                           <summary className="cursor-pointer select-none text-text-muted">
                             {t("audit.detail.technical")}
                           </summary>
-                          <p className="mt-1 break-all font-mono">
+                          <p className="mt-1 break-all font-code">
                             {row.action_code}
                             {row.target_type
                               ? ` · ${row.target_type}${row.target_id ? ` #${row.target_id}` : ""}`
                               : ""}
                           </p>
-                          <p className="break-all font-mono">
+                          <p className="break-all font-code">
                             {t("audit.detail.before")}: {detail.before_hash ?? "—"}
                           </p>
-                          <p className="break-all font-mono">
+                          <p className="break-all font-code">
                             {t("audit.detail.after")}: {detail.after_hash ?? "—"}
                           </p>
                         </details>
