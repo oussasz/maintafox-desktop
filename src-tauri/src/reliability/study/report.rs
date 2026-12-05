@@ -71,7 +71,8 @@ pub struct ReportValidation {
     /// Version of the content below (`revision::CONTENT_VERSION`).
     pub content_version: u32,
     /// The study's own rows in their synchronised form when it was validated, by entity type and
-    /// sync id (no local id: references are sync ids or reference codes).
+    /// sync id: references are sync ids or reference codes; a diagram's text is kept as the PC that
+    /// drew it stored it, as it travels in its synchronised row.
     pub content: serde_json::Value,
 }
 

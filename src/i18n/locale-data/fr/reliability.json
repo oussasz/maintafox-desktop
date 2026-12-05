@@ -2161,6 +2161,7 @@
     "STUDY_NOT_DRAFT": "Seule une révision en brouillon peut être validée.",
     "STUDY_VALIDATION_NOTE_TOO_LONG": "La note de validation est trop longue (2000 caractères au plus).",
     "STUDY_CONTENT_UNREADABLE": "L'étude ne peut pas être validée : une de ses lignes contient un lien ou une valeur qui ne peut pas être synchronisé. Corrigez la ligne dans l'étude, puis validez à nouveau.",
+    "STUDY_REPORT_TOO_LARGE": "Le rapport de l'étude est trop volumineux pour être validé et synchronisé (plus de 8 Mo). Répartissez l'analyse en plusieurs études, par exemple par équipement ou par système, puis validez chacune.",
     "SYSTEM_MISSION_INVALID": "La durée de mission doit être un nombre positif.",
     "SYSTEM_MODEL_INCOMPLETE": "Le modèle système est incomplet : corrigez les blocs signalés dans le diagramme.",
     "DECISION_NO_SECOND_APPROVER": "Personne d'autre ne peut approuver cette décision, et son site exige une deuxième personne (quatre yeux). Demandez à un administrateur de donner le droit d'approbation fiabilité (ram.manage) à une autre personne, ou d'autoriser l'auto-approbation pour ce site dans Paramètres › Général › Règles par site.",

@@ -25,6 +25,12 @@ use crate::reliability::study::store::{get, get_study, REVISION_DRAFT, REVISION_
 /// Longest validation note kept (characters).
 pub const MAX_VALIDATION_NOTE: usize = 2000;
 
+/// Largest frozen report kept (bytes of JSON). The revision row travels whole in a sync push, which
+/// the server takes up to 32 MB and the PC batches by row count, not size: a few revisions of a
+/// very large study validated offline must still fit in one push. A 1000-row FMECA freezes to
+/// about 4 MB.
+pub const MAX_REPORT_BYTES: usize = 8 * 1024 * 1024;
+
 /// Version of [`study_content`]: a revision frozen under another version is not compared. Bump
 /// when the meaning of the rows or keys it holds changes (a column added later needs no bump: only
 /// the keys stored at validation are compared).
@@ -106,13 +112,14 @@ fn content_number(value: &mut Value) {
     }
 }
 
-/// A reference value by its list and code (`DOMAIN:code`): publishing a new version of a list
-/// points the rows at copies with other sync ids, and that is not a change of the study.
+/// A reference value by its list and code (`DOMAIN:code`, both stored normalised): publishing a
+/// new version of a list points the rows at copies with other sync ids, and that is not a change of
+/// the study. `None` when the value has not reached this PC yet: the row keeps the sync id.
 async fn reference_code(conn: &impl ConnectionTrait, sync_id: &str) -> AppResult<Option<String>> {
     let row = conn
         .query_one(Statement::from_sql_and_values(
             DbBackend::Sqlite,
-            "SELECT UPPER(TRIM(d.code)) AS domain, rv.code AS code FROM reference_values rv
+            "SELECT d.code AS domain, rv.code AS code FROM reference_values rv
              JOIN reference_sets rs ON rs.id = rv.set_id
              JOIN reference_domains d ON d.id = rs.domain_id
              WHERE rv.entity_sync_id = ?",
@@ -133,11 +140,14 @@ async fn reference_code(conn: &impl ConnectionTrait, sync_id: &str) -> AppResult
 /// values as `DOMAIN:code`, real numbers as text, no local id or edit counter), so two PCs holding
 /// the same study get the same value: its settings and assets, its record choices, its FMECA, RCM
 /// and diagrams, by entity type and sync id. Data the study reads without owning (failure records,
-/// reference lists, plant settings) and its decisions are not in it.
-pub async fn study_content(conn: &impl ConnectionTrait, study_id: i64) -> AppResult<Value> {
+/// reference lists, plant settings) and its decisions are not in it. `None` when a row cannot be
+/// put in its synchronised form (a local link with no synchronised meaning, a value out of range):
+/// such a row cannot leave this PC either.
+pub async fn study_content(conn: &impl ConnectionTrait, study_id: i64) -> AppResult<Option<Value>> {
     use crate::sync::row_codec;
     use crate::sync::row_layout::{self, Role, Target};
     let mut content = serde_json::Map::new();
+    let mut codes: std::collections::HashMap<String, Option<String>> = std::collections::HashMap::new();
     for (entity_type, sql) in OWNED_ROWS {
         let rows = conn
             .query_all(Statement::from_sql_and_values(
@@ -167,8 +177,12 @@ pub async fn study_content(conn: &impl ConnectionTrait, study_id: i64) -> AppRes
         for r in &rows {
             let sync_id: String = get(r, "s")?;
             let locator = row_codec::RowLocator::Identity(sync_id.clone());
-            let Some(row) = row_codec::load_row_payload(conn, &layout, &locator).await? else {
-                continue;
+            // Only the row's own encoding is a refusal of the content; any other error is one.
+            let row = match row_codec::load_row_payload(conn, &layout, &locator).await {
+                Ok(Some(row)) => row,
+                Ok(None) => continue,
+                Err(AppError::SyncError(_)) => return Ok(None),
+                Err(e) => return Err(e),
             };
             let mut payload = row.payload;
             payload.retain(|k, _| !outside_content(entity_type, k));
@@ -176,7 +190,15 @@ pub async fn study_content(conn: &impl ConnectionTrait, study_id: i64) -> AppRes
                 let Some(target) = payload.get(*key).and_then(Value::as_str).map(str::to_string) else {
                     continue;
                 };
-                if let Some(code) = reference_code(conn, &target).await? {
+                let code = match codes.get(&target) {
+                    Some(c) => c.clone(),
+                    None => {
+                        let c = reference_code(conn, &target).await?;
+                        codes.insert(target.clone(), c.clone());
+                        c
+                    }
+                };
+                if let Some(code) = code {
                     payload.insert((*key).to_string(), Value::String(code));
                 }
             }
@@ -186,17 +208,7 @@ pub async fn study_content(conn: &impl ConnectionTrait, study_id: i64) -> AppRes
         }
         content.insert(entity_type.to_string(), Value::Object(by_sync_id));
     }
-    Ok(Value::Object(content))
-}
-
-/// [`study_content`], `None` when a row cannot be put in its synchronised form (a local link with
-/// no synchronised meaning, a value out of range): such a row cannot leave this PC either.
-async fn readable_content(conn: &impl ConnectionTrait, study_id: i64) -> AppResult<Option<Value>> {
-    match study_content(conn, study_id).await {
-        Ok(v) => Ok(Some(v)),
-        Err(AppError::SyncError(_)) => Ok(None),
-        Err(e) => Err(e),
-    }
+    Ok(Some(Value::Object(content)))
 }
 
 /// Whether the study content now differs from what a revision froze: a row added or removed, or
@@ -289,7 +301,8 @@ async fn user_name(db: &impl ConnectionTrait, user_id: i64) -> AppResult<Option<
 /// Validates the draft revision of a study: freezes its report and refuses edits until the next
 /// revision is opened. `STUDY_STALE` when the study changed since it was read, `STUDY_ARCHIVED`,
 /// `STUDY_NOT_DRAFT` when the revision is already validated, `STUDY_CONTENT_UNREADABLE` when a row
-/// of the study cannot be put in its synchronised form.
+/// of the study cannot be put in its synchronised form, `STUDY_REPORT_TOO_LARGE` above
+/// [`MAX_REPORT_BYTES`].
 pub async fn validate_study(
     db: &DatabaseConnection,
     study_id: i64,
@@ -314,7 +327,7 @@ pub async fn validate_study(
     let validated_at = crate::clock::now().to_rfc3339();
     let validated_by_name = user_name(db, actor_id).await?;
 
-    let content = readable_content(db, study_id)
+    let content = study_content(db, study_id)
         .await?
         .ok_or_else(|| invalid("STUDY_CONTENT_UNREADABLE"))?;
     let mut frozen = report::study_report(db, study_id).await?;
@@ -331,6 +344,9 @@ pub async fn validate_study(
         content: content.clone(),
     });
     let (report_json, report_sha256) = report::freeze(&frozen)?;
+    if report_json.len() > MAX_REPORT_BYTES {
+        return Err(invalid("STUDY_REPORT_TOO_LARGE"));
+    }
 
     let sync_id = crate::sync::identity::new_entity_sync_id();
     let txn = db.begin().await?;
@@ -353,7 +369,7 @@ pub async fn validate_study(
         .await?;
     // An FMECA row, RCM answer or diagram saved while the report was built does not change the
     // study's row version: the content is fingerprinted again, and a change refuses the validation.
-    if res.rows_affected() == 0 || readable_content(&txn, study_id).await?.as_ref() != Some(&content) {
+    if res.rows_affected() == 0 || study_content(&txn, study_id).await?.as_ref() != Some(&content) {
         txn.rollback().await?;
         return Err(invalid("STUDY_STALE"));
     }
@@ -463,7 +479,7 @@ pub async fn revision_matches_study(db: &DatabaseConnection, revision_id: i64) -
         return Ok(None);
     }
     // The stored content went through the frozen form with the rest of the report: so does this.
-    let Some(mut now) = readable_content(db, study.id).await? else {
+    let Some(mut now) = study_content(db, study.id).await? else {
         return Ok(None);
     };
     report::strip_local(&mut now);
@@ -511,5 +527,25 @@ mod content_tests {
             content_changed(&frozen, &new_rows),
             "a row in a table the frozen copy had not"
         );
+    }
+}
+
+#[cfg(test)]
+mod float_tests {
+    /// serde_json is built with `float_roundtrip`: a real number written by one PC parses back to
+    /// the same bits on another (the default parser is one bit off on about one value in nine).
+    #[test]
+    fn received_reals_parse_back_to_the_sender_bits() {
+        let mut x: u64 = 0x9E37_79B9_7F4A_7C15;
+        for _ in 0..20_000 {
+            // Deterministic spread of doubles over many magnitudes (no NaN or infinity).
+            x ^= x << 13;
+            x ^= x >> 7;
+            x ^= x << 17;
+            let f = f64::from_bits((x & 0x000F_FFFF_FFFF_FFFF) | (((x >> 52) % 1600 + 223) << 52));
+            let text = serde_json::to_string(&f).expect("write");
+            let back: f64 = serde_json::from_str(&text).expect("read");
+            assert_eq!(back.to_bits(), f.to_bits(), "{text}");
+        }
     }
 }
