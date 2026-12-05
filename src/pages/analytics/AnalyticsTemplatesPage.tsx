@@ -12,6 +12,7 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { ErrorState, LoadingState } from "@/components/ui/data-state";
 import { EmptyState } from "@/components/ui/empty-state";
+import { HelpHint } from "@/components/ui/help-hint";
 import { useFormatters } from "@/hooks/use-formatters";
 import { usePermissions } from "@/hooks/use-permissions";
 import { exportReportNow, listReportTemplates, toReportLocale } from "@/services/reports-service";
@@ -64,9 +65,14 @@ export function AnalyticsTemplatesPage() {
 
   return (
     <Card>
-      <CardHeader>
-        <CardTitle className="text-base">{t("templates.title")}</CardTitle>
-        <p className="text-xs text-text-muted">{t("templates.subtitle")}</p>
+      <CardHeader className="pb-2">
+        {/* What a template covers (fixed period and scope) behind the title's "?". */}
+        <div className="flex min-h-f21 items-center gap-f5">
+          <CardTitle className="text-base">{t("templates.title")}</CardTitle>
+          <HelpHint label={t("templates.title")}>
+            <p>{t("templates.subtitle")}</p>
+          </HelpHint>
+        </div>
       </CardHeader>
       <CardContent className="space-y-3">
         {savedPath ? <SavedReportNotice path={savedPath} onDismiss={clearSaved} /> : null}
@@ -86,42 +92,51 @@ export function AnalyticsTemplatesPage() {
           <ul className="divide-y divide-surface-border rounded-tile border border-surface-border">
             {templates.map((x) => {
               const title = reportTemplateTitle(t, x);
+              const defaultFormatText = t("templates.defaultFormatValue", {
+                format: reportFormatLabel(t, x.default_format),
+              });
               return (
-                <li
-                  key={x.code}
-                  className="flex flex-wrap items-center justify-between gap-3 px-3 py-3"
-                >
-                  <div className="min-w-0 flex-1">
-                    <p className="text-sm font-medium text-text-primary">{title}</p>
-                    <p className="text-xs text-text-muted">{reportTemplateDescription(t, x)}</p>
-                    <p className="mt-0.5 text-xs text-text-muted">
-                      {t("templates.defaultFormat")}: {reportFormatLabel(t, x.default_format)}
-                    </p>
+                // One line per template: its name with the description and the default format
+                // behind its "?"; the default format's button is the primary one.
+                <li key={x.code} className="flex items-center gap-f13 px-3 py-f8">
+                  <div className="flex min-w-0 flex-1 items-center gap-f5">
+                    <span className="truncate text-sm font-medium text-text-primary" title={title}>
+                      {title}
+                    </span>
+                    <HelpHint label={title}>
+                      <p>{reportTemplateDescription(t, x)}</p>
+                      <p>{defaultFormatText}</p>
+                    </HelpHint>
                   </div>
                   {canExport ? (
-                    <div className="flex flex-wrap gap-2">
-                      {(["pdf", "xlsx"] as const).map((fmt) => (
-                        <Button
-                          key={fmt}
-                          type="button"
-                          variant="outline"
-                          disabled={busy !== null}
-                          aria-label={t("templates.exportAria", {
-                            title,
-                            format: reportFormatLabel(t, fmt),
-                          })}
-                          onClick={() => void onExport(x.code, fmt)}
-                        >
-                          {fmt === "pdf" ? (
-                            <FileText className="mr-1.5" aria-hidden />
-                          ) : (
-                            <FileSpreadsheet className="mr-1.5" aria-hidden />
-                          )}
-                          {busy === `${x.code}:${fmt}`
-                            ? t("templates.exporting")
-                            : reportFormatLabel(t, fmt)}
-                        </Button>
-                      ))}
+                    // Fixed width, two columns: PDF and Excel share one width on every row.
+                    <div className="grid w-72 shrink-0 grid-cols-2 gap-2">
+                      {(["pdf", "xlsx"] as const).map((fmt) => {
+                        const isDefault = fmt === x.default_format;
+                        return (
+                          <Button
+                            key={fmt}
+                            type="button"
+                            variant={isDefault ? "default" : "outline"}
+                            disabled={busy !== null}
+                            aria-label={t("templates.exportAria", {
+                              title,
+                              format: reportFormatLabel(t, fmt),
+                            })}
+                            {...(isDefault ? { title: defaultFormatText } : {})}
+                            onClick={() => void onExport(x.code, fmt)}
+                          >
+                            {fmt === "pdf" ? (
+                              <FileText className="mr-1.5" aria-hidden />
+                            ) : (
+                              <FileSpreadsheet className="mr-1.5" aria-hidden />
+                            )}
+                            {busy === `${x.code}:${fmt}`
+                              ? t("templates.exporting")
+                              : reportFormatLabel(t, fmt)}
+                          </Button>
+                        );
+                      })}
                     </div>
                   ) : null}
                 </li>

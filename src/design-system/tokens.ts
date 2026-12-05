@@ -21,6 +21,11 @@ export const mfLayout = {
   moduleHeaderActions: "flex min-w-0 flex-wrap items-center justify-end gap-f8",
   /** Optional secondary strip — search / filters */
   moduleFilterBar: "flex flex-wrap items-center gap-f8 px-f21 py-f8 border-b border-surface-border",
+  /**
+   * A row of KPI tiles that never leaves a hole: up to four per row, and the tiles of a shorter
+   * last row grow to the full width (13 px gap; each basis is a quarter less ¾ of the 3 gaps).
+   */
+  tileRow: "flex flex-wrap gap-f13 [&>*]:min-w-[13rem] [&>*]:grow [&>*]:basis-[calc(25%-0.625rem)]",
   moduleWorkspace: "flex flex-1 min-h-0",
   moduleWorkspaceInner: "flex flex-col w-full min-h-0 overflow-auto",
   /** Default gutter inside workspace (matches DI list view `p-f13`) */
@@ -103,7 +108,12 @@ export const mfAuth = {
 /** Form controls aligned with shadcn `Input` + DI/OT filter bars */
 export const mfInput = {
   filterSearch: "pl-f34 h-f34 text-sm",
-  filterSelect: "h-f34 text-sm",
+  /**
+   * Radix `SelectTrigger` of a filter bar: a gap between the value and its chevron, and the
+   * chevron 8 px from the edge like the RAMS selects (`nativeSelect`), so a long value never
+   * touches it.
+   */
+  filterSelect: "h-f34 gap-f8 pe-f8 text-sm",
   /** Auth-style fields (login) — use with `Input` or native `<input>` + cn() */
   authField:
     "h-f34 w-full rounded-control border border-[var(--mfa-border-strong)] bg-white pl-f34 pr-f13 text-[15px] text-text-primary placeholder:text-text-muted transition-[border-color,box-shadow] focus:border-[var(--mfa-blue)] focus:outline-none focus:ring-[3px] focus:ring-[var(--mfa-blue)]/20 disabled:cursor-not-allowed disabled:bg-surface-2 disabled:opacity-70 aria-[invalid=true]:border-[var(--mfa-danger)]",
@@ -326,7 +336,8 @@ export const mfButton = {
   destructive: "bg-destructive text-destructive-foreground hover:bg-destructive/90",
   outline: "border border-input bg-background hover:bg-accent hover:text-accent-foreground",
   ghost: "hover:bg-accent hover:text-accent-foreground",
-  link: "text-primary underline-offset-4 hover:underline",
+  /** `text-tone-info-fg`: the primary blue in light, a lighter blue that stays readable in dark. */
+  link: "text-tone-info-fg underline-offset-4 hover:underline",
   /** One control height (34) on the Fibonacci scale; icons beside a label are 13. */
   sizeDefault: "h-f34 px-f13 [&_svg]:size-f13 [&_svg]:shrink-0",
   sizeSm: "h-f34 px-f13 [&_svg]:size-f13 [&_svg]:shrink-0",

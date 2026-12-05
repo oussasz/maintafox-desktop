@@ -1,22 +1,21 @@
 /**
  * "Indicateurs SMRP" — maintenance management indicators computed in Rust (`analytics::smrp`).
- * Every tile states its formula, period and unit (info button), shows the figures it was computed
- * from, and opens the module behind it. Missing inputs are said plainly, never estimated.
+ * Each tile shows the figure, its unit and one verdict line (the trend); its formula, period,
+ * unit, stable band and the figures it was computed from sit behind the tile's "?", and the tile
+ * opens the module behind it. Missing inputs are said plainly, never estimated.
  */
-import { ChevronRight, Info } from "lucide-react";
 import type { ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import { useNavigate } from "react-router-dom";
 
 import { homeLinks } from "@/components/dashboard/home/home-links";
-import { KeepGreekCase } from "@/components/metrics/KeepGreekCase";
-import { Button } from "@/components/ui/button";
+import { KpiTile } from "@/components/metrics/KpiTile";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
-import { type Tone, mfTone } from "@/design-system/tone";
+import { HelpHint } from "@/components/ui/help-hint";
+import { mfLayout } from "@/design-system/tokens";
+import type { Tone } from "@/design-system/tone";
 import { useFormatters } from "@/hooks/use-formatters";
 import { listLinks } from "@/lib/list-links";
-import { cn } from "@/lib/utils";
 import { useWoOpenRuleText } from "@/lib/wo-open-rule";
 import type {
   PmComplianceGroup,
@@ -59,19 +58,36 @@ export function pointsTrend(
   return { points, tone: good ? "success" : "danger" };
 }
 
+/** One labelled block of a tile's help. */
+function HelpRow({ term, children }: { term: string; children: ReactNode }) {
+  return (
+    <div>
+      <dt className="font-medium text-text-secondary">{term}</dt>
+      <dd className="text-text-muted">{children}</dd>
+    </div>
+  );
+}
+
 interface TileProps {
   id: string;
   title: string;
+  /** The indicator's full name when `title` is a short form (tooltip, help, screen readers). */
+  fullTitle?: string;
   value: string;
+  /** Shown next to the value: the unit, or what the figure counts (e.g. "en heures"). */
+  unit?: string;
   available: boolean;
-  /** Plain-language reason when not available. */
+  /** One short line when not available; the full reason goes to `unavailableHelp`. */
   unavailableText?: string;
-  detail?: ReactNode;
-  /** What the figure counts (e.g. "en heures"), shown next to the value, not in small print. */
-  basis?: string;
+  unavailableHelp?: string;
+  /** One short line shown when there is no trend to show (e.g. no previous period). */
+  hint?: string;
+  /** The figures the value was computed from: in the help. */
+  figures?: ReactNode;
   trend?: { label: string; tone: Tone | null } | null;
   formula: string;
-  unit: string;
+  /** The unit, worded in full: in the help. */
+  unitText: string;
   period: string;
   /** The indicator's "stable" band, already worded (from the KPI registry). */
   stableText?: string;
@@ -82,117 +98,52 @@ interface TileProps {
 function SmrpTile({
   id,
   title,
+  fullTitle,
   value,
+  unit,
   available,
   unavailableText,
-  detail,
-  basis,
+  unavailableHelp,
+  hint,
+  figures,
   trend,
   formula,
-  unit,
+  unitText,
   period,
   stableText,
   onOpen,
   openLabel,
 }: TileProps) {
   const { t } = useTranslation("reports");
-  return (
-    <div
-      className="flex flex-col rounded-tile border border-surface-border bg-surface-1 p-3 shadow-sm"
-      data-testid={`smrp-${id}`}
-    >
-      <div className="flex items-center justify-between gap-2">
-        <h4
-          className="min-w-0 truncate text-xs font-medium uppercase tracking-wide text-text-muted"
-          title={title}
-        >
-          <KeepGreekCase text={title} />
-        </h4>
-        <Popover>
-          <PopoverTrigger asChild>
-            <Button
-              type="button"
-              variant="ghost"
-              size="icon"
-              className="-mr-1 -mt-1 shrink-0 text-text-muted"
-              aria-label={t("smrp.definitionAria", { title })}
-            >
-              <Info aria-hidden />
-            </Button>
-          </PopoverTrigger>
-          <PopoverContent align="end" className="w-80 text-sm">
-            <p className="font-medium text-text-primary">{title}</p>
-            <dl className="mt-2 space-y-1.5 text-xs">
-              <div>
-                <dt className="font-medium text-text-secondary">{t("smrp.formula")}</dt>
-                <dd className="text-text-muted">{formula}</dd>
-              </div>
-              <div>
-                <dt className="font-medium text-text-secondary">{t("smrp.period")}</dt>
-                <dd className="text-text-muted">{period}</dd>
-              </div>
-              <div>
-                <dt className="font-medium text-text-secondary">{t("smrp.unit")}</dt>
-                <dd className="text-text-muted">{unit}</dd>
-              </div>
-              {stableText ? (
-                <div>
-                  <dd className="text-text-muted" data-testid={`smrp-${id}-stable-band`}>
-                    {stableText}
-                  </dd>
-                </div>
-              ) : null}
-            </dl>
-          </PopoverContent>
-        </Popover>
-      </div>
-      {available ? (
-        <div className="mt-1 flex flex-wrap items-baseline gap-2">
-          <span className="font-mono text-2xl font-semibold tabular-nums text-text-primary">
-            {value}
-          </span>
-          {basis ? (
-            <span
-              className="text-sm font-medium text-text-secondary"
-              data-testid={`smrp-${id}-basis`}
-            >
-              {basis}
-            </span>
-          ) : null}
-          {trend ? (
-            <span
-              className={cn(
-                "rounded-chip border px-2 py-0.5 text-[11px] font-medium",
-                trend.tone ? mfTone[trend.tone].chip : mfTone.neutral.chip,
-              )}
-            >
-              {trend.label}
-            </span>
-          ) : null}
-        </div>
-      ) : (
-        // Not measurable yet: a dash and one line — the full rule stays in the definition.
-        <>
-          <span className="mt-1 font-mono text-2xl font-semibold tabular-nums text-text-muted">
-            —
-          </span>
-          {unavailableText ? (
-            <p className="mt-1 text-xs text-text-muted">{unavailableText}</p>
-          ) : null}
-        </>
-      )}
-      {available && detail ? <div className="mt-1 text-xs text-text-muted">{detail}</div> : null}
-      {onOpen ? (
-        <Button
-          type="button"
-          variant="link"
-          className="mt-auto justify-start px-0 text-xs"
-          onClick={onOpen}
-        >
-          {openLabel ?? t("smrp.open")}
-          <ChevronRight className="ml-0.5" aria-hidden />
-        </Button>
+  const help = (
+    <dl className="grid gap-f5 text-xs">
+      {!available && unavailableHelp ? (
+        <dd className="text-text-muted">{unavailableHelp}</dd>
       ) : null}
+      <HelpRow term={t("smrp.formula")}>{formula}</HelpRow>
+      {available && figures ? <HelpRow term={t("smrp.figures")}>{figures}</HelpRow> : null}
+      <HelpRow term={t("smrp.period")}>{period}</HelpRow>
+      <HelpRow term={t("smrp.unit")}>{unitText}</HelpRow>
+      {stableText ? (
+        <dd className="text-text-muted" data-testid={`smrp-${id}-stable-band`}>
+          {stableText}
+        </dd>
+      ) : null}
+    </dl>
+  );
+  const subLine = available ? (trend ? undefined : hint) : unavailableText;
+  return (
+    <div className="h-full" data-testid={`smrp-${id}`}>
+      <KpiTile
+        label={title}
+        {...(fullTitle ? { fullLabel: fullTitle } : {})}
+        value={available ? value : "—"}
+        {...(available && unit ? { unit } : {})}
+        {...(subLine ? { hint: subLine } : {})}
+        trend={available ? (trend ?? null) : null}
+        help={help}
+        {...(onOpen ? { onOpen, openLabel: openLabel ?? t("smrp.open") } : {})}
+      />
     </div>
   );
 }
@@ -208,7 +159,7 @@ function PmBreakdown({
   const list = (key: "site" | "team", groups: PmComplianceGroup[]) =>
     groups.length === 0 ? null : (
       <div data-testid={`smrp-pm-by-${key}`}>
-        <p className="mt-2 font-medium text-text-secondary">{t(`smrp.pmBy.${key}`)}</p>
+        <p className="mt-f5 font-medium text-text-secondary">{t(`smrp.pmBy.${key}`)}</p>
         <ul className="mt-0.5 space-y-0.5">
           {[...groups]
             .sort((a, b) => (a.compliance_pct ?? 101) - (b.compliance_pct ?? 101))
@@ -228,11 +179,10 @@ function PmBreakdown({
     );
   if (breakdown.by_site.length === 0 && breakdown.by_team.length === 0) return null;
   return (
-    <details className="mt-1">
-      <summary className="cursor-pointer text-text-secondary">{t("smrp.pmBy.toggle")}</summary>
+    <>
       {list("site", breakdown.by_site)}
       {list("team", breakdown.by_team)}
-    </details>
+    </>
   );
 }
 
@@ -278,6 +228,10 @@ export function SmrpIndicatorsSection({
 
   if (smrp.schedule_compliance) {
     const m = smrp.schedule_compliance;
+    const detail = t("smrp.schedule.detail", {
+      done: hours(m.current.numerator),
+      total: hours(m.current.denominator),
+    });
     tiles.push(
       <SmrpTile
         key="schedule"
@@ -285,18 +239,20 @@ export function SmrpIndicatorsSection({
         title={t("smrp.schedule.title")}
         value={pct(m.current.value_pct)}
         available={m.current.value_pct != null}
-        unavailableText={t("smrp.schedule.none")}
-        detail={t("smrp.schedule.detail", {
+        unavailableText={t("smrp.schedule.noneShort")}
+        unavailableHelp={t("smrp.schedule.none")}
+        hint={t("smrp.schedule.detailShort", {
           done: hours(m.current.numerator),
           total: hours(m.current.denominator),
         })}
+        figures={detail}
         trend={trendOf(
           m,
           smrpTrendSense(SMRP_KPI_KEYS.SCHEDULE_COMPLIANCE),
           smrpStableBelow(SMRP_KPI_KEYS.SCHEDULE_COMPLIANCE),
         )}
         formula={t("smrp.schedule.formula")}
-        unit={t("smrp.unitPercent")}
+        unitText={t("smrp.unitPercent")}
         period={period}
         stableText={stableTextOf(smrpStableBelow(SMRP_KPI_KEYS.SCHEDULE_COMPLIANCE))}
         {...(can(P.PLAN_VIEW)
@@ -335,10 +291,11 @@ export function SmrpIndicatorsSection({
           id={key}
           title={t(`smrp.mix.${key}.title`)}
           value={pct(m.current.value_pct)}
+          unit={basisShort}
           available={m.current.value_pct != null}
           unavailableText={t("smrp.mix.none")}
-          basis={basisShort}
-          detail={
+          hint={detail(m)}
+          figures={
             <>
               {detail(m)}
               <br />
@@ -347,7 +304,7 @@ export function SmrpIndicatorsSection({
           }
           trend={trendOf(m, smrpTrendSense(band), smrpStableBelow(band))}
           formula={t(`smrp.mix.${key}.formula`)}
-          unit={t("smrp.unitPercent")}
+          unitText={t("smrp.unitPercent")}
           period={period}
           stableText={stableTextOf(smrpStableBelow(band))}
           {...(can(P.OT_VIEW)
@@ -373,6 +330,10 @@ export function SmrpIndicatorsSection({
     const pmEntry = OVERVIEW_KPI_REGISTRY_BY_KEY.get(OVERVIEW_KPI_SEMANTIC_KEYS.PM_COMPLIANCE);
     const pmStableBelow = pmEntry?.stableBelow ?? DEFAULT_KPI_STABLE_BELOW;
     const pmTrendSense = pmEntry?.trendSense ?? "neutral";
+    const detail = t("smrp.pm.detail", {
+      done: formatNumber(m.current.numerator),
+      total: formatNumber(m.current.denominator),
+    });
     tiles.push(
       <SmrpTile
         key="pm"
@@ -380,19 +341,18 @@ export function SmrpIndicatorsSection({
         title={t("smrp.pm.title")}
         value={pct(m.current.value_pct)}
         available={m.current.value_pct != null}
-        unavailableText={t("smrp.pm.none")}
-        detail={
+        unavailableText={t("smrp.pm.noneShort")}
+        unavailableHelp={t("smrp.pm.none")}
+        hint={detail}
+        figures={
           <>
-            {t("smrp.pm.detail", {
-              done: formatNumber(m.current.numerator),
-              total: formatNumber(m.current.denominator),
-            })}
+            {detail}
             {smrp.pm_breakdown ? <PmBreakdown breakdown={smrp.pm_breakdown} /> : null}
           </>
         }
         trend={trendOf(m, pmTrendSense, pmStableBelow)}
         formula={t("smrp.pm.formula")}
-        unit={t("smrp.unitPercent")}
+        unitText={t("smrp.unitPercent")}
         period={period}
         stableText={stableTextOf(pmStableBelow)}
         {...(can(P.PM_VIEW) ? { onOpen: () => navigate("/pm") } : {})}
@@ -405,61 +365,60 @@ export function SmrpIndicatorsSection({
     const weeks = (v: number | null) =>
       v == null ? "—" : t("smrp.backlog.weeksValue", { value: formatDecimal(v, 1) });
     const change = b.weeks != null && b.previous_weeks != null ? b.weeks - b.previous_weeks : null;
-    // The backlog counts one named "open OT" rule: the tile says which and opens the same list.
+    // The backlog counts one named "open OT" rule: the help says which and the tile opens the
+    // same list.
     const backlogRule = woOpenRuleText(b.open_work_orders_rule);
     tiles.push(
       <SmrpTile
         key="backlog"
         id="backlog"
         title={t("smrp.backlog.title")}
-        value={weeks(b.weeks)}
+        value={b.weeks == null ? "—" : formatDecimal(b.weeks, 1)}
+        unit={t("smrp.backlog.weeksUnit")}
         available={b.weeks != null}
-        unavailableText={t("smrp.backlog.noCapacity", { hours: hours(b.backlog_hours) })}
-        detail={
-          <>
-            {t("smrp.backlog.detail", {
-              hours: hours(b.backlog_hours),
-              count: b.open_work_orders,
-              ready: weeks(b.ready_weeks),
-            })}
+        unavailableText={t("smrp.backlog.noCapacityShort", { hours: hours(b.backlog_hours) })}
+        unavailableHelp={t("smrp.backlog.noCapacity", { hours: hours(b.backlog_hours) })}
+        hint={t("smrp.backlog.detailShort", { count: b.open_work_orders })}
+        figures={
+          <span className="grid gap-f3">
+            <span>
+              {t("smrp.backlog.detail", {
+                hours: hours(b.backlog_hours),
+                count: b.open_work_orders,
+                ready: weeks(b.ready_weeks),
+              })}
+            </span>
             {backlogRule ? (
-              <>
-                <br />
-                <span title={backlogRule.hint}>{backlogRule.figure}</span>
-              </>
+              <span>
+                {backlogRule.figure} — {backlogRule.hint}
+              </span>
             ) : null}
-            <br />
-            {t("smrp.backlog.capacity", {
-              hours: hours(b.weekly_capacity_hours),
-              people: b.people_counted,
-            })}
+            <span>
+              {t("smrp.backlog.capacity", {
+                hours: hours(b.weekly_capacity_hours),
+                people: b.people_counted,
+              })}
+            </span>
             {b.people_without_schedule > 0 ? (
-              <>
-                <br />
-                {t("smrp.backlog.withoutSchedule", { count: b.people_without_schedule })}
-              </>
+              <span>{t("smrp.backlog.withoutSchedule", { count: b.people_without_schedule })}</span>
             ) : null}
             {b.by_team.length > 0 ? (
-              <>
-                <br />
-                <span data-testid="smrp-backlog-by-team">
-                  {t("smrp.backlog.byTeam", {
-                    teams: b.by_team
-                      .map((team) =>
-                        t("smrp.backlog.teamLine", {
-                          team: team.team_name ?? t("smrp.backlog.noTeam"),
-                          hours: hours(team.backlog_hours),
-                          count: team.work_orders,
-                        }),
-                      )
-                      .join(" · "),
-                  })}
-                </span>
-              </>
+              <span data-testid="smrp-backlog-by-team">
+                {t("smrp.backlog.byTeam", {
+                  teams: b.by_team
+                    .map((team) =>
+                      t("smrp.backlog.teamLine", {
+                        team: team.team_name ?? t("smrp.backlog.noTeam"),
+                        hours: hours(team.backlog_hours),
+                        count: team.work_orders,
+                      }),
+                    )
+                    .join(" · "),
+                })}
+              </span>
             ) : null}
             {b.work_orders_without_estimate > 0 ? (
-              <>
-                <br />
+              <span>
                 {t("smrp.backlog.withoutEstimate", { count: b.work_orders_without_estimate })}
                 {b.without_estimate_list.length > 0 ? (
                   <>
@@ -470,9 +429,9 @@ export function SmrpIndicatorsSection({
                     </span>
                   </>
                 ) : null}
-              </>
+              </span>
             ) : null}
-          </>
+          </span>
         }
         trend={
           change == null
@@ -487,10 +446,13 @@ export function SmrpIndicatorsSection({
                 }
         }
         formula={t("smrp.backlog.formula")}
-        unit={t("smrp.backlog.unit")}
+        unitText={t("smrp.backlog.unit")}
         period={t("smrp.backlog.period")}
         {...(backlogRule && can(P.OT_VIEW)
-          ? { onOpen: () => navigate(listLinks.workOrders({ scope: backlogRule.scope })) }
+          ? {
+              onOpen: () => navigate(listLinks.workOrders({ scope: backlogRule.scope })),
+              openLabel: t("smrp.backlog.openList", { rule: backlogRule.label }),
+            }
           : {})}
       />,
     );
@@ -508,14 +470,23 @@ export function SmrpIndicatorsSection({
       <SmrpTile
         key="rav"
         id="rav"
-        title={t("smrp.rav.title")}
+        title={t("smrp.rav.short")}
+        fullTitle={t("smrp.rav.title")}
         value={c.value_pct == null ? "—" : formatPercent(c.value_pct)}
         available={c.value_pct != null}
-        unavailableText={t("smrp.rav.needsValue", {
+        unavailableText={t("smrp.rav.valuedShort", {
           valued: c.assets_with_value,
           total: c.assets_total,
         })}
-        detail={
+        unavailableHelp={t("smrp.rav.needsValue", {
+          valued: c.assets_with_value,
+          total: c.assets_total,
+        })}
+        hint={t("smrp.rav.valuedShort", {
+          valued: c.assets_with_value,
+          total: c.assets_total,
+        })}
+        figures={
           c.value_pct == null
             ? undefined
             : t("smrp.rav.detail", {
@@ -538,26 +509,37 @@ export function SmrpIndicatorsSection({
                 }
         }
         formula={t("smrp.rav.formula")}
-        unit={t("smrp.unitPercentYear")}
+        unitText={t("smrp.unitPercentYear")}
         period={period}
         stableText={stableTextOf(smrpStableBelow(SMRP_KPI_KEYS.COST_TO_RAV))}
-        {...(can(P.EQ_VIEW) ? { onOpen: () => navigate("/equipment") } : {})}
-        openLabel={c.value_pct == null ? t("smrp.rav.openAssets") : t("smrp.open")}
+        {...(can(P.EQ_VIEW)
+          ? {
+              onOpen: () => navigate("/equipment"),
+              openLabel: c.value_pct == null ? t("smrp.rav.openAssets") : t("smrp.open"),
+            }
+          : {})}
       />,
     );
   }
 
   if (tiles.length === 0) return null;
 
+  const title = t("smrp.title");
   return (
     <Card>
       <CardHeader className="pb-2">
-        <CardTitle className="text-base font-medium">{t("smrp.title")}</CardTitle>
-        <p className="text-xs text-text-muted">{t("smrp.subtitle", { period })}</p>
+        {/* Title, its "?" (what SMRP is, what is not measured) and the period on one row. */}
+        <div className="flex min-h-f21 items-center gap-f5">
+          <CardTitle className="text-base font-medium">{title}</CardTitle>
+          <HelpHint label={title}>
+            <p>{t("smrp.subtitle", { period })}</p>
+            <p>{t("smrp.wrenchTime")}</p>
+          </HelpHint>
+          <span className="ms-auto text-xs tabular-nums text-text-muted">{period}</span>
+        </div>
       </CardHeader>
-      <CardContent className="space-y-3">
-        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-4">{tiles}</div>
-        <p className="text-xs text-text-muted">{t("smrp.wrenchTime")}</p>
+      <CardContent>
+        <div className={mfLayout.tileRow}>{tiles}</div>
       </CardContent>
     </Card>
   );

@@ -1,3 +1,5 @@
+import type { ReactNode } from "react";
+
 /**
  * SmartFilterBar filter definition types.
  *
@@ -57,5 +59,10 @@ export type SmartFilterBarProps = {
   resultCountLabel?: string;
   onReset: () => void;
   debounceMs?: number;
+  /**
+   * Page actions (e.g. Personnaliser, Actualiser) placed at the end of the bar, after the reset
+   * button, so a screen without a search box keeps one row.
+   */
+  actions?: ReactNode;
   className?: string;
 };
