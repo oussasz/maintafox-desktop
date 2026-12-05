@@ -1,7 +1,16 @@
 import { P, type PermissionName } from "@shared/rbac/permissions.generated";
-/** Mirrors `DEFAULT_DASHBOARD_LAYOUT_JSON` in `commands/dashboard.rs`. */
+/**
+ * Mirrors `DEFAULT_DASHBOARD_LAYOUT_JSON` in `commands/dashboard.rs`, plus the blocks added on the
+ * front end since (`attention`): `mergeWithDefaultLayout` adds a block missing from a saved or
+ * server-default layout at its default place, so the server copy needs no change.
+ */
 
 export const DASHBOARD_WIDGET_IDS = {
+  /**
+   * "À traiter maintenant": what needs action today — critical equipment down, overdue work
+   * orders, requests to approve — from the role panels' own calls (no figure of its own).
+   */
+  ATTENTION: "attention",
   /** Role panel: the signed-in user's own work (`get_home_my_work`). */
   MY_WORK: "my_work",
   /** Role panel: supervisor / manager figures (`get_home_supervision`). */
@@ -46,19 +55,21 @@ export const DEFAULT_DASHBOARD_METRIC_CARDS: DashboardWidgetLayoutEntry[] = [
 ];
 
 /**
- * The key figures first (late OTs, open requests, OTs in progress), then the role panels. The two
+ * What needs action now first, then the key figures (late OTs, open requests, OTs in progress),
+ * then the role panels. The two
  * charts are offered but hidden by default: they live in Analytics, and the page stays short
  * (field test L7-15). RAMS lives only under `/analytics` (not Home).
  */
 export const DEFAULT_DASHBOARD_LAYOUT: DashboardLayoutV1 = {
   version: 1,
   widgets: [
-    { id: DASHBOARD_WIDGET_IDS.KPIS, order: 0, visible: true },
-    { id: DASHBOARD_WIDGET_IDS.MY_WORK, order: 1, visible: true },
-    { id: DASHBOARD_WIDGET_IDS.SUPERVISION, order: 2, visible: true },
-    { id: DASHBOARD_WIDGET_IDS.PLANNING, order: 3, visible: true },
-    { id: DASHBOARD_WIDGET_IDS.WORKLOAD, order: 4, visible: false },
-    { id: DASHBOARD_WIDGET_IDS.DI_STATUS, order: 5, visible: false },
+    { id: DASHBOARD_WIDGET_IDS.ATTENTION, order: 0, visible: true },
+    { id: DASHBOARD_WIDGET_IDS.KPIS, order: 1, visible: true },
+    { id: DASHBOARD_WIDGET_IDS.MY_WORK, order: 2, visible: true },
+    { id: DASHBOARD_WIDGET_IDS.SUPERVISION, order: 3, visible: true },
+    { id: DASHBOARD_WIDGET_IDS.PLANNING, order: 4, visible: true },
+    { id: DASHBOARD_WIDGET_IDS.WORKLOAD, order: 5, visible: false },
+    { id: DASHBOARD_WIDGET_IDS.DI_STATUS, order: 6, visible: false },
   ],
   metric_cards: DEFAULT_DASHBOARD_METRIC_CARDS.map((c) => ({ ...c })),
 };
@@ -68,6 +79,7 @@ export const DASHBOARD_ROLE_PRESETS = {
   technician: [DASHBOARD_WIDGET_IDS.MY_WORK],
   planner: [DASHBOARD_WIDGET_IDS.PLANNING, DASHBOARD_WIDGET_IDS.MY_WORK, DASHBOARD_WIDGET_IDS.KPIS],
   manager: [
+    DASHBOARD_WIDGET_IDS.ATTENTION,
     DASHBOARD_WIDGET_IDS.KPIS,
     DASHBOARD_WIDGET_IDS.SUPERVISION,
     DASHBOARD_WIDGET_IDS.PLANNING,
@@ -97,6 +109,16 @@ export function widgetsForRolePreset(preset: DashboardRolePreset): DashboardWidg
  * - Planning: the planning module.
  */
 export const DASHBOARD_WIDGET_PERMISSIONS: Record<DashboardWidgetId, readonly PermissionName[]> = {
+  // Shown only to users it can give a figure to: their own overdue work orders (work orders module)
+  // or the supervising figures; a section the server withholds is simply absent.
+  [DASHBOARD_WIDGET_IDS.ATTENTION]: [
+    P.OT_VIEW,
+    P.OT_APPROVE,
+    P.DI_SCREEN,
+    P.DI_REVIEW,
+    P.DI_APPROVE,
+    P.PM_APPROVE,
+  ],
   [DASHBOARD_WIDGET_IDS.MY_WORK]: [P.OT_VIEW, P.DI_VIEW, P.INS_VIEW, P.PM_VIEW],
   // People who review or approve the work of others; closing one's own work order or reading
   // reports does not make a technician a supervisor (L5-26).

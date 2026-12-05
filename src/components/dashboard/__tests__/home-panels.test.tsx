@@ -8,7 +8,9 @@ import { MemoryRouter, Route, Routes, useLocation } from "react-router-dom";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import type { HomeMyWork, HomeSupervision } from "@shared/ipc-types";
+import { P } from "@shared/rbac/permissions.generated";
 
+import { HomeAttentionPanel } from "../home/HomeAttentionPanel";
 import { HomeMyWorkPanel } from "../home/HomeMyWorkPanel";
 import { HomeSupervisionPanel } from "../home/HomeSupervisionPanel";
 
@@ -41,6 +43,24 @@ vi.mock("@/components/wo/use-wo-type-labels", () => ({
   useWoTypeLabels: () => ({ types: [], language: "en" }),
   woNatureLabel: () => null,
 }));
+
+// Permissions: everything granted unless a test denies some.
+const perms = vi.hoisted(() => ({ denied: new Set<string>() }));
+vi.mock("@/hooks/use-permissions", () => ({
+  usePermissions: () => ({
+    can: (p: string) => !perms.denied.has(p),
+    canAny: (...ps: string[]) => ps.some((p) => !perms.denied.has(p)),
+    isLoading: false,
+  }),
+}));
+
+const assetSvc = vi.hoisted(() => ({ getAssetByIdSilent: vi.fn() }));
+vi.mock("@/services/asset-service", () => assetSvc);
+vi.mock("@/lib/asset-to-search-result", () => ({
+  assetToSearchResult: (a: { id: number }) => ({ id: a.id, fromAsset: true }),
+}));
+const wo = vi.hoisted(() => ({ openCreateForm: vi.fn() }));
+vi.mock("@/stores/wo-store", () => ({ useWoStore: { getState: () => wo } }));
 
 function Where() {
   const loc = useLocation();
@@ -252,5 +272,110 @@ describe("HomeSupervisionPanel", () => {
     });
     renderAt(<HomeSupervisionPanel />);
     expect(await screen.findByText("home.supervision.noModule")).toBeTruthy();
+  });
+});
+
+describe("HomeAttentionPanel", () => {
+  beforeEach(() => {
+    perms.denied = new Set();
+    svc.getHomeSupervision.mockReset();
+    svc.getHomeMyWork.mockReset();
+    svc.getHomeMyWork.mockResolvedValue(myWork);
+    queues.visible = ["all", "mine", "to_approve"];
+  });
+
+  it("shows what needs action now, in large figures, from the panels' own calls", async () => {
+    svc.getHomeSupervision.mockResolvedValue({
+      ...supervision,
+      requests: {
+        sla_open: { on_track: 0, at_risk: 0, breached: 0, paused: 0, no_target: 0 },
+        period_days: 30,
+        sla_closing: { met: 0, breached: 0, total: 0 },
+        queues: {
+          to_screen: 0,
+          to_review: 0,
+          awaiting_info: 0,
+          to_approve: 3,
+          approved_not_converted: 0,
+          deferred_due: 0,
+          sla_at_risk: 0,
+          mine: 0,
+          mine_awaiting_info: 0,
+        },
+      },
+    });
+    renderAt(<HomeAttentionPanel />);
+    const critical = (await screen.findByText("home.attention.criticalDown")).closest("button");
+    // No supervisor backlog in the answer: the user's own overdue count, with no list behind it.
+    expect(screen.getByText("home.attention.overdueMine")).toBeTruthy();
+    const toApprove = screen.getByText("home.attention.toApprove").closest("button");
+    expect(toApprove?.textContent).toContain("3");
+    fireEvent.click(toApprove as HTMLButtonElement);
+    expect(screen.getByTestId("where").textContent).toBe("/requests?queue=to_approve");
+    expect(critical?.textContent).toContain("1");
+  });
+
+  it("does not call the supervision figures without a supervising right", async () => {
+    perms.denied = new Set([P.OT_APPROVE, P.DI_SCREEN, P.DI_REVIEW, P.DI_APPROVE, P.PM_APPROVE]);
+    renderAt(<HomeAttentionPanel />);
+    expect(await screen.findByText("home.attention.overdueMine")).toBeTruthy();
+    expect(svc.getHomeSupervision).not.toHaveBeenCalled();
+    expect(screen.queryByText("home.attention.criticalDown")).toBeNull();
+  });
+
+  it("reads My work only for the work-order figure (work orders module)", async () => {
+    perms.denied = new Set([
+      P.OT_VIEW,
+      P.OT_APPROVE,
+      P.DI_SCREEN,
+      P.DI_REVIEW,
+      P.DI_APPROVE,
+      P.PM_APPROVE,
+    ]);
+    renderAt(<HomeAttentionPanel />);
+    expect(await screen.findByText("home.attention.noModule")).toBeTruthy();
+    expect(svc.getHomeMyWork).not.toHaveBeenCalled();
+    expect(svc.getHomeSupervision).not.toHaveBeenCalled();
+  });
+
+  it("shows a critical asset down as a tile and opens its record from the detail card", async () => {
+    perms.denied.clear();
+    svc.getHomeSupervision.mockResolvedValue(supervision);
+    renderAt(<HomeAttentionPanel />);
+    const tile = await screen.findByRole("button", { name: /P-101/ });
+    fireEvent.click(tile);
+    expect(tile.getAttribute("aria-pressed")).toBe("true");
+    const detail = screen.getByTestId("home-equipment-detail");
+    expect(detail.textContent).toContain("P-101");
+    expect(detail.textContent).toContain("Pump");
+    expect(detail.textContent).toContain("Out of service");
+    fireEvent.click(screen.getByRole("button", { name: "home.supervision.assets.openRecord" }));
+    expect(screen.getByTestId("where").textContent).toBe("/equipment?assetId=9");
+  });
+
+  it("offers Créer un OT on the asset only with the right to create work orders", async () => {
+    perms.denied.clear();
+    wo.openCreateForm.mockReset();
+    assetSvc.getAssetByIdSilent.mockResolvedValue({ id: 9 });
+    svc.getHomeSupervision.mockResolvedValue(supervision);
+    renderAt(<HomeAttentionPanel />);
+    fireEvent.click(
+      await screen.findByRole("button", { name: "home.supervision.assets.createWoFor" }),
+    );
+    await waitFor(() => expect(screen.getByTestId("where").textContent).toBe("/work-orders"));
+    expect(assetSvc.getAssetByIdSilent).toHaveBeenCalledWith(9);
+    expect(wo.openCreateForm).toHaveBeenCalledWith(undefined, { id: 9, fromAsset: true });
+  });
+
+  it("hides Créer un OT without the right to create work orders", async () => {
+    perms.denied = new Set([P.OT_CREATE]);
+    svc.getHomeSupervision.mockResolvedValue(supervision);
+    renderAt(<HomeAttentionPanel />);
+    expect(await screen.findByRole("button", { name: /P-101/ })).toBeTruthy();
+    expect(
+      screen.queryByRole("button", { name: "home.supervision.assets.createWoFor" }),
+    ).toBeNull();
+    expect(screen.queryByRole("button", { name: "home.supervision.assets.createWo" })).toBeNull();
+    perms.denied = new Set();
   });
 });

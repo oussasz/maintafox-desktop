@@ -193,6 +193,8 @@ export function OverviewMetricCards(props: {
               available={available}
               unavailableLabel="—"
               vizKind={reg.vizKind}
+              gaugeStyle="ring"
+              className="rounded-card border-0 bg-surface-1 shadow-soft backdrop-blur-none hover:bg-surface-1 hover:shadow-panel"
               onClick={() => navigate(reg.drillPath)}
               {...(isOverviewKpiAccent(entry.accent) ? { accent: entry.accent } : {})}
               {...(unit ? { unit } : {})}

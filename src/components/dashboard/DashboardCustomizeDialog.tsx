@@ -197,6 +197,8 @@ export function DashboardCustomizeDialog({
 
   const labelForWidget = (id: string) => {
     switch (id) {
+      case DASHBOARD_WIDGET_IDS.ATTENTION:
+        return t("layout.labels.attention");
       case DASHBOARD_WIDGET_IDS.MY_WORK:
         return t("layout.labels.myWork");
       case DASHBOARD_WIDGET_IDS.SUPERVISION:

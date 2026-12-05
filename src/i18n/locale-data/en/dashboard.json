@@ -89,7 +89,8 @@
       "diStatus": "Open requests by status",
       "myWork": "My work",
       "supervision": "Supervision",
-      "planning": "Planning"
+      "planning": "Planning",
+      "attention": "Needs action now"
     },
     "presets": {
       "heading": "Ready-made profiles",
@@ -97,7 +98,13 @@
       "technician": "Technician",
       "planner": "Planner",
       "manager": "Maintenance manager"
-    }
+    },
+    "arrange": "Arrange",
+    "arrangeDone": "Done",
+    "arrangeHint": "Drag a block to its new place, or use Move up and Move down. The order is saved for your account.",
+    "dragHandle": "Drag the {{name}} block",
+    "saveError": "The new layout could not be saved; the previous order is back.",
+    "moved": "{{name}}: position {{position}} of {{total}}"
   },
   "overviewKpi": {
     "expand": "Show more (+{{count}})",
@@ -308,7 +315,8 @@
         "line": "{{warehouse}} · available {{available}} · threshold {{threshold}}",
         "outBadge": "Out of stock",
         "listAria": "Articles to reorder",
-        "empty": "No article below its threshold."
+        "empty": "No article below its threshold.",
+        "gauge": "{{available}} on hand against a threshold of {{threshold}}"
       },
       "safety": {
         "title": "Safety: permits and lockout",
@@ -338,7 +346,12 @@
         "noLevel": "no level defined",
         "noDownStatus": "no status marked “down”",
         "listAria": "Critical assets down",
-        "empty": "No critical asset is down."
+        "empty": "No critical asset is down.",
+        "selected": "Selected equipment",
+        "createWo": "Create work order",
+        "createWoFor": "Create a work order for {{code}}",
+        "openRecord": "Open record",
+        "criticality": "Criticality: {{level}}"
       },
       "repeatFailures": {
         "title": "Repeat failures",
@@ -400,6 +413,17 @@
       "repeatFailuresRule": "Equipment with at least N unplanned failures in the last D days (rule set in Settings > Reliability)."
     },
     "more_one": "+{{count}} more — see the full list",
-    "more_other": "+{{count}} more — see the full list"
+    "more_other": "+{{count}} more — see the full list",
+    "attention": {
+      "title": "Needs action now",
+      "subtitle": "What needs action today",
+      "criticalDown": "Critical assets down",
+      "overdueAll": "Overdue work orders",
+      "overdueMine": "My overdue work orders",
+      "toApprove": "Requests to approve",
+      "nothingWaiting": "Nothing waiting",
+      "noModule": "None of the modules followed here (equipment, work orders, requests) is open to you.",
+      "figureAria": "{{label}}: {{value}}. {{state}}"
+    }
   }
 }

@@ -210,21 +210,36 @@ function SupervisionBody({
             emptyText={t("home.supervision.stock.empty")}
             total={stock.lines_to_reorder}
             moreTo={listLinks.inventory({ belowReorder: true })}
-            rows={stock.items.map((s) => ({
-              key: `${s.article_id}-${s.warehouse_code}`,
-              primary: `${s.article_code} — ${s.article_name}`,
-              secondary: t("home.supervision.stock.line", {
-                warehouse: s.warehouse_code,
-                available: formatDecimal(s.available_qty, 2),
-                threshold: formatDecimal(
-                  s.trigger_type === "min_stock" ? s.min_stock : s.reorder_point,
-                  2,
-                ),
-              }),
-              badge: s.available_qty <= 0 ? t("home.supervision.stock.outBadge") : undefined,
-              tone: s.available_qty <= 0 ? "danger" : undefined,
-              to: homeLinks.article(s.article_id),
-            }))}
+            rows={stock.items.map((s) => {
+              const threshold = s.trigger_type === "min_stock" ? s.min_stock : s.reorder_point;
+              return {
+                key: `${s.article_id}-${s.warehouse_code}`,
+                ...(threshold > 0
+                  ? {
+                      progress: {
+                        value: s.available_qty / threshold,
+                        tone: s.available_qty <= 0 ? ("danger" as const) : ("warning" as const),
+                        label: t("home.supervision.stock.gauge", {
+                          available: formatDecimal(s.available_qty, 2),
+                          threshold: formatDecimal(threshold, 2),
+                        }),
+                      },
+                    }
+                  : {}),
+                primary: `${s.article_code} — ${s.article_name}`,
+                secondary: t("home.supervision.stock.line", {
+                  warehouse: s.warehouse_code,
+                  available: formatDecimal(s.available_qty, 2),
+                  threshold: formatDecimal(
+                    s.trigger_type === "min_stock" ? s.min_stock : s.reorder_point,
+                    2,
+                  ),
+                }),
+                badge: s.available_qty <= 0 ? t("home.supervision.stock.outBadge") : undefined,
+                tone: s.available_qty <= 0 ? "danger" : undefined,
+                to: homeLinks.article(s.article_id),
+              };
+            })}
           />
         </HomeSection>
       ) : null}

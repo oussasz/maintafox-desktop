@@ -9,16 +9,18 @@
  * checks every section again); order and visibility are the user's layout. Each panel loads
  * with one backend call and has its own loading, error-with-retry and empty states.
  */
-import { Gauge, LayoutDashboard, Settings2 } from "lucide-react";
-import { Fragment, useCallback, useEffect, useMemo, useState } from "react";
+import { Check, Gauge, LayoutDashboard, LayoutGrid, Settings2 } from "lucide-react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { useNavigate } from "react-router-dom";
 
 import { PermissionGate } from "@/components/PermissionGate";
 import { DashboardCustomizeDialog } from "@/components/dashboard/DashboardCustomizeDialog";
 import { DashboardDiStatusChart } from "@/components/dashboard/DashboardDiStatusChart";
+import { DashboardWidgetGrid } from "@/components/dashboard/DashboardWidgetGrid";
 import { DashboardWorkloadChart } from "@/components/dashboard/DashboardWorkloadChart";
 import { OverviewMetricCards } from "@/components/dashboard/OverviewMetricCards";
+import { HomeAttentionPanel } from "@/components/dashboard/home/HomeAttentionPanel";
 import { HomeMyWorkPanel } from "@/components/dashboard/home/HomeMyWorkPanel";
 import { HomePanel, usePanelLoad } from "@/components/dashboard/home/HomeParts";
 import { HomePlanningPanel } from "@/components/dashboard/home/HomePlanningPanel";
@@ -33,8 +35,10 @@ import {
   getDashboardLayout,
   getOverviewKpiLayout,
   getOverviewKpis,
+  saveDashboardLayout,
 } from "@/services/dashboard-service";
 import { useAppStore } from "@/store/app-store";
+import { pushAppToast } from "@/store/app-toast-store";
 import { useSessionStore } from "@/store/session-store";
 import { useAssetStore } from "@/stores/asset-store";
 import { useDiStore } from "@/stores/di-store";
@@ -84,6 +88,7 @@ function IndicatorsPanel(props: { layout: OverviewKpiLayoutEntry[]; refreshSigna
       subtitle={t("home.indicators.subtitle", { count: state.data?.horizon_days ?? 30 })}
       state={state}
       testId="home-indicators"
+      bare
     >
       {state.data ? <OverviewMetricCards overviewKpis={state.data} layout={props.layout} /> : null}
     </HomePanel>
@@ -98,6 +103,7 @@ export function DashboardPage() {
 
   const [refreshSignal, setRefreshSignal] = useState(0);
   const [customOpen, setCustomOpen] = useState(false);
+  const [arranging, setArranging] = useState(false);
   // Raised at each sign-in, unlock or re-login: what failed without a usable session loads again.
   const sessionGeneration = useSessionStore((s) => s.sessionGeneration);
   const layouts = usePanelLoad<SavedLayouts>(loadLayouts, sessionGeneration);
@@ -161,8 +167,52 @@ export function DashboardPage() {
       .sort((a, b) => a.order - b.order);
   }, [layout, canAny]);
 
+  /**
+   * Drag-and-drop order: the shown blocks take their new places, hidden ones keep theirs, and the
+   * result is saved in the user's existing home layout (same call as the Personnaliser dialog).
+   * The page updates at once and goes back to the previous order if the save fails.
+   */
+  const reorderVisible = (nextIds: string[]) => {
+    const previous = layout;
+    const all = [...mergeWithDefaultLayout(layout).widgets].sort((a, b) => a.order - b.order);
+    const moved = new Set(nextIds);
+    let i = 0;
+    const widgets = all
+      .map((w) => (moved.has(w.id) ? (all.find((x) => x.id === nextIds[i++]) ?? w) : w))
+      .map((w, order) => ({ ...w, order }));
+    const next: DashboardLayoutV1 = { version: 1, widgets };
+    setLayout(next);
+    saveDashboardLayout(JSON.stringify(next)).catch(() => {
+      setLayout(previous);
+      pushAppToast({ title: t("layout.saveError"), variant: "destructive" });
+    });
+  };
+
+  const widgetLabel = (id: string) => {
+    switch (id) {
+      case DASHBOARD_WIDGET_IDS.ATTENTION:
+        return t("layout.labels.attention");
+      case DASHBOARD_WIDGET_IDS.MY_WORK:
+        return t("layout.labels.myWork");
+      case DASHBOARD_WIDGET_IDS.SUPERVISION:
+        return t("layout.labels.supervision");
+      case DASHBOARD_WIDGET_IDS.PLANNING:
+        return t("layout.labels.planning");
+      case DASHBOARD_WIDGET_IDS.KPIS:
+        return t("layout.labels.kpis");
+      case DASHBOARD_WIDGET_IDS.WORKLOAD:
+        return t("layout.labels.workload");
+      case DASHBOARD_WIDGET_IDS.DI_STATUS:
+        return t("layout.labels.diStatus");
+      default:
+        return id;
+    }
+  };
+
   const renderWidget = (id: string) => {
     switch (id) {
+      case DASHBOARD_WIDGET_IDS.ATTENTION:
+        return <HomeAttentionPanel refreshSignal={panelSignal} />;
       case DASHBOARD_WIDGET_IDS.MY_WORK:
         return <HomeMyWorkPanel refreshSignal={panelSignal} />;
       case DASHBOARD_WIDGET_IDS.SUPERVISION:
@@ -193,9 +243,26 @@ export function DashboardPage() {
           ) : null}
           <Button
             type="button"
+            variant={arranging ? "default" : "outline"}
+            onClick={() => setArranging((v) => !v)}
+            aria-pressed={arranging}
+            // A failed reload never traps the user in Disposer: "Terminer" stays available.
+            disabled={layouts.error != null && !arranging}
+            className="h-11 gap-1.5 rounded-full"
+            data-testid="home-arrange"
+          >
+            {arranging ? (
+              <Check className="h-4 w-4" aria-hidden />
+            ) : (
+              <LayoutGrid className="h-4 w-4" aria-hidden />
+            )}
+            {arranging ? t("layout.arrangeDone") : t("layout.arrange")}
+          </Button>
+          <Button
+            type="button"
             variant="outline"
             onClick={() => setCustomOpen(true)}
-            className="h-11 gap-1.5"
+            className="h-11 gap-1.5 rounded-full"
           >
             <Settings2 className="h-4 w-4" aria-hidden />
             {t("layout.customize")}
@@ -243,7 +310,7 @@ export function DashboardPage() {
         <PermissionGate permission={P.DI_CREATE}>
           <Button
             variant="outline"
-            className="h-11"
+            className="h-11 rounded-full"
             onClick={() => {
               useDiStore.getState().openCreateForm();
               void navigate("/requests");
@@ -255,7 +322,7 @@ export function DashboardPage() {
         <PermissionGate permission={P.OT_CREATE}>
           <Button
             variant="outline"
-            className="h-11"
+            className="h-11 rounded-full"
             onClick={() => {
               useWoStore.getState().openCreateForm();
               void navigate("/work-orders");
@@ -267,7 +334,7 @@ export function DashboardPage() {
         <PermissionGate permission={P.EQ_MANAGE}>
           <Button
             variant="outline"
-            className="h-11"
+            className="h-11 rounded-full"
             onClick={() => {
               useAssetStore.getState().openCreateForm();
               void navigate("/equipment");
@@ -277,21 +344,37 @@ export function DashboardPage() {
           </Button>
         </PermissionGate>
         <PermissionGate permission={P.REP_VIEW}>
-          <Button variant="ghost" className="h-11" onClick={() => void navigate("/analytics")}>
+          <Button
+            variant="ghost"
+            className="h-11 rounded-full"
+            onClick={() => void navigate("/analytics")}
+          >
             {t("quickActions.openAnalytics")}
           </Button>
         </PermissionGate>
       </div>
 
       {ready && visibleWidgets.length === 0 ? (
-        <p className="rounded-md border border-dashed border-surface-border px-4 py-8 text-center text-sm text-text-muted">
+        <p className="rounded-card border border-dashed border-surface-border px-4 py-8 text-center text-sm text-text-muted">
           {t("home.nothingToShow")}
         </p>
       ) : null}
 
-      {ready
-        ? visibleWidgets.map((w) => <Fragment key={w.id}>{renderWidget(w.id)}</Fragment>)
-        : null}
+      {arranging ? (
+        <p className="rounded-2xl bg-primary/5 px-4 py-3 text-sm text-text-secondary" role="status">
+          {t("layout.arrangeHint")}
+        </p>
+      ) : null}
+
+      {ready ? (
+        <DashboardWidgetGrid
+          ids={visibleWidgets.map((w) => w.id)}
+          arranging={arranging}
+          labelOf={widgetLabel}
+          render={renderWidget}
+          onReorder={reorderVisible}
+        />
+      ) : null}
     </ModulePageShell>
   );
 }
