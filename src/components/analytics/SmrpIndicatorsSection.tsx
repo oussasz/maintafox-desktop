@@ -9,6 +9,7 @@ import { useTranslation } from "react-i18next";
 import { useNavigate } from "react-router-dom";
 
 import { homeLinks } from "@/components/dashboard/home/home-links";
+import { KeepGreekCase } from "@/components/metrics/KeepGreekCase";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
@@ -105,7 +106,7 @@ function SmrpTile({
           className="min-w-0 truncate text-xs font-medium uppercase tracking-wide text-text-muted"
           title={title}
         >
-          {title}
+          <KeepGreekCase text={title} />
         </h4>
         <Popover>
           <PopoverTrigger asChild>

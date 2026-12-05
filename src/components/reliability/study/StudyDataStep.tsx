@@ -288,7 +288,7 @@ export function StudyDataStep({
           </div>
         </RamsCard>
         <RamsCard title={t("rams.data.retainedTitle")}>
-          <div className="grid grid-cols-3 gap-3">
+          <div className="grid grid-cols-[repeat(auto-fit,minmax(8.5rem,1fr))] gap-3">
             <KpiTile label={t("rams.data.failures")} value={formatNumber(dataset.failures_used)} />
             <KpiTile
               label={t("rams.data.suspensions")}

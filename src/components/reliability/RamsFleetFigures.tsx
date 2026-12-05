@@ -57,7 +57,8 @@ export function FleetKpiStrip({ view, scope }: { view: FleetView | null; scope: 
   return (
     <div className="grid grid-cols-[repeat(auto-fit,minmax(190px,1fr))] gap-3">
       <KpiTile
-        label={t("rams.kpi.availabilityOf", { scope: scopeLabel })}
+        label={t("rams.kpi.short.availability")}
+        fullLabel={t("rams.kpi.availabilityOf", { scope: scopeLabel })}
         formula={t("rams.kpi.formula.availability")}
         value={
           k?.availability_operational == null
@@ -98,7 +99,8 @@ export function FleetKpiStrip({ view, scope }: { view: FleetView | null; scope: 
         )}
       />
       <KpiTile
-        label={t("rams.kpi.repair")}
+        label={t("rams.kpi.short.repair")}
+        fullLabel={t("rams.kpi.repair")}
         formula={t("rams.kpi.formula.repair")}
         value={
           k?.mean_active_repair_hours == null ? "—" : formatDecimal(k.mean_active_repair_hours, 1)

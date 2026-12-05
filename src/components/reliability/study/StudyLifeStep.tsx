@@ -207,20 +207,23 @@ export function StudyLifeStep({
           })}
         </RamsCallout>
       ) : (
-        <div className="grid grid-cols-[repeat(auto-fit,minmax(160px,1fr))] gap-3">
+        <div className="grid grid-cols-[repeat(auto-fit,minmax(140px,1fr))] gap-3">
           <KpiTile
-            label={t("rams.life.beta")}
+            label={t("rams.life.short.beta")}
+            fullLabel={t("rams.life.beta")}
             value={fmt(fit.beta, 2)}
             hint={t("rams.life.bounds", { lo: fmt(fit.beta_lower, 2), hi: fmt(fit.beta_upper, 2) })}
           />
           <KpiTile
-            label={t("rams.life.eta")}
+            label={t("rams.life.short.eta")}
+            fullLabel={t("rams.life.eta")}
             value={hours(fit.eta)}
             unit="h"
             hint={t("rams.life.bounds", { lo: hours(fit.eta_lower), hi: hours(fit.eta_upper) })}
           />
           <KpiTile
-            label={t("rams.life.b10")}
+            label={t("rams.life.short.b10")}
+            fullLabel={t("rams.life.b10")}
             value={hours(fit.b10)}
             unit="h"
             hint={
@@ -230,19 +233,21 @@ export function StudyLifeStep({
             }
           />
           <KpiTile
-            label={t("rams.life.mttf")}
+            label={t("rams.life.short.mttf")}
+            fullLabel={t("rams.life.mttf")}
             value={hours(fit.mean_life)}
             unit="h"
             hint={t("rams.life.mttfHint")}
           />
           <KpiTile
-            label={t("rams.life.data")}
+            label={t("rams.life.short.data")}
             value={formatNumber(analysis.n_failures)}
             unit={t("rams.life.failuresUnit")}
             hint={t("rams.life.suspensions", { count: analysis.n_suspensions })}
           />
           <KpiTile
-            label={t("rams.life.rho")}
+            label={t("rams.life.short.rho")}
+            fullLabel={t("rams.life.rho")}
             value={fit.rho == null ? "—" : fmt(fit.rho, 3)}
             {...(fit.rho != null && fit.rho < 0.9 ? { tone: "warning" as const } : {})}
             hint={

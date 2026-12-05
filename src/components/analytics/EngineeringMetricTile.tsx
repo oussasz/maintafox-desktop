@@ -1,3 +1,4 @@
+import { KeepGreekCase } from "@/components/metrics/KeepGreekCase";
 import { cn } from "@/lib/utils";
 
 import { Sparkline } from "./Sparkline";
@@ -46,7 +47,7 @@ export function EngineeringMetricTile({
       <div className="flex items-start justify-between gap-2">
         <div className="min-w-0">
           <p className="font-mono text-[10px] font-semibold uppercase tracking-[0.12em] text-text-muted">
-            {code}
+            <KeepGreekCase text={code} />
             {catalogId ? (
               <span className="ms-1.5 font-normal normal-case tracking-normal opacity-70">
                 {catalogId}
