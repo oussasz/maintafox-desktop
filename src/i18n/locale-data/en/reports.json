@@ -1,7 +1,6 @@
 {
   "hub": {
     "title": "Analytics & reports",
-    "subtitle": "Management dashboards, report builder, schedules and export history.",
     "navAria": "Analytics module sections",
     "tabs": {
       "dashboards": "Executive Dashboards",
@@ -10,8 +9,6 @@
       "history": "Report history"
     },
     "dashboards": {
-      "title": "Executive Dashboards",
-      "subtitle": "Indicators for your role, over the chosen period and site.",
       "comingSoon": "Role-aware KPI widgets and filters arrive in the next milestone. Deep RAMS and report exports remain available on the other tabs.",
       "customize": "Customize",
       "customizeTitle": "Dashboard layout",
@@ -67,9 +64,9 @@
       "loading": "Loading the dashboards…",
       "loadError": "The dashboard figures could not be loaded",
       "trend": {
-        "stable": "Stable vs previous period",
-        "points": "{{change}} pts vs previous period",
-        "vsPrevious": "{{change}} vs previous period"
+        "stable": "Stable vs prev. period",
+        "points": "{{change}} pts vs prev. period",
+        "vsPrevious": "{{change}} vs prev. period"
       },
       "context": {
         "now": "Now",
@@ -83,7 +80,9 @@
         "costPending_one": "Last {{days}} days · {{count}} closed work order not yet costed",
         "costPending_other": "Last {{days}} days · {{count}} closed work orders not yet costed",
         "thisMonth": "Current month",
-        "thisYear": "Current year"
+        "thisYear": "Current year",
+        "overdueShort": "Overdue requests, PM and WOs",
+        "tooShort": "Period too short (< {{days}} days)"
       },
       "diStatus": {
         "openList": "Open the requests",
@@ -105,7 +104,8 @@
         "closed": "Closed",
         "archived": "Archived"
       },
-      "customizeScope": "This layout is yours: it does not change other users' dashboard."
+      "customizeScope": "This layout is yours: it does not change other users' dashboard.",
+      "openWos": "Open work orders — {{rule}}"
     },
     "customize": {
       "moveUp": "Move {{widget}} up",

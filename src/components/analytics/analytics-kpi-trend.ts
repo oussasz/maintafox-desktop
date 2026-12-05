@@ -3,6 +3,7 @@
  * previous-window value (never "no change" for a figure that has no baseline).
  */
 import type { VisualMetricTrendSense } from "@/components/metrics/VisualMetricCard";
+import type { Tone } from "@/design-system/tone";
 import type { AnalyticsKpiValue } from "@shared/ipc-types";
 import type { QualityBadgeCode } from "@shared/kpi-definitions";
 import { DEFAULT_KPI_STABLE_BELOW } from "@shared/overview-kpi-registry";
@@ -89,4 +90,11 @@ export function periodTrend(
   const good = direction === "up-good" ? up : !up;
   if (direction === "neutral") return { percent, sense: "neutral" };
   return { percent, sense: good ? "up-good" : "up-bad" };
+}
+
+/** The colour of a trend: its sense is already the verdict (a good or a bad move). */
+export function kpiTrendTone(trend: KpiTrend): Tone | null {
+  if (trend.sense === "up-good") return "success";
+  if (trend.sense === "up-bad") return "danger";
+  return null;
 }
