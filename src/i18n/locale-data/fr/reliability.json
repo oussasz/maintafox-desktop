@@ -1464,18 +1464,22 @@
         },
         "on_condition_feasible": {
           "text": "Une tâche conditionnelle est-elle faisable et rentable ? (intervalle P-F détectable)",
+          "textTolerable": "Une tâche selon l'état (intervalle P-F détectable) peut-elle ramener le risque à un niveau tolérable ?",
           "label": "Surveillance possible ?"
         },
         "scheduled_restoration_feasible": {
           "text": "Une restauration systématique est-elle faisable ? (usure nette, β > 1)",
+          "textTolerable": "Une remise en état périodique (usure nette, β > 1) peut-elle ramener le risque à un niveau tolérable ?",
           "label": "Remise en état périodique ?"
         },
         "scheduled_discard_feasible": {
           "text": "Un remplacement systématique est-il faisable et rentable ?",
+          "textTolerable": "Un remplacement périodique peut-il ramener le risque à un niveau tolérable ?",
           "label": "Remplacement périodique ?"
         },
         "failure_finding_feasible": {
           "text": "Un essai de détection de panne cachée est-il faisable et rentable ?",
+          "textTolerable": "Un essai de détection de panne peut-il ramener le risque de la défaillance multiple à un niveau tolérable ?",
           "label": "Essai de détection ?"
         },
         "combination_feasible": {
@@ -1491,7 +1495,8 @@
         "no_fit": "Pas d'analyse de durée de vie pour ce mode : à juger.",
         "pf_interval": "Intervalle P-F indiqué : {{value}} h.",
         "pf_unknown": "Intervalle P-F inconnu : indiquez-le s'il existe un signe avant-coureur mesurable.",
-        "analyst": "À juger par l'analyste."
+        "analyst": "À juger par l'analyste.",
+        "tolerable_risk_analyst": "Conséquence sur la sécurité : les données montrent seulement si la tâche est réalisable ; qu'elle ramène le risque à un niveau tolérable est à juger par l'analyste."
       },
       "pfInterval": "Intervalle P-F ({{unit}})",
       "recommendedTitle": "Tactique recommandée",
@@ -1557,7 +1562,11 @@
       "criticalBody": "Le fonctionnement jusqu'à la panne n'est pas accepté pour ce mode. Choisissez une tâche ou une modification, et justifiez-la.",
       "refusedOption": "{{tactic}} (refusé : mode critique)",
       "decisionTimeBasedNoInterval": "Remplacement à âge fixe : {{element}}",
-      "decisionConditionNoInterval": "Surveillance conditionnelle : {{element}}"
+      "decisionConditionNoInterval": "Surveillance conditionnelle : {{element}}",
+      "criterion": {
+        "tolerable_risk": "Conséquence sur la sécurité ou l'environnement : une tâche ne vaut la peine que si elle ramène le risque à un niveau tolérable (SAE JA1011 §5.7).",
+        "cost_effective": "Conséquence opérationnelle ou non opérationnelle : une tâche vaut la peine si elle coûte moins que les défaillances qu'elle évite (SAE JA1011 §5.7)."
+      }
     },
     "system": {
       "tool": "Outil de modélisation",

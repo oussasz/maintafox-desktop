@@ -9,7 +9,11 @@ import { ArrowRight, Save } from "lucide-react";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
 
-import { visibleQuestions } from "@/components/reliability/RamsLoopDialogs";
+import {
+  TASK_QUESTIONS,
+  visibleQuestions,
+  worthDoingCriterion,
+} from "@/components/reliability/RamsLoopDialogs";
 import { Button } from "@/components/ui/button";
 import { ErrorState, LoadingState } from "@/components/ui/data-state";
 import { DecimalField } from "@/components/ui/decimal-field";
@@ -233,6 +237,8 @@ function RcmEditor({
     () => visibleQuestions(answers as unknown as RcmAnswers) as RcmQuestion[],
     [answers],
   );
+  /** What makes a task worth doing for the current answers (SAE JA1011 §5.7). */
+  const criterion = worthDoingCriterion(answers as unknown as RcmAnswers);
   const missing = questions.filter((q) => !answered.has(q)).length;
   const complete = missing === 0;
 
@@ -259,6 +265,16 @@ function RcmEditor({
     setAnswered((s) => new Set(s).add(q));
   };
   const basis = (q: string) => row.bases.find((b) => b.question === q);
+  /** A task question asks "worth doing" in the terms of the criterion. */
+  const questionText = (q: RcmQuestion) =>
+    criterion === "tolerable_risk" && TASK_QUESTIONS.has(q)
+      ? t(`rams.rcm.q.${q}.textTolerable`)
+      : t(`rams.rcm.q.${q}.text`);
+  const basisText = (key: string, b: { score?: number | null; value?: number | null }) =>
+    t(`rams.rcm.basis.${key}`, {
+      score: b.score ?? "",
+      value: b.value != null ? formatDecimal(b.value, key.startsWith("weibull") ? 2 : 0) : "",
+    });
   const unit = timeBasis === "operating" ? t("rams.units.opHours") : t("rams.units.calHours");
   const needsJustification = tactic !== "" && tactic !== rec.recommended_tactic;
   const refusedTactic = critical && tactic === "run_to_failure";
@@ -378,6 +394,7 @@ function RcmEditor({
         })}
         subtitle={t("rams.rcm.hint")}
       >
+        <p className="mb-2 text-xs text-text-muted">{t(`rams.rcm.criterion.${criterion}`)}</p>
         <div className="grid gap-1.5">
           {questions.map((q) => {
             const b = basis(q);
@@ -385,23 +402,26 @@ function RcmEditor({
             return (
               <div
                 key={q}
-                className="grid grid-cols-[minmax(0,10rem)_minmax(0,1fr)_auto] items-center gap-3 rounded-md border border-surface-border bg-surface-1 px-3 py-2"
+                className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-3 rounded-md border border-surface-border bg-surface-1 px-3 py-2"
               >
-                <span className="text-xs font-medium text-text-secondary">
-                  {t(`rams.rcm.q.${q}.label`)}
-                </span>
+                {/* The short label sits above the question so the question keeps the row's
+                    width in the narrow middle column (long tolerable-risk wording, G6). */}
                 <div className="min-w-0">
-                  <p className="text-sm text-text-primary">{t(`rams.rcm.q.${q}.text`)}</p>
+                  <span className="block text-xs font-medium text-text-secondary">
+                    {t(`rams.rcm.q.${q}.label`)}
+                  </span>
+                  <p className="text-sm text-text-primary">{questionText(q)}</p>
                   {b ? (
                     <p className="text-xs text-text-muted">
-                      {t(`rams.rcm.basis.${b.basis}`, {
-                        score: b.score ?? "",
-                        value:
-                          b.value != null
-                            ? formatDecimal(b.value, b.basis.startsWith("weibull") ? 2 : 0)
-                            : "",
-                      })}
-                      {DATA_BASES.has(b.basis) && !isAnswered
+                      {basisText(b.basis, b)}
+                      {b.basis === "tolerable_risk_analyst" && b.evidence
+                        ? ` ${basisText(b.evidence, b)}`
+                        : ""}
+                      {/* Under tolerable risk the data only show a task can be done, not that it
+                          makes the risk tolerable: no suggested answer on a task question. */}
+                      {DATA_BASES.has(b.basis) &&
+                      !isAnswered &&
+                      !(criterion === "tolerable_risk" && TASK_QUESTIONS.has(q))
                         ? ` ${t("rams.rcm.suggested", {
                             answer: row.prefilled[q] ? t("rams.rcm.yes") : t("rams.rcm.no"),
                           })}`
@@ -412,7 +432,7 @@ function RcmEditor({
                 <div
                   className="inline-flex rounded-md border border-surface-border p-0.5"
                   role="group"
-                  aria-label={t(`rams.rcm.q.${q}.text`)}
+                  aria-label={questionText(q)}
                 >
                   {[true, false].map((v) => (
                     <button

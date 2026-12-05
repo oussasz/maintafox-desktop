@@ -566,6 +566,67 @@ describe("StudyRcmStep", () => {
       ),
     );
 
+  it("judges task questions on tolerable risk for a safety consequence, with no data suggestion (G6)", async () => {
+    mockInvoke.mockImplementation(async (cmd: string) => {
+      if (cmd === "get_reliability_study_rcm") return rcm;
+      if (cmd === "preview_rcm_recommendation") return timeBased;
+      throw new Error(`unexpected ${cmd}`);
+    });
+    render(<StudyRcmStep study={study} editable onDecide={vi.fn()} onGoFmeca={() => undefined} />);
+    const rq = enReliability.rams.rcm.q.scheduled_restoration_feasible;
+    // Operational consequence: worth doing means cost-effective, the data suggest an answer.
+    expect(await screen.findByText(rq.text)).toBeInTheDocument();
+    expect(screen.getByText(enReliability.rams.rcm.criterion.cost_effective)).toBeInTheDocument();
+    expect(screen.getByText(/clear wear-out \(β = 2\.10\)\. Suggested: Yes\./)).toBeInTheDocument();
+
+    // Safety consequence: the task must bring the risk to a tolerable level; the wear-out only
+    // shows the task can be done, so no answer is suggested.
+    answerQ("safety_or_environmental", true);
+    expect(await screen.findByText(rq.textTolerable)).toBeInTheDocument();
+    expect(screen.queryByText(rq.text)).not.toBeInTheDocument();
+    expect(screen.getByText(enReliability.rams.rcm.criterion.tolerable_risk)).toBeInTheDocument();
+    expect(screen.getByText(/clear wear-out \(β = 2\.10\)\.$/)).toBeInTheDocument();
+    expect(screen.queryByText(/clear wear-out.*Suggested/)).not.toBeInTheDocument();
+  });
+
+  it("shows the analyst basis of a safety row with the evidence the data give (G6)", async () => {
+    const safetyAnswers = { ...answers, safety_or_environmental: true };
+    const safety: RcmWorksheet = {
+      ...rcm,
+      rows: [
+        {
+          ...rcmRow,
+          answers: safetyAnswers,
+          prefilled: safetyAnswers,
+          bases: [
+            {
+              question: "scheduled_restoration_feasible",
+              basis: "tolerable_risk_analyst",
+              score: null,
+              value: 2.1,
+              evidence: "weibull_wear_out",
+            },
+          ],
+          recommendation: { ...timeBased, worth_doing_criterion: "tolerable_risk" },
+        },
+      ],
+    };
+    mockInvoke.mockImplementation(async (cmd: string) => {
+      if (cmd === "get_reliability_study_rcm") return safety;
+      if (cmd === "preview_rcm_recommendation") return timeBased;
+      throw new Error(`unexpected ${cmd}`);
+    });
+    render(<StudyRcmStep study={study} editable onDecide={vi.fn()} onGoFmeca={() => undefined} />);
+    expect(
+      await screen.findByText(
+        `${enReliability.rams.rcm.basis.tolerable_risk_analyst} From the life analysis: clear wear-out (β = 2.10).`,
+      ),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByText(enReliability.rams.rcm.q.scheduled_restoration_feasible.textTolerable),
+    ).toBeInTheDocument();
+  });
+
   it("asks every question with no answer ticked in advance, shows the suggestion, then records the tactic (L2-15)", async () => {
     const saved: RcmWorksheet = {
       ...rcm,
