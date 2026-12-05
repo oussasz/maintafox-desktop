@@ -116,6 +116,11 @@ pub async fn update_fmeca_analysis(
         PermissionScope::Global
     );
     let _ = user;
+    crate::reliability::study::store::ensure_model_editable(
+        &state.db,
+        crate::reliability::study::store::StudyModel::FmecaAnalysis(input.id),
+    )
+    .await?;
     queries::update_fmeca_analysis(&state.db, input).await
 }
 
@@ -129,6 +134,11 @@ pub async fn delete_fmeca_analysis(id: i64, state: State<'_, AppState>) -> AppRe
         PermissionScope::Global
     );
     let _ = user;
+    crate::reliability::study::store::ensure_model_editable(
+        &state.db,
+        crate::reliability::study::store::StudyModel::FmecaAnalysis(id),
+    )
+    .await?;
     queries::delete_fmeca_analysis(&state.db, id).await
 }
 
@@ -154,6 +164,14 @@ pub async fn upsert_fmeca_item(input: UpsertFmecaItemInput, state: State<'_, App
         PermissionScope::Global
     );
     let _ = user;
+    crate::reliability::study::store::ensure_model_editable(
+        &state.db,
+        crate::reliability::study::store::StudyModel::FmecaAnalysis(input.analysis_id),
+    )
+    .await?;
+    if let Some(item_id) = input.id {
+        crate::reliability::study::store::ensure_fmeca_item_editable(&state.db, item_id).await?;
+    }
     queries::upsert_fmeca_item(&state.db, input).await
 }
 
@@ -167,6 +185,7 @@ pub async fn delete_fmeca_item(id: i64, state: State<'_, AppState>) -> AppResult
         PermissionScope::Global
     );
     let _ = user;
+    crate::reliability::study::store::ensure_fmeca_item_editable(&state.db, id).await?;
     queries::delete_fmeca_item(&state.db, id).await
 }
 
@@ -312,6 +331,11 @@ pub async fn update_rcm_study(input: UpdateRcmStudyInput, state: State<'_, AppSt
         PermissionScope::Global
     );
     let _ = user;
+    crate::reliability::study::store::ensure_model_editable(
+        &state.db,
+        crate::reliability::study::store::StudyModel::RcmStudy(input.id),
+    )
+    .await?;
     queries::update_rcm_study(&state.db, input).await
 }
 
@@ -325,6 +349,11 @@ pub async fn delete_rcm_study(id: i64, state: State<'_, AppState>) -> AppResult<
         PermissionScope::Global
     );
     let _ = user;
+    crate::reliability::study::store::ensure_model_editable(
+        &state.db,
+        crate::reliability::study::store::StudyModel::RcmStudy(id),
+    )
+    .await?;
     queries::delete_rcm_study(&state.db, id).await
 }
 
@@ -350,6 +379,14 @@ pub async fn upsert_rcm_decision(input: UpsertRcmDecisionInput, state: State<'_,
         PermissionScope::Global
     );
     let _ = user;
+    crate::reliability::study::store::ensure_model_editable(
+        &state.db,
+        crate::reliability::study::store::StudyModel::RcmStudy(input.study_id),
+    )
+    .await?;
+    if let Some(decision_id) = input.id {
+        crate::reliability::study::store::ensure_rcm_decision_editable(&state.db, decision_id).await?;
+    }
     queries::upsert_rcm_decision(&state.db, input).await
 }
 
@@ -363,6 +400,7 @@ pub async fn delete_rcm_decision(id: i64, state: State<'_, AppState>) -> AppResu
         PermissionScope::Global
     );
     let _ = user;
+    crate::reliability::study::store::ensure_rcm_decision_editable(&state.db, id).await?;
     queries::delete_rcm_decision(&state.db, id).await
 }
 
@@ -379,6 +417,7 @@ pub async fn apply_rcm_decision_logic(
         crate::rbac::permissions::RAM_MANAGE,
         PermissionScope::Global
     );
+    crate::reliability::study::store::ensure_rcm_decision_editable(&state.db, input.decision_id).await?;
     crate::reliability::rcm_loop::apply_rcm_decision_logic(&state.db, input).await
 }
 
@@ -446,6 +485,7 @@ pub async fn compute_fmeca_criticality(
         crate::rbac::permissions::RAM_MANAGE,
         PermissionScope::Global
     );
+    crate::reliability::study::store::ensure_fmeca_item_editable(&state.db, input.item_id).await?;
     crate::reliability::rcm_loop::compute_fmeca_criticality(&state.db, input).await
 }
 

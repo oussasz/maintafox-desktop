@@ -1971,6 +1971,8 @@ fn fleet_kpis_hours_mix_counts() {
         failures: 3,
         restore_hours: 9.0,
         restore_count: 3,
+        repair_time_hours: 6.0,
+        restore_close_fallback: 1,
         repair_hours: 4.5,
         repair_count: 3,
         ..AssetAgg::default()
@@ -1984,10 +1986,344 @@ fn fleet_kpis_hours_mix_counts() {
     close(k.mtbf_hours.expect("mtbf"), 14736.0 / 3.0, 1e-9);
     close(k.mttr_hours.expect("mttr"), 3.0, 1e-12);
     close(k.mean_active_repair_hours.expect("repair"), 1.5, 1e-12);
+    // G4: A_o with the restore time, A_i with the repair time (waiting left out).
+    let mtbf = 14736.0 / 3.0;
+    close(k.mean_repair_time_hours.expect("mrt"), 2.0, 1e-12);
+    close(k.availability_operational.expect("ao"), mtbf / (mtbf + 3.0), 1e-12);
+    close(k.availability_inherent.expect("ai"), mtbf / (mtbf + 2.0), 1e-12);
+    assert!(k.availability_inherent > k.availability_operational);
+    assert_eq!(k.restore_close_fallback_count, 1);
     // No failure: no MTBF and no A_o (never a made-up 100 %).
     let k = kpis_of(&scope, &[], &hours, 0, 0);
     assert!(k.mtbf_hours.is_none() && k.availability_operational.is_none());
+    assert!(k.availability_inherent.is_none() && k.mean_repair_time_hours.is_none());
     assert_eq!(k.calendar_basis_count, 1);
+}
+
+/// RAMS G5 (EN 13306): a failure raised from a work order is restored when the equipment is back
+/// in service, not at the close. Migration 301 re-derives the rows still carrying the close; a
+/// time typed by a person is left alone.
+#[tokio::test]
+async fn work_order_failures_are_restored_at_the_return_to_service() {
+    let f = setup().await;
+    let m = Some(f.mode_id);
+    let wo = |code: &'static str, di_at: &'static str| wo_from_di(&f, code, f.p101, di_at);
+    let seg = wo("OT-G5-SEG", "2026-03-01T08:00:00Z").await;
+    let end = wo("OT-G5-END", "2026-04-01T08:00:00Z").await;
+    let close = wo("OT-G5-CLOSE", "2026-05-01T08:00:00Z").await;
+    let typed = wo("OT-G5-TYPED", "2026-06-01T08:00:00Z").await;
+    for (id, actual_end, closed_at) in [
+        (seg, "'2026-03-01T22:00:00Z'", "2026-03-02T08:00:00Z"),
+        (end, "'2026-04-01T15:00:00Z'", "2026-04-02T08:00:00Z"),
+        (close, "NULL", "2026-05-02T08:00:00Z"),
+        (typed, "NULL", "2026-06-02T08:00:00Z"),
+    ] {
+        exec(
+            &f.db,
+            &format!("UPDATE work_orders SET actual_end = {actual_end}, closed_at = '{closed_at}' WHERE id = {id}"),
+        )
+        .await;
+    }
+    exec(
+        &f.db,
+        &format!(
+            "INSERT INTO work_order_downtime_segments (work_order_id, started_at, ended_at, downtime_type) VALUES \
+             ({seg}, '2026-03-01T10:00:00Z', '2026-03-01T16:00:00Z', 'full'), \
+             ({seg}, '2026-03-01T17:00:00Z', '2026-03-01T20:00:00Z', 'full'), \
+             ({end}, '2026-04-01T09:00:00Z', NULL, 'full')"
+        ),
+    )
+    .await;
+    let rows = [
+        ("g5seg", seg, "2026-03-01T10:00:00Z", "2026-03-02T08:00:00Z"),
+        ("g5end", end, "2026-04-01T10:00:00Z", "2026-04-02T08:00:00Z"),
+        ("g5close", close, "2026-05-01T10:00:00Z", "2026-05-02T08:00:00Z"),
+        ("g5typed", typed, "2026-06-01T10:00:00Z", "2026-06-01T12:00:00Z"),
+    ];
+    for (tag, wo_id, failed, restored) in rows {
+        failure(&f.db, tag, f.p101, failed, Some(restored), m, Some(wo_id), 1.0).await;
+    }
+    // As written before migration 301: no source.
+    exec(
+        &f.db,
+        "UPDATE failure_events SET restored_at_source = NULL WHERE entity_sync_id LIKE 'st-fe-g5%'",
+    )
+    .await;
+
+    crate::reliability::queries::rederive_wo_restore_times(&f.db)
+        .await
+        .expect("re-derive");
+    crate::reliability::queries::rederive_wo_restore_times(&f.db)
+        .await
+        .expect("idempotent");
+
+    let row = |tag: &'static str| {
+        let db = &f.db;
+        async move {
+            let r = db
+                .query_one(Statement::from_string(
+                    DbBackend::Sqlite,
+                    format!("SELECT restored_at, restored_at_source FROM failure_events WHERE entity_sync_id = 'st-fe-{tag}'"),
+                ))
+                .await
+                .expect("query")
+                .expect("row");
+            (
+                r.try_get::<Option<String>>("", "restored_at").expect("restored_at"),
+                r.try_get::<Option<String>>("", "restored_at_source").expect("source"),
+            )
+        }
+    };
+    let some = |v: &str| Some(v.to_string());
+    assert_eq!(
+        row("g5seg").await,
+        (some("2026-03-01T20:00:00Z"), some("downtime_segment")),
+        "last segment end"
+    );
+    assert_eq!(
+        row("g5end").await,
+        (some("2026-04-01T15:00:00Z"), some("work_end")),
+        "open segment: work end"
+    );
+    assert_eq!(
+        row("g5close").await,
+        (some("2026-05-02T08:00:00Z"), some("close")),
+        "nothing better: the close"
+    );
+    assert_eq!(
+        row("g5typed").await,
+        (some("2026-06-01T12:00:00Z"), None),
+        "typed by a person: untouched"
+    );
+
+    // Arrival of the work order's times on this PC (sync hooks): the return to service confirmed by
+    // a passed verification comes first, for every corrective work order.
+    exec(
+        &f.db,
+        &format!(
+            "INSERT INTO work_order_verifications (work_order_id, verified_by_id, verified_at, result, \
+             return_to_service_confirmed) VALUES ({close}, {admin}, '2026-05-01T18:00:00Z', 'pass', 1), \
+             ({typed}, {admin}, '2026-06-01T18:00:00Z', 'pass', 1)",
+            admin = f.admin
+        ),
+    )
+    .await;
+    for id in [close, typed] {
+        crate::reliability::queries::rederive_restore_of_wo(&f.db, id)
+            .await
+            .expect("re-derive work order");
+    }
+    assert_eq!(
+        row("g5close").await,
+        (some("2026-05-01T18:00:00Z"), some("verification")),
+        "derived source worked out again"
+    );
+    assert_eq!(
+        row("g5typed").await,
+        (some("2026-06-01T12:00:00Z"), None),
+        "typed by a person: still untouched"
+    );
+    // A PC that has not upgraded sends the close back over a derived time: worked out again here.
+    exec(
+        &f.db,
+        "UPDATE failure_events SET restored_at = '2026-03-02T08:00:00Z' WHERE entity_sync_id = 'st-fe-g5seg'",
+    )
+    .await;
+    crate::reliability::queries::rederive_restore_of_wo(&f.db, seg)
+        .await
+        .expect("re-derive work order");
+    assert_eq!(
+        row("g5seg").await,
+        (some("2026-03-01T20:00:00Z"), some("downtime_segment")),
+        "no drift back to the close"
+    );
+
+    // Reopened (`wo::closeout::reopen_wo` clears the close and the work end, then re-derives):
+    // no longer restored at that close. Closed again (`close_wo` re-derives the record the
+    // ingestion does not write twice): restored at the new work end.
+    exec(
+        &f.db,
+        &format!("UPDATE work_orders SET closed_at = NULL, actual_end = NULL WHERE id = {end}"),
+    )
+    .await;
+    crate::reliability::queries::rederive_restore_of_wo(&f.db, end)
+        .await
+        .expect("reopen");
+    assert_eq!(row("g5end").await, (None, None), "reopened: not restored yet");
+    exec(
+        &f.db,
+        &format!(
+            "UPDATE work_orders SET actual_end = '2026-04-03T11:00:00Z', closed_at = '2026-04-03T16:00:00Z' WHERE id = {end}"
+        ),
+    )
+    .await;
+    crate::reliability::queries::rederive_restore_of_wo(&f.db, end)
+        .await
+        .expect("close again");
+    assert_eq!(
+        row("g5end").await,
+        (some("2026-04-03T11:00:00Z"), some("work_end")),
+        "closed again: the new work end"
+    );
+    // Its downtime segment closed by hand (`wo::delay::close_downtime_segment`, which re-derives
+    // itself): the end of the stop now restores it, ahead of the work end.
+    let open_segment: i64 =
+        f.db.query_one(Statement::from_string(
+            DbBackend::Sqlite,
+            format!("SELECT id FROM work_order_downtime_segments WHERE work_order_id = {end} AND ended_at IS NULL"),
+        ))
+        .await
+        .expect("query")
+        .expect("open segment")
+        .try_get("", "id")
+        .expect("id");
+    crate::wo::delay::close_downtime_segment(&f.db, open_segment, Some("2026-04-03T09:00:00Z".into()))
+        .await
+        .expect("close the segment");
+    assert_eq!(
+        row("g5end").await,
+        (some("2026-04-03T09:00:00Z"), some("downtime_segment")),
+        "segment closed: restored at the end of the stop"
+    );
+
+    // The record form (`queries::upsert_failure_event`). A derived time cleared is not kept empty
+    // as if typed: no time is typed, so it is derived again. A record created against a work
+    // order without a time gets the derived one at once (one record per work order: the
+    // UNIQUE (source_type, source_id) of `failure_events`, so a work order of its own).
+    let form = |id: Option<i64>, version: Option<i64>, wo_id: i64, failed_at: &str, restored_at: Option<&str>| {
+        crate::reliability::domain::UpsertFailureEventInput {
+            id,
+            expected_row_version: version,
+            source_type: "work_order".into(),
+            source_id: wo_id,
+            equipment_id: f.p101,
+            component_id: None,
+            detected_at: Some(failed_at.into()),
+            failed_at: Some(failed_at.into()),
+            restored_at: restored_at.map(str::to_string),
+            downtime_duration_hours: 2.0,
+            active_repair_hours: 1.0,
+            waiting_hours: 0.0,
+            is_planned: false,
+            failure_class_id: None,
+            failure_mode_id: Some(f.mode_id),
+            failure_cause_id: None,
+            failure_effect_id: None,
+            failure_mechanism_id: None,
+            cause_not_determined: false,
+            production_impact_level: None,
+            safety_impact_level: None,
+            recorded_by_id: None,
+            verification_status: "recorded".into(),
+            eligible_flags_json: "{}".into(),
+        }
+    };
+    let (end_event, end_version, end_failed): (i64, i64, String) = {
+        let r =
+            f.db.query_one(Statement::from_string(
+                DbBackend::Sqlite,
+                "SELECT id, row_version, failed_at FROM failure_events WHERE entity_sync_id = 'st-fe-g5end'"
+                    .to_string(),
+            ))
+            .await
+            .expect("query")
+            .expect("row");
+        (
+            r.try_get("", "id").expect("id"),
+            r.try_get("", "row_version").expect("row_version"),
+            r.try_get("", "failed_at").expect("failed_at"),
+        )
+    };
+    crate::reliability::queries::upsert_failure_event(
+        &f.db,
+        form(Some(end_event), Some(end_version), end, &end_failed, None),
+    )
+    .await
+    .expect("clear the time");
+    assert_eq!(
+        row("g5end").await,
+        (some("2026-04-03T09:00:00Z"), some("downtime_segment")),
+        "cleared: derived again"
+    );
+    let fresh = wo("OT-G5-FORM", "2026-07-01T08:00:00Z").await;
+    exec(
+        &f.db,
+        &format!(
+            "UPDATE work_orders SET actual_end = '2026-07-01T16:00:00Z', closed_at = '2026-07-02T08:00:00Z' \
+             WHERE id = {fresh}"
+        ),
+    )
+    .await;
+    exec(
+        &f.db,
+        &format!(
+            "INSERT INTO work_order_downtime_segments (work_order_id, started_at, ended_at, downtime_type) \
+             VALUES ({fresh}, '2026-07-01T09:00:00Z', '2026-07-01T14:00:00Z', 'full')"
+        ),
+    )
+    .await;
+    let created =
+        crate::reliability::queries::upsert_failure_event(&f.db, form(None, None, fresh, "2026-07-01T09:00:00Z", None))
+            .await
+            .expect("record created against the work order");
+    let created_source: Option<String> =
+        f.db.query_one(Statement::from_string(
+            DbBackend::Sqlite,
+            format!(
+                "SELECT restored_at_source FROM failure_events WHERE id = {}",
+                created.id
+            ),
+        ))
+        .await
+        .expect("query")
+        .expect("row")
+        .try_get("", "restored_at_source")
+        .expect("source");
+    assert_eq!(
+        (created.restored_at.as_deref(), created_source.as_deref()),
+        (Some("2026-07-01T14:00:00Z"), Some("downtime_segment")),
+        "created: derived at once"
+    );
+}
+
+/// RAMS G4 (IEC 60050-192): the repair time of a work-order failure leaves out only its logistic
+/// and administrative delay inside the restore window — `prerequisite` holds clipped to failure →
+/// return to service; a `pause` stays in the repair time.
+#[tokio::test]
+async fn fleet_repair_time_leaves_out_prerequisite_holds_inside_the_window() {
+    use crate::reliability::study::fleet_kpis::{fleet_kpis, FleetScope};
+    let f = setup().await;
+    let wo = wo_from_di(&f, "OT-G4-MRT", f.p101, "2026-03-01T08:00:00Z").await;
+    failure(
+        &f.db,
+        "g4mrt",
+        f.p101,
+        "2026-03-01T10:00:00Z",
+        Some("2026-03-01T20:00:00Z"),
+        Some(f.mode_id),
+        Some(wo),
+        10.0,
+    )
+    .await;
+    exec(
+        &f.db,
+        &format!(
+            "INSERT INTO work_order_delay_segments (work_order_id, started_at, ended_at, delay_reason_id, hold_kind) VALUES \
+             ({wo}, '2026-03-01T08:00:00Z', '2026-03-01T12:00:00Z', {r}, 'prerequisite'), \
+             ({wo}, '2026-03-01T13:00:00Z', '2026-03-01T14:00:00Z', {r}, 'prerequisite'), \
+             ({wo}, '2026-03-01T15:00:00Z', '2026-03-01T17:00:00Z', {r}, 'pause'), \
+             ({wo}, '2026-03-01T19:00:00Z', NULL, {r}, 'prerequisite')",
+            r = f.mode_id
+        ),
+    )
+    .await;
+    let scope = FleetScope::new("2026-01-01T00:00:00Z", "2026-12-31T00:00:00Z", Some(f.class_id), None).expect("scope");
+    let k = fleet_kpis(&f.db, &scope).await.expect("kpis");
+    // Hours come from SQLite `julianday` (a day count near 2.46e6 in an f64: one step is about
+    // 1e-8 h), so compare to 1e-6 h like the other fleet figures.
+    close(k.mttr_hours.expect("mttr"), 10.0, 1e-6);
+    // 10 h − (2 h clipped from the first hold + 1 h + 1 h of the open hold up to the restore).
+    close(k.mean_repair_time_hours.expect("mrt"), 6.0, 1e-6);
 }
 
 /// CMMS Advisor ruling 2026-11-05: MTBF eligibility is evaluated live; every unplanned failure
@@ -4044,3 +4380,323 @@ async fn rams_failure_figure_lists_the_work_orders_it_counts() {
 
 #[path = "decision_sync_tests.rs"]
 mod decision_sync_tests;
+
+/// RAMS G1: a validated study is frozen. Its settings and costs are refused until a person opens
+/// the next revision as a draft; it can still be archived. Opening a revision adds 1.
+#[tokio::test]
+async fn validated_study_is_frozen_until_the_next_revision() {
+    use crate::reliability::study::store::{get_study, open_next_revision};
+    let f = setup().await;
+    let id = life_fixture(&f).await;
+    let study = get_study(&f.db, id).await.expect("study");
+    assert_eq!(
+        (study.revision_no, study.revision_state.as_str(), study.editable),
+        (1, "draft", true)
+    );
+    // Draft: opening a revision changes nothing.
+    let same = open_next_revision(&f.db, id, study.row_version).await.expect("draft");
+    assert_eq!((same.revision_no, same.row_version), (1, study.row_version));
+
+    exec(
+        &f.db,
+        &format!("UPDATE reliability_studies SET revision_state = 'validated' WHERE id = {id}"),
+    )
+    .await;
+    let study = get_study(&f.db, id).await.expect("study");
+    assert!(!study.editable);
+    assert_eq!(
+        refusal_code(update_study(&f.db, update_basis(id, study.row_version, Some("suspend"))).await),
+        "STUDY_VALIDATED"
+    );
+    assert_eq!(
+        refusal_code(
+            save_costs(
+                &f.db,
+                SaveStudyCostsInput {
+                    study_id: id,
+                    expected_row_version: study.row_version,
+                    planned_cost: 2_000.0,
+                    failure_cost: 12_000.0,
+                    currency_code: "dzd".into(),
+                    save_as_class_default_for: None,
+                },
+                f.admin,
+            )
+            .await
+        ),
+        "STUDY_VALIDATED"
+    );
+    let fmeca = crate::reliability::study::fmeca::get_worksheet(&f.db, id)
+        .await
+        .expect("fmeca");
+    assert!(!fmeca.editable);
+
+    // The status alone can still change (archive, bring back).
+    let mut archive = update_basis(id, study.row_version, None);
+    archive.status = Some("archived".into());
+    let archived = update_study(&f.db, archive).await.expect("archive a validated study");
+    assert_eq!(archived.status, "archived");
+    let mut back = update_basis(id, archived.row_version, None);
+    back.status = Some("active".into());
+    let study = update_study(&f.db, back).await.expect("bring it back");
+
+    // Stale version refused; then the next revision opens as a draft.
+    assert_eq!(
+        refusal_code(open_next_revision(&f.db, id, study.row_version - 1).await),
+        "STUDY_STALE"
+    );
+    let next = open_next_revision(&f.db, id, study.row_version)
+        .await
+        .expect("next revision");
+    assert_eq!(
+        (next.revision_no, next.revision_state.as_str(), next.editable),
+        (2, "draft", true)
+    );
+    update_study(&f.db, update_basis(id, next.row_version, Some("suspend")))
+        .await
+        .expect("a draft can be changed again");
+}
+
+#[tokio::test]
+async fn validation_freezes_the_report_and_keeps_every_revision() {
+    use crate::reliability::study::revision::{
+        get_revision, list_revisions, revision_matches_study, validate_study, MAX_VALIDATION_NOTE,
+    };
+    use crate::reliability::study::store::{get_study, open_next_revision};
+    let f = setup().await;
+    let id = life_fixture(&f).await;
+    let study = get_study(&f.db, id).await.expect("study");
+
+    assert_eq!(
+        refusal_code(validate_study(&f.db, id, study.row_version - 1, None, f.admin).await),
+        "STUDY_STALE"
+    );
+    let long = "x".repeat(MAX_VALIDATION_NOTE + 1);
+    assert_eq!(
+        refusal_code(validate_study(&f.db, id, study.row_version, Some(&long), f.admin).await),
+        "STUDY_VALIDATION_NOTE_TOO_LONG"
+    );
+    let first = validate_study(&f.db, id, study.row_version, Some("  Revue annuelle  "), f.admin)
+        .await
+        .expect("validate revision 1");
+    assert_eq!(
+        (first.revision_no, first.validation_note.as_str()),
+        (1, "Revue annuelle")
+    );
+    assert_eq!(first.digest_ok, Some(true));
+    let validated = get_study(&f.db, id).await.expect("study");
+    assert_eq!(
+        (
+            validated.revision_state.as_str(),
+            validated.editable,
+            validated.row_version
+        ),
+        ("validated", false, study.row_version + 1)
+    );
+    assert_eq!(
+        refusal_code(validate_study(&f.db, id, validated.row_version, None, f.admin).await),
+        "STUDY_NOT_DRAFT"
+    );
+
+    // The frozen report is the study as validated, with who validated it.
+    let stored = get_revision(&f.db, first.id).await.expect("revision 1");
+    assert_eq!(stored.revision.digest_ok, Some(true));
+    let report: serde_json::Value = serde_json::from_str(&stored.report_json).expect("report json");
+    assert_eq!(report["study"]["revision_state"], "validated");
+    assert_eq!(report["study"]["editable"], false);
+    // Stored in a synchronised row: no local id of this PC, labels kept.
+    assert!(
+        report["study"]["id"].as_str().is_some_and(|t| t.starts_with('#'))
+            && report["study"].get("row_version").is_none()
+    );
+    assert!(report["study"]["title"].is_string());
+    fn local_ids(v: &serde_json::Value, out: &mut Vec<String>) {
+        match v {
+            serde_json::Value::Object(m) => {
+                for (k, x) in m {
+                    if (k == "id" || k.ends_with("_id")) && x.is_number() {
+                        out.push(k.clone());
+                    }
+                    local_ids(x, out);
+                }
+            }
+            serde_json::Value::Array(a) => a.iter().for_each(|x| local_ids(x, out)),
+            _ => {}
+        }
+    }
+    let mut ids = Vec::new();
+    local_ids(&report, &mut ids);
+    assert!(ids.is_empty(), "local ids in the frozen report: {ids:?}");
+    assert_eq!(
+        revision_matches_study(&f.db, first.id).await.expect("check"),
+        Some(true),
+        "nothing changed since the validation"
+    );
+    assert_eq!(report["validation"]["content_version"], 1);
+    let content = &report["validation"]["content"];
+    assert!(
+        content["reliability_studies"].as_object().is_some_and(|m| m.len() == 1)
+            && content["reliability_study_assets"]
+                .as_object()
+                .is_some_and(|m| !m.is_empty()),
+        "the study's own rows are frozen with the report: {content}"
+    );
+    assert!(
+        content["reliability_studies"]
+            .as_object()
+            .and_then(|m| m.values().next())
+            .is_some_and(|row| row.get("status").is_none() && row.get("title").is_some()),
+        "the study status is not content, its title is"
+    ); // A decision proposed on the validated study, and plant data the study only reads (a new
+       // failure on its equipment), are not a change of the study.
+    create_decision(
+        &f.db,
+        CreateDecisionInput {
+            study_id: id,
+            title: "Contrôle d'alignement P-101".into(),
+            action_kind: "one_off_wo".into(),
+            equipment_id: Some(f.p101),
+            pm_plan_id: None,
+            proposed_interval_hours: None,
+            wo_type_code: Some("corrective".into()),
+            approver_id: None,
+            fmeca_item_id: None,
+            rcm_decision_id: None,
+            justification: Some("Taux de défaillance relevé par l'étude".into()),
+            planned_cost: None,
+            failure_cost: None,
+        },
+        f.admin,
+    )
+    .await
+    .expect("decision on a validated study");
+    failure(
+        &f.db,
+        "after-validation",
+        f.p101,
+        "2025-07-01T00:00:00Z",
+        None,
+        Some(f.mode_id),
+        None,
+        4.0,
+    )
+    .await;
+    assert_eq!(
+        revision_matches_study(&f.db, first.id).await.expect("check"),
+        Some(true),
+        "decisions and plant data are not the study's content"
+    );
+    // Archiving does not change the analysis; a change by a PC without the lock does.
+    exec(
+        &f.db,
+        &format!("UPDATE reliability_studies SET status = 'archived' WHERE id = {id}"),
+    )
+    .await;
+    assert_eq!(
+        revision_matches_study(&f.db, first.id).await.expect("check"),
+        Some(true)
+    );
+    exec(
+        &f.db,
+        &format!("UPDATE reliability_studies SET status = 'active', title = 'Changé ailleurs' WHERE id = {id}"),
+    )
+    .await;
+    assert_eq!(
+        revision_matches_study(&f.db, first.id).await.expect("check"),
+        Some(false)
+    );
+    let validated = get_study(&f.db, id).await.expect("study");
+    assert_eq!(report["validation"]["revision_no"], 1);
+    assert_eq!(report["validation"]["note"], "Revue annuelle");
+    assert!(report["validation"]["validated_by_name"].is_string());
+
+    // Revision 2 is validated in its turn; revision 1 stays as it was signed.
+    let next = open_next_revision(&f.db, id, validated.row_version)
+        .await
+        .expect("next revision");
+    update_study(&f.db, update_basis(id, next.row_version, Some("suspend")))
+        .await
+        .expect("change the draft");
+    let draft = get_study(&f.db, id).await.expect("study");
+    let second = validate_study(&f.db, id, draft.row_version, None, f.admin)
+        .await
+        .expect("validate revision 2");
+    assert_eq!(second.revision_no, 2);
+    let list = list_revisions(&f.db, id).await.expect("revisions");
+    assert_eq!(list.iter().map(|r| r.revision_no).collect::<Vec<_>>(), vec![2, 1]);
+    assert!(
+        list.iter().all(|r| r.digest_ok.is_none()),
+        "lists do not load the reports"
+    );
+    assert_eq!(
+        revision_matches_study(&f.db, first.id).await.expect("check"),
+        None,
+        "the study moved to revision 2"
+    );
+    let again = get_revision(&f.db, first.id).await.expect("revision 1 again");
+    assert_eq!(again.report_json, stored.report_json);
+
+    // A stored report changed afterwards no longer matches its digest.
+    exec(
+        &f.db,
+        &format!(
+            "UPDATE reliability_study_revisions SET report_json = report_json || ' ' WHERE id = {}",
+            first.id
+        ),
+    )
+    .await;
+    assert_eq!(
+        get_revision(&f.db, first.id)
+            .await
+            .expect("tampered")
+            .revision
+            .digest_ok,
+        Some(false)
+    );
+}
+
+/// RAMS G2: the study report carries every section; a section the data cannot support is listed
+/// as a refusal instead of failing the report; the frozen JSON matches its SHA-256.
+#[tokio::test]
+async fn study_report_lists_sections_and_refusals() {
+    use crate::reliability::study::report::{digest_of, freeze, study_report, SECTION_LIFE};
+    let f = setup().await;
+    let id = life_fixture(&f).await;
+    let report = study_report(&f.db, id).await.expect("report");
+    assert_eq!(report.study.id, id);
+    assert!(
+        report.life.is_some() && report.diagnostics.is_some(),
+        "life fixture is fitted"
+    );
+    assert!(report.fmeca.is_some() && report.rcm.is_some() && report.system.is_some());
+    assert!(report.refusals.is_empty(), "{:?}", report.refusals);
+    let (json, digest) = freeze(&report).expect("freeze");
+    assert_eq!(digest, digest_of(&json));
+    assert_eq!(digest.len(), 64);
+
+    // No failure at all on the equipment: no fit, nothing refused, the report still comes.
+    let empty = create_study(
+        &f.db,
+        CreateStudyInput {
+            title: None,
+            equipment_ids: vec![f.p102],
+            period_start: "2025-01-02T00:00:00Z".into(),
+            period_end: "2025-06-01T00:00:00Z".into(),
+            failure_mode_id: None,
+            accept_mixed_classes: false,
+            method: None,
+        },
+        f.admin,
+    )
+    .await
+    .expect("study");
+    let report = study_report(&f.db, empty.id)
+        .await
+        .expect("report of a study without data");
+    assert!(
+        report.life.as_ref().is_some_and(|l| l.fit.is_none()),
+        "no fit without failures"
+    );
+    assert!(report.diagnostics.as_ref().is_some_and(|d| d.goodness_of_fit.is_none()));
+    assert!(report.refusals.iter().all(|r| r.section != SECTION_LIFE));
+}

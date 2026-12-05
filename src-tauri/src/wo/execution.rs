@@ -907,6 +907,8 @@ pub(crate) async fn end_downtime_after_lock_removal(
         .await?;
         segment_ids.push(id);
     }
+    // The segment ends move the restore time of the work order's failure records (RAMS G5).
+    crate::reliability::queries::rederive_restore_of_wo(txn, wo_id).await?;
     crate::audit::writer::write_audit_event_in(
         txn,
         crate::audit::writer::AuditEventInput {
@@ -1431,6 +1433,9 @@ pub async fn complete_wo_mechanically(db: &DatabaseConnection, input: WoMechComp
         ))
         .await?;
     check_concurrency(result.rows_affected())?;
+    // A reopened work order completed again moves the restore time of its failure records (RAMS
+    // G5: the work end is one of its inputs).
+    crate::reliability::queries::rederive_restore_of_wo(&txn, input.wo_id).await?;
 
     log_transition(
         &txn,

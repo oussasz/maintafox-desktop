@@ -244,6 +244,7 @@ pub(crate) const RELIABILITY_TYPES: &[&str] = &[
     "reliability_studies",
     "reliability_study_assets",
     "reliability_study_record_events",
+    "reliability_study_revisions",
     "reliability_study_decisions",
 ];
 

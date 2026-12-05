@@ -16,7 +16,7 @@ use crate::errors::{AppError, AppResult};
 use crate::wo::execution_log::emit_execution_event;
 use crate::wo::time::now_utc_z;
 use crate::wo::workflow::state_machine::status_i18n_key;
-use sea_orm::{ConnectionTrait, DatabaseConnection, DbBackend, Statement};
+use sea_orm::{ConnectionTrait, DatabaseConnection, DbBackend, Statement, TransactionTrait};
 use serde::{Deserialize, Serialize};
 
 // ═══════════════════════════════════════════════════════════════════════════════
@@ -265,7 +265,10 @@ pub async fn close_downtime_segment(
         return Err(AppError::ValidationFailed(vec![DOWNTIME_HELD_BY_LOCKS.to_string()]));
     }
 
-    let result = db
+    // The segment end and the restore time of the work order's failure records it moves (RAMS
+    // G5) are written together.
+    let txn = db.begin().await?;
+    let result = txn
         .execute(Statement::from_sql_and_values(
             DbBackend::Sqlite,
             "UPDATE work_order_downtime_segments SET ended_at = ? \
@@ -273,6 +276,10 @@ pub async fn close_downtime_segment(
             [close_ts.into(), segment_id.into()],
         ))
         .await?;
+    if result.rows_affected() > 0 {
+        crate::reliability::queries::rederive_restore_of_segment(&txn, segment_id).await?;
+    }
+    txn.commit().await?;
 
     if result.rows_affected() == 0 {
         // Either not found or already closed — load to distinguish

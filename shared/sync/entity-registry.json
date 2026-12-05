@@ -2597,6 +2597,25 @@
       ]
     },
     {
+      "entity_type": "reliability_study_revisions",
+      "scope": "tenant",
+      "conflict_policy": "append_only",
+      "apply_priority": 7,
+      "parents": [
+        "reliability_studies",
+        "user_accounts"
+      ],
+      "sync_status": "synced",
+      "author_fields": [
+        {
+          "field": "validated_by_sync_id",
+          "guards": [
+            "validated_at"
+          ]
+        }
+      ]
+    },
+    {
       "entity_type": "repairable_orders",
       "scope": "tenant",
       "conflict_policy": "operator_review",

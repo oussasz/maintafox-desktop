@@ -761,6 +761,12 @@ pub static SIGNING_RULES: &[SigningRule] = &[
         authority: None,
     },
     SigningRule {
+        entity_type: "reliability_study_revisions",
+        author_fields: &[author("validated_by_id", &["validated_at"])],
+        not_attribution: &[],
+        authority: None,
+    },
+    SigningRule {
         entity_type: "repairable_orders",
         author_fields: &[author("created_by_id", &[])],
         not_attribution: &[],

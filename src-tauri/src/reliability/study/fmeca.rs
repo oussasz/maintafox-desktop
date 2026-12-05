@@ -22,7 +22,7 @@ use crate::reliability::study::analysis::{life_analysis, HOURS_PER_YEAR};
 use crate::reliability::study::clock::parse_instant;
 use crate::reliability::study::domain::{LifeAnalysisRequest, ReliabilityStudy};
 use crate::reliability::study::scales::{load_scales, RatingScales, ZONE_UNACCEPTABLE};
-use crate::reliability::study::store::{get, get_study, opt_f64, opt_i64, opt_str, STUDY_ACTIVE};
+use crate::reliability::study::store::{ensure_editable, get, get_study, opt_f64, opt_i64, opt_str};
 
 pub const SOURCE_WEIBULL: &str = "weibull";
 pub const SOURCE_HISTORY: &str = "history";
@@ -607,7 +607,7 @@ pub async fn get_worksheet(db: &DatabaseConnection, study_id: i64) -> AppResult<
         modes: reference_options(db, DOMAIN_MODES).await?,
         mechanisms: reference_options(db, DOMAIN_MECHANISMS).await?,
         causes: reference_options(db, DOMAIN_CAUSES).await?,
-        editable: study.status == STUDY_ACTIVE,
+        editable: study.editable,
         rows_to_review,
         interpretation,
         scales,
@@ -715,9 +715,7 @@ async fn item_in_analysis(db: &DatabaseConnection, item_id: i64, analysis_id: i6
 
 pub async fn save_item(db: &DatabaseConnection, input: SaveFmecaItemInput, actor_id: i32) -> AppResult<FmecaWorksheet> {
     let study = get_study(db, input.study_id).await?;
-    if study.status != STUDY_ACTIVE {
-        return Err(invalid("STUDY_ARCHIVED"));
-    }
+    ensure_editable(&study)?;
     if ![SOURCE_WEIBULL, SOURCE_HISTORY, SOURCE_ANALYST].contains(&input.occurrence_source.as_str()) {
         return Err(invalid("FMECA_OCCURRENCE_SOURCE_INVALID"));
     }
@@ -812,9 +810,7 @@ pub async fn save_item(db: &DatabaseConnection, input: SaveFmecaItemInput, actor
 
 pub async fn delete_item(db: &DatabaseConnection, study_id: i64, item_id: i64) -> AppResult<FmecaWorksheet> {
     let study = get_study(db, study_id).await?;
-    if study.status != STUDY_ACTIVE {
-        return Err(invalid("STUDY_ARCHIVED"));
-    }
+    ensure_editable(&study)?;
     let analysis = study_fmeca_analysis_id(db, study_id)
         .await?
         .ok_or_else(|| invalid("FMECA_ITEM_NOT_IN_STUDY"))?;

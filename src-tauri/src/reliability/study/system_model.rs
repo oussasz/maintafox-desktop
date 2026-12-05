@@ -29,7 +29,7 @@ use crate::reliability::study::analysis::life_analysis;
 use crate::reliability::study::clock::{load_clock, parse_instant, StudyClock};
 use crate::reliability::study::domain::{LifeAnalysisRequest, ReliabilityStudy};
 use crate::reliability::study::records::BASIS_OPERATING;
-use crate::reliability::study::store::{get, get_study, STUDY_ACTIVE};
+use crate::reliability::study::store::{ensure_editable, get, get_study};
 
 fn invalid(code: &str) -> AppError {
     AppError::ValidationFailed(vec![code.to_string()])
@@ -943,7 +943,7 @@ pub async fn get_system_model(db: &DatabaseConnection, study_id: i64) -> AppResu
         equipment,
         rbd: load_saved(db, "rbd_models", rbd_id).await?,
         fta: load_saved(db, "fta_models", fta_id).await?,
-        editable: study.status == STUDY_ACTIVE,
+        editable: study.editable,
     })
 }
 
@@ -1079,9 +1079,7 @@ pub async fn save_system_model(
     actor_id: i64,
 ) -> AppResult<SystemModel> {
     let study = get_study(db, input.study_id).await?;
-    if study.status != STUDY_ACTIVE {
-        return Err(invalid("STUDY_ARCHIVED"));
-    }
+    ensure_editable(&study)?;
     if !(input.mission_hours.is_finite() && input.mission_hours > 0.0) {
         return Err(invalid("SYSTEM_MISSION_INVALID"));
     }

@@ -944,6 +944,11 @@ pub const ROW_SPECS: &[RowSpec] = &[
     spec("reliability_studies", &[r("created_by_id", USER)]),
     spec("reliability_study_assets", &[]),
     spec("reliability_study_record_events", &[r("actor_id", USER)]),
+    // Validated revisions of a study (migration 302, RAMS G1): append-only, the frozen report.
+    // `report_json` is opaque here and travels as stored: it holds no local id as a number (ids
+    // are `#n` tokens, `reliability::study::report::frozen_value`), and rewriting it would break
+    // its digest.
+    spec("reliability_study_revisions", &[r("validated_by_id", USER)]),
     RowSpec {
         // The PM trigger the decision will write keeps the meter it counts on.
         json_refs: &[json_ref(

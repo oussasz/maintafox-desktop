@@ -27,8 +27,14 @@ export const FleetKpisSchema = z.object({
   failure_count: num,
   downtime_hours: num,
   exposure_hours: num,
-  /** Aₒ = MTBF / (MTBF + MTTR restore). */
+  /** Aₒ = MTBF / (MTBF + MTTR restore): IEC 61703 operational availability, corrective downtime. */
   availability_operational: optNum,
+  /** Aᵢ = MTBF / (MTBF + MRT): inherent availability, logged waiting left out (RAMS G4). */
+  availability_inherent: optNum.optional(),
+  /** MRT: mean of (time to restore − logged waiting). */
+  mean_repair_time_hours: optNum.optional(),
+  /** Failures in the MTTR restored at the work-order close (no return to service recorded). */
+  restore_close_fallback_count: num.optional(),
   /** Σ hours / every unplanned failure of the scope, whatever its coding. */
   mtbf_hours: optNum,
   eligible_failure_count: num,
@@ -36,7 +42,7 @@ export const FleetKpisSchema = z.object({
   mtbf_excluded_missing_date: num,
   /** Records of the window dated outside their equipment's service period: out of every figure. */
   mtbf_excluded_outside_service: num,
-  /** Mean time to restore: work start → WO close (work orders), failure → back in service (imported). */
+  /** Mean time to restore: failure → back in service (the WO close only as a last resort, counted). */
   mttr_hours: optNum,
   restore_count: num,
   restore_excluded_missing_failed_at: num,
@@ -169,6 +175,12 @@ const StudySchema = z.object({
   status: z.string(),
   /** Method (sub-module) the study was created for; null for studies made before sub-modules. */
   method: optStr.optional(),
+  /** Revision of the study (RAMS G1). */
+  revision_no: num.optional(),
+  /** `draft` | `validated`: a validated study is frozen until the next revision is opened. */
+  revision_state: z.string().optional(),
+  /** Settings, records, FMECA, RCM and system model can be changed (active and draft). */
+  editable: z.boolean().optional(),
   assets: z.array(StudyAssetSchema),
   decision_count: num,
   created_by_name: optStr,
@@ -222,6 +234,77 @@ export interface UpdateStudyInput {
 export async function updateReliabilityStudy(input: UpdateStudyInput): Promise<ReliabilityStudy> {
   const raw = await invoke<unknown>("update_reliability_study", { input });
   return StudySchema.parse(raw);
+}
+
+/** Opens the next revision of a validated study as a draft (RAMS G1; `ram.manage`). */
+export async function openReliabilityStudyRevision(
+  studyId: number,
+  expectedRowVersion: number,
+): Promise<ReliabilityStudy> {
+  const raw = await invoke<unknown>("open_reliability_study_revision", {
+    studyId,
+    expectedRowVersion,
+  });
+  return StudySchema.parse(raw);
+}
+
+const StudyRevisionSchema = z.object({
+  id: z.number(),
+  study_id: z.number(),
+  revision_no: z.number(),
+  report_schema_version: z.number(),
+  report_sha256: z.string(),
+  /** Null in lists (the reports are not loaded there). */
+  digest_ok: z.boolean().nullable(),
+  validated_by_id: z.number().nullable(),
+  validated_by_name: z.string().nullable(),
+  validated_at: z.string(),
+  validation_note: z.string(),
+});
+export type StudyRevision = z.infer<typeof StudyRevisionSchema>;
+
+const StudyRevisionReportSchema = z.object({
+  revision: StudyRevisionSchema,
+  report_json: z.string(),
+});
+export type StudyRevisionReport = z.infer<typeof StudyRevisionReportSchema>;
+
+/** Validates the draft revision of a study and freezes its report (RAMS G1; `ram.manage`). */
+export async function validateReliabilityStudy(
+  studyId: number,
+  expectedRowVersion: number,
+  note: string | null,
+): Promise<StudyRevision> {
+  const raw = await invoke<unknown>("validate_reliability_study", {
+    studyId,
+    expectedRowVersion,
+    note,
+  });
+  return StudyRevisionSchema.parse(raw);
+}
+
+/** Validated revisions of a study, latest first (`ram.view`). */
+export async function listReliabilityStudyRevisions(studyId: number): Promise<StudyRevision[]> {
+  const raw = await invoke<unknown>("list_reliability_study_revisions", { studyId });
+  return z.array(StudyRevisionSchema).parse(raw);
+}
+
+/** One validated revision with its frozen report and digest check (`ram.view`). */
+export async function getReliabilityStudyRevision(
+  revisionId: number,
+): Promise<StudyRevisionReport> {
+  const raw = await invoke<unknown>("get_reliability_study_revision", { revisionId });
+  return StudyRevisionReportSchema.parse(raw);
+}
+
+/**
+ * Whether the study still holds what a validated revision froze (its own settings, records, FMECA,
+ * RCM and diagrams; decisions and plant data are not counted); null when it cannot be told: the
+ * study has moved to another revision, or the stored report fails its digest (`ram.view`).
+ */
+export async function checkReliabilityStudyRevision(revisionId: number): Promise<boolean | null> {
+  const raw = await invoke<unknown>("check_reliability_study_revision", { revisionId });
+  return z.boolean().nullable().parse(raw);
 }
 
 export interface SaveStudyCostsInput {

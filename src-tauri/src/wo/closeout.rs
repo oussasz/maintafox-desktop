@@ -1091,6 +1091,8 @@ pub async fn save_verification(
         ],
     ))
     .await?;
+    // A return to service confirmed on a reopened work order: its failure record (G5).
+    crate::reliability::queries::rederive_restore_of_wo(&txn, input.wo_id).await?;
 
     // Stamp review fields; status stays completed until Close.
     if input.result == "pass" && input.return_to_service_confirmed {
@@ -1822,6 +1824,9 @@ pub async fn close_wo(db: &DatabaseConnection, input: WoCloseInput) -> AppResult
     // Audit P1-6: the governed failure event is written in the close transaction, so a failed ingest
     // aborts the close instead of silently losing the reliability record.
     reliability_queries::ingest_failure_event_from_closed_wo(&txn, input.wo_id, input.actor_id).await?;
+    // A record already there (closed before, reopened, closed again) is not written again by the
+    // ingestion: its return to service is worked out from this close (RAMS G5).
+    reliability_queries::rederive_restore_of_wo(&txn, input.wo_id).await?;
 
     // Cost settlement into the budget, once per close (pending with its reason when it cannot post).
     crate::finance::settlement::settle_closed_work_order(&txn, input.wo_id, input.actor_id).await?;
@@ -2000,6 +2005,9 @@ pub async fn reopen_wo(db: &DatabaseConnection, input: WoReopenInput) -> AppResu
         ))
         .await?;
     check_concurrency(result.rows_affected())?;
+    // Reopened: its failure record is no longer restored at this close (RAMS G5), as the other PCs
+    // work it out when the reopened work order reaches them.
+    crate::reliability::queries::rederive_restore_of_wo(&txn, input.wo_id).await?;
 
     // The remaining time entered (if any) is recorded on this row: who, when, the value.
     crate::wo::workflow::transition::log_transition_with_remaining(

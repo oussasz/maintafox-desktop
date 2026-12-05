@@ -50,8 +50,18 @@ pub struct FleetKpis {
     pub downtime_hours: f64,
     /// Σ hours of the fleet over the window (operating or calendar, see the basis counts).
     pub exposure_hours: f64,
-    /// A_o = MTBF / (MTBF + MTTR restore).
+    /// A_o = MTBF / (MTBF + MTTR restore): IEC 61703 operational availability, corrective
+    /// downtime from the recorded failure time (see `fleet_kpis`: an upper bound when the clock
+    /// starts at the work start).
     pub availability_operational: Option<f64>,
+    /// A_i = MTBF / (MTBF + MRT): inherent availability, logistic and administrative delay left out.
+    pub availability_inherent: Option<f64>,
+    /// MRT: mean of (time to restore − logistic and administrative delay inside it), over the
+    /// failures counted in the MTTR.
+    pub mean_repair_time_hours: Option<f64>,
+    /// Failures counted in the MTTR whose restore time is the work-order close (no return to
+    /// service recorded): their MTTR includes the administrative time up to the close.
+    pub restore_close_fallback_count: i64,
     /// Σ hours / unplanned failures of the scope (every one, whatever its coding).
     pub mtbf_hours: Option<f64>,
     /// Failures counted in the MTBF (every unplanned failure of the scope: = `failure_count`).
@@ -61,8 +71,8 @@ pub struct FleetKpis {
     /// Unplanned records of the window dated outside their equipment's service period (before
     /// commissioning, after decommissioning): out of every figure of the scope.
     pub mtbf_excluded_outside_service: i64,
-    /// Mean time to restore (EN 13306) over failures with both times: work start → work-order
-    /// close for records raised from a work order, failure → back in service for imported ones.
+    /// Mean time to restore (EN 13306) over failures with both times: failure (work start or
+    /// breakdown) → back in service (`queries::restore_time`; the close only as a last resort).
     pub mttr_hours: Option<f64>,
     pub restore_count: i64,
     pub restore_excluded_missing_failed_at: i64,
@@ -183,6 +193,12 @@ pub struct ReliabilityStudy {
     /// RAMS sub-module the study was created in (`weibull`, `fmeca`, `rcm`, `system`,
     /// `ishikawa`); `None` for studies made before the sub-modules (listed in every one).
     pub method: Option<String>,
+    /// Revision of the study (RAMS G1), 1 at creation.
+    pub revision_no: i64,
+    /// `draft` | `validated`: a validated study is frozen until the next revision is opened.
+    pub revision_state: String,
+    /// Settings, records, FMECA, RCM and system model can be changed: active and draft.
+    pub editable: bool,
     pub assets: Vec<StudyAsset>,
     pub decision_count: i64,
     pub created_by_name: Option<String>,

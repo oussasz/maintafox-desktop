@@ -341,6 +341,8 @@ pub async fn apply_data_integrity_repair(
                 [e.clone().into(), s.clone().into(), seg_id.into()],
             ))
             .await?;
+            // The return to service of the work order's failure record (RAMS G5).
+            crate::reliability::queries::rederive_restore_of_segment(&txn, seg_id).await?;
             let after_row = json!({ "started_at": e, "ended_at": s });
             (
                 json!({ "segment": before_row }),
@@ -390,6 +392,8 @@ pub async fn apply_data_integrity_repair(
                 [s.clone().into(), seg_id.into()],
             ))
             .await?;
+            // The return to service of the work order's failure record (RAMS G5).
+            crate::reliability::queries::rederive_restore_of_segment(&txn, seg_id).await?;
             let after_row = json!({ "started_at": s, "ended_at": s });
             (
                 json!({ "segment": before_row }),
@@ -440,6 +444,8 @@ pub async fn apply_data_integrity_repair(
                 [b_start.clone().into(), a_id.into()],
             ))
             .await?;
+            // The return to service of the work order's failure record (RAMS G5).
+            crate::reliability::queries::rederive_restore_of_segment(&txn, a_id).await?;
             let a_after = txn
                 .query_one(Statement::from_sql_and_values(
                     DbBackend::Sqlite,
