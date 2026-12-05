@@ -470,15 +470,17 @@ function RcmEditor({
     row.saved.selected_tactic === tactic &&
     JSON.stringify(row.answers) === JSON.stringify(answers);
 
+  const modeName = row.component_label
+    ? `${row.component_label} · ${row.mode_label ?? ""}`
+    : (row.mode_label ?? "");
   return (
     <>
+      {/* The step is named by its tab: the card names the mode, on one line (whole on hover). */}
       <RamsCard
-        title={t("rams.rcm.title", {
-          mode: row.component_label
-            ? `${row.component_label} · ${row.mode_label ?? ""}`
-            : (row.mode_label ?? ""),
-        })}
+        title={modeName}
+        truncateTitle
         help={t("rams.rcm.hint")}
+        helpLabel={t("rams.rcm.title", { mode: modeName })}
       >
         <div className="mb-2 text-xs font-medium text-text-secondary">
           {t(`rams.rcm.criterionShort.${criterion}`)}{" "}
@@ -588,7 +590,12 @@ function RcmEditor({
                   aria-label={t("rams.rcm.pathLabel")}
                 >
                   {steps.map((step, i) => (
-                    <li key={`${step}-${i}`} className="inline-block whitespace-nowrap">
+                    <li
+                      key={`${step}-${i}`}
+                      // Explicit too: an inline-block item is no longer a list item for WebKit.
+                      role="listitem"
+                      className="inline-block whitespace-nowrap"
+                    >
                       {i > 0 ? (
                         <span aria-hidden className="px-1 text-text-muted">
                           →

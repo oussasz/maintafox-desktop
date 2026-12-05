@@ -1608,7 +1608,7 @@
         "cost_effective": "Conséquence opérationnelle ou non opérationnelle (de la défaillance, ou de la défaillance multiple si la défaillance est cachée) : une tâche vaut la peine si elle coûte moins que les défaillances qu'elle évite (SAE JA1011 §5.7)."
       },
       "criterionShort": {
-        "tolerable_risk": "Critère : risque ramené à un niveau tolérable (sécurité / environnement)",
+        "tolerable_risk": "Critère : risque tolérable (sécurité / environnement)",
         "cost_effective": "Critère : rentabilité"
       },
       "criterionLabel": "Critère « vaut la peine » (SAE JA1011 §5.7)"

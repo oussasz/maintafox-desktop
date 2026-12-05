@@ -841,6 +841,11 @@ describe("StudyRcmStep", () => {
     // A saved decision counts as answered, so its path is shown.
     fireEvent.click(within(modes).getByRole("option", { name: /Coupling bearing/ }));
     const path = await screen.findByRole("list", { name: rcmText.pathLabel });
+    // The editor is headed by the mode alone (its tab names the step), whole on hover.
+    const heading = screen.getByRole("heading", {
+      name: `Coupling bearing · ${rcmRow.mode_label}`,
+    });
+    expect(heading).toHaveAttribute("title", `Coupling bearing · ${rcmRow.mode_label}`);
     const steps = [
       rcmText.path.evident_yes,
       rcmText.path.safety_environmental_no,

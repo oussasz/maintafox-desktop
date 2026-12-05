@@ -1608,7 +1608,7 @@
         "cost_effective": "Operational or non-operational consequence (of the failure, or of the multiple failure when the failure is hidden): a task is worth doing if it costs less than the failures it prevents (SAE JA1011 §5.7)."
       },
       "criterionShort": {
-        "tolerable_risk": "Criterion: risk brought to a tolerable level (safety / environment)",
+        "tolerable_risk": "Criterion: tolerable risk (safety / environment)",
         "cost_effective": "Criterion: cost-effectiveness"
       },
       "criterionLabel": "Worth-doing criterion (SAE JA1011 §5.7)"

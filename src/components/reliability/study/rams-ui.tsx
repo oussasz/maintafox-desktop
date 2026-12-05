@@ -54,6 +54,8 @@ export function RamsReadOnlyNote({ right }: { right: PermissionName }) {
 /**
  * A section of a RAMS screen: title, optional "?" help after it (the explanation of the section,
  * kept off the screen — owner rule "moins de texte"), actions on the right, then the content.
+ * The "?" follows the last word of the title, also when the title wraps; `truncateTitle` keeps a
+ * long title (data such as a component and its mode) on one line, whole on hover.
  */
 export function RamsCard({
   title,
@@ -63,6 +65,7 @@ export function RamsCard({
   children,
   className,
   headingId,
+  truncateTitle = false,
 }: {
   title: ReactNode;
   /** What the section shows and how to read it: behind the "?" after the title. */
@@ -73,17 +76,37 @@ export function RamsCard({
   children?: ReactNode;
   className?: string;
   headingId?: string;
+  /** One line with an ellipsis (the whole title on hover) instead of wrapping. */
+  truncateTitle?: boolean;
 }) {
   const label = helpLabel ?? (typeof title === "string" ? title : "");
   return (
     <section className={cn(mfCard.panel, "min-w-0", className)} aria-labelledby={headingId}>
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <div className="flex min-w-0 items-center gap-f3">
-          <h3 id={headingId} className="text-sm font-semibold text-text-primary">
-            {title}
-          </h3>
-          {help ? <HelpHint label={label}>{help}</HelpHint> : null}
-        </div>
+        {truncateTitle ? (
+          <div className="flex min-w-0 items-center gap-f3">
+            <h3
+              id={headingId}
+              className="truncate text-sm font-semibold text-text-primary"
+              title={typeof title === "string" ? title : undefined}
+            >
+              {title}
+            </h3>
+            {help ? <HelpHint label={label}>{help}</HelpHint> : null}
+          </div>
+        ) : (
+          <div className="min-w-0">
+            <h3 id={headingId} className="inline text-sm font-semibold text-text-primary">
+              {title}
+            </h3>
+            {help ? (
+              <>
+                {" "}
+                <HelpHint label={label}>{help}</HelpHint>
+              </>
+            ) : null}
+          </div>
+        )}
         {actions ? <div className="flex flex-wrap items-center gap-2">{actions}</div> : null}
       </div>
       {children ? <div className="mt-3">{children}</div> : null}
