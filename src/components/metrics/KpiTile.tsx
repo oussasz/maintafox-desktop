@@ -30,7 +30,14 @@ export interface KpiTileProps {
   icon?: LucideIcon;
   /** Exception colour; omit for a normal value. */
   tone?: Tone;
+  /**
+   * Short verdict on the sub-line, e.g. "+6,8 pts vs période précédente", coloured by its tone
+   * (good / bad move). Shares the one sub-line with `hint`, after a "·".
+   */
+  trend?: { label: string; tone?: Tone | null } | null;
   onOpen?: () => void;
+  /** What the tile opens, e.g. "Ouvrir le planning hebdomadaire"; default "Ouvrir". */
+  openLabel?: string;
   /**
    * How the figure is calculated: behind a "?" help at the end of the label row (hover, focus or
    * click). Longer definitions go here rather than in `hint`, which stays one short line.
@@ -49,13 +56,16 @@ export function KpiTile({
   hint,
   icon: Icon,
   tone,
+  trend,
   onOpen,
+  openLabel,
   formula,
   help,
   className,
 }: KpiTileProps) {
   const { t } = useTranslation("common");
   const name = fullLabel ?? label;
+  const open = openLabel ?? t("ds.kpi.open");
   const explained = formula != null || help != null;
   const explanation = (
     <>
@@ -107,10 +117,19 @@ export function KpiTile({
         </span>
         {unit ? <span className="text-sm leading-none text-text-muted">{unit}</span> : null}
       </div>
-      {hint || onOpen ? (
+      {hint || trend || onOpen ? (
         <div className="mt-1.5 flex items-center justify-between gap-2 text-xs text-text-muted">
-          <span className="line-clamp-2 min-w-0" title={hint}>
+          <span
+            className="line-clamp-2 min-w-0"
+            title={[hint, trend?.label].filter(Boolean).join(" · ") || undefined}
+          >
             {hint}
+            {hint && trend ? " · " : null}
+            {trend ? (
+              <span className={cn("font-medium", trend.tone ? mfTone[trend.tone].text : null)}>
+                {trend.label}
+              </span>
+            ) : null}
           </span>
           {onOpen ? <ChevronRight className="h-3.5 w-3.5 shrink-0" aria-hidden /> : null}
         </div>
@@ -129,8 +148,10 @@ export function KpiTile({
       <button
         type="button"
         onClick={onOpen}
-        title={t("ds.kpi.open")}
-        aria-label={`${name}: ${value}${unit ? ` ${unit}` : ""}. ${t("ds.kpi.open")}`}
+        title={open}
+        aria-label={[`${name}: ${value}${unit ? ` ${unit}` : ""}`, hint, trend?.label, open]
+          .filter(Boolean)
+          .join(". ")}
         className={cn(
           frame,
           "min-h-f34 w-full transition-colors hover:border-primary/40 hover:bg-surface-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
