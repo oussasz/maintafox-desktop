@@ -47,11 +47,11 @@ export function ViewToggle<V extends string>({ value, options, onChange }: ViewT
             className={cn(
               mfLayout.viewToggleButton,
               active
-                ? "bg-primary text-primary-foreground shadow-sm"
+                ? "bg-primary text-primary-foreground shadow-soft"
                 : "text-text-secondary hover:bg-surface-3 hover:text-text-primary",
             )}
           >
-            <Icon className="h-4 w-4" aria-hidden />
+            <Icon className="size-f13" aria-hidden />
             {/* The current view always says its name; the others from a wide window on. */}
             <span aria-hidden className={active ? "inline" : "hidden xl:inline"}>
               {label}
@@ -83,9 +83,9 @@ export function FilterToggleButton({ open, onToggle, activeCount = 0 }: FilterTo
       aria-label={label}
       title={label}
     >
-      <Filter className="h-4 w-4" aria-hidden />
+      <Filter aria-hidden />
       {!open && activeCount > 0 ? (
-        <span className="absolute -right-1 -top-1 flex h-4 min-w-4 items-center justify-center rounded-full bg-accent px-1 text-[10px] font-semibold text-accent-foreground">
+        <span className="absolute -right-f3 -top-f3 flex h-f13 min-w-f13 items-center justify-center rounded-chip bg-accent px-f3 text-2xs font-semibold leading-none text-accent-foreground">
           {activeCount}
         </span>
       ) : null}
@@ -111,7 +111,7 @@ export function RefreshButton({ onRefresh, loading = false }: RefreshButtonProps
       aria-label={label}
       title={label}
     >
-      <RefreshCw className={cn("h-4 w-4", loading && "animate-spin")} aria-hidden />
+      <RefreshCw className={cn(loading && "animate-spin")} aria-hidden />
     </Button>
   );
 }

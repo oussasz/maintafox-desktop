@@ -61,7 +61,7 @@ export function ErrorState({
     <div
       role="alert"
       className={cn(
-        "flex flex-col items-center justify-center gap-2 rounded-md border border-tone-danger-border bg-tone-danger-bg px-6 py-8 text-center",
+        "flex flex-col items-center justify-center gap-f8 rounded-tile border border-tone-danger-border bg-tone-danger-bg px-f21 py-f34 text-center",
         className,
       )}
     >
@@ -111,7 +111,7 @@ export function TruncationNotice({
     <div
       role="status"
       className={cn(
-        "flex flex-wrap items-center justify-between gap-2 rounded-md border border-tone-info-border bg-tone-info-bg px-3 py-2 text-xs text-tone-info-fg",
+        "flex flex-wrap items-center justify-between gap-f8 rounded-tile border border-tone-info-border bg-tone-info-bg px-f13 py-f8 text-xs text-tone-info-fg",
         className,
       )}
     >

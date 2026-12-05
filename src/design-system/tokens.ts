@@ -40,8 +40,8 @@ export const mfLayout = {
   /** Fills the 34 px group (3 px padding); icon + visible name (L6-13) */
   viewToggleButton:
     "inline-flex h-full min-w-f34 items-center justify-center gap-f8 rounded-chip px-f8 text-sm transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
-  /** Icon-only toolbar button (filter toggle, refresh): 34 × 34 */
-  toolbarIconButton: "h-f34 w-f34 p-0",
+  /** Icon-only toolbar button (filter toggle, refresh): 34 × 34 circle, icon 21 */
+  toolbarIconButton: "h-f34 w-f34 p-0 [&_svg]:size-f21",
   /** Primary header action (create): 34 px high */
   primaryAction: "h-f34 gap-f8 px-f13",
   /** Count badge next to the module title */
