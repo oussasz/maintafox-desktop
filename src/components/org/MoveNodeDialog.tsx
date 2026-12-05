@@ -141,7 +141,7 @@ export function MoveNodeDialog({ open, onOpenChange, node }: MoveNodeDialogProps
                       aria-checked={selected}
                       onClick={() => setTargetId(c.node_id)}
                       className={cn(
-                        "flex min-h-11 w-full items-center gap-2 rounded-md px-3 py-2 text-left text-sm",
+                        "flex min-h-f34 w-full items-center gap-2 rounded-control px-3 py-2 text-left text-sm",
                         "hover:bg-surface-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
                         selected && "bg-primary/10",
                       )}

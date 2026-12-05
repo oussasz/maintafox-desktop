@@ -123,7 +123,7 @@ export function MediaFileStateBadge({ state, onRetried }: MediaFileStateBadgePro
       <Button
         variant="ghost"
         size="sm"
-        className="h-9 px-2 text-xs"
+        className="px-2 text-xs"
         disabled={busy}
         onClick={() => void retry()}
       >

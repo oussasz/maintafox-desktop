@@ -110,7 +110,7 @@ export function AuthLocaleSwitch({ className }: { className?: string }) {
             aria-pressed={active}
             onClick={() => void setLocale(loc)}
             className={cn(
-              "min-h-9 min-w-10 rounded-md px-3 py-1.5 transition-colors",
+              "h-f34 min-w-f34 rounded-control px-3 py-1.5 transition-colors",
               active
                 ? "bg-[var(--mfa-blue)] text-white"
                 : "text-text-secondary hover:bg-[var(--mfa-blue-tint)] hover:text-text-primary",
@@ -127,7 +127,7 @@ export function AuthLocaleSwitch({ className }: { className?: string }) {
         aria-label={t("login.language.followWindows")}
         onClick={() => void setLocale(FOLLOW_SYSTEM_LOCALE)}
         className={cn(
-          "inline-flex min-h-9 min-w-10 items-center justify-center rounded-md px-3 py-1.5 transition-colors",
+          "inline-flex h-f34 min-w-f34 items-center justify-center rounded-control px-3 py-1.5 transition-colors",
           followsSystemLanguage
             ? "bg-[var(--mfa-blue)] text-white"
             : "text-text-secondary hover:bg-[var(--mfa-blue-tint)] hover:text-text-primary",

@@ -136,7 +136,7 @@ export function SiteRulesPanel({
                 value={siteId != null ? String(siteId) : ""}
                 onValueChange={(v) => setSiteId(Number(v))}
               >
-                <SelectTrigger className="h-9" aria-label={t("siteRules.site")}>
+                <SelectTrigger aria-label={t("siteRules.site")}>
                   <SelectValue placeholder={t("siteRules.pickSite")} />
                 </SelectTrigger>
                 <SelectContent>

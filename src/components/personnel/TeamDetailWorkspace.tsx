@@ -225,8 +225,8 @@ export function TeamDetailWorkspace({
             <Button
               type="button"
               variant="ghost"
-              size="sm"
-              className="h-7 text-xs"
+              size="compact"
+              className="text-xs"
               disabled={busy || leadBusyId != null}
               onClick={(e) => {
                 e.stopPropagation();

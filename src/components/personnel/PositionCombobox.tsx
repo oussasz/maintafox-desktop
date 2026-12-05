@@ -85,7 +85,7 @@ export function PositionCombobox({
                 ? t("common.loading")
                 : (placeholder ?? t("position.combobox.searchPlaceholder", "Filter positions…"))
             }
-            className="h-8 w-full rounded-md border border-input bg-background px-3 text-sm shadow-sm placeholder:text-muted-foreground focus:outline-none focus:ring-1 focus:ring-ring"
+            className="h-f34 w-full rounded-control border border-input bg-background px-f13 text-sm shadow-sm placeholder:text-muted-foreground focus:outline-none focus:ring-1 focus:ring-ring"
             disabled={disabled}
             aria-label={t("field.position")}
           />
@@ -108,7 +108,7 @@ export function PositionCombobox({
             type="button"
             variant="outline"
             size="icon"
-            className="mt-[calc(2rem+0.375rem)] h-9 w-9 shrink-0"
+            className="mt-[calc(2rem+0.375rem)] shrink-0"
             onClick={() => setShowCreate(true)}
             disabled={disabled}
             title={t("position.create.title", "New Position")}

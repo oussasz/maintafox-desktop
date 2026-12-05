@@ -346,8 +346,7 @@ export function PersonnelDetailWorkspace({ detail }: PersonnelDetailWorkspacePro
                 <DropdownMenuTrigger asChild>
                   <Button
                     variant="outline"
-                    size="sm"
-                    className="h-7 w-7 px-0"
+                    size="iconCompact"
                     aria-label={t("detail.actions.more")}
                   >
                     <MoreHorizontal />

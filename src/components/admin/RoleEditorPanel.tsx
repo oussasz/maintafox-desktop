@@ -1096,8 +1096,8 @@ export function RoleEditorPanel() {
                 ) : null}
                 <Button
                   variant="ghost"
-                  size="sm"
-                  className="mt-1 h-7 px-2 text-xs"
+                  size="compact"
+                  className="mt-1 px-2 text-xs"
                   onClick={() => setRuleNotice(null)}
                 >
                   {t("console.roleEditor.noticeDismiss")}

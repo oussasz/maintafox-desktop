@@ -735,9 +735,9 @@ export function PersonnelCreateDialog() {
                     {can(P.PER_MANAGE) ? (
                       <Button
                         type="button"
-                        size="sm"
+                        size="compact"
                         variant="ghost"
-                        className="h-7 gap-1 px-2"
+                        className="gap-1 px-2"
                         onClick={() => setCompanyDialogOpen(true)}
                       >
                         <Plus aria-hidden />
@@ -916,7 +916,7 @@ export function PersonnelCreateDialog() {
                     type="button"
                     variant="outline"
                     size="sm"
-                    className="mt-4 h-9 gap-1 text-xs"
+                    className="mt-4 gap-1 text-xs"
                     onClick={addSkill}
                   >
                     <Plus />
@@ -954,7 +954,7 @@ export function PersonnelCreateDialog() {
                           type="button"
                           variant="ghost"
                           size="icon"
-                          className="h-8 w-8 shrink-0 text-destructive hover:text-destructive"
+                          className="shrink-0 text-destructive hover:text-destructive"
                           onClick={() => removeSkill(skill.key)}
                         >
                           <Trash2 />
@@ -974,7 +974,7 @@ export function PersonnelCreateDialog() {
                           type="button"
                           variant="outline"
                           size="sm"
-                          className="mt-4 h-9 gap-1 text-xs"
+                          className="mt-4 gap-1 text-xs"
                           onClick={addCert}
                         >
                           <Plus />
@@ -1006,7 +1006,7 @@ export function PersonnelCreateDialog() {
                               type="button"
                               variant="ghost"
                               size="icon"
-                              className="h-8 w-8 shrink-0 text-destructive hover:text-destructive"
+                              className="shrink-0 text-destructive hover:text-destructive"
                               onClick={() => removeCert(cert.key)}
                             >
                               <Trash2 />

@@ -70,11 +70,11 @@ function RangePicker({
     <div className="flex flex-wrap items-end gap-2 text-sm">
       <label className="space-y-1">
         <span className="block text-text-muted">{t("capacityDays.from")}</span>
-        <DateField className="h-9 w-40" value={from} onChange={(v) => onChange(v, to)} />
+        <DateField className="w-40" value={from} onChange={(v) => onChange(v, to)} />
       </label>
       <label className="space-y-1">
         <span className="block text-text-muted">{t("capacityDays.to")}</span>
-        <DateField className="h-9 w-40" value={to} min={from} onChange={(v) => onChange(from, v)} />
+        <DateField className="w-40" value={to} min={from} onChange={(v) => onChange(from, v)} />
       </label>
       {tooLong || to < from ? (
         <p className={cn("pb-2", mfTone.danger.text)} role="alert">

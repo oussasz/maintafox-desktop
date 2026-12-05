@@ -519,7 +519,6 @@ export function ClasseHoraireEditor({
                 min={today}
                 value={effectiveFrom}
                 onChange={(v) => setEffectiveFrom(v)}
-                className="h-9"
               />
               <p className="text-xs text-text-muted">{t("timetable.editor.effectiveFromHelp")}</p>
             </div>
@@ -534,7 +533,7 @@ export function ClasseHoraireEditor({
                 value={utilisation}
                 aria-describedby="tt-util-help"
                 onValueChange={setUtilisation}
-                className="h-9 w-32"
+                className="w-32"
               />
               <p id="tt-util-help" className="text-xs text-text-muted">
                 {t("timetable.editor.utilisationHelp")}
@@ -622,7 +621,7 @@ export function ClasseHoraireEditor({
                         days: resizeCycle(d.days, length),
                       }));
                     }}
-                    className="h-9 w-24"
+                    className="w-24"
                   />
                 </div>
                 <div className="grid gap-1.5">
@@ -631,7 +630,6 @@ export function ClasseHoraireEditor({
                     id="tt-rotation-start"
                     value={draft.rotationStart}
                     onChange={(v) => setDraft((d) => ({ ...d, rotationStart: v }))}
-                    className="h-9"
                   />
                 </div>
               </>
@@ -735,12 +733,7 @@ export function ClasseHoraireEditor({
 
           <div className="grid gap-1.5">
             <Label htmlFor="tt-note">{t("timetable.editor.note")}</Label>
-            <Input
-              id="tt-note"
-              value={note}
-              onChange={(e) => setNote(e.target.value)}
-              className="h-9"
-            />
+            <Input id="tt-note" value={note} onChange={(e) => setNote(e.target.value)} />
           </div>
 
           {issue ? (

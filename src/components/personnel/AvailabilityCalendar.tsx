@@ -582,20 +582,15 @@ export const AvailabilityCalendar = forwardRef<
     <div className="flex min-h-0 flex-1 flex-col gap-3 p-4">
       <div className="flex flex-wrap items-center gap-2">
         <span className="text-xs text-text-muted">{t("availability.from")}</span>
-        <DateField
-          className="h-8 w-auto text-sm"
-          value={dateFrom}
-          onChange={(v) => setDateFrom(v)}
-        />
+        <DateField className="w-auto text-sm" value={dateFrom} onChange={(v) => setDateFrom(v)} />
         <span className="text-xs text-text-muted">{t("availability.to")}</span>
-        <DateField className="h-8 w-auto text-sm" value={dateTo} onChange={(v) => setDateTo(v)} />
+        <DateField className="w-auto text-sm" value={dateTo} onChange={(v) => setDateTo(v)} />
         {AVAILABILITY_HORIZON_PRESETS.map((days) => (
           <Button
             key={days}
             type="button"
             size="sm"
             variant="outline"
-            className="h-8"
             onClick={() => applyHorizonPreset(days)}
           >
             {t("availability.horizonPreset", { days })}

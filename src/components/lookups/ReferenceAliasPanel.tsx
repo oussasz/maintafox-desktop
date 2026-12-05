@@ -253,7 +253,7 @@ export function ReferenceAliasPanel({ value, canMutate, onClose }: ReferenceAlia
                     value={newRow.alias_label}
                     onChange={(e) => setNewRow({ ...newRow, alias_label: e.target.value })}
                     placeholder={t("alias.labelPlaceholder")}
-                    className="h-6 text-xs"
+                    className="h-f21 px-f8 text-xs"
                     autoFocus
                     onKeyDown={(e) => {
                       if (e.key === "Enter") void commitAdd();
@@ -266,7 +266,7 @@ export function ReferenceAliasPanel({ value, canMutate, onClose }: ReferenceAlia
                     value={newRow.locale}
                     onValueChange={(v) => setNewRow({ ...newRow, locale: v })}
                   >
-                    <SelectTrigger className="h-6 text-xs w-16">
+                    <SelectTrigger className="h-f21 px-f8 text-xs w-16">
                       <SelectValue />
                     </SelectTrigger>
                     <SelectContent>
@@ -283,7 +283,7 @@ export function ReferenceAliasPanel({ value, canMutate, onClose }: ReferenceAlia
                     value={newRow.alias_type}
                     onValueChange={(v) => setNewRow({ ...newRow, alias_type: v })}
                   >
-                    <SelectTrigger className="h-6 text-xs w-24">
+                    <SelectTrigger className="h-f21 px-f8 text-xs w-24">
                       <SelectValue />
                     </SelectTrigger>
                     <SelectContent>
@@ -300,8 +300,7 @@ export function ReferenceAliasPanel({ value, canMutate, onClose }: ReferenceAlia
                     aria-label={String(t("alias.preferred"))}
                     title={String(t("alias.preferred"))}
                     variant="ghost"
-                    size="icon"
-                    className="h-5 w-5"
+                    size="iconCompact"
                     onClick={() => setNewRow({ ...newRow, is_preferred: !newRow.is_preferred })}
                   >
                     <Star
@@ -354,7 +353,7 @@ export function ReferenceAliasPanel({ value, canMutate, onClose }: ReferenceAlia
                       <Input
                         value={editRow.alias_label}
                         onChange={(e) => setEditRow({ ...editRow, alias_label: e.target.value })}
-                        className="h-6 text-xs"
+                        className="h-f21 px-f8 text-xs"
                         autoFocus
                         onKeyDown={(e) => {
                           if (e.key === "Enter") void commitEdit(a.id);
@@ -371,7 +370,7 @@ export function ReferenceAliasPanel({ value, canMutate, onClose }: ReferenceAlia
                         value={editRow.locale}
                         onValueChange={(v) => setEditRow({ ...editRow, locale: v })}
                       >
-                        <SelectTrigger className="h-6 text-xs w-16">
+                        <SelectTrigger className="h-f21 px-f8 text-xs w-16">
                           <SelectValue />
                         </SelectTrigger>
                         <SelectContent>
@@ -392,7 +391,7 @@ export function ReferenceAliasPanel({ value, canMutate, onClose }: ReferenceAlia
                         value={editRow.alias_type}
                         onValueChange={(v) => setEditRow({ ...editRow, alias_type: v })}
                       >
-                        <SelectTrigger className="h-6 text-xs w-24">
+                        <SelectTrigger className="h-f21 px-f8 text-xs w-24">
                           <SelectValue />
                         </SelectTrigger>
                         <SelectContent>
@@ -415,8 +414,7 @@ export function ReferenceAliasPanel({ value, canMutate, onClose }: ReferenceAlia
                         aria-label={String(t("alias.preferred"))}
                         title={String(t("alias.preferred"))}
                         variant="ghost"
-                        size="icon"
-                        className="h-5 w-5"
+                        size="iconCompact"
                         onClick={() =>
                           setEditRow({ ...editRow, is_preferred: !editRow.is_preferred })
                         }

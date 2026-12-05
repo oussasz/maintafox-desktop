@@ -119,7 +119,6 @@ import { useFormatters } from "@/hooks/use-formatters";
 import { usePermissions } from "@/hooks/use-permissions";
 import { useReferenceCapabilities } from "@/hooks/use-reference-capabilities";
 import { governanceCategoryLabelKey } from "@/lib/reference-governance-ui";
-import { cn } from "@/lib/utils";
 import {
   createDraftReferenceSet,
   discardDraftReferenceSet,
@@ -1069,7 +1068,7 @@ export function ReferenceValueEditor({ setId, domainId }: ReferenceValueEditorPr
                     onKeyDown={handleNewKeyDown}
                     placeholder={t("editor.codePlaceholder")}
                     aria-label={t("editor.colCode")}
-                    className="h-9 text-sm"
+                    className="text-sm"
                     autoFocus
                   />
                 </ReferenceValueTableCell>
@@ -1086,7 +1085,7 @@ export function ReferenceValueEditor({ setId, domainId }: ReferenceValueEditorPr
                     onKeyDown={handleNewKeyDown}
                     placeholder={t("editor.labelPlaceholder")}
                     aria-label={t("editor.colLabel")}
-                    className="h-9 text-sm"
+                    className="text-sm"
                   />
                 </ReferenceValueTableCell>
                 <ReferenceValueTableCell>
@@ -1096,7 +1095,7 @@ export function ReferenceValueEditor({ setId, domainId }: ReferenceValueEditorPr
                     onKeyDown={handleNewKeyDown}
                     placeholder={t("editor.descriptionPlaceholder")}
                     aria-label={t("editor.colDescription")}
-                    className="h-9 text-sm"
+                    className="text-sm"
                   />
                 </ReferenceValueTableCell>
                 {showUnit ? (
@@ -1139,7 +1138,7 @@ export function ReferenceValueEditor({ setId, domainId }: ReferenceValueEditorPr
                       }
                       aria-label={t("editor.colParent")}
                       aria-invalid={parentRequired && newRow.parentId == null}
-                      className={cn(mfInput.nativeSelect, "h-9")}
+                      className={mfInput.nativeSelect}
                     >
                       <option value="">
                         {parentRequired ? t("editor.parentChoose") : t("editor.none")}
@@ -1249,7 +1248,7 @@ export function ReferenceValueEditor({ setId, domainId }: ReferenceValueEditorPr
                         disabled
                         aria-label={t("editor.colCode")}
                         title={t("editor.codeImmutable")}
-                        className="h-9 bg-surface-1 text-sm"
+                        className="bg-surface-1 text-sm"
                       />
                     ) : (
                       <span className="inline-flex items-center gap-1.5">
@@ -1275,7 +1274,7 @@ export function ReferenceValueEditor({ setId, domainId }: ReferenceValueEditorPr
                         onChange={(e) => setEditRow({ ...editRow, label: e.target.value })}
                         onKeyDown={(e) => handleEditKeyDown(e, v.id)}
                         aria-label={t("editor.colLabel")}
-                        className="h-9 text-sm"
+                        className="text-sm"
                         autoFocus
                       />
                     ) : (
@@ -1284,7 +1283,7 @@ export function ReferenceValueEditor({ setId, domainId }: ReferenceValueEditorPr
                         {canUpdateValue ? (
                           <button
                             type="button"
-                            className="min-h-9 shrink-0 rounded text-left text-xs font-medium text-primary underline-offset-2 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                            className="min-h-f34 shrink-0 rounded-control text-left text-xs font-medium text-primary underline-offset-2 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                             aria-expanded={aliasValueId === v.id}
                             title={t("editor.aliasesHint")}
                             onClick={() => {
@@ -1305,7 +1304,7 @@ export function ReferenceValueEditor({ setId, domainId }: ReferenceValueEditorPr
                         onChange={(e) => setEditRow({ ...editRow, description: e.target.value })}
                         onKeyDown={(e) => handleEditKeyDown(e, v.id)}
                         aria-label={t("editor.colDescription")}
-                        className="h-9 text-sm"
+                        className="text-sm"
                       />
                     ) : (
                       <span
@@ -1355,7 +1354,7 @@ export function ReferenceValueEditor({ setId, domainId }: ReferenceValueEditorPr
                     <ReferenceValueTableCell className="text-xs text-text-muted">
                       <button
                         type="button"
-                        className="min-h-9 rounded text-xs font-medium text-primary underline-offset-2 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                        className="min-h-f34 rounded-control text-xs font-medium text-primary underline-offset-2 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                         onClick={() => setPatternValueId(v.id)}
                       >
                         {t("schedulePattern.open")}
@@ -1376,7 +1375,7 @@ export function ReferenceValueEditor({ setId, domainId }: ReferenceValueEditorPr
                             }
                             aria-label={t("editor.colParent")}
                             aria-invalid={parentRequired && editRow.parentId == null}
-                            className={cn(mfInput.nativeSelect, "h-9")}
+                            className={mfInput.nativeSelect}
                           >
                             <option value="">
                               {parentRequired ? t("editor.parentChoose") : t("editor.none")}

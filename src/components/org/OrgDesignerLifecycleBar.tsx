@@ -139,7 +139,7 @@ export function OrgDesignerLifecycleBar() {
           <div
             role="radiogroup"
             aria-labelledby="org-mode-label"
-            className="inline-flex rounded-md border border-surface-border bg-surface-0 p-0.5"
+            className="inline-flex h-f34 items-center rounded-control border border-surface-border bg-surface-0 p-f3"
           >
             <button
               type="button"
@@ -147,13 +147,13 @@ export function OrgDesignerLifecycleBar() {
               aria-checked={workspaceMode === "published"}
               onClick={() => onWorkspaceChange("published")}
               className={cn(
-                "inline-flex min-h-10 items-center gap-1.5 rounded-sm px-3 py-1.5 text-xs font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+                "inline-flex h-full items-center gap-1.5 rounded-control px-f13 text-xs font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
                 workspaceMode === "published"
                   ? "bg-primary text-primary-foreground"
                   : "text-text-muted hover:text-text-primary",
               )}
             >
-              <BookOpen className="h-3.5 w-3.5" aria-hidden />
+              <BookOpen className="size-f13" aria-hidden />
               {t("lifecycle.modePublished")}
             </button>
             <button
@@ -162,13 +162,13 @@ export function OrgDesignerLifecycleBar() {
               aria-checked={workspaceMode === "draft"}
               onClick={() => onWorkspaceChange("draft")}
               className={cn(
-                "inline-flex min-h-10 items-center gap-1.5 rounded-sm px-3 py-1.5 text-xs font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+                "inline-flex h-full items-center gap-1.5 rounded-control px-f13 text-xs font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
                 workspaceMode === "draft"
                   ? "bg-primary text-primary-foreground"
                   : "text-text-muted hover:text-text-primary",
               )}
             >
-              <PenLine className="h-3.5 w-3.5" aria-hidden />
+              <PenLine className="size-f13" aria-hidden />
               {t("lifecycle.modeDraft", { version: draftVersion ?? "—" })}
             </button>
           </div>

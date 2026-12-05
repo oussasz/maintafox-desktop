@@ -245,7 +245,7 @@ function SettingRow({ def, currencies, canEdit, onSaved, onToast }: RowProps) {
         }
         disabled={disabled}
       >
-        <SelectTrigger id={inputId} className="h-9 w-full" aria-label={label}>
+        <SelectTrigger id={inputId} className="w-full" aria-label={label}>
           {currencyUnavailable && currencies.error == null ? (
             <span className="text-text-muted">{t("catalog.currencyLoading")}</span>
           ) : (
@@ -271,7 +271,7 @@ function SettingRow({ def, currencies, canEdit, onSaved, onToast }: RowProps) {
         }
         {...(def.kind === "decimal" || def.kind === "optional_decimal" ? { step: "any" } : {})}
         {...(def.kind === "optional_decimal" ? { placeholder: t("catalog.notSet") } : {})}
-        className="h-9 w-full"
+        className="w-full"
         aria-label={label}
         value={draft ?? currentText}
         {...(def.min != null ? { min: def.min } : {})}

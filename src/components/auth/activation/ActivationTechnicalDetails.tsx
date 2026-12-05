@@ -43,7 +43,7 @@ export function ActivationTechnicalDetails({
     <div className="rounded-lg border border-surface-border bg-surface-2/60">
       <button
         type="button"
-        className="flex min-h-10 w-full items-center justify-between rounded-lg px-3 py-2 text-left text-[13px] font-medium text-text-secondary transition-colors hover:text-text-primary"
+        className="flex min-h-f34 w-full items-center justify-between rounded-control px-3 py-2 text-left text-[13px] font-medium text-text-secondary transition-colors hover:text-text-primary"
         aria-expanded={open}
         aria-controls={panelId}
         onClick={() => setOpen((v) => !v)}

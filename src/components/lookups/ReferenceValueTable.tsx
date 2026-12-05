@@ -178,7 +178,7 @@ export function ReferenceValueTableHeadCell({
         <button
           type="button"
           onClick={onSort}
-          className="inline-flex min-h-9 items-center gap-1 rounded font-medium text-text-muted hover:text-text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+          className="inline-flex min-h-f34 items-center gap-1 rounded-control font-medium text-text-muted hover:text-text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
         >
           {children}
           {sortDirection === "ascending" ? (

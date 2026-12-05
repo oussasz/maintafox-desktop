@@ -37,6 +37,7 @@ import {
 } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { mfInput } from "@/design-system/tokens";
 import { useStepUp } from "@/hooks/use-step-up";
 import { i18n } from "@/i18n";
 import { type AppErrorDescription, describeAppError } from "@/lib/app-error";
@@ -555,7 +556,7 @@ export function PolicyEditorPanel({
                       ) : field.type === "schedule" ? (
                         <select
                           id={`draft-${field.key}`}
-                          className="h-9 w-full rounded-md border border-input bg-background px-2 text-sm"
+                          className={mfInput.nativeSelect}
                           value={val !== undefined ? String(val) : ""}
                           onChange={(e) => updateDraftField(field.key, e.target.value)}
                         >
@@ -572,7 +573,7 @@ export function PolicyEditorPanel({
                         <Input
                           id={`draft-${field.key}`}
                           type="text"
-                          className="h-9 w-full"
+                          className="w-full"
                           value={val !== undefined ? String(val) : ""}
                           onChange={(e) => updateDraftField(field.key, e.target.value)}
                         />
@@ -580,7 +581,7 @@ export function PolicyEditorPanel({
                         <Input
                           id={`draft-${field.key}`}
                           type="number"
-                          className="h-9 w-full"
+                          className="w-full"
                           value={val !== undefined ? String(val) : ""}
                           onChange={(e) => updateDraftField(field.key, Number(e.target.value))}
                         />

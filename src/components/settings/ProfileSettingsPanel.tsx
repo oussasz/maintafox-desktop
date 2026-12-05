@@ -269,7 +269,7 @@ export function ProfileSettingsPanel() {
                 type="button"
                 variant="ghost"
                 size="sm"
-                className="h-8 text-xs"
+                className="text-xs"
                 onClick={() => {
                   setEditing(false);
                   setDraft({
@@ -286,7 +286,7 @@ export function ProfileSettingsPanel() {
                 type="button"
                 variant="default"
                 size="sm"
-                className="h-8 text-xs"
+                className="text-xs"
                 onClick={handleSave}
                 disabled={saving}
               >
@@ -345,7 +345,7 @@ export function ProfileSettingsPanel() {
               />
               <select
                 aria-label={t("profile.level", "Level")}
-                className={cn(mfInput.nativeSelect, "h-9 w-auto")}
+                className={cn(mfInput.nativeSelect, "w-auto")}
                 value={selectedSkillLevel}
                 onChange={(e) => setSelectedSkillLevel(Number(e.target.value))}
               >

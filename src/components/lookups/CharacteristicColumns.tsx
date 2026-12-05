@@ -14,7 +14,6 @@ import {
   ReferenceValueTableHeadCell,
 } from "@/components/lookups/ReferenceValueTable";
 import { mfInput } from "@/design-system/tokens";
-import { cn } from "@/lib/utils";
 import { listPublishedReferenceValuesByDomainCode } from "@/services/reference-service";
 import type { CharacteristicDataType, ReferenceValue } from "@shared/ipc-types";
 
@@ -157,7 +156,7 @@ export function CharacteristicEditCells({
         <select
           value={state.dataType}
           aria-label={t("characteristics.colType")}
-          className={cn(mfInput.nativeSelect, "h-9")}
+          className={mfInput.nativeSelect}
           onChange={(e) => {
             const dataType = e.target.value as CharacteristicDataType | "";
             onChange({ ...state, dataType, unitCode: dataType === "number" ? state.unitCode : "" });
@@ -175,7 +174,7 @@ export function CharacteristicEditCells({
         <select
           value={state.unitCode}
           aria-label={t("characteristics.colUnit")}
-          className={cn(mfInput.nativeSelect, "h-9")}
+          className={mfInput.nativeSelect}
           disabled={state.dataType !== "number"}
           onChange={(e) => onChange({ ...state, unitCode: e.target.value })}
         >

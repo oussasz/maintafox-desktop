@@ -277,13 +277,7 @@ export function TeamTimetablePanel({
             </Select>
           </FormField>
           <FormField name="team-class-from" label={t("timetable.editor.effectiveFrom")}>
-            <DateField
-              id="team-class-from"
-              min={today}
-              value={from}
-              onChange={(v) => setFrom(v)}
-              className="h-9"
-            />
+            <DateField id="team-class-from" min={today} value={from} onChange={(v) => setFrom(v)} />
           </FormField>
           <Button disabled={saving || from < today} onClick={() => void apply()}>
             {t("timetable.team.apply")}

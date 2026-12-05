@@ -642,7 +642,7 @@ function AttendanceRow({
           <div>
             <Input
               aria-label={t("col.score")}
-              className="h-9 w-20"
+              className="w-20"
               inputMode="decimal"
               value={score}
               onChange={(e) => setScore(e.target.value)}
@@ -661,7 +661,7 @@ function AttendanceRow({
         {canManage ? (
           <Select value="" onValueChange={choose}>
             <SelectTrigger
-              className="h-9 w-40"
+              className="w-40"
               aria-label={t("sessions.recordResult", { person: personName })}
             >
               <SelectValue placeholder={t("sessions.recordResultShort")} />

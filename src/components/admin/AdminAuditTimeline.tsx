@@ -319,7 +319,7 @@ export function AdminAuditTimeline({ fixedFilter, compact = false }: AdminAuditT
       </Label>
       {/* The filter choices come from the ledger: disabled until they are loaded. */}
       <Select value={value} onValueChange={onChange} disabled={facets == null}>
-        <SelectTrigger id={id} className="h-9">
+        <SelectTrigger id={id}>
           <SelectValue />
         </SelectTrigger>
         <SelectContent>
@@ -399,7 +399,6 @@ export function AdminAuditTimeline({ fixedFilter, compact = false }: AdminAuditT
               </Label>
               <DateField
                 id="audit-from"
-                className="h-9"
                 value={filter.dateFrom}
                 onChange={(v) => set({ dateFrom: v })}
               />
@@ -408,12 +407,7 @@ export function AdminAuditTimeline({ fixedFilter, compact = false }: AdminAuditT
               <Label htmlFor="audit-to" className="text-xs text-text-secondary">
                 {t("console.audit.to")}
               </Label>
-              <DateField
-                id="audit-to"
-                className="h-9"
-                value={filter.dateTo}
-                onChange={(v) => set({ dateTo: v })}
-              />
+              <DateField id="audit-to" value={filter.dateTo} onChange={(v) => set({ dateTo: v })} />
             </div>
             <div className="ml-auto flex gap-2">
               <Button

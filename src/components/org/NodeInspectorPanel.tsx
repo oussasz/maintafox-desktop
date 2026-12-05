@@ -391,12 +391,12 @@ export function NodeInspectorPanel({ readOnly = false }: NodeInspectorPanelProps
         className="flex min-h-0 flex-1 flex-col overflow-hidden"
       >
         <div className="shrink-0 overflow-x-auto overscroll-x-contain border-b border-surface-border">
-          <TabsList className="mx-0 mt-0 inline-flex h-11 w-max max-w-none justify-start gap-0.5 rounded-none bg-transparent p-1">
-            <TabsTrigger value="details" className="h-9 shrink-0 px-2.5">
+          <TabsList className="mx-0 mt-0 inline-flex w-max max-w-none justify-start gap-0.5 rounded-none bg-transparent p-1">
+            <TabsTrigger value="details" className="shrink-0 px-2.5">
               {t("designer.inspector.details")}
             </TabsTrigger>
             {hasAssetCapability && (
-              <TabsTrigger value="equipment" className="h-9 shrink-0 px-2.5">
+              <TabsTrigger value="equipment" className="shrink-0 px-2.5">
                 {t("designer.inspector.equipment")}
                 {equipment.length > 0 && (
                   <Badge variant="secondary" className="ml-1 h-4 shrink-0 px-1 text-[10px]">
@@ -405,13 +405,13 @@ export function NodeInspectorPanel({ readOnly = false }: NodeInspectorPanelProps
                 )}
               </TabsTrigger>
             )}
-            <TabsTrigger value="responsibilities" className="h-9 shrink-0 px-2.5">
+            <TabsTrigger value="responsibilities" className="shrink-0 px-2.5">
               {t("designer.inspector.responsibilities")}
             </TabsTrigger>
-            <TabsTrigger value="bindings" className="h-9 shrink-0 px-2.5">
+            <TabsTrigger value="bindings" className="shrink-0 px-2.5">
               {t("designer.inspector.bindings")}
             </TabsTrigger>
-            <TabsTrigger value="actions" className="h-9 shrink-0 px-2.5">
+            <TabsTrigger value="actions" className="shrink-0 px-2.5">
               {t("designer.inspector.actions")}
             </TabsTrigger>
           </TabsList>
@@ -528,7 +528,7 @@ export function NodeInspectorPanel({ readOnly = false }: NodeInspectorPanelProps
                           id="org-meta-name"
                           value={metaName}
                           onChange={(e) => setMetaName(e.target.value)}
-                          className="h-9 text-sm"
+                          className="text-sm"
                           disabled={metaSaving}
                         />
                       </div>
@@ -553,7 +553,7 @@ export function NodeInspectorPanel({ readOnly = false }: NodeInspectorPanelProps
                             id="org-meta-cost"
                             value={metaCostCenter}
                             onChange={(e) => setMetaCostCenter(e.target.value)}
-                            className="h-9 text-sm font-mono"
+                            className="text-sm font-mono"
                             disabled={metaSaving}
                           />
                         </div>
@@ -566,7 +566,7 @@ export function NodeInspectorPanel({ readOnly = false }: NodeInspectorPanelProps
                           id="org-meta-extref"
                           value={metaExternalRef}
                           onChange={(e) => setMetaExternalRef(e.target.value)}
-                          className="h-9 text-sm"
+                          className="text-sm"
                           disabled={metaSaving}
                         />
                       </div>
@@ -578,7 +578,7 @@ export function NodeInspectorPanel({ readOnly = false }: NodeInspectorPanelProps
                           id="org-meta-erp"
                           value={metaErpRef}
                           onChange={(e) => setMetaErpRef(e.target.value)}
-                          className="h-9 text-sm"
+                          className="text-sm"
                           disabled={metaSaving}
                         />
                       </div>
@@ -655,9 +655,9 @@ export function NodeInspectorPanel({ readOnly = false }: NodeInspectorPanelProps
                     {canEditOps && (
                       <PermissionGate permission={P.ORG_MANAGE}>
                         <Button
-                          size="sm"
+                          size="icon"
                           variant="ghost"
-                          className="h-9 w-9 shrink-0 p-0"
+                          className="shrink-0"
                           onClick={() => setUnassignTarget(eq)}
                           aria-label={t("designer.inspector.unassignEquipment", {
                             code: eq.asset_id_code,
@@ -702,7 +702,7 @@ export function NodeInspectorPanel({ readOnly = false }: NodeInspectorPanelProps
                         <button
                           key={eq.id}
                           type="button"
-                          className="min-h-11 w-full text-left rounded-md px-3 py-2 text-sm hover:bg-surface-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                          className="min-h-f34 w-full text-left rounded-tile px-3 py-2 text-sm hover:bg-surface-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                           onClick={() => void handleAssign(eq.id)}
                         >
                           <div className="flex items-center gap-2">
@@ -768,16 +768,12 @@ export function NodeInspectorPanel({ readOnly = false }: NodeInspectorPanelProps
                   {canEditOps && (
                     <PermissionGate permission={P.ORG_MANAGE}>
                       <div className="mt-2 flex flex-wrap gap-2">
-                        <Button
-                          variant="outline"
-                          className="h-9"
-                          onClick={() => openAssign(r.responsibility_type)}
-                        >
+                        <Button variant="outline" onClick={() => openAssign(r.responsibility_type)}>
                           {t("responsibilities.replace")}
                         </Button>
                         <Button
                           variant="outline"
-                          className="h-9 text-status-danger hover:text-status-danger"
+                          className="text-status-danger hover:text-status-danger"
                           onClick={() => setEndTarget(r)}
                         >
                           {t("responsibilities.end")}

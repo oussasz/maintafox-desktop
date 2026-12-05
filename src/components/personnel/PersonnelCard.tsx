@@ -147,7 +147,7 @@ export function PersonnelPickerCombobox({
         value={query}
         onChange={(e) => setQuery(e.target.value)}
         placeholder={placeholder}
-        className="h-9 w-full rounded border bg-background px-2 text-sm"
+        className="h-f34 w-full rounded-control border bg-background px-f13 text-sm"
         disabled={disabled}
       />
       <select

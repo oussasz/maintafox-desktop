@@ -610,7 +610,7 @@ export function BackupOperationsPanel({ onToast }: BackupOperationsPanelProps) {
                 disabled={!restore.result || restoreBusy}
                 onClick={() => void handleConfirmRestore()}
               >
-                {restore.restoring ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : null}
+                {restore.restoring ? <Loader2 className="mr-2 animate-spin" /> : null}
                 {t("backupOps.restoreConfirmAction")}
               </Button>
             ) : null}

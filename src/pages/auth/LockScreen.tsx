@@ -292,7 +292,7 @@ export function LockScreen({
               setMode((m) => (m === "pin" ? "password" : "pin"));
               setError(null);
             }}
-            className={cn("mt-4 min-h-11 px-2 text-xs", mfAuth.linkPrimary)}
+            className={cn("mt-4 min-h-f34 px-2 text-xs", mfAuth.linkPrimary)}
           >
             {mode === "pin" ? t("session.pin.usePassword") : t("session.pin.usePin")}
           </button>
@@ -302,9 +302,7 @@ export function LockScreen({
         <button
           type="button"
           onClick={onLogout}
-          className="mt-2 block min-h-11 w-full rounded-md text-xs text-text-muted transition-colors
-                     hover:text-text-secondary focus-visible:outline-none focus-visible:ring-2
-                     focus-visible:ring-ring"
+          className="mt-2 block min-h-f34 w-full rounded-control text-xs text-text-muted transition-colors hover:text-text-secondary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
         >
           {t("logout.label")}
         </button>

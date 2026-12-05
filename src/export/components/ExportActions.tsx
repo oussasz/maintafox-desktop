@@ -42,15 +42,11 @@ export function ExportActions({
         {labels.close}
       </Button>
       <Button type="button" variant="outline" disabled={locked} onClick={() => void onPrint()}>
-        <Printer className="mr-1.5 h-3.5 w-3.5" />
+        <Printer className="mr-1.5" />
         {labels.print}
       </Button>
       <Button type="button" disabled={locked} onClick={() => void onDownloadPng()}>
-        {busy ? (
-          <Loader2 className="mr-1.5 h-3.5 w-3.5 animate-spin" />
-        ) : (
-          <Download className="mr-1.5 h-3.5 w-3.5" />
-        )}
+        {busy ? <Loader2 className="mr-1.5 animate-spin" /> : <Download className="mr-1.5" />}
         {labels.downloadPng}
       </Button>
     </div>

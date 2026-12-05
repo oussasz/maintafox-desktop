@@ -363,8 +363,8 @@ export function CreateUserDialog({
                 <Button
                   type="button"
                   variant="ghost"
-                  size="sm"
-                  className="h-7 shrink-0 text-xs"
+                  size="compact"
+                  className="shrink-0 text-xs"
                   disabled={rolesLoading}
                   onClick={() => void loadAssignableRoles()}
                 >

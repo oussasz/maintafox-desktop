@@ -589,7 +589,7 @@ export function PermissionCatalogPanel() {
                       {/* The row action is a real button: reachable with Tab, opened with Enter. */}
                       <button
                         type="button"
-                        className="min-h-9 rounded text-start text-sm text-primary underline-offset-2 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                        className="min-h-f34 rounded-control text-start text-sm text-primary underline-offset-2 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                         aria-label={t("permissions.dependencies.open", {
                           name: text.label(perm.name, perm.description),
                         })}
