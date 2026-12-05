@@ -86,7 +86,6 @@ export function StudyNameDialog({
             <label className="grid gap-1 text-xs font-medium text-text-secondary">
               {t("rams.studyName.name")}
               <Input
-                className="h-10"
                 value={name}
                 autoFocus
                 maxLength={200}
@@ -118,13 +117,12 @@ export function StudyNameDialog({
             <Button
               type="button"
               variant="outline"
-              className="h-11"
               disabled={busy}
               onClick={() => onOpenChange(false)}
             >
               {t("rams.common.cancel")}
             </Button>
-            <Button type="submit" className="h-11" disabled={!valid || busy}>
+            <Button type="submit" disabled={!valid || busy}>
               {mode === "create" ? t("rams.studyName.create") : t("rams.studyName.renameAction")}
             </Button>
           </DialogFooter>

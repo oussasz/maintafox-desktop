@@ -186,17 +186,11 @@ export function RatingScalesDialog({
           </p>
         ) : null}
         <DialogFooter className="gap-2">
-          <Button
-            variant="outline"
-            className="h-11"
-            onClick={() => onOpenChange(false)}
-            disabled={saving}
-          >
+          <Button variant="outline" onClick={() => onOpenChange(false)} disabled={saving}>
             {editable ? t("rams.common.cancel") : t("rams.common.close")}
           </Button>
           {editable ? (
             <Button
-              className="h-11"
               disabled={saving || blocked}
               onClick={async () => {
                 setSaving(true);

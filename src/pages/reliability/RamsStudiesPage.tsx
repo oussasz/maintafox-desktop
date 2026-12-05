@@ -214,7 +214,7 @@ export function RamsStudiesPage() {
                     void setArchived(s, false).catch(() => undefined);
                   }}
                 >
-                  <ArchiveRestore className="h-4 w-4" aria-hidden />
+                  <ArchiveRestore aria-hidden />
                   {t("rams.studiesPage.restore")}
                 </Button>
               ) : (
@@ -230,7 +230,7 @@ export function RamsStudiesPage() {
                       setRenameTarget(s);
                     }}
                   >
-                    <Pencil className="h-4 w-4" aria-hidden />
+                    <Pencil aria-hidden />
                   </Button>
                   <Button
                     variant="ghost"
@@ -243,7 +243,7 @@ export function RamsStudiesPage() {
                       setArchiveTarget(s);
                     }}
                   >
-                    <Archive className="h-4 w-4" aria-hidden />
+                    <Archive aria-hidden />
                   </Button>
                 </>
               )}
@@ -268,7 +268,7 @@ export function RamsStudiesPage() {
             title={reasonFor(P.RAM_ANALYZE)}
             onClick={() => navigate(newStudyHref(isRamsMethod(method) ? { method } : {}))}
           >
-            <Plus className="h-4 w-4" aria-hidden />
+            <Plus aria-hidden />
             {t("rams.home.newStudy")}
           </Button>
           <RefreshButton onRefresh={() => void load()} loading={loading} />

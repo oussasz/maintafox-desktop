@@ -439,7 +439,6 @@ function RcmEditor({
         <label className="mt-3 grid max-w-xs gap-1 text-xs font-medium text-text-secondary">
           {t("rams.rcm.pfInterval", { unit })}
           <DecimalField
-            className="h-10"
             min={0}
             value={pf}
             disabled={!editable}
@@ -475,11 +474,7 @@ function RcmEditor({
               tone="danger"
               title={t("rams.rcm.previewError")}
               action={
-                <Button
-                  variant="outline"
-                  className="h-10"
-                  onClick={() => setPreviewRun((n) => n + 1)}
-                >
+                <Button variant="outline" onClick={() => setPreviewRun((n) => n + 1)}>
                   {t("rams.rcm.previewRetry")}
                 </Button>
               }
@@ -584,12 +579,11 @@ function RcmEditor({
           {showActions ? (
             <Button
               variant="outline"
-              className="h-11"
               disabled={!canSave || saving}
               title={reasonFor(P.RAM_ANALYZE)}
               onClick={() => void save()}
             >
-              <Save className="h-4 w-4" aria-hidden />
+              <Save aria-hidden />
               {t("rams.rcm.save")}
             </Button>
           ) : null}
@@ -612,7 +606,7 @@ function RcmEditor({
               onClick={sendToDecisions}
             >
               {t("rams.rcm.toDecisions")}
-              <ArrowRight className="h-4 w-4" aria-hidden />
+              <ArrowRight aria-hidden />
             </Button>
           ) : null}
         </div>

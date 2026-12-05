@@ -277,13 +277,12 @@ export function RamsStudyPage() {
               {study && !archived ? (
                 <Button
                   variant="ghost"
-                  className="h-10"
                   disabled={!canAnalyze}
                   title={reasonFor(P.RAM_ANALYZE)}
                   aria-label={t("rams.studies.renameNamed", { title: study.title })}
                   onClick={() => setRenameOpen(true)}
                 >
-                  <Pencil className="h-4 w-4" aria-hidden />
+                  <Pencil aria-hidden />
                   {t("rams.studies.rename")}
                 </Button>
               ) : null}
@@ -299,18 +298,18 @@ export function RamsStudyPage() {
               // The main action of the data tab stays in the header: no scrolling to find it.
               <Button className={mfLayout.primaryAction} onClick={() => goStep(analysisStep)}>
                 {t("rams.study.goTo", { tab: t(`rams.steps.${analysisStep}`) })}
-                <ArrowRight className="h-4 w-4" aria-hidden />
+                <ArrowRight aria-hidden />
               </Button>
             ) : null}
             {!archived ? (
               <Button
                 variant={step === "data" ? "outline" : "default"}
-                className={step === "data" ? "h-11" : mfLayout.primaryAction}
+                {...(step === "data" ? {} : { className: mfLayout.primaryAction })}
                 disabled={!canAnalyze}
                 title={reasonFor(P.RAM_ANALYZE)}
                 onClick={() => openDecision(null)}
               >
-                <ClipboardCheck className="h-4 w-4" aria-hidden />
+                <ClipboardCheck aria-hidden />
                 {t("rams.study.recordDecision")}
               </Button>
             ) : null}
@@ -608,17 +607,17 @@ function TabNav({ step, onGo }: { step: StudyStep; onGo: (s: StudyStep) => void 
   return (
     <div className="mt-6 flex flex-wrap items-center justify-between gap-2 border-t border-surface-border pt-4">
       {prev ? (
-        <Button variant="outline" className="h-11" onClick={() => onGo(prev)}>
-          <ArrowLeft className="h-4 w-4" aria-hidden />
+        <Button variant="outline" onClick={() => onGo(prev)}>
+          <ArrowLeft aria-hidden />
           {t(`rams.steps.${prev}`)}
         </Button>
       ) : (
         <span />
       )}
       {next ? (
-        <Button variant="outline" className="h-11" onClick={() => onGo(next)}>
+        <Button variant="outline" onClick={() => onGo(next)}>
           {t(`rams.steps.${next}`)}
-          <ArrowRight className="h-4 w-4" aria-hidden />
+          <ArrowRight aria-hidden />
         </Button>
       ) : null}
     </div>

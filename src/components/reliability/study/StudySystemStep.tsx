@@ -274,7 +274,7 @@ export function StudySystemStep({
                   : t("rams.units.calHours"),
             })}
             <DecimalField
-              className="h-10 w-36"
+              className="w-36"
               min={0}
               value={mission}
               aria-invalid={mission != null && !missionOk ? true : undefined}
@@ -286,7 +286,6 @@ export function StudySystemStep({
           </label>
           <Button
             variant="outline"
-            className="h-10"
             onClick={() => {
               setMission(HOURS_PER_YEAR);
               setDirty(true);
@@ -311,7 +310,7 @@ export function StudySystemStep({
               }
               onClick={() => void save()}
             >
-              <Save className="h-4 w-4" aria-hidden />
+              <Save aria-hidden />
               {t("rams.system.save")}
             </Button>
           ) : null}
@@ -352,7 +351,7 @@ export function StudySystemStep({
       ) : null}
       {tab === "rbd" && !rbd && canEdit ? (
         <div className="flex justify-center">
-          <Button variant="ghost" className="h-10" onClick={startEmptyRbd}>
+          <Button variant="ghost" onClick={startEmptyRbd}>
             {t("rams.system.startEmpty")}
           </Button>
         </div>

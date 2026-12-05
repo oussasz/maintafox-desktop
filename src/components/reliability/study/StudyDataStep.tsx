@@ -300,7 +300,6 @@ export function StudyDataStep({
           <div className="mt-3 flex flex-wrap justify-between gap-2">
             <Button
               variant="ghost"
-              className="h-11"
               aria-expanded={showHistory}
               onClick={() => setShowHistory((v) => !v)}
               disabled={dataset.history.length === 0}
@@ -310,7 +309,7 @@ export function StudyDataStep({
             </Button>
             <Button className={mfLayout.primaryAction} onClick={onNext}>
               {t("rams.data.next")}
-              <ArrowRight className="h-4 w-4" aria-hidden />
+              <ArrowRight aria-hidden />
             </Button>
           </div>
           {showHistory ? (
@@ -345,11 +344,10 @@ export function StudyDataStep({
             <Textarea value={reason} onChange={(e) => setReason(e.target.value)} rows={3} />
           </label>
           <DialogFooter className="gap-2">
-            <Button variant="outline" className="h-11" onClick={() => setExcludeTarget(null)}>
+            <Button variant="outline" onClick={() => setExcludeTarget(null)}>
               {t("rams.common.cancel")}
             </Button>
             <Button
-              className="h-11"
               disabled={reason.trim().length === 0 || busy != null}
               onClick={() => {
                 const target = excludeTarget;
@@ -397,7 +395,7 @@ function CheckCallout({
   if (check.kind === "di_earlier" && check.record_key && editable) {
     const key = check.record_key;
     action = (
-      <Button variant="outline" className="h-10" disabled={busy} onClick={() => onUseDi(key)}>
+      <Button variant="outline" disabled={busy} onClick={() => onUseDi(key)}>
         {t("rams.checks.useDi")}
       </Button>
     );
@@ -407,7 +405,7 @@ function CheckCallout({
   ) {
     const id = check.work_order_id;
     action = (
-      <Button variant="outline" className="h-10" onClick={() => onOpenWo(id)}>
+      <Button variant="outline" onClick={() => onOpenWo(id)}>
         {t("rams.checks.openWo")}
       </Button>
     );

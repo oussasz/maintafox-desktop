@@ -111,7 +111,7 @@ function SmrpTile({
               className="-mr-1 -mt-1 h-9 w-9 shrink-0 text-text-muted"
               aria-label={t("smrp.definitionAria", { title })}
             >
-              <Info className="h-4 w-4" aria-hidden />
+              <Info aria-hidden />
             </Button>
           </PopoverTrigger>
           <PopoverContent align="end" className="w-80 text-sm">
@@ -184,7 +184,7 @@ function SmrpTile({
           onClick={onOpen}
         >
           {openLabel ?? t("smrp.open")}
-          <ChevronRight className="ml-0.5 h-3.5 w-3.5" aria-hidden />
+          <ChevronRight className="ml-0.5" aria-hidden />
         </Button>
       ) : null}
     </div>

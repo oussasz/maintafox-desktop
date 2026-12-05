@@ -6,7 +6,7 @@ import { type ReactNode, useCallback, useState } from "react";
 import { useTranslation } from "react-i18next";
 
 import { Button } from "@/components/ui/button";
-import { mfCard } from "@/design-system/tokens";
+import { mfCard, mfInput } from "@/design-system/tokens";
 import { type Tone, mfTone } from "@/design-system/tone";
 import { usePermissions } from "@/hooks/use-permissions";
 import { usePermissionText } from "@/lib/permission-labels";
@@ -96,8 +96,8 @@ export function RamsCallout({
   );
 }
 
-export const RAMS_SELECT_CLASS =
-  "h-10 min-w-[10rem] rounded-md border border-surface-border bg-surface-0 px-2.5 text-sm text-text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-60";
+/** Native select of the RAMS screens: the design-system select field, sized to its content. */
+export const RAMS_SELECT_CLASS = cn(mfInput.nativeSelect, "w-auto min-w-[10rem]");
 
 export const RAMS_TABLE_FRAME =
   "overflow-hidden rounded-md border border-surface-border bg-surface-1";
@@ -249,7 +249,7 @@ function ShowAllButton({
 }) {
   const { t } = useTranslation("reliability");
   return (
-    <Button variant="ghost" className="mt-2 h-10" aria-expanded={open} onClick={onToggle}>
+    <Button variant="ghost" className="mt-2" aria-expanded={open} onClick={onToggle}>
       {open ? t("rams.list.showLess") : t("rams.list.showAll", { count: total })}
     </Button>
   );

@@ -416,7 +416,7 @@ export function AnalyticsDashboardsPage() {
                 <Button
                   type="button"
                   variant="link"
-                  className="h-10 px-2 text-xs"
+                  className="px-2 text-xs"
                   onClick={openRamsEvidence}
                 >
                   {td("widgets.reliability.openEvidence")}
@@ -539,13 +539,8 @@ export function AnalyticsDashboardsPage() {
           <p className="text-xs text-text-muted">{t("hub.dashboards.subtitle")}</p>
         </div>
         <div className="flex flex-wrap items-end gap-2">
-          <Button
-            type="button"
-            variant="outline"
-            className="h-10"
-            onClick={() => setCustomOpen(true)}
-          >
-            <Settings2 className="mr-1.5 h-4 w-4" aria-hidden />
+          <Button type="button" variant="outline" onClick={() => setCustomOpen(true)}>
+            <Settings2 className="mr-1.5" aria-hidden />
             {t("hub.dashboards.customize")}
           </Button>
           <RefreshButton onRefresh={loadPayload} loading={loading} />

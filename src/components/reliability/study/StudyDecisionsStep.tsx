@@ -210,7 +210,7 @@ export function StudyDecisionsStep({
             title={reasonFor(P.RAM_ANALYZE)}
             onClick={onRecord}
           >
-            <ClipboardCheck className="h-4 w-4" aria-hidden />
+            <ClipboardCheck aria-hidden />
             {t("rams.study.recordDecision")}
           </Button>
         ) : null
@@ -340,12 +340,11 @@ export function StudyDecisionsStep({
                           {canEdit(d) ? (
                             <Button
                               variant="outline"
-                              className="h-10"
                               disabled={busy}
                               aria-label={t("rams.decisions.editNamed", { title: d.title })}
                               onClick={() => onRevise(d)}
                             >
-                              <Pencil className="h-4 w-4" aria-hidden />
+                              <Pencil aria-hidden />
                               {t("rams.decisions.edit")}
                             </Button>
                           ) : null}
@@ -367,11 +366,10 @@ export function StudyDecisionsStep({
                             ) : (
                               <Button
                                 variant="outline"
-                                className="h-10"
                                 disabled={busy}
                                 onClick={() => setApproveTarget(d)}
                               >
-                                <Check className="h-4 w-4" aria-hidden />
+                                <Check aria-hidden />
                                 {t("rams.decisions.approve")}
                               </Button>
                             )
@@ -379,14 +377,13 @@ export function StudyDecisionsStep({
                           {canReject(d) ? (
                             <Button
                               variant="ghost"
-                              className="h-10"
                               disabled={busy}
                               onClick={() => {
                                 setNote("");
                                 setRejectTarget(d);
                               }}
                             >
-                              <X className="h-4 w-4" aria-hidden />
+                              <X aria-hidden />
                               {t(isMine(d) ? "rams.decisions.withdraw" : "rams.decisions.reject")}
                             </Button>
                           ) : null}
@@ -394,12 +391,8 @@ export function StudyDecisionsStep({
                           d.status === "approved" &&
                           d.sync_refused_at == null &&
                           canApply(d) ? (
-                            <Button
-                              className="h-10"
-                              disabled={busy}
-                              onClick={() => setApplyTarget(d)}
-                            >
-                              <Play className="h-4 w-4" aria-hidden />
+                            <Button disabled={busy} onClick={() => setApplyTarget(d)}>
+                              <Play aria-hidden />
                               {t("rams.decisions.apply")}
                             </Button>
                           ) : null}
@@ -479,12 +472,11 @@ export function StudyDecisionsStep({
             <Textarea rows={3} value={note} onChange={(e) => setNote(e.target.value)} />
           </label>
           <DialogFooter className="gap-2">
-            <Button variant="outline" className="h-11" onClick={() => setRejectTarget(null)}>
+            <Button variant="outline" onClick={() => setRejectTarget(null)}>
               {t("rams.common.cancel")}
             </Button>
             <Button
               variant="destructive"
-              className="h-11"
               disabled={note.trim().length === 0 || busy}
               onClick={async () => {
                 if (!rejectTarget) return;

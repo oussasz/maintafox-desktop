@@ -183,7 +183,7 @@ export function StudyLifeStep({
           tone="danger"
           title={t("rams.life.recomputeError")}
           action={
-            <Button variant="outline" className="h-10" onClick={() => void load(null, planId)}>
+            <Button variant="outline" onClick={() => void load(null, planId)}>
               {t("rams.life.recomputeRetry")}
             </Button>
           }
@@ -196,7 +196,7 @@ export function StudyLifeStep({
           tone="attention"
           title={t(`rams.life.issue.${analysis.fit_issue ?? "not_enough_failures"}.title`)}
           action={
-            <Button variant="outline" className="h-10" onClick={onGoData}>
+            <Button variant="outline" onClick={onGoData}>
               {t("rams.life.goToData")}
             </Button>
           }
@@ -341,7 +341,6 @@ export function StudyLifeStep({
               <label className="grid gap-1 text-xs font-medium text-text-secondary">
                 {t("rams.cost.planned", { currency })}
                 <DecimalField
-                  className="h-10"
                   min={0}
                   value={planned}
                   disabled={!editable}
@@ -356,7 +355,6 @@ export function StudyLifeStep({
               <label className="grid gap-1 text-xs font-medium text-text-secondary">
                 {t("rams.cost.failure", { currency })}
                 <DecimalField
-                  className="h-10"
                   min={0}
                   value={failure}
                   disabled={!editable}
@@ -440,12 +438,11 @@ export function StudyLifeStep({
                 ) : null}
                 <Button
                   variant="outline"
-                  className="h-10"
                   disabled={!editable || plannedN == null || failureN == null || saving}
                   title={reasonFor(P.RAM_ANALYZE)}
                   onClick={() => void saveCosts()}
                 >
-                  <Save className="h-4 w-4" aria-hidden />
+                  <Save aria-hidden />
                   {t("rams.cost.save")}
                 </Button>
               </div>
@@ -587,7 +584,7 @@ export function StudyLifeStep({
                   })
                 }
               >
-                <ClipboardCheck className="h-4 w-4" aria-hidden />
+                <ClipboardCheck aria-hidden />
                 {t("rams.memo.record")}
               </Button>
             </div>

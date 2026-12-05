@@ -571,7 +571,7 @@ export function RamsNewStudyPage() {
                               className="h-9"
                               onClick={() => navigate(dataQualityHref(months, orgNodeId, classId))}
                             >
-                              <Database className="h-4 w-4" aria-hidden />
+                              <Database aria-hidden />
                               {t("rams.quality.title")}
                             </Button>
                           ),
@@ -591,7 +591,6 @@ export function RamsNewStudyPage() {
                 <label className="grid gap-1 text-xs font-medium text-text-secondary">
                   {t("rams.studyName.name")}
                   <Input
-                    className="h-10"
                     value={name}
                     maxLength={200}
                     placeholder={t("rams.wizard.namePlaceholder")}
@@ -645,14 +644,13 @@ export function RamsNewStudyPage() {
         <div className="flex flex-wrap items-center justify-between gap-2 border-t border-surface-border pt-4">
           <Button
             variant="outline"
-            className="h-11"
             onClick={() =>
               stepIndex === 0
                 ? navigate(RAMS_PATH.studies)
                 : setStep(WIZARD_STEPS[stepIndex - 1] ?? "method")
             }
           >
-            <ArrowLeft className="h-4 w-4" aria-hidden />
+            <ArrowLeft aria-hidden />
             {stepIndex === 0 ? t("rams.nav.studies") : t("rams.wizard.previous")}
           </Button>
           {step === "check" ? (
@@ -663,7 +661,7 @@ export function RamsNewStudyPage() {
               onClick={() => void create()}
             >
               {t("rams.wizard.create")}
-              <ArrowRight className="h-4 w-4" aria-hidden />
+              <ArrowRight aria-hidden />
             </Button>
           ) : (
             <Button
@@ -672,7 +670,7 @@ export function RamsNewStudyPage() {
               onClick={() => setStep(WIZARD_STEPS[stepIndex + 1] ?? "check")}
             >
               {t("rams.wizard.next")}
-              <ArrowRight className="h-4 w-4" aria-hidden />
+              <ArrowRight aria-hidden />
             </Button>
           )}
         </div>

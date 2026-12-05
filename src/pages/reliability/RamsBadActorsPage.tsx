@@ -216,7 +216,7 @@ export function RamsBadActorsPage() {
             title={analyzeReason ?? (picked.length === 0 ? t("rams.fleet.selectFirst") : undefined)}
             onClick={() => navigate(newStudyHref({ equipmentIds: picked, months: scope.months }))}
           >
-            <Search className="h-4 w-4" aria-hidden />
+            <Search aria-hidden />
             {picked.length === 0
               ? t("rams.badActors.analyzeSelection")
               : t("rams.badActors.analyzeN", { count: picked.length })}
@@ -389,7 +389,7 @@ export function RamsBadActorsPage() {
             {topOnly && rows.length < fleet.total_rows ? (
               <Button
                 variant="ghost"
-                className="mt-2 h-10"
+                className="mt-2"
                 onClick={() => setRanking(sortKey, sortDesc, false)}
               >
                 {t("rams.badActors.seeAll", { count: fleet.total_rows })}

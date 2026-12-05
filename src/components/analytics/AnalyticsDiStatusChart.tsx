@@ -35,7 +35,7 @@ export function AnalyticsDiStatusChart(props: { segments: AnalyticsDiStatusSegme
         <Button
           type="button"
           variant="link"
-          className="h-10 px-2 text-xs"
+          className="px-2 text-xs"
           onClick={() => navigate("/requests")}
         >
           {t("hub.dashboards.diStatus.openList")}

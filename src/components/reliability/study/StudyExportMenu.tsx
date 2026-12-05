@@ -124,8 +124,8 @@ export function StudyExportMenu({
   return (
     <DropdownMenu>
       <DropdownMenuTrigger asChild>
-        <Button variant="outline" className="h-10 gap-1.5" disabled={busy}>
-          <Download className="h-4 w-4" aria-hidden />
+        <Button variant="outline" className="gap-1.5" disabled={busy}>
+          <Download aria-hidden />
           {scope === "study" ? t("rams.export.button") : t("rams.export.noteButton")}
         </Button>
       </DropdownMenuTrigger>

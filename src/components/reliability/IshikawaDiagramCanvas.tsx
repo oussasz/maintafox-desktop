@@ -1014,7 +1014,7 @@ function IshikawaDiagramInner({
             <label className="grid gap-1.5 text-sm">
               <span className="text-text-muted">{t("governance.promoteWoType")}</span>
               <Select value={promoteWoType} onValueChange={setPromoteWoType}>
-                <SelectTrigger className="h-10" aria-label={t("governance.promoteWoType")}>
+                <SelectTrigger aria-label={t("governance.promoteWoType")}>
                   <SelectValue placeholder={t("governance.promoteWoTypePlaceholder")} />
                 </SelectTrigger>
                 <SelectContent>
