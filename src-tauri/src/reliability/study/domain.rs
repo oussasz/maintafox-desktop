@@ -4,6 +4,8 @@
 use serde::{Deserialize, Serialize};
 
 use crate::reliability::life_metrics::AgeReplacementRejection;
+pub use crate::reliability::trend::TrendAnalysis;
+pub use crate::reliability::weibull_gof::GoodnessOfFit;
 
 // ── Fleet view ──────────────────────────────────────────────────────────────────────────────
 
@@ -502,6 +504,31 @@ pub struct LifeAnalysis {
     pub asset_count: i64,
     /// Study hours per calendar hour (1 for calendar basis), averaged over equipment.
     pub operating_ratio: Option<f64>,
+    /// Anderson–Darling and Weibull-vs-exponential tests of the fit (study screen and report
+    /// only: `analysis::life_analysis_with_diagnostics`).
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub goodness_of_fit: Option<GoodnessOfFit>,
+    /// Trend of the failures per equipment over the period, and Crow-AMSAA.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub trend: Option<TrendAnalysis>,
+    /// A significant trend: repairs do not renew the equipment as assumed by the Weibull of
+    /// times between failures.
+    pub renewal_doubtful: bool,
+    /// Single-mode study: the fit with the other competing-modes choice.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub competing_sensitivity: Option<CompetingSensitivity>,
+}
+
+/// The life fit of a single-mode study under the other treatment of other modes' failures.
+#[derive(Debug, Clone, Serialize, PartialEq)]
+pub struct CompetingSensitivity {
+    /// The choice not used by the study: `ignore` | `suspend`.
+    pub alternative: String,
+    pub n_failures: i64,
+    pub n_suspensions: i64,
+    /// `None` when that dataset gives no fit.
+    pub beta: Option<f64>,
+    pub eta: Option<f64>,
 }
 
 #[derive(Debug, Clone, Deserialize, Default)]

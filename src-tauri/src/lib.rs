@@ -1172,6 +1172,7 @@ pub fn run() {
         commands::reliability_study::evaluate_reliability_study_fault_tree,
         commands::reliability_study::save_reliability_study_system_model,
         commands::reliability_study::evaluate_reliability_markov,
+        commands::reliability_study::compute_reliability_spares,
         commands::reliability_study::evaluate_reliability_event_tree,
         commands::reliability_study::simulate_reliability_study_system,
         commands::reliability_study::get_reliability_data_quality,

@@ -5,6 +5,7 @@ use tauri::State;
 use crate::auth::rbac::PermissionScope;
 use crate::errors::AppResult;
 use crate::rbac::permissions::{OT_CREATE, PM_EDIT, RAM_ANALYZE, RAM_MANAGE, RAM_VIEW};
+use crate::reliability::spares::{size_stock, SparesInput, SparesResult};
 use crate::reliability::study::domain::{
     ApproverOption, AssetReliabilityFigures, CreateDecisionInput, CreateStudyInput, DecideDecisionInput, FleetView,
     FleetViewFilter, LifeAnalysis, LifeAnalysisRequest, ReliabilityStudy, ReviseDecisionInput, SaveStudyCostsInput,
@@ -106,7 +107,15 @@ pub async fn get_reliability_study_life_analysis(
 ) -> AppResult<LifeAnalysis> {
     let user = require_session!(state);
     require_permission!(state, &user, RAM_VIEW, PermissionScope::Global);
-    Ok(analysis::life_analysis(&state.db, input).await?.0)
+    analysis::life_analysis_with_diagnostics(&state.db, input).await
+}
+
+/// Spare-parts stock for a service level (Poisson demand over the lead time).
+#[tauri::command]
+pub async fn compute_reliability_spares(input: SparesInput, state: State<'_, AppState>) -> AppResult<SparesResult> {
+    let user = require_session!(state);
+    require_permission!(state, &user, RAM_VIEW, PermissionScope::Global);
+    size_stock(&input)
 }
 
 #[tauri::command]

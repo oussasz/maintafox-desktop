@@ -322,6 +322,16 @@ pub async fn study_clocks(
 
 #[allow(clippy::too_many_lines)]
 pub async fn build_dataset(db: &DatabaseConnection, study_id: i64) -> AppResult<BuiltDataset> {
+    build_dataset_with(db, study_id, None).await
+}
+
+/// [`build_dataset`] with the competing-modes choice replaced (`ignore` | `suspend`), for the
+/// sensitivity line of the life analysis. The stored study is not changed.
+pub async fn build_dataset_with(
+    db: &DatabaseConnection,
+    study_id: i64,
+    competing_override: Option<&str>,
+) -> AppResult<BuiltDataset> {
     let study = get_study(db, study_id).await?;
     let period_start = parse_instant(&study.period_start)?;
     let now = crate::clock::now();
@@ -337,7 +347,7 @@ pub async fn build_dataset(db: &DatabaseConnection, study_id: i64) -> AppResult<
     let (operating, own_clocks, clocks) = study_clocks(db, &study).await?;
     let (choices, history) = load_record_history(db, study_id).await?;
     let mode = study.failure_mode_id;
-    let competing = mode.is_some() && study.competing_modes == COMPETING_SUSPEND;
+    let competing = mode.is_some() && competing_override.unwrap_or(study.competing_modes.as_str()) == COMPETING_SUSPEND;
 
     let mut records: Vec<StudyRecord> = Vec::new();
     let mut observations: Vec<WeibullObservation> = Vec::new();

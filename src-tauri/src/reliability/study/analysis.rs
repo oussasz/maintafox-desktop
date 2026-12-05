@@ -1,17 +1,23 @@
 //! Step 2 of a study: life analysis of the retained records, compared with the PM plan in
 //! place and priced with the age-replacement model.
 
-use std::collections::HashMap;
+use std::collections::{BTreeMap, HashMap};
 
 use sea_orm::{ConnectionTrait, DatabaseConnection, DbBackend, Statement};
 
 use crate::errors::AppResult;
-use crate::reliability::study::clock::StudyClock;
-use crate::reliability::study::domain::{LifeAnalysis, LifeAnalysisRequest, PmPlanCandidate, ReliabilityStudy};
-use crate::reliability::study::life::{analyse_life, LifeInputs};
+use crate::reliability::study::clock::{parse_instant, StudyClock};
+use crate::reliability::study::domain::{
+    CompetingSensitivity, LifeAnalysis, LifeAnalysisRequest, PmPlanCandidate, ReliabilityStudy, StudyRecord,
+    RECORD_FAILURE,
+};
+use crate::reliability::study::life::{analyse_life, LifeInputs, LIFE_CONFIDENCE};
 use crate::reliability::study::pm_interval::PlanTrigger;
-use crate::reliability::study::records::{build_dataset, BuiltDataset, BASIS_OPERATING};
-use crate::reliability::study::store::{get, get_cost_profile};
+use crate::reliability::study::records::{build_dataset, build_dataset_with, BuiltDataset, BASIS_OPERATING};
+use crate::reliability::study::store::{get, get_cost_profile, COMPETING_IGNORE, COMPETING_SUSPEND};
+use crate::reliability::trend::{analyse_trend, SystemHistory, TrendAnalysis, TREND_DETERIORATING, TREND_IMPROVING};
+use crate::reliability::weibull_fit::{fit_weibull_censored_with_ci, WeibullObservation};
+use crate::reliability::weibull_gof::goodness_of_fit;
 
 /// Mean calendar hours in a year.
 pub const HOURS_PER_YEAR: f64 = 8766.0;
@@ -224,6 +230,100 @@ pub async fn life_analysis(
         operating_hours_per_year: hours_per_year,
         asset_count: study.assets.len() as i64,
         operating_ratio,
+        goodness_of_fit: None,
+        trend: None,
+        renewal_doubtful: false,
+        competing_sensitivity: None,
     };
     Ok((analysis, built))
+}
+
+/// Failure records counted in the trend: the failures of the analysis, plus failures left out of
+/// the Weibull only because their age is unknown or zero (their instant still dates a failure of
+/// the equipment) when they carry a failure mode, as the analysis requires by default.
+fn counts_in_trend(r: &StudyRecord) -> bool {
+    if r.kind != RECORD_FAILURE {
+        return false;
+    }
+    let age_only = matches!(r.state_reason.as_deref(), Some("no_known_start" | "zero_age"));
+    r.included || (age_only && !r.flags.iter().any(|f| f == "mode_missing"))
+}
+
+/// Failure instants of each study equipment, in study hours from the period start.
+pub fn study_trend(built: &BuiltDataset) -> AppResult<Option<TrendAnalysis>> {
+    let clock_of = |id: i64| built.clocks.get(&id).cloned().unwrap_or(StudyClock::Calendar);
+    let mut failures: BTreeMap<i64, Vec<f64>> = BTreeMap::new();
+    for r in built.dataset.records.iter().filter(|r| counts_in_trend(r)) {
+        let at = parse_instant(&r.event_at)?;
+        let t = clock_of(r.equipment_id).hours_between(built.period_start, at);
+        if t > 0.0 {
+            failures.entry(r.equipment_id).or_default().push(t);
+        }
+    }
+    let systems: Vec<SystemHistory> = built
+        .dataset
+        .study
+        .assets
+        .iter()
+        .map(|a| SystemHistory {
+            end: clock_of(a.equipment_id).hours_between(built.period_start, built.period_end),
+            failures: failures.remove(&a.equipment_id).unwrap_or_default(),
+        })
+        .collect();
+    Ok(analyse_trend(&systems, LIFE_CONFIDENCE))
+}
+
+fn positive_observations(obs: &[WeibullObservation]) -> Vec<WeibullObservation> {
+    obs.iter()
+        .copied()
+        .filter(|o| o.hours.is_finite() && o.hours > 0.0)
+        .collect()
+}
+
+/// Fit of a single-mode study with the other competing-modes choice.
+async fn competing_sensitivity(
+    db: &DatabaseConnection,
+    built: &BuiltDataset,
+) -> AppResult<Option<CompetingSensitivity>> {
+    let study = &built.dataset.study;
+    if study.failure_mode_id.is_none() {
+        return Ok(None);
+    }
+    let alternative = if study.competing_modes == COMPETING_SUSPEND {
+        COMPETING_IGNORE
+    } else {
+        COMPETING_SUSPEND
+    };
+    let other = build_dataset_with(db, study.id, Some(alternative)).await?;
+    let obs = positive_observations(&other.observations);
+    let n_failures = obs.iter().filter(|o| !o.censored).count() as i64;
+    let fit = fit_weibull_censored_with_ci(&obs);
+    let fitted = fit.adequate_sample && fit.beta > 0.0 && fit.eta > 0.0;
+    Ok(Some(CompetingSensitivity {
+        alternative: alternative.to_string(),
+        n_failures,
+        n_suspensions: obs.len() as i64 - n_failures,
+        beta: fitted.then_some(fit.beta),
+        eta: fitted.then_some(fit.eta),
+    }))
+}
+
+/// [`life_analysis`] with its diagnostics — goodness of fit, trend, competing-modes sensitivity —
+/// for the study screen and its report. The other steps (FMECA, RCM, system, decisions) call
+/// [`life_analysis`], which skips the bootstrap.
+pub async fn life_analysis_with_diagnostics(
+    db: &DatabaseConnection,
+    req: LifeAnalysisRequest,
+) -> AppResult<LifeAnalysis> {
+    let (mut analysis, built) = life_analysis(db, req).await?;
+    if let Some(fit) = &analysis.fit {
+        analysis.goodness_of_fit = goodness_of_fit(&positive_observations(&built.observations), fit.beta, fit.eta);
+    }
+    let trend = study_trend(&built)?;
+    analysis.renewal_doubtful = trend
+        .as_ref()
+        .is_some_and(|t| t.verdict == TREND_DETERIORATING || t.verdict == TREND_IMPROVING);
+    analysis.trend = trend;
+    analysis.competing_sensitivity = competing_sensitivity(db, &built).await?;
+    Ok(analysis)
 }
