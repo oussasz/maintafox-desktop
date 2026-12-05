@@ -442,7 +442,7 @@ export function ArchiveExplorer({ className }: ArchiveExplorerProps) {
                 </label>
               </div>
               <div className="flex gap-2">
-                <Button size="sm" variant="outline" className="h-10" onClick={resetFilters}>
+                <Button size="sm" variant="outline" onClick={resetFilters}>
                   {t("explorer.reset")}
                 </Button>
               </div>
@@ -703,8 +703,8 @@ function ArchiveItemDetailView({
   }, [load]);
 
   const back = (
-    <Button size="sm" variant="outline" className="h-10" onClick={onBack}>
-      <ArrowLeft className="mr-1.5 h-4 w-4" aria-hidden />
+    <Button size="sm" variant="outline" onClick={onBack}>
+      <ArrowLeft className="mr-1.5" aria-hidden />
       {t("detail.back")}
     </Button>
   );

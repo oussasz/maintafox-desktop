@@ -191,7 +191,7 @@ export function PmCalendarView({
             aria-label={t("calendar.previous")}
             title={t("calendar.previous")}
           >
-            <ChevronLeft className="h-3.5 w-3.5" aria-hidden />
+            <ChevronLeft aria-hidden />
           </Button>
           <Button variant="outline" size="sm" className="h-9 px-3 text-xs" onClick={goToday}>
             {t("calendar.today")}
@@ -204,7 +204,7 @@ export function PmCalendarView({
             aria-label={t("calendar.next")}
             title={t("calendar.next")}
           >
-            <ChevronRight className="h-3.5 w-3.5" aria-hidden />
+            <ChevronRight aria-hidden />
           </Button>
           <span className="text-sm font-semibold capitalize text-text-primary">
             {mode === "day"

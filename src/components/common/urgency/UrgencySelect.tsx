@@ -54,7 +54,7 @@ export function UrgencySelect({
       >
         <SelectTrigger
           {...(id ? { id } : {})}
-          className={className ?? "h-10"}
+          {...(className ? { className } : {})}
           aria-invalid={ariaInvalid}
           {...(ariaDescribedBy ? { "aria-describedby": ariaDescribedBy } : {})}
         >

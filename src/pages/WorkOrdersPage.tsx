@@ -763,11 +763,10 @@ export function WorkOrdersPage() {
               >
                 <Button
                   variant="ghost"
-                  size="sm"
-                  className="h-10 w-10 p-0"
+                  size="icon"
                   aria-label={t("contextMenu.actionsFor", { code: wo.code })}
                 >
-                  <MoreHorizontal className="h-4 w-4" aria-hidden />
+                  <MoreHorizontal aria-hidden />
                 </Button>
               </WoContextMenu>
             </div>
@@ -845,13 +844,13 @@ export function WorkOrdersPage() {
               onClick={() => setDepannageOpen(true)}
               data-testid="wo-depannage-open"
             >
-              <Siren className="h-4 w-4" aria-hidden />
+              <Siren aria-hidden />
               {t("depannage.action")}
             </Button>
           ) : null}
           <PermissionGate permission={P.OT_CREATE}>
             <Button onClick={() => openCreateForm()} className={mfLayout.primaryAction}>
-              <Plus className="h-4 w-4" aria-hidden />
+              <Plus aria-hidden />
               {t("action.create")}
             </Button>
           </PermissionGate>

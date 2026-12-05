@@ -468,7 +468,7 @@ export function DiDetailDialog({
                     className="gap-1.5"
                     onClick={() => setMergeOpen(true)}
                   >
-                    <Copy className="h-3.5 w-3.5" aria-hidden />
+                    <Copy aria-hidden />
                     {t("merge.action")}
                   </Button>
                   <span className="text-xs text-text-secondary">{t("merge.hint")}</span>
@@ -637,7 +637,7 @@ export function DiDetailDialog({
         <div className="flex flex-wrap items-center justify-between gap-2 px-6 py-3">
           <div className="flex items-center gap-2">
             <Button variant="outline" size="sm" onClick={handlePrint} className="gap-1.5">
-              <Printer className="h-3.5 w-3.5" aria-hidden />
+              <Printer aria-hidden />
               {t("action.print")}
             </Button>
             {actions.edit && (
@@ -647,7 +647,7 @@ export function DiDetailDialog({
                 className="gap-1.5"
                 onClick={() => handOff((d) => openCreateForm(d))}
               >
-                <Pencil className="h-3.5 w-3.5" aria-hidden />
+                <Pencil aria-hidden />
                 {t("contextMenu.edit")}
               </Button>
             )}
@@ -655,7 +655,7 @@ export function DiDetailDialog({
           <div className="flex flex-wrap items-center justify-end gap-2">
             {actions.resubmit && (
               <Button size="sm" className="gap-1.5" onClick={() => setResubmitOpen(true)}>
-                <MessageSquareReply className="h-3.5 w-3.5" aria-hidden />
+                <MessageSquareReply aria-hidden />
                 {t("action.resubmit")}
               </Button>
             )}
@@ -666,25 +666,25 @@ export function DiDetailDialog({
                 disabled={triageSaving}
                 onClick={() => void handleTriageAccept()}
               >
-                <ClipboardCheck className="h-3.5 w-3.5" aria-hidden />
+                <ClipboardCheck aria-hidden />
                 {t("triage.acceptForReview")}
               </Button>
             )}
             {actions.screen && (
               <Button size="sm" className="gap-1.5" onClick={() => setScreenOpen(true)}>
-                <ClipboardCheck className="h-3.5 w-3.5" aria-hidden />
+                <ClipboardCheck aria-hidden />
                 {t("review.screenAction")}
               </Button>
             )}
             {actions.approve && (
               <Button size="sm" className="gap-1.5" onClick={() => handOff(openApproval)}>
-                <Check className="h-3.5 w-3.5" aria-hidden />
+                <Check aria-hidden />
                 {t("action.approve")}
               </Button>
             )}
             {actions.convert && (
               <Button size="sm" className="gap-1.5" onClick={() => handOff(openApproval)}>
-                <Check className="h-3.5 w-3.5" aria-hidden />
+                <Check aria-hidden />
                 {t("action.convertToWO")}
               </Button>
             )}
@@ -695,7 +695,7 @@ export function DiDetailDialog({
                 className="gap-1.5"
                 onClick={() => askOver(openReturn)}
               >
-                <RotateCcw className="h-3.5 w-3.5" aria-hidden />
+                <RotateCcw aria-hidden />
                 {t("review.returnAction")}
               </Button>
             )}
@@ -706,7 +706,7 @@ export function DiDetailDialog({
                 className="gap-1.5"
                 onClick={() => setDeferOpen(true)}
               >
-                <Calendar className="h-3.5 w-3.5" aria-hidden />
+                <Calendar aria-hidden />
                 {t("action.defer")}
               </Button>
             )}
@@ -717,7 +717,7 @@ export function DiDetailDialog({
                 className="gap-1.5"
                 onClick={() => setConfirmAction("reactivate")}
               >
-                <CalendarClock className="h-3.5 w-3.5" aria-hidden />
+                <CalendarClock aria-hidden />
                 {t("action.reactivate")}
               </Button>
             )}
@@ -728,7 +728,7 @@ export function DiDetailDialog({
                 className="gap-1.5"
                 onClick={() => askOver(openRejection)}
               >
-                <X className="h-3.5 w-3.5" aria-hidden />
+                <X aria-hidden />
                 {t("action.closeRequest")}
               </Button>
             )}
@@ -739,7 +739,7 @@ export function DiDetailDialog({
                 className="gap-1.5"
                 onClick={() => setConfirmAction("archive")}
               >
-                <Archive className="h-3.5 w-3.5" aria-hidden />
+                <Archive aria-hidden />
                 {t("action.archive")}
               </Button>
             )}
@@ -750,7 +750,7 @@ export function DiDetailDialog({
                 className="gap-1.5"
                 onClick={() => setConfirmAction("cancelOwn")}
               >
-                <X className="h-3.5 w-3.5" aria-hidden />
+                <X aria-hidden />
                 {t("action.cancelOwn")}
               </Button>
             )}

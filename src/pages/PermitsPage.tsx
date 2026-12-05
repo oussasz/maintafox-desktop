@@ -458,7 +458,7 @@ export function PermitsPage() {
                 setCreateOpen(true);
               }}
             >
-              <Plus className="h-4 w-4" aria-hidden />
+              <Plus aria-hidden />
               {t("actions.newPermit")}
             </Button>
           </PermissionGate>
@@ -472,15 +472,15 @@ export function PermitsPage() {
           {/* Permit types live in Données de référence; a permit issuer without access to it
               edits them here, in the same editor. */}
           {can(P.REF_VIEW) ? (
-            <Button asChild variant="outline" className="h-11 gap-1.5">
+            <Button asChild variant="outline" className="gap-1.5">
               <Link to={listLinks.referenceCatalog(PERMIT_TYPES_CATALOG_CODE)}>
-                <Settings2 className="h-4 w-4" aria-hidden />
+                <Settings2 aria-hidden />
                 {t("actions.manageTypes")}
               </Link>
             </Button>
           ) : plantWide.can(P.PTW_ISSUE) ? (
-            <Button variant="outline" className="h-11 gap-1.5" onClick={() => setTypesOpen(true)}>
-              <Settings2 className="h-4 w-4" aria-hidden />
+            <Button variant="outline" className="gap-1.5" onClick={() => setTypesOpen(true)}>
+              <Settings2 aria-hidden />
               {t("actions.manageTypes")}
             </Button>
           ) : null}
@@ -592,7 +592,6 @@ export function PermitsPage() {
                 <Button
                   size="sm"
                   variant="outline"
-                  className="h-10"
                   disabled={loading}
                   onClick={() => setLimit((l) => Math.min(l + PAGE_SIZE, BACKEND_MAX))}
                 >

@@ -338,7 +338,7 @@ export function DiCloseDialog() {
             disabled={saving || !disposition}
             className="gap-1.5"
           >
-            {saving && <Loader2 className="h-3.5 w-3.5 animate-spin" />}
+            {saving && <Loader2 className="animate-spin" />}
             {saving ? t("close.saving") : t("close.submit")}
           </Button>
         </DialogFooter>

@@ -938,7 +938,7 @@ export function DiCreateForm({
           onClick={() => void handleSubmit()}
           disabled={busy || (!isValid && touched.size > 0)}
         >
-          {busy && <Loader2 className="mr-1.5 h-3.5 w-3.5 animate-spin" />}
+          {busy && <Loader2 className="mr-1.5 animate-spin" />}
           {isEdit ? t("form.update") : t("form.submit")}
         </Button>
       </StickyActionBar>

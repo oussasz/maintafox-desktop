@@ -131,7 +131,7 @@ export function WoDepannageFacts({
               aria-label={t("depannage.breakdownAt.label")}
             />
             <Button size="sm" onClick={() => void save()} disabled={saving || !value}>
-              {saving ? <Loader2 className="h-3 w-3 animate-spin" aria-hidden /> : null}
+              {saving ? <Loader2 className="animate-spin" aria-hidden /> : null}
               {t("depannage.breakdownAt.save")}
             </Button>
             <Button size="sm" variant="ghost" onClick={() => setEditing(false)} disabled={saving}>
@@ -157,7 +157,7 @@ export function WoDepannageFacts({
                   setEditing(true);
                 }}
               >
-                <Pencil className="h-3 w-3" aria-hidden />
+                <Pencil aria-hidden />
               </Button>
             ) : null}
           </span>
@@ -197,7 +197,7 @@ export function WoDepannageFacts({
                 disabled={validating}
                 data-testid="wo-depannage-validate"
               >
-                {validating ? <Loader2 className="h-3 w-3 animate-spin" aria-hidden /> : null}
+                {validating ? <Loader2 className="animate-spin" aria-hidden /> : null}
                 {t("depannage.validation.validate")}
               </Button>
             ) : canApprove && isStarter ? (

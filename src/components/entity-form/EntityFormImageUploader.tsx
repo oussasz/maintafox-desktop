@@ -200,7 +200,7 @@ export function EntityFormImageUploader({
                       setPrimary(item.id);
                     }}
                   >
-                    <Star className="h-3.5 w-3.5" />
+                    <Star />
                     <span className="sr-only">{primaryLabel}</span>
                   </Button>
                 )}
@@ -216,7 +216,7 @@ export function EntityFormImageUploader({
                     removeAt(item.id);
                   }}
                 >
-                  <Trash2 className="h-3.5 w-3.5" />
+                  <Trash2 />
                   <span className="sr-only">{removeLabel}</span>
                 </Button>
               </div>

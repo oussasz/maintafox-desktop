@@ -151,7 +151,7 @@ export function DiReturnDialog() {
             {t("form.cancel")}
           </Button>
           <Button size="sm" onClick={handleReturn} disabled={saving} className="gap-1.5">
-            {saving && <Loader2 className="h-3.5 w-3.5 animate-spin" />}
+            {saving && <Loader2 className="animate-spin" />}
             {t("review.returnAction")}
           </Button>
         </DialogFooter>

@@ -450,7 +450,7 @@ export function WoDepannageForm({ onClose, onOpenWo, onCreated }: FormProps) {
           disabled={saving || !valid}
           data-testid="depannage-submit"
         >
-          {saving ? <Loader2 className="h-3.5 w-3.5 animate-spin mr-1.5" aria-hidden /> : null}
+          {saving ? <Loader2 className="animate-spin mr-1.5" aria-hidden /> : null}
           {t("depannage.submit")}
         </Button>
       </StickyActionBar>

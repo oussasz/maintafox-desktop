@@ -368,7 +368,7 @@ export function WoAttachmentPanel({ woId, canUpload, canDelete }: WoAttachmentPa
                             onClick={() => setConfirmDeleteId(att.id)}
                             title={t("attachment.deleteTitle")}
                           >
-                            <Trash2 className="h-4 w-4 text-muted-foreground" />
+                            <Trash2 className="text-muted-foreground" />
                           </Button>
                         )}
                       </>
@@ -420,7 +420,7 @@ export function WoAttachmentPanel({ woId, canUpload, canDelete }: WoAttachmentPa
               onClick={() => void doUpload(pendingFiles ?? [], selectedPhase)}
               disabled={uploading}
             >
-              {uploading ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : null}
+              {uploading ? <Loader2 className="mr-2 animate-spin" /> : null}
               {t("attachment.phaseDialog.upload")}
             </Button>
           </DialogFooter>

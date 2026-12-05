@@ -672,7 +672,7 @@ export function PlanningPage() {
               disabled={saving}
               className="gap-1.5"
             >
-              <RefreshCw className="h-3.5 w-3.5" />
+              <RefreshCw />
               {t("actions.refreshBacklog")}
             </Button>
           </PermissionGate>
@@ -681,9 +681,9 @@ export function PlanningPage() {
             <DropdownMenu>
               <DropdownMenuTrigger asChild>
                 <Button size="sm" variant="outline" className="gap-1.5">
-                  <Wrench className="h-3.5 w-3.5" />
+                  <Wrench />
                   {t("actions.plannerTools")}
-                  <ChevronDown className="h-3.5 w-3.5 opacity-60" />
+                  <ChevronDown className="opacity-60" />
                 </Button>
               </DropdownMenuTrigger>
               <DropdownMenuContent align="end" className="min-w-[220px]">
@@ -734,7 +734,7 @@ export function PlanningPage() {
               title={t("views.gantt")}
               aria-label={t("views.gantt")}
             >
-              <GanttChart className="h-3.5 w-3.5" />
+              <GanttChart />
             </Button>
             <Button
               variant={pageView === "calendar" ? "default" : "ghost"}
@@ -744,7 +744,7 @@ export function PlanningPage() {
               title={t("views.calendar")}
               aria-label={t("views.calendar")}
             >
-              <CalendarDays className="h-3.5 w-3.5" />
+              <CalendarDays />
             </Button>
             <Button
               variant={pageView === "week" ? "default" : "ghost"}
@@ -754,7 +754,7 @@ export function PlanningPage() {
               title={t("views.week")}
               aria-label={t("views.week")}
             >
-              <CalendarCheck className="h-3.5 w-3.5" />
+              <CalendarCheck />
             </Button>
           </div>
 
@@ -787,7 +787,7 @@ export function PlanningPage() {
             onClick={() => void exportGanttPdf(periodStartIso, periodEndIso, teamId, pdfPaper)}
             className="gap-1.5"
           >
-            <Download className="h-3.5 w-3.5" />
+            <Download />
             {t("actions.exportPdf")}
           </Button>
         </div>

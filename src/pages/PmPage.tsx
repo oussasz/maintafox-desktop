@@ -442,22 +442,18 @@ export function PmPage() {
                 setPlanFormOpen(true);
               }}
             >
-              <Plus className="h-4 w-4" aria-hidden />
+              <Plus aria-hidden />
               {t("actions.newPlan")}
             </Button>
           </PermissionGate>
           <PermissionGate permission={P.PM_CREATE}>
-            <Button variant="secondary" className="min-h-11" onClick={() => setRefreshOpen(true)}>
+            <Button variant="secondary" onClick={() => setRefreshOpen(true)}>
               {t("actions.refreshForecast")}
             </Button>
           </PermissionGate>
           <PermissionGate permission={P.PM_EDIT}>
-            <Button
-              variant="outline"
-              className="min-h-11"
-              onClick={() => setMeterReadingOpen(true)}
-            >
-              <Gauge className="h-4 w-4" aria-hidden />
+            <Button variant="outline" onClick={() => setMeterReadingOpen(true)}>
+              <Gauge aria-hidden />
               {t("actions.recordReading")}
             </Button>
           </PermissionGate>

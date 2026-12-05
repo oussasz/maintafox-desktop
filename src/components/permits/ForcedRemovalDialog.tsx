@@ -372,7 +372,7 @@ export function ForcedLockRemovalDialog({
                     aria-label={t("forced.removeAttempt", { n: i + 1 })}
                     onClick={() => setAttempts((list) => list.filter((_, j) => j !== i))}
                   >
-                    <Trash2 className="h-4 w-4" aria-hidden />
+                    <Trash2 aria-hidden />
                   </Button>
                 </div>
               ))}
@@ -386,7 +386,7 @@ export function ForcedLockRemovalDialog({
                 className="gap-1"
                 onClick={() => setAttempts((list) => [...list, newAttempt()])}
               >
-                <Plus className="h-4 w-4" aria-hidden />
+                <Plus aria-hidden />
                 {t("forced.addAttempt")}
               </Button>
             </fieldset>

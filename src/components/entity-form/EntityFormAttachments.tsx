@@ -62,7 +62,7 @@ export function EntityFormAttachments({
         <span className="text-xs text-text-muted">{items.length === 0 ? emptyLabel : null}</span>
         {onAdd && (
           <Button type="button" variant="outline" size="sm" disabled={disabled} onClick={onAdd}>
-            <Upload className="mr-1.5 h-3.5 w-3.5" />
+            <Upload className="mr-1.5" />
             {addLabel}
           </Button>
         )}
@@ -90,7 +90,7 @@ export function EntityFormAttachments({
                   title={String(removeLabel)}
                   onClick={() => onRemove(item.id)}
                 >
-                  <Trash2 className="h-3.5 w-3.5" />
+                  <Trash2 />
                   <span className="sr-only">{removeLabel}</span>
                 </Button>
               )}

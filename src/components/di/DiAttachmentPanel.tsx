@@ -430,7 +430,7 @@ export function DiAttachmentPanel({ diId, canUpload, canDelete }: DiAttachmentPa
                         onClick={() => setConfirmDeleteId(att.id)}
                         title={t("attachments.deleteTitle")}
                       >
-                        <Trash2 className="h-4 w-4 text-muted-foreground" />
+                        <Trash2 className="text-muted-foreground" />
                       </Button>
                     )}
                   </>

@@ -152,7 +152,7 @@ export function WoCancelDialog({ wo, open, onOpenChange }: WoCancelDialogProps) 
             disabled={saving || !reason.trim()}
             className="gap-1.5"
           >
-            <XCircle className="h-3.5 w-3.5" />
+            <XCircle />
             {t("cancel.submit")}
           </Button>
         </div>

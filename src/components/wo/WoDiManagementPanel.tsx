@@ -96,7 +96,7 @@ export function WoDiManagementPanel() {
                   onClick={() => void openWo(wo.id)}
                   title={t("diPanel.schedule")}
                 >
-                  <Eye className="h-3.5 w-3.5" />
+                  <Eye />
                 </Button>
               </div>
             ))}

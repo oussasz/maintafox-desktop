@@ -228,13 +228,13 @@ export function PlanningCalendarView({
       <div className="flex items-center justify-between border-b border-surface-border px-4 py-2">
         <div className="flex items-center gap-2">
           <Button variant="outline" size="sm" className="h-7 px-2" onClick={goPrev}>
-            <ChevronLeft className="h-3.5 w-3.5" />
+            <ChevronLeft />
           </Button>
           <Button variant="outline" size="sm" className="h-7 px-3 text-xs" onClick={goToday}>
             {t("calendar.today")}
           </Button>
           <Button variant="outline" size="sm" className="h-7 px-2" onClick={goNext}>
-            <ChevronRight className="h-3.5 w-3.5" />
+            <ChevronRight />
           </Button>
           <span className="text-sm font-semibold capitalize text-text-primary">
             {mode === "day"

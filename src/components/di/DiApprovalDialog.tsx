@@ -581,7 +581,7 @@ export function DiApprovalDialog() {
 
           <DialogFooter className="px-6 py-3 flex items-center justify-between">
             <Button variant="outline" size="sm" onClick={handlePrint} className="gap-1.5">
-              <Printer className="h-3.5 w-3.5" />
+              <Printer />
               {t("review.print")}
             </Button>
             <div className="flex items-center gap-2">
@@ -604,7 +604,7 @@ export function DiApprovalDialog() {
                     disabled={saving}
                     className="gap-1.5"
                   >
-                    {saving && <Loader2 className="h-3.5 w-3.5 animate-spin" />}
+                    {saving && <Loader2 className="animate-spin" />}
                     {t("review.approveAndConvert")}
                   </Button>
                 </>
@@ -616,7 +616,7 @@ export function DiApprovalDialog() {
                   disabled={saving}
                   className="gap-1.5"
                 >
-                  {saving && <Loader2 className="h-3.5 w-3.5 animate-spin" />}
+                  {saving && <Loader2 className="animate-spin" />}
                   {t("action.approve")}
                 </Button>
               )}
@@ -630,7 +630,7 @@ export function DiApprovalDialog() {
                     disabled={saving}
                     className="gap-1.5"
                   >
-                    {saving && <Loader2 className="h-3.5 w-3.5 animate-spin" />}
+                    {saving && <Loader2 className="animate-spin" />}
                     {t("review.convertToWo")}
                   </Button>
                 )}

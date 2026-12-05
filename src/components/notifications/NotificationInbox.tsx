@@ -475,7 +475,7 @@ export function NotificationInbox({
                 })
               }
             >
-              <Check className="me-1 h-3.5 w-3.5" aria-hidden />
+              <Check className="me-1" aria-hidden />
               {t("inbox.actions.acknowledge")}
             </Button>
           ) : null}
@@ -492,7 +492,7 @@ export function NotificationInbox({
               disabled={busy}
               onClick={() => void runAction(row.id, () => markNotificationRead(row.id))}
             >
-              <MailOpen className="me-1 h-3.5 w-3.5" aria-hidden />
+              <MailOpen className="me-1" aria-hidden />
               {t("inbox.actions.markRead")}
             </Button>
           ) : row.read_at && !row.acknowledged_at && !row.archived_at && !row.resolved_at ? (
@@ -510,7 +510,7 @@ export function NotificationInbox({
             <DropdownMenu>
               <DropdownMenuTrigger asChild>
                 <Button size="sm" variant="ghost" className="h-8" disabled={busy}>
-                  <Clock className="me-1 h-3.5 w-3.5" aria-hidden />
+                  <Clock className="me-1" aria-hidden />
                   {t("inbox.actions.snooze")}
                 </Button>
               </DropdownMenuTrigger>
@@ -553,7 +553,7 @@ export function NotificationInbox({
               disabled={busy}
               onClick={() => void runAction(row.id, () => unarchiveNotification(row.id))}
             >
-              <ArchiveRestore className="me-1 h-3.5 w-3.5" aria-hidden />
+              <ArchiveRestore className="me-1" aria-hidden />
               {t("inbox.actions.unarchive")}
             </Button>
           ) : !needsAck(row) && !lockedUntilAck(row) ? (
@@ -564,7 +564,7 @@ export function NotificationInbox({
               disabled={busy}
               onClick={() => void runAction(row.id, () => archiveNotification(row.id))}
             >
-              <Archive className="me-1 h-3.5 w-3.5" aria-hidden />
+              <Archive className="me-1" aria-hidden />
               {t("inbox.actions.archive")}
             </Button>
           ) : null}
@@ -673,7 +673,7 @@ export function NotificationInbox({
                 disabled={bulkBusy || counts.unread === 0}
                 onClick={() => void markAll()}
               >
-                <CheckCheck className="me-1 h-4 w-4" aria-hidden />
+                <CheckCheck className="me-1" aria-hidden />
                 {t("inbox.actions.markAllRead")}
               </Button>
             </div>

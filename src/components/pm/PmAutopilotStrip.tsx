@@ -123,8 +123,8 @@ export function PmAutopilotStrip() {
       <PermissionGate permission={P.PM_EDIT}>
         <Popover open={open} onOpenChange={setOpen}>
           <PopoverTrigger asChild>
-            <Button variant="outline" className="h-10" onClick={openSettings} disabled={!control}>
-              <Settings2 className="me-1 h-4 w-4" aria-hidden />
+            <Button variant="outline" onClick={openSettings} disabled={!control}>
+              <Settings2 className="me-1" aria-hidden />
               {t("autopilot.settings")}
             </Button>
           </PopoverTrigger>
@@ -152,7 +152,6 @@ export function PmAutopilotStrip() {
                 <>
                   <TimeInput
                     id="pm-autopilot-time"
-                    className="h-10"
                     value={dailyTime ?? "00:00"}
                     onChange={(v) => setDailyTime(v || "00:00")}
                   />
@@ -180,7 +179,7 @@ export function PmAutopilotStrip() {
                 {error}
               </p>
             ) : null}
-            <Button className="h-10 w-full" disabled={saving} onClick={() => void saveSettings()}>
+            <Button className="w-full" disabled={saving} onClick={() => void saveSettings()}>
               {t("actions.save")}
             </Button>
           </PopoverContent>

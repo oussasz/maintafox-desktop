@@ -209,7 +209,7 @@ export function WoRetiredEquipmentReviewPanel({
                       title={t("retiredEquipment.open")}
                       aria-label={t("retiredEquipment.open")}
                     >
-                      <Eye className="h-3.5 w-3.5" aria-hidden />
+                      <Eye aria-hidden />
                     </Button>
                   ) : onOpenRequest ? (
                     <Button

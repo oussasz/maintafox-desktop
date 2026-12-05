@@ -69,7 +69,7 @@ export function DataTablePagination<TData>({
             disabled={!table.getCanPreviousPage()}
             aria-label={t("pagination.firstPage")}
           >
-            <ChevronsLeft className="h-4 w-4" />
+            <ChevronsLeft />
           </Button>
           <Button
             variant="outline"
@@ -79,7 +79,7 @@ export function DataTablePagination<TData>({
             disabled={!table.getCanPreviousPage()}
             aria-label={t("pagination.previousPage")}
           >
-            <ChevronLeft className="h-4 w-4" />
+            <ChevronLeft />
           </Button>
           <Button
             variant="outline"
@@ -89,7 +89,7 @@ export function DataTablePagination<TData>({
             disabled={!table.getCanNextPage()}
             aria-label={t("pagination.nextPage")}
           >
-            <ChevronRight className="h-4 w-4" />
+            <ChevronRight />
           </Button>
           <Button
             variant="outline"
@@ -99,7 +99,7 @@ export function DataTablePagination<TData>({
             disabled={!table.getCanNextPage()}
             aria-label={t("pagination.lastPage")}
           >
-            <ChevronsRight className="h-4 w-4" />
+            <ChevronsRight />
           </Button>
         </div>
       </div>

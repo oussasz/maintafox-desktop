@@ -256,7 +256,7 @@ export function WoSubcontractingCard({ wo, canEdit }: WoSubcontractingCardProps)
         ) : null}
       </div>
       {editable ? (
-        <Button className="h-11" onClick={() => void save()} disabled={!dirty || saving}>
+        <Button onClick={() => void save()} disabled={!dirty || saving}>
           {t("subcontracting.save")}
         </Button>
       ) : null}

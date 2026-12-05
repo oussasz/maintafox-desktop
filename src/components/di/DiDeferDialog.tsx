@@ -106,7 +106,6 @@ export function DiDeferDialog({ di, open, onOpenChange, onDeferred }: DiDeferDia
             <Label htmlFor="di-defer-until">{t("deferral.until")}</Label>
             <DateField
               id="di-defer-until"
-              className="h-11"
               min={minDate}
               value={until}
               aria-invalid={touched && dateError != null}
@@ -153,19 +152,14 @@ export function DiDeferDialog({ di, open, onOpenChange, onDeferred }: DiDeferDia
         </div>
 
         <DialogFooter className="gap-2">
-          <Button
-            variant="outline"
-            className="h-11"
-            disabled={pending}
-            onClick={() => onOpenChange(false)}
-          >
+          <Button variant="outline" disabled={pending} onClick={() => onOpenChange(false)}>
             {t("deferral.cancel")}
           </Button>
-          <Button className="h-11 gap-1.5" disabled={pending} onClick={() => void handleSubmit()}>
+          <Button className="gap-1.5" disabled={pending} onClick={() => void handleSubmit()}>
             {pending ? (
-              <Loader2 className="h-4 w-4 animate-spin" aria-hidden />
+              <Loader2 className="animate-spin" aria-hidden />
             ) : (
-              <CalendarClock className="h-4 w-4" aria-hidden />
+              <CalendarClock aria-hidden />
             )}
             {t("deferral.submit")}
           </Button>

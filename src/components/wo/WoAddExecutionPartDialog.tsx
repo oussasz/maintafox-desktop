@@ -406,19 +406,14 @@ export function WoAddExecutionPartDialog({
         </div>
 
         <DialogFooter className="gap-2">
-          <Button
-            variant="outline"
-            className="h-11"
-            disabled={pending}
-            onClick={() => onOpenChange(false)}
-          >
+          <Button variant="outline" disabled={pending} onClick={() => onOpenChange(false)}>
             {t("execution.cancel")}
           </Button>
-          <Button className="h-11 gap-1.5" disabled={pending} onClick={() => void submit()}>
+          <Button className="gap-1.5" disabled={pending} onClick={() => void submit()}>
             {pending ? (
-              <Loader2 className="h-4 w-4 animate-spin" aria-hidden />
+              <Loader2 className="animate-spin" aria-hidden />
             ) : (
-              <PackagePlus className="h-4 w-4" aria-hidden />
+              <PackagePlus aria-hidden />
             )}
             {mode === "stock" ? t("execution.parts.add.saveIssue") : t("execution.parts.add.save")}
           </Button>

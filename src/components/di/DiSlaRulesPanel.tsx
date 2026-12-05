@@ -261,7 +261,7 @@ export function DiSlaRulesPanel({ open, onClose }: DiSlaRulesPanelProps) {
                           disabled={!draft.dirty || savingId === rule.id}
                           onClick={() => void handleSave(rule)}
                         >
-                          <Save className="h-3.5 w-3.5" />
+                          <Save />
                           {savingId === rule.id ? t("sla.saving") : t("sla.save")}
                         </Button>
                       </td>

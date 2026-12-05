@@ -887,11 +887,7 @@ export function WoCloseOutPanel({ wo, canEdit, onClosed }: WoCloseOutPanelProps)
             title={detailBlocker ?? undefined}
             aria-describedby={detailBlocker ? "wo-closeout-details-blocker" : undefined}
           >
-            {savingDetails ? (
-              <Loader2 className="mr-2 h-4 w-4 animate-spin" />
-            ) : (
-              <Save className="mr-2 h-4 w-4" />
-            )}
+            {savingDetails ? <Loader2 className="mr-2 animate-spin" /> : <Save className="mr-2" />}
             {t("closeout.saveDetails")}
           </Button>
           {detailBlocker ? (
@@ -984,9 +980,9 @@ export function WoCloseOutPanel({ wo, canEdit, onClosed }: WoCloseOutPanelProps)
               aria-describedby={editRightReason ? "wo-verify-blocker" : undefined}
             >
               {savingVerification ? (
-                <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+                <Loader2 className="mr-2 animate-spin" />
               ) : (
-                <ShieldCheck className="mr-2 h-4 w-4" />
+                <ShieldCheck className="mr-2" />
               )}
               {t("closeout.submitVerification")}
             </Button>
@@ -1105,11 +1101,7 @@ export function WoCloseOutPanel({ wo, canEdit, onClosed }: WoCloseOutPanelProps)
               onClick={() => setConfirmAction("close")}
               disabled={closing}
             >
-              {closing ? (
-                <Loader2 className="mr-2 h-4 w-4 animate-spin" />
-              ) : (
-                <Lock className="mr-2 h-4 w-4" />
-              )}
+              {closing ? <Loader2 className="mr-2 animate-spin" /> : <Lock className="mr-2" />}
               {t("closeout.closeWo")}
             </Button>
           </div>
@@ -1127,7 +1119,7 @@ export function WoCloseOutPanel({ wo, canEdit, onClosed }: WoCloseOutPanelProps)
               title={closeBlocker}
               aria-describedby="wo-close-blocker"
             >
-              <Lock className="mr-2 h-4 w-4" />
+              <Lock className="mr-2" />
               {t("closeout.closeWo")}
             </Button>
             <p id="wo-close-blocker" className="text-xs text-text-muted">
@@ -1239,9 +1231,9 @@ export function WoCloseOutPanel({ wo, canEdit, onClosed }: WoCloseOutPanelProps)
               }
             >
               {reopening ? (
-                <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+                <Loader2 className="mr-2 animate-spin" />
               ) : (
-                <RotateCcw className="mr-2 h-4 w-4" />
+                <RotateCcw className="mr-2" />
               )}
               {t("closeout.reopenSubmit")}
             </Button>

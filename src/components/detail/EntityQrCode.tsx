@@ -236,7 +236,7 @@ export function EntityQrCode({
                 className="absolute right-0.5 top-0.5 h-7 w-7 text-text-muted"
                 aria-label={L.expand}
               >
-                <Maximize2 className="h-3.5 w-3.5" />
+                <Maximize2 />
               </Button>
             </PopoverTrigger>
 
@@ -279,7 +279,7 @@ export function EntityQrCode({
                 disabled={!canExport || exportBusy}
                 onClick={() => void handlePrint()}
               >
-                <Printer className="mr-1.5 h-3.5 w-3.5" />
+                <Printer className="mr-1.5" />
                 {L.printLabel}
               </Button>
               <Button
@@ -289,9 +289,9 @@ export function EntityQrCode({
                 onClick={() => void handleDownload()}
               >
                 {exportBusy ? (
-                  <Loader2 className="mr-1.5 h-3.5 w-3.5 animate-spin" />
+                  <Loader2 className="mr-1.5 animate-spin" />
                 ) : (
-                  <Download className="mr-1.5 h-3.5 w-3.5" />
+                  <Download className="mr-1.5" />
                 )}
                 {L.downloadPng}
               </Button>

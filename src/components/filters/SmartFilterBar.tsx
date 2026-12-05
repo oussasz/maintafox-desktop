@@ -170,7 +170,7 @@ export function SmartFilterBar({
             onClick={onReset}
             disabled={activeCount === 0 && !searchActive}
           >
-            <RotateCcw className="h-3.5 w-3.5" />
+            <RotateCcw />
             {t("smartFilter.reset")}
           </Button>
         </div>

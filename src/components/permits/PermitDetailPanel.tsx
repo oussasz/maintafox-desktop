@@ -729,7 +729,7 @@ export function PermitDetailPanel({ permit, onChanged }: PermitDetailPanelProps)
                 })
               }
             >
-              <Printer className="h-4 w-4" aria-hidden />
+              <Printer aria-hidden />
               {t("card.printSheet")}
             </Button>
           ) : null}
@@ -1076,7 +1076,7 @@ export function PermitDetailPanel({ permit, onChanged }: PermitDetailPanelProps)
               <Button
                 size="sm"
                 variant="outline"
-                className="mt-2 h-11 gap-1.5 font-sans"
+                className="mt-2 gap-1.5 font-sans"
                 disabled={busy}
                 onClick={() =>
                   void run(async () => {
@@ -1093,7 +1093,7 @@ export function PermitDetailPanel({ permit, onChanged }: PermitDetailPanelProps)
                   })
                 }
               >
-                <Printer className="h-4 w-4" aria-hidden />
+                <Printer aria-hidden />
                 {t("card.print")}
               </Button>
             ) : null}

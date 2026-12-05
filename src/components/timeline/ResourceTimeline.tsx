@@ -292,7 +292,7 @@ export function ResourceTimeline({
           title={t("resourceTimeline.zoomIn")}
           aria-label={t("resourceTimeline.zoomIn")}
         >
-          <ZoomIn className="h-3.5 w-3.5" />
+          <ZoomIn />
         </Button>
         <Button
           type="button"
@@ -303,7 +303,7 @@ export function ResourceTimeline({
           title={t("resourceTimeline.zoomOut")}
           aria-label={t("resourceTimeline.zoomOut")}
         >
-          <ZoomOut className="h-3.5 w-3.5" />
+          <ZoomOut />
         </Button>
         <Button
           type="button"
@@ -314,7 +314,7 @@ export function ResourceTimeline({
           title={t("resourceTimeline.fitHorizon")}
           aria-label={t("resourceTimeline.fitHorizon")}
         >
-          <Maximize2 className="h-3.5 w-3.5" />
+          <Maximize2 />
         </Button>
       </div>
     ) : null;

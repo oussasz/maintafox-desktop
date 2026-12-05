@@ -690,7 +690,7 @@ export function WoCreateForm({
           onClick={() => void handleSubmit()}
           disabled={saving || !isValid || !catalogsReady}
         >
-          {saving && <Loader2 className="h-3.5 w-3.5 animate-spin mr-1.5" />}
+          {saving && <Loader2 className="animate-spin mr-1.5" />}
           {isEdit ? t("form.update") : t("form.submit")}
         </Button>
       </StickyActionBar>

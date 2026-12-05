@@ -317,7 +317,7 @@ export function PermitHandoverForm({ permitId, onRecorded }: PermitHandoverFormP
           {saveError}
         </p>
       ) : null}
-      <Button type="submit" className="h-10" disabled={busy || roles == null || noRoles}>
+      <Button type="submit" disabled={busy || roles == null || noRoles}>
         {t("handover.submit")}
       </Button>
     </form>
