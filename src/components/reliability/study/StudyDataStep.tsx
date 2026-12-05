@@ -102,7 +102,7 @@ export function StudyDataStep({
     <div className="grid gap-4 xl:grid-cols-[minmax(0,1.5fr)_minmax(0,1fr)]">
       <RamsCard
         title={t("rams.data.title")}
-        subtitle={t("rams.data.hint")}
+        help={t("rams.data.hint")}
         headingId="rams-records"
       >
         {dataset.records.length === 0 ? (
@@ -268,7 +268,7 @@ export function StudyDataStep({
       </RamsCard>
 
       <div className="grid content-start gap-4">
-        <RamsCard title={t("rams.data.checksTitle")} subtitle={t("rams.data.checksHint")}>
+        <RamsCard title={t("rams.data.checksTitle")} help={t("rams.data.checksHint")}>
           <div className="grid gap-2">
             {dataset.checks.length === 0 ? (
               <p className="text-sm text-text-muted">{t("rams.data.noChecks")}</p>

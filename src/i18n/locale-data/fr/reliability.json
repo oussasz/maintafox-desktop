@@ -780,7 +780,10 @@
       "short": {
         "availability": "Disponibilité Aₒ",
         "repair": "Heures-homme"
-      }
+      },
+      "excludedShort": "{{count}} exclus",
+      "downtimeShort": "{{hours}} h d'arrêt",
+      "dataQualityShort": "{{mode}} sans mode · {{cause}} sans cause · {{mechanism}} sans mécanisme"
     },
     "fleet": {
       "period": "Période",
@@ -800,6 +803,9 @@
       "scopeFleet": "tout le parc",
       "refreshed": "Chiffres recalculés à {{time}}.",
       "calculatedAt": "Calculé le {{date}} à {{time}} (recalculé à chaque ouverture ou actualisation).",
+      "calculatedAtShort": "Calculé le {{date}} à {{time}}",
+      "calculatedAtLabel": "Date du calcul",
+      "calculatedAtHelp": "Les chiffres sont recalculés à chaque ouverture de la page ou actualisation.",
       "signals": "Signaux des rondes",
       "signalsHint": "Alertes, défauts et anomalies relevés pendant les rondes, et leur recalcul",
       "viewsLabel": "Vue du classement",
@@ -834,7 +840,13 @@
       "handedSelected": "{{code}} est sélectionné pour une étude.",
       "resetFilters": "Réinitialiser les filtres",
       "countLabel_one": "équipement",
-      "countLabel_other": "équipements"
+      "countLabel_other": "équipements",
+      "basisShort": {
+        "operating": "h de marche",
+        "calendar": "h calendaires",
+        "mixed": "h de marche ({{operating}}) · h calendaires ({{calendar}})",
+        "clock": "h d'horloge"
+      }
     },
     "dataQuality": {
       "complete": "Complètes",
@@ -928,6 +940,7 @@
       "toCheck_one": "1 point à vérifier",
       "toCheck_other": "{{count}} points à vérifier",
       "stepsLabel": "Étapes de l'étude",
+      "methodMarker": "Méthode de l'étude",
       "competingModes": "Autres modes de défaillance",
       "competingIgnore": "Autres modes : ignorés",
       "competingSuspend": "Autres modes : suspensions",
@@ -1129,6 +1142,7 @@
       "pmBeforeMedian": "Le plan {{plan}} les remplace à {{interval}} h, avant la médiane.",
       "noPm": "Aucun plan de MP à intervalle ne cible ces équipements.",
       "methodTitle": "Méthode et hypothèses",
+      "methodLine": "Weibull 2 paramètres · maximum de vraisemblance avec suspensions · bornes à 90 %",
       "method": {
         "mle": "Weibull à 2 paramètres, maximum de vraisemblance avec suspensions (données censurées à droite).",
         "operating": "Âges en heures de marche depuis la remise à neuf précédente (compteur ou horaire de fonctionnement).",
@@ -1867,7 +1881,13 @@
       "topAsset_one": "Équipement le plus touché : {{code}} ({{count}} fois).",
       "topAsset_other": "Équipement le plus touché : {{code}} ({{count}} fois).",
       "topMode_one": "Panne la plus fréquente : {{mode}} ({{count}} fois).",
-      "topMode_other": "Panne la plus fréquente : {{mode}} ({{count}} fois)."
+      "topMode_other": "Panne la plus fréquente : {{mode}} ({{count}} fois).",
+      "failuresShort_one": "{{count}} défaillance",
+      "failuresShort_other": "{{count}} défaillances",
+      "downtimeShort": "{{hours}} h d'arrêt",
+      "topAssetShort": "Plus touché : {{code}} ({{count}})",
+      "topModeShort": "Plus fréquent : {{mode}} ({{count}})",
+      "help": "Défaillances retenues pour l'étude (lignes exclues non comptées), heures d'arrêt cumulées, équipement le plus touché et mode de défaillance le plus fréquent, avec leur nombre."
     },
     "nav": {
       "breadcrumb": "Fil d'Ariane",

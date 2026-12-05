@@ -194,7 +194,7 @@ export function StudyFmecaStep({
                 classes:
                   ws.class_names.join(", ") || study.assets.map((a) => a.asset_code).join(", "),
               })}
-              subtitle={t("rams.fmeca.hint")}
+              help={t("rams.fmeca.hint")}
               headingId="rams-fmeca"
               actions={
                 <Button variant="outline" onClick={() => setScalesOpen(true)}>
@@ -409,7 +409,7 @@ export function StudyFmecaStep({
             <div className="grid content-start gap-4">
               <RamsCard
                 title={t("rams.fmeca.matrixTitle")}
-                subtitle={t("rams.fmeca.matrixHint", { classes })}
+                help={t("rams.fmeca.matrixHint", { classes })}
               >
                 <div
                   className="grid gap-1 text-[11px]"
@@ -478,7 +478,7 @@ export function StudyFmecaStep({
 
               <RamsCard
                 title={t("rams.fmeca.proposalsTitle")}
-                subtitle={t("rams.fmeca.proposalsHint")}
+                help={t("rams.fmeca.proposalsHint")}
               >
                 {ws.proposals.length === 0 ? (
                   <p className="text-sm text-text-muted">{t("rams.fmeca.noProposals")}</p>
@@ -596,7 +596,7 @@ function RootCausePanel({
   return (
     <RamsCard
       title={t("rams.fmeca.rootCauseTitle")}
-      subtitle={t("rams.fmeca.rootCauseHint")}
+      help={t("rams.fmeca.rootCauseHint")}
       actions={
         options.length > 1 ? (
           <label className="flex items-center gap-2 text-xs text-text-secondary">

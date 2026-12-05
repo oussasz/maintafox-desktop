@@ -35,6 +35,7 @@ import { RAMS_TABLE_FRAME, RamsCard, useRamsRight } from "@/components/reliabili
 import { Button } from "@/components/ui/button";
 import { ErrorState, LoadingState, TruncationNotice } from "@/components/ui/data-state";
 import { EmptyState } from "@/components/ui/empty-state";
+import { HelpHint } from "@/components/ui/help-hint";
 import { StatusChip } from "@/components/ui/status-chip";
 import { mfLayout } from "@/design-system/tokens";
 import { RELIABILITY_DATA_QUALITY_TONE, toneOf } from "@/design-system/tone";
@@ -240,11 +241,16 @@ export function RamsBadActorsPage() {
             classes={fleet?.equipment_classes ?? []}
           >
             {calculatedAt ? (
-              <span className="ms-auto text-xs text-text-muted" data-testid="rams-calculated-at">
-                {t("rams.fleet.calculatedAt", {
-                  date: formatDate(calculatedAt),
-                  time: formatTime(calculatedAt),
-                })}
+              <span className="ms-auto inline-flex items-center gap-f3 text-xs text-text-muted">
+                <span data-testid="rams-calculated-at">
+                  {t("rams.fleet.calculatedAtShort", {
+                    date: formatDate(calculatedAt),
+                    time: formatTime(calculatedAt),
+                  })}
+                </span>
+                <HelpHint label={t("rams.fleet.calculatedAtLabel")} align="end">
+                  {t("rams.fleet.calculatedAtHelp")}
+                </HelpHint>
               </span>
             ) : null}
           </RamsScopeBar>
@@ -261,7 +267,7 @@ export function RamsBadActorsPage() {
         ) : view === "pareto" ? (
           <RamsCard
             title={t("rams.badActors.paretoTitle")}
-            subtitle={t("rams.badActors.paretoHint")}
+            help={t("rams.badActors.paretoHint")}
             headingId="rams-pareto"
           >
             {pareto.length === 0 ? (

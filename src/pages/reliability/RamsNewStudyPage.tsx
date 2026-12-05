@@ -38,6 +38,7 @@ import { useFailureModes } from "@/components/reliability/use-failure-modes";
 import { Button } from "@/components/ui/button";
 import { ErrorState, LoadingState, TruncationNotice } from "@/components/ui/data-state";
 import { EmptyState } from "@/components/ui/empty-state";
+import { HelpHint } from "@/components/ui/help-hint";
 import { Input } from "@/components/ui/input";
 import { mfCard, mfLayout } from "@/design-system/tokens";
 import type { Tone } from "@/design-system/tone";
@@ -332,42 +333,45 @@ export function RamsNewStudyPage() {
         ) : null}
 
         {step === "method" ? (
-          <RamsCard title={t("rams.wizard.methodTitle")} subtitle={t("rams.wizard.methodHint")}>
+          <RamsCard title={t("rams.wizard.methodTitle")} help={t("rams.wizard.methodHint")}>
             <div role="radiogroup" aria-label={t("rams.wizard.methodTitle")} className="grid gap-2">
               {[...RAMS_METHODS.map((m) => m.key), "data" as const].map((key) => {
                 const on = choice === key;
+                const title =
+                  key === "data" ? t("rams.wizard.dataChoice.title") : t(`rams.methods.${key}.title`);
+                // What the method needs is behind its "?", next to the choice (a help cannot sit
+                // inside the choice's button).
                 return (
-                  <button
-                    key={key}
-                    type="button"
-                    role="radio"
-                    aria-checked={on}
-                    data-testid={`rams-choice-${key}`}
-                    onClick={() => setChoice(key)}
-                    className={cn(
-                      "grid grid-cols-[minmax(0,14rem)_minmax(0,1fr)_minmax(0,1fr)] items-center gap-3 rounded-tile border px-3 py-2 text-start focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
-                      on
-                        ? "border-primary bg-primary-bg"
-                        : "border-surface-border bg-surface-1 hover:border-primary/60",
-                    )}
-                  >
-                    <span className="flex items-center justify-between gap-2 text-sm font-semibold text-text-primary">
-                      {key === "data"
-                        ? t("rams.wizard.dataChoice.title")
-                        : t(`rams.methods.${key}.title`)}
-                      {on ? <Check className="h-4 w-4 text-primary" aria-hidden /> : null}
-                    </span>
-                    <span className="text-sm text-text-secondary">
-                      {key === "data"
-                        ? t("rams.wizard.dataChoice.question")
-                        : t(`rams.methods.${key}.question`)}
-                    </span>
-                    <span className="text-xs text-text-muted">
+                  <div key={key} className="flex items-center gap-f8">
+                    <button
+                      type="button"
+                      role="radio"
+                      aria-checked={on}
+                      data-testid={`rams-choice-${key}`}
+                      onClick={() => setChoice(key)}
+                      className={cn(
+                        "grid min-h-f55 min-w-0 flex-1 grid-cols-[minmax(0,14rem)_minmax(0,1fr)] items-center gap-3 rounded-tile border px-3 py-2 text-start focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+                        on
+                          ? "border-primary bg-primary-bg"
+                          : "border-surface-border bg-surface-1 hover:border-primary/60",
+                      )}
+                    >
+                      <span className="flex items-center justify-between gap-2 text-sm font-semibold text-text-primary">
+                        {title}
+                        {on ? <Check className="h-4 w-4 text-primary" aria-hidden /> : null}
+                      </span>
+                      <span className="text-sm text-text-secondary">
+                        {key === "data"
+                          ? t("rams.wizard.dataChoice.question")
+                          : t(`rams.methods.${key}.question`)}
+                      </span>
+                    </button>
+                    <HelpHint label={title} align="end">
                       {key === "data"
                         ? t("rams.wizard.dataChoice.needs")
                         : t(`rams.methods.${key}.needs`)}
-                    </span>
-                  </button>
+                    </HelpHint>
+                  </div>
                 );
               })}
             </div>
@@ -377,7 +381,7 @@ export function RamsNewStudyPage() {
         {step === "equipment" ? (
           <RamsCard
             title={t("rams.wizard.equipmentTitle")}
-            subtitle={t("rams.wizard.equipmentHint")}
+            help={t("rams.wizard.equipmentHint")}
             headingId="rams-wizard-equipment"
           >
             <div className="mb-3 flex flex-wrap items-center gap-3">
@@ -525,7 +529,7 @@ export function RamsNewStudyPage() {
 
         {step === "check" ? (
           <div className="grid gap-4 lg:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]">
-            <RamsCard title={t("rams.wizard.checkTitle")} subtitle={t("rams.wizard.checkHint")}>
+            <RamsCard title={t("rams.wizard.checkTitle")} help={t("rams.wizard.checkHint")}>
               <dl className="grid grid-cols-[repeat(auto-fit,minmax(150px,1fr))] gap-3">
                 <Fact
                   label={t("rams.wizard.factMethod")}

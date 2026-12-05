@@ -6,6 +6,7 @@ import { type ReactNode, useCallback, useState } from "react";
 import { useTranslation } from "react-i18next";
 
 import { Button } from "@/components/ui/button";
+import { HelpHint } from "@/components/ui/help-hint";
 import { mfCard, mfInput } from "@/design-system/tokens";
 import { type Tone, mfTone } from "@/design-system/tone";
 import { usePermissions } from "@/hooks/use-permissions";
@@ -43,29 +44,38 @@ export function RamsReadOnlyNote({ right }: { right: PermissionName }) {
   );
 }
 
+/**
+ * A section of a RAMS screen: title, optional "?" help after it (the explanation of the section,
+ * kept off the screen — owner rule "moins de texte"), actions on the right, then the content.
+ */
 export function RamsCard({
   title,
-  subtitle,
+  help,
+  helpLabel,
   actions,
   children,
   className,
   headingId,
 }: {
   title: ReactNode;
-  subtitle?: ReactNode;
+  /** What the section shows and how to read it: behind the "?" after the title. */
+  help?: ReactNode;
+  /** Names the help when `title` is not plain text. */
+  helpLabel?: string;
   actions?: ReactNode;
   children?: ReactNode;
   className?: string;
   headingId?: string;
 }) {
+  const label = helpLabel ?? (typeof title === "string" ? title : "");
   return (
     <section className={cn(mfCard.panel, "min-w-0", className)} aria-labelledby={headingId}>
-      <div className="flex flex-wrap items-start justify-between gap-2">
-        <div className="min-w-0">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <div className="flex min-w-0 items-center gap-f3">
           <h3 id={headingId} className="text-sm font-semibold text-text-primary">
             {title}
           </h3>
-          {subtitle ? <p className="mt-1 text-xs text-text-muted">{subtitle}</p> : null}
+          {help ? <HelpHint label={label}>{help}</HelpHint> : null}
         </div>
         {actions ? <div className="flex flex-wrap items-center gap-2">{actions}</div> : null}
       </div>
@@ -74,15 +84,21 @@ export function RamsCard({
   );
 }
 
+/**
+ * A verdict or a notice. `children` is shown under the title (errors, what to do next); `help` is
+ * an explanation kept behind a "?" after the title, for one-line verdicts.
+ */
 export function RamsCallout({
   tone,
   title,
   children,
+  help,
   action,
 }: {
   tone: Tone;
   title: ReactNode;
   children?: ReactNode;
+  help?: ReactNode;
   action?: ReactNode;
 }) {
   return (
@@ -92,7 +108,14 @@ export function RamsCallout({
         mfTone[tone].panel,
       )}
     >
-      <p className={cn("font-semibold", mfTone[tone].text)}>{title}</p>
+      <div className="flex items-center gap-f3">
+        <p className={cn("font-semibold", mfTone[tone].text)}>{title}</p>
+        {help ? (
+          <HelpHint label={typeof title === "string" ? title : ""} className="-my-f3">
+            {help}
+          </HelpHint>
+        ) : null}
+      </div>
       {children ? <div className="mt-0.5 text-text-secondary">{children}</div> : null}
       {action ? <div className="mt-2 flex flex-wrap gap-2">{action}</div> : null}
     </div>

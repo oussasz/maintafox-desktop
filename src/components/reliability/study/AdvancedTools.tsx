@@ -135,7 +135,7 @@ function MarkovTool({ equipment }: { equipment: EquipmentLife[] }) {
     );
 
   return (
-    <RamsCard title={t("rams.advanced.markov.title")} subtitle={t("rams.advanced.markov.hint")}>
+    <RamsCard title={t("rams.advanced.markov.title")} help={t("rams.advanced.markov.hint")}>
       <div className="flex flex-wrap items-end gap-2">
         <label className="grid gap-1 text-xs font-medium text-text-secondary">
           {t("rams.advanced.markov.fromEquipment")}
@@ -453,7 +453,7 @@ function SimulationTool({
     return (
       <RamsCard
         title={t("rams.advanced.simulation.title")}
-        subtitle={t("rams.advanced.simulation.hint")}
+        help={t("rams.advanced.simulation.hint")}
       >
         <p className="text-sm text-text-muted">{t("rams.advanced.simulation.needRbd")}</p>
       </RamsCard>
@@ -503,7 +503,12 @@ function SimulationTool({
   return (
     <RamsCard
       title={t("rams.advanced.simulation.title")}
-      subtitle={t("rams.advanced.simulation.hint")}
+      help={
+        <>
+          <p>{t("rams.advanced.simulation.hint")}</p>
+          <p>{t("rams.advanced.simulation.method", { hours: formatNumber(missionHours) })}</p>
+        </>
+      }
     >
       <div className="grid gap-3 sm:grid-cols-4">
         <label className="grid gap-1 text-xs font-medium text-text-secondary">
@@ -575,9 +580,6 @@ function SimulationTool({
           </p>
         ) : null}
       </div>
-      <p className="mt-2 text-xs text-text-muted">
-        {t("rams.advanced.simulation.method", { hours: formatNumber(missionHours) })}
-      </p>
       <div className="mt-3 flex justify-end">
         <Button
           disabled={busy || !(trialsN >= 1)}
@@ -722,7 +724,7 @@ function EventTreeTool() {
   return (
     <RamsCard
       title={t("rams.advanced.event_tree.title")}
-      subtitle={t("rams.advanced.event_tree.hint")}
+      help={t("rams.advanced.event_tree.hint")}
     >
       <div className="grid gap-3 sm:grid-cols-2">
         <label className="grid gap-1 text-xs font-medium text-text-secondary">

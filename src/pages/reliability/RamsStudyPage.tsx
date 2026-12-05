@@ -52,6 +52,7 @@ import { useFailureModes } from "@/components/reliability/use-failure-modes";
 import { Button } from "@/components/ui/button";
 import { ErrorState, LoadingState } from "@/components/ui/data-state";
 import { DateField } from "@/components/ui/date-field";
+import { HelpHint } from "@/components/ui/help-hint";
 import { StatusChip } from "@/components/ui/status-chip";
 import { mfLayout } from "@/design-system/tokens";
 import { useFormatters } from "@/hooks/use-formatters";
@@ -624,25 +625,41 @@ function TabNav({ step, onGo }: { step: StudyStep; onGo: (s: StudyStep) => void 
   );
 }
 
-/** "En bref" (UX L2-37): the plain reading of the study before the expert steps. */
+/**
+ * "En bref" (UX L2-37): the plain reading of the study before the expert steps, as one line of
+ * figures; what each figure counts is behind its "?".
+ */
 function StudyPlainSummary({ records }: { records: readonly SummaryRecord[] }) {
   const { t } = useTranslation("reliability");
   const { formatNumber } = useFormatters();
   const s = summarizeStudy(records);
   if (s.failures === 0) return null;
+  const parts = [
+    t("rams.summary.failuresShort", { count: s.failures }),
+    t("rams.summary.downtimeShort", { hours: formatNumber(Math.round(s.downtimeHours)) }),
+    s.topAsset
+      ? t("rams.summary.topAssetShort", { code: s.topAsset.code, count: s.topAsset.count })
+      : null,
+    s.topMode
+      ? t("rams.summary.topModeShort", { mode: s.topMode.label, count: s.topMode.count })
+      : null,
+  ].filter((p): p is string => p != null);
   return (
-    <p className="mb-4 rounded-tile border border-surface-border bg-surface-1 px-3 py-2 text-sm">
-      <span className="font-semibold">{t("rams.summary.title")} </span>
-      {t("rams.summary.failures", {
-        count: s.failures,
-        hours: formatNumber(Math.round(s.downtimeHours)),
-      })}
-      {s.topAsset
-        ? ` ${t("rams.summary.topAsset", { code: s.topAsset.code, count: s.topAsset.count })}`
-        : ""}
-      {s.topMode
-        ? ` ${t("rams.summary.topMode", { mode: s.topMode.label, count: s.topMode.count })}`
-        : ""}
-    </p>
+    <div className="mb-4 flex min-h-f34 flex-wrap items-center gap-x-f8 gap-y-f3 rounded-tile border border-surface-border bg-surface-1 px-3 text-sm">
+      <span className="font-semibold">{t("rams.summary.title")}</span>
+      {parts.map((p, i) => (
+        <span key={p} className="inline-flex items-center gap-f8 tabular-nums">
+          {i > 0 ? (
+            <span aria-hidden className="text-text-muted">
+              ·
+            </span>
+          ) : null}
+          {p}
+        </span>
+      ))}
+      <HelpHint label={t("rams.summary.title").replace(/\s*:\s*$/, "")}>
+        {t("rams.summary.help")}
+      </HelpHint>
+    </div>
   );
 }
