@@ -7,9 +7,15 @@
 //! revision, [`store::open_next_revision`]). Every validated revision is kept, so the report signed
 //! for an earlier revision can still be printed byte for byte; reading one checks the stored JSON
 //! against its digest.
+//!
+//! The frozen report also carries a fingerprint of what the study itself held when it was
+//! validated ([`study_content_digest`]): its own rows in their synchronised form, the same on every
+//! PC. [`revision_matches_study`] compares it with the rows now, so a decision taken since, a new
+//! failure on the plant or a new reference value does not read as a change of the study.
 
 use sea_orm::{ConnectionTrait, DatabaseConnection, DbBackend, QueryResult, Statement, TransactionTrait};
 use serde::Serialize;
+use serde_json::Value;
 
 use crate::errors::{AppError, AppResult};
 use crate::reliability::study::report::{self, ReportValidation, REPORT_SCHEMA_VERSION};
@@ -17,6 +23,108 @@ use crate::reliability::study::store::{get, get_study, REVISION_DRAFT, REVISION_
 
 /// Longest validation note kept (characters).
 pub const MAX_VALIDATION_NOTE: usize = 2000;
+
+/// Version of [`study_content_digest`]: a revision fingerprinted under another version is not
+/// compared. Bump when the rows or keys it covers change.
+pub const CONTENT_VERSION: u32 = 1;
+
+/// Rows a study owns: entity type, and the SQL selecting their `entity_sync_id` from the study id.
+const OWNED_ROWS: [(&str, &str); 9] = [
+    (
+        "reliability_studies",
+        "SELECT entity_sync_id AS s FROM reliability_studies WHERE id = ?",
+    ),
+    (
+        "reliability_study_assets",
+        "SELECT entity_sync_id AS s FROM reliability_study_assets WHERE study_id = ?",
+    ),
+    (
+        "reliability_study_record_events",
+        "SELECT entity_sync_id AS s FROM reliability_study_record_events WHERE study_id = ?",
+    ),
+    (
+        "fmeca_analyses",
+        "SELECT m.entity_sync_id AS s FROM fmeca_analyses m
+         JOIN reliability_studies st ON st.fmeca_analysis_id = m.id WHERE st.id = ?",
+    ),
+    (
+        "fmeca_items",
+        "SELECT i.entity_sync_id AS s FROM fmeca_items i
+         JOIN reliability_studies st ON st.fmeca_analysis_id = i.analysis_id WHERE st.id = ?",
+    ),
+    (
+        "rcm_studies",
+        "SELECT m.entity_sync_id AS s FROM rcm_studies m
+         JOIN reliability_studies st ON st.rcm_study_id = m.id WHERE st.id = ?",
+    ),
+    (
+        "rcm_decisions",
+        "SELECT d.entity_sync_id AS s FROM rcm_decisions d
+         JOIN reliability_studies st ON st.rcm_study_id = d.study_id WHERE st.id = ?",
+    ),
+    (
+        "rbd_models",
+        "SELECT m.entity_sync_id AS s FROM rbd_models m
+         JOIN reliability_studies st ON st.rbd_model_id = m.id WHERE st.id = ?",
+    ),
+    (
+        "fta_models",
+        "SELECT m.entity_sync_id AS s FROM fta_models m
+         JOIN reliability_studies st ON st.fta_model_id = m.id WHERE st.id = ?",
+    ),
+];
+
+/// Keys of a synchronised row that are not the study's analysis: timestamps and who last edited,
+/// the follow-up links written when a plan or work order is raised from a row (allowed on a
+/// validated study), the review flag set at start-up on placeholder rows, results a diagram
+/// evaluation stores, and the status and revision header of the study.
+fn outside_content(entity_type: &str, key: &str) -> bool {
+    key == crate::sync::row_layout::PAYLOAD_FORMAT_KEY
+        || key.ends_with("_at")
+        || key.starts_with("updated_by")
+        || key.starts_with("linked_")
+        || key == "review_required"
+        || key == "result_json"
+        || (entity_type == "reliability_studies" && matches!(key, "status" | "revision_no" | "revision_state"))
+}
+
+/// SHA-256 of what a study owns, in the synchronised form of its rows (references as sync ids,
+/// no local id or edit counter), so two PCs holding the same study get the same value: its
+/// settings and assets, its record choices, its FMECA, RCM and diagrams. Data the study reads
+/// without owning (failure records, reference lists, plant settings) and its decisions are not in
+/// it.
+pub async fn study_content_digest(conn: &impl ConnectionTrait, study_id: i64) -> AppResult<String> {
+    use crate::sync::{row_codec, row_layout};
+    let mut content = serde_json::Map::new();
+    for (entity_type, sql) in OWNED_ROWS {
+        let rows = conn
+            .query_all(Statement::from_sql_and_values(
+                DbBackend::Sqlite,
+                sql,
+                [study_id.into()],
+            ))
+            .await?;
+        let layout = row_layout::layout(conn, entity_type).await?;
+        let mut items: Vec<(String, Value)> = Vec::with_capacity(rows.len());
+        for r in &rows {
+            let sync_id: String = get(r, "s")?;
+            let locator = row_codec::RowLocator::Identity(sync_id.clone());
+            let Some(row) = row_codec::load_row_payload(conn, &layout, &locator).await? else {
+                continue;
+            };
+            let mut payload = row.payload;
+            payload.retain(|k, _| !outside_content(entity_type, k));
+            payload.insert("entity_sync_id".into(), Value::String(sync_id.clone()));
+            items.push((sync_id, Value::Object(payload)));
+        }
+        items.sort_by(|a, b| a.0.cmp(&b.0));
+        content.insert(
+            entity_type.to_string(),
+            Value::Array(items.into_iter().map(|(_, v)| v).collect()),
+        );
+    }
+    Ok(report::digest_of(&report::canonical_json(&Value::Object(content))))
+}
 
 /// A validated revision, without its report.
 #[derive(Debug, Clone, Serialize, PartialEq, Eq)]
@@ -108,6 +216,7 @@ pub async fn validate_study(
     let validated_at = crate::clock::now().to_rfc3339();
     let validated_by_name = user_name(db, actor_id).await?;
 
+    let content_sha256 = study_content_digest(db, study_id).await?;
     let mut frozen = report::study_report(db, study_id).await?;
     // The frozen header is the study as validated, not the draft it was a moment before.
     frozen.study.revision_state = REVISION_VALIDATED.to_string();
@@ -118,6 +227,8 @@ pub async fn validate_study(
         validated_by_name: validated_by_name.clone(),
         validated_at: validated_at.clone(),
         note: note.clone(),
+        content_version: CONTENT_VERSION,
+        content_sha256: content_sha256.clone(),
     });
     let (report_json, report_sha256) = report::freeze(&frozen)?;
 
@@ -140,7 +251,9 @@ pub async fn validate_study(
             ],
         ))
         .await?;
-    if res.rows_affected() == 0 {
+    // An FMECA row, RCM answer or diagram saved while the report was built does not change the
+    // study's row version: the content is fingerprinted again, and a change refuses the validation.
+    if res.rows_affected() == 0 || study_content_digest(&txn, study_id).await? != content_sha256 {
         txn.rollback().await?;
         return Err(invalid("STUDY_STALE"));
     }
@@ -225,18 +338,28 @@ pub async fn get_revision(db: &DatabaseConnection, revision_id: i64) -> AppResul
     })
 }
 
-/// Whether the study's analysis is still the one this revision froze (`report::content_digest`
-/// of its report now and of the frozen one). `None` when the study has moved to another
-/// revision, or the stored report no longer has its digest. A validated study can still change
-/// by synchronisation from a PC that has not upgraded, or by an edit saved while the report was
-/// being frozen: this is how a screen tells it.
+/// Whether the study still holds what this revision froze: its fingerprint now
+/// ([`study_content_digest`]) against the one stored in the frozen report. A decision, a new
+/// failure on the plant or a new reference value is not a change of the study. `None` when it
+/// cannot be told: the study has moved to another revision, the stored report no longer has its
+/// digest, or it was fingerprinted under another [`CONTENT_VERSION`]. A validated study can still
+/// change by synchronisation from a PC that has not upgraded: this is how a screen tells it.
 pub async fn revision_matches_study(db: &DatabaseConnection, revision_id: i64) -> AppResult<Option<bool>> {
     let stored = get_revision(db, revision_id).await?;
     let study = get_study(db, stored.revision.study_id).await?;
     if study.revision_no != stored.revision.revision_no || stored.revision.digest_ok != Some(true) {
         return Ok(None);
     }
-    let frozen: serde_json::Value = serde_json::from_str(&stored.report_json)?;
-    let now = report::frozen_value(&report::study_report(db, study.id).await?)?;
-    Ok(Some(report::content_digest(&now) == report::content_digest(&frozen)))
+    let frozen: Value = serde_json::from_str(&stored.report_json)?;
+    let validation = frozen.get("validation");
+    let version = validation
+        .and_then(|v| v.get("content_version"))
+        .and_then(Value::as_u64);
+    let Some(fingerprint) = validation.and_then(|v| v.get("content_sha256")).and_then(Value::as_str) else {
+        return Ok(None);
+    };
+    if version != Some(u64::from(CONTENT_VERSION)) {
+        return Ok(None);
+    }
+    Ok(Some(study_content_digest(db, study.id).await? == fingerprint))
 }

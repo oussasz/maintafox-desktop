@@ -740,7 +740,13 @@ pub async fn upsert_failure_event(db: &DatabaseConnection, input: UpsertFailureE
                 DbBackend::Sqlite,
                 "UPDATE failure_events SET source_type = ?, source_id = ?, equipment_id = ?, component_id = ?,
                  detected_at = ?, failed_at = ?,
-                 restored_at_source = CASE WHEN restored_at IS ? THEN restored_at_source ELSE 'recorded' END,
+                 restored_at_source = CASE
+                     WHEN ? IS NULL THEN NULL
+                     WHEN restored_at IS NOT ? THEN 'recorded'
+                     WHEN ? <> 'work_order'
+                          AND restored_at_source IN ('verification', 'downtime_segment', 'work_end', 'close')
+                          THEN 'recorded'
+                     ELSE restored_at_source END,
                  restored_at = ?,
                  downtime_duration_hours = ?, active_repair_hours = ?, waiting_hours = ?,
                  is_planned = ?,
@@ -757,6 +763,8 @@ pub async fn upsert_failure_event(db: &DatabaseConnection, input: UpsertFailureE
                     opt_string(input.detected_at.clone()),
                     opt_string(input.failed_at.clone()),
                     opt_string(input.restored_at.clone()),
+                    opt_string(input.restored_at.clone()),
+                    st.clone().into(),
                     opt_string(input.restored_at.clone()),
                     input.downtime_duration_hours.into(),
                     input.active_repair_hours.into(),
@@ -786,7 +794,9 @@ pub async fn upsert_failure_event(db: &DatabaseConnection, input: UpsertFailureE
             ]));
         }
         // The failure time bounds the return to service (G5): a derived restore time is worked out
-        // again here, as the receiving PCs do. A time typed in this save is `recorded` and kept.
+        // again here, as the receiving PCs do. A time typed in this save is `recorded` and kept; a
+        // time cleared leaves no source, so it is derived again; a record moved off its work order
+        // keeps the derived time as typed (`recorded`), there is no work order left to derive from.
         rederive_restore_of_event(&txn, id).await?;
         txn.query_one(Statement::from_sql_and_values(
             DbBackend::Sqlite,
@@ -847,6 +857,9 @@ pub async fn upsert_failure_event(db: &DatabaseConnection, input: UpsertFailureE
         ))
         .await?;
         let new_id = last_insert_id(&txn).await?;
+        // A record raised against a work order without a typed restore time gets the derived one
+        // now, not at the work order's next event.
+        rederive_restore_of_event(&txn, new_id).await?;
         txn.query_one(Statement::from_sql_and_values(
             DbBackend::Sqlite,
             "SELECT id, entity_sync_id, source_type, source_id, equipment_id, component_id,
@@ -1193,10 +1206,13 @@ pub(crate) async fn rederive_restore_of_event(conn: &impl ConnectionTrait, event
     if new_restored == restored && new_source == source.as_deref() {
         return Ok(false);
     }
-    // Every PC derives this value from the same synchronised work order, so the change is not sent
-    // (capture suppressed, as for other derived rows): sending it would raise an edit conflict
-    // against an unsent edit of the record on another PC for a value both PCs compute anyway.
-    // Inside a received row's apply or the migration capture is already off: left as it is.
+    // Every PC derives this value from the same synchronised work order, so the re-derivation is
+    // not captured (capture suppressed, as for other derived rows): sending it would raise an edit
+    // conflict against an unsent edit of the record on another PC for a value both PCs compute
+    // anyway. When the same transaction holds a person's edit of the record (a failure time
+    // corrected, a record created), that edit is sent with the row as it stands, re-derived time
+    // included; the receiving PCs work out the same value. Inside a received row's apply or the
+    // migration capture is already off: left as it is.
     let suppressed = conn
         .query_one(Statement::from_string(
             DbBackend::Sqlite,

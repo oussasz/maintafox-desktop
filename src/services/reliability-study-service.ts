@@ -298,8 +298,9 @@ export async function getReliabilityStudyRevision(
 }
 
 /**
- * Whether the study's analysis is still the one a validated revision froze; null once the study
- * has moved to another revision (`ram.view`).
+ * Whether the study still holds what a validated revision froze (its own settings, records, FMECA,
+ * RCM and diagrams; decisions and plant data are not counted); null when it cannot be told: the
+ * study has moved to another revision, or the stored report fails its digest (`ram.view`).
  */
 export async function checkReliabilityStudyRevision(revisionId: number): Promise<boolean | null> {
   const raw = await invoke<unknown>("check_reliability_study_revision", { revisionId });

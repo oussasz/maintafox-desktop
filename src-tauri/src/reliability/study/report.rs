@@ -10,10 +10,13 @@
 //!
 //! The JSON of [`StudyReport`] is deterministic for the same data apart from `generated_at`
 //! (lists are ordered, the goodness-of-fit bootstrap has a fixed seed). The frozen form of a
-//! validated revision ([`frozen_value`]) is stored in a synchronised row, so it holds no local id:
-//! the database ids of this PC (`id`, `*_id`, `*_ids` holding numbers, `record_key`) and the local
-//! `row_version` are taken out, the labels and codes next to them stay, and every `editable` flag
-//! is false. Its keys serialise sorted, so its SHA-256 identifies the content of a revision.
+//! validated revision ([`frozen_value`]) is stored in a synchronised row, so no database id of
+//! this PC is left in it as a number another PC could take for one of its own: an id (`id`, `*_id`,
+//! `*_ids` holding numbers) becomes the text `#n`, so equal ids stay equal within the report (a plan
+//! and the selected plan, a proposer and the person who decided, a diagram block and its asset, an
+//! FMECA row and its RCM decision), `record_key` and the local `row_version` are taken out, the
+//! labels and codes next to them stay, and every `editable` flag is false. Its text has sorted keys
+//! ([`canonical_json`]), so its SHA-256 identifies the content of a revision.
 
 use sea_orm::DatabaseConnection;
 use serde::Serialize;
@@ -41,7 +44,8 @@ pub const SECTION_FMECA: &str = "fmeca";
 pub const SECTION_RCM: &str = "rcm";
 pub const SECTION_SYSTEM: &str = "system";
 
-/// A section the data could not support, with the refusal codes of the calculation.
+/// A section the data could not support, with the refusal codes of the calculation. The system
+/// section refused only for reasons already listed under life has no code of its own (empty).
 #[derive(Debug, Clone, Serialize, PartialEq, Eq)]
 pub struct SectionRefusal {
     pub section: &'static str,
@@ -56,13 +60,18 @@ pub struct SystemReport {
     pub ft_result: Option<FtResult>,
 }
 
-/// Who validated the revision a frozen report belongs to (names, not ids: the report is printed).
+/// Who validated the revision a frozen report belongs to (names, not ids: the report is printed),
+/// and the fingerprint of what the study held then (`revision::study_content_digest`).
 #[derive(Debug, Clone, Serialize, PartialEq, Eq)]
 pub struct ReportValidation {
     pub revision_no: i64,
     pub validated_by_name: Option<String>,
     pub validated_at: String,
     pub note: String,
+    /// Version of the fingerprint below (`revision::CONTENT_VERSION`).
+    pub content_version: u32,
+    /// SHA-256 of the study's own rows in their synchronised form when it was validated.
+    pub content_sha256: String,
 }
 
 #[derive(Debug, Clone, Serialize)]
@@ -148,11 +157,11 @@ pub async fn study_report(db: &DatabaseConnection, study_id: i64) -> AppResult<S
         .filter(|r| r.section == SECTION_LIFE)
         .flat_map(|r| r.codes.clone())
         .collect();
+    // Refused only for the life reasons: still listed, with no code of its own, so the section
+    // does not vanish from the report.
     for mut r in system_refusals {
         r.codes.retain(|c| !life_codes.contains(c));
-        if !r.codes.is_empty() {
-            refusals.push(r);
-        }
+        refusals.push(r);
     }
     let decisions = list_decisions(db, study_id).await?;
     Ok(StudyReport {
@@ -170,7 +179,7 @@ pub async fn study_report(db: &DatabaseConnection, study_id: i64) -> AppResult<S
     })
 }
 
-/// A key holding a database id of this PC: never stored in the synchronised frozen report.
+/// A key holding a database id of this PC (a number, or a list of numbers).
 fn is_local_id(key: &str, value: &serde_json::Value) -> bool {
     use serde_json::Value;
     let numeric = match value {
@@ -178,66 +187,70 @@ fn is_local_id(key: &str, value: &serde_json::Value) -> bool {
         Value::Array(items) => !items.is_empty() && items.iter().all(Value::is_number),
         _ => false,
     };
-    key == "record_key"
-        || key == "row_version"
-        || (numeric && (key == "id" || key.ends_with("_id") || key.ends_with("_ids")))
+    numeric && (key == "id" || key.ends_with("_id") || key.ends_with("_ids"))
+}
+
+/// A local id as the text `#n`: still equal to the same id elsewhere in the report, never a number.
+fn id_token(value: &serde_json::Value) -> serde_json::Value {
+    use serde_json::Value;
+    match value {
+        Value::Array(items) => Value::Array(items.iter().map(id_token).collect()),
+        other => Value::String(format!("#{other}")),
+    }
 }
 
 fn strip_local(value: &mut serde_json::Value) {
     use serde_json::Value;
     match value {
         Value::Object(map) => {
-            map.retain(|k, v| !is_local_id(k, v));
-            if let Some(editable) = map.get_mut("editable") {
-                *editable = Value::Bool(false);
+            map.retain(|k, _| k != "record_key" && k != "row_version");
+            for (k, v) in map.iter_mut() {
+                if is_local_id(k, v) {
+                    *v = id_token(v);
+                } else if k == "editable" {
+                    *v = Value::Bool(false);
+                } else {
+                    strip_local(v);
+                }
             }
-            map.values_mut().for_each(strip_local);
         }
         Value::Array(items) => items.iter_mut().for_each(strip_local),
         _ => {}
     }
 }
 
-/// The report as frozen in a validated revision: no local id, nothing editable (see the module
-/// documentation). Diagram node ids are text in the diagram, not database ids, and stay.
+/// The report as frozen in a validated revision: no local id as a number, nothing editable (see
+/// the module documentation). Diagram node ids are text in the diagram, not database ids, and stay.
 pub fn frozen_value(report: &StudyReport) -> AppResult<serde_json::Value> {
     let mut value = serde_json::to_value(report)?;
     strip_local(&mut value);
     Ok(value)
 }
 
-/// JSON of the frozen report and its SHA-256 (lower-case hex), as stored in a validated revision.
-pub fn freeze(report: &StudyReport) -> AppResult<(String, String)> {
-    let json = serde_json::to_string(&frozen_value(report)?)?;
-    let digest = digest_of(&json);
-    Ok((json, digest))
+/// JSON text with the keys of every object sorted, whatever map order serde_json was built with.
+#[must_use]
+pub fn canonical_json(value: &serde_json::Value) -> String {
+    use serde_json::Value;
+    match value {
+        Value::Object(map) => {
+            let mut keys: Vec<&String> = map.keys().collect();
+            keys.sort();
+            let parts: Vec<String> = keys
+                .into_iter()
+                .map(|k| format!("{}:{}", Value::String(k.clone()), canonical_json(&map[k])))
+                .collect();
+            format!("{{{}}}", parts.join(","))
+        }
+        Value::Array(items) => format!("[{}]", items.iter().map(canonical_json).collect::<Vec<_>>().join(",")),
+        other => other.to_string(),
+    }
 }
 
-/// Digest of what a validated revision froze about the study's analysis, leaving out what may
-/// change on a validated study without changing that analysis: when it was printed, who
-/// validated it, the decisions (still allowed) and the study's status and revision header.
-/// Equal for a frozen revision and the study's report now when the study was not changed since.
-#[must_use]
-pub fn content_digest(frozen: &serde_json::Value) -> String {
-    let mut v = frozen.clone();
-    if let Some(top) = v.as_object_mut() {
-        for k in ["generated_at", "validation", "decisions"] {
-            top.remove(k);
-        }
-        if let Some(study) = top.get_mut("study").and_then(serde_json::Value::as_object_mut) {
-            for k in [
-                "status",
-                "updated_at",
-                "revision_no",
-                "revision_state",
-                "editable",
-                "decision_count",
-            ] {
-                study.remove(k);
-            }
-        }
-    }
-    digest_of(&v.to_string())
+/// JSON of the frozen report and its SHA-256 (lower-case hex), as stored in a validated revision.
+pub fn freeze(report: &StudyReport) -> AppResult<(String, String)> {
+    let json = canonical_json(&frozen_value(report)?);
+    let digest = digest_of(&json);
+    Ok((json, digest))
 }
 
 /// SHA-256 of frozen report JSON, to check a stored revision against its recorded digest.
@@ -252,32 +265,53 @@ mod frozen_tests {
     use serde_json::json;
 
     #[test]
-    fn frozen_form_drops_local_ids_and_keeps_labels_and_diagram_ids() {
+    fn frozen_form_turns_local_ids_into_tokens_and_keeps_labels_and_diagram_ids() {
         let mut v = json!({
             "id": 7,
             "row_version": 3,
             "title": "Pompes P-101",
             "editable": true,
+            "pm_plan_id": 4,
+            "selected_pm_plan_id": 4,
             "assets": [{ "equipment_id": 12, "asset_code": "P-101" }],
             "entity_sync_id": "abc",
             "linked_sync_id": "def",
             "proposed_by_id": null,
             "record_key": "f:44",
             "member_ids": [1, 2],
-            "rbd": { "spec": { "nodes": [{ "id": "b1", "kind": "block" }], "edges": [] }, "editable": true }
+            "rbd": {
+                "spec": { "nodes": [{ "id": "b1", "source": { "equipment_id": 12 } }], "edges": [] },
+                "editable": true
+            }
         });
         strip_local(&mut v);
         assert_eq!(
             v,
             json!({
+                "id": "#7",
                 "title": "Pompes P-101",
                 "editable": false,
-                "assets": [{ "asset_code": "P-101" }],
+                "pm_plan_id": "#4",
+                "selected_pm_plan_id": "#4",
+                "assets": [{ "equipment_id": "#12", "asset_code": "P-101" }],
                 "entity_sync_id": "abc",
                 "linked_sync_id": "def",
                 "proposed_by_id": null,
-                "rbd": { "spec": { "nodes": [{ "id": "b1", "kind": "block" }], "edges": [] }, "editable": false }
+                "member_ids": ["#1", "#2"],
+                "rbd": {
+                    "spec": { "nodes": [{ "id": "b1", "source": { "equipment_id": "#12" } }], "edges": [] },
+                    "editable": false
+                }
             })
+        );
+    }
+
+    #[test]
+    fn canonical_json_sorts_keys_at_every_level() {
+        let v = json!({ "b": 1, "a": { "d": [ { "z": 1, "y": 2.5 } ], "c": "x\"" } });
+        assert_eq!(
+            super::canonical_json(&v),
+            r#"{"a":{"c":"x\"","d":[{"y":2.5,"z":1}]},"b":1}"#
         );
     }
 }

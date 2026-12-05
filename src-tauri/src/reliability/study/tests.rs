@@ -2185,6 +2185,87 @@ async fn work_order_failures_are_restored_at_the_return_to_service() {
         (some("2026-04-03T09:00:00Z"), some("downtime_segment")),
         "segment closed: restored at the end of the stop"
     );
+
+    // The record form (`queries::upsert_failure_event`). A derived time cleared is not kept empty
+    // as if typed: no time is typed, so it is derived again. A record created against the work
+    // order without a time gets the derived one at once.
+    let form = |id: Option<i64>, version: Option<i64>, failed_at: &str, restored_at: Option<&str>| {
+        crate::reliability::domain::UpsertFailureEventInput {
+            id,
+            expected_row_version: version,
+            source_type: "work_order".into(),
+            source_id: end,
+            equipment_id: f.p101,
+            component_id: None,
+            detected_at: Some(failed_at.into()),
+            failed_at: Some(failed_at.into()),
+            restored_at: restored_at.map(str::to_string),
+            downtime_duration_hours: 2.0,
+            active_repair_hours: 1.0,
+            waiting_hours: 0.0,
+            is_planned: false,
+            failure_class_id: None,
+            failure_mode_id: Some(f.mode_id),
+            failure_cause_id: None,
+            failure_effect_id: None,
+            failure_mechanism_id: None,
+            cause_not_determined: false,
+            production_impact_level: None,
+            safety_impact_level: None,
+            recorded_by_id: None,
+            verification_status: "recorded".into(),
+            eligible_flags_json: "{}".into(),
+        }
+    };
+    let (end_event, end_version, end_failed): (i64, i64, String) = {
+        let r =
+            f.db.query_one(Statement::from_string(
+                DbBackend::Sqlite,
+                "SELECT id, row_version, failed_at FROM failure_events WHERE entity_sync_id = 'st-fe-g5end'"
+                    .to_string(),
+            ))
+            .await
+            .expect("query")
+            .expect("row");
+        (
+            r.try_get("", "id").expect("id"),
+            r.try_get("", "row_version").expect("row_version"),
+            r.try_get("", "failed_at").expect("failed_at"),
+        )
+    };
+    crate::reliability::queries::upsert_failure_event(
+        &f.db,
+        form(Some(end_event), Some(end_version), &end_failed, None),
+    )
+    .await
+    .expect("clear the time");
+    assert_eq!(
+        row("g5end").await,
+        (some("2026-04-03T09:00:00Z"), some("downtime_segment")),
+        "cleared: derived again"
+    );
+    let created =
+        crate::reliability::queries::upsert_failure_event(&f.db, form(None, None, "2026-04-01T09:00:00Z", None))
+            .await
+            .expect("record created against the work order");
+    let created_source: Option<String> =
+        f.db.query_one(Statement::from_string(
+            DbBackend::Sqlite,
+            format!(
+                "SELECT restored_at_source FROM failure_events WHERE id = {}",
+                created.id
+            ),
+        ))
+        .await
+        .expect("query")
+        .expect("row")
+        .try_get("", "restored_at_source")
+        .expect("source");
+    assert_eq!(
+        (created.restored_at.as_deref(), created_source.as_deref()),
+        (Some("2026-04-03T09:00:00Z"), Some("downtime_segment")),
+        "created: derived at once"
+    );
 }
 
 /// RAMS G4 (IEC 60050-192): the repair time of a work-order failure leaves out only its logistic
@@ -4428,6 +4509,52 @@ async fn validation_freezes_the_report_and_keeps_every_revision() {
         Some(true),
         "nothing changed since the validation"
     );
+    assert_eq!(report["validation"]["content_version"], 1);
+    assert_eq!(
+        report["validation"]["content_sha256"],
+        crate::reliability::study::revision::study_content_digest(&f.db, id)
+            .await
+            .expect("fingerprint")
+    );
+    // A decision proposed on the validated study, and plant data the study only reads (a new
+    // failure on its equipment), are not a change of the study.
+    create_decision(
+        &f.db,
+        CreateDecisionInput {
+            study_id: id,
+            title: "Contrôle d'alignement P-101".into(),
+            action_kind: "one_off_wo".into(),
+            equipment_id: Some(f.p101),
+            pm_plan_id: None,
+            proposed_interval_hours: None,
+            wo_type_code: Some("corrective".into()),
+            approver_id: None,
+            fmeca_item_id: None,
+            rcm_decision_id: None,
+            justification: Some("Taux de défaillance relevé par l'étude".into()),
+            planned_cost: None,
+            failure_cost: None,
+        },
+        f.admin,
+    )
+    .await
+    .expect("decision on a validated study");
+    failure(
+        &f.db,
+        "after-validation",
+        f.p101,
+        "2025-07-01T00:00:00Z",
+        None,
+        Some(f.mode_id),
+        None,
+        4.0,
+    )
+    .await;
+    assert_eq!(
+        revision_matches_study(&f.db, first.id).await.expect("check"),
+        Some(true),
+        "decisions and plant data are not the study's content"
+    );
     // Archiving does not change the analysis; a change by a PC without the lock does.
     exec(
         &f.db,
@@ -4487,12 +4614,13 @@ async fn validation_freezes_the_report_and_keeps_every_revision() {
         ),
     )
     .await;
-    assert!(
-        !get_revision(&f.db, first.id)
+    assert_eq!(
+        get_revision(&f.db, first.id)
             .await
             .expect("tampered")
             .revision
-            .digest_ok
+            .digest_ok,
+        Some(false)
     );
 }
 
