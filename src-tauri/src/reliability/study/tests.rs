@@ -4,7 +4,7 @@ use sea_orm::{ConnectionTrait, DatabaseConnection, DbBackend, Statement};
 
 use crate::errors::{AppError, AppResult};
 use crate::pm::domain::{CreatePmPlanInput, CreatePmPlanVersionInput};
-use crate::reliability::study::analysis::life_analysis;
+use crate::reliability::study::analysis::{life_analysis, life_diagnostics};
 use crate::reliability::study::decisions::{
     apply_decision, approve_decision, create_decision, inbound_self_approval_check, list_decisions, reject_decision,
     InboundDecisionVerdict, SELF_APPROVAL_SETTING,
@@ -536,6 +536,57 @@ async fn life_fixture(f: &Fixture) -> i64 {
     .await
     .expect("study")
     .id
+}
+
+/// The diagnostics are asked for apart from the analysis (no bootstrap on each cost change).
+#[tokio::test]
+async fn life_analysis_diagnostics_trend_fit_and_competing_modes() {
+    let f = setup().await;
+    let study_id = life_fixture(&f).await;
+    let (plain, _) = life_analysis(
+        &f.db,
+        LifeAnalysisRequest {
+            study_id,
+            planned_cost: None,
+            failure_cost: None,
+            pm_plan_id: None,
+        },
+    )
+    .await
+    .expect("analysis");
+    let fit = plain.fit.as_ref().expect("fit");
+
+    let a = life_diagnostics(&f.db, study_id).await.expect("diagnostics");
+    let gof = a.goodness_of_fit.as_ref().expect("goodness of fit");
+    let p = gof.anderson_darling.p_value.expect("p-value");
+    assert!(p > 0.0 && p <= 1.0);
+    assert!(
+        gof.anderson_darling.modified.is_some(),
+        "complete sample: Stephens table applies"
+    );
+    assert!(gof.exponential.statistic >= 0.0);
+
+    // Failures 39, 94, 164, 249, 349 and 464 days after the period start; the period ends on the
+    // last one. Gaps 55 → 115 days grow, but not significantly (MIL-HDBK-189 χ² ≈ 12.04, 12 df).
+    let t = a.trend.as_ref().expect("trend");
+    assert_eq!((t.systems, t.failures, t.common_end), (1, 6, true));
+    let days = [39.0_f64, 94.0, 164.0, 249.0, 349.0, 464.0];
+    let sum_ln: f64 = days.iter().map(|d| (464.0 / d).ln()).sum();
+    let mil = t.mil_hdbk_189.as_ref().expect("mil");
+    close(mil.statistic, 2.0 * sum_ln, 1e-9);
+    assert_eq!(t.verdict, "no_trend");
+    assert!(!a.renewal_doubtful);
+    close(t.crow_amsaa.as_ref().expect("crow").beta_mle, 6.0 / sum_ln, 1e-9);
+
+    // Single-mode study without other modes: the other choice gives the same fit.
+    let s = a.competing_sensitivity.as_ref().expect("sensitivity");
+    let study = crate::reliability::study::store::get_study(&f.db, study_id)
+        .await
+        .expect("study");
+    assert_ne!(s.alternative, study.competing_modes);
+    assert_eq!((s.n_failures, s.n_suspensions), (plain.n_failures, plain.n_suspensions));
+    close(s.beta.expect("beta"), fit.beta, 1e-12);
+    close(s.eta.expect("eta"), fit.eta, 1e-9);
 }
 
 #[tokio::test]

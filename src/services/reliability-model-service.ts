@@ -123,6 +123,20 @@ const FmecaWorksheetSchema = z.object({
   causes: z.array(RefOptionSchema),
   editable: z.boolean(),
   rows_to_review: num,
+  /** What the worksheet means (`fmeca::interpret_fmeca`). */
+  interpretation: z
+    .object({
+      rows_rated: num,
+      rows_at_or_above_threshold: num,
+      rows_unacceptable: num,
+      priority_rows_untreated: num,
+      top_mode_code: optStr,
+      top_mode_label: optStr,
+      top_rpn: optNum,
+      /** `no_rows` | `priority_rows` | `below_threshold`. */
+      verdict: z.string(),
+    })
+    .optional(),
 });
 
 export type RefOption = z.infer<typeof RefOptionSchema>;
@@ -403,11 +417,23 @@ const RbdResultSchema = z.object({
       reliability: num,
       birnbaum: optNum,
       criticality: optNum,
+      /** The block's failure alone fails the system. */
+      single_point: z.boolean().nullable().optional(),
       basis: SourceBasisSchema.nullable(),
     }),
   ),
   groups: z.array(z.object({ group: z.string(), share: num })),
   issues: z.array(IssueSchema),
+  /** Weakest block and single points of failure (`system_model::interpret_rbd`). */
+  interpretation: z
+    .object({
+      weakest_block_label: optStr,
+      weakest_block_criticality: optNum,
+      single_point_labels: z.array(z.string()),
+      mission_unreliability: num,
+    })
+    .nullable()
+    .optional(),
 });
 
 const FtResultSchema = z.object({
@@ -429,6 +455,17 @@ const FtResultSchema = z.object({
     }),
   ),
   issues: z.array(IssueSchema),
+  /** Dominant cut set and top contributor (`system_model::interpret_ft`). */
+  interpretation: z
+    .object({
+      dominant_cut_set_labels: z.array(z.string()),
+      dominant_cut_set_share: optNum,
+      single_event_cut_sets: num,
+      top_contributor_label: optStr,
+      top_contributor_fussell_vesely: optNum,
+    })
+    .nullable()
+    .optional(),
 });
 
 export type EquipmentLife = z.infer<typeof EquipmentLifeSchema>;

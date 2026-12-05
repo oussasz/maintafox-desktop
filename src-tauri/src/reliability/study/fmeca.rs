@@ -21,7 +21,7 @@ use crate::reliability::advanced_rams::queries as fmeca_queries;
 use crate::reliability::study::analysis::{life_analysis, HOURS_PER_YEAR};
 use crate::reliability::study::clock::parse_instant;
 use crate::reliability::study::domain::{LifeAnalysisRequest, ReliabilityStudy};
-use crate::reliability::study::scales::{load_scales, RatingScales};
+use crate::reliability::study::scales::{load_scales, RatingScales, ZONE_UNACCEPTABLE};
 use crate::reliability::study::store::{get, get_study, opt_f64, opt_i64, opt_str, STUDY_ACTIVE};
 
 pub const SOURCE_WEIBULL: &str = "weibull";
@@ -134,6 +134,65 @@ pub struct FmecaWorksheet {
     pub editable: bool,
     /// Rows to review, left out of the matrix and the ranking.
     pub rows_to_review: i64,
+    /// What the worksheet means (G8).
+    pub interpretation: FmecaInterpretation,
+}
+
+/// What the FMECA worksheet means, as counts and labels the screen and the report translate.
+/// Rows to review are left out, as from the matrix.
+#[derive(Debug, Clone, Serialize, PartialEq)]
+pub struct FmecaInterpretation {
+    pub rows_rated: i64,
+    /// Rows at or above the plant's critical RPN.
+    pub rows_at_or_above_threshold: i64,
+    /// Rows in the `unacceptable` zone of the criticality matrix.
+    pub rows_unacceptable: i64,
+    /// Priority rows (critical RPN or unacceptable zone) with neither an RCM tactic nor a decision.
+    pub priority_rows_untreated: i64,
+    /// Highest-RPN row: its mode (code · label) and RPN.
+    pub top_mode_code: Option<String>,
+    pub top_mode_label: Option<String>,
+    pub top_rpn: Option<i64>,
+    /// `no_rows` | `priority_rows` | `below_threshold`.
+    pub verdict: String,
+}
+
+/// Interpretation of the rated rows against the critical RPN (pure).
+#[must_use]
+pub fn interpret_fmeca(rows: &[FmecaRow], rpn_threshold: i64) -> FmecaInterpretation {
+    let rated: Vec<&FmecaRow> = rows.iter().filter(|r| !r.review_required).collect();
+    let priority = |r: &&FmecaRow| r.rpn >= rpn_threshold || r.zone == ZONE_UNACCEPTABLE;
+    // The first row (worksheet order) among equal RPNs, not the last as `max_by_key` gives.
+    let top = rated
+        .iter()
+        .copied()
+        .fold(None, |best: Option<&FmecaRow>, r| match best {
+            Some(b) if b.rpn >= r.rpn => Some(b),
+            _ => Some(r),
+        });
+    let n_priority = rated.iter().copied().filter(priority).count();
+    FmecaInterpretation {
+        rows_rated: rated.len() as i64,
+        rows_at_or_above_threshold: rated.iter().copied().filter(|r| r.rpn >= rpn_threshold).count() as i64,
+        rows_unacceptable: rated.iter().copied().filter(|r| r.zone == ZONE_UNACCEPTABLE).count() as i64,
+        priority_rows_untreated: rated
+            .iter()
+            .copied()
+            .filter(priority)
+            .filter(|r| r.rcm_tactic.is_none() && r.decision_id.is_none())
+            .count() as i64,
+        top_mode_code: top.and_then(|r| r.mode_code.clone()),
+        top_mode_label: top.and_then(|r| r.mode_label.clone()),
+        top_rpn: top.map(|r| r.rpn),
+        verdict: if rated.is_empty() {
+            "no_rows"
+        } else if n_priority > 0 {
+            "priority_rows"
+        } else {
+            "below_threshold"
+        }
+        .to_string(),
+    }
 }
 
 #[derive(Debug, Clone, Deserialize)]
@@ -533,6 +592,8 @@ pub async fn get_worksheet(db: &DatabaseConnection, study_id: i64) -> AppResult<
     class_names.sort();
     class_names.dedup();
     let rows_to_review = rows.iter().filter(|r| r.review_required).count() as i64;
+    let rpn_threshold = fmeca_queries::fmeca_rpn_critical_threshold_i64(db).await?;
+    let interpretation = interpret_fmeca(&rows, rpn_threshold);
 
     Ok(FmecaWorksheet {
         study_id,
@@ -540,7 +601,7 @@ pub async fn get_worksheet(db: &DatabaseConnection, study_id: i64) -> AppResult<
         rows,
         proposals,
         matrix,
-        rpn_threshold: fmeca_queries::fmeca_rpn_critical_threshold_i64(db).await?,
+        rpn_threshold,
         equipment_years: eq_years,
         class_names,
         modes: reference_options(db, DOMAIN_MODES).await?,
@@ -548,6 +609,7 @@ pub async fn get_worksheet(db: &DatabaseConnection, study_id: i64) -> AppResult<
         causes: reference_options(db, DOMAIN_CAUSES).await?,
         editable: study.status == STUDY_ACTIVE,
         rows_to_review,
+        interpretation,
         scales,
     })
 }
@@ -796,5 +858,58 @@ mod tests {
         assert_eq!(h.score, 6);
         assert_eq!(propose_occurrence(&s, 0, 4.0, None).score, 1);
         assert_eq!(propose_occurrence(&s, 2, 0.0, None).events_per_year, 0.0);
+    }
+
+    fn row(mode: &str, rpn: i64, zone: &str, treated: bool, review: bool) -> FmecaRow {
+        FmecaRow {
+            item_id: rpn,
+            row_version: 1,
+            component_label: None,
+            failure_mode_id: Some(1),
+            mode_code: Some(mode.into()),
+            mode_label: Some(format!("Mode {mode}")),
+            functional_failure: String::new(),
+            failure_effect: String::new(),
+            failure_mechanism_id: None,
+            mechanism_label: None,
+            failure_cause_id: None,
+            cause_label: None,
+            severity: 5,
+            occurrence: 5,
+            detectability: 5,
+            rpn,
+            current_control: String::new(),
+            recommended_action: String::new(),
+            occurrence_source: None,
+            occurrence_events_per_year: None,
+            occurrence_proposal: None,
+            severity_class: 3,
+            occurrence_class: 3,
+            zone: zone.into(),
+            rcm_decision_id: None,
+            rcm_tactic: treated.then(|| "condition_based".to_string()),
+            decision_id: None,
+            decision_status: None,
+            review_required: review,
+        }
+    }
+
+    #[test]
+    fn interpretation_counts_priority_rows_and_names_the_top_mode() {
+        let rows = vec![
+            row("ELP", 240, "reduce", false, false),
+            row("VIB", 90, "unacceptable", true, false),
+            row("LEA", 60, "monitor", false, false),
+            row("PLH", 500, "unacceptable", false, true), // to review: left out
+        ];
+        let i = interpret_fmeca(&rows, 200);
+        assert_eq!(i.rows_rated, 3);
+        assert_eq!(i.rows_at_or_above_threshold, 1);
+        assert_eq!(i.rows_unacceptable, 1);
+        assert_eq!(i.priority_rows_untreated, 1, "VIB already has an RCM tactic");
+        assert_eq!((i.top_mode_code.as_deref(), i.top_rpn), (Some("ELP"), Some(240)));
+        assert_eq!(i.verdict, "priority_rows");
+        assert_eq!(interpret_fmeca(&rows[2..3], 200).verdict, "below_threshold");
+        assert_eq!(interpret_fmeca(&[], 200).verdict, "no_rows");
     }
 }

@@ -140,7 +140,34 @@ pub struct RbdNodeResult {
     pub reliability: f64,
     pub birnbaum: Option<f64>,
     pub criticality: Option<f64>,
+    /// Block whose failure alone fails the system (`R_s(R_i = 0) = 0`).
+    pub single_point: Option<bool>,
     pub basis: Option<SourceBasis>,
+}
+
+/// What the RBD result means, as codes and labels the screen and the report translate (G8).
+#[derive(Debug, Clone, Serialize, PartialEq)]
+pub struct RbdInterpretation {
+    /// Block with the largest share of the system unreliability (criticality importance).
+    pub weakest_block_label: Option<String>,
+    pub weakest_block_criticality: Option<f64>,
+    /// Blocks whose failure alone fails the system, by decreasing criticality.
+    pub single_point_labels: Vec<String>,
+    /// Probability the system fails during the mission (`1 − R_s`).
+    pub mission_unreliability: f64,
+}
+
+/// What the fault-tree result means (G8).
+#[derive(Debug, Clone, Serialize, PartialEq)]
+pub struct FtInterpretation {
+    /// Most probable minimal cut set and its share of the top-event probability.
+    pub dominant_cut_set_labels: Vec<String>,
+    pub dominant_cut_set_share: Option<f64>,
+    /// Minimal cut sets of a single event: one failure causes the top event.
+    pub single_event_cut_sets: usize,
+    /// Basic event with the largest Fussell–Vesely importance.
+    pub top_contributor_label: Option<String>,
+    pub top_contributor_fussell_vesely: Option<f64>,
 }
 
 #[derive(Debug, Clone, Serialize, PartialEq)]
@@ -156,6 +183,7 @@ pub struct RbdResult {
     pub nodes: Vec<RbdNodeResult>,
     pub groups: Vec<GroupShare>,
     pub issues: Vec<ModelIssue>,
+    pub interpretation: Option<RbdInterpretation>,
 }
 
 #[derive(Debug, Clone, Serialize)]
@@ -185,6 +213,7 @@ pub struct FtResult {
     pub cut_sets: Vec<CutSetResult>,
     pub events: Vec<EventResult>,
     pub issues: Vec<ModelIssue>,
+    pub interpretation: Option<FtInterpretation>,
 }
 
 /// Data a source can draw on.
@@ -456,6 +485,7 @@ pub fn evaluate_rbd_spec(spec: &RbdSpec, data: &SourceData, mission_hours: f64) 
             nodes: Vec::new(),
             groups: Vec::new(),
             issues,
+            interpretation: None,
         };
     }
     let rs = rbd_value(spec, &block_r);
@@ -468,7 +498,8 @@ pub fn evaluate_rbd_spec(spec: &RbdSpec, data: &SourceData, mission_hours: f64) 
             up.insert(n.id.clone(), 1.0);
             let mut down = block_r.clone();
             down.insert(n.id.clone(), 0.0);
-            let ib = rbd_value(spec, &up) - rbd_value(spec, &down);
+            let r_down = rbd_value(spec, &down);
+            let ib = rbd_value(spec, &up) - r_down;
             let ic = if rs < 1.0 { ib * (1.0 - ri) / (1.0 - rs) } else { 0.0 };
             let group = n
                 .group
@@ -486,6 +517,7 @@ pub fn evaluate_rbd_spec(spec: &RbdSpec, data: &SourceData, mission_hours: f64) 
                 reliability: ri,
                 birnbaum: Some(ib),
                 criticality: Some(ic),
+                single_point: Some(r_down <= 1e-12),
                 basis: bases.get(&n.id).cloned(),
             });
         } else {
@@ -496,6 +528,7 @@ pub fn evaluate_rbd_spec(spec: &RbdSpec, data: &SourceData, mission_hours: f64) 
                 reliability: node_value(spec, &n.id, &block_r),
                 birnbaum: None,
                 criticality: None,
+                single_point: None,
                 basis: None,
             });
         }
@@ -509,12 +542,51 @@ pub fn evaluate_rbd_spec(spec: &RbdSpec, data: &SourceData, mission_hours: f64) 
         })
         .collect();
     groups.sort_by(|a, b| b.share.partial_cmp(&a.share).unwrap_or(std::cmp::Ordering::Equal));
+    let interpretation = Some(interpret_rbd(rs, &nodes));
     RbdResult {
         mission_hours,
         system_reliability: Some(rs),
         nodes,
         groups,
         issues,
+        interpretation,
+    }
+}
+
+/// Weakest block and single points of failure of an evaluated RBD.
+#[must_use]
+pub fn interpret_rbd(system_reliability: f64, nodes: &[RbdNodeResult]) -> RbdInterpretation {
+    let mut blocks: Vec<&RbdNodeResult> = nodes.iter().filter(|n| n.criticality.is_some()).collect();
+    blocks.sort_by(|a, b| b.criticality.unwrap_or(0.0).total_cmp(&a.criticality.unwrap_or(0.0)));
+    let weakest = blocks.first().filter(|b| b.criticality.unwrap_or(0.0) > 0.0);
+    RbdInterpretation {
+        weakest_block_label: weakest.map(|b| b.label.clone()),
+        weakest_block_criticality: weakest.and_then(|b| b.criticality),
+        single_point_labels: blocks
+            .iter()
+            .filter(|b| b.single_point == Some(true))
+            .map(|b| b.label.clone())
+            .collect(),
+        mission_unreliability: (1.0 - system_reliability).max(0.0),
+    }
+}
+
+/// Dominant cut set, single-event cut sets and top contributor of an evaluated fault tree.
+#[must_use]
+pub fn interpret_ft(top_probability: f64, cut_sets: &[CutSetResult], events: &[EventResult]) -> FtInterpretation {
+    let dominant = cut_sets.iter().max_by(|a, b| a.probability.total_cmp(&b.probability));
+    let top = events
+        .iter()
+        .filter(|e| e.fussell_vesely > 0.0)
+        .max_by(|a, b| a.fussell_vesely.total_cmp(&b.fussell_vesely));
+    FtInterpretation {
+        dominant_cut_set_labels: dominant.map(|c| c.labels.clone()).unwrap_or_default(),
+        dominant_cut_set_share: dominant
+            .filter(|_| top_probability > 0.0)
+            .map(|c| (c.probability / top_probability).min(1.0)),
+        single_event_cut_sets: cut_sets.iter().filter(|c| c.event_ids.len() == 1).count(),
+        top_contributor_label: top.map(|e| e.label.clone()),
+        top_contributor_fussell_vesely: top.map(|e| e.fussell_vesely),
     }
 }
 
@@ -643,6 +715,7 @@ pub fn evaluate_ft_spec(spec: &FtSpec, data: &SourceData, mission_hours: f64) ->
         cut_sets: Vec::new(),
         events: Vec::new(),
         issues,
+        interpretation: None,
     };
     if !issues.is_empty() {
         return empty(issues);
@@ -701,6 +774,7 @@ pub fn evaluate_ft_spec(spec: &FtSpec, data: &SourceData, mission_hours: f64) ->
             .partial_cmp(&a.probability)
             .unwrap_or(std::cmp::Ordering::Equal)
     });
+    let interpretation = Some(interpret_ft(top, &cut_sets, &events));
     FtResult {
         mission_hours,
         top_probability: Some(top),
@@ -708,6 +782,7 @@ pub fn evaluate_ft_spec(spec: &FtSpec, data: &SourceData, mission_hours: f64) ->
         cut_sets,
         events,
         issues,
+        interpretation,
     }
 }
 
@@ -1164,6 +1239,52 @@ mod tests {
         assert!((p1.criticality.unwrap() - ic).abs() < 1e-12);
         assert_eq!(r.groups[0].group, "Pompes", "pumps dominate the unreliability");
         assert!((r.groups.iter().map(|g| g.share).sum::<f64>() - 1.0).abs() < 1e-12);
+    }
+
+    #[test]
+    fn rbd_interpretation_names_the_weakest_block_and_single_points() {
+        let r = evaluate_rbd_spec(&station(), &SourceData::default(), 8760.0);
+        let i = r.interpretation.as_ref().expect("interpretation");
+        // Redundant trains: no single block fails the station; a pump is the weakest block.
+        assert!(i.single_point_labels.is_empty());
+        assert!(i.weakest_block_label.as_deref().is_some_and(|l| l.starts_with("Pompe")));
+        assert!((i.mission_unreliability - (1.0 - r.system_reliability.unwrap())).abs() < 1e-15);
+        // One train alone: every block is a single point of failure, the pump first.
+        let mut one = station();
+        one.root_id = "t1".into();
+        let r = evaluate_rbd_spec(&one, &SourceData::default(), 8760.0);
+        let i = r.interpretation.expect("interpretation");
+        assert_eq!(i.single_point_labels.first().map(String::as_str), Some("Pompe P-101"));
+        assert_eq!(i.single_point_labels.len(), 3);
+    }
+
+    #[test]
+    fn fault_tree_interpretation_names_the_dominant_cut_set() {
+        // Top = (A AND B) OR C: cut sets {C} 0.05 and {A, B} 0.02.
+        let cut = |ids: &[&str], p: f64| CutSetResult {
+            event_ids: ids.iter().map(|s| s.to_string()).collect(),
+            labels: ids.iter().map(|s| format!("Event {s}")).collect(),
+            probability: p,
+        };
+        let ev = |id: &str, fv: f64| EventResult {
+            id: id.into(),
+            label: format!("Event {id}"),
+            probability: 0.1,
+            birnbaum: 0.0,
+            fussell_vesely: fv,
+            risk_achievement_worth: 1.0,
+            basis: None,
+        };
+        let top = 1.0 - (1.0 - 0.02) * (1.0 - 0.05);
+        let i = interpret_ft(
+            top,
+            &[cut(&["a", "b"], 0.02), cut(&["c"], 0.05)],
+            &[ev("a", 0.29), ev("b", 0.29), ev("c", 0.73)],
+        );
+        assert_eq!(i.dominant_cut_set_labels, vec!["Event c".to_string()]);
+        assert!((i.dominant_cut_set_share.unwrap() - 0.05 / top).abs() < 1e-12);
+        assert_eq!(i.single_event_cut_sets, 1);
+        assert_eq!(i.top_contributor_label.as_deref(), Some("Event c"));
     }
 
     #[test]

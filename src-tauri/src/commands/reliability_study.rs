@@ -5,10 +5,11 @@ use tauri::State;
 use crate::auth::rbac::PermissionScope;
 use crate::errors::AppResult;
 use crate::rbac::permissions::{OT_CREATE, PM_EDIT, RAM_ANALYZE, RAM_MANAGE, RAM_VIEW};
+use crate::reliability::spares::{size_stock, SparesInput, SparesResult};
 use crate::reliability::study::domain::{
     ApproverOption, AssetReliabilityFigures, CreateDecisionInput, CreateStudyInput, DecideDecisionInput, FleetView,
-    FleetViewFilter, LifeAnalysis, LifeAnalysisRequest, ReliabilityStudy, ReviseDecisionInput, SaveStudyCostsInput,
-    SetStudyRecordInput, StudyDataset, StudyDecision, UpdateStudyInput, DECISION_PM_INTERVAL,
+    FleetViewFilter, LifeAnalysis, LifeAnalysisRequest, LifeDiagnostics, ReliabilityStudy, ReviseDecisionInput,
+    SaveStudyCostsInput, SetStudyRecordInput, StudyDataset, StudyDecision, UpdateStudyInput, DECISION_PM_INTERVAL,
 };
 use crate::reliability::study::{analysis, decisions, fleet_view, records, store};
 use crate::state::AppState;
@@ -107,6 +108,26 @@ pub async fn get_reliability_study_life_analysis(
     let user = require_session!(state);
     require_permission!(state, &user, RAM_VIEW, PermissionScope::Global);
     Ok(analysis::life_analysis(&state.db, input).await?.0)
+}
+
+/// Step 2 checks: goodness of fit, failure trend and the competing-modes sensitivity. Apart from
+/// the analysis so the bootstrap is not rerun on every cost change.
+#[tauri::command]
+pub async fn get_reliability_study_life_diagnostics(
+    study_id: i64,
+    state: State<'_, AppState>,
+) -> AppResult<LifeDiagnostics> {
+    let user = require_session!(state);
+    require_permission!(state, &user, RAM_VIEW, PermissionScope::Global);
+    analysis::life_diagnostics(&state.db, study_id).await
+}
+
+/// Spare-parts stock for a service level (Poisson demand over the lead time).
+#[tauri::command]
+pub async fn compute_reliability_spares(input: SparesInput, state: State<'_, AppState>) -> AppResult<SparesResult> {
+    let user = require_session!(state);
+    require_permission!(state, &user, RAM_VIEW, PermissionScope::Global);
+    size_stock(&input)
 }
 
 #[tauri::command]

@@ -386,6 +386,74 @@ const PmPlanCandidateSchema = z.object({
   interval_note: optStr,
 });
 
+/** Anderson–Darling and Weibull-vs-exponential tests (`src-tauri/src/reliability/weibull_gof.rs`). */
+const GoodnessOfFitSchema = z.object({
+  anderson_darling: z.object({
+    statistic: num,
+    /** A²(1 + 0.2/√n), complete samples only. */
+    modified: optNum,
+    critical_5pct: optNum,
+    p_value: optNum,
+    replicates: num,
+    /** `adequate` | `rejected`. */
+    verdict: optStr,
+  }),
+  exponential: z.object({
+    statistic: num,
+    p_value: num,
+    beta_differs_from_one: z.boolean(),
+    log_likelihood_weibull: num,
+    log_likelihood_exponential: num,
+    aic_weibull: num,
+    aic_exponential: num,
+    exponential_rate: num,
+    exponential_mean: num,
+  }),
+});
+
+const TrendTestSchema = z.object({
+  statistic: num,
+  p_value: num,
+  degrees_of_freedom: optNum,
+});
+
+/** Trend tests and Crow-AMSAA (`src-tauri/src/reliability/trend.rs`). */
+const TrendAnalysisSchema = z.object({
+  systems: num,
+  failures: num,
+  total_time: num,
+  common_end: z.boolean(),
+  laplace: TrendTestSchema.nullable(),
+  mil_hdbk_189: TrendTestSchema.nullable(),
+  /** `deteriorating` | `improving` | `no_trend` | `insufficient_data`. */
+  verdict: z.string(),
+  crow_amsaa: z
+    .object({
+      beta_mle: num,
+      beta_unbiased: optNum,
+      lambda: num,
+      confidence: num,
+      beta_lower: num,
+      beta_upper: num,
+      /** `chi_square` | `fisher`. */
+      bounds_method: z.string(),
+      current_mtbf: num,
+      current_mtbf_lower: optNum,
+      current_mtbf_upper: optNum,
+      reference_time: num,
+    })
+    .nullable(),
+});
+
+const CompetingSensitivitySchema = z.object({
+  /** `ignore` | `suspend`: the choice the study does not use. */
+  alternative: z.string(),
+  n_failures: num,
+  n_suspensions: num,
+  beta: optNum,
+  eta: optNum,
+});
+
 const LifeAnalysisSchema = z.object({
   effective_time_basis: z.string(),
   n_failures: num,
@@ -408,10 +476,23 @@ const LifeAnalysisSchema = z.object({
   operating_ratio: optNum,
 });
 
+/** Checks of the life analysis (`analysis::life_diagnostics`): asked for once, not per cost change. */
+const LifeDiagnosticsSchema = z.object({
+  goodness_of_fit: GoodnessOfFitSchema.nullable(),
+  trend: TrendAnalysisSchema.nullable(),
+  /** A significant trend: the Weibull of times between failures assumes renewal. */
+  renewal_doubtful: z.boolean(),
+  competing_sensitivity: CompetingSensitivitySchema.nullable(),
+});
+
 export type LifeFit = z.infer<typeof LifeFitSchema>;
 export type LifeAnalysis = z.infer<typeof LifeAnalysisSchema>;
 export type CostAnalysis = z.infer<typeof CostAnalysisSchema>;
 export type PmPlanCandidate = z.infer<typeof PmPlanCandidateSchema>;
+export type GoodnessOfFit = z.infer<typeof GoodnessOfFitSchema>;
+export type TrendAnalysis = z.infer<typeof TrendAnalysisSchema>;
+export type CompetingSensitivity = z.infer<typeof CompetingSensitivitySchema>;
+export type LifeDiagnostics = z.infer<typeof LifeDiagnosticsSchema>;
 
 export async function getReliabilityStudyLifeAnalysis(input: {
   study_id: number;
@@ -421,6 +502,37 @@ export async function getReliabilityStudyLifeAnalysis(input: {
 }): Promise<LifeAnalysis> {
   const raw = await invoke<unknown>("get_reliability_study_life_analysis", { input });
   return LifeAnalysisSchema.parse(raw);
+}
+
+export async function getReliabilityStudyLifeDiagnostics(
+  studyId: number,
+): Promise<LifeDiagnostics> {
+  const raw = await invoke<unknown>("get_reliability_study_life_diagnostics", { studyId });
+  return LifeDiagnosticsSchema.parse(raw);
+}
+
+// ── Spare parts (Poisson) ──────────────────────────────────────────────────────────────────
+
+const SparesResultSchema = z.object({
+  mean_demand: num,
+  recommended_stock: num,
+  recommended_service_level: num,
+  current_service_level: optNum,
+  levels: z.array(z.object({ stock: num, service_level: num })),
+});
+
+export type SparesResult = z.infer<typeof SparesResultSchema>;
+
+/** Stock level for a service level (`src-tauri/src/reliability/spares.rs`). */
+export async function computeReliabilitySpares(input: {
+  installed_quantity: number;
+  failure_rate_per_hour: number;
+  lead_time_hours: number;
+  target_service_level: number;
+  current_stock?: number | null;
+}): Promise<SparesResult> {
+  const raw = await invoke<unknown>("compute_reliability_spares", { input });
+  return SparesResultSchema.parse(raw);
 }
 
 // ── Step 6: decisions ──────────────────────────────────────────────────────────────────────
