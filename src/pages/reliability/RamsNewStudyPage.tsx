@@ -360,7 +360,7 @@ export function RamsNewStudyPage() {
                     >
                       <span className="flex items-center justify-between gap-2 text-sm font-semibold text-text-primary">
                         {title}
-                        {on ? <Check className="h-4 w-4 text-primary" aria-hidden /> : null}
+                        {on ? <Check className="h-4 w-4 text-tone-info-fg" aria-hidden /> : null}
                       </span>
                       <span className="text-sm text-text-secondary">
                         {key === "data"

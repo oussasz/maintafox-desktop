@@ -470,9 +470,10 @@ function RcmEditor({
     row.saved.selected_tactic === tactic &&
     JSON.stringify(row.answers) === JSON.stringify(answers);
 
-  const modeName = row.component_label
-    ? `${row.component_label} · ${row.mode_label ?? ""}`
-    : (row.mode_label ?? "");
+  /** The mode as the card's title; the step's name when the row has neither label. */
+  const modeName =
+    [row.component_label, row.mode_label].filter((x) => x && x.trim()).join(" · ") ||
+    t("rams.steps.rcm");
   return (
     <>
       {/* The step is named by its tab: the card names the mode, on one line (whole on hover). */}

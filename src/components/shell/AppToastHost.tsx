@@ -61,7 +61,7 @@ export function AppToastHost() {
           {item.action ? (
             <button
               type="button"
-              className="mt-1 text-sm font-medium text-primary underline underline-offset-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+              className="mt-1 text-sm font-medium text-tone-info-fg underline underline-offset-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
               onClick={() => {
                 item.action?.onClick();
                 dismiss(item.id);
