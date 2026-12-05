@@ -234,7 +234,7 @@ export function ResponsibilityAssignDialog({
           <div className="space-y-1.5">
             <Label htmlFor="org-resp-type">{t("responsibilities.dialog.type")}</Label>
             <Select value={typeCode} onValueChange={setTypeCode}>
-              <SelectTrigger id="org-resp-type" className="h-10">
+              <SelectTrigger id="org-resp-type">
                 <SelectValue placeholder={t("responsibilities.dialog.typePlaceholder")} />
               </SelectTrigger>
               <SelectContent>
@@ -273,7 +273,7 @@ export function ResponsibilityAssignDialog({
                   role="radio"
                   aria-checked={kind === k}
                   variant={kind === k ? "default" : "outline"}
-                  className="h-10 flex-1"
+                  className="flex-1"
                   onClick={() => setKind(k)}
                 >
                   {t(`responsibilities.dialog.kind.${k}`)}
@@ -298,7 +298,7 @@ export function ResponsibilityAssignDialog({
                   onChange={(e) => setPersonQuery(e.target.value)}
                   placeholder={t("responsibilities.dialog.personSearch")}
                   aria-label={t("responsibilities.dialog.personSearch")}
-                  className="h-10 pl-9"
+                  className="pl-9"
                 />
               </div>
               {peopleError != null ? (
@@ -351,7 +351,7 @@ export function ResponsibilityAssignDialog({
             <div className="space-y-1.5">
               <Label htmlFor="org-resp-team">{t("responsibilities.dialog.kind.team")}</Label>
               <Select value={teamId} onValueChange={setTeamId}>
-                <SelectTrigger id="org-resp-team" className="h-10">
+                <SelectTrigger id="org-resp-team">
                   <SelectValue placeholder={t("responsibilities.dialog.teamPlaceholder")} />
                 </SelectTrigger>
                 <SelectContent>
@@ -376,19 +376,10 @@ export function ResponsibilityAssignDialog({
         </div>
 
         <DialogFooter className="gap-2">
-          <Button
-            variant="outline"
-            className="h-11"
-            onClick={() => onOpenChange(false)}
-            disabled={saving}
-          >
+          <Button variant="outline" onClick={() => onOpenChange(false)} disabled={saving}>
             {t("responsibilities.dialog.cancel")}
           </Button>
-          <Button
-            className="h-11"
-            onClick={() => void submit()}
-            disabled={submitDisabledReason != null || saving}
-          >
+          <Button onClick={() => void submit()} disabled={submitDisabledReason != null || saving}>
             {isHandover
               ? t("responsibilities.dialog.reviewHandover")
               : saving

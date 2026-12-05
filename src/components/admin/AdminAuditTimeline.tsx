@@ -430,7 +430,7 @@ export function AdminAuditTimeline({ fixedFilter, compact = false }: AdminAuditT
                 disabled={exporting || rangeInvalid}
                 onClick={() => void handleExport()}
               >
-                <Download className="mr-1.5 h-3.5 w-3.5" aria-hidden />
+                <Download className="mr-1.5" aria-hidden />
                 {t("console.audit.exportCsv")}
               </Button>
             </div>

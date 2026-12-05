@@ -254,13 +254,13 @@ function DependencyViewer({
           {t("permissions.dependencies.title")}
         </h4>
         <Button
+          size="icon"
           variant="ghost"
-          className="h-10 w-10 p-0"
           onClick={onClose}
           aria-label={t("permissions.dependencies.close")}
           title={t("permissions.dependencies.close")}
         >
-          <X className="h-4 w-4" aria-hidden />
+          <X aria-hidden />
         </Button>
       </div>
       <p className="mt-1 text-xs text-text-primary">{text.label(permissionName)}</p>
@@ -466,7 +466,7 @@ export function PermissionCatalogPanel() {
               disabled={loading || loadError != null}
               title={t("permissions.export")}
             >
-              <Download className="h-4 w-4" />
+              <Download />
             </Button>
           )}
         </div>
@@ -538,7 +538,7 @@ export function PermissionCatalogPanel() {
             </div>
             {can(P.ADM_PERMISSIONS) && (
               <Button size="sm" onClick={() => setShowCreate(true)}>
-                <Plus className="mr-1.5 h-4 w-4" />
+                <Plus className="mr-1.5" />
                 {t("permissions.addCustom")}
               </Button>
             )}

@@ -173,7 +173,7 @@ export function SessionVisibilityPanel() {
                 setRevokeTarget(row.original);
               }}
             >
-              <ShieldX className="mr-1 h-3.5 w-3.5" />
+              <ShieldX className="mr-1" />
               {t("sessions.revoke", "Revoke")}
             </Button>
           );
@@ -196,7 +196,7 @@ export function SessionVisibilityPanel() {
           </p>
         </div>
         <Button variant="outline" size="sm" onClick={() => void fetchSessions()}>
-          <RefreshCw className="mr-1.5 h-3.5 w-3.5" />
+          <RefreshCw className="mr-1.5" />
           {t("sessions.refresh")}
         </Button>
       </div>

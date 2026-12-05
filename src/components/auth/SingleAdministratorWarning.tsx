@@ -83,7 +83,7 @@ export function SingleAdministratorWarning({
           setHiddenTick((n) => n + 1);
         }}
       >
-        <X className="h-4 w-4" aria-hidden />
+        <X aria-hidden />
         {t("session.singleAdministrator.dismiss")}
       </Button>
     </div>

@@ -303,7 +303,7 @@ export function OrganizationTreePanel({
                   className="h-9 gap-1 text-xs"
                   onClick={onAddRoot}
                 >
-                  <Plus className="h-3.5 w-3.5" aria-hidden />
+                  <Plus aria-hidden />
                   {t("designer.addRootNode")}
                 </Button>
               )}
@@ -315,7 +315,7 @@ export function OrganizationTreePanel({
                   onClick={onAddChild}
                   disabled={selectedNodeId == null}
                 >
-                  <Plus className="h-3.5 w-3.5" aria-hidden />
+                  <Plus aria-hidden />
                   {t("designer.addChildNode")}
                 </Button>
               )}

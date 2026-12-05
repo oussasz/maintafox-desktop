@@ -255,7 +255,7 @@ export function EditUserDialog({
           <Button onClick={handleSave} disabled={!canSave}>
             {saving ? (
               <>
-                <Loader2 className="mr-1.5 h-4 w-4 animate-spin" />
+                <Loader2 className="mr-1.5 animate-spin" />
                 {t("common.saving")}
               </>
             ) : (

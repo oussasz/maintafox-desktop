@@ -176,7 +176,7 @@ export function OrgDesignerPropertyPanel({ readOnly }: OrgDesignerPropertyPanelP
             title={t("designer.propertyPanel.open")}
             aria-label={t("designer.propertyPanel.open")}
           >
-            <PanelRightOpen className="h-4 w-4" />
+            <PanelRightOpen />
           </Button>
         </div>
 
@@ -214,7 +214,7 @@ export function OrgDesignerPropertyPanel({ readOnly }: OrgDesignerPropertyPanelP
           title={t("designer.propertyPanel.expand")}
           aria-label={t("designer.propertyPanel.expand")}
         >
-          <PanelRightOpen className="h-4 w-4" />
+          <PanelRightOpen />
         </Button>
       </div>
     );
@@ -271,7 +271,7 @@ export function OrgDesignerPropertyPanel({ readOnly }: OrgDesignerPropertyPanelP
           title={t("designer.propertyPanel.collapse")}
           aria-label={t("designer.propertyPanel.collapse")}
         >
-          <PanelRightClose className="h-3.5 w-3.5" />
+          <PanelRightClose />
         </Button>
       </div>
 

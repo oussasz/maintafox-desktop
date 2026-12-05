@@ -322,15 +322,10 @@ export function ExternalCompanyDialog({
           ) : null}
         </div>
         <DialogFooter className="gap-2">
-          <Button
-            variant="outline"
-            className="h-11"
-            onClick={() => onOpenChange(false)}
-            disabled={saving}
-          >
+          <Button variant="outline" onClick={() => onOpenChange(false)} disabled={saving}>
             {t("action.cancel")}
           </Button>
-          <Button className="h-11" onClick={() => void save()} disabled={!valid || saving}>
+          <Button onClick={() => void save()} disabled={!valid || saving}>
             {t("action.save")}
           </Button>
         </DialogFooter>
@@ -529,7 +524,7 @@ export function ExternalCompaniesPanel() {
               setDialogOpen(true);
             }}
           >
-            <Plus className="h-4 w-4" aria-hidden />
+            <Plus aria-hidden />
             {t("companies.add")}
           </Button>
         </PermissionGate>

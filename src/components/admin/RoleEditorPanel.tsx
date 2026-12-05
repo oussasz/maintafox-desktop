@@ -935,7 +935,7 @@ export function RoleEditorPanel() {
           <h3 className="text-sm font-semibold text-text-primary">{t("roles.list")}</h3>
           {canEdit ? (
             <Button variant="outline" size="sm" onClick={() => requestLeave({ kind: "create" })}>
-              <Plus className="mr-1 h-3.5 w-3.5" aria-hidden />
+              <Plus className="mr-1" aria-hidden />
               {t("console.roleEditor.new")}
             </Button>
           ) : null}
@@ -987,7 +987,7 @@ export function RoleEditorPanel() {
               </div>
               <div className="flex flex-wrap gap-2">
                 <Button variant="outline" size="sm" onClick={() => setCompareBase(selected)}>
-                  <ArrowLeftRight className="mr-1.5 h-3.5 w-3.5" aria-hidden />
+                  <ArrowLeftRight className="mr-1.5" aria-hidden />
                   {t("console.roleEditor.compare")}
                 </Button>
                 {canEdit ? (
@@ -996,7 +996,7 @@ export function RoleEditorPanel() {
                     size="sm"
                     onClick={() => requestLeave({ kind: "clone", source: selected })}
                   >
-                    <Copy className="mr-1.5 h-3.5 w-3.5" aria-hidden />
+                    <Copy className="mr-1.5" aria-hidden />
                     {t("console.roleEditor.clone")}
                   </Button>
                 ) : null}
@@ -1008,7 +1008,7 @@ export function RoleEditorPanel() {
                     title={holderCount > 0 ? t("console.roleEditor.retireBlocked") : undefined}
                     onClick={() => setRetireTarget(selected)}
                   >
-                    <Trash2 className="mr-1.5 h-3.5 w-3.5" aria-hidden />
+                    <Trash2 className="mr-1.5" aria-hidden />
                     {t("console.roleEditor.retire")}
                   </Button>
                 ) : null}

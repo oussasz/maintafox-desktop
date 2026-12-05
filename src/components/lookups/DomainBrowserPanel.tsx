@@ -407,7 +407,7 @@ export function DomainBrowserPanel({ onCreateDraftSet }: DomainBrowserPanelProps
                               aria-label={t("browser.domainActions", { domain: domainLabel })}
                               onClick={(e) => e.stopPropagation()}
                             >
-                              <MoreVertical className="h-4 w-4" aria-hidden />
+                              <MoreVertical aria-hidden />
                             </Button>
                           </DropdownMenuTrigger>
                           <DropdownMenuContent align="end" className="w-56">

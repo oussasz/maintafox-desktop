@@ -564,7 +564,7 @@ export function MobilePhonesPanel() {
           disabled={loading || loadError != null}
           onClick={() => setEnrolOpen(true)}
         >
-          <Smartphone className="mr-1.5 h-4 w-4" aria-hidden />
+          <Smartphone className="mr-1.5" aria-hidden />
           {t("phones.enrol.action")}
         </Button>
       </div>

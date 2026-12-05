@@ -76,11 +76,7 @@ function WorkforceReportContent() {
           <CardDescription>{t("reports.panel.description")}</CardDescription>
         </div>
         <Button size="sm" variant="outline" onClick={() => void refresh()} disabled={loading}>
-          {loading ? (
-            <Loader2 className="mr-2 h-3.5 w-3.5 animate-spin" />
-          ) : (
-            <RefreshCw className="mr-2 h-3.5 w-3.5" />
-          )}
+          {loading ? <Loader2 className="mr-2 animate-spin" /> : <RefreshCw className="mr-2" />}
           {t("reports.panel.refresh")}
         </Button>
       </CardHeader>

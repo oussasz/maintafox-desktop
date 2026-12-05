@@ -591,7 +591,7 @@ export function PolicyEditorPanel({
               })}
               <div className="flex gap-2 py-3">
                 <Button size="sm" onClick={handleSaveDraft} disabled={policyOperationLoading}>
-                  {policyOperationLoading && <Loader2 className="mr-1 h-3 w-3 animate-spin" />}
+                  {policyOperationLoading && <Loader2 className="mr-1 animate-spin" />}
                   {t("editor.save")}
                 </Button>
                 <Button size="sm" variant="outline" onClick={handleCancelEdit}>
@@ -666,7 +666,7 @@ export function PolicyEditorPanel({
           onClick={handleTestDraft}
           disabled={policyOperationLoading || !draftPolicy}
         >
-          {policyOperationLoading && <Loader2 className="mr-1 h-3 w-3 animate-spin" />}
+          {policyOperationLoading && <Loader2 className="mr-1 animate-spin" />}
           {t("policy.testDraft")}
         </Button>
         <Button
@@ -675,7 +675,7 @@ export function PolicyEditorPanel({
           onClick={handleActivate}
           disabled={policyOperationLoading || !draftPolicy}
         >
-          {requiresStepUp && <Shield className="mr-1 h-3 w-3" />}
+          {requiresStepUp && <Shield className="mr-1" />}
           {t("policy.activate")}
         </Button>
         {draftPolicy && (
@@ -686,7 +686,7 @@ export function PolicyEditorPanel({
             onClick={() => setDiscardOpen(true)}
             disabled={policyOperationLoading}
           >
-            <Trash2 className="mr-1 h-3 w-3" />
+            <Trash2 className="mr-1" />
             {t("policy.discard")}
           </Button>
         )}
@@ -804,7 +804,7 @@ export function PolicyEditorPanel({
               onClick={handleDiscard}
               disabled={policyOperationLoading}
             >
-              {policyOperationLoading && <Loader2 className="mr-1 h-3 w-3 animate-spin" />}
+              {policyOperationLoading && <Loader2 className="mr-1 animate-spin" />}
               {t("policy.discard")}
             </Button>
           </DialogFooter>

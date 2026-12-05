@@ -113,7 +113,7 @@ export function PositionCombobox({
             disabled={disabled}
             title={t("position.create.title", "New Position")}
           >
-            <Plus className="h-4 w-4" />
+            <Plus />
           </Button>
         ) : null}
       </div>

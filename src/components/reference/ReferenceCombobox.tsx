@@ -262,7 +262,7 @@ export function ReferenceCombobox({
         <span className="truncate">
           {selected || value ? displayLabel : placeholder || emptyStateLabel(cfg, i18n.language)}
         </span>
-        <ChevronsUpDown className="ml-2 h-4 w-4 shrink-0 opacity-50" />
+        <ChevronsUpDown className="ml-2 shrink-0 opacity-50" />
       </Button>
 
       {open && (
@@ -272,7 +272,7 @@ export function ReferenceCombobox({
             value={query}
             onChange={(e) => setQuery(e.target.value)}
             placeholder={placeholder || t("combobox.searchPlaceholder")}
-            className="mb-2 h-10 text-sm"
+            className="mb-2 text-sm"
             onKeyDown={(e) => {
               if (e.key === "Escape") {
                 setOpen(false);
@@ -306,7 +306,7 @@ export function ReferenceCombobox({
                       setCreateOpen(true);
                     }}
                   >
-                    <Plus className="h-3.5 w-3.5" />
+                    <Plus />
                     {createButtonLabel(cfg, i18n.language)}
                   </Button>
                 ) : null}

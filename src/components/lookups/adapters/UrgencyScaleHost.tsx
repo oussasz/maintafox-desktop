@@ -167,7 +167,7 @@ export function UrgencyScaleHost() {
       inputMode="numeric"
       min={1}
       step={1}
-      className="h-10 w-20 text-sm"
+      className="w-20 text-sm"
       aria-label={label}
       value={draft?.[field] ?? ""}
       onChange={(e) => setDraft((d) => (d ? { ...d, [field]: e.target.value } : d))}
@@ -253,7 +253,7 @@ export function UrgencyScaleHost() {
                 <ReferenceValueTableCell>
                   {editing ? (
                     <Input
-                      className="h-10 text-sm"
+                      className="text-sm"
                       aria-label={t("urgencyScale.colLabelFr")}
                       value={draft.label_fr}
                       onChange={(e) =>
@@ -267,7 +267,7 @@ export function UrgencyScaleHost() {
                 <ReferenceValueTableCell>
                   {editing ? (
                     <Input
-                      className="h-10 text-sm"
+                      className="text-sm"
                       aria-label={t("urgencyScale.colLabelEn")}
                       value={draft.label_en}
                       onChange={(e) =>
@@ -281,7 +281,7 @@ export function UrgencyScaleHost() {
                 <ReferenceValueTableCell>
                   {editing ? (
                     <Input
-                      className="h-10 text-sm"
+                      className="text-sm"
                       aria-label={t("urgencyScale.colLabelAr")}
                       dir="rtl"
                       lang="ar"
@@ -327,7 +327,7 @@ export function UrgencyScaleHost() {
                         onClick={() => void submit(row)}
                         disabled={saving || !draftValid}
                       >
-                        <Check className="h-3.5 w-3.5 text-status-success" />
+                        <Check className="text-status-success" />
                       </Button>
                       <Button
                         aria-label={String(t("editor.cancel"))}
@@ -337,7 +337,7 @@ export function UrgencyScaleHost() {
                         className={refTableIconButtonClass()}
                         onClick={cancelEdit}
                       >
-                        <X className="h-3.5 w-3.5" />
+                        <X />
                       </Button>
                     </div>
                   ) : (
@@ -353,7 +353,7 @@ export function UrgencyScaleHost() {
                       aria-label={t("urgencyScale.editLevel", { level: row.label_fr })}
                       title={t("urgencyScale.editLevel", { level: row.label_fr })}
                     >
-                      <Pencil className="h-3.5 w-3.5" />
+                      <Pencil />
                     </Button>
                   )}
                 </ReferenceValueTableCell>

@@ -79,18 +79,14 @@ export function TempPasswordDialog({ open, temporaryPassword, onClose }: TempPas
                 {temporaryPassword}
               </code>
               <Button
+                size="icon"
                 type="button"
                 variant="outline"
-                className="h-10 w-10 p-0"
                 onClick={() => void handleCopy()}
                 aria-label={t("users.resetPassword.copy")}
                 title={t("users.resetPassword.copy")}
               >
-                {copied ? (
-                  <Check className="h-4 w-4" aria-hidden />
-                ) : (
-                  <Copy className="h-4 w-4" aria-hidden />
-                )}
+                {copied ? <Check aria-hidden /> : <Copy aria-hidden />}
               </Button>
             </div>
             <p role="status" className="min-h-4 text-xs text-text-muted">
@@ -107,7 +103,6 @@ export function TempPasswordDialog({ open, temporaryPassword, onClose }: TempPas
         <DialogFooter>
           <Button
             type="button"
-            className="h-11"
             onClick={() => {
               setCopied(false);
               setCopyFailed(false);

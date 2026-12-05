@@ -304,7 +304,7 @@ export function SettingsPage() {
           disabled={contentRefreshing || restoringDefaults}
           onClick={() => void handleRestoreDefaults()}
         >
-          {restoringDefaults ? <Loader2 className="mr-2 h-4 w-4 animate-spin" aria-hidden /> : null}
+          {restoringDefaults ? <Loader2 className="mr-2 animate-spin" aria-hidden /> : null}
           {t("page.restoreDefaults")}
         </Button>
       </div>

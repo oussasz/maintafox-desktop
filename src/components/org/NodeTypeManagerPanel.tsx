@@ -337,17 +337,17 @@ export function NodeTypeManagerPanel({
                       {/* Actions */}
                       <div className="flex items-center gap-1">
                         <Button
+                          size="icon"
                           variant="ghost"
-                          className="h-10 w-10 p-0"
                           aria-label={t("nodeTypes.editTypeNamed", { label: nt.label })}
                           title={t("nodeTypes.editType")}
                           onClick={() => startEdit(nt)}
                         >
-                          <Pencil className="h-4 w-4" aria-hidden />
+                          <Pencil aria-hidden />
                         </Button>
                         <Button
+                          size="icon"
                           variant="ghost"
-                          className="h-10 w-10 p-0"
                           disabled={usage > 0 || saving}
                           aria-label={t("nodeTypes.deactivateNamed", { label: nt.label })}
                           title={
@@ -357,7 +357,7 @@ export function NodeTypeManagerPanel({
                           }
                           onClick={() => setDeleteTarget(nt)}
                         >
-                          <Trash2 className="h-4 w-4 text-tone-danger-fg" aria-hidden />
+                          <Trash2 className="text-tone-danger-fg" aria-hidden />
                         </Button>
                       </div>
                     </div>
@@ -374,13 +374,13 @@ export function NodeTypeManagerPanel({
                   {creating ? t("nodeTypes.addType") : t("nodeTypes.editType")}
                 </h3>
                 <Button
+                  size="icon"
                   variant="ghost"
-                  className="h-10 w-10 p-0"
                   onClick={cancelForm}
                   aria-label={t("nodeTypes.cancel")}
                   title={t("nodeTypes.cancel")}
                 >
-                  <X className="h-4 w-4" aria-hidden />
+                  <X aria-hidden />
                 </Button>
               </div>
 
@@ -417,7 +417,7 @@ export function NodeTypeManagerPanel({
                     setForm((p) => ({ ...p, icon_key: v === "__none__" ? "" : v }))
                   }
                 >
-                  <SelectTrigger className="h-10">
+                  <SelectTrigger>
                     <SelectValue />
                   </SelectTrigger>
                   <SelectContent>
@@ -480,7 +480,7 @@ export function NodeTypeManagerPanel({
                 {t("nodeTypes.close")}
               </Button>
               <Button className="gap-2" onClick={startCreate}>
-                <Plus className="h-4 w-4" aria-hidden />
+                <Plus aria-hidden />
                 {t("nodeTypes.addType")}
               </Button>
             </>

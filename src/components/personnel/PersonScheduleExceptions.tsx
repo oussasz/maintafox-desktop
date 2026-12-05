@@ -352,15 +352,10 @@ export function PersonScheduleExceptions({ personnelId }: { personnelId: number 
             </div>
           ) : null}
           <DialogFooter className="gap-2">
-            <Button
-              variant="outline"
-              className="h-11"
-              onClick={() => setDraft(null)}
-              disabled={saving}
-            >
+            <Button variant="outline" onClick={() => setDraft(null)} disabled={saving}>
               {t("action.cancel")}
             </Button>
-            <Button className="h-11" onClick={() => void save()} disabled={saving || !draftValid}>
+            <Button onClick={() => void save()} disabled={saving || !draftValid}>
               {t("action.save")}
             </Button>
           </DialogFooter>

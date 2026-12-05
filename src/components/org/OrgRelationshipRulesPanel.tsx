@@ -205,15 +205,16 @@ export function OrgRelationshipRulesPanel({
                       </span>
                       <PermissionGate permission={P.ORG_ADMIN}>
                         <Button
+                          size="icon"
                           type="button"
                           variant="ghost"
-                          className="h-10 w-10 p-0 text-tone-danger-fg"
+                          className="text-tone-danger-fg"
                           onClick={() => setRemoveTarget(r)}
                           disabled={saving}
                           aria-label={`${t("relationshipRules.remove")} — ${ruleName(r)}`}
                           title={t("relationshipRules.remove")}
                         >
-                          <Trash2 className="h-4 w-4" aria-hidden />
+                          <Trash2 aria-hidden />
                         </Button>
                       </PermissionGate>
                     </li>
@@ -228,7 +229,7 @@ export function OrgRelationshipRulesPanel({
                       {t("relationshipRules.parentType")}
                     </span>
                     <Select value={parentId} onValueChange={setParentId}>
-                      <SelectTrigger className="h-10 text-sm" aria-labelledby="rule-parent-label">
+                      <SelectTrigger className="text-sm" aria-labelledby="rule-parent-label">
                         <SelectValue placeholder={t("relationshipRules.pick")} />
                       </SelectTrigger>
                       <SelectContent>
@@ -245,7 +246,7 @@ export function OrgRelationshipRulesPanel({
                       {t("relationshipRules.childType")}
                     </span>
                     <Select value={childId} onValueChange={setChildId}>
-                      <SelectTrigger className="h-10 text-sm" aria-labelledby="rule-child-label">
+                      <SelectTrigger className="text-sm" aria-labelledby="rule-child-label">
                         <SelectValue placeholder={t("relationshipRules.pick")} />
                       </SelectTrigger>
                       <SelectContent>
@@ -259,7 +260,6 @@ export function OrgRelationshipRulesPanel({
                   </div>
                   <Button
                     type="button"
-                    className="h-10"
                     onClick={() => void addRule()}
                     disabled={saving || !parentId || !childId || parentId === childId}
                   >
@@ -278,12 +278,7 @@ export function OrgRelationshipRulesPanel({
         </div>
 
         <DialogFooter className="px-6 py-3 border-t border-surface-border">
-          <Button
-            type="button"
-            variant="outline"
-            className="h-11"
-            onClick={() => onOpenChange(false)}
-          >
+          <Button type="button" variant="outline" onClick={() => onOpenChange(false)}>
             {t("lifecycle.cancel")}
           </Button>
         </DialogFooter>

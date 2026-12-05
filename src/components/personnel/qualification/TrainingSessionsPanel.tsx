@@ -278,7 +278,7 @@ export function TrainingSessionsPanel({
               className={mfLayout.primaryAction}
               onClick={() => setDraft(newDraft(null, certTypes))}
             >
-              <Plus className="h-4 w-4" aria-hidden />
+              <Plus aria-hidden />
               {t("sessions.add")}
             </Button>
           </PermissionGate>
@@ -413,11 +413,11 @@ export function TrainingSessionsPanel({
                 </FormField>
                 <Button
                   variant="outline"
-                  className="h-10 gap-1"
+                  className="gap-1"
                   disabled={newAttendee === ""}
                   onClick={() => void register()}
                 >
-                  <UserPlus className="h-4 w-4" aria-hidden />
+                  <UserPlus aria-hidden />
                   {t("sessions.register")}
                 </Button>
               </div>

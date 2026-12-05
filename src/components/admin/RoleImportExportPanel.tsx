@@ -297,7 +297,7 @@ export function RoleImportExportPanel() {
               disabled={selectedExport.size === 0}
               onClick={() => void handleExport()}
             >
-              <Download className="mr-1.5 h-4 w-4" />
+              <Download className="mr-1.5" />
               {t("importExport.export.button", "Export JSON")}
             </Button>
           </>
@@ -321,7 +321,7 @@ export function RoleImportExportPanel() {
             onChange={(e) => void handleFileSelect(e)}
           />
           <Button variant="outline" size="sm" onClick={() => fileInputRef.current?.click()}>
-            <Upload className="mr-1.5 h-4 w-4" />
+            <Upload className="mr-1.5" />
             {t("importExport.import.selectFile", "Choose a JSON file")}
           </Button>
         </div>

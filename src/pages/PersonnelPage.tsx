@@ -441,7 +441,7 @@ export function PersonnelPage() {
         <>
           <PermissionGate permission={P.PER_MANAGE}>
             <Button className={mfLayout.primaryAction} onClick={() => openCreateForm()}>
-              <Plus className="h-4 w-4" aria-hidden />
+              <Plus aria-hidden />
               {t("action.create")}
             </Button>
           </PermissionGate>
@@ -465,7 +465,7 @@ export function PersonnelPage() {
               className={mfLayout.primaryAction}
               onClick={() => availabilityRef.current?.openCreateBlock()}
             >
-              <Plus className="h-4 w-4" aria-hidden />
+              <Plus aria-hidden />
               {t("availability.actions.createBlock")}
             </Button>
           </PermissionGate>
@@ -483,7 +483,7 @@ export function PersonnelPage() {
       {isTeamsTab ? (
         <PermissionGate permission={P.PER_MANAGE}>
           <Button className={mfLayout.primaryAction} onClick={() => teamsRef.current?.openCreate()}>
-            <Plus className="h-4 w-4" aria-hidden />
+            <Plus aria-hidden />
             {t("crews.actions.create")}
           </Button>
         </PermissionGate>

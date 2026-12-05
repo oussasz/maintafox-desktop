@@ -68,8 +68,8 @@ export function FmecaRatingScalesHost() {
             {canEdit ? t("rams.scales.whoEdits") : t("rams.scales.readOnly")}
           </p>
         </div>
-        <Button variant="outline" className="h-10" onClick={() => setOpen(true)}>
-          <Pencil className="h-4 w-4" aria-hidden />
+        <Button variant="outline" onClick={() => setOpen(true)}>
+          <Pencil aria-hidden />
           {canEdit ? t("rams.scales.edit") : t("rams.scales.view")}
         </Button>
       </div>

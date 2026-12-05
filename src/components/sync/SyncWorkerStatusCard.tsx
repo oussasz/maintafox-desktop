@@ -101,11 +101,10 @@ export function SyncWorkerStatusCard() {
             <Button
               type="button"
               variant="outline"
-              className="h-10"
               disabled={busy || paused}
               onClick={() => void run(runSyncNow)}
             >
-              <RefreshCw className="me-1 h-3.5 w-3.5" aria-hidden />
+              <RefreshCw className="me-1" aria-hidden />
               {t("sync.worker.syncNow")}
             </Button>
           ) : null}
@@ -113,11 +112,10 @@ export function SyncWorkerStatusCard() {
             <Button
               type="button"
               variant="outline"
-              className="h-10"
               disabled={busy}
               onClick={() => void run(resumeNow)}
             >
-              <Play className="me-1 h-3.5 w-3.5" aria-hidden />
+              <Play className="me-1" aria-hidden />
               {t("sync.worker.resume")}
             </Button>
           ) : null}
@@ -127,10 +125,7 @@ export function SyncWorkerStatusCard() {
                 value={String(pauseMinutes)}
                 onValueChange={(v) => setPauseMinutes(Number(v))}
               >
-                <SelectTrigger
-                  className="h-10 w-32 text-xs"
-                  aria-label={t("sync.worker.pauseDuration")}
-                >
+                <SelectTrigger className="w-32 text-xs" aria-label={t("sync.worker.pauseDuration")}>
                   <SelectValue />
                 </SelectTrigger>
                 <SelectContent>
@@ -144,11 +139,10 @@ export function SyncWorkerStatusCard() {
               <Button
                 type="button"
                 variant="outline"
-                className="h-10"
                 disabled={busy}
                 onClick={() => void run(() => pauseForMinutes(pauseMinutes))}
               >
-                <Pause className="me-1 h-3.5 w-3.5" aria-hidden />
+                <Pause className="me-1" aria-hidden />
                 {t("sync.worker.pause")}
               </Button>
             </>

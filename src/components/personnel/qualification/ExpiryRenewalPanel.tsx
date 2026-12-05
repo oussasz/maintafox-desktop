@@ -172,7 +172,7 @@ export function ExpiryRenewalPanel({ refreshKey = 0, onPlanSession }: ExpiryRene
                   className="gap-1"
                   onClick={() => onPlanSession(g.column.id)}
                 >
-                  <GraduationCap className="h-3.5 w-3.5" aria-hidden />
+                  <GraduationCap aria-hidden />
                   {t("expiry.planSession")}
                 </Button>
               ) : null}

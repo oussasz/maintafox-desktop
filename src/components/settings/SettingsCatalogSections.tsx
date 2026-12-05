@@ -326,7 +326,7 @@ function SettingRow({ def, currencies, canEdit, onSaved, onToast }: RowProps) {
                 requestSave(def.shipped_value_json, t("catalog.restoredSummary", { key: def.key }))
               }
             >
-              <RotateCcw className="h-4 w-4" aria-hidden />
+              <RotateCcw aria-hidden />
             </Button>
           ) : null}
         </div>

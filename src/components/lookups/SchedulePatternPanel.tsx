@@ -567,7 +567,7 @@ export function ClasseHoraireEditor({
                   type="button"
                   size="sm"
                   variant="outline"
-                  className="h-10 text-xs"
+                  className="text-xs"
                   onClick={() => setDraft(templateDraft(id, draft.rotationStart))}
                 >
                   {t(`timetable.editor.template.${id}`)}
@@ -668,7 +668,7 @@ export function ClasseHoraireEditor({
                           value={d.shift_start}
                           disabled={d.is_rest_day}
                           aria-label={t("timetable.editor.startOf", { day: label })}
-                          className="h-10 w-[7.5rem]"
+                          className="w-[7.5rem]"
                           onChange={(v) => patchDay({ ...d, shift_start: v })}
                         />
                       </td>
@@ -677,7 +677,7 @@ export function ClasseHoraireEditor({
                           value={d.shift_end}
                           disabled={d.is_rest_day}
                           aria-label={t("timetable.editor.endOf", { day: label })}
-                          className="h-10 w-[7.5rem]"
+                          className="w-[7.5rem]"
                           onChange={(v) => patchDay({ ...d, shift_end: v })}
                         />
                       </td>
@@ -688,7 +688,7 @@ export function ClasseHoraireEditor({
                           value={d.break_minutes}
                           disabled={d.is_rest_day}
                           aria-label={t("timetable.editor.breakOf", { day: label })}
-                          className="h-10 w-20"
+                          className="w-20"
                           onCommit={(n) => patchDay({ ...d, break_minutes: Math.trunc(n) })}
                         />
                       </td>

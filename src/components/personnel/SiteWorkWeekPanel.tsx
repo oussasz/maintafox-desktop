@@ -141,7 +141,7 @@ export function SiteWorkWeekPanel({ entities }: { entities: { id: number; name: 
               setDraft({ entity: ALL_SITES, from: today, rest: [5, 6] });
             }}
           >
-            <CalendarRange className="h-4 w-4" aria-hidden />
+            <CalendarRange aria-hidden />
             {t("siteWeek.change")}
           </Button>
         </PermissionGate>
@@ -248,15 +248,10 @@ export function SiteWorkWeekPanel({ entities }: { entities: { id: number; name: 
             </div>
           ) : null}
           <DialogFooter className="gap-2">
-            <Button
-              variant="outline"
-              className="h-11"
-              onClick={() => setDraft(null)}
-              disabled={saving}
-            >
+            <Button variant="outline" onClick={() => setDraft(null)} disabled={saving}>
               {t("action.cancel")}
             </Button>
-            <Button className="h-11" onClick={() => void save()} disabled={saving || !draftValid}>
+            <Button onClick={() => void save()} disabled={saving || !draftValid}>
               {t("action.save")}
             </Button>
           </DialogFooter>

@@ -352,7 +352,7 @@ export function TeamDetailWorkspace({
                   onClick={onClose}
                   aria-label={t("detail.actions.close")}
                 >
-                  <X className="h-3.5 w-3.5" />
+                  <X />
                   {t("detail.actions.close")}
                 </Button>
               </>

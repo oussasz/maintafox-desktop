@@ -184,7 +184,7 @@ function DesignSystemSection() {
         <TruncationNotice shown={200} total={1240} onLoadMore={() => undefined} />
       </div>
       <h3 className="text-sm font-semibold">Confirmation</h3>
-      <Button variant="destructive" className="h-11 w-fit" onClick={() => setConfirmOpen(true)}>
+      <Button variant="destructive" className="w-fit" onClick={() => setConfirmOpen(true)}>
         Deactivate article
       </Button>
       <ConfirmDialog

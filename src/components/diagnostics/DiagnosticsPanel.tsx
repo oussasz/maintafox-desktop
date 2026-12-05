@@ -131,13 +131,13 @@ export function DiagnosticsPanel() {
           ) : null}
 
           <div className="flex flex-wrap items-center gap-3 pt-2">
-            <Button variant="outline" className="h-11" onClick={() => void check()} disabled={busy}>
-              <RefreshCw className="h-4 w-4" aria-hidden />
+            <Button variant="outline" onClick={() => void check()} disabled={busy}>
+              <RefreshCw aria-hidden />
               {t("diagnostics.recheck")}
             </Button>
             {report.is_recoverable && !report.is_healthy ? (
-              <Button className="h-11" onClick={() => setConfirmRepair(true)} disabled={busy}>
-                <ShieldCheck className="h-4 w-4" aria-hidden />
+              <Button onClick={() => setConfirmRepair(true)} disabled={busy}>
+                <ShieldCheck aria-hidden />
                 {t("diagnostics.repairBtn")}
               </Button>
             ) : null}

@@ -362,7 +362,7 @@ export function SyncConflictList({
                           variant={
                             isRecommended ? "default" : action === "dismiss" ? "ghost" : "outline"
                           }
-                          className="h-10 justify-start"
+                          className="justify-start"
                           disabled={disabled}
                           title={noRemote ? t("sync.actionDisabledRemote") : undefined}
                           onClick={() => choose(c, action)}

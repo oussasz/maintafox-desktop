@@ -122,7 +122,6 @@ export function MoveNodeDialog({ open, onOpenChange, node }: MoveNodeDialogProps
               onChange={(e) => setQuery(e.target.value)}
               placeholder={t("move.searchPlaceholder")}
               aria-label={t("move.searchPlaceholder")}
-              className="h-10"
             />
             <div
               role="radiogroup"
@@ -166,10 +165,10 @@ export function MoveNodeDialog({ open, onOpenChange, node }: MoveNodeDialogProps
         )}
 
         <DialogFooter className="gap-2">
-          <Button variant="outline" className="h-11" onClick={() => onOpenChange(false)}>
+          <Button variant="outline" onClick={() => onOpenChange(false)}>
             {t("move.cancel")}
           </Button>
-          <Button className="h-11" onClick={review} disabled={!target}>
+          <Button onClick={review} disabled={!target}>
             {t("move.review")}
           </Button>
         </DialogFooter>

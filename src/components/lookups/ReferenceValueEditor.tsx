@@ -756,11 +756,11 @@ export function ReferenceValueEditor({ setId, domainId }: ReferenceValueEditorPr
           {readOnlyAction ? (
             <Button
               type="button"
-              className="h-11 shrink-0 gap-1.5"
+              className="shrink-0 gap-1.5"
               disabled={readOnlyAction.busy}
               onClick={readOnlyAction.onClick}
             >
-              <readOnlyAction.icon className="h-4 w-4" aria-hidden />
+              <readOnlyAction.icon aria-hidden />
               {readOnlyAction.label}
             </Button>
           ) : null}
@@ -864,7 +864,7 @@ export function ReferenceValueEditor({ setId, domainId }: ReferenceValueEditorPr
               <Button
                 type="button"
                 variant={reviewOnly ? "default" : "outline"}
-                className="h-11 gap-1.5"
+                className="gap-1.5"
                 aria-pressed={reviewOnly}
                 onClick={() => {
                   setReviewOnly(!reviewOnly);
@@ -879,44 +879,44 @@ export function ReferenceValueEditor({ setId, domainId }: ReferenceValueEditorPr
               <Button
                 type="button"
                 variant="outline"
-                className="h-11 gap-1.5"
+                className="gap-1.5"
                 onClick={() => setDiscardConfirmOpen(true)}
               >
-                <Trash2 className="h-4 w-4" aria-hidden />
+                <Trash2 aria-hidden />
                 {t("governance.readOnly.discardDraft")}
               </Button>
             ) : null}
             <Button
               type="button"
               variant="outline"
-              className="h-11 gap-1.5"
+              className="gap-1.5"
               onClick={() => void handleExport()}
               disabled={exporting || values.length === 0}
               title={values.length === 0 ? t("export.nothingToExport") : undefined}
             >
-              <Download className="h-4 w-4" aria-hidden />
+              <Download aria-hidden />
               {t("export.action")}
             </Button>
             {canImport ? (
               <Button
                 type="button"
                 variant="outline"
-                className="h-11 gap-1.5"
+                className="gap-1.5"
                 onClick={() => setImportOpen(true)}
               >
-                <Upload className="h-4 w-4" aria-hidden />
+                <Upload aria-hidden />
                 {t("page.import")}
               </Button>
             ) : null}
             {canCreateValue ? (
               <Button
                 type="button"
-                className={refTableHeaderAddButtonClass("h-11")}
+                className={refTableHeaderAddButtonClass()}
                 onClick={startNewRow}
                 disabled={!!newValueDraft || savingValue}
                 title={newValueDraft ? t("editor.addInProgress") : undefined}
               >
-                <Plus className="h-4 w-4" aria-hidden />
+                <Plus aria-hidden />
                 {t("editor.addValue")}
               </Button>
             ) : null}
@@ -950,23 +950,21 @@ export function ReferenceValueEditor({ setId, domainId }: ReferenceValueEditorPr
                     type="button"
                     variant="ghost"
                     size="icon"
-                    className="h-11 w-11"
                     aria-label={t("editor.previousPage")}
                     onClick={() => setPage(Math.max(0, page - 1))}
                     disabled={page === 0}
                   >
-                    <ChevronLeft className="h-4 w-4" aria-hidden />
+                    <ChevronLeft aria-hidden />
                   </Button>
                   <Button
                     type="button"
                     variant="ghost"
                     size="icon"
-                    className="h-11 w-11"
                     aria-label={t("editor.nextPage")}
                     onClick={() => setPage(Math.min(totalPages - 1, page + 1))}
                     disabled={page >= totalPages - 1}
                   >
-                    <ChevronRight className="h-4 w-4" aria-hidden />
+                    <ChevronRight aria-hidden />
                   </Button>
                 </div>
               </div>
@@ -1199,7 +1197,7 @@ export function ReferenceValueEditor({ setId, domainId }: ReferenceValueEditorPr
                         (showCharacteristic && !characteristicComplete(newChar))
                       }
                     >
-                      <Check className="h-4 w-4 text-status-success" aria-hidden />
+                      <Check className="text-status-success" aria-hidden />
                     </Button>
                     <Button
                       type="button"
@@ -1210,7 +1208,7 @@ export function ReferenceValueEditor({ setId, domainId }: ReferenceValueEditorPr
                       title={t("editor.cancel")}
                       onClick={cancelNewRow}
                     >
-                      <X className="h-4 w-4" aria-hidden />
+                      <X aria-hidden />
                     </Button>
                   </div>
                 </ReferenceValueTableCell>
@@ -1476,7 +1474,7 @@ export function ReferenceValueEditor({ setId, domainId }: ReferenceValueEditorPr
                             (showCharacteristic && !characteristicComplete(editChar))
                           }
                         >
-                          <Check className="h-4 w-4 text-status-success" aria-hidden />
+                          <Check className="text-status-success" aria-hidden />
                         </Button>
                         <Button
                           type="button"
@@ -1487,7 +1485,7 @@ export function ReferenceValueEditor({ setId, domainId }: ReferenceValueEditorPr
                           title={t("editor.cancel")}
                           onClick={cancelEdit}
                         >
-                          <X className="h-4 w-4" aria-hidden />
+                          <X aria-hidden />
                         </Button>
                       </div>
                     ) : showPencil || showTrash ? (
@@ -1502,7 +1500,7 @@ export function ReferenceValueEditor({ setId, domainId }: ReferenceValueEditorPr
                             title={t("editor.edit")}
                             onClick={() => startEdit(v)}
                           >
-                            <Pencil className="h-4 w-4" aria-hidden />
+                            <Pencil aria-hidden />
                           </Button>
                         ) : null}
                         {showTrash ? (
@@ -1515,7 +1513,7 @@ export function ReferenceValueEditor({ setId, domainId }: ReferenceValueEditorPr
                             title={t("editor.deactivate")}
                             onClick={() => setDeleteTarget(v)}
                           >
-                            <Trash2 className="h-4 w-4 text-status-danger" aria-hidden />
+                            <Trash2 className="text-status-danger" aria-hidden />
                           </Button>
                         ) : null}
                       </div>

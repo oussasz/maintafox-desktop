@@ -323,7 +323,7 @@ export function PersonnelDetailWorkspace({ detail }: PersonnelDetailWorkspacePro
                 className={ENTITY_DETAIL_HEADER_ACTION_BTN}
                 onClick={() => openCreateForm(p)}
               >
-                <Pencil className="h-3.5 w-3.5" />
+                <Pencil />
                 {t("detail.actions.edit")}
               </Button>
             </PermissionGate>
@@ -334,7 +334,7 @@ export function PersonnelDetailWorkspace({ detail }: PersonnelDetailWorkspacePro
               onClick={() => closePersonnel()}
               aria-label={t("detail.actions.close")}
             >
-              <X className="h-3.5 w-3.5" />
+              <X />
               {t("detail.actions.close")}
             </Button>
           </>
@@ -350,7 +350,7 @@ export function PersonnelDetailWorkspace({ detail }: PersonnelDetailWorkspacePro
                     className="h-7 w-7 px-0"
                     aria-label={t("detail.actions.more")}
                   >
-                    <MoreHorizontal className="h-3.5 w-3.5" />
+                    <MoreHorizontal />
                   </Button>
                 </DropdownMenuTrigger>
                 <DropdownMenuContent align="start" className="w-48">

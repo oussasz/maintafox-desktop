@@ -149,7 +149,7 @@ function DocumentControlFields({
           onValueChange={(v) => set({ category: v })}
           disabled={disabled}
         >
-          <SelectTrigger id={`${idPrefix}-category`} className="h-10">
+          <SelectTrigger id={`${idPrefix}-category`}>
             <SelectValue>{categories.text(values.category)}</SelectValue>
           </SelectTrigger>
           <SelectContent>
@@ -381,15 +381,10 @@ function DocumentUploadDialog({
           </div>
         </div>
         <DialogFooter className="gap-2">
-          <Button
-            variant="outline"
-            className="h-11"
-            onClick={() => onOpenChange(false)}
-            disabled={uploading}
-          >
+          <Button variant="outline" onClick={() => onOpenChange(false)} disabled={uploading}>
             {t("edit.cancel")}
           </Button>
-          <Button className="h-11" onClick={() => void upload()} disabled={!canUpload}>
+          <Button onClick={() => void upload()} disabled={!canUpload}>
             {uploading ? t("upload.uploading") : t("upload.submit")}
           </Button>
         </DialogFooter>
@@ -536,16 +531,10 @@ function DocumentEditDialog({ doc, categories, onOpenChange, onSaved }: EditDial
           </div>
         </div>
         <DialogFooter className="gap-2">
-          <Button
-            variant="outline"
-            className="h-11"
-            onClick={() => onOpenChange(false)}
-            disabled={saving}
-          >
+          <Button variant="outline" onClick={() => onOpenChange(false)} disabled={saving}>
             {t("edit.cancel")}
           </Button>
           <Button
-            className="h-11"
             onClick={() => void save()}
             disabled={saving || assetLoading || !title.trim() || control.validUntilInvalid}
           >
@@ -822,59 +811,59 @@ export function DocumentationCategoryPage() {
           return (
             <div className="flex justify-end gap-1">
               <Button
+                size="icon"
                 type="button"
                 variant="ghost"
-                className="h-10 w-10 p-0"
                 aria-label={t("list.downloadNamed", { title: doc.title })}
                 title={available ? t("list.download") : t("list.downloadUnavailable")}
                 disabled={!available || downloadingId === doc.id}
                 onClick={() => void handleDownload(doc)}
               >
-                <Download className="h-4 w-4" aria-hidden />
+                <Download aria-hidden />
               </Button>
               {doc.previousVersionId != null ? (
                 <Button
+                  size="icon"
                   type="button"
                   variant="ghost"
-                  className="h-10 w-10 p-0"
                   aria-label={t("versions.historyNamed", { title: doc.title })}
                   title={t("versions.history")}
                   onClick={() => setHistoryOf(doc)}
                 >
-                  <History className="h-4 w-4" aria-hidden />
+                  <History aria-hidden />
                 </Button>
               ) : null}
               {canManage ? (
                 <>
                   <Button
+                    size="icon"
                     type="button"
                     variant="ghost"
-                    className="h-10 w-10 p-0"
                     aria-label={t("versions.newNamed", { title: doc.title })}
                     title={t("versions.new")}
                     onClick={() => setNewVersionOf(doc)}
                   >
-                    <FileUp className="h-4 w-4" aria-hidden />
+                    <FileUp aria-hidden />
                   </Button>
                   <Button
+                    size="icon"
                     type="button"
                     variant="ghost"
-                    className="h-10 w-10 p-0"
                     aria-label={t("list.editNamed", { title: doc.title })}
                     title={t("list.edit")}
                     onClick={() => setEditing(doc)}
                   >
-                    <Pencil className="h-4 w-4" aria-hidden />
+                    <Pencil aria-hidden />
                   </Button>
                   <Button
+                    size="icon"
                     type="button"
                     variant="ghost"
-                    className="h-10 w-10 p-0"
                     aria-label={t("list.deleteNamed", { title: doc.title })}
                     title={t("list.delete")}
                     onClick={() => setDeleteTarget(doc)}
                   >
-                    <Trash2 className="h-4 w-4 text-tone-danger-fg" aria-hidden />
+                    <Trash2 className="text-tone-danger-fg" aria-hidden />
                   </Button>
                 </>
               ) : null}
@@ -929,7 +918,7 @@ export function DocumentationCategoryPage() {
         <div className={mfLayout.moduleHeaderActions}>
           <PermissionGate permission={P.DOC_MANAGE}>
             <Button className={mfLayout.primaryAction} onClick={() => setUploadOpen(true)}>
-              <FilePlus2 className="h-4 w-4" aria-hidden />
+              <FilePlus2 aria-hidden />
               {t("upload.open")}
             </Button>
           </PermissionGate>

@@ -184,9 +184,9 @@ export function AdminRecoveryCodeDialog({ open, onOpenChange }: AdminRecoveryCod
               </Button>
               <Button type="submit" disabled={submitting}>
                 {submitting ? (
-                  <Loader2 className="mr-1.5 h-4 w-4 animate-spin" aria-hidden />
+                  <Loader2 className="mr-1.5 animate-spin" aria-hidden />
                 ) : (
-                  <KeyRound className="mr-1.5 h-4 w-4" aria-hidden />
+                  <KeyRound className="mr-1.5" aria-hidden />
                 )}
                 {t("login.recoveryCode.submit")}
               </Button>

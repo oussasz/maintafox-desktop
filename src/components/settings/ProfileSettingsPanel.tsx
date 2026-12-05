@@ -926,16 +926,10 @@ export function PinRemoveDialog({
             </p>
           ) : null}
           <DialogFooter className="gap-2 pt-2 sm:justify-end">
-            <Button
-              type="button"
-              variant="outline"
-              className="h-11"
-              onClick={onClose}
-              disabled={submitting}
-            >
+            <Button type="button" variant="outline" onClick={onClose} disabled={submitting}>
               {t("profile.cancel")}
             </Button>
-            <Button type="submit" variant="destructive" className="h-11" disabled={submitting}>
+            <Button type="submit" variant="destructive" disabled={submitting}>
               {submitting ? t("profile.removingPin") : t("profile.removePinConfirm")}
             </Button>
           </DialogFooter>
@@ -1043,7 +1037,7 @@ function TrustedDevicesDialog({
                     onClick={() => handleRevoke(d.id)}
                     disabled={revoking === d.id}
                   >
-                    <Trash2 className="h-3 w-3" />
+                    <Trash2 />
                     {revoking === d.id
                       ? t("profile.revoking", "Revoking...")
                       : t("profile.revoke", "Revoke")}

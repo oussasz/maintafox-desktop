@@ -323,23 +323,23 @@ export function ImpactPreviewDrawer() {
 
         {preview && !previewLoading && (
           <SheetFooter className="border-t border-surface-border pt-4 gap-2">
-            <Button variant="outline" className="h-11" onClick={() => handleOpenChange(false)}>
+            <Button variant="outline" onClick={() => handleOpenChange(false)}>
               {t("preview.cancel")}
             </Button>
             <Button
               disabled={confirmDisabled}
               onClick={() => void handleConfirm()}
-              className="h-11 gap-1.5"
+              className="gap-1.5"
               variant={hasBlockers ? "outline" : "default"}
             >
               {hasBlockers ? (
                 <>
-                  <ShieldAlert className="h-3.5 w-3.5" aria-hidden />
+                  <ShieldAlert aria-hidden />
                   {t("preview.blocked")}
                 </>
               ) : (
                 <>
-                  <Check className="h-3.5 w-3.5" aria-hidden />
+                  <Check aria-hidden />
                   {confirming
                     ? t("preview.applying")
                     : t(`preview.confirmAction.${preview.action}`)}

@@ -428,9 +428,9 @@ export function BackupOperationsPanel({ onToast }: BackupOperationsPanelProps) {
       <div className="flex flex-wrap gap-2">
         <Button type="button" onClick={() => void handleRunBackup()} disabled={busy}>
           {busy ? (
-            <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+            <Loader2 className="mr-2 animate-spin" />
           ) : (
-            <HardDriveDownload className="mr-2 h-4 w-4" />
+            <HardDriveDownload className="mr-2" />
           )}
           {t("backupOps.run")}
         </Button>
@@ -440,7 +440,7 @@ export function BackupOperationsPanel({ onToast }: BackupOperationsPanelProps) {
           onClick={() => void handleChooseBackup("check")}
           disabled={busy}
         >
-          <Search className="mr-2 h-4 w-4" />
+          <Search className="mr-2" />
           {t("backupOps.validate")}
         </Button>
         <Button
@@ -449,7 +449,7 @@ export function BackupOperationsPanel({ onToast }: BackupOperationsPanelProps) {
           onClick={() => void handleChooseBackup("restore")}
           disabled={busy}
         >
-          <ArchiveRestore className="mr-2 h-4 w-4" />
+          <ArchiveRestore className="mr-2" />
           {t("backupOps.restore")}
         </Button>
       </div>

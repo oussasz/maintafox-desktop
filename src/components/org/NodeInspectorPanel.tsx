@@ -603,7 +603,6 @@ export function NodeInspectorPanel({ readOnly = false }: NodeInspectorPanelProps
                         type="button"
                         onClick={() => void handleMetadataSave()}
                         disabled={!isMetaDirty || !selectedNode || metaSaving}
-                        className="h-10"
                       >
                         {metaSaving ? t("designer.metadata.saving") : t("designer.metadata.save")}
                       </Button>
@@ -667,7 +666,7 @@ export function NodeInspectorPanel({ readOnly = false }: NodeInspectorPanelProps
                             code: eq.asset_id_code,
                           })}
                         >
-                          <X className="h-4 w-4 text-status-danger" aria-hidden />
+                          <X className="text-status-danger" aria-hidden />
                         </Button>
                       </PermissionGate>
                     )}
@@ -687,7 +686,7 @@ export function NodeInspectorPanel({ readOnly = false }: NodeInspectorPanelProps
                     value={equipSearch}
                     onChange={(e) => void handleEquipSearch(e.target.value)}
                     placeholder={t("designer.inspector.equipSearchPlaceholder")}
-                    className="h-10 text-sm"
+                    className="text-sm"
                   />
                   {equipSearching && (
                     <p className="text-xs text-text-muted">{t("designer.inspector.searching")}</p>
@@ -737,8 +736,8 @@ export function NodeInspectorPanel({ readOnly = false }: NodeInspectorPanelProps
           {opsNote && <p className="mb-3 text-xs text-text-secondary">{opsNote}</p>}
           {canEditOps && opsNodeId != null && (
             <PermissionGate permission={P.ORG_MANAGE}>
-              <Button className="mb-3 h-10 w-full gap-2" onClick={() => openAssign(null)}>
-                <Users className="h-4 w-4" aria-hidden />
+              <Button className="mb-3 w-full gap-2" onClick={() => openAssign(null)}>
+                <Users aria-hidden />
                 {t("responsibilities.assign")}
               </Button>
             </PermissionGate>
@@ -844,19 +843,15 @@ export function NodeInspectorPanel({ readOnly = false }: NodeInspectorPanelProps
                   {snapshot?.draft_model_id != null ? (
                     <Button
                       variant="outline"
-                      className="h-10 gap-1.5"
+                      className="gap-1.5"
                       onClick={() => setWorkspaceMode("draft")}
                     >
-                      <PenLine className="h-4 w-4" aria-hidden />
+                      <PenLine aria-hidden />
                       {t("lifecycle.openDraft")}
                     </Button>
                   ) : snapshot?.active_model_id != null ? (
-                    <Button
-                      variant="outline"
-                      className="h-10 gap-1.5"
-                      onClick={() => setForkOpen(true)}
-                    >
-                      <PenLine className="h-4 w-4" aria-hidden />
+                    <Button variant="outline" className="gap-1.5" onClick={() => setForkOpen(true)}>
+                      <PenLine aria-hidden />
                       {t("lifecycle.startVersionFromPublished")}
                     </Button>
                   ) : null}
@@ -866,23 +861,23 @@ export function NodeInspectorPanel({ readOnly = false }: NodeInspectorPanelProps
             <PermissionGate permission={P.ORG_ADMIN}>
               <Button
                 variant="outline"
-                className="h-11 w-full justify-start gap-2"
+                className="w-full justify-start gap-2"
                 onClick={() => setMoveOpen(true)}
                 disabled={readOnly}
               >
-                <ArrowRightLeft className="h-4 w-4" aria-hidden />
+                <ArrowRightLeft aria-hidden />
                 {t("designer.actions.moveNode")}
               </Button>
 
               <Button
                 variant="outline"
-                className="h-11 w-full justify-start gap-2 text-status-danger hover:text-status-danger"
+                className="w-full justify-start gap-2 text-status-danger hover:text-status-danger"
                 onClick={() =>
                   void openPreview({ action: "DeactivateNode", node_id: selectedRow.node_id })
                 }
                 disabled={readOnly || selectedRow.status !== "active"}
               >
-                <ShieldAlert className="h-4 w-4" aria-hidden />
+                <ShieldAlert aria-hidden />
                 {t("designer.actions.deactivateNode")}
               </Button>
               {selectedRow.status !== "active" && (
@@ -891,10 +886,10 @@ export function NodeInspectorPanel({ readOnly = false }: NodeInspectorPanelProps
             </PermissionGate>
             <Button
               variant="outline"
-              className="h-11 w-full justify-start gap-2"
+              className="w-full justify-start gap-2"
               onClick={() => setTab("responsibilities")}
             >
-              <Users className="h-4 w-4" aria-hidden />
+              <Users aria-hidden />
               {t("designer.actions.reassignResponsibility")}
             </Button>
           </div>

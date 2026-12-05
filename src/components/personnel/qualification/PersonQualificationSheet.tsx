@@ -350,7 +350,7 @@ export function PersonQualificationSheet({
               className="gap-1"
               onClick={() => setCertDraft({ ...EMPTY_CERT, issued_at: todayIso() })}
             >
-              <Plus className="h-3.5 w-3.5" aria-hidden />
+              <Plus aria-hidden />
               {t("sheet.recordCertification")}
             </Button>
           ) : null}
@@ -408,7 +408,7 @@ export function PersonQualificationSheet({
                         disabled={saving}
                         onClick={() => void verifyCert(c)}
                       >
-                        <ShieldCheck className="mr-1 h-3.5 w-3.5" aria-hidden />
+                        <ShieldCheck className="mr-1" aria-hidden />
                         {t("sheet.verify")}
                       </Button>
                     ) : null}
@@ -536,7 +536,7 @@ export function PersonQualificationSheet({
               className="gap-1"
               onClick={() => setSkillDraft({ ...EMPTY_SKILL })}
             >
-              <Plus className="h-3.5 w-3.5" aria-hidden />
+              <Plus aria-hidden />
               {t("sheet.recordSkill")}
             </Button>
           ) : null}
@@ -609,7 +609,7 @@ export function PersonQualificationSheet({
                           aria-label={t("sheet.removeSkill", { skill: s.skill_label })}
                           onClick={() => setRemoveTarget(s)}
                         >
-                          <Trash2 className="h-3.5 w-3.5" aria-hidden />
+                          <Trash2 aria-hidden />
                         </Button>
                       ) : null}
                     </td>

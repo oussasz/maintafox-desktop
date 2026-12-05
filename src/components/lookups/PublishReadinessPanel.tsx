@@ -155,22 +155,22 @@ export function PublishReadinessPanel({
             <Button
               type="button"
               variant="outline"
-              className="h-11 gap-1.5"
+              className="gap-1.5"
               onClick={openImpact}
               disabled={impactLoading}
             >
-              <Eye className="h-4 w-4" aria-hidden />
+              <Eye aria-hidden />
               {t("publish.previewImpact")}
             </Button>
             {mayPublish ? (
               <Button
                 type="button"
-                className="h-11 gap-1.5"
+                className="gap-1.5"
                 onClick={openConfirm}
                 disabled={!ready || readinessLoading}
               >
-                {isProtected ? <Shield className="h-4 w-4" aria-hidden /> : null}
-                <Send className="h-4 w-4" aria-hidden />
+                {isProtected ? <Shield aria-hidden /> : null}
+                <Send aria-hidden />
                 {publishLabel}
               </Button>
             ) : null}
@@ -228,7 +228,7 @@ export function PublishReadinessPanel({
           </DialogHeader>
           <ImpactSummaryView summary={currentImpact} loading={impactLoading} />
           <DialogFooter>
-            <Button variant="outline" className="h-11" onClick={() => setImpactOpen(false)}>
+            <Button variant="outline" onClick={() => setImpactOpen(false)}>
               {t("publish.close")}
             </Button>
           </DialogFooter>

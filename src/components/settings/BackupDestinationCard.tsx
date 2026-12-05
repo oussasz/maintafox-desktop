@@ -125,11 +125,7 @@ export function BackupDestinationCard({
       </div>
       <div className="flex flex-wrap gap-2">
         <Button type="button" variant="outline" onClick={() => void choose()} disabled={busy}>
-          {busy ? (
-            <Loader2 className="mr-2 h-4 w-4 animate-spin" />
-          ) : (
-            <FolderOpen className="mr-2 h-4 w-4" />
-          )}
+          {busy ? <Loader2 className="mr-2 animate-spin" /> : <FolderOpen className="mr-2" />}
           {overview?.external_dir ? t("backupDest.change") : t("backupDest.choose")}
         </Button>
         {overview?.external_dir ? (

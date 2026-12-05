@@ -740,7 +740,7 @@ export function PersonnelCreateDialog() {
                         className="h-7 gap-1 px-2"
                         onClick={() => setCompanyDialogOpen(true)}
                       >
-                        <Plus className="h-3.5 w-3.5" aria-hidden />
+                        <Plus aria-hidden />
                         {t("companies.add")}
                       </Button>
                     ) : null}
@@ -919,7 +919,7 @@ export function PersonnelCreateDialog() {
                     className="mt-4 h-9 gap-1 text-xs"
                     onClick={addSkill}
                   >
-                    <Plus className="h-3.5 w-3.5" />
+                    <Plus />
                     {t("create.skill.add", "Add skill")}
                   </Button>
                 </div>
@@ -957,7 +957,7 @@ export function PersonnelCreateDialog() {
                           className="h-8 w-8 shrink-0 text-destructive hover:text-destructive"
                           onClick={() => removeSkill(skill.key)}
                         >
-                          <Trash2 className="h-3.5 w-3.5" />
+                          <Trash2 />
                         </Button>
                       </div>
                     ))}
@@ -977,7 +977,7 @@ export function PersonnelCreateDialog() {
                           className="mt-4 h-9 gap-1 text-xs"
                           onClick={addCert}
                         >
-                          <Plus className="h-3.5 w-3.5" />
+                          <Plus />
                           {t("create.cert.add", "Add certification")}
                         </Button>
                       ) : null}
@@ -1009,7 +1009,7 @@ export function PersonnelCreateDialog() {
                               className="h-8 w-8 shrink-0 text-destructive hover:text-destructive"
                               onClick={() => removeCert(cert.key)}
                             >
-                              <Trash2 className="h-3.5 w-3.5" />
+                              <Trash2 />
                             </Button>
                           </div>
                         ))}

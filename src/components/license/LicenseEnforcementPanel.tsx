@@ -226,7 +226,6 @@ export function LicenseEnforcementPanel() {
                   <Button
                     key={action}
                     variant={action === "reactivate" ? "default" : "outline"}
-                    className="h-11"
                     onClick={() => openAction(action)}
                   >
                     {t(`license.actions.${action}.label`)}
@@ -234,7 +233,6 @@ export function LicenseEnforcementPanel() {
                 ))}
                 <Button
                   variant="destructive"
-                  className="h-11"
                   disabled={!hasEnvelopeSigner}
                   title={hasEnvelopeSigner ? undefined : t("license.actions.compromise.noEnvelope")}
                   onClick={() => openAction("compromise")}

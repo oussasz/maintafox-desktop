@@ -155,7 +155,7 @@ export function PersonnelImportWizard() {
       <Dialog open={open} onOpenChange={onOpenChange}>
         <DialogTrigger asChild>
           <Button variant="outline" size="sm" className="gap-1.5">
-            <FileUp className="h-3.5 w-3.5" />
+            <FileUp />
             {t("import.action.openWizard")}
           </Button>
         </DialogTrigger>
@@ -309,7 +309,7 @@ export function PersonnelImportWizard() {
               {t("import.action.close")}
             </Button>
             <Button onClick={() => setConfirmApplyOpen(true)} disabled={!canApply || applying}>
-              {applying ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : null}
+              {applying ? <Loader2 className="mr-2 animate-spin" /> : null}
               {t("import.action.apply")}
             </Button>
             {!canApply ? (

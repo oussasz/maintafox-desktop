@@ -285,7 +285,7 @@ export function AvailabilityInspectorWorkspace({
                 className={ENTITY_DETAIL_HEADER_ACTION_BTN}
                 onClick={() => onCreateBlock(person.personnel_id)}
               >
-                <Plus className="h-3.5 w-3.5" />
+                <Plus />
                 {t("availability.actions.createBlock")}
               </Button>
             </PermissionGate>
@@ -308,7 +308,7 @@ export function AvailabilityInspectorWorkspace({
               onClick={onClose}
               aria-label={t("availability.actions.closeDetail")}
             >
-              <X className="h-3.5 w-3.5" />
+              <X />
               {t("availability.actions.closeDetail")}
             </Button>
           </>

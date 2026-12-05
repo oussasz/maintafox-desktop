@@ -192,8 +192,8 @@ ${rows}
   return (
     <DropdownMenu>
       <DropdownMenuTrigger asChild>
-        <Button variant="outline" className="h-11 gap-1.5">
-          <Download className="h-4 w-4" aria-hidden />
+        <Button variant="outline" className="gap-1.5">
+          <Download aria-hidden />
           {t("export.title")}
         </Button>
       </DropdownMenuTrigger>

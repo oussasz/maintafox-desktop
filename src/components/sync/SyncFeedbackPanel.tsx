@@ -63,20 +63,20 @@ export function SyncFeedbackPanel() {
           <Button
             type="button"
             variant="outline"
-            className="h-10 gap-2"
+            className="gap-2"
             disabled={exporting}
             onClick={() => void exportFile()}
           >
-            <Download className="h-4 w-4" aria-hidden />
+            <Download aria-hidden />
             {t("sync.panel.export")}
           </Button>
           <Button
             type="button"
             variant="outline"
-            className="h-10 gap-2"
+            className="gap-2"
             onClick={() => setSupportOpen(true)}
           >
-            <LifeBuoy className="h-4 w-4" aria-hidden />
+            <LifeBuoy aria-hidden />
             {t("sync.panel.support")}
           </Button>
         </div>

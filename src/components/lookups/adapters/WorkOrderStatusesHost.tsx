@@ -155,7 +155,7 @@ export function WorkOrderStatusesHost() {
                 <ReferenceValueTableCell>
                   {isEditing ? (
                     <Input
-                      className="h-10 text-sm"
+                      className="text-sm"
                       value={editingDraft.label}
                       onChange={(e) => setEditingDraft((s) => ({ ...s, label: e.target.value }))}
                       disabled={!capabilities.canUpdate}
@@ -167,7 +167,7 @@ export function WorkOrderStatusesHost() {
                 <ReferenceValueTableCell>
                   {isEditing ? (
                     <Input
-                      className="h-10 font-mono text-sm"
+                      className="font-mono text-sm"
                       value={editingDraft.color}
                       onChange={(e) => setEditingDraft((s) => ({ ...s, color: e.target.value }))}
                       disabled={!capabilities.canUpdate}
@@ -207,7 +207,7 @@ export function WorkOrderStatusesHost() {
                             !/^#[0-9A-Fa-f]{6}$/.test(editingDraft.color.trim())
                           }
                         >
-                          <Check className="h-3.5 w-3.5 text-status-success" />
+                          <Check className="text-status-success" />
                         </Button>
                         <Button
                           aria-label={String(t("editor.cancel"))}
@@ -217,7 +217,7 @@ export function WorkOrderStatusesHost() {
                           className={refTableIconButtonClass()}
                           onClick={cancelEdit}
                         >
-                          <X className="h-3.5 w-3.5" />
+                          <X />
                         </Button>
                       </div>
                     ) : (
@@ -231,7 +231,7 @@ export function WorkOrderStatusesHost() {
                           disabled={saving || row.is_system}
                           aria-label={t("editor.edit")}
                         >
-                          <Pencil className="h-3.5 w-3.5" />
+                          <Pencil />
                         </Button>
                       </div>
                     )

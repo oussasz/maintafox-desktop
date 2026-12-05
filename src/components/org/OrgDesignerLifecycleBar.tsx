@@ -29,7 +29,7 @@ function AbandonDraftButton({ onClick }: { onClick: () => void }) {
       <Button
         variant="outline"
         onClick={onClick}
-        className="h-10 text-status-danger border-status-danger/50 hover:bg-status-danger/10 hover:text-status-danger"
+        className="text-status-danger border-status-danger/50 hover:bg-status-danger/10 hover:text-status-danger"
       >
         {t("lifecycle.abandonDraft")}
       </Button>
@@ -66,13 +66,13 @@ function PublishDraftButton({ draftModelId }: { draftModelId: number }) {
       <Button
         disabled={!canPublish}
         onClick={() => void handlePublish()}
-        className="h-10 gap-1.5"
+        className="gap-1.5"
         data-testid="publish-button"
       >
         {validationLoading ? (
-          <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden />
+          <Loader2 className="animate-spin" aria-hidden />
         ) : (
-          <Upload className="h-3.5 w-3.5" aria-hidden />
+          <Upload aria-hidden />
         )}
         {t("governance.publish")}
       </Button>
@@ -195,10 +195,10 @@ export function OrgDesignerLifecycleBar() {
           <PermissionGate permission={P.ORG_ADMIN}>
             <Button
               variant="outline"
-              className="h-10 gap-1.5"
+              className="gap-1.5"
               onClick={() => onWorkspaceChange("draft")}
             >
-              <PenLine className="h-3.5 w-3.5" aria-hidden />
+              <PenLine aria-hidden />
               {t("lifecycle.openDraft")}
             </Button>
           </PermissionGate>
@@ -209,8 +209,8 @@ export function OrgDesignerLifecycleBar() {
         <div className={cn(mfAlert.warning, "flex flex-wrap items-center justify-between gap-2")}>
           <p className="text-sm text-text-primary">{t("lifecycle.noModelYet")}</p>
           <PermissionGate permission={P.ORG_ADMIN}>
-            <Button className="h-10 gap-1.5" onClick={() => setBootstrapOpen(true)}>
-              <Plus className="h-3.5 w-3.5" aria-hidden />
+            <Button className="gap-1.5" onClick={() => setBootstrapOpen(true)}>
+              <Plus aria-hidden />
               {t("lifecycle.createInitialDraft")}
             </Button>
           </PermissionGate>
@@ -221,8 +221,8 @@ export function OrgDesignerLifecycleBar() {
         <div className="rounded-md border border-surface-border bg-surface-0 p-3 flex flex-wrap items-center justify-between gap-2">
           <p className="text-sm text-text-primary max-w-prose">{t("lifecycle.publishedNoDraft")}</p>
           <PermissionGate permission={P.ORG_ADMIN}>
-            <Button className="h-10 gap-1.5" onClick={() => setForkOpen(true)}>
-              <Plus className="h-3.5 w-3.5" aria-hidden />
+            <Button className="gap-1.5" onClick={() => setForkOpen(true)}>
+              <Plus aria-hidden />
               {t("lifecycle.startVersionFromPublished")}
             </Button>
           </PermissionGate>

@@ -237,7 +237,7 @@ export function DocumentHeaderSettingsPanel({
                   disabled={logoBusy || saving}
                   onClick={() => void handleUploadLogo()}
                 >
-                  {logoBusy ? <Loader2 className="mr-2 h-4 w-4 animate-spin" aria-hidden /> : null}
+                  {logoBusy ? <Loader2 className="mr-2 animate-spin" aria-hidden /> : null}
                   {logoPreviewUrl
                     ? t("documentHeader.replaceLogo")
                     : t("documentHeader.uploadLogo")}
@@ -301,7 +301,7 @@ export function DocumentHeaderSettingsPanel({
               <Button type="button" disabled={saving || logoBusy} onClick={() => void handleSave()}>
                 {saving ? (
                   <>
-                    <Loader2 className="mr-2 h-4 w-4 animate-spin" aria-hidden />
+                    <Loader2 className="mr-2 animate-spin" aria-hidden />
                     {t("documentHeader.saving")}
                   </>
                 ) : (

@@ -310,7 +310,7 @@ export function ReferenceImportWizard({
                 disabled={loading}
                 className="w-full gap-2"
               >
-                {loading && <Loader2 className="h-4 w-4 animate-spin" />}
+                {loading && <Loader2 className="animate-spin" />}
                 {t("import.runValidation")}
               </Button>
             )}
@@ -415,16 +415,16 @@ export function ReferenceImportWizard({
               disabled={!fileName || parsedRows.length === 0 || loading}
               className="gap-2"
             >
-              {loading && <Loader2 className="h-4 w-4 animate-spin" />}
+              {loading && <Loader2 className="animate-spin" />}
               {t("import.next")}
-              <ChevronRight className="h-4 w-4" />
+              <ChevronRight />
             </Button>
           )}
 
           {step === "validate" && (
             <>
               <Button variant="outline" onClick={() => setStep("upload")} className="gap-1.5">
-                <ChevronLeft className="h-4 w-4" />
+                <ChevronLeft />
                 {t("import.back")}
               </Button>
               <Button
@@ -432,7 +432,7 @@ export function ReferenceImportWizard({
                 disabled={!canApply || loading || !preview}
                 className="gap-2"
               >
-                {loading && <Loader2 className="h-4 w-4 animate-spin" />}
+                {loading && <Loader2 className="animate-spin" />}
                 {t("import.apply")}
               </Button>
               {!canApply && preview ? (

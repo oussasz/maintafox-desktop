@@ -74,7 +74,7 @@ export function DatabaseRecoveryKeyPanel({ onToast }: DatabaseRecoveryKeyPanelPr
           </code>
           <div className="flex flex-wrap gap-2">
             <Button type="button" variant="outline" onClick={() => void handleCopy()}>
-              <Copy className="mr-2 h-4 w-4" />
+              <Copy className="mr-2" />
               {t("dbEncryption.copy")}
             </Button>
             <Button type="button" variant="ghost" onClick={() => setRecoveryKey(null)}>
@@ -84,11 +84,7 @@ export function DatabaseRecoveryKeyPanel({ onToast }: DatabaseRecoveryKeyPanelPr
         </div>
       ) : (
         <Button type="button" onClick={() => void handleReveal()} disabled={busy}>
-          {busy ? (
-            <Loader2 className="mr-2 h-4 w-4 animate-spin" />
-          ) : (
-            <KeyRound className="mr-2 h-4 w-4" />
-          )}
+          {busy ? <Loader2 className="mr-2 animate-spin" /> : <KeyRound className="mr-2" />}
           {t("dbEncryption.reveal")}
         </Button>
       )}

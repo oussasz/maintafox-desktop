@@ -38,7 +38,7 @@ function FallbackFrame({
             <p className="mt-1 whitespace-pre-wrap break-words text-start">{details}</p>
           </details>
         ) : null}
-        <Button className="mt-2 h-11" onClick={() => void navigate("/")}>
+        <Button className="mt-2" onClick={() => void navigate("/")}>
           {t("notFound.home")}
         </Button>
       </div>

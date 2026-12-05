@@ -224,11 +224,11 @@ export function DraftStatusBanner({
             <div className="pt-1.5">
               <Button
                 variant="outline"
-                className="h-10 gap-1.5"
+                className="gap-1.5"
                 onClick={() => void loadPublishValidation(draftModelId)}
                 data-testid="retry-publish-validation"
               >
-                <RefreshCw className="h-3.5 w-3.5" aria-hidden />
+                <RefreshCw aria-hidden />
                 {t("draftStatus.retryValidation")}
               </Button>
             </div>
@@ -239,16 +239,12 @@ export function DraftStatusBanner({
               <PermissionGate permission={P.ORG_ADMIN}>
                 <Button
                   variant="outline"
-                  className="h-10 gap-1.5"
+                  className="gap-1.5"
                   disabled={reconcileLoading || validationLoading}
                   onClick={() => void handleRepairLineage()}
                   data-testid="repair-draft-lineage"
                 >
-                  {reconcileLoading ? (
-                    <Loader2 className="h-3.5 w-3.5 animate-spin" />
-                  ) : (
-                    <Wrench className="h-3.5 w-3.5" />
-                  )}
+                  {reconcileLoading ? <Loader2 className="animate-spin" /> : <Wrench />}
                   {t("governance.repairDraftLineage")}
                 </Button>
               </PermissionGate>
