@@ -313,7 +313,7 @@ export function EntityQrCode({
               <div className="grid gap-1">
                 <ToastTitle>{tm.title}</ToastTitle>
                 {tm.description ? (
-                  <ToastDescription className="break-all font-mono text-[11px]">
+                  <ToastDescription className="break-all font-code text-[11px]">
                     {tm.description}
                   </ToastDescription>
                 ) : null}

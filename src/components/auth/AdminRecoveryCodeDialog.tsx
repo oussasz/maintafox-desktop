@@ -115,7 +115,7 @@ export function AdminRecoveryCodeDialog({ open, onOpenChange }: AdminRecoveryCod
                 rows={3}
                 spellCheck={false}
                 autoComplete="off"
-                className="font-mono text-xs"
+                className="font-code text-xs"
                 placeholder="MFXREC1.…"
               />
             </div>

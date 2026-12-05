@@ -95,7 +95,7 @@ export function PersonnelStatusReviewNotice({
                 </button>
                 <span className="text-xs text-text-secondary">
                   {t("statusReview.stored")}{" "}
-                  <code className="font-mono text-text-primary">{r.stored_status}</code>
+                  <code className="font-code text-text-primary">{r.stored_status}</code>
                 </span>
               </li>
             ))}

@@ -142,7 +142,7 @@ export function PmAutopilotStrip() {
                     <summary className="cursor-pointer select-none text-text-muted">
                       {t("autopilot.technicalSchedule")}
                     </summary>
-                    <p className="mt-1 font-mono">{control.cron_expr}</p>
+                    <p className="mt-1 font-code">{control.cron_expr}</p>
                   </details>
                   <Button variant="outline" onClick={() => setDailyTime("06:00")}>
                     {t("autopilot.switchToDaily")}

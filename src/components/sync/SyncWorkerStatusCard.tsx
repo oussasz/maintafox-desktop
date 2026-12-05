@@ -201,7 +201,7 @@ export function SyncWorkerStatusCard() {
           {/* The raw text (HTTP status, network library) is for support, never the message. */}
           <details className="mt-1 text-text-muted">
             <summary className="cursor-pointer select-none">{t("sync.technicalDetails")}</summary>
-            <p className="mt-1 break-all font-mono">
+            <p className="mt-1 break-all font-code">
               {worker.last_error.code} · {worker.last_error.message}
             </p>
           </details>

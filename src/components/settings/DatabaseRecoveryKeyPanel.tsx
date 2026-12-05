@@ -67,7 +67,7 @@ export function DatabaseRecoveryKeyPanel({ onToast }: DatabaseRecoveryKeyPanelPr
         <div className="space-y-2">
           <p className="text-sm font-medium text-text-danger">{t("dbEncryption.warning")}</p>
           <code
-            className="block break-all rounded-tile bg-surface-2 p-3 font-mono text-sm"
+            className="block break-all rounded-tile bg-surface-2 p-3 font-code text-sm"
             aria-label={t("dbEncryption.keyLabel")}
           >
             {recoveryKey}

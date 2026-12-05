@@ -122,11 +122,11 @@ export function SyncWaitingList({ count }: SyncWaitingListProps) {
                   <summary className="cursor-pointer select-none">
                     {t("sync.technicalDetails")}
                   </summary>
-                  <p className="mt-1 break-all font-mono">
+                  <p className="mt-1 break-all font-code">
                     {r.entity_type} · {r.entity_sync_id} · {r.reason_code ?? ""}
                   </p>
                   {r.detail_message ? (
-                    <p className="mt-1 break-all font-mono">{r.detail_message}</p>
+                    <p className="mt-1 break-all font-code">{r.detail_message}</p>
                   ) : null}
                 </details>
               </li>
