@@ -939,7 +939,7 @@ export function PersonnelCreateDialog() {
                           />
                         </div>
                         <select
-                          className={cn(mfInput.nativeSelect, "w-48 px-2")}
+                          className={cn(mfInput.nativeSelect, "w-48")}
                           value={skill.proficiency}
                           onChange={(e) => updateSkillProf(skill.key, e.target.value)}
                           aria-label={t("create.skill.proficiency", "Proficiency")}

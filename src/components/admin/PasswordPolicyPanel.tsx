@@ -290,7 +290,7 @@ function NumberField({
           onChange={(e) => onChange(Number(e.target.value))}
           min={min}
           max={max}
-          className="w-20 rounded-control border border-surface-border bg-surface-0 px-2 py-1 text-right text-sm text-text-primary focus:border-primary focus:outline-none focus:ring-1 focus:ring-primary"
+          className="h-f34 w-20 rounded-control border border-surface-border bg-surface-0 px-f8 py-0 text-right text-sm text-text-primary focus:border-primary focus:outline-none focus:ring-1 focus:ring-primary"
         />
       </label>
       {hint && <p className="mt-0.5 text-xs text-text-muted">{hint}</p>}

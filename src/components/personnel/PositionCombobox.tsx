@@ -85,7 +85,7 @@ export function PositionCombobox({
                 ? t("common.loading")
                 : (placeholder ?? t("position.combobox.searchPlaceholder", "Filter positions…"))
             }
-            className="h-f34 w-full rounded-control border border-input bg-background px-f13 text-sm shadow-sm placeholder:text-muted-foreground focus:outline-none focus:ring-1 focus:ring-ring"
+            className="h-f34 w-full rounded-control border border-input bg-background px-f13 py-0 text-sm shadow-sm placeholder:text-muted-foreground focus:outline-none focus:ring-1 focus:ring-ring"
             disabled={disabled}
             aria-label={t("field.position")}
           />

@@ -671,7 +671,7 @@ function InfoRow({
           type="text"
           value={value}
           onChange={(e) => onChange(e.target.value)}
-          className="flex-1 rounded-control border border-surface-border bg-surface-1 px-2 py-1 text-sm text-text-primary focus:border-primary focus:outline-none focus:ring-1 focus:ring-primary"
+          className="h-f34 flex-1 rounded-control border border-surface-border bg-surface-1 px-f13 py-0 text-sm text-text-primary focus:border-primary focus:outline-none focus:ring-1 focus:ring-primary"
         />
       ) : (
         <span className="text-sm text-text-primary">{value || "—"}</span>
@@ -731,7 +731,7 @@ function ChangePasswordDialog({
             onChange={(e) => setCurrent(e.target.value)}
             placeholder={t("profile.currentPassword", "Current password")}
             required
-            className="w-full rounded-tile border border-surface-border bg-surface-1 px-3 py-2 text-sm text-text-primary placeholder:text-text-muted focus:border-primary focus:outline-none focus:ring-1 focus:ring-primary"
+            className="h-f34 w-full rounded-control border border-surface-border bg-surface-1 px-f13 py-0 text-sm text-text-primary placeholder:text-text-muted focus:border-primary focus:outline-none focus:ring-1 focus:ring-primary"
           />
           <input
             type="password"
@@ -740,7 +740,7 @@ function ChangePasswordDialog({
             onChange={(e) => setNext(e.target.value)}
             placeholder={t("profile.newPassword", "New password")}
             required
-            className="w-full rounded-tile border border-surface-border bg-surface-1 px-3 py-2 text-sm text-text-primary placeholder:text-text-muted focus:border-primary focus:outline-none focus:ring-1 focus:ring-primary"
+            className="h-f34 w-full rounded-control border border-surface-border bg-surface-1 px-f13 py-0 text-sm text-text-primary placeholder:text-text-muted focus:border-primary focus:outline-none focus:ring-1 focus:ring-primary"
           />
           <input
             type="password"
@@ -749,7 +749,7 @@ function ChangePasswordDialog({
             onChange={(e) => setConfirm(e.target.value)}
             placeholder={t("profile.confirmPassword", "Confirm password")}
             required
-            className="w-full rounded-tile border border-surface-border bg-surface-1 px-3 py-2 text-sm text-text-primary placeholder:text-text-muted focus:border-primary focus:outline-none focus:ring-1 focus:ring-primary"
+            className="h-f34 w-full rounded-control border border-surface-border bg-surface-1 px-f13 py-0 text-sm text-text-primary placeholder:text-text-muted focus:border-primary focus:outline-none focus:ring-1 focus:ring-primary"
           />
           {error && <p className="text-xs text-text-danger">{error}</p>}
           <DialogFooter className="gap-2 sm:justify-end">
@@ -816,7 +816,7 @@ function PinSetupDialog({ onClose, onSuccess }: { onClose: () => void; onSuccess
             onChange={(e) => setPassword(e.target.value)}
             placeholder={t("profile.currentPassword", "Current password")}
             required
-            className="w-full rounded-tile border border-surface-border bg-surface-1 px-3 py-2 text-sm text-text-primary placeholder:text-text-muted focus:border-primary focus:outline-none focus:ring-1 focus:ring-primary"
+            className="h-f34 w-full rounded-control border border-surface-border bg-surface-1 px-f13 py-0 text-sm text-text-primary placeholder:text-text-muted focus:border-primary focus:outline-none focus:ring-1 focus:ring-primary"
           />
           <input
             type="text"
@@ -827,7 +827,7 @@ function PinSetupDialog({ onClose, onSuccess }: { onClose: () => void; onSuccess
             onChange={(e) => setPinValue(e.target.value.replace(/\D/g, ""))}
             placeholder={t("profile.newPin", "New PIN (4-6 digits)")}
             required
-            className="w-full rounded-tile border border-surface-border bg-surface-1 px-3 py-2 text-sm text-text-primary placeholder:text-text-muted focus:border-primary focus:outline-none focus:ring-1 focus:ring-primary"
+            className="h-f34 w-full rounded-control border border-surface-border bg-surface-1 px-f13 py-0 text-sm text-text-primary placeholder:text-text-muted focus:border-primary focus:outline-none focus:ring-1 focus:ring-primary"
           />
           <input
             type="text"
@@ -838,7 +838,7 @@ function PinSetupDialog({ onClose, onSuccess }: { onClose: () => void; onSuccess
             onChange={(e) => setConfirmPin(e.target.value.replace(/\D/g, ""))}
             placeholder={t("profile.confirmPin", "Confirm PIN")}
             required
-            className="w-full rounded-tile border border-surface-border bg-surface-1 px-3 py-2 text-sm text-text-primary placeholder:text-text-muted focus:border-primary focus:outline-none focus:ring-1 focus:ring-primary"
+            className="h-f34 w-full rounded-control border border-surface-border bg-surface-1 px-f13 py-0 text-sm text-text-primary placeholder:text-text-muted focus:border-primary focus:outline-none focus:ring-1 focus:ring-primary"
           />
           {error && <p className="text-xs text-text-danger">{error}</p>}
           <DialogFooter className="gap-2 sm:justify-end">

@@ -886,7 +886,7 @@ function IshikawaDiagramInner({
           <label className="grid gap-1.5 text-sm">
             <span className="text-text-muted">{t("governance.causeModalLabel")}</span>
             <input
-              className="rounded-control border border-surface-border bg-surface-2 px-3 py-2 text-sm text-text-primary"
+              className="h-f34 rounded-control border border-surface-border bg-surface-2 px-f13 py-0 text-sm text-text-primary"
               value={causeDraft}
               onChange={(e) => setCauseDraft(e.target.value)}
               onKeyDown={(e) => {
@@ -930,7 +930,7 @@ function IshikawaDiagramInner({
           <label className="grid gap-1.5 text-sm">
             <span className="text-text-muted">{t("governance.causeModalLabel")}</span>
             <input
-              className="rounded-control border border-surface-border bg-surface-2 px-3 py-2 text-sm text-text-primary"
+              className="h-f34 rounded-control border border-surface-border bg-surface-2 px-f13 py-0 text-sm text-text-primary"
               value={promoteCause}
               onChange={(e) => setPromoteCause(e.target.value)}
             />
