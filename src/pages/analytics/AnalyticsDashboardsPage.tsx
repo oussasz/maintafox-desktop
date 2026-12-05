@@ -513,7 +513,9 @@ export function AnalyticsDashboardsPage() {
                   ...ramOpen(openRamsDashboard),
                 })}
                 {renderKpi({
-                  title: tr("rams.kpi.availability"),
+                  // Short label so it fits a quarter-width tile; the full name opens the help.
+                  title: tr("rams.kpi.availabilityShort"),
+                  definition: tr("rams.kpi.availability"),
                   context: fleetText.rateContext("availability", rel, horizonText),
                   shortContext: rateShort,
                   value: ratio(data?.avg_availability.value),

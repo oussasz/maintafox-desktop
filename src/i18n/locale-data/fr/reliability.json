@@ -750,6 +750,7 @@
       "availability": "Disponibilité opérationnelle",
       "availabilityHint": "Aₒ = MTBF / (MTBF + MTTR), {{period}}, {{basis}}",
       "availabilityOf": "Disponibilité opérationnelle — {{scope}}",
+      "availabilityShort": "Disponibilité Aₒ",
       "mtbf": "MTBF",
       "mtbfHint": "toutes les défaillances non planifiées, {{period}}, {{basis}}",
       "mttr": "MTTR",

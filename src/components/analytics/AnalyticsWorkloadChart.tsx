@@ -65,7 +65,7 @@ export function AnalyticsWorkloadChart(props: {
 
   const xTicks = days.filter((_, i) => i % tickEvery === 0);
   // Counts: whole-number ticks only (no "0,5 work orders").
-  const yTicks = yScale.ticks().filter(Number.isInteger);
+  const yTicks = yScale.ticks(6).filter(Number.isInteger);
 
   const hasData = days.some((d) => d.di_created + d.wo_completed + d.pm_due > 0);
 

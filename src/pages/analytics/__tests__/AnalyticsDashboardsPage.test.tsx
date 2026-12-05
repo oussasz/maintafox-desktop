@@ -289,7 +289,7 @@ describe("AnalyticsDashboardsPage", () => {
     for (const key of [
       "rams.kpi.mtbf",
       "rams.kpi.mttr",
-      "rams.kpi.availability",
+      "rams.kpi.availabilityShort",
       "rams.kpi.failures",
       "rams.kpi.dataQuality",
     ]) {
@@ -304,6 +304,9 @@ describe("AnalyticsDashboardsPage", () => {
       screen.getByText("rams.kpi.mtbfHint · rams.kpi.excluded.outsideService:2"),
     ).toBeInTheDocument();
     expect(screen.queryByText(/rams\.kpi\.tooShort/)).not.toBeInTheDocument();
+    // Aₒ: short label on the tile, the full RAMS name first in its help.
+    openTileHelp("rams.kpi.availabilityShort");
+    expect(screen.getByText("rams.kpi.availability")).toBeInTheDocument();
   });
 
   it("shows counts only and says the period is too short under 90 days", async () => {
