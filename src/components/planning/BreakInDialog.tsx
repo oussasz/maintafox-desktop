@@ -235,7 +235,7 @@ export function BreakInDialog({
                 value={commitmentId != null ? String(commitmentId) : "__none__"}
                 onValueChange={(v) => setCommitmentId(v === "__none__" ? null : Number(v))}
               >
-                <SelectTrigger className="h-8 text-sm">
+                <SelectTrigger className="text-sm">
                   <SelectValue placeholder={t("breakIns.selectCommitment")} />
                 </SelectTrigger>
                 <SelectContent>
@@ -252,7 +252,7 @@ export function BreakInDialog({
             <div>
               <Label>{t("breakIns.reason")}</Label>
               <Select value={reason} onValueChange={setReason}>
-                <SelectTrigger className="h-8 text-sm" aria-label={t("breakIns.reason")}>
+                <SelectTrigger className="text-sm" aria-label={t("breakIns.reason")}>
                   <SelectValue />
                 </SelectTrigger>
                 <SelectContent>
@@ -273,18 +273,14 @@ export function BreakInDialog({
             <div>
               <Label>{t("breakIns.start")}</Label>
               <DateTimeField
-                className="h-8 text-sm"
+                className="text-sm"
                 value={newStart}
                 onChange={(v) => setNewStart(v)}
               />
             </div>
             <div>
               <Label>{t("breakIns.end")}</Label>
-              <DateTimeField
-                className="h-8 text-sm"
-                value={newEnd}
-                onChange={(v) => setNewEnd(v)}
-              />
+              <DateTimeField className="text-sm" value={newEnd} onChange={(v) => setNewEnd(v)} />
             </div>
           </div>
 
@@ -306,7 +302,7 @@ export function BreakInDialog({
                 value={newPersonnelId != null ? String(newPersonnelId) : "__unassigned__"}
                 onValueChange={(v) => setNewPersonnelId(v === "__unassigned__" ? null : Number(v))}
               >
-                <SelectTrigger className="h-8 text-sm">
+                <SelectTrigger className="text-sm">
                   <SelectValue />
                 </SelectTrigger>
                 <SelectContent>
@@ -337,7 +333,7 @@ export function BreakInDialog({
               onChange={(e) => setOverrideReason(e.target.value)}
             />
             {refusals.length > 0 ? (
-              <div className="mt-2 space-y-1 rounded border border-surface-border bg-surface-1 px-2 py-1.5">
+              <div className="mt-2 space-y-1 rounded-tile border border-surface-border bg-surface-1 px-2 py-1.5">
                 <p className="text-xs text-text-primary">{t("override.assigneeDescription")}</p>
                 <ul
                   className="list-disc space-y-0.5 pl-5 text-xs text-tone-attention-fg"
@@ -374,7 +370,7 @@ export function BreakInDialog({
             {breakIns.map((entry) => (
               <div
                 key={entry.id}
-                className="rounded-lg border border-surface-border p-2 text-text-secondary"
+                className="rounded-tile border border-surface-border p-2 text-text-secondary"
               >
                 <span className="font-medium text-text-primary">
                   {formatOrDash(entry.commitment_source_code)}

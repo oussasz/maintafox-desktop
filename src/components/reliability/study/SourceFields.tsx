@@ -50,7 +50,6 @@ function NumberField({
     <label className="grid gap-1 text-xs font-medium text-text-secondary">
       {label}
       <DecimalField
-        className="h-10"
         decimals={decimals}
         value={Number.isFinite(value) ? value : null}
         onValueChange={(v) => onChange(v ?? Number.NaN)}

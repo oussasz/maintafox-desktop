@@ -134,8 +134,8 @@ export function AssetMetersTab({ asset }: { asset: Asset }) {
     <div className="space-y-4">
       <div className="flex justify-end">
         <PermissionGate permission={P.EQ_MANAGE}>
-          <Button variant="outline" className="h-11 gap-1.5" onClick={() => setAddOpen(true)}>
-            <Plus className="h-4 w-4" aria-hidden />
+          <Button variant="outline" className="gap-1.5" onClick={() => setAddOpen(true)}>
+            <Plus aria-hidden />
             {t("meters.add")}
           </Button>
         </PermissionGate>
@@ -190,42 +190,42 @@ export function AssetMetersTab({ asset }: { asset: Asset }) {
             <div className="flex flex-wrap gap-2 pt-1">
               <PermissionGate permission={P.EQ_MANAGE}>
                 <Button
-                  className="h-9 gap-1.5"
+                  className="gap-1.5"
                   disabled={!m.is_active}
                   onClick={() => setReadingFor(m)}
                 >
-                  <Plus className="h-4 w-4" aria-hidden />
+                  <Plus aria-hidden />
                   {t("meters.record")}
                 </Button>
               </PermissionGate>
               <Button
                 variant="outline"
-                className="h-9 gap-1.5"
+                className="gap-1.5"
                 aria-expanded={historyFor === m.id}
                 onClick={() => setHistoryFor((cur) => (cur === m.id ? null : m.id))}
               >
-                <History className="h-4 w-4" aria-hidden />
+                <History aria-hidden />
                 {historyFor === m.id ? t("meters.hideHistory") : t("meters.showHistory")}
               </Button>
               <PermissionGate permission={P.EQ_MANAGE}>
                 <Button
                   variant="outline"
-                  className="h-9 gap-1.5"
+                  className="gap-1.5"
                   disabled={!m.is_active}
                   onClick={() => setThresholdsFor(m)}
                 >
-                  <BellRing className="h-4 w-4" aria-hidden />
+                  <BellRing aria-hidden />
                   {t("meters.thresholds.edit")}
                 </Button>
               </PermissionGate>
               <PermissionGate permission={P.EQ_MANAGE}>
                 <Button
                   variant="outline"
-                  className="h-9 gap-1.5"
+                  className="gap-1.5"
                   disabled={!m.is_active}
                   onClick={() => setReplaceFor(m)}
                 >
-                  <RefreshCw className="h-4 w-4" aria-hidden />
+                  <RefreshCw aria-hidden />
                   {t("meters.replace.action")}
                 </Button>
               </PermissionGate>
@@ -388,11 +388,12 @@ function MeterHistory({
                   {r.id === latestValidId ? (
                     <PermissionGate permission={P.EQ_MANAGE}>
                       <Button
+                        size="compact"
                         variant="outline"
-                        className="h-7 gap-1 px-2 text-xs"
+                        className="gap-1 px-2 text-xs"
                         onClick={() => setCancelling(r)}
                       >
-                        <Ban className="h-3 w-3" aria-hidden />
+                        <Ban aria-hidden />
                         {t("meters.cancel")}
                       </Button>
                     </PermissionGate>
@@ -488,7 +489,7 @@ function CancelReadingDialog({
             onChange={(e) => setReason(e.target.value)}
           />
         </FormField>
-        <label className="flex min-h-[44px] items-center gap-2 text-sm">
+        <label className="flex min-h-f34 items-center gap-2 text-sm">
           <Checkbox checked={thenRecord} onCheckedChange={(v) => setThenRecord(v === true)} />
           {t("meters.cancelThenRecord")}
         </label>
@@ -609,7 +610,7 @@ function RecordReadingDialog({
         {warning ? (
           <div
             role="alert"
-            className="space-y-2 rounded-md border border-status-warning/40 bg-status-warning/10 p-3 text-sm sm:col-span-2"
+            className="space-y-2 rounded-tile border border-status-warning/40 bg-status-warning/10 p-3 text-sm sm:col-span-2"
           >
             <p className="font-medium">{t("meters.jumpTitle")}</p>
             <p>
@@ -660,7 +661,7 @@ function RecordReadingDialog({
         </FormField>
         <FormField name={`${formId}-source`} label={t("meters.source")} required>
           <Select value={source} onValueChange={setSource}>
-            <SelectTrigger id={`${formId}-source`} className="h-10">
+            <SelectTrigger id={`${formId}-source`}>
               <SelectValue />
             </SelectTrigger>
             <SelectContent>
@@ -806,7 +807,7 @@ function AddMeterDialog({
               }
             }}
           >
-            <SelectTrigger id={`${formId}-type`} className="h-10">
+            <SelectTrigger id={`${formId}-type`}>
               <SelectValue placeholder={t("meters.typePlaceholder")} />
             </SelectTrigger>
             <SelectContent>
@@ -869,7 +870,7 @@ function AddMeterDialog({
             onChange={(e) => setRollover(e.target.value)}
           />
         </FormField>
-        <label className="flex min-h-[44px] items-center gap-2 self-end text-sm">
+        <label className="flex min-h-f34 items-center gap-2 self-end text-sm">
           <Checkbox checked={primary} onCheckedChange={(v) => setPrimary(v === true)} />
           {t("meters.primary")}
         </label>
@@ -981,7 +982,7 @@ function ThresholdsDialog({
               value={direction}
               onValueChange={(v) => setDirection(v as MeterThresholdDirection)}
             >
-              <SelectTrigger id={`${formId}-direction`} className="h-10">
+              <SelectTrigger id={`${formId}-direction`}>
                 <SelectValue placeholder={t("meters.thresholds.directionPlaceholder")} />
               </SelectTrigger>
               <SelectContent>

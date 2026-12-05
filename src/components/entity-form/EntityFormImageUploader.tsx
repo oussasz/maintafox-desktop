@@ -182,7 +182,7 @@ export function EntityFormImageUploader({
                 </div>
               )}
               {item.isPrimary && (
-                <span className="absolute left-1 top-1 rounded bg-primary px-1.5 py-0.5 text-[10px] font-medium text-primary-foreground">
+                <span className="absolute left-1 top-1 rounded-chip bg-primary px-1.5 py-0.5 text-[10px] font-medium text-primary-foreground">
                   {primaryLabel}
                 </span>
               )}
@@ -190,9 +190,8 @@ export function EntityFormImageUploader({
                 {!item.isPrimary && (
                   <Button
                     type="button"
-                    size="icon"
+                    size="iconCompact"
                     variant="secondary"
-                    className="h-7 w-7"
                     disabled={busy}
                     title={String(primaryLabel)}
                     onClick={(e) => {
@@ -200,15 +199,14 @@ export function EntityFormImageUploader({
                       setPrimary(item.id);
                     }}
                   >
-                    <Star className="h-3.5 w-3.5" />
+                    <Star />
                     <span className="sr-only">{primaryLabel}</span>
                   </Button>
                 )}
                 <Button
                   type="button"
-                  size="icon"
+                  size="iconCompact"
                   variant="destructive"
-                  className="h-7 w-7"
                   disabled={busy}
                   title={String(removeLabel)}
                   onClick={(e) => {
@@ -216,7 +214,7 @@ export function EntityFormImageUploader({
                     removeAt(item.id);
                   }}
                 >
-                  <Trash2 className="h-3.5 w-3.5" />
+                  <Trash2 />
                   <span className="sr-only">{removeLabel}</span>
                 </Button>
               </div>

@@ -23,7 +23,7 @@ export function DiStateTransitionList({ transitions }: DiStateTransitionListProp
   }
 
   return (
-    <div className="overflow-x-auto rounded-md border border-surface-border">
+    <div className="overflow-x-auto rounded-tile border border-surface-border">
       <table className="w-full text-left text-xs">
         <thead className="bg-muted/50 text-muted-foreground">
           <tr>

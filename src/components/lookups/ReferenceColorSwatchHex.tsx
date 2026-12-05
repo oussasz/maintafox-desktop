@@ -33,7 +33,7 @@ export function ReferenceColorSwatchHex({
     <div className={cn("flex items-center gap-2 align-middle", className)}>
       <span
         className={cn(
-          "inline-block shrink-0 rounded-md border border-surface-border bg-surface-2",
+          "inline-block shrink-0 rounded-tile border border-surface-border bg-surface-2",
           swatchClass,
         )}
         style={{ backgroundColor: raw }}

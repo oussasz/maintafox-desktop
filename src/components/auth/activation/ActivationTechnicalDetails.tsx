@@ -40,10 +40,10 @@ export function ActivationTechnicalDetails({
   };
 
   return (
-    <div className="rounded-lg border border-surface-border bg-surface-2/60">
+    <div className="rounded-tile border border-surface-border bg-surface-2/60">
       <button
         type="button"
-        className="flex min-h-10 w-full items-center justify-between rounded-lg px-3 py-2 text-left text-[13px] font-medium text-text-secondary transition-colors hover:text-text-primary"
+        className="flex min-h-f34 w-full items-center justify-between rounded-tile px-3 py-2 text-left text-[13px] font-medium text-text-secondary transition-colors hover:text-text-primary"
         aria-expanded={open}
         aria-controls={panelId}
         onClick={() => setOpen((v) => !v)}
@@ -68,7 +68,7 @@ export function ActivationTechnicalDetails({
             <button
               type="button"
               onClick={() => void copyRows()}
-              className="mt-3 inline-flex items-center gap-1.5 rounded-md text-xs font-medium text-[var(--mfa-blue)] hover:underline"
+              className="mt-3 inline-flex items-center gap-1.5 rounded-control text-xs font-medium text-[var(--mfa-blue)] hover:underline"
             >
               {copied ? (
                 <Check className="h-3.5 w-3.5" aria-hidden />

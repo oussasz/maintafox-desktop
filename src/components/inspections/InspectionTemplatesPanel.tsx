@@ -224,14 +224,13 @@ export function InspectionTemplatesPanel({
               cell: ({ row }: { row: { original: InspectionTemplate } }) => (
                 <Button
                   variant="outline"
-                  className="h-11"
                   aria-label={t("templates.newVersionNamed", { name: row.original.name })}
                   onClick={(e) => {
                     e.stopPropagation();
                     onEdit(row.original);
                   }}
                 >
-                  <Pencil className="mr-2 h-4 w-4" aria-hidden />
+                  <Pencil className="mr-2" aria-hidden />
                   {t("templates.newVersion")}
                 </Button>
               ),
@@ -523,7 +522,7 @@ export function TemplateBuilderDialog({ target, onClose, onSaved }: TemplateBuil
           {problemCount > 0 ? (
             <div
               role="alert"
-              className="rounded-md border border-tone-danger-border bg-tone-danger-bg px-3 py-2 text-sm text-tone-danger-fg"
+              className="rounded-tile border border-tone-danger-border bg-tone-danger-bg px-3 py-2 text-sm text-tone-danger-fg"
               data-testid="template-row-errors"
             >
               <p className="font-medium">{t("templates.rowsInvalid", { count: problemCount })}</p>
@@ -564,8 +563,8 @@ export function TemplateBuilderDialog({ target, onClose, onSaved }: TemplateBuil
                     id={`check-row-${i}`}
                     className={
                       rowIssues.length > 0
-                        ? "space-y-2 rounded-md border-2 border-tone-danger-border p-3"
-                        : "space-y-2 rounded-md border border-surface-border p-3"
+                        ? "space-y-2 rounded-tile border-2 border-tone-danger-border p-3"
+                        : "space-y-2 rounded-tile border border-surface-border p-3"
                     }
                     aria-invalid={rowIssues.length > 0}
                   >
@@ -574,7 +573,7 @@ export function TemplateBuilderDialog({ target, onClose, onSaved }: TemplateBuil
                       <Input
                         aria-label={t("templates.checkCodeRow", { index: i + 1 })}
                         placeholder={t("templates.checkCode")}
-                        className="h-11 max-w-48"
+                        className="max-w-48"
                         aria-invalid={rowIssues.some(
                           (x) => x.code === "codeRequired" || x.code === "codeDuplicate",
                         )}
@@ -587,7 +586,7 @@ export function TemplateBuilderDialog({ target, onClose, onSaved }: TemplateBuil
                       >
                         <SelectTrigger
                           aria-label={t("templates.checkTypeRow", { index: i + 1 })}
-                          className="h-11 max-w-56"
+                          className="max-w-56"
                         >
                           <SelectValue />
                         </SelectTrigger>
@@ -601,43 +600,43 @@ export function TemplateBuilderDialog({ target, onClose, onSaved }: TemplateBuil
                       </Select>
                       <div className="ml-auto flex gap-1">
                         <Button
+                          size="icon"
                           type="button"
                           variant="ghost"
-                          className="h-11 w-11 p-0"
                           aria-label={t("templates.moveUpRow", { index: i + 1 })}
                           disabled={i === 0}
                           onClick={() => move(i, -1)}
                         >
-                          <ArrowUp className="h-4 w-4" aria-hidden />
+                          <ArrowUp aria-hidden />
                         </Button>
                         <Button
+                          size="icon"
                           type="button"
                           variant="ghost"
-                          className="h-11 w-11 p-0"
                           aria-label={t("templates.moveDownRow", { index: i + 1 })}
                           disabled={i === rows.length - 1}
                           onClick={() => move(i, 1)}
                         >
-                          <ArrowDown className="h-4 w-4" aria-hidden />
+                          <ArrowDown aria-hidden />
                         </Button>
                         <Button
+                          size="icon"
                           type="button"
                           variant="ghost"
-                          className="h-11 w-11 p-0"
                           aria-label={t("templates.duplicateRow", { index: i + 1 })}
                           title={t("templates.duplicateRow", { index: i + 1 })}
                           onClick={() => duplicate(i)}
                         >
-                          <Copy className="h-4 w-4" aria-hidden />
+                          <Copy aria-hidden />
                         </Button>
                         <Button
+                          size="icon"
                           type="button"
                           variant="ghost"
-                          className="h-11 w-11 p-0"
                           aria-label={t("templates.removeRow", { index: i + 1 })}
                           onClick={() => setRows((rs) => rs.filter((x) => x.key !== r.key))}
                         >
-                          <Trash2 className="h-4 w-4" aria-hidden />
+                          <Trash2 aria-hidden />
                         </Button>
                       </div>
                     </div>
@@ -654,7 +653,6 @@ export function TemplateBuilderDialog({ target, onClose, onSaved }: TemplateBuil
                         <Button
                           type="button"
                           variant="ghost"
-                          className="h-11"
                           onClick={() => update(r.key, { assetId: null, assetLabel: null })}
                         >
                           {t("schedule.clearAssignee")}
@@ -675,7 +673,6 @@ export function TemplateBuilderDialog({ target, onClose, onSaved }: TemplateBuil
                       <div className="grid grid-cols-2 gap-2 md:grid-cols-5">
                         <MeasureUnitSelect
                           ariaLabel={t("templates.unit")}
-                          className="h-11 w-full rounded-md border border-surface-border bg-surface-0 px-2 text-sm"
                           value={r.unitId}
                           units={units}
                           currentText={r.unitText}
@@ -688,7 +685,6 @@ export function TemplateBuilderDialog({ target, onClose, onSaved }: TemplateBuil
                             aria-label={t(`templates.${f}`)}
                             placeholder={t(`templates.${f}`)}
                             inputMode="decimal"
-                            className="h-11"
                             aria-invalid={fieldError(f)}
                             value={r[f]}
                             onChange={(e) => update(r.key, { [f]: e.target.value })}
@@ -731,23 +727,17 @@ export function TemplateBuilderDialog({ target, onClose, onSaved }: TemplateBuil
             <Button
               type="button"
               variant="outline"
-              className="h-11"
               onClick={() => setRows((rs) => [...rs, emptyRow(nextCode(rs))])}
             >
-              <Plus className="mr-2 h-4 w-4" aria-hidden />
+              <Plus className="mr-2" aria-hidden />
               {t("templates.addCheck")}
             </Button>
-            <Button
-              type="button"
-              variant="outline"
-              className="h-11"
-              onClick={() => setStopsOpen(true)}
-            >
-              <Copy className="mr-2 h-4 w-4" aria-hidden />
+            <Button type="button" variant="outline" onClick={() => setStopsOpen(true)}>
+              <Copy className="mr-2" aria-hidden />
               {t("templates.addStop")}
             </Button>
           </div>
-          <div className="space-y-2 rounded-md border border-dashed border-surface-border p-3">
+          <div className="space-y-2 rounded-tile border border-dashed border-surface-border p-3">
             <Label htmlFor="template-bulk">{t("templates.bulkTitle")}</Label>
             <p className="text-xs text-text-muted">{t("templates.bulkHint")}</p>
             <Textarea
@@ -760,20 +750,19 @@ export function TemplateBuilderDialog({ target, onClose, onSaved }: TemplateBuil
             <Button
               type="button"
               variant="outline"
-              className="h-11"
               disabled={bulkText.trim() === ""}
               onClick={addBulk}
             >
-              <Plus className="mr-2 h-4 w-4" aria-hidden />
+              <Plus className="mr-2" aria-hidden />
               {t("templates.bulkAdd")}
             </Button>
           </div>
           <DialogFooter>
-            <Button type="button" variant="outline" className="h-11" onClick={onClose}>
+            <Button type="button" variant="outline" onClick={onClose}>
               {t("followUp.cancel")}
             </Button>
-            <Button type="submit" className="h-11" disabled={busy || loading}>
-              {busy ? <Loader2 className="mr-2 h-4 w-4 animate-spin" aria-hidden /> : null}
+            <Button type="submit" disabled={busy || loading}>
+              {busy ? <Loader2 className="mr-2 animate-spin" aria-hidden /> : null}
               {template ? t("templates.publish") : t("templates.save")}
             </Button>
           </DialogFooter>
@@ -866,7 +855,7 @@ function AddStopDialog({ open, excludeTemplateId, onClose, onAdd }: AddStopDialo
         {loadError != null ? <ErrorState error={loadError} /> : null}
         <FormField name="stop-source" label={t("templates.addStopSource")} required>
           <Select value={sourceId} onValueChange={setSourceId}>
-            <SelectTrigger id="stop-source" className="h-11">
+            <SelectTrigger id="stop-source">
               <SelectValue placeholder={t("schedule.templatePlaceholder")} />
             </SelectTrigger>
             <SelectContent>
@@ -884,11 +873,11 @@ function AddStopDialog({ open, excludeTemplateId, onClose, onAdd }: AddStopDialo
           description={t("templates.addStopAssetHint")}
         >
           {asset ? (
-            <div className="flex min-h-11 items-center justify-between rounded-md border border-surface-border px-3 text-sm">
+            <div className="flex min-h-11 items-center justify-between rounded-tile border border-surface-border px-3 text-sm">
               <span>
                 <span className="font-mono">{asset.asset_code}</span> {asset.asset_name}
               </span>
-              <Button type="button" variant="ghost" className="h-11" onClick={() => setAsset(null)}>
+              <Button type="button" variant="ghost" onClick={() => setAsset(null)}>
                 {t("schedule.clearAssignee")}
               </Button>
             </div>
@@ -905,16 +894,11 @@ function AddStopDialog({ open, excludeTemplateId, onClose, onAdd }: AddStopDialo
           )}
         </FormField>
         <DialogFooter>
-          <Button type="button" variant="outline" className="h-11" onClick={onClose}>
+          <Button type="button" variant="outline" onClick={onClose}>
             {t("followUp.cancel")}
           </Button>
-          <Button
-            type="button"
-            className="h-11"
-            disabled={!sourceId || busy}
-            onClick={() => void add()}
-          >
-            {busy ? <Loader2 className="mr-2 h-4 w-4 animate-spin" aria-hidden /> : null}
+          <Button type="button" disabled={!sourceId || busy} onClick={() => void add()}>
+            {busy ? <Loader2 className="mr-2 animate-spin" aria-hidden /> : null}
             {t("templates.addStopSubmit")}
           </Button>
         </DialogFooter>

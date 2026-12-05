@@ -390,7 +390,6 @@ export function InventoryControlsPanel({ reloadToken = 0 }: InventoryControlsPan
                 <PermissionGate permission={P.INV_MANAGE} fallback={null}>
                   <Button
                     variant="outline"
-                    className="h-9"
                     disabled={saving}
                     title={t(
                       line.is_critical === 1
@@ -428,7 +427,6 @@ export function InventoryControlsPanel({ reloadToken = 0 }: InventoryControlsPan
           >
             <Button
               variant="outline"
-              className="h-9"
               disabled={saving}
               onClick={() => {
                 setApprovalKind("first");
@@ -544,7 +542,7 @@ export function InventoryControlsPanel({ reloadToken = 0 }: InventoryControlsPan
       ) : null}
 
       <PermissionGate permission={P.INV_COUNT}>
-        <section className="rounded-md border p-4">
+        <section className="rounded-card border p-4">
           <h3 className="mb-1 text-sm font-semibold">{t("controls.sessions.title")}</h3>
           <p className="mb-1 text-xs text-text-muted">{t("controls.sessions.hint")}</p>
           <p className="mb-1 text-xs text-text-muted">
@@ -606,7 +604,6 @@ export function InventoryControlsPanel({ reloadToken = 0 }: InventoryControlsPan
             </div>
             <div className="flex items-end">
               <Button
-                className="h-11"
                 disabled={saving || newWarehouseId <= 0}
                 title={newWarehouseId <= 0 ? t("controls.sessions.selectWarehouse") : undefined}
                 onClick={() =>
@@ -668,7 +665,6 @@ export function InventoryControlsPanel({ reloadToken = 0 }: InventoryControlsPan
                 {selectedSession.status === "draft" ? (
                   <Button
                     variant="outline"
-                    className="h-11"
                     disabled={saving}
                     onClick={() => transitionSession("counting")}
                   >
@@ -678,7 +674,6 @@ export function InventoryControlsPanel({ reloadToken = 0 }: InventoryControlsPan
                 {selectedSession.status === "counting" ? (
                   <Button
                     variant="outline"
-                    className="h-11"
                     disabled={saving}
                     onClick={() => transitionSession("submitted")}
                   >
@@ -688,7 +683,6 @@ export function InventoryControlsPanel({ reloadToken = 0 }: InventoryControlsPan
                 {selectedSession.status === "submitted" ? (
                   <Button
                     variant="outline"
-                    className="h-11"
                     // The count is approved once every variance has its reviewer's approval (the
                     // server refuses it otherwise, and also requires the reviewer's note, which
                     // the line approval always records); the pending count is shown above the lines.
@@ -700,7 +694,6 @@ export function InventoryControlsPanel({ reloadToken = 0 }: InventoryControlsPan
                 ) : null}
                 {selectedSession.status === "approved" ? (
                   <Button
-                    className="h-11"
                     disabled={saving}
                     onClick={() =>
                       void withSave(async () => {
@@ -731,7 +724,7 @@ export function InventoryControlsPanel({ reloadToken = 0 }: InventoryControlsPan
       </PermissionGate>
 
       {selectedSession ? (
-        <section className="rounded-md border p-4">
+        <section className="rounded-card border p-4">
           <h3 className="mb-1 text-sm font-semibold">{t("controls.lines.title")}</h3>
           <p className="mb-3 text-xs text-text-muted">
             {pendingApprovals > 0
@@ -824,7 +817,6 @@ export function InventoryControlsPanel({ reloadToken = 0 }: InventoryControlsPan
                 </div>
                 <div className="flex items-end">
                   <Button
-                    className="h-11"
                     aria-describedby={lineBlocker ? "inv-cl-blocker" : undefined}
                     disabled={saving || lineBlocker !== null}
                     onClick={() =>
@@ -887,7 +879,6 @@ export function InventoryControlsPanel({ reloadToken = 0 }: InventoryControlsPan
                   />
                   <Button
                     variant="destructive"
-                    className="h-11"
                     disabled={
                       saving ||
                       [...sessionReversalReason.trim()].length < REVERSAL_REASON_MIN_LENGTH
@@ -903,7 +894,7 @@ export function InventoryControlsPanel({ reloadToken = 0 }: InventoryControlsPan
         </section>
       ) : null}
 
-      <section className="rounded-md border p-4">
+      <section className="rounded-card border p-4">
         <h3 className="mb-1 text-sm font-semibold">{t("controls.reconciliation.title")}</h3>
         <p className="mb-1 text-xs text-text-muted">{t("controls.reconciliation.hint")}</p>
         <p className="mb-3 text-xs text-text-muted">
@@ -915,7 +906,6 @@ export function InventoryControlsPanel({ reloadToken = 0 }: InventoryControlsPan
         <div className="flex flex-wrap items-end gap-2">
           <PermissionGate permission={P.ERP_RECONCILE}>
             <Button
-              className="h-11"
               disabled={saving}
               onClick={() =>
                 void withSave(async () => {
@@ -975,7 +965,7 @@ export function InventoryControlsPanel({ reloadToken = 0 }: InventoryControlsPan
         </div>
       </section>
 
-      <section className="rounded-md border p-4">
+      <section className="rounded-card border p-4">
         <h3 className="mb-1 text-sm font-semibold">{t("controls.trace.title")}</h3>
         <p className="mb-3 text-xs text-text-muted">
           {t("controls.trace.hint", { count: COUNT_TRACE_LIMIT })}
@@ -1036,16 +1026,10 @@ export function InventoryControlsPanel({ reloadToken = 0 }: InventoryControlsPan
             />
           </div>
           <DialogFooter className="gap-2">
-            <Button
-              variant="outline"
-              className="h-11"
-              disabled={saving}
-              onClick={() => setApprovalLine(null)}
-            >
+            <Button variant="outline" disabled={saving} onClick={() => setApprovalLine(null)}>
               {tc("action.cancel")}
             </Button>
             <Button
-              className="h-11"
               disabled={saving || !approvalEvidence.trim()}
               onClick={() => void approveSelectedLine()}
             >

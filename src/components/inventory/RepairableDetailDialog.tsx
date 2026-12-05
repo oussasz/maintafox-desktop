@@ -109,7 +109,7 @@ function RepairVsReplaceCard({ result }: { result: RepairVsReplaceResult }) {
 
   if (result.recommendation === "INSUFFICIENT_DATA") {
     return (
-      <div className="rounded-md border border-dashed p-3 text-sm">
+      <div className="rounded-tile border border-dashed p-3 text-sm">
         <div className="font-medium">{t("procurement.repairableDetail.repairVsReplace.title")}</div>
         <p className="mt-1 text-text-muted">
           {t("procurement.repairableDetail.repairVsReplace.insufficientData")}
@@ -126,7 +126,7 @@ function RepairVsReplaceCard({ result }: { result: RepairVsReplaceResult }) {
   }
 
   return (
-    <div className="rounded-md border p-3 text-sm">
+    <div className="rounded-tile border p-3 text-sm">
       <div className="mb-2 font-medium">
         {t("procurement.repairableDetail.repairVsReplace.title")}
       </div>
@@ -378,7 +378,7 @@ export function RepairableDetailDialog({
                   <h3 className="text-sm font-semibold">
                     {t("procurement.repairableDetail.sections.summary")}
                   </h3>
-                  <div className="grid gap-2 rounded-md border p-3 text-sm sm:grid-cols-2">
+                  <div className="grid gap-2 rounded-tile border p-3 text-sm sm:grid-cols-2">
                     {onOpenArticle ? (
                       <div>
                         <div className="text-xs text-text-muted">
@@ -483,7 +483,7 @@ export function RepairableDetailDialog({
                   <h3 className="mb-2 text-sm font-semibold">
                     {t("procurement.repairableDetail.sections.history")}
                   </h3>
-                  <div className="grid gap-2 rounded-md border p-3 text-sm sm:grid-cols-3">
+                  <div className="grid gap-2 rounded-tile border p-3 text-sm sm:grid-cols-3">
                     <Field
                       label={t("procurement.repairableDetail.history.repairCount")}
                       value={String(detail.history_stats.repair_count)}
@@ -519,7 +519,7 @@ export function RepairableDetailDialog({
                       {documents.map((doc) => (
                         <li
                           key={doc.id}
-                          className="flex flex-wrap items-center justify-between gap-2 rounded border px-3 py-2 text-sm"
+                          className="flex flex-wrap items-center justify-between gap-2 rounded-tile border px-3 py-2 text-sm"
                         >
                           <span className="truncate font-medium">{doc.document_ref}</span>
                           <Badge variant="outline">
@@ -535,7 +535,7 @@ export function RepairableDetailDialog({
                     </ul>
                   )}
                   <PermissionGate permission={P.INV_PROCURE}>
-                    <div className="grid gap-2 rounded-md border p-3 sm:grid-cols-[1fr_160px_auto]">
+                    <div className="grid gap-2 rounded-tile border p-3 sm:grid-cols-[1fr_160px_auto]">
                       <div className="space-y-1">
                         <Label>{t("procurement.repairableDetail.documents.fields.ref")}</Label>
                         <Input value={docRef} onChange={(e) => setDocRef(e.target.value)} />
@@ -569,7 +569,7 @@ export function RepairableDetailDialog({
                 </section>
 
                 {order.status === "RETURNED_FROM_REPAIR" ? (
-                  <section className="space-y-2 rounded-md border p-3">
+                  <section className="space-y-2 rounded-tile border p-3">
                     <h3 className="text-sm font-semibold">
                       {t("procurement.repairableDetail.sections.closeFields")}
                     </h3>

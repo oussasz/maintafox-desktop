@@ -45,7 +45,7 @@ export function PmDueQueueView({
         cell: ({ row }) => (
           <button
             type="button"
-            className="min-h-9 text-left hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+            className="min-h-f34 text-left hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
             aria-label={t("actions.openPlan")}
             onClick={(e) => {
               e.stopPropagation();

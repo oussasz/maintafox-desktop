@@ -124,17 +124,17 @@ export function StudyExportMenu({
   return (
     <DropdownMenu>
       <DropdownMenuTrigger asChild>
-        <Button variant="outline" className="h-10 gap-1.5" disabled={busy}>
-          <Download className="h-4 w-4" aria-hidden />
+        <Button variant="outline" className="gap-1.5" disabled={busy}>
+          <Download aria-hidden />
           {scope === "study" ? t("rams.export.button") : t("rams.export.noteButton")}
         </Button>
       </DropdownMenuTrigger>
       <DropdownMenuContent align="end">
-        <DropdownMenuItem className="min-h-11" onClick={() => void print()}>
+        <DropdownMenuItem onClick={() => void print()}>
           <Printer className="mr-2 h-4 w-4" aria-hidden />
           {t("rams.export.print")}
         </DropdownMenuItem>
-        <DropdownMenuItem className="min-h-11" onClick={() => void csv()}>
+        <DropdownMenuItem onClick={() => void csv()}>
           <FileSpreadsheet className="mr-2 h-4 w-4" aria-hidden />
           {t("rams.export.csv")}
         </DropdownMenuItem>

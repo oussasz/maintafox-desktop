@@ -205,8 +205,8 @@ export function WoDepannageForm({ onClose, onOpenWo, onCreated }: FormProps) {
           role="status"
           className={
             waiting
-              ? "flex gap-2 rounded-md border border-tone-warning-border bg-tone-warning-bg px-3 py-2 text-sm text-tone-warning-fg"
-              : "flex gap-2 rounded-md border border-tone-success-border bg-tone-success-bg px-3 py-2 text-sm text-tone-success-fg"
+              ? "flex gap-2 rounded-tile border border-tone-warning-border bg-tone-warning-bg px-3 py-2 text-sm text-tone-warning-fg"
+              : "flex gap-2 rounded-tile border border-tone-success-border bg-tone-success-bg px-3 py-2 text-sm text-tone-success-fg"
           }
         >
           {waiting ? (
@@ -271,7 +271,7 @@ export function WoDepannageForm({ onClose, onOpenWo, onCreated }: FormProps) {
         <div
           role="note"
           data-testid="depannage-open-wos"
-          className="space-y-2 rounded-md border border-tone-warning-border bg-tone-warning-bg px-3 py-2 text-sm text-tone-warning-fg"
+          className="space-y-2 rounded-tile border border-tone-warning-border bg-tone-warning-bg px-3 py-2 text-sm text-tone-warning-fg"
         >
           <p className="font-medium">{t("depannage.openWos.title", { count: openWosTotal })}</p>
           <ul className="space-y-1">
@@ -427,7 +427,7 @@ export function WoDepannageForm({ onClose, onOpenWo, onCreated }: FormProps) {
       {error ? (
         <div
           role="alert"
-          className="rounded-md border border-tone-danger-border bg-tone-danger-bg px-3 py-2 text-sm text-tone-danger-fg"
+          className="rounded-tile border border-tone-danger-border bg-tone-danger-bg px-3 py-2 text-sm text-tone-danger-fg"
         >
           {error}
         </div>
@@ -450,7 +450,7 @@ export function WoDepannageForm({ onClose, onOpenWo, onCreated }: FormProps) {
           disabled={saving || !valid}
           data-testid="depannage-submit"
         >
-          {saving ? <Loader2 className="h-3.5 w-3.5 animate-spin mr-1.5" aria-hidden /> : null}
+          {saving ? <Loader2 className="animate-spin mr-1.5" aria-hidden /> : null}
           {t("depannage.submit")}
         </Button>
       </StickyActionBar>

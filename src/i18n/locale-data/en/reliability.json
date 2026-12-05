@@ -776,6 +776,10 @@
         "repair": "Mean repair man-hours = hours booked by technicians on failure work orders ÷ number of failures.",
         "failures": "Number of unplanned corrective work orders in the period; click to open the work order list.",
         "dataQuality": "Data quality = share of failures whose coding is complete (mode, cause, dates). The point-by-point detail is on the “Data quality” page."
+      },
+      "short": {
+        "availability": "Availability Aₒ",
+        "repair": "Person-hours"
       }
     },
     "fleet": {
@@ -1071,6 +1075,14 @@
       "suspensions_one": "1 suspension",
       "suspensions_other": "{{count}} suspensions",
       "rho": "Goodness of fit ρ",
+      "short": {
+        "beta": "Shape β",
+        "eta": "Scale η",
+        "b10": "B10 life",
+        "mttf": "MTTF",
+        "data": "Data",
+        "rho": "Fit ρ"
+      },
       "rhoGood": "points close to the line",
       "rhoCheck": "check the data",
       "bounds": "90 %: {{lo}} – {{hi}}",

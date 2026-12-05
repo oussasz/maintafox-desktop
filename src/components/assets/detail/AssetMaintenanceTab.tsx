@@ -81,17 +81,17 @@ export function AssetMaintenanceTab({ asset }: { asset: Asset }) {
   return (
     <div className="space-y-4">
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <label className="flex min-h-[44px] items-center gap-2 text-sm">
+        <label className="flex min-h-f34 items-center gap-2 text-sm">
           <Switch checked={rollUp} onCheckedChange={setRollUp} />
           {t("maintenance.rollUp")}
         </label>
         <PermissionGate permission={P.RAM_VIEW}>
           <Button
             variant="outline"
-            className="h-11 gap-1.5"
+            className="gap-1.5"
             onClick={() => void navigate(listLinks.ramsAsset(asset.id))}
           >
-            <Activity className="h-4 w-4" aria-hidden />
+            <Activity aria-hidden />
             {t("maintenance.openRams")}
           </Button>
         </PermissionGate>
@@ -231,7 +231,7 @@ export function AssetMaintenanceTab({ asset }: { asset: Asset }) {
                   <li key={plan.id} className="flex flex-wrap items-center gap-3 py-2">
                     <Button
                       variant="link"
-                      className="h-auto min-h-[36px] p-0 font-mono text-xs"
+                      className="h-auto min-h-f34 p-0 font-mono text-xs"
                       onClick={() => void navigate(`/pm?planId=${plan.id}`)}
                     >
                       {plan.code}

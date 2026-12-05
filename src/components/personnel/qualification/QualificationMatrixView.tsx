@@ -244,7 +244,7 @@ export function QualificationMatrixView({
         />
       ) : (
         <div
-          className="overflow-auto rounded-md border border-surface-border"
+          className="overflow-auto rounded-tile border border-surface-border"
           style={{ maxHeight: "70vh" }}
         >
           <table className="border-collapse text-xs">
@@ -304,7 +304,7 @@ export function QualificationMatrixView({
                           title={cellLabel(row, col, cell)}
                           onClick={() => setOpen({ row, column: col, cell: cell ?? null })}
                           className={cn(
-                            "flex h-8 w-10 items-center justify-center rounded border text-[11px] tabular-nums focus:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+                            "flex h-8 w-10 items-center justify-center rounded-control border text-[11px] tabular-nums focus:outline-none focus-visible:ring-2 focus-visible:ring-ring",
                             cell
                               ? mfTone[MATRIX_CELL_TONE[cell.status]].chip
                               : "border-transparent text-text-muted hover:border-surface-border",

@@ -202,7 +202,7 @@ export function UserListPanel() {
               setDetailUserId(row.original.id);
             }}
           >
-            <ChevronRight className="h-4 w-4" aria-hidden />
+            <ChevronRight aria-hidden />
           </Button>
         ),
       },
@@ -287,7 +287,7 @@ export function UserListPanel() {
         </div>
         {can(P.ADM_USERS) ? (
           <Button size="sm" className="mt-0.5 shrink-0" onClick={() => setShowCreate(true)}>
-            <Plus className="mr-1.5 h-4 w-4" aria-hidden />
+            <Plus className="mr-1.5" aria-hidden />
             {t("users.create")}
           </Button>
         ) : null}

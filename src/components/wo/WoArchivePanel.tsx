@@ -193,7 +193,7 @@ export function WoArchivePanel({ onRowClick }: WoArchivePanelProps) {
       {open && (
         <div className="px-6 pb-4">
           {error ? (
-            <div className="flex items-center justify-between rounded-md border border-destructive/40 bg-destructive/10 px-3 py-2 text-sm text-destructive">
+            <div className="flex items-center justify-between rounded-tile border border-destructive/40 bg-destructive/10 px-3 py-2 text-sm text-destructive">
               <span>{error}</span>
               <button
                 className="ml-2 text-xs underline hover:no-underline"

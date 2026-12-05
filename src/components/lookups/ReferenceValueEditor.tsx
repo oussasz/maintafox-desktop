@@ -119,7 +119,6 @@ import { useFormatters } from "@/hooks/use-formatters";
 import { usePermissions } from "@/hooks/use-permissions";
 import { useReferenceCapabilities } from "@/hooks/use-reference-capabilities";
 import { governanceCategoryLabelKey } from "@/lib/reference-governance-ui";
-import { cn } from "@/lib/utils";
 import {
   createDraftReferenceSet,
   discardDraftReferenceSet,
@@ -756,11 +755,11 @@ export function ReferenceValueEditor({ setId, domainId }: ReferenceValueEditorPr
           {readOnlyAction ? (
             <Button
               type="button"
-              className="h-11 shrink-0 gap-1.5"
+              className="shrink-0 gap-1.5"
               disabled={readOnlyAction.busy}
               onClick={readOnlyAction.onClick}
             >
-              <readOnlyAction.icon className="h-4 w-4" aria-hidden />
+              <readOnlyAction.icon aria-hidden />
               {readOnlyAction.label}
             </Button>
           ) : null}
@@ -818,7 +817,7 @@ export function ReferenceValueEditor({ setId, domainId }: ReferenceValueEditorPr
             {showPermitRule && unusableRules.length > 0 ? (
               <p
                 role="alert"
-                className="mb-2 rounded-md border border-tone-danger-border bg-tone-danger-bg px-3 py-2 text-sm text-tone-danger-fg"
+                className="mb-2 rounded-tile border border-tone-danger-border bg-tone-danger-bg px-3 py-2 text-sm text-tone-danger-fg"
               >
                 {t("permitRules.unusableBanner", {
                   count: unusableRules.length,
@@ -864,7 +863,7 @@ export function ReferenceValueEditor({ setId, domainId }: ReferenceValueEditorPr
               <Button
                 type="button"
                 variant={reviewOnly ? "default" : "outline"}
-                className="h-11 gap-1.5"
+                className="gap-1.5"
                 aria-pressed={reviewOnly}
                 onClick={() => {
                   setReviewOnly(!reviewOnly);
@@ -879,44 +878,44 @@ export function ReferenceValueEditor({ setId, domainId }: ReferenceValueEditorPr
               <Button
                 type="button"
                 variant="outline"
-                className="h-11 gap-1.5"
+                className="gap-1.5"
                 onClick={() => setDiscardConfirmOpen(true)}
               >
-                <Trash2 className="h-4 w-4" aria-hidden />
+                <Trash2 aria-hidden />
                 {t("governance.readOnly.discardDraft")}
               </Button>
             ) : null}
             <Button
               type="button"
               variant="outline"
-              className="h-11 gap-1.5"
+              className="gap-1.5"
               onClick={() => void handleExport()}
               disabled={exporting || values.length === 0}
               title={values.length === 0 ? t("export.nothingToExport") : undefined}
             >
-              <Download className="h-4 w-4" aria-hidden />
+              <Download aria-hidden />
               {t("export.action")}
             </Button>
             {canImport ? (
               <Button
                 type="button"
                 variant="outline"
-                className="h-11 gap-1.5"
+                className="gap-1.5"
                 onClick={() => setImportOpen(true)}
               >
-                <Upload className="h-4 w-4" aria-hidden />
+                <Upload aria-hidden />
                 {t("page.import")}
               </Button>
             ) : null}
             {canCreateValue ? (
               <Button
                 type="button"
-                className={refTableHeaderAddButtonClass("h-11")}
+                className={refTableHeaderAddButtonClass()}
                 onClick={startNewRow}
                 disabled={!!newValueDraft || savingValue}
                 title={newValueDraft ? t("editor.addInProgress") : undefined}
               >
-                <Plus className="h-4 w-4" aria-hidden />
+                <Plus aria-hidden />
                 {t("editor.addValue")}
               </Button>
             ) : null}
@@ -950,23 +949,21 @@ export function ReferenceValueEditor({ setId, domainId }: ReferenceValueEditorPr
                     type="button"
                     variant="ghost"
                     size="icon"
-                    className="h-11 w-11"
                     aria-label={t("editor.previousPage")}
                     onClick={() => setPage(Math.max(0, page - 1))}
                     disabled={page === 0}
                   >
-                    <ChevronLeft className="h-4 w-4" aria-hidden />
+                    <ChevronLeft aria-hidden />
                   </Button>
                   <Button
                     type="button"
                     variant="ghost"
                     size="icon"
-                    className="h-11 w-11"
                     aria-label={t("editor.nextPage")}
                     onClick={() => setPage(Math.min(totalPages - 1, page + 1))}
                     disabled={page >= totalPages - 1}
                   >
-                    <ChevronRight className="h-4 w-4" aria-hidden />
+                    <ChevronRight aria-hidden />
                   </Button>
                 </div>
               </div>
@@ -1071,7 +1068,7 @@ export function ReferenceValueEditor({ setId, domainId }: ReferenceValueEditorPr
                     onKeyDown={handleNewKeyDown}
                     placeholder={t("editor.codePlaceholder")}
                     aria-label={t("editor.colCode")}
-                    className="h-9 text-sm"
+                    className="text-sm"
                     autoFocus
                   />
                 </ReferenceValueTableCell>
@@ -1088,7 +1085,7 @@ export function ReferenceValueEditor({ setId, domainId }: ReferenceValueEditorPr
                     onKeyDown={handleNewKeyDown}
                     placeholder={t("editor.labelPlaceholder")}
                     aria-label={t("editor.colLabel")}
-                    className="h-9 text-sm"
+                    className="text-sm"
                   />
                 </ReferenceValueTableCell>
                 <ReferenceValueTableCell>
@@ -1098,7 +1095,7 @@ export function ReferenceValueEditor({ setId, domainId }: ReferenceValueEditorPr
                     onKeyDown={handleNewKeyDown}
                     placeholder={t("editor.descriptionPlaceholder")}
                     aria-label={t("editor.colDescription")}
-                    className="h-9 text-sm"
+                    className="text-sm"
                   />
                 </ReferenceValueTableCell>
                 {showUnit ? (
@@ -1141,7 +1138,7 @@ export function ReferenceValueEditor({ setId, domainId }: ReferenceValueEditorPr
                       }
                       aria-label={t("editor.colParent")}
                       aria-invalid={parentRequired && newRow.parentId == null}
-                      className={cn(mfInput.nativeSelect, "h-9")}
+                      className={mfInput.nativeSelect}
                     >
                       <option value="">
                         {parentRequired ? t("editor.parentChoose") : t("editor.none")}
@@ -1199,7 +1196,7 @@ export function ReferenceValueEditor({ setId, domainId }: ReferenceValueEditorPr
                         (showCharacteristic && !characteristicComplete(newChar))
                       }
                     >
-                      <Check className="h-4 w-4 text-status-success" aria-hidden />
+                      <Check className="text-status-success" aria-hidden />
                     </Button>
                     <Button
                       type="button"
@@ -1210,7 +1207,7 @@ export function ReferenceValueEditor({ setId, domainId }: ReferenceValueEditorPr
                       title={t("editor.cancel")}
                       onClick={cancelNewRow}
                     >
-                      <X className="h-4 w-4" aria-hidden />
+                      <X aria-hidden />
                     </Button>
                   </div>
                 </ReferenceValueTableCell>
@@ -1251,7 +1248,7 @@ export function ReferenceValueEditor({ setId, domainId }: ReferenceValueEditorPr
                         disabled
                         aria-label={t("editor.colCode")}
                         title={t("editor.codeImmutable")}
-                        className="h-9 bg-surface-1 text-sm"
+                        className="bg-surface-1 text-sm"
                       />
                     ) : (
                       <span className="inline-flex items-center gap-1.5">
@@ -1277,7 +1274,7 @@ export function ReferenceValueEditor({ setId, domainId }: ReferenceValueEditorPr
                         onChange={(e) => setEditRow({ ...editRow, label: e.target.value })}
                         onKeyDown={(e) => handleEditKeyDown(e, v.id)}
                         aria-label={t("editor.colLabel")}
-                        className="h-9 text-sm"
+                        className="text-sm"
                         autoFocus
                       />
                     ) : (
@@ -1286,7 +1283,7 @@ export function ReferenceValueEditor({ setId, domainId }: ReferenceValueEditorPr
                         {canUpdateValue ? (
                           <button
                             type="button"
-                            className="min-h-9 shrink-0 rounded text-left text-xs font-medium text-primary underline-offset-2 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                            className="min-h-f34 shrink-0 rounded-control text-left text-xs font-medium text-primary underline-offset-2 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                             aria-expanded={aliasValueId === v.id}
                             title={t("editor.aliasesHint")}
                             onClick={() => {
@@ -1307,7 +1304,7 @@ export function ReferenceValueEditor({ setId, domainId }: ReferenceValueEditorPr
                         onChange={(e) => setEditRow({ ...editRow, description: e.target.value })}
                         onKeyDown={(e) => handleEditKeyDown(e, v.id)}
                         aria-label={t("editor.colDescription")}
-                        className="h-9 text-sm"
+                        className="text-sm"
                       />
                     ) : (
                       <span
@@ -1357,7 +1354,7 @@ export function ReferenceValueEditor({ setId, domainId }: ReferenceValueEditorPr
                     <ReferenceValueTableCell className="text-xs text-text-muted">
                       <button
                         type="button"
-                        className="min-h-9 rounded text-xs font-medium text-primary underline-offset-2 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                        className="min-h-f34 rounded-control text-xs font-medium text-primary underline-offset-2 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                         onClick={() => setPatternValueId(v.id)}
                       >
                         {t("schedulePattern.open")}
@@ -1378,7 +1375,7 @@ export function ReferenceValueEditor({ setId, domainId }: ReferenceValueEditorPr
                             }
                             aria-label={t("editor.colParent")}
                             aria-invalid={parentRequired && editRow.parentId == null}
-                            className={cn(mfInput.nativeSelect, "h-9")}
+                            className={mfInput.nativeSelect}
                           >
                             <option value="">
                               {parentRequired ? t("editor.parentChoose") : t("editor.none")}
@@ -1476,7 +1473,7 @@ export function ReferenceValueEditor({ setId, domainId }: ReferenceValueEditorPr
                             (showCharacteristic && !characteristicComplete(editChar))
                           }
                         >
-                          <Check className="h-4 w-4 text-status-success" aria-hidden />
+                          <Check className="text-status-success" aria-hidden />
                         </Button>
                         <Button
                           type="button"
@@ -1487,7 +1484,7 @@ export function ReferenceValueEditor({ setId, domainId }: ReferenceValueEditorPr
                           title={t("editor.cancel")}
                           onClick={cancelEdit}
                         >
-                          <X className="h-4 w-4" aria-hidden />
+                          <X aria-hidden />
                         </Button>
                       </div>
                     ) : showPencil || showTrash ? (
@@ -1502,7 +1499,7 @@ export function ReferenceValueEditor({ setId, domainId }: ReferenceValueEditorPr
                             title={t("editor.edit")}
                             onClick={() => startEdit(v)}
                           >
-                            <Pencil className="h-4 w-4" aria-hidden />
+                            <Pencil aria-hidden />
                           </Button>
                         ) : null}
                         {showTrash ? (
@@ -1515,7 +1512,7 @@ export function ReferenceValueEditor({ setId, domainId }: ReferenceValueEditorPr
                             title={t("editor.deactivate")}
                             onClick={() => setDeleteTarget(v)}
                           >
-                            <Trash2 className="h-4 w-4 text-status-danger" aria-hidden />
+                            <Trash2 className="text-status-danger" aria-hidden />
                           </Button>
                         ) : null}
                       </div>

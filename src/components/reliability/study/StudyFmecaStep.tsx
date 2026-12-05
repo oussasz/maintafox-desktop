@@ -197,8 +197,8 @@ export function StudyFmecaStep({
               subtitle={t("rams.fmeca.hint")}
               headingId="rams-fmeca"
               actions={
-                <Button variant="outline" className="h-11" onClick={() => setScalesOpen(true)}>
-                  <SlidersHorizontal className="h-4 w-4" aria-hidden />
+                <Button variant="outline" onClick={() => setScalesOpen(true)}>
+                  <SlidersHorizontal aria-hidden />
                   {t("rams.fmeca.scales")}
                 </Button>
               }
@@ -336,18 +336,18 @@ export function StudyFmecaStep({
                               {canEdit && can(P.RAM_ANALYZE) ? (
                                 <div className="flex justify-end gap-1">
                                   <Button
+                                    size="icon"
                                     variant="ghost"
-                                    className="h-10 w-10 p-0"
                                     aria-label={t("rams.fmeca.editRow", {
                                       mode: r.mode_label ?? "",
                                     })}
                                     onClick={() => setDraft(fromRow(r))}
                                   >
-                                    <Pencil className="h-4 w-4" aria-hidden />
+                                    <Pencil aria-hidden />
                                   </Button>
                                   <Button
+                                    size="icon"
                                     variant="ghost"
-                                    className="h-10 w-10 p-0"
                                     aria-label={t("rams.fmeca.deleteRow", {
                                       mode: r.mode_label ?? "",
                                     })}
@@ -359,7 +359,7 @@ export function StudyFmecaStep({
                                     }
                                     onClick={() => setDeleteTarget(r)}
                                   >
-                                    <Trash2 className="h-4 w-4" aria-hidden />
+                                    <Trash2 aria-hidden />
                                   </Button>
                                 </div>
                               ) : null}
@@ -385,12 +385,11 @@ export function StudyFmecaStep({
                 {canEdit ? (
                   <Button
                     variant="outline"
-                    className="h-11"
                     disabled={!can(P.RAM_ANALYZE)}
                     title={reasonFor(P.RAM_ANALYZE)}
                     onClick={() => setDraft(blankDraft(null))}
                   >
-                    <Plus className="h-4 w-4" aria-hidden />
+                    <Plus aria-hidden />
                     {t("rams.fmeca.addOther")}
                   </Button>
                 ) : (
@@ -402,7 +401,7 @@ export function StudyFmecaStep({
                   disabled={ws.rows.length === 0}
                 >
                   {t("rams.fmeca.toRcm")}
-                  <ArrowRight className="h-4 w-4" aria-hidden />
+                  <ArrowRight aria-hidden />
                 </Button>
               </div>
             </RamsCard>
@@ -447,7 +446,7 @@ export function StudyFmecaStep({
                               count: cell?.count ?? 0,
                             })}
                             className={cn(
-                              "flex aspect-[1.7] items-center justify-center rounded-md border font-mono text-sm font-semibold",
+                              "flex aspect-[1.7] items-center justify-center rounded-tile border font-mono text-sm font-semibold",
                               mfTone[tone].chip,
                             )}
                           >
@@ -488,7 +487,7 @@ export function StudyFmecaStep({
                     {ws.proposals.map((p) => (
                       <li
                         key={p.failure_mode_id}
-                        className="flex flex-wrap items-center justify-between gap-2 rounded-md border border-surface-border px-3 py-2"
+                        className="flex flex-wrap items-center justify-between gap-2 rounded-tile border border-surface-border px-3 py-2"
                       >
                         <div className="min-w-0">
                           <p className="text-sm font-medium text-text-primary">
@@ -506,12 +505,11 @@ export function StudyFmecaStep({
                         {canEdit ? (
                           <Button
                             variant="outline"
-                            className="h-10"
                             disabled={!can(P.RAM_ANALYZE)}
                             title={reasonFor(P.RAM_ANALYZE)}
                             onClick={() => setDraft(fromProposal(p))}
                           >
-                            <Plus className="h-4 w-4" aria-hidden />
+                            <Plus aria-hidden />
                             {t("rams.fmeca.add")}
                           </Button>
                         ) : null}
@@ -619,7 +617,7 @@ function RootCausePanel({
       }
     >
       {equipmentId != null ? (
-        <div className="h-[900px] overflow-hidden rounded-md border border-surface-border">
+        <div className="h-[900px] overflow-hidden rounded-tile border border-surface-border">
           <IshikawaDiagramCanvas
             key={equipmentId}
             equipmentId={equipmentId}

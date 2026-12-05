@@ -441,7 +441,7 @@ export function PersonnelPage() {
         <>
           <PermissionGate permission={P.PER_MANAGE}>
             <Button className={mfLayout.primaryAction} onClick={() => openCreateForm()}>
-              <Plus className="h-4 w-4" aria-hidden />
+              <Plus aria-hidden />
               {t("action.create")}
             </Button>
           </PermissionGate>
@@ -465,7 +465,7 @@ export function PersonnelPage() {
               className={mfLayout.primaryAction}
               onClick={() => availabilityRef.current?.openCreateBlock()}
             >
-              <Plus className="h-4 w-4" aria-hidden />
+              <Plus aria-hidden />
               {t("availability.actions.createBlock")}
             </Button>
           </PermissionGate>
@@ -483,7 +483,7 @@ export function PersonnelPage() {
       {isTeamsTab ? (
         <PermissionGate permission={P.PER_MANAGE}>
           <Button className={mfLayout.primaryAction} onClick={() => teamsRef.current?.openCreate()}>
-            <Plus className="h-4 w-4" aria-hidden />
+            <Plus aria-hidden />
             {t("crews.actions.create")}
           </Button>
         </PermissionGate>
@@ -512,14 +512,26 @@ export function PersonnelPage() {
               onValueChange={(v) => setActiveTab(v as PersonnelTab)}
               className="flex min-h-0 w-full flex-1 flex-col"
             >
-              <TabsList className="grid w-full max-w-3xl grid-cols-2 sm:grid-cols-4">
-                <TabsTrigger value="directory">{t("tabs.directory")}</TabsTrigger>
-                <TabsTrigger value="availability">{t("tabs.availability")}</TabsTrigger>
-                <TabsTrigger value="teams">{t("tabs.teams")}</TabsTrigger>
-                <TabsTrigger value="companies">{t("tabs.companies")}</TabsTrigger>
-                <TabsTrigger value="calendar">{t("tabs.calendar")}</TabsTrigger>
+              <TabsList className="grid h-auto w-full max-w-3xl grid-cols-2 rounded-tile sm:grid-cols-3">
+                <TabsTrigger className="min-h-f34" value="directory">
+                  {t("tabs.directory")}
+                </TabsTrigger>
+                <TabsTrigger className="min-h-f34" value="availability">
+                  {t("tabs.availability")}
+                </TabsTrigger>
+                <TabsTrigger className="min-h-f34" value="teams">
+                  {t("tabs.teams")}
+                </TabsTrigger>
+                <TabsTrigger className="min-h-f34" value="companies">
+                  {t("tabs.companies")}
+                </TabsTrigger>
+                <TabsTrigger className="min-h-f34" value="calendar">
+                  {t("tabs.calendar")}
+                </TabsTrigger>
                 {canViewReports ? (
-                  <TabsTrigger value="analytics">{t("tabs.analytics")}</TabsTrigger>
+                  <TabsTrigger className="min-h-f34" value="analytics">
+                    {t("tabs.analytics")}
+                  </TabsTrigger>
                 ) : null}
               </TabsList>
 
@@ -599,7 +611,7 @@ export function PersonnelPage() {
                                 ? Array.from({ length: 6 }, (_, i) => (
                                     <div
                                       key={i}
-                                      className="h-48 animate-pulse rounded-lg border border-surface-border bg-muted/40"
+                                      className="h-48 animate-pulse rounded-tile border border-surface-border bg-muted/40"
                                     />
                                   ))
                                 : items.map((p) => (

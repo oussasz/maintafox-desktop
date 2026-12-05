@@ -57,7 +57,8 @@ export function FleetKpiStrip({ view, scope }: { view: FleetView | null; scope: 
   return (
     <div className="grid grid-cols-[repeat(auto-fit,minmax(190px,1fr))] gap-3">
       <KpiTile
-        label={t("rams.kpi.availabilityOf", { scope: scopeLabel })}
+        label={t("rams.kpi.short.availability")}
+        fullLabel={t("rams.kpi.availabilityOf", { scope: scopeLabel })}
         formula={t("rams.kpi.formula.availability")}
         value={
           k?.availability_operational == null
@@ -98,7 +99,8 @@ export function FleetKpiStrip({ view, scope }: { view: FleetView | null; scope: 
         )}
       />
       <KpiTile
-        label={t("rams.kpi.repair")}
+        label={t("rams.kpi.short.repair")}
+        fullLabel={t("rams.kpi.repair")}
         formula={t("rams.kpi.formula.repair")}
         value={
           k?.mean_active_repair_hours == null ? "—" : formatDecimal(k.mean_active_repair_hours, 1)
@@ -213,7 +215,7 @@ export function ClassFiguresTable({ view, scope }: { view: FleetView; scope: Ram
                       <td className="px-3">
                         <button
                           type="button"
-                          className="min-h-9 text-start font-medium text-primary underline-offset-2 hover:underline"
+                          className="min-h-f34 text-start font-medium text-primary underline-offset-2 hover:underline"
                           title={t("rams.indicators.filterClass", { label: c.label })}
                           onClick={() => scope.setClassId(c.id)}
                         >
@@ -239,7 +241,7 @@ export function ClassFiguresTable({ view, scope }: { view: FleetView; scope: Ram
                           <span className="text-text-muted">—</span>
                         ) : (
                           <div className="flex items-center gap-2">
-                            <div className="h-2 min-w-[90px] flex-1 overflow-hidden rounded bg-surface-3">
+                            <div className="h-2 min-w-[90px] flex-1 overflow-hidden rounded-full bg-surface-3">
                               <span
                                 className="block h-full bg-primary"
                                 style={{ width: `${Math.round(ao * 100)}%` }}

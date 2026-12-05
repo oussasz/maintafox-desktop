@@ -166,11 +166,11 @@ export function SmartFilterBar({
             type="button"
             variant="outline"
             size="sm"
-            className="h-8 gap-1.5 text-xs"
+            className="gap-1.5 text-xs"
             onClick={onReset}
             disabled={activeCount === 0 && !searchActive}
           >
-            <RotateCcw className="h-3.5 w-3.5" />
+            <RotateCcw />
             {t("smartFilter.reset")}
           </Button>
         </div>
@@ -255,7 +255,7 @@ export function SmartFilterBar({
               </span>
               <button
                 type="button"
-                className="rounded-sm p-0.5 hover:bg-surface-2"
+                className="rounded-control p-0.5 hover:bg-surface-2"
                 onClick={clearSearch}
                 aria-label={t("smartFilter.clearSearch")}
               >
@@ -275,7 +275,7 @@ export function SmartFilterBar({
                   <span>{optionLabel(def.options, def.value)}</span>
                   <button
                     type="button"
-                    className="rounded-sm p-0.5 hover:bg-surface-2"
+                    className="rounded-control p-0.5 hover:bg-surface-2"
                     onClick={() => clearFilter(def)}
                     aria-label={t("smartFilter.removeFilter", { label: def.label })}
                   >
@@ -295,7 +295,7 @@ export function SmartFilterBar({
                   <span>{optionLabel(def.options, v)}</span>
                   <button
                     type="button"
-                    className="rounded-sm p-0.5 hover:bg-surface-2"
+                    className="rounded-control p-0.5 hover:bg-surface-2"
                     onClick={() => removeMultiValue(def, v)}
                     aria-label={t("smartFilter.removeFilter", { label: def.label })}
                   >

@@ -79,7 +79,7 @@ export function ForgotPasswordDialog({ open, onOpenChange }: ForgotPasswordDialo
                 {error}
               </p>
               <Button type="button" variant="outline" size="sm" onClick={() => void loadContacts()}>
-                <RefreshCw className="mr-1.5 h-3.5 w-3.5" />
+                <RefreshCw className="mr-1.5" />
                 {t("login.forgotPassword.retry")}
               </Button>
             </div>
@@ -99,7 +99,7 @@ export function ForgotPasswordDialog({ open, onOpenChange }: ForgotPasswordDialo
                 return (
                   <li
                     key={`${contact.display_name}|${contact.email ?? ""}|${contact.phone ?? ""}`}
-                    className="rounded-lg border border-surface-border bg-surface-1 px-3 py-2.5"
+                    className="rounded-tile border border-surface-border bg-surface-1 px-3 py-2.5"
                   >
                     <p className="text-sm font-semibold text-text-primary">
                       {contact.display_name}

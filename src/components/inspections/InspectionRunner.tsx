@@ -390,8 +390,8 @@ export function InspectionRunner({
       onKeyDown={onKeyDown}
     >
       <div className="flex flex-wrap items-center gap-3">
-        <Button variant="outline" className="h-12" onClick={onClose}>
-          <ArrowLeft className="mr-2 h-5 w-5" aria-hidden />
+        <Button variant="outline" onClick={onClose}>
+          <ArrowLeft className="mr-2" aria-hidden />
           {backToOrigin ? tc("action.back") : t("runner.back")}
         </Button>
         <div className="min-w-0 flex-1">
@@ -423,7 +423,7 @@ export function InspectionRunner({
           <span className="text-text-muted">{progressPct} %</span>
         </div>
         <div
-          className="h-2 overflow-hidden rounded bg-surface-3"
+          className="h-2 overflow-hidden rounded-full bg-surface-3"
           role="progressbar"
           aria-label={t("runner.progressOf", { done: answered, total })}
           aria-valuemin={0}
@@ -438,7 +438,7 @@ export function InspectionRunner({
         role="status"
         data-testid="inspection-sync-banner"
         className={cn(
-          "flex items-center gap-2 rounded-md border px-3 py-2 text-sm",
+          "flex items-center gap-2 rounded-tile border px-3 py-2 text-sm",
           sync.errors > 0
             ? "border-tone-danger-border bg-tone-danger-bg"
             : sync.waiting > 0 || syncHeld !== null
@@ -472,7 +472,7 @@ export function InspectionRunner({
       ) : null}
 
       {!open ? (
-        <p className="rounded-md bg-surface-2 px-3 py-2 text-sm text-text-muted">
+        <p className="rounded-tile bg-surface-2 px-3 py-2 text-sm text-text-muted">
           {t("runner.readOnly", { status: t(`status.${status}`) })}
         </p>
       ) : null}
@@ -491,7 +491,7 @@ export function InspectionRunner({
             })}
             title={c.checkpoint.description ?? c.checkpoint.checkpoint_code}
             className={cn(
-              "min-h-12 min-w-12 shrink-0 rounded-md border-2 px-3 text-sm font-semibold focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+              "min-h-f34 min-w-f34 shrink-0 rounded-control border-2 px-3 text-sm font-semibold focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
               chipTone(c),
               i === index && "ring-2 ring-primary ring-offset-2",
             )}
@@ -503,7 +503,7 @@ export function InspectionRunner({
 
       {current && cp ? (
         <section
-          className="space-y-4 rounded-lg border border-surface-border bg-surface-1 p-4"
+          className="space-y-4 rounded-card border border-surface-border bg-surface-1 p-4"
           aria-label={t("runner.checkOf", { index: index + 1, total })}
         >
           <div className="space-y-1" aria-live="polite">
@@ -619,7 +619,7 @@ export function InspectionRunner({
                 onKeyDown={(e) => onAnswerKey(e, i)}
                 onClick={() => setDraft((d) => ({ ...d, status: d.status === s ? null : s }))}
                 className={cn(
-                  "min-h-16 rounded-lg border-2 px-3 text-base font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-60",
+                  "min-h-16 rounded-control border-2 px-3 text-base font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-60",
                   draft.status === s
                     ? STATUS_TONE[s]
                     : "border-surface-border bg-surface-0 text-text-primary",
@@ -679,12 +679,11 @@ export function InspectionRunner({
             />
             <Button
               variant="outline"
-              className="h-12"
               disabled={!editable || busy || !current.result}
               onClick={() => fileRef.current?.click()}
               aria-keyshortcuts="P"
             >
-              <Camera className="mr-2 h-5 w-5" aria-hidden />
+              <Camera className="mr-2" aria-hidden />
               {t("runner.photo")}
             </Button>
             {!current.result && editable ? (
@@ -711,7 +710,7 @@ export function InspectionRunner({
           {current.open_anomalies.map((a) => (
             <div
               key={a.id}
-              className="flex flex-wrap items-center justify-between gap-2 rounded-md border border-tone-attention-border bg-tone-attention-bg px-3 py-2 text-sm text-tone-attention-fg"
+              className="flex flex-wrap items-center justify-between gap-2 rounded-tile border border-tone-attention-border bg-tone-attention-bg px-3 py-2 text-sm text-tone-attention-fg"
               data-testid="runner-anomaly"
             >
               <span className="flex items-center gap-2">
@@ -725,7 +724,6 @@ export function InspectionRunner({
               {canDi && current.asset_code ? (
                 <Button
                   size="sm"
-                  className="h-11"
                   onClick={() => {
                     setCreated(null);
                     setFollowUp({ id: a.id, kind: "di" });
@@ -765,7 +763,7 @@ export function InspectionRunner({
               onClick={() => goTo(index - 1)}
               aria-keyshortcuts="ArrowLeft"
             >
-              <ChevronLeft className="mr-1 h-5 w-5" aria-hidden />
+              <ChevronLeft className="mr-1" aria-hidden />
               {t("runner.previous")}
             </Button>
             <div className="flex flex-wrap gap-3">
@@ -777,7 +775,7 @@ export function InspectionRunner({
                   aria-keyshortcuts="ArrowRight"
                 >
                   {t("runner.next")}
-                  <ChevronRight className="ml-1 h-5 w-5" aria-hidden />
+                  <ChevronRight className="ml-1" aria-hidden />
                 </Button>
               ) : null}
               {editable ? (
@@ -786,7 +784,7 @@ export function InspectionRunner({
                   disabled={!readyToSave}
                   onClick={() => void save(true)}
                 >
-                  {busy ? <Loader2 className="mr-2 h-5 w-5 animate-spin" aria-hidden /> : null}
+                  {busy ? <Loader2 className="mr-2 animate-spin" aria-hidden /> : null}
                   {index < total - 1 ? t("runner.saveAndNext") : t("runner.save")}
                 </Button>
               ) : null}
@@ -808,7 +806,7 @@ export function InspectionRunner({
             disabled={!editable || busy || !completable}
             onClick={() => setConfirmComplete(true)}
           >
-            <CheckCircle2 className="mr-2 h-5 w-5" aria-hidden />
+            <CheckCircle2 className="mr-2" aria-hidden />
             {t("runner.complete")}
           </Button>
           {!completable ? (
@@ -903,7 +901,7 @@ function CheckpointHistory({ history, numeric, unit }: CheckpointHistoryProps) {
         {history.map((h) => (
           <li
             key={`${h.round_id}-${h.recorded_at}`}
-            className="flex items-center gap-1.5 rounded-md border border-surface-border px-2 py-1 text-xs"
+            className="flex items-center gap-1.5 rounded-tile border border-surface-border px-2 py-1 text-xs"
             {...(h.comment ? { title: h.comment } : {})}
           >
             <span className="text-text-muted">{formatDate(h.recorded_at)}</span>

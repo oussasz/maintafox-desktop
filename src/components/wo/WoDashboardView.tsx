@@ -92,7 +92,7 @@ export function WoDashboardView({ reloadSignal = 0 }: { reloadSignal?: number })
       {/* ── Row 2: Distributions ──────────────────────────────────── */}
       <div className="grid md:grid-cols-2 gap-4">
         {/* Status Distribution (Donut-like) */}
-        <div className="rounded-lg border border-surface-border p-4">
+        <div className="rounded-card border border-surface-border p-4">
           <h3 className="text-sm font-semibold text-text-primary mb-3">
             {t("dashboard.statusDistribution")}
           </h3>
@@ -104,8 +104,11 @@ export function WoDashboardView({ reloadSignal = 0 }: { reloadSignal?: number })
                   <span className="w-28 truncate text-text-muted">
                     {t(`status.${statusToI18nKey(d.status)}`)}
                   </span>
-                  <div className="flex-1 h-2 rounded bg-surface-1">
-                    <div className="h-2 rounded bg-brand-primary" style={{ width: `${pct}%` }} />
+                  <div className="flex-1 h-2 rounded-full bg-surface-1">
+                    <div
+                      className="h-2 rounded-full bg-brand-primary"
+                      style={{ width: `${pct}%` }}
+                    />
                   </div>
                   <span className="w-8 text-right font-mono">{d.count}</span>
                 </div>
@@ -115,7 +118,7 @@ export function WoDashboardView({ reloadSignal = 0 }: { reloadSignal?: number })
         </div>
 
         {/* PRD lifecycle distribution (derived states) */}
-        <div className="rounded-lg border border-surface-border p-4">
+        <div className="rounded-card border border-surface-border p-4">
           <h3 className="text-sm font-semibold text-text-primary mb-3">
             {t("dashboard.lifecycleDistribution")}
           </h3>
@@ -127,8 +130,11 @@ export function WoDashboardView({ reloadSignal = 0 }: { reloadSignal?: number })
                   <span className="w-40 truncate text-text-muted">
                     {isWoLifecycleState(d.status) ? t(`lifecycle.${d.status}`) : d.status}
                   </span>
-                  <div className="flex-1 h-2 rounded bg-surface-1">
-                    <div className="h-2 rounded bg-brand-primary" style={{ width: `${pct}%` }} />
+                  <div className="flex-1 h-2 rounded-full bg-surface-1">
+                    <div
+                      className="h-2 rounded-full bg-brand-primary"
+                      style={{ width: `${pct}%` }}
+                    />
                   </div>
                   <span className="w-8 text-right font-mono">{d.count}</span>
                 </div>
@@ -138,7 +144,7 @@ export function WoDashboardView({ reloadSignal = 0 }: { reloadSignal?: number })
         </div>
 
         {/* Urgency Distribution (Horizontal bar) */}
-        <div className="rounded-lg border border-surface-border p-4">
+        <div className="rounded-card border border-surface-border p-4">
           <h3 className="text-sm font-semibold text-text-primary mb-3">
             {t("dashboard.urgencyDistribution")}
           </h3>
@@ -150,9 +156,9 @@ export function WoDashboardView({ reloadSignal = 0 }: { reloadSignal?: number })
                   <span className="w-20 truncate text-text-muted">
                     {d.urgency ? urgencyLabel(d.urgency) : t("dashboard.noUrgency")}
                   </span>
-                  <div className="flex-1 h-2 rounded bg-surface-1">
+                  <div className="flex-1 h-2 rounded-full bg-surface-1">
                     <div
-                      className="h-2 rounded bg-tone-attention-fg"
+                      className="h-2 rounded-full bg-tone-attention-fg"
                       style={{ width: `${pct}%` }}
                     />
                   </div>
@@ -165,7 +171,7 @@ export function WoDashboardView({ reloadSignal = 0 }: { reloadSignal?: number })
       </div>
 
       {/* ── Row 3: Completion Trend ───────────────────────────────── */}
-      <div className="rounded-lg border border-surface-border p-4">
+      <div className="rounded-card border border-surface-border p-4">
         <h3 className="text-sm font-semibold text-text-primary mb-3">
           {t("dashboard.completionTrend")}
         </h3>
@@ -178,9 +184,9 @@ export function WoDashboardView({ reloadSignal = 0 }: { reloadSignal?: number })
               return (
                 <div key={pt.date} className="flex items-center gap-2 text-xs">
                   <span className="w-20 text-text-muted font-mono">{formatDate(pt.date)}</span>
-                  <div className="flex-1 h-3 rounded bg-surface-1">
+                  <div className="flex-1 h-3 rounded-full bg-surface-1">
                     <div
-                      className="h-3 rounded bg-tone-success-fg"
+                      className="h-3 rounded-full bg-tone-success-fg"
                       style={{ width: `${(pt.count / maxVal) * 100}%` }}
                     />
                   </div>
@@ -195,7 +201,7 @@ export function WoDashboardView({ reloadSignal = 0 }: { reloadSignal?: number })
       <WoBacklogHeatmap />
 
       {/* ── Row 4: Backlog by Entity ──────────────────────────────── */}
-      <div className="rounded-lg border border-surface-border p-4">
+      <div className="rounded-card border border-surface-border p-4">
         <h3 className="text-sm font-semibold text-text-primary mb-3">
           {t("dashboard.backlogByEntity")}
         </h3>
@@ -208,9 +214,9 @@ export function WoDashboardView({ reloadSignal = 0 }: { reloadSignal?: number })
               return (
                 <div key={d.entity} className="flex items-center gap-2 text-xs">
                   <span className="w-32 truncate text-text-muted">{d.entity}</span>
-                  <div className="flex-1 h-3 rounded bg-surface-1">
+                  <div className="flex-1 h-3 rounded-full bg-surface-1">
                     <div
-                      className="h-3 rounded bg-brand-primary"
+                      className="h-3 rounded-full bg-brand-primary"
                       style={{ width: `${(d.count / maxVal) * 100}%` }}
                     />
                   </div>

@@ -31,7 +31,7 @@ export function CrestIconPicker({
           <button
             type="button"
             className={cn(
-              "rounded-md border px-2 py-1 text-[10px]",
+              "rounded-control border px-2 py-1 text-[10px]",
               !iconKey
                 ? "border-text-primary bg-surface-2"
                 : "border-surface-border text-text-muted",
@@ -46,7 +46,7 @@ export function CrestIconPicker({
               type="button"
               title={key}
               className={cn(
-                "inline-flex h-8 w-8 items-center justify-center rounded-md border",
+                "inline-flex items-center justify-center rounded-control border size-f34",
                 iconKey === key
                   ? "border-text-primary bg-surface-2"
                   : "border-surface-border hover:bg-surface-2",
@@ -64,7 +64,7 @@ export function CrestIconPicker({
           <button
             type="button"
             className={cn(
-              "rounded-md border px-2 py-1 text-[10px]",
+              "rounded-control border px-2 py-1 text-[10px]",
               !accentColor
                 ? "border-text-primary bg-surface-2"
                 : "border-surface-border text-text-muted",
@@ -78,7 +78,7 @@ export function CrestIconPicker({
               key={c}
               type="button"
               className={cn(
-                "h-6 w-6 rounded-full border-2",
+                "rounded-full border-2 size-f21",
                 accentColor === c ? "border-text-primary scale-110" : "border-transparent",
               )}
               style={{ backgroundColor: c }}

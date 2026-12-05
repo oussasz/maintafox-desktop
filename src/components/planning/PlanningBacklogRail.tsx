@@ -90,13 +90,13 @@ export function PlanningBacklogRail({
                 <div
                   key={candidate.id}
                   className={cn(
-                    "rounded-lg border",
+                    "rounded-tile border",
                     selected ? "border-primary bg-surface-2" : "border-surface-border bg-surface-0",
                   )}
                 >
                   <button
                     type="button"
-                    className="w-full rounded-lg p-3 text-left transition-colors hover:bg-surface-2"
+                    className="w-full rounded-tile p-3 text-left transition-colors hover:bg-surface-2"
                     onClick={() => onSelectReady(candidate)}
                   >
                     <CandidateCardBody candidate={candidate} summary={summary} />
@@ -127,12 +127,12 @@ export function PlanningBacklogRail({
               return (
                 <div
                   key={candidate.id}
-                  className="rounded-lg border border-surface-border bg-surface-0"
+                  className="rounded-tile border border-surface-border bg-surface-0"
                 >
                   {path ? (
                     <button
                       type="button"
-                      className="w-full rounded-lg p-3 text-left transition-colors hover:bg-surface-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                      className="w-full rounded-tile p-3 text-left transition-colors hover:bg-surface-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                       aria-label={t("backlog.openSource", {
                         code: candidateDisplayCode(candidate),
                       })}

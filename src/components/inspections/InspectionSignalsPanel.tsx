@@ -145,7 +145,7 @@ export function InspectionSignalsPanel({ refreshKey }: { refreshKey: number }) {
         <p className="text-xs">
           <Button
             variant="link"
-            className="h-auto min-h-[36px] p-0 text-xs"
+            className="h-auto min-h-f34 p-0 text-xs"
             onClick={() => void navigate("/reliability")}
           >
             {t("signals.openRams")}
@@ -159,17 +159,17 @@ export function InspectionSignalsPanel({ refreshKey }: { refreshKey: number }) {
             <Input
               id="signals-window"
               inputMode="numeric"
-              className="h-11 w-28"
+              className="w-28"
               aria-invalid={windowError}
               value={windowDays}
               onChange={(e) => setWindowDays(e.target.value)}
             />
           </div>
-          <Button variant="outline" className="h-11" disabled={busy} onClick={() => void refresh()}>
+          <Button variant="outline" disabled={busy} onClick={() => void refresh()}>
             {busy ? (
-              <Loader2 className="mr-2 h-4 w-4 animate-spin" aria-hidden />
+              <Loader2 className="mr-2 animate-spin" aria-hidden />
             ) : (
-              <RefreshCw className="mr-2 h-4 w-4" aria-hidden />
+              <RefreshCw className="mr-2" aria-hidden />
             )}
             {t("signals.refresh")}
           </Button>

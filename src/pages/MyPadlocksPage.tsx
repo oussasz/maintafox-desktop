@@ -67,7 +67,7 @@ export function MyPadlocksPage() {
       ) : (
         <ul className="space-y-4" data-testid="my-padlocks">
           {items.map(({ permit }) => (
-            <li key={permit.id} className="space-y-2 rounded-md border border-surface-border p-3">
+            <li key={permit.id} className="space-y-2 rounded-tile border border-surface-border p-3">
               <div className="flex flex-wrap items-center gap-2">
                 <span className="font-medium text-text-primary">{permit.code}</span>
                 <StatusChip label={t(`status.${permit.status}`, permit.status)} tone="info" />

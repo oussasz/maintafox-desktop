@@ -11,8 +11,10 @@ import { useTranslation } from "react-i18next";
 
 import { Button } from "@/components/ui/button";
 import { StatusChip } from "@/components/ui/status-chip";
+import { mfInput } from "@/design-system/tokens";
 import { usePermissions } from "@/hooks/use-permissions";
 import { appErrorText } from "@/lib/app-error";
+import { cn } from "@/lib/utils";
 import {
   type InventoryArticleRow,
   listNonStockArticles,
@@ -116,7 +118,7 @@ export function NonStockReviewPanel({ articles }: NonStockReviewPanelProps) {
       ) : (
         <ul className="space-y-2">
           {rows.map((a) => (
-            <li key={a.id} className="space-y-2 rounded-md border p-3 text-sm">
+            <li key={a.id} className="space-y-2 rounded-tile border p-3 text-sm">
               <div className="flex flex-wrap items-center gap-2">
                 <span className="font-medium">
                   {a.article_code} — {a.article_name}
@@ -152,7 +154,7 @@ export function NonStockReviewPanel({ articles }: NonStockReviewPanelProps) {
                   </Button>
                   <select
                     aria-label={t("nonStock.duplicateOf")}
-                    className="h-8 rounded-md border bg-background px-2 text-sm"
+                    className={cn(mfInput.nativeSelect, "w-auto")}
                     value={duplicateOf[a.id] ?? ""}
                     onChange={(e) => setDuplicateOf((m) => ({ ...m, [a.id]: e.target.value }))}
                   >

@@ -73,7 +73,7 @@ export function WoPermitGateCard({
         aria-label={t("woGate.title")}
         data-testid="wo-permit-gate"
         role="alert"
-        className="flex flex-wrap items-center gap-3 rounded-md border border-tone-danger-border bg-tone-danger-bg px-3 py-2 text-sm"
+        className="flex flex-wrap items-center gap-3 rounded-tile border border-tone-danger-border bg-tone-danger-bg px-3 py-2 text-sm"
       >
         <HardHat className="h-4 w-4 shrink-0 text-tone-danger-fg" aria-hidden />
         <p className="min-w-0 flex-1 text-text-primary">
@@ -93,7 +93,7 @@ export function WoPermitGateCard({
     <section
       aria-label={t("woGate.title")}
       data-testid="wo-permit-gate"
-      className={`flex flex-wrap items-center gap-3 rounded-md border px-3 py-2 text-sm ${
+      className={`flex flex-wrap items-center gap-3 rounded-tile border px-3 py-2 text-sm ${
         ready
           ? "border-tone-success-border bg-tone-success-bg"
           : "border-tone-warning-border bg-tone-warning-bg"

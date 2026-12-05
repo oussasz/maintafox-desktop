@@ -164,7 +164,7 @@ export function WorkCalendarPanel({ entities }: WorkCalendarPanelProps) {
               })
             }
           >
-            <Plus className="h-4 w-4" aria-hidden />
+            <Plus aria-hidden />
             {t("holidays.add")}
           </Button>
         </PermissionGate>
@@ -182,7 +182,7 @@ export function WorkCalendarPanel({ entities }: WorkCalendarPanelProps) {
           description={t("holidays.emptyHint")}
         />
       ) : (
-        <ul className="divide-y divide-surface-border rounded-md border border-surface-border">
+        <ul className="divide-y divide-surface-border rounded-tile border border-surface-border">
           {rows.map((h) => (
             <li key={h.id} className="flex flex-wrap items-center gap-3 px-3 py-2 text-sm">
               <span className="w-56 tabular-nums text-text-secondary">
@@ -288,16 +288,10 @@ export function WorkCalendarPanel({ entities }: WorkCalendarPanelProps) {
             </div>
           ) : null}
           <DialogFooter className="gap-2">
-            <Button
-              variant="outline"
-              className="h-11"
-              onClick={() => setDraft(null)}
-              disabled={saving}
-            >
+            <Button variant="outline" onClick={() => setDraft(null)} disabled={saving}>
               {t("action.cancel")}
             </Button>
             <Button
-              className="h-11"
               onClick={() => void save()}
               disabled={saving || !draft || draft.date === "" || draft.label.trim() === ""}
             >

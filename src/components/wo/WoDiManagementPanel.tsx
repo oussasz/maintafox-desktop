@@ -91,12 +91,12 @@ export function WoDiManagementPanel() {
                 </Badge>
                 <Button
                   variant="ghost"
-                  size="sm"
-                  className="h-6 w-6 p-0 shrink-0"
+                  size="iconCompact"
+                  className="shrink-0"
                   onClick={() => void openWo(wo.id)}
                   title={t("diPanel.schedule")}
                 >
-                  <Eye className="h-3.5 w-3.5" />
+                  <Eye />
                 </Button>
               </div>
             ))}

@@ -277,13 +277,12 @@ export function RamsStudyPage() {
               {study && !archived ? (
                 <Button
                   variant="ghost"
-                  className="h-10"
                   disabled={!canAnalyze}
                   title={reasonFor(P.RAM_ANALYZE)}
                   aria-label={t("rams.studies.renameNamed", { title: study.title })}
                   onClick={() => setRenameOpen(true)}
                 >
-                  <Pencil className="h-4 w-4" aria-hidden />
+                  <Pencil aria-hidden />
                   {t("rams.studies.rename")}
                 </Button>
               ) : null}
@@ -299,18 +298,18 @@ export function RamsStudyPage() {
               // The main action of the data tab stays in the header: no scrolling to find it.
               <Button className={mfLayout.primaryAction} onClick={() => goStep(analysisStep)}>
                 {t("rams.study.goTo", { tab: t(`rams.steps.${analysisStep}`) })}
-                <ArrowRight className="h-4 w-4" aria-hidden />
+                <ArrowRight aria-hidden />
               </Button>
             ) : null}
             {!archived ? (
               <Button
                 variant={step === "data" ? "outline" : "default"}
-                className={step === "data" ? "h-11" : mfLayout.primaryAction}
+                {...(step === "data" ? {} : { className: mfLayout.primaryAction })}
                 disabled={!canAnalyze}
                 title={reasonFor(P.RAM_ANALYZE)}
                 onClick={() => openDecision(null)}
               >
-                <ClipboardCheck className="h-4 w-4" aria-hidden />
+                <ClipboardCheck aria-hidden />
                 {t("rams.study.recordDecision")}
               </Button>
             ) : null}
@@ -489,7 +488,7 @@ export function RamsStudyPage() {
                     }
                   }}
                   className={cn(
-                    "inline-flex min-h-[44px] items-center gap-1.5 whitespace-nowrap border-b-2 px-3 text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+                    "inline-flex min-h-f34 items-center gap-1.5 whitespace-nowrap border-b-2 px-3 text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
                     on
                       ? "border-primary font-semibold text-primary"
                       : "border-transparent text-text-secondary hover:text-text-primary",
@@ -608,17 +607,17 @@ function TabNav({ step, onGo }: { step: StudyStep; onGo: (s: StudyStep) => void 
   return (
     <div className="mt-6 flex flex-wrap items-center justify-between gap-2 border-t border-surface-border pt-4">
       {prev ? (
-        <Button variant="outline" className="h-11" onClick={() => onGo(prev)}>
-          <ArrowLeft className="h-4 w-4" aria-hidden />
+        <Button variant="outline" onClick={() => onGo(prev)}>
+          <ArrowLeft aria-hidden />
           {t(`rams.steps.${prev}`)}
         </Button>
       ) : (
         <span />
       )}
       {next ? (
-        <Button variant="outline" className="h-11" onClick={() => onGo(next)}>
+        <Button variant="outline" onClick={() => onGo(next)}>
           {t(`rams.steps.${next}`)}
-          <ArrowRight className="h-4 w-4" aria-hidden />
+          <ArrowRight aria-hidden />
         </Button>
       ) : null}
     </div>
@@ -632,7 +631,7 @@ function StudyPlainSummary({ records }: { records: readonly SummaryRecord[] }) {
   const s = summarizeStudy(records);
   if (s.failures === 0) return null;
   return (
-    <p className="mb-4 rounded-md border border-surface-border bg-surface-1 px-3 py-2 text-sm">
+    <p className="mb-4 rounded-tile border border-surface-border bg-surface-1 px-3 py-2 text-sm">
       <span className="font-semibold">{t("rams.summary.title")} </span>
       {t("rams.summary.failures", {
         count: s.failures,

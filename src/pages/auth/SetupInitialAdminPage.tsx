@@ -330,7 +330,7 @@ export function SetupInitialAdminPage() {
                   showPassword ? t("login.form.hidePassword") : t("login.form.showPassword")
                 }
                 aria-pressed={showPassword}
-                className="flex h-9 w-9 items-center justify-center rounded-md text-text-muted transition-colors hover:bg-[var(--mfa-blue-tint)] hover:text-text-primary"
+                className="flex items-center justify-center rounded-control text-text-muted transition-colors hover:bg-[var(--mfa-blue-tint)] hover:text-text-primary size-f34"
               >
                 {showPassword ? (
                   <EyeOff className="h-4 w-4" aria-hidden />

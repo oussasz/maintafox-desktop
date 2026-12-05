@@ -129,12 +129,12 @@ export function BudgetPeriodsPanel({
       {endedOpen > 0 ? (
         <p
           role="status"
-          className={`max-w-3xl rounded-md border px-3 py-2 text-sm ${mfTone.attention.panel}`}
+          className={`max-w-3xl rounded-tile border px-3 py-2 text-sm ${mfTone.attention.panel}`}
         >
           {t("periods.endedOpen", { count: endedOpen })}
         </p>
       ) : null}
-      <div className="overflow-x-auto rounded-lg border border-surface-border">
+      <div className="overflow-x-auto rounded-tile border border-surface-border">
         <table className="w-full text-sm">
           <caption className="sr-only">{t("periods.caption", { year: fiscalYear })}</caption>
           <thead className="bg-surface-2 text-xs uppercase tracking-wide text-text-secondary">
@@ -195,7 +195,7 @@ export function BudgetPeriodsPanel({
                       <Button
                         size="sm"
                         variant="outline"
-                        className="h-10 gap-1 text-xs"
+                        className="gap-1 text-xs"
                         disabled={blocker != null}
                         title={
                           blocker
@@ -207,7 +207,7 @@ export function BudgetPeriodsPanel({
                           setClosing(p);
                         }}
                       >
-                        <Lock className="h-3.5 w-3.5" aria-hidden />
+                        <Lock aria-hidden />
                         {t("periods.close")}
                       </Button>
                     ) : null}
@@ -215,13 +215,13 @@ export function BudgetPeriodsPanel({
                       <Button
                         size="sm"
                         variant="outline"
-                        className="h-10 gap-1 text-xs"
+                        className="gap-1 text-xs"
                         onClick={() => {
                           setText("");
                           setReopening(p);
                         }}
                       >
-                        <LockOpen className="h-3.5 w-3.5" aria-hidden />
+                        <LockOpen aria-hidden />
                         {t("periods.reopen")}
                       </Button>
                     ) : null}

@@ -122,12 +122,11 @@ export function MoveNodeDialog({ open, onOpenChange, node }: MoveNodeDialogProps
               onChange={(e) => setQuery(e.target.value)}
               placeholder={t("move.searchPlaceholder")}
               aria-label={t("move.searchPlaceholder")}
-              className="h-10"
             />
             <div
               role="radiogroup"
               aria-label={t("move.targetLabel")}
-              className="max-h-72 space-y-1 overflow-y-auto rounded-md border border-surface-border p-1"
+              className="max-h-72 space-y-1 overflow-y-auto rounded-tile border border-surface-border p-1"
             >
               {visible.length === 0 ? (
                 <p className="px-3 py-4 text-sm text-text-muted">{t("move.noMatch")}</p>
@@ -142,7 +141,7 @@ export function MoveNodeDialog({ open, onOpenChange, node }: MoveNodeDialogProps
                       aria-checked={selected}
                       onClick={() => setTargetId(c.node_id)}
                       className={cn(
-                        "flex min-h-11 w-full items-center gap-2 rounded-md px-3 py-2 text-left text-sm",
+                        "flex min-h-f34 w-full items-center gap-2 rounded-tile px-3 py-2 text-left text-sm",
                         "hover:bg-surface-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
                         selected && "bg-primary/10",
                       )}
@@ -166,10 +165,10 @@ export function MoveNodeDialog({ open, onOpenChange, node }: MoveNodeDialogProps
         )}
 
         <DialogFooter className="gap-2">
-          <Button variant="outline" className="h-11" onClick={() => onOpenChange(false)}>
+          <Button variant="outline" onClick={() => onOpenChange(false)}>
             {t("move.cancel")}
           </Button>
-          <Button className="h-11" onClick={review} disabled={!target}>
+          <Button onClick={review} disabled={!target}>
             {t("move.review")}
           </Button>
         </DialogFooter>

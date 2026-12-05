@@ -216,7 +216,7 @@ export function RamsBadActorsPage() {
             title={analyzeReason ?? (picked.length === 0 ? t("rams.fleet.selectFirst") : undefined)}
             onClick={() => navigate(newStudyHref({ equipmentIds: picked, months: scope.months }))}
           >
-            <Search className="h-4 w-4" aria-hidden />
+            <Search aria-hidden />
             {picked.length === 0
               ? t("rams.badActors.analyzeSelection")
               : t("rams.badActors.analyzeN", { count: picked.length })}
@@ -293,7 +293,6 @@ export function RamsBadActorsPage() {
                   <Button
                     key={id}
                     variant={active ? "default" : "outline"}
-                    className="h-9"
                     aria-pressed={active}
                     onClick={() => setRanking(key, true, top)}
                   >
@@ -389,7 +388,7 @@ export function RamsBadActorsPage() {
             {topOnly && rows.length < fleet.total_rows ? (
               <Button
                 variant="ghost"
-                className="mt-2 h-10"
+                className="mt-2"
                 onClick={() => setRanking(sortKey, sortDesc, false)}
               >
                 {t("rams.badActors.seeAll", { count: fleet.total_rows })}
@@ -461,7 +460,7 @@ function FleetRow({
         <span className="flex flex-wrap items-center gap-1.5">
           <button
             type="button"
-            className="min-h-9 font-mono text-xs font-semibold text-primary underline underline-offset-2"
+            className="min-h-f34 font-mono text-xs font-semibold text-primary underline underline-offset-2"
             title={t("rams.fleet.openAsset", { code: row.asset_code })}
             onClick={() => onOpenAsset(row.equipment_id)}
           >
@@ -475,7 +474,7 @@ function FleetRow({
         {onOpenFailures && row.failures > 0 ? (
           <button
             type="button"
-            className="rounded px-1 text-primary underline-offset-2 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+            className="rounded-control px-1 text-primary underline-offset-2 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
             title={t("rams.fleet.openFailures", { code: row.asset_code })}
             aria-label={t("rams.fleet.openFailures", { code: row.asset_code })}
             onClick={onOpenFailures}
@@ -492,7 +491,7 @@ function FleetRow({
       <td className="px-3">
         <div className="flex items-center gap-2">
           <div
-            className="h-2 min-w-[90px] flex-1 overflow-hidden rounded bg-surface-3"
+            className="h-2 min-w-[90px] flex-1 overflow-hidden rounded-full bg-surface-3"
             role="img"
             aria-label={t("rams.fleet.shareLabel", {
               share: formatPercent(row.downtime_share * 100),
@@ -521,7 +520,7 @@ function FleetRow({
         {row.last_study_id != null ? (
           <button
             type="button"
-            className="min-h-9 text-start text-sm font-medium text-primary underline underline-offset-2"
+            className="min-h-f34 text-start text-sm font-medium text-primary underline underline-offset-2"
             onClick={() => {
               if (row.last_study_id != null) onOpenStudy(row.last_study_id);
             }}
@@ -541,7 +540,6 @@ function FleetRow({
       <td className="px-3 text-end">
         <Button
           variant="outline"
-          className="h-9"
           disabled={!canAnalyze}
           title={analyzeReason}
           aria-label={t("rams.badActors.analyzeNamed", { code: row.asset_code })}
@@ -577,7 +575,7 @@ function SortTh({
     >
       <button
         type="button"
-        className="inline-flex min-h-9 items-center gap-1 uppercase tracking-wide hover:text-text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+        className="inline-flex min-h-f34 items-center gap-1 uppercase tracking-wide hover:text-text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
         onClick={() => onSort(sortKey)}
       >
         {label}

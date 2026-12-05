@@ -124,7 +124,7 @@ function RelatedDiPicker({
         </p>
       )}
       {open && query.trim().length > 0 && (
-        <div className="rounded-md border bg-popover shadow-sm max-h-40 overflow-y-auto">
+        <div className="rounded-tile border bg-popover shadow-sm max-h-40 overflow-y-auto">
           {loading && (
             <p className="px-3 py-2 text-xs text-muted-foreground">
               {t("close.relatedDiSearching")}
@@ -156,9 +156,8 @@ function RelatedDiPicker({
       {exactMatch && resolvedId == null && (
         <Button
           type="button"
-          size="sm"
           variant="outline"
-          className="h-7 text-xs"
+          className="text-xs"
           onClick={() => {
             onChange(exactMatch.code, exactMatch.id);
             setQuery(exactMatch.code);
@@ -315,7 +314,7 @@ export function DiCloseDialog() {
             />
           </div>
 
-          <div className="flex items-center gap-2 rounded-md bg-tone-warning-bg border border-tone-warning-border px-3 py-2 text-xs text-tone-warning-fg">
+          <div className="flex items-center gap-2 rounded-tile bg-tone-warning-bg border border-tone-warning-border px-3 py-2 text-xs text-tone-warning-fg">
             <AlertTriangle className="h-4 w-4 shrink-0" />
             <span>{t("close.warning")}</span>
           </div>
@@ -338,7 +337,7 @@ export function DiCloseDialog() {
             disabled={saving || !disposition}
             className="gap-1.5"
           >
-            {saving && <Loader2 className="h-3.5 w-3.5 animate-spin" />}
+            {saving && <Loader2 className="animate-spin" />}
             {saving ? t("close.saving") : t("close.submit")}
           </Button>
         </DialogFooter>

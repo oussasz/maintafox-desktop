@@ -776,6 +776,10 @@
         "repair": "Heures-homme de réparation moyennes = heures pointées par les intervenants sur les OT de défaillance ÷ nombre de défaillances.",
         "failures": "Nombre d'OT correctifs non planifiés sur la période ; cliquez pour ouvrir la liste des OT.",
         "dataQuality": "Qualité des données = part des défaillances dont le codage est complet (mode, cause, dates). Le détail point par point est sur la page « Qualité des données »."
+      },
+      "short": {
+        "availability": "Disponibilité Aₒ",
+        "repair": "Heures-homme"
       }
     },
     "fleet": {
@@ -1071,6 +1075,14 @@
       "suspensions_one": "1 suspension",
       "suspensions_other": "{{count}} suspensions",
       "rho": "Qualité d'ajustement ρ",
+      "short": {
+        "beta": "Forme β",
+        "eta": "Échelle η",
+        "b10": "Vie B10",
+        "mttf": "MTTF",
+        "data": "Données",
+        "rho": "Ajustement ρ"
+      },
       "rhoGood": "bon alignement sur la droite",
       "rhoCheck": "vérifier les données",
       "bounds": "90 % : {{lo}} – {{hi}}",

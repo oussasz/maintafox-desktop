@@ -204,7 +204,7 @@ export function SupplierComparisonCard({
                       <Button
                         size="sm"
                         variant="outline"
-                        className="h-9 px-2 text-xs"
+                        className="px-2 text-xs"
                         disabled={saving}
                         onClick={() => void setPreferred(source)}
                       >

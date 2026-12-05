@@ -278,7 +278,7 @@ export function TrainingSessionsPanel({
               className={mfLayout.primaryAction}
               onClick={() => setDraft(newDraft(null, certTypes))}
             >
-              <Plus className="h-4 w-4" aria-hidden />
+              <Plus aria-hidden />
               {t("sessions.add")}
             </Button>
           </PermissionGate>
@@ -290,7 +290,7 @@ export function TrainingSessionsPanel({
             description={t("sessions.emptyHint")}
           />
         ) : (
-          <ul className="divide-y divide-surface-border rounded-md border border-surface-border">
+          <ul className="divide-y divide-surface-border rounded-tile border border-surface-border">
             {sessions.map((s) => {
               const ct =
                 s.certification_type_id != null ? certById.get(s.certification_type_id) : undefined;
@@ -331,7 +331,7 @@ export function TrainingSessionsPanel({
 
       <section className="space-y-3">
         {selected == null ? (
-          <p className="rounded-md border border-dashed border-surface-border p-6 text-center text-sm text-text-muted">
+          <p className="rounded-card border border-dashed border-surface-border p-6 text-center text-sm text-text-muted">
             {t("sessions.selectHint")}
           </p>
         ) : (
@@ -413,11 +413,11 @@ export function TrainingSessionsPanel({
                 </FormField>
                 <Button
                   variant="outline"
-                  className="h-10 gap-1"
+                  className="gap-1"
                   disabled={newAttendee === ""}
                   onClick={() => void register()}
                 >
-                  <UserPlus className="h-4 w-4" aria-hidden />
+                  <UserPlus aria-hidden />
                   {t("sessions.register")}
                 </Button>
               </div>
@@ -642,7 +642,7 @@ function AttendanceRow({
           <div>
             <Input
               aria-label={t("col.score")}
-              className="h-9 w-20"
+              className="w-20"
               inputMode="decimal"
               value={score}
               onChange={(e) => setScore(e.target.value)}
@@ -661,7 +661,7 @@ function AttendanceRow({
         {canManage ? (
           <Select value="" onValueChange={choose}>
             <SelectTrigger
-              className="h-9 w-40"
+              className="w-40"
               aria-label={t("sessions.recordResult", { person: personName })}
             >
               <SelectValue placeholder={t("sessions.recordResultShort")} />

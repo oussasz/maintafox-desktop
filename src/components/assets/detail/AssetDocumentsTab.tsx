@@ -55,8 +55,8 @@ export function AssetDocumentsTab({ asset }: { asset: Asset }) {
         <AssetLibraryDocumentList assetId={asset.id} reloadToken={reloadToken} />
         <PermissionGate permission={P.DOC_MANAGE}>
           <div className="flex justify-end pt-2">
-            <Button variant="outline" className="h-11 gap-1.5" onClick={() => setUploadOpen(true)}>
-              <Upload className="h-4 w-4" aria-hidden />
+            <Button variant="outline" className="gap-1.5" onClick={() => setUploadOpen(true)}>
+              <Upload aria-hidden />
               {t("documents.upload")}
             </Button>
           </div>
@@ -173,7 +173,7 @@ function UploadDialog({
             <p className="text-sm text-text-muted">{t("documentation:module.noCategoriesHint")}</p>
           ) : (
             <Select value={category} onValueChange={setCategory} disabled={!categories.loaded}>
-              <SelectTrigger id={`${formId}-cat`} className="h-10">
+              <SelectTrigger id={`${formId}-cat`}>
                 <SelectValue placeholder={t("documents.categoryPlaceholder")} />
               </SelectTrigger>
               <SelectContent>

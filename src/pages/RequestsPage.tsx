@@ -736,11 +736,10 @@ export function RequestsPage() {
             >
               <Button
                 variant="ghost"
-                size="sm"
-                className="h-10 w-10 p-0"
+                size="icon"
                 aria-label={t("contextMenu.actionsFor", { code: row.original.code })}
               >
-                <MoreHorizontal className="h-4 w-4" aria-hidden />
+                <MoreHorizontal aria-hidden />
               </Button>
             </DiContextMenu>
           </div>
@@ -816,7 +815,7 @@ export function RequestsPage() {
         <>
           <PermissionGate anyOf={[P.DI_CREATE, P.DI_CREATE_OWN]}>
             <Button onClick={() => openCreateForm()} className={mfLayout.primaryAction}>
-              <Plus className="h-4 w-4" aria-hidden />
+              <Plus aria-hidden />
               {t("action.create")}
             </Button>
           </PermissionGate>
@@ -838,7 +837,7 @@ export function RequestsPage() {
             />
           ) : null}
           {canManageSla && (
-            <Button variant="outline" className="h-11" onClick={() => setSlaOpen(true)}>
+            <Button variant="outline" onClick={() => setSlaOpen(true)}>
               {t("sla.title")}
             </Button>
           )}
@@ -885,7 +884,7 @@ export function RequestsPage() {
         </div>
       ) : null}
       {recordView && canBulkTriage && (selectedCount > 0 || bulkMessage) ? (
-        <div className="mx-4 mt-3 flex flex-wrap items-center gap-3 rounded-lg border border-surface-border bg-surface-1 px-4 py-2.5">
+        <div className="mx-4 mt-3 flex flex-wrap items-center gap-3 rounded-card border border-surface-border bg-surface-1 px-4 py-2.5">
           {selectedCount > 0 ? (
             <>
               <span className="text-sm text-text-primary">
@@ -898,7 +897,7 @@ export function RequestsPage() {
                 title={triageAllowed ? undefined : t("bulk.outsideYourSites")}
                 onClick={() => void runBulkTriage()}
               >
-                <ClipboardCheck className="h-3.5 w-3.5" aria-hidden />
+                <ClipboardCheck aria-hidden />
                 {t("bulk.triage", { count: selectedCount })}
               </Button>
               <Button

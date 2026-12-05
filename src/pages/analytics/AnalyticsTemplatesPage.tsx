@@ -83,7 +83,7 @@ export function AnalyticsTemplatesPage() {
             description={t("templates.emptyHint")}
           />
         ) : (
-          <ul className="divide-y divide-surface-border rounded-md border border-surface-border">
+          <ul className="divide-y divide-surface-border rounded-tile border border-surface-border">
             {templates.map((x) => {
               const title = reportTemplateTitle(t, x);
               return (
@@ -105,7 +105,6 @@ export function AnalyticsTemplatesPage() {
                           key={fmt}
                           type="button"
                           variant="outline"
-                          className="h-10"
                           disabled={busy !== null}
                           aria-label={t("templates.exportAria", {
                             title,
@@ -114,9 +113,9 @@ export function AnalyticsTemplatesPage() {
                           onClick={() => void onExport(x.code, fmt)}
                         >
                           {fmt === "pdf" ? (
-                            <FileText className="mr-1.5 h-4 w-4" aria-hidden />
+                            <FileText className="mr-1.5" aria-hidden />
                           ) : (
-                            <FileSpreadsheet className="mr-1.5 h-4 w-4" aria-hidden />
+                            <FileSpreadsheet className="mr-1.5" aria-hidden />
                           )}
                           {busy === `${x.code}:${fmt}`
                             ? t("templates.exporting")

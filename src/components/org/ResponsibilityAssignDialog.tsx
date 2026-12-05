@@ -234,7 +234,7 @@ export function ResponsibilityAssignDialog({
           <div className="space-y-1.5">
             <Label htmlFor="org-resp-type">{t("responsibilities.dialog.type")}</Label>
             <Select value={typeCode} onValueChange={setTypeCode}>
-              <SelectTrigger id="org-resp-type" className="h-10">
+              <SelectTrigger id="org-resp-type">
                 <SelectValue placeholder={t("responsibilities.dialog.typePlaceholder")} />
               </SelectTrigger>
               <SelectContent>
@@ -273,7 +273,7 @@ export function ResponsibilityAssignDialog({
                   role="radio"
                   aria-checked={kind === k}
                   variant={kind === k ? "default" : "outline"}
-                  className="h-10 flex-1"
+                  className="flex-1"
                   onClick={() => setKind(k)}
                 >
                   {t(`responsibilities.dialog.kind.${k}`)}
@@ -283,7 +283,7 @@ export function ResponsibilityAssignDialog({
           </div>
 
           {!canBrowsePeople ? (
-            <p className="rounded-md border border-surface-border px-3 py-2 text-sm text-text-secondary">
+            <p className="rounded-tile border border-surface-border px-3 py-2 text-sm text-text-secondary">
               {t("responsibilities.dialog.needPersonnelView")}
             </p>
           ) : kind === "person" ? (
@@ -298,7 +298,7 @@ export function ResponsibilityAssignDialog({
                   onChange={(e) => setPersonQuery(e.target.value)}
                   placeholder={t("responsibilities.dialog.personSearch")}
                   aria-label={t("responsibilities.dialog.personSearch")}
-                  className="h-10 pl-9"
+                  className="pl-9"
                 />
               </div>
               {peopleError != null ? (
@@ -313,7 +313,7 @@ export function ResponsibilityAssignDialog({
                 <div
                   role="radiogroup"
                   aria-label={t("responsibilities.dialog.kind.person")}
-                  className="max-h-56 space-y-1 overflow-y-auto rounded-md border border-surface-border p-1"
+                  className="max-h-56 space-y-1 overflow-y-auto rounded-tile border border-surface-border p-1"
                 >
                   {people.map((p) => {
                     const selected = person?.id === p.id;
@@ -325,7 +325,7 @@ export function ResponsibilityAssignDialog({
                         aria-checked={selected}
                         onClick={() => setPerson(p)}
                         className={cn(
-                          "flex min-h-11 w-full items-center gap-2 rounded-md px-3 py-2 text-left text-sm",
+                          "flex min-h-f34 w-full items-center gap-2 rounded-tile px-3 py-2 text-left text-sm",
                           "hover:bg-surface-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
                           selected && "bg-primary/10",
                         )}
@@ -351,7 +351,7 @@ export function ResponsibilityAssignDialog({
             <div className="space-y-1.5">
               <Label htmlFor="org-resp-team">{t("responsibilities.dialog.kind.team")}</Label>
               <Select value={teamId} onValueChange={setTeamId}>
-                <SelectTrigger id="org-resp-team" className="h-10">
+                <SelectTrigger id="org-resp-team">
                   <SelectValue placeholder={t("responsibilities.dialog.teamPlaceholder")} />
                 </SelectTrigger>
                 <SelectContent>
@@ -366,7 +366,7 @@ export function ResponsibilityAssignDialog({
           )}
 
           {isHandover && hasAssignee && (
-            <p className="rounded-md border border-surface-border bg-surface-1 px-3 py-2 text-sm text-text-secondary">
+            <p className="rounded-tile border border-surface-border bg-surface-1 px-3 py-2 text-sm text-text-secondary">
               {t("responsibilities.dialog.handoverHint")}
             </p>
           )}
@@ -376,19 +376,10 @@ export function ResponsibilityAssignDialog({
         </div>
 
         <DialogFooter className="gap-2">
-          <Button
-            variant="outline"
-            className="h-11"
-            onClick={() => onOpenChange(false)}
-            disabled={saving}
-          >
+          <Button variant="outline" onClick={() => onOpenChange(false)} disabled={saving}>
             {t("responsibilities.dialog.cancel")}
           </Button>
-          <Button
-            className="h-11"
-            onClick={() => void submit()}
-            disabled={submitDisabledReason != null || saving}
-          >
+          <Button onClick={() => void submit()} disabled={submitDisabledReason != null || saving}>
             {isHandover
               ? t("responsibilities.dialog.reviewHandover")
               : saving

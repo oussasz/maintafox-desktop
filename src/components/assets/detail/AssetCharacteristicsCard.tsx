@@ -141,7 +141,7 @@ export function AssetCharacteristicsCard({ assetId }: { assetId: number }) {
           <p className="text-xs text-text-muted">{t("characteristics.hint", { family })}</p>
           <PermissionGate permission={P.EQ_MANAGE}>
             <div className="flex justify-end pt-1">
-              <Button variant="outline" className="h-9" onClick={startEdit}>
+              <Button variant="outline" onClick={startEdit}>
                 {t("characteristics.edit")}
               </Button>
             </div>
@@ -149,7 +149,7 @@ export function AssetCharacteristicsCard({ assetId }: { assetId: number }) {
         </>
       )}
       {data.unlisted.length > 0 ? (
-        <div className="space-y-1 rounded-md bg-surface-2 p-2 text-xs">
+        <div className="space-y-1 rounded-tile bg-surface-2 p-2 text-xs">
           <p className="font-medium">{t("characteristics.unlisted")}</p>
           {data.unlisted.map((u) => (
             <p key={u.code}>
@@ -207,7 +207,7 @@ function CharacteristicInput({
     <FormField name={id} label={label} required={item.required} error={errorText}>
       {item.data_type === "boolean" ? (
         <Select value={value} onValueChange={onChange}>
-          <SelectTrigger id={id} className="h-10">
+          <SelectTrigger id={id}>
             <SelectValue placeholder={t("characteristics.notSet")} />
           </SelectTrigger>
           <SelectContent>

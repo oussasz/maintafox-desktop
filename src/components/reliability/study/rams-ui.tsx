@@ -6,7 +6,7 @@ import { type ReactNode, useCallback, useState } from "react";
 import { useTranslation } from "react-i18next";
 
 import { Button } from "@/components/ui/button";
-import { mfCard } from "@/design-system/tokens";
+import { mfCard, mfInput } from "@/design-system/tokens";
 import { type Tone, mfTone } from "@/design-system/tone";
 import { usePermissions } from "@/hooks/use-permissions";
 import { usePermissionText } from "@/lib/permission-labels";
@@ -87,7 +87,10 @@ export function RamsCallout({
 }) {
   return (
     <div
-      className={cn("rounded-md border px-3 py-2.5 text-sm text-text-primary", mfTone[tone].panel)}
+      className={cn(
+        "rounded-tile border px-3 py-2.5 text-sm text-text-primary",
+        mfTone[tone].panel,
+      )}
     >
       <p className={cn("font-semibold", mfTone[tone].text)}>{title}</p>
       {children ? <div className="mt-0.5 text-text-secondary">{children}</div> : null}
@@ -96,11 +99,11 @@ export function RamsCallout({
   );
 }
 
-export const RAMS_SELECT_CLASS =
-  "h-10 min-w-[10rem] rounded-md border border-surface-border bg-surface-0 px-2.5 text-sm text-text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-60";
+/** Native select of the RAMS screens: the design-system select field, sized to its content. */
+export const RAMS_SELECT_CLASS = cn(mfInput.nativeSelect, "w-auto min-w-[10rem]");
 
 export const RAMS_TABLE_FRAME =
-  "overflow-hidden rounded-md border border-surface-border bg-surface-1";
+  "overflow-hidden rounded-tile border border-surface-border bg-surface-1";
 
 export const RAMS_FILTER_LABEL = "text-[11px] font-medium uppercase tracking-wide text-text-muted";
 
@@ -249,7 +252,7 @@ function ShowAllButton({
 }) {
   const { t } = useTranslation("reliability");
   return (
-    <Button variant="ghost" className="mt-2 h-10" aria-expanded={open} onClick={onToggle}>
+    <Button variant="ghost" className="mt-2" aria-expanded={open} onClick={onToggle}>
       {open ? t("rams.list.showLess") : t("rams.list.showAll", { count: total })}
     </Button>
   );

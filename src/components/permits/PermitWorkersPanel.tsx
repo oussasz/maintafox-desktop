@@ -25,6 +25,7 @@ import {
 import { Checkbox } from "@/components/ui/checkbox";
 import { ErrorState } from "@/components/ui/data-state";
 import { StatusChip } from "@/components/ui/status-chip";
+import { mfInput } from "@/design-system/tokens";
 import { useFormatters } from "@/hooks/use-formatters";
 import { isStepUpCancelled } from "@/hooks/use-step-up";
 import { appErrorReason } from "@/lib/app-error";
@@ -200,7 +201,7 @@ export function PermitWorkersPanel({
       {error ? (
         <p
           role="alert"
-          className="rounded-md border border-tone-danger-border bg-tone-danger-bg px-3 py-2 text-sm text-tone-danger-fg"
+          className="rounded-tile border border-tone-danger-border bg-tone-danger-bg px-3 py-2 text-sm text-tone-danger-fg"
         >
           {error}
         </p>
@@ -214,7 +215,7 @@ export function PermitWorkersPanel({
             <li
               key={w.id}
               data-testid="permit-worker"
-              className="space-y-1 rounded-md border border-surface-border p-2 text-sm"
+              className="space-y-1 rounded-tile border border-surface-border p-2 text-sm"
             >
               <div className="flex flex-wrap items-center gap-2">
                 <span className="font-medium">{workerName(w)}</span>
@@ -393,7 +394,7 @@ export function PermitWorkersPanel({
             return (
               <li
                 key={l.id}
-                className="space-y-1 rounded-md border border-tone-warning-border p-2 text-xs"
+                className="space-y-1 rounded-tile border border-tone-warning-border p-2 text-xs"
               >
                 <p>
                   {t("workers.told.pending", {
@@ -547,7 +548,7 @@ function AddWorkerForm({ permit, busy, run }: AddWorkerFormProps) {
 
   return (
     <form
-      className="space-y-2 rounded-md border border-surface-border p-2"
+      className="space-y-2 rounded-tile border border-surface-border p-2"
       onSubmit={(e) => void handleSubmit(e)}
       data-testid="permit-worker-add"
     >
@@ -596,7 +597,7 @@ function AddWorkerForm({ permit, busy, run }: AddWorkerFormProps) {
             <FormField name="worker-person" label={t("workers.add.person")} required>
               <select
                 id="worker-person"
-                className="h-9 w-full rounded-md border border-surface-border bg-surface-1 px-2 text-sm"
+                className={mfInput.nativeSelect}
                 value={personId}
                 onChange={(e) => setPersonId(e.target.value)}
               >
@@ -621,7 +622,7 @@ function AddWorkerForm({ permit, busy, run }: AddWorkerFormProps) {
             ) : (
               <select
                 id="worker-company"
-                className="h-9 w-full rounded-md border border-surface-border bg-surface-1 px-2 text-sm"
+                className={mfInput.nativeSelect}
                 value={companyId}
                 onChange={(e) => setCompanyId(e.target.value)}
               >

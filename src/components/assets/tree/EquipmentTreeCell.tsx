@@ -56,7 +56,7 @@ export function EquipmentTreeCell({ row, isExpanded, onToggle }: EquipmentTreeCe
         ) : (
           <button
             type="button"
-            className="-my-1 flex h-9 w-9 items-center justify-center rounded text-text-muted hover:bg-surface-3 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+            className="-my-f5 flex items-center justify-center rounded-control text-text-muted hover:bg-surface-3 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring size-f34"
             aria-expanded={isExpanded}
             aria-label={isExpanded ? t("tree.collapse") : t("tree.expand")}
             onClick={(e) => {

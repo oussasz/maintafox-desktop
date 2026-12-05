@@ -144,7 +144,7 @@ export function EquipmentParentPicker({
           variant="outline"
           disabled={disabled}
           className={cn(
-            "h-auto min-h-9 flex-1 justify-between px-3 py-2 font-normal text-left",
+            "h-auto flex-1 justify-between px-3 py-2 font-normal text-left",
             !selectedAsset && !value && "text-text-muted",
           )}
           onClick={() => !disabled && setOpen((o) => !o)}
@@ -154,7 +154,7 @@ export function EquipmentParentPicker({
               ? `${selectedAsset.asset_code} — ${selectedAsset.asset_name}`
               : t("createForm.parentPlaceholder")}
           </span>
-          <ChevronsUpDown className="ml-2 h-4 w-4 shrink-0 opacity-50" />
+          <ChevronsUpDown className="ml-2 shrink-0 opacity-50" />
         </Button>
         {(value != null || selectedAsset) && (
           <Button
@@ -166,13 +166,13 @@ export function EquipmentParentPicker({
             onClick={handleClear}
             aria-label={t("createForm.clearParent")}
           >
-            <X className="h-4 w-4" />
+            <X />
           </Button>
         )}
       </div>
 
       {open && (
-        <div className="absolute left-0 right-0 top-full z-50 mt-1 rounded-md border border-surface-border bg-surface-1 p-2 shadow-lg">
+        <div className="absolute left-0 right-0 top-full z-50 mt-1 rounded-card border border-surface-border bg-surface-1 p-2 shadow-lg">
           <Input
             autoFocus
             value={query}
@@ -182,12 +182,12 @@ export function EquipmentParentPicker({
               runSearch(v);
             }}
             placeholder={t("createForm.searchParent")}
-            className="mb-2 h-8 text-sm"
+            className="mb-2 text-sm"
             onKeyDown={(e) => {
               if (e.key === "Escape") setOpen(false);
             }}
           />
-          <ul className="max-h-52 overflow-auto rounded-sm border border-surface-border/80 text-sm">
+          <ul className="max-h-52 overflow-auto rounded-tile border border-surface-border/80 text-sm">
             {!loading && query.trim().length < 2 && suggestedParents.length > 0 && (
               <>
                 <li className="border-b border-surface-border/80 px-3 py-1 text-[11px] font-medium text-text-muted">

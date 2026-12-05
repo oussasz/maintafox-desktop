@@ -66,7 +66,7 @@ export function TeamSkillsHeatmap({ rows, loading, error }: TeamSkillsHeatmapPro
   }
 
   return (
-    <div className="overflow-auto rounded-md border border-surface-border">
+    <div className="overflow-auto rounded-tile border border-surface-border">
       <table className="min-w-full border-collapse text-xs">
         <thead>
           <tr className="bg-muted/40">
@@ -97,7 +97,7 @@ export function TeamSkillsHeatmap({ rows, loading, error }: TeamSkillsHeatmapPro
                   <td key={s.code} className="px-1 py-1">
                     <span
                       className={cn(
-                        "inline-flex min-w-[3.5rem] justify-center rounded border px-1 py-0.5",
+                        "inline-flex min-w-[3.5rem] justify-center rounded-tile border px-1 py-0.5",
                         coverageClass(status),
                       )}
                       title={t(`crews.detail.coverageStatus.${status}`)}

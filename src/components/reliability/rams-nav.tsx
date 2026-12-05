@@ -198,7 +198,7 @@ export function RamsScopeBar({
         </select>
       </label>
       {scope.filtersActive ? (
-        <Button variant="ghost" className="h-10" onClick={scope.reset}>
+        <Button variant="ghost" onClick={scope.reset}>
           {t("rams.fleet.resetFilters")}
         </Button>
       ) : null}
@@ -239,11 +239,11 @@ export function RamsPageHeader({
     <div className="flex min-w-0 items-center gap-3">
       <Button
         variant="outline"
-        className="h-11 shrink-0"
+        className="shrink-0"
         onClick={() => navigate(backTo)}
         aria-label={t("rams.nav.backTo", { screen: backLabel })}
       >
-        <ArrowLeft className="h-4 w-4" aria-hidden />
+        <ArrowLeft aria-hidden />
         {backLabel}
       </Button>
       <div className="min-w-0">

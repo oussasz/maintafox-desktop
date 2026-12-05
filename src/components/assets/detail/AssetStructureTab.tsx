@@ -74,7 +74,7 @@ function AssetLinkRow({
     <button
       type="button"
       onClick={onOpen}
-      className="flex min-h-[44px] w-full items-center gap-3 rounded-md border border-surface-border px-3 py-2 text-left hover:bg-surface-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+      className="flex min-h-f34 w-full items-center gap-3 rounded-tile border border-surface-border px-3 py-2 text-left hover:bg-surface-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
     >
       <span className="font-mono text-xs text-text-muted">{asset.asset_code}</span>
       <span className="min-w-0 flex-1 truncate text-sm">{asset.asset_name}</span>
@@ -131,11 +131,11 @@ export function AssetStructureTab({ asset, onOpenAsset, onMoved }: AssetStructur
           <div className="flex justify-end pt-2">
             <Button
               variant="outline"
-              className="h-11 gap-1.5"
+              className="gap-1.5"
               disabled={severalParents}
               onClick={() => setShowMove(true)}
             >
-              <ArrowRightLeft className="h-4 w-4" aria-hidden />
+              <ArrowRightLeft aria-hidden />
               {t("moveComponent.action")}
             </Button>
           </div>
@@ -162,12 +162,8 @@ export function AssetStructureTab({ asset, onOpenAsset, onMoved }: AssetStructur
         )}
         <PermissionGate permission={P.EQ_MANAGE}>
           <div className="flex justify-end pt-2">
-            <Button
-              variant="outline"
-              className="h-11 gap-1.5"
-              onClick={() => openCreateForm(asset)}
-            >
-              <Plus className="h-4 w-4" aria-hidden />
+            <Button variant="outline" className="gap-1.5" onClick={() => openCreateForm(asset)}>
+              <Plus aria-hidden />
               {t("structure.addComponent")}
             </Button>
           </div>

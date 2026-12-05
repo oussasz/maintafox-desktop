@@ -260,7 +260,7 @@ export function AuditLogViewer({ className }: AuditLogViewerProps) {
         onValueChange={(v) => onChange(v === ANY ? "" : v)}
         disabled={disabled}
       >
-        <SelectTrigger id={id} aria-label={label} className="h-10">
+        <SelectTrigger id={id} aria-label={label}>
           <SelectValue />
         </SelectTrigger>
         <SelectContent>
@@ -297,7 +297,6 @@ export function AuditLogViewer({ className }: AuditLogViewerProps) {
             </Label>
             <Input
               id="audit-filter-object"
-              className="h-10"
               placeholder={t("audit.filters.objectSearchHint")}
               value={objectSearch}
               onChange={(e) => setObjectSearch(e.target.value)}
@@ -348,7 +347,6 @@ export function AuditLogViewer({ className }: AuditLogViewerProps) {
             </Label>
             <DateField
               id="audit-filter-date-from"
-              className="h-10"
               value={dateFrom}
               onChange={(v) => setDateFrom(v)}
             />
@@ -357,21 +355,15 @@ export function AuditLogViewer({ className }: AuditLogViewerProps) {
             <Label htmlFor="audit-filter-date-to" className="text-xs text-text-muted">
               {t("filters.dateTo")}
             </Label>
-            <DateField
-              id="audit-filter-date-to"
-              className="h-10"
-              value={dateTo}
-              onChange={(v) => setDateTo(v)}
-            />
+            <DateField id="audit-filter-date-to" value={dateTo} onChange={(v) => setDateTo(v)} />
           </div>
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
-          <Button className="h-10" onClick={() => setApplied({ ...draftFilter, offset: 0 })}>
+          <Button onClick={() => setApplied({ ...draftFilter, offset: 0 })}>
             {t("filters.apply")}
           </Button>
           <Button
-            className="h-10"
             variant="outline"
             onClick={() => {
               setAction("");
@@ -388,12 +380,12 @@ export function AuditLogViewer({ className }: AuditLogViewerProps) {
             {t("filters.reset")}
           </Button>
           <Button
-            className="h-10 gap-1.5"
+            className="gap-1.5"
             variant={mySecurityOnly ? "default" : "outline"}
             aria-pressed={mySecurityOnly}
             onClick={() => setMySecurityOnly((prev) => !prev)}
           >
-            <ShieldCheck className="h-4 w-4" aria-hidden />
+            <ShieldCheck aria-hidden />
             {t("audit.mySecurityEvents")}
           </Button>
         </div>
@@ -401,7 +393,7 @@ export function AuditLogViewer({ className }: AuditLogViewerProps) {
         {can(P.ADM_AUDIT) && <AuditChainCheck />}
 
         {can(P.LOG_EXPORT) && (
-          <div className="space-y-2 rounded-md border border-surface-border p-3">
+          <div className="space-y-2 rounded-tile border border-surface-border p-3">
             <p className="text-xs text-text-muted">{t("audit.export.help")}</p>
             <div className="flex flex-wrap items-end gap-2">
               <div className="min-w-[240px] flex-1 space-y-1">
@@ -416,11 +408,11 @@ export function AuditLogViewer({ className }: AuditLogViewerProps) {
                 />
               </div>
               <Button
-                className="h-10 gap-1.5"
+                className="gap-1.5"
                 disabled={!exportReason.trim() || exporting}
                 onClick={() => void runExport()}
               >
-                <Download className="h-4 w-4" aria-hidden />
+                <Download aria-hidden />
                 {t("audit.export.action")}
               </Button>
             </div>
@@ -438,7 +430,7 @@ export function AuditLogViewer({ className }: AuditLogViewerProps) {
         ) : visibleItems.length === 0 ? (
           <EmptyState title={t("audit.empty")} />
         ) : (
-          <ul className="divide-y divide-surface-border rounded-md border border-surface-border">
+          <ul className="divide-y divide-surface-border rounded-tile border border-surface-border">
             {visibleItems.map((row) => {
               const detail = detailsMap[row.id];
               const lines = payloadLines(detail?.details_json, t, {
@@ -450,7 +442,7 @@ export function AuditLogViewer({ className }: AuditLogViewerProps) {
                   <button
                     type="button"
                     aria-expanded={expandedId === row.id}
-                    className="grid min-h-10 w-full grid-cols-[1fr_auto] items-center gap-2 text-start focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring sm:grid-cols-[1fr_auto_auto_auto_auto]"
+                    className="grid min-h-f34 w-full grid-cols-[1fr_auto] items-center gap-2 text-start focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring sm:grid-cols-[1fr_auto_auto_auto_auto]"
                     onClick={() => void openRow(row)}
                   >
                     <span className="min-w-0">
@@ -477,7 +469,7 @@ export function AuditLogViewer({ className }: AuditLogViewerProps) {
                     </time>
                   </button>
                   {expandedId === row.id ? (
-                    <div className="mt-2 space-y-2 rounded-md bg-surface-2 p-3 text-xs">
+                    <div className="mt-2 space-y-2 rounded-tile bg-surface-2 p-3 text-xs">
                       {detailLoadingMap[row.id] ? <LoadingState className="py-2" /> : null}
                       {detailErrors[row.id] != null ? (
                         <p role="alert" className="text-tone-danger-fg">
@@ -555,7 +547,6 @@ export function AuditLogViewer({ className }: AuditLogViewerProps) {
           ) : null}
           <Button
             variant="outline"
-            className="h-10"
             disabled={offset === 0 || loading}
             onClick={() =>
               setApplied((cur) => ({ ...cur, offset: Math.max(0, (cur.offset ?? 0) - PAGE_SIZE) }))
@@ -565,7 +556,6 @@ export function AuditLogViewer({ className }: AuditLogViewerProps) {
           </Button>
           <Button
             variant="outline"
-            className="h-10"
             disabled={items.length < PAGE_SIZE || loading}
             onClick={() => setApplied((cur) => ({ ...cur, offset: (cur.offset ?? 0) + PAGE_SIZE }))}
           >

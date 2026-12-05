@@ -51,7 +51,7 @@ export function AdvancedTools({
   return (
     <div className="grid gap-4">
       <div
-        className="inline-flex w-fit rounded-md border border-surface-border bg-surface-1 p-0.5"
+        className="inline-flex w-fit h-f34 items-center rounded-control border border-surface-border bg-surface-1 p-f3"
         role="group"
         aria-label={t("rams.advanced.tools")}
       >
@@ -62,7 +62,7 @@ export function AdvancedTools({
             aria-pressed={tool === k}
             onClick={() => setTool(k)}
             className={cn(
-              "min-h-9 rounded px-3 text-sm",
+              "h-full rounded-control px-3 text-sm",
               tool === k ? "bg-primary text-white" : "text-text-secondary hover:bg-surface-2",
             )}
           >
@@ -185,7 +185,6 @@ function MarkovTool({ equipment }: { equipment: EquipmentLife[] }) {
                   <tr key={s.id} className="border-t border-surface-border">
                     <td className="px-2 py-1">
                       <Input
-                        className="h-9"
                         aria-label={t("rams.advanced.markov.state")}
                         value={s.label}
                         onChange={(e) =>
@@ -210,8 +209,8 @@ function MarkovTool({ equipment }: { equipment: EquipmentLife[] }) {
                     </td>
                     <td className="px-2 py-1 text-end">
                       <Button
+                        size="icon"
                         variant="ghost"
-                        className="h-9 w-9 p-0"
                         aria-label={t("rams.advanced.remove")}
                         onClick={() => {
                           setStates((xs) => xs.filter((x) => x.id !== s.id));
@@ -220,7 +219,7 @@ function MarkovTool({ equipment }: { equipment: EquipmentLife[] }) {
                           );
                         }}
                       >
-                        <Trash2 className="h-4 w-4" aria-hidden />
+                        <Trash2 aria-hidden />
                       </Button>
                     </td>
                   </tr>
@@ -230,7 +229,7 @@ function MarkovTool({ equipment }: { equipment: EquipmentLife[] }) {
           </div>
           <Button
             variant="outline"
-            className="mt-2 h-10"
+            className="mt-2"
             onClick={() =>
               setStates((xs) => [
                 ...xs,
@@ -242,7 +241,7 @@ function MarkovTool({ equipment }: { equipment: EquipmentLife[] }) {
               ])
             }
           >
-            <Plus className="h-4 w-4" aria-hidden />
+            <Plus aria-hidden />
             {t("rams.advanced.markov.addState")}
           </Button>
         </div>
@@ -285,7 +284,7 @@ function MarkovTool({ equipment }: { equipment: EquipmentLife[] }) {
                     ))}
                     <td className="px-2 py-1">
                       <Input
-                        className="h-9 w-28"
+                        className="w-28"
                         inputMode="decimal"
                         aria-label={t("rams.advanced.markov.rate")}
                         value={x.rate}
@@ -298,12 +297,12 @@ function MarkovTool({ equipment }: { equipment: EquipmentLife[] }) {
                     </td>
                     <td className="px-2 py-1 text-end">
                       <Button
+                        size="icon"
                         variant="ghost"
-                        className="h-9 w-9 p-0"
                         aria-label={t("rams.advanced.remove")}
                         onClick={() => setTransitions((xs) => xs.filter((y) => y.key !== x.key))}
                       >
-                        <Trash2 className="h-4 w-4" aria-hidden />
+                        <Trash2 aria-hidden />
                       </Button>
                     </td>
                   </tr>
@@ -313,7 +312,7 @@ function MarkovTool({ equipment }: { equipment: EquipmentLife[] }) {
           </div>
           <Button
             variant="outline"
-            className="mt-2 h-10"
+            className="mt-2"
             disabled={states.length < 2}
             onClick={() =>
               setTransitions((xs) => [
@@ -327,14 +326,13 @@ function MarkovTool({ equipment }: { equipment: EquipmentLife[] }) {
               ])
             }
           >
-            <Plus className="h-4 w-4" aria-hidden />
+            <Plus aria-hidden />
             {t("rams.advanced.markov.addTransition")}
           </Button>
         </div>
       </div>
       <div className="mt-3 flex justify-end">
         <Button
-          className="h-11"
           disabled={!valid || busy}
           onClick={async () => {
             setBusy(true);
@@ -347,7 +345,7 @@ function MarkovTool({ equipment }: { equipment: EquipmentLife[] }) {
             }
           }}
         >
-          <Play className="h-4 w-4" aria-hidden />
+          <Play aria-hidden />
           {t("rams.advanced.compute")}
         </Button>
       </div>
@@ -510,30 +508,19 @@ function SimulationTool({
       <div className="grid gap-3 sm:grid-cols-4">
         <label className="grid gap-1 text-xs font-medium text-text-secondary">
           {t("rams.advanced.simulation.trials")}
-          <Input
-            className="h-10"
-            inputMode="numeric"
-            value={trials}
-            onChange={(e) => setTrials(e.target.value)}
-          />
+          <Input inputMode="numeric" value={trials} onChange={(e) => setTrials(e.target.value)} />
         </label>
         <label className="grid gap-1 text-xs font-medium text-text-secondary">
           {t("rams.advanced.simulation.seed")}
-          <Input
-            className="h-10"
-            inputMode="numeric"
-            value={seed}
-            onChange={(e) => setSeed(e.target.value)}
-          />
+          <Input inputMode="numeric" value={seed} onChange={(e) => setSeed(e.target.value)} />
         </label>
         <label className="grid gap-1 text-xs font-medium text-text-secondary">
           {t("rams.advanced.simulation.downtimeCost")}
-          <DecimalField className="h-10" min={0} value={costH} onValueChange={setCostH} />
+          <DecimalField min={0} value={costH} onValueChange={setCostH} />
         </label>
         <label className="grid gap-1 text-xs font-medium text-text-secondary">
           {t("rams.advanced.simulation.repairCost")}
           <DecimalField
-            className="h-10"
             min={0}
             value={costR}
             onValueChange={(v) => {
@@ -593,7 +580,6 @@ function SimulationTool({
       </p>
       <div className="mt-3 flex justify-end">
         <Button
-          className="h-11"
           disabled={busy || !(trialsN >= 1)}
           onClick={async () => {
             setBusy(true);
@@ -616,7 +602,7 @@ function SimulationTool({
             }
           }}
         >
-          <Play className="h-4 w-4" aria-hidden />
+          <Play aria-hidden />
           {busy ? t("rams.advanced.running") : t("rams.advanced.simulation.run")}
         </Button>
       </div>
@@ -741,16 +727,11 @@ function EventTreeTool() {
       <div className="grid gap-3 sm:grid-cols-2">
         <label className="grid gap-1 text-xs font-medium text-text-secondary">
           {t("rams.advanced.event_tree.initiator")}
-          <Input
-            className="h-10"
-            value={initiator}
-            onChange={(e) => setInitiator(e.target.value)}
-          />
+          <Input value={initiator} onChange={(e) => setInitiator(e.target.value)} />
         </label>
         <label className="grid gap-1 text-xs font-medium text-text-secondary">
           {t("rams.advanced.event_tree.frequency")}
           <Input
-            className="h-10"
             inputMode="decimal"
             value={frequency}
             onChange={(e) => setFrequency(e.target.value)}
@@ -768,7 +749,6 @@ function EventTreeTool() {
           >
             <span className="font-mono text-xs text-text-muted">{i + 1}</span>
             <Input
-              className="h-10"
               aria-label={t("rams.advanced.event_tree.barrier")}
               value={b.label}
               onChange={(e) =>
@@ -778,7 +758,6 @@ function EventTreeTool() {
               }
             />
             <Input
-              className="h-10"
               inputMode="decimal"
               aria-label={t("rams.advanced.event_tree.failureProbability")}
               placeholder={t("rams.advanced.event_tree.failureProbability")}
@@ -790,12 +769,12 @@ function EventTreeTool() {
               }
             />
             <Button
+              size="icon"
               variant="ghost"
-              className="h-10 w-10 p-0"
               aria-label={t("rams.advanced.remove")}
               onClick={() => setBarriers((xs) => xs.filter((x) => x.key !== b.key))}
             >
-              <Trash2 className="h-4 w-4" aria-hidden />
+              <Trash2 aria-hidden />
             </Button>
           </div>
         ))}
@@ -803,15 +782,13 @@ function EventTreeTool() {
       <div className="mt-2 flex flex-wrap justify-between gap-2">
         <Button
           variant="outline"
-          className="h-10"
           disabled={barriers.length >= 6}
           onClick={() => setBarriers((xs) => [...xs, { key: newNodeId("b"), label: "", p: "" }])}
         >
-          <Plus className="h-4 w-4" aria-hidden />
+          <Plus aria-hidden />
           {t("rams.advanced.event_tree.addBarrier")}
         </Button>
         <Button
-          className="h-11"
           disabled={!valid || busy}
           onClick={async () => {
             setBusy(true);
@@ -837,7 +814,7 @@ function EventTreeTool() {
             }
           }}
         >
-          <Play className="h-4 w-4" aria-hidden />
+          <Play aria-hidden />
           {t("rams.advanced.compute")}
         </Button>
       </div>
@@ -868,7 +845,6 @@ function EventTreeTool() {
                   </td>
                   <td className="px-3 py-1.5">
                     <Input
-                      className="h-9"
                       aria-label={t("rams.advanced.event_tree.consequence")}
                       value={consequences[s.index] ?? s.consequence ?? ""}
                       onChange={(e) =>

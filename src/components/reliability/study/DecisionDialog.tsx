@@ -218,7 +218,7 @@ export function DecisionDialog({
         <div className="grid gap-3">
           <label className={field}>
             {t("rams.decision.title")}
-            <Input className="h-10" value={title} onChange={(e) => setTitle(e.target.value)} />
+            <Input value={title} onChange={(e) => setTitle(e.target.value)} />
           </label>
           <label className={field}>
             {t("rams.decision.kind")}
@@ -260,12 +260,7 @@ export function DecisionDialog({
               </label>
               <label className={field}>
                 {t("rams.decision.interval", { unit })}
-                <DecimalField
-                  className="h-10"
-                  min={0}
-                  value={interval}
-                  onValueChange={setInterval}
-                />
+                <DecimalField min={0} value={interval} onValueChange={setInterval} />
               </label>
               {plan?.interval_unit ? (
                 <p className="text-xs text-text-muted sm:col-span-2">
@@ -353,15 +348,10 @@ export function DecisionDialog({
           ) : null}
         </div>
         <DialogFooter className="gap-2">
-          <Button
-            variant="outline"
-            className="h-11"
-            onClick={() => onOpenChange(false)}
-            disabled={saving}
-          >
+          <Button variant="outline" onClick={() => onOpenChange(false)} disabled={saving}>
             {t("rams.common.cancel")}
           </Button>
-          <Button className="h-11" disabled={!valid || saving} onClick={() => void submit()}>
+          <Button disabled={!valid || saving} onClick={() => void submit()}>
             {revising ? t("rams.decision.reviseSubmit") : t("rams.decision.submit")}
           </Button>
         </DialogFooter>

@@ -68,22 +68,22 @@ export function FmecaRatingScalesHost() {
             {canEdit ? t("rams.scales.whoEdits") : t("rams.scales.readOnly")}
           </p>
         </div>
-        <Button variant="outline" className="h-10" onClick={() => setOpen(true)}>
-          <Pencil className="h-4 w-4" aria-hidden />
+        <Button variant="outline" onClick={() => setOpen(true)}>
+          <Pencil aria-hidden />
           {canEdit ? t("rams.scales.edit") : t("rams.scales.view")}
         </Button>
       </div>
       {scales.review ? (
         <p
           role="alert"
-          className="rounded-md border border-tone-attention-border bg-tone-attention-bg px-3 py-2 text-sm text-tone-attention-fg"
+          className="rounded-tile border border-tone-attention-border bg-tone-attention-bg px-3 py-2 text-sm text-tone-attention-fg"
         >
           {t("rams.scales.reviewFormerUnreadable")}
         </p>
       ) : null}
       <div className="grid gap-3 md:grid-cols-3">
         {KINDS.map((k) => (
-          <section key={k} className="rounded-md border border-surface-border p-3">
+          <section key={k} className="rounded-tile border border-surface-border p-3">
             <h3 className="mb-2 text-sm font-medium text-text-primary">{t(`rams.fmeca.${k}`)}</h3>
             <ol className="space-y-1 text-xs text-text-secondary">
               {[...scales[k]]

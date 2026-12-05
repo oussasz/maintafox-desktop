@@ -34,7 +34,7 @@ import {
 import type { InventoryArticle, ReferenceValue } from "@shared/ipc-types";
 import { P } from "@shared/rbac/permissions.generated";
 
-const selectClass = cn(mfInput.nativeSelect, "h-9 w-auto");
+const selectClass = cn(mfInput.nativeSelect, "w-auto");
 
 /** Positive finite number from a text field (comma or dot), or null. */
 export function parseFactor(raw: string): number | null {
@@ -224,7 +224,7 @@ export function UnitConversionsPanel({ unitOptions, articles }: Props) {
         </p>
       ) : null}
 
-      <div className="flex flex-wrap items-end gap-2 rounded-md border border-surface-border p-2">
+      <div className="flex flex-wrap items-end gap-2 rounded-tile border border-surface-border p-2">
         <label className="flex flex-col gap-1">
           <span className="text-xs text-text-muted">{t("unitConversions.quantity")}</span>
           <Input
@@ -293,12 +293,7 @@ export function UnitConversionsPanel({ unitOptions, articles }: Props) {
                 <td className="py-1">{r.notes ?? ""}</td>
                 <td className="py-1 text-right">
                   {canManage ? (
-                    <Button
-                      size="sm"
-                      variant="ghost"
-                      className="h-9"
-                      onClick={() => setPendingDeactivate(r)}
-                    >
+                    <Button size="sm" variant="ghost" onClick={() => setPendingDeactivate(r)}>
                       {t("unitConversions.deactivate")}
                     </Button>
                   ) : null}

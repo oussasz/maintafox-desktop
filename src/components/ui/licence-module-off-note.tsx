@@ -24,7 +24,7 @@ export function LicenceModuleOffNote({
       role="note"
       data-testid="licence-module-off"
       className={cn(
-        "flex items-start gap-2 rounded-md border border-border bg-surface-2 p-3 text-sm text-text-muted",
+        "flex items-start gap-2 rounded-tile border border-border bg-surface-2 p-3 text-sm text-text-muted",
         className,
       )}
     >

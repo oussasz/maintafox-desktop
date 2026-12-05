@@ -64,7 +64,7 @@ export function SavedReportNotice({ path, onDismiss }: { path: string; onDismiss
     <div
       role="status"
       className={cn(
-        "flex flex-wrap items-center gap-2 rounded-md border px-3 py-2 text-sm",
+        "flex flex-wrap items-center gap-2 rounded-tile border px-3 py-2 text-sm",
         mfTone.success.panel,
         mfTone.success.text,
       )}
@@ -75,21 +75,19 @@ export function SavedReportNotice({ path, onDismiss }: { path: string; onDismiss
         type="button"
         size="sm"
         variant="outline"
-        className="h-9"
         onClick={() => void revealInFolder(path).catch(reportFailure)}
       >
-        <FolderOpen className="mr-1.5 h-4 w-4" aria-hidden />
+        <FolderOpen className="mr-1.5" aria-hidden />
         {t("save.openFolder")}
       </Button>
       <Button
         type="button"
         size="icon"
         variant="ghost"
-        className="h-9 w-9"
         aria-label={t("save.dismiss")}
         onClick={onDismiss}
       >
-        <X className="h-4 w-4" aria-hidden />
+        <X aria-hidden />
       </Button>
     </div>
   );

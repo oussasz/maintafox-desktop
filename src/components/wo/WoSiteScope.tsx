@@ -54,7 +54,7 @@ export function WoHiddenNotice({ outsideScope, withoutSite, className }: WoHidde
     <div
       role="status"
       className={cn(
-        "flex flex-wrap items-center gap-x-2 gap-y-1 rounded-md border border-tone-warning-border bg-tone-warning-bg px-3 py-2 text-xs text-tone-warning-fg",
+        "flex flex-wrap items-center gap-x-2 gap-y-1 rounded-tile border border-tone-warning-border bg-tone-warning-bg px-3 py-2 text-xs text-tone-warning-fg",
         className,
       )}
     >

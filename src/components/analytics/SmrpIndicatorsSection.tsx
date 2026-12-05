@@ -9,6 +9,7 @@ import { useTranslation } from "react-i18next";
 import { useNavigate } from "react-router-dom";
 
 import { homeLinks } from "@/components/dashboard/home/home-links";
+import { KeepGreekCase } from "@/components/metrics/KeepGreekCase";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
@@ -97,21 +98,26 @@ function SmrpTile({
   const { t } = useTranslation("reports");
   return (
     <div
-      className="flex flex-col rounded-lg border border-surface-border bg-surface-1 p-3 shadow-sm"
+      className="flex flex-col rounded-tile border border-surface-border bg-surface-1 p-3 shadow-sm"
       data-testid={`smrp-${id}`}
     >
-      <div className="flex items-start justify-between gap-2">
-        <h4 className="text-xs font-medium uppercase tracking-wide text-text-muted">{title}</h4>
+      <div className="flex items-center justify-between gap-2">
+        <h4
+          className="min-w-0 truncate text-xs font-medium uppercase tracking-wide text-text-muted"
+          title={title}
+        >
+          <KeepGreekCase text={title} />
+        </h4>
         <Popover>
           <PopoverTrigger asChild>
             <Button
               type="button"
               variant="ghost"
               size="icon"
-              className="-mr-1 -mt-1 h-9 w-9 shrink-0 text-text-muted"
+              className="-mr-1 -mt-1 shrink-0 text-text-muted"
               aria-label={t("smrp.definitionAria", { title })}
             >
-              <Info className="h-4 w-4" aria-hidden />
+              <Info aria-hidden />
             </Button>
           </PopoverTrigger>
           <PopoverContent align="end" className="w-80 text-sm">
@@ -156,7 +162,7 @@ function SmrpTile({
           {trend ? (
             <span
               className={cn(
-                "rounded-full border px-2 py-0.5 text-[11px] font-medium",
+                "rounded-chip border px-2 py-0.5 text-[11px] font-medium",
                 trend.tone ? mfTone[trend.tone].chip : mfTone.neutral.chip,
               )}
             >
@@ -180,11 +186,11 @@ function SmrpTile({
         <Button
           type="button"
           variant="link"
-          className="mt-auto h-9 justify-start px-0 text-xs"
+          className="mt-auto justify-start px-0 text-xs"
           onClick={onOpen}
         >
           {openLabel ?? t("smrp.open")}
-          <ChevronRight className="ml-0.5 h-3.5 w-3.5" aria-hidden />
+          <ChevronRight className="ml-0.5" aria-hidden />
         </Button>
       ) : null}
     </div>

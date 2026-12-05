@@ -183,7 +183,7 @@ export function StudyLifeStep({
           tone="danger"
           title={t("rams.life.recomputeError")}
           action={
-            <Button variant="outline" className="h-10" onClick={() => void load(null, planId)}>
+            <Button variant="outline" onClick={() => void load(null, planId)}>
               {t("rams.life.recomputeRetry")}
             </Button>
           }
@@ -196,7 +196,7 @@ export function StudyLifeStep({
           tone="attention"
           title={t(`rams.life.issue.${analysis.fit_issue ?? "not_enough_failures"}.title`)}
           action={
-            <Button variant="outline" className="h-10" onClick={onGoData}>
+            <Button variant="outline" onClick={onGoData}>
               {t("rams.life.goToData")}
             </Button>
           }
@@ -207,20 +207,23 @@ export function StudyLifeStep({
           })}
         </RamsCallout>
       ) : (
-        <div className="grid grid-cols-[repeat(auto-fit,minmax(160px,1fr))] gap-3">
+        <div className="grid grid-cols-[repeat(auto-fit,minmax(140px,1fr))] gap-3">
           <KpiTile
-            label={t("rams.life.beta")}
+            label={t("rams.life.short.beta")}
+            fullLabel={t("rams.life.beta")}
             value={fmt(fit.beta, 2)}
             hint={t("rams.life.bounds", { lo: fmt(fit.beta_lower, 2), hi: fmt(fit.beta_upper, 2) })}
           />
           <KpiTile
-            label={t("rams.life.eta")}
+            label={t("rams.life.short.eta")}
+            fullLabel={t("rams.life.eta")}
             value={hours(fit.eta)}
             unit="h"
             hint={t("rams.life.bounds", { lo: hours(fit.eta_lower), hi: hours(fit.eta_upper) })}
           />
           <KpiTile
-            label={t("rams.life.b10")}
+            label={t("rams.life.short.b10")}
+            fullLabel={t("rams.life.b10")}
             value={hours(fit.b10)}
             unit="h"
             hint={
@@ -230,19 +233,21 @@ export function StudyLifeStep({
             }
           />
           <KpiTile
-            label={t("rams.life.mttf")}
+            label={t("rams.life.short.mttf")}
+            fullLabel={t("rams.life.mttf")}
             value={hours(fit.mean_life)}
             unit="h"
             hint={t("rams.life.mttfHint")}
           />
           <KpiTile
-            label={t("rams.life.data")}
+            label={t("rams.life.short.data")}
             value={formatNumber(analysis.n_failures)}
             unit={t("rams.life.failuresUnit")}
             hint={t("rams.life.suspensions", { count: analysis.n_suspensions })}
           />
           <KpiTile
-            label={t("rams.life.rho")}
+            label={t("rams.life.short.rho")}
+            fullLabel={t("rams.life.rho")}
             value={fit.rho == null ? "—" : fmt(fit.rho, 3)}
             {...(fit.rho != null && fit.rho < 0.9 ? { tone: "warning" as const } : {})}
             hint={
@@ -341,7 +346,6 @@ export function StudyLifeStep({
               <label className="grid gap-1 text-xs font-medium text-text-secondary">
                 {t("rams.cost.planned", { currency })}
                 <DecimalField
-                  className="h-10"
                   min={0}
                   value={planned}
                   disabled={!editable}
@@ -356,7 +360,6 @@ export function StudyLifeStep({
               <label className="grid gap-1 text-xs font-medium text-text-secondary">
                 {t("rams.cost.failure", { currency })}
                 <DecimalField
-                  className="h-10"
                   min={0}
                   value={failure}
                   disabled={!editable}
@@ -423,7 +426,7 @@ export function StudyLifeStep({
             {stateOpen ? (
               <div className="mt-2 flex flex-wrap items-center gap-3">
                 {shareClass != null && can(P.RAM_MANAGE) ? (
-                  <label className="inline-flex min-h-[36px] items-center gap-2 text-sm text-text-secondary">
+                  <label className="inline-flex min-h-f34 items-center gap-2 text-sm text-text-secondary">
                     <input
                       type="checkbox"
                       className="h-4 w-4 accent-primary"
@@ -440,12 +443,11 @@ export function StudyLifeStep({
                 ) : null}
                 <Button
                   variant="outline"
-                  className="h-10"
                   disabled={!editable || plannedN == null || failureN == null || saving}
                   title={reasonFor(P.RAM_ANALYZE)}
                   onClick={() => void saveCosts()}
                 >
-                  <Save className="h-4 w-4" aria-hidden />
+                  <Save aria-hidden />
                   {t("rams.cost.save")}
                 </Button>
               </div>
@@ -484,7 +486,7 @@ export function StudyLifeStep({
       ) : null}
 
       {fit && cost ? (
-        <section className="rounded-lg border border-surface-border border-s-4 border-s-primary bg-surface-1 p-4">
+        <section className="rounded-card border border-surface-border border-s-4 border-s-primary bg-surface-1 p-4">
           <div className="flex flex-wrap items-start justify-between gap-2">
             <h4 className="text-sm font-semibold text-text-primary">{t("rams.memo.title")}</h4>
             <StudyExportMenu study={study} scope="note" analysis={analysis} />
@@ -587,7 +589,7 @@ export function StudyLifeStep({
                   })
                 }
               >
-                <ClipboardCheck className="h-4 w-4" aria-hidden />
+                <ClipboardCheck aria-hidden />
                 {t("rams.memo.record")}
               </Button>
             </div>

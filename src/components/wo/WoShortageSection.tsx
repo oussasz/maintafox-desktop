@@ -70,7 +70,7 @@ export function WoShortageSection({ woId, readiness }: WoShortageSectionProps) {
   if (!readiness || readiness.is_fully_available || readiness.shortages.length === 0) return null;
 
   return (
-    <section className="space-y-2 rounded-md border border-tone-warning-border bg-tone-warning-bg p-3">
+    <section className="space-y-2 rounded-tile border border-tone-warning-border bg-tone-warning-bg p-3">
       <h3 className="text-sm font-semibold text-tone-warning-fg">{t("planning.shortage.title")}</h3>
       <p className="text-xs text-tone-warning-fg">{t("planning.shortage.description")}</p>
       <div className="space-y-1.5">
@@ -81,7 +81,7 @@ export function WoShortageSection({ woId, readiness }: WoShortageSectionProps) {
           return (
             <div
               key={shortage.article_id}
-              className="flex flex-wrap items-center gap-2 rounded border border-tone-warning-border bg-surface-0 p-2 text-xs"
+              className="flex flex-wrap items-center gap-2 rounded-tile border border-tone-warning-border bg-surface-0 p-2 text-xs"
             >
               <span className="font-medium">{shortage.article_code}</span>
               <span className="text-muted-foreground">— {shortage.article_name}</span>
@@ -105,9 +105,9 @@ export function WoShortageSection({ woId, readiness }: WoShortageSectionProps) {
                 </span>
               ) : canProcure ? (
                 <Button
-                  size="sm"
+                  size="compact"
                   variant="outline"
-                  className="h-6 px-2 text-xs"
+                  className="px-2 text-xs"
                   disabled={creating === shortage.article_id}
                   onClick={() =>
                     create(

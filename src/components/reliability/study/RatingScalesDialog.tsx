@@ -76,7 +76,7 @@ export function RatingScalesDialog({
         {editable ? (
           <p
             role="note"
-            className="rounded-md border border-surface-border bg-surface-2 px-3 py-2 text-xs text-text-secondary"
+            className="rounded-tile border border-surface-border bg-surface-2 px-3 py-2 text-xs text-text-secondary"
           >
             {t("rams.scales.plantWide")}
           </p>
@@ -93,7 +93,7 @@ export function RatingScalesDialog({
               role="tab"
               aria-selected={kind === k}
               onClick={() => setKind(k)}
-              className={`min-h-[44px] border-b-2 px-3 text-sm ${
+              className={`min-h-f34 border-b-2 px-3 text-sm ${
                 kind === k
                   ? "border-primary font-semibold text-primary"
                   : "border-transparent text-text-secondary"
@@ -119,7 +119,6 @@ export function RatingScalesDialog({
                   <td className="px-2 py-1.5">
                     {editable ? (
                       <Input
-                        className="h-9"
                         aria-label={t("rams.scales.definitionOf", { score: l.score })}
                         value={l[labelKey]}
                         onChange={(e) => update(l.score, { [labelKey]: e.target.value })}
@@ -149,7 +148,7 @@ export function RatingScalesDialog({
                     ) : kind === "occurrence" ? (
                       editable ? (
                         <DecimalField
-                          className="h-9 w-28"
+                          className="w-28"
                           decimals={3}
                           min={0}
                           aria-label={t("rams.scales.thresholdOf", { score: l.score })}
@@ -186,17 +185,11 @@ export function RatingScalesDialog({
           </p>
         ) : null}
         <DialogFooter className="gap-2">
-          <Button
-            variant="outline"
-            className="h-11"
-            onClick={() => onOpenChange(false)}
-            disabled={saving}
-          >
+          <Button variant="outline" onClick={() => onOpenChange(false)} disabled={saving}>
             {editable ? t("rams.common.cancel") : t("rams.common.close")}
           </Button>
           {editable ? (
             <Button
-              className="h-11"
               disabled={saving || blocked}
               onClick={async () => {
                 setSaving(true);

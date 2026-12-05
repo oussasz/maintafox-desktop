@@ -12,7 +12,6 @@
 import { useTranslation } from "react-i18next";
 
 import { mfInput } from "@/design-system/tokens";
-import { cn } from "@/lib/utils";
 
 export const ABSENCE_TYPES_DOMAIN = "PERSONNEL.ABSENCE_TYPES";
 
@@ -49,7 +48,7 @@ export function AbsenceBehaviourSelect({ value, onChange, disabled }: AbsenceBeh
       aria-label={t("absenceBehaviour.column")}
       title={t("absenceBehaviour.hint")}
       disabled={disabled}
-      className={cn(mfInput.nativeSelect, "h-9")}
+      className={mfInput.nativeSelect}
     >
       {/* Required, no default: an absence type without a behaviour is refused on save. */}
       <option value="" disabled>

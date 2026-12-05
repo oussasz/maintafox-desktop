@@ -153,7 +153,7 @@ export function BudgetPlanningPanel({
       {version && version.id !== referenceVersionId ? (
         <p
           role="status"
-          className="rounded-md border border-surface-border bg-surface-2 px-3 py-2 text-sm text-text-secondary"
+          className="rounded-tile border border-surface-border bg-surface-2 px-3 py-2 text-sm text-text-secondary"
         >
           {t("planning.notReference", { title: version.title ?? `v${version.version_no}` })}
         </p>
@@ -195,7 +195,7 @@ function CostCentersSection({
         </div>
         {canEdit ? (
           <Button size="sm" className="gap-1.5" onClick={() => setEditing("new")}>
-            <Plus className="h-3.5 w-3.5" aria-hidden />
+            <Plus aria-hidden />
             {t("planning.newCostCenter")}
           </Button>
         ) : null}
@@ -206,7 +206,7 @@ function CostCentersSection({
           description={t("planning.noCostCentersBody")}
         />
       ) : (
-        <div className="overflow-x-auto rounded-lg border border-surface-border">
+        <div className="overflow-x-auto rounded-tile border border-surface-border">
           <table className="w-full text-sm">
             <thead className="bg-surface-2 text-xs uppercase tracking-wide text-text-secondary">
               <tr>
@@ -248,13 +248,12 @@ function CostCentersSection({
                   <td className="px-3 py-2 text-end">
                     {canEdit ? (
                       <Button
-                        size="sm"
+                        size="iconCompact"
                         variant="ghost"
-                        className="h-7 w-7 p-0"
                         aria-label={t("planning.editCostCenter", { code: c.code })}
                         onClick={() => setEditing(c)}
                       >
-                        <Pencil className="h-3.5 w-3.5" aria-hidden />
+                        <Pencil aria-hidden />
                       </Button>
                     ) : null}
                   </td>
@@ -545,7 +544,7 @@ function VersionsSection({
         </div>
         {canEdit ? (
           <Button size="sm" className="gap-1.5" onClick={() => setCreating(true)}>
-            <Plus className="h-3.5 w-3.5" aria-hidden />
+            <Plus aria-hidden />
             {t("planning.newVersion")}
           </Button>
         ) : null}
@@ -557,7 +556,7 @@ function VersionsSection({
           description={t("planning.noVersionsBody")}
         />
       ) : (
-        <ul className="divide-y divide-surface-border rounded-lg border border-surface-border">
+        <ul className="divide-y divide-surface-border rounded-tile border border-surface-border">
           {versions.map((v) => (
             <li
               key={v.id}
@@ -594,7 +593,7 @@ function VersionsSection({
                       key={next}
                       size="sm"
                       variant="outline"
-                      className="h-9 text-xs"
+                      className="text-xs"
                       disabled={busy === v.id}
                       onClick={() => setPendingMove({ version: v, next })}
                     >
@@ -606,7 +605,7 @@ function VersionsSection({
                   <Button
                     size="sm"
                     variant="outline"
-                    className="h-9 text-xs"
+                    className="text-xs"
                     disabled={busy === v.id}
                     onClick={() => void successor(v)}
                   >
@@ -648,7 +647,7 @@ function VersionsSection({
             </div>
             {sameScenarioOpen.length > 0 ? (
               <p
-                className="rounded-md border border-tone-warning-border bg-tone-warning-bg px-3 py-2 text-xs text-tone-warning-fg"
+                className="rounded-tile border border-tone-warning-border bg-tone-warning-bg px-3 py-2 text-xs text-tone-warning-fg"
                 role="status"
               >
                 {t("planning.sameScenarioExists", {
@@ -801,7 +800,7 @@ function LinesSection({
             onClick={() => setEditing("new")}
             disabled={centers.length === 0}
           >
-            <Plus className="h-3.5 w-3.5" aria-hidden />
+            <Plus aria-hidden />
             {t("planning.newLine")}
           </Button>
         ) : null}
@@ -812,7 +811,7 @@ function LinesSection({
       {lines.length === 0 ? (
         <EmptyState title={t("planning.noLines")} description={t("planning.noLinesBody")} />
       ) : (
-        <div className="overflow-x-auto rounded-lg border border-surface-border">
+        <div className="overflow-x-auto rounded-tile border border-surface-border">
           <table className="w-full text-sm">
             <thead className="bg-surface-2 text-xs uppercase tracking-wide text-text-secondary">
               <tr>
@@ -876,13 +875,12 @@ function LinesSection({
                           <td className="px-3 py-2 text-end">
                             {canEdit ? (
                               <Button
-                                size="sm"
+                                size="iconCompact"
                                 variant="ghost"
-                                className="h-7 w-7 p-0"
                                 aria-label={t("planning.editLine")}
                                 onClick={() => setEditing(l)}
                               >
-                                <Pencil className="h-3.5 w-3.5" aria-hidden />
+                                <Pencil aria-hidden />
                               </Button>
                             ) : null}
                           </td>

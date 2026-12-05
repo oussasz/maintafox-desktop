@@ -93,23 +93,23 @@ export function EquipmentSearchSelect({
         aria-invalid={ariaInvalid}
         disabled={disabled}
         className={cn(
-          "h-auto min-h-9 w-full justify-between font-normal px-3 py-2 text-left",
+          "h-auto w-full justify-between font-normal px-3 py-2 text-left",
           !selected && "text-text-muted",
         )}
         onClick={() => !disabled && setOpen((o) => !o)}
       >
         <span className="truncate">{selected ? displayLabel : placeholder || emptyLabel}</span>
-        <ChevronsUpDown className="ml-2 h-4 w-4 shrink-0 opacity-50" />
+        <ChevronsUpDown className="ml-2 shrink-0 opacity-50" />
       </Button>
 
       {open && (
-        <div className="absolute left-0 right-0 top-full z-50 mt-1 rounded-md border border-surface-border bg-surface-1 p-2 shadow-lg">
+        <div className="absolute left-0 right-0 top-full z-50 mt-1 rounded-card border border-surface-border bg-surface-1 p-2 shadow-lg">
           <Input
             autoFocus
             value={query}
             onChange={(e) => setQuery(e.target.value)}
             placeholder={placeholder}
-            className="mb-2 h-8 text-sm"
+            className="mb-2 text-sm"
             onKeyDown={(e) => {
               if (e.key === "Escape") {
                 setOpen(false);
@@ -117,7 +117,7 @@ export function EquipmentSearchSelect({
               }
             }}
           />
-          <ul className="max-h-60 overflow-auto rounded-sm border border-surface-border/80">
+          <ul className="max-h-60 overflow-auto rounded-tile border border-surface-border/80">
             {filtered.length === 0 ? (
               <li className="px-2 py-3 text-center text-xs text-text-muted">—</li>
             ) : (

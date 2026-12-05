@@ -86,7 +86,7 @@ export function BackupDestinationCard({
   }, [change, t]);
 
   return (
-    <div className="space-y-3 rounded-md border border-border p-3">
+    <div className="space-y-3 rounded-tile border border-border p-3">
       <h4 className="flex items-center gap-2 text-sm font-medium">
         <HardDrive className="h-4 w-4" />
         {t("backupDest.title")}
@@ -96,7 +96,7 @@ export function BackupDestinationCard({
       {overview?.outside_copy_missing_or_old ? (
         <div
           role="alert"
-          className="flex gap-2 rounded-md border border-tone-warning-border bg-tone-warning-bg p-2 text-sm text-tone-warning-fg"
+          className="flex gap-2 rounded-tile border border-tone-warning-border bg-tone-warning-bg p-2 text-sm text-tone-warning-fg"
         >
           <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" />
           <span>
@@ -125,11 +125,7 @@ export function BackupDestinationCard({
       </div>
       <div className="flex flex-wrap gap-2">
         <Button type="button" variant="outline" onClick={() => void choose()} disabled={busy}>
-          {busy ? (
-            <Loader2 className="mr-2 h-4 w-4 animate-spin" />
-          ) : (
-            <FolderOpen className="mr-2 h-4 w-4" />
-          )}
+          {busy ? <Loader2 className="mr-2 animate-spin" /> : <FolderOpen className="mr-2" />}
           {overview?.external_dir ? t("backupDest.change") : t("backupDest.choose")}
         </Button>
         {overview?.external_dir ? (
@@ -139,7 +135,7 @@ export function BackupDestinationCard({
         ) : null}
       </div>
 
-      <details className="rounded-md bg-muted/40 p-2 text-sm">
+      <details className="rounded-tile bg-muted/40 p-2 text-sm">
         <summary className="cursor-pointer font-medium">{t("backupDest.guideTitle")}</summary>
         <div className="mt-2 space-y-2">
           <p className="font-medium">{t("backupDest.guideSamePcTitle")}</p>

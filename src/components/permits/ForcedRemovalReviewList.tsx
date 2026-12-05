@@ -71,7 +71,7 @@ export function ForcedRemovalReviewList({
       aria-labelledby="forced-review-title"
       data-testid="forced-removal-review"
       className={cn(
-        "space-y-2 rounded-md border border-tone-warning-border bg-tone-warning-bg p-3",
+        "space-y-2 rounded-tile border border-tone-warning-border bg-tone-warning-bg p-3",
         className,
       )}
     >

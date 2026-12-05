@@ -95,7 +95,7 @@ export function AnalyticsHistoryPage() {
             description={t("runs.emptyHint")}
           />
         ) : (
-          <div className="overflow-x-auto rounded-md border border-surface-border">
+          <div className="overflow-x-auto rounded-tile border border-surface-border">
             <table className="w-full border-collapse text-left text-sm">
               <thead>
                 <tr className={cn("border-b border-surface-border", mfTable.header)}>
@@ -155,11 +155,10 @@ export function AnalyticsHistoryPage() {
                           <Button
                             type="button"
                             variant="outline"
-                            className="h-10"
                             disabled={downloadingRunId !== null}
                             onClick={() => void onDownload(r)}
                           >
-                            <Download className="mr-1.5 h-4 w-4" aria-hidden />
+                            <Download className="mr-1.5" aria-hidden />
                             {downloadingRunId === r.id ? t("runs.downloading") : t("runs.download")}
                           </Button>
                         ) : null}

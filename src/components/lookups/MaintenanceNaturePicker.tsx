@@ -12,7 +12,6 @@ import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 
 import { mfInput } from "@/design-system/tokens";
-import { cn } from "@/lib/utils";
 import { listPublishedReferenceValuesByDomainCode } from "@/services/reference-service";
 import type { ReferenceValue } from "@shared/ipc-types";
 
@@ -77,7 +76,7 @@ export function MaintenanceNatureSelect({
       aria-label={t("maintenanceNature.column")}
       title={t("maintenanceNature.fallbackHint")}
       disabled={disabled}
-      className={cn(mfInput.nativeSelect, "h-9")}
+      className={mfInput.nativeSelect}
     >
       <option value="">{t("maintenanceNature.fallback")}</option>
       {natures.map((n) => (

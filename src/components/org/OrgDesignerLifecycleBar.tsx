@@ -29,7 +29,7 @@ function AbandonDraftButton({ onClick }: { onClick: () => void }) {
       <Button
         variant="outline"
         onClick={onClick}
-        className="h-10 text-status-danger border-status-danger/50 hover:bg-status-danger/10 hover:text-status-danger"
+        className="text-status-danger border-status-danger/50 hover:bg-status-danger/10 hover:text-status-danger"
       >
         {t("lifecycle.abandonDraft")}
       </Button>
@@ -66,13 +66,13 @@ function PublishDraftButton({ draftModelId }: { draftModelId: number }) {
       <Button
         disabled={!canPublish}
         onClick={() => void handlePublish()}
-        className="h-10 gap-1.5"
+        className="gap-1.5"
         data-testid="publish-button"
       >
         {validationLoading ? (
-          <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden />
+          <Loader2 className="animate-spin" aria-hidden />
         ) : (
-          <Upload className="h-3.5 w-3.5" aria-hidden />
+          <Upload aria-hidden />
         )}
         {t("governance.publish")}
       </Button>
@@ -129,7 +129,7 @@ export function OrgDesignerLifecycleBar() {
       {/* Mode switch — only when both published and a draft exist */}
       {canUseModeSwitch && (
         <div
-          className="flex flex-wrap items-center gap-2 rounded-lg border border-surface-border bg-surface-1/50 p-2"
+          className="flex flex-wrap items-center gap-2 rounded-tile border border-surface-border bg-surface-1/50 p-2"
           role="group"
           aria-label={t("lifecycle.modeGroupLabel")}
         >
@@ -139,7 +139,7 @@ export function OrgDesignerLifecycleBar() {
           <div
             role="radiogroup"
             aria-labelledby="org-mode-label"
-            className="inline-flex rounded-md border border-surface-border bg-surface-0 p-0.5"
+            className="inline-flex h-f34 items-center rounded-control border border-surface-border bg-surface-0 p-f3"
           >
             <button
               type="button"
@@ -147,13 +147,13 @@ export function OrgDesignerLifecycleBar() {
               aria-checked={workspaceMode === "published"}
               onClick={() => onWorkspaceChange("published")}
               className={cn(
-                "inline-flex min-h-10 items-center gap-1.5 rounded-sm px-3 py-1.5 text-xs font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+                "inline-flex h-full items-center gap-1.5 rounded-control px-f13 text-xs font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
                 workspaceMode === "published"
                   ? "bg-primary text-primary-foreground"
                   : "text-text-muted hover:text-text-primary",
               )}
             >
-              <BookOpen className="h-3.5 w-3.5" aria-hidden />
+              <BookOpen className="size-f13" aria-hidden />
               {t("lifecycle.modePublished")}
             </button>
             <button
@@ -162,13 +162,13 @@ export function OrgDesignerLifecycleBar() {
               aria-checked={workspaceMode === "draft"}
               onClick={() => onWorkspaceChange("draft")}
               className={cn(
-                "inline-flex min-h-10 items-center gap-1.5 rounded-sm px-3 py-1.5 text-xs font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+                "inline-flex h-full items-center gap-1.5 rounded-control px-f13 text-xs font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
                 workspaceMode === "draft"
                   ? "bg-primary text-primary-foreground"
                   : "text-text-muted hover:text-text-primary",
               )}
             >
-              <PenLine className="h-3.5 w-3.5" aria-hidden />
+              <PenLine className="size-f13" aria-hidden />
               {t("lifecycle.modeDraft", { version: draftVersion ?? "—" })}
             </button>
           </div>
@@ -188,17 +188,17 @@ export function OrgDesignerLifecycleBar() {
       )}
 
       {!isDesign && hasDraft && (
-        <div className="flex flex-wrap items-center justify-between gap-2 rounded-md border border-surface-border bg-surface-0 px-3 py-2">
+        <div className="flex flex-wrap items-center justify-between gap-2 rounded-tile border border-surface-border bg-surface-0 px-3 py-2">
           <p className="text-xs text-text-muted max-w-prose">
             {t("lifecycle.publishedViewBanner")}
           </p>
           <PermissionGate permission={P.ORG_ADMIN}>
             <Button
               variant="outline"
-              className="h-10 gap-1.5"
+              className="gap-1.5"
               onClick={() => onWorkspaceChange("draft")}
             >
-              <PenLine className="h-3.5 w-3.5" aria-hidden />
+              <PenLine aria-hidden />
               {t("lifecycle.openDraft")}
             </Button>
           </PermissionGate>
@@ -209,8 +209,8 @@ export function OrgDesignerLifecycleBar() {
         <div className={cn(mfAlert.warning, "flex flex-wrap items-center justify-between gap-2")}>
           <p className="text-sm text-text-primary">{t("lifecycle.noModelYet")}</p>
           <PermissionGate permission={P.ORG_ADMIN}>
-            <Button className="h-10 gap-1.5" onClick={() => setBootstrapOpen(true)}>
-              <Plus className="h-3.5 w-3.5" aria-hidden />
+            <Button className="gap-1.5" onClick={() => setBootstrapOpen(true)}>
+              <Plus aria-hidden />
               {t("lifecycle.createInitialDraft")}
             </Button>
           </PermissionGate>
@@ -218,11 +218,11 @@ export function OrgDesignerLifecycleBar() {
       )}
 
       {hasActive && !hasDraft && (
-        <div className="rounded-md border border-surface-border bg-surface-0 p-3 flex flex-wrap items-center justify-between gap-2">
+        <div className="rounded-tile border border-surface-border bg-surface-0 p-3 flex flex-wrap items-center justify-between gap-2">
           <p className="text-sm text-text-primary max-w-prose">{t("lifecycle.publishedNoDraft")}</p>
           <PermissionGate permission={P.ORG_ADMIN}>
-            <Button className="h-10 gap-1.5" onClick={() => setForkOpen(true)}>
-              <Plus className="h-3.5 w-3.5" aria-hidden />
+            <Button className="gap-1.5" onClick={() => setForkOpen(true)}>
+              <Plus aria-hidden />
               {t("lifecycle.startVersionFromPublished")}
             </Button>
           </PermissionGate>

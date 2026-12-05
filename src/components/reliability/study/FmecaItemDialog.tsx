@@ -164,7 +164,6 @@ export function FmecaItemDialog({
           <label className={field}>
             {t("rams.fmeca.colElement")}
             <Input
-              className="h-10"
               value={d.componentLabel}
               placeholder={t("rams.fmeca.elementPlaceholder")}
               onChange={(e) => set("componentLabel", e.target.value)}
@@ -215,7 +214,6 @@ export function FmecaItemDialog({
           <label className={`${field} sm:col-span-2`}>
             {t("rams.fmeca.functionalFailure")}
             <Input
-              className="h-10"
               value={d.functionalFailure}
               placeholder={t("rams.fmeca.functionalFailurePlaceholder")}
               onChange={(e) => set("functionalFailure", e.target.value)}
@@ -223,11 +221,7 @@ export function FmecaItemDialog({
           </label>
           <label className={`${field} sm:col-span-2`}>
             {t("rams.fmeca.colEffect")}
-            <Input
-              className="h-10"
-              value={d.effect}
-              onChange={(e) => set("effect", e.target.value)}
-            />
+            <Input value={d.effect} onChange={(e) => set("effect", e.target.value)} />
           </label>
           {rating("severity", d.severity, (v) => set("severity", v))}
           {rating("detection", d.detectability, (v) => set("detectability", v))}
@@ -244,7 +238,6 @@ export function FmecaItemDialog({
                   d.occurrence !== p.score || d.occurrenceSource === "analyst" ? (
                     <Button
                       variant="outline"
-                      className="h-10"
                       onClick={() =>
                         setD((x) => ({
                           ...x,
@@ -278,7 +271,6 @@ export function FmecaItemDialog({
           <label className={field}>
             {t("rams.fmeca.currentControl")}
             <Input
-              className="h-10"
               value={d.currentControl}
               onChange={(e) => set("currentControl", e.target.value)}
             />
@@ -286,7 +278,6 @@ export function FmecaItemDialog({
           <label className={field}>
             {t("rams.fmeca.recommendedAction")}
             <Input
-              className="h-10"
               value={d.recommendedAction}
               onChange={(e) => set("recommendedAction", e.target.value)}
             />
@@ -296,15 +287,10 @@ export function FmecaItemDialog({
           {rpn != null ? t("rams.fmeca.rpnPreview", { rpn }) : t("rams.fmeca.rpnMissing")}
         </p>
         <DialogFooter className="gap-2">
-          <Button
-            variant="outline"
-            className="h-11"
-            onClick={() => onOpenChange(false)}
-            disabled={saving}
-          >
+          <Button variant="outline" onClick={() => onOpenChange(false)} disabled={saving}>
             {t("rams.common.cancel")}
           </Button>
-          <Button className="h-11" disabled={!valid || saving} onClick={() => void submit()}>
+          <Button disabled={!valid || saving} onClick={() => void submit()}>
             {t("rams.fmeca.save")}
           </Button>
         </DialogFooter>

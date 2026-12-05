@@ -234,7 +234,7 @@ export function StockTransferDialog({
               <p className="text-sm text-text-muted">{t("transfer.noDestination")}</p>
             ) : (
               <Select value={toId} onValueChange={setToId}>
-                <SelectTrigger id="transfer-to" className="h-10">
+                <SelectTrigger id="transfer-to">
                   <SelectValue placeholder={t("transfer.toPlaceholder")} />
                 </SelectTrigger>
                 <SelectContent>
@@ -251,7 +251,7 @@ export function StockTransferDialog({
           {tracked ? (
             <FormField name="transfer-lot" label={t("transfer.lot")}>
               <Select value={lotChoice} onValueChange={setLotChoice}>
-                <SelectTrigger id="transfer-lot" className="h-10">
+                <SelectTrigger id="transfer-lot">
                   <SelectValue />
                 </SelectTrigger>
                 <SelectContent>
@@ -306,7 +306,7 @@ export function StockTransferDialog({
         </EntityFormSection>
 
         {canSubmit && destination ? (
-          <p className="rounded border border-surface-border bg-surface-subtle p-2.5 text-sm">
+          <p className="rounded-tile border border-surface-border bg-surface-subtle p-2.5 text-sm">
             {t("transfer.confirm", {
               qty: fmt(parsed),
               unit,

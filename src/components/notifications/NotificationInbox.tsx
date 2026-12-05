@@ -336,7 +336,7 @@ export function NotificationInbox({
     <li key="sync-group" className="p-3" data-testid="sync-conflicts-group">
       <button
         type="button"
-        className="flex w-full items-start gap-2 rounded-md text-start hover:bg-surface-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+        className="flex w-full items-start gap-2 rounded-tile text-start hover:bg-surface-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
         onClick={() => void openSyncGroup()}
       >
         <SeverityIcon severity={syncRows[0]?.severity ?? "warning"} />
@@ -449,7 +449,7 @@ export function NotificationInbox({
         {link ? (
           <button
             type="button"
-            className="flex w-full items-start gap-2 rounded-md text-start hover:bg-surface-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+            className="flex w-full items-start gap-2 rounded-tile text-start hover:bg-surface-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
             aria-label={t("inbox.openAria", { title: text.title })}
             onClick={() => void openSource(row)}
           >
@@ -463,7 +463,6 @@ export function NotificationInbox({
             <Button
               size="sm"
               variant="outline"
-              className="h-8"
               disabled={busy}
               onClick={() =>
                 void runAction(row.id, async () => {
@@ -475,7 +474,7 @@ export function NotificationInbox({
                 })
               }
             >
-              <Check className="me-1 h-3.5 w-3.5" aria-hidden />
+              <Check className="me-1" aria-hidden />
               {t("inbox.actions.acknowledge")}
             </Button>
           ) : null}
@@ -488,18 +487,16 @@ export function NotificationInbox({
             <Button
               size="sm"
               variant="ghost"
-              className="h-8"
               disabled={busy}
               onClick={() => void runAction(row.id, () => markNotificationRead(row.id))}
             >
-              <MailOpen className="me-1 h-3.5 w-3.5" aria-hidden />
+              <MailOpen className="me-1" aria-hidden />
               {t("inbox.actions.markRead")}
             </Button>
           ) : row.read_at && !row.acknowledged_at && !row.archived_at && !row.resolved_at ? (
             <Button
               size="sm"
               variant="ghost"
-              className="h-8"
               disabled={busy}
               onClick={() => void runAction(row.id, () => markNotificationUnread(row.id))}
             >
@@ -509,8 +506,8 @@ export function NotificationInbox({
           {!row.acknowledged_at && !row.archived_at && !row.resolved_at && !lockedUntilAck(row) ? (
             <DropdownMenu>
               <DropdownMenuTrigger asChild>
-                <Button size="sm" variant="ghost" className="h-8" disabled={busy}>
-                  <Clock className="me-1 h-3.5 w-3.5" aria-hidden />
+                <Button size="sm" variant="ghost" disabled={busy}>
+                  <Clock className="me-1" aria-hidden />
                   {t("inbox.actions.snooze")}
                 </Button>
               </DropdownMenuTrigger>
@@ -549,22 +546,20 @@ export function NotificationInbox({
             <Button
               size="sm"
               variant="ghost"
-              className="h-8"
               disabled={busy}
               onClick={() => void runAction(row.id, () => unarchiveNotification(row.id))}
             >
-              <ArchiveRestore className="me-1 h-3.5 w-3.5" aria-hidden />
+              <ArchiveRestore className="me-1" aria-hidden />
               {t("inbox.actions.unarchive")}
             </Button>
           ) : !needsAck(row) && !lockedUntilAck(row) ? (
             <Button
               size="sm"
               variant="ghost"
-              className="h-8"
               disabled={busy}
               onClick={() => void runAction(row.id, () => archiveNotification(row.id))}
             >
-              <Archive className="me-1 h-3.5 w-3.5" aria-hidden />
+              <Archive className="me-1" aria-hidden />
               {t("inbox.actions.archive")}
             </Button>
           ) : null}
@@ -600,7 +595,7 @@ export function NotificationInbox({
             <label className="flex flex-col gap-1 text-xs text-text-muted">
               {t("filters.module")}
               <Select value={filters.module} onValueChange={(v) => setFilter({ module: v })}>
-                <SelectTrigger className="h-9 w-44" aria-label={t("filters.module")}>
+                <SelectTrigger className="w-44" aria-label={t("filters.module")}>
                   <SelectValue />
                 </SelectTrigger>
                 <SelectContent>
@@ -616,7 +611,7 @@ export function NotificationInbox({
             <label className="flex flex-col gap-1 text-xs text-text-muted">
               {t("filters.severity")}
               <Select value={filters.severity} onValueChange={(v) => setFilter({ severity: v })}>
-                <SelectTrigger className="h-9 w-36" aria-label={t("filters.severity")}>
+                <SelectTrigger className="w-36" aria-label={t("filters.severity")}>
                   <SelectValue />
                 </SelectTrigger>
                 <SelectContent>
@@ -632,7 +627,7 @@ export function NotificationInbox({
             <label className="flex flex-col gap-1 text-xs text-text-muted">
               {t("filters.from")}
               <DateField
-                className="h-9 w-40"
+                className="w-40"
                 value={filters.from}
                 max={filters.to || undefined}
                 onChange={(v) => setFilter({ from: v })}
@@ -641,7 +636,7 @@ export function NotificationInbox({
             <label className="flex flex-col gap-1 text-xs text-text-muted">
               {t("filters.to")}
               <DateField
-                className="h-9 w-40"
+                className="w-40"
                 value={filters.to}
                 min={filters.from || undefined}
                 onChange={(v) => setFilter({ to: v })}
@@ -651,7 +646,6 @@ export function NotificationInbox({
               <Button
                 variant="ghost"
                 size="sm"
-                className="h-9"
                 onClick={() => setFilters((f) => ({ ...INITIAL, view: f.view }))}
               >
                 {t("filters.clear")}
@@ -669,11 +663,10 @@ export function NotificationInbox({
               <Button
                 variant="outline"
                 size="sm"
-                className="h-9"
                 disabled={bulkBusy || counts.unread === 0}
                 onClick={() => void markAll()}
               >
-                <CheckCheck className="me-1 h-4 w-4" aria-hidden />
+                <CheckCheck className="me-1" aria-hidden />
                 {t("inbox.actions.markAllRead")}
               </Button>
             </div>
@@ -684,7 +677,7 @@ export function NotificationInbox({
       <div
         className={cn(
           "min-h-0 overflow-auto bg-surface-1",
-          compact ? "max-h-[26rem] rounded-md border border-surface-border" : "flex-1",
+          compact ? "max-h-[26rem] rounded-tile border border-surface-border" : "flex-1",
         )}
         onScroll={onScroll}
       >
