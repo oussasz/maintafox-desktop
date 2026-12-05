@@ -287,6 +287,11 @@ function run(
 
 export const ANALYTICS_ANSWERS: Record<string, (args: Args) => unknown> = {
   ...RAMS_ANSWERS,
+  // Personnel availability (its filter bar has no search box, like the dashboards): empty answers.
+  list_availability_calendar: () => [],
+  list_team_capacity_summary: () => [],
+  list_certification_expiry_drilldown: () => [],
+  list_personnel_availability_blocks: () => [],
   get_analytics_executive_dashboard: executiveDashboard,
   // No saved layout: the screen uses the role default.
   get_analytics_dashboard_layout: () => {

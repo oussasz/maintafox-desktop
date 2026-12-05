@@ -10,6 +10,7 @@ import { PermissionContext, type PermissionContextValue } from "@/contexts/Permi
 import { initI18n } from "@/i18n";
 import { installFakeEngine } from "@/mobile/preview/fake-engine";
 import { defaultNavItems } from "@/navigation/nav-registry";
+import { PersonnelPage } from "@/pages/PersonnelPage";
 import { AnalyticsDashboardsPage } from "@/pages/analytics/AnalyticsDashboardsPage";
 import { AnalyticsHistoryPage } from "@/pages/analytics/AnalyticsHistoryPage";
 import { AnalyticsModuleLayout } from "@/pages/analytics/AnalyticsModuleLayout";
@@ -66,6 +67,8 @@ function Preview() {
                     <Route path="schedules" element={<AnalyticsSchedulesPage />} />
                     <Route path="history" element={<AnalyticsHistoryPage />} />
                   </Route>
+                  {/* Personnel availability shares the filter bar without a search box. */}
+                  <Route path="/personnel" element={<PersonnelPage />} />
                 </Routes>
               </Suspense>
             </main>
