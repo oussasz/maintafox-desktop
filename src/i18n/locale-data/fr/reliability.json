@@ -1476,22 +1476,26 @@
         },
         "on_condition_feasible": {
           "text": "Une tâche selon l'état est-elle faisable et rentable ? (intervalle P-F détectable)",
-          "textTolerable": "Une tâche selon l'état (intervalle P-F détectable) peut-elle ramener le risque de la défaillance, ou de la défaillance multiple si elle est cachée, à un niveau tolérable ?",
+          "textTolerable": "Une tâche selon l'état (intervalle P-F détectable) peut-elle ramener le risque de la défaillance à un niveau tolérable ?",
+          "textTolerableHidden": "Une tâche selon l'état (intervalle P-F détectable) peut-elle ramener le risque de la défaillance multiple à un niveau tolérable ?",
           "label": "Surveillance possible ?"
         },
         "scheduled_restoration_feasible": {
-          "text": "Une remise en état périodique est-elle faisable ? (usure nette, β > 1)",
-          "textTolerable": "Une remise en état périodique (usure nette, β > 1) peut-elle ramener le risque de la défaillance, ou de la défaillance multiple si elle est cachée, à un niveau tolérable ?",
+          "text": "Une remise en état périodique est-elle faisable et rentable ? (usure nette, β > 1)",
+          "textTolerable": "Une remise en état périodique (usure nette, β > 1) peut-elle ramener le risque de la défaillance à un niveau tolérable ?",
+          "textTolerableHidden": "Une remise en état périodique (usure nette, β > 1) peut-elle ramener le risque de la défaillance multiple à un niveau tolérable ?",
           "label": "Remise en état périodique ?"
         },
         "scheduled_discard_feasible": {
           "text": "Un remplacement périodique est-il faisable et rentable ?",
-          "textTolerable": "Un remplacement périodique peut-il ramener le risque de la défaillance, ou de la défaillance multiple si elle est cachée, à un niveau tolérable ?",
+          "textTolerable": "Un remplacement périodique peut-il ramener le risque de la défaillance à un niveau tolérable ?",
+          "textTolerableHidden": "Un remplacement périodique peut-il ramener le risque de la défaillance multiple à un niveau tolérable ?",
           "label": "Remplacement périodique ?"
         },
         "failure_finding_feasible": {
           "text": "Un essai de détection de panne cachée est-il faisable et rentable ?",
           "textTolerable": "Un essai de détection de panne peut-il ramener le risque de la défaillance multiple à un niveau tolérable ?",
+          "textTolerableHidden": "Un essai de détection de panne peut-il ramener le risque de la défaillance multiple à un niveau tolérable ?",
           "label": "Essai de détection ?"
         },
         "combination_feasible": {
@@ -1521,11 +1525,11 @@
         "operational_yes": "Opérationnelle",
         "operational_no": "Non opérationnelle",
         "no_wear_out_beta_le_1": "Pas d'usure (β ≤ 1)",
-        "on_condition_yes": "Conditionnel",
-        "on_condition_no": "Pas de conditionnel",
-        "scheduled_restoration_yes": "Restauration systématique",
-        "scheduled_restoration_no": "Pas de restauration",
-        "scheduled_discard_yes": "Remplacement systématique",
+        "on_condition_yes": "Selon l'état",
+        "on_condition_no": "Pas de tâche selon l'état",
+        "scheduled_restoration_yes": "Remise en état périodique",
+        "scheduled_restoration_no": "Pas de remise en état",
+        "scheduled_discard_yes": "Remplacement périodique",
         "scheduled_discard_no": "Pas de remplacement",
         "failure_finding_yes": "Essai de détection",
         "failure_finding_no": "Pas d'essai",

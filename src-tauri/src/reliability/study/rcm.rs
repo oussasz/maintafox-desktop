@@ -188,7 +188,9 @@ pub fn prefill_answers(
         failure_evident: !hidden,
         safety_or_environmental: safety,
         operational_impact: operational,
-        multiple_failure_affects_safety: hidden && safety,
+        // Asked only for a hidden failure: the severity says whether its multiple failure is dangerous,
+        // also when the analyst finds hidden a failure the detection grid rated evident.
+        multiple_failure_affects_safety: safety,
         on_condition_feasible: on_condition,
         scheduled_restoration_feasible: restoration,
         scheduled_discard_feasible: discard,

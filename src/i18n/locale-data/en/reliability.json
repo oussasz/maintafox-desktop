@@ -1476,22 +1476,26 @@
         },
         "on_condition_feasible": {
           "text": "Is an on-condition task feasible and worth doing? (detectable P-F interval)",
-          "textTolerable": "Can an on-condition task (detectable P-F interval) bring the risk of the failure, or of the multiple failure if it is hidden, to a tolerable level?",
+          "textTolerable": "Can an on-condition task (detectable P-F interval) bring the risk of the failure to a tolerable level?",
+          "textTolerableHidden": "Can an on-condition task (detectable P-F interval) bring the risk of the multiple failure to a tolerable level?",
           "label": "Monitoring possible?"
         },
         "scheduled_restoration_feasible": {
-          "text": "Is scheduled restoration feasible? (clear wear-out, β > 1)",
-          "textTolerable": "Can scheduled restoration (clear wear-out, β > 1) bring the risk of the failure, or of the multiple failure if it is hidden, to a tolerable level?",
+          "text": "Is scheduled restoration feasible and worth doing? (clear wear-out, β > 1)",
+          "textTolerable": "Can scheduled restoration (clear wear-out, β > 1) bring the risk of the failure to a tolerable level?",
+          "textTolerableHidden": "Can scheduled restoration (clear wear-out, β > 1) bring the risk of the multiple failure to a tolerable level?",
           "label": "Periodic restoration?"
         },
         "scheduled_discard_feasible": {
           "text": "Is scheduled discard feasible and worth doing?",
-          "textTolerable": "Can scheduled discard bring the risk of the failure, or of the multiple failure if it is hidden, to a tolerable level?",
+          "textTolerable": "Can scheduled discard bring the risk of the failure to a tolerable level?",
+          "textTolerableHidden": "Can scheduled discard bring the risk of the multiple failure to a tolerable level?",
           "label": "Periodic replacement?"
         },
         "failure_finding_feasible": {
           "text": "Is a failure-finding test feasible and worth doing?",
           "textTolerable": "Can a failure-finding test bring the risk of the multiple failure to a tolerable level?",
+          "textTolerableHidden": "Can a failure-finding test bring the risk of the multiple failure to a tolerable level?",
           "label": "Failure-finding test?"
         },
         "combination_feasible": {

@@ -183,6 +183,9 @@ const CRITERION_BOUND: ReadonlySet<RcmQuestion> = new Set<RcmQuestion>([
   "combination_feasible",
 ]);
 
+/** Data bases that suggest Yes for a task (a known P-F interval, a clear wear-out). */
+const DATA_YES = new Set(["pf_interval", "weibull_wear_out"]);
+
 /** Answer suggested by the data (FMECA grids, life analysis, P-F interval); never pre-ticked. */
 const DATA_BASES = new Set([
   "detection",
@@ -233,8 +236,6 @@ function RcmEditor({
   /** The recommendation could not be recomputed: the shown one is stale, saving waits. */
   const [previewError, setPreviewError] = useState<unknown>(null);
   const [previewRun, setPreviewRun] = useState(0);
-  /** "On-condition feasible" was answered by typing a P-F interval (undone if it is cleared). */
-  const [pfAnswered, setPfAnswered] = useState(false);
   const pfValid = pf == null || pf > 0;
   /** At or above the plant's critical RPN: never run to failure (backend refuses it too). */
   const critical = row.rpn >= rpnThreshold;
@@ -268,31 +269,52 @@ function RcmEditor({
 
   const answer = (q: RcmQuestion, v: boolean) => {
     const next = { ...answers, [q]: v };
-    const nextCriterion = worthDoingCriterion(next as unknown as RcmAnswers);
-    if (nextCriterion === criterion) {
-      setAnswers(next);
-      setAnswered((s) => new Set(s).add(q));
-      return;
-    }
-    // The criterion changed (SAE JA1011 §5.7): an answer given to "worth doing" in the other
-    // terms no longer answers the question now asked, so the task questions wait again. Under
-    // cost-effectiveness a known P-F interval answers "monitoring possible" once more.
-    const pfKnown = nextCriterion === "cost_effective" && pf != null && pf > 0;
-    setAnswers(pfKnown ? { ...next, on_condition_feasible: true } : next);
+    // When the criterion changes (SAE JA1011 §5.7), an answer given to "worth doing" in the other
+    // terms no longer answers the question now asked: the task questions wait again.
+    const changed = worthDoingCriterion(next as unknown as RcmAnswers) !== criterion;
+    setAnswers(next);
     setAnswered((s) => {
       const n = new Set(s);
-      for (const k of CRITERION_BOUND) n.delete(k);
+      if (changed) for (const k of CRITERION_BOUND) n.delete(k);
       n.add(q);
-      if (pfKnown) n.add("on_condition_feasible");
       return n;
     });
-    setPfAnswered(pfKnown);
   };
   const basis = (q: string) => row.bases.find((b) => b.question === q);
-  /** A task question asks "worth doing" in the terms of the criterion. */
+  /**
+   * What the data say on a question, for the P-F interval as typed and the current criterion: the
+   * data basis, its value, and the answer it suggests. A row judged on tolerable risk when it was
+   * prepared keeps its data in `evidence`; the criterion may since have become cost-effectiveness.
+   */
+  const dataOf = (q: RcmQuestion) => {
+    const b = basis(q);
+    if (q === "on_condition_feasible") {
+      const known = pf != null && pf > 0;
+      return { key: known ? "pf_interval" : "pf_unknown", score: null, value: pf, yes: known };
+    }
+    if (!b) return null;
+    if (b.basis === "tolerable_risk_analyst" && b.evidence) {
+      return {
+        key: b.evidence,
+        score: b.score ?? null,
+        value: b.value ?? null,
+        yes: DATA_YES.has(b.evidence),
+      };
+    }
+    return {
+      key: b.basis,
+      score: b.score ?? null,
+      value: b.value ?? null,
+      yes: Boolean(row.prefilled[q]),
+    };
+  };
+  /**
+   * A task question asks "worth doing" in the terms of the criterion; under tolerable risk the
+   * risk is the failure's when it is evident, the multiple failure's when it is hidden.
+   */
   const questionText = (q: RcmQuestion) =>
     criterion === "tolerable_risk" && TASK_QUESTIONS.has(q)
-      ? t(`rams.rcm.q.${q}.textTolerable`)
+      ? t(`rams.rcm.q.${q}.${answers.failure_evident ? "textTolerable" : "textTolerableHidden"}`)
       : t(`rams.rcm.q.${q}.text`);
   const basisText = (key: string, b: { score?: number | null; value?: number | null }) =>
     t(`rams.rcm.basis.${key}`, {
@@ -421,8 +443,10 @@ function RcmEditor({
         <p className="mb-2 text-xs text-text-muted">{t(`rams.rcm.criterion.${criterion}`)}</p>
         <div className="grid gap-1.5">
           {questions.map((q) => {
-            const b = basis(q);
+            const data = dataOf(q);
             const isAnswered = answered.has(q);
+            /** Under tolerable risk the data only show a task can be done: the analyst judges. */
+            const onRisk = criterion === "tolerable_risk" && TASK_QUESTIONS.has(q);
             return (
               <div
                 key={q}
@@ -435,19 +459,13 @@ function RcmEditor({
                     {t(`rams.rcm.q.${q}.label`)}
                   </span>
                   <p className="text-sm text-text-primary">{questionText(q)}</p>
-                  {b ? (
+                  {data ? (
                     <p className="text-xs text-text-muted">
-                      {basisText(b.basis, b)}
-                      {b.basis === "tolerable_risk_analyst" && b.evidence
-                        ? ` ${basisText(b.evidence, b)}`
-                        : ""}
-                      {/* Under tolerable risk the data only show a task can be done, not that it
-                          makes the risk tolerable: no suggested answer on a task question. */}
-                      {DATA_BASES.has(b.basis) &&
-                      !isAnswered &&
-                      !(criterion === "tolerable_risk" && TASK_QUESTIONS.has(q))
+                      {onRisk ? `${t("rams.rcm.basis.tolerable_risk_analyst")} ` : ""}
+                      {basisText(data.key, data)}
+                      {DATA_BASES.has(data.key) && !isAnswered && !onRisk
                         ? ` ${t("rams.rcm.suggested", {
-                            answer: row.prefilled[q] ? t("rams.rcm.yes") : t("rams.rcm.no"),
+                            answer: data.yes ? t("rams.rcm.yes") : t("rams.rcm.no"),
                           })}`
                         : ""}
                     </p>
@@ -487,30 +505,8 @@ function RcmEditor({
             value={pf}
             disabled={!editable}
             aria-invalid={pfValid ? undefined : true}
-            onValueChange={(v) => {
-              setPf(v);
-              const known = v != null && v > 0;
-              // A known P-F interval answers "monitoring possible" when worth doing means
-              // cost-effective; under tolerable risk it only shows monitoring can be done, so the
-              // analyst answers (G6). Clearing it gives the question back to the analyst only when
-              // the interval had answered it.
-              if (
-                known &&
-                criterion === "cost_effective" &&
-                !(answered.has("on_condition_feasible") && answers.on_condition_feasible)
-              ) {
-                setPfAnswered(true);
-                answer("on_condition_feasible", true);
-              } else if (!known && pfAnswered) {
-                setPfAnswered(false);
-                setAnswers((x) => ({ ...x, on_condition_feasible: false }));
-                setAnswered((s) => {
-                  const next = new Set(s);
-                  next.delete("on_condition_feasible");
-                  return next;
-                });
-              }
-            }}
+            // The P-F interval is data: it suggests "monitoring possible", the analyst answers.
+            onValueChange={setPf}
           />
         </label>
       </RamsCard>
