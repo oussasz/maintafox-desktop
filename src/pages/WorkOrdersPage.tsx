@@ -888,7 +888,7 @@ export function WorkOrdersPage() {
           {printError ? (
             <p
               role="alert"
-              className="mx-6 mt-2 rounded-md border border-tone-danger-border bg-tone-danger-bg px-3 py-2 text-sm text-tone-danger-fg"
+              className="mx-6 mt-2 rounded-tile border border-tone-danger-border bg-tone-danger-bg px-3 py-2 text-sm text-tone-danger-fg"
             >
               {t("print.failed", { message: printError })}
             </p>

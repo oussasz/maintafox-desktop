@@ -336,7 +336,7 @@ export function NotificationInbox({
     <li key="sync-group" className="p-3" data-testid="sync-conflicts-group">
       <button
         type="button"
-        className="flex w-full items-start gap-2 rounded-md text-start hover:bg-surface-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+        className="flex w-full items-start gap-2 rounded-tile text-start hover:bg-surface-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
         onClick={() => void openSyncGroup()}
       >
         <SeverityIcon severity={syncRows[0]?.severity ?? "warning"} />
@@ -449,7 +449,7 @@ export function NotificationInbox({
         {link ? (
           <button
             type="button"
-            className="flex w-full items-start gap-2 rounded-md text-start hover:bg-surface-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+            className="flex w-full items-start gap-2 rounded-tile text-start hover:bg-surface-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
             aria-label={t("inbox.openAria", { title: text.title })}
             onClick={() => void openSource(row)}
           >
@@ -677,7 +677,7 @@ export function NotificationInbox({
       <div
         className={cn(
           "min-h-0 overflow-auto bg-surface-1",
-          compact ? "max-h-[26rem] rounded-md border border-surface-border" : "flex-1",
+          compact ? "max-h-[26rem] rounded-tile border border-surface-border" : "flex-1",
         )}
         onScroll={onScroll}
       >

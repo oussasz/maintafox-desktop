@@ -226,7 +226,7 @@ export function PermitSafetyContentPanel({
         <div
           role="status"
           data-testid="permit-issue-blockers"
-          className="rounded-md border border-tone-warning-border bg-tone-warning-bg px-3 py-2 text-xs text-tone-warning-fg"
+          className="rounded-tile border border-tone-warning-border bg-tone-warning-bg px-3 py-2 text-xs text-tone-warning-fg"
         >
           <p className="font-medium">{t("safety.issueBlockersTitle")}</p>
           <ul className="list-disc pl-4">
@@ -240,7 +240,7 @@ export function PermitSafetyContentPanel({
       {error ? (
         <p
           role="alert"
-          className="rounded-md border border-tone-danger-border bg-tone-danger-bg px-3 py-2 text-sm text-tone-danger-fg"
+          className="rounded-tile border border-tone-danger-border bg-tone-danger-bg px-3 py-2 text-sm text-tone-danger-fg"
         >
           {error}
         </p>
@@ -280,7 +280,7 @@ export function PermitSafetyContentPanel({
       )}
 
       {content.requires_hse_approval ? (
-        <div className="space-y-1 rounded-md border border-surface-border p-2 text-sm">
+        <div className="space-y-1 rounded-tile border border-surface-border p-2 text-sm">
           <div className="flex flex-wrap items-center gap-2">
             <span className="font-medium">{t("safety.hse.title")}</span>
             {content.hse_approved_at ? (
@@ -328,7 +328,7 @@ export function PermitSafetyContentPanel({
       ) : null}
 
       {showGas ? (
-        <div className="space-y-2 rounded-md border border-surface-border p-2 text-sm">
+        <div className="space-y-2 rounded-tile border border-surface-border p-2 text-sm">
           <div className="flex flex-wrap items-center gap-2">
             <span className="font-medium">{t("safety.gas.title")}</span>
             {content.requires_gas_test ? (

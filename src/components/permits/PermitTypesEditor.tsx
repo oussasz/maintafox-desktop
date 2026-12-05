@@ -200,7 +200,7 @@ export function PermitTypesEditor({ types, canEdit, onSaved }: PermitTypesEditor
 
   return (
     <div className="space-y-4">
-      <div className="overflow-x-auto rounded-md border border-surface-border bg-surface-0">
+      <div className="overflow-x-auto rounded-tile border border-surface-border bg-surface-0">
         <table className="w-full text-left text-sm">
           <thead>
             <tr className="border-b border-surface-border text-text-muted">
@@ -251,7 +251,7 @@ export function PermitTypesEditor({ types, canEdit, onSaved }: PermitTypesEditor
 
       {canEdit ? (
         <form
-          className="space-y-3 rounded-md border border-surface-border bg-surface-0 p-4"
+          className="space-y-3 rounded-card border border-surface-border bg-surface-0 p-4"
           onSubmit={(e) => void handleSubmit(e)}
         >
           <div className="flex items-center justify-between">

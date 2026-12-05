@@ -884,7 +884,7 @@ export function RequestsPage() {
         </div>
       ) : null}
       {recordView && canBulkTriage && (selectedCount > 0 || bulkMessage) ? (
-        <div className="mx-4 mt-3 flex flex-wrap items-center gap-3 rounded-lg border border-surface-border bg-surface-1 px-4 py-2.5">
+        <div className="mx-4 mt-3 flex flex-wrap items-center gap-3 rounded-card border border-surface-border bg-surface-1 px-4 py-2.5">
           {selectedCount > 0 ? (
             <>
               <span className="text-sm text-text-primary">

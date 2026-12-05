@@ -77,7 +77,7 @@ export function DiResubmitDialog({ di, question, open, onOpenChange }: DiResubmi
         <div className="space-y-4 py-2">
           <section
             aria-label={t("resubmit.question")}
-            className="space-y-1 rounded-lg border border-surface-border bg-surface-2 px-3 py-2"
+            className="space-y-1 rounded-tile border border-surface-border bg-surface-2 px-3 py-2"
           >
             <p className="text-xs font-semibold text-text-muted">{t("resubmit.question")}</p>
             {question.reason ? (

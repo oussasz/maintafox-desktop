@@ -72,7 +72,7 @@ export function PmPlanCoveragePanel({ plan, canEdit }: PmPlanCoveragePanelProps)
   if (!canEdit && coverage.covered_by == null && covers.length === 0) return null;
 
   return (
-    <section className="space-y-2 rounded-lg border p-4 text-sm">
+    <section className="space-y-2 rounded-card border p-4 text-sm">
       <h3 className="font-medium">{t("coverage.title")}</h3>
       <p className="text-xs text-text-muted">{t("coverage.hint")}</p>
       <div className="flex flex-wrap items-center gap-2">

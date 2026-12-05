@@ -383,7 +383,7 @@ export function DiDetailDialog({
           {/* What happens next */}
           <section
             aria-labelledby="di-detail-next-step"
-            className="flex flex-wrap items-center gap-2 rounded-lg border border-surface-border bg-surface-2 px-3 py-2"
+            className="flex flex-wrap items-center gap-2 rounded-tile border border-surface-border bg-surface-2 px-3 py-2"
           >
             <h3 id="di-detail-next-step" className="text-xs font-semibold text-text-muted">
               {t("detail.nextStep")}
@@ -395,7 +395,7 @@ export function DiDetailDialog({
           {di.status === "returned_for_clarification" && (question.reason || question.note) ? (
             <section
               aria-labelledby="di-detail-question"
-              className={cn("space-y-1 rounded-lg border px-3 py-2", mfTone.attention.panel)}
+              className={cn("space-y-1 rounded-tile border px-3 py-2", mfTone.attention.panel)}
             >
               <h3 id="di-detail-question" className="text-xs font-semibold text-text-primary">
                 {t("detail.reviewerQuestion")}
@@ -430,7 +430,7 @@ export function DiDetailDialog({
           {duplicates.length > 0 && !TERMINAL_DI_STATES.has(di.status) ? (
             <section
               aria-labelledby="di-detail-duplicates"
-              className="space-y-2 rounded-lg border border-surface-border px-3 py-2"
+              className="space-y-2 rounded-tile border border-surface-border px-3 py-2"
             >
               <h3
                 id="di-detail-duplicates"
@@ -444,7 +444,7 @@ export function DiDetailDialog({
                   <li key={s.id}>
                     <button
                       type="button"
-                      className="flex w-full items-center gap-2 rounded px-1 py-1 text-left text-xs hover:bg-surface-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                      className="flex w-full items-center gap-2 rounded-control px-1 py-1 text-left text-xs hover:bg-surface-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                       onClick={() => void openDi(s.id)}
                     >
                       <span className="font-mono text-text-muted">{s.code}</span>

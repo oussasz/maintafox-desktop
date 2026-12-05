@@ -270,7 +270,7 @@ export function WoAddExecutionPartDialog({
                   setFormError(null);
                 }}
                 className={cn(
-                  "min-h-[44px] rounded-md border px-3 text-sm font-medium focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+                  "min-h-f34 rounded-control border px-3 text-sm font-medium focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
                   mode === m
                     ? "border-primary bg-primary/10 text-text-primary"
                     : "border-surface-border text-text-secondary hover:bg-surface-2",

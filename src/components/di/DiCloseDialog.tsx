@@ -124,7 +124,7 @@ function RelatedDiPicker({
         </p>
       )}
       {open && query.trim().length > 0 && (
-        <div className="rounded-md border bg-popover shadow-sm max-h-40 overflow-y-auto">
+        <div className="rounded-tile border bg-popover shadow-sm max-h-40 overflow-y-auto">
           {loading && (
             <p className="px-3 py-2 text-xs text-muted-foreground">
               {t("close.relatedDiSearching")}
@@ -315,7 +315,7 @@ export function DiCloseDialog() {
             />
           </div>
 
-          <div className="flex items-center gap-2 rounded-md bg-tone-warning-bg border border-tone-warning-border px-3 py-2 text-xs text-tone-warning-fg">
+          <div className="flex items-center gap-2 rounded-tile bg-tone-warning-bg border border-tone-warning-border px-3 py-2 text-xs text-tone-warning-fg">
             <AlertTriangle className="h-4 w-4 shrink-0" />
             <span>{t("close.warning")}</span>
           </div>

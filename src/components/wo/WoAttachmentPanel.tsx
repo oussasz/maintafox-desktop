@@ -260,7 +260,7 @@ export function WoAttachmentPanel({ woId, canUpload, canDelete }: WoAttachmentPa
       <h3 className="text-sm font-semibold text-text-primary">{t("attachment.title")}</h3>
 
       {error && (
-        <div className="flex items-start gap-2 rounded-md border border-destructive/50 bg-destructive/10 p-3 text-sm text-destructive">
+        <div className="flex items-start gap-2 rounded-tile border border-destructive/50 bg-destructive/10 p-3 text-sm text-destructive">
           <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" />
           <span>{error}</span>
         </div>
@@ -272,7 +272,7 @@ export function WoAttachmentPanel({ woId, canUpload, canDelete }: WoAttachmentPa
           role="button"
           tabIndex={0}
           className={cn(
-            "flex cursor-pointer flex-col items-center justify-center gap-2 rounded-lg border-2 border-dashed p-6 text-center transition-colors",
+            "flex cursor-pointer flex-col items-center justify-center gap-2 rounded-tile border-2 border-dashed p-6 text-center transition-colors",
             dragOver
               ? "border-primary bg-primary/5"
               : "border-surface-border hover:border-primary/50",
@@ -324,7 +324,7 @@ export function WoAttachmentPanel({ woId, canUpload, canDelete }: WoAttachmentPa
               <p className="mb-1 text-xs font-semibold uppercase tracking-wide text-muted-foreground">
                 {t(`attachment.phase.${phase}`, { defaultValue: phase })}
               </p>
-              <ul className="divide-y divide-surface-border rounded-md border border-surface-border">
+              <ul className="divide-y divide-surface-border rounded-tile border border-surface-border">
                 {list.map((att) => (
                   <li key={att.id} className="flex items-center gap-3 px-3 py-2.5">
                     {attachmentIcon(att.mime_type)}

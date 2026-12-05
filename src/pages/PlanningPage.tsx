@@ -761,7 +761,7 @@ export function PlanningPage() {
           <div
             role="radiogroup"
             aria-label="A4 / A3"
-            className="flex items-center rounded-md border border-surface-border"
+            className="flex items-center rounded-tile border border-surface-border"
           >
             {(["A4", "A3"] as const).map((size) => (
               <button

@@ -852,7 +852,7 @@ export function CommitDialog({
                 )}
               </div>
 
-              <div className="space-y-2 rounded border border-surface-border bg-surface-1 px-2.5 py-2">
+              <div className="space-y-2 rounded-tile border border-surface-border bg-surface-1 px-2.5 py-2">
                 <div>
                   <Label>{t("commitment.estimatedLaborCost")}</Label>
                   <p className="mt-0.5 text-sm font-medium text-text-primary">
@@ -903,13 +903,13 @@ export function CommitDialog({
               </div>
 
               {fieldError ? (
-                <p className="rounded border border-destructive/30 bg-destructive/5 px-2 py-1.5 text-xs text-destructive">
+                <p className="rounded-tile border border-destructive/30 bg-destructive/5 px-2 py-1.5 text-xs text-destructive">
                   {fieldError}
                 </p>
               ) : null}
 
               {formError ? (
-                <div className="space-y-2 rounded border border-destructive/30 bg-destructive/5 px-2 py-1.5">
+                <div className="space-y-2 rounded-tile border border-destructive/30 bg-destructive/5 px-2 py-1.5">
                   <p className="text-xs text-destructive">{formError}</p>
                   {pendingOverrideInput ? (
                     <Button
@@ -931,11 +931,11 @@ export function CommitDialog({
                 {t("commitment.previewTitle")}
               </p>
               {requireTargetCrew && targetCrewId == null ? (
-                <div className="flex flex-1 items-center justify-center rounded-lg border border-dashed border-surface-border px-4 text-center text-xs text-text-muted">
+                <div className="flex flex-1 items-center justify-center rounded-tile border border-dashed border-surface-border px-4 text-center text-xs text-text-muted">
                   {t("commitment.previewNeedsTargetCrew")}
                 </div>
               ) : !requireTargetCrew && teamId == null ? (
-                <div className="flex flex-1 items-center justify-center rounded-lg border border-dashed border-surface-border px-4 text-center text-xs text-text-muted">
+                <div className="flex flex-1 items-center justify-center rounded-tile border border-dashed border-surface-border px-4 text-center text-xs text-text-muted">
                   {t("commitment.previewNeedsCrew")}
                 </div>
               ) : (

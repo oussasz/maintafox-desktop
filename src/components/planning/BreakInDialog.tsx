@@ -333,7 +333,7 @@ export function BreakInDialog({
               onChange={(e) => setOverrideReason(e.target.value)}
             />
             {refusals.length > 0 ? (
-              <div className="mt-2 space-y-1 rounded border border-surface-border bg-surface-1 px-2 py-1.5">
+              <div className="mt-2 space-y-1 rounded-tile border border-surface-border bg-surface-1 px-2 py-1.5">
                 <p className="text-xs text-text-primary">{t("override.assigneeDescription")}</p>
                 <ul
                   className="list-disc space-y-0.5 pl-5 text-xs text-tone-attention-fg"
@@ -370,7 +370,7 @@ export function BreakInDialog({
             {breakIns.map((entry) => (
               <div
                 key={entry.id}
-                className="rounded-lg border border-surface-border p-2 text-text-secondary"
+                className="rounded-tile border border-surface-border p-2 text-text-secondary"
               >
                 <span className="font-medium text-text-primary">
                   {formatOrDash(entry.commitment_source_code)}

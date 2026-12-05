@@ -119,7 +119,7 @@ export function WoPermitRuleNote({
 
   return (
     <div
-      className={cn("rounded-md border px-3 py-2 text-sm", mfTone.warning.panel, className)}
+      className={cn("rounded-tile border px-3 py-2 text-sm", mfTone.warning.panel, className)}
       data-testid="wo-permit-rule"
     >
       <p className="flex items-start gap-2">
@@ -213,7 +213,7 @@ function RequiredPermitsNote({
   return (
     <div
       className={cn(
-        "rounded-md border px-3 py-2 text-sm",
+        "rounded-tile border px-3 py-2 text-sm",
         anyRequired ? mfTone.warning.panel : "border-surface-border",
         className,
       )}
@@ -236,7 +236,7 @@ function RequiredPermitsNote({
               {t("permitRule.listRule", { rule: p.rule_code })}
             </span>
             {p.primary ? (
-              <span className="rounded border border-surface-border px-1 text-[11px] text-text-secondary">
+              <span className="rounded-chip border border-surface-border px-1 text-[11px] text-text-secondary">
                 {t("permitRule.listPrimary")}
               </span>
             ) : null}
@@ -363,7 +363,7 @@ function SafetyRequestNote({
 
   return (
     <div
-      className={cn("rounded-md border px-3 py-2 text-sm", mfTone.warning.panel, className)}
+      className={cn("rounded-tile border px-3 py-2 text-sm", mfTone.warning.panel, className)}
       data-testid="wo-permit-rule"
     >
       <p className="flex items-start gap-2">

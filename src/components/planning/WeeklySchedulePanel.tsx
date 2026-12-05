@@ -378,7 +378,7 @@ export function WeeklySchedulePanel() {
                           <li
                             key={c.id}
                             className={cn(
-                              "rounded border px-1 py-0.5",
+                              "rounded-tile border px-1 py-0.5",
                               c.status === "closed"
                                 ? "border-surface-border text-text-muted line-through"
                                 : c.has_blocking_conflict

@@ -116,7 +116,7 @@ export function WoCancelDialog({ wo, open, onOpenChange }: WoCancelDialogProps) 
           {issuedLines > 0 && (
             <p
               role="alert"
-              className="rounded-md border border-tone-warning-border bg-tone-warning-bg px-3 py-2 text-sm text-tone-warning-fg"
+              className="rounded-tile border border-tone-warning-border bg-tone-warning-bg px-3 py-2 text-sm text-tone-warning-fg"
             >
               {t("cancel.partsIssued", { count: issuedLines })}
             </p>
@@ -132,7 +132,7 @@ export function WoCancelDialog({ wo, open, onOpenChange }: WoCancelDialogProps) 
             />
           </div>
           {error && (
-            <div className="flex items-start gap-2 rounded-md border border-destructive/30 bg-destructive/5 p-2.5 text-sm text-destructive">
+            <div className="flex items-start gap-2 rounded-tile border border-destructive/30 bg-destructive/5 p-2.5 text-sm text-destructive">
               <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" />
               <span>{error}</span>
             </div>

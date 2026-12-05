@@ -189,7 +189,7 @@ export function WoKanbanView({ filter, reloadSignal, onCardClick }: WoKanbanView
   if (filtersArchiveOnly(query.status_codes)) {
     return (
       <p
-        className="m-4 rounded-md border border-surface-border bg-surface-2 px-3 py-2 text-sm text-text-secondary"
+        className="m-4 rounded-tile border border-surface-border bg-surface-2 px-3 py-2 text-sm text-text-secondary"
         data-testid="wo-kanban-archive-pointer"
       >
         {t("kanban.archiveOnlyNotice")}

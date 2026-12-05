@@ -393,7 +393,7 @@ export function AuditLogViewer({ className }: AuditLogViewerProps) {
         {can(P.ADM_AUDIT) && <AuditChainCheck />}
 
         {can(P.LOG_EXPORT) && (
-          <div className="space-y-2 rounded-md border border-surface-border p-3">
+          <div className="space-y-2 rounded-tile border border-surface-border p-3">
             <p className="text-xs text-text-muted">{t("audit.export.help")}</p>
             <div className="flex flex-wrap items-end gap-2">
               <div className="min-w-[240px] flex-1 space-y-1">
@@ -430,7 +430,7 @@ export function AuditLogViewer({ className }: AuditLogViewerProps) {
         ) : visibleItems.length === 0 ? (
           <EmptyState title={t("audit.empty")} />
         ) : (
-          <ul className="divide-y divide-surface-border rounded-md border border-surface-border">
+          <ul className="divide-y divide-surface-border rounded-tile border border-surface-border">
             {visibleItems.map((row) => {
               const detail = detailsMap[row.id];
               const lines = payloadLines(detail?.details_json, t, {
@@ -469,7 +469,7 @@ export function AuditLogViewer({ className }: AuditLogViewerProps) {
                     </time>
                   </button>
                   {expandedId === row.id ? (
-                    <div className="mt-2 space-y-2 rounded-md bg-surface-2 p-3 text-xs">
+                    <div className="mt-2 space-y-2 rounded-tile bg-surface-2 p-3 text-xs">
                       {detailLoadingMap[row.id] ? <LoadingState className="py-2" /> : null}
                       {detailErrors[row.id] != null ? (
                         <p role="alert" className="text-tone-danger-fg">

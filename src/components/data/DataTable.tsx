@@ -63,7 +63,7 @@ function SkeletonRow({ colCount }: { colCount: number }) {
     <TableRow>
       {Array.from({ length: colCount }, (_, i) => (
         <TableCell key={i}>
-          <div className="h-4 w-3/4 animate-pulse rounded bg-muted" />
+          <div className="h-4 w-3/4 animate-pulse rounded-full bg-muted" />
         </TableCell>
       ))}
     </TableRow>
@@ -144,7 +144,7 @@ export function DataTable<TData, TValue>({
       )}
 
       {/* Table */}
-      <div className="rounded-md border">
+      <div className="rounded-tile border">
         <Table>
           <TableHeader>
             {table.getHeaderGroups().map((headerGroup) => (

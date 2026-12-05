@@ -275,7 +275,7 @@ function FindingRow({
       : "bg-tone-warning-bg text-tone-warning-fg";
 
   return (
-    <div className="rounded-md border border-surface-border p-2 text-xs space-y-2 bg-background">
+    <div className="rounded-tile border border-surface-border p-2 text-xs space-y-2 bg-background">
       <div className="flex flex-wrap items-center gap-2">
         <Badge variant="outline" className={`text-[10px] border-0 ${severityClass}`}>
           {tText(`integrity.severity.${row.severity}`, row.severity)}

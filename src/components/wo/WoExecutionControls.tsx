@@ -1062,13 +1062,13 @@ export const WoExecutionControls = forwardRef<WoExecutionControlsHandle, WoExecu
         {execution.blocker && canEdit ? (
           <p
             id="wo-execution-controls-blocker"
-            className="rounded-md border border-surface-border px-3 py-2 text-sm text-text-muted"
+            className="rounded-tile border border-surface-border px-3 py-2 text-sm text-text-muted"
           >
             {execution.blocker}
           </p>
         ) : null}
         {error && (
-          <div className="rounded-md border border-tone-danger-border bg-tone-danger-bg px-3 py-2 text-sm text-tone-danger-fg">
+          <div className="rounded-tile border border-tone-danger-border bg-tone-danger-bg px-3 py-2 text-sm text-tone-danger-fg">
             {error}
           </div>
         )}
@@ -1087,7 +1087,7 @@ export const WoExecutionControls = forwardRef<WoExecutionControlsHandle, WoExecu
 
         {/* Delay form (pause / hold) */}
         {delayIntent && (
-          <div className="space-y-3 rounded-md border border-tone-warning-border bg-tone-warning-bg p-3">
+          <div className="space-y-3 rounded-tile border border-tone-warning-border bg-tone-warning-bg p-3">
             <h3 className="text-sm font-semibold">
               {delayIntent === "pause" ? t("execution.pauseTitle") : t("execution.holdTitle")}
             </h3>
@@ -1146,7 +1146,7 @@ export const WoExecutionControls = forwardRef<WoExecutionControlsHandle, WoExecu
 
           {/* Plan vs Actual for labor */}
           {(planAdherence?.planned_hours != null || laborTotalMinutes > 0) && (
-            <div className="rounded-md border bg-muted/30 p-3">
+            <div className="rounded-tile border bg-muted/30 p-3">
               <LaborMetricRow
                 labelPlanned={t("execution.labor.planned")}
                 labelActual={t("execution.labor.actual")}
@@ -1160,7 +1160,7 @@ export const WoExecutionControls = forwardRef<WoExecutionControlsHandle, WoExecu
           )}
 
           {laborEntries.length === 0 ? (
-            <div className="rounded-md border border-dashed px-4 py-6 text-center">
+            <div className="rounded-card border border-dashed px-4 py-6 text-center">
               <p className="text-sm text-muted-foreground">{t("execution.emptyLabor")}</p>
             </div>
           ) : (
@@ -1245,7 +1245,7 @@ export const WoExecutionControls = forwardRef<WoExecutionControlsHandle, WoExecu
             </p>
 
             {plannedParts.length === 0 ? (
-              <div className="rounded-md border border-dashed px-4 py-4 text-center text-sm text-muted-foreground">
+              <div className="rounded-card border border-dashed px-4 py-4 text-center text-sm text-muted-foreground">
                 {t("execution.parts.nonePlanned")}
               </div>
             ) : (
@@ -1257,7 +1257,7 @@ export const WoExecutionControls = forwardRef<WoExecutionControlsHandle, WoExecu
                   return (
                     <div
                       key={part.id}
-                      className="grid gap-2 rounded-md border bg-background px-3 py-2 text-sm md:grid-cols-[2fr_90px_130px_auto]"
+                      className="grid gap-2 rounded-tile border bg-background px-3 py-2 text-sm md:grid-cols-[2fr_90px_130px_auto]"
                     >
                       <div>
                         <span className="font-medium">
@@ -1371,7 +1371,7 @@ export const WoExecutionControls = forwardRef<WoExecutionControlsHandle, WoExecu
               {cancelledParts.map((part) => (
                 <li
                   key={part.id}
-                  className="flex flex-wrap items-center gap-2 rounded-md border border-dashed bg-muted/40 px-3 py-1.5 text-sm text-muted-foreground"
+                  className="flex flex-wrap items-center gap-2 rounded-tile border border-dashed bg-muted/40 px-3 py-1.5 text-sm text-muted-foreground"
                 >
                   <span className="flex-1 line-through">
                     {formatOrDash(part.article_ref ?? part.article_label)} ×{part.quantity_planned}
@@ -1427,7 +1427,7 @@ export const WoExecutionControls = forwardRef<WoExecutionControlsHandle, WoExecu
             {wo.parts_actuals_confirmed &&
             plannedParts.length === 0 &&
             actuallyUsedParts.length === 0 ? (
-              <div className="flex flex-wrap items-center justify-between gap-2 rounded-md border border-tone-success-border bg-tone-success-bg px-4 py-3 text-sm text-tone-success-fg">
+              <div className="flex flex-wrap items-center justify-between gap-2 rounded-card border border-tone-success-border bg-tone-success-bg px-4 py-3 text-sm text-tone-success-fg">
                 <span className="font-medium">{t("execution.parts.noneConfirmed")}</span>
                 <Button
                   size="compact"
@@ -1440,7 +1440,7 @@ export const WoExecutionControls = forwardRef<WoExecutionControlsHandle, WoExecu
                 </Button>
               </div>
             ) : actuallyUsedParts.length === 0 ? (
-              <div className="rounded-md border border-dashed px-4 py-4 text-center text-sm text-muted-foreground">
+              <div className="rounded-card border border-dashed px-4 py-4 text-center text-sm text-muted-foreground">
                 {t("execution.parts.actualEmpty")}
               </div>
             ) : (
@@ -1448,7 +1448,7 @@ export const WoExecutionControls = forwardRef<WoExecutionControlsHandle, WoExecu
                 {actuallyUsedParts.map((part) => (
                   <div
                     key={part.id}
-                    className="flex flex-wrap items-center gap-2 rounded-md border bg-background px-3 py-2 text-sm"
+                    className="flex flex-wrap items-center gap-2 rounded-tile border bg-background px-3 py-2 text-sm"
                   >
                     <span className="flex-1 font-medium">
                       {formatOrDash(part.article_ref ?? part.article_label)}
@@ -1521,7 +1521,7 @@ export const WoExecutionControls = forwardRef<WoExecutionControlsHandle, WoExecu
           </div>
 
           {tasks.length === 0 ? (
-            <div className="rounded-md border border-dashed px-4 py-5 text-center text-sm text-muted-foreground">
+            <div className="rounded-card border border-dashed px-4 py-5 text-center text-sm text-muted-foreground">
               {t("execution.emptyTasks")}
             </div>
           ) : (
@@ -1702,7 +1702,7 @@ export const WoExecutionControls = forwardRef<WoExecutionControlsHandle, WoExecu
 
           {/* Planned vs Actual downtime */}
           {(wo.planned_downtime_hours != null || downtimeLostMinutes > 0) && (
-            <div className="grid grid-cols-2 gap-2 rounded-md border bg-muted/30 p-3 text-sm sm:grid-cols-3">
+            <div className="grid grid-cols-2 gap-2 rounded-tile border bg-muted/30 p-3 text-sm sm:grid-cols-3">
               <div className="space-y-0.5">
                 <p className="text-xs text-muted-foreground">{t("execution.downtime.planned")}</p>
                 <p className="font-medium tabular-nums">
@@ -1806,7 +1806,7 @@ export const WoExecutionControls = forwardRef<WoExecutionControlsHandle, WoExecu
             locale={i18n.language}
             aria-label={t("execution.sectionDowntime")}
             empty={
-              <div className="rounded-md border border-dashed px-4 py-5 text-center text-sm text-muted-foreground">
+              <div className="rounded-card border border-dashed px-4 py-5 text-center text-sm text-muted-foreground">
                 {t("execution.emptyDowntime")}
               </div>
             }
@@ -1887,7 +1887,7 @@ export const WoExecutionControls = forwardRef<WoExecutionControlsHandle, WoExecu
           </div>
 
           {tools.length === 0 ? (
-            <div className="rounded-md border border-dashed px-4 py-4 text-center text-sm text-muted-foreground">
+            <div className="rounded-card border border-dashed px-4 py-4 text-center text-sm text-muted-foreground">
               {t("execution.tools.empty")}
             </div>
           ) : (
@@ -1895,7 +1895,7 @@ export const WoExecutionControls = forwardRef<WoExecutionControlsHandle, WoExecu
               {tools.map((tool) => (
                 <div
                   key={tool.id}
-                  className="flex flex-wrap items-center gap-2 rounded-md border bg-background px-3 py-2 text-sm"
+                  className="flex flex-wrap items-center gap-2 rounded-tile border bg-background px-3 py-2 text-sm"
                 >
                   <span className="flex-1 font-medium">{tool.tool_label}</span>
                   {tool.tool_code && (

@@ -318,7 +318,7 @@ export function ForcedLockRemovalDialog({
               />
             </FormField>
 
-            <fieldset className="space-y-2 rounded-md border border-surface-border p-2">
+            <fieldset className="space-y-2 rounded-tile border border-surface-border p-2">
               <legend className="px-1 text-sm font-medium text-text-primary">
                 {t("forced.attempts")}
               </legend>

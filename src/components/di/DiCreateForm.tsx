@@ -518,7 +518,7 @@ export function DiCreateForm({
             <h3 className="text-sm font-semibold text-text-primary mb-3">
               {t("form.section.requester")}
             </h3>
-            <div className="rounded-lg border border-surface-border bg-surface-1 p-3 space-y-1">
+            <div className="rounded-tile border border-surface-border bg-surface-1 p-3 space-y-1">
               <p className="text-sm text-text-primary">{info?.display_name ?? "—"}</p>
               <p className="text-xs text-text-muted">{info?.username ?? ""}</p>
             </div>
@@ -565,7 +565,7 @@ export function DiCreateForm({
         {duplicates.length > 0 ? (
           <div
             role="status"
-            className={cn("mt-3 space-y-1.5 rounded-lg border px-3 py-2", mfTone.attention.panel)}
+            className={cn("mt-3 space-y-1.5 rounded-tile border px-3 py-2", mfTone.attention.panel)}
           >
             <p className="flex items-center gap-1.5 text-xs font-semibold text-text-primary">
               <AlertTriangle className="h-3.5 w-3.5 shrink-0" aria-hidden />
@@ -923,7 +923,7 @@ export function DiCreateForm({
       {(submitError || storeError) && (
         <div
           role="alert"
-          className="rounded-md border border-tone-danger-border bg-tone-danger-bg px-3 py-2 text-sm text-tone-danger-fg"
+          className="rounded-tile border border-tone-danger-border bg-tone-danger-bg px-3 py-2 text-sm text-tone-danger-fg"
         >
           {submitError || storeError}
         </div>

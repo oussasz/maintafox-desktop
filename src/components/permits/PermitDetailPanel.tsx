@@ -439,7 +439,7 @@ export function PermitDetailPanel({ permit, onChanged }: PermitDetailPanelProps)
   return (
     <section
       aria-label={t("detail.title", { code: permit.code })}
-      className="space-y-5 rounded-lg border border-surface-border bg-surface-1 p-4"
+      className="space-y-5 rounded-card border border-surface-border bg-surface-1 p-4"
     >
       <header className="flex flex-wrap items-start justify-between gap-3">
         <div className="space-y-1">
@@ -593,7 +593,7 @@ export function PermitDetailPanel({ permit, onChanged }: PermitDetailPanelProps)
         <div
           role="alert"
           data-testid="permit-overdue"
-          className="rounded-md border border-tone-danger-border bg-tone-danger-bg px-3 py-2 text-sm text-tone-danger-fg"
+          className="rounded-tile border border-tone-danger-border bg-tone-danger-bg px-3 py-2 text-sm text-tone-danger-fg"
         >
           <p className="font-medium">{t("overdue.title")}</p>
           <p>{t("overdue.body", { date: fmt(permit.expires_at) })}</p>
@@ -671,7 +671,7 @@ export function PermitDetailPanel({ permit, onChanged }: PermitDetailPanelProps)
       {error ? (
         <p
           role="alert"
-          className="rounded-md border border-tone-danger-border bg-tone-danger-bg px-3 py-2 text-sm text-tone-danger-fg"
+          className="rounded-tile border border-tone-danger-border bg-tone-danger-bg px-3 py-2 text-sm text-tone-danger-fg"
         >
           {error}
         </p>
@@ -781,7 +781,7 @@ export function PermitDetailPanel({ permit, onChanged }: PermitDetailPanelProps)
                   key={iso.id}
                   data-testid="permit-isolation"
                   data-cancelled={state === "cancelled" ? "true" : undefined}
-                  className={`space-y-1 rounded-md border border-surface-border p-2 text-sm${
+                  className={`space-y-1 rounded-tile border border-surface-border p-2 text-sm${
                     state === "cancelled" ? " bg-surface-0 opacity-60" : ""
                   }`}
                 >
@@ -876,7 +876,7 @@ export function PermitDetailPanel({ permit, onChanged }: PermitDetailPanelProps)
                   </div>
                   {iso.forced_removal ? (
                     <div
-                      className="space-y-1 rounded-md border border-tone-warning-border bg-tone-warning-bg p-2 text-xs"
+                      className="space-y-1 rounded-tile border border-tone-warning-border bg-tone-warning-bg p-2 text-xs"
                       data-testid="isolation-forced-removal"
                     >
                       <div className="flex flex-wrap items-center gap-2">
@@ -1028,7 +1028,7 @@ export function PermitDetailPanel({ permit, onChanged }: PermitDetailPanelProps)
         )}
 
         {cardView ? (
-          <div className="rounded border border-surface-border bg-surface-0 p-3 text-xs leading-relaxed text-text-primary">
+          <div className="rounded-tile border border-surface-border bg-surface-0 p-3 text-xs leading-relaxed text-text-primary">
             <div className="mb-1 font-sans text-sm font-medium">{t("card.title")}</div>
             <div>
               {t("card.permit")}: {cardView.permit_code}
@@ -1107,7 +1107,7 @@ export function PermitDetailPanel({ permit, onChanged }: PermitDetailPanelProps)
         ) : null}
         {canIssue && setupOpen && proposed.length > 0 ? (
           <div
-            className="space-y-1 rounded-md border border-surface-border p-2"
+            className="space-y-1 rounded-tile border border-surface-border p-2"
             data-testid="permit-proposed-points"
           >
             <p className="text-xs font-medium text-text-primary">{t("safety.proposed.title")}</p>
@@ -1156,7 +1156,7 @@ export function PermitDetailPanel({ permit, onChanged }: PermitDetailPanelProps)
         ) : null}
         {canIssue && setupOpen ? (
           <form
-            className="grid gap-2 rounded-md border border-dashed border-surface-border p-2 sm:grid-cols-4"
+            className="grid gap-2 rounded-tile border border-dashed border-surface-border p-2 sm:grid-cols-4"
             onSubmit={(e) => void handleAddIsolation(e)}
           >
             <FormField
@@ -1262,7 +1262,7 @@ export function PermitDetailPanel({ permit, onChanged }: PermitDetailPanelProps)
           ) : (
             <ul className="space-y-2 text-sm">
               {suspensions.map((s) => (
-                <li key={s.id} className="rounded border border-surface-border/60 p-2">
+                <li key={s.id} className="rounded-tile border border-surface-border/60 p-2">
                   <div className="text-text-primary">
                     {fmt(s.suspended_at)} — {s.reason}
                   </div>
@@ -1295,7 +1295,10 @@ export function PermitDetailPanel({ permit, onChanged }: PermitDetailPanelProps)
           ) : (
             <ol className="space-y-2 text-sm">
               {handovers.map((h) => (
-                <li key={h.id} className="rounded-md border border-surface-border bg-surface-1 p-2">
+                <li
+                  key={h.id}
+                  className="rounded-tile border border-surface-border bg-surface-1 p-2"
+                >
                   <div className="flex flex-wrap items-center gap-1.5 text-text-primary">
                     <span className="font-medium">{h.handed_from_label ?? h.handed_from_role}</span>
                     <span aria-hidden className="text-text-muted">

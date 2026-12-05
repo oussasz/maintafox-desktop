@@ -44,7 +44,7 @@ export function EntityFormAttachments({
     return (
       <div
         className={cn(
-          "rounded-md border border-dashed border-surface-border bg-surface-2/30 px-3 py-4 text-sm text-text-muted",
+          "rounded-card border border-dashed border-surface-border bg-surface-2/30 px-3 py-4 text-sm text-text-muted",
           className,
         )}
       >
@@ -69,7 +69,7 @@ export function EntityFormAttachments({
       </div>
 
       {items.length > 0 && (
-        <ul className="divide-y divide-surface-border rounded-md border border-surface-border">
+        <ul className="divide-y divide-surface-border rounded-tile border border-surface-border">
           {items.map((item) => (
             <li
               key={item.id}

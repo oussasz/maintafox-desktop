@@ -324,7 +324,7 @@ export function WoDetailDialog({
 
           <div className="flex-1 overflow-y-auto px-6 py-4 space-y-4">
             {isCancelled && (
-              <div className="rounded-md border border-destructive/40 bg-destructive/5 px-3 py-2 text-sm">
+              <div className="rounded-tile border border-destructive/40 bg-destructive/5 px-3 py-2 text-sm">
                 <p className="font-medium text-destructive">{t("detail.cancelledBanner")}</p>
                 {wo.cancel_reason ? (
                   <p className="mt-1 text-muted-foreground">{wo.cancel_reason}</p>
@@ -338,7 +338,7 @@ export function WoDetailDialog({
             )}
 
             {lifecycle.error && (
-              <div className="rounded-md border border-tone-danger-border bg-tone-danger-bg px-3 py-2 text-sm text-tone-danger-fg">
+              <div className="rounded-tile border border-tone-danger-border bg-tone-danger-bg px-3 py-2 text-sm text-tone-danger-fg">
                 {lifecycle.error}
               </div>
             )}
@@ -479,7 +479,7 @@ export function WoDetailDialog({
                         {canGlobal(P.RAM_VIEW) && wo.equipment_id != null ? (
                           <Button
                             variant="link"
-                            className="h-auto min-h-[36px] p-0 text-xs"
+                            className="h-auto min-h-f34 p-0 text-xs"
                             onClick={() => {
                               if (wo.equipment_id != null)
                                 void navigate(listLinks.ramsAsset(wo.equipment_id));
@@ -575,7 +575,7 @@ export function WoDetailDialog({
 
           <Separator />
           {lifecycle.readinessBlocking.length > 0 && (wo.status_code ?? "") === "planning" && (
-            <div className="mx-6 mt-3 rounded-md border border-tone-warning-border bg-tone-warning-bg px-3 py-2 text-sm text-tone-warning-fg">
+            <div className="mx-6 mt-3 rounded-tile border border-tone-warning-border bg-tone-warning-bg px-3 py-2 text-sm text-tone-warning-fg">
               <p className="mb-1 font-medium">{t("planning.readinessBlocking")}</p>
               <ul className="list-disc list-inside space-y-0.5">
                 {lifecycle.readinessBlocking.map((msg, i) => (

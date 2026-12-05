@@ -153,13 +153,13 @@ export function WoNonStockPurchaseDialog({
             {matches.length > 0 && !chosen ? (
               <ul
                 aria-label={t("nonStockPurchase.matches")}
-                className="max-h-40 space-y-1 overflow-auto rounded-md border p-1"
+                className="max-h-40 space-y-1 overflow-auto rounded-tile border p-1"
               >
                 {matches.map((m) => (
                   <li key={m.id}>
                     <button
                       type="button"
-                      className="w-full rounded-sm px-2 py-1.5 text-left text-sm hover:bg-surface-2"
+                      className="w-full rounded-control px-2 py-1.5 text-left text-sm hover:bg-surface-2"
                       onClick={() => setChosen(m)}
                     >
                       {m.article_code} — {m.article_name}
@@ -170,7 +170,7 @@ export function WoNonStockPurchaseDialog({
               </ul>
             ) : null}
             {chosen ? (
-              <div className="flex items-center justify-between rounded-md border bg-surface-2 px-3 py-2 text-sm">
+              <div className="flex items-center justify-between rounded-tile border bg-surface-2 px-3 py-2 text-sm">
                 <span>
                   {t("nonStockPurchase.reused", {
                     code: chosen.article_code,

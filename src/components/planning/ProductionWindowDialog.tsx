@@ -235,7 +235,7 @@ export function ProductionWindowDialog({
             {windows.map((window) => (
               <div
                 key={window.id}
-                className="rounded-lg border border-surface-border p-2 text-text-secondary"
+                className="rounded-tile border border-surface-border p-2 text-text-secondary"
               >
                 <span className="font-medium text-text-primary">
                   {typeLabel(window.window_type)}

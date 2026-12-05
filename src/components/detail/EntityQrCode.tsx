@@ -70,7 +70,7 @@ function QrSvg({
 }) {
   return (
     <div
-      className="flex items-center justify-center rounded-sm bg-white p-1"
+      className="flex items-center justify-center rounded-tile bg-white p-1"
       style={{ width: size, height: size }}
     >
       {loading ? (
@@ -227,7 +227,7 @@ export function EntityQrCode({
     <PermissionGate permission={viewPermission}>
       <ToastProvider>
         <Popover open={open} onOpenChange={setOpen}>
-          <div className="relative flex w-[124px] flex-col items-center gap-1.5 rounded-md border border-surface-border bg-surface-1 p-2.5 shadow-sm">
+          <div className="relative flex w-[124px] flex-col items-center gap-1.5 rounded-tile border border-surface-border bg-surface-1 p-2.5 shadow-sm">
             <PopoverTrigger asChild>
               <Button
                 type="button"
@@ -246,7 +246,7 @@ export function EntityQrCode({
 
             <button
               type="button"
-              className="rounded-sm outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2"
+              className="rounded-control outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2"
               aria-label={L.expand}
               onClick={() => setOpen(true)}
             >

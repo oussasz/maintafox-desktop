@@ -82,7 +82,7 @@ export function KpiTile({
   );
 
   const frame = cn(
-    "rounded-lg border bg-surface-1 p-3 text-start shadow-sm",
+    "rounded-tile border bg-surface-1 p-3 text-start shadow-sm",
     tone && tone !== "neutral" ? mfTone[tone].panel : "border-surface-border",
     className,
   );
@@ -96,7 +96,7 @@ export function KpiTile({
         aria-label={`${label}: ${value}${unit ? ` ${unit}` : ""}. ${t("ds.kpi.open")}`}
         className={cn(
           frame,
-          "min-h-[44px] w-full transition-colors hover:border-primary/40 hover:bg-surface-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+          "min-h-f34 w-full transition-colors hover:border-primary/40 hover:bg-surface-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
         )}
       >
         {body}

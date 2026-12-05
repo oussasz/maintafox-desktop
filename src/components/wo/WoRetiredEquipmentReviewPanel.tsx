@@ -40,7 +40,7 @@ function History({ items }: { items: RetiredEquipmentReview[] }) {
   const { t } = useTranslation("ot");
   const { formatDateTime } = useFormatters();
   return (
-    <ul className="mt-1 divide-y rounded-md border bg-background text-xs">
+    <ul className="mt-1 divide-y rounded-tile border bg-background text-xs">
       {items.map((item) => (
         <li key={item.id} className="px-3 py-2">
           <div className="font-medium">{closureText(t, item)}</div>
@@ -126,7 +126,7 @@ export function WoRetiredEquipmentReviewPanel({
     return (
       <p
         role="alert"
-        className="mx-4 mt-4 rounded-md border border-tone-danger-border bg-tone-danger-bg px-3 py-2 text-sm text-tone-danger-fg"
+        className="mx-4 mt-4 rounded-tile border border-tone-danger-border bg-tone-danger-bg px-3 py-2 text-sm text-tone-danger-fg"
       >
         {t("retiredEquipment.loadFailed")}
       </p>
@@ -181,7 +181,7 @@ export function WoRetiredEquipmentReviewPanel({
       {!collapsed && (
         <CardContent className="space-y-2 px-4 pb-3 pt-0 text-xs">
           <p className="text-muted-foreground">{t("retiredEquipment.intro")}</p>
-          <ul className="divide-y rounded-md border bg-background">
+          <ul className="divide-y rounded-tile border bg-background">
             {open.map((item) => (
               <li key={item.id} className="flex items-center gap-3 px-3 py-2">
                 <Badge variant="outline" className="shrink-0 text-[10px]">

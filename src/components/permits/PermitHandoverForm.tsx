@@ -206,7 +206,7 @@ export function PermitHandoverForm({ permitId, onRecorded }: PermitHandoverFormP
 
   return (
     <form
-      className="space-y-2 rounded-md border border-surface-border p-3"
+      className="space-y-2 rounded-tile border border-surface-border p-3"
       aria-labelledby="handover-form-title"
       onSubmit={(e) => void handleSubmit(e)}
     >

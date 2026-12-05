@@ -62,7 +62,7 @@ export function WoBacklogHeatmap() {
 
   return (
     <section
-      className="rounded-lg border border-surface-border p-4"
+      className="rounded-card border border-surface-border p-4"
       aria-label={t("dashboard.backlogHeatmap.title")}
       data-testid="wo-backlog-heatmap"
     >
@@ -80,7 +80,7 @@ export function WoBacklogHeatmap() {
               aria-pressed={weeks === w}
               onClick={() => setWeeks(w)}
               className={cn(
-                "rounded border px-2 py-1",
+                "rounded-control border px-2 py-1",
                 weeks === w ? "border-primary text-primary" : "border-surface-border",
               )}
             >
@@ -146,7 +146,7 @@ export function WoBacklogHeatmap() {
             ))}
           </div>
           <div className="mt-4 grid gap-3 md:grid-cols-3">
-            <div className="rounded border border-surface-border p-2 text-xs">
+            <div className="rounded-tile border border-surface-border p-2 text-xs">
               <p className="font-medium">{t("dashboard.backlogHeatmap.unscheduled")}</p>
               <p>
                 {t("dashboard.backlogHeatmap.orders", { count: data.unscheduled.wo_count })} ·{" "}
@@ -155,7 +155,7 @@ export function WoBacklogHeatmap() {
                 })}
               </p>
             </div>
-            <div className="rounded border border-surface-border p-2 text-xs">
+            <div className="rounded-tile border border-surface-border p-2 text-xs">
               <p className="flex items-center gap-1 font-medium">
                 <AlertTriangle className="h-3.5 w-3.5 text-tone-warning-fg" aria-hidden />
                 {t("dashboard.backlogHeatmap.overdue")}
@@ -165,7 +165,7 @@ export function WoBacklogHeatmap() {
                 {t("dashboard.backlogHeatmap.hours", { hours: h(data.overdue.estimated_hours) })}
               </p>
             </div>
-            <div className="rounded border border-surface-border p-2 text-xs">
+            <div className="rounded-tile border border-surface-border p-2 text-xs">
               <p className="mb-1 font-medium">{t("dashboard.backlogHeatmap.blocked")}</p>
               {data.blocked.length === 0 ? (
                 <p className="text-text-muted">{t("dashboard.backlogHeatmap.noBlocked")}</p>

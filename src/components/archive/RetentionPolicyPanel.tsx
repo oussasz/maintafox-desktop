@@ -200,7 +200,7 @@ export function RetentionPolicyPanel() {
   const busy = !canEdit || saving;
 
   return (
-    <div className="space-y-3 rounded-lg border border-surface-border p-4">
+    <div className="space-y-3 rounded-card border border-surface-border p-4">
       {StepUpDialogElement}
       <UnsavedChangesGuard
         when={dirty}

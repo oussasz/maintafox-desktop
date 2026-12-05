@@ -208,7 +208,7 @@ export function DiDashboardView({ onOpenQueue }: DiDashboardViewProps) {
 
       <div className="grid md:grid-cols-2 gap-4">
         {/* Backlog by status and age */}
-        <section className="rounded-lg border border-surface-border bg-surface-1 p-4">
+        <section className="rounded-card border border-surface-border bg-surface-1 p-4">
           <h3 className="text-sm font-semibold text-text-primary mb-3">
             {t("dashboard.backlogByStatus")}
           </h3>
@@ -247,7 +247,7 @@ export function DiDashboardView({ onOpenQueue }: DiDashboardViewProps) {
         </section>
 
         {/* Open backlog against SLA */}
-        <section className="rounded-lg border border-surface-border bg-surface-1 p-4">
+        <section className="rounded-card border border-surface-border bg-surface-1 p-4">
           <h3 className="text-sm font-semibold text-text-primary mb-3">{t("dashboard.slaOpen")}</h3>
           {openTotal === 0 ? (
             <p className="text-xs text-text-muted">{t("dashboard.noBacklog")}</p>
@@ -266,9 +266,9 @@ export function DiDashboardView({ onOpenQueue }: DiDashboardViewProps) {
                   <span className="w-28 truncate text-text-muted">
                     {key === "none" ? t("dashboard.noTarget") : t(`sla.status.${key}`)}
                   </span>
-                  <div className="flex-1 h-2 rounded bg-surface-2">
+                  <div className="flex-1 h-2 rounded-full bg-surface-2">
                     <div
-                      className={cn("h-2 rounded", bar)}
+                      className={cn("h-2 rounded-full", bar)}
                       style={{ width: `${(count / openTotal) * 100}%` }}
                     />
                   </div>
@@ -282,7 +282,7 @@ export function DiDashboardView({ onOpenQueue }: DiDashboardViewProps) {
         </section>
 
         {/* Closure reasons */}
-        <section className="rounded-lg border border-surface-border bg-surface-1 p-4">
+        <section className="rounded-card border border-surface-border bg-surface-1 p-4">
           <h3 className="text-sm font-semibold text-text-primary mb-1">
             {t("dashboard.closureReasons")}
           </h3>
@@ -300,9 +300,9 @@ export function DiDashboardView({ onOpenQueue }: DiDashboardViewProps) {
                         ? t(key as "disposition.other")
                         : t("dashboard.noDisposition")}
                     </span>
-                    <div className="flex-1 h-2 rounded bg-surface-2">
+                    <div className="flex-1 h-2 rounded-full bg-surface-2">
                       <div
-                        className="h-2 rounded bg-primary"
+                        className="h-2 rounded-full bg-primary"
                         style={{ width: `${(d.count / maxDisposition) * 100}%` }}
                       />
                     </div>
@@ -317,7 +317,7 @@ export function DiDashboardView({ onOpenQueue }: DiDashboardViewProps) {
         </section>
 
         {/* Urgency mix */}
-        <section className="rounded-lg border border-surface-border bg-surface-1 p-4">
+        <section className="rounded-card border border-surface-border bg-surface-1 p-4">
           <h3 className="text-sm font-semibold text-text-primary mb-1">
             {t("dashboard.priorityDistribution")}
           </h3>
@@ -329,9 +329,9 @@ export function DiDashboardView({ onOpenQueue }: DiDashboardViewProps) {
               {stats.priority_distribution.map((d) => (
                 <div key={d.priority} className="flex items-center gap-2 text-xs">
                   <span className="w-24 truncate text-text-muted">{urgencyLabel(d.priority)}</span>
-                  <div className="flex-1 h-2 rounded bg-surface-2">
+                  <div className="flex-1 h-2 rounded-full bg-surface-2">
                     <div
-                      className="h-2 rounded bg-primary"
+                      className="h-2 rounded-full bg-primary"
                       style={{ width: `${stats.total > 0 ? (d.count / stats.total) * 100 : 0}%` }}
                     />
                   </div>
@@ -346,7 +346,7 @@ export function DiDashboardView({ onOpenQueue }: DiDashboardViewProps) {
       </div>
 
       {/* ── Trend ────────────────────────────────────────────────── */}
-      <section className="rounded-lg border border-surface-border bg-surface-1 p-4">
+      <section className="rounded-card border border-surface-border bg-surface-1 p-4">
         <h3 className="text-sm font-semibold text-text-primary mb-3">{t("dashboard.trend")}</h3>
         {stats.monthly_trend.length === 0 ? (
           <p className="text-xs text-text-muted py-4 text-center">{t("empty.list")}</p>
@@ -357,12 +357,12 @@ export function DiDashboardView({ onOpenQueue }: DiDashboardViewProps) {
                 <span className="w-20 text-text-muted font-mono">{pt.period}</span>
                 <div className="flex-1 flex gap-1">
                   <div
-                    className="h-3 rounded bg-primary"
+                    className="h-3 rounded-full bg-primary"
                     style={{ width: `${(pt.created / maxTrend) * 50}%` }}
                     title={`${t("dashboard.created")}: ${pt.created}`}
                   />
                   <div
-                    className={cn("h-3 rounded", mfTone.success.bar)}
+                    className={cn("h-3 rounded-full", mfTone.success.bar)}
                     style={{ width: `${(pt.closed / maxTrend) * 50}%` }}
                     title={`${t("dashboard.closed")}: ${pt.closed}`}
                   />
@@ -374,12 +374,12 @@ export function DiDashboardView({ onOpenQueue }: DiDashboardViewProps) {
             ))}
             <div className="flex gap-4 text-xs text-text-muted mt-2">
               <span className="flex items-center gap-1">
-                <span className="w-3 h-2 rounded bg-primary inline-block" aria-hidden />
+                <span className="w-3 h-2 rounded-full bg-primary inline-block" aria-hidden />
                 {t("dashboard.created")}
               </span>
               <span className="flex items-center gap-1">
                 <span
-                  className={cn("w-3 h-2 rounded inline-block", mfTone.success.bar)}
+                  className={cn("w-3 h-2 rounded-full inline-block", mfTone.success.bar)}
                   aria-hidden
                 />
                 {t("dashboard.closed")}
@@ -391,7 +391,7 @@ export function DiDashboardView({ onOpenQueue }: DiDashboardViewProps) {
 
       <div className="grid md:grid-cols-2 gap-4">
         {/* Most reported equipment */}
-        <section className="rounded-lg border border-surface-border bg-surface-1 p-4">
+        <section className="rounded-card border border-surface-border bg-surface-1 p-4">
           <h3 className="text-sm font-semibold text-text-primary mb-3">
             {t("dashboard.topEquipment")}
           </h3>
@@ -402,9 +402,9 @@ export function DiDashboardView({ onOpenQueue }: DiDashboardViewProps) {
               {stats.top_equipment.map((eq) => (
                 <div key={eq.equipment_id} className="flex items-center gap-2 text-xs">
                   <span className="flex-1 truncate">{eq.asset_label}</span>
-                  <div className="w-24 h-2 rounded bg-surface-2">
+                  <div className="w-24 h-2 rounded-full bg-surface-2">
                     <div
-                      className="h-2 rounded bg-primary"
+                      className="h-2 rounded-full bg-primary"
                       style={{ width: `${eq.percentage}%` }}
                     />
                   </div>
@@ -418,7 +418,7 @@ export function DiDashboardView({ onOpenQueue }: DiDashboardViewProps) {
         </section>
 
         {/* Overdue requests */}
-        <section className="rounded-lg border border-surface-border bg-surface-1 p-4">
+        <section className="rounded-card border border-surface-border bg-surface-1 p-4">
           <h3 className="text-sm font-semibold text-text-primary mb-3">
             {t("dashboard.overdueDis")}
           </h3>
@@ -431,7 +431,7 @@ export function DiDashboardView({ onOpenQueue }: DiDashboardViewProps) {
                   <button
                     type="button"
                     onClick={() => void openDi(d.id)}
-                    className="flex w-full items-center gap-2 rounded px-1 py-1.5 text-left text-xs hover:bg-surface-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                    className="flex w-full items-center gap-2 rounded-control px-1 py-1.5 text-left text-xs hover:bg-surface-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                   >
                     <span className="font-mono text-text-muted">{d.code}</span>
                     <span className="min-w-0 flex-1 truncate">{d.title}</span>

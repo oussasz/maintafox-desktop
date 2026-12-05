@@ -1135,7 +1135,7 @@ export const WoPlanningPanel = forwardRef<WoPlanningPanelHandle, WoPlanningPanel
           <p className="text-sm text-muted-foreground">{t("planning.draftSubmitHint")}</p>
           {permitRequirementControl}
           {shutdownRequirementControl}
-          <div className="rounded-md border p-3 grid gap-2 text-sm sm:grid-cols-2">
+          <div className="rounded-tile border p-3 grid gap-2 text-sm sm:grid-cols-2">
             <div>
               <span className="text-muted-foreground">{t("planning.draftIdentification")}: </span>
               <span className="font-medium">{wo.title || "—"}</span>
@@ -1157,7 +1157,7 @@ export const WoPlanningPanel = forwardRef<WoPlanningPanelHandle, WoPlanningPanel
       return (
         <div className="space-y-4">
           <p className="text-sm text-muted-foreground">{t("planning.cancelledStubHint")}</p>
-          <div className="rounded-md border p-3 grid gap-2 text-sm sm:grid-cols-2">
+          <div className="rounded-tile border p-3 grid gap-2 text-sm sm:grid-cols-2">
             <div>
               <span className="text-muted-foreground">{t("planning.draftIdentification")}: </span>
               <span className="font-medium">{wo.title || "—"}</span>
@@ -1178,7 +1178,7 @@ export const WoPlanningPanel = forwardRef<WoPlanningPanelHandle, WoPlanningPanel
     return (
       <div className="space-y-6">
         {error && (
-          <div className="rounded-md border border-tone-danger-border bg-tone-danger-bg px-3 py-2 text-sm text-tone-danger-fg">
+          <div className="rounded-tile border border-tone-danger-border bg-tone-danger-bg px-3 py-2 text-sm text-tone-danger-fg">
             {error}
           </div>
         )}
@@ -1321,7 +1321,7 @@ export const WoPlanningPanel = forwardRef<WoPlanningPanelHandle, WoPlanningPanel
             <p className="text-xs text-tone-warning-fg">{t("planning.scheduleFrozenHint")}</p>
           ) : null}
 
-          <div className="rounded-md border bg-muted/30 p-3 space-y-2">
+          <div className="rounded-tile border bg-muted/30 p-3 space-y-2">
             <p className="text-xs font-medium text-muted-foreground">
               {t("planning.scheduleStripTitle")}
             </p>
@@ -1508,7 +1508,7 @@ export const WoPlanningPanel = forwardRef<WoPlanningPanelHandle, WoPlanningPanel
             {tasks.map((task) => (
               <div
                 key={task.localId}
-                className="grid gap-2 rounded-md border p-3 md:grid-cols-[2fr_100px_120px_auto_auto]"
+                className="grid gap-2 rounded-tile border p-3 md:grid-cols-[2fr_100px_120px_auto_auto]"
               >
                 <Input
                   placeholder={t("planning.taskDescription")}
@@ -1625,8 +1625,8 @@ export const WoPlanningPanel = forwardRef<WoPlanningPanelHandle, WoPlanningPanel
                   data-status={part.consumption_status}
                   className={
                     cancelled
-                      ? "grid gap-2 rounded-md border border-dashed bg-muted/40 p-3 text-muted-foreground md:grid-cols-[2fr_2fr_120px_140px_auto_auto]"
-                      : "grid gap-2 rounded-md border p-3 md:grid-cols-[2fr_2fr_120px_140px_auto_auto]"
+                      ? "grid gap-2 rounded-tile border border-dashed bg-muted/40 p-3 text-muted-foreground md:grid-cols-[2fr_2fr_120px_140px_auto_auto]"
+                      : "grid gap-2 rounded-tile border p-3 md:grid-cols-[2fr_2fr_120px_140px_auto_auto]"
                   }
                 >
                   <div className="relative space-y-1">
@@ -1654,7 +1654,7 @@ export const WoPlanningPanel = forwardRef<WoPlanningPanelHandle, WoPlanningPanel
                     {activeArticleField === part.localId &&
                       !tasksPartsDisabled &&
                       !part.persisted && (
-                        <div className="absolute z-20 mt-1 max-h-56 w-full overflow-auto rounded-md border bg-popover p-1 shadow-md">
+                        <div className="absolute z-20 mt-1 max-h-56 w-full overflow-auto rounded-card border bg-popover p-1 shadow-md">
                           {filteredArticles.length === 0 ? (
                             <div className="px-2 py-1.5 text-sm text-muted-foreground">
                               {t("planning.parts.noMatch")}
@@ -1664,7 +1664,7 @@ export const WoPlanningPanel = forwardRef<WoPlanningPanelHandle, WoPlanningPanel
                               <button
                                 key={article.id}
                                 type="button"
-                                className="w-full rounded-sm px-2 py-1.5 text-left text-sm hover:bg-accent hover:text-accent-foreground"
+                                className="w-full rounded-control px-2 py-1.5 text-left text-sm hover:bg-accent hover:text-accent-foreground"
                                 onMouseDown={(event) => event.preventDefault()}
                                 onClick={() => {
                                   const articleLabel = `${article.article_code} - ${article.article_name}`;
@@ -1906,7 +1906,7 @@ export const WoPlanningPanel = forwardRef<WoPlanningPanelHandle, WoPlanningPanel
             {cancelError ? (
               <p
                 role="alert"
-                className="rounded-md border border-tone-danger-border bg-tone-danger-bg px-3 py-2 text-sm text-tone-danger-fg"
+                className="rounded-tile border border-tone-danger-border bg-tone-danger-bg px-3 py-2 text-sm text-tone-danger-fg"
               >
                 {cancelError}
               </p>
@@ -1968,7 +1968,7 @@ export const WoPlanningPanel = forwardRef<WoPlanningPanelHandle, WoPlanningPanel
         </section>
 
         {materialReadiness ? (
-          <section className="space-y-2 rounded-md border p-3">
+          <section className="space-y-2 rounded-tile border p-3">
             <h3 className="text-sm font-semibold">{t("planning.materialReadiness.title")}</h3>
             <div className="flex flex-wrap gap-3 text-xs text-muted-foreground">
               <span>
@@ -2011,7 +2011,7 @@ export const WoPlanningPanel = forwardRef<WoPlanningPanelHandle, WoPlanningPanel
         <WoShortageSection woId={wo.id} readiness={materialReadiness} />
 
         {statusCode === "planning" && readinessReport && (
-          <section className="space-y-2 rounded-md border p-3">
+          <section className="space-y-2 rounded-tile border p-3">
             <h3 className="text-sm font-semibold">{t("planning.readinessChecklist")}</h3>
             <ul className="space-y-1 text-sm">
               {readinessReport.checks.map((check) => (
@@ -2046,7 +2046,7 @@ export const WoPlanningPanel = forwardRef<WoPlanningPanelHandle, WoPlanningPanel
         )}
 
         {readinessBlocking.length > 0 && statusCode === "planning" && (
-          <div className="w-full rounded-md border border-tone-warning-border bg-tone-warning-bg px-3 py-2 text-sm text-tone-warning-fg">
+          <div className="w-full rounded-tile border border-tone-warning-border bg-tone-warning-bg px-3 py-2 text-sm text-tone-warning-fg">
             <p className="mb-1 font-medium">{t("planning.readinessBlocking")}</p>
             <ul className="list-disc list-inside space-y-0.5">
               {readinessBlocking.map((msg, i) => (

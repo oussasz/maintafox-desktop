@@ -168,7 +168,7 @@ export function DocumentHeaderEditor({
   if (!editor) return null;
 
   return (
-    <div className={cn("rounded-md border border-surface-border bg-surface-1", className)}>
+    <div className={cn("rounded-tile border border-surface-border bg-surface-1", className)}>
       <div className="flex flex-wrap items-center gap-0.5 border-b border-surface-border px-2 py-1.5">
         <ToolbarButton
           label={t("documentHeader.toolbar.bold")}

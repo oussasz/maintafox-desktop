@@ -148,7 +148,7 @@ export function NotificationPreferencesPanel() {
         : t("preferences.emailUnavailable.unknown", { message: emailReason ?? "" });
 
   return (
-    <div className="space-y-3 rounded-lg border p-4">
+    <div className="space-y-3 rounded-card border p-4">
       <div className="flex items-center justify-between">
         <h3 className="text-sm font-semibold">{t("preferences.title")}</h3>
         <Badge variant="outline">{t("preferences.categories", { count: rows.length })}</Badge>
@@ -283,7 +283,7 @@ export function NotificationPreferencesPanel() {
           <DateTimeField
             disabled={disabled}
             aria-label={`${t("preferences.col.muteUntil")} ${categoryLabel(row.category_code, t)}`}
-            className="rounded-md border border-surface-border bg-surface-0 px-2 text-sm"
+            className="rounded-tile border border-surface-border bg-surface-0 px-2 text-sm"
             value={muteDrafts[row.category_code] ?? toDatetimeLocalValue(row.muted_until)}
             onChange={(v) => typeMuteUntil(row, v)}
           />

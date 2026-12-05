@@ -241,7 +241,7 @@ export function CommitmentInspectorDialog({
           ) : null}
 
           {ending ? (
-            <div className="space-y-2 rounded-md border border-surface-border p-3">
+            <div className="space-y-2 rounded-tile border border-surface-border p-3">
               <p className="text-sm text-text-secondary">{t(`lifecycle.${ending}.hint`)}</p>
               <Label htmlFor="commitment-end-reason">{t("lifecycle.reason")}</Label>
               <Textarea

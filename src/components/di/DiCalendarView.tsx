@@ -152,7 +152,7 @@ export function DiCalendarView({ items, onChipClick, onChipContextMenu }: DiCale
           </span>
         </div>
 
-        <div className="flex items-center rounded-md border p-0.5 gap-0.5">
+        <div className="flex items-center rounded-tile border p-0.5 gap-0.5">
           {(["month", "week", "day"] as CalendarMode[]).map((m) => (
             <Button
               key={m}
@@ -228,7 +228,10 @@ export function DiCalendarView({ items, onChipClick, onChipContextMenu }: DiCale
               const dis = disByDate.get(key) ?? [];
               const isToday = isSameDay(day, today);
               return (
-                <div key={key} className="rounded border border-surface-border min-h-[200px] p-2">
+                <div
+                  key={key}
+                  className="rounded-tile border border-surface-border min-h-[200px] p-2"
+                >
                   <div
                     className={`text-xs font-medium mb-2 ${isToday ? "text-brand-primary" : "text-text-muted"}`}
                   >
@@ -272,7 +275,7 @@ export function DiCalendarView({ items, onChipClick, onChipContextMenu }: DiCale
                   <button
                     key={di.id}
                     type="button"
-                    className={`w-full text-left rounded-lg border border-surface-border p-3 border-l-4 hover:bg-surface-1 transition-colors cursor-pointer ${urgencyBorderClass(di.validated_urgency ?? di.reported_urgency)}`}
+                    className={`w-full text-left rounded-tile border border-surface-border p-3 border-l-4 hover:bg-surface-1 transition-colors cursor-pointer ${urgencyBorderClass(di.validated_urgency ?? di.reported_urgency)}`}
                     onClick={() => onChipClick(di)}
                     onContextMenu={(e) => {
                       e.preventDefault();

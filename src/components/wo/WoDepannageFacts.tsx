@@ -111,7 +111,7 @@ export function WoDepannageFacts({
 
   return (
     <div
-      className="col-span-2 sm:col-span-3 space-y-1 rounded-md border border-tone-danger-border px-2 py-1.5"
+      className="col-span-2 sm:col-span-3 space-y-1 rounded-tile border border-tone-danger-border px-2 py-1.5"
       data-testid="wo-depannage-facts"
     >
       <div className="flex flex-wrap items-center gap-x-4 gap-y-1">

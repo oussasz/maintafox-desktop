@@ -58,7 +58,7 @@ export function PmToleranceFields({
   const { t } = useTranslation("pm");
   const unit = value?.unit ?? "none";
   return (
-    <fieldset className="grid gap-2 rounded-md border p-3 md:col-span-2">
+    <fieldset className="grid gap-2 rounded-tile border p-3 md:col-span-2">
       <legend className="px-1 text-sm font-medium">{t("tolerance.title")}</legend>
       <p className="text-xs text-text-muted">{t("tolerance.hint")}</p>
       <div className="grid gap-2 sm:grid-cols-3">
@@ -375,7 +375,7 @@ export function PmPartsPicker({
   };
 
   return (
-    <fieldset className="grid gap-2 rounded-md border p-3 md:col-span-2">
+    <fieldset className="grid gap-2 rounded-tile border p-3 md:col-span-2">
       <legend className="px-1 text-sm font-medium">{t("fields.requiredParts")}</legend>
       {value.length === 0 ? (
         <p className="text-xs text-text-muted">{t("empty.noParts")}</p>
@@ -457,7 +457,7 @@ export function PmPartsPicker({
           </p>
         ) : null}
         {results.length > 0 ? (
-          <ul className="rounded-md border" role="listbox" aria-label={t("fields.addPart")}>
+          <ul className="rounded-tile border" role="listbox" aria-label={t("fields.addPart")}>
             {results.map((row) => (
               <li key={row.id}>
                 <button
@@ -519,7 +519,7 @@ export function PmSkillsPicker({
   const unknown = value.filter((code) => skills != null && !skills.some((s) => s.code === code));
 
   return (
-    <fieldset className="grid gap-2 rounded-md border p-3 md:col-span-2">
+    <fieldset className="grid gap-2 rounded-tile border p-3 md:col-span-2">
       <legend className="px-1 text-sm font-medium">{t("fields.requiredSkills")}</legend>
       {skills != null && skills.length === 0 ? (
         <p className="text-xs text-text-muted">{t("empty.noSkills")}</p>

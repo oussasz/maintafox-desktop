@@ -301,7 +301,7 @@ export function PermitsPage() {
           // Keyboard path to the detail (DataTable rows are pointer-only).
           <button
             type="button"
-            className="min-h-[36px] rounded font-mono text-xs font-semibold text-text-primary underline-offset-2 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+            className="min-h-f34 rounded-control font-mono text-xs font-semibold text-text-primary underline-offset-2 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
             aria-label={t("actions.select", { code: row.original.code })}
             onClick={(e) => {
               e.stopPropagation();
@@ -585,7 +585,7 @@ export function PermitsPage() {
           {hasMore ? (
             <div
               role="status"
-              className="flex flex-wrap items-center justify-between gap-2 rounded-md border border-tone-info-border bg-tone-info-bg px-3 py-2 text-xs text-tone-info-fg"
+              className="flex flex-wrap items-center justify-between gap-2 rounded-tile border border-tone-info-border bg-tone-info-bg px-3 py-2 text-xs text-tone-info-fg"
             >
               <span>{t("list.moreAvailable", { shown: permits.length })}</span>
               {limit < BACKEND_MAX ? (

@@ -99,7 +99,7 @@ export function PmAutopilotStrip() {
   const known = (n: number | null | undefined) => (n == null ? "—" : String(n));
 
   return (
-    <div className="mx-4 mt-3 flex flex-wrap items-center gap-3 rounded-lg border border-border bg-card px-3 py-2 text-sm">
+    <div className="mx-4 mt-3 flex flex-wrap items-center gap-3 rounded-tile border border-border bg-card px-3 py-2 text-sm">
       <StatusChip
         label={control?.enabled ? t("autopilot.autoOn") : t("autopilot.autoOff")}
         tone={control?.enabled ? "success" : "neutral"}
@@ -136,7 +136,7 @@ export function PmAutopilotStrip() {
             <div className="space-y-1.5">
               <Label htmlFor="pm-autopilot-time">{t("autopilot.runTime")}</Label>
               {dailyTime == null && control ? (
-                <div className="space-y-2 rounded-md border border-surface-border p-2 text-xs">
+                <div className="space-y-2 rounded-tile border border-surface-border p-2 text-xs">
                   <p className="text-text-secondary">{t("autopilot.customScheduleKept")}</p>
                   <details>
                     <summary className="cursor-pointer select-none text-text-muted">

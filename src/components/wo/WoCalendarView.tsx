@@ -160,7 +160,7 @@ export function WoCalendarView({ items, onSelect }: WoCalendarViewProps) {
           </span>
         </div>
 
-        <div className="flex items-center rounded-md border p-0.5 gap-0.5">
+        <div className="flex items-center rounded-tile border p-0.5 gap-0.5">
           {(["month", "week", "day"] as CalendarMode[]).map((m) => (
             <Button
               key={m}
@@ -233,7 +233,10 @@ export function WoCalendarView({ items, onSelect }: WoCalendarViewProps) {
               const wos = wosByDate.get(key) ?? [];
               const isToday = isSameDay(day, today);
               return (
-                <div key={key} className="rounded border border-surface-border min-h-[200px] p-2">
+                <div
+                  key={key}
+                  className="rounded-tile border border-surface-border min-h-[200px] p-2"
+                >
                   <div
                     className={`text-xs font-medium mb-2 ${isToday ? "text-brand-primary" : "text-text-muted"}`}
                   >
@@ -274,7 +277,7 @@ export function WoCalendarView({ items, onSelect }: WoCalendarViewProps) {
                   <button
                     key={wo.id}
                     type="button"
-                    className={`w-full text-left rounded-lg border border-surface-border p-3 border-l-4 hover:bg-surface-1 transition-colors cursor-pointer ${urgencyBorderClass(wo.urgency_code)}`}
+                    className={`w-full text-left rounded-tile border border-surface-border p-3 border-l-4 hover:bg-surface-1 transition-colors cursor-pointer ${urgencyBorderClass(wo.urgency_code)}`}
                     onClick={() => onSelect(wo)}
                     aria-label={`${wo.code} – ${wo.title}`}
                   >

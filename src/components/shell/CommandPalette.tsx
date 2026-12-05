@@ -357,11 +357,7 @@ export function CommandPalette({ open, onOpenChange }: CommandPaletteProps) {
             autoComplete="off"
             spellCheck={false}
           />
-          <kbd
-            className="hidden sm:inline-flex h-5 items-center rounded border
-                       border-surface-border bg-surface-2 px-1.5 text-2xs
-                       text-text-muted font-mono"
-          >
+          <kbd className="hidden sm:inline-flex h-5 items-center rounded-chip border border-surface-border bg-surface-2 px-1.5 text-2xs text-text-muted font-mono">
             Esc
           </kbd>
         </div>

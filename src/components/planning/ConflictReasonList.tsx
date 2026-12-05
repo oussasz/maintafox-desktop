@@ -43,7 +43,7 @@ export function ConflictReasonList({ reasons, onOpenWindows, className }: Confli
           <li
             key={`${reason.conflict_type}-${reason.reason_code}-${i}`}
             className={cn(
-              "flex items-start gap-1.5 rounded-md border px-1.5 py-1",
+              "flex items-start gap-1.5 rounded-tile border px-1.5 py-1",
               blocking ? "border-status-danger/30 bg-status-danger/10" : mfTone.warning.panel,
             )}
             data-severity={blocking ? "blocking" : "warning"}

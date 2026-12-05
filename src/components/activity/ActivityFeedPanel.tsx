@@ -481,7 +481,7 @@ export function ActivityFeedPanel({ className }: ActivityFeedPanelProps) {
           <Button variant="outline" onClick={resetFilters}>
             {t("filters.reset")}
           </Button>
-          <div className="flex min-h-10 items-center gap-2 rounded-md border border-surface-border px-3 text-xs">
+          <div className="flex min-h-10 items-center gap-2 rounded-tile border border-surface-border px-3 text-xs">
             <Checkbox
               id="activity-auto-refresh"
               checked={autoRefresh}
@@ -547,7 +547,7 @@ export function ActivityFeedPanel({ className }: ActivityFeedPanelProps) {
           groupBy="day"
           aria-label={t("tabs.activity")}
           empty={
-            <div className="rounded-md border border-surface-border p-4 text-center text-sm text-text-muted">
+            <div className="rounded-tile border border-surface-border p-4 text-center text-sm text-text-muted">
               {t("feed.empty")}
             </div>
           }
