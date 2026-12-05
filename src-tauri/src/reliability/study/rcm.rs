@@ -48,8 +48,9 @@ pub struct AnswerBasis {
     pub basis: String,
     pub score: Option<i64>,
     pub value: Option<f64>,
-    /// With `tolerable_risk_analyst`: the data basis that shows the task can be done
-    /// (`pf_interval` | `weibull_wear_out`); `value` is its P-F interval or β.
+    /// With `tolerable_risk_analyst`: what the data say about the task (`pf_interval` |
+    /// `pf_unknown` | `weibull_wear_out` | `weibull_no_wear_out` | `no_fit`); `value` is the P-F
+    /// interval or β.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub evidence: Option<String>,
 }
@@ -166,8 +167,8 @@ pub fn prefill_answers(
                     question: q.into(),
                     basis: "tolerable_risk_analyst".into(),
                     score: None,
-                    value: value.filter(|_| data_yes),
-                    evidence: data_yes.then(|| data_basis.to_string()),
+                    value,
+                    evidence: Some(data_basis.to_string()),
                 },
             )
         } else {
@@ -558,13 +559,34 @@ mod tests {
         judged.on_condition_feasible = true;
         assert_eq!(recommend_tactic(&judged).recommended_tactic, "condition_based");
 
-        // No data: nothing shown as evidence.
-        let (_, bases) = prefill_answers(&s, 9, 5, None, None);
+        // No data, or no wear-out: the analyst still sees why.
+        let (_, bases) = prefill_answers(&s, 9, 5, Some((0.9, "random")), None);
         let b = bases
             .iter()
             .find(|b| b.question == "on_condition_feasible")
             .expect("basis");
-        assert_eq!((b.evidence.as_deref(), b.value), (None, None));
+        assert_eq!((b.evidence.as_deref(), b.value), (Some("pf_unknown"), None));
+        let b = bases
+            .iter()
+            .find(|b| b.question == "scheduled_discard_feasible")
+            .expect("basis");
+        assert_eq!(
+            (b.evidence.as_deref(), b.value),
+            (Some("weibull_no_wear_out"), Some(0.9))
+        );
+
+        // Hidden failure whose multiple failure is dangerous (G 10, D 9): judged on risk too.
+        let (a, bases) = prefill_answers(&s, 10, 9, Some((3.0, PATTERN_WEAR_OUT)), Some(400.0));
+        assert!(!a.failure_evident && a.multiple_failure_affects_safety && !a.on_condition_feasible);
+        for q in [
+            "on_condition_feasible",
+            "scheduled_restoration_feasible",
+            "scheduled_discard_feasible",
+        ] {
+            let b = bases.iter().find(|b| b.question == q).expect("basis");
+            assert_eq!(b.basis, "tolerable_risk_analyst", "{q}");
+        }
+        assert_eq!(recommend_tactic(&a).worth_doing_criterion, "tolerable_risk");
 
         // Operational consequence: data still pre-answer the tasks (cost is the test).
         let (a, bases) = prefill_answers(&s, 8, 5, Some((3.0, PATTERN_WEAR_OUT)), Some(400.0));
