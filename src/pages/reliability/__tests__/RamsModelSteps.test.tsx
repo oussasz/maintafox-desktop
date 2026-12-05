@@ -581,17 +581,21 @@ describe("StudyRcmStep", () => {
     const rq = enReliability.rams.rcm.q.scheduled_restoration_feasible;
     // Operational consequence: worth doing means cost-effective, the data suggest an answer.
     expect(await screen.findByText(rq.text)).toBeInTheDocument();
-    expect(screen.getByText(enReliability.rams.rcm.criterion.cost_effective)).toBeInTheDocument();
-    expect(screen.getByText(/clear wear-out \(β = 2\.10\)\. Suggested: Yes\./)).toBeInTheDocument();
+    expect(
+      screen.getByText(enReliability.rams.rcm.criterionShort.cost_effective),
+    ).toBeInTheDocument();
+    expect(screen.getByText("Suggestion: Yes · clear wear-out, β = 2.10")).toBeInTheDocument();
 
     // Safety consequence: the task must bring the risk to a tolerable level; the wear-out only
     // shows the task can be done, so no answer is suggested.
     answerQ("safety_or_environmental", true);
     expect(await screen.findByText(rq.textTolerable)).toBeInTheDocument();
     expect(screen.queryByText(rq.text)).not.toBeInTheDocument();
-    expect(screen.getByText(enReliability.rams.rcm.criterion.tolerable_risk)).toBeInTheDocument();
-    expect(screen.getByText(/clear wear-out \(β = 2\.10\)\.$/)).toBeInTheDocument();
-    expect(screen.queryByText(/clear wear-out.*Suggested/)).not.toBeInTheDocument();
+    expect(
+      screen.getByText(enReliability.rams.rcm.criterionShort.tolerable_risk),
+    ).toBeInTheDocument();
+    expect(screen.getByText("Clear wear-out, β = 2.10")).toBeInTheDocument();
+    expect(screen.queryByText(/Suggestion: .* clear wear-out/)).not.toBeInTheDocument();
   });
 
   it("judges a hidden failure on tolerable risk when its multiple failure is dangerous (G6)", async () => {
@@ -606,11 +610,15 @@ describe("StudyRcmStep", () => {
     answerQ("failure_evident", false);
     // Hidden, multiple failure without safety effect: cost-effective.
     answerQ("multiple_failure_affects_safety", false);
-    expect(screen.getByText(enReliability.rams.rcm.criterion.cost_effective)).toBeInTheDocument();
+    expect(
+      screen.getByText(enReliability.rams.rcm.criterionShort.cost_effective),
+    ).toBeInTheDocument();
     expect(screen.getByText(q.failure_finding_feasible.text)).toBeInTheDocument();
     // Dangerous multiple failure: tolerable risk, the failure-finding test asked in those terms.
     answerQ("multiple_failure_affects_safety", true);
-    expect(screen.getByText(enReliability.rams.rcm.criterion.tolerable_risk)).toBeInTheDocument();
+    expect(
+      screen.getByText(enReliability.rams.rcm.criterionShort.tolerable_risk),
+    ).toBeInTheDocument();
     expect(screen.getByText(q.failure_finding_feasible.textTolerableHidden)).toBeInTheDocument();
     expect(screen.getByText(q.on_condition_feasible.textTolerableHidden)).toBeInTheDocument();
   });
@@ -631,11 +639,7 @@ describe("StudyRcmStep", () => {
     for (const b of within(group).getAllByRole("button"))
       expect(b).toHaveAttribute("aria-pressed", "false");
     // The typed interval is shown as data for the analyst, with no suggested answer.
-    expect(
-      screen.getByText(
-        `${enReliability.rams.rcm.basis.tolerable_risk_analyst} P-F interval given: 720 operating h.`,
-      ),
-    ).toBeInTheDocument();
+    expect(screen.getByText("P-F interval: 720 operating h")).toBeInTheDocument();
   });
 
   it("asks the task questions again when a safety failure turns out hidden (G6)", async () => {
@@ -681,9 +685,7 @@ describe("StudyRcmStep", () => {
     const pressed = (name: "Yes" | "No") =>
       within(screen.getByRole("group", { name: oc.text })).getByRole("button", { name });
     fireEvent.change(pfField(), { target: { value: "720" } });
-    expect(
-      screen.getByText("P-F interval given: 720 operating h. Suggested: Yes."),
-    ).toBeInTheDocument();
+    expect(screen.getByText("Suggestion: Yes · P-F interval: 720 operating h")).toBeInTheDocument();
     expect(pressed("Yes")).toHaveAttribute("aria-pressed", "false");
     // The analyst judges a check inside the interval impractical: No stays through edits.
     answerQ("on_condition_feasible", false);
@@ -726,9 +728,7 @@ describe("StudyRcmStep", () => {
     // The analyst finds no safety consequence: worth doing is now a matter of cost.
     answerQ("safety_or_environmental", false);
     expect(await screen.findByText(rq.text)).toBeInTheDocument();
-    expect(
-      screen.getByText("From the life analysis: clear wear-out (β = 2.10). Suggested: Yes."),
-    ).toBeInTheDocument();
+    expect(screen.getByText("Suggestion: Yes · clear wear-out, β = 2.10")).toBeInTheDocument();
     expect(
       screen.queryByText(new RegExp(enReliability.rams.rcm.basis.tolerable_risk_analyst)),
     ).not.toBeInTheDocument();
@@ -791,11 +791,18 @@ describe("StudyRcmStep", () => {
       throw new Error(`unexpected ${cmd}`);
     });
     render(<StudyRcmStep study={study} editable onDecide={vi.fn()} onGoFmeca={() => undefined} />);
+    // One short line under the question; the analyst's part is explained behind the criterion "?".
+    expect(await screen.findByText("Clear wear-out, β = 2.10")).toBeInTheDocument();
     expect(
-      await screen.findByText(
-        `${enReliability.rams.rcm.basis.tolerable_risk_analyst} From the life analysis: clear wear-out (β = 2.10).`,
-      ),
+      screen.queryByText(enReliability.rams.rcm.basis.tolerable_risk_analyst),
+    ).not.toBeInTheDocument();
+    fireEvent.click(
+      screen.getByRole("button", { name: `Help: ${enReliability.rams.rcm.criterionLabel}` }),
+    );
+    expect(
+      await screen.findByText(enReliability.rams.rcm.basis.tolerable_risk_analyst),
     ).toBeInTheDocument();
+    expect(screen.getByText(enReliability.rams.rcm.criterion.tolerable_risk)).toBeInTheDocument();
     expect(
       screen.getByText(enReliability.rams.rcm.q.scheduled_restoration_feasible.textTolerable),
     ).toBeInTheDocument();
@@ -839,7 +846,9 @@ describe("StudyRcmStep", () => {
     render(<StudyRcmStep study={study} editable onDecide={onDecide} onGoFmeca={() => undefined} />);
 
     // Plain labels, no answer pressed, no recommendation until every question is answered.
-    expect(await screen.findByText("Visible failure?")).toBeInTheDocument();
+    expect(
+      await screen.findByText(enReliability.rams.rcm.q.failure_evident.text),
+    ).toBeInTheDocument();
     expect(screen.queryByText("H")).not.toBeInTheDocument();
     for (const b of screen.getAllByRole("button", { name: /^(Yes|No)$/ }))
       expect(b).toHaveAttribute("aria-pressed", "false");
@@ -848,19 +857,13 @@ describe("StudyRcmStep", () => {
     ).toBeInTheDocument();
     expect(screen.getByRole("button", { name: /Save the RCM decision/ })).toBeDisabled();
     // The data only suggest an answer, with their basis.
-    expect(
-      screen.getByText(/From the life analysis: clear wear-out \(β = 2\.10\)\. Suggested: Yes\./),
-    ).toBeInTheDocument();
-    expect(
-      screen.getByText("From detection: rating 4 of the grid. Suggested: Yes."),
-    ).toBeInTheDocument();
+    expect(screen.getByText("Suggestion: Yes · clear wear-out, β = 2.10")).toBeInTheDocument();
+    expect(screen.getByText("Suggestion: Yes · detection 4")).toBeInTheDocument();
     expect(mockInvoke).not.toHaveBeenCalledWith("preview_rcm_recommendation", expect.anything());
 
     // A known P-F interval suggests "monitoring possible"; the analyst answers.
     fireEvent.change(pfField(), { target: { value: "720" } });
-    expect(
-      screen.getByText("P-F interval given: 720 operating h. Suggested: Yes."),
-    ).toBeInTheDocument();
+    expect(screen.getByText("Suggestion: Yes · P-F interval: 720 operating h")).toBeInTheDocument();
     answerQ("on_condition_feasible", true);
     answerQ("failure_evident", true);
     answerQ("safety_or_environmental", false);
@@ -927,7 +930,7 @@ describe("StudyRcmStep", () => {
         onGoFmeca={() => undefined}
       />,
     );
-    await screen.findByText("Visible failure?");
+    await screen.findByText(enReliability.rams.rcm.q.failure_evident.text);
     answerQ("failure_evident", true);
     answerQ("safety_or_environmental", false);
     answerQ("operational_impact", true);
@@ -967,7 +970,7 @@ describe("StudyRcmStep", () => {
         onGoFmeca={() => undefined}
       />,
     );
-    await screen.findByText("Visible failure?");
+    await screen.findByText(enReliability.rams.rcm.q.failure_evident.text);
     answerQ("failure_evident", true);
     answerQ("safety_or_environmental", false);
     answerQ("operational_impact", true);

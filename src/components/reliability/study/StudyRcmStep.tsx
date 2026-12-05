@@ -6,7 +6,7 @@
  * decision is recorded and sent to the decision log (step 6).
  */
 import { ArrowRight, Save } from "lucide-react";
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useId, useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
 
 import {
@@ -18,6 +18,7 @@ import { Button } from "@/components/ui/button";
 import { ErrorState, LoadingState } from "@/components/ui/data-state";
 import { DecimalField } from "@/components/ui/decimal-field";
 import { EmptyState } from "@/components/ui/empty-state";
+import { HelpHint } from "@/components/ui/help-hint";
 import { StatusChip } from "@/components/ui/status-chip";
 import { Textarea } from "@/components/ui/textarea";
 import { mfLayout } from "@/design-system/tokens";
@@ -131,8 +132,8 @@ export function StudyRcmStep({
       {toReview}
       <div className="grid gap-4 xl:grid-cols-[minmax(0,16rem)_minmax(0,1.4fr)_minmax(0,1fr)]">
         <RamsCard title={t("rams.rcm.modesTitle")}>
-          {/* One column held to the card's width: a long tactic chip ends in "…" inside its
-              row instead of widening every row past the card. */}
+          {/* One column held to the card's width. The chip shows the tactic's short name (the
+              full name is its hover title and the editor's heading), so no word is cut. */}
           <ul
             className="grid grid-cols-[minmax(0,1fr)] gap-1.5"
             role="listbox"
@@ -148,7 +149,7 @@ export function StudyRcmStep({
                   className={cn(
                     "w-full min-h-f34 rounded-tile border px-3 py-2 text-start text-sm",
                     r.item_id === row.item_id
-                      ? "border-primary bg-primary-bg text-primary"
+                      ? "border-primary bg-primary/10"
                       : "border-surface-border hover:bg-surface-2",
                   )}
                 >
@@ -160,9 +161,12 @@ export function StudyRcmStep({
                     <StatusChip
                       className="mt-1"
                       tone={toneOf(RELIABILITY_TACTIC_TONE, r.saved.selected_tactic)}
-                      label={t(`rams.rcm.tactic.${r.saved.selected_tactic}`)}
+                      label={t(`rams.rcm.tacticShort.${r.saved.selected_tactic}`)}
+                      title={t(`rams.rcm.tactic.${r.saved.selected_tactic}`)}
                     />
-                  ) : null}
+                  ) : (
+                    <StatusChip className="mt-1" tone="neutral" label={t("rams.rcm.undecided")} />
+                  )}
                 </button>
               </li>
             ))}
@@ -218,8 +222,9 @@ function RcmEditor({
   onSaved: (w: RcmWorksheet) => void;
   onDecide: (p: DecisionPrefill) => void;
 }) {
-  const { t } = useTranslation("reliability");
+  const { t, i18n } = useTranslation("reliability");
   const { formatNumber, formatDecimal } = useFormatters();
+  const pfId = useId();
   const { can, reasonFor } = useRamsRight();
   const [answers, setAnswers] = useState<StudyRcmAnswers>(row.answers);
   /**
@@ -339,6 +344,24 @@ function RcmEditor({
       value: b.value != null ? basisValue(key, b.value) : "",
       unit,
     });
+  /**
+   * The one short line under a question: the data, with the answer they suggest while the
+   * question waits (never under tolerable risk, where the analyst judges). The explanations are
+   * behind the criterion's "?".
+   */
+  const hintLine = (
+    data: NonNullable<ReturnType<typeof dataOf>>,
+    onRisk: boolean,
+    wait: boolean,
+  ) => {
+    const basisShort = String(basisText(data.key, data));
+    if (DATA_BASES.has(data.key) && wait && !onRisk)
+      return t("rams.rcm.suggested", {
+        answer: data.yes ? t("rams.rcm.yes") : t("rams.rcm.no"),
+        basis: basisShort,
+      });
+    return basisShort.charAt(0).toLocaleUpperCase(i18n.language) + basisShort.slice(1);
+  };
   const needsJustification = tactic !== "" && tactic !== rec.recommended_tactic;
   const refusedTactic = critical && tactic === "run_to_failure";
   /** Shown to anyone on an open study; a missing right disables them with the reason. */
@@ -457,7 +480,15 @@ function RcmEditor({
         })}
         help={t("rams.rcm.hint")}
       >
-        <p className="mb-2 text-xs text-text-muted">{t(`rams.rcm.criterion.${criterion}`)}</p>
+        <div className="mb-2 text-xs font-medium text-text-secondary">
+          {t(`rams.rcm.criterionShort.${criterion}`)}{" "}
+          <HelpHint label={t("rams.rcm.criterionLabel")}>
+            <p>{t(`rams.rcm.criterion.${criterion}`)}</p>
+            {criterion === "tolerable_risk" ? (
+              <p>{t("rams.rcm.basis.tolerable_risk_analyst")}</p>
+            ) : null}
+          </HelpHint>
+        </div>
         <div className="grid gap-1.5">
           {questions.map((q) => {
             const data = dataOf(q);
@@ -469,27 +500,11 @@ function RcmEditor({
                 key={q}
                 className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-3 rounded-tile border border-surface-border bg-surface-1 px-3 py-2"
               >
-                {/* The short label sits above the question so the question keeps the row's
-                    width in the narrow middle column (long tolerable-risk wording, G6). */}
+                {/* The question and one short line: the data, or what they suggest. */}
                 <div className="min-w-0">
-                  <span className="block text-xs font-medium text-text-secondary">
-                    {t(`rams.rcm.q.${q}.label`)}
-                  </span>
                   <p className="text-sm text-text-primary">{questionText(q)}</p>
                   {data ? (
-                    <p className="text-xs text-text-muted">
-                      {/* A question with no data (failure-finding, combination) is the analyst's
-                          anyway: no tolerable-risk line before "to be judged by the analyst". */}
-                      {onRisk && data.key !== "analyst"
-                        ? `${t("rams.rcm.basis.tolerable_risk_analyst")} `
-                        : ""}
-                      {basisText(data.key, data)}
-                      {DATA_BASES.has(data.key) && !isAnswered && !onRisk
-                        ? ` ${t("rams.rcm.suggested", {
-                            answer: data.yes ? t("rams.rcm.yes") : t("rams.rcm.no"),
-                          })}`
-                        : ""}
-                    </p>
+                    <p className="text-xs text-text-muted">{hintLine(data, onRisk, !isAnswered)}</p>
                   ) : null}
                 </div>
                 <div
@@ -519,9 +534,13 @@ function RcmEditor({
             );
           })}
         </div>
-        <label className="mt-3 grid max-w-xs gap-1 text-xs font-medium text-text-secondary">
-          {t("rams.rcm.pfInterval", { unit })}
+        <div className="mt-3 grid max-w-xs gap-1 text-xs font-medium text-text-secondary">
+          <span className="flex items-center gap-f3">
+            <label htmlFor={pfId}>{t("rams.rcm.pfInterval", { unit })}</label>
+            <HelpHint label={t("rams.rcm.pfInterval", { unit })}>{t("rams.rcm.pfHelp")}</HelpHint>
+          </span>
           <DecimalField
+            id={pfId}
             min={0}
             value={pf}
             disabled={!editable}
@@ -529,7 +548,7 @@ function RcmEditor({
             // The P-F interval is data: it suggests "monitoring possible", the analyst answers.
             onValueChange={setPf}
           />
-        </label>
+        </div>
       </RamsCard>
       <RamsCard title={t("rams.rcm.recommendedTitle")}>
         {previewError != null ? (
@@ -553,23 +572,33 @@ function RcmEditor({
           </p>
         ) : (
           <>
-            <div
-              className="flex flex-wrap items-center gap-1.5 text-xs"
-              aria-label={t("rams.rcm.pathLabel")}
-            >
-              {rec.path.map((p, i) => (
-                <span key={`${p}-${i}`} className="flex items-center gap-1.5">
-                  {i > 0 ? (
-                    <span aria-hidden className="text-text-muted">
-                      →
+            {/*
+              One line. Each arrow travels with the step after it (one unbreakable block), so a
+              long path drops whole steps behind the ellipsis and no arrow ever ends the line;
+              the whole path is the hover title.
+            */}
+            {(() => {
+              const steps = rec.path.map((p) => t(`rams.rcm.path.${p.replace(":", "_")}`));
+              return (
+                <p
+                  role="group"
+                  className="truncate text-xs text-text-secondary"
+                  title={steps.join(" → ")}
+                  aria-label={t("rams.rcm.pathLabel")}
+                >
+                  {steps.map((step, i) => (
+                    <span key={`${step}-${i}`} className="inline-block whitespace-nowrap">
+                      {i > 0 ? (
+                        <span aria-hidden className="px-1 text-text-muted">
+                          →
+                        </span>
+                      ) : null}
+                      {step}
                     </span>
-                  ) : null}
-                  <span className="rounded-full border border-surface-border bg-surface-1 px-2.5 py-0.5">
-                    {t(`rams.rcm.path.${p.replace(":", "_")}`)}
-                  </span>
-                </span>
-              ))}
-            </div>
+                  ))}
+                </p>
+              );
+            })()}
             <div className="mt-3">
               <RamsCallout
                 tone={toneOf(RELIABILITY_TACTIC_TONE, rec.recommended_tactic)}
@@ -595,11 +624,14 @@ function RcmEditor({
           </div>
         ) : null}
         {row.beta != null ? (
-          <p className="mt-2 text-xs text-text-muted">
-            {t("rams.rcm.fitNote", {
-              beta: formatDecimal(row.beta, 2),
-              pattern: t(`rams.life.pattern.${row.pattern ?? "random"}.title`),
-            })}
+          // The pattern is one chip: a wrap moves it whole, never a lone dash or bracket.
+          <p className="mt-2 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-text-muted">
+            <span>{t("rams.rcm.fitNote", { beta: formatDecimal(row.beta, 2) })}</span>
+            <StatusChip
+              size="sm"
+              tone="neutral"
+              label={t(`rams.life.pattern.${row.pattern ?? "random"}.title`)}
+            />
           </p>
         ) : (
           <p className="mt-2 text-xs text-text-muted">{t("rams.rcm.noFitNote")}</p>
@@ -639,10 +671,12 @@ function RcmEditor({
             <RamsReadOnlyNote right={P.RAM_ANALYZE} />
           </div>
         ) : null}
-        <div className="mt-3 flex flex-wrap justify-end gap-2">
+        {/* Stacked, the two actions share one width. */}
+        <div className="mt-3 grid gap-2">
           {showActions ? (
             <Button
               variant="outline"
+              className="w-full"
               disabled={!canSave || saving}
               title={reasonFor(P.RAM_ANALYZE)}
               onClick={() => void save()}
@@ -653,7 +687,7 @@ function RcmEditor({
           ) : null}
           {showActions ? (
             <Button
-              className={mfLayout.primaryAction}
+              className={cn(mfLayout.primaryAction, "w-full")}
               disabled={
                 !can(P.RAM_ANALYZE) ||
                 !savedMatches ||

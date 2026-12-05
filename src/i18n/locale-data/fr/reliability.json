@@ -1483,62 +1483,54 @@
       "no": "Non",
       "q": {
         "failure_evident": {
-          "text": "La perte de fonction est-elle évidente pour les opérateurs en conditions normales ?",
-          "label": "Panne visible ?"
+          "text": "La perte de fonction est-elle évidente pour les opérateurs en conditions normales ?"
         },
         "safety_or_environmental": {
-          "text": "Peut-elle blesser quelqu'un ou dépasser une limite environnementale ?",
-          "label": "Sécurité ou environnement ?"
+          "text": "Peut-elle blesser quelqu'un ou dépasser une limite environnementale ?"
         },
         "operational_impact": {
-          "text": "Affecte-t-elle la production, la qualité ou le service client ?",
-          "label": "Effet sur la production ?"
+          "text": "Affecte-t-elle la production, la qualité ou le service client ?"
         },
         "multiple_failure_affects_safety": {
-          "text": "La défaillance multiple (avec celle de la fonction protégée) aurait-elle des conséquences de sécurité ?",
-          "label": "Panne multiple dangereuse ?"
+          "text": "La défaillance multiple (avec celle de la fonction protégée) aurait-elle des conséquences de sécurité ?"
         },
         "on_condition_feasible": {
           "text": "Une tâche selon l'état est-elle faisable et rentable ? (intervalle P-F détectable)",
           "textTolerable": "Une tâche selon l'état (intervalle P-F détectable) peut-elle ramener le risque de la défaillance à un niveau tolérable ?",
-          "textTolerableHidden": "Une tâche selon l'état (intervalle P-F détectable) peut-elle ramener le risque de la défaillance multiple à un niveau tolérable ?",
-          "label": "Surveillance possible ?"
+          "textTolerableHidden": "Une tâche selon l'état (intervalle P-F détectable) peut-elle ramener le risque de la défaillance multiple à un niveau tolérable ?"
         },
         "scheduled_restoration_feasible": {
           "text": "Une remise en état périodique est-elle faisable et rentable ? (usure nette, β > 1)",
           "textTolerable": "Une remise en état périodique (usure nette, β > 1) peut-elle ramener le risque de la défaillance à un niveau tolérable ?",
-          "textTolerableHidden": "Une remise en état périodique (usure nette, β > 1) peut-elle ramener le risque de la défaillance multiple à un niveau tolérable ?",
-          "label": "Remise en état périodique ?"
+          "textTolerableHidden": "Une remise en état périodique (usure nette, β > 1) peut-elle ramener le risque de la défaillance multiple à un niveau tolérable ?"
         },
         "scheduled_discard_feasible": {
           "text": "Un remplacement périodique est-il faisable et rentable ?",
           "textTolerable": "Un remplacement périodique peut-il ramener le risque de la défaillance à un niveau tolérable ?",
-          "textTolerableHidden": "Un remplacement périodique peut-il ramener le risque de la défaillance multiple à un niveau tolérable ?",
-          "label": "Remplacement périodique ?"
+          "textTolerableHidden": "Un remplacement périodique peut-il ramener le risque de la défaillance multiple à un niveau tolérable ?"
         },
         "failure_finding_feasible": {
           "text": "Un essai de détection de panne cachée est-il faisable et rentable ?",
           "textTolerable": "Un essai de détection de panne peut-il ramener le risque de la défaillance multiple à un niveau tolérable ?",
-          "textTolerableHidden": "Un essai de détection de panne peut-il ramener le risque de la défaillance multiple à un niveau tolérable ?",
-          "label": "Essai de détection ?"
+          "textTolerableHidden": "Un essai de détection de panne peut-il ramener le risque de la défaillance multiple à un niveau tolérable ?"
         },
         "combination_feasible": {
-          "text": "Une combinaison de tâches ramène-t-elle le risque à un niveau tolérable ?",
-          "label": "Combinaison de tâches ?"
+          "text": "Une combinaison de tâches ramène-t-elle le risque à un niveau tolérable ?"
         }
       },
       "basis": {
-        "detection": "D'après la détection : note {{score}} de la grille.",
-        "severity": "D'après la gravité : note {{score}} de la grille.",
-        "weibull_wear_out": "D'après la durée de vie : usure nette (β = {{value}}).",
-        "weibull_no_wear_out": "D'après la durée de vie : pas d'usure nette (β = {{value}}).",
-        "no_fit": "Pas d'analyse de durée de vie pour ce mode : à juger.",
-        "pf_interval": "Intervalle P-F indiqué : {{value}} {{unit}}.",
-        "pf_unknown": "Intervalle P-F inconnu : indiquez-le s'il existe un signe avant-coureur mesurable.",
-        "analyst": "À juger par l'analyste.",
+        "detection": "détection {{score}}",
+        "severity": "gravité {{score}}",
+        "weibull_wear_out": "usure nette, β = {{value}}",
+        "weibull_no_wear_out": "pas d'usure nette, β = {{value}}",
+        "no_fit": "pas d'analyse de durée de vie pour ce mode",
+        "pf_interval": "intervalle P-F : {{value}} {{unit}}",
+        "pf_unknown": "intervalle P-F inconnu",
+        "analyst": "à juger par l'analyste",
         "tolerable_risk_analyst": "Conséquence sur la sécurité ou l'environnement : les données montrent seulement si la tâche est réalisable ; qu'elle ramène le risque à un niveau tolérable est à juger par l'analyste."
       },
       "pfInterval": "Intervalle P-F ({{unit}})",
+      "pfHelp": "L'intervalle P-F est le temps entre le moment où une défaillance qui s'annonce devient détectable (vibration, température, usure…) et la défaillance. Indiquez-le si la défaillance a un tel signe : il suggère une tâche selon l'état, contrôlée à moins de cet intervalle.",
       "recommendedTitle": "Tactique recommandée",
       "pathLabel": "Chemin de décision",
       "path": {
@@ -1569,6 +1561,14 @@
         "run_to_failure": "Fonctionnement jusqu'à la panne",
         "redesign": "Modification (reconception)"
       },
+      "tacticShort": {
+        "condition_based": "Conditionnelle",
+        "time_based": "Systématique (âge fixe)",
+        "failure_finding": "Recherche de panne cachée",
+        "run_to_failure": "Jusqu'à la panne",
+        "redesign": "Reconception"
+      },
+      "undecided": "À décider",
       "tacticBody": {
         "condition_based": "Surveiller le signe avant-coureur toutes les {{inspection}} {{unit}} (la moitié de l'intervalle P-F) et intervenir avant la défaillance.",
         "time_based": "Remplacer ou remettre en état la pièce à âge fixe ; intervalle économique de l'étape 2 : {{replacement}} {{unit}}.",
@@ -1579,7 +1579,7 @@
         "time_based_noInterval": "Remplacer ou remettre en état la pièce à âge fixe. L'étape 2 n'établit pas d'intervalle économique : fixez l'intervalle dans la décision."
       },
       "redesignCompulsory": "La reconception est obligatoire (risque sécurité ou environnement).",
-      "fitNote": "Durée de vie de ce mode : β = {{beta}} — {{pattern}}.",
+      "fitNote": "Durée de vie : β = {{beta}}",
       "noFitNote": "Ce mode n'est pas celui de l'analyse de durée de vie : les questions d'âge sont à juger.",
       "selectedTactic": "Tactique retenue",
       "justification": "Justification (obligatoire si elle diffère de la recommandation)",
@@ -1595,7 +1595,7 @@
       "rowsToReviewBody": "Cotez-les à l'étape AMDEC pour les analyser ici.",
       "previewError": "La recommandation n'a pas pu être recalculée : celle affichée peut être périmée, l'enregistrement attend",
       "previewRetry": "Recalculer",
-      "suggested": "Suggestion : {{answer}}.",
+      "suggested": "Suggestion : {{answer}} · {{basis}}",
       "answerAll_one": "Répondez à la dernière question pour obtenir la tactique recommandée.",
       "answerAll_other": "Répondez aux {{count}} questions restantes pour obtenir la tactique recommandée.",
       "criticalTitle": "Mode critique : IPR {{rpn}}, seuil critique de l'usine {{threshold}}",
@@ -1606,7 +1606,12 @@
       "criterion": {
         "tolerable_risk": "Conséquence sur la sécurité ou l'environnement (de la défaillance, ou de la défaillance multiple si la défaillance est cachée) : une tâche ne vaut la peine que si elle ramène le risque à un niveau tolérable (SAE JA1011 §5.7).",
         "cost_effective": "Conséquence opérationnelle ou non opérationnelle (de la défaillance, ou de la défaillance multiple si la défaillance est cachée) : une tâche vaut la peine si elle coûte moins que les défaillances qu'elle évite (SAE JA1011 §5.7)."
-      }
+      },
+      "criterionShort": {
+        "tolerable_risk": "Critère : risque ramené à un niveau tolérable (sécurité / environnement)",
+        "cost_effective": "Critère : rentabilité"
+      },
+      "criterionLabel": "Critère « vaut la peine » (SAE JA1011 §5.7)"
     },
     "system": {
       "tool": "Outil de modélisation",

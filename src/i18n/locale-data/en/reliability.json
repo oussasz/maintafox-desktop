@@ -1483,62 +1483,54 @@
       "no": "No",
       "q": {
         "failure_evident": {
-          "text": "Will the loss of function be evident to operators under normal circumstances?",
-          "label": "Visible failure?"
+          "text": "Will the loss of function be evident to operators under normal circumstances?"
         },
         "safety_or_environmental": {
-          "text": "Could it hurt someone or breach an environmental limit?",
-          "label": "Safety or environment?"
+          "text": "Could it hurt someone or breach an environmental limit?"
         },
         "operational_impact": {
-          "text": "Does it affect output, quality or customer service?",
-          "label": "Effect on production?"
+          "text": "Does it affect output, quality or customer service?"
         },
         "multiple_failure_affects_safety": {
-          "text": "Would the multiple failure (with the protected function) have safety consequences?",
-          "label": "Dangerous multiple failure?"
+          "text": "Would the multiple failure (with the protected function) have safety consequences?"
         },
         "on_condition_feasible": {
           "text": "Is an on-condition task feasible and worth doing? (detectable P-F interval)",
           "textTolerable": "Can an on-condition task (detectable P-F interval) bring the risk of the failure to a tolerable level?",
-          "textTolerableHidden": "Can an on-condition task (detectable P-F interval) bring the risk of the multiple failure to a tolerable level?",
-          "label": "Monitoring possible?"
+          "textTolerableHidden": "Can an on-condition task (detectable P-F interval) bring the risk of the multiple failure to a tolerable level?"
         },
         "scheduled_restoration_feasible": {
           "text": "Is scheduled restoration feasible and worth doing? (clear wear-out, β > 1)",
           "textTolerable": "Can scheduled restoration (clear wear-out, β > 1) bring the risk of the failure to a tolerable level?",
-          "textTolerableHidden": "Can scheduled restoration (clear wear-out, β > 1) bring the risk of the multiple failure to a tolerable level?",
-          "label": "Periodic restoration?"
+          "textTolerableHidden": "Can scheduled restoration (clear wear-out, β > 1) bring the risk of the multiple failure to a tolerable level?"
         },
         "scheduled_discard_feasible": {
           "text": "Is scheduled discard feasible and worth doing?",
           "textTolerable": "Can scheduled discard bring the risk of the failure to a tolerable level?",
-          "textTolerableHidden": "Can scheduled discard bring the risk of the multiple failure to a tolerable level?",
-          "label": "Periodic replacement?"
+          "textTolerableHidden": "Can scheduled discard bring the risk of the multiple failure to a tolerable level?"
         },
         "failure_finding_feasible": {
           "text": "Is a failure-finding test feasible and worth doing?",
           "textTolerable": "Can a failure-finding test bring the risk of the multiple failure to a tolerable level?",
-          "textTolerableHidden": "Can a failure-finding test bring the risk of the multiple failure to a tolerable level?",
-          "label": "Failure-finding test?"
+          "textTolerableHidden": "Can a failure-finding test bring the risk of the multiple failure to a tolerable level?"
         },
         "combination_feasible": {
-          "text": "Does a combination of tasks bring the risk to a tolerable level?",
-          "label": "Combination of tasks?"
+          "text": "Does a combination of tasks bring the risk to a tolerable level?"
         }
       },
       "basis": {
-        "detection": "From detection: rating {{score}} of the grid.",
-        "severity": "From severity: rating {{score}} of the grid.",
-        "weibull_wear_out": "From the life analysis: clear wear-out (β = {{value}}).",
-        "weibull_no_wear_out": "From the life analysis: no clear wear-out (β = {{value}}).",
-        "no_fit": "No life analysis for this mode: to be judged.",
-        "pf_interval": "P-F interval given: {{value}} {{unit}}.",
-        "pf_unknown": "P-F interval unknown: give it if there is a measurable warning sign.",
-        "analyst": "To be judged by the analyst.",
+        "detection": "detection {{score}}",
+        "severity": "severity {{score}}",
+        "weibull_wear_out": "clear wear-out, β = {{value}}",
+        "weibull_no_wear_out": "no clear wear-out, β = {{value}}",
+        "no_fit": "no life analysis for this mode",
+        "pf_interval": "P-F interval: {{value}} {{unit}}",
+        "pf_unknown": "P-F interval unknown",
+        "analyst": "to be judged by the analyst",
         "tolerable_risk_analyst": "Safety or environmental consequence: the data only show whether the task can be done; whether it brings the risk to a tolerable level is for the analyst."
       },
       "pfInterval": "P-F interval ({{unit}})",
+      "pfHelp": "The P-F interval is the time from when a coming failure can be detected (vibration, temperature, wear…) to the failure. Give it when the failure has such a warning sign: it suggests an on-condition task, checked at less than this interval.",
       "recommendedTitle": "Recommended tactic",
       "pathLabel": "Decision path",
       "path": {
@@ -1569,6 +1561,14 @@
         "run_to_failure": "Run to failure",
         "redesign": "Modification (redesign)"
       },
+      "tacticShort": {
+        "condition_based": "On-condition",
+        "time_based": "Fixed-age",
+        "failure_finding": "Failure-finding",
+        "run_to_failure": "Run to failure",
+        "redesign": "Redesign"
+      },
+      "undecided": "To decide",
       "tacticBody": {
         "condition_based": "Monitor the warning sign every {{inspection}} {{unit}} (half the P-F interval) and act before the failure.",
         "time_based": "Replace or restore the part at a fixed age; economic interval from step 2: {{replacement}} {{unit}}.",
@@ -1579,7 +1579,7 @@
         "time_based_noInterval": "Replace or restore the part at a fixed age. Step 2 gives no economic interval: set the interval in the decision."
       },
       "redesignCompulsory": "Redesign is compulsory (safety or environmental risk).",
-      "fitNote": "Life of this mode: β = {{beta}} — {{pattern}}.",
+      "fitNote": "Life: β = {{beta}}",
       "noFitNote": "This mode is not the one of the life analysis: the age questions are to be judged.",
       "selectedTactic": "Tactic retained",
       "justification": "Justification (required when it differs from the recommendation)",
@@ -1595,7 +1595,7 @@
       "rowsToReviewBody": "Rate them in the FMECA step to analyse them here.",
       "previewError": "The recommendation could not be recomputed: the one shown may be out of date, saving waits",
       "previewRetry": "Recompute",
-      "suggested": "Suggested: {{answer}}.",
+      "suggested": "Suggestion: {{answer}} · {{basis}}",
       "answerAll_one": "Answer the last question to get the recommended tactic.",
       "answerAll_other": "Answer the {{count}} remaining questions to get the recommended tactic.",
       "criticalTitle": "Critical mode: RPN {{rpn}}, plant critical threshold {{threshold}}",
@@ -1606,7 +1606,12 @@
       "criterion": {
         "tolerable_risk": "Safety or environmental consequence (of the failure, or of the multiple failure when the failure is hidden): a task is worth doing only if it brings the risk to a tolerable level (SAE JA1011 §5.7).",
         "cost_effective": "Operational or non-operational consequence (of the failure, or of the multiple failure when the failure is hidden): a task is worth doing if it costs less than the failures it prevents (SAE JA1011 §5.7)."
-      }
+      },
+      "criterionShort": {
+        "tolerable_risk": "Criterion: risk brought to a tolerable level (safety / environment)",
+        "cost_effective": "Criterion: cost-effectiveness"
+      },
+      "criterionLabel": "Worth-doing criterion (SAE JA1011 §5.7)"
     },
     "system": {
       "tool": "Modelling tool",
