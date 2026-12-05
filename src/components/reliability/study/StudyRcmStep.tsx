@@ -131,7 +131,13 @@ export function StudyRcmStep({
       {toReview}
       <div className="grid gap-4 xl:grid-cols-[minmax(0,16rem)_minmax(0,1.4fr)_minmax(0,1fr)]">
         <RamsCard title={t("rams.rcm.modesTitle")}>
-          <ul className="grid gap-1.5" role="listbox" aria-label={t("rams.rcm.modesTitle")}>
+          {/* One column held to the card's width: a long tactic chip ends in "…" inside its
+              row instead of widening every row past the card. */}
+          <ul
+            className="grid grid-cols-[minmax(0,1fr)] gap-1.5"
+            role="listbox"
+            aria-label={t("rams.rcm.modesTitle")}
+          >
             {ws.rows.map((r) => (
               <li key={r.item_id}>
                 <button
