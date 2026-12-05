@@ -106,7 +106,7 @@ function TrainingWorkspace() {
         />
       ) : null}
       <Tabs value={tab} onValueChange={(v) => setTab(v as TrainingTab)} className="space-y-4">
-        <TabsList className="h-auto flex-wrap">
+        <TabsList className="h-auto flex-wrap rounded-tile">
           {tabs
             .filter((x) => x.visible)
             .map((x) => (

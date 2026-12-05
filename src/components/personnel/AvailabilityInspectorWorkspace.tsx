@@ -391,7 +391,7 @@ export function AvailabilityInspectorWorkspace({
                     key={d}
                     type="button"
                     className={cn(
-                      "rounded-control border px-1.5 py-1 text-left text-[10px] leading-tight",
+                      "rounded-tile border px-1.5 py-1 text-left text-[10px] leading-tight",
                       CELL_STATE_CLASS[state],
                     )}
                     title={t(`availability.cell.${state}`)}

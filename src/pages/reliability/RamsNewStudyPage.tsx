@@ -345,7 +345,7 @@ export function RamsNewStudyPage() {
                     data-testid={`rams-choice-${key}`}
                     onClick={() => setChoice(key)}
                     className={cn(
-                      "grid grid-cols-[minmax(0,14rem)_minmax(0,1fr)_minmax(0,1fr)] items-center gap-3 rounded-control border px-3 py-2 text-start focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+                      "grid grid-cols-[minmax(0,14rem)_minmax(0,1fr)_minmax(0,1fr)] items-center gap-3 rounded-tile border px-3 py-2 text-start focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
                       on
                         ? "border-primary bg-primary-bg"
                         : "border-surface-border bg-surface-1 hover:border-primary/60",

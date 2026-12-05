@@ -165,7 +165,7 @@ export interface AssetPickerProps {
   autoFocus?: boolean;
   id?: string;
   className?: string;
-  /** `sm` matches compact dialogs (`h-8`) so the picker lines up with their other fields. */
+  /** `sm` matches compact dialogs (small text, the shared 34 px control height) so the picker lines up with their other fields. */
   size?: "sm" | "md";
 }
 

@@ -491,7 +491,7 @@ export function PermissionCatalogPanel() {
               <div className="flex items-center gap-2">
                 <span
                   className={cn(
-                    "inline-flex h-5 items-center rounded-full px-1.5 text-[10px] font-semibold uppercase",
+                    "inline-flex h-5 items-center rounded-chip px-1.5 text-[10px] font-semibold uppercase",
                     mfPermissionDomainChip[domain] ?? mfChip.neutral,
                   )}
                 >

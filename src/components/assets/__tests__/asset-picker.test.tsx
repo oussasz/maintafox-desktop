@@ -134,10 +134,13 @@ describe("AssetPicker", () => {
 
   it("sizes the field and the scan button together in compact dialogs", () => {
     const { rerender } = render(<AssetPicker value={null} onChange={vi.fn()} size="sm" />);
-    expect(screen.getByRole("combobox").className).toContain("h-8");
-    expect(screen.getByRole("button", { name: "assetPicker.scan" }).className).toContain("h-8");
+    // Both sit on the shared 34 px control height in every size.
+    expect(screen.getByRole("combobox").className).toContain("h-f34");
+    expect(screen.getByRole("button", { name: "assetPicker.scan" }).className).toContain(
+      "size-f34",
+    );
     rerender(<AssetPicker value={null} onChange={vi.fn()} />);
-    expect(screen.getByRole("combobox").className).not.toContain("h-8");
+    expect(screen.getByRole("combobox").className).toContain("h-f34");
   });
 
   it("says when more assets match than are listed", async () => {
