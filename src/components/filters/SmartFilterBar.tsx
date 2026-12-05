@@ -55,6 +55,7 @@ export function SmartFilterBar({
   resultCountLabel,
   onReset,
   debounceMs = 300,
+  actions,
   className,
 }: SmartFilterBarProps) {
   const { t } = useTranslation("common");
@@ -124,57 +125,72 @@ export function SmartFilterBar({
     def.onChange(def.value.filter((v) => v !== value));
   };
 
+  // Result count, reset and page actions: at the end of the search row, or of the filter row
+  // when there is no search box (one row instead of a reset button alone above the filters).
+  const toolsInFilterRow = !showSearch && filters.length > 0;
+  const tools = (
+    <div
+      className={cn(
+        "flex shrink-0 items-center gap-2",
+        showSearch || toolsInFilterRow ? "ms-auto" : null,
+      )}
+    >
+      {resultCount != null && (
+        <span className="text-xs text-text-muted whitespace-nowrap">
+          {resultCountLabel ?? t("smartFilter.resultCount", { count: resultCount })}
+        </span>
+      )}
+      {activeCount > 0 && (
+        <Badge variant="secondary" className="text-[10px] h-5 px-1.5">
+          {t("smartFilter.activeCount", { count: activeCount })}
+        </Badge>
+      )}
+      <Button
+        type="button"
+        variant="outline"
+        size="sm"
+        className="gap-1.5 text-xs"
+        onClick={onReset}
+        disabled={activeCount === 0 && !searchActive}
+      >
+        <RotateCcw />
+        {t("smartFilter.reset")}
+      </Button>
+      {actions}
+    </div>
+  );
+
   return (
     <div className={cn(mfLayout.moduleFilterBar, "flex-col items-stretch gap-2", className)}>
       {/* Search row */}
-      <div className="flex flex-wrap items-center gap-2 w-full">
-        {showSearch ? (
-          <div className="relative min-w-[200px] flex-1 max-w-xl">
-            <Search className="absolute left-2.5 top-1/2 -translate-y-1/2 h-4 w-4 text-text-muted pointer-events-none" />
-            <Input
-              value={draftSearch}
-              onChange={(e) => handleSearchInput(e.target.value)}
-              placeholder={searchPlaceholder}
-              className={mfInput.filterSearch}
-              aria-label={searchPlaceholder}
-            />
-            {searchActive && (
-              <button
-                type="button"
-                className="absolute right-2 top-1/2 -translate-y-1/2 text-text-muted hover:text-text-primary"
-                onClick={clearSearch}
-                aria-label={t("smartFilter.clearSearch")}
-              >
-                <X className="h-3.5 w-3.5" />
-              </button>
-            )}
-          </div>
-        ) : null}
+      {toolsInFilterRow ? null : (
+        <div className="flex flex-wrap items-center gap-2 w-full">
+          {showSearch ? (
+            <div className="relative min-w-[200px] flex-1 max-w-xl">
+              <Search className="absolute left-2.5 top-1/2 -translate-y-1/2 h-4 w-4 text-text-muted pointer-events-none" />
+              <Input
+                value={draftSearch}
+                onChange={(e) => handleSearchInput(e.target.value)}
+                placeholder={searchPlaceholder}
+                className={mfInput.filterSearch}
+                aria-label={searchPlaceholder}
+              />
+              {searchActive && (
+                <button
+                  type="button"
+                  className="absolute right-2 top-1/2 -translate-y-1/2 text-text-muted hover:text-text-primary"
+                  onClick={clearSearch}
+                  aria-label={t("smartFilter.clearSearch")}
+                >
+                  <X className="h-3.5 w-3.5" />
+                </button>
+              )}
+            </div>
+          ) : null}
 
-        <div className={cn("flex items-center gap-2 shrink-0", showSearch ? "ml-auto" : "ml-0")}>
-          {resultCount != null && (
-            <span className="text-xs text-text-muted whitespace-nowrap">
-              {resultCountLabel ?? t("smartFilter.resultCount", { count: resultCount })}
-            </span>
-          )}
-          {activeCount > 0 && (
-            <Badge variant="secondary" className="text-[10px] h-5 px-1.5">
-              {t("smartFilter.activeCount", { count: activeCount })}
-            </Badge>
-          )}
-          <Button
-            type="button"
-            variant="outline"
-            size="sm"
-            className="gap-1.5 text-xs"
-            onClick={onReset}
-            disabled={activeCount === 0 && !searchActive}
-          >
-            <RotateCcw />
-            {t("smartFilter.reset")}
-          </Button>
+          {tools}
         </div>
-      </div>
+      )}
 
       {/* Quick filters */}
       {filters.length > 0 && (
@@ -242,6 +258,7 @@ export function SmartFilterBar({
               </div>
             );
           })}
+          {toolsInFilterRow ? tools : null}
         </div>
       )}
 

@@ -103,7 +103,12 @@ export const mfAuth = {
 /** Form controls aligned with shadcn `Input` + DI/OT filter bars */
 export const mfInput = {
   filterSearch: "pl-f34 h-f34 text-sm",
-  filterSelect: "h-f34 text-sm",
+  /**
+   * Radix `SelectTrigger` of a filter bar: a gap between the value and its chevron, and the
+   * chevron 8 px from the edge like the RAMS selects (`nativeSelect`), so a long value never
+   * touches it.
+   */
+  filterSelect: "h-f34 gap-f8 pe-f8 text-sm",
   /** Auth-style fields (login) — use with `Input` or native `<input>` + cn() */
   authField:
     "h-f34 w-full rounded-control border border-[var(--mfa-border-strong)] bg-white pl-f34 pr-f13 text-[15px] text-text-primary placeholder:text-text-muted transition-[border-color,box-shadow] focus:border-[var(--mfa-blue)] focus:outline-none focus:ring-[3px] focus:ring-[var(--mfa-blue)]/20 disabled:cursor-not-allowed disabled:bg-surface-2 disabled:opacity-70 aria-[invalid=true]:border-[var(--mfa-danger)]",
