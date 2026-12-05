@@ -237,7 +237,7 @@ export function PersonnelImportWizard() {
                         <TableCell className="font-mono text-xs">
                           {row.employee_code ?? "—"}
                         </TableCell>
-                        <TableCell className="font-mono text-xs">
+                        <TableCell className="font-code text-xs">
                           {row.hr_external_id ?? "—"}
                         </TableCell>
                         <TableCell>

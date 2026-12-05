@@ -39,7 +39,7 @@ export function ReferenceColorSwatchHex({
         style={{ backgroundColor: raw }}
         aria-hidden
       />
-      <span className="font-mono text-sm text-text-primary tabular-nums tracking-tight">
+      <span className="font-code text-sm text-text-primary tabular-nums tracking-tight">
         {formatHexDisplay(raw)}
       </span>
     </div>
