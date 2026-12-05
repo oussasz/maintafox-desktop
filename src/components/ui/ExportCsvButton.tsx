@@ -77,13 +77,8 @@ export function ExportCsvButton({
 
   return (
     <PermissionGate permission={permission}>
-      <Button
-        variant="outline"
-        className="h-11 gap-1.5"
-        disabled={busy}
-        onClick={() => void handleExport()}
-      >
-        <Download className="h-4 w-4" aria-hidden />
+      <Button variant="outline" disabled={busy} onClick={() => void handleExport()}>
+        <Download aria-hidden />
         {t("listExport.button")}
       </Button>
     </PermissionGate>

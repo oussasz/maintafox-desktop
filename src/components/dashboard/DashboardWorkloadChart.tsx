@@ -90,7 +90,7 @@ function WorkloadBody({ chart }: { chart: Chart }) {
           .tickFormat((v) => formatDate(String(v))) as never,
       )
       .selectAll("text")
-      .attr("class", "fill-current text-[10px]");
+      .attr("class", "fill-current text-xs");
     renderYAxis(yAxisRef.current, yScale, { integers: true, format: formatNumber });
   }, [xScale, yScale, innerHeight, days, tickEvery, formatDate, formatNumber]);
 
@@ -147,11 +147,11 @@ function WorkloadBody({ chart }: { chart: Chart }) {
               </svg>
             )}
           </div>
-          <div className="mt-3 flex flex-wrap gap-4 text-xs text-text-muted">
+          <div className="mt-f13 flex flex-wrap gap-f13 text-xs text-text-muted">
             {series.map((s) => (
-              <div key={s.key} className="flex items-center gap-1.5">
+              <div key={s.key} className="flex items-center gap-f5">
                 <span
-                  className="inline-block h-2.5 w-2.5 rounded-sm"
+                  className="inline-block h-f8 w-f8 rounded-chip"
                   style={{ backgroundColor: s.color }}
                 />
                 {t(s.labelKey)}

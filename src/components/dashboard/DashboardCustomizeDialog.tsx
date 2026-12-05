@@ -247,7 +247,7 @@ export function DashboardCustomizeDialog({
     >
       <EntityFormSection title={t("layout.presets.heading")}>
         <p className="text-xs text-text-muted">{t("layout.presets.hint")}</p>
-        <div className="flex flex-wrap gap-2" data-testid="dashboard-role-presets">
+        <div className="flex flex-wrap gap-f8" data-testid="dashboard-role-presets">
           {(Object.keys(DASHBOARD_ROLE_PRESETS) as DashboardRolePreset[]).map((preset) => (
             <Button
               key={preset}
@@ -263,7 +263,7 @@ export function DashboardCustomizeDialog({
       </EntityFormSection>
       <EntityFormSection title={t("layout.pageSectionsHeading")}>
         {orderedWidgets.map((w, index) => (
-          <div key={w.id} className="flex items-center gap-2">
+          <div key={w.id} className="flex items-center gap-f8">
             <Checkbox
               checked={w.visible}
               onCheckedChange={(c) => onToggleWidget(w.id, Boolean(c))}
@@ -299,8 +299,8 @@ export function DashboardCustomizeDialog({
           if (!reg) return null;
           const accent = w.accent ?? OVERVIEW_KPI_ACCENTS.DEFAULT;
           return (
-            <div key={w.id} className="flex flex-col gap-1.5 sm:flex-row sm:items-center sm:gap-2">
-              <div className="flex min-w-0 flex-1 items-center gap-2">
+            <div key={w.id} className="flex flex-col gap-f5 sm:flex-row sm:items-center sm:gap-f8">
+              <div className="flex min-w-0 flex-1 items-center gap-f8">
                 <Checkbox
                   checked={w.visible}
                   onCheckedChange={(c) => onToggleKpi(w.id, Boolean(c))}
@@ -309,7 +309,7 @@ export function DashboardCustomizeDialog({
                 <span className="min-w-0 flex-1 truncate text-sm">{t(reg.labelKey as never)}</span>
               </div>
               <div
-                className="flex items-center gap-1 ps-7 sm:ps-0"
+                className="flex items-center gap-f5 ps-f34 sm:ps-0"
                 role="group"
                 aria-label={t("layout.accentPicker")}
               >
@@ -321,7 +321,7 @@ export function DashboardCustomizeDialog({
                     aria-label={t(`layout.accent.${opt}` as never)}
                     aria-pressed={accent === opt}
                     className={cn(
-                      "h-4 w-4 rounded-full border border-surface-border transition-transform",
+                      "h-f13 w-f13 rounded-chip border border-surface-border transition-transform",
                       mfVisualMetric.accentDot[opt],
                       accent === opt
                         ? "ring-2 ring-ring ring-offset-1 ring-offset-background scale-110"
@@ -331,7 +331,7 @@ export function DashboardCustomizeDialog({
                   />
                 ))}
               </div>
-              <div className="flex items-center gap-1 ps-7 sm:ps-0">
+              <div className="flex items-center gap-f5 ps-f34 sm:ps-0">
                 <Button
                   type="button"
                   variant="outline"

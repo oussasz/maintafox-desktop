@@ -61,7 +61,7 @@ export function ErrorState({
     <div
       role="alert"
       className={cn(
-        "flex flex-col items-center justify-center gap-2 rounded-md border border-tone-danger-border bg-tone-danger-bg px-6 py-8 text-center",
+        "flex flex-col items-center justify-center gap-f8 rounded-tile border border-tone-danger-border bg-tone-danger-bg px-f21 py-f34 text-center",
         className,
       )}
     >
@@ -80,13 +80,7 @@ export function ErrorState({
         </details>
       ) : null}
       {onRetry ? (
-        <Button
-          size="sm"
-          variant="outline"
-          className="mt-2 h-10"
-          onClick={onRetry}
-          disabled={retrying}
-        >
+        <Button size="sm" variant="outline" className="mt-f8" onClick={onRetry} disabled={retrying}>
           {t("ds.state.retry")}
         </Button>
       ) : null}
@@ -117,19 +111,13 @@ export function TruncationNotice({
     <div
       role="status"
       className={cn(
-        "flex flex-wrap items-center justify-between gap-2 rounded-md border border-tone-info-border bg-tone-info-bg px-3 py-2 text-xs text-tone-info-fg",
+        "flex flex-wrap items-center justify-between gap-f8 rounded-tile border border-tone-info-border bg-tone-info-bg px-f13 py-f8 text-xs text-tone-info-fg",
         className,
       )}
     >
       <span>{t("ds.state.truncated", { shown, total })}</span>
       {onLoadMore ? (
-        <Button
-          size="sm"
-          variant="outline"
-          className="h-10"
-          onClick={onLoadMore}
-          disabled={loadingMore}
-        >
+        <Button size="sm" variant="outline" onClick={onLoadMore} disabled={loadingMore}>
           {loadingMore ? t("ds.state.loading") : t("ds.state.loadMore")}
         </Button>
       ) : null}

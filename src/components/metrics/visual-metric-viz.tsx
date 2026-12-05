@@ -201,7 +201,7 @@ function RingGauge({ value }: { value: number }) {
   const r = 22;
   const c = 2 * Math.PI * r;
   return (
-    <svg viewBox="0 0 56 56" className="h-[3.25rem] w-[3.25rem] shrink-0 -rotate-90" aria-hidden>
+    <svg viewBox="0 0 56 56" className="size-f55 shrink-0 -rotate-90" aria-hidden>
       <circle
         cx={28}
         cy={28}

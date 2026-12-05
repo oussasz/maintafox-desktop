@@ -23,6 +23,58 @@ One look and one behaviour for every module, extracted from the **Work Orders (O
   `mfEntityForm`, `mfTable`, `mfKanban`, `mfTimeline`, …). Never hard-code hex or raw palette colours
   (`bg-amber-100`, `text-red-700`) in feature code.
 
+### 1b. Size scale (Fibonacci, 2026-12)
+
+Every length comes from one scale: **3 · 5 · 8 · 13 · 21 · 34 · 55 px** — CSS variables `--fib-*` in
+`globals.css`, Tailwind spacing `f3 … f55` (`h-f34`, `px-f13`, `gap-f8`, `size-f21`). Do not use other
+spacing, radius, height or icon values in shared components.
+
+| What | Value | Token |
+|---|---|---|
+| Window frame (page canvas) | radius 34, squircle | `rounded-frame` |
+| Panels, cards, popovers, menus, select lists, dialogs | radius 21 (frame 34 − gap 13), squircle | `rounded-card` |
+| Tiles, textareas, multi-line fields, hints, info strips, kanban cards | radius 13, squircle | `rounded-tile` |
+| Buttons, inputs, selects, search, view switcher, tabs, menu items | capsule at any single-line height; square ones are circles | `rounded-control` |
+| Chips, badges, status chips, the Ctrl K key cap | capsule | `rounded-chip` |
+| A capsule control whose height follows its content (`h-auto`: wrapping tab list, multi-line button) | 17 (half of 34) | automatic (`--radius-grow`) |
+| Control height | 34 (compact 21 only in dense rows) | `h-f34`, Button `size="compact"` |
+| Horizontal padding of a control / icon–label gap | 13 / 8 | `px-f13`, `gap-f8` |
+| Icons | 21 in an icon-only 34 control (and menu-rail rows), 13 beside text | `size-f21`, `size-f13` |
+| Type | body 13, section titles 21, large figures 34; captions and chips 12 | `text-sm`, `text-title`, `text-figure`, `text-xs` |
+| Shadows | two levels: card (`shadow-soft` = `shadow-card`), floating (`shadow-panel` = `shadow-floating`) | |
+
+- One shape family (owner decision, 2026-12): **everything small is a capsule or a circle, everything large
+  is a soft rounded panel.**
+- Panels stay concentric: frame 34 → cards and panels 21 → tiles 13.
+
+### 1c. Corner study (2026-12)
+
+Why the values above, and why they hold when an element grows:
+
+1. **Curvature, not only radius.** A plain `border-radius` is a circular arc: the edge is straight
+   (curvature 0) and then suddenly curved (1/r). The eye reads that jump as a slight kink, and it gets
+   more visible as the radius grows (frame, cards). Apple draws *continuous* corners instead: the
+   curvature ramps up from 0 at the straight edge. In CSS that is `corner-shape: superellipse(k)` with
+   k > 1 (Chromium / WebView2).
+2. **Depth.** At the same radius a superellipse cuts less of the corner: `squircle` (k = 2) cuts 54 %
+   of a circle's depth (the depth along the diagonal is (1 − 2^(−1/n))·√2·R with n = 2^k), so it
+   reads crisper; matching a circle's depth would need 1.84 × the radius.
+3. **Owner's choice: B.** Three options were rendered side by side (tile 13, card 21, frame 34):
+   A circle, B squircle at the same radius, C superellipse(1.7) at 1.528 × the radius (Apple's
+   measured continuous corner with a circle's depth). The owner chose **B**: panels use
+   `corner-shape: squircle` at radius 34 / 21 / 13 — continuous curvature, crisper corners.
+   Engines without `corner-shape` (WebKitGTK on Linux) fall back to the plain radius.
+4. **Capsules that grow.** A capsule radius on something whose height follows its content (a tab list
+   on two lines, a multi-line button) turns it into a large stadium. Such controls (`h-auto` with
+   `rounded-control` / `rounded-chip`) get a fixed 17 (half of 34) instead; single-line controls stay
+   capsules at any height (34, or the 40–44 px some screens still set), and square ones stay circles.
+   Capsules keep circular ends (no squircle), like Apple's buttons.
+5. **The rail mark follows its tab.** The active tab has a capsule end (radius 17); the orange mark
+   inside it is a short curved line concentric with that end (radius 12 = 17 − 5), 13 px tall, an even
+   3 px thick with round ends, instead of a straight bar inside a curve.
+
+- One Lucide stroke width (1.75) everywhere, set once in `globals.css`.
+
 ## 2. Status tones — one colour vocabulary
 
 `src/design-system/tone.ts`. Every business status maps to one of seven tones; the same meaning has the
@@ -61,7 +113,7 @@ ModulePageShell
   `bodyClassName={null}` when the view manages its own padding.
 - `ModuleHeaderControls`: `ViewToggle` (radio group, hides permission-gated views), `FilterToggleButton`
   (shows the active-filter count when closed), `RefreshButton`. All icon-only controls have an accessible
-  name and a 44 px target. The create button uses `mfLayout.primaryAction`, inside `PermissionGate`.
+  name and are 34 × 34 (the one control height, §1b). The create button uses `mfLayout.primaryAction`, inside `PermissionGate`.
 - One search box per page: the `SmartFilterBar`. Do not also turn on `DataTable searchable`.
 - Lists: load pages from the backend (`limit` ≤ backend maximum, `offset`) and show `TruncationNotice`
   with "load more" whenever `items.length < total`. Never cap silently.
@@ -101,7 +153,8 @@ behind it, pass `onOpen` so the tile opens that filtered list. Every KPI states 
 
 ## 7. Accessibility
 
-- Targets: 44 px for module chrome (header actions, toggles, dialog buttons); dense table cells and form
-  controls at least 36 px with spacing per WCAG 2.5.8.
+- Targets: one control height of 34 px for module chrome, top bar and form controls (owner decision,
+  2026-12, replacing the earlier 44 px chrome targets); compact 21 px only in dense rows, always with
+  spacing so neighbouring targets stay apart (WCAG 2.5.8, minimum 24 px).
 - Keyboard: every action reachable by Tab; visible focus ring (`ring-ring`); dialogs trap focus (Radix).
 - Contrast: AA for text; status is never colour-only (chips carry a label).

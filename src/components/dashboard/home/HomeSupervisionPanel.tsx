@@ -72,7 +72,7 @@ function SupervisionBody({
   if (!hasAny) return <HomeNote>{t("home.supervision.noModule")}</HomeNote>;
 
   return (
-    <div className="grid gap-6 xl:grid-cols-2">
+    <div className="grid gap-f21 xl:grid-cols-2">
       {di ? (
         <HomeSection
           title={t("home.supervision.di.title")}
@@ -85,7 +85,7 @@ function SupervisionBody({
           openLabel={t("home.open.requests")}
           openTo={homeLinks.requests}
         >
-          <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
+          <div className="grid grid-cols-2 gap-f8 sm:grid-cols-4">
             <HomeFigure
               label={t("home.supervision.di.breached")}
               value={n(di.sla_open.breached)}
@@ -101,7 +101,7 @@ function SupervisionBody({
             <HomeFigure label={t("home.supervision.di.onTrack")} value={n(di.sla_open.on_track)} />
             <HomeFigure label={t("home.supervision.di.paused")} value={n(di.sla_open.paused)} />
           </div>
-          <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
+          <div className="grid grid-cols-2 gap-f8 sm:grid-cols-4">
             <HomeFigure
               label={t("home.supervision.di.closing")}
               value={closingPct == null ? t("home.none") : formatPercent(closingPct)}
@@ -150,7 +150,7 @@ function SupervisionBody({
           openLabel={t("home.open.pm")}
           openTo={homeLinks.pm}
         >
-          <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
+          <div className="grid grid-cols-2 gap-f8 sm:grid-cols-4">
             <HomeFigure
               label={t("home.supervision.pm.overdue")}
               value={n(pm.overdue)}
@@ -190,7 +190,7 @@ function SupervisionBody({
           openLabel={t("home.open.inventory")}
           openTo={homeLinks.inventory}
         >
-          <div className="grid grid-cols-2 gap-2">
+          <div className="grid grid-cols-2 gap-f8">
             <HomeFigure
               label={t("home.supervision.stock.toReorder")}
               value={n(stock.articles_to_reorder)}
@@ -256,7 +256,7 @@ function SupervisionBody({
           openLabel={t("home.open.permits")}
           openTo={homeLinks.permits}
         >
-          <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
+          <div className="grid grid-cols-2 gap-f8 sm:grid-cols-4">
             <HomeFigure
               label={t("home.supervision.safety.open")}
               value={n(safety.open_permits)}
@@ -293,7 +293,7 @@ function SupervisionBody({
             { list: safety.expiring, expired: false },
           ].map(({ list, expired }) =>
             list.total > 0 ? (
-              <div key={expired ? "expired" : "expiring"} className="space-y-1.5">
+              <div key={expired ? "expired" : "expiring"} className="space-y-f5">
                 <HomeRecordList
                   ariaLabel={
                     expired
@@ -426,7 +426,7 @@ function WoBacklogSection({ wo }: { wo: HomeSupervisionWorkOrders }) {
       openLabel={t("home.open.workOrders")}
       openTo={homeLinks.workOrders}
     >
-      <div className="grid grid-cols-2 gap-2 sm:grid-cols-5">
+      <div className="grid grid-cols-2 gap-f8 sm:grid-cols-5">
         <HomeFigure
           label={t("home.supervision.wo.open")}
           value={formatNumber(wo.open)}
@@ -466,16 +466,16 @@ function WoBacklogSection({ wo }: { wo: HomeSupervisionWorkOrders }) {
       {wo.cells.length === 0 ? (
         <HomeNote>{t("home.supervision.wo.empty")}</HomeNote>
       ) : (
-        <div className="overflow-x-auto rounded-md border border-surface-border">
+        <div className="overflow-x-auto rounded-tile border border-surface-border">
           <table className="w-full text-xs">
             <caption className="sr-only">{t("home.supervision.wo.matrixCaption")}</caption>
             <thead className="bg-surface-2 text-text-secondary">
               <tr>
-                <th scope="col" className="px-2 py-1.5 text-start font-medium">
+                <th scope="col" className="px-f8 py-f5 text-start font-medium">
                   {t("home.supervision.wo.nature")}
                 </th>
                 {urgencies.map((u) => (
-                  <th key={u ?? "none"} scope="col" className="px-2 py-1.5 text-end font-medium">
+                  <th key={u ?? "none"} scope="col" className="px-f8 py-f5 text-end font-medium">
                     {u ? urgencyLabel(u) : t("home.noUrgency")}
                   </th>
                 ))}
@@ -484,7 +484,7 @@ function WoBacklogSection({ wo }: { wo: HomeSupervisionWorkOrders }) {
             <tbody className="divide-y divide-surface-border">
               {natures.map((nat) => (
                 <tr key={nat ?? "none"}>
-                  <th scope="row" className="px-2 py-1.5 text-start font-normal text-text-primary">
+                  <th scope="row" className="px-f8 py-f5 text-start font-normal text-text-primary">
                     {natureLabel(nat)}
                   </th>
                   {urgencies.map((u) => {
@@ -492,7 +492,7 @@ function WoBacklogSection({ wo }: { wo: HomeSupervisionWorkOrders }) {
                     return (
                       <td
                         key={u ?? "none"}
-                        className="px-2 py-1.5 text-end font-mono tabular-nums text-text-primary"
+                        className="px-f8 py-f5 text-end font-mono tabular-nums text-text-primary"
                       >
                         {c > 0 ? formatNumber(c) : <span className="text-text-muted">·</span>}
                       </td>

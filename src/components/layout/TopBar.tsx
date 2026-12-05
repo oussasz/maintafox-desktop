@@ -104,7 +104,7 @@ export function TopBar() {
   return (
     // Top of the page canvas (the menu toggle and the logo live in the menu rail).
     <header
-      className="relative z-30 flex h-[66px] shrink-0 items-center gap-2.5 px-5 pt-2.5"
+      className="relative z-30 flex h-f55 shrink-0 items-end gap-f8 px-f21"
       data-tauri-drag-region
     >
       {/* Search — opens command palette */}
@@ -113,14 +113,14 @@ export function TopBar() {
           type="button"
           onClick={() => setCommandPaletteOpen(true)}
           aria-keyshortcuts="Control+K"
-          className="flex h-11 w-[330px] max-w-full items-center gap-2.5 rounded-2xl bg-surface-1
-                     px-4 text-sm text-text-muted shadow-soft transition-shadow duration-fast
+          className="flex h-f34 w-[330px] max-w-full items-center gap-f8 rounded-control bg-surface-1
+                     pl-f13 pr-f8 text-sm text-text-muted shadow-soft transition-shadow duration-fast
                      hover:shadow-card focus-visible:outline-none focus-visible:ring-2
                      focus-visible:ring-ring"
         >
-          <Search className="h-[17px] w-[17px] shrink-0" aria-hidden />
+          <Search className="size-f13 shrink-0" aria-hidden />
           <span className="truncate">{t("commandPalette.open")}</span>
-          <kbd className="ms-auto rounded-md border border-surface-border bg-surface-2 px-1.5 font-mono text-2xs">
+          <kbd className="ms-auto inline-flex h-f21 items-center rounded-chip border border-surface-border bg-surface-2 px-f5 font-mono text-xs">
             Ctrl K
           </kbd>
         </button>
@@ -128,7 +128,7 @@ export function TopBar() {
       <CommandPalette open={commandPaletteOpen} onOpenChange={setCommandPaletteOpen} />
 
       {/* Right controls */}
-      <div className="ml-auto flex items-center gap-2">
+      <div className="ml-auto flex items-center gap-f8">
         {/* Sync status indicator */}
         <SyncIndicator
           state={syncStatus.state}
@@ -142,14 +142,14 @@ export function TopBar() {
               type="button"
               onClick={() => setSyncCenterOpen(true)}
               title={t("sync.syncCenter")}
-              className={`relative flex h-11 w-11 items-center justify-center rounded-full bg-surface-1 text-text-secondary shadow-soft transition-colors hover:text-text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${syncNeedsAttention ? "text-status-danger" : ""}`}
+              className={`relative flex h-f34 w-f34 items-center justify-center rounded-control bg-surface-1 text-text-secondary shadow-soft transition-colors hover:text-text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${syncNeedsAttention ? "text-status-danger" : ""}`}
               aria-label={t("sync.syncCenter")}
             >
               <Cloud
-                className={`h-4 w-4 ${syncNeedsAttention ? "animate-pulse drop-shadow-[0_0_6px_rgba(239,68,68,0.85)]" : ""}`}
+                className={`size-f21 ${syncNeedsAttention ? "animate-pulse drop-shadow-[0_0_6px_rgba(239,68,68,0.85)]" : ""}`}
               />
               {syncNeedsAttention ? (
-                <span className="absolute right-2.5 top-2.5 h-2 w-2 rounded-full bg-status-danger ring-2 ring-surface-1" />
+                <span className="absolute right-f5 top-f5 h-f8 w-f8 rounded-full bg-status-danger ring-2 ring-surface-1" />
               ) : null}
             </button>
             <SyncCenterModal open={syncCenterOpen} onOpenChange={setSyncCenterOpen} />
@@ -166,18 +166,18 @@ export function TopBar() {
             aria-label={displayName ?? t("user.menu")}
             aria-expanded={userMenuOpen}
             aria-haspopup="true"
-            className="flex items-center gap-2.5 rounded-full py-0.5 pl-0.5 pr-2 transition-colors
+            className="flex h-f34 items-center gap-f8 rounded-control pr-f8 transition-colors
                        hover:bg-surface-1 focus-visible:outline-none focus-visible:ring-2
                        focus-visible:ring-ring"
           >
             <div
-              className="flex h-11 w-11 items-center justify-center rounded-full
+              className="flex size-f34 shrink-0 items-center justify-center rounded-control
                          bg-gradient-to-br from-primary to-brand-navy text-sm font-bold text-white"
             >
-              {displayName ? displayName.charAt(0).toUpperCase() : <User className="h-3.5 w-3.5" />}
+              {displayName ? displayName.charAt(0).toUpperCase() : <User className="size-f21" />}
             </div>
             {displayName && (
-              <span className="hidden lg:inline text-[13.5px] font-semibold text-text-primary max-w-40 truncate">
+              <span className="hidden lg:inline text-sm font-semibold text-text-primary max-w-40 truncate">
                 {displayName}
               </span>
             )}
@@ -186,20 +186,20 @@ export function TopBar() {
           {/* Dropdown */}
           {userMenuOpen && (
             <div
-              className="absolute right-0 top-full mt-2 w-60 overflow-hidden rounded-2xl border
-                         border-surface-border bg-surface-1 py-1 shadow-panel z-50"
+              className="absolute right-0 top-full mt-f8 w-60 overflow-hidden rounded-card border
+                         border-surface-border bg-surface-1 py-f5 shadow-panel z-50"
               role="menu"
             >
               {displayName && (
                 <div
-                  className="px-3 py-2 text-sm font-medium text-text-primary
+                  className="px-f13 py-f8 text-sm font-medium text-text-primary
                                 border-b border-surface-border truncate"
                 >
                   {displayName}
                 </div>
               )}
               {/* Session & device trust info */}
-              <div className="px-3 py-2 space-y-1 border-b border-surface-border">
+              <div className="px-f13 py-f8 space-y-f5 border-b border-surface-border">
                 <SessionTimeIndicator expiresAt={sessionInfo?.expires_at ?? null} />
                 <DeviceTrustBadge status={deviceTrust} />
               </div>
@@ -207,31 +207,31 @@ export function TopBar() {
               <Link
                 to="/settings?tab=profile"
                 onClick={() => setUserMenuOpen(false)}
-                className="flex items-center gap-2 px-3 py-2 text-sm text-text-secondary
+                className="flex items-center gap-f8 px-f13 py-f8 text-sm text-text-secondary
                            hover:bg-surface-2 transition-colors"
                 role="menuitem"
               >
-                <UserCircle className="h-4 w-4" />
+                <UserCircle className="h-f13 w-f13" />
                 {t("user.profile")}
               </Link>
               <Link
                 to="/settings"
                 onClick={() => setUserMenuOpen(false)}
-                className="flex items-center gap-2 px-3 py-2 text-sm text-text-secondary
+                className="flex items-center gap-f8 px-f13 py-f8 text-sm text-text-secondary
                            hover:bg-surface-2 transition-colors"
                 role="menuitem"
               >
-                <Settings className="h-4 w-4" />
+                <Settings className="h-f13 w-f13" />
                 {t("user.settings")}
               </Link>
-              <div className="border-t border-surface-border my-1" />
+              <div className="border-t border-surface-border my-f5" />
               <button
                 onClick={handleLogout}
-                className="flex w-full items-center gap-2 px-3 py-2 text-sm
+                className="flex w-full items-center gap-f8 px-f13 py-f8 text-sm
                            text-status-danger hover:bg-surface-2 transition-colors"
                 role="menuitem"
               >
-                <LogOut className="h-4 w-4" />
+                <LogOut className="h-f13 w-f13" />
                 {t("user.logout")}
               </button>
             </div>
@@ -261,11 +261,11 @@ function SyncIndicator({
   if (!isOnline) {
     return (
       <span
-        className="flex items-center gap-1 rounded px-2 py-1 text-xs
+        className="flex items-center gap-f5 rounded-control px-f8 py-f5 text-xs
                    bg-status-warning/10 text-status-warning"
         title={t("sync.offlineChangesSaved")}
       >
-        <AlertCircle className="h-3.5 w-3.5" />
+        <AlertCircle className="h-f13 w-f13" />
         <span className="hidden sm:inline">{t("sync.offline")}</span>
       </span>
     );
@@ -274,11 +274,11 @@ function SyncIndicator({
   if (state === "running") {
     return (
       <span
-        className="flex items-center gap-1 rounded px-2 py-1 text-xs
+        className="flex items-center gap-f5 rounded-control px-f8 py-f5 text-xs
                    text-text-secondary"
         title={t("sync.syncing")}
       >
-        <RefreshCw className="h-3.5 w-3.5 animate-spin-slow" />
+        <RefreshCw className="h-f13 w-f13 animate-spin-slow" />
         <span className="hidden sm:inline">{t("sync.syncing")}</span>
       </span>
     );
@@ -287,11 +287,11 @@ function SyncIndicator({
   if (state === "degraded") {
     return (
       <span
-        className="flex items-center gap-1 rounded px-2 py-1 text-xs
+        className="flex items-center gap-f5 rounded-control px-f8 py-f5 text-xs
                    bg-status-warning/10 text-status-warning"
         title={t("sync.indicator.degradedTitle")}
       >
-        <AlertCircle className="h-3.5 w-3.5" />
+        <AlertCircle className="h-f13 w-f13" />
         <span className="hidden sm:inline">{t("sync.indicator.degraded")}</span>
       </span>
     );
@@ -300,13 +300,13 @@ function SyncIndicator({
   if (state === "blocked" || state === "paused") {
     return (
       <span
-        className="flex items-center gap-1 rounded px-2 py-1 text-xs
+        className="flex items-center gap-f5 rounded-control px-f8 py-f5 text-xs
                    bg-status-warning/10 text-status-warning"
         title={
           state === "paused" ? t("sync.indicator.pausedTitle") : t("sync.indicator.blockedTitle")
         }
       >
-        <AlertCircle className="h-3.5 w-3.5" />
+        <AlertCircle className="h-f13 w-f13" />
         <span className="hidden sm:inline">
           {state === "paused" ? t("sync.indicator.paused") : t("sync.indicator.blocked")}
         </span>
@@ -317,11 +317,11 @@ function SyncIndicator({
   if (state === "error") {
     return (
       <span
-        className="flex items-center gap-1 rounded px-2 py-1 text-xs
+        className="flex items-center gap-f5 rounded-control px-f8 py-f5 text-xs
                    bg-status-danger/10 text-status-danger max-w-[min(28rem,55vw)]"
         title={errorDetailTitle}
       >
-        <AlertCircle className="h-3.5 w-3.5 shrink-0" />
+        <AlertCircle className="h-f13 w-f13 shrink-0" />
         <span className="hidden sm:inline truncate">{t("sync.error")}</span>
       </span>
     );
@@ -330,10 +330,10 @@ function SyncIndicator({
   if (state === "scheduled") {
     return (
       <span
-        className="flex items-center gap-1 rounded px-2 py-1 text-xs text-text-muted"
+        className="flex items-center gap-f5 rounded-control px-f8 py-f5 text-xs text-text-muted"
         title={t("sync.indicator.scheduled")}
       >
-        <Clock className="h-3.5 w-3.5" />
+        <Clock className="h-f13 w-f13" />
         <span className="hidden sm:inline">{t("sync.indicator.scheduled")}</span>
       </span>
     );
@@ -365,8 +365,8 @@ function SessionTimeIndicator({ expiresAt }: { expiresAt: string | null }) {
   if (!label) return null;
 
   return (
-    <span className="flex items-center gap-1.5 text-xs text-text-muted">
-      <Clock className="h-3 w-3" />
+    <span className="flex items-center gap-f5 text-xs text-text-muted">
+      <Clock className="h-f13 w-f13" />
       {label}
     </span>
   );
@@ -380,8 +380,8 @@ function DeviceTrustBadge({ status }: { status: DeviceTrustStatus }) {
   // Same canonical label as License Enforcement (`trust_state` from trusted_devices).
   if (status.trust_state === "trusted") {
     return (
-      <span className="flex items-center gap-1.5 text-xs text-status-success">
-        <Shield className="h-3 w-3" />
+      <span className="flex items-center gap-f5 text-xs text-status-success">
+        <Shield className="h-f13 w-f13" />
         {t("device.trusted")}
       </span>
     );
@@ -389,16 +389,16 @@ function DeviceTrustBadge({ status }: { status: DeviceTrustStatus }) {
 
   if (status.trust_state === "revoked") {
     return (
-      <span className="flex items-center gap-1.5 text-xs text-status-danger">
-        <ShieldAlert className="h-3 w-3" />
+      <span className="flex items-center gap-f5 text-xs text-status-danger">
+        <ShieldAlert className="h-f13 w-f13" />
         {t("device.untrusted")}
       </span>
     );
   }
 
   return (
-    <span className="flex items-center gap-1.5 text-xs text-status-warning">
-      <ShieldAlert className="h-3 w-3" />
+    <span className="flex items-center gap-f5 text-xs text-status-warning">
+      <ShieldAlert className="h-f13 w-f13" />
       {t("device.untrusted")}
     </span>
   );

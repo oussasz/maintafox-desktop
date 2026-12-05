@@ -42,7 +42,7 @@ function PlanningBody({ data }: { data: HomePlanning }) {
   const hours = (v: number) => t("home.hours", { value: formatDecimal(v, 1) });
 
   return (
-    <div className="grid gap-6 xl:grid-cols-3">
+    <div className="grid gap-f21 xl:grid-cols-3">
       <HomeSection
         title={t("home.planning.backlog.title")}
         definitions={[
@@ -52,7 +52,7 @@ function PlanningBody({ data }: { data: HomePlanning }) {
         openLabel={t("home.open.planning")}
         openTo={homeLinks.planning}
       >
-        <div className="grid grid-cols-2 gap-2">
+        <div className="grid grid-cols-2 gap-f8">
           <HomeFigure
             label={t("home.planning.backlog.ready")}
             value={formatNumber(backlog.ready)}
@@ -66,14 +66,14 @@ function PlanningBody({ data }: { data: HomePlanning }) {
           />
         </div>
         {backlog.blocked_by.length > 0 ? (
-          <ul className="flex flex-wrap gap-1.5" aria-label={t("home.planning.backlog.blockedBy")}>
+          <ul className="flex flex-wrap gap-f5" aria-label={t("home.planning.backlog.blockedBy")}>
             {BLOCKER_DIMENSIONS.map((dim) => {
               const c = backlog.blocked_by.find((b) => b.dimension === dim);
               if (!c) return null;
               return (
                 <li
                   key={dim}
-                  className="rounded-full border border-surface-border px-2 py-0.5 text-xs text-text-secondary"
+                  className="rounded-control border border-surface-border px-f8 py-f3 text-xs text-text-secondary"
                 >
                   {t(`home.planning.blocker.${dim}`)} · {formatNumber(c.count)}
                 </li>
@@ -110,7 +110,7 @@ function PlanningBody({ data }: { data: HomePlanning }) {
           </HomeNote>
         ) : (
           <>
-            <div className="grid grid-cols-2 gap-2">
+            <div className="grid grid-cols-2 gap-f8">
               <HomeFigure
                 label={t("home.planning.week.load")}
                 value={

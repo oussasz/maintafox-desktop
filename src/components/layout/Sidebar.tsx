@@ -358,8 +358,8 @@ export function Sidebar({ items }: SidebarProps) {
         data-notch-host={hostKey === item.key ? "true" : undefined}
         style={{ transitionDelay: groupOpen ? `${indexInGroup * 25}ms` : "0ms" }}
         className={cn(
-          "group/it relative z-[1] mx-3 my-px flex h-10 w-[calc(100%-24px)] items-center gap-3",
-          "whitespace-nowrap rounded-xl pl-5 pr-3 text-[13.5px]",
+          "group/it relative z-[1] mx-f13 my-px flex h-f34 w-[calc(100%-26px)] items-center gap-f13",
+          "whitespace-nowrap rounded-control pl-f21 pr-f13 text-sm",
           "transition-[color,background-color,opacity,transform] duration-300 ease-spring",
           "motion-reduce:transition-none",
           focusRing,
@@ -371,10 +371,10 @@ export function Sidebar({ items }: SidebarProps) {
       >
         <span
           className={cn(
-            "flex h-[18px] w-[18px] shrink-0 items-center justify-center",
+            "flex size-f21 shrink-0 items-center justify-center",
             "transition-transform duration-300 ease-spring group-hover/it:scale-110",
             "motion-reduce:transition-none motion-reduce:group-hover/it:scale-100",
-            "[&>svg]:h-[18px] [&>svg]:w-[18px]",
+            "[&>svg]:size-f21",
             isActive && "text-primary dark:text-primary-light",
           )}
         >
@@ -409,28 +409,28 @@ export function Sidebar({ items }: SidebarProps) {
           if (e.key === "Escape" && floating) setPeek(false);
         }}
         className={cn(
-          "absolute inset-y-0 left-0 flex flex-col overflow-hidden bg-frame pb-3 pt-4 text-white",
+          "absolute inset-y-0 left-0 flex flex-col overflow-hidden bg-frame pb-f13 pt-f21 text-white",
           "transition-[width,box-shadow,border-radius] duration-[450ms] ease-spring",
           "motion-reduce:transition-none",
           expanded ? "w-rail" : "w-rail-sm",
-          floating && "rounded-r-[26px] shadow-[18px_0_50px_-10px_rgba(5,15,30,0.55)]",
+          floating && "rounded-r-frame shadow-[18px_0_50px_-10px_rgba(5,15,30,0.55)]",
         )}
       >
-        <div className="flex h-10 shrink-0 select-none items-center gap-3 whitespace-nowrap pl-6">
+        <div className="flex h-f34 shrink-0 select-none items-center gap-f13 whitespace-nowrap pl-f21">
           <img
             src={logoWhite}
             alt=""
             aria-hidden
             decoding="async"
-            className="h-[30px] w-8 shrink-0 object-contain"
+            className="size-f34 shrink-0 object-contain"
           />
-          <span className="mf-rail-fade text-[16.5px] font-bold tracking-tight" style={fadeStyle()}>
+          <span className="mf-rail-fade text-title font-bold tracking-tight" style={fadeStyle()}>
             Maintafox
           </span>
         </div>
 
-        <div className="mf-rail-scroll relative mt-4 min-h-0 flex-1 overflow-y-auto overflow-x-hidden">
-          <div ref={listRef} className="relative pb-2">
+        <div className="mf-rail-scroll relative mt-f13 min-h-0 flex-1 overflow-y-auto overflow-x-hidden">
+          <div ref={listRef} className="relative pb-f8">
             <div
               ref={notchRef}
               aria-hidden
@@ -442,7 +442,7 @@ export function Sidebar({ items }: SidebarProps) {
             {groups.map((group, gi) => {
               if (!group.header) {
                 return (
-                  <div key={`g-${gi}`} className="relative mt-1">
+                  <div key={`g-${gi}`} className="relative mt-f5">
                     {group.children.map((item, i) => renderItem(item, true, i))}
                   </div>
                 );
@@ -453,7 +453,7 @@ export function Sidebar({ items }: SidebarProps) {
               const label = t(header.labelKey as never);
               const bodyId = `rail-group-${header.key}`;
               return (
-                <div key={header.key} className="relative mt-1">
+                <div key={header.key} className="relative mt-f5">
                   <button
                     type="button"
                     onClick={() => toggleGroup(header.key)}
@@ -462,14 +462,14 @@ export function Sidebar({ items }: SidebarProps) {
                     title={expanded ? undefined : label}
                     data-notch-host={isHost ? "true" : undefined}
                     className={cn(
-                      "relative z-[1] mx-3 flex h-[34px] w-[calc(100%-24px)] items-center gap-3",
-                      "whitespace-nowrap rounded-xl pl-5 pr-3.5 text-left text-[11.5px] font-semibold",
+                      "relative z-[1] mx-f13 flex h-f34 w-[calc(100%-26px)] items-center gap-f13",
+                      "whitespace-nowrap rounded-control pl-f21 pr-f13 text-left text-xs font-semibold",
                       "tracking-[0.03em] transition-colors duration-200",
                       focusRing,
                       isHost ? "text-text-primary" : "text-white/50 hover:text-white",
                     )}
                   >
-                    <span className="flex h-4 w-4 shrink-0 items-center justify-center [&>svg]:h-[15px] [&>svg]:w-[15px]">
+                    <span className="flex size-f21 shrink-0 items-center justify-center [&>svg]:size-f13">
                       {header.icon}
                     </span>
                     <span className="mf-rail-fade" style={fadeStyle()}>
@@ -502,14 +502,14 @@ export function Sidebar({ items }: SidebarProps) {
           </div>
         </div>
 
-        <div className="mx-3 shrink-0 border-t border-white/[0.08] pt-2">
+        <div className="mx-f13 shrink-0 border-t border-white/[0.08] pt-f8">
           <button
             type="button"
             onClick={toggleSidebar}
             aria-label={folded ? t("sidebar.expand") : t("sidebar.collapse")}
             title={expanded ? undefined : t("sidebar.expand")}
             className={cn(
-              "flex h-10 w-full items-center gap-3 whitespace-nowrap rounded-xl pl-5 pr-3.5 text-[12.5px]",
+              "flex h-f34 w-full items-center gap-f13 whitespace-nowrap rounded-control pl-f21 pr-f13 text-sm",
               "text-white/55 transition-colors duration-200 hover:bg-white/[0.07] hover:text-white",
               focusRing,
             )}
@@ -517,7 +517,7 @@ export function Sidebar({ items }: SidebarProps) {
             <ChevronsLeft
               aria-hidden
               className={cn(
-                "h-[18px] w-[18px] shrink-0 transition-transform duration-[450ms] ease-spring",
+                "size-f21 shrink-0 transition-transform duration-[450ms] ease-spring",
                 "motion-reduce:transition-none",
                 folded && "rotate-180",
               )}

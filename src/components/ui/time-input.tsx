@@ -62,7 +62,7 @@ export const TimeInput = React.forwardRef<HTMLInputElement, TimeInputProps>(
         maxLength={5}
         className={cn(
           "font-mono tabular-nums",
-          size === "sm" ? "h-8 text-sm" : "h-10",
+          size === "sm" && "text-sm",
           invalid && "border-destructive focus-visible:ring-destructive",
           className,
         )}

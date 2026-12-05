@@ -163,9 +163,9 @@ export function OverviewMetricCards(props: {
   };
 
   return (
-    <div className="space-y-2">
+    <div className="space-y-f8">
       <div
-        className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-5"
+        className="grid grid-cols-1 gap-f13 sm:grid-cols-2 xl:grid-cols-5"
         role="group"
         aria-label={t("ops.alertStripAria")}
       >

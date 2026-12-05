@@ -86,8 +86,8 @@ function AttentionBody({ data }: { data: AttentionData }) {
   }
 
   return (
-    <div className="space-y-5">
-      <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+    <div className="space-y-f21">
+      <div className="grid grid-cols-1 gap-f13 sm:grid-cols-3">
         {assets ? (
           <AttentionFigure
             label={t("home.attention.criticalDown")}
@@ -117,7 +117,7 @@ function AttentionBody({ data }: { data: AttentionData }) {
         ) : null}
       </div>
       {assets && assets.items.length > 0 ? (
-        <div className="space-y-2">
+        <div className="space-y-f8">
           <h3 className="text-sm font-semibold text-text-primary">
             {t("home.supervision.assets.title")}
           </h3>
@@ -145,10 +145,10 @@ function AttentionFigure(props: {
   const body = (
     <>
       <span className="text-sm font-medium text-text-secondary">{props.label}</span>
-      <span className="mt-2 flex items-end justify-between gap-2">
+      <span className="mt-f8 flex items-end justify-between gap-f8">
         <span
           className={cn(
-            "font-mono text-4xl font-semibold tabular-nums leading-none",
+            "font-mono text-figure font-semibold tabular-nums leading-none",
             !active
               ? "text-text-primary"
               : props.tone === "danger"
@@ -160,11 +160,11 @@ function AttentionFigure(props: {
         </span>
         {active ? (
           props.to ? (
-            <ChevronRight className="h-5 w-5 text-text-muted" aria-hidden />
+            <ChevronRight className="size-f13 text-text-muted" aria-hidden />
           ) : null
         ) : (
-          <span className="flex items-center gap-1 text-xs text-text-muted">
-            <CheckCircle2 className="h-4 w-4 text-status-success" aria-hidden />
+          <span className="flex items-center gap-f5 text-xs text-text-muted">
+            <CheckCircle2 className="h-f13 w-f13 text-status-success" aria-hidden />
             {t("home.attention.nothingWaiting")}
           </span>
         )}
@@ -172,7 +172,7 @@ function AttentionFigure(props: {
     </>
   );
   const frame = cn(
-    "flex min-h-[104px] flex-col justify-between rounded-2xl p-4 text-start",
+    "flex flex-col justify-between rounded-tile p-f13 text-start",
     active && props.tone === "danger" && "bg-status-danger/[0.07]",
     active && props.tone === "attention" && "bg-accent/10",
     !active && "bg-surface-2/70",

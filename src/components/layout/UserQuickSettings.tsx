@@ -20,7 +20,7 @@ const THEMES: {
 ];
 
 const segment =
-  "min-h-8 min-w-9 rounded px-2 text-xs font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring";
+  "min-h-8 min-w-9 rounded-control px-f8 text-xs font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring";
 
 export function UserQuickSettings() {
   const { t } = useTranslation("shell");
@@ -28,10 +28,10 @@ export function UserQuickSettings() {
   const theme = useOptionalTheme();
 
   return (
-    <div className="space-y-2 border-b border-surface-border px-3 py-2">
-      <div className="flex items-center justify-between gap-2">
+    <div className="space-y-f8 border-b border-surface-border px-f13 py-f8">
+      <div className="flex items-center justify-between gap-f8">
         <span className="text-xs text-text-muted">{t("user.language")}</span>
-        <div role="group" aria-label={t("user.language")} className="inline-flex gap-0.5">
+        <div role="group" aria-label={t("user.language")} className="inline-flex gap-f3">
           {supportedLocales.map((loc) => {
             const active = !followsSystemLanguage && loc === activeLocale;
             return (
@@ -52,9 +52,9 @@ export function UserQuickSettings() {
         </div>
       </div>
       {theme ? (
-        <div className="flex items-center justify-between gap-2">
+        <div className="flex items-center justify-between gap-f8">
           <span className="text-xs text-text-muted">{t("user.theme")}</span>
-          <div role="group" aria-label={t("user.theme")} className="inline-flex gap-0.5">
+          <div role="group" aria-label={t("user.theme")} className="inline-flex gap-f3">
             {THEMES.map(({ value, icon: Icon, labelKey }) => (
               <button
                 key={value}
@@ -70,7 +70,7 @@ export function UserQuickSettings() {
                     : "text-text-secondary hover:bg-surface-2",
                 )}
               >
-                <Icon className="mx-auto h-4 w-4" aria-hidden />
+                <Icon className="mx-auto h-f13 w-f13" aria-hidden />
               </button>
             ))}
           </div>

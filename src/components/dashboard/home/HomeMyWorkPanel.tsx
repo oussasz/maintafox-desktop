@@ -41,7 +41,7 @@ export function HomeMyWorkPanel({ refreshSignal = 0 }: { refreshSignal?: number 
       testId="home-my-work"
     >
       {linked === false ? (
-        <div className="mb-4">
+        <div className="mb-f13">
           <PersonnelLinkNotice context="myWork" />
         </div>
       ) : null}
@@ -65,7 +65,7 @@ function MyWorkBody({ data }: { data: HomeMyWork }) {
   const pm = data.pm;
 
   return (
-    <div className="grid gap-6 xl:grid-cols-2">
+    <div className="grid gap-f21 xl:grid-cols-2">
       {wo ? (
         <HomeSection
           title={t("home.myWork.wo.title")}
@@ -78,7 +78,7 @@ function MyWorkBody({ data }: { data: HomeMyWork }) {
           openLabel={t("home.open.workOrders")}
           openTo={homeLinks.workOrders}
         >
-          <div className="grid grid-cols-3 gap-2">
+          <div className="grid grid-cols-3 gap-f8">
             <HomeFigure
               label={t("home.myWork.wo.open")}
               value={n(wo.open)}
@@ -92,11 +92,11 @@ function MyWorkBody({ data }: { data: HomeMyWork }) {
             <HomeFigure label={t("home.myWork.wo.today")} value={n(wo.today)} />
           </div>
           {wo.by_urgency.length > 0 ? (
-            <ul className="flex flex-wrap gap-1.5" aria-label={t("home.myWork.wo.byUrgency")}>
+            <ul className="flex flex-wrap gap-f5" aria-label={t("home.myWork.wo.byUrgency")}>
               {wo.by_urgency.map((u) => (
                 <li
                   key={u.urgency_code ?? "none"}
-                  className="rounded-full border border-surface-border px-2 py-0.5 text-xs text-text-secondary"
+                  className="rounded-control border border-surface-border px-f8 py-f3 text-xs text-text-secondary"
                 >
                   {u.urgency_code ? urgencyLabel(u.urgency_code) : t("home.noUrgency")} ·{" "}
                   {n(u.count)}
@@ -144,7 +144,7 @@ function MyWorkBody({ data }: { data: HomeMyWork }) {
         </HomeSection>
       ) : null}
 
-      <div className="space-y-6">
+      <div className="space-y-f21">
         {di ? (
           <HomeSection
             title={t("home.myWork.di.title")}
@@ -153,7 +153,7 @@ function MyWorkBody({ data }: { data: HomeMyWork }) {
               { label: t("home.myWork.di.awaiting"), text: t("home.def.myDiAwaiting") },
             ]}
           >
-            <div className="grid grid-cols-2 gap-2">
+            <div className="grid grid-cols-2 gap-f8">
               <HomeFigure
                 label={t("home.myWork.di.open")}
                 value={n(di.open)}
@@ -182,7 +182,7 @@ function MyWorkBody({ data }: { data: HomeMyWork }) {
           >
             {rounds.personnel_linked ? (
               <>
-                <div className="grid grid-cols-3 gap-2">
+                <div className="grid grid-cols-3 gap-f8">
                   <HomeFigure
                     label={t("home.myWork.rounds.overdue")}
                     value={n(rounds.overdue)}
@@ -222,7 +222,7 @@ function MyWorkBody({ data }: { data: HomeMyWork }) {
             openLabel={t("home.open.pm")}
             openTo={homeLinks.pm}
           >
-            <div className="grid grid-cols-2 gap-2">
+            <div className="grid grid-cols-2 gap-f8">
               <HomeFigure
                 label={t("home.myWork.pm.overdue")}
                 value={n(pm.overdue)}
@@ -254,7 +254,7 @@ function MyWorkBody({ data }: { data: HomeMyWork }) {
             { label: t("home.myWork.notifications.unread"), text: t("home.def.unread") },
           ]}
         >
-          <div className="grid grid-cols-2 gap-2">
+          <div className="grid grid-cols-2 gap-f8">
             <HomeFigure
               label={t("home.myWork.notifications.toAck")}
               value={n(data.notifications.to_acknowledge)}
