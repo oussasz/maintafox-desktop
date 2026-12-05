@@ -89,7 +89,7 @@ export function AssetLibraryDocumentList({
           </div>
           <Button
             variant="outline"
-            className="h-9 gap-1.5"
+            className="gap-1.5"
             aria-label={t("documents.downloadNamed", { name: doc.title })}
             onClick={() => void download(doc)}
           >

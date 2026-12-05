@@ -123,7 +123,6 @@ export function ProcurementRecommendationsPanel({
           type="button"
           variant="outline"
           size="sm"
-          className="h-9"
           disabled={loading}
           onClick={() => void load()}
         >
@@ -205,7 +204,6 @@ export function ProcurementRecommendationsPanel({
                     <Button
                       type="button"
                       size="sm"
-                      className="h-9"
                       variant={isTransfer ? "outline" : "default"}
                       disabled={creatingId === key}
                       onClick={() => void createRequisitionFromRec(rec)}
@@ -220,13 +218,7 @@ export function ProcurementRecommendationsPanel({
             );
           })}
           {rows.length > FIRST_ROWS ? (
-            <Button
-              type="button"
-              variant="ghost"
-              size="sm"
-              className="h-9"
-              onClick={() => setShowAll((v) => !v)}
-            >
+            <Button type="button" variant="ghost" size="sm" onClick={() => setShowAll((v) => !v)}>
               {showAll
                 ? t("procurement.recommendations.showFewer")
                 : t("procurement.recommendations.showAll", { count: rows.length })}

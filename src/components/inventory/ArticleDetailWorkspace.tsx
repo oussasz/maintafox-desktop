@@ -660,7 +660,7 @@ export function ArticleDetailWorkspace({
                         {onOpenPurchaseOrder ? (
                           <button
                             type="button"
-                            className="min-h-6 font-mono font-medium text-primary hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                            className="min-h-f21 font-mono font-medium text-primary hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                             onClick={() => onOpenPurchaseOrder(row.purchase_order_id)}
                           >
                             {row.po_number}
@@ -801,7 +801,7 @@ export function ArticleDetailWorkspace({
                       <PermissionGate permission={P.INV_MANAGE}>
                         <Button
                           variant="ghost"
-                          className="ml-auto h-9 px-2 text-xs text-status-danger hover:text-status-danger"
+                          className="ml-auto px-2 text-xs text-status-danger hover:text-status-danger"
                           onClick={() => setEquivToRemove(eq)}
                         >
                           {t("article.equivalents.remove")}

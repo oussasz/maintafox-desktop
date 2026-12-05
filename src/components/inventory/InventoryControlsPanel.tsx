@@ -390,7 +390,6 @@ export function InventoryControlsPanel({ reloadToken = 0 }: InventoryControlsPan
                 <PermissionGate permission={P.INV_MANAGE} fallback={null}>
                   <Button
                     variant="outline"
-                    className="h-9"
                     disabled={saving}
                     title={t(
                       line.is_critical === 1
@@ -428,7 +427,6 @@ export function InventoryControlsPanel({ reloadToken = 0 }: InventoryControlsPan
           >
             <Button
               variant="outline"
-              className="h-9"
               disabled={saving}
               onClick={() => {
                 setApprovalKind("first");

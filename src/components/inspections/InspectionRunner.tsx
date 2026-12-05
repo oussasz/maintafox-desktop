@@ -390,7 +390,7 @@ export function InspectionRunner({
       onKeyDown={onKeyDown}
     >
       <div className="flex flex-wrap items-center gap-3">
-        <Button variant="outline" className="h-12" onClick={onClose}>
+        <Button variant="outline" onClick={onClose}>
           <ArrowLeft className="mr-2" aria-hidden />
           {backToOrigin ? tc("action.back") : t("runner.back")}
         </Button>
@@ -491,7 +491,7 @@ export function InspectionRunner({
             })}
             title={c.checkpoint.description ?? c.checkpoint.checkpoint_code}
             className={cn(
-              "min-h-12 min-w-12 shrink-0 rounded-md border-2 px-3 text-sm font-semibold focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+              "min-h-f34 min-w-f34 shrink-0 rounded-control border-2 px-3 text-sm font-semibold focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
               chipTone(c),
               i === index && "ring-2 ring-primary ring-offset-2",
             )}
@@ -679,7 +679,6 @@ export function InspectionRunner({
             />
             <Button
               variant="outline"
-              className="h-12"
               disabled={!editable || busy || !current.result}
               onClick={() => fileRef.current?.click()}
               aria-keyshortcuts="P"

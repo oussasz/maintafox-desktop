@@ -120,7 +120,6 @@ export function AssetResultTable() {
                               type="button"
                               size="sm"
                               variant="outline"
-                              className="h-8"
                               onClick={() => tree.retry(item.parent)}
                             >
                               {t("tree.retry")}
@@ -131,7 +130,6 @@ export function AssetResultTable() {
                             type="button"
                             size="sm"
                             variant="ghost"
-                            className="h-8"
                             onClick={() => tree.loadMore(item.parent)}
                           >
                             {t("tree.showMore", { count: item.remaining ?? 0 })}

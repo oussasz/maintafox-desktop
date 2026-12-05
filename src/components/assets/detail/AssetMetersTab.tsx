@@ -190,7 +190,7 @@ export function AssetMetersTab({ asset }: { asset: Asset }) {
             <div className="flex flex-wrap gap-2 pt-1">
               <PermissionGate permission={P.EQ_MANAGE}>
                 <Button
-                  className="h-9 gap-1.5"
+                  className="gap-1.5"
                   disabled={!m.is_active}
                   onClick={() => setReadingFor(m)}
                 >
@@ -200,7 +200,7 @@ export function AssetMetersTab({ asset }: { asset: Asset }) {
               </PermissionGate>
               <Button
                 variant="outline"
-                className="h-9 gap-1.5"
+                className="gap-1.5"
                 aria-expanded={historyFor === m.id}
                 onClick={() => setHistoryFor((cur) => (cur === m.id ? null : m.id))}
               >
@@ -210,7 +210,7 @@ export function AssetMetersTab({ asset }: { asset: Asset }) {
               <PermissionGate permission={P.EQ_MANAGE}>
                 <Button
                   variant="outline"
-                  className="h-9 gap-1.5"
+                  className="gap-1.5"
                   disabled={!m.is_active}
                   onClick={() => setThresholdsFor(m)}
                 >
@@ -221,7 +221,7 @@ export function AssetMetersTab({ asset }: { asset: Asset }) {
               <PermissionGate permission={P.EQ_MANAGE}>
                 <Button
                   variant="outline"
-                  className="h-9 gap-1.5"
+                  className="gap-1.5"
                   disabled={!m.is_active}
                   onClick={() => setReplaceFor(m)}
                 >
@@ -388,8 +388,9 @@ function MeterHistory({
                   {r.id === latestValidId ? (
                     <PermissionGate permission={P.EQ_MANAGE}>
                       <Button
+                        size="compact"
                         variant="outline"
-                        className="h-7 gap-1 px-2 text-xs"
+                        className="gap-1 px-2 text-xs"
                         onClick={() => setCancelling(r)}
                       >
                         <Ban aria-hidden />

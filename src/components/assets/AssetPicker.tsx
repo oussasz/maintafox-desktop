@@ -459,8 +459,8 @@ export function AssetPicker({
             <Button
               type="button"
               variant="ghost"
-              size="sm"
-              className="h-9 w-9 p-0 shrink-0"
+              size="icon"
+              className="shrink-0"
               onClick={clearSelection}
               aria-label={t("assetPicker.clear")}
             >
@@ -481,7 +481,7 @@ export function AssetPicker({
           id={id}
           disabled
           placeholder={t("assetPicker.searchPlaceholder")}
-          className={compact ? "h-8 text-sm" : undefined}
+          className={compact ? "text-sm" : undefined}
         />
         <ListAccessNote list="assets" />
       </div>
@@ -508,7 +508,7 @@ export function AssetPicker({
             aria-activedescendant={
               open && items[activeIndex] ? `${listId}-opt-${activeIndex}` : undefined
             }
-            className={cn("pl-9 pr-9", compact && "h-8 text-sm")}
+            className={cn("pl-9 pr-9", compact && "text-sm")}
             placeholder={scanMode ? t("assetPicker.scanHint") : t("assetPicker.searchPlaceholder")}
             value={query}
             disabled={disabled}
@@ -530,7 +530,7 @@ export function AssetPicker({
           type="button"
           variant="outline"
           size="icon"
-          className={compact ? "h-8 w-8" : undefined}
+          className={compact ? "" : undefined}
           disabled={disabled}
           title={t("assetPicker.scan")}
           aria-label={t("assetPicker.scan")}
@@ -564,7 +564,7 @@ export function AssetPicker({
                 type="button"
                 variant="outline"
                 size="sm"
-                className={compact ? "h-8" : "h-9"}
+                className={compact ? "" : ""}
                 onMouseDown={(ev) => ev.preventDefault()}
                 onClick={() => void loadSuggestions(query)}
               >

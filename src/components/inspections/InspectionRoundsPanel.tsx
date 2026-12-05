@@ -554,7 +554,7 @@ export function PersonnelPicker({ id, value, onChange }: PersonnelPickerProps) {
             <li key={p.id}>
               <button
                 type="button"
-                className="flex min-h-11 w-full items-center gap-2 px-3 text-left text-sm hover:bg-surface-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                className="flex min-h-f34 w-full items-center gap-2 px-3 text-left text-sm hover:bg-surface-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                 onClick={() => {
                   onChange(p);
                   setResults([]);

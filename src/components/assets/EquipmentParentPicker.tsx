@@ -144,7 +144,7 @@ export function EquipmentParentPicker({
           variant="outline"
           disabled={disabled}
           className={cn(
-            "h-auto min-h-9 flex-1 justify-between px-3 py-2 font-normal text-left",
+            "h-auto flex-1 justify-between px-3 py-2 font-normal text-left",
             !selectedAsset && !value && "text-text-muted",
           )}
           onClick={() => !disabled && setOpen((o) => !o)}
@@ -182,7 +182,7 @@ export function EquipmentParentPicker({
               runSearch(v);
             }}
             placeholder={t("createForm.searchParent")}
-            className="mb-2 h-8 text-sm"
+            className="mb-2 text-sm"
             onKeyDown={(e) => {
               if (e.key === "Escape") setOpen(false);
             }}

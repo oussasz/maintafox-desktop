@@ -248,9 +248,8 @@ function CostCentersSection({
                   <td className="px-3 py-2 text-end">
                     {canEdit ? (
                       <Button
-                        size="sm"
+                        size="iconCompact"
                         variant="ghost"
-                        className="h-7 w-7 p-0"
                         aria-label={t("planning.editCostCenter", { code: c.code })}
                         onClick={() => setEditing(c)}
                       >
@@ -594,7 +593,7 @@ function VersionsSection({
                       key={next}
                       size="sm"
                       variant="outline"
-                      className="h-9 text-xs"
+                      className="text-xs"
                       disabled={busy === v.id}
                       onClick={() => setPendingMove({ version: v, next })}
                     >
@@ -606,7 +605,7 @@ function VersionsSection({
                   <Button
                     size="sm"
                     variant="outline"
-                    className="h-9 text-xs"
+                    className="text-xs"
                     disabled={busy === v.id}
                     onClick={() => void successor(v)}
                   >
@@ -876,9 +875,8 @@ function LinesSection({
                           <td className="px-3 py-2 text-end">
                             {canEdit ? (
                               <Button
-                                size="sm"
+                                size="iconCompact"
                                 variant="ghost"
-                                className="h-7 w-7 p-0"
                                 aria-label={t("planning.editLine")}
                                 onClick={() => setEditing(l)}
                               >

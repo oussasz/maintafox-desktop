@@ -428,9 +428,9 @@ export function InspectionsPage() {
             }}
             className="space-y-4"
           >
-            <TabsList className="h-12 flex-wrap">
+            <TabsList className="flex-wrap">
               {TABS.map((key) => (
-                <TabsTrigger key={key} value={key} className="min-h-11 px-4 text-sm">
+                <TabsTrigger key={key} value={key}>
                   {t(`tabs.${key}`)}
                 </TabsTrigger>
               ))}

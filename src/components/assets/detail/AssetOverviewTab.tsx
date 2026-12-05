@@ -121,7 +121,7 @@ export function AssetOverviewTab({ asset, onEditCommercial }: AssetOverviewTabPr
         ) : null}
         <PermissionGate permission={P.EQ_MANAGE}>
           <div className="flex justify-end pt-1">
-            <Button variant="outline" className="h-9 gap-1.5" onClick={onEditCommercial}>
+            <Button variant="outline" className="gap-1.5" onClick={onEditCommercial}>
               <Receipt aria-hidden />
               {t("commercial.edit")}
             </Button>
@@ -165,7 +165,7 @@ export function AssetOverviewTab({ asset, onEditCommercial }: AssetOverviewTabPr
             <div className="flex justify-end pt-1">
               <Button
                 variant="outline"
-                className="h-9 gap-1.5"
+                className="gap-1.5"
                 onClick={() => void navigate(listLinks.ramsAsset(asset.id))}
               >
                 <Activity aria-hidden />

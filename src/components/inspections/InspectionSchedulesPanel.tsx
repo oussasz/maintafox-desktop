@@ -496,8 +496,8 @@ export function InspectionScheduleDialog({
                   onClick={() => set({ triggerKind: k })}
                   className={
                     form.triggerKind === k
-                      ? "min-h-11 rounded-md border-2 border-primary bg-primary/10 px-4 text-sm font-medium focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-                      : "min-h-11 rounded-md border-2 border-surface-border px-4 text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                      ? "h-f34 rounded-control border-2 border-primary bg-primary/10 px-4 text-sm font-medium focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                      : "h-f34 rounded-control border-2 border-surface-border px-4 text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                   }
                 >
                   {t(`schedules.triggers.${k}`)}

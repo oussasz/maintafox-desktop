@@ -293,12 +293,7 @@ export function UnitConversionsPanel({ unitOptions, articles }: Props) {
                 <td className="py-1">{r.notes ?? ""}</td>
                 <td className="py-1 text-right">
                   {canManage ? (
-                    <Button
-                      size="sm"
-                      variant="ghost"
-                      className="h-9"
-                      onClick={() => setPendingDeactivate(r)}
-                    >
+                    <Button size="sm" variant="ghost" onClick={() => setPendingDeactivate(r)}>
                       {t("unitConversions.deactivate")}
                     </Button>
                   ) : null}

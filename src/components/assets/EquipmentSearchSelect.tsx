@@ -93,7 +93,7 @@ export function EquipmentSearchSelect({
         aria-invalid={ariaInvalid}
         disabled={disabled}
         className={cn(
-          "h-auto min-h-9 w-full justify-between font-normal px-3 py-2 text-left",
+          "h-auto w-full justify-between font-normal px-3 py-2 text-left",
           !selected && "text-text-muted",
         )}
         onClick={() => !disabled && setOpen((o) => !o)}
@@ -109,7 +109,7 @@ export function EquipmentSearchSelect({
             value={query}
             onChange={(e) => setQuery(e.target.value)}
             placeholder={placeholder}
-            className="mb-2 h-8 text-sm"
+            className="mb-2 text-sm"
             onKeyDown={(e) => {
               if (e.key === "Escape") {
                 setOpen(false);

@@ -2184,7 +2184,7 @@ export const ProcurementRepairablePanel = forwardRef<
                     aria-current={activeTab === tab.id ? "page" : undefined}
                     onClick={() => setActiveTab(tab.id)}
                     className={cn(
-                      "min-h-11 w-full rounded-md px-3 py-2 text-left text-sm transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+                      "min-h-f34 w-full rounded-tile px-3 py-2 text-left text-sm transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
                       activeTab === tab.id
                         ? "bg-primary text-primary-foreground"
                         : "hover:bg-muted",

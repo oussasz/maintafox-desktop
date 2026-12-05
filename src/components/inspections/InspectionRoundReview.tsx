@@ -154,7 +154,6 @@ export function InspectionRoundReview({ runner, onChanged }: InspectionRoundRevi
                   {canDi ? (
                     <Button
                       variant="outline"
-                      className="h-12"
                       disabled={busy}
                       onClick={() => {
                         setCreated(null);
@@ -167,7 +166,6 @@ export function InspectionRoundReview({ runner, onChanged }: InspectionRoundRevi
                   {canWo ? (
                     <Button
                       variant="outline"
-                      className="h-12"
                       disabled={busy}
                       onClick={() => {
                         setCreated(null);
@@ -178,12 +176,7 @@ export function InspectionRoundReview({ runner, onChanged }: InspectionRoundRevi
                       {t("review.toWo")}
                     </Button>
                   ) : null}
-                  <Button
-                    variant="ghost"
-                    className="h-12"
-                    disabled={busy}
-                    onClick={() => setDeferTarget(anomaly)}
-                  >
+                  <Button variant="ghost" disabled={busy} onClick={() => setDeferTarget(anomaly)}>
                     <PauseCircle className="mr-2" aria-hidden />
                     {t("review.defer")}
                   </Button>
@@ -247,11 +240,7 @@ export function InspectionRoundReview({ runner, onChanged }: InspectionRoundRevi
             onChange={(e) => setNote(e.target.value)}
           />
           <div className="flex flex-wrap items-center gap-3">
-            <Button
-              className="h-12"
-              disabled={busy || findings.length > 0}
-              onClick={() => void review()}
-            >
+            <Button disabled={busy || findings.length > 0} onClick={() => void review()}>
               {busy ? <Loader2 className="mr-2 animate-spin" aria-hidden /> : null}
               {t("review.submit")}
             </Button>

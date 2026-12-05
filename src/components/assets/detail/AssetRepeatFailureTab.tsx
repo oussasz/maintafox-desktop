@@ -251,7 +251,7 @@ function FiveWhySection({
                     })}
                   </p>
                   <PermissionGate permission={P.EQ_MANAGE}>
-                    <Button variant="outline" className="h-8" onClick={() => setDraft(draftOf(a))}>
+                    <Button variant="outline" onClick={() => setDraft(draftOf(a))}>
                       {t("repeatFailures.fiveWhy.edit")}
                     </Button>
                   </PermissionGate>
@@ -261,11 +261,7 @@ function FiveWhySection({
           )}
           <PermissionGate permission={P.EQ_MANAGE}>
             <div className="flex justify-end">
-              <Button
-                variant="outline"
-                className="h-9 gap-1.5"
-                onClick={() => setDraft(draftOf(null))}
-              >
+              <Button variant="outline" className="gap-1.5" onClick={() => setDraft(draftOf(null))}>
                 <Plus aria-hidden />
                 {t("repeatFailures.fiveWhy.add")}
               </Button>
@@ -391,11 +387,7 @@ function ActionsSection({
                 </td>
                 <td className="py-1.5 text-right">
                   <PermissionGate permission={P.EQ_MANAGE}>
-                    <Button
-                      variant="outline"
-                      className="h-8"
-                      onClick={() => setDraft(actionDraftOf(a))}
-                    >
+                    <Button variant="outline" onClick={() => setDraft(actionDraftOf(a))}>
                       {t("repeatFailures.actions.edit")}
                     </Button>
                   </PermissionGate>
@@ -462,7 +454,7 @@ function ActionsSection({
           <div className="flex justify-end">
             <Button
               variant="outline"
-              className="h-9 gap-1.5"
+              className="gap-1.5"
               onClick={() => setDraft(actionDraftOf(null))}
             >
               <Plus aria-hidden />
@@ -509,7 +501,6 @@ function OwnerPicker({
           <Button
             type="button"
             variant="ghost"
-            className="h-8"
             aria-label={t("repeatFailures.actions.cancel")}
             onClick={() => onChange(null)}
           >
@@ -563,7 +554,7 @@ function OwnerPicker({
             <li key={p.id}>
               <button
                 type="button"
-                className="flex min-h-10 w-full items-center gap-2 px-3 text-left text-sm hover:bg-surface-2"
+                className="flex min-h-f34 w-full items-center gap-2 px-3 text-left text-sm hover:bg-surface-2"
                 onClick={() => {
                   onChange({ id: p.id, full_name: p.full_name, employee_code: p.employee_code });
                   setResults([]);

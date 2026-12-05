@@ -265,7 +265,6 @@ export const WarehouseLocationPanel = forwardRef<WarehouseLocationPanelHandle>(
               <Button
                 type="button"
                 variant="outline"
-                className="h-9"
                 aria-label={t("topology.actions.editLocationNamed", { code: row.original.code })}
                 onClick={(e) => {
                   e.stopPropagation();

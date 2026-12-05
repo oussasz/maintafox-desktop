@@ -365,9 +365,9 @@ export function SupplierArticleSourcesSection({
                     <div className="flex justify-end gap-1">
                       {source.is_active === 1 && source.is_preferred === 0 ? (
                         <Button
-                          size="sm"
+                          size="compact"
                           variant="ghost"
-                          className="h-6 px-1.5 text-[11px]"
+                          className="px-1.5 text-[11px]"
                           disabled={saving}
                           onClick={() => setPreferred(source)}
                         >
@@ -375,9 +375,9 @@ export function SupplierArticleSourcesSection({
                         </Button>
                       ) : null}
                       <Button
-                        size="sm"
+                        size="compact"
                         variant="ghost"
-                        className="h-6 px-1.5 text-[11px]"
+                        className="px-1.5 text-[11px]"
                         disabled={saving}
                         onClick={() => openEditForm(source)}
                       >
@@ -385,9 +385,9 @@ export function SupplierArticleSourcesSection({
                       </Button>
                       {source.is_active === 1 ? (
                         <Button
-                          size="sm"
+                          size="compact"
                           variant="ghost"
-                          className="h-6 px-1.5 text-[11px] text-status-danger hover:text-status-danger"
+                          className="px-1.5 text-[11px] text-status-danger hover:text-status-danger"
                           disabled={saving}
                           onClick={() => deactivate(source)}
                         >
@@ -426,7 +426,7 @@ export function SupplierArticleSourcesSection({
                   value={String(form.counterpartId)}
                   onValueChange={(v) => setForm((prev) => ({ ...prev, counterpartId: Number(v) }))}
                 >
-                  <SelectTrigger id="source-counterpart" className="h-8 text-sm">
+                  <SelectTrigger id="source-counterpart" className="text-sm">
                     <SelectValue placeholder={counterpartHeader} />
                   </SelectTrigger>
                   <SelectContent>

@@ -482,7 +482,7 @@ export function InventoryAdjustmentDialog({
                     aria-pressed={selected}
                     onClick={() => setAdjustType(type)}
                     className={cn(
-                      "flex min-h-11 items-center gap-2 rounded-md border px-3 py-2 text-left text-sm transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+                      "flex min-h-f34 items-center gap-2 rounded-tile border px-3 py-2 text-left text-sm transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
                       selected
                         ? cn(tone.chip, "font-medium")
                         : "border-surface-border bg-surface-1 text-text-muted hover:bg-surface-2",
