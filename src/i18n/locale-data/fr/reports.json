@@ -242,7 +242,6 @@
   },
   "smrp": {
     "pmBy": {
-      "toggle": "Détail par site et par métier",
       "site": "Par site",
       "team": "Par métier (équipe du plan)",
       "no_site": "Sans site",
@@ -250,7 +249,6 @@
     },
     "title": "Indicateurs SMRP",
     "subtitle": "Indicateurs de gestion de la maintenance conformes aux métriques SMRP Best Practice, calculés à partir de vos OT, planifications, MP et personnel. {{period}}.",
-    "definitionAria": "Définition de {{title}}",
     "formula": "Formule",
     "period": "Période",
     "unit": "Unité",
@@ -259,8 +257,8 @@
     "open": "Ouvrir la liste",
     "periodValue": "{{days}} derniers jours ({{from}} – {{to}})",
     "hoursValue": "{{value}} h",
-    "trendStable": "Stable vs période précédente",
-    "trendPoints": "{{change}} pts vs période précédente",
+    "trendStable": "Stable vs période préc.",
+    "trendPoints": "{{change}} pts vs période préc.",
     "unitPercent": "Pourcentage (%)",
     "unitPercentYear": "Pourcentage de la valeur de remplacement par an (%)",
     "schedule": {
@@ -268,7 +266,9 @@
       "none": "Aucune semaine gelée terminée sur la période",
       "detail": "{{done}} réalisées sur {{total}} planifiées dans la référence gelée",
       "formula": "Heures de la référence gelée des semaines terminées dans la période dont le travail a été réalisé avant la fin de sa semaine ÷ heures de la référence. Un travail ensuite libéré ou annulé compte comme non réalisé ; les semaines jamais gelées ne sont pas mesurées.",
-      "openWeek": "Ouvrir le planning hebdomadaire"
+      "openWeek": "Ouvrir le planning hebdomadaire",
+      "noneShort": "Aucune semaine gelée terminée",
+      "detailShort": "{{done}} sur {{total}}"
     },
     "mix": {
       "basisHours": "Sur les heures de main-d’œuvre saisies",
@@ -295,7 +295,8 @@
       "title": "Respect des MP",
       "none": "Aucune maintenance préventive n’était due sur la période.",
       "detail": "{{done}} sur {{total}} réalisées dans leur fenêtre",
-      "formula": "Occurrences de MP réalisées dans leur fenêtre de tolérance — ni avant son ouverture, ni après sa fermeture (sans tolérance : le jour d’échéance) ÷ occurrences de MP dues sur la période, réalisées ou dont la fenêtre est close. Les occurrences annulées sont exclues ; celles encore dans leur fenêtre ne sont pas encore comptées. Même chiffre que la page MP et la tuile d’accueil."
+      "formula": "Occurrences de MP réalisées dans leur fenêtre de tolérance — ni avant son ouverture, ni après sa fermeture (sans tolérance : le jour d’échéance) ÷ occurrences de MP dues sur la période, réalisées ou dont la fenêtre est close. Les occurrences annulées sont exclues ; celles encore dans leur fenêtre ne sont pas encore comptées. Même chiffre que la page MP et la tuile d’accueil.",
+      "noneShort": "Aucune MP due sur la période"
     },
     "backlog": {
       "title": "Carnet de travaux",
@@ -311,18 +312,26 @@
       "teamLine_one": "{{team}} {{hours}} ({{count}} OT)",
       "teamLine_other": "{{team}} {{hours}} ({{count}} OT)",
       "noTeam": "Sans équipe",
-      "trend": "{{change}} semaines vs début de période",
+      "trend": "{{change}} sem. vs début de période",
       "formula": "Heures prévues des OT non encore réalisés ÷ heures hebdomadaires de l’équipe. Heures de l’équipe = postes des jours travaillés de l’horaire de chaque personne active.",
       "unit": "Semaines de travail",
-      "period": "Maintenant, comparé au début de la période choisie"
+      "period": "Maintenant, comparé au début de la période choisie",
+      "weeksUnit": "semaines",
+      "noCapacityShort": "{{hours}} · capacité inconnue",
+      "detailShort_one": "{{count}} OT ouvert",
+      "detailShort_other": "{{count}} OT ouverts",
+      "openList": "Ouvrir les OT — {{rule}}"
     },
     "rav": {
       "title": "Coût de maintenance / valeur de remplacement",
       "needsValue": "Nécessite une valeur de remplacement sur les équipements ({{valued}} sur {{total}} en ont une).",
       "detail": "{{cost}} par an (annualisé) pour {{rav}} de valeur de remplacement · {{valued}} équipements valorisés sur {{total}}",
       "formula": "Coût des OT clôturés sur la période pour les équipements ayant une valeur de remplacement, annualisé, ÷ valeur de remplacement totale de ces équipements.",
-      "openAssets": "Ouvrir les équipements"
+      "openAssets": "Ouvrir les équipements",
+      "short": "Coût / valeur à neuf",
+      "valuedShort": "{{valued}} sur {{total}} équipements valorisés"
     },
-    "wrenchTime": "Non mesuré : le temps outil (part du travail effectif dans le temps payé) nécessite un échantillonnage du travail, non enregistré dans Maintafox."
+    "wrenchTime": "Non mesuré : le temps outil (part du travail effectif dans le temps payé) nécessite un échantillonnage du travail, non enregistré dans Maintafox.",
+    "figures": "Chiffres"
   }
 }

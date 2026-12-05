@@ -242,7 +242,6 @@
   },
   "smrp": {
     "pmBy": {
-      "toggle": "Breakdown by site and trade",
       "site": "By site",
       "team": "By trade (plan's team)",
       "no_site": "No site",
@@ -250,7 +249,6 @@
     },
     "title": "SMRP indicators",
     "subtitle": "Maintenance management indicators in line with SMRP Best Practice metrics, computed from your work orders, schedules, PM and personnel. {{period}}.",
-    "definitionAria": "Definition of {{title}}",
     "formula": "Formula",
     "period": "Period",
     "unit": "Unit",
@@ -259,8 +257,8 @@
     "open": "Open the list",
     "periodValue": "Last {{days}} days ({{from}} – {{to}})",
     "hoursValue": "{{value}} h",
-    "trendStable": "Stable vs previous period",
-    "trendPoints": "{{change}} pts vs previous period",
+    "trendStable": "Stable vs prev. period",
+    "trendPoints": "{{change}} pts vs prev. period",
     "unitPercent": "Percentage (%)",
     "unitPercentYear": "Percentage of replacement value per year (%)",
     "schedule": {
@@ -268,7 +266,9 @@
       "none": "No frozen week ended in the period",
       "detail": "{{done}} done of {{total}} planned in the frozen baseline",
       "formula": "Baseline hours of the frozen weeks that ended in the period whose work was finished by the end of its week ÷ baseline hours. A job later released or cancelled counts as not done; weeks never frozen are not measured.",
-      "openWeek": "Open the weekly schedule"
+      "openWeek": "Open the weekly schedule",
+      "noneShort": "No frozen week ended",
+      "detailShort": "{{done}} of {{total}}"
     },
     "mix": {
       "basisHours": "Based on recorded labour hours",
@@ -295,7 +295,8 @@
       "title": "PM compliance",
       "none": "No PM was due in the period",
       "detail": "{{done}} of {{total}} done within their window",
-      "formula": "PM occurrences done within their tolerance window — not before it opens, not after it closes (without tolerance: on the due day) ÷ PM occurrences due in the period that are done or whose window has closed. Cancelled occurrences are excluded; those still inside their window are not counted yet. Same figure as the PM page and the home tile."
+      "formula": "PM occurrences done within their tolerance window — not before it opens, not after it closes (without tolerance: on the due day) ÷ PM occurrences due in the period that are done or whose window has closed. Cancelled occurrences are excluded; those still inside their window are not counted yet. Same figure as the PM page and the home tile.",
+      "noneShort": "No PM due in the period"
     },
     "backlog": {
       "title": "Backlog",
@@ -311,18 +312,26 @@
       "teamLine_one": "{{team}} {{hours}} ({{count}} WO)",
       "teamLine_other": "{{team}} {{hours}} ({{count}} WOs)",
       "noTeam": "No team",
-      "trend": "{{change}} weeks vs start of period",
+      "trend": "{{change}} wks vs start of period",
       "formula": "Planned hours of work orders not yet done ÷ weekly crew hours. Crew hours = working-day shifts of the work schedule of each active person.",
       "unit": "Weeks of work",
-      "period": "Now, compared with the start of the selected period"
+      "period": "Now, compared with the start of the selected period",
+      "weeksUnit": "weeks",
+      "noCapacityShort": "{{hours}} · capacity unknown",
+      "detailShort_one": "{{count}} open work order",
+      "detailShort_other": "{{count}} open work orders",
+      "openList": "Open work orders — {{rule}}"
     },
     "rav": {
       "title": "Maintenance cost / replacement value",
       "needsValue": "Needs a replacement value on assets ({{valued}} of {{total}} assets have one).",
       "detail": "{{cost}} a year (annualised) on {{rav}} of replacement value · {{valued}} of {{total}} assets valued",
       "formula": "Cost of work orders closed in the period on assets that have a replacement value, annualised, ÷ total replacement value of those assets.",
-      "openAssets": "Open the assets"
+      "openAssets": "Open the assets",
+      "short": "Cost / RAV",
+      "valuedShort": "{{valued}} of {{total}} assets valued"
     },
-    "wrenchTime": "Not measured: wrench time (share of hands-on work in paid time) needs work sampling, which is not recorded in Maintafox."
+    "wrenchTime": "Not measured: wrench time (share of hands-on work in paid time) needs work sampling, which is not recorded in Maintafox.",
+    "figures": "Figures"
   }
 }
