@@ -31,10 +31,16 @@ import {
   newStudyHref,
   useRamsScope,
 } from "@/components/reliability/rams-nav";
-import { RAMS_TABLE_FRAME, RamsCard, useRamsRight } from "@/components/reliability/study/rams-ui";
+import {
+  RAMS_TABLE_FRAME,
+  RamsCard,
+  RamsScrollFrame,
+  useRamsRight,
+} from "@/components/reliability/study/rams-ui";
 import { Button } from "@/components/ui/button";
 import { ErrorState, LoadingState, TruncationNotice } from "@/components/ui/data-state";
 import { EmptyState } from "@/components/ui/empty-state";
+import { HelpHint } from "@/components/ui/help-hint";
 import { StatusChip } from "@/components/ui/status-chip";
 import { mfLayout } from "@/design-system/tokens";
 import { RELIABILITY_DATA_QUALITY_TONE, toneOf } from "@/design-system/tone";
@@ -240,11 +246,16 @@ export function RamsBadActorsPage() {
             classes={fleet?.equipment_classes ?? []}
           >
             {calculatedAt ? (
-              <span className="ms-auto text-xs text-text-muted" data-testid="rams-calculated-at">
-                {t("rams.fleet.calculatedAt", {
-                  date: formatDate(calculatedAt),
-                  time: formatTime(calculatedAt),
-                })}
+              <span className="ms-auto inline-flex items-center gap-f3 text-xs text-text-muted">
+                <span data-testid="rams-calculated-at">
+                  {t("rams.fleet.calculatedAtShort", {
+                    date: formatDate(calculatedAt),
+                    time: formatTime(calculatedAt),
+                  })}
+                </span>
+                <HelpHint label={t("rams.fleet.calculatedAtLabel")} align="end">
+                  {t("rams.fleet.calculatedAtHelp")}
+                </HelpHint>
               </span>
             ) : null}
           </RamsScopeBar>
@@ -261,7 +272,7 @@ export function RamsBadActorsPage() {
         ) : view === "pareto" ? (
           <RamsCard
             title={t("rams.badActors.paretoTitle")}
-            subtitle={t("rams.badActors.paretoHint")}
+            help={t("rams.badActors.paretoHint")}
             headingId="rams-pareto"
           >
             {pareto.length === 0 ? (
@@ -308,10 +319,10 @@ export function RamsBadActorsPage() {
               />
             ) : (
               <div className={RAMS_TABLE_FRAME}>
-                <div className="overflow-x-auto">
+                <RamsScrollFrame label={t("rams.nav.badActors")}>
                   <table className="w-full text-sm" aria-label={t("rams.nav.badActors")}>
                     <thead>
-                      <tr className="bg-surface-2 text-[11px] uppercase tracking-wide text-text-secondary">
+                      <tr className="whitespace-nowrap bg-surface-2 text-[11px] uppercase tracking-wide text-text-secondary">
                         <th className="w-11 px-3 py-2">
                           <span className="sr-only">{t("rams.fleet.colSelect")}</span>
                         </th>
@@ -382,7 +393,7 @@ export function RamsBadActorsPage() {
                       ))}
                     </tbody>
                   </table>
-                </div>
+                </RamsScrollFrame>
               </div>
             )}
             {topOnly && rows.length < fleet.total_rows ? (
@@ -444,7 +455,13 @@ function FleetRow({
 }) {
   const { t } = useTranslation("reliability");
   return (
-    <tr className={cn("h-11 border-t border-surface-border", picked && "bg-primary-bg/60")}>
+    <tr
+      className={cn(
+        // One line per row, all rows the same height: long names and classes are cut, full text on hover.
+        "h-11 whitespace-nowrap border-t border-surface-border",
+        picked && "bg-primary-bg/60",
+      )}
+    >
       <td className="px-3">
         {canAnalyze ? (
           <input
@@ -457,24 +474,30 @@ function FleetRow({
         ) : null}
       </td>
       <td className="px-3">
-        <span className="flex flex-wrap items-center gap-1.5">
+        <span className="flex min-w-0 items-center gap-f5">
           <button
             type="button"
-            className="min-h-f34 font-mono text-xs font-semibold text-primary underline underline-offset-2"
+            className="min-h-f34 shrink-0 font-mono text-xs font-semibold text-tone-info-fg underline underline-offset-2"
             title={t("rams.fleet.openAsset", { code: row.asset_code })}
             onClick={() => onOpenAsset(row.equipment_id)}
           >
             {row.asset_code}
           </button>
-          <span className="text-text-secondary">{row.asset_name}</span>
+          <span className="block max-w-[233px] truncate text-text-secondary" title={row.asset_name}>
+            {row.asset_name}
+          </span>
         </span>
       </td>
-      <td className="px-3 text-text-secondary">{row.class_name ?? "—"}</td>
+      <td className="px-3 text-text-secondary">
+        <span className="block max-w-[144px] truncate" title={row.class_name ?? undefined}>
+          {row.class_name ?? "—"}
+        </span>
+      </td>
       <td className="px-3 text-end font-mono tabular-nums">
         {onOpenFailures && row.failures > 0 ? (
           <button
             type="button"
-            className="rounded-control px-1 text-primary underline-offset-2 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+            className="rounded-control px-1 text-tone-info-fg underline-offset-2 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
             title={t("rams.fleet.openFailures", { code: row.asset_code })}
             aria-label={t("rams.fleet.openFailures", { code: row.asset_code })}
             onClick={onOpenFailures}
@@ -520,7 +543,7 @@ function FleetRow({
         {row.last_study_id != null ? (
           <button
             type="button"
-            className="min-h-f34 text-start text-sm font-medium text-primary underline underline-offset-2"
+            className="min-h-f34 text-start text-sm font-medium text-tone-info-fg underline underline-offset-2"
             onClick={() => {
               if (row.last_study_id != null) onOpenStudy(row.last_study_id);
             }}
@@ -575,7 +598,7 @@ function SortTh({
     >
       <button
         type="button"
-        className="inline-flex min-h-f34 items-center gap-1 uppercase tracking-wide hover:text-text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+        className="inline-flex min-h-f34 items-center gap-1 whitespace-nowrap uppercase tracking-wide hover:text-text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
         onClick={() => onSort(sortKey)}
       >
         {label}

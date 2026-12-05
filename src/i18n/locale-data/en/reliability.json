@@ -780,7 +780,11 @@
       "short": {
         "availability": "Availability Aₒ",
         "repair": "Person-hours"
-      }
+      },
+      "excludedShort": "{{count}} excluded",
+      "downtimeShort": "{{hours}} h down",
+      "dataQualityShort_one": "{{count}} missing code",
+      "dataQualityShort_other": "{{count}} missing codes"
     },
     "fleet": {
       "period": "Period",
@@ -800,6 +804,9 @@
       "scopeFleet": "whole fleet",
       "refreshed": "Figures recalculated at {{time}}.",
       "calculatedAt": "Calculated on {{date}} at {{time}} (recalculated on every opening or refresh).",
+      "calculatedAtShort": "Calculated on {{date}} at {{time}}",
+      "calculatedAtLabel": "Calculation date",
+      "calculatedAtHelp": "The figures are recalculated each time the page is opened or refreshed.",
       "signals": "Round signals",
       "signalsHint": "Warnings, failures and anomalies found during rounds, and their recalculation",
       "viewsLabel": "Ranking view",
@@ -834,7 +841,13 @@
       "handedSelected": "{{code}} is selected for a study.",
       "resetFilters": "Reset filters",
       "countLabel_one": "asset",
-      "countLabel_other": "assets"
+      "countLabel_other": "assets",
+      "basisShort": {
+        "operating": "operating h",
+        "calendar": "calendar h",
+        "mixed": "operating h ({{operating}}) · calendar h ({{calendar}})",
+        "clock": "clock h"
+      }
     },
     "dataQuality": {
       "complete": "Complete",
@@ -928,6 +941,7 @@
       "toCheck_one": "1 point to check",
       "toCheck_other": "{{count}} points to check",
       "stepsLabel": "Study steps",
+      "methodMarker": "Study method",
       "competingModes": "Other failure modes",
       "competingIgnore": "Other modes: ignored",
       "competingSuspend": "Other modes: suspensions",
@@ -939,7 +953,16 @@
         "decisions": "Decisions"
       },
       "modulesLabel": "Method",
-      "goTo": "Open {{tab}}"
+      "goTo": "Open {{tab}}",
+      "scopeTitle": "Scope and data",
+      "sampleShort": "{{failures}} fail. · {{suspensions}} susp.",
+      "periodLabel": "Period",
+      "aboutLabel": "About the study",
+      "excluded_one": "1 row excluded from the analyses (reason in the history).",
+      "excluded_other": "{{count}} rows excluded from the analyses (reasons in the history).",
+      "createdBy": "Created on {{date}} by {{name}}.",
+      "created": "Created on {{date}}.",
+      "updated": "Modified on {{date}}."
     },
     "data": {
       "title": "Failures and suspensions",
@@ -1083,7 +1106,7 @@
         "data": "Data",
         "rho": "Fit ρ"
       },
-      "rhoGood": "points close to the line",
+      "rhoGood": "close to the line",
       "rhoCheck": "check the data",
       "bounds": "90 %: {{lo}} – {{hi}}",
       "issue": {
@@ -1129,6 +1152,7 @@
       "pmBeforeMedian": "Plan {{plan}} replaces them at {{interval}} h, before the median.",
       "noPm": "No interval PM plan targets this equipment.",
       "methodTitle": "Method and assumptions",
+      "methodLine": "2-parameter Weibull · maximum likelihood with suspensions · 90 % bounds",
       "method": {
         "mle": "2-parameter Weibull, maximum likelihood with suspensions (right-censored data).",
         "operating": "Ages in operating hours since the previous renewal (hour meter or operating schedule).",
@@ -1880,7 +1904,13 @@
       "topAsset_one": "Most affected equipment: {{code}} ({{count}} time).",
       "topAsset_other": "Most affected equipment: {{code}} ({{count}} times).",
       "topMode_one": "Most frequent failure: {{mode}} ({{count}} time).",
-      "topMode_other": "Most frequent failure: {{mode}} ({{count}} times)."
+      "topMode_other": "Most frequent failure: {{mode}} ({{count}} times).",
+      "failuresShort_one": "{{count}} failure",
+      "failuresShort_other": "{{count}} failures",
+      "downtimeShort": "{{hours}} h down",
+      "topAssetShort": "Most affected: {{code}} ({{count}})",
+      "topModeShort": "Most frequent: {{mode}} ({{count}})",
+      "help": "Failures kept in the study (excluded rows not counted), total downtime hours, the most affected equipment and the most frequent failure mode, with their counts."
     },
     "nav": {
       "breadcrumb": "Breadcrumb",

@@ -33,7 +33,7 @@ import {
   setReliabilityStudyRecord,
 } from "@/services/reliability-study-service";
 
-import { RAMS_TABLE_FRAME, RamsCallout, RamsCard, useShortList } from "./rams-ui";
+import { RAMS_TABLE_FRAME, RamsCallout, RamsCard, RamsScrollFrame, useShortList } from "./rams-ui";
 
 /** Records shown before "Voir tout": a study can hold hundreds of failures. */
 const RECORDS_SHOWN = 20;
@@ -45,11 +45,14 @@ export function StudyDataStep({
   editable,
   onChanged,
   onNext,
+  nextLabel,
 }: {
   dataset: StudyDataset;
   editable: boolean;
   onChanged: (d: StudyDataset) => void;
   onNext: () => void;
+  /** Names the analysis the data hands over to (the study's method); default: life analysis. */
+  nextLabel?: string;
 }) {
   const { t } = useTranslation("reliability");
   const { formatNumber, formatDateTime, formatDecimal } = useFormatters();
@@ -99,12 +102,8 @@ export function StudyDataStep({
       : t("rams.units.calHours");
 
   return (
-    <div className="grid gap-4 xl:grid-cols-[minmax(0,1.5fr)_minmax(0,1fr)]">
-      <RamsCard
-        title={t("rams.data.title")}
-        subtitle={t("rams.data.hint")}
-        headingId="rams-records"
-      >
+    <div className="grid gap-4 min-[1400px]:grid-cols-[minmax(0,1.5fr)_minmax(0,1fr)]">
+      <RamsCard title={t("rams.data.title")} help={t("rams.data.hint")} headingId="rams-records">
         {dataset.records.length === 0 ? (
           <EmptyState title={t("rams.data.emptyTitle")} description={t("rams.data.emptyBody")} />
         ) : (
@@ -141,10 +140,10 @@ export function StudyDataStep({
               })}
             </div>
             <div className={RAMS_TABLE_FRAME}>
-              <div className="overflow-x-auto">
+              <RamsScrollFrame labelledBy="rams-records">
                 <table className="w-full text-sm" aria-labelledby="rams-records">
                   <thead>
-                    <tr className="bg-surface-2 text-[11px] uppercase tracking-wide text-text-secondary">
+                    <tr className="whitespace-nowrap bg-surface-2 text-[11px] uppercase tracking-wide text-text-secondary">
                       <th className="px-3 py-2 text-start">{t("rams.data.colUsed")}</th>
                       <th className="px-3 py-2 text-start">{t("rams.data.colSource")}</th>
                       <th className="px-3 py-2 text-start">{t("rams.data.colAsset")}</th>
@@ -161,11 +160,35 @@ export function StudyDataStep({
                       const label = t("rams.data.useRecord", {
                         record: r.work_order_code ?? r.asset_code,
                       });
+                      const timeSource = String(t(`rams.data.timeSource.${r.event_time_source}`));
+                      const flags = r.flags
+                        .filter((f) => f !== "no_known_start")
+                        .map((f) => String(t(`rams.data.flag.${f}`, { defaultValue: f })))
+                        .join(" · ");
+                      const reason = r.state_reason
+                        ? `${String(t(`rams.data.reason.${r.state_reason}`))}${r.analyst_note ? ` — ${r.analyst_note}` : ""}`
+                        : "";
+                      const typeNote = [flags, reason].filter(Boolean).join(" — ");
+                      const coding =
+                        r.kind === "failure"
+                          ? [
+                              r.failure_mode_code
+                                ? `${r.failure_mode_code} ${r.failure_mode_label ?? ""}`.trim()
+                                : String(t("rams.data.modeMissing")),
+                              r.failure_cause_label ??
+                                String(
+                                  r.cause_not_determined
+                                    ? t("rams.data.causeNotDetermined")
+                                    : t("rams.data.causeMissing"),
+                                ),
+                            ].join(" · ")
+                          : String(t(`rams.data.kindHint.${r.kind}`));
                       return (
                         <tr
                           key={r.key}
                           className={cn(
-                            "h-11 border-t border-surface-border",
+                            // One line per row, all rows the same height; notes are on hover.
+                            "h-11 whitespace-nowrap border-t border-surface-border",
                             !r.included && "text-text-muted",
                           )}
                         >
@@ -205,20 +228,21 @@ export function StudyDataStep({
                             )}
                           </td>
                           <td className="px-3 font-mono text-xs">{r.asset_code}</td>
-                          <td className={cn("px-3", !r.included && "line-through")}>
+                          <td
+                            className={cn("px-3 tabular-nums", !r.included && "line-through")}
+                            title={timeSource}
+                          >
                             {formatDateTime(r.event_at)}
-                            <span className="block text-[11px] text-text-muted">
-                              {t(`rams.data.timeSource.${r.event_time_source}`)}
-                            </span>
+                            <span className="sr-only"> ({timeSource})</span>
                           </td>
-                          <td className="px-3">
+                          <td className="px-3 tabular-nums">
                             {r.restored_at ? formatDateTime(r.restored_at) : "—"}
                           </td>
                           <td className="px-3 text-end font-mono tabular-nums">
                             {r.age_hours == null ? "—" : formatNumber(Math.round(r.age_hours))}
                           </td>
-                          <td className="px-3">
-                            <div className="flex flex-wrap gap-1">
+                          <td className="px-3" title={typeNote || undefined}>
+                            <div className="flex gap-1">
                               <StatusChip
                                 tone={r.kind === "failure" ? "danger" : "neutral"}
                                 label={t(`rams.data.kind.${r.kind}`)}
@@ -227,40 +251,19 @@ export function StudyDataStep({
                                 <StatusChip tone="warning" label={t("rams.data.toCheck")} />
                               ) : null}
                             </div>
-                            {r.flags.some((f) => f !== "no_known_start") ? (
-                              <span className="mt-0.5 block text-[11px] text-tone-attention-fg">
-                                {r.flags
-                                  .filter((f) => f !== "no_known_start")
-                                  .map((f) => t(`rams.data.flag.${f}`, { defaultValue: f }))
-                                  .join(" · ")}
-                              </span>
-                            ) : null}
-                            {r.state_reason ? (
-                              <span className="mt-0.5 block text-[11px] text-text-muted">
-                                {t(`rams.data.reason.${r.state_reason}`)}
-                                {r.analyst_note ? ` — ${r.analyst_note}` : ""}
-                              </span>
-                            ) : null}
+                            {typeNote ? <span className="sr-only">{typeNote}</span> : null}
                           </td>
                           <td className="px-3 text-xs">
-                            {r.kind === "failure"
-                              ? [
-                                  r.failure_mode_code
-                                    ? `${r.failure_mode_code} ${r.failure_mode_label ?? ""}`.trim()
-                                    : t("rams.data.modeMissing"),
-                                  r.failure_cause_label ??
-                                    (r.cause_not_determined
-                                      ? t("rams.data.causeNotDetermined")
-                                      : t("rams.data.causeMissing")),
-                                ].join(" · ")
-                              : t(`rams.data.kindHint.${r.kind}`)}
+                            <span className="block max-w-[233px] truncate" title={coding}>
+                              {coding}
+                            </span>
                           </td>
                         </tr>
                       );
                     })}
                   </tbody>
                 </table>
-              </div>
+              </RamsScrollFrame>
             </div>
             {records.toggle}
           </>
@@ -268,7 +271,7 @@ export function StudyDataStep({
       </RamsCard>
 
       <div className="grid content-start gap-4">
-        <RamsCard title={t("rams.data.checksTitle")} subtitle={t("rams.data.checksHint")}>
+        <RamsCard title={t("rams.data.checksTitle")} help={t("rams.data.checksHint")}>
           <div className="grid gap-2">
             {dataset.checks.length === 0 ? (
               <p className="text-sm text-text-muted">{t("rams.data.noChecks")}</p>
@@ -307,7 +310,7 @@ export function StudyDataStep({
               {t("rams.data.history", { count: dataset.history.length })}
             </Button>
             <Button className={mfLayout.primaryAction} onClick={onNext}>
-              {t("rams.data.next")}
+              {nextLabel ?? t("rams.data.next")}
               <ArrowRight aria-hidden />
             </Button>
           </div>

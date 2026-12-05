@@ -9,6 +9,7 @@ import { useTranslation } from "react-i18next";
 
 import { KpiTile } from "@/components/metrics/KpiTile";
 import { Button } from "@/components/ui/button";
+import { HelpHint } from "@/components/ui/help-hint";
 import { Input } from "@/components/ui/input";
 import { useFormatters } from "@/hooks/use-formatters";
 import { describeAppError } from "@/lib/app-error";
@@ -275,7 +276,7 @@ export function SystemFtaEditor({
         title={t("rams.system.ftaTitle", {
           top: spec.nodes.find((n) => n.id === spec.top_id)?.label ?? "",
         })}
-        subtitle={t("rams.system.ftaHint")}
+        help={t("rams.system.ftaHint")}
         actions={
           <label className="flex items-center gap-2 text-xs text-text-secondary">
             {t("rams.system.topEvent")}
@@ -475,14 +476,29 @@ export function SystemFtaEditor({
                     <tr className="bg-surface-2 text-[11px] uppercase tracking-wide text-text-secondary">
                       <th className="px-3 py-2 text-start">{t("rams.system.colEvent")}</th>
                       <th className="px-3 py-2 text-end">p</th>
-                      <th className="px-3 py-2 text-end" title={t("rams.system.fvHint")}>
-                        FV
+                      <th className="px-3 py-2 text-end">
+                        <span className="inline-flex items-center gap-f3">
+                          FV
+                          <HelpHint label={"FV"} align="end">
+                            {t("rams.system.fvHint")}
+                          </HelpHint>
+                        </span>
                       </th>
-                      <th className="px-3 py-2 text-end" title={t("rams.system.birnbaumHint")}>
-                        {t("rams.system.colBirnbaum")}
+                      <th className="px-3 py-2 text-end">
+                        <span className="inline-flex items-center gap-f3">
+                          {t("rams.system.colBirnbaum")}
+                          <HelpHint label={t("rams.system.colBirnbaum")} align="end">
+                            {t("rams.system.birnbaumHint")}
+                          </HelpHint>
+                        </span>
                       </th>
-                      <th className="px-3 py-2 text-end" title={t("rams.system.rawHint")}>
-                        RAW
+                      <th className="px-3 py-2 text-end">
+                        <span className="inline-flex items-center gap-f3">
+                          RAW
+                          <HelpHint label={"RAW"} align="end">
+                            {t("rams.system.rawHint")}
+                          </HelpHint>
+                        </span>
                       </th>
                     </tr>
                   </thead>

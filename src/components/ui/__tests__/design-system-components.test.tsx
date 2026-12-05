@@ -108,6 +108,24 @@ describe("KpiTile", () => {
     expect(onOpen).toHaveBeenCalledTimes(1);
   });
 
+  it('keeps the formula behind a "?" that opens on focus', () => {
+    render(<KpiTile label="MTBF" value="2 310" unit="h" formula="Temps observé ÷ défaillances" />);
+    expect(screen.queryByText("Temps observé ÷ défaillances")).not.toBeInTheDocument();
+    fireEvent.focus(screen.getByRole("button", { name: "ds.help.open" }));
+    expect(screen.getByText("Temps observé ÷ défaillances")).toBeInTheDocument();
+  });
+
+  it('puts the "?" beside the tile\'s button, never inside it, when the tile opens a list', () => {
+    const onOpen = vi.fn();
+    render(<KpiTile label="Défaillances" value="12" formula="OT correctifs" onOpen={onOpen} />);
+    const help = screen.getByRole("button", { name: "ds.help.open" });
+    const tile = screen.getByRole("button", { name: /Défaillances: 12/ });
+    expect(tile.contains(help)).toBe(false);
+    fireEvent.click(help);
+    expect(onOpen).not.toHaveBeenCalled();
+    expect(screen.getByText("OT correctifs")).toBeInTheDocument();
+  });
+
   it("is static text without onOpen", () => {
     render(<KpiTile label="Total" value="40" />);
     expect(screen.queryByRole("button")).not.toBeInTheDocument();

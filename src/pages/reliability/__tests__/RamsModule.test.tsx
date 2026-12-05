@@ -513,22 +513,29 @@ describe("RamsBadActorsPage indicators and views", () => {
     expect(await screen.findByText("Operational availability — Main plant")).toBeInTheDocument();
     expect(screen.getByText("96.4")).toBeInTheDocument();
     expect(screen.getAllByText("2,310").length).toBeGreaterThan(0);
+    // Under each value one short line: period, hours basis, how many records were left out.
     expect(
-      screen.getByText(
-        "all unplanned failures, Last 12 months, operating hours: 2 equipment / calendar: 1 · 2 excluded: outside service period · 1 excluded (all periods): failure date missing",
-      ),
+      screen.getByText("Last 12 months · operating h (2) · calendar h (1) · 3 excluded"),
     ).toBeInTheDocument();
-    expect(
-      screen.getByText(
-        "from work start to work-order close, or from failure to back in service for imported records; Last 12 months, in clock hours · 2 excluded: back-in-service time missing",
-      ),
-    ).toBeInTheDocument();
+    expect(screen.getByText("Last 12 months · clock h · 2 excluded")).toBeInTheDocument();
     expect(screen.getByText("Mean repair person-hours")).toBeInTheDocument();
+    expect(screen.getByText("Last 12 months · 4 missing codes")).toBeInTheDocument();
+    // The definition and each exclusion are behind the card's "?".
+    fireEvent.focus(screen.getByRole("button", { name: "Help: MTBF" }));
     expect(
       screen.getByText(
-        "Last 12 months; complete = mode + cause + mechanism; 1 without mode, 1 without cause, 2 without mechanism",
+        "all unplanned failures, Last 12 months, operating hours: 2 equipment / calendar: 1",
       ),
     ).toBeInTheDocument();
+    expect(screen.getByText("2 excluded: outside service period")).toBeInTheDocument();
+    expect(screen.getByText("1 excluded (all periods): failure date missing")).toBeInTheDocument();
+    fireEvent.focus(screen.getByRole("button", { name: "Help: MTTR" }));
+    expect(
+      screen.getByText(
+        "from work start to work-order close, or from failure to back in service for imported records; Last 12 months, in clock hours",
+      ),
+    ).toBeInTheDocument();
+    expect(screen.getByText("2 excluded: back-in-service time missing")).toBeInTheDocument();
     expect(screen.getByTestId("rams-calculated-at")).toHaveTextContent(/Calculated on/);
     expect(await screen.findByRole("button", { name: "Centrifugal pump" })).toBeInTheDocument();
     expect(mockInvoke).toHaveBeenCalledWith("get_reliability_fleet_view", {

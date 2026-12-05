@@ -455,7 +455,7 @@ function RcmEditor({
             ? `${row.component_label} · ${row.mode_label ?? ""}`
             : (row.mode_label ?? ""),
         })}
-        subtitle={t("rams.rcm.hint")}
+        help={t("rams.rcm.hint")}
       >
         <p className="mb-2 text-xs text-text-muted">{t(`rams.rcm.criterion.${criterion}`)}</p>
         <div className="grid gap-1.5">

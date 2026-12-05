@@ -629,6 +629,837 @@ const MODES = [
   },
 ];
 
+// ── FMECA / RCM / system model / data quality (steps 3–5 and the quality page) ──────────────
+
+const lvl = (score: number, fr: string, en: string, extra: Record<string, unknown> = {}) => ({
+  score,
+  label_fr: fr,
+  label_en: en,
+  ...extra,
+});
+
+const SCALES = {
+  version: 1,
+  review: null,
+  severity: [
+    lvl(1, "Négligeable", "Negligible", { consequence: "Aucun effet sur la production" }),
+    lvl(3, "Mineure", "Minor", { consequence: "Dégradation sans arrêt" }),
+    lvl(5, "Modérée", "Moderate", { consequence: "Arrêt court, sans impact sécurité" }),
+    lvl(7, "Majeure", "Major", { consequence: "Arrêt de ligne prolongé" }),
+    lvl(9, "Critique", "Critical", { consequence: "Risque sécurité ou environnement" }),
+  ],
+  occurrence: [
+    lvl(1, "Très rare", "Very rare", { min_per_year: 0 }),
+    lvl(3, "Rare", "Rare", { min_per_year: 0.2 }),
+    lvl(5, "Occasionnelle", "Occasional", { min_per_year: 1 }),
+    lvl(7, "Fréquente", "Frequent", { min_per_year: 3 }),
+    lvl(9, "Très fréquente", "Very frequent", { min_per_year: 6 }),
+  ],
+  detection: [
+    lvl(1, "Détection quasi certaine", "Almost certain"),
+    lvl(3, "Bonne", "Good"),
+    lvl(5, "Moyenne", "Moderate"),
+    lvl(7, "Faible", "Low"),
+    lvl(9, "Indétectable", "Undetectable"),
+  ],
+  matrix: {
+    classes: 5,
+    zones: [
+      { min_product: 1, zone: "low" },
+      { min_product: 9, zone: "medium" },
+      { min_product: 25, zone: "high" },
+      { min_product: 49, zone: "critical" },
+    ],
+  },
+};
+
+const MECHANISMS = [
+  { id: 21, code: "WEA", label: "Usure" },
+  { id: 22, code: "COR", label: "Corrosion" },
+  { id: 23, code: "FAT", label: "Fatigue" },
+  { id: 24, code: "CON", label: "Contamination" },
+];
+const CAUSES = [
+  { id: 31, code: "LUB", label: "Lubrification insuffisante" },
+  { id: 32, code: "MIS", label: "Désalignement" },
+  { id: 33, code: "AGE", label: "Vieillissement" },
+  { id: 34, code: "OPE", label: "Erreur d'exploitation" },
+];
+
+const ZONE_OF = (rpn: number) =>
+  rpn >= 200 ? "critical" : rpn >= 120 ? "high" : rpn >= 50 ? "medium" : "low";
+
+interface FmecaSeed {
+  mode: number;
+  component: string;
+  func: string;
+  effect: string;
+  mech: number;
+  cause: number;
+  s: number;
+  o: number;
+  d: number;
+  control: string;
+  action: string;
+  perYear: number;
+}
+
+const FMECA_SEEDS: Record<number, FmecaSeed[]> = {
+  1: [
+    {
+      mode: 5,
+      component: "Garniture mécanique",
+      func: "Assurer l'étanchéité de l'arbre",
+      effect: "Fuite d'eau chaude, arrêt de la pompe",
+      mech: 21,
+      cause: 31,
+      s: 7,
+      o: 9,
+      d: 5,
+      control: "Ronde visuelle quotidienne",
+      action: "Passer à une garniture double avec rinçage",
+      perYear: 4.5,
+    },
+    {
+      mode: 6,
+      component: "Roulement côté accouplement",
+      func: "Guider l'arbre en rotation",
+      effect: "Vibrations élevées, risque de grippage",
+      mech: 23,
+      cause: 32,
+      s: 7,
+      o: 5,
+      d: 5,
+      control: "Mesure vibratoire mensuelle",
+      action: "Contrôle d'alignement laser à chaque remontage",
+      perYear: 1.8,
+    },
+    {
+      mode: 6,
+      component: "Roue (impulseur)",
+      func: "Transmettre l'énergie au fluide",
+      effect: "Perte de débit et vibrations",
+      mech: 22,
+      cause: 33,
+      s: 5,
+      o: 3,
+      d: 7,
+      control: "Contrôle de performance annuel",
+      action: "",
+      perYear: 0.5,
+    },
+    {
+      mode: 7,
+      component: "Moteur d'entraînement",
+      func: "Entraîner la pompe",
+      effect: "Pompe indisponible, perte de redondance",
+      mech: 24,
+      cause: 34,
+      s: 9,
+      o: 3,
+      d: 3,
+      control: "Essai de démarrage hebdomadaire",
+      action: "Ajouter un relais thermique surveillé",
+      perYear: 0.6,
+    },
+    {
+      mode: 5,
+      component: "Joint de bride d'aspiration",
+      func: "Étancher le raccordement",
+      effect: "Suintement, entrée d'air",
+      mech: 22,
+      cause: 33,
+      s: 3,
+      o: 5,
+      d: 3,
+      control: "Ronde visuelle quotidienne",
+      action: "",
+      perYear: 1.2,
+    },
+  ],
+  2: [
+    {
+      mode: 7,
+      component: "Démarreur étoile-triangle",
+      func: "Démarrer le compresseur",
+      effect: "Compresseur indisponible, chute de pression réseau",
+      mech: 23,
+      cause: 33,
+      s: 7,
+      o: 5,
+      d: 3,
+      control: "Test de démarrage mensuel",
+      action: "Remplacer par un démarreur progressif",
+      perYear: 1.4,
+    },
+    {
+      mode: 5,
+      component: "Séparateur d'huile",
+      func: "Séparer l'huile de l'air comprimé",
+      effect: "Perte d'huile, air pollué",
+      mech: 24,
+      cause: 31,
+      s: 5,
+      o: 7,
+      d: 5,
+      control: "Contrôle visuel hebdomadaire",
+      action: "Fixer l'intervalle de changement du séparateur",
+      perYear: 3.2,
+    },
+    {
+      mode: 6,
+      component: "Bloc vis",
+      func: "Comprimer l'air",
+      effect: "Vibrations et échauffement, arrêt de sécurité",
+      mech: 21,
+      cause: 31,
+      s: 9,
+      o: 3,
+      d: 7,
+      control: "Analyse d'huile semestrielle",
+      action: "Mettre en place le suivi vibratoire en ligne",
+      perYear: 0.4,
+    },
+    {
+      mode: 6,
+      component: "Ventilateur de refroidissement",
+      func: "Évacuer la chaleur",
+      effect: "Surchauffe progressive",
+      mech: 23,
+      cause: 32,
+      s: 5,
+      o: 5,
+      d: 5,
+      control: "Relevé de température par ronde",
+      action: "",
+      perYear: 1.0,
+    },
+  ],
+  3: [
+    {
+      mode: 6,
+      component: "Tambour de commande",
+      func: "Entraîner la bande",
+      effect: "Glissement de bande, arrêt de ligne",
+      mech: 21,
+      cause: 32,
+      s: 5,
+      o: 7,
+      d: 5,
+      control: "Ronde visuelle",
+      action: "Contrôle de tension et de parallélisme",
+      perYear: 3.0,
+    },
+    {
+      mode: 5,
+      component: "Réducteur",
+      func: "Adapter la vitesse",
+      effect: "Fuite d'huile sur le sol",
+      mech: 22,
+      cause: 33,
+      s: 3,
+      o: 5,
+      d: 3,
+      control: "Niveau d'huile hebdomadaire",
+      action: "",
+      perYear: 1.5,
+    },
+    {
+      mode: 7,
+      component: "Moteur convoyeur",
+      func: "Entraîner le tambour",
+      effect: "Ligne embouteillage à l'arrêt",
+      mech: 24,
+      cause: 34,
+      s: 7,
+      o: 3,
+      d: 5,
+      control: "Thermographie annuelle",
+      action: "Protéger le moteur contre la poussière de verre",
+      perYear: 0.6,
+    },
+  ],
+};
+
+function fmecaWorksheet(args: Args) {
+  const studyId = Number(args?.["studyId"] ?? 1);
+  const seeds = FMECA_SEEDS[studyId] ?? FMECA_SEEDS[1]!;
+  const years = studyId === 3 ? 4 : 3.7;
+  const occ = (s: FmecaSeed) => ({
+    source: "history",
+    events_per_year: s.perYear,
+    score: s.o,
+    failures: Math.round(s.perYear * years),
+    equipment_years: years,
+    mean_life_hours: Math.round(8760 / s.perYear),
+    hours_per_equipment_year: 8200,
+  });
+  const rows = seeds.map((s, i) => {
+    const rpn = s.s * s.o * s.d;
+    const mode = MODES.find((m) => m.id === s.mode)!;
+    return {
+      item_id: 100 * studyId + i + 1,
+      row_version: 1,
+      component_label: s.component,
+      failure_mode_id: s.mode,
+      mode_code: mode.code,
+      mode_label: mode.label,
+      functional_failure: s.func,
+      failure_effect: s.effect,
+      failure_mechanism_id: s.mech,
+      mechanism_label: MECHANISMS.find((m) => m.id === s.mech)!.label,
+      failure_cause_id: s.cause,
+      cause_label: CAUSES.find((c) => c.id === s.cause)!.label,
+      severity: s.s,
+      occurrence: s.o,
+      detectability: s.d,
+      rpn,
+      current_control: s.control,
+      recommended_action: s.action,
+      occurrence_source: "history",
+      occurrence_events_per_year: s.perYear,
+      occurrence_proposal: occ(s),
+      severity_class: Math.ceil(s.s / 2),
+      occurrence_class: Math.ceil(s.o / 2),
+      zone: ZONE_OF(rpn),
+      rcm_decision_id: i === 0 ? 900 + studyId : null,
+      rcm_tactic: i === 0 ? "condition_based" : null,
+      decision_id: null,
+      decision_status: null,
+      review_required: false,
+    };
+  });
+  const cells = new Map<
+    string,
+    { severity_class: number; occurrence_class: number; count: number; zone: string }
+  >();
+  for (const r of rows) {
+    const k = `${r.severity_class}-${r.occurrence_class}`;
+    const c = cells.get(k);
+    if (c) c.count += 1;
+    else
+      cells.set(k, {
+        severity_class: r.severity_class,
+        occurrence_class: r.occurrence_class,
+        count: 1,
+        zone: r.zone,
+      });
+  }
+  return {
+    study_id: studyId,
+    analysis_id: 40 + studyId,
+    rows,
+    proposals: [
+      {
+        failure_mode_id: 5,
+        code: "ELP",
+        label: "Fuite externe",
+        failures_in_period: 12,
+        failures_on_class: 17,
+        occurrence: {
+          source: "history",
+          events_per_year: 3.2,
+          score: 7,
+          failures: 12,
+          equipment_years: 3.7,
+          mean_life_hours: 2700,
+          hours_per_equipment_year: 8200,
+        },
+        mechanism: MECHANISMS[0]!,
+        cause: CAUSES[0]!,
+      },
+      {
+        failure_mode_id: 6,
+        code: "VIB",
+        label: "Vibration",
+        failures_in_period: 6,
+        failures_on_class: 9,
+        occurrence: {
+          source: "history",
+          events_per_year: 1.6,
+          score: 5,
+          failures: 6,
+          equipment_years: 3.7,
+          mean_life_hours: 5400,
+          hours_per_equipment_year: 8200,
+        },
+        mechanism: MECHANISMS[2]!,
+        cause: CAUSES[1]!,
+      },
+    ],
+    scales: SCALES,
+    matrix: [...cells.values()],
+    rpn_threshold: 120,
+    equipment_years: years,
+    class_names:
+      studyId === 2
+        ? ["Compresseurs d'air"]
+        : studyId === 3
+          ? ["Convoyeurs à bande"]
+          : ["Pompes centrifuges"],
+    modes: MODES.map((m) => ({ id: m.id, code: m.code, label: m.label })),
+    mechanisms: MECHANISMS,
+    causes: CAUSES,
+    editable: true,
+    rows_to_review: 0,
+  };
+}
+
+const RCM_ANSWERS = (over: Record<string, boolean> = {}) => ({
+  failure_evident: true,
+  safety_or_environmental: false,
+  operational_impact: true,
+  multiple_failure_affects_safety: false,
+  on_condition_feasible: false,
+  scheduled_restoration_feasible: false,
+  scheduled_discard_feasible: false,
+  failure_finding_feasible: false,
+  combination_feasible: false,
+  weibull_beta: null,
+  ...over,
+});
+
+/** Mirrors `rcm_loop::worth_doing_criterion`: a safety consequence is judged on tolerable risk. */
+function worthDoingCriterion(a: Record<string, unknown>): "tolerable_risk" | "cost_effective" {
+  const safety = a["failure_evident"]
+    ? a["safety_or_environmental"]
+    : a["multiple_failure_affects_safety"];
+  return safety ? "tolerable_risk" : "cost_effective";
+}
+
+/** Mirrors `study::rcm` prefill: one basis key per question, as the engine sends it. */
+function rcmBases(p: {
+  detectability: number;
+  severity: number;
+  pf: number | null;
+  beta: number | null;
+  pattern: string;
+}) {
+  const fit =
+    p.beta == null
+      ? "no_fit"
+      : p.pattern === "wear_out"
+        ? "weibull_wear_out"
+        : "weibull_no_wear_out";
+  const b = (question: string, basis: string, score: number | null, value: number | null) => ({
+    question,
+    basis,
+    score,
+    value,
+  });
+  return [
+    b("failure_evident", "detection", p.detectability, null),
+    b("safety_or_environmental", "severity", p.severity, null),
+    b("operational_impact", "severity", p.severity, null),
+    b("multiple_failure_affects_safety", "severity", p.severity, null),
+    b("on_condition_feasible", p.pf != null ? "pf_interval" : "pf_unknown", null, p.pf),
+    b("scheduled_restoration_feasible", fit, null, p.beta),
+    b("scheduled_discard_feasible", fit, null, p.beta),
+    b("failure_finding_feasible", "analyst", null, null),
+    b("combination_feasible", "analyst", null, null),
+  ];
+}
+
+function rcmWorksheet(args: Args) {
+  const studyId = Number(args?.["studyId"] ?? 1);
+  const fm = fmecaWorksheet({ studyId });
+  const plans = [
+    {
+      tactic: "condition_based",
+      over: { on_condition_feasible: true },
+      beta: 2.1,
+      pf: 720,
+      insp: 360,
+      repl: null,
+      pattern: "wear_out",
+    },
+    {
+      tactic: "time_based",
+      over: { scheduled_restoration_feasible: true },
+      beta: 3.0,
+      pf: null,
+      insp: null,
+      repl: 8760,
+      pattern: "wear_out",
+    },
+    {
+      tactic: "time_based",
+      over: { scheduled_discard_feasible: true },
+      beta: 2.6,
+      pf: null,
+      insp: null,
+      repl: 17520,
+      pattern: "wear_out",
+    },
+    {
+      tactic: "failure_finding",
+      over: { failure_evident: false, failure_finding_feasible: true },
+      beta: null,
+      pf: null,
+      insp: 4380,
+      repl: null,
+      pattern: "random",
+    },
+    {
+      tactic: "run_to_failure",
+      over: { operational_impact: false },
+      beta: 1.0,
+      pf: null,
+      insp: null,
+      repl: null,
+      pattern: "random",
+    },
+  ];
+  const rows = fm.rows.map((r, i) => {
+    const p = plans[i % plans.length]!;
+    const safety = r.severity >= 9;
+    const base = RCM_ANSWERS(p.over);
+    const answers = {
+      ...base,
+      safety_or_environmental: base.failure_evident && safety,
+      multiple_failure_affects_safety: !base.failure_evident && safety,
+      weibull_beta: p.beta,
+    };
+    const done = i < 4;
+    return {
+      item_id: r.item_id,
+      component_label: r.component_label,
+      mode_code: r.mode_code,
+      mode_label: r.mode_label,
+      functional_failure: r.functional_failure,
+      severity: r.severity,
+      occurrence: r.occurrence,
+      detectability: r.detectability,
+      rpn: r.rpn,
+      answers,
+      prefilled: answers,
+      bases: rcmBases({
+        detectability: r.detectability,
+        severity: r.severity,
+        pf: p.pf,
+        beta: p.beta,
+        pattern: p.pattern,
+      }),
+      recommendation: {
+        consequence_category: safety ? "safety" : "operational",
+        recommended_tactic: p.tactic,
+        worth_doing_criterion: worthDoingCriterion(answers),
+        redesign_compulsory: false,
+        path: ["evident_yes", "operational_yes", "on_condition_yes"],
+      },
+      saved: done
+        ? {
+            decision_id: 700 + i,
+            row_version: 1,
+            selected_tactic: p.tactic,
+            recommended_tactic: p.tactic,
+            justification:
+              p.tactic === "run_to_failure"
+                ? "Coût de la tâche supérieur au coût de la panne."
+                : "Suit la recommandation de la logique RCM.",
+            path: ["evident_yes", "operational_yes"],
+          }
+        : null,
+      pf_interval_hours: p.pf,
+      inspection_interval_hours: p.insp,
+      replacement_interval_hours: p.repl,
+      beta: p.beta,
+      pattern: p.pattern,
+      decision_id: done ? 700 + i : null,
+      decision_status: done ? "approved" : null,
+    };
+  });
+  return {
+    study_id: studyId,
+    rcm_study_id: 60 + studyId,
+    rows,
+    editable: true,
+    time_basis: "calendar",
+    rows_to_review: 0,
+    rpn_threshold: 120,
+    grids_review: null,
+  };
+}
+
+function systemModel(args: Args) {
+  const studyId = Number(args?.["studyId"] ?? 1);
+  const eq =
+    studyId === 2
+      ? [
+          {
+            equipment_id: 2,
+            asset_code: "C-201",
+            asset_name: "Compresseur vis n°1",
+            failures: 7,
+            hours: 29200,
+            mtbf_hours: 4171,
+            mttr_hours: 14,
+          },
+          {
+            equipment_id: 6,
+            asset_code: "C-202",
+            asset_name: "Compresseur vis n°2",
+            failures: 4,
+            hours: 28800,
+            mtbf_hours: 7200,
+            mttr_hours: 11,
+          },
+        ]
+      : studyId === 3
+        ? [
+            {
+              equipment_id: 3,
+              asset_code: "CV-301",
+              asset_name: "Convoyeur d'entrée",
+              failures: 6,
+              hours: 30100,
+              mtbf_hours: 5017,
+              mttr_hours: 6,
+            },
+            {
+              equipment_id: 8,
+              asset_code: "CV-302",
+              asset_name: "Convoyeur de sortie",
+              failures: 5,
+              hours: 29800,
+              mtbf_hours: 5960,
+              mttr_hours: 5,
+            },
+          ]
+        : [
+            {
+              equipment_id: 1,
+              asset_code: "P-101",
+              asset_name: "Pompe alimentation chaudière",
+              failures: 9,
+              hours: 29600,
+              mtbf_hours: 3289,
+              mttr_hours: 12,
+            },
+            {
+              equipment_id: 4,
+              asset_code: "P-102",
+              asset_name: "Pompe alimentation chaudière (secours)",
+              failures: 5,
+              hours: 29000,
+              mtbf_hours: 5800,
+              mttr_hours: 10,
+            },
+          ];
+  const [a, b] = eq as [(typeof eq)[number], (typeof eq)[number]];
+  const blk = (id: string, label: string, e: (typeof eq)[number]) => ({
+    id,
+    label,
+    node_type: "block" as const,
+    children: [] as string[],
+    k: null,
+    source: { kind: "equipment_history" as const, equipment_id: e.equipment_id },
+    group: null,
+    mttr_hours: e.mttr_hours,
+  });
+  const nodes = [
+    {
+      id: "root",
+      label:
+        studyId === 3
+          ? "Ligne convoyeurs"
+          : studyId === 2
+            ? "Station d'air comprimé"
+            : "Alimentation chaudière",
+      node_type: "series" as const,
+      children: ["inlet", "duty", "drive"],
+      k: null,
+      source: null,
+      group: null,
+      mttr_hours: null,
+    },
+    {
+      id: "inlet",
+      label: "Collecteur et vannes",
+      node_type: "block" as const,
+      children: [],
+      k: null,
+      source: { kind: "exponential" as const, mtbf_hours: 52000 },
+      group: null,
+      mttr_hours: 8,
+    },
+    {
+      id: "duty",
+      label: "Unités en parallèle",
+      node_type: "parallel" as const,
+      children: ["a", "b"],
+      k: null,
+      source: null,
+      group: null,
+      mttr_hours: null,
+    },
+    blk("a", `${a.asset_code} ${a.asset_name}`, a),
+    blk("b", `${b.asset_code} ${b.asset_name}`, b),
+    {
+      id: "drive",
+      label: "Alimentation électrique",
+      node_type: "block" as const,
+      children: [],
+      k: null,
+      source: { kind: "reliability" as const, value: 0.97 },
+      group: null,
+      mttr_hours: 4,
+    },
+  ];
+  return {
+    study_id: studyId,
+    mission_hours: 8760,
+    time_basis: "calendar",
+    fit: [2.1, 4200] as [number, number],
+    study_mttr_hours: 11,
+    equipment: eq,
+    rbd: {
+      model_id: 80 + studyId,
+      row_version: 1,
+      title: "Diagramme de fiabilité",
+      spec: { root_id: "root", nodes },
+    },
+    fta: null,
+    editable: true,
+  };
+}
+
+function rbdEvaluation() {
+  return {
+    mission_hours: 8760,
+    system_reliability: 0.8731,
+    nodes: [
+      {
+        id: "root",
+        label: "Système",
+        node_type: "series",
+        reliability: 0.8731,
+        birnbaum: null,
+        criticality: null,
+        basis: null,
+      },
+      {
+        id: "inlet",
+        label: "Collecteur et vannes",
+        node_type: "block",
+        reliability: 0.8449,
+        birnbaum: 0.98,
+        criticality: 0.62,
+        basis: {
+          kind: "exponential",
+          beta: null,
+          eta: null,
+          mtbf_hours: 52000,
+          failures: null,
+          hours: null,
+          asset_code: null,
+        },
+      },
+      {
+        id: "duty",
+        label: "Unités en parallèle",
+        node_type: "parallel",
+        reliability: 0.9644,
+        birnbaum: null,
+        criticality: null,
+        basis: null,
+      },
+      {
+        id: "a",
+        label: "P-101",
+        node_type: "block",
+        reliability: 0.62,
+        birnbaum: 0.36,
+        criticality: 0.1,
+        basis: null,
+      },
+      {
+        id: "b",
+        label: "P-102",
+        node_type: "block",
+        reliability: 0.78,
+        birnbaum: 0.38,
+        criticality: 0.06,
+        basis: null,
+      },
+      {
+        id: "drive",
+        label: "Alimentation électrique",
+        node_type: "block",
+        reliability: 0.97,
+        birnbaum: 0.87,
+        criticality: 0.2,
+        basis: null,
+      },
+    ],
+    groups: [],
+    issues: [],
+  };
+}
+
+function dataQuality(args: Args) {
+  const f = (args?.["filter"] ?? {}) as { period_start?: string; period_end?: string };
+  const gaps = [
+    ["OT-2026-0118", 1, "P-101", 41, "cause_missing"],
+    ["OT-2026-0127", 4, "P-102", 38, "mechanism_missing"],
+    ["OT-2026-0139", 2, "C-201", 33, "cause_missing"],
+    ["OT-2026-0146", 6, "C-202", 29, "mode_missing"],
+    ["OT-2026-0152", 3, "CV-301", 24, "cause_missing"],
+    ["OT-2026-0161", 8, "CV-302", 17, "mechanism_missing"],
+    ["OT-2026-0170", 1, "P-101", 9, "cause_missing"],
+  ] as const;
+  return {
+    period_start: f.period_start ?? iso(monthsAgo(24)),
+    period_end: f.period_end ?? iso(NOW),
+    coding_gaps: gaps.map(([code, id, asset, d, gap], i) => ({
+      work_order_id: 5000 + i,
+      work_order_code: code,
+      equipment_id: id,
+      asset_code: asset,
+      closed_at: iso(daysAgo(d)),
+      gap,
+    })),
+    no_operating_hours: [
+      { equipment_id: 5, asset_code: "M-401", asset_name: "Moteur broyeur", failures: 3 },
+      { equipment_id: 11, asset_code: "CV-303", asset_name: "Convoyeur palettiseur", failures: 4 },
+      { equipment_id: 13, asset_code: "C-203", asset_name: "Compresseur vis n°3", failures: 2 },
+    ],
+    review_issues: [
+      {
+        equipment_id: 7,
+        asset_code: "P-103",
+        asset_name: "Pompe de circulation",
+        issue_code: "LOW_SAMPLE",
+        severity: "warning",
+      },
+      {
+        equipment_id: 9,
+        asset_code: "P-104",
+        asset_name: "Pompe de relevage",
+        issue_code: "MISSING_INSPECTION_COVERAGE",
+        severity: "warning",
+      },
+      {
+        equipment_id: 14,
+        asset_code: "M-403",
+        asset_name: "Moteur ventilateur",
+        issue_code: "LOW_SAMPLE",
+        severity: "warning",
+      },
+    ],
+    records: 82,
+    records_complete: 67,
+    records_missing_mode: 3,
+    records_missing_cause: 8,
+    records_missing_mechanism: 6,
+    org_nodes: SITES,
+    equipment_classes: CLASSES,
+    coding_gaps_truncated: false,
+    no_operating_hours_truncated: false,
+    review_issues_truncated: false,
+  };
+}
+
 export const RAMS_ANSWERS: Record<string, (args: Args) => unknown> = {
   get_reliability_fleet_view: fleetView,
   list_reliability_studies: () => [study(1), study(2), study(3)],
@@ -638,6 +1469,36 @@ export const RAMS_ANSWERS: Record<string, (args: Args) => unknown> = {
   list_reliability_decision_approvers: () => [],
   list_failure_hierarchies: () => [{ id: 1, code: "ISO14224", name: "ISO 14224", is_active: true }],
   list_failure_codes: () => MODES,
+  get_reliability_rating_scales: () => SCALES,
+  get_reliability_study_fmeca: fmecaWorksheet,
+  get_reliability_study_rcm: rcmWorksheet,
+  get_reliability_study_system_model: systemModel,
+  evaluate_reliability_study_rbd: rbdEvaluation,
+  get_reliability_data_quality: dataQuality,
+  list_ram_ishikawa_diagrams: () => [],
+  preview_rcm_recommendation: (args) => {
+    const a = (args?.["answers"] ?? {}) as Record<string, boolean>;
+    const tactic = a["on_condition_feasible"]
+      ? "condition_based"
+      : a["scheduled_restoration_feasible"]
+        ? "time_based"
+        : a["scheduled_discard_feasible"]
+          ? "time_based"
+          : a["failure_finding_feasible"]
+            ? "failure_finding"
+            : "run_to_failure";
+    return {
+      consequence_category: a["safety_or_environmental"] ? "safety" : "operational",
+      recommended_tactic: tactic,
+      worth_doing_criterion: worthDoingCriterion(a),
+      redesign_compulsory: false,
+      path: [
+        "evident_yes",
+        "operational_yes",
+        a["on_condition_feasible"] ? "on_condition_yes" : "on_condition_no",
+      ],
+    };
+  },
   create_reliability_study: (args) => ({
     ...study(4),
     title: String((args?.["input"] as { title?: string })?.title ?? "Nouvelle étude"),
