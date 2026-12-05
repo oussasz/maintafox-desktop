@@ -552,10 +552,10 @@ mod float_tests {
         v
     }
 
-    /// A real received a unit in the last place off the sender's value still compares equal, and a change at the
-    /// ninth digit is a change.
+    /// A real received a unit in the last place off the sender's value still compares equal, and a
+    /// change at the ninth digit is a change.
     #[test]
-    fn a_real_one_bit_off_keeps_the_same_content() {
+    fn a_real_a_unit_off_in_the_last_place_keeps_the_same_content() {
         for f in [0.1_f64, 2.1, 1234.5678, 3.3e-7, 87.6, 0.95, 1.0 / 3.0, 720.0 / 7.0] {
             let up = f64::from_bits(f.to_bits() + 1);
             let down = f64::from_bits(f.to_bits() - 1);
