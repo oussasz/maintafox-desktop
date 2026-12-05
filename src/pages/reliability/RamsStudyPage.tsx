@@ -4,18 +4,7 @@
  * of the study — failure data, Weibull, FMECA, RCM, Ishikawa, system model, decisions. Each method
  * tab is its own workspace: its model or chart and its results.
  */
-import {
-  ArrowLeft,
-  ArrowRight,
-  ClipboardCheck,
-  Database,
-  GitBranch,
-  LineChart,
-  ListChecks,
-  Network,
-  Pencil,
-  Search,
-} from "lucide-react";
+import { ArrowLeft, ArrowRight, ChevronRight, ClipboardCheck, Pencil } from "lucide-react";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { useParams, useSearchParams } from "react-router-dom";
@@ -77,16 +66,29 @@ export const STUDY_STEPS = [
 ] as const;
 export type StudyStep = (typeof STUDY_STEPS)[number];
 
-/** Icon of each tab of a study record. */
-const STEP_ICON: Record<StudyStep, typeof LineChart> = {
-  data: Database,
-  life: LineChart,
-  fmeca: ListChecks,
-  rcm: GitBranch,
-  ishikawa: Search,
-  system: Network,
-  decisions: ClipboardCheck,
-};
+/**
+ * The tabs in three steps: ① the data, ② the analysis (Weibull, then FMECA and the RCM that
+ * starts from it, then Ishikawa and the system model), ③ the decisions. Same tabs, same order.
+ */
+const STEP_GROUPS: readonly { n: 1 | 2 | 3; steps: readonly StudyStep[] }[] = [
+  { n: 1, steps: ["data"] },
+  { n: 2, steps: ["life", "fmeca", "rcm", "ishikawa", "system"] },
+  { n: 3, steps: ["decisions"] },
+];
+
+function StepNumber({ n, on }: { n: number; on: boolean }) {
+  return (
+    <span
+      aria-hidden
+      className={cn(
+        "inline-flex size-f21 shrink-0 items-center justify-center rounded-full text-xs font-semibold tabular-nums",
+        on ? "bg-primary text-white" : "bg-surface-3 text-text-secondary",
+      )}
+    >
+      {n}
+    </span>
+  );
+}
 
 /** Tab of the method a study was created for (null: no method recorded). */
 export function methodStep(method: string | null | undefined): StudyStep | null {
@@ -452,52 +454,90 @@ export function RamsStudyPage() {
           <div
             role="tablist"
             aria-label={t("rams.study.stepsLabel")}
-            className="flex shrink-0 gap-0.5 overflow-x-auto border-b border-surface-border bg-surface-1 px-4"
+            className="flex shrink-0 items-center gap-f8 overflow-x-auto whitespace-nowrap border-b border-surface-border bg-surface-1 px-4 py-f8"
           >
-            {STUDY_STEPS.map((s, i) => {
-              const Icon = STEP_ICON[s];
-              const on = step === s;
+            {STEP_GROUPS.map((g, gi) => {
+              const groupOn = g.steps.includes(step);
+              const tabs = g.steps.map((s) => {
+                const i = STUDY_STEPS.indexOf(s);
+                const on = step === s;
+                const isMethod = methodStep(study?.method) === s;
+                return (
+                  <button
+                    key={s}
+                    type="button"
+                    role="tab"
+                    id={`rams-tab-${s}`}
+                    aria-selected={on}
+                    aria-controls={`rams-panel-${s}`}
+                    tabIndex={on ? 0 : -1}
+                    onClick={() => goStep(s)}
+                    onKeyDown={(e) => {
+                      // Tabs pattern: arrows move between tabs, Home / End to the first / last.
+                      const last = STUDY_STEPS.length - 1;
+                      const to =
+                        e.key === "ArrowRight"
+                          ? Math.min(i + 1, last)
+                          : e.key === "ArrowLeft"
+                            ? Math.max(i - 1, 0)
+                            : e.key === "Home"
+                              ? 0
+                              : e.key === "End"
+                                ? last
+                                : null;
+                      if (to == null) return;
+                      e.preventDefault();
+                      const next = STUDY_STEPS[to];
+                      if (next) {
+                        goStep(next);
+                        document.getElementById(`rams-tab-${next}`)?.focus();
+                      }
+                    }}
+                    className={cn(
+                      "inline-flex h-f34 items-center gap-f8 rounded-control px-f8 text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+                      on
+                        ? "bg-primary-bg font-semibold text-primary"
+                        : "text-text-secondary hover:bg-surface-2 hover:text-text-primary",
+                    )}
+                  >
+                    {g.steps.length === 1 ? <StepNumber n={g.n} on={on} /> : null}
+                    {t(`rams.steps.${s}`)}
+                    {isMethod ? (
+                      <span
+                        className="size-f5 shrink-0 rounded-full bg-accent"
+                        title={t("rams.study.methodMarker")}
+                      >
+                        <span className="sr-only">{t("rams.study.methodMarker")}</span>
+                      </span>
+                    ) : null}
+                    {s === "decisions" && dataset.study.decision_count > 0 ? (
+                      <span className="inline-flex h-f21 min-w-f21 items-center justify-center rounded-chip bg-surface-3 px-f5 text-xs font-medium tabular-nums text-text-secondary">
+                        {dataset.study.decision_count}
+                      </span>
+                    ) : null}
+                  </button>
+                );
+              });
               return (
-                <button
-                  key={s}
-                  type="button"
-                  role="tab"
-                  id={`rams-tab-${s}`}
-                  aria-selected={on}
-                  aria-controls={`rams-panel-${s}`}
-                  tabIndex={on ? 0 : -1}
-                  onClick={() => goStep(s)}
-                  onKeyDown={(e) => {
-                    // Tabs pattern: arrows move between tabs, Home / End to the first / last.
-                    const last = STUDY_STEPS.length - 1;
-                    const to =
-                      e.key === "ArrowRight"
-                        ? Math.min(i + 1, last)
-                        : e.key === "ArrowLeft"
-                          ? Math.max(i - 1, 0)
-                          : e.key === "Home"
-                            ? 0
-                            : e.key === "End"
-                              ? last
-                              : null;
-                    if (to == null) return;
-                    e.preventDefault();
-                    const next = STUDY_STEPS[to];
-                    if (next) {
-                      goStep(next);
-                      document.getElementById(`rams-tab-${next}`)?.focus();
-                    }
-                  }}
-                  className={cn(
-                    "inline-flex min-h-f34 items-center gap-1.5 whitespace-nowrap border-b-2 px-3 text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
-                    on
-                      ? "border-primary font-semibold text-primary"
-                      : "border-transparent text-text-secondary hover:text-text-primary",
+                <span key={g.n} className="contents">
+                  {gi > 0 ? (
+                    <ChevronRight className="size-f13 shrink-0 text-text-muted" aria-hidden />
+                  ) : null}
+                  {g.steps.length === 1 ? (
+                    tabs
+                  ) : (
+                    // The analysis step: its number, then one tab per method.
+                    <span
+                      className={cn(
+                        "inline-flex items-center gap-f3 rounded-control py-f3 pe-f3 ps-f8",
+                        groupOn ? "bg-surface-2" : "bg-surface-2/60",
+                      )}
+                    >
+                      <StepNumber n={g.n} on={groupOn} />
+                      {tabs}
+                    </span>
                   )}
-                >
-                  <Icon className="h-4 w-4" aria-hidden />
-                  {t(`rams.steps.${s}`)}
-                </button>
+                </span>
               );
             })}
           </div>
