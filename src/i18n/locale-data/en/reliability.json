@@ -1476,17 +1476,17 @@
         },
         "on_condition_feasible": {
           "text": "Is an on-condition task feasible and worth doing? (detectable P-F interval)",
-          "textTolerable": "Can an on-condition task (detectable P-F interval) bring the risk to a tolerable level?",
+          "textTolerable": "Can an on-condition task (detectable P-F interval) bring the risk of the failure, or of the multiple failure if it is hidden, to a tolerable level?",
           "label": "Monitoring possible?"
         },
         "scheduled_restoration_feasible": {
           "text": "Is scheduled restoration feasible? (clear wear-out, β > 1)",
-          "textTolerable": "Can scheduled restoration (clear wear-out, β > 1) bring the risk to a tolerable level?",
+          "textTolerable": "Can scheduled restoration (clear wear-out, β > 1) bring the risk of the failure, or of the multiple failure if it is hidden, to a tolerable level?",
           "label": "Periodic restoration?"
         },
         "scheduled_discard_feasible": {
           "text": "Is scheduled discard feasible and worth doing?",
-          "textTolerable": "Can scheduled discard bring the risk to a tolerable level?",
+          "textTolerable": "Can scheduled discard bring the risk of the failure, or of the multiple failure if it is hidden, to a tolerable level?",
           "label": "Periodic replacement?"
         },
         "failure_finding_feasible": {
@@ -1508,7 +1508,7 @@
         "pf_interval": "P-F interval given: {{value}} h.",
         "pf_unknown": "P-F interval unknown: give it if there is a measurable warning sign.",
         "analyst": "To be judged by the analyst.",
-        "tolerable_risk_analyst": "Safety consequence: the data only show whether the task can be done; whether it brings the risk to a tolerable level is for the analyst."
+        "tolerable_risk_analyst": "Safety or environmental consequence: the data only show whether the task can be done; whether it brings the risk to a tolerable level is for the analyst."
       },
       "pfInterval": "P-F interval ({{unit}})",
       "recommendedTitle": "Recommended tactic",
@@ -1576,8 +1576,8 @@
       "decisionTimeBasedNoInterval": "Fixed-age replacement: {{element}}",
       "decisionConditionNoInterval": "Condition monitoring: {{element}}",
       "criterion": {
-        "tolerable_risk": "Safety or environmental consequence: a task is worth doing only if it brings the risk to a tolerable level (SAE JA1011 §5.7).",
-        "cost_effective": "Operational or non-operational consequence: a task is worth doing if it costs less than the failures it prevents (SAE JA1011 §5.7)."
+        "tolerable_risk": "Safety or environmental consequence (of the failure, or of the multiple failure when the failure is hidden): a task is worth doing only if it brings the risk to a tolerable level (SAE JA1011 §5.7).",
+        "cost_effective": "Operational or non-operational consequence (of the failure, or of the multiple failure when the failure is hidden): a task is worth doing if it costs less than the failures it prevents (SAE JA1011 §5.7)."
       }
     },
     "system": {

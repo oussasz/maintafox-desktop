@@ -177,6 +177,12 @@ export function StudyRcmStep({
   );
 }
 
+/** Questions whose "worth doing" follows the criterion: answered again when it changes. */
+const CRITERION_BOUND: ReadonlySet<RcmQuestion> = new Set<RcmQuestion>([
+  ...(TASK_QUESTIONS as ReadonlySet<RcmQuestion>),
+  "combination_feasible",
+]);
+
 /** Answer suggested by the data (FMECA grids, life analysis, P-F interval); never pre-ticked. */
 const DATA_BASES = new Set([
   "detection",
@@ -261,8 +267,26 @@ function RcmEditor({
   }, [answers, complete, critical, row.saved, previewRun]);
 
   const answer = (q: RcmQuestion, v: boolean) => {
-    setAnswers((a) => ({ ...a, [q]: v }));
-    setAnswered((s) => new Set(s).add(q));
+    const next = { ...answers, [q]: v };
+    const nextCriterion = worthDoingCriterion(next as unknown as RcmAnswers);
+    if (nextCriterion === criterion) {
+      setAnswers(next);
+      setAnswered((s) => new Set(s).add(q));
+      return;
+    }
+    // The criterion changed (SAE JA1011 §5.7): an answer given to "worth doing" in the other
+    // terms no longer answers the question now asked, so the task questions wait again. Under
+    // cost-effectiveness a known P-F interval answers "monitoring possible" once more.
+    const pfKnown = nextCriterion === "cost_effective" && pf != null && pf > 0;
+    setAnswers(pfKnown ? { ...next, on_condition_feasible: true } : next);
+    setAnswered((s) => {
+      const n = new Set(s);
+      for (const k of CRITERION_BOUND) n.delete(k);
+      n.add(q);
+      if (pfKnown) n.add("on_condition_feasible");
+      return n;
+    });
+    setPfAnswered(pfKnown);
   };
   const basis = (q: string) => row.bases.find((b) => b.question === q);
   /** A task question asks "worth doing" in the terms of the criterion. */
@@ -466,10 +490,13 @@ function RcmEditor({
             onValueChange={(v) => {
               setPf(v);
               const known = v != null && v > 0;
-              // A known P-F interval answers "monitoring possible"; clearing it gives the question
-              // back to the analyst only when the interval had answered it.
+              // A known P-F interval answers "monitoring possible" when worth doing means
+              // cost-effective; under tolerable risk it only shows monitoring can be done, so the
+              // analyst answers (G6). Clearing it gives the question back to the analyst only when
+              // the interval had answered it.
               if (
                 known &&
+                criterion === "cost_effective" &&
                 !(answered.has("on_condition_feasible") && answers.on_condition_feasible)
               ) {
                 setPfAnswered(true);

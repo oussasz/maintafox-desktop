@@ -589,6 +589,77 @@ describe("StudyRcmStep", () => {
     expect(screen.queryByText(/clear wear-out.*Suggested/)).not.toBeInTheDocument();
   });
 
+  it("judges a hidden failure on tolerable risk when its multiple failure is dangerous (G6)", async () => {
+    mockInvoke.mockImplementation(async (cmd: string) => {
+      if (cmd === "get_reliability_study_rcm") return rcm;
+      if (cmd === "preview_rcm_recommendation") return timeBased;
+      throw new Error(`unexpected ${cmd}`);
+    });
+    render(<StudyRcmStep study={study} editable onDecide={vi.fn()} onGoFmeca={() => undefined} />);
+    const q = enReliability.rams.rcm.q;
+    await screen.findByText(q.failure_evident.text);
+    answerQ("failure_evident", false);
+    // Hidden, multiple failure without safety effect: cost-effective.
+    answerQ("multiple_failure_affects_safety", false);
+    expect(screen.getByText(enReliability.rams.rcm.criterion.cost_effective)).toBeInTheDocument();
+    expect(screen.getByText(q.failure_finding_feasible.text)).toBeInTheDocument();
+    // Dangerous multiple failure: tolerable risk, the failure-finding test asked in those terms.
+    answerQ("multiple_failure_affects_safety", true);
+    expect(screen.getByText(enReliability.rams.rcm.criterion.tolerable_risk)).toBeInTheDocument();
+    expect(screen.getByText(q.failure_finding_feasible.textTolerable)).toBeInTheDocument();
+    expect(screen.getByText(q.on_condition_feasible.textTolerable)).toBeInTheDocument();
+  });
+
+  it("lets the analyst answer monitoring under tolerable risk, even with a known P-F interval (G6)", async () => {
+    mockInvoke.mockImplementation(async (cmd: string) => {
+      if (cmd === "get_reliability_study_rcm") return rcm;
+      if (cmd === "preview_rcm_recommendation") return timeBased;
+      throw new Error(`unexpected ${cmd}`);
+    });
+    render(<StudyRcmStep study={study} editable onDecide={vi.fn()} onGoFmeca={() => undefined} />);
+    const oc = enReliability.rams.rcm.q.on_condition_feasible;
+    await screen.findByText(oc.text);
+    answerQ("failure_evident", true);
+    answerQ("safety_or_environmental", true);
+    fireEvent.change(screen.getByLabelText("P-F interval (operating h)"), {
+      target: { value: "720" },
+    });
+    const group = screen.getByRole("group", { name: oc.textTolerable });
+    for (const b of within(group).getAllByRole("button"))
+      expect(b).toHaveAttribute("aria-pressed", "false");
+    expect(screen.getByRole("button", { name: /Save the RCM decision/ })).toBeDisabled();
+    expect(mockInvoke).not.toHaveBeenCalledWith("preview_rcm_recommendation", expect.anything());
+  });
+
+  it("asks the task questions again when the consequence changes the criterion (G6)", async () => {
+    mockInvoke.mockImplementation(async (cmd: string) => {
+      if (cmd === "get_reliability_study_rcm") return rcm;
+      if (cmd === "preview_rcm_recommendation") return timeBased;
+      throw new Error(`unexpected ${cmd}`);
+    });
+    render(<StudyRcmStep study={study} editable onDecide={vi.fn()} onGoFmeca={() => undefined} />);
+    const rq = enReliability.rams.rcm.q.scheduled_restoration_feasible;
+    await screen.findByText(rq.text);
+    answerQ("failure_evident", true);
+    answerQ("safety_or_environmental", false);
+    answerQ("scheduled_restoration_feasible", true);
+    expect(
+      within(screen.getByRole("group", { name: rq.text })).getByRole("button", { name: "Yes" }),
+    ).toHaveAttribute("aria-pressed", "true");
+    // Cost-effective "Yes" does not say the task makes the risk tolerable: asked again.
+    answerQ("safety_or_environmental", true);
+    for (const b of within(screen.getByRole("group", { name: rq.textTolerable })).getAllByRole(
+      "button",
+    ))
+      expect(b).toHaveAttribute("aria-pressed", "false");
+    // The consequence answers stay as given.
+    expect(
+      within(
+        screen.getByRole("group", { name: enReliability.rams.rcm.q.failure_evident.text }),
+      ).getByRole("button", { name: "Yes" }),
+    ).toHaveAttribute("aria-pressed", "true");
+  });
+
   it("shows the analyst basis of a safety row with the evidence the data give (G6)", async () => {
     const safetyAnswers = { ...answers, safety_or_environmental: true };
     const safety: RcmWorksheet = {

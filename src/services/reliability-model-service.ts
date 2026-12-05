@@ -226,7 +226,7 @@ const RcmRowSchema = z.object({
       basis: z.string(),
       score: optNum,
       value: optNum,
-      /** With `tolerable_risk_analyst`: the data basis showing the task can be done. */
+      /** With `tolerable_risk_analyst`: the data basis the analyst weighs (may be `pf_unknown`). */
       evidence: z.string().optional(),
     }),
   ),
