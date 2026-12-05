@@ -43,8 +43,12 @@ export function KpiTile({
   const body = (
     <>
       <div className="flex items-center justify-between gap-2">
+        {/* One line in every tile of a row, so the figures and their sub-lines line up; the full
+            label stays in the tooltip and for screen readers. */}
         <span className="flex min-w-0 items-center gap-1 text-xs font-medium uppercase tracking-wide text-text-muted">
-          {label}
+          <span className="min-w-0 truncate" title={label}>
+            {label}
+          </span>
           {formula ? (
             <span title={formula} className="inline-flex shrink-0 normal-case">
               <Info className="h-3.5 w-3.5" aria-hidden />
@@ -68,7 +72,7 @@ export function KpiTile({
         >
           {value}
         </span>
-        {unit ? <span className="text-sm text-text-muted">{unit}</span> : null}
+        {unit ? <span className="text-sm leading-none text-text-muted">{unit}</span> : null}
       </div>
       {hint || onOpen ? (
         <div className="mt-1.5 flex items-center justify-between gap-2 text-xs text-text-muted">
@@ -82,7 +86,7 @@ export function KpiTile({
   );
 
   const frame = cn(
-    "rounded-tile border bg-surface-1 p-3 text-start shadow-sm",
+    "flex h-full flex-col rounded-tile border bg-surface-1 p-3 text-start shadow-sm",
     tone && tone !== "neutral" ? mfTone[tone].panel : "border-surface-border",
     className,
   );

@@ -100,8 +100,13 @@ function SmrpTile({
       className="flex flex-col rounded-tile border border-surface-border bg-surface-1 p-3 shadow-sm"
       data-testid={`smrp-${id}`}
     >
-      <div className="flex items-start justify-between gap-2">
-        <h4 className="text-xs font-medium uppercase tracking-wide text-text-muted">{title}</h4>
+      <div className="flex items-center justify-between gap-2">
+        <h4
+          className="min-w-0 truncate text-xs font-medium uppercase tracking-wide text-text-muted"
+          title={title}
+        >
+          {title}
+        </h4>
         <Popover>
           <PopoverTrigger asChild>
             <Button
@@ -156,7 +161,7 @@ function SmrpTile({
           {trend ? (
             <span
               className={cn(
-                "rounded-full border px-2 py-0.5 text-[11px] font-medium",
+                "rounded-chip border px-2 py-0.5 text-[11px] font-medium",
                 trend.tone ? mfTone[trend.tone].chip : mfTone.neutral.chip,
               )}
             >
