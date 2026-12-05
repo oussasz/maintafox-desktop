@@ -175,6 +175,12 @@ const StudySchema = z.object({
   status: z.string(),
   /** Method (sub-module) the study was created for; null for studies made before sub-modules. */
   method: optStr.optional(),
+  /** Revision of the study (RAMS G1). */
+  revision_no: num.optional(),
+  /** `draft` | `validated`: a validated study is frozen until the next revision is opened. */
+  revision_state: z.string().optional(),
+  /** Settings, records, FMECA, RCM and system model can be changed (active and draft). */
+  editable: z.boolean().optional(),
   assets: z.array(StudyAssetSchema),
   decision_count: num,
   created_by_name: optStr,
@@ -227,6 +233,18 @@ export interface UpdateStudyInput {
 
 export async function updateReliabilityStudy(input: UpdateStudyInput): Promise<ReliabilityStudy> {
   const raw = await invoke<unknown>("update_reliability_study", { input });
+  return StudySchema.parse(raw);
+}
+
+/** Opens the next revision of a validated study as a draft (RAMS G1; `ram.manage`). */
+export async function openReliabilityStudyRevision(
+  studyId: number,
+  expectedRowVersion: number,
+): Promise<ReliabilityStudy> {
+  const raw = await invoke<unknown>("open_reliability_study_revision", {
+    studyId,
+    expectedRowVersion,
+  });
   return StudySchema.parse(raw);
 }
 

@@ -4231,3 +4231,125 @@ async fn rams_failure_figure_lists_the_work_orders_it_counts() {
 
 #[path = "decision_sync_tests.rs"]
 mod decision_sync_tests;
+
+/// RAMS G1: a validated study is frozen. Its settings and costs are refused until a person opens
+/// the next revision as a draft; it can still be archived. Opening a revision adds 1.
+#[tokio::test]
+async fn validated_study_is_frozen_until_the_next_revision() {
+    use crate::reliability::study::store::{get_study, open_next_revision};
+    let f = setup().await;
+    let id = life_fixture(&f).await;
+    let study = get_study(&f.db, id).await.expect("study");
+    assert_eq!(
+        (study.revision_no, study.revision_state.as_str(), study.editable),
+        (1, "draft", true)
+    );
+    // Draft: opening a revision changes nothing.
+    let same = open_next_revision(&f.db, id, study.row_version).await.expect("draft");
+    assert_eq!((same.revision_no, same.row_version), (1, study.row_version));
+
+    exec(
+        &f.db,
+        &format!("UPDATE reliability_studies SET revision_state = 'validated' WHERE id = {id}"),
+    )
+    .await;
+    let study = get_study(&f.db, id).await.expect("study");
+    assert!(!study.editable);
+    assert_eq!(
+        refusal_code(update_study(&f.db, update_basis(id, study.row_version, Some("suspend"))).await),
+        "STUDY_VALIDATED"
+    );
+    assert_eq!(
+        refusal_code(
+            save_costs(
+                &f.db,
+                SaveStudyCostsInput {
+                    study_id: id,
+                    expected_row_version: study.row_version,
+                    planned_cost: 2_000.0,
+                    failure_cost: 12_000.0,
+                    currency_code: "dzd".into(),
+                    save_as_class_default_for: None,
+                },
+                f.admin,
+            )
+            .await
+        ),
+        "STUDY_VALIDATED"
+    );
+    let fmeca = crate::reliability::study::fmeca::get_worksheet(&f.db, id)
+        .await
+        .expect("fmeca");
+    assert!(!fmeca.editable);
+
+    // The status alone can still change (archive, bring back).
+    let mut archive = update_basis(id, study.row_version, None);
+    archive.status = Some("archived".into());
+    let archived = update_study(&f.db, archive).await.expect("archive a validated study");
+    assert_eq!(archived.status, "archived");
+    let mut back = update_basis(id, archived.row_version, None);
+    back.status = Some("active".into());
+    let study = update_study(&f.db, back).await.expect("bring it back");
+
+    // Stale version refused; then the next revision opens as a draft.
+    assert_eq!(
+        refusal_code(open_next_revision(&f.db, id, study.row_version - 1).await),
+        "STUDY_STALE"
+    );
+    let next = open_next_revision(&f.db, id, study.row_version)
+        .await
+        .expect("next revision");
+    assert_eq!(
+        (next.revision_no, next.revision_state.as_str(), next.editable),
+        (2, "draft", true)
+    );
+    update_study(&f.db, update_basis(id, next.row_version, Some("suspend")))
+        .await
+        .expect("a draft can be changed again");
+}
+
+/// RAMS G2: the study report carries every section; a section the data cannot support is listed
+/// as a refusal instead of failing the report; the frozen JSON matches its SHA-256.
+#[tokio::test]
+async fn study_report_lists_sections_and_refusals() {
+    use crate::reliability::study::report::{digest_of, freeze, study_report, SECTION_LIFE};
+    let f = setup().await;
+    let id = life_fixture(&f).await;
+    let report = study_report(&f.db, id).await.expect("report");
+    assert_eq!(report.study.id, id);
+    assert!(
+        report.life.is_some() && report.diagnostics.is_some(),
+        "life fixture is fitted"
+    );
+    assert!(report.fmeca.is_some() && report.rcm.is_some() && report.system.is_some());
+    assert!(report.refusals.is_empty(), "{:?}", report.refusals);
+    let (json, digest) = freeze(&report).expect("freeze");
+    assert_eq!(digest, digest_of(&json));
+    assert_eq!(digest.len(), 64);
+
+    // No failure at all on the equipment: no fit, nothing refused, the report still comes.
+    let empty = create_study(
+        &f.db,
+        CreateStudyInput {
+            title: None,
+            equipment_ids: vec![f.p102],
+            period_start: "2025-01-02T00:00:00Z".into(),
+            period_end: "2025-06-01T00:00:00Z".into(),
+            failure_mode_id: None,
+            accept_mixed_classes: false,
+            method: None,
+        },
+        f.admin,
+    )
+    .await
+    .expect("study");
+    let report = study_report(&f.db, empty.id)
+        .await
+        .expect("report of a study without data");
+    assert!(
+        report.life.as_ref().is_some_and(|l| l.fit.is_none()),
+        "no fit without failures"
+    );
+    assert!(report.diagnostics.as_ref().is_some_and(|d| d.goodness_of_fit.is_none()));
+    assert!(report.refusals.iter().all(|r| r.section != SECTION_LIFE));
+}

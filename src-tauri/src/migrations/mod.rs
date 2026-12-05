@@ -276,6 +276,7 @@ mod m20261201_000037_observability_permissions;
 mod m20261201_000299_reliability_study_method;
 mod m20261204_000300_permit_type_name_ar;
 mod m20261205_000301_failure_restore_source;
+mod m20261205_000302_reliability_study_revision;
 mod m_test;
 
 pub struct Migrator;
@@ -556,6 +557,7 @@ impl MigratorTrait for Migrator {
             Box::new(m20261201_000299_reliability_study_method::Migration),
             Box::new(m20261204_000300_permit_type_name_ar::Migration),
             Box::new(m20261205_000301_failure_restore_source::Migration),
+            Box::new(m20261205_000302_reliability_study_revision::Migration),
         ]
     }
 }

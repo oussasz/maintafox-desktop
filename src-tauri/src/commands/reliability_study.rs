@@ -11,7 +11,8 @@ use crate::reliability::study::domain::{
     FleetViewFilter, LifeAnalysis, LifeAnalysisRequest, LifeDiagnostics, ReliabilityStudy, ReviseDecisionInput,
     SaveStudyCostsInput, SetStudyRecordInput, StudyDataset, StudyDecision, UpdateStudyInput, DECISION_PM_INTERVAL,
 };
-use crate::reliability::study::{analysis, decisions, fleet_view, records, store};
+use crate::reliability::study::report::StudyReport;
+use crate::reliability::study::{analysis, decisions, fleet_view, records, report, store};
 use crate::state::AppState;
 use crate::{require_permission, require_session};
 
@@ -120,6 +121,27 @@ pub async fn get_reliability_study_life_diagnostics(
     let user = require_session!(state);
     require_permission!(state, &user, RAM_VIEW, PermissionScope::Global);
     analysis::life_diagnostics(&state.db, study_id).await
+}
+
+/// The report of a study as it stands now (RAMS G2): settings, life analysis and diagnostics,
+/// FMECA, RCM, system model, decisions, and the sections the data could not support.
+#[tauri::command]
+pub async fn get_reliability_study_report(study_id: i64, state: State<'_, AppState>) -> AppResult<StudyReport> {
+    let user = require_session!(state);
+    require_permission!(state, &user, RAM_VIEW, PermissionScope::Global);
+    report::study_report(&state.db, study_id).await
+}
+
+/// Opens the next revision of a validated study as a draft (RAMS G1).
+#[tauri::command]
+pub async fn open_reliability_study_revision(
+    study_id: i64,
+    expected_row_version: i64,
+    state: State<'_, AppState>,
+) -> AppResult<ReliabilityStudy> {
+    let user = require_session!(state);
+    require_permission!(state, &user, RAM_MANAGE, PermissionScope::Global);
+    store::open_next_revision(&state.db, study_id, expected_row_version).await
 }
 
 /// Spare-parts stock for a service level (Poisson demand over the lead time).

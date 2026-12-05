@@ -193,6 +193,12 @@ pub struct ReliabilityStudy {
     /// RAMS sub-module the study was created in (`weibull`, `fmeca`, `rcm`, `system`,
     /// `ishikawa`); `None` for studies made before the sub-modules (listed in every one).
     pub method: Option<String>,
+    /// Revision of the study (RAMS G1), 1 at creation.
+    pub revision_no: i64,
+    /// `draft` | `validated`: a validated study is frozen until the next revision is opened.
+    pub revision_state: String,
+    /// Settings, records, FMECA, RCM and system model can be changed: active and draft.
+    pub editable: bool,
     pub assets: Vec<StudyAsset>,
     pub decision_count: i64,
     pub created_by_name: Option<String>,

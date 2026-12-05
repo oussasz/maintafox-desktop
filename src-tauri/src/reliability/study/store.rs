@@ -13,6 +13,9 @@ use crate::reliability::study::domain::{
 
 pub const STUDY_ACTIVE: &str = "active";
 pub const STUDY_ARCHIVED: &str = "archived";
+/// `reliability_studies.revision_state` (RAMS G1).
+pub const REVISION_DRAFT: &str = "draft";
+pub const REVISION_VALIDATED: &str = "validated";
 /// RAMS sub-modules a study can be created in (`reliability_studies.method`).
 pub const STUDY_METHODS: &[&str] = &["weibull", "fmeca", "rcm", "system", "ishikawa"];
 pub const BASIS_AUTO: &str = "auto";
@@ -79,7 +82,7 @@ async fn load_assets(db: &impl ConnectionTrait, study_id: i64) -> AppResult<Vec<
 
 const STUDY_SELECT: &str = "SELECT s.id, s.title, s.period_start, s.period_end, s.failure_mode_id,
         fc.code AS mode_code, fc.label AS mode_label, s.time_basis, s.competing_modes, s.mission_hours, s.planned_cost, s.failure_cost,
-        s.cost_currency_code, s.pm_plan_id, s.status, s.method, s.row_version, s.created_at, s.updated_at,
+        s.cost_currency_code, s.pm_plan_id, s.status, s.method, s.revision_no, s.revision_state, s.row_version, s.created_at, s.updated_at,
         COALESCE(ua.display_name, ua.username) AS creator,
         (SELECT COUNT(*) FROM reliability_study_decisions d WHERE d.study_id = s.id) AS decision_count
      FROM reliability_studies s
@@ -105,6 +108,13 @@ async fn map_study(db: &impl ConnectionTrait, r: &QueryResult) -> AppResult<Reli
         pm_plan_id: get(r, "pm_plan_id")?,
         status: get(r, "status")?,
         method: get(r, "method")?,
+        revision_no: get(r, "revision_no")?,
+        editable: {
+            let status: String = get(r, "status")?;
+            let state: String = get(r, "revision_state")?;
+            status == STUDY_ACTIVE && state == REVISION_DRAFT
+        },
+        revision_state: get(r, "revision_state")?,
         assets: load_assets(db, id).await?,
         decision_count: get(r, "decision_count")?,
         created_by_name: get(r, "creator")?,
@@ -112,6 +122,18 @@ async fn map_study(db: &impl ConnectionTrait, r: &QueryResult) -> AppResult<Reli
         created_at: get(r, "created_at")?,
         updated_at: get(r, "updated_at")?,
     })
+}
+
+/// Refuses a change to an archived study, or to a validated one (RAMS G1: open the next revision
+/// first).
+pub fn ensure_editable(study: &ReliabilityStudy) -> AppResult<()> {
+    if study.status != STUDY_ACTIVE {
+        return Err(invalid("STUDY_ARCHIVED"));
+    }
+    if study.revision_state != REVISION_DRAFT {
+        return Err(invalid("STUDY_VALIDATED"));
+    }
+    Ok(())
 }
 
 pub async fn get_study(db: &impl ConnectionTrait, id: i64) -> AppResult<ReliabilityStudy> {
@@ -373,6 +395,20 @@ pub async fn update_study(db: &DatabaseConnection, input: UpdateStudyInput) -> A
     if current.row_version != input.expected_row_version {
         return Err(invalid("STUDY_STALE"));
     }
+    // A validated study can still be archived or brought back (its status), nothing else.
+    let changes_content = input.title.is_some()
+        || input.period_start.is_some()
+        || input.period_end.is_some()
+        || input.failure_mode_id.is_some()
+        || input.clear_failure_mode
+        || input.time_basis.is_some()
+        || input.competing_modes.is_some()
+        || input.pm_plan_id.is_some()
+        || input.clear_pm_plan
+        || input.equipment_ids.is_some();
+    if changes_content && current.revision_state != REVISION_DRAFT {
+        return Err(invalid("STUDY_VALIDATED"));
+    }
     let title = input
         .title
         .as_deref()
@@ -446,6 +482,44 @@ pub async fn update_study(db: &DatabaseConnection, input: UpdateStudyInput) -> A
     get_study(db, input.id).await
 }
 
+/// Opens the next revision of a validated study as a draft (RAMS G1): the validated revision stays
+/// as it was frozen; the study can be changed again. A draft study is returned as it is.
+pub async fn open_next_revision(
+    db: &DatabaseConnection,
+    id: i64,
+    expected_row_version: i64,
+) -> AppResult<ReliabilityStudy> {
+    let current = get_study(db, id).await?;
+    if current.row_version != expected_row_version {
+        return Err(invalid("STUDY_STALE"));
+    }
+    if current.status != STUDY_ACTIVE {
+        return Err(invalid("STUDY_ARCHIVED"));
+    }
+    if current.revision_state == REVISION_DRAFT {
+        return Ok(current);
+    }
+    let res = db
+        .execute(Statement::from_sql_and_values(
+            DbBackend::Sqlite,
+            "UPDATE reliability_studies SET revision_no = revision_no + 1, revision_state = ?,
+                row_version = row_version + 1, updated_at = ?
+             WHERE id = ? AND row_version = ? AND revision_state = ?",
+            [
+                REVISION_DRAFT.into(),
+                now().into(),
+                id.into(),
+                expected_row_version.into(),
+                REVISION_VALIDATED.into(),
+            ],
+        ))
+        .await?;
+    if res.rows_affected() == 0 {
+        return Err(invalid("STUDY_STALE"));
+    }
+    get_study(db, id).await
+}
+
 pub async fn save_costs(
     db: &DatabaseConnection,
     input: SaveStudyCostsInput,
@@ -459,6 +533,7 @@ pub async fn save_costs(
     if currency.is_empty() {
         return Err(invalid("STUDY_COSTS_CURRENCY_MISSING"));
     }
+    ensure_editable(&get_study(db, input.study_id).await?)?;
     let txn = db.begin().await?;
     let res = txn
         .execute(Statement::from_sql_and_values(
@@ -606,9 +681,7 @@ pub fn record_key(
 /// Append one analyst choice to the study history.
 pub async fn append_record_event(db: &DatabaseConnection, input: &SetStudyRecordInput, actor_id: i64) -> AppResult<()> {
     let study = get_study(db, input.study_id).await?;
-    if study.status != STUDY_ACTIVE {
-        return Err(invalid("STUDY_ARCHIVED"));
-    }
+    ensure_editable(&study)?;
     let action = input.action.as_str();
     if ![
         ACTION_EXCLUDE,

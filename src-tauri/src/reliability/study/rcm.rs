@@ -27,7 +27,7 @@ use crate::reliability::study::domain::{LifeAnalysisRequest, ReliabilityStudy};
 use crate::reliability::study::fmeca::{rows_to_review, study_fmeca_analysis_id};
 use crate::reliability::study::life::PATTERN_WEAR_OUT;
 use crate::reliability::study::scales::{load_scales, RatingScales};
-use crate::reliability::study::store::{get, get_study, opt_f64, STUDY_ACTIVE};
+use crate::reliability::study::store::{ensure_editable, get, get_study, opt_f64};
 
 fn invalid(code: &str) -> AppError {
     AppError::ValidationFailed(vec![code.to_string()])
@@ -320,7 +320,7 @@ pub async fn get_worksheet(db: &DatabaseConnection, study_id: i64) -> AppResult<
         study_id,
         rcm_study_id: study_rcm_study_id(db, study_id).await?,
         rows,
-        editable: study.status == STUDY_ACTIVE,
+        editable: study.editable,
         time_basis,
         rows_to_review,
         rpn_threshold: rams_queries::fmeca_rpn_critical_threshold_i64(db).await?,
@@ -354,9 +354,7 @@ async fn ensure_rcm_study(db: &DatabaseConnection, study: &ReliabilityStudy, act
 
 pub async fn save_decision(db: &DatabaseConnection, input: SaveRcmInput, actor_id: i32) -> AppResult<RcmWorksheet> {
     let study = get_study(db, input.study_id).await?;
-    if study.status != STUDY_ACTIVE {
-        return Err(invalid("STUDY_ARCHIVED"));
-    }
+    ensure_editable(&study)?;
     let analysis = study_fmeca_analysis_id(db, study.id)
         .await?
         .ok_or_else(|| invalid("RCM_FMECA_ITEM_NOT_IN_STUDY"))?;
