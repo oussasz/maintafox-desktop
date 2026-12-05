@@ -440,7 +440,7 @@ export function RamsStudyPage() {
                     <span
                       className={cn(
                         "inline-flex items-center gap-f3 rounded-control py-f3 pe-f3 ps-f8",
-                        groupOn ? "bg-surface-2" : "bg-surface-2/60",
+                        groupOn ? "bg-surface-2" : "border border-surface-border",
                       )}
                     >
                       <StepNumber n={g.n} on={groupOn} />

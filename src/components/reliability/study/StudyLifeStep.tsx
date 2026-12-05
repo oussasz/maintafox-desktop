@@ -279,12 +279,14 @@ export function StudyLifeStep({
           </RamsCard>
           <div className="grid content-start gap-4">
             <RamsCard title={t("rams.life.readingTitle")}>
-              {/* One-line verdict; what it means for the strategy is behind its "?". */}
+              {/* The verdict and what it means for the maintenance strategy stay on screen: it is
+                  the advice the engineer acts on. */}
               <RamsCallout
                 tone={toneOf(RELIABILITY_PATTERN_TONE, fit.pattern)}
                 title={t(`rams.life.pattern.${fit.pattern}.title`)}
-                help={t(`rams.life.pattern.${fit.pattern}.body`)}
-              />
+              >
+                {t(`rams.life.pattern.${fit.pattern}.body`)}
+              </RamsCallout>
               <p className="mt-2 text-sm text-text-secondary">
                 {t("rams.life.median", { median: hours(fit.median_life), unit })}{" "}
                 {plan && currentInterval != null
