@@ -474,7 +474,7 @@ function FleetRow({
         {onOpenFailures && row.failures > 0 ? (
           <button
             type="button"
-            className="rounded px-1 text-primary underline-offset-2 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+            className="rounded-control px-1 text-primary underline-offset-2 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
             title={t("rams.fleet.openFailures", { code: row.asset_code })}
             aria-label={t("rams.fleet.openFailures", { code: row.asset_code })}
             onClick={onOpenFailures}
@@ -491,7 +491,7 @@ function FleetRow({
       <td className="px-3">
         <div className="flex items-center gap-2">
           <div
-            className="h-2 min-w-[90px] flex-1 overflow-hidden rounded bg-surface-3"
+            className="h-2 min-w-[90px] flex-1 overflow-hidden rounded-full bg-surface-3"
             role="img"
             aria-label={t("rams.fleet.shareLabel", {
               share: formatPercent(row.downtime_share * 100),

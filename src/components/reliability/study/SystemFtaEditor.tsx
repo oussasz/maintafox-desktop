@@ -346,7 +346,7 @@ export function SystemFtaEditor({
               ) : (
                 <>
                   <div
-                    className="inline-flex rounded-md border border-surface-border p-0.5"
+                    className="inline-flex rounded-tile border border-surface-border p-0.5"
                     role="group"
                     aria-label={t("rams.system.gate")}
                   >

@@ -64,7 +64,7 @@ export function SavedReportNotice({ path, onDismiss }: { path: string; onDismiss
     <div
       role="status"
       className={cn(
-        "flex flex-wrap items-center gap-2 rounded-md border px-3 py-2 text-sm",
+        "flex flex-wrap items-center gap-2 rounded-tile border px-3 py-2 text-sm",
         mfTone.success.panel,
         mfTone.success.text,
       )}

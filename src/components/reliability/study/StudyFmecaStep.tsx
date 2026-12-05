@@ -446,7 +446,7 @@ export function StudyFmecaStep({
                               count: cell?.count ?? 0,
                             })}
                             className={cn(
-                              "flex aspect-[1.7] items-center justify-center rounded-md border font-mono text-sm font-semibold",
+                              "flex aspect-[1.7] items-center justify-center rounded-tile border font-mono text-sm font-semibold",
                               mfTone[tone].chip,
                             )}
                           >
@@ -487,7 +487,7 @@ export function StudyFmecaStep({
                     {ws.proposals.map((p) => (
                       <li
                         key={p.failure_mode_id}
-                        className="flex flex-wrap items-center justify-between gap-2 rounded-md border border-surface-border px-3 py-2"
+                        className="flex flex-wrap items-center justify-between gap-2 rounded-tile border border-surface-border px-3 py-2"
                       >
                         <div className="min-w-0">
                           <p className="text-sm font-medium text-text-primary">
@@ -617,7 +617,7 @@ function RootCausePanel({
       }
     >
       {equipmentId != null ? (
-        <div className="h-[900px] overflow-hidden rounded-md border border-surface-border">
+        <div className="h-[900px] overflow-hidden rounded-tile border border-surface-border">
           <IshikawaDiagramCanvas
             key={equipmentId}
             equipmentId={equipmentId}

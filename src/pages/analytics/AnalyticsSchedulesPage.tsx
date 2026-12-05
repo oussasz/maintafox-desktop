@@ -181,7 +181,7 @@ export function AnalyticsSchedulesPage() {
           <ErrorState error={loadError} title={t("schedule.loadError")} onRetry={load} />
         ) : (
           <>
-            <fieldset className="space-y-3 rounded-md border border-surface-border p-3">
+            <fieldset className="space-y-3 rounded-tile border border-surface-border p-3">
               <legend className="px-1 text-sm font-medium text-text-primary">
                 {t("schedule.newTitle")}
               </legend>
@@ -322,7 +322,7 @@ export function AnalyticsSchedulesPage() {
                 description={t("schedule.emptyHint")}
               />
             ) : (
-              <div className="overflow-x-auto rounded-md border border-surface-border">
+              <div className="overflow-x-auto rounded-tile border border-surface-border">
                 <table className="w-full border-collapse text-left text-sm">
                   <thead>
                     <tr className={cn("border-b border-surface-border", mfTable.header)}>

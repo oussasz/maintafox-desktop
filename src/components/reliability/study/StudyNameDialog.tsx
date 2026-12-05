@@ -102,7 +102,7 @@ export function StudyNameDialog({
           {mixed ? (
             <RamsCallout tone="warning" title={t("rams.fleet.mixedClassesTitle")}>
               <p>{t("rams.studyName.mixedBody", { classes: mixedClasses.join(", ") })}</p>
-              <label className="mt-2 flex min-h-[36px] items-start gap-2 text-sm text-text-primary">
+              <label className="mt-2 flex min-h-f34 items-start gap-2 text-sm text-text-primary">
                 <input
                   type="checkbox"
                   className="mt-0.5 h-4 w-4 accent-primary"

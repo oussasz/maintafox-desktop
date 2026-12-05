@@ -488,7 +488,7 @@ export function RamsStudyPage() {
                     }
                   }}
                   className={cn(
-                    "inline-flex min-h-[44px] items-center gap-1.5 whitespace-nowrap border-b-2 px-3 text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+                    "inline-flex min-h-f34 items-center gap-1.5 whitespace-nowrap border-b-2 px-3 text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
                     on
                       ? "border-primary font-semibold text-primary"
                       : "border-transparent text-text-secondary hover:text-text-primary",
@@ -631,7 +631,7 @@ function StudyPlainSummary({ records }: { records: readonly SummaryRecord[] }) {
   const s = summarizeStudy(records);
   if (s.failures === 0) return null;
   return (
-    <p className="mb-4 rounded-md border border-surface-border bg-surface-1 px-3 py-2 text-sm">
+    <p className="mb-4 rounded-tile border border-surface-border bg-surface-1 px-3 py-2 text-sm">
       <span className="font-semibold">{t("rams.summary.title")} </span>
       {t("rams.summary.failures", {
         count: s.failures,

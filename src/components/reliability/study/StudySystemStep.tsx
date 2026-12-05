@@ -246,7 +246,7 @@ export function StudySystemStep({
     <div className="grid gap-4">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div
-          className="inline-flex rounded-md border border-surface-border bg-surface-1 p-0.5"
+          className="inline-flex rounded-tile border border-surface-border bg-surface-1 p-0.5"
           role="group"
           aria-label={t("rams.system.tool")}
         >

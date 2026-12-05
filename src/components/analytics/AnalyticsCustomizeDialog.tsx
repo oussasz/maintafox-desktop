@@ -120,7 +120,7 @@ export function AnalyticsCustomizeDialog(props: {
         {sorted.map((w) => (
           <div
             key={w.id}
-            className="flex items-center justify-between gap-2 rounded-md border border-surface-border px-3 py-2"
+            className="flex items-center justify-between gap-2 rounded-tile border border-surface-border px-3 py-2"
           >
             <label className="flex min-w-0 flex-1 items-center gap-2 text-sm">
               <Checkbox

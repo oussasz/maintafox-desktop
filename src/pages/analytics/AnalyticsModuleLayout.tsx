@@ -49,7 +49,7 @@ export function AnalyticsModuleLayout() {
               to={to}
               className={({ isActive }) => {
                 return cn(
-                  "inline-flex min-h-[44px] items-center gap-1.5 rounded-t-md px-3 py-2 text-sm transition-colors",
+                  "inline-flex min-h-f34 items-center gap-1.5 rounded-t-md px-3 py-2 text-sm transition-colors",
                   isActive
                     ? "border border-b-0 border-surface-border bg-surface-1 font-medium text-text-primary"
                     : "text-text-muted hover:bg-surface-2/70 hover:text-text-primary",

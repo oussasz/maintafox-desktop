@@ -74,7 +74,7 @@ export function EngineeringMetricTile({
   );
 
   const className = cn(
-    "relative overflow-hidden rounded-md border bg-surface-1/90 px-3 py-2.5 text-start shadow-sm",
+    "relative overflow-hidden rounded-tile border bg-surface-1/90 px-3 py-2.5 text-start shadow-sm",
     TONE_BORDER[tone],
     onOpen &&
       "transition-colors hover:bg-surface-2/80 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",

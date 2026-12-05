@@ -97,7 +97,7 @@ function SmrpTile({
   const { t } = useTranslation("reports");
   return (
     <div
-      className="flex flex-col rounded-lg border border-surface-border bg-surface-1 p-3 shadow-sm"
+      className="flex flex-col rounded-tile border border-surface-border bg-surface-1 p-3 shadow-sm"
       data-testid={`smrp-${id}`}
     >
       <div className="flex items-start justify-between gap-2">

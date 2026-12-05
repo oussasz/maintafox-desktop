@@ -95,7 +95,7 @@ export function AnalyticsHistoryPage() {
             description={t("runs.emptyHint")}
           />
         ) : (
-          <div className="overflow-x-auto rounded-md border border-surface-border">
+          <div className="overflow-x-auto rounded-tile border border-surface-border">
             <table className="w-full border-collapse text-left text-sm">
               <thead>
                 <tr className={cn("border-b border-surface-border", mfTable.header)}>

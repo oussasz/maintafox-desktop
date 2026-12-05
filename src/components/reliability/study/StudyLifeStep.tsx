@@ -421,7 +421,7 @@ export function StudyLifeStep({
             {stateOpen ? (
               <div className="mt-2 flex flex-wrap items-center gap-3">
                 {shareClass != null && can(P.RAM_MANAGE) ? (
-                  <label className="inline-flex min-h-[36px] items-center gap-2 text-sm text-text-secondary">
+                  <label className="inline-flex min-h-f34 items-center gap-2 text-sm text-text-secondary">
                     <input
                       type="checkbox"
                       className="h-4 w-4 accent-primary"
@@ -481,7 +481,7 @@ export function StudyLifeStep({
       ) : null}
 
       {fit && cost ? (
-        <section className="rounded-lg border border-surface-border border-s-4 border-s-primary bg-surface-1 p-4">
+        <section className="rounded-card border border-surface-border border-s-4 border-s-primary bg-surface-1 p-4">
           <div className="flex flex-wrap items-start justify-between gap-2">
             <h4 className="text-sm font-semibold text-text-primary">{t("rams.memo.title")}</h4>
             <StudyExportMenu study={study} scope="note" analysis={analysis} />

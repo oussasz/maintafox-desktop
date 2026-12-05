@@ -136,7 +136,7 @@ export function StudyRcmStep({
                   aria-selected={r.item_id === row.item_id}
                   onClick={() => setSelected(r.item_id)}
                   className={cn(
-                    "w-full min-h-[44px] rounded-md border px-3 py-2 text-start text-sm",
+                    "w-full min-h-f34 rounded-tile border px-3 py-2 text-start text-sm",
                     r.item_id === row.item_id
                       ? "border-primary bg-primary-bg text-primary"
                       : "border-surface-border hover:bg-surface-2",
@@ -385,7 +385,7 @@ function RcmEditor({
             return (
               <div
                 key={q}
-                className="grid grid-cols-[minmax(0,10rem)_minmax(0,1fr)_auto] items-center gap-3 rounded-md border border-surface-border bg-surface-1 px-3 py-2"
+                className="grid grid-cols-[minmax(0,10rem)_minmax(0,1fr)_auto] items-center gap-3 rounded-tile border border-surface-border bg-surface-1 px-3 py-2"
               >
                 <span className="text-xs font-medium text-text-secondary">
                   {t(`rams.rcm.q.${q}.label`)}
@@ -410,7 +410,7 @@ function RcmEditor({
                   ) : null}
                 </div>
                 <div
-                  className="inline-flex rounded-md border border-surface-border p-0.5"
+                  className="inline-flex rounded-tile border border-surface-border p-0.5"
                   role="group"
                   aria-label={t(`rams.rcm.q.${q}.text`)}
                 >

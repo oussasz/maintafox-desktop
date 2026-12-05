@@ -239,7 +239,7 @@ export function ClassFiguresTable({ view, scope }: { view: FleetView; scope: Ram
                           <span className="text-text-muted">—</span>
                         ) : (
                           <div className="flex items-center gap-2">
-                            <div className="h-2 min-w-[90px] flex-1 overflow-hidden rounded bg-surface-3">
+                            <div className="h-2 min-w-[90px] flex-1 overflow-hidden rounded-full bg-surface-3">
                               <span
                                 className="block h-full bg-primary"
                                 style={{ width: `${Math.round(ao * 100)}%` }}

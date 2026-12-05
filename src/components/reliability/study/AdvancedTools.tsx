@@ -51,7 +51,7 @@ export function AdvancedTools({
   return (
     <div className="grid gap-4">
       <div
-        className="inline-flex w-fit rounded-md border border-surface-border bg-surface-1 p-0.5"
+        className="inline-flex w-fit rounded-tile border border-surface-border bg-surface-1 p-0.5"
         role="group"
         aria-label={t("rams.advanced.tools")}
       >

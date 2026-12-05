@@ -76,7 +76,7 @@ export function RatingScalesDialog({
         {editable ? (
           <p
             role="note"
-            className="rounded-md border border-surface-border bg-surface-2 px-3 py-2 text-xs text-text-secondary"
+            className="rounded-tile border border-surface-border bg-surface-2 px-3 py-2 text-xs text-text-secondary"
           >
             {t("rams.scales.plantWide")}
           </p>
@@ -93,7 +93,7 @@ export function RatingScalesDialog({
               role="tab"
               aria-selected={kind === k}
               onClick={() => setKind(k)}
-              className={`min-h-[44px] border-b-2 px-3 text-sm ${
+              className={`min-h-f34 border-b-2 px-3 text-sm ${
                 kind === k
                   ? "border-primary font-semibold text-primary"
                   : "border-transparent text-text-secondary"

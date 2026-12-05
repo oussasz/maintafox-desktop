@@ -87,7 +87,10 @@ export function RamsCallout({
 }) {
   return (
     <div
-      className={cn("rounded-md border px-3 py-2.5 text-sm text-text-primary", mfTone[tone].panel)}
+      className={cn(
+        "rounded-tile border px-3 py-2.5 text-sm text-text-primary",
+        mfTone[tone].panel,
+      )}
     >
       <p className={cn("font-semibold", mfTone[tone].text)}>{title}</p>
       {children ? <div className="mt-0.5 text-text-secondary">{children}</div> : null}
@@ -100,7 +103,7 @@ export function RamsCallout({
 export const RAMS_SELECT_CLASS = cn(mfInput.nativeSelect, "w-auto min-w-[10rem]");
 
 export const RAMS_TABLE_FRAME =
-  "overflow-hidden rounded-md border border-surface-border bg-surface-1";
+  "overflow-hidden rounded-tile border border-surface-border bg-surface-1";
 
 export const RAMS_FILTER_LABEL = "text-[11px] font-medium uppercase tracking-wide text-text-muted";
 

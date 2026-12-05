@@ -737,7 +737,7 @@ function IshikawaDiagramInner({
     <div className="flex flex-col gap-2">
       {ctxMenu ? (
         <div
-          className="fixed z-[300] min-w-[200px] rounded-md border border-surface-border bg-surface-1 py-1 text-xs shadow-lg"
+          className="fixed z-[300] min-w-[200px] rounded-card border border-surface-border bg-surface-1 py-1 text-xs shadow-lg"
           style={{ left: ctxMenu.x, top: ctxMenu.y }}
           role="menu"
         >
@@ -778,7 +778,7 @@ function IshikawaDiagramInner({
           <button
             key={id}
             type="button"
-            className="rounded-md border border-surface-border bg-surface-2 px-2 py-1 text-[11px] text-text-primary hover:bg-surface-3 disabled:opacity-50"
+            className="rounded-control border border-surface-border bg-surface-2 px-2 py-1 text-[11px] text-text-primary hover:bg-surface-3 disabled:opacity-50"
             disabled={!canManage}
             title={manageReason}
             onClick={() => openAddCause(id)}
@@ -790,7 +790,7 @@ function IshikawaDiagramInner({
           type="button"
           disabled={saving || !canManage}
           title={manageReason}
-          className="rounded-md border border-primary/35 bg-primary/10 px-3 py-1 text-xs font-medium text-text-primary disabled:opacity-50"
+          className="rounded-control border border-primary/35 bg-primary/10 px-3 py-1 text-xs font-medium text-text-primary disabled:opacity-50"
           onClick={() => void onSave()}
         >
           {saving ? t("governance.promoteBusy") : t("governance.save")}
@@ -800,7 +800,7 @@ function IshikawaDiagramInner({
           disabled={!canManage || selectedNodeId == null}
           title={manageReason}
           aria-describedby={selectedNodeId == null ? "ishikawa-promote-reason" : undefined}
-          className="rounded-md border border-surface-border bg-surface-2 px-3 py-1 text-xs font-medium text-text-primary hover:bg-surface-3 disabled:opacity-50"
+          className="rounded-control border border-surface-border bg-surface-2 px-3 py-1 text-xs font-medium text-text-primary hover:bg-surface-3 disabled:opacity-50"
           onClick={() => {
             if (selectedNodeId != null) openPromoteFromCtx(selectedNodeId);
           }}
@@ -886,7 +886,7 @@ function IshikawaDiagramInner({
           <label className="grid gap-1.5 text-sm">
             <span className="text-text-muted">{t("governance.causeModalLabel")}</span>
             <input
-              className="rounded-md border border-surface-border bg-surface-2 px-3 py-2 text-sm text-text-primary"
+              className="rounded-control border border-surface-border bg-surface-2 px-3 py-2 text-sm text-text-primary"
               value={causeDraft}
               onChange={(e) => setCauseDraft(e.target.value)}
               onKeyDown={(e) => {
@@ -901,14 +901,14 @@ function IshikawaDiagramInner({
           <DialogFooter className="gap-2 sm:gap-0">
             <button
               type="button"
-              className="rounded-md border border-surface-border px-3 py-1.5 text-xs text-text-secondary hover:bg-surface-2"
+              className="rounded-control border border-surface-border px-3 py-1.5 text-xs text-text-secondary hover:bg-surface-2"
               onClick={() => setCauseOpen(false)}
             >
               {t("governance.causeModalCancel")}
             </button>
             <button
               type="button"
-              className="rounded-md border border-primary/35 bg-primary/10 px-3 py-1.5 text-xs font-medium text-text-primary disabled:opacity-50"
+              className="rounded-control border border-primary/35 bg-primary/10 px-3 py-1.5 text-xs font-medium text-text-primary disabled:opacity-50"
               disabled={!canManage}
               title={canManage ? undefined : manageReason}
               onClick={() => void commitCause()}
@@ -930,7 +930,7 @@ function IshikawaDiagramInner({
           <label className="grid gap-1.5 text-sm">
             <span className="text-text-muted">{t("governance.causeModalLabel")}</span>
             <input
-              className="rounded-md border border-surface-border bg-surface-2 px-3 py-2 text-sm text-text-primary"
+              className="rounded-control border border-surface-border bg-surface-2 px-3 py-2 text-sm text-text-primary"
               value={promoteCause}
               onChange={(e) => setPromoteCause(e.target.value)}
             />
@@ -945,7 +945,7 @@ function IshikawaDiagramInner({
               role="radio"
               aria-checked={promoteTarget === "wo"}
               className={cn(
-                "min-h-[44px] rounded-md border px-3 py-1.5 text-xs",
+                "min-h-f34 rounded-control border px-3 py-1.5 text-xs",
                 promoteTarget === "wo"
                   ? "border-primary/40 bg-primary/10 text-text-primary"
                   : "border-surface-border bg-surface-2 text-text-secondary",
@@ -960,7 +960,7 @@ function IshikawaDiagramInner({
                 role="radio"
                 aria-checked={promoteTarget === "fmeca"}
                 className={cn(
-                  "min-h-[44px] rounded-md border px-3 py-1.5 text-xs",
+                  "min-h-f34 rounded-control border px-3 py-1.5 text-xs",
                   promoteTarget === "fmeca"
                     ? "border-primary/40 bg-primary/10 text-text-primary"
                     : "border-surface-border bg-surface-2 text-text-secondary",
@@ -986,7 +986,7 @@ function IshikawaDiagramInner({
                   }}
                 />
               ) : (
-                <div className="flex items-center justify-between gap-2 rounded-md border border-surface-border bg-surface-2 px-3 py-2">
+                <div className="flex items-center justify-between gap-2 rounded-tile border border-surface-border bg-surface-2 px-3 py-2">
                   <span className="min-w-0 truncate text-text-primary">
                     {promoteEquipment ? (
                       <>
@@ -1032,7 +1032,7 @@ function IshikawaDiagramInner({
           <DialogFooter className="gap-2 sm:gap-0">
             <button
               type="button"
-              className="rounded-md border border-surface-border px-3 py-1.5 text-xs text-text-secondary hover:bg-surface-2"
+              className="rounded-control border border-surface-border px-3 py-1.5 text-xs text-text-secondary hover:bg-surface-2"
               onClick={() => setPromoteOpen(false)}
             >
               {t("governance.causeModalCancel")}
@@ -1047,7 +1047,7 @@ function IshikawaDiagramInner({
                   (promoteWoType === "" || info?.user_id == null || promoteEquipment == null))
               }
               title={promoteTarget === "wo" ? reasonFor(P.OT_CREATE) : undefined}
-              className="min-h-[44px] rounded-md border border-primary/35 bg-primary/10 px-3 py-1.5 text-xs font-medium text-text-primary disabled:opacity-50"
+              className="min-h-f34 rounded-control border border-primary/35 bg-primary/10 px-3 py-1.5 text-xs font-medium text-text-primary disabled:opacity-50"
               onClick={() => void onPromoteSubmit()}
             >
               {promoteBusy

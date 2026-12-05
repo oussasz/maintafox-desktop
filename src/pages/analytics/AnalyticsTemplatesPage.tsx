@@ -83,7 +83,7 @@ export function AnalyticsTemplatesPage() {
             description={t("templates.emptyHint")}
           />
         ) : (
-          <ul className="divide-y divide-surface-border rounded-md border border-surface-border">
+          <ul className="divide-y divide-surface-border rounded-tile border border-surface-border">
             {templates.map((x) => {
               const title = reportTemplateTitle(t, x);
               return (
