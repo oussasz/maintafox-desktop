@@ -352,7 +352,7 @@ export function RamsStudyPage() {
           <div
             role="tablist"
             aria-label={t("rams.study.stepsLabel")}
-            className="flex shrink-0 items-center gap-f8 overflow-x-auto whitespace-nowrap border-b border-surface-border bg-surface-1 px-4 py-f8"
+            className="flex shrink-0 items-center gap-f3 overflow-x-auto whitespace-nowrap border-b border-surface-border bg-surface-1 px-4 py-f8 min-[1400px]:gap-f8"
           >
             {STEP_GROUPS.map((g, gi) => {
               const groupOn = g.steps.includes(step);
@@ -392,7 +392,7 @@ export function RamsStudyPage() {
                       }
                     }}
                     className={cn(
-                      "inline-flex h-f34 items-center gap-f8 rounded-control px-f8 text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+                      "inline-flex h-f34 items-center gap-f3 rounded-control px-f5 text-sm min-[1400px]:gap-f8 min-[1400px]:px-f8 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
                       on
                         ? "bg-primary-bg font-semibold text-primary"
                         : "text-text-secondary hover:bg-surface-2 hover:text-text-primary",
@@ -442,7 +442,7 @@ export function RamsStudyPage() {
                     // The analysis step: its number, then one tab per method.
                     <span
                       className={cn(
-                        "inline-flex items-center gap-f3 rounded-control py-f3 pe-f3 ps-f8",
+                        "inline-flex items-center gap-f3 rounded-control py-f3 pe-f3 ps-f3 min-[1400px]:ps-f8",
                         groupOn ? "bg-surface-2" : "border border-surface-border",
                       )}
                     >
