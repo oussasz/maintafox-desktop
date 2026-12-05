@@ -573,30 +573,29 @@ function RcmEditor({
         ) : (
           <>
             {/*
-              One line. Each arrow travels with the step after it (one unbreakable block), so a
-              long path drops whole steps behind the ellipsis and no arrow ever ends the line;
-              the whole path is the hover title.
+              One line, as a list (a screen reader hears each step). Each arrow travels with the
+              step after it (one unbreakable item), so a long path drops whole steps behind the
+              ellipsis and no arrow ever ends the line; the whole path is the hover title.
             */}
             {(() => {
               const steps = rec.path.map((p) => t(`rams.rcm.path.${p.replace(":", "_")}`));
               return (
-                <p
-                  role="group"
+                <ol
                   className="truncate text-xs text-text-secondary"
                   title={steps.join(" → ")}
                   aria-label={t("rams.rcm.pathLabel")}
                 >
                   {steps.map((step, i) => (
-                    <span key={`${step}-${i}`} className="inline-block whitespace-nowrap">
+                    <li key={`${step}-${i}`} className="inline-block whitespace-nowrap">
                       {i > 0 ? (
                         <span aria-hidden className="px-1 text-text-muted">
                           →
                         </span>
                       ) : null}
                       {step}
-                    </span>
+                    </li>
                   ))}
-                </p>
+                </ol>
               );
             })()}
             <div className="mt-3">

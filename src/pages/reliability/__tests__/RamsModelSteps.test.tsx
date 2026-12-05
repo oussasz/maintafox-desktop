@@ -808,6 +808,59 @@ describe("StudyRcmStep", () => {
     ).toBeInTheDocument();
   });
 
+  it("lists the decision path step by step, names tactics briefly and keeps the P-F help behind its '?'", async () => {
+    const decided: RcmRow = {
+      ...rcmRow,
+      item_id: rcmRow.item_id + 1,
+      component_label: "Coupling bearing",
+      saved: {
+        decision_id: 71,
+        row_version: 1,
+        selected_tactic: "time_based",
+        recommended_tactic: "time_based",
+        justification: "Follows the RCM logic.",
+        path: timeBased.path,
+      },
+    };
+    mockInvoke.mockImplementation(async (cmd: string) => {
+      if (cmd === "get_reliability_study_rcm") return { ...rcm, rows: [rcmRow, decided] };
+      if (cmd === "preview_rcm_recommendation") return timeBased;
+      throw new Error(`unexpected ${cmd}`);
+    });
+    render(<StudyRcmStep study={study} editable onDecide={vi.fn()} onGoFmeca={() => undefined} />);
+    const rcmText = enReliability.rams.rcm;
+
+    // Mode list: a decided mode shows the tactic's short name, its full name on hover; a mode not
+    // yet decided says so.
+    const modes = await screen.findByRole("listbox", { name: rcmText.modesTitle });
+    const chip = within(modes).getByText(rcmText.tacticShort.time_based);
+    expect(chip.closest("[title]")).toHaveAttribute("title", rcmText.tactic.time_based);
+    expect(within(modes).getByText(rcmText.undecided)).toBeInTheDocument();
+
+    // The path is a named list: each step is heard on its own, the whole path is the hover title.
+    // A saved decision counts as answered, so its path is shown.
+    fireEvent.click(within(modes).getByRole("option", { name: /Coupling bearing/ }));
+    const path = await screen.findByRole("list", { name: rcmText.pathLabel });
+    const steps = [
+      rcmText.path.evident_yes,
+      rcmText.path.safety_environmental_no,
+      rcmText.path.operational_yes,
+      rcmText.path.on_condition_no,
+    ];
+    expect(
+      within(path)
+        .getAllByRole("listitem")
+        .map((li) => li.textContent),
+    ).toEqual([steps[0], ...steps.slice(1).map((step) => `→${step}`)]);
+    expect(path).toHaveAttribute("title", steps.join(" → "));
+
+    // The P-F guidance is behind the field's "?".
+    const pfLabel = rcmText.pfInterval.replace("{{unit}}", enReliability.rams.units.opHours);
+    expect(screen.queryByText(rcmText.pfHelp)).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: `Help: ${pfLabel}` }));
+    expect(await screen.findByText(rcmText.pfHelp)).toBeInTheDocument();
+  });
+
   it("asks every question with no answer ticked in advance, shows the suggestion, then records the tactic (L2-15)", async () => {
     const saved: RcmWorksheet = {
       ...rcm,

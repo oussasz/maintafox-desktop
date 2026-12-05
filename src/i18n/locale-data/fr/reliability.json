@@ -1483,39 +1483,39 @@
       "no": "Non",
       "q": {
         "failure_evident": {
-          "text": "La perte de fonction est-elle évidente pour les opérateurs en conditions normales ?"
+          "text": "La perte de fonction est‑elle évidente pour les opérateurs en conditions normales ?"
         },
         "safety_or_environmental": {
-          "text": "Peut-elle blesser quelqu'un ou dépasser une limite environnementale ?"
+          "text": "Peut‑elle blesser quelqu'un ou dépasser une limite environnementale ?"
         },
         "operational_impact": {
-          "text": "Affecte-t-elle la production, la qualité ou le service client ?"
+          "text": "Affecte‑t‑elle la production, la qualité ou le service client ?"
         },
         "multiple_failure_affects_safety": {
-          "text": "La défaillance multiple (avec celle de la fonction protégée) aurait-elle des conséquences de sécurité ?"
+          "text": "La défaillance multiple (avec celle de la fonction protégée) aurait‑elle des conséquences de sécurité ?"
         },
         "on_condition_feasible": {
-          "text": "Une tâche selon l'état est-elle faisable et rentable ? (intervalle P-F détectable)",
-          "textTolerable": "Une tâche selon l'état (intervalle P-F détectable) peut-elle ramener le risque de la défaillance à un niveau tolérable ?",
-          "textTolerableHidden": "Une tâche selon l'état (intervalle P-F détectable) peut-elle ramener le risque de la défaillance multiple à un niveau tolérable ?"
+          "text": "Une tâche selon l'état est‑elle faisable et rentable ? (intervalle P-F détectable)",
+          "textTolerable": "Une tâche selon l'état (intervalle P-F détectable) peut‑elle ramener le risque de la défaillance à un niveau tolérable ?",
+          "textTolerableHidden": "Une tâche selon l'état (intervalle P-F détectable) peut‑elle ramener le risque de la défaillance multiple à un niveau tolérable ?"
         },
         "scheduled_restoration_feasible": {
-          "text": "Une remise en état périodique est-elle faisable et rentable ? (usure nette, β > 1)",
-          "textTolerable": "Une remise en état périodique (usure nette, β > 1) peut-elle ramener le risque de la défaillance à un niveau tolérable ?",
-          "textTolerableHidden": "Une remise en état périodique (usure nette, β > 1) peut-elle ramener le risque de la défaillance multiple à un niveau tolérable ?"
+          "text": "Une remise en état périodique est‑elle faisable et rentable ? (usure nette, β > 1)",
+          "textTolerable": "Une remise en état périodique (usure nette, β > 1) peut‑elle ramener le risque de la défaillance à un niveau tolérable ?",
+          "textTolerableHidden": "Une remise en état périodique (usure nette, β > 1) peut‑elle ramener le risque de la défaillance multiple à un niveau tolérable ?"
         },
         "scheduled_discard_feasible": {
-          "text": "Un remplacement périodique est-il faisable et rentable ?",
-          "textTolerable": "Un remplacement périodique peut-il ramener le risque de la défaillance à un niveau tolérable ?",
-          "textTolerableHidden": "Un remplacement périodique peut-il ramener le risque de la défaillance multiple à un niveau tolérable ?"
+          "text": "Un remplacement périodique est‑il faisable et rentable ?",
+          "textTolerable": "Un remplacement périodique peut‑il ramener le risque de la défaillance à un niveau tolérable ?",
+          "textTolerableHidden": "Un remplacement périodique peut‑il ramener le risque de la défaillance multiple à un niveau tolérable ?"
         },
         "failure_finding_feasible": {
-          "text": "Un essai de détection de panne cachée est-il faisable et rentable ?",
-          "textTolerable": "Un essai de détection de panne peut-il ramener le risque de la défaillance multiple à un niveau tolérable ?",
-          "textTolerableHidden": "Un essai de détection de panne peut-il ramener le risque de la défaillance multiple à un niveau tolérable ?"
+          "text": "Un essai de détection de panne cachée est‑il faisable et rentable ?",
+          "textTolerable": "Un essai de détection de panne peut‑il ramener le risque de la défaillance multiple à un niveau tolérable ?",
+          "textTolerableHidden": "Un essai de détection de panne peut‑il ramener le risque de la défaillance multiple à un niveau tolérable ?"
         },
         "combination_feasible": {
-          "text": "Une combinaison de tâches ramène-t-elle le risque à un niveau tolérable ?"
+          "text": "Une combinaison de tâches ramène‑t‑elle le risque à un niveau tolérable ?"
         }
       },
       "basis": {
@@ -1563,8 +1563,8 @@
       },
       "tacticShort": {
         "condition_based": "Conditionnelle",
-        "time_based": "Systématique (âge fixe)",
-        "failure_finding": "Recherche de panne cachée",
+        "time_based": "Systématique",
+        "failure_finding": "Recherche de panne",
         "run_to_failure": "Jusqu'à la panne",
         "redesign": "Reconception"
       },
