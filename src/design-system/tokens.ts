@@ -327,6 +327,8 @@ export const mfButton = {
   sizeLg: "h-f34 px-f21 [&_svg]:size-f13 [&_svg]:shrink-0",
   /** Icon-only control: 34 × 34, icon 21. */
   sizeIcon: "size-f34 p-0 [&_svg]:size-f21 [&_svg]:shrink-0",
+  /** Compact icon-only control (21 circle, icon 13), only in dense rows like `sizeCompact`. */
+  sizeIconCompact: "size-f21 p-0 [&_svg]:size-f13 [&_svg]:shrink-0",
   /** Compact (21), only where a full control does not fit (dense rows). */
   sizeCompact: "h-f21 gap-f5 rounded-chip px-f8 text-xs [&_svg]:size-f13 [&_svg]:shrink-0",
 } as const;
