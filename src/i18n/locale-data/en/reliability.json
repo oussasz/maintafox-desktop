@@ -783,7 +783,8 @@
       },
       "excludedShort": "{{count}} excluded",
       "downtimeShort": "{{hours}} h down",
-      "dataQualityShort": "{{mode}} without mode · {{cause}} without cause · {{mechanism}} without mechanism"
+      "dataQualityShort_one": "{{count}} missing code",
+      "dataQualityShort_other": "{{count}} missing codes"
     },
     "fleet": {
       "period": "Period",
@@ -955,7 +956,7 @@
       "goTo": "Open {{tab}}",
       "scopeTitle": "Scope and data",
       "sampleShort": "{{failures}} fail. · {{suspensions}} susp.",
-      "periodEdit": "Period {{period}}: change the dates",
+      "periodLabel": "Period",
       "aboutLabel": "About the study",
       "excluded_one": "1 row excluded from the analyses (reason in the history).",
       "excluded_other": "{{count}} rows excluded from the analyses (reasons in the history).",
@@ -1105,7 +1106,7 @@
         "data": "Data",
         "rho": "Fit ρ"
       },
-      "rhoGood": "points close to the line",
+      "rhoGood": "close to the line",
       "rhoCheck": "check the data",
       "bounds": "90 %: {{lo}} – {{hi}}",
       "issue": {

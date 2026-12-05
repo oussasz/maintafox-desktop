@@ -783,7 +783,8 @@
       },
       "excludedShort": "{{count}} exclus",
       "downtimeShort": "{{hours}} h d'arrêt",
-      "dataQualityShort": "{{mode}} sans mode · {{cause}} sans cause · {{mechanism}} sans mécanisme"
+      "dataQualityShort_one": "{{count}} codage manquant",
+      "dataQualityShort_other": "{{count}} codages manquants"
     },
     "fleet": {
       "period": "Période",
@@ -955,7 +956,7 @@
       "goTo": "Ouvrir {{tab}}",
       "scopeTitle": "Périmètre et données",
       "sampleShort": "{{failures}} déf. · {{suspensions}} susp.",
-      "periodEdit": "Période {{period}} : modifier les dates",
+      "periodLabel": "Période",
       "aboutLabel": "À propos de l'étude",
       "excluded_one": "1 ligne exclue des analyses (motif dans l'historique).",
       "excluded_other": "{{count}} lignes exclues des analyses (motifs dans l'historique).",
@@ -1105,7 +1106,7 @@
         "data": "Données",
         "rho": "Ajustement ρ"
       },
-      "rhoGood": "bon alignement sur la droite",
+      "rhoGood": "bon alignement",
       "rhoCheck": "vérifier les données",
       "bounds": "90 % : {{lo}} – {{hi}}",
       "issue": {

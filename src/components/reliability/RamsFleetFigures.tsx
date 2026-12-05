@@ -192,10 +192,12 @@ export function FleetKpiStrip({ view, scope }: { view: FleetView | null; scope: 
           [],
           [
             periodLabel,
+            // One short line: the missing codings in total; the split is behind the "?".
             t("rams.kpi.dataQualityShort", {
-              mode: k?.records_missing_mode ?? 0,
-              cause: k?.records_missing_cause ?? 0,
-              mechanism: k?.records_missing_mechanism ?? 0,
+              count:
+                (k?.records_missing_mode ?? 0) +
+                (k?.records_missing_cause ?? 0) +
+                (k?.records_missing_mechanism ?? 0),
             }),
           ],
           false,

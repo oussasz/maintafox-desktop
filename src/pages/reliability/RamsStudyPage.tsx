@@ -34,7 +34,6 @@ import { StudyNameDialog } from "@/components/reliability/study/StudyNameDialog"
 import { StudyRcmStep } from "@/components/reliability/study/StudyRcmStep";
 import { StudySystemStep } from "@/components/reliability/study/StudySystemStep";
 import {
-  RAMS_SELECT_CLASS,
   RamsReadOnlyNote,
   dayToIso,
   isoDay,
@@ -46,9 +45,8 @@ import { Button } from "@/components/ui/button";
 import { ErrorState, LoadingState } from "@/components/ui/data-state";
 import { DateField } from "@/components/ui/date-field";
 import { HelpHint } from "@/components/ui/help-hint";
-import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { StatusChip } from "@/components/ui/status-chip";
-import { mfLayout } from "@/design-system/tokens";
+import { mfInput, mfLayout } from "@/design-system/tokens";
 import { mfTone } from "@/design-system/tone";
 import { useFormatters } from "@/hooks/use-formatters";
 import { cn } from "@/lib/utils";
@@ -155,7 +153,7 @@ function StudyDateField({
   return (
     <DateField
       key={resets}
-      className={cn(RAMS_SELECT_CLASS, "min-w-0")}
+      className={cn(mfInput.nativeSelect, "w-full min-w-0")}
       value={value}
       onChange={(v) => {
         latest.current = v;
@@ -324,19 +322,7 @@ export function RamsStudyPage() {
               </div>
             ) : null}
           </div>
-          {study && dataset ? (
-            <StudyMetaLine
-              dataset={dataset}
-              editable={editable}
-              busy={saving}
-              dateError={dateError}
-              onPeriod={(patch) => {
-                if (patch == null) return;
-                void updateScope(patch);
-              }}
-              setDateError={setDateError}
-            />
-          ) : null}
+          {study && dataset ? <StudyMetaLine dataset={dataset} /> : null}
         </div>
       }
       bodyClassName={null}
@@ -463,6 +449,10 @@ export function RamsStudyPage() {
             <StudyScopeCard
               dataset={dataset}
               editable={editable && !saving}
+              periodEditable={editable}
+              busy={saving}
+              dateError={dateError}
+              setDateError={setDateError}
               canAnalyze={canAnalyze}
               onScope={(patch) => void updateScope(patch)}
             />
@@ -587,26 +577,11 @@ function TabNav({ step, onGo }: { step: StudyStep; onGo: (s: StudyStep) => void 
 type ScopePatch = Omit<UpdateStudyInput, "id" | "expected_row_version">;
 
 /**
- * The metadata line of the study header: equipment · period (opens the dates when the study
- * can be edited) · failures and suspensions used · author · status · "?" (data source,
- * exclusions, created and modified dates).
+ * The metadata line of the study header (read only): equipment · period · failures and
+ * suspensions used · author · status · "?" (data source, exclusions, created and modified dates).
+ * The period is edited in "Périmètre et données".
  */
-function StudyMetaLine({
-  dataset,
-  editable,
-  busy,
-  dateError,
-  setDateError,
-  onPeriod,
-}: {
-  dataset: StudyDataset;
-  editable: boolean;
-  /** A change is being saved: the date fields wait, the popover stays open. */
-  busy: boolean;
-  dateError: string | null;
-  setDateError: (e: string | null) => void;
-  onPeriod: (patch: ScopePatch | null) => void;
-}) {
+function StudyMetaLine({ dataset }: { dataset: StudyDataset }) {
   const { t } = useTranslation("reliability");
   const { formatDate, formatDateTime } = useFormatters();
   const study = dataset.study;
@@ -614,53 +589,6 @@ function StudyMetaLine({
   const period = `${formatDate(study.period_start)} → ${formatDate(study.period_end)}`;
   const item = "inline-flex min-w-0 items-center gap-f5";
   const icon = "size-f13 shrink-0 text-text-muted";
-  const dates = (
-    <span className="grid gap-f8">
-      <span className="flex flex-wrap items-center gap-f8">
-        <StudyDateField
-          key={`s-${study.row_version}`}
-          saved={isoDay(study.period_start)}
-          disabled={!editable || busy}
-          label={t("rams.study.periodStart")}
-          invalid={dateError != null}
-          describedBy={dateError ? "rams-period-error" : undefined}
-          onCommit={(v) => {
-            // The period must start before it ends: refused here, not saved.
-            if (v > isoDay(study.period_end)) {
-              setDateError(t("rams.study.periodOrder"));
-              return false;
-            }
-            setDateError(null);
-            onPeriod({ period_start: dayToIso(v, false) });
-            return true;
-          }}
-        />
-        <span aria-hidden>→</span>
-        <StudyDateField
-          key={`e-${study.row_version}`}
-          saved={isoDay(study.period_end)}
-          disabled={!editable || busy}
-          label={t("rams.study.periodEnd")}
-          invalid={dateError != null}
-          describedBy={dateError ? "rams-period-error" : undefined}
-          onCommit={(v) => {
-            if (v < isoDay(study.period_start)) {
-              setDateError(t("rams.study.periodOrder"));
-              return false;
-            }
-            setDateError(null);
-            onPeriod({ period_end: dayToIso(v, true) });
-            return true;
-          }}
-        />
-      </span>
-      {dateError ? (
-        <span id="rams-period-error" role="alert" className="text-xs text-tone-danger-fg">
-          {dateError}
-        </span>
-      ) : null}
-    </span>
-  );
   return (
     <div className="flex min-w-0 flex-wrap items-center gap-x-f13 gap-y-f5 text-sm text-text-secondary">
       <span className={item}>
@@ -668,26 +596,11 @@ function StudyMetaLine({
         <span className="sr-only">{t("rams.study.scope")} : </span>
         <span className="truncate">{study.assets.map((a) => a.asset_code).join(", ")}</span>
       </span>
-      {editable ? (
-        <Popover>
-          <PopoverTrigger
-            className={cn(
-              item,
-              "-mx-f5 h-f21 rounded-chip px-f5 hover:bg-surface-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
-            )}
-            aria-label={t("rams.study.periodEdit", { period })}
-          >
-            <CalendarDays className={icon} aria-hidden />
-            {period}
-          </PopoverTrigger>
-          <PopoverContent align="start">{dates}</PopoverContent>
-        </Popover>
-      ) : (
-        <span className={item}>
-          <CalendarDays className={icon} aria-hidden />
-          {period}
-        </span>
-      )}
+      <span className={item}>
+        <CalendarDays className={icon} aria-hidden />
+        <span className="sr-only">{t("rams.study.periodLabel")} : </span>
+        {period}
+      </span>
       <span className={cn(item, "tabular-nums")}>
         <Database className={icon} aria-hidden />
         {t("rams.study.sampleShort", {
@@ -732,11 +645,20 @@ function StudyMetaLine({
 function StudyScopeCard({
   dataset,
   editable,
+  periodEditable,
+  busy,
+  dateError,
+  setDateError,
   canAnalyze,
   onScope,
 }: {
   dataset: StudyDataset;
   editable: boolean;
+  /** The study can be edited: the period fields are enabled (they wait while a change saves). */
+  periodEditable: boolean;
+  busy: boolean;
+  dateError: string | null;
+  setDateError: (e: string | null) => void;
   canAnalyze: boolean;
   onScope: (patch: ScopePatch) => void;
 }) {
@@ -745,6 +667,8 @@ function StudyScopeCard({
   const study = dataset.study;
   const row = "grid min-h-f34 grid-cols-[minmax(0,13rem)_minmax(0,1fr)] items-center gap-f13";
   const label = "text-sm text-text-muted";
+  /** Every control of the card has the same width (377, Fibonacci scale); chips follow it. */
+  const control = cn(mfInput.nativeSelect, "w-[377px] max-w-full");
   return (
     <section
       className="mb-f13 grid gap-f3 rounded-card border border-surface-border bg-surface-1 px-f13 py-f8"
@@ -753,10 +677,66 @@ function StudyScopeCard({
       <h2 id="rams-scope-title" className="text-sm font-semibold text-text-primary">
         {t("rams.study.scopeTitle")}
       </h2>
+      <div className={row}>
+        <span id="rams-period-label" className={label}>
+          {t("rams.study.periodLabel")}
+        </span>
+        <span className="grid gap-f5">
+          <span
+            role="group"
+            aria-labelledby="rams-period-label"
+            className="grid w-[377px] max-w-full grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-center gap-f8"
+          >
+            <StudyDateField
+              key={`s-${study.row_version}`}
+              saved={isoDay(study.period_start)}
+              disabled={!periodEditable || busy}
+              label={t("rams.study.periodStart")}
+              invalid={dateError != null}
+              describedBy={dateError ? "rams-period-error" : undefined}
+              onCommit={(v) => {
+                // The period must start before it ends: refused here, not saved.
+                if (v > isoDay(study.period_end)) {
+                  setDateError(t("rams.study.periodOrder"));
+                  return false;
+                }
+                setDateError(null);
+                onScope({ period_start: dayToIso(v, false) });
+                return true;
+              }}
+            />
+            <span aria-hidden className="text-text-muted">
+              →
+            </span>
+            <StudyDateField
+              key={`e-${study.row_version}`}
+              saved={isoDay(study.period_end)}
+              disabled={!periodEditable || busy}
+              label={t("rams.study.periodEnd")}
+              invalid={dateError != null}
+              describedBy={dateError ? "rams-period-error" : undefined}
+              onCommit={(v) => {
+                if (v < isoDay(study.period_start)) {
+                  setDateError(t("rams.study.periodOrder"));
+                  return false;
+                }
+                setDateError(null);
+                onScope({ period_end: dayToIso(v, true) });
+                return true;
+              }}
+            />
+          </span>
+          {dateError ? (
+            <span id="rams-period-error" role="alert" className="text-xs text-tone-danger-fg">
+              {dateError}
+            </span>
+          ) : null}
+        </span>
+      </div>
       <label className={row}>
         <span className={label}>{t("rams.study.failureMode")}</span>
         <select
-          className={RAMS_SELECT_CLASS}
+          className={control}
           value={study.failure_mode_id ?? ""}
           disabled={!editable}
           onChange={(e) =>
@@ -782,7 +762,7 @@ function StudyScopeCard({
         <span className="flex flex-wrap items-center gap-f8">
           <select
             id="rams-time-basis"
-            className={RAMS_SELECT_CLASS}
+            className={control}
             value={study.time_basis}
             disabled={!editable}
             onChange={(e) => onScope({ time_basis: e.target.value as "auto" | "calendar" })}
@@ -803,7 +783,7 @@ function StudyScopeCard({
       <label className={row}>
         <span className={label}>{t("rams.study.competingModes")}</span>
         <select
-          className={RAMS_SELECT_CLASS}
+          className={control}
           value={study.competing_modes}
           disabled={!editable || study.failure_mode_id == null}
           title={study.failure_mode_id == null ? t("rams.study.competingNeedsMode") : undefined}
