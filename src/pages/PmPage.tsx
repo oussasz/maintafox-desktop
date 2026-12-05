@@ -537,7 +537,7 @@ export function PmPage() {
                 value={String(complianceDays)}
                 onValueChange={(v) => refreshCompliance(Number(v))}
               >
-                <SelectTrigger id="pm-compliance-period" className="h-9 text-xs">
+                <SelectTrigger id="pm-compliance-period" className="text-xs">
                   <SelectValue />
                 </SelectTrigger>
                 <SelectContent>

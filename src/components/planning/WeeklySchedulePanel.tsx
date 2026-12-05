@@ -166,7 +166,7 @@ export function WeeklySchedulePanel() {
             value={siteId == null ? "" : String(siteId)}
             onValueChange={(v) => setSiteId(Number(v))}
           >
-            <SelectTrigger className="h-8 text-sm" aria-label={t("weekly.site")}>
+            <SelectTrigger className="text-sm" aria-label={t("weekly.site")}>
               <SelectValue placeholder={t("weekly.noSite")} />
             </SelectTrigger>
             <SelectContent>

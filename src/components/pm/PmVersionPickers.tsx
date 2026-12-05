@@ -187,7 +187,7 @@ export function PmMeterSpecFields({
         <Button
           type="button"
           variant="outline"
-          className="h-8 px-2 text-xs"
+          className="px-2 text-xs"
           onClick={() => setAttempt((n) => n + 1)}
         >
           {t("actions.retry")}
@@ -422,8 +422,7 @@ export function PmPartsPicker({
                 <Button
                   type="button"
                   variant="ghost"
-                  size="sm"
-                  className="h-9 w-9 p-0"
+                  size="icon"
                   aria-label={t("actions.removePart", { code: part.articleCode })}
                   onClick={() => onChange(value.filter((_, i) => i !== idx))}
                 >
@@ -465,7 +464,7 @@ export function PmPartsPicker({
                   type="button"
                   role="option"
                   aria-selected={false}
-                  className="flex w-full min-h-9 items-center justify-between gap-2 px-2 py-1 text-left text-sm hover:bg-surface-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                  className="flex w-full min-h-f34 items-center justify-between gap-2 px-2 py-1 text-left text-sm hover:bg-surface-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                   onClick={() => add(row)}
                 >
                   <span>

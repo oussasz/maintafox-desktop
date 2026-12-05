@@ -480,7 +480,7 @@ export function PermitDetailPanel({ permit, onChanged }: PermitDetailPanelProps)
                 <>
                   <DateTimeField
                     aria-label={t("detail.expiresAt")}
-                    className="h-8 w-auto"
+                    className="w-auto"
                     value={editingExpiry}
                     onChange={(v) => setEditingExpiry(v)}
                   />
@@ -709,7 +709,7 @@ export function PermitDetailPanel({ permit, onChanged }: PermitDetailPanelProps)
             <Button
               size="sm"
               variant="outline"
-              className="h-9 gap-1.5"
+              className="gap-1.5"
               disabled={busy}
               data-testid="permit-loto-sheet-print"
               onClick={() =>

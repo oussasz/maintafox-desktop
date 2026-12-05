@@ -232,8 +232,8 @@ export function EntityQrCode({
               <Button
                 type="button"
                 variant="ghost"
-                size="icon"
-                className="absolute right-0.5 top-0.5 h-7 w-7 text-text-muted"
+                size="iconCompact"
+                className="absolute right-0.5 top-0.5 text-text-muted"
                 aria-label={L.expand}
               >
                 <Maximize2 />

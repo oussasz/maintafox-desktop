@@ -283,7 +283,7 @@ export function NotificationPreferencesPanel() {
           <DateTimeField
             disabled={disabled}
             aria-label={`${t("preferences.col.muteUntil")} ${categoryLabel(row.category_code, t)}`}
-            className="h-9 rounded-md border border-surface-border bg-surface-0 px-2 text-sm"
+            className="rounded-md border border-surface-border bg-surface-0 px-2 text-sm"
             value={muteDrafts[row.category_code] ?? toDatetimeLocalValue(row.muted_until)}
             onChange={(v) => typeMuteUntil(row, v)}
           />

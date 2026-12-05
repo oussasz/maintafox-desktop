@@ -185,21 +185,19 @@ export function PmCalendarView({
         <div className="flex items-center gap-2">
           <Button
             variant="outline"
-            size="sm"
-            className="h-9 w-9 p-0"
+            size="icon"
             onClick={goPrev}
             aria-label={t("calendar.previous")}
             title={t("calendar.previous")}
           >
             <ChevronLeft aria-hidden />
           </Button>
-          <Button variant="outline" size="sm" className="h-9 px-3 text-xs" onClick={goToday}>
+          <Button variant="outline" size="sm" className="px-3 text-xs" onClick={goToday}>
             {t("calendar.today")}
           </Button>
           <Button
             variant="outline"
-            size="sm"
-            className="h-9 w-9 p-0"
+            size="icon"
             onClick={goNext}
             aria-label={t("calendar.next")}
             title={t("calendar.next")}
@@ -229,7 +227,7 @@ export function PmCalendarView({
               key={m}
               variant={mode === m ? "default" : "ghost"}
               size="sm"
-              className="h-8 px-2 text-xs"
+              className="px-2 text-xs"
               aria-pressed={mode === m}
               onClick={() => setMode(m)}
             >

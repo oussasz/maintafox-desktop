@@ -123,7 +123,7 @@ export function DiDashboardView({ onOpenQueue }: DiDashboardViewProps) {
               key={p}
               variant={period === p ? "default" : "ghost"}
               size="sm"
-              className="h-8 px-2.5 text-xs"
+              className="px-2.5 text-xs"
               aria-pressed={period === p}
               onClick={() => changePeriod(p)}
             >

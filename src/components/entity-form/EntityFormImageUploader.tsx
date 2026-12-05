@@ -190,9 +190,8 @@ export function EntityFormImageUploader({
                 {!item.isPrimary && (
                   <Button
                     type="button"
-                    size="icon"
+                    size="iconCompact"
                     variant="secondary"
-                    className="h-7 w-7"
                     disabled={busy}
                     title={String(primaryLabel)}
                     onClick={(e) => {
@@ -206,9 +205,8 @@ export function EntityFormImageUploader({
                 )}
                 <Button
                   type="button"
-                  size="icon"
+                  size="iconCompact"
                   variant="destructive"
-                  className="h-7 w-7"
                   disabled={busy}
                   title={String(removeLabel)}
                   onClick={(e) => {

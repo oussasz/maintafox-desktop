@@ -105,9 +105,9 @@ export function WoShortageSection({ woId, readiness }: WoShortageSectionProps) {
                 </span>
               ) : canProcure ? (
                 <Button
-                  size="sm"
+                  size="compact"
                   variant="outline"
-                  className="h-6 px-2 text-xs"
+                  className="px-2 text-xs"
                   disabled={creating === shortage.article_id}
                   onClick={() =>
                     create(

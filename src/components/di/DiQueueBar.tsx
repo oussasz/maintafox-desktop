@@ -92,7 +92,7 @@ export function DiQueueBar({ value, counts, onChange }: DiQueueBarProps) {
             onClick={() => onChange(q.id)}
             title={t(`queues.hint.${q.id}`)}
             className={cn(
-              "inline-flex h-9 shrink-0 items-center gap-2 rounded-md px-3 text-sm font-medium transition-colors",
+              "inline-flex h-f34 shrink-0 items-center gap-2 rounded-control px-3 text-sm font-medium transition-colors",
               "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
               selected
                 ? "bg-primary/10 text-primary"

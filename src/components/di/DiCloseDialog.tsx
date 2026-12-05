@@ -156,9 +156,9 @@ function RelatedDiPicker({
       {exactMatch && resolvedId == null && (
         <Button
           type="button"
-          size="sm"
+          size="compact"
           variant="outline"
-          className="h-7 text-xs"
+          className="text-xs"
           onClick={() => {
             onChange(exactMatch.code, exactMatch.id);
             setQuery(exactMatch.code);

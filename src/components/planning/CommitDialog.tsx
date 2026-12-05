@@ -648,11 +648,7 @@ export function CommitDialog({
               <div>
                 <Label>{t("commitment.selectedCandidate")}</Label>
                 <div className="mt-1 flex flex-wrap items-center gap-2">
-                  <Input
-                    className="h-8 flex-1 text-sm font-mono"
-                    readOnly
-                    value={formatOrDash(code)}
-                  />
+                  <Input className="flex-1 text-sm font-mono" readOnly value={formatOrDash(code)} />
                   {candidate ? (
                     <Badge variant="outline" className="text-[10px]">
                       {t(`filters.sourceTypes.${candidate.source_type}`, {
@@ -804,7 +800,7 @@ export function CommitDialog({
                       setFormError(null);
                     }}
                   >
-                    <SelectTrigger id="commit-target-crew" className="mt-1 h-8 text-sm">
+                    <SelectTrigger id="commit-target-crew" className="mt-1 text-sm">
                       <SelectValue placeholder={t("commitment.targetCrewPlaceholder")} />
                     </SelectTrigger>
                     <SelectContent position="popper" className="z-[200]">
@@ -832,7 +828,7 @@ export function CommitDialog({
                   }}
                   disabled={assigneeDisabled}
                 >
-                  <SelectTrigger className="h-8 text-sm">
+                  <SelectTrigger className="text-sm">
                     <SelectValue placeholder={t("commitment.assignee")} />
                   </SelectTrigger>
                   <SelectContent position="popper" className="z-[200]">
@@ -891,7 +887,7 @@ export function CommitDialog({
                   <Label htmlFor="commit-budget-threshold">{t("commitment.budgetThreshold")}</Label>
                   <Input
                     id="commit-budget-threshold"
-                    className="mt-1 h-8 text-sm"
+                    className="mt-1 text-sm"
                     inputMode="decimal"
                     value={budgetThreshold}
                     onChange={(e) => {
@@ -918,9 +914,9 @@ export function CommitDialog({
                   {pendingOverrideInput ? (
                     <Button
                       type="button"
-                      size="sm"
+                      size="compact"
                       variant="outline"
-                      className="h-7 text-xs"
+                      className="text-xs"
                       onClick={() => setOverrideOpen(true)}
                     >
                       {t("commitment.overrideDoubleBooking")}

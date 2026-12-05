@@ -235,7 +235,7 @@ export function BreakInDialog({
                 value={commitmentId != null ? String(commitmentId) : "__none__"}
                 onValueChange={(v) => setCommitmentId(v === "__none__" ? null : Number(v))}
               >
-                <SelectTrigger className="h-8 text-sm">
+                <SelectTrigger className="text-sm">
                   <SelectValue placeholder={t("breakIns.selectCommitment")} />
                 </SelectTrigger>
                 <SelectContent>
@@ -252,7 +252,7 @@ export function BreakInDialog({
             <div>
               <Label>{t("breakIns.reason")}</Label>
               <Select value={reason} onValueChange={setReason}>
-                <SelectTrigger className="h-8 text-sm" aria-label={t("breakIns.reason")}>
+                <SelectTrigger className="text-sm" aria-label={t("breakIns.reason")}>
                   <SelectValue />
                 </SelectTrigger>
                 <SelectContent>
@@ -273,18 +273,14 @@ export function BreakInDialog({
             <div>
               <Label>{t("breakIns.start")}</Label>
               <DateTimeField
-                className="h-8 text-sm"
+                className="text-sm"
                 value={newStart}
                 onChange={(v) => setNewStart(v)}
               />
             </div>
             <div>
               <Label>{t("breakIns.end")}</Label>
-              <DateTimeField
-                className="h-8 text-sm"
-                value={newEnd}
-                onChange={(v) => setNewEnd(v)}
-              />
+              <DateTimeField className="text-sm" value={newEnd} onChange={(v) => setNewEnd(v)} />
             </div>
           </div>
 
@@ -306,7 +302,7 @@ export function BreakInDialog({
                 value={newPersonnelId != null ? String(newPersonnelId) : "__unassigned__"}
                 onValueChange={(v) => setNewPersonnelId(v === "__unassigned__" ? null : Number(v))}
               >
-                <SelectTrigger className="h-8 text-sm">
+                <SelectTrigger className="text-sm">
                   <SelectValue />
                 </SelectTrigger>
                 <SelectContent>

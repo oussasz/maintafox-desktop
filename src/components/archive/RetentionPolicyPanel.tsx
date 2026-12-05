@@ -251,7 +251,7 @@ export function RetentionPolicyPanel() {
                     <Input
                       type="number"
                       min={0}
-                      className="h-9 w-24"
+                      className="w-24"
                       aria-label={t("retention.yearsAria", { name })}
                       aria-invalid={yearsInvalid || undefined}
                       disabled={busy}
@@ -274,7 +274,7 @@ export function RetentionPolicyPanel() {
                       disabled={busy}
                       onValueChange={(value) => patch(row.id, { purge_mode: value })}
                     >
-                      <SelectTrigger className="h-9 w-48" aria-label={t("retention.col.purgeMode")}>
+                      <SelectTrigger className="w-48" aria-label={t("retention.col.purgeMode")}>
                         <SelectValue>{purgeModeLabel(t, draft.purge_mode)}</SelectValue>
                       </SelectTrigger>
                       <SelectContent>

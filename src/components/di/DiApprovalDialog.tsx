@@ -563,10 +563,9 @@ export function DiApprovalDialog() {
                   {retryRowVersion != null && (
                     <div className="mt-2">
                       <Button
-                        size="sm"
+                        size="compact"
                         variant="outline"
                         onClick={() => void handleRetryConversion()}
-                        className="h-7"
                       >
                         {t("review.retryConversion")}
                       </Button>

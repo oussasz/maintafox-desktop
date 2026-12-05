@@ -54,8 +54,7 @@ function ToolbarButton({
     <Button
       type="button"
       variant={active ? "secondary" : "ghost"}
-      size="sm"
-      className="h-8 w-8 p-0"
+      size="icon"
       disabled={disabled}
       aria-label={label}
       title={label}

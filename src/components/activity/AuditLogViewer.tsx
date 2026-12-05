@@ -442,7 +442,7 @@ export function AuditLogViewer({ className }: AuditLogViewerProps) {
                   <button
                     type="button"
                     aria-expanded={expandedId === row.id}
-                    className="grid min-h-10 w-full grid-cols-[1fr_auto] items-center gap-2 text-start focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring sm:grid-cols-[1fr_auto_auto_auto_auto]"
+                    className="grid min-h-f34 w-full grid-cols-[1fr_auto] items-center gap-2 text-start focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring sm:grid-cols-[1fr_auto_auto_auto_auto]"
                     onClick={() => void openRow(row)}
                   >
                     <span className="min-w-0">

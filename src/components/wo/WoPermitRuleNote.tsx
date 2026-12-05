@@ -267,8 +267,8 @@ function RequiredPermitsNote({
             {p.state !== "cleared" && editable && canClear ? (
               <Button
                 variant="outline"
-                size="sm"
-                className="h-6 px-2 text-xs"
+                size="compact"
+                className="px-2 text-xs"
                 onClick={() => setLifting(p)}
                 aria-label={`${t("permitRule.listClear")} ${p.permit_type_name}`}
               >

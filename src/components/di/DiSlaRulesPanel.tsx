@@ -207,7 +207,7 @@ export function DiSlaRulesPanel({ open, onClose }: DiSlaRulesPanelProps) {
                           type="number"
                           min={0}
                           step={1}
-                          className="w-20 h-8 text-xs"
+                          className="w-20 text-xs"
                           value={draft.target_response_hours}
                           onChange={(e) =>
                             updateDraft(rule.id, { target_response_hours: e.target.value })
@@ -219,7 +219,7 @@ export function DiSlaRulesPanel({ open, onClose }: DiSlaRulesPanelProps) {
                           type="number"
                           min={0}
                           step={1}
-                          className="w-20 h-8 text-xs"
+                          className="w-20 text-xs"
                           value={draft.target_resolution_hours}
                           onChange={(e) =>
                             updateDraft(rule.id, { target_resolution_hours: e.target.value })
@@ -231,7 +231,7 @@ export function DiSlaRulesPanel({ open, onClose }: DiSlaRulesPanelProps) {
                           type="number"
                           min={0}
                           step={1}
-                          className="w-20 h-8 text-xs"
+                          className="w-20 text-xs"
                           value={draft.escalation_threshold_hours}
                           onChange={(e) =>
                             updateDraft(rule.id, { escalation_threshold_hours: e.target.value })
@@ -257,7 +257,7 @@ export function DiSlaRulesPanel({ open, onClose }: DiSlaRulesPanelProps) {
                         <Button
                           variant="outline"
                           size="sm"
-                          className="h-8 gap-1.5"
+                          className="gap-1.5"
                           disabled={!draft.dirty || savingId === rule.id}
                           onClick={() => void handleSave(rule)}
                         >

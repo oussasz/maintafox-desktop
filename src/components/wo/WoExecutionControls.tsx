@@ -1313,7 +1313,7 @@ export const WoExecutionControls = forwardRef<WoExecutionControlsHandle, WoExecu
                             }
                             disabled={controlsDisabled}
                             placeholder={t("execution.usedQty")}
-                            className="h-7 w-24"
+                            className="h-f21 px-f8 w-24"
                           />
                         </div>
                       )}
@@ -1321,8 +1321,8 @@ export const WoExecutionControls = forwardRef<WoExecutionControlsHandle, WoExecu
                         {!isUsed && !isNotUsed && !part.is_non_stock && (
                           <>
                             <Button
-                              size="sm"
-                              className="h-7 px-2 text-xs"
+                              size="compact"
+                              className="px-2 text-xs"
                               onClick={() =>
                                 void handleRecordPartUsage(part.id, part.quantity_planned)
                               }
@@ -1331,8 +1331,8 @@ export const WoExecutionControls = forwardRef<WoExecutionControlsHandle, WoExecu
                               {t("execution.parts.markUsed")}
                             </Button>
                             <Button
-                              size="sm"
-                              className="h-7 px-2 text-xs"
+                              size="compact"
+                              className="px-2 text-xs"
                               variant="outline"
                               onClick={() => openNotUsedDialog(part.id)}
                               disabled={controlsDisabled}
@@ -1349,8 +1349,8 @@ export const WoExecutionControls = forwardRef<WoExecutionControlsHandle, WoExecu
                           part.origin === "planned" &&
                           part.non_stock_received_qty <= 0 && (
                             <Button
-                              size="sm"
-                              className="h-7 px-2 text-xs"
+                              size="compact"
+                              className="px-2 text-xs"
                               variant="outline"
                               onClick={() => openNotUsedDialog(part.id)}
                               disabled={controlsDisabled}
@@ -1393,18 +1393,18 @@ export const WoExecutionControls = forwardRef<WoExecutionControlsHandle, WoExecu
               </p>
               <div className="flex flex-wrap gap-2">
                 <Button
-                  size="sm"
+                  size="compact"
                   variant="outline"
-                  className="h-7 text-xs"
+                  className="text-xs"
                   onClick={() => setShowAddPartDialog(true)}
                   disabled={controlsDisabled}
                 >
                   {t("execution.parts.add.cta")}
                 </Button>
                 <Button
-                  size="sm"
+                  size="compact"
                   variant="outline"
-                  className="h-7 text-xs"
+                  className="text-xs"
                   onClick={() => setShowNonStockDialog(true)}
                   disabled={controlsDisabled}
                 >
@@ -1412,9 +1412,9 @@ export const WoExecutionControls = forwardRef<WoExecutionControlsHandle, WoExecu
                 </Button>
                 {plannedParts.length === 0 && !wo.parts_actuals_confirmed && (
                   <Button
-                    size="sm"
+                    size="compact"
                     variant="ghost"
-                    className="h-7 text-xs"
+                    className="text-xs"
                     onClick={() => void handleNoParts()}
                     disabled={controlsDisabled || actuallyUsedParts.length > 0}
                   >
@@ -1430,9 +1430,9 @@ export const WoExecutionControls = forwardRef<WoExecutionControlsHandle, WoExecu
               <div className="flex flex-wrap items-center justify-between gap-2 rounded-md border border-tone-success-border bg-tone-success-bg px-4 py-3 text-sm text-tone-success-fg">
                 <span className="font-medium">{t("execution.parts.noneConfirmed")}</span>
                 <Button
-                  size="sm"
+                  size="compact"
                   variant="outline"
-                  className="h-7 text-xs"
+                  className="text-xs"
                   onClick={() => void handleUndoNoParts()}
                   disabled={controlsDisabled}
                 >
@@ -1565,7 +1565,7 @@ export const WoExecutionControls = forwardRef<WoExecutionControlsHandle, WoExecu
                     }
                     disabled={taskResultDisabled || Boolean(task.completed_at)}
                   >
-                    <SelectTrigger className="h-8">
+                    <SelectTrigger>
                       <SelectValue />
                     </SelectTrigger>
                     <SelectContent>
@@ -1871,9 +1871,9 @@ export const WoExecutionControls = forwardRef<WoExecutionControlsHandle, WoExecu
               {t("execution.sectionTools")}
             </h3>
             <Button
-              size="sm"
+              size="compact"
               variant="outline"
-              className="h-7 text-xs"
+              className="text-xs"
               onClick={() => {
                 setAddToolLabel("");
                 setAddToolCode("");
@@ -1926,18 +1926,18 @@ export const WoExecutionControls = forwardRef<WoExecutionControlsHandle, WoExecu
                   {tool.usage_status === "planned" && (
                     <>
                       <Button
-                        size="sm"
+                        size="compact"
                         variant="outline"
-                        className="h-6 px-2 text-xs"
+                        className="px-2 text-xs"
                         onClick={() => void handleMarkToolUsed(tool.id)}
                         disabled={taskResultDisabled}
                       >
                         {t("execution.tools.markUsed")}
                       </Button>
                       <Button
-                        size="sm"
+                        size="compact"
                         variant="ghost"
-                        className="h-6 px-2 text-xs"
+                        className="px-2 text-xs"
                         onClick={() => void handleMarkToolNotUsed(tool.id)}
                         disabled={taskResultDisabled}
                       >

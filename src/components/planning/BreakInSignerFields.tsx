@@ -88,7 +88,7 @@ export function BreakInSignerFields({
           value={approverUserId != null ? String(approverUserId) : "__none__"}
           onValueChange={(v) => onApproverChange(v === "__none__" ? null : Number(v))}
         >
-          <SelectTrigger className="h-8 text-sm" aria-label={t("breakIns.approver")}>
+          <SelectTrigger className="text-sm" aria-label={t("breakIns.approver")}>
             <SelectValue placeholder={t("breakIns.selectApprover")} />
           </SelectTrigger>
           <SelectContent>
@@ -113,7 +113,7 @@ export function BreakInSignerFields({
             id={passwordId}
             type="password"
             autoComplete="off"
-            className="h-8 text-sm"
+            className="text-sm"
             value={password}
             onChange={(e) => onPasswordChange(e.target.value)}
             placeholder={t("breakIns.approverPasswordPlaceholder")}

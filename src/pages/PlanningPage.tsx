@@ -821,7 +821,7 @@ export function PlanningPage() {
                 if (Number.isFinite(id)) selectBoardScope({ kind: "crew", teamId: id });
               }}
             >
-              <SelectTrigger id="planning-board-crew" className="h-8 w-full min-w-[220px] text-sm">
+              <SelectTrigger id="planning-board-crew" className="w-full min-w-[220px] text-sm">
                 <SelectValue placeholder={t("context.allCrews")} />
               </SelectTrigger>
               <SelectContent className="z-[200]">
@@ -844,7 +844,7 @@ export function PlanningPage() {
             </Label>
             <DateField
               id="planning-date-from"
-              className="h-8 w-[150px] text-sm"
+              className="w-[150px] text-sm"
               value={dateFrom}
               onChange={(v) => setDateFrom(v)}
             />
@@ -858,7 +858,7 @@ export function PlanningPage() {
             </Label>
             <DateField
               id="planning-date-to"
-              className="h-8 w-[150px] text-sm"
+              className="w-[150px] text-sm"
               value={dateTo}
               onChange={(v) => setDateTo(v)}
             />
@@ -870,7 +870,7 @@ export function PlanningPage() {
                 type="button"
                 size="sm"
                 variant="outline"
-                className="h-8 text-xs"
+                className="text-xs"
                 onClick={() => {
                   const from = toLocalIsoDate();
                   setDateFrom(from);
@@ -905,18 +905,12 @@ export function PlanningPage() {
               <Button
                 size="sm"
                 variant="outline"
-                className="h-9"
                 onClick={() => void navigate(`/work-orders?openWo=${deepLinkMissWoId}`)}
               >
                 {t("deepLink.openWo")}
               </Button>
             ) : null}
-            <Button
-              size="sm"
-              variant="ghost"
-              className="h-9"
-              onClick={() => setDeepLinkMissWoId(null)}
-            >
+            <Button size="sm" variant="ghost" onClick={() => setDeepLinkMissWoId(null)}>
               {t("deepLink.dismiss")}
             </Button>
           </div>

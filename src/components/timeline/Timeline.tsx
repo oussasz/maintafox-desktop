@@ -153,8 +153,8 @@ function TimelineItemRow({
               <Button
                 type="button"
                 variant="ghost"
-                size="sm"
-                className="h-7 px-2 text-xs"
+                size="compact"
+                className="px-2 text-xs"
                 disabled={entry.link.disabled}
                 onClick={entry.link.onClick}
               >
@@ -301,7 +301,6 @@ export function Timeline<T = TimelineEntry>({
               type="button"
               size="sm"
               variant="outline"
-              className="h-9"
               onClick={onLoadOlder}
               disabled={loadingOlder}
             >

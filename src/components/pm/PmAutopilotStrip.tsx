@@ -144,7 +144,7 @@ export function PmAutopilotStrip() {
                     </summary>
                     <p className="mt-1 font-mono">{control.cron_expr}</p>
                   </details>
-                  <Button variant="outline" className="h-9" onClick={() => setDailyTime("06:00")}>
+                  <Button variant="outline" onClick={() => setDailyTime("06:00")}>
                     {t("autopilot.switchToDaily")}
                   </Button>
                 </div>

@@ -390,7 +390,7 @@ export function CommandPalette({ open, onOpenChange }: CommandPaletteProps) {
                 data-selected={i === selectedIndex}
                 onClick={() => selectItem(item)}
                 className={cn(
-                  "flex min-h-10 w-full items-center gap-3 px-3 py-2 text-sm text-start",
+                  "flex min-h-f34 w-full items-center gap-3 px-3 py-2 text-sm text-start",
                   "transition-colors duration-fast",
                   i === selectedIndex
                     ? "bg-primary-bg text-primary"

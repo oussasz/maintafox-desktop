@@ -84,7 +84,7 @@ export function PmPlanCoveragePanel({ plan, canEdit }: PmPlanCoveragePanelProps)
           value={coverage.covered_by?.id ?? ""}
           onChange={(e) => void handleChange(e.target.value)}
           disabled={!canEdit || busy}
-          className={cn(mfInput.nativeSelect, "h-9 max-w-xs")}
+          className={cn(mfInput.nativeSelect, "max-w-xs")}
         >
           <option value="">{t("coverage.none")}</option>
           {candidates.map((p) => (

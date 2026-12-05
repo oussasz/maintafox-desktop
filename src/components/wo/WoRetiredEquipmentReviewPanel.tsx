@@ -203,8 +203,8 @@ export function WoRetiredEquipmentReviewPanel({
                   item.kind === "work_order" ? (
                     <Button
                       variant="ghost"
-                      size="sm"
-                      className="h-6 w-6 shrink-0 p-0"
+                      size="iconCompact"
+                      className="shrink-0"
                       onClick={() => void openWo(item.record_id as number)}
                       title={t("retiredEquipment.open")}
                       aria-label={t("retiredEquipment.open")}
@@ -214,8 +214,8 @@ export function WoRetiredEquipmentReviewPanel({
                   ) : onOpenRequest ? (
                     <Button
                       variant="ghost"
-                      size="sm"
-                      className="h-6 shrink-0 px-2 text-tone-warning-fg"
+                      size="compact"
+                      className="shrink-0 px-2 text-tone-warning-fg"
                       onClick={() => onOpenRequest(item.record_id as number)}
                     >
                       {t("retiredEquipment.open")}
