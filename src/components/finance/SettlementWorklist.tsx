@@ -281,14 +281,14 @@ export function SettlementWorklist({
             <Button
               size="sm"
               variant="outline"
-              className="h-10 gap-1 text-xs"
+              className="gap-1 text-xs"
               disabled={busyId === row.original.id}
               onClick={(e) => {
                 e.stopPropagation();
                 void retry(row.original);
               }}
             >
-              <RefreshCcw className="h-3.5 w-3.5" aria-hidden />
+              <RefreshCcw aria-hidden />
               {t("settlements.retry")}
             </Button>
           ) : null,
@@ -338,12 +338,12 @@ export function SettlementWorklist({
             <Button
               size="sm"
               variant="outline"
-              className="h-10 gap-1 text-xs"
+              className="gap-1 text-xs"
               disabled={catchingUp}
               title={t("settlements.lateHint")}
               onClick={() => void catchUpLateCosts()}
             >
-              <Receipt className="h-3.5 w-3.5" aria-hidden />
+              <Receipt aria-hidden />
               {t("settlements.lateCatchUp")}
             </Button>
           ) : null}
@@ -351,7 +351,7 @@ export function SettlementWorklist({
             {t("settlements.filter")}
           </label>
           <Select value={filter} onValueChange={(v) => setFilter(v as Filter)}>
-            <SelectTrigger id="settlement-filter" className="h-10 w-44">
+            <SelectTrigger id="settlement-filter" className="w-44">
               <SelectValue />
             </SelectTrigger>
             <SelectContent>

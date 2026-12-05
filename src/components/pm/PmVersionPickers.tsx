@@ -58,7 +58,7 @@ export function PmToleranceFields({
   const { t } = useTranslation("pm");
   const unit = value?.unit ?? "none";
   return (
-    <fieldset className="grid gap-2 rounded-md border p-3 md:col-span-2">
+    <fieldset className="grid gap-2 rounded-tile border p-3 md:col-span-2">
       <legend className="px-1 text-sm font-medium">{t("tolerance.title")}</legend>
       <p className="text-xs text-text-muted">{t("tolerance.hint")}</p>
       <div className="grid gap-2 sm:grid-cols-3">
@@ -187,7 +187,7 @@ export function PmMeterSpecFields({
         <Button
           type="button"
           variant="outline"
-          className="h-8 px-2 text-xs"
+          className="px-2 text-xs"
           onClick={() => setAttempt((n) => n + 1)}
         >
           {t("actions.retry")}
@@ -375,7 +375,7 @@ export function PmPartsPicker({
   };
 
   return (
-    <fieldset className="grid gap-2 rounded-md border p-3 md:col-span-2">
+    <fieldset className="grid gap-2 rounded-tile border p-3 md:col-span-2">
       <legend className="px-1 text-sm font-medium">{t("fields.requiredParts")}</legend>
       {value.length === 0 ? (
         <p className="text-xs text-text-muted">{t("empty.noParts")}</p>
@@ -422,12 +422,11 @@ export function PmPartsPicker({
                 <Button
                   type="button"
                   variant="ghost"
-                  size="sm"
-                  className="h-9 w-9 p-0"
+                  size="icon"
                   aria-label={t("actions.removePart", { code: part.articleCode })}
                   onClick={() => onChange(value.filter((_, i) => i !== idx))}
                 >
-                  <Trash2 className="h-4 w-4" aria-hidden />
+                  <Trash2 aria-hidden />
                 </Button>
                 <PartNecessityChoice
                   className="basis-full"
@@ -458,14 +457,14 @@ export function PmPartsPicker({
           </p>
         ) : null}
         {results.length > 0 ? (
-          <ul className="rounded-md border" role="listbox" aria-label={t("fields.addPart")}>
+          <ul className="rounded-tile border" role="listbox" aria-label={t("fields.addPart")}>
             {results.map((row) => (
               <li key={row.id}>
                 <button
                   type="button"
                   role="option"
                   aria-selected={false}
-                  className="flex w-full min-h-9 items-center justify-between gap-2 px-2 py-1 text-left text-sm hover:bg-surface-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                  className="flex w-full min-h-f34 items-center justify-between gap-2 px-2 py-1 text-left text-sm hover:bg-surface-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                   onClick={() => add(row)}
                 >
                   <span>
@@ -520,7 +519,7 @@ export function PmSkillsPicker({
   const unknown = value.filter((code) => skills != null && !skills.some((s) => s.code === code));
 
   return (
-    <fieldset className="grid gap-2 rounded-md border p-3 md:col-span-2">
+    <fieldset className="grid gap-2 rounded-tile border p-3 md:col-span-2">
       <legend className="px-1 text-sm font-medium">{t("fields.requiredSkills")}</legend>
       {skills != null && skills.length === 0 ? (
         <p className="text-xs text-text-muted">{t("empty.noSkills")}</p>

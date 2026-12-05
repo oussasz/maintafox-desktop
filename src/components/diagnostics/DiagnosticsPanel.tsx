@@ -60,7 +60,7 @@ export function DiagnosticsPanel() {
         <>
           <div
             role="status"
-            className={cn("flex items-center gap-3 rounded-lg border p-4", mfTone[tone].panel)}
+            className={cn("flex items-center gap-3 rounded-card border p-4", mfTone[tone].panel)}
           >
             {report.is_healthy ? (
               <CheckCircle2 className={cn("h-5 w-5", mfTone[tone].text)} aria-hidden />
@@ -73,17 +73,17 @@ export function DiagnosticsPanel() {
           </div>
 
           <dl className="grid grid-cols-3 gap-3">
-            <div className="rounded-lg border border-surface-border bg-surface-2 p-4">
+            <div className="rounded-card border border-surface-border bg-surface-2 p-4">
               <dt className="text-xs text-text-muted">{t("diagnostics.seedVersion")}</dt>
               <dd className="font-mono text-lg text-text-primary">
                 {report.seed_schema_version ?? "—"}
               </dd>
             </div>
-            <div className="rounded-lg border border-surface-border bg-surface-2 p-4">
+            <div className="rounded-card border border-surface-border bg-surface-2 p-4">
               <dt className="text-xs text-text-muted">{t("diagnostics.domainCount")}</dt>
               <dd className="font-mono text-lg text-text-primary">{report.domain_count}</dd>
             </div>
-            <div className="rounded-lg border border-surface-border bg-surface-2 p-4">
+            <div className="rounded-card border border-surface-border bg-surface-2 p-4">
               <dt className="text-xs text-text-muted">{t("diagnostics.valueCount")}</dt>
               <dd className="font-mono text-lg text-text-primary">{report.value_count}</dd>
             </div>
@@ -98,7 +98,7 @@ export function DiagnosticsPanel() {
                 {report.issues.map((issue, i) => (
                   <li
                     key={`${issue.code}-${issue.subject}-${i}`}
-                    className="flex items-start gap-3 rounded-lg border border-surface-border bg-surface-2 p-3"
+                    className="flex items-start gap-3 rounded-tile border border-surface-border bg-surface-2 p-3"
                   >
                     <AlertTriangle
                       className={cn("mt-0.5 h-4 w-4 shrink-0", mfTone.warning.text)}
@@ -131,13 +131,13 @@ export function DiagnosticsPanel() {
           ) : null}
 
           <div className="flex flex-wrap items-center gap-3 pt-2">
-            <Button variant="outline" className="h-11" onClick={() => void check()} disabled={busy}>
-              <RefreshCw className="h-4 w-4" aria-hidden />
+            <Button variant="outline" onClick={() => void check()} disabled={busy}>
+              <RefreshCw aria-hidden />
               {t("diagnostics.recheck")}
             </Button>
             {report.is_recoverable && !report.is_healthy ? (
-              <Button className="h-11" onClick={() => setConfirmRepair(true)} disabled={busy}>
-                <ShieldCheck className="h-4 w-4" aria-hidden />
+              <Button onClick={() => setConfirmRepair(true)} disabled={busy}>
+                <ShieldCheck aria-hidden />
                 {t("diagnostics.repairBtn")}
               </Button>
             ) : null}

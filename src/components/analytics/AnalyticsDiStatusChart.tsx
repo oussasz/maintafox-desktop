@@ -35,7 +35,7 @@ export function AnalyticsDiStatusChart(props: { segments: AnalyticsDiStatusSegme
         <Button
           type="button"
           variant="link"
-          className="h-10 px-2 text-xs"
+          className="px-2 text-xs"
           onClick={() => navigate("/requests")}
         >
           {t("hub.dashboards.diStatus.openList")}
@@ -54,7 +54,7 @@ export function AnalyticsDiStatusChart(props: { segments: AnalyticsDiStatusSegme
                   {/* Each status opens the request list filtered on it. */}
                   <button
                     type="button"
-                    className="block w-full space-y-1 rounded-md px-1 py-0.5 text-start hover:bg-surface-2"
+                    className="block w-full space-y-1 rounded-tile px-1 py-0.5 text-start hover:bg-surface-2"
                     onClick={() => navigate(listLinks.requests({ status: seg.status }))}
                   >
                     <span className="flex justify-between text-xs">

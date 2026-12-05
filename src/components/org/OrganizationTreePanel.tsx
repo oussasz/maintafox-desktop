@@ -300,10 +300,10 @@ export function OrganizationTreePanel({
                 <Button
                   type="button"
                   variant="secondary"
-                  className="h-9 gap-1 text-xs"
+                  className="gap-1 text-xs"
                   onClick={onAddRoot}
                 >
-                  <Plus className="h-3.5 w-3.5" aria-hidden />
+                  <Plus aria-hidden />
                   {t("designer.addRootNode")}
                 </Button>
               )}
@@ -311,11 +311,11 @@ export function OrganizationTreePanel({
                 <Button
                   type="button"
                   variant="secondary"
-                  className="h-9 gap-1 text-xs"
+                  className="gap-1 text-xs"
                   onClick={onAddChild}
                   disabled={selectedNodeId == null}
                 >
-                  <Plus className="h-3.5 w-3.5" aria-hidden />
+                  <Plus aria-hidden />
                   {t("designer.addChildNode")}
                 </Button>
               )}
@@ -379,7 +379,7 @@ export function OrganizationTreePanel({
                   <button
                     type="button"
                     tabIndex={-1}
-                    className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded text-text-muted hover:bg-surface-2"
+                    className="inline-flex shrink-0 items-center justify-center rounded-control text-text-muted hover:bg-surface-2 size-f34"
                     aria-label={
                       isCollapsed
                         ? t("designer.expandUnit", { name: node.name })

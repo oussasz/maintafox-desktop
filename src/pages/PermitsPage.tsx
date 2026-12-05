@@ -301,7 +301,7 @@ export function PermitsPage() {
           // Keyboard path to the detail (DataTable rows are pointer-only).
           <button
             type="button"
-            className="min-h-[36px] rounded font-mono text-xs font-semibold text-text-primary underline-offset-2 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+            className="min-h-f34 rounded-control font-mono text-xs font-semibold text-text-primary underline-offset-2 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
             aria-label={t("actions.select", { code: row.original.code })}
             onClick={(e) => {
               e.stopPropagation();
@@ -458,7 +458,7 @@ export function PermitsPage() {
                 setCreateOpen(true);
               }}
             >
-              <Plus className="h-4 w-4" aria-hidden />
+              <Plus aria-hidden />
               {t("actions.newPermit")}
             </Button>
           </PermissionGate>
@@ -472,15 +472,15 @@ export function PermitsPage() {
           {/* Permit types live in Données de référence; a permit issuer without access to it
               edits them here, in the same editor. */}
           {can(P.REF_VIEW) ? (
-            <Button asChild variant="outline" className="h-11 gap-1.5">
+            <Button asChild variant="outline" className="gap-1.5">
               <Link to={listLinks.referenceCatalog(PERMIT_TYPES_CATALOG_CODE)}>
-                <Settings2 className="h-4 w-4" aria-hidden />
+                <Settings2 aria-hidden />
                 {t("actions.manageTypes")}
               </Link>
             </Button>
           ) : plantWide.can(P.PTW_ISSUE) ? (
-            <Button variant="outline" className="h-11 gap-1.5" onClick={() => setTypesOpen(true)}>
-              <Settings2 className="h-4 w-4" aria-hidden />
+            <Button variant="outline" className="gap-1.5" onClick={() => setTypesOpen(true)}>
+              <Settings2 aria-hidden />
               {t("actions.manageTypes")}
             </Button>
           ) : null}
@@ -585,14 +585,13 @@ export function PermitsPage() {
           {hasMore ? (
             <div
               role="status"
-              className="flex flex-wrap items-center justify-between gap-2 rounded-md border border-tone-info-border bg-tone-info-bg px-3 py-2 text-xs text-tone-info-fg"
+              className="flex flex-wrap items-center justify-between gap-2 rounded-tile border border-tone-info-border bg-tone-info-bg px-3 py-2 text-xs text-tone-info-fg"
             >
               <span>{t("list.moreAvailable", { shown: permits.length })}</span>
               {limit < BACKEND_MAX ? (
                 <Button
                   size="sm"
                   variant="outline"
-                  className="h-10"
                   disabled={loading}
                   onClick={() => setLimit((l) => Math.min(l + PAGE_SIZE, BACKEND_MAX))}
                 >

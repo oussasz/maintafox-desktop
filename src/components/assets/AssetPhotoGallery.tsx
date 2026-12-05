@@ -89,7 +89,7 @@ function AssetPhotoImage({ photo, variant, fileState, onRetried }: AssetPhotoIma
   const imgClass =
     variant === "grid"
       ? "h-full w-full object-cover transition-transform group-hover:scale-105"
-      : "max-h-[85vh] max-w-[85vw] rounded-md object-contain";
+      : "max-h-[85vh] max-w-[85vw] rounded-tile object-contain";
 
   return (
     <img
@@ -220,9 +220,9 @@ export function AssetPhotoGallery({ assetId, onToast }: AssetPhotoGalleryProps) 
             onClick={() => void handleUpload()}
           >
             {uploading ? (
-              <Loader2 className="mr-1.5 h-3.5 w-3.5 animate-spin" />
+              <Loader2 className="mr-1.5 animate-spin" />
             ) : (
-              <Upload className="mr-1.5 h-3.5 w-3.5" />
+              <Upload className="mr-1.5" />
             )}
             {t("photos.upload")}
           </Button>
@@ -244,7 +244,7 @@ export function AssetPhotoGallery({ assetId, onToast }: AssetPhotoGalleryProps) 
             <p className="text-sm">{t("photos.empty")}</p>
             <PermissionGate permission={P.EQ_MANAGE}>
               <Button variant="outline" size="sm" onClick={() => void handleUpload()}>
-                <Upload className="mr-1.5 h-3.5 w-3.5" />
+                <Upload className="mr-1.5" />
                 {t("photos.uploadFirst")}
               </Button>
             </PermissionGate>
@@ -255,7 +255,7 @@ export function AssetPhotoGallery({ assetId, onToast }: AssetPhotoGalleryProps) 
               <button
                 key={photo.id}
                 type="button"
-                className="group relative aspect-square overflow-hidden rounded-md border bg-surface-2 focus:outline-none focus:ring-2 focus:ring-ring"
+                className="group relative aspect-square overflow-hidden rounded-tile border bg-surface-2 focus:outline-none focus:ring-2 focus:ring-ring"
                 aria-label={t("photos.open", { name: photo.caption ?? photo.file_name })}
                 onClick={() => setLightboxIndex(idx)}
               >
@@ -287,10 +287,10 @@ export function AssetPhotoGallery({ assetId, onToast }: AssetPhotoGalleryProps) 
                   type="button"
                   aria-label={t("photos.previous")}
                   title={t("photos.previous")}
-                  className="absolute left-2 top-1/2 flex h-11 w-11 -translate-y-1/2 items-center justify-center rounded-full bg-black/60 text-white hover:bg-black/80 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                  className="absolute left-2 top-1/2 flex size-f34 -translate-y-1/2 items-center justify-center rounded-full bg-black/60 text-white hover:bg-black/80 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                   onClick={() => setLightboxIndex(lightboxIndex - 1)}
                 >
-                  <ChevronLeft className="h-5 w-5" aria-hidden />
+                  <ChevronLeft className="size-f21" aria-hidden />
                 </button>
               ) : null}
               {lightboxIndex !== null && lightboxIndex < photos.length - 1 ? (
@@ -298,24 +298,24 @@ export function AssetPhotoGallery({ assetId, onToast }: AssetPhotoGalleryProps) 
                   type="button"
                   aria-label={t("photos.next")}
                   title={t("photos.next")}
-                  className="absolute right-2 top-1/2 flex h-11 w-11 -translate-y-1/2 items-center justify-center rounded-full bg-black/60 text-white hover:bg-black/80 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                  className="absolute right-2 top-1/2 flex size-f34 -translate-y-1/2 items-center justify-center rounded-full bg-black/60 text-white hover:bg-black/80 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                   onClick={() => setLightboxIndex(lightboxIndex + 1)}
                 >
-                  <ChevronRight className="h-5 w-5" aria-hidden />
+                  <ChevronRight className="size-f21" aria-hidden />
                 </button>
               ) : null}
               <PermissionGate permission={P.EQ_MANAGE}>
                 <Button
                   type="button"
                   variant="destructive"
-                  className="absolute bottom-3 right-3 h-10 gap-1"
+                  className="absolute bottom-3 right-3 gap-1"
                   onClick={() => setDeleteConfirmId(lightboxPhoto.id)}
                 >
-                  <Trash2 className="h-4 w-4" aria-hidden />
+                  <Trash2 aria-hidden />
                   {t("photos.delete")}
                 </Button>
               </PermissionGate>
-              <div className="absolute bottom-3 left-3 rounded-md bg-black/60 px-2 py-1 text-xs text-white">
+              <div className="absolute bottom-3 left-3 rounded-tile bg-black/60 px-2 py-1 text-xs text-white">
                 {lightboxPhoto.caption ?? lightboxPhoto.file_name}
               </div>
             </div>

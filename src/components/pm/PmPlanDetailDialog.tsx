@@ -478,7 +478,7 @@ export function PmPlanDetailDialog({
             </TabsList>
 
             <TabsContent value="overview" className="space-y-4">
-              <dl className="grid gap-x-6 gap-y-2 rounded-lg border p-4 text-sm sm:grid-cols-[max-content_1fr]">
+              <dl className="grid gap-x-6 gap-y-2 rounded-tile border p-4 text-sm sm:grid-cols-[max-content_1fr]">
                 <dt className="text-text-muted">{t("fields.scopeType")}</dt>
                 <dd>
                   {t(`scope.${plan.asset_scope_type}`, { defaultValue: plan.asset_scope_type })}
@@ -511,7 +511,7 @@ export function PmPlanDetailDialog({
               <PmPlanCoveragePanel plan={plan} canEdit={!editAction.disabled && editAction.show} />
               {/* L1-27: the activation path only while the plan is not yet active. */}
               {["draft", "proposed", "approved"].includes(plan.lifecycle_status) ? (
-                <div className="space-y-2 rounded-lg border border-dashed p-4">
+                <div className="space-y-2 rounded-tile border border-dashed p-4">
                   <h3 className="font-medium">{t("guidance.activationTitle")}</h3>
                   <p className="text-sm text-text-muted">{t("guidance.activationPath")}</p>
                   <p className="text-sm text-text-muted">{t("guidance.woCloseOutcome")}</p>
@@ -627,7 +627,7 @@ export function PmPlanDetailDialog({
             <TabsContent value="occurrences" className="space-y-3">
               {focused ? (
                 <section
-                  className="space-y-2 rounded-lg border border-tone-info-border bg-tone-info-bg p-3"
+                  className="space-y-2 rounded-tile border border-tone-info-border bg-tone-info-bg p-3"
                   aria-label={t("sections.focusedOccurrence")}
                 >
                   <h4 className="text-sm font-medium">{t("sections.focusedOccurrence")}</h4>
@@ -675,7 +675,7 @@ export function PmPlanDetailDialog({
                 <p className="text-sm text-text-muted">{t("empty.noExecutions")}</p>
               ) : null}
               {findingsFor != null ? (
-                <section className="space-y-2 rounded-lg border p-3" aria-live="polite">
+                <section className="space-y-2 rounded-tile border p-3" aria-live="polite">
                   <h4 className="text-sm font-medium">{t("sections.findings")}</h4>
                   {findings.length === 0 ? (
                     <p className="text-sm text-text-muted">{t("empty.noFindings")}</p>
@@ -746,7 +746,7 @@ export function PmPlanDetailDialog({
                 </section>
               ) : null}
               {recurringFindings.length > 0 ? (
-                <section className="space-y-2 rounded-lg border p-3">
+                <section className="space-y-2 rounded-tile border p-3">
                   <h4 className="text-sm font-medium">
                     {t("sections.recurringFindings", { days: PM_RECURRING_FINDINGS_WINDOW_DAYS })}
                   </h4>
@@ -781,7 +781,7 @@ export function PmPlanDetailDialog({
             </TabsContent>
 
             <TabsContent value="governance" className="space-y-4">
-              <section className="space-y-2 rounded-lg border p-4">
+              <section className="space-y-2 rounded-tile border p-4">
                 <h4 className="font-medium">{t("sections.readiness")}</h4>
                 {!planningReadiness || planningReadiness.candidates.length === 0 ? (
                   <p className="text-sm text-text-muted">{t("empty.noReadiness")}</p>
@@ -817,7 +817,7 @@ export function PmPlanDetailDialog({
                   </ul>
                 )}
               </section>
-              <section className="space-y-2 rounded-lg border p-4">
+              <section className="space-y-2 rounded-tile border p-4">
                 <h4 className="font-medium">{t("sections.kpis")}</h4>
                 {!governanceKpis ? (
                   <p className="text-sm text-text-muted">{t("empty.noKpis")}</p>

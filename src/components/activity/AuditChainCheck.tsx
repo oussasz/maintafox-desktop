@@ -31,7 +31,7 @@ export function AuditChainCheck() {
   };
 
   return (
-    <div className="rounded-md border p-2 text-xs">
+    <div className="rounded-tile border p-2 text-xs">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <span className="text-muted-foreground">{t("chain.help")}</span>
         <Button size="sm" variant="outline" disabled={running} onClick={() => void run()}>

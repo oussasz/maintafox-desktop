@@ -655,7 +655,7 @@ export function PersonnelCreateDialog() {
 
           <div className="space-y-3 py-2">
             {localError || storeError ? (
-              <p className="rounded border border-destructive/30 bg-destructive/5 px-3 py-2 text-sm text-destructive">
+              <p className="rounded-tile border border-destructive/30 bg-destructive/5 px-3 py-2 text-sm text-destructive">
                 {localError ?? storeError}
               </p>
             ) : null}
@@ -728,19 +728,19 @@ export function PersonnelCreateDialog() {
             </div>
 
             {isExternal ? (
-              <div className="space-y-3 rounded-md border border-tone-attention-border bg-tone-attention-bg p-3">
+              <div className="space-y-3 rounded-tile border border-tone-attention-border bg-tone-attention-bg p-3">
                 <div className="space-y-1.5">
                   <div className="flex items-center justify-between gap-2">
                     <Label htmlFor="per-company">{t("field.company")} *</Label>
                     {can(P.PER_MANAGE) ? (
                       <Button
                         type="button"
-                        size="sm"
+                        size="compact"
                         variant="ghost"
-                        className="h-7 gap-1 px-2"
+                        className="gap-1 px-2"
                         onClick={() => setCompanyDialogOpen(true)}
                       >
-                        <Plus className="h-3.5 w-3.5" aria-hidden />
+                        <Plus aria-hidden />
                         {t("companies.add")}
                       </Button>
                     ) : null}
@@ -903,7 +903,7 @@ export function PersonnelCreateDialog() {
               // be silently dropped. They are maintained in the person's Qualifications tab.
               <>
                 <SectionLabel>{t("create.section.skills", "Skills")}</SectionLabel>
-                <p className="rounded-md border border-tone-info-border bg-tone-info-bg px-3 py-2 text-xs text-tone-info-fg">
+                <p className="rounded-tile border border-tone-info-border bg-tone-info-bg px-3 py-2 text-xs text-tone-info-fg">
                   {t("create.qualificationsInRecord")}
                 </p>
               </>
@@ -916,10 +916,10 @@ export function PersonnelCreateDialog() {
                     type="button"
                     variant="outline"
                     size="sm"
-                    className="mt-4 h-9 gap-1 text-xs"
+                    className="mt-4 gap-1 text-xs"
                     onClick={addSkill}
                   >
-                    <Plus className="h-3.5 w-3.5" />
+                    <Plus />
                     {t("create.skill.add", "Add skill")}
                   </Button>
                 </div>
@@ -939,7 +939,7 @@ export function PersonnelCreateDialog() {
                           />
                         </div>
                         <select
-                          className={cn(mfInput.nativeSelect, "w-48 px-2")}
+                          className={cn(mfInput.nativeSelect, "w-48")}
                           value={skill.proficiency}
                           onChange={(e) => updateSkillProf(skill.key, e.target.value)}
                           aria-label={t("create.skill.proficiency", "Proficiency")}
@@ -954,10 +954,10 @@ export function PersonnelCreateDialog() {
                           type="button"
                           variant="ghost"
                           size="icon"
-                          className="h-8 w-8 shrink-0 text-destructive hover:text-destructive"
+                          className="shrink-0 text-destructive hover:text-destructive"
                           onClick={() => removeSkill(skill.key)}
                         >
-                          <Trash2 className="h-3.5 w-3.5" />
+                          <Trash2 />
                         </Button>
                       </div>
                     ))}
@@ -974,10 +974,10 @@ export function PersonnelCreateDialog() {
                           type="button"
                           variant="outline"
                           size="sm"
-                          className="mt-4 h-9 gap-1 text-xs"
+                          className="mt-4 gap-1 text-xs"
                           onClick={addCert}
                         >
-                          <Plus className="h-3.5 w-3.5" />
+                          <Plus />
                           {t("create.cert.add", "Add certification")}
                         </Button>
                       ) : null}
@@ -1006,10 +1006,10 @@ export function PersonnelCreateDialog() {
                               type="button"
                               variant="ghost"
                               size="icon"
-                              className="h-8 w-8 shrink-0 text-destructive hover:text-destructive"
+                              className="shrink-0 text-destructive hover:text-destructive"
                               onClick={() => removeCert(cert.key)}
                             >
-                              <Trash2 className="h-3.5 w-3.5" />
+                              <Trash2 />
                             </Button>
                           </div>
                         ))}

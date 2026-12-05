@@ -72,7 +72,7 @@ export function PmPlanCoveragePanel({ plan, canEdit }: PmPlanCoveragePanelProps)
   if (!canEdit && coverage.covered_by == null && covers.length === 0) return null;
 
   return (
-    <section className="space-y-2 rounded-lg border p-4 text-sm">
+    <section className="space-y-2 rounded-card border p-4 text-sm">
       <h3 className="font-medium">{t("coverage.title")}</h3>
       <p className="text-xs text-text-muted">{t("coverage.hint")}</p>
       <div className="flex flex-wrap items-center gap-2">
@@ -84,7 +84,7 @@ export function PmPlanCoveragePanel({ plan, canEdit }: PmPlanCoveragePanelProps)
           value={coverage.covered_by?.id ?? ""}
           onChange={(e) => void handleChange(e.target.value)}
           disabled={!canEdit || busy}
-          className={cn(mfInput.nativeSelect, "h-9 max-w-xs")}
+          className={cn(mfInput.nativeSelect, "max-w-xs")}
         >
           <option value="">{t("coverage.none")}</option>
           {candidates.map((p) => (

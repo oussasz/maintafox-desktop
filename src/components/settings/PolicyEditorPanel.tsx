@@ -37,6 +37,7 @@ import {
 } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { mfInput } from "@/design-system/tokens";
 import { useStepUp } from "@/hooks/use-step-up";
 import { i18n } from "@/i18n";
 import { type AppErrorDescription, describeAppError } from "@/lib/app-error";
@@ -443,13 +444,13 @@ export function PolicyEditorPanel({
       {snapshotUnreadable ? (
         <p
           role="alert"
-          className="rounded-md border border-tone-danger-border bg-tone-danger-bg px-3 py-2 text-sm text-tone-danger-fg"
+          className="rounded-tile border border-tone-danger-border bg-tone-danger-bg px-3 py-2 text-sm text-tone-danger-fg"
         >
           {t("policy.unreadable")}
         </p>
       ) : null}
       {/* Status banner */}
-      <div className="flex items-center gap-3 rounded-md border bg-muted/30 p-3">
+      <div className="flex items-center gap-3 rounded-tile border bg-muted/30 p-3">
         <Shield className="h-5 w-5 shrink-0 text-primary" />
         <div className="flex-1">
           <div className="flex items-center gap-2">
@@ -480,7 +481,7 @@ export function PolicyEditorPanel({
         <div className="space-y-3">
           <h3 className="text-sm font-medium">{t("policy.activeConfig")}</h3>
           {hasActiveSnapshot ? (
-            <div className="rounded-lg border border-border bg-card">
+            <div className="rounded-tile border border-border bg-card">
               <ul className="divide-y divide-border px-4">
                 {Object.entries(activeValues)
                   .filter(([key]) => shownKeys.has(key))
@@ -513,7 +514,7 @@ export function PolicyEditorPanel({
               )}
             </div>
           ) : (
-            <div className="flex flex-col items-center gap-2 rounded-lg border border-dashed p-6 text-text-muted">
+            <div className="flex flex-col items-center gap-2 rounded-card border border-dashed p-6 text-text-muted">
               <FileText className="h-8 w-8" />
               <p className="text-sm">{t("policy.noSnapshot")}</p>
             </div>
@@ -525,7 +526,7 @@ export function PolicyEditorPanel({
           <h3 className="text-sm font-medium">{t("policy.draftConfig")}</h3>
           {editing ? (
             /* Edit form */
-            <div className="space-y-1 rounded-lg border border-tone-warning-border bg-tone-warning-bg px-4 py-1">
+            <div className="space-y-1 rounded-card border border-tone-warning-border bg-tone-warning-bg px-4 py-1">
               {fields.map((field) => {
                 const val = draftValues[field.key];
                 return (
@@ -555,7 +556,7 @@ export function PolicyEditorPanel({
                       ) : field.type === "schedule" ? (
                         <select
                           id={`draft-${field.key}`}
-                          className="h-9 w-full rounded-md border border-input bg-background px-2 text-sm"
+                          className={mfInput.nativeSelect}
                           value={val !== undefined ? String(val) : ""}
                           onChange={(e) => updateDraftField(field.key, e.target.value)}
                         >
@@ -572,7 +573,7 @@ export function PolicyEditorPanel({
                         <Input
                           id={`draft-${field.key}`}
                           type="text"
-                          className="h-9 w-full"
+                          className="w-full"
                           value={val !== undefined ? String(val) : ""}
                           onChange={(e) => updateDraftField(field.key, e.target.value)}
                         />
@@ -580,7 +581,7 @@ export function PolicyEditorPanel({
                         <Input
                           id={`draft-${field.key}`}
                           type="number"
-                          className="h-9 w-full"
+                          className="w-full"
                           value={val !== undefined ? String(val) : ""}
                           onChange={(e) => updateDraftField(field.key, Number(e.target.value))}
                         />
@@ -591,7 +592,7 @@ export function PolicyEditorPanel({
               })}
               <div className="flex gap-2 py-3">
                 <Button size="sm" onClick={handleSaveDraft} disabled={policyOperationLoading}>
-                  {policyOperationLoading && <Loader2 className="mr-1 h-3 w-3 animate-spin" />}
+                  {policyOperationLoading && <Loader2 className="mr-1 animate-spin" />}
                   {t("editor.save")}
                 </Button>
                 <Button size="sm" variant="outline" onClick={handleCancelEdit}>
@@ -601,7 +602,7 @@ export function PolicyEditorPanel({
             </div>
           ) : draftPolicy ? (
             /* Read-only draft diff */
-            <div className="rounded-lg border border-tone-warning-border bg-card">
+            <div className="rounded-tile border border-tone-warning-border bg-card">
               <ul className="divide-y divide-border px-4">
                 {Object.entries(draftSnapshotValues)
                   .filter(([key]) => shownKeys.has(key))
@@ -642,7 +643,7 @@ export function PolicyEditorPanel({
               </p>
             </div>
           ) : (
-            <div className="flex flex-col items-center gap-2 rounded-md border border-dashed p-6 text-text-muted">
+            <div className="flex flex-col items-center gap-2 rounded-card border border-dashed p-6 text-text-muted">
               <FileText className="h-8 w-8" />
               <p className="text-sm">{t("policy.noDraft")}</p>
             </div>
@@ -666,7 +667,7 @@ export function PolicyEditorPanel({
           onClick={handleTestDraft}
           disabled={policyOperationLoading || !draftPolicy}
         >
-          {policyOperationLoading && <Loader2 className="mr-1 h-3 w-3 animate-spin" />}
+          {policyOperationLoading && <Loader2 className="mr-1 animate-spin" />}
           {t("policy.testDraft")}
         </Button>
         <Button
@@ -675,7 +676,7 @@ export function PolicyEditorPanel({
           onClick={handleActivate}
           disabled={policyOperationLoading || !draftPolicy}
         >
-          {requiresStepUp && <Shield className="mr-1 h-3 w-3" />}
+          {requiresStepUp && <Shield className="mr-1" />}
           {t("policy.activate")}
         </Button>
         {draftPolicy && (
@@ -686,7 +687,7 @@ export function PolicyEditorPanel({
             onClick={() => setDiscardOpen(true)}
             disabled={policyOperationLoading}
           >
-            <Trash2 className="mr-1 h-3 w-3" />
+            <Trash2 className="mr-1" />
             {t("policy.discard")}
           </Button>
         )}
@@ -696,7 +697,7 @@ export function PolicyEditorPanel({
       {testResults && testResults.length > 0 && (
         <div className="space-y-2">
           <h3 className="text-sm font-medium">{t("policy.testResults")}</h3>
-          <div className="space-y-1 rounded-md border p-3">
+          <div className="space-y-1 rounded-tile border p-3">
             {testResults.map((result) => (
               <div key={result.rule_name} className="flex items-start gap-2 text-sm">
                 {result.severity === "pass" && (
@@ -804,7 +805,7 @@ export function PolicyEditorPanel({
               onClick={handleDiscard}
               disabled={policyOperationLoading}
             >
-              {policyOperationLoading && <Loader2 className="mr-1 h-3 w-3 animate-spin" />}
+              {policyOperationLoading && <Loader2 className="mr-1 animate-spin" />}
               {t("policy.discard")}
             </Button>
           </DialogFooter>

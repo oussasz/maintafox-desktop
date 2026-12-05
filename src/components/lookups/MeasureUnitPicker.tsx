@@ -168,8 +168,6 @@ interface MeasureUnitSelectProps {
   className?: string;
 }
 
-const SELECT_CLASS = cn(mfInput.nativeSelect, "h-9");
-
 /** Native select of the governed units (keyboard and screen-reader friendly). */
 export function MeasureUnitSelect({
   id,
@@ -191,7 +189,7 @@ export function MeasureUnitSelect({
       onChange={(e) => onChange(e.target.value === "" ? null : Number(e.target.value))}
       aria-label={ariaLabel}
       disabled={disabled}
-      className={className ?? SELECT_CLASS}
+      className={cn(mfInput.nativeSelect, className)}
     >
       {allowEmpty || value == null ? (
         <option value="">{allowEmpty ? t("units.none") : t("units.choose")}</option>

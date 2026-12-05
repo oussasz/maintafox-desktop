@@ -136,9 +136,9 @@ export function OrganizationDesignerPage() {
                 ? t("designer.manageTypesReadOnlyHint")
                 : undefined
           }
-          className="h-11 gap-1.5"
+          className="gap-1.5"
         >
-          <Settings2 className="h-4 w-4" aria-hidden />
+          <Settings2 aria-hidden />
           {t("designer.manageTypes")}
         </Button>
       </PermissionGate>
@@ -154,9 +154,9 @@ export function OrganizationDesignerPage() {
                 ? t("designer.manageHierarchyRulesReadOnlyHint")
                 : undefined
           }
-          className="h-11 gap-1.5"
+          className="gap-1.5"
         >
-          <Network className="h-4 w-4" aria-hidden />
+          <Network aria-hidden />
           {t("designer.manageHierarchyRules")}
         </Button>
       </PermissionGate>
@@ -165,9 +165,9 @@ export function OrganizationDesignerPage() {
           variant="outline"
           onClick={() => setNoSitePanelOpen(true)}
           title={t("noSite.openHint")}
-          className="h-11 gap-1.5"
+          className="gap-1.5"
         >
-          <MapPinOff className="h-4 w-4" aria-hidden />
+          <MapPinOff aria-hidden />
           {noSiteCount != null ? t("noSite.openCount", { count: noSiteCount }) : t("noSite.open")}
         </Button>
       ) : null}

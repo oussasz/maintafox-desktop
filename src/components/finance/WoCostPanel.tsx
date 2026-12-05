@@ -187,10 +187,10 @@ export function WoCostPanel({ woId, status }: WoCostPanelProps) {
               <Button
                 size="sm"
                 variant="outline"
-                className="h-10 gap-1 text-xs"
+                className="gap-1 text-xs"
                 onClick={() => setEstimateOpen(true)}
               >
-                <PencilLine className="h-3.5 w-3.5" aria-hidden />
+                <PencilLine aria-hidden />
                 {b.estimate ? t("woCost.editEstimate") : t("woCost.addEstimate")}
               </Button>
             ) : null}
@@ -278,7 +278,7 @@ export function WoCostPanel({ woId, status }: WoCostPanelProps) {
               <li
                 key={n.key}
                 className={cn(
-                  "flex items-start gap-1.5 rounded-md border px-2 py-1 text-xs",
+                  "flex items-start gap-1.5 rounded-tile border px-2 py-1 text-xs",
                   mfTone[n.tone].panel,
                 )}
               >
@@ -293,7 +293,7 @@ export function WoCostPanel({ woId, status }: WoCostPanelProps) {
         ) : null}
 
         {settlement ? (
-          <div className="rounded-md border border-surface-border bg-surface-2/50 px-2 py-1.5 text-xs">
+          <div className="rounded-tile border border-surface-border bg-surface-2/50 px-2 py-1.5 text-xs">
             {settlement.status === "posted" ? (
               <span>
                 {t("woCost.settlement.posted", {

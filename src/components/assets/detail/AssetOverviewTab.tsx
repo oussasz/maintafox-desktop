@@ -117,12 +117,12 @@ export function AssetOverviewTab({ asset, onEditCommercial }: AssetOverviewTabPr
           value={asset.replacement_value != null ? formatCurrency(asset.replacement_value) : null}
         />
         {asset.notes ? (
-          <p className="whitespace-pre-wrap rounded-md bg-surface-2 p-2 text-xs">{asset.notes}</p>
+          <p className="whitespace-pre-wrap rounded-tile bg-surface-2 p-2 text-xs">{asset.notes}</p>
         ) : null}
         <PermissionGate permission={P.EQ_MANAGE}>
           <div className="flex justify-end pt-1">
-            <Button variant="outline" className="h-9 gap-1.5" onClick={onEditCommercial}>
-              <Receipt className="h-4 w-4" aria-hidden />
+            <Button variant="outline" className="gap-1.5" onClick={onEditCommercial}>
+              <Receipt aria-hidden />
               {t("commercial.edit")}
             </Button>
           </div>
@@ -165,10 +165,10 @@ export function AssetOverviewTab({ asset, onEditCommercial }: AssetOverviewTabPr
             <div className="flex justify-end pt-1">
               <Button
                 variant="outline"
-                className="h-9 gap-1.5"
+                className="gap-1.5"
                 onClick={() => void navigate(listLinks.ramsAsset(asset.id))}
               >
-                <Activity className="h-4 w-4" aria-hidden />
+                <Activity aria-hidden />
                 {t("rams.open")}
               </Button>
             </div>

@@ -64,7 +64,7 @@ export function WoResumeDialog({ open, busy, onOpenChange, onConfirm }: WoResume
               onConfirm(parsed);
             }}
           >
-            <Play className="h-3.5 w-3.5" />
+            <Play />
             {t("footer.resume")}
           </Button>
         </div>

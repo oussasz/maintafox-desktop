@@ -143,7 +143,7 @@ export function ReferenceCreateModal({
             {t("combobox.cancel")}
           </Button>
           <Button type="button" onClick={() => void handleSubmit()} disabled={saving}>
-            {saving ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : null}
+            {saving ? <Loader2 className="mr-2 animate-spin" /> : null}
             {t("combobox.save")}
           </Button>
         </DialogFooter>

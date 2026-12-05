@@ -164,7 +164,7 @@ export function UnitEditCells({
           onKeyDown={onKeyDown}
           aria-label={t("units.colSymbol")}
           placeholder={t("units.symbolPlaceholder")}
-          className="h-9 w-24 text-sm"
+          className="w-24 text-sm"
         />
       </ReferenceValueTableCell>
       <ReferenceValueTableCell>
@@ -173,7 +173,7 @@ export function UnitEditCells({
           onChange={(e) => onChange({ ...state, labelEn: e.target.value })}
           onKeyDown={onKeyDown}
           aria-label={t("units.colLabelEn")}
-          className="h-9 text-sm"
+          className="text-sm"
         />
       </ReferenceValueTableCell>
       <ReferenceValueTableCell className="text-xs text-text-secondary">
@@ -191,7 +191,7 @@ export function UnitEditCells({
             aria-label={t("units.factor")}
             aria-invalid={factorInvalid}
             placeholder={t("units.factor")}
-            className="h-9 w-20 text-sm"
+            className="w-20 text-sm"
           />
           <select
             value={state.baseId == null ? "" : String(state.baseId)}
@@ -199,7 +199,7 @@ export function UnitEditCells({
               onChange({ ...state, baseId: e.target.value ? Number(e.target.value) : null })
             }
             aria-label={t("units.baseUnit")}
-            className={cn(mfInput.nativeSelect, "h-9 w-auto")}
+            className={cn(mfInput.nativeSelect, "w-auto")}
           >
             <option value="">{t("units.chooseBase")}</option>
             {candidates.map((c) => (

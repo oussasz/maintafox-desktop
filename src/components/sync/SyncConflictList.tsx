@@ -188,7 +188,7 @@ export function SyncConflictList({
           return (
             <li
               key={c.id}
-              className="rounded-md border border-surface-border bg-surface-1 p-3 text-sm text-text-primary"
+              className="rounded-tile border border-surface-border bg-surface-1 p-3 text-sm text-text-primary"
             >
               <div className="flex flex-wrap items-start justify-between gap-2">
                 <p className="font-medium">
@@ -362,7 +362,7 @@ export function SyncConflictList({
                           variant={
                             isRecommended ? "default" : action === "dismiss" ? "ghost" : "outline"
                           }
-                          className="h-10 justify-start"
+                          className="justify-start"
                           disabled={disabled}
                           title={noRemote ? t("sync.actionDisabledRemote") : undefined}
                           onClick={() => choose(c, action)}

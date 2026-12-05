@@ -310,7 +310,7 @@ export function ArchiveExplorer({ className }: ArchiveExplorerProps) {
             <CardTitle className="text-base">{t("explorer.filtersTitle")}</CardTitle>
           </CardHeader>
           <CardContent className="space-y-4">
-            <div className="rounded-md border border-surface-border p-3">
+            <div className="rounded-tile border border-surface-border p-3">
               <div className="mb-2 flex items-center gap-2 text-sm font-medium">
                 <FolderTree className="h-4 w-4" aria-hidden />
                 {t("explorer.tree")}
@@ -327,7 +327,7 @@ export function ArchiveExplorer({ className }: ArchiveExplorerProps) {
                   .map(([module, classMap]) => (
                     <details key={module} className="mb-1" open={openNodes.has(module)}>
                       <summary
-                        className="cursor-pointer rounded px-1 py-0.5 hover:bg-surface-2"
+                        className="cursor-pointer rounded-control px-1 py-0.5 hover:bg-surface-2"
                         onClick={(e) => {
                           e.preventDefault();
                           toggleNode(module);
@@ -347,7 +347,7 @@ export function ArchiveExplorer({ className }: ArchiveExplorerProps) {
                               open={openNodes.has(`${module}/${archiveClass}`)}
                             >
                               <summary
-                                className="cursor-pointer rounded px-1 py-0.5 hover:bg-surface-2"
+                                className="cursor-pointer rounded-control px-1 py-0.5 hover:bg-surface-2"
                                 onClick={(event) => {
                                   event.preventDefault();
                                   toggleNode(`${module}/${archiveClass}`);
@@ -366,7 +366,7 @@ export function ArchiveExplorer({ className }: ArchiveExplorerProps) {
                                     <button
                                       key={`${module}-${archiveClass}-${year}`}
                                       type="button"
-                                      className="flex w-full items-center justify-between rounded px-1 py-0.5 text-left hover:bg-surface-2"
+                                      className="flex w-full items-center justify-between rounded-control px-1 py-0.5 text-left hover:bg-surface-2"
                                       disabled={!year}
                                       onClick={() => {
                                         setSelectedClasses(new Set([archiveClass]));
@@ -442,7 +442,7 @@ export function ArchiveExplorer({ className }: ArchiveExplorerProps) {
                 </label>
               </div>
               <div className="flex gap-2">
-                <Button size="sm" variant="outline" className="h-10" onClick={resetFilters}>
+                <Button size="sm" variant="outline" onClick={resetFilters}>
                   {t("explorer.reset")}
                 </Button>
               </div>
@@ -456,7 +456,7 @@ export function ArchiveExplorer({ className }: ArchiveExplorerProps) {
           </CardHeader>
           <CardContent className="space-y-3">
             {selectedRows.length > 0 && !permissionsLoading && !selectedId ? (
-              <div className="flex flex-wrap items-center gap-2 rounded-md border border-surface-border bg-surface-2 p-2">
+              <div className="flex flex-wrap items-center gap-2 rounded-tile border border-surface-border bg-surface-2 p-2">
                 <span className="text-sm text-text-muted">
                   {t("bulk.selected", { count: selectedRows.length })}
                 </span>
@@ -529,7 +529,7 @@ export function ArchiveExplorer({ className }: ArchiveExplorerProps) {
                 {items.length >= FETCH_LIMIT ? (
                   <p
                     role="status"
-                    className="rounded-md border border-tone-info-border bg-tone-info-bg px-3 py-2 text-xs text-tone-info-fg"
+                    className="rounded-tile border border-tone-info-border bg-tone-info-bg px-3 py-2 text-xs text-tone-info-fg"
                   >
                     {t("explorer.limitReached", { count: FETCH_LIMIT })}
                   </p>
@@ -542,7 +542,7 @@ export function ArchiveExplorer({ className }: ArchiveExplorerProps) {
                     description={t("explorer.emptyHint")}
                   />
                 ) : (
-                  <div className="rounded-md border border-surface-border">
+                  <div className="rounded-tile border border-surface-border">
                     <div className="grid grid-cols-[36px_1fr_auto_auto_auto] gap-2 border-b border-surface-border bg-surface-2 px-3 py-2 text-xs font-medium text-text-muted">
                       <Checkbox
                         checked={allVisibleSelected}
@@ -569,7 +569,7 @@ export function ArchiveExplorer({ className }: ArchiveExplorerProps) {
                             />
                             <button
                               type="button"
-                              className="min-h-[36px] min-w-0 rounded text-left hover:bg-surface-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                              className="min-h-f34 min-w-0 rounded-control text-left hover:bg-surface-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                               onClick={() => setSelectedId(item.id)}
                             >
                               <span className="block truncate font-medium">{name}</span>
@@ -703,8 +703,8 @@ function ArchiveItemDetailView({
   }, [load]);
 
   const back = (
-    <Button size="sm" variant="outline" className="h-10" onClick={onBack}>
-      <ArrowLeft className="mr-1.5 h-4 w-4" aria-hidden />
+    <Button size="sm" variant="outline" onClick={onBack}>
+      <ArrowLeft className="mr-1.5" aria-hidden />
       {t("detail.back")}
     </Button>
   );
@@ -760,7 +760,7 @@ function ArchiveItemDetailView({
     <div className="space-y-3">
       <div className="flex items-center justify-between">{back}</div>
 
-      <div className="rounded-md border border-surface-border p-3">
+      <div className="rounded-tile border border-surface-border p-3">
         <div className="flex flex-wrap items-center gap-2">
           <span className="font-medium text-text-primary">{name}</span>
           <StatusChip label={archiveClassLabel(t, item.archive_class)} tone="neutral" />
@@ -837,13 +837,13 @@ function ArchiveItemDetailView({
       </Tabs>
 
       {tab === "record" ? (
-        <div className="space-y-2 rounded-md border border-surface-border p-3 text-sm">
+        <div className="space-y-2 rounded-tile border border-surface-border p-3 text-sm">
           <p className="text-text-muted">{t("detail.recordHint")}</p>
           <details>
             <summary className="cursor-pointer select-none text-sm font-medium">
               {t("detail.technicalDetails")}
             </summary>
-            <pre className="mt-2 max-h-[320px] overflow-auto rounded bg-surface-2 p-2 text-xs">
+            <pre className="mt-2 max-h-[320px] overflow-auto rounded-tile bg-surface-2 p-2 text-xs">
               {JSON.stringify(detail.payload?.payload_json ?? null, null, 2)}
             </pre>
           </details>

@@ -113,6 +113,19 @@ describe("KpiTile", () => {
     expect(screen.queryByRole("button")).not.toBeInTheDocument();
     expect(screen.getByText("40")).toBeInTheDocument();
   });
+
+  it("keeps Greek symbols out of the label's capitals", () => {
+    render(<KpiTile label="Forme β" value="2,30" />);
+    const beta = screen.getByText("β");
+    expect(beta.tagName).toBe("SPAN");
+    expect(beta.className).toContain("normal-case");
+  });
+
+  it("gives the full name to the tooltip and screen readers when the label is short", () => {
+    render(<KpiTile label="Forme β" fullLabel="Paramètre de forme β" value="2,30" />);
+    expect(screen.getByTitle("Paramètre de forme β")).toHaveAttribute("aria-hidden", "true");
+    expect(screen.getByText("Paramètre de forme β")).toHaveClass("sr-only");
+  });
 });
 
 describe("ConfirmDialog", () => {

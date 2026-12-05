@@ -123,11 +123,11 @@ export function MediaFileStateBadge({ state, onRetried }: MediaFileStateBadgePro
       <Button
         variant="ghost"
         size="sm"
-        className="h-9 px-2 text-xs"
+        className="px-2 text-xs"
         disabled={busy}
         onClick={() => void retry()}
       >
-        <RotateCw className="me-1 h-3 w-3" aria-hidden />
+        <RotateCw className="me-1" aria-hidden />
         {t("sync.mediaFile.retry")}
       </Button>
       {message ? <span className="text-text-muted">{message}</span> : null}

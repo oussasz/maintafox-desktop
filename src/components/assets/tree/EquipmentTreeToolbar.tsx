@@ -26,22 +26,22 @@ export function EquipmentTreeToolbar({
         type="button"
         variant="outline"
         size="sm"
-        className="h-10 gap-1.5 text-xs"
+        className="gap-1.5 text-xs"
         disabled={disabled}
         onClick={onExpandAll}
       >
-        <ChevronsUpDown className="h-4 w-4" aria-hidden />
+        <ChevronsUpDown aria-hidden />
         {t("tree.expandAll")}
       </Button>
       <Button
         type="button"
         variant="outline"
         size="sm"
-        className="h-10 gap-1.5 text-xs"
+        className="gap-1.5 text-xs"
         disabled={disabled}
         onClick={onCollapseAll}
       >
-        <ChevronsDownUp className="h-4 w-4" aria-hidden />
+        <ChevronsDownUp aria-hidden />
         {t("tree.collapseAll")}
       </Button>
     </div>

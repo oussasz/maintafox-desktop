@@ -224,7 +224,7 @@ export function DataImportPage() {
                 <p className="text-sm text-text-muted">
                   {t("choose.needs")} {entity.needs}
                 </p>
-                <div className="overflow-auto rounded-md border">
+                <div className="overflow-auto rounded-tile border">
                   <Table>
                     <TableHeader>
                       <TableRow>
@@ -251,7 +251,7 @@ export function DataImportPage() {
                     disabled={busy}
                     onClick={() => void saveTable("template")}
                   >
-                    <Download className="mr-2 h-4 w-4" />
+                    <Download className="mr-2" />
                     {t("file.template")}
                   </Button>
                   <Button
@@ -260,7 +260,7 @@ export function DataImportPage() {
                     disabled={busy}
                     onClick={() => void saveTable("export")}
                   >
-                    <Download className="mr-2 h-4 w-4" />
+                    <Download className="mr-2" />
                     {t("file.export")}
                   </Button>
                   <input
@@ -272,11 +272,7 @@ export function DataImportPage() {
                     data-testid="bulk-import-file"
                   />
                   <Button size="sm" disabled={busy} onClick={() => fileInput.current?.click()}>
-                    {busy ? (
-                      <Loader2 className="mr-2 h-4 w-4 animate-spin" />
-                    ) : (
-                      <FileUp className="mr-2 h-4 w-4" />
-                    )}
+                    {busy ? <Loader2 className="mr-2 animate-spin" /> : <FileUp className="mr-2" />}
                     {t("file.choose")}
                   </Button>
                 </div>
@@ -328,7 +324,7 @@ export function DataImportPage() {
                   {t("preview.ignored", { columns: preview.batch.ignored_columns.join(", ") })}
                 </p>
               )}
-              <div className="max-h-[420px] overflow-auto rounded-md border">
+              <div className="max-h-[420px] overflow-auto rounded-tile border">
                 <Table>
                   <TableHeader>
                     <TableRow>
@@ -427,16 +423,12 @@ export function DataImportPage() {
                     onClick={() => setConfirmApply(true)}
                     data-testid="bulk-import-apply"
                   >
-                    {busy ? (
-                      <Loader2 className="mr-2 h-4 w-4 animate-spin" />
-                    ) : (
-                      <Play className="mr-2 h-4 w-4" />
-                    )}
+                    {busy ? <Loader2 className="mr-2 animate-spin" /> : <Play className="mr-2" />}
                     {t("apply.run", { n: importable })}
                   </Button>
                 )}
                 <Button variant="outline" disabled={busy} onClick={reset}>
-                  <RotateCcw className="mr-2 h-4 w-4" />
+                  <RotateCcw className="mr-2" />
                   {closed ? t("apply.another") : t("apply.cancel")}
                 </Button>
               </div>

@@ -107,7 +107,7 @@ export function RamsStepper({
                   }
                 }}
                 className={cn(
-                  "inline-flex min-h-[44px] shrink-0 items-center gap-2 rounded-md px-2 text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+                  "inline-flex min-h-f34 shrink-0 items-center gap-2 rounded-control px-2 text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
                   active ? "text-primary" : "text-text-secondary hover:text-text-primary",
                 )}
               >
@@ -118,7 +118,7 @@ export function RamsStepper({
                 role="listitem"
                 aria-current={active ? "step" : undefined}
                 className={cn(
-                  "inline-flex min-h-[44px] shrink-0 items-center gap-2 px-2 text-sm",
+                  "inline-flex min-h-f34 shrink-0 items-center gap-2 px-2 text-sm",
                   active ? "text-primary" : "text-text-secondary",
                 )}
               >

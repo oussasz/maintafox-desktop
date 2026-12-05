@@ -127,7 +127,7 @@ export function SafetyRuleNotice({ sessionUserId, className }: SafetyRuleNoticeP
             key={notice.id}
             data-testid="safety-rule-notice"
             className={cn(
-              "flex items-start gap-2 rounded-md border p-3 text-sm",
+              "flex items-start gap-2 rounded-tile border p-3 text-sm",
               mfTone.warning.panel,
               mfTone.warning.text,
             )}

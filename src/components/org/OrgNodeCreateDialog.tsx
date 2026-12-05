@@ -178,7 +178,7 @@ export function OrgNodeCreateDialog({
                 id="org-node-code"
                 value={code}
                 onChange={(e) => setCode(e.target.value)}
-                className="font-mono h-8 text-sm"
+                className="font-mono text-sm"
                 autoComplete="off"
                 disabled={saving}
                 placeholder={t("createNode.codePlaceholder")}
@@ -192,7 +192,7 @@ export function OrgNodeCreateDialog({
                 id="org-node-name"
                 value={name}
                 onChange={(e) => setName(e.target.value)}
-                className="h-8 text-sm"
+                className="text-sm"
                 disabled={saving}
                 placeholder={t("createNode.namePlaceholder")}
               />
@@ -200,7 +200,7 @@ export function OrgNodeCreateDialog({
             <div className="space-y-1.5">
               <span className="text-xs text-text-muted">{t("createNode.typeLabel")}</span>
               <Select value={nodeTypeId} onValueChange={setNodeTypeId} disabled={saving || loading}>
-                <SelectTrigger className="h-8 text-xs">
+                <SelectTrigger className="text-xs">
                   <SelectValue placeholder={t("createNode.typePlaceholder")} />
                 </SelectTrigger>
                 <SelectContent>

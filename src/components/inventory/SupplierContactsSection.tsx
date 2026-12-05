@@ -178,7 +178,7 @@ export function SupplierContactsSection({ supplierId }: SupplierContactsSectionP
           {contacts.map((contact) => (
             <li
               key={contact.id}
-              className="flex flex-wrap items-center gap-2 rounded border border-surface-border p-1.5 text-xs"
+              className="flex flex-wrap items-center gap-2 rounded-tile border border-surface-border p-1.5 text-xs"
             >
               <span className="font-medium">{contact.contact_name}</span>
               {contact.contact_role ? (
@@ -211,7 +211,7 @@ export function SupplierContactsSection({ supplierId }: SupplierContactsSectionP
                   <Button
                     size="sm"
                     variant="ghost"
-                    className="h-9 px-2 text-xs"
+                    className="px-2 text-xs"
                     disabled={saving}
                     onClick={() => openEditForm(contact)}
                   >
@@ -220,7 +220,7 @@ export function SupplierContactsSection({ supplierId }: SupplierContactsSectionP
                   <Button
                     size="sm"
                     variant="ghost"
-                    className="h-9 px-2 text-xs text-tone-danger-fg hover:text-tone-danger-fg"
+                    className="px-2 text-xs text-tone-danger-fg hover:text-tone-danger-fg"
                     disabled={saving}
                     onClick={() => setPendingDelete(contact)}
                   >
@@ -261,7 +261,7 @@ export function SupplierContactsSection({ supplierId }: SupplierContactsSectionP
                 value={form.contactRole}
                 onValueChange={(v) => setForm((prev) => ({ ...prev, contactRole: v }))}
               >
-                <SelectTrigger id="contact-role" className="h-8 text-sm">
+                <SelectTrigger id="contact-role" className="text-sm">
                   <SelectValue />
                 </SelectTrigger>
                 <SelectContent>

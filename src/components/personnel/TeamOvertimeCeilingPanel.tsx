@@ -123,7 +123,7 @@ export function TeamOvertimeCeilingPanel({
                   <td className="py-1.5">
                     <DateField
                       aria-label={t("overtimeCeiling.to")}
-                      className="h-8 w-40"
+                      className="w-40"
                       min={rule.effective_start}
                       value={editing.end}
                       onChange={(v) => setEditing({ ...editing, end: v })}
@@ -133,7 +133,7 @@ export function TeamOvertimeCeilingPanel({
                     <Input
                       inputMode="decimal"
                       aria-label={t("overtimeCeiling.hoursPerDay")}
-                      className="ml-auto h-8 w-24 text-right"
+                      className="ml-auto w-24 text-right"
                       value={editing.hours}
                       onChange={(e) => setEditing({ ...editing, hours: e.target.value })}
                     />
@@ -217,7 +217,7 @@ export function TeamOvertimeCeilingPanel({
             <Label htmlFor={`overtime-start-${teamId}`}>{t("overtimeCeiling.from")}</Label>
             <DateField
               id={`overtime-start-${teamId}`}
-              className="h-8 w-40"
+              className="w-40"
               value={draft.start}
               onChange={(v) => setDraft({ ...draft, start: v })}
             />
@@ -226,7 +226,7 @@ export function TeamOvertimeCeilingPanel({
             <Label htmlFor={`overtime-end-${teamId}`}>{t("overtimeCeiling.toOptional")}</Label>
             <DateField
               id={`overtime-end-${teamId}`}
-              className="h-8 w-40"
+              className="w-40"
               min={draft.start}
               value={draft.end}
               onChange={(v) => setDraft({ ...draft, end: v })}
@@ -237,7 +237,7 @@ export function TeamOvertimeCeilingPanel({
             <Input
               id={`overtime-hours-${teamId}`}
               inputMode="decimal"
-              className="h-8 w-24 text-right"
+              className="w-24 text-right"
               value={draft.hours}
               onChange={(e) => setDraft({ ...draft, hours: e.target.value })}
             />

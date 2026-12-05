@@ -159,7 +159,7 @@ export function ForcedRemovalAcknowledgementGate({
       <div
         ref={panelRef}
         tabIndex={-1}
-        className="max-h-full w-full max-w-2xl space-y-4 overflow-auto rounded-lg border border-tone-danger-border bg-surface-1 p-5 shadow-lg outline-none"
+        className="max-h-full w-full max-w-2xl space-y-4 overflow-auto rounded-card border border-tone-danger-border bg-surface-1 p-5 shadow-lg outline-none"
       >
         <div className="flex items-start gap-3">
           <ShieldAlert className="mt-0.5 h-6 w-6 shrink-0 text-tone-danger-fg" aria-hidden />
@@ -187,7 +187,7 @@ export function ForcedRemovalAcknowledgementGate({
               <li
                 key={iso.id}
                 data-testid="forced-removal-gate-item"
-                className="space-y-2 rounded-md border border-surface-border p-3 text-sm"
+                className="space-y-2 rounded-tile border border-surface-border p-3 text-sm"
               >
                 <p className="font-medium text-text-primary">
                   {t("permits:gateAck.lock", {

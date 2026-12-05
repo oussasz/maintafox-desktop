@@ -226,7 +226,7 @@ export function InspectionRoundsPanel({
           return (
             <div className="w-28 space-y-1">
               <div
-                className="h-1.5 overflow-hidden rounded bg-surface-3"
+                className="h-1.5 overflow-hidden rounded-full bg-surface-3"
                 role="progressbar"
                 aria-label={t("rounds.progress", {
                   done: s.recorded_count,
@@ -287,7 +287,7 @@ export function InspectionRoundsPanel({
           return (
             <Button
               size="sm"
-              className="h-11 min-w-28"
+              className="min-w-28"
               variant={ROUND_OPEN_STATUSES.has(s.round.status) ? "default" : "outline"}
               disabled={busy}
               aria-label={`${actionLabel(s)} — ${s.template_name}`}
@@ -297,9 +297,9 @@ export function InspectionRoundsPanel({
               }}
             >
               {busy ? (
-                <Loader2 className="mr-1.5 h-4 w-4 animate-spin" aria-hidden />
+                <Loader2 className="mr-1.5 animate-spin" aria-hidden />
               ) : ROUND_OPEN_STATUSES.has(s.round.status) ? (
-                <Play className="mr-1.5 h-4 w-4" aria-hidden />
+                <Play className="mr-1.5" aria-hidden />
               ) : null}
               {actionLabel(s)}
             </Button>
@@ -405,7 +405,7 @@ export function ScheduleRoundDialog({ open, onOpenChange, onScheduled }: Schedul
           ) : (
             <FormField name="schedule-template" label={t("schedule.template")} required>
               <Select value={templateId} onValueChange={setTemplateId}>
-                <SelectTrigger id="schedule-template" className="h-11">
+                <SelectTrigger id="schedule-template">
                   <SelectValue placeholder={t("schedule.templatePlaceholder")} />
                 </SelectTrigger>
                 <SelectContent>
@@ -427,8 +427,8 @@ export function ScheduleRoundDialog({ open, onOpenChange, onScheduled }: Schedul
           <PersonnelPicker id="schedule-assignee" value={assignee} onChange={setAssignee} />
           <TeamSelect id="schedule-team" value={teamId} onChange={setTeamId} />
           <DialogFooter>
-            <Button type="submit" className="h-11" disabled={busy || !templateId}>
-              {busy ? <Loader2 className="mr-2 h-4 w-4 animate-spin" aria-hidden /> : null}
+            <Button type="submit" disabled={busy || !templateId}>
+              {busy ? <Loader2 className="mr-2 animate-spin" aria-hidden /> : null}
               {t("schedule.submit")}
             </Button>
           </DialogFooter>
@@ -490,7 +490,7 @@ export function PersonnelPicker({ id, value, onChange }: PersonnelPickerProps) {
   if (value) {
     return (
       <FormField name={id} label={t("schedule.assignee")}>
-        <div className="flex min-h-11 items-center justify-between rounded-md border border-surface-border px-3">
+        <div className="flex min-h-11 items-center justify-between rounded-tile border border-surface-border px-3">
           <span>
             {value.full_name}{" "}
             {value.employee_code ? (
@@ -500,11 +500,10 @@ export function PersonnelPicker({ id, value, onChange }: PersonnelPickerProps) {
           <Button
             type="button"
             variant="ghost"
-            className="h-11"
             aria-label={t("schedule.clearAssigneeNamed", { name: value.full_name })}
             onClick={() => onChange(null)}
           >
-            <X className="mr-1 h-4 w-4" aria-hidden />
+            <X className="mr-1" aria-hidden />
             {t("schedule.clearAssignee")}
           </Button>
         </div>
@@ -523,17 +522,20 @@ export function PersonnelPicker({ id, value, onChange }: PersonnelPickerProps) {
   return (
     <FormField name={id} label={t("schedule.assignee")}>
       <div className="relative">
-        <Search className="absolute left-2.5 top-3.5 h-4 w-4 text-text-muted" aria-hidden />
+        <Search
+          className="absolute left-f13 top-1/2 size-f13 -translate-y-1/2 text-text-muted"
+          aria-hidden
+        />
         <Input
           id={id}
-          className="min-h-11 pl-9"
+          className="pl-f34"
           placeholder={t("schedule.assigneeSearch")}
           value={query}
           onChange={(e) => search(e.target.value)}
         />
         {searching ? (
           <Loader2
-            className="absolute right-2.5 top-3.5 h-4 w-4 animate-spin text-text-muted"
+            className="absolute right-f13 top-1/2 size-f13 -translate-y-1/2 animate-spin text-text-muted"
             aria-hidden
           />
         ) : null}
@@ -547,12 +549,12 @@ export function PersonnelPicker({ id, value, onChange }: PersonnelPickerProps) {
         <p className="text-xs text-text-muted">{t("schedule.assigneeNone")}</p>
       ) : null}
       {results.length > 0 ? (
-        <ul className="max-h-56 overflow-y-auto rounded-md border border-surface-border">
+        <ul className="max-h-56 overflow-y-auto rounded-tile border border-surface-border">
           {results.map((p) => (
             <li key={p.id}>
               <button
                 type="button"
-                className="flex min-h-11 w-full items-center gap-2 px-3 text-left text-sm hover:bg-surface-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                className="flex min-h-f34 w-full items-center gap-2 px-3 text-left text-sm hover:bg-surface-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                 onClick={() => {
                   onChange(p);
                   setResults([]);
@@ -610,7 +612,7 @@ export function TeamSelect({ id, value, onChange }: TeamSelectProps) {
           value={value == null ? NO_TEAM : String(value)}
           onValueChange={(v) => onChange(v === NO_TEAM ? null : Number(v))}
         >
-          <SelectTrigger id={id} className="h-11">
+          <SelectTrigger id={id}>
             <SelectValue />
           </SelectTrigger>
           <SelectContent>

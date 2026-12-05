@@ -38,7 +38,7 @@ export interface DateFieldProps {
   disabledDayTitle?: string | undefined;
   disabled?: boolean;
   required?: boolean;
-  /** `sm` matches compact dialogs (h-8). */
+  /** `sm`: smaller text in compact dialogs; the field stays the one control height (34). */
   size?: "sm" | "md";
   className?: string;
   placeholder?: string;
@@ -151,10 +151,10 @@ export function DateField({
         title={invalid ? t("dateField.invalid") : undefined}
         className={cn(
           "min-w-0 tabular-nums",
-          compact && "h-8 text-sm",
+          compact && "text-sm",
           invalid && "border-destructive focus-visible:ring-destructive",
           classes.input,
-          "pr-9",
+          "pr-f34",
         )}
         onChange={(e) => onText(e.target.value)}
         onBlur={() => {
@@ -174,11 +174,10 @@ export function DateField({
             aria-label={label}
             title={label}
             className={cn(
-              "absolute right-1 top-1/2 inline-flex -translate-y-1/2 items-center justify-center rounded text-text-muted hover:bg-surface-2 hover:text-text-primary disabled:cursor-not-allowed disabled:opacity-50",
-              compact ? "h-6 w-6" : "h-7 w-7",
+              "absolute right-f8 top-1/2 inline-flex size-f21 -translate-y-1/2 items-center justify-center rounded-control text-text-muted hover:bg-surface-2 hover:text-text-primary disabled:cursor-not-allowed disabled:opacity-50",
             )}
           >
-            <CalendarIcon className="h-4 w-4" aria-hidden />
+            <CalendarIcon className="size-f13" aria-hidden />
           </button>
         </PopoverTrigger>
         <PopoverContent

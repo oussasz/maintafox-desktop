@@ -82,7 +82,7 @@ export function HelpPage() {
       <div className="mx-auto flex max-w-5xl flex-col gap-6">
         <section
           aria-labelledby="help-intro"
-          className="rounded-lg border border-surface-border bg-surface-1 p-4"
+          className="rounded-card border border-surface-border bg-surface-1 p-4"
         >
           <h2 id="help-intro" className="text-base font-semibold text-text-primary">
             {t("intro.title")}
@@ -117,7 +117,7 @@ export function HelpPage() {
                   <article
                     key={guide.id}
                     data-testid={`help-guide-${guide.id}`}
-                    className="flex flex-col gap-2 rounded-lg border border-surface-border bg-surface-1 p-4"
+                    className="flex flex-col gap-2 rounded-card border border-surface-border bg-surface-1 p-4"
                   >
                     <h3 className="flex items-center gap-2 text-sm font-semibold text-text-primary">
                       <BookOpen className="h-4 w-4 text-primary" aria-hidden />
@@ -151,7 +151,7 @@ export function HelpPage() {
 
         <section
           aria-labelledby="help-good"
-          className="rounded-lg border border-surface-border bg-surface-1 p-4"
+          className="rounded-card border border-surface-border bg-surface-1 p-4"
         >
           <h2 id="help-good" className="text-base font-semibold text-text-primary">
             {t("good.title")}

@@ -23,8 +23,8 @@ export function EntityDetailViewSwitcher({
         <Button
           key={tab.id}
           type="button"
-          size="sm"
-          className="h-7 px-3 text-xs"
+          size="compact"
+          className="px-3 text-xs"
           variant={activeId === tab.id ? "default" : "outline"}
           onClick={() => onChange(tab.id)}
         >

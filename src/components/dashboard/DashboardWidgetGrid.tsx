@@ -153,7 +153,7 @@ export function DashboardWidgetGrid(props: {
                   onClick={() => move(id, index - 1, "up")}
                   aria-label={`${t("layout.moveUp")} — ${label}`}
                 >
-                  <ArrowUp className="h-f13 w-f13" aria-hidden />
+                  <ArrowUp aria-hidden />
                 </Button>
                 <Button
                   type="button"
@@ -166,7 +166,7 @@ export function DashboardWidgetGrid(props: {
                   onClick={() => move(id, index + 1, "down")}
                   aria-label={`${t("layout.moveDown")} — ${label}`}
                 >
-                  <ArrowDown className="h-f13 w-f13" aria-hidden />
+                  <ArrowDown aria-hidden />
                 </Button>
               </div>
             ) : null}

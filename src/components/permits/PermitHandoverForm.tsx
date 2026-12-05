@@ -206,7 +206,7 @@ export function PermitHandoverForm({ permitId, onRecorded }: PermitHandoverFormP
 
   return (
     <form
-      className="space-y-2 rounded-md border border-surface-border p-3"
+      className="space-y-2 rounded-tile border border-surface-border p-3"
       aria-labelledby="handover-form-title"
       onSubmit={(e) => void handleSubmit(e)}
     >
@@ -317,7 +317,7 @@ export function PermitHandoverForm({ permitId, onRecorded }: PermitHandoverFormP
           {saveError}
         </p>
       ) : null}
-      <Button type="submit" className="h-10" disabled={busy || roles == null || noRoles}>
+      <Button type="submit" disabled={busy || roles == null || noRoles}>
         {t("handover.submit")}
       </Button>
     </form>

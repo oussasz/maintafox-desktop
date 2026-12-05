@@ -269,7 +269,7 @@ export function PlanningBoard({
       return (
         <div
           key={day}
-          className="shrink-0 rounded border border-surface-border px-2 py-1 text-[10px] text-text-muted"
+          className="shrink-0 rounded-tile border border-surface-border px-2 py-1 text-[10px] text-text-muted"
         >
           {formatDayMonth(day)}
         </div>
@@ -290,7 +290,7 @@ export function PlanningBoard({
       <div
         key={day}
         className={cn(
-          "shrink-0 rounded border px-2 py-1 text-[10px]",
+          "shrink-0 rounded-tile border px-2 py-1 text-[10px]",
           RESOURCE_TIMELINE_STATE_CLASS[state],
         )}
         title={

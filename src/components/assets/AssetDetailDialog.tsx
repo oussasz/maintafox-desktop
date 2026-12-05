@@ -248,18 +248,18 @@ export function AssetDetailDialog({ onBackToOrigin }: { onBackToOrigin?: () => v
                     disabled={retired}
                     onClick={() => openCreateWo(undefined, assetToSearchResult(asset))}
                   >
-                    <Wrench className="h-4 w-4" aria-hidden />
+                    <Wrench aria-hidden />
                     {t("actions.createWo")}
                   </Button>
                 </PermissionGate>
                 <PermissionGate permission={P.DI_CREATE}>
                   <Button
                     variant="outline"
-                    className="h-11 gap-1.5"
+                    className="gap-1.5"
                     disabled={retired}
                     onClick={() => openCreateDi(undefined, assetToSearchResult(asset))}
                   >
-                    <ClipboardList className="h-4 w-4" aria-hidden />
+                    <ClipboardList aria-hidden />
                     {t("actions.createDi")}
                   </Button>
                 </PermissionGate>
@@ -270,40 +270,36 @@ export function AssetDetailDialog({ onBackToOrigin }: { onBackToOrigin?: () => v
                   <PermissionGate permission={P.EQ_MANAGE}>
                     <Button
                       variant="outline"
-                      className="h-11 gap-1.5"
+                      className="gap-1.5"
                       onClick={() => setShowRecommission(true)}
                     >
-                      <RotateCcw className="h-4 w-4" aria-hidden />
+                      <RotateCcw aria-hidden />
                       {t("recommission.action")}
                     </Button>
                   </PermissionGate>
                 ) : null}
                 <PermissionGate permission={P.EQ_MANAGE}>
-                  <Button
-                    variant="outline"
-                    className="h-11 gap-1.5"
-                    onClick={() => openEditForm(asset)}
-                  >
-                    <Pencil className="h-4 w-4" aria-hidden />
+                  <Button variant="outline" className="gap-1.5" onClick={() => openEditForm(asset)}>
+                    <Pencil aria-hidden />
                     {t("editForm.button")}
                   </Button>
                   {!retired ? (
                     <Button
                       variant="outline"
-                      className="h-11 gap-1.5"
+                      className="gap-1.5"
                       onClick={() => setShowTransfer(true)}
                     >
-                      <ArrowRightLeft className="h-4 w-4" aria-hidden />
+                      <ArrowRightLeft aria-hidden />
                       {t("transfer.action")}
                     </Button>
                   ) : null}
                   {!retired ? (
                     <Button
                       variant="outline"
-                      className="h-11 gap-1.5 text-status-danger"
+                      className="gap-1.5 text-status-danger"
                       onClick={() => setShowDecommission(true)}
                     >
-                      <AlertTriangle className="h-4 w-4" aria-hidden />
+                      <AlertTriangle aria-hidden />
                       {t("decommission.action")}
                     </Button>
                   ) : null}
@@ -314,7 +310,7 @@ export function AssetDetailDialog({ onBackToOrigin }: { onBackToOrigin?: () => v
                         className={mfLayout.toolbarIconButton}
                         aria-label={t("actions.more")}
                       >
-                        <MoreHorizontal className="h-4 w-4" aria-hidden />
+                        <MoreHorizontal aria-hidden />
                       </Button>
                     </DropdownMenuTrigger>
                     <DropdownMenuContent align="start" className="w-56">
@@ -334,7 +330,7 @@ export function AssetDetailDialog({ onBackToOrigin }: { onBackToOrigin?: () => v
                   {TAB_IDS.map((id) => {
                     const Icon = TAB_ICON[id];
                     return (
-                      <TabsTrigger key={id} value={id} className="min-h-[36px] gap-1.5 text-xs">
+                      <TabsTrigger key={id} value={id} className="min-h-f34 gap-1.5 text-xs">
                         <Icon className="h-3.5 w-3.5" aria-hidden />
                         {t(`detail.tabs.${id}`)}
                       </TabsTrigger>
@@ -389,8 +385,8 @@ export function AssetDetailDialog({ onBackToOrigin }: { onBackToOrigin?: () => v
             </div>
 
             <div className="flex justify-end border-t border-surface-border px-6 py-3">
-              <Button variant="outline" className="h-11 gap-1.5" onClick={close}>
-                <X className="h-4 w-4" aria-hidden />
+              <Button variant="outline" className="gap-1.5" onClick={close}>
+                <X aria-hidden />
                 {t("detail.close")}
               </Button>
             </div>

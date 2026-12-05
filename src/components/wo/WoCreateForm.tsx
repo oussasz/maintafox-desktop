@@ -657,7 +657,7 @@ export function WoCreateForm({
 
       {/* ── Error banner ────────────────────────────────────────────── */}
       {(submitError || storeError || catalogError || prioritiesError) && (
-        <div className="rounded-md border border-tone-danger-border bg-tone-danger-bg px-3 py-2 text-sm text-tone-danger-fg">
+        <div className="rounded-tile border border-tone-danger-border bg-tone-danger-bg px-3 py-2 text-sm text-tone-danger-fg">
           {[submitError, storeError, catalogError, prioritiesError]
             .filter((e): e is string => Boolean(e))
             .join(" ")}
@@ -690,7 +690,7 @@ export function WoCreateForm({
           onClick={() => void handleSubmit()}
           disabled={saving || !isValid || !catalogsReady}
         >
-          {saving && <Loader2 className="h-3.5 w-3.5 animate-spin mr-1.5" />}
+          {saving && <Loader2 className="animate-spin mr-1.5" />}
           {isEdit ? t("form.update") : t("form.submit")}
         </Button>
       </StickyActionBar>

@@ -202,15 +202,10 @@ export function DocumentNewVersionDialog({ doc, onOpenChange, onUploaded }: NewV
           <p className="text-xs text-text-muted">{t("versions.keepsHistory")}</p>
         </div>
         <DialogFooter className="gap-2">
-          <Button
-            variant="outline"
-            className="h-11"
-            onClick={() => onOpenChange(false)}
-            disabled={uploading}
-          >
+          <Button variant="outline" onClick={() => onOpenChange(false)} disabled={uploading}>
             {t("edit.cancel")}
           </Button>
-          <Button className="h-11" onClick={() => void upload()} disabled={!canUpload}>
+          <Button onClick={() => void upload()} disabled={!canUpload}>
             {uploading ? t("upload.uploading") : t("versions.submit")}
           </Button>
         </DialogFooter>
@@ -272,7 +267,7 @@ export function DocumentHistoryDialog({ doc, onOpenChange, onDownload }: History
             {versions.map((v, i) => (
               <li
                 key={v.id}
-                className="flex items-start justify-between gap-3 rounded-md border border-surface-border px-3 py-2"
+                className="flex items-start justify-between gap-3 rounded-tile border border-surface-border px-3 py-2"
               >
                 <div className="min-w-0 text-sm">
                   <div className="flex flex-wrap items-center gap-2">
@@ -303,23 +298,24 @@ export function DocumentHistoryDialog({ doc, onOpenChange, onDownload }: History
                   {v.notes ? <div className="text-xs text-text-secondary">{v.notes}</div> : null}
                 </div>
                 <Button
+                  size="icon"
                   type="button"
                   variant="ghost"
-                  className="h-10 w-10 shrink-0 p-0"
+                  className="shrink-0"
                   aria-label={t("versions.downloadNamed", {
                     revision: v.revision ?? t("versions.noRevision"),
                   })}
                   title={t("list.download")}
                   onClick={() => onDownload(v)}
                 >
-                  <Download className="h-4 w-4" aria-hidden />
+                  <Download aria-hidden />
                 </Button>
               </li>
             ))}
           </ol>
         )}
         <DialogFooter>
-          <Button variant="outline" className="h-11" onClick={() => onOpenChange(false)}>
+          <Button variant="outline" onClick={() => onOpenChange(false)}>
             {t("versions.close")}
           </Button>
         </DialogFooter>

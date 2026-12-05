@@ -363,7 +363,7 @@ export function UserDetailDialog({
 
                 <div className="flex flex-wrap gap-2 border-t border-surface-border pt-4">
                   <Button variant="outline" size="sm" onClick={() => onEdit(user)}>
-                    <Pencil className="mr-1.5 h-3.5 w-3.5" aria-hidden />
+                    <Pencil className="mr-1.5" aria-hidden />
                     {t("console.user.edit")}
                   </Button>
                   {/* Your own password is changed in your profile: a reset would close your
@@ -374,7 +374,7 @@ export function UserDetailDialog({
                       size="sm"
                       onClick={() => openAction({ kind: "reset" })}
                     >
-                      <KeyRound className="mr-1.5 h-3.5 w-3.5" aria-hidden />
+                      <KeyRound className="mr-1.5" aria-hidden />
                       {t("console.user.reset")}
                     </Button>
                   ) : null}
@@ -384,7 +384,7 @@ export function UserDetailDialog({
                       size="sm"
                       onClick={() => openAction({ kind: "unlock" })}
                     >
-                      <LockOpen className="mr-1.5 h-3.5 w-3.5" aria-hidden />
+                      <LockOpen className="mr-1.5" aria-hidden />
                       {t("console.user.unlock")}
                     </Button>
                   ) : null}
@@ -396,7 +396,7 @@ export function UserDetailDialog({
                       title={isSelf ? t("console.user.cannotDisableSelf") : undefined}
                       onClick={() => openAction({ kind: "disable" })}
                     >
-                      <UserX className="mr-1.5 h-3.5 w-3.5" aria-hidden />
+                      <UserX className="mr-1.5" aria-hidden />
                       {t("console.user.disable")}
                     </Button>
                   ) : (
@@ -405,7 +405,7 @@ export function UserDetailDialog({
                       size="sm"
                       onClick={() => openAction({ kind: "enable" })}
                     >
-                      <UserCheck className="mr-1.5 h-3.5 w-3.5" aria-hidden />
+                      <UserCheck className="mr-1.5" aria-hidden />
                       {t("console.user.enable")}
                     </Button>
                   )}
@@ -427,14 +427,14 @@ export function UserDetailDialog({
                         ? { title: t("console.choicesLoadError") }
                         : {})}
                   >
-                    <Plus className="mr-1.5 h-3.5 w-3.5" aria-hidden />
+                    <Plus className="mr-1.5" aria-hidden />
                     {t("console.roles.assign")}
                   </Button>
                 </div>
                 {user.roles.length === 0 ? (
                   <p className="text-text-secondary">{t("users.detail.noRoles")}</p>
                 ) : (
-                  <ul className="divide-y divide-surface-border rounded-md border border-surface-border">
+                  <ul className="divide-y divide-surface-border rounded-tile border border-surface-border">
                     {user.roles.map((r) => {
                       const until = validity(r);
                       return (
@@ -479,7 +479,7 @@ export function UserDetailDialog({
                 {sessions.length === 0 ? (
                   <p className="text-text-secondary">{t("console.sessions.none")}</p>
                 ) : (
-                  <ul className="divide-y divide-surface-border rounded-md border border-surface-border">
+                  <ul className="divide-y divide-surface-border rounded-tile border border-surface-border">
                     {(showAllSessions ? sessions : sessions.slice(0, SESSIONS_SHOWN)).map((s) => (
                       <li
                         key={s.session_id}
@@ -538,7 +538,7 @@ export function UserDetailDialog({
                         <span
                           key={p}
                           title={p}
-                          className="rounded border border-surface-border bg-surface-1 px-1.5 py-0.5 text-[11px]"
+                          className="rounded-chip border border-surface-border bg-surface-1 px-1.5 py-0.5 text-[11px]"
                         >
                           {permissionText.label(p)}
                         </span>

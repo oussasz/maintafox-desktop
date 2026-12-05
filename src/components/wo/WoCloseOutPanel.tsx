@@ -109,7 +109,7 @@ function SectionHeader({ icon, title }: { icon: React.ReactNode; title: string }
 
 function ErrorBanner({ message }: { message: string }) {
   return (
-    <div className="flex items-start gap-2 rounded-md border border-destructive/50 bg-destructive/10 p-3 text-sm text-destructive">
+    <div className="flex items-start gap-2 rounded-tile border border-destructive/50 bg-destructive/10 p-3 text-sm text-destructive">
       <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" />
       <span>{message}</span>
     </div>
@@ -118,7 +118,7 @@ function ErrorBanner({ message }: { message: string }) {
 
 function SuccessBanner({ message }: { message: string }) {
   return (
-    <div className="flex items-center gap-2 rounded-md border border-tone-success-border bg-tone-success-bg p-3 text-sm text-tone-success-fg">
+    <div className="flex items-center gap-2 rounded-tile border border-tone-success-border bg-tone-success-bg p-3 text-sm text-tone-success-fg">
       <CheckCircle2 className="h-4 w-4 shrink-0" />
       <span>{message}</span>
     </div>
@@ -887,11 +887,7 @@ export function WoCloseOutPanel({ wo, canEdit, onClosed }: WoCloseOutPanelProps)
             title={detailBlocker ?? undefined}
             aria-describedby={detailBlocker ? "wo-closeout-details-blocker" : undefined}
           >
-            {savingDetails ? (
-              <Loader2 className="mr-2 h-4 w-4 animate-spin" />
-            ) : (
-              <Save className="mr-2 h-4 w-4" />
-            )}
+            {savingDetails ? <Loader2 className="mr-2 animate-spin" /> : <Save className="mr-2" />}
             {t("closeout.saveDetails")}
           </Button>
           {detailBlocker ? (
@@ -909,7 +905,7 @@ export function WoCloseOutPanel({ wo, canEdit, onClosed }: WoCloseOutPanelProps)
 
         {/* 4b — Technical verification form */}
         {VERIFIABLE_STATUSES.has(statusCode) && (
-          <div className="space-y-4 rounded-md border border-surface-border p-4">
+          <div className="space-y-4 rounded-card border border-surface-border p-4">
             <h4 className="text-sm font-medium text-text-primary">
               {t("closeout.technicalVerification")}
             </h4>
@@ -984,9 +980,9 @@ export function WoCloseOutPanel({ wo, canEdit, onClosed }: WoCloseOutPanelProps)
               aria-describedby={editRightReason ? "wo-verify-blocker" : undefined}
             >
               {savingVerification ? (
-                <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+                <Loader2 className="mr-2 animate-spin" />
               ) : (
-                <ShieldCheck className="mr-2 h-4 w-4" />
+                <ShieldCheck className="mr-2" />
               )}
               {t("closeout.submitVerification")}
             </Button>
@@ -1000,12 +996,12 @@ export function WoCloseOutPanel({ wo, canEdit, onClosed }: WoCloseOutPanelProps)
 
         {/* 4c — Closure */}
         {CLOSEABLE_STATUSES.has(statusCode) && canClose && execution.blocker === null && (
-          <div className="space-y-4 rounded-md border border-surface-border p-4">
+          <div className="space-y-4 rounded-card border border-surface-border p-4">
             <h4 className="text-sm font-medium text-text-primary">{t("closeout.closureTitle")}</h4>
             <p className="text-sm text-muted-foreground">{t("closeout.closureWarning")}</p>
 
             {currentWo.production_impact_id != null && (
-              <div className="space-y-3 rounded-md border border-surface-border bg-muted/30 p-3">
+              <div className="space-y-3 rounded-tile border border-surface-border bg-muted/30 p-3">
                 <p className="text-sm text-muted-foreground">
                   {t("closeout.noDowntimeProductionHint")}
                 </p>
@@ -1034,7 +1030,7 @@ export function WoCloseOutPanel({ wo, canEdit, onClosed }: WoCloseOutPanelProps)
                 )}
               </div>
             )}
-            <div className="space-y-1 rounded-md border border-surface-border bg-muted/20 p-3">
+            <div className="space-y-1 rounded-tile border border-surface-border bg-muted/20 p-3">
               <Label htmlFor="wo-fmeca-override-reason">{t("closeout.fmecaOverrideReason")}</Label>
               <Textarea
                 id="wo-fmeca-override-reason"
@@ -1083,7 +1079,7 @@ export function WoCloseOutPanel({ wo, canEdit, onClosed }: WoCloseOutPanelProps)
 
             {/* Blocking errors from preflight */}
             {blockingErrors.length > 0 && (
-              <div className="rounded-md border border-destructive/50 bg-destructive/10 p-3">
+              <div className="rounded-tile border border-destructive/50 bg-destructive/10 p-3">
                 <p className="mb-2 text-sm font-medium text-destructive">
                   {t("closeout.blockingConditions")}
                 </p>
@@ -1105,11 +1101,7 @@ export function WoCloseOutPanel({ wo, canEdit, onClosed }: WoCloseOutPanelProps)
               onClick={() => setConfirmAction("close")}
               disabled={closing}
             >
-              {closing ? (
-                <Loader2 className="mr-2 h-4 w-4 animate-spin" />
-              ) : (
-                <Lock className="mr-2 h-4 w-4" />
-              )}
+              {closing ? <Loader2 className="mr-2 animate-spin" /> : <Lock className="mr-2" />}
               {t("closeout.closeWo")}
             </Button>
           </div>
@@ -1117,7 +1109,7 @@ export function WoCloseOutPanel({ wo, canEdit, onClosed }: WoCloseOutPanelProps)
 
         {CLOSEABLE_STATUSES.has(statusCode) && closeBlocker && (
           <div
-            className="space-y-2 rounded-md border border-surface-border p-4"
+            className="space-y-2 rounded-card border border-surface-border p-4"
             data-testid="wo-close-blocked"
           >
             <h4 className="text-sm font-medium text-text-primary">{t("closeout.closureTitle")}</h4>
@@ -1127,7 +1119,7 @@ export function WoCloseOutPanel({ wo, canEdit, onClosed }: WoCloseOutPanelProps)
               title={closeBlocker}
               aria-describedby="wo-close-blocker"
             >
-              <Lock className="mr-2 h-4 w-4" />
+              <Lock className="mr-2" />
               {t("closeout.closeWo")}
             </Button>
             <p id="wo-close-blocker" className="text-xs text-text-muted">
@@ -1138,7 +1130,7 @@ export function WoCloseOutPanel({ wo, canEdit, onClosed }: WoCloseOutPanelProps)
 
         {links && (links.pm_plan_code || links.permits.length > 0) ? (
           <div
-            className="rounded-md border border-surface-border p-3 text-sm"
+            className="rounded-tile border border-surface-border p-3 text-sm"
             data-testid="wo-links"
           >
             {links.pm_plan_code ? (
@@ -1178,7 +1170,7 @@ export function WoCloseOutPanel({ wo, canEdit, onClosed }: WoCloseOutPanelProps)
         ) : null}
 
         {canOfferReopen && canEdit && canReopen && (
-          <div className="space-y-3 rounded-md border border-surface-border p-4">
+          <div className="space-y-3 rounded-card border border-surface-border p-4">
             <h4 className="flex items-center gap-2 text-sm font-medium text-text-primary">
               <RotateCcw className="h-4 w-4" />
               {t("closeout.reopenTitle")}
@@ -1239,9 +1231,9 @@ export function WoCloseOutPanel({ wo, canEdit, onClosed }: WoCloseOutPanelProps)
               }
             >
               {reopening ? (
-                <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+                <Loader2 className="mr-2 animate-spin" />
               ) : (
-                <RotateCcw className="mr-2 h-4 w-4" />
+                <RotateCcw className="mr-2" />
               )}
               {t("closeout.reopenSubmit")}
             </Button>

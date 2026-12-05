@@ -104,7 +104,7 @@ export function WorkOrderReferencePicker({
         <div
           role="listbox"
           aria-label={t("adjustStock.workOrder.listLabel")}
-          className="max-h-40 overflow-y-auto rounded-md border border-surface-border"
+          className="max-h-40 overflow-y-auto rounded-tile border border-surface-border"
         >
           {loading && items.length === 0 ? (
             <p className="px-3 py-2 text-xs text-text-muted">
@@ -127,7 +127,7 @@ export function WorkOrderReferencePicker({
                     onSelect?.(selected ? null : wo);
                   }}
                   className={cn(
-                    "flex min-h-10 w-full items-center gap-2 px-3 py-1.5 text-left text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+                    "flex min-h-f34 w-full items-center gap-2 px-3 py-1.5 text-left text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
                     selected ? "bg-primary/10 font-medium text-text-primary" : "hover:bg-surface-2",
                   )}
                 >

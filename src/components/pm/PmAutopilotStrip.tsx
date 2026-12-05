@@ -99,7 +99,7 @@ export function PmAutopilotStrip() {
   const known = (n: number | null | undefined) => (n == null ? "—" : String(n));
 
   return (
-    <div className="mx-4 mt-3 flex flex-wrap items-center gap-3 rounded-lg border border-border bg-card px-3 py-2 text-sm">
+    <div className="mx-4 mt-3 flex flex-wrap items-center gap-3 rounded-tile border border-border bg-card px-3 py-2 text-sm">
       <StatusChip
         label={control?.enabled ? t("autopilot.autoOn") : t("autopilot.autoOff")}
         tone={control?.enabled ? "success" : "neutral"}
@@ -123,8 +123,8 @@ export function PmAutopilotStrip() {
       <PermissionGate permission={P.PM_EDIT}>
         <Popover open={open} onOpenChange={setOpen}>
           <PopoverTrigger asChild>
-            <Button variant="outline" className="h-10" onClick={openSettings} disabled={!control}>
-              <Settings2 className="me-1 h-4 w-4" aria-hidden />
+            <Button variant="outline" onClick={openSettings} disabled={!control}>
+              <Settings2 className="me-1" aria-hidden />
               {t("autopilot.settings")}
             </Button>
           </PopoverTrigger>
@@ -136,7 +136,7 @@ export function PmAutopilotStrip() {
             <div className="space-y-1.5">
               <Label htmlFor="pm-autopilot-time">{t("autopilot.runTime")}</Label>
               {dailyTime == null && control ? (
-                <div className="space-y-2 rounded-md border border-surface-border p-2 text-xs">
+                <div className="space-y-2 rounded-tile border border-surface-border p-2 text-xs">
                   <p className="text-text-secondary">{t("autopilot.customScheduleKept")}</p>
                   <details>
                     <summary className="cursor-pointer select-none text-text-muted">
@@ -144,7 +144,7 @@ export function PmAutopilotStrip() {
                     </summary>
                     <p className="mt-1 font-mono">{control.cron_expr}</p>
                   </details>
-                  <Button variant="outline" className="h-9" onClick={() => setDailyTime("06:00")}>
+                  <Button variant="outline" onClick={() => setDailyTime("06:00")}>
                     {t("autopilot.switchToDaily")}
                   </Button>
                 </div>
@@ -152,7 +152,6 @@ export function PmAutopilotStrip() {
                 <>
                   <TimeInput
                     id="pm-autopilot-time"
-                    className="h-10"
                     value={dailyTime ?? "00:00"}
                     onChange={(v) => setDailyTime(v || "00:00")}
                   />
@@ -180,7 +179,7 @@ export function PmAutopilotStrip() {
                 {error}
               </p>
             ) : null}
-            <Button className="h-10 w-full" disabled={saving} onClick={() => void saveSettings()}>
+            <Button className="w-full" disabled={saving} onClick={() => void saveSettings()}>
               {t("actions.save")}
             </Button>
           </PopoverContent>

@@ -240,14 +240,13 @@ export function InspectionSchedulesPanel({
                 <Button
                   size="sm"
                   variant="outline"
-                  className="h-11"
                   aria-label={t("schedules.editNamed", { name: row.original.schedule.name })}
                   onClick={(e) => {
                     e.stopPropagation();
                     onEdit(row.original);
                   }}
                 >
-                  <Pencil className="mr-1.5 h-4 w-4" aria-hidden />
+                  <Pencil className="mr-1.5" aria-hidden />
                   {t("schedules.edit")}
                 </Button>
               ),
@@ -468,7 +467,7 @@ export function InspectionScheduleDialog({
             error={err("templateId")}
           >
             <Select value={form.templateId} onValueChange={(v) => set({ templateId: v })}>
-              <SelectTrigger id="sched-template" className="h-11">
+              <SelectTrigger id="sched-template">
                 <SelectValue placeholder={t("schedule.templatePlaceholder")} />
               </SelectTrigger>
               <SelectContent>
@@ -497,8 +496,8 @@ export function InspectionScheduleDialog({
                   onClick={() => set({ triggerKind: k })}
                   className={
                     form.triggerKind === k
-                      ? "min-h-11 rounded-md border-2 border-primary bg-primary/10 px-4 text-sm font-medium focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-                      : "min-h-11 rounded-md border-2 border-surface-border px-4 text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                      ? "h-f34 rounded-control border-2 border-primary bg-primary/10 px-4 text-sm font-medium focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                      : "h-f34 rounded-control border-2 border-surface-border px-4 text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                   }
                 >
                   {t(`schedules.triggers.${k}`)}
@@ -524,7 +523,7 @@ export function InspectionScheduleDialog({
               </FormField>
               <FormField name="sched-unit" label={t("schedules.unit")} required>
                 <Select value={form.intervalUnit} onValueChange={(v) => set({ intervalUnit: v })}>
-                  <SelectTrigger id="sched-unit" className="h-11">
+                  <SelectTrigger id="sched-unit">
                     <SelectValue />
                   </SelectTrigger>
                   <SelectContent>
@@ -568,14 +567,13 @@ export function InspectionScheduleDialog({
             <div className="space-y-3">
               <FormField name="sched-asset" label={t("schedules.meterAsset")} required>
                 {asset ? (
-                  <div className="flex min-h-11 items-center justify-between rounded-md border border-surface-border px-3 text-sm">
+                  <div className="flex min-h-11 items-center justify-between rounded-tile border border-surface-border px-3 text-sm">
                     <span>
                       <span className="font-mono">{asset.asset_code}</span> {asset.asset_name}
                     </span>
                     <Button
                       type="button"
                       variant="ghost"
-                      className="h-11"
                       onClick={() => {
                         setAsset(null);
                         set({ meterId: null });
@@ -617,7 +615,7 @@ export function InspectionScheduleDialog({
                     onValueChange={(v) => set({ meterId: Number(v) })}
                     disabled={!asset}
                   >
-                    <SelectTrigger id="sched-meter" className="h-11">
+                    <SelectTrigger id="sched-meter">
                       <SelectValue placeholder={t("schedules.meterPlaceholder")} />
                     </SelectTrigger>
                     <SelectContent>
@@ -709,11 +707,11 @@ export function InspectionScheduleDialog({
           </label>
 
           <DialogFooter>
-            <Button type="button" variant="outline" className="h-11" onClick={onClose}>
+            <Button type="button" variant="outline" onClick={onClose}>
               {t("followUp.cancel")}
             </Button>
-            <Button type="submit" className="h-11" disabled={busy}>
-              {busy ? <Loader2 className="mr-2 h-4 w-4 animate-spin" aria-hidden /> : null}
+            <Button type="submit" disabled={busy}>
+              {busy ? <Loader2 className="mr-2 animate-spin" aria-hidden /> : null}
               {t("schedules.save")}
             </Button>
           </DialogFooter>

@@ -107,7 +107,7 @@ export function ProcurementRecommendationsPanel({
   return (
     <section
       id={id}
-      className="mb-4 rounded-md border border-surface-border bg-surface-1 p-3"
+      className="mb-4 rounded-tile border border-surface-border bg-surface-1 p-3"
       aria-label={t("procurement.recommendations.title")}
     >
       <div className="mb-2 flex items-center justify-between gap-2">
@@ -123,7 +123,6 @@ export function ProcurementRecommendationsPanel({
           type="button"
           variant="outline"
           size="sm"
-          className="h-9"
           disabled={loading}
           onClick={() => void load()}
         >
@@ -148,7 +147,7 @@ export function ProcurementRecommendationsPanel({
             return (
               <div
                 key={key}
-                className="flex flex-col gap-2 rounded border border-surface-border p-2.5 text-sm sm:flex-row sm:items-start sm:justify-between"
+                className="flex flex-col gap-2 rounded-tile border border-surface-border p-2.5 text-sm sm:flex-row sm:items-start sm:justify-between"
               >
                 <div className="min-w-0 space-y-1">
                   <div className="flex flex-wrap items-center gap-2">
@@ -205,7 +204,6 @@ export function ProcurementRecommendationsPanel({
                     <Button
                       type="button"
                       size="sm"
-                      className="h-9"
                       variant={isTransfer ? "outline" : "default"}
                       disabled={creatingId === key}
                       onClick={() => void createRequisitionFromRec(rec)}
@@ -220,13 +218,7 @@ export function ProcurementRecommendationsPanel({
             );
           })}
           {rows.length > FIRST_ROWS ? (
-            <Button
-              type="button"
-              variant="ghost"
-              size="sm"
-              className="h-9"
-              onClick={() => setShowAll((v) => !v)}
-            >
+            <Button type="button" variant="ghost" size="sm" onClick={() => setShowAll((v) => !v)}>
               {showAll
                 ? t("procurement.recommendations.showFewer")
                 : t("procurement.recommendations.showAll", { count: rows.length })}

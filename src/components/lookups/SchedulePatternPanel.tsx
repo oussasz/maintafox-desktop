@@ -395,7 +395,10 @@ export function ClasseHoraireEditor({
         }}
       />
       {toReview ? (
-        <div role="status" className={cn("rounded-md border p-3 text-sm", mfTone.attention.panel)}>
+        <div
+          role="status"
+          className={cn("rounded-tile border p-3 text-sm", mfTone.attention.panel)}
+        >
           <p className="font-medium text-text-primary">{t("timetable.review.classTitle")}</p>
           <p className="mt-1 text-text-secondary">{t("timetable.review.classBody")}</p>
           {canMutate ? (
@@ -519,7 +522,6 @@ export function ClasseHoraireEditor({
                 min={today}
                 value={effectiveFrom}
                 onChange={(v) => setEffectiveFrom(v)}
-                className="h-9"
               />
               <p className="text-xs text-text-muted">{t("timetable.editor.effectiveFromHelp")}</p>
             </div>
@@ -534,7 +536,7 @@ export function ClasseHoraireEditor({
                 value={utilisation}
                 aria-describedby="tt-util-help"
                 onValueChange={setUtilisation}
-                className="h-9 w-32"
+                className="w-32"
               />
               <p id="tt-util-help" className="text-xs text-text-muted">
                 {t("timetable.editor.utilisationHelp")}
@@ -567,7 +569,7 @@ export function ClasseHoraireEditor({
                   type="button"
                   size="sm"
                   variant="outline"
-                  className="h-10 text-xs"
+                  className="text-xs"
                   onClick={() => setDraft(templateDraft(id, draft.rotationStart))}
                 >
                   {t(`timetable.editor.template.${id}`)}
@@ -622,7 +624,7 @@ export function ClasseHoraireEditor({
                         days: resizeCycle(d.days, length),
                       }));
                     }}
-                    className="h-9 w-24"
+                    className="w-24"
                   />
                 </div>
                 <div className="grid gap-1.5">
@@ -631,7 +633,6 @@ export function ClasseHoraireEditor({
                     id="tt-rotation-start"
                     value={draft.rotationStart}
                     onChange={(v) => setDraft((d) => ({ ...d, rotationStart: v }))}
-                    className="h-9"
                   />
                 </div>
               </>
@@ -668,7 +669,7 @@ export function ClasseHoraireEditor({
                           value={d.shift_start}
                           disabled={d.is_rest_day}
                           aria-label={t("timetable.editor.startOf", { day: label })}
-                          className="h-10 w-[7.5rem]"
+                          className="w-[7.5rem]"
                           onChange={(v) => patchDay({ ...d, shift_start: v })}
                         />
                       </td>
@@ -677,7 +678,7 @@ export function ClasseHoraireEditor({
                           value={d.shift_end}
                           disabled={d.is_rest_day}
                           aria-label={t("timetable.editor.endOf", { day: label })}
-                          className="h-10 w-[7.5rem]"
+                          className="w-[7.5rem]"
                           onChange={(v) => patchDay({ ...d, shift_end: v })}
                         />
                       </td>
@@ -688,7 +689,7 @@ export function ClasseHoraireEditor({
                           value={d.break_minutes}
                           disabled={d.is_rest_day}
                           aria-label={t("timetable.editor.breakOf", { day: label })}
-                          className="h-10 w-20"
+                          className="w-20"
                           onCommit={(n) => patchDay({ ...d, break_minutes: Math.trunc(n) })}
                         />
                       </td>
@@ -724,7 +725,7 @@ export function ClasseHoraireEditor({
           </dl>
 
           {worksOnSiteRestDay ? (
-            <p className={cn("rounded border p-2 text-xs", mfTone.info.panel)} role="note">
+            <p className={cn("rounded-tile border p-2 text-xs", mfTone.info.panel)} role="note">
               {t("timetable.editor.siteRestWarning", {
                 days: siteRestDays
                   .map((wd) => weekdayFmt.format(new Date(Date.UTC(2024, 0, wd))))
@@ -735,12 +736,7 @@ export function ClasseHoraireEditor({
 
           <div className="grid gap-1.5">
             <Label htmlFor="tt-note">{t("timetable.editor.note")}</Label>
-            <Input
-              id="tt-note"
-              value={note}
-              onChange={(e) => setNote(e.target.value)}
-              className="h-9"
-            />
+            <Input id="tt-note" value={note} onChange={(e) => setNote(e.target.value)} />
           </div>
 
           {issue ? (

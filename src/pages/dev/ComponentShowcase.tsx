@@ -184,7 +184,7 @@ function DesignSystemSection() {
         <TruncationNotice shown={200} total={1240} onLoadMore={() => undefined} />
       </div>
       <h3 className="text-sm font-semibold">Confirmation</h3>
-      <Button variant="destructive" className="h-11 w-fit" onClick={() => setConfirmOpen(true)}>
+      <Button variant="destructive" className="w-fit" onClick={() => setConfirmOpen(true)}>
         Deactivate article
       </Button>
       <ConfirmDialog
@@ -333,13 +333,13 @@ export function ComponentShowcase() {
             <TabsTrigger value="tab2">Technique</TabsTrigger>
             <TabsTrigger value="tab3">Historique</TabsTrigger>
           </TabsList>
-          <TabsContent value="tab1" className="rounded-md border p-4">
+          <TabsContent value="tab1" className="rounded-card border p-4">
             <p className="text-sm text-text-muted">Contenu de l'onglet General.</p>
           </TabsContent>
-          <TabsContent value="tab2" className="rounded-md border p-4">
+          <TabsContent value="tab2" className="rounded-card border p-4">
             <p className="text-sm text-text-muted">Contenu de l'onglet Technique.</p>
           </TabsContent>
-          <TabsContent value="tab3" className="rounded-md border p-4">
+          <TabsContent value="tab3" className="rounded-card border p-4">
             <p className="text-sm text-text-muted">Contenu de l'onglet Historique.</p>
           </TabsContent>
         </Tabs>

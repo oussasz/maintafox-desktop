@@ -81,9 +81,9 @@ export function UpdateStatusDialog({ open, onOpenChange, appVersion }: UpdateSta
           </Button>
           <Button onClick={u.checkNow} disabled={u.isChecking || u.phase !== "idle"}>
             {u.isChecking ? (
-              <Loader2 className="mr-2 h-4 w-4 animate-spin" aria-hidden />
+              <Loader2 className="mr-2 animate-spin" aria-hidden />
             ) : (
-              <RefreshCw className="mr-2 h-4 w-4" aria-hidden />
+              <RefreshCw className="mr-2" aria-hidden />
             )}
             {u.isChecking ? t("updates.status.checking") : t("updates.status.check")}
           </Button>

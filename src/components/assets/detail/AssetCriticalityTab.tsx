@@ -87,7 +87,7 @@ function ScoreRow({
             disabled={disabled}
             onClick={() => onChange(v)}
             className={cn(
-              "h-10 w-10 rounded-md border text-sm font-medium tabular-nums focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-60",
+              "size-f34 rounded-control border text-sm font-medium tabular-nums focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-60",
               value === v
                 ? "border-primary bg-primary text-primary-foreground"
                 : "border-surface-border bg-surface-1 hover:bg-surface-2",
@@ -222,7 +222,7 @@ export function AssetCriticalityTab({
           />
         </div>
         <div
-          className="mt-3 flex flex-wrap items-center gap-3 rounded-md border border-surface-border bg-surface-1 p-3"
+          className="mt-3 flex flex-wrap items-center gap-3 rounded-tile border border-surface-border bg-surface-1 p-3"
           aria-live="polite"
         >
           {preview ? (
@@ -265,7 +265,7 @@ export function AssetCriticalityTab({
               onChange={(e) => setRationale(e.target.value)}
             />
             <div className="flex justify-end">
-              <Button className="h-11" disabled={saving || !preview} onClick={() => void save()}>
+              <Button disabled={saving || !preview} onClick={() => void save()}>
                 {saving ? t("commercial.saving") : t("critMethod.save")}
               </Button>
             </div>

@@ -125,7 +125,7 @@ export function AssetRecommissionDialog({
               <p className="text-sm text-text-muted">{t("recommission.noStatus")}</p>
             ) : (
               <Select value={statusChosen ? status : ""} onValueChange={setStatus}>
-                <SelectTrigger id="recommission-status" className="h-10">
+                <SelectTrigger id="recommission-status">
                   <SelectValue placeholder={t("recommission.statusPlaceholder")} />
                 </SelectTrigger>
                 <SelectContent>
@@ -161,7 +161,7 @@ export function AssetRecommissionDialog({
               {t("recommission.cancel")}
             </Button>
             <Button type="submit" disabled={busy || statuses.length === 0} className="gap-1.5">
-              <RotateCcw className="h-4 w-4" aria-hidden />
+              <RotateCcw aria-hidden />
               {t("recommission.confirm")}
             </Button>
           </DialogFooter>

@@ -118,7 +118,7 @@ export function ParetoChart({ bars }: { bars: readonly ParetoBar[] }) {
       </svg>
       <figcaption className="mt-1 flex flex-wrap gap-4 text-xs text-text-muted">
         <span className="inline-flex items-center gap-1.5">
-          <span className="inline-block h-2.5 w-2.5 rounded-sm bg-primary" aria-hidden />
+          <span className="inline-block h-2.5 w-2.5 rounded-full bg-primary" aria-hidden />
           {t("rams.badActors.legendHours")}
         </span>
         <span className="inline-flex items-center gap-1.5">

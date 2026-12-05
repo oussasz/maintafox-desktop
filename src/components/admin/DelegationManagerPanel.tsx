@@ -273,7 +273,7 @@ export function DelegationManagerPanel() {
           return (
             <div className="flex items-center gap-1">
               <Button variant="ghost" size="sm" onClick={() => openEdit(row.original)}>
-                <Pencil className="h-3.5 w-3.5" />
+                <Pencil />
               </Button>
               <Button
                 variant="ghost"
@@ -281,7 +281,7 @@ export function DelegationManagerPanel() {
                 className="text-destructive hover:text-destructive"
                 onClick={() => setDeleteTarget(row.original)}
               >
-                <Trash2 className="h-3.5 w-3.5" />
+                <Trash2 />
               </Button>
             </div>
           );
@@ -306,7 +306,7 @@ export function DelegationManagerPanel() {
           key={d}
           type="button"
           onClick={() => onToggle(d)}
-          className={`rounded-md border px-2.5 py-1 text-xs font-medium transition-colors ${
+          className={`rounded-control border px-2.5 py-1 text-xs font-medium transition-colors ${
             selected.has(d)
               ? "border-primary bg-primary/10 text-primary"
               : "border-surface-border text-text-secondary hover:border-primary/50"
@@ -333,7 +333,7 @@ export function DelegationManagerPanel() {
               setShowCreate(true);
             }}
           >
-            <Plus className="mr-1.5 h-4 w-4" />
+            <Plus className="mr-1.5" />
             {t("delegation.create", "New Policy")}
           </Button>
         )}

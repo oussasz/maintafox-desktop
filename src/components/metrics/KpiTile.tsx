@@ -9,11 +9,17 @@ import type { LucideIcon } from "lucide-react";
 import { ChevronRight, Info } from "lucide-react";
 import { useTranslation } from "react-i18next";
 
+import { KeepGreekCase } from "@/components/metrics/KeepGreekCase";
 import { type Tone, mfTone } from "@/design-system/tone";
 import { cn } from "@/lib/utils";
 
 export interface KpiTileProps {
   label: string;
+  /**
+   * The figure's full name when `label` is a short form (e.g. "Forme β" for "Paramètre de forme
+   * β"): shown in the tooltip and read by screen readers in place of the short label.
+   */
+  fullLabel?: string;
   /** Pre-formatted value (use `useFormatters`); "—" when unknown. */
   value: string;
   unit?: string;
@@ -30,6 +36,7 @@ export interface KpiTileProps {
 
 export function KpiTile({
   label,
+  fullLabel,
   value,
   unit,
   hint,
@@ -40,11 +47,21 @@ export function KpiTile({
   className,
 }: KpiTileProps) {
   const { t } = useTranslation("common");
+  const name = fullLabel ?? label;
   const body = (
     <>
       <div className="flex items-center justify-between gap-2">
+        {/* One line in every tile of a row, so the figures and their sub-lines line up; the full
+            label stays in the tooltip and for screen readers. Greek symbols keep their case. */}
         <span className="flex min-w-0 items-center gap-1 text-xs font-medium uppercase tracking-wide text-text-muted">
-          {label}
+          <span
+            className="min-w-0 truncate"
+            title={name}
+            {...(fullLabel ? { "aria-hidden": true } : {})}
+          >
+            <KeepGreekCase text={label} />
+          </span>
+          {fullLabel ? <span className="sr-only">{fullLabel}</span> : null}
           {formula ? (
             <span title={formula} className="inline-flex shrink-0 normal-case">
               <Info className="h-3.5 w-3.5" aria-hidden />
@@ -68,7 +85,7 @@ export function KpiTile({
         >
           {value}
         </span>
-        {unit ? <span className="text-sm text-text-muted">{unit}</span> : null}
+        {unit ? <span className="text-sm leading-none text-text-muted">{unit}</span> : null}
       </div>
       {hint || onOpen ? (
         <div className="mt-1.5 flex items-center justify-between gap-2 text-xs text-text-muted">
@@ -82,7 +99,7 @@ export function KpiTile({
   );
 
   const frame = cn(
-    "rounded-lg border bg-surface-1 p-3 text-start shadow-sm",
+    "flex h-full flex-col rounded-tile border bg-surface-1 p-3 text-start shadow-sm",
     tone && tone !== "neutral" ? mfTone[tone].panel : "border-surface-border",
     className,
   );
@@ -93,10 +110,10 @@ export function KpiTile({
         type="button"
         onClick={onOpen}
         title={t("ds.kpi.open")}
-        aria-label={`${label}: ${value}${unit ? ` ${unit}` : ""}. ${t("ds.kpi.open")}`}
+        aria-label={`${name}: ${value}${unit ? ` ${unit}` : ""}. ${t("ds.kpi.open")}`}
         className={cn(
           frame,
-          "min-h-[44px] w-full transition-colors hover:border-primary/40 hover:bg-surface-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+          "min-h-f34 w-full transition-colors hover:border-primary/40 hover:bg-surface-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
         )}
       >
         {body}

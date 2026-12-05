@@ -482,7 +482,7 @@ export function InventoryAdjustmentDialog({
                     aria-pressed={selected}
                     onClick={() => setAdjustType(type)}
                     className={cn(
-                      "flex min-h-11 items-center gap-2 rounded-md border px-3 py-2 text-left text-sm transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+                      "flex min-h-f34 items-center gap-2 rounded-tile border px-3 py-2 text-left text-sm transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
                       selected
                         ? cn(tone.chip, "font-medium")
                         : "border-surface-border bg-surface-1 text-text-muted hover:bg-surface-2",
@@ -519,7 +519,7 @@ export function InventoryAdjustmentDialog({
 
           {currentStock != null && delta !== 0 && Number.isFinite(qtyNumber) ? (
             <div className="space-y-2">
-              <div className="rounded-md border border-surface-border bg-surface-2/40 p-3 text-sm">
+              <div className="rounded-tile border border-surface-border bg-surface-2/40 p-3 text-sm">
                 <div className="flex items-center justify-between gap-3">
                   <span className="text-text-muted">{t("adjustStock.preview.current")}</span>
                   <span className="font-medium tabular-nums">{formatQty(currentStock)}</span>
@@ -617,7 +617,7 @@ export function InventoryAdjustmentDialog({
           ) : null}
 
           {tracked && delta !== 0 && locationId > 0 ? (
-            <fieldset className="space-y-2 rounded-md border border-dashed p-3">
+            <fieldset className="space-y-2 rounded-tile border border-dashed p-3">
               <legend className="px-1 text-xs font-medium">
                 {serialTracked ? t("adjustStock.lots.serialTitle") : t("adjustStock.lots.title")}
               </legend>
@@ -626,7 +626,7 @@ export function InventoryAdjustmentDialog({
                   {t("adjustStock.lots.choice")}
                 </label>
                 <Select value={effectiveLotChoice} onValueChange={(v) => v && setLotChoice(v)}>
-                  <SelectTrigger id="adjust-lot" className="h-11">
+                  <SelectTrigger id="adjust-lot">
                     <SelectValue />
                   </SelectTrigger>
                   <SelectContent>
@@ -659,7 +659,7 @@ export function InventoryAdjustmentDialog({
                     </label>
                     <Input
                       id="adjust-lot-number"
-                      className="h-11 font-mono"
+                      className="font-mono"
                       value={lotNumber}
                       onChange={(e) => setLotNumber(e.target.value)}
                     />
@@ -672,7 +672,6 @@ export function InventoryAdjustmentDialog({
                     </label>
                     <DateField
                       id="adjust-lot-expiry"
-                      className="h-11"
                       value={lotExpiry}
                       onChange={(v) => setLotExpiry(v)}
                     />
@@ -688,7 +687,6 @@ export function InventoryAdjustmentDialog({
             </label>
             <DateField
               id="adjust-posting-date"
-              className="h-11"
               max={todayIso()}
               value={postingDate}
               onChange={(v) => setPostingDate(v)}
@@ -750,7 +748,6 @@ export function InventoryAdjustmentDialog({
           <Button
             type="button"
             variant="outline"
-            className="h-11"
             onClick={() => onOpenChange(false)}
             disabled={saving}
           >
@@ -758,12 +755,11 @@ export function InventoryAdjustmentDialog({
           </Button>
           <Button
             type="button"
-            className="h-11"
             aria-describedby={blocker ? "adjust-blocker" : undefined}
             onClick={() => void handleSubmit()}
             disabled={!canSubmit}
           >
-            {saving ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : null}
+            {saving ? <Loader2 className="mr-2 animate-spin" /> : null}
             {t("adjustStock.actions.validate")}
           </Button>
         </DialogFooter>

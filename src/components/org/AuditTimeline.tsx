@@ -77,14 +77,13 @@ export function AuditTimeline() {
         </div>
         <Button
           variant="ghost"
-          size="sm"
+          size="icon"
           onClick={() => void loadAuditEvents()}
           disabled={auditLoading}
-          className="h-10 w-10 p-0"
           aria-label={t("governance.refreshTimeline")}
           title={t("governance.refreshTimeline")}
         >
-          <RefreshCw className={`h-4 w-4 ${auditLoading ? "animate-spin" : ""}`} aria-hidden />
+          <RefreshCw className={auditLoading ? "animate-spin" : undefined} aria-hidden />
         </Button>
       </div>
 

@@ -371,7 +371,7 @@ export function ActivityFeedPanel({ className }: ActivityFeedPanelProps) {
         {label}
       </Label>
       <Select value={value || ANY} onValueChange={(v) => onChange(v === ANY ? "" : v)}>
-        <SelectTrigger id={id} aria-label={label} className="h-10">
+        <SelectTrigger id={id} aria-label={label}>
           <SelectValue />
         </SelectTrigger>
         <SelectContent>
@@ -427,7 +427,6 @@ export function ActivityFeedPanel({ className }: ActivityFeedPanelProps) {
             </Label>
             <DateField
               id="activity-filter-date-from"
-              className="h-10"
               value={dateFrom}
               onChange={(v) => setDateFrom(v)}
             />
@@ -436,12 +435,7 @@ export function ActivityFeedPanel({ className }: ActivityFeedPanelProps) {
             <Label htmlFor="activity-filter-date-to" className="text-xs text-text-muted">
               {t("filters.dateTo")}
             </Label>
-            <DateField
-              id="activity-filter-date-to"
-              className="h-10"
-              value={dateTo}
-              onChange={(v) => setDateTo(v)}
-            />
+            <DateField id="activity-filter-date-to" value={dateTo} onChange={(v) => setDateTo(v)} />
           </div>
           <details className="md:col-span-1">
             <summary className="cursor-pointer select-none py-2 text-xs text-text-muted">
@@ -474,7 +468,6 @@ export function ActivityFeedPanel({ className }: ActivityFeedPanelProps) {
                 </Label>
                 <Input
                   id="activity-filter-correlation-id"
-                  className="h-10"
                   value={correlationId}
                   onChange={(e) => setCorrelationId(e.target.value)}
                 />
@@ -484,13 +477,11 @@ export function ActivityFeedPanel({ className }: ActivityFeedPanelProps) {
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
-          <Button className="h-10" onClick={applyFilters}>
-            {t("filters.apply")}
-          </Button>
-          <Button className="h-10" variant="outline" onClick={resetFilters}>
+          <Button onClick={applyFilters}>{t("filters.apply")}</Button>
+          <Button variant="outline" onClick={resetFilters}>
             {t("filters.reset")}
           </Button>
-          <div className="flex min-h-10 items-center gap-2 rounded-md border border-surface-border px-3 text-xs">
+          <div className="flex min-h-10 items-center gap-2 rounded-tile border border-surface-border px-3 text-xs">
             <Checkbox
               id="activity-auto-refresh"
               checked={autoRefresh}
@@ -511,7 +502,7 @@ export function ActivityFeedPanel({ className }: ActivityFeedPanelProps) {
               value={selectedSavedViewId || ANY}
               onValueChange={(v) => applySavedView(v === ANY ? "" : v)}
             >
-              <SelectTrigger id="activity-saved-views" className="h-10 w-56">
+              <SelectTrigger id="activity-saved-views" className="w-56">
                 <SelectValue />
               </SelectTrigger>
               <SelectContent>
@@ -532,18 +523,18 @@ export function ActivityFeedPanel({ className }: ActivityFeedPanelProps) {
             </Label>
             <Input
               id="activity-save-view-name"
-              className="h-10 max-w-[220px]"
+              className="max-w-[220px]"
               value={saveViewName}
               onChange={(e) => setSaveViewName(e.target.value)}
             />
           </div>
           <Button
             variant="outline"
-            className="h-10 gap-1.5"
+            className="gap-1.5"
             disabled={!saveViewName.trim()}
             onClick={() => void saveView()}
           >
-            <Save className="h-4 w-4" aria-hidden />
+            <Save aria-hidden />
             {t("feed.saveView")}
           </Button>
         </div>
@@ -556,7 +547,7 @@ export function ActivityFeedPanel({ className }: ActivityFeedPanelProps) {
           groupBy="day"
           aria-label={t("tabs.activity")}
           empty={
-            <div className="rounded-md border border-surface-border p-4 text-center text-sm text-text-muted">
+            <div className="rounded-tile border border-surface-border p-4 text-center text-sm text-text-muted">
               {t("feed.empty")}
             </div>
           }
@@ -570,7 +561,6 @@ export function ActivityFeedPanel({ className }: ActivityFeedPanelProps) {
           ) : null}
           <Button
             variant="outline"
-            className="h-10"
             disabled={offset === 0 || loading}
             onClick={() =>
               setAppliedFilter((current) => ({
@@ -583,7 +573,6 @@ export function ActivityFeedPanel({ className }: ActivityFeedPanelProps) {
           </Button>
           <Button
             variant="outline"
-            className="h-10"
             disabled={items.length < PAGE_SIZE || loading}
             onClick={() =>
               setAppliedFilter((current) => ({

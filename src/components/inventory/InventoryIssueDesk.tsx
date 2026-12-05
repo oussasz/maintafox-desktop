@@ -527,7 +527,7 @@ export function InventoryIssueDesk({ reloadToken = 0 }: InventoryIssueDeskProps)
       </PermissionGate>
       <section
         aria-labelledby="inv-issue-desk-title"
-        className="rounded-lg border border-surface-border p-4"
+        className="rounded-card border border-surface-border p-4"
       >
         <div className="mb-4 flex items-start gap-3">
           <PackageCheck className="mt-0.5 h-5 w-5 text-text-muted" aria-hidden />
@@ -549,19 +549,14 @@ export function InventoryIssueDesk({ reloadToken = 0 }: InventoryIssueDeskProps)
                   ref={scanRef}
                   autoFocus
                   autoComplete="off"
-                  className="h-11 font-mono"
+                  className="font-mono"
                   value={scanValue}
                   onChange={(e) => setScanValue(e.target.value)}
                   placeholder={t("issueDesk.scan.placeholder")}
                   aria-describedby="inv-issue-scan-hint"
                 />
-                <Button
-                  type="submit"
-                  variant="outline"
-                  className="h-11"
-                  disabled={scanning || !scanValue.trim()}
-                >
-                  <ScanLine className="mr-1 h-4 w-4" aria-hidden />
+                <Button type="submit" variant="outline" disabled={scanning || !scanValue.trim()}>
+                  <ScanLine className="mr-1" aria-hidden />
                   {t("issueDesk.scan.submit")}
                 </Button>
               </div>
@@ -573,16 +568,11 @@ export function InventoryIssueDesk({ reloadToken = 0 }: InventoryIssueDeskProps)
               <ErrorState error={scanError} title={t("issueDesk.scan.notFound")} />
             ) : null}
             {scan ? (
-              <div className="flex flex-wrap items-center gap-2 rounded-md border border-surface-border bg-surface-2 p-3 text-sm">
+              <div className="flex flex-wrap items-center gap-2 rounded-tile border border-surface-border bg-surface-2 p-3 text-sm">
                 <span className="font-mono text-xs">{scan.article_code}</span>
                 <span className="font-medium">{scan.article_name}</span>
                 <StatusChip label={t(`issueDesk.scan.matched.${scan.matched_on}`)} tone="info" />
-                <Button
-                  type="button"
-                  variant="ghost"
-                  className="ml-auto h-11"
-                  onClick={resetArticle}
-                >
+                <Button type="button" variant="ghost" className="ml-auto" onClick={resetArticle}>
                   {t("issueDesk.article.clear")}
                 </Button>
               </div>
@@ -612,7 +602,7 @@ export function InventoryIssueDesk({ reloadToken = 0 }: InventoryIssueDeskProps)
                   value={reservationChoice}
                   onValueChange={(v) => v && setReservationChoice(v)}
                 >
-                  <SelectTrigger id="inv-issue-reservation" className="h-11">
+                  <SelectTrigger id="inv-issue-reservation">
                     <SelectValue />
                   </SelectTrigger>
                   <SelectContent>
@@ -641,7 +631,7 @@ export function InventoryIssueDesk({ reloadToken = 0 }: InventoryIssueDeskProps)
                 }}
                 disabled={!scan || selectedReservation !== null}
               >
-                <SelectTrigger id="inv-issue-location" className="h-11">
+                <SelectTrigger id="inv-issue-location">
                   <SelectValue placeholder={t("issueDesk.location.placeholder")} />
                 </SelectTrigger>
                 <SelectContent>
@@ -669,7 +659,7 @@ export function InventoryIssueDesk({ reloadToken = 0 }: InventoryIssueDeskProps)
                   onValueChange={(v) => v && setLotChoice(v)}
                   disabled={lots.length === 0}
                 >
-                  <SelectTrigger id="inv-issue-lot" className="h-11">
+                  <SelectTrigger id="inv-issue-lot">
                     <SelectValue />
                   </SelectTrigger>
                   <SelectContent>
@@ -709,7 +699,7 @@ export function InventoryIssueDesk({ reloadToken = 0 }: InventoryIssueDeskProps)
                 <Input
                   id="inv-issue-qty"
                   inputMode="decimal"
-                  className="h-11 tabular-nums"
+                  className="tabular-nums"
                   value={quantity}
                   disabled={!scan}
                   onChange={(e) => setQuantity(e.target.value)}
@@ -731,7 +721,6 @@ export function InventoryIssueDesk({ reloadToken = 0 }: InventoryIssueDeskProps)
                   units={compatibleEntryUnits(units, stockUnitId)}
                   disabled={!scan || stockUnitId == null}
                   onChange={(next) => setEntryUnitId(next === stockUnitId ? null : next)}
-                  className="h-11 w-full rounded-md border border-surface-border bg-surface-0 px-2 text-sm"
                 />
               </div>
             </div>
@@ -748,7 +737,7 @@ export function InventoryIssueDesk({ reloadToken = 0 }: InventoryIssueDeskProps)
                 className={cn(
                   "text-sm",
                   stockShort
-                    ? "rounded-md border border-status-warning/40 bg-status-warning/10 px-3 py-2 font-medium text-text-primary"
+                    ? "rounded-tile border border-status-warning/40 bg-status-warning/10 px-3 py-2 font-medium text-text-primary"
                     : "text-text-muted",
                 )}
               >
@@ -758,14 +747,14 @@ export function InventoryIssueDesk({ reloadToken = 0 }: InventoryIssueDeskProps)
             {issueError ? <ErrorState error={issueError} title={t("issueDesk.error")} /> : null}
 
             <PermissionGate permission={P.INV_MANAGE}>
-              <Button type="submit" className="h-11 w-full" disabled={issuing || blocker !== null}>
+              <Button type="submit" className="w-full" disabled={issuing || blocker !== null}>
                 {issuing ? t("issueDesk.submitting") : t("issueDesk.submit")}
               </Button>
             </PermissionGate>
 
             {scan && workOrder && returnTarget ? (
               <PermissionGate permission={P.INV_MANAGE}>
-                <div className="space-y-2 rounded-md border border-surface-border p-3">
+                <div className="space-y-2 rounded-tile border border-surface-border p-3">
                   <p className="text-sm font-medium">{t("issueDesk.return.title")}</p>
                   <p className="text-xs text-text-muted">
                     {t("issueDesk.return.hint", {
@@ -781,7 +770,6 @@ export function InventoryIssueDesk({ reloadToken = 0 }: InventoryIssueDeskProps)
                     >
                       <SelectTrigger
                         id="inv-return-reservation"
-                        className="h-11"
                         aria-label={t("issueDesk.return.select")}
                       >
                         <SelectValue />
@@ -807,7 +795,7 @@ export function InventoryIssueDesk({ reloadToken = 0 }: InventoryIssueDeskProps)
                   <Button
                     type="button"
                     variant="outline"
-                    className="h-11 w-full"
+                    className="w-full"
                     disabled={returning || returnBlocker !== null}
                     onClick={() => void onReturn()}
                   >
@@ -820,7 +808,7 @@ export function InventoryIssueDesk({ reloadToken = 0 }: InventoryIssueDeskProps)
             {outcome ? (
               <div
                 role="status"
-                className="space-y-1 rounded-md border border-surface-border p-3 text-sm"
+                className="space-y-1 rounded-tile border border-surface-border p-3 text-sm"
               >
                 <p className="font-medium">
                   {t("issueDesk.outcome.title", {
@@ -870,7 +858,7 @@ export function InventoryIssueDesk({ reloadToken = 0 }: InventoryIssueDeskProps)
                     )
                   }
                 >
-                  <Printer className="h-4 w-4" aria-hidden />
+                  <Printer aria-hidden />
                   {t("issueDesk.slip.print")}
                 </Button>
               </div>
@@ -881,7 +869,7 @@ export function InventoryIssueDesk({ reloadToken = 0 }: InventoryIssueDeskProps)
 
       <section
         aria-labelledby="inv-expiring-title"
-        className="rounded-lg border border-surface-border p-4"
+        className="rounded-card border border-surface-border p-4"
       >
         <div className="mb-3 flex flex-wrap items-end justify-between gap-3">
           <h2 id="inv-expiring-title" className="text-base font-semibold">
@@ -893,7 +881,7 @@ export function InventoryIssueDesk({ reloadToken = 0 }: InventoryIssueDeskProps)
               value={String(expiryWindow)}
               onValueChange={(v) => v && setExpiryWindow(Number(v))}
             >
-              <SelectTrigger id="inv-expiring-window" className="h-11 w-40">
+              <SelectTrigger id="inv-expiring-window" className="w-40">
                 <SelectValue />
               </SelectTrigger>
               <SelectContent>

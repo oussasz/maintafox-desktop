@@ -270,8 +270,8 @@ export function CockpitDrilldownSheet({
                                     <Button
                                       type="button"
                                       variant="ghost"
-                                      size="sm"
-                                      className="h-7 px-2 text-xs font-sans"
+                                      size="compact"
+                                      className="px-2 text-xs font-sans"
                                       onClick={() => {
                                         setReason("");
                                         setToReverse(a);

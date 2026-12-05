@@ -101,7 +101,7 @@ function StepIndicator({ current }: { current: ImportStep }) {
             <div
               aria-current={isActive ? "step" : undefined}
               className={cn(
-                "flex items-center gap-1.5 rounded-md px-2 py-1 text-xs font-medium",
+                "flex items-center gap-1.5 rounded-tile px-2 py-1 text-xs font-medium",
                 isActive && "bg-primary/10 text-primary",
                 isDone && "text-tone-success-fg",
                 !isActive && !isDone && "text-text-muted",
@@ -177,7 +177,7 @@ function UploadStep() {
         <CardDescription>{t("import.upload.description")}</CardDescription>
       </CardHeader>
       <CardContent>
-        <div className="flex flex-col items-center gap-4 rounded-lg border-2 border-dashed border-surface-border p-8">
+        <div className="flex flex-col items-center gap-4 rounded-tile border-2 border-dashed border-surface-border p-8">
           <FileUp className="h-10 w-10 text-text-muted" />
           <p className="text-sm text-text-muted">{t("import.upload.hint")}</p>
           <input
@@ -189,7 +189,7 @@ function UploadStep() {
             data-testid="file-input"
           />
           <Button onClick={() => inputRef.current?.click()} disabled={loading}>
-            {loading && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
+            {loading && <Loader2 className="mr-2 animate-spin" />}
             {t("import.upload.selectFile")}
           </Button>
           <Button
@@ -198,7 +198,7 @@ function UploadStep() {
             onClick={() => void downloadTemplate()}
             data-testid="template-button"
           >
-            <Download className="mr-2 h-4 w-4" />
+            <Download className="mr-2" />
             {t("import.upload.template")}
           </Button>
           <p className="max-w-xl text-center text-xs text-text-muted">
@@ -257,7 +257,7 @@ function ValidateStep() {
       </CardContent>
       <CardFooter>
         <Button onClick={() => void validateBatch()} disabled={loading}>
-          {loading && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
+          {loading && <Loader2 className="mr-2 animate-spin" />}
           {t("import.validate.run")}
         </Button>
       </CardFooter>
@@ -318,7 +318,7 @@ function PreviewStep() {
         )}
 
         {/* Conflict / preview table */}
-        <div className="max-h-[400px] overflow-auto rounded-md border">
+        <div className="max-h-[400px] overflow-auto rounded-tile border">
           <Table>
             <TableHeader>
               <TableRow>
@@ -429,8 +429,8 @@ function PreviewStep() {
           disabled={!canApply || saving}
           data-testid="apply-button"
         >
-          {saving && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
-          <Play className="mr-2 h-4 w-4" />
+          {saving && <Loader2 className="mr-2 animate-spin" />}
+          <Play className="mr-2" />
           {t("import.apply.run")}
         </Button>
         {!canApply && !saving ? (
@@ -502,7 +502,7 @@ function DoneStep() {
       </CardContent>
       <CardFooter>
         <Button variant="outline" onClick={resetFlow}>
-          <RotateCcw className="mr-2 h-4 w-4" />
+          <RotateCcw className="mr-2" />
           {t("import.done.newImport")}
         </Button>
       </CardFooter>
@@ -520,7 +520,7 @@ function SummaryCard({
   className?: string;
 }) {
   return (
-    <div className="flex flex-col items-center rounded-lg border p-3">
+    <div className="flex flex-col items-center rounded-tile border p-3">
       <span className={cn("text-2xl font-bold", className)}>{value}</span>
       <span className="text-xs text-text-muted">{label}</span>
     </div>

@@ -56,7 +56,7 @@ export function ConnectionProfilesPanel(_props: ConnectionProfilesPanelProps) {
   }, [attempt]);
 
   return (
-    <div className="space-y-3 rounded-lg border border-border p-4">
+    <div className="space-y-3 rounded-card border border-border p-4">
       <div className="flex items-start gap-2">
         <Link2 className="mt-0.5 h-4 w-4 text-text-muted" aria-hidden />
         <div>
@@ -72,7 +72,7 @@ export function ConnectionProfilesPanel(_props: ConnectionProfilesPanelProps) {
       ) : profiles.length === 0 ? (
         <p className="text-sm text-text-muted">{t("integrations.profilesEmpty")}</p>
       ) : (
-        <div className="overflow-auto rounded-md border border-border">
+        <div className="overflow-auto rounded-tile border border-border">
           <table className="w-full text-sm">
             <thead className="bg-muted/50 text-left text-text-muted">
               <tr>

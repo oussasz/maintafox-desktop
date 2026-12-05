@@ -184,7 +184,7 @@ export function AssetMoveComponentDialog({
               {t("moveComponent.cancel")}
             </Button>
             <Button type="submit" disabled={busy} className="gap-1.5">
-              <ArrowRightLeft className="h-4 w-4" aria-hidden />
+              <ArrowRightLeft aria-hidden />
               {target == null ? t("moveComponent.confirmRemove") : t("moveComponent.confirm")}
             </Button>
           </DialogFooter>

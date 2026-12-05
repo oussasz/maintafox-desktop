@@ -274,7 +274,7 @@ export function WoDetailDialog({
                 className="-ml-2 mb-1 w-fit gap-1.5 self-start"
                 onClick={onBackToOrigin}
               >
-                <ArrowLeft className="h-4 w-4" aria-hidden />
+                <ArrowLeft aria-hidden />
                 {t("detail.backToOrigin")}
               </Button>
             ) : null}
@@ -324,7 +324,7 @@ export function WoDetailDialog({
 
           <div className="flex-1 overflow-y-auto px-6 py-4 space-y-4">
             {isCancelled && (
-              <div className="rounded-md border border-destructive/40 bg-destructive/5 px-3 py-2 text-sm">
+              <div className="rounded-tile border border-destructive/40 bg-destructive/5 px-3 py-2 text-sm">
                 <p className="font-medium text-destructive">{t("detail.cancelledBanner")}</p>
                 {wo.cancel_reason ? (
                   <p className="mt-1 text-muted-foreground">{wo.cancel_reason}</p>
@@ -338,7 +338,7 @@ export function WoDetailDialog({
             )}
 
             {lifecycle.error && (
-              <div className="rounded-md border border-tone-danger-border bg-tone-danger-bg px-3 py-2 text-sm text-tone-danger-fg">
+              <div className="rounded-tile border border-tone-danger-border bg-tone-danger-bg px-3 py-2 text-sm text-tone-danger-fg">
                 {lifecycle.error}
               </div>
             )}
@@ -479,7 +479,7 @@ export function WoDetailDialog({
                         {canGlobal(P.RAM_VIEW) && wo.equipment_id != null ? (
                           <Button
                             variant="link"
-                            className="h-auto min-h-[36px] p-0 text-xs"
+                            className="h-auto min-h-f34 p-0 text-xs"
                             onClick={() => {
                               if (wo.equipment_id != null)
                                 void navigate(listLinks.ramsAsset(wo.equipment_id));
@@ -575,7 +575,7 @@ export function WoDetailDialog({
 
           <Separator />
           {lifecycle.readinessBlocking.length > 0 && (wo.status_code ?? "") === "planning" && (
-            <div className="mx-6 mt-3 rounded-md border border-tone-warning-border bg-tone-warning-bg px-3 py-2 text-sm text-tone-warning-fg">
+            <div className="mx-6 mt-3 rounded-tile border border-tone-warning-border bg-tone-warning-bg px-3 py-2 text-sm text-tone-warning-fg">
               <p className="mb-1 font-medium">{t("planning.readinessBlocking")}</p>
               <ul className="list-disc list-inside space-y-0.5">
                 {lifecycle.readinessBlocking.map((msg, i) => (
@@ -593,7 +593,7 @@ export function WoDetailDialog({
           {/* Single footer action line */}
           <div className="flex flex-wrap items-center justify-between gap-2 px-6 py-3">
             <Button variant="outline" size="sm" onClick={handlePrint} className="gap-1.5">
-              <Printer className="h-3.5 w-3.5" />
+              <Printer />
               {t("action.print")}
             </Button>
             <div className="flex flex-wrap items-center justify-end gap-2">
@@ -644,7 +644,7 @@ export function WoDetailDialog({
                 }}
               />
               <Button variant="outline" size="sm" onClick={onClose} className="gap-1.5">
-                <X className="h-3.5 w-3.5" />
+                <X />
                 {t("detail.close")}
               </Button>
             </div>
@@ -750,11 +750,11 @@ function FooterActions({
             aria-describedby={cancelBlocker ? "wo-execution-blocker" : undefined}
             className="gap-1.5"
           >
-            <Pencil className="h-3.5 w-3.5" />
+            <Pencil />
             {t("action.edit")}
           </Button>
           <Button size="sm" onClick={onSubmit} disabled={busy} className="gap-1.5">
-            <Settings className="h-3.5 w-3.5" />
+            <Settings />
             {t("planning.submit")}
           </Button>
         </>
@@ -775,12 +775,12 @@ function FooterActions({
               disabled={busy}
               className="gap-1.5"
             >
-              <FileCheck2 className="h-3.5 w-3.5" />
+              <FileCheck2 />
               {t("planning.approvePlanning")}
             </Button>
           )}
           <Button size="sm" onClick={onMarkReady} disabled={busy} className="gap-1.5">
-            <CheckCircle2 className="h-3.5 w-3.5" />
+            <CheckCircle2 />
             {t("planning.markReady")}
           </Button>
         </>
@@ -795,7 +795,7 @@ function FooterActions({
             disabled={busy}
             className="gap-1.5"
           >
-            <RotateCcw className="h-3.5 w-3.5" />
+            <RotateCcw />
             {t("planning.returnToPlanning")}
           </Button>
           <Button
@@ -806,7 +806,7 @@ function FooterActions({
             aria-describedby={executionBlocker ? "wo-execution-blocker" : undefined}
             className="gap-1.5"
           >
-            <Play className="h-3.5 w-3.5" />
+            <Play />
             {t("action.start")}
           </Button>
         </>
@@ -823,7 +823,7 @@ function FooterActions({
             aria-describedby={executionBlocker ? "wo-execution-blocker" : undefined}
             className="gap-1.5"
           >
-            <Pause className="h-3.5 w-3.5" />
+            <Pause />
             {t("action.hold")}
           </Button>
           <Button
@@ -834,7 +834,7 @@ function FooterActions({
             aria-describedby={executionBlocker ? "wo-execution-blocker" : undefined}
             className="gap-1.5"
           >
-            <CheckCircle2 className="h-3.5 w-3.5" />
+            <CheckCircle2 />
             {t("action.complete")}
           </Button>
         </>
@@ -849,7 +849,7 @@ function FooterActions({
           aria-describedby={executionBlocker ? "wo-execution-blocker" : undefined}
           className="gap-1.5"
         >
-          <Play className="h-3.5 w-3.5" />
+          <Play />
           {t("footer.resume")}
         </Button>
       )}
@@ -864,7 +864,7 @@ function FooterActions({
           className="gap-1.5"
           data-testid="wo-join"
         >
-          <UserPlus className="h-3.5 w-3.5" />
+          <UserPlus />
           {t("join.action")}
         </Button>
       )}
@@ -879,7 +879,7 @@ function FooterActions({
           aria-describedby={cancelBlocker ? "wo-execution-blocker" : undefined}
           className="gap-1.5 text-destructive"
         >
-          <XCircle className="h-3.5 w-3.5" />
+          <XCircle />
           {t("action.cancelWo")}
         </Button>
       )}

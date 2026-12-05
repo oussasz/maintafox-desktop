@@ -62,7 +62,7 @@ export function NotificationBell() {
           aria-label={t("bell.aria", { count })}
           className="relative h-f34 w-f34 rounded-control bg-surface-1 text-text-secondary shadow-soft hover:bg-surface-1 hover:text-text-primary"
         >
-          <Bell className="size-f21" aria-hidden />
+          <Bell aria-hidden />
           {count > 0 && (
             <span className="absolute -right-f3 -top-f3 flex h-f13 min-w-f13 items-center justify-center rounded-chip bg-accent px-f3 text-2xs font-semibold leading-none text-brand-navy">
               {count > 99 ? "99+" : count}

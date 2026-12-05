@@ -88,17 +88,11 @@ export function ArchiveReasonDialog({
         </div>
         {blockedReason ? <p className="text-sm text-text-danger">{blockedReason}</p> : null}
         <DialogFooter className="gap-2">
-          <Button
-            variant="outline"
-            className="h-11"
-            onClick={() => onOpenChange(false)}
-            disabled={pending}
-          >
+          <Button variant="outline" onClick={() => onOpenChange(false)} disabled={pending}>
             {t("dialog.cancel")}
           </Button>
           <Button
             variant={destructive ? "destructive" : "default"}
-            className="h-11"
             onClick={() => void run()}
             disabled={pending || !reason.trim() || Boolean(blockedReason)}
           >

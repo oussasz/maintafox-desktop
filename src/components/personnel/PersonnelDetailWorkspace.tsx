@@ -323,7 +323,7 @@ export function PersonnelDetailWorkspace({ detail }: PersonnelDetailWorkspacePro
                 className={ENTITY_DETAIL_HEADER_ACTION_BTN}
                 onClick={() => openCreateForm(p)}
               >
-                <Pencil className="h-3.5 w-3.5" />
+                <Pencil />
                 {t("detail.actions.edit")}
               </Button>
             </PermissionGate>
@@ -334,7 +334,7 @@ export function PersonnelDetailWorkspace({ detail }: PersonnelDetailWorkspacePro
               onClick={() => closePersonnel()}
               aria-label={t("detail.actions.close")}
             >
-              <X className="h-3.5 w-3.5" />
+              <X />
               {t("detail.actions.close")}
             </Button>
           </>
@@ -346,11 +346,10 @@ export function PersonnelDetailWorkspace({ detail }: PersonnelDetailWorkspacePro
                 <DropdownMenuTrigger asChild>
                   <Button
                     variant="outline"
-                    size="sm"
-                    className="h-7 w-7 px-0"
+                    size="iconCompact"
                     aria-label={t("detail.actions.more")}
                   >
-                    <MoreHorizontal className="h-3.5 w-3.5" />
+                    <MoreHorizontal />
                   </Button>
                 </DropdownMenuTrigger>
                 <DropdownMenuContent align="start" className="w-48">
@@ -374,7 +373,7 @@ export function PersonnelDetailWorkspace({ detail }: PersonnelDetailWorkspacePro
       />
 
       {isContractor && isExternal ? (
-        <div className="rounded border border-tone-warning-border bg-tone-warning-bg px-3 py-2 text-sm text-tone-warning-fg">
+        <div className="rounded-tile border border-tone-warning-border bg-tone-warning-bg px-3 py-2 text-sm text-tone-warning-fg">
           {t("detail.contractorBanner", {
             company: p.company_name ?? "—",
           })}
@@ -455,7 +454,7 @@ export function PersonnelDetailWorkspace({ detail }: PersonnelDetailWorkspacePro
             </h4>
           ) : null}
           {blocks.map((b) => (
-            <div key={b.id} className="rounded border border-surface-border p-2 text-sm">
+            <div key={b.id} className="rounded-tile border border-surface-border p-2 text-sm">
               <span className="font-medium">{absenceBlockTitle(b, lists, t)}</span> ·{" "}
               {fmt(b.start_at)} → {fmt(b.end_at)}
             </div>
@@ -470,7 +469,7 @@ export function PersonnelDetailWorkspace({ detail }: PersonnelDetailWorkspacePro
             <EmptyMsg msg={t("common.noData")} />
           ) : null}
           {teamAssignments.map((ta) => (
-            <div key={ta.id} className="rounded border border-surface-border p-2">
+            <div key={ta.id} className="rounded-tile border border-surface-border p-2">
               <div className="font-medium">{ta.team_name ?? "—"}</div>
               <div className="text-text-muted">
                 {ta.role_code} · {Math.round(ta.allocation_percent)}%
@@ -491,7 +490,7 @@ export function PersonnelDetailWorkspace({ detail }: PersonnelDetailWorkspacePro
             {rateCards.map((rc) => {
               const isActive = activeRate?.id === rc.id;
               return (
-                <div key={rc.id} className="rounded border border-surface-border p-2 text-sm">
+                <div key={rc.id} className="rounded-tile border border-surface-border p-2 text-sm">
                   <div className="flex flex-wrap items-center gap-2">
                     <span className="font-medium">
                       {t("detail.rates.effectiveFrom")}: {fmt(rc.effective_from)}
@@ -517,7 +516,7 @@ export function PersonnelDetailWorkspace({ detail }: PersonnelDetailWorkspacePro
             })}
           </div>
           {canManage ? (
-            <div className="mt-3 space-y-2 rounded border border-dashed border-surface-border p-3">
+            <div className="mt-3 space-y-2 rounded-tile border border-dashed border-surface-border p-3">
               <div className="text-sm font-medium">{t("detail.rates.addTitle")}</div>
               {rateError ? <p className="text-sm text-destructive">{rateError}</p> : null}
               <div className="grid gap-2 sm:grid-cols-2">
@@ -561,7 +560,7 @@ export function PersonnelDetailWorkspace({ detail }: PersonnelDetailWorkspacePro
             <EmptyMsg msg={t("common.noData")} />
           ) : null}
           {(detail.authorizations ?? []).map((a) => (
-            <div key={a.id} className="rounded border border-surface-border p-2">
+            <div key={a.id} className="rounded-tile border border-surface-border p-2">
               {/* Fixed codes: the permit and isolation rules branch on them (backend AuthorizationType). */}
               {t(`detail.authorizationType.${a.authorization_type}`, {
                 defaultValue: a.authorization_type,

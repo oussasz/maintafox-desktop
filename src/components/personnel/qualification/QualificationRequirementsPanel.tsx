@@ -271,7 +271,7 @@ export function QualificationRequirementsPanel({
         </div>
         <PermissionGate permission={P.TRN_MANAGE}>
           <Button className={mfLayout.primaryAction} onClick={() => setDraft({ ...EMPTY })}>
-            <Plus className="h-4 w-4" aria-hidden />
+            <Plus aria-hidden />
             {t("requirements.add")}
           </Button>
         </PermissionGate>

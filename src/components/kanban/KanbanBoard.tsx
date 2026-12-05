@@ -376,7 +376,7 @@ function KanbanColumnView({
                 : setVisibleCount((n) => n + pageSize)
             }
           >
-            <ChevronDown className="h-3.5 w-3.5" aria-hidden />
+            <ChevronDown aria-hidden />
             {loadMoreLabel(remaining)}
           </Button>
         </div>

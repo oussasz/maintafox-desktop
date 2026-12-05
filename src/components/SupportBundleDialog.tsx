@@ -101,7 +101,7 @@ export function SupportBundleDialog({ open, onClose }: Props) {
         role="dialog"
         aria-modal="true"
         aria-label={t("dialogTitle")}
-        className="w-full max-w-lg rounded-xl bg-surface-1 border border-surface-border shadow-xl"
+        className="w-full max-w-lg rounded-card bg-surface-1 border border-surface-border shadow-xl"
       >
         {/* Header */}
         <div className="flex items-center justify-between border-b border-surface-border px-5 py-4">
@@ -110,7 +110,7 @@ export function SupportBundleDialog({ open, onClose }: Props) {
             type="button"
             onClick={onClose}
             aria-label={t("close")}
-            className="rounded-lg p-1 text-text-muted hover:bg-surface-2 hover:text-text-primary"
+            className="rounded-control p-1 text-text-muted hover:bg-surface-2 hover:text-text-primary"
           >
             <X className="h-5 w-5" />
           </button>
@@ -144,7 +144,7 @@ export function SupportBundleDialog({ open, onClose }: Props) {
           {bundle && bundle.collection_warnings.length > 0 && (
             <ul
               role="list"
-              className="space-y-1 rounded-lg bg-status-warning/10 border border-status-warning/30 p-3"
+              className="space-y-1 rounded-tile bg-status-warning/10 border border-status-warning/30 p-3"
             >
               {bundle.collection_warnings.map((w, i) => (
                 <li key={i} className="text-xs text-status-warning">
@@ -154,12 +154,12 @@ export function SupportBundleDialog({ open, onClose }: Props) {
             </ul>
           )}
 
-          <section className="space-y-2 rounded-lg border border-surface-border p-3">
+          <section className="space-y-2 rounded-tile border border-surface-border p-3">
             <h3 className="text-sm font-semibold text-text-primary">{t("sendTitle")}</h3>
             <p className="text-xs text-text-secondary">{t("sendHint")}</p>
             <textarea
               aria-label={t("notePlaceholder")}
-              className="w-full rounded-md border border-surface-border bg-surface-1 p-2 text-sm"
+              className="w-full rounded-tile border border-surface-border bg-surface-1 p-2 text-sm"
               rows={3}
               maxLength={NOTE_MAX_CHARS}
               value={note}
@@ -170,7 +170,7 @@ export function SupportBundleDialog({ open, onClose }: Props) {
               type="button"
               onClick={() => void handleSend()}
               disabled={isSending}
-              className="inline-flex items-center gap-2 rounded-lg bg-primary px-4 py-2 text-sm font-medium text-white hover:bg-primary-dark disabled:opacity-50"
+              className="inline-flex items-center gap-2 rounded-control bg-primary px-4 py-2 text-sm font-medium text-white hover:bg-primary-dark disabled:opacity-50"
             >
               {isSending ? (
                 <Loader2 className="h-4 w-4 animate-spin" />
@@ -191,7 +191,7 @@ export function SupportBundleDialog({ open, onClose }: Props) {
           {error && (
             <p
               role="alert"
-              className="rounded-lg border border-tone-danger-border bg-tone-danger-bg p-3 text-sm text-tone-danger-fg"
+              className="rounded-tile border border-tone-danger-border bg-tone-danger-bg p-3 text-sm text-tone-danger-fg"
             >
               {error}
             </p>
@@ -205,7 +205,7 @@ export function SupportBundleDialog({ open, onClose }: Props) {
             onClick={() => void handleGenerate()}
             disabled={isGenerating}
             className={cn(
-              "inline-flex items-center gap-2 rounded-lg px-4 py-2 text-sm font-medium",
+              "inline-flex items-center gap-2 rounded-control px-4 py-2 text-sm font-medium",
               "bg-primary text-white hover:bg-primary/90 disabled:opacity-50",
             )}
           >
@@ -222,7 +222,7 @@ export function SupportBundleDialog({ open, onClose }: Props) {
             onClick={() => void handleCopy()}
             disabled={!bundle || isGenerating}
             className={cn(
-              "inline-flex items-center gap-2 rounded-lg border border-surface-border px-4 py-2 text-sm font-medium",
+              "inline-flex items-center gap-2 rounded-control border border-surface-border px-4 py-2 text-sm font-medium",
               "bg-surface-2 text-text-primary hover:bg-surface-3 disabled:opacity-50",
             )}
           >
@@ -233,7 +233,7 @@ export function SupportBundleDialog({ open, onClose }: Props) {
           <button
             type="button"
             onClick={onClose}
-            className="rounded-lg border border-surface-border bg-surface-2 px-4 py-2 text-sm font-medium text-text-primary hover:bg-surface-3"
+            className="rounded-control border border-surface-border bg-surface-2 px-4 py-2 text-sm font-medium text-text-primary hover:bg-surface-3"
           >
             {t("close")}
           </button>

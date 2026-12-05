@@ -235,7 +235,7 @@ export function AssetDecommissionModal({
         </DialogHeader>
 
         {/* Asset identity header */}
-        <div className="flex items-center gap-2 rounded-md border p-3">
+        <div className="flex items-center gap-2 rounded-tile border p-3">
           <div className="flex-1 space-y-0.5">
             <p className="text-sm font-medium">
               <span className="font-mono">{asset.asset_code}</span> {asset.asset_name}
@@ -260,14 +260,14 @@ export function AssetDecommissionModal({
         ) : (
           <div className="space-y-2">
             {hasBlockers && (
-              <div className="rounded-md border border-status-danger/40 bg-status-danger/5 px-3 py-2 text-sm text-status-danger">
+              <div className="rounded-tile border border-status-danger/40 bg-status-danger/5 px-3 py-2 text-sm text-status-danger">
                 {t("decommission.blockerBanner", { count: blockerCount })}
               </div>
             )}
             {dependencies.map((dep) => (
               <div
                 key={dep.domain}
-                className="flex items-center justify-between gap-2 rounded border px-3 py-2 text-sm"
+                className="flex items-center justify-between gap-2 rounded-tile border px-3 py-2 text-sm"
               >
                 <div className="flex items-center gap-2 min-w-0">
                   {dep.icon}
@@ -292,7 +292,7 @@ export function AssetDecommissionModal({
                         void navigate(href);
                       }}
                     >
-                      <ExternalLink className="mr-1 h-3 w-3" aria-hidden />
+                      <ExternalLink className="mr-1" aria-hidden />
                       {t("decommission.openBlockers")}
                     </Button>
                   )}
@@ -354,8 +354,8 @@ export function AssetDecommissionModal({
               disabled={!canConfirm}
               onClick={() => void handleConfirm()}
             >
-              {submitting && <Loader2 className="mr-2 h-3.5 w-3.5 animate-spin" />}
-              <AlertTriangle className="mr-1.5 h-3.5 w-3.5" />
+              {submitting && <Loader2 className="mr-2 animate-spin" />}
+              <AlertTriangle className="mr-1.5" />
               {t("decommission.confirm")}
             </Button>
           )}

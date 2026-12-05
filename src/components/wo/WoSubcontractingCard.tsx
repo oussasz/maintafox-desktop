@@ -144,7 +144,7 @@ export function WoSubcontractingCard({ wo, canEdit }: WoSubcontractingCardProps)
 
   return (
     <section
-      className="space-y-3 rounded-lg border border-surface-border bg-surface-1 p-4"
+      className="space-y-3 rounded-card border border-surface-border bg-surface-1 p-4"
       aria-label={t("subcontracting.title")}
     >
       <div className="flex flex-wrap items-center justify-between gap-2">
@@ -256,7 +256,7 @@ export function WoSubcontractingCard({ wo, canEdit }: WoSubcontractingCardProps)
         ) : null}
       </div>
       {editable ? (
-        <Button className="h-11" onClick={() => void save()} disabled={!dirty || saving}>
+        <Button onClick={() => void save()} disabled={!dirty || saving}>
           {t("subcontracting.save")}
         </Button>
       ) : null}

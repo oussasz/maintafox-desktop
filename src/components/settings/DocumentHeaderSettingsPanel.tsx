@@ -227,7 +227,7 @@ export function DocumentHeaderSettingsPanel({
                   <img
                     src={logoPreviewUrl}
                     alt={t("documentHeader.logoLabel")}
-                    className="h-14 max-w-[10rem] rounded border border-surface-border bg-white object-contain p-1"
+                    className="h-14 max-w-[10rem] rounded-tile border border-surface-border bg-white object-contain p-1"
                   />
                 ) : null}
                 <Button
@@ -237,7 +237,7 @@ export function DocumentHeaderSettingsPanel({
                   disabled={logoBusy || saving}
                   onClick={() => void handleUploadLogo()}
                 >
-                  {logoBusy ? <Loader2 className="mr-2 h-4 w-4 animate-spin" aria-hidden /> : null}
+                  {logoBusy ? <Loader2 className="mr-2 animate-spin" aria-hidden /> : null}
                   {logoPreviewUrl
                     ? t("documentHeader.replaceLogo")
                     : t("documentHeader.uploadLogo")}
@@ -286,12 +286,12 @@ export function DocumentHeaderSettingsPanel({
                 {t("documentHeader.previewLabel")}
               </p>
               {previewEmpty ? (
-                <p className="rounded-md border border-dashed border-surface-border bg-muted/20 px-3 py-4 text-sm text-text-muted">
+                <p className="rounded-tile border border-dashed border-surface-border bg-muted/20 px-3 py-4 text-sm text-text-muted">
                   {t("documentHeader.previewEmpty")}
                 </p>
               ) : (
                 <div
-                  className="document-header-preview rounded-md border border-surface-border bg-white px-4 py-3 text-sm text-black [&_img]:max-h-20 [&_img]:max-w-full"
+                  className="document-header-preview rounded-tile border border-surface-border bg-white px-4 py-3 text-sm text-black [&_img]:max-h-20 [&_img]:max-w-full"
                   dangerouslySetInnerHTML={{ __html: previewHtml }}
                 />
               )}
@@ -301,7 +301,7 @@ export function DocumentHeaderSettingsPanel({
               <Button type="button" disabled={saving || logoBusy} onClick={() => void handleSave()}>
                 {saving ? (
                   <>
-                    <Loader2 className="mr-2 h-4 w-4 animate-spin" aria-hidden />
+                    <Loader2 className="mr-2 animate-spin" aria-hidden />
                     {t("documentHeader.saving")}
                   </>
                 ) : (

@@ -70,11 +70,11 @@ function RangePicker({
     <div className="flex flex-wrap items-end gap-2 text-sm">
       <label className="space-y-1">
         <span className="block text-text-muted">{t("capacityDays.from")}</span>
-        <DateField className="h-9 w-40" value={from} onChange={(v) => onChange(v, to)} />
+        <DateField className="w-40" value={from} onChange={(v) => onChange(v, to)} />
       </label>
       <label className="space-y-1">
         <span className="block text-text-muted">{t("capacityDays.to")}</span>
-        <DateField className="h-9 w-40" value={to} min={from} onChange={(v) => onChange(from, v)} />
+        <DateField className="w-40" value={to} min={from} onChange={(v) => onChange(from, v)} />
       </label>
       {tooLong || to < from ? (
         <p className={cn("pb-2", mfTone.danger.text)} role="alert">
@@ -305,7 +305,7 @@ export function PersonCapacityDays({ personnelId }: { personnelId: number }) {
       {days.map((d) => (
         <div
           key={d.day}
-          className="flex items-center justify-between gap-2 rounded border border-surface-border px-2 py-1.5 text-sm"
+          className="flex items-center justify-between gap-2 rounded-tile border border-surface-border px-2 py-1.5 text-sm"
         >
           <span>
             <span className="font-medium">{dayFmt.format(new Date(`${d.day}T00:00:00Z`))}</span>

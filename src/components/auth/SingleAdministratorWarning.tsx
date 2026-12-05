@@ -62,7 +62,7 @@ export function SingleAdministratorWarning({
       role="alert"
       data-testid="single-administrator-warning"
       className={cn(
-        "flex items-start gap-2 rounded-md border p-3 text-sm",
+        "flex items-start gap-2 rounded-tile border p-3 text-sm",
         mfTone.warning.panel,
         mfTone.warning.text,
         className,
@@ -83,7 +83,7 @@ export function SingleAdministratorWarning({
           setHiddenTick((n) => n + 1);
         }}
       >
-        <X className="h-4 w-4" aria-hidden />
+        <X aria-hidden />
         {t("session.singleAdministrator.dismiss")}
       </Button>
     </div>

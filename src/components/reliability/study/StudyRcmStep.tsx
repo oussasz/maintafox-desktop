@@ -140,7 +140,7 @@ export function StudyRcmStep({
                   aria-selected={r.item_id === row.item_id}
                   onClick={() => setSelected(r.item_id)}
                   className={cn(
-                    "w-full min-h-[44px] rounded-md border px-3 py-2 text-start text-sm",
+                    "w-full min-h-f34 rounded-tile border px-3 py-2 text-start text-sm",
                     r.item_id === row.item_id
                       ? "border-primary bg-primary-bg text-primary"
                       : "border-surface-border hover:bg-surface-2",
@@ -402,7 +402,7 @@ function RcmEditor({
             return (
               <div
                 key={q}
-                className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-3 rounded-md border border-surface-border bg-surface-1 px-3 py-2"
+                className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-3 rounded-tile border border-surface-border bg-surface-1 px-3 py-2"
               >
                 {/* The short label sits above the question so the question keeps the row's
                     width in the narrow middle column (long tolerable-risk wording, G6). */}
@@ -430,7 +430,7 @@ function RcmEditor({
                   ) : null}
                 </div>
                 <div
-                  className="inline-flex rounded-md border border-surface-border p-0.5"
+                  className="inline-flex h-f34 items-center rounded-control border border-surface-border p-f3"
                   role="group"
                   aria-label={questionText(q)}
                 >
@@ -442,7 +442,7 @@ function RcmEditor({
                       disabled={!editable}
                       onClick={() => answer(q, v)}
                       className={cn(
-                        "min-h-9 rounded px-3 text-sm",
+                        "h-full rounded-control px-3 text-sm",
                         isAnswered && answers[q] === v
                           ? "bg-primary text-white"
                           : "text-text-secondary hover:bg-surface-2",
@@ -459,7 +459,6 @@ function RcmEditor({
         <label className="mt-3 grid max-w-xs gap-1 text-xs font-medium text-text-secondary">
           {t("rams.rcm.pfInterval", { unit })}
           <DecimalField
-            className="h-10"
             min={0}
             value={pf}
             disabled={!editable}
@@ -495,11 +494,7 @@ function RcmEditor({
               tone="danger"
               title={t("rams.rcm.previewError")}
               action={
-                <Button
-                  variant="outline"
-                  className="h-10"
-                  onClick={() => setPreviewRun((n) => n + 1)}
-                >
+                <Button variant="outline" onClick={() => setPreviewRun((n) => n + 1)}>
                   {t("rams.rcm.previewRetry")}
                 </Button>
               }
@@ -604,12 +599,11 @@ function RcmEditor({
           {showActions ? (
             <Button
               variant="outline"
-              className="h-11"
               disabled={!canSave || saving}
               title={reasonFor(P.RAM_ANALYZE)}
               onClick={() => void save()}
             >
-              <Save className="h-4 w-4" aria-hidden />
+              <Save aria-hidden />
               {t("rams.rcm.save")}
             </Button>
           ) : null}
@@ -632,7 +626,7 @@ function RcmEditor({
               onClick={sendToDecisions}
             >
               {t("rams.rcm.toDecisions")}
-              <ArrowRight className="h-4 w-4" aria-hidden />
+              <ArrowRight aria-hidden />
             </Button>
           ) : null}
         </div>

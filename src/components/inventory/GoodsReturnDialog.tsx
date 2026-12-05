@@ -167,15 +167,10 @@ export function GoodsReturnDialog({ line, onOpenChange, onReturned }: GoodsRetur
           </FormField>
         </div>
         <DialogFooter className="gap-2">
-          <Button
-            variant="outline"
-            className="h-11"
-            onClick={() => onOpenChange(false)}
-            disabled={saving}
-          >
+          <Button variant="outline" onClick={() => onOpenChange(false)} disabled={saving}>
             {t("procurement.goodsReceipts.return.cancel")}
           </Button>
-          <Button className="h-11" onClick={() => void submit()} disabled={!valid || saving}>
+          <Button onClick={() => void submit()} disabled={!valid || saving}>
             {t("procurement.goodsReceipts.return.confirm")}
           </Button>
         </DialogFooter>

@@ -311,11 +311,10 @@ function RowActionsMenu({
       <Button
         variant="ghost"
         size="icon"
-        className="h-10 w-10"
         aria-label={label}
         onClick={(event) => event.stopPropagation()}
       >
-        <MoreHorizontal className="h-4 w-4" aria-hidden />
+        <MoreHorizontal aria-hidden />
       </Button>
     </ProcurementContextMenu>
   );
@@ -2176,7 +2175,7 @@ export const ProcurementRepairablePanel = forwardRef<
 
           <div className="grid gap-4 lg:grid-cols-[220px_minmax(0,1fr)]">
             {/* Sub-tab sidebar */}
-            <nav className="rounded-md border p-2" aria-label={t("procurement.sectionsLabel")}>
+            <nav className="rounded-tile border p-2" aria-label={t("procurement.sectionsLabel")}>
               <div className="space-y-1">
                 {subTabs.map((tab) => (
                   <button
@@ -2185,7 +2184,7 @@ export const ProcurementRepairablePanel = forwardRef<
                     aria-current={activeTab === tab.id ? "page" : undefined}
                     onClick={() => setActiveTab(tab.id)}
                     className={cn(
-                      "min-h-11 w-full rounded-md px-3 py-2 text-left text-sm transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+                      "min-h-f34 w-full rounded-tile px-3 py-2 text-left text-sm transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
                       activeTab === tab.id
                         ? "bg-primary text-primary-foreground"
                         : "hover:bg-muted",
@@ -2217,7 +2216,7 @@ export const ProcurementRepairablePanel = forwardRef<
 
               {/* ── REQUISITIONS ── */}
               {activeTab === "requisitions" ? (
-                <section className="rounded-md border p-4">
+                <section className="rounded-card border p-4">
                   <h3 className="mb-2 text-sm font-semibold">
                     {t("procurement.requisitions.title")}
                   </h3>
@@ -2302,7 +2301,7 @@ export const ProcurementRepairablePanel = forwardRef<
 
               {/* ── PURCHASE ORDERS ── */}
               {activeTab === "purchase-orders" ? (
-                <section className="rounded-md border p-4">
+                <section className="rounded-card border p-4">
                   <h3 className="mb-3 text-sm font-semibold">
                     {t("procurement.purchaseOrders.title")}
                   </h3>
@@ -2382,7 +2381,7 @@ export const ProcurementRepairablePanel = forwardRef<
 
               {/* ── REPAIRABLES ── */}
               {activeTab === "repairables" ? (
-                <section className="rounded-md border p-4">
+                <section className="rounded-card border p-4">
                   <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
                     <h3 className="text-sm font-semibold">{t("procurement.repairables.title")}</h3>
                     {canProcure ? null : (
@@ -2427,7 +2426,7 @@ export const ProcurementRepairablePanel = forwardRef<
 
               {/* ── GOODS RECEIPTS ── */}
               {activeTab === "goods-receipts" ? (
-                <section className="rounded-md border p-4">
+                <section className="rounded-card border p-4">
                   <h3 className="mb-3 text-sm font-semibold">
                     {t("procurement.goodsReceipts.title")}
                   </h3>
@@ -2455,7 +2454,7 @@ export const ProcurementRepairablePanel = forwardRef<
                     />
                   )}
                   {selectedGrId ? (
-                    <div className="mt-4 rounded-md border p-3">
+                    <div className="mt-4 rounded-tile border p-3">
                       <h4 className="mb-2 text-xs font-semibold uppercase text-text-muted">
                         {t("procurement.goodsReceipts.lines.title")}
                       </h4>
@@ -2535,7 +2534,6 @@ export const ProcurementRepairablePanel = forwardRef<
                                   <PermissionGate permission={P.INV_RECEIVE}>
                                     <Button
                                       variant="outline"
-                                      className="h-11"
                                       disabled={line.accepted_qty - line.returned_qty <= 0}
                                       onClick={() => setReturnLine(line)}
                                     >
@@ -2555,11 +2553,11 @@ export const ProcurementRepairablePanel = forwardRef<
 
               {/* ── SUPPLIERS ── */}
               {activeTab === "suppliers" ? (
-                <section className="rounded-md border p-4">
+                <section className="rounded-card border p-4">
                   <div className="mb-3 flex items-center justify-between">
                     <h3 className="text-sm font-semibold">{t("procurement.suppliers.title")}</h3>
                     <PermissionGate permission={P.INV_MANAGE}>
-                      <Button className="h-11" onClick={openNewSupplierForm}>
+                      <Button onClick={openNewSupplierForm}>
                         {t("procurement.suppliers.new")}
                       </Button>
                     </PermissionGate>
@@ -2604,7 +2602,7 @@ export const ProcurementRepairablePanel = forwardRef<
                     {selectedSupplierId ? (
                       <div className="space-y-4">
                         {/* Supplier header */}
-                        <div className="flex items-start justify-between gap-2 rounded-md border p-3">
+                        <div className="flex items-start justify-between gap-2 rounded-tile border p-3">
                           <div className="min-w-0">
                             <div className="font-semibold">
                               {selectedSupplier?.code} — {selectedSupplier?.name}
@@ -2621,7 +2619,6 @@ export const ProcurementRepairablePanel = forwardRef<
                                 <>
                                   <Button
                                     variant="outline"
-                                    className="h-11"
                                     onClick={() => openEditSupplierForm(selectedSupplier)}
                                   >
                                     {t("common:action.edit")}
@@ -2629,7 +2626,6 @@ export const ProcurementRepairablePanel = forwardRef<
                                   {selectedSupplier.is_active === 1 ? (
                                     <Button
                                       variant="destructive"
-                                      className="h-11"
                                       disabled={saving}
                                       onClick={() =>
                                         setPendingConfirm({
@@ -2674,11 +2670,11 @@ export const ProcurementRepairablePanel = forwardRef<
 
                         {/* Scorecard */}
                         {supplierScorecardLoading ? (
-                          <div className="rounded-md border p-3 text-sm text-text-muted">
+                          <div className="rounded-tile border p-3 text-sm text-text-muted">
                             {t("common:action.loading")}
                           </div>
                         ) : supplierScorecard ? (
-                          <div className="rounded-md border p-3">
+                          <div className="rounded-tile border p-3">
                             <div className="mb-2 text-xs font-semibold">
                               {t("procurement.suppliers.scorecard.title")}
                             </div>
@@ -2847,7 +2843,7 @@ export const ProcurementRepairablePanel = forwardRef<
                         <SupplierContactsSection supplierId={selectedSupplierId} />
 
                         {/* Purchase history */}
-                        <div className="rounded-md border p-3">
+                        <div className="rounded-tile border p-3">
                           <div className="mb-2 text-xs font-semibold">
                             {t("procurement.suppliers.purchaseHistory.title")}
                           </div>
@@ -2914,7 +2910,7 @@ export const ProcurementRepairablePanel = forwardRef<
                         </div>
 
                         {/* Price list */}
-                        <div className="rounded-md border p-3">
+                        <div className="rounded-tile border p-3">
                           <div className="mb-2 flex items-center justify-between">
                             <div className="text-xs font-semibold">
                               {t("procurement.suppliers.prices.title")}
@@ -2922,7 +2918,6 @@ export const ProcurementRepairablePanel = forwardRef<
                             <PermissionGate permission={P.INV_MANAGE}>
                               <Button
                                 variant="outline"
-                                className="h-10"
                                 onClick={() => {
                                   setPriceFormArticleId(0);
                                   setPriceFormUnitPrice("");
@@ -2944,7 +2939,7 @@ export const ProcurementRepairablePanel = forwardRef<
                               {supplierPrices.map((price) => (
                                 <div
                                   key={price.id}
-                                  className="flex flex-wrap items-center gap-2 rounded border border-surface-border p-1.5"
+                                  className="flex flex-wrap items-center gap-2 rounded-tile border border-surface-border p-1.5"
                                 >
                                   <span className="font-medium">
                                     {price.article_code} — {price.article_name}
@@ -2973,7 +2968,7 @@ export const ProcurementRepairablePanel = forwardRef<
                         </div>
 
                         {/* Document links */}
-                        <div className="rounded-md border p-3">
+                        <div className="rounded-tile border p-3">
                           <div className="mb-2 flex items-center justify-between">
                             <div className="text-xs font-semibold">
                               {t("procurement.suppliers.documents.title")}
@@ -2981,7 +2976,6 @@ export const ProcurementRepairablePanel = forwardRef<
                             <PermissionGate permission={P.INV_MANAGE}>
                               <Button
                                 variant="outline"
-                                className="h-10"
                                 onClick={() => {
                                   setDocLinkFormRef("");
                                   setDocLinkFormPurpose(documentPurposes.options[0]?.code ?? "");
@@ -3002,7 +2996,7 @@ export const ProcurementRepairablePanel = forwardRef<
                               {supplierDocs.map((doc) => (
                                 <div
                                   key={doc.id}
-                                  className="flex flex-wrap items-center gap-2 rounded border border-surface-border p-1.5"
+                                  className="flex flex-wrap items-center gap-2 rounded-tile border border-surface-border p-1.5"
                                 >
                                   <span className="break-all font-medium">{doc.document_ref}</span>
                                   <span className="text-text-muted">
@@ -3026,7 +3020,7 @@ export const ProcurementRepairablePanel = forwardRef<
 
               {/* ── LIFECYCLE EVENTS ── */}
               {activeTab === "lifecycle" ? (
-                <section className="rounded-md border p-4">
+                <section className="rounded-card border p-4">
                   <h3 className="mb-1 text-sm font-semibold">{t("procurement.lifecycle.title")}</h3>
                   <p className="mb-3 text-xs text-text-muted">{t("procurement.lifecycle.hint")}</p>
                   <div className="mb-3 grid gap-2 md:grid-cols-4">
@@ -3035,7 +3029,7 @@ export const ProcurementRepairablePanel = forwardRef<
                         {t("procurement.lifecycle.filters.article")}
                       </Label>
                       <Select value={eventArticleFilter} onValueChange={setEventArticleFilter}>
-                        <SelectTrigger id="inv-event-article" className="h-10 text-sm">
+                        <SelectTrigger id="inv-event-article" className="text-sm">
                           <SelectValue />
                         </SelectTrigger>
                         <SelectContent>
@@ -3055,7 +3049,7 @@ export const ProcurementRepairablePanel = forwardRef<
                         {t("procurement.lifecycle.filters.warehouse")}
                       </Label>
                       <Select value={eventWarehouseFilter} onValueChange={setEventWarehouseFilter}>
-                        <SelectTrigger id="inv-event-warehouse" className="h-10 text-sm">
+                        <SelectTrigger id="inv-event-warehouse" className="text-sm">
                           <SelectValue />
                         </SelectTrigger>
                         <SelectContent>
@@ -3122,7 +3116,7 @@ export const ProcurementRepairablePanel = forwardRef<
           </DialogHeader>
           {selectedRequisition ? (
             <div className="space-y-3">
-              <dl className="grid grid-cols-[max-content_1fr] gap-x-3 gap-y-1 rounded-md border p-3 text-sm">
+              <dl className="grid grid-cols-[max-content_1fr] gap-x-3 gap-y-1 rounded-tile border p-3 text-sm">
                 <dt className="text-text-muted">{t("procurement.requisitions.fields.source")}</dt>
                 <dd>{sourceLabel(selectedRequisition.demand_source_type)}</dd>
                 <dt className="text-text-muted">
@@ -3151,7 +3145,7 @@ export const ProcurementRepairablePanel = forwardRef<
                   reloadKey={selectedRequisition.row_version}
                 />
               ) : null}
-              <div className="rounded-md border p-3 text-sm">
+              <div className="rounded-tile border p-3 text-sm">
                 <div className="mb-2 font-medium">{t("procurement.requisitions.lines.title")}</div>
                 {reqLinesError ? (
                   <ErrorState error={reqLinesError} />
@@ -3194,7 +3188,7 @@ export const ProcurementRepairablePanel = forwardRef<
                   </>
                 )}
               </div>
-              <div className="rounded-md border p-3 text-sm">
+              <div className="rounded-tile border p-3 text-sm">
                 <div className="mb-2 font-medium">
                   {t("procurement.requisitions.history.title")}
                 </div>
@@ -3250,7 +3244,7 @@ export const ProcurementRepairablePanel = forwardRef<
             <p className="text-sm text-text-muted">{t("procurement.requisitions.noSelection")}</p>
           )}
           <DialogFooter className="flex-wrap gap-2">
-            <Button variant="outline" className="h-11" onClick={() => setReqDetailOpen(false)}>
+            <Button variant="outline" onClick={() => setReqDetailOpen(false)}>
               {t("common:action.close")}
             </Button>
             {selectedRequisition ? (
@@ -3259,7 +3253,6 @@ export const ProcurementRepairablePanel = forwardRef<
                   {selectedRequisition.status === "DRAFT" ? (
                     <Button
                       variant="outline"
-                      className="h-11"
                       disabled={saving || reqLinesError !== null}
                       onClick={() => openEditRequisitionLines(selectedRequisition)}
                     >
@@ -3268,7 +3261,6 @@ export const ProcurementRepairablePanel = forwardRef<
                   ) : null}
                   <Button
                     variant="outline"
-                    className="h-11"
                     aria-describedby="inv-req-step-hint"
                     disabled={saving || selectedRequisition.status !== "DRAFT"}
                     onClick={() => void runRequisitionTransition(selectedRequisition, "SUBMITTED")}
@@ -3276,7 +3268,6 @@ export const ProcurementRepairablePanel = forwardRef<
                     {t("procurement.requisitions.actions.submit")}
                   </Button>
                   <Button
-                    className="h-11"
                     aria-describedby={
                       selectedRequisition.status === "SUBMITTED" && requisitionApprovalBlocker
                         ? "inv-req-approval-blocker"
@@ -3299,7 +3290,6 @@ export const ProcurementRepairablePanel = forwardRef<
                   {selectedRequisition.status === "SUBMITTED" ? (
                     <Button
                       variant="destructive"
-                      className="h-11"
                       // Rejecting needs the approval right too (not the separation of duties).
                       title={approvalBlockerFor(null, false) ?? undefined}
                       disabled={saving || approvalBlockerFor(null, false) !== null}
@@ -3313,7 +3303,6 @@ export const ProcurementRepairablePanel = forwardRef<
                   ) : null}
                   {selectedRequisition.status === "APPROVED" ? (
                     <Button
-                      className="h-11"
                       disabled={saving}
                       onClick={() => openCreatePoForm(selectedRequisition.id)}
                     >
@@ -3326,7 +3315,6 @@ export const ProcurementRepairablePanel = forwardRef<
                     return (
                       <Button
                         variant="destructive"
-                        className="h-11"
                         disabled={saving}
                         onClick={() => confirmRequisitionDecline(selectedRequisition, target)}
                       >
@@ -3366,17 +3354,11 @@ export const ProcurementRepairablePanel = forwardRef<
             {disabledText(rejectBlockerKey)}
           </ActionReason>
           <DialogFooter className="gap-2">
-            <Button
-              variant="outline"
-              className="h-11"
-              disabled={saving}
-              onClick={() => setRejectOpen(false)}
-            >
+            <Button variant="outline" disabled={saving} onClick={() => setRejectOpen(false)}>
               {t("common:action.cancel")}
             </Button>
             <Button
               variant="destructive"
-              className="h-11"
               disabled={rejectBlockerKey !== null}
               onClick={() => void rejectSelectedRequisition()}
             >
@@ -3471,17 +3453,11 @@ export const ProcurementRepairablePanel = forwardRef<
             </p>
           ) : null}
           <DialogFooter className="gap-2">
-            <Button
-              type="button"
-              variant="outline"
-              className="h-11"
-              onClick={() => setCreateReqOpen(false)}
-            >
+            <Button type="button" variant="outline" onClick={() => setCreateReqOpen(false)}>
               {t("common:action.cancel")}
             </Button>
             <Button
               type="button"
-              className="h-11"
               aria-describedby={reqFormBlocker ? "inv-req-form-blocker" : undefined}
               disabled={saving || reqFormBlocker !== null}
               onClick={() => void submitRequisition()}
@@ -3579,17 +3555,11 @@ export const ProcurementRepairablePanel = forwardRef<
             {disabledText(poBlockerKey)}
           </ActionReason>
           <DialogFooter className="gap-2">
-            <Button
-              type="button"
-              variant="outline"
-              className="h-11"
-              onClick={() => setCreatePoOpen(false)}
-            >
+            <Button type="button" variant="outline" onClick={() => setCreatePoOpen(false)}>
               {t("common:action.cancel")}
             </Button>
             <Button
               type="button"
-              className="h-11"
               disabled={poBlockerKey !== null}
               onClick={() =>
                 void (async () => {
@@ -3760,7 +3730,7 @@ export const ProcurementRepairablePanel = forwardRef<
             </div>
           </div>
           {repairArticleId > 0 ? (
-            <div className="mt-3 rounded-md border border-dashed p-2 text-xs">
+            <div className="mt-3 rounded-tile border border-dashed p-2 text-xs">
               <div className="mb-1 font-semibold">
                 {t("procurement.repairables.form.balancesTitle")}
               </div>
@@ -3788,17 +3758,11 @@ export const ProcurementRepairablePanel = forwardRef<
             {disabledText(repairBlockerKey)}
           </ActionReason>
           <DialogFooter className="gap-2">
-            <Button
-              type="button"
-              variant="outline"
-              className="h-11"
-              onClick={() => setRepairOpen(false)}
-            >
+            <Button type="button" variant="outline" onClick={() => setRepairOpen(false)}>
               {t("procurement.repairables.form.cancel")}
             </Button>
             <Button
               type="button"
-              className="h-11"
               disabled={repairBlockerKey !== null}
               onClick={() =>
                 void (async () => {
@@ -3937,14 +3901,10 @@ export const ProcurementRepairablePanel = forwardRef<
             {disabledText(supplierBlockerKey)}
           </ActionReason>
           <DialogFooter className="gap-2">
-            <Button variant="outline" className="h-11" onClick={() => setSupplierEditOpen(false)}>
+            <Button variant="outline" onClick={() => setSupplierEditOpen(false)}>
               {t("common:action.cancel")}
             </Button>
-            <Button
-              className="h-11"
-              disabled={supplierBlockerKey !== null}
-              onClick={() => void saveSupplierForm()}
-            >
+            <Button disabled={supplierBlockerKey !== null} onClick={() => void saveSupplierForm()}>
               {t("common:action.save")}
             </Button>
           </DialogFooter>
@@ -4021,14 +3981,10 @@ export const ProcurementRepairablePanel = forwardRef<
             {disabledText(priceBlockerKey)}
           </ActionReason>
           <DialogFooter className="gap-2">
-            <Button variant="outline" className="h-11" onClick={() => setPriceFormOpen(false)}>
+            <Button variant="outline" onClick={() => setPriceFormOpen(false)}>
               {t("common:action.cancel")}
             </Button>
-            <Button
-              className="h-11"
-              disabled={priceBlockerKey !== null}
-              onClick={() => void savePriceForm()}
-            >
+            <Button disabled={priceBlockerKey !== null} onClick={() => void savePriceForm()}>
               {t("common:action.save")}
             </Button>
           </DialogFooter>
@@ -4108,14 +4064,10 @@ export const ProcurementRepairablePanel = forwardRef<
             {disabledText(docLinkBlockerKey)}
           </ActionReason>
           <DialogFooter className="gap-2">
-            <Button variant="outline" className="h-11" onClick={() => setDocLinkFormOpen(false)}>
+            <Button variant="outline" onClick={() => setDocLinkFormOpen(false)}>
               {t("common:action.cancel")}
             </Button>
-            <Button
-              className="h-11"
-              disabled={docLinkBlockerKey !== null}
-              onClick={() => void saveDocLinkForm()}
-            >
+            <Button disabled={docLinkBlockerKey !== null} onClick={() => void saveDocLinkForm()}>
               {t("common:action.save")}
             </Button>
           </DialogFooter>

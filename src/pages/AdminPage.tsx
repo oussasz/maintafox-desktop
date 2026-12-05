@@ -185,7 +185,7 @@ export function AdminPage() {
         <Tabs value={activeTabDef?.key ?? ""} onValueChange={setActiveTab}>
           <TabsList className="h-auto w-full flex-wrap justify-start">
             {visibleTabs.map((tab) => (
-              <TabsTrigger key={tab.key} value={tab.key} className="min-h-10">
+              <TabsTrigger key={tab.key} value={tab.key} className="min-h-f34">
                 {t(tab.labelKey)}
               </TabsTrigger>
             ))}

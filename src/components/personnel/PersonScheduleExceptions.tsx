@@ -201,7 +201,7 @@ export function PersonScheduleExceptions({ personnelId }: { personnelId: number 
       {rows.length === 0 ? (
         <p className="text-sm text-text-muted">{t("timetable.exceptions.empty")}</p>
       ) : (
-        <ul className="divide-y divide-surface-border rounded-md border border-surface-border">
+        <ul className="divide-y divide-surface-border rounded-tile border border-surface-border">
           {rows.map((x) => {
             const started = x.valid_from <= today;
             return (
@@ -352,15 +352,10 @@ export function PersonScheduleExceptions({ personnelId }: { personnelId: number 
             </div>
           ) : null}
           <DialogFooter className="gap-2">
-            <Button
-              variant="outline"
-              className="h-11"
-              onClick={() => setDraft(null)}
-              disabled={saving}
-            >
+            <Button variant="outline" onClick={() => setDraft(null)} disabled={saving}>
               {t("action.cancel")}
             </Button>
-            <Button className="h-11" onClick={() => void save()} disabled={saving || !draftValid}>
+            <Button onClick={() => void save()} disabled={saving || !draftValid}>
               {t("action.save")}
             </Button>
           </DialogFooter>

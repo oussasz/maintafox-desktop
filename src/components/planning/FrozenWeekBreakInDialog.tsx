@@ -96,7 +96,7 @@ export function FrozenWeekBreakInDialog({
           <div>
             <Label>{t("breakIns.reason")}</Label>
             <Select value={reason} onValueChange={setReason}>
-              <SelectTrigger className="h-8 text-sm" aria-label={t("breakIns.reason")}>
+              <SelectTrigger className="text-sm" aria-label={t("breakIns.reason")}>
                 <SelectValue placeholder={t("frozenWeek.selectReason")} />
               </SelectTrigger>
               <SelectContent>

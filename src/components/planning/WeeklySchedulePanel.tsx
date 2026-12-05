@@ -166,7 +166,7 @@ export function WeeklySchedulePanel() {
             value={siteId == null ? "" : String(siteId)}
             onValueChange={(v) => setSiteId(Number(v))}
           >
-            <SelectTrigger className="h-8 text-sm" aria-label={t("weekly.site")}>
+            <SelectTrigger className="text-sm" aria-label={t("weekly.site")}>
               <SelectValue placeholder={t("weekly.noSite")} />
             </SelectTrigger>
             <SelectContent>
@@ -188,7 +188,7 @@ export function WeeklySchedulePanel() {
               setDay((d) => (view ? addDays(view.week.week_start, -1) : addDays(d, -7)))
             }
           >
-            <ChevronLeft className="h-4 w-4" />
+            <ChevronLeft />
           </Button>
           <span className="min-w-[200px] text-center text-sm font-medium">
             {view
@@ -205,7 +205,7 @@ export function WeeklySchedulePanel() {
             aria-label={t("weekly.next")}
             onClick={() => setDay((d) => (view ? addDays(view.week.week_end, 1) : addDays(d, 7)))}
           >
-            <ChevronRight className="h-4 w-4" />
+            <ChevronRight />
           </Button>
         </div>
         {view ? (
@@ -240,7 +240,7 @@ export function WeeklySchedulePanel() {
                   disabled={busy}
                   onClick={() => void act(() => freezeWeeklySchedule(ref()), "weekFrozen")}
                 >
-                  <Lock className="mr-1 h-3 w-3" />
+                  <Lock className="mr-1" />
                   {t("weekly.freeze")}
                 </Button>
               ) : null}
@@ -378,7 +378,7 @@ export function WeeklySchedulePanel() {
                           <li
                             key={c.id}
                             className={cn(
-                              "rounded border px-1 py-0.5",
+                              "rounded-tile border px-1 py-0.5",
                               c.status === "closed"
                                 ? "border-surface-border text-text-muted line-through"
                                 : c.has_blocking_conflict

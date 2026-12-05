@@ -186,7 +186,7 @@ function LegendSwatch({
     <span className="inline-flex items-center gap-1.5">
       <span
         aria-hidden
-        className={`${dot ? "h-2.5 w-2.5 rounded-full" : "h-[3px] w-3.5 rounded"} inline-block ${className}`}
+        className={`${dot ? "h-2.5 w-2.5 rounded-full" : "h-[3px] w-3.5 rounded-full"} inline-block ${className}`}
       />
       {children}
     </span>

@@ -285,7 +285,7 @@ export function SettingsPage() {
   }, [loadAll, onToast, t]);
 
   const emptyState = (
-    <div className="flex flex-col items-start gap-3 rounded-md border border-dashed border-border bg-muted/20 p-4">
+    <div className="flex flex-col items-start gap-3 rounded-card border border-dashed border-border bg-muted/20 p-4">
       <p className="text-sm text-text-muted">{t("page.noSettings")}</p>
       <p className="text-xs text-text-muted">{t("page.noSettingsHint")}</p>
       <div className="flex flex-wrap gap-2">
@@ -304,7 +304,7 @@ export function SettingsPage() {
           disabled={contentRefreshing || restoringDefaults}
           onClick={() => void handleRestoreDefaults()}
         >
-          {restoringDefaults ? <Loader2 className="mr-2 h-4 w-4 animate-spin" aria-hidden /> : null}
+          {restoringDefaults ? <Loader2 className="mr-2 animate-spin" aria-hidden /> : null}
           {t("page.restoreDefaults")}
         </Button>
       </div>

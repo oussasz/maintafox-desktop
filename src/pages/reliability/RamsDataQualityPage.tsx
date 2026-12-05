@@ -318,7 +318,6 @@ export function RamsDataQualityPage() {
                             <td className="px-3 text-end">
                               <Button
                                 variant="outline"
-                                className="h-10"
                                 onClick={() => navigate(`/work-orders?openWo=${g.work_order_id}`)}
                               >
                                 {t("rams.checks.openWo")}
@@ -365,7 +364,6 @@ export function RamsDataQualityPage() {
                             <PermissionGate permission={P.RAM_MANAGE}>
                               <Button
                                 variant="outline"
-                                className="h-10"
                                 onClick={() => {
                                   // Today in the site's local calendar (not the UTC day).
                                   setDay(localDay(new Date()));
@@ -402,7 +400,7 @@ export function RamsDataQualityPage() {
                     return (
                       <li
                         key={key}
-                        className="flex flex-wrap items-center justify-between gap-2 rounded-md border border-surface-border px-3 py-2"
+                        className="flex flex-wrap items-center justify-between gap-2 rounded-tile border border-surface-border px-3 py-2"
                       >
                         <div className="min-w-0">
                           <p className="text-sm font-medium">
@@ -414,12 +412,8 @@ export function RamsDataQualityPage() {
                         </div>
                         <div className={cn("flex flex-wrap gap-2")}>
                           {i.issue_code === "MISSING_INSPECTION_COVERAGE" ? (
-                            <Button
-                              variant="outline"
-                              className="h-10"
-                              onClick={() => navigate("/inspections")}
-                            >
-                              <ClipboardCheck className="h-4 w-4" aria-hidden />
+                            <Button variant="outline" onClick={() => navigate("/inspections")}>
+                              <ClipboardCheck aria-hidden />
                               {t("rams.quality.openInspections")}
                             </Button>
                           ) : null}
@@ -427,7 +421,6 @@ export function RamsDataQualityPage() {
                             {i.issue_code === "LOW_SAMPLE" ? (
                               <Button
                                 variant="outline"
-                                className="h-10"
                                 disabled={busy != null}
                                 onClick={() =>
                                   void act(
@@ -453,7 +446,6 @@ export function RamsDataQualityPage() {
                             ) : null}
                             <Button
                               variant="ghost"
-                              className="h-10"
                               disabled={busy != null}
                               title={t("rams.quality.dismissHint")}
                               onClick={() =>
@@ -489,24 +481,18 @@ export function RamsDataQualityPage() {
           <div className="grid gap-3 sm:grid-cols-2">
             <label className="grid gap-1 text-xs font-medium text-text-secondary">
               {t("rams.quality.hoursDate")}
-              <DateField className="h-10" value={day} onChange={(v) => setDay(v)} />
+              <DateField value={day} onChange={(v) => setDay(v)} />
             </label>
             <label className="grid gap-1 text-xs font-medium text-text-secondary">
               {t("rams.quality.hoursValue")}
-              <Input
-                inputMode="decimal"
-                className="h-10"
-                value={hours}
-                onChange={(e) => setHours(e.target.value)}
-              />
+              <Input inputMode="decimal" value={hours} onChange={(e) => setHours(e.target.value)} />
             </label>
           </div>
           <DialogFooter className="gap-2">
-            <Button variant="outline" className="h-11" onClick={() => setHoursTarget(null)}>
+            <Button variant="outline" onClick={() => setHoursTarget(null)}>
               {t("rams.common.cancel")}
             </Button>
             <Button
-              className="h-11"
               disabled={!day || !(Number.isFinite(hoursN) && hoursN > 0) || busy != null}
               onClick={() => {
                 const target = hoursTarget;

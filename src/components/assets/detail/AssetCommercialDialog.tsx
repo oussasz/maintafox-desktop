@@ -200,7 +200,7 @@ export function AssetCommercialDialog({
             onValueChange={(v) => setForm((f) => ({ ...f, costCenter: v }))}
             disabled={!canReadCostCenters}
           >
-            <SelectTrigger id={`${formId}-cc`} className="h-10">
+            <SelectTrigger id={`${formId}-cc`}>
               <SelectValue />
             </SelectTrigger>
             <SelectContent>
