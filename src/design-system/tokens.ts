@@ -326,7 +326,8 @@ export const mfButton = {
   destructive: "bg-destructive text-destructive-foreground hover:bg-destructive/90",
   outline: "border border-input bg-background hover:bg-accent hover:text-accent-foreground",
   ghost: "hover:bg-accent hover:text-accent-foreground",
-  link: "text-primary underline-offset-4 hover:underline",
+  /** `text-tone-info-fg`: the primary blue in light, a lighter blue that stays readable in dark. */
+  link: "text-tone-info-fg underline-offset-4 hover:underline",
   /** One control height (34) on the Fibonacci scale; icons beside a label are 13. */
   sizeDefault: "h-f34 px-f13 [&_svg]:size-f13 [&_svg]:shrink-0",
   sizeSm: "h-f34 px-f13 [&_svg]:size-f13 [&_svg]:shrink-0",
