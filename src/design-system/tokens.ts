@@ -21,6 +21,11 @@ export const mfLayout = {
   moduleHeaderActions: "flex min-w-0 flex-wrap items-center justify-end gap-f8",
   /** Optional secondary strip — search / filters */
   moduleFilterBar: "flex flex-wrap items-center gap-f8 px-f21 py-f8 border-b border-surface-border",
+  /**
+   * A row of KPI tiles that never leaves a hole: up to four per row, and the tiles of a shorter
+   * last row grow to the full width (13 px gap; each basis is a quarter less ¾ of the 3 gaps).
+   */
+  tileRow: "flex flex-wrap gap-f13 [&>*]:min-w-[13rem] [&>*]:grow [&>*]:basis-[calc(25%-0.625rem)]",
   moduleWorkspace: "flex flex-1 min-h-0",
   moduleWorkspaceInner: "flex flex-col w-full min-h-0 overflow-auto",
   /** Default gutter inside workspace (matches DI list view `p-f13`) */

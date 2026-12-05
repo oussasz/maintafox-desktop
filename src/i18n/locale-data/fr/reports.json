@@ -40,7 +40,7 @@
         "customHint": "jusqu’à aujourd’hui (366 jours au plus). Mois et année en cours : jours entiers écoulés, aujourd’hui compris."
       },
       "widgets": {
-        "opsKpis": "KPIs opérationnels",
+        "opsKpis": "Indicateurs opérationnels",
         "pmDue": "File MP à échéance",
         "reliability": "Fiabilité RAMS",
         "maintenanceCost": "Coût de maintenance",
@@ -83,6 +83,11 @@
         "thisYear": "Année en cours",
         "overdueShort": "DI, MP et OT en retard",
         "tooShort": "Période trop courte (< {{days}} jours)"
+      },
+      "definition": {
+        "pmOverdue": "MP non réalisées dont la fenêtre de tolérance est dépassée (l’échéance, sans tolérance), comptées maintenant.",
+        "pmDueToday": "MP encore ouvertes dont l’échéance tombe aujourd’hui.",
+        "pmDueNext7d": "MP encore ouvertes dont l’échéance tombe entre maintenant et dans 7 jours."
       },
       "diStatus": {
         "openList": "Ouvrir les demandes",

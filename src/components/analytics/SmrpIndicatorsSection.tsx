@@ -12,6 +12,7 @@ import { homeLinks } from "@/components/dashboard/home/home-links";
 import { KpiTile } from "@/components/metrics/KpiTile";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { HelpHint } from "@/components/ui/help-hint";
+import { mfLayout } from "@/design-system/tokens";
 import type { Tone } from "@/design-system/tone";
 import { useFormatters } from "@/hooks/use-formatters";
 import { listLinks } from "@/lib/list-links";
@@ -538,7 +539,7 @@ export function SmrpIndicatorsSection({
         </div>
       </CardHeader>
       <CardContent>
-        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-4">{tiles}</div>
+        <div className={mfLayout.tileRow}>{tiles}</div>
       </CardContent>
     </Card>
   );

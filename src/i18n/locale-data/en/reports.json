@@ -84,6 +84,11 @@
         "overdueShort": "Overdue requests, PM and WOs",
         "tooShort": "Period too short (< {{days}} days)"
       },
+      "definition": {
+        "pmOverdue": "Open PM past their tolerance window (the due date when there is none), counted now.",
+        "pmDueToday": "Open PM due today.",
+        "pmDueNext7d": "Open PM due between now and 7 days from now."
+      },
       "diStatus": {
         "openList": "Open the requests",
         "empty": "No intervention requests in this scope.",
