@@ -9,8 +9,11 @@
 //! model are for the program, the report renders the codes and names next to them.
 //!
 //! The JSON of [`StudyReport`] is deterministic for the same data apart from `generated_at`
-//! (structs serialise in field order, lists are ordered, the goodness-of-fit bootstrap has a
-//! fixed seed), so its SHA-256 identifies the frozen content of a revision.
+//! (lists are ordered, the goodness-of-fit bootstrap has a fixed seed). The frozen form of a
+//! validated revision ([`frozen_value`]) is stored in a synchronised row, so it holds no local id:
+//! the database ids of this PC (`id`, `*_id`, `*_ids` holding numbers, `record_key`) and the local
+//! `row_version` are taken out, the labels and codes next to them stay, and every `editable` flag
+//! is false. Its keys serialise sorted, so its SHA-256 identifies the content of a revision.
 
 use sea_orm::DatabaseConnection;
 use serde::Serialize;
@@ -137,7 +140,20 @@ pub async fn study_report(db: &DatabaseConnection, study_id: i64) -> AppResult<S
     };
     let fmeca = section(SECTION_FMECA, fmeca::get_worksheet(db, study_id).await, &mut refusals)?;
     let rcm = section(SECTION_RCM, rcm::get_worksheet(db, study_id).await, &mut refusals)?;
-    let system = section(SECTION_SYSTEM, system_report(db, &study).await, &mut refusals)?;
+    let mut system_refusals = Vec::new();
+    let system = section(SECTION_SYSTEM, system_report(db, &study).await, &mut system_refusals)?;
+    // The system model reads the life analysis again: its refusal is listed once, under life.
+    let life_codes: Vec<String> = refusals
+        .iter()
+        .filter(|r| r.section == SECTION_LIFE)
+        .flat_map(|r| r.codes.clone())
+        .collect();
+    for mut r in system_refusals {
+        r.codes.retain(|c| !life_codes.contains(c));
+        if !r.codes.is_empty() {
+            refusals.push(r);
+        }
+    }
     let decisions = list_decisions(db, study_id).await?;
     Ok(StudyReport {
         schema_version: REPORT_SCHEMA_VERSION,
@@ -154,15 +170,114 @@ pub async fn study_report(db: &DatabaseConnection, study_id: i64) -> AppResult<S
     })
 }
 
-/// JSON of a report and its SHA-256 (lower-case hex), as frozen in a validated revision.
+/// A key holding a database id of this PC: never stored in the synchronised frozen report.
+fn is_local_id(key: &str, value: &serde_json::Value) -> bool {
+    use serde_json::Value;
+    let numeric = match value {
+        Value::Number(_) => true,
+        Value::Array(items) => !items.is_empty() && items.iter().all(Value::is_number),
+        _ => false,
+    };
+    key == "record_key"
+        || key == "row_version"
+        || (numeric && (key == "id" || key.ends_with("_id") || key.ends_with("_ids")))
+}
+
+fn strip_local(value: &mut serde_json::Value) {
+    use serde_json::Value;
+    match value {
+        Value::Object(map) => {
+            map.retain(|k, v| !is_local_id(k, v));
+            if let Some(editable) = map.get_mut("editable") {
+                *editable = Value::Bool(false);
+            }
+            map.values_mut().for_each(strip_local);
+        }
+        Value::Array(items) => items.iter_mut().for_each(strip_local),
+        _ => {}
+    }
+}
+
+/// The report as frozen in a validated revision: no local id, nothing editable (see the module
+/// documentation). Diagram node ids are text in the diagram, not database ids, and stay.
+pub fn frozen_value(report: &StudyReport) -> AppResult<serde_json::Value> {
+    let mut value = serde_json::to_value(report)?;
+    strip_local(&mut value);
+    Ok(value)
+}
+
+/// JSON of the frozen report and its SHA-256 (lower-case hex), as stored in a validated revision.
 pub fn freeze(report: &StudyReport) -> AppResult<(String, String)> {
-    let json = serde_json::to_string(report)?;
-    let digest = hex::encode(Sha256::digest(json.as_bytes()));
+    let json = serde_json::to_string(&frozen_value(report)?)?;
+    let digest = digest_of(&json);
     Ok((json, digest))
+}
+
+/// Digest of what a validated revision froze about the study's analysis, leaving out what may
+/// change on a validated study without changing that analysis: when it was printed, who
+/// validated it, the decisions (still allowed) and the study's status and revision header.
+/// Equal for a frozen revision and the study's report now when the study was not changed since.
+#[must_use]
+pub fn content_digest(frozen: &serde_json::Value) -> String {
+    let mut v = frozen.clone();
+    if let Some(top) = v.as_object_mut() {
+        for k in ["generated_at", "validation", "decisions"] {
+            top.remove(k);
+        }
+        if let Some(study) = top.get_mut("study").and_then(serde_json::Value::as_object_mut) {
+            for k in [
+                "status",
+                "updated_at",
+                "revision_no",
+                "revision_state",
+                "editable",
+                "decision_count",
+            ] {
+                study.remove(k);
+            }
+        }
+    }
+    digest_of(&v.to_string())
 }
 
 /// SHA-256 of frozen report JSON, to check a stored revision against its recorded digest.
 #[must_use]
 pub fn digest_of(json: &str) -> String {
     hex::encode(Sha256::digest(json.as_bytes()))
+}
+
+#[cfg(test)]
+mod frozen_tests {
+    use super::strip_local;
+    use serde_json::json;
+
+    #[test]
+    fn frozen_form_drops_local_ids_and_keeps_labels_and_diagram_ids() {
+        let mut v = json!({
+            "id": 7,
+            "row_version": 3,
+            "title": "Pompes P-101",
+            "editable": true,
+            "assets": [{ "equipment_id": 12, "asset_code": "P-101" }],
+            "entity_sync_id": "abc",
+            "linked_sync_id": "def",
+            "proposed_by_id": null,
+            "record_key": "f:44",
+            "member_ids": [1, 2],
+            "rbd": { "spec": { "nodes": [{ "id": "b1", "kind": "block" }], "edges": [] }, "editable": true }
+        });
+        strip_local(&mut v);
+        assert_eq!(
+            v,
+            json!({
+                "title": "Pompes P-101",
+                "editable": false,
+                "assets": [{ "asset_code": "P-101" }],
+                "entity_sync_id": "abc",
+                "linked_sync_id": "def",
+                "proposed_by_id": null,
+                "rbd": { "spec": { "nodes": [{ "id": "b1", "kind": "block" }], "edges": [] }, "editable": false }
+            })
+        );
+    }
 }

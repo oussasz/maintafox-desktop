@@ -188,6 +188,15 @@ pub async fn get_reliability_study_revision(
     revision::get_revision(&state.db, revision_id).await
 }
 
+/// Whether the study's analysis is still the one a validated revision froze (`None` once the
+/// study has moved to another revision).
+#[tauri::command]
+pub async fn check_reliability_study_revision(revision_id: i64, state: State<'_, AppState>) -> AppResult<Option<bool>> {
+    let user = require_session!(state);
+    require_permission!(state, &user, RAM_VIEW, PermissionScope::Global);
+    revision::revision_matches_study(&state.db, revision_id).await
+}
+
 /// Spare-parts stock for a service level (Poisson demand over the lead time).
 #[tauri::command]
 pub async fn compute_reliability_spares(input: SparesInput, state: State<'_, AppState>) -> AppResult<SparesResult> {

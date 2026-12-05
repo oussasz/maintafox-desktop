@@ -26,15 +26,16 @@ pub struct StudyRevision {
     pub revision_no: i64,
     pub report_schema_version: i64,
     pub report_sha256: String,
-    /// The stored report still has the digest recorded at validation.
-    pub digest_ok: bool,
+    /// The stored report still has the digest recorded at validation; `None` in lists, which do
+    /// not load the reports.
+    pub digest_ok: Option<bool>,
     pub validated_by_id: Option<i64>,
     pub validated_by_name: Option<String>,
     pub validated_at: String,
     pub validation_note: String,
 }
 
-/// A validated revision with its frozen report (the JSON of `report::StudyReport`).
+/// A validated revision with its frozen report (`report::frozen_value` of the study report).
 #[derive(Debug, Clone, Serialize, PartialEq, Eq)]
 pub struct StudyRevisionReport {
     pub revision: StudyRevision,
@@ -45,29 +46,24 @@ fn invalid(code: &str) -> AppError {
     AppError::ValidationFailed(vec![code.to_string()])
 }
 
-const REVISION_SELECT: &str = "SELECT r.id, r.study_id, r.revision_no, r.report_schema_version, r.report_sha256,
-        r.report_json, r.validated_by_id, COALESCE(u.display_name, u.username) AS validated_by_name,
-        r.validated_at, r.validation_note
-     FROM reliability_study_revisions r
-     LEFT JOIN user_accounts u ON u.id = r.validated_by_id";
+const REVISION_COLS: &str = "r.id, r.study_id, r.revision_no, r.report_schema_version, r.report_sha256,
+        r.validated_by_id, COALESCE(u.display_name, u.username) AS validated_by_name,
+        r.validated_at, r.validation_note";
+const REVISION_FROM: &str = "FROM reliability_study_revisions r LEFT JOIN user_accounts u ON u.id = r.validated_by_id";
 
-fn map_revision(row: &QueryResult) -> AppResult<StudyRevisionReport> {
-    let report_json: String = get(row, "report_json")?;
+fn map_revision(row: &QueryResult, report_json: Option<&str>) -> AppResult<StudyRevision> {
     let report_sha256: String = get(row, "report_sha256")?;
-    Ok(StudyRevisionReport {
-        revision: StudyRevision {
-            id: get(row, "id")?,
-            study_id: get(row, "study_id")?,
-            revision_no: get(row, "revision_no")?,
-            report_schema_version: get(row, "report_schema_version")?,
-            digest_ok: report::digest_of(&report_json).eq_ignore_ascii_case(&report_sha256),
-            report_sha256,
-            validated_by_id: get(row, "validated_by_id")?,
-            validated_by_name: get(row, "validated_by_name")?,
-            validated_at: get(row, "validated_at")?,
-            validation_note: get(row, "validation_note")?,
-        },
-        report_json,
+    Ok(StudyRevision {
+        id: get(row, "id")?,
+        study_id: get(row, "study_id")?,
+        revision_no: get(row, "revision_no")?,
+        report_schema_version: get(row, "report_schema_version")?,
+        digest_ok: report_json.map(|json| report::digest_of(json).eq_ignore_ascii_case(&report_sha256)),
+        report_sha256,
+        validated_by_id: get(row, "validated_by_id")?,
+        validated_by_name: get(row, "validated_by_name")?,
+        validated_at: get(row, "validated_at")?,
+        validation_note: get(row, "validation_note")?,
     })
 }
 
@@ -116,7 +112,6 @@ pub async fn validate_study(
     // The frozen header is the study as validated, not the draft it was a moment before.
     frozen.study.revision_state = REVISION_VALIDATED.to_string();
     frozen.study.editable = false;
-    frozen.study.row_version = expected_row_version + 1;
     frozen.study.updated_at.clone_from(&validated_at);
     frozen.validation = Some(ReportValidation {
         revision_no: study.revision_no,
@@ -185,7 +180,7 @@ pub async fn validate_study(
         revision_no: study.revision_no,
         report_schema_version: i64::from(REPORT_SCHEMA_VERSION),
         report_sha256,
-        digest_ok: true,
+        digest_ok: Some(true),
         validated_by_id: Some(actor_id),
         validated_by_name,
         validated_at,
@@ -201,12 +196,13 @@ pub async fn list_revisions(db: &DatabaseConnection, study_id: i64) -> AppResult
         .query_all(Statement::from_sql_and_values(
             DbBackend::Sqlite,
             format!(
-                "{REVISION_SELECT} WHERE r.study_id = ? ORDER BY r.revision_no DESC, r.validated_at DESC, r.id DESC"
+                "SELECT {REVISION_COLS} {REVISION_FROM} WHERE r.study_id = ?
+                 ORDER BY r.revision_no DESC, r.validated_at DESC, r.id DESC"
             ),
             [study_id.into()],
         ))
         .await?;
-    rows.iter().map(|r| map_revision(r).map(|x| x.revision)).collect()
+    rows.iter().map(|r| map_revision(r, None)).collect()
 }
 
 /// One validated revision with its frozen report.
@@ -214,7 +210,7 @@ pub async fn get_revision(db: &DatabaseConnection, revision_id: i64) -> AppResul
     let row = db
         .query_one(Statement::from_sql_and_values(
             DbBackend::Sqlite,
-            format!("{REVISION_SELECT} WHERE r.id = ?"),
+            format!("SELECT {REVISION_COLS}, r.report_json {REVISION_FROM} WHERE r.id = ?"),
             [revision_id.into()],
         ))
         .await?
@@ -222,5 +218,25 @@ pub async fn get_revision(db: &DatabaseConnection, revision_id: i64) -> AppResul
             entity: "reliability_study_revision".into(),
             id: revision_id.to_string(),
         })?;
-    map_revision(&row)
+    let report_json: String = get(&row, "report_json")?;
+    Ok(StudyRevisionReport {
+        revision: map_revision(&row, Some(&report_json))?,
+        report_json,
+    })
+}
+
+/// Whether the study's analysis is still the one this revision froze (`report::content_digest`
+/// of its report now and of the frozen one). `None` when the study has moved to another
+/// revision, or the stored report no longer has its digest. A validated study can still change
+/// by synchronisation from a PC that has not upgraded, or by an edit saved while the report was
+/// being frozen: this is how a screen tells it.
+pub async fn revision_matches_study(db: &DatabaseConnection, revision_id: i64) -> AppResult<Option<bool>> {
+    let stored = get_revision(db, revision_id).await?;
+    let study = get_study(db, stored.revision.study_id).await?;
+    if study.revision_no != stored.revision.revision_no || stored.revision.digest_ok != Some(true) {
+        return Ok(None);
+    }
+    let frozen: serde_json::Value = serde_json::from_str(&stored.report_json)?;
+    let now = report::frozen_value(&report::study_report(db, study.id).await?)?;
+    Ok(Some(report::content_digest(&now) == report::content_digest(&frozen)))
 }

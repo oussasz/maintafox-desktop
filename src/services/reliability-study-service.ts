@@ -254,7 +254,8 @@ const StudyRevisionSchema = z.object({
   revision_no: z.number(),
   report_schema_version: z.number(),
   report_sha256: z.string(),
-  digest_ok: z.boolean(),
+  /** Null in lists (the reports are not loaded there). */
+  digest_ok: z.boolean().nullable(),
   validated_by_id: z.number().nullable(),
   validated_by_name: z.string().nullable(),
   validated_at: z.string(),
@@ -294,6 +295,15 @@ export async function getReliabilityStudyRevision(
 ): Promise<StudyRevisionReport> {
   const raw = await invoke<unknown>("get_reliability_study_revision", { revisionId });
   return StudyRevisionReportSchema.parse(raw);
+}
+
+/**
+ * Whether the study's analysis is still the one a validated revision froze; null once the study
+ * has moved to another revision (`ram.view`).
+ */
+export async function checkReliabilityStudyRevision(revisionId: number): Promise<boolean | null> {
+  const raw = await invoke<unknown>("check_reliability_study_revision", { revisionId });
+  return z.boolean().nullable().parse(raw);
 }
 
 export interface SaveStudyCostsInput {

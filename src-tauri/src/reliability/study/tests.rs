@@ -4358,7 +4358,9 @@ async fn validated_study_is_frozen_until_the_next_revision() {
 
 #[tokio::test]
 async fn validation_freezes_the_report_and_keeps_every_revision() {
-    use crate::reliability::study::revision::{get_revision, list_revisions, validate_study, MAX_VALIDATION_NOTE};
+    use crate::reliability::study::revision::{
+        get_revision, list_revisions, revision_matches_study, validate_study, MAX_VALIDATION_NOTE,
+    };
     use crate::reliability::study::store::{get_study, open_next_revision};
     let f = setup().await;
     let id = life_fixture(&f).await;
@@ -4380,7 +4382,7 @@ async fn validation_freezes_the_report_and_keeps_every_revision() {
         (first.revision_no, first.validation_note.as_str()),
         (1, "Revue annuelle")
     );
-    assert!(first.digest_ok);
+    assert_eq!(first.digest_ok, Some(true));
     let validated = get_study(&f.db, id).await.expect("study");
     assert_eq!(
         (
@@ -4397,10 +4399,55 @@ async fn validation_freezes_the_report_and_keeps_every_revision() {
 
     // The frozen report is the study as validated, with who validated it.
     let stored = get_revision(&f.db, first.id).await.expect("revision 1");
-    assert!(stored.revision.digest_ok);
+    assert_eq!(stored.revision.digest_ok, Some(true));
     let report: serde_json::Value = serde_json::from_str(&stored.report_json).expect("report json");
     assert_eq!(report["study"]["revision_state"], "validated");
-    assert_eq!(report["study"]["row_version"], validated.row_version);
+    assert_eq!(report["study"]["editable"], false);
+    // Stored in a synchronised row: no local id of this PC, labels kept.
+    assert!(report["study"].get("id").is_none() && report["study"].get("row_version").is_none());
+    assert!(report["study"]["title"].is_string());
+    fn local_ids(v: &serde_json::Value, out: &mut Vec<String>) {
+        match v {
+            serde_json::Value::Object(m) => {
+                for (k, x) in m {
+                    if (k == "id" || k.ends_with("_id")) && x.is_number() {
+                        out.push(k.clone());
+                    }
+                    local_ids(x, out);
+                }
+            }
+            serde_json::Value::Array(a) => a.iter().for_each(|x| local_ids(x, out)),
+            _ => {}
+        }
+    }
+    let mut ids = Vec::new();
+    local_ids(&report, &mut ids);
+    assert!(ids.is_empty(), "local ids in the frozen report: {ids:?}");
+    assert_eq!(
+        revision_matches_study(&f.db, first.id).await.expect("check"),
+        Some(true),
+        "nothing changed since the validation"
+    );
+    // Archiving does not change the analysis; a change by a PC without the lock does.
+    exec(
+        &f.db,
+        &format!("UPDATE reliability_studies SET status = 'archived' WHERE id = {id}"),
+    )
+    .await;
+    assert_eq!(
+        revision_matches_study(&f.db, first.id).await.expect("check"),
+        Some(true)
+    );
+    exec(
+        &f.db,
+        &format!("UPDATE reliability_studies SET status = 'active', title = 'Changé ailleurs' WHERE id = {id}"),
+    )
+    .await;
+    assert_eq!(
+        revision_matches_study(&f.db, first.id).await.expect("check"),
+        Some(false)
+    );
+    let validated = get_study(&f.db, id).await.expect("study");
     assert_eq!(report["validation"]["revision_no"], 1);
     assert_eq!(report["validation"]["note"], "Revue annuelle");
     assert!(report["validation"]["validated_by_name"].is_string());
@@ -4419,6 +4466,15 @@ async fn validation_freezes_the_report_and_keeps_every_revision() {
     assert_eq!(second.revision_no, 2);
     let list = list_revisions(&f.db, id).await.expect("revisions");
     assert_eq!(list.iter().map(|r| r.revision_no).collect::<Vec<_>>(), vec![2, 1]);
+    assert!(
+        list.iter().all(|r| r.digest_ok.is_none()),
+        "lists do not load the reports"
+    );
+    assert_eq!(
+        revision_matches_study(&f.db, first.id).await.expect("check"),
+        None,
+        "the study moved to revision 2"
+    );
     let again = get_revision(&f.db, first.id).await.expect("revision 1 again");
     assert_eq!(again.report_json, stored.report_json);
 

@@ -136,6 +136,72 @@ pub fn ensure_editable(study: &ReliabilityStudy) -> AppResult<()> {
     Ok(())
 }
 
+/// The FMECA, RCM study or diagram a reliability study uses, by the column of
+/// `reliability_studies` that links it.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum StudyModel {
+    FmecaAnalysis(i64),
+    RcmStudy(i64),
+    RbdModel(i64),
+    FtaModel(i64),
+}
+
+/// Refuses a change made through the general RAMS commands (FMECA, RCM, diagrams) to a model a
+/// study uses when that study cannot be edited (`STUDY_ARCHIVED`, `STUDY_VALIDATED`), as the
+/// study's own steps do (RAMS G1). A model no study uses is not concerned.
+pub async fn ensure_model_editable(db: &impl ConnectionTrait, model: StudyModel) -> AppResult<()> {
+    let (column, id) = match model {
+        StudyModel::FmecaAnalysis(id) => ("fmeca_analysis_id", id),
+        StudyModel::RcmStudy(id) => ("rcm_study_id", id),
+        StudyModel::RbdModel(id) => ("rbd_model_id", id),
+        StudyModel::FtaModel(id) => ("fta_model_id", id),
+    };
+    let rows = db
+        .query_all(Statement::from_sql_and_values(
+            DbBackend::Sqlite,
+            format!("SELECT status, revision_state FROM reliability_studies WHERE {column} = ?"),
+            [id.into()],
+        ))
+        .await?;
+    for r in &rows {
+        if get::<String>(r, "status")? != STUDY_ACTIVE {
+            return Err(invalid("STUDY_ARCHIVED"));
+        }
+        if get::<String>(r, "revision_state")? != REVISION_DRAFT {
+            return Err(invalid("STUDY_VALIDATED"));
+        }
+    }
+    Ok(())
+}
+
+/// [`ensure_model_editable`] for the analysis of a FMECA row.
+pub async fn ensure_fmeca_item_editable(db: &impl ConnectionTrait, item_id: i64) -> AppResult<()> {
+    let analysis = parent_id(db, "SELECT analysis_id AS p FROM fmeca_items WHERE id = ?", item_id).await?;
+    match analysis {
+        Some(a) => ensure_model_editable(db, StudyModel::FmecaAnalysis(a)).await,
+        None => Ok(()),
+    }
+}
+
+/// [`ensure_model_editable`] for the RCM study of an RCM decision.
+pub async fn ensure_rcm_decision_editable(db: &impl ConnectionTrait, decision_id: i64) -> AppResult<()> {
+    let study = parent_id(db, "SELECT study_id AS p FROM rcm_decisions WHERE id = ?", decision_id).await?;
+    match study {
+        Some(s) => ensure_model_editable(db, StudyModel::RcmStudy(s)).await,
+        None => Ok(()),
+    }
+}
+
+async fn parent_id(db: &impl ConnectionTrait, sql: &str, id: i64) -> AppResult<Option<i64>> {
+    match db
+        .query_one(Statement::from_sql_and_values(DbBackend::Sqlite, sql, [id.into()]))
+        .await?
+    {
+        Some(r) => Ok(Some(get::<i64>(&r, "p")?)),
+        None => Ok(None),
+    }
+}
+
 pub async fn get_study(db: &impl ConnectionTrait, id: i64) -> AppResult<ReliabilityStudy> {
     let row = db
         .query_one(Statement::from_sql_and_values(

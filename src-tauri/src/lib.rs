@@ -1179,6 +1179,7 @@ pub fn run() {
         commands::reliability_study::validate_reliability_study,
         commands::reliability_study::list_reliability_study_revisions,
         commands::reliability_study::get_reliability_study_revision,
+        commands::reliability_study::check_reliability_study_revision,
         commands::reliability_study::evaluate_reliability_event_tree,
         commands::reliability_study::simulate_reliability_study_system,
         commands::reliability_study::get_reliability_data_quality,

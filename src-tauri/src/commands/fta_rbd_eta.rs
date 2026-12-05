@@ -47,6 +47,11 @@ pub async fn update_fta_model(input: UpdateFtaModelInput, state: State<'_, AppSt
         PermissionScope::Global
     );
     let _ = user;
+    crate::reliability::study::store::ensure_model_editable(
+        &state.db,
+        crate::reliability::study::store::StudyModel::FtaModel(input.id),
+    )
+    .await?;
     queries::update_fta_model(&state.db, input).await
 }
 
@@ -60,6 +65,11 @@ pub async fn delete_fta_model(id: i64, state: State<'_, AppState>) -> AppResult<
         PermissionScope::Global
     );
     let _ = user;
+    crate::reliability::study::store::ensure_model_editable(
+        &state.db,
+        crate::reliability::study::store::StudyModel::FtaModel(id),
+    )
+    .await?;
     queries::delete_fta_model(&state.db, id).await
 }
 
@@ -72,6 +82,11 @@ pub async fn evaluate_fta_model(id: i64, state: State<'_, AppState>) -> AppResul
         crate::rbac::permissions::RAM_ANALYZE,
         PermissionScope::Global
     );
+    crate::reliability::study::store::ensure_model_editable(
+        &state.db,
+        crate::reliability::study::store::StudyModel::FtaModel(id),
+    )
+    .await?;
     queries::evaluate_fta_model(&state.db, id).await
 }
 
@@ -109,6 +124,11 @@ pub async fn update_rbd_model(input: UpdateRbdModelInput, state: State<'_, AppSt
         PermissionScope::Global
     );
     let _ = user;
+    crate::reliability::study::store::ensure_model_editable(
+        &state.db,
+        crate::reliability::study::store::StudyModel::RbdModel(input.id),
+    )
+    .await?;
     queries::update_rbd_model(&state.db, input).await
 }
 
@@ -122,6 +142,11 @@ pub async fn delete_rbd_model(id: i64, state: State<'_, AppState>) -> AppResult<
         PermissionScope::Global
     );
     let _ = user;
+    crate::reliability::study::store::ensure_model_editable(
+        &state.db,
+        crate::reliability::study::store::StudyModel::RbdModel(id),
+    )
+    .await?;
     queries::delete_rbd_model(&state.db, id).await
 }
 
@@ -134,6 +159,11 @@ pub async fn evaluate_rbd_model(id: i64, state: State<'_, AppState>) -> AppResul
         crate::rbac::permissions::RAM_ANALYZE,
         PermissionScope::Global
     );
+    crate::reliability::study::store::ensure_model_editable(
+        &state.db,
+        crate::reliability::study::store::StudyModel::RbdModel(id),
+    )
+    .await?;
     queries::evaluate_rbd_model(&state.db, id).await
 }
 
