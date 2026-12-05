@@ -722,10 +722,7 @@ function EventTreeTool() {
     barriers.every((b) => b.label.trim() !== "" && num(b.p) >= 0 && num(b.p) <= 1);
   const fmt = (v: number) => (v > 0 && v < 0.001 ? v.toExponential(2) : formatDecimal(v, 4));
   return (
-    <RamsCard
-      title={t("rams.advanced.event_tree.title")}
-      help={t("rams.advanced.event_tree.hint")}
-    >
+    <RamsCard title={t("rams.advanced.event_tree.title")} help={t("rams.advanced.event_tree.hint")}>
       <div className="grid gap-3 sm:grid-cols-2">
         <label className="grid gap-1 text-xs font-medium text-text-secondary">
           {t("rams.advanced.event_tree.initiator")}

@@ -103,11 +103,7 @@ export function StudyDataStep({
 
   return (
     <div className="grid gap-4 xl:grid-cols-[minmax(0,1.5fr)_minmax(0,1fr)]">
-      <RamsCard
-        title={t("rams.data.title")}
-        help={t("rams.data.hint")}
-        headingId="rams-records"
-      >
+      <RamsCard title={t("rams.data.title")} help={t("rams.data.hint")} headingId="rams-records">
         {dataset.records.length === 0 ? (
           <EmptyState title={t("rams.data.emptyTitle")} description={t("rams.data.emptyBody")} />
         ) : (

@@ -418,7 +418,9 @@ export function RamsStudyPage() {
                         title={t("rams.study.toCheck", { count: toCheck })}
                       >
                         <span aria-hidden>{toCheck}</span>
-                        <span className="sr-only">{t("rams.study.toCheck", { count: toCheck })}</span>
+                        <span className="sr-only">
+                          {t("rams.study.toCheck", { count: toCheck })}
+                        </span>
                       </span>
                     ) : null}
                     {s === "decisions" && dataset.study.decision_count > 0 ? (
@@ -705,7 +707,9 @@ function StudyMetaLine({
       />
       <HelpHint label={t("rams.study.aboutLabel")}>
         <p>{t("rams.data.hint")}</p>
-        {dataset.excluded > 0 ? <p>{t("rams.study.excluded", { count: dataset.excluded })}</p> : null}
+        {dataset.excluded > 0 ? (
+          <p>{t("rams.study.excluded", { count: dataset.excluded })}</p>
+        ) : null}
         <p>
           {study.created_by_name
             ? t("rams.study.createdBy", {

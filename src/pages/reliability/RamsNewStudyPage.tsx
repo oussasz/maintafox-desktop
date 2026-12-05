@@ -338,7 +338,9 @@ export function RamsNewStudyPage() {
               {[...RAMS_METHODS.map((m) => m.key), "data" as const].map((key) => {
                 const on = choice === key;
                 const title =
-                  key === "data" ? t("rams.wizard.dataChoice.title") : t(`rams.methods.${key}.title`);
+                  key === "data"
+                    ? t("rams.wizard.dataChoice.title")
+                    : t(`rams.methods.${key}.title`);
                 // What the method needs is behind its "?", next to the choice (a help cannot sit
                 // inside the choice's button).
                 return (

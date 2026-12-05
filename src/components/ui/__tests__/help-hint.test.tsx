@@ -59,10 +59,14 @@ describe("HelpHint", () => {
     const button = screen.getByRole("button", { name: /Aide/ });
     fireEvent.mouseEnter(button);
     expect(screen.queryByText(/matrice de Fisher/)).not.toBeInTheDocument();
-    act(() => vi.advanceTimersByTime(200));
+    act(() => {
+      vi.advanceTimersByTime(200);
+    });
     expect(screen.getByText(/matrice de Fisher/)).toBeInTheDocument();
     fireEvent.mouseLeave(button);
-    act(() => vi.advanceTimersByTime(200));
+    act(() => {
+      vi.advanceTimersByTime(200);
+    });
     expect(screen.queryByText(/matrice de Fisher/)).not.toBeInTheDocument();
   });
 
@@ -73,7 +77,9 @@ describe("HelpHint", () => {
     expect(screen.getByText(/matrice de Fisher/)).toBeInTheDocument();
     // Pinned: leaving with the pointer keeps it.
     fireEvent.mouseLeave(button);
-    act(() => vi.advanceTimersByTime(200));
+    act(() => {
+      vi.advanceTimersByTime(200);
+    });
     expect(screen.getByText(/matrice de Fisher/)).toBeInTheDocument();
     fireEvent.click(button);
     expect(screen.queryByText(/matrice de Fisher/)).not.toBeInTheDocument();

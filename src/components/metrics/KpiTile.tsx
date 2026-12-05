@@ -145,10 +145,7 @@ export function KpiTile({
         {tile}
         {/* Over the empty slot of the label row: the tile's padding (12) less half of what the
             21 px button overhangs the 16 px label line; then the icon (16) and its gap (8). */}
-        <HelpHint
-          label={name}
-          className={cn("absolute top-[10px]", Icon ? "end-[36px]" : "end-3")}
-        >
+        <HelpHint label={name} className={cn("absolute top-[10px]", Icon ? "end-[36px]" : "end-3")}>
           {explanation}
         </HelpHint>
       </div>

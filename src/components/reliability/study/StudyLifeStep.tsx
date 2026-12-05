@@ -327,9 +327,7 @@ export function StudyLifeStep({
             >
               <p className="text-sm text-text-secondary">{t("rams.life.methodLine")}</p>
               {analysis.n_failures < 10 ? (
-                <p className="mt-1 text-sm text-tone-attention-fg">
-                  {t("rams.life.method.small")}
-                </p>
+                <p className="mt-1 text-sm text-tone-attention-fg">{t("rams.life.method.small")}</p>
               ) : null}
             </RamsCard>
           </div>

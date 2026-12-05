@@ -10,8 +10,8 @@ import { useTranslation } from "react-i18next";
 
 import { KpiTile } from "@/components/metrics/KpiTile";
 import { Button } from "@/components/ui/button";
-import { HelpHint } from "@/components/ui/help-hint";
 import { DecimalField } from "@/components/ui/decimal-field";
+import { HelpHint } from "@/components/ui/help-hint";
 import { Input } from "@/components/ui/input";
 import { useFormatters } from "@/hooks/use-formatters";
 import { describeAppError } from "@/lib/app-error";

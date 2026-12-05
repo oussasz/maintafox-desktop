@@ -476,10 +476,7 @@ export function StudyFmecaStep({
                 ) : null}
               </RamsCard>
 
-              <RamsCard
-                title={t("rams.fmeca.proposalsTitle")}
-                help={t("rams.fmeca.proposalsHint")}
-              >
+              <RamsCard title={t("rams.fmeca.proposalsTitle")} help={t("rams.fmeca.proposalsHint")}>
                 {ws.proposals.length === 0 ? (
                   <p className="text-sm text-text-muted">{t("rams.fmeca.noProposals")}</p>
                 ) : (

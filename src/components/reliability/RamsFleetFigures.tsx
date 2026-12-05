@@ -105,10 +105,11 @@ export function FleetKpiStrip({ view, scope }: { view: FleetView | null; scope: 
             : formatDecimal(k.availability_operational * 100, 1)
         }
         unit="%"
-        {...explain(t("rams.kpi.availabilityHint", { period: periodLabel, basis: basisHint }), [], [
-          periodLabel,
-          basisShort,
-        ])}
+        {...explain(
+          t("rams.kpi.availabilityHint", { period: periodLabel, basis: basisHint }),
+          [],
+          [periodLabel, basisShort],
+        )}
       />
       <KpiTile
         label={t("rams.kpi.mtbf")}
