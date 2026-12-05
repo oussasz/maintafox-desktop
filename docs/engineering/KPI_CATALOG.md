@@ -2586,3 +2586,78 @@ Derived metrics:
 
 Status:
 Implemented
+
+---
+
+# KPI-063
+
+Nom:
+Failure trend and reliability growth (Crow-AMSAA β, instantaneous MTBF)
+
+Module:
+Reliability (RAMS) — reliability study, step 2
+
+Description:
+Whether the failures of the study equipment come faster, slower or at a steady rate over the study period, and the MTBF at the end of the period. A significant trend means repairs do not renew the equipment, so the Weibull of times between failures is doubtful (`renewal_doubtful`). Also the measure of reliability growth after a modification campaign.
+
+Formula:
+- Laplace test (several equipment, time-terminated): U = (Σ t_ij − Σ n_i T_i / 2) / √(Σ n_i T_i² / 12), standard normal.
+- MIL-HDBK-189 test: χ² = 2 Σ ln(T_i / t_ij), 2N degrees of freedom.
+- Verdict at 5 % (two-sided): `deteriorating` | `improving` | `no_trend` | `insufficient_data` (fewer than 3 failures).
+- Crow-AMSAA power-law NHPP: common end T: β̂ = N / Σ ln(T/t), unbiased β̄ = (N−1)/N · β̂ with χ² bounds, λ = N / (K·T^β̄); instantaneous MTBF = K·T / (N·β̄) with Crow's approximate bounds (NIST 8.1.7.2); different ends: profile MLE with Fisher bounds. Confidence: `LIFE_CONFIDENCE` (90 %).
+- `src-tauri/src/reliability/trend.rs`, `study::analysis::study_trend`; IPC `get_reliability_study_life_diagnostics`.
+
+Inputs:
+- Study failure records counted in the trend (included, or left out of the Weibull only because their age is unknown or zero), their instant, the study period and each equipment's clock (calendar or operating hours)
+
+Required fields:
+- `reliability_study_records` / `failure_events` event instants; study period start and end; study assets
+
+Permission:
+`ram.view`
+
+Trend sense:
+`neutral` (β < 1 improving, β > 1 deteriorating)
+
+Displayed:
+- Reliability study, step 2 and its report (front end in the RAMS report PR)
+
+Audit:
+- Goodness of fit of the Weibull of the same study (Anderson–Darling with bootstrap p-value, likelihood-ratio test of β = 1, AIC) comes from the same call; the bootstrap seed is fixed so a validated report can be reproduced.
+
+Status:
+Partial (engine and IPC; screen and report pending)
+
+---
+
+# KPI-064
+
+Nom:
+Spare stock service level (Poisson)
+
+Module:
+Reliability (RAMS) / Inventory
+
+Description:
+Probability that the stock of a spare covers the failures of the installed parts during one replenishment lead time, and the smallest stock that reaches a target service level.
+
+Formula:
+m = n · λ · L (installed quantity × failure rate per hour × lead time in hours); P(demand ≤ S) = Σ_{k≤S} e^{−m} m^k / k! = Q(S+1, m); recommended S = smallest stock with P ≥ target. Poisson demand per Drenick's theorem (many independent parts). `src-tauri/src/reliability/spares.rs`; IPC `compute_reliability_spares`.
+
+Inputs:
+- Installed quantity, failure rate (1/MTBF of the study or class), lead time, target service level, current stock (optional)
+
+Required fields:
+- Study fit or fleet MTBF; article lead time and stock on hand (inventory)
+
+Permission:
+`ram.view`
+
+Trend sense:
+`up-good`
+
+Displayed:
+- Reliability study (front end in the RAMS report PR)
+
+Status:
+Partial (engine and IPC; screen pending)
