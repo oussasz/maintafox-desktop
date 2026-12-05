@@ -337,7 +337,7 @@ describe("AnalyticsDashboardsPage", () => {
     expect(screen.getByText("hub.dashboards.context.snapshots")).toBeInTheDocument();
     fireEvent.keyDown(document.activeElement ?? document.body, { key: "Escape" });
     openTileHelp("hub.dashboards.kpi.snapshots");
-    expect(screen.getAllByText("hub.dashboards.context.snapshots").length).toBeGreaterThan(0);
+    expect(screen.getAllByText("hub.dashboards.context.snapshots")).toHaveLength(1);
   });
 
   it("shows no trend on data quality when the window before had no record", async () => {
