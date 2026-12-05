@@ -266,7 +266,7 @@ export function ReferenceCombobox({
       </Button>
 
       {open && (
-        <div className="absolute left-0 right-0 top-full z-50 mt-1 rounded-md border border-surface-border bg-surface-1 p-2 shadow-lg">
+        <div className="absolute left-0 right-0 top-full z-50 mt-1 rounded-card border border-surface-border bg-surface-1 p-2 shadow-lg">
           <Input
             autoFocus
             value={query}
@@ -287,7 +287,7 @@ export function ReferenceCombobox({
             </p>
           )}
 
-          <ul className="max-h-60 overflow-auto rounded-sm border border-surface-border/80">
+          <ul className="max-h-60 overflow-auto rounded-tile border border-surface-border/80">
             {loading ? (
               <li className="px-2 py-3 text-center text-xs text-text-muted">
                 {t("combobox.loading")}

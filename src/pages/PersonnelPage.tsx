@@ -599,7 +599,7 @@ export function PersonnelPage() {
                                 ? Array.from({ length: 6 }, (_, i) => (
                                     <div
                                       key={i}
-                                      className="h-48 animate-pulse rounded-lg border border-surface-border bg-muted/40"
+                                      className="h-48 animate-pulse rounded-tile border border-surface-border bg-muted/40"
                                     />
                                   ))
                                 : items.map((p) => (

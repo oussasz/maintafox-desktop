@@ -326,7 +326,7 @@ function EnrolDialog({
             </div>
           ) : status === "pending" ? (
             <div className="flex flex-col items-center gap-3 py-2">
-              <div className="rounded-md bg-white p-2">
+              <div className="rounded-tile bg-white p-2">
                 {svgHtml ? (
                   <div
                     role="img"
@@ -572,7 +572,7 @@ export function MobilePhonesPanel() {
       {view != null && view.pending_revocations.length > 0 ? (
         <div
           role="status"
-          className="rounded-md border border-tone-attention-border bg-tone-attention-bg px-4 py-3 text-sm text-text-primary"
+          className="rounded-card border border-tone-attention-border bg-tone-attention-bg px-4 py-3 text-sm text-text-primary"
         >
           {t("phones.pendingRevocations", { names: view.pending_revocations.join(", ") })}
         </div>

@@ -62,7 +62,7 @@ export function MyQualificationsPanel() {
     <div className="grid gap-6 lg:grid-cols-2">
       <section className="space-y-2">
         <h3 className="text-sm font-semibold text-text-primary">{t("mine.certifications")}</h3>
-        <ul className="divide-y divide-surface-border rounded-md border border-surface-border">
+        <ul className="divide-y divide-surface-border rounded-tile border border-surface-border">
           {certs.map((c) => (
             <li
               key={c.id}
@@ -91,7 +91,7 @@ export function MyQualificationsPanel() {
       </section>
       <section className="space-y-2">
         <h3 className="text-sm font-semibold text-text-primary">{t("mine.sessions")}</h3>
-        <ul className="divide-y divide-surface-border rounded-md border border-surface-border">
+        <ul className="divide-y divide-surface-border rounded-tile border border-surface-border">
           {sessions.map((s) => (
             <li
               key={s.id}

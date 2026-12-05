@@ -395,7 +395,10 @@ export function ClasseHoraireEditor({
         }}
       />
       {toReview ? (
-        <div role="status" className={cn("rounded-md border p-3 text-sm", mfTone.attention.panel)}>
+        <div
+          role="status"
+          className={cn("rounded-tile border p-3 text-sm", mfTone.attention.panel)}
+        >
           <p className="font-medium text-text-primary">{t("timetable.review.classTitle")}</p>
           <p className="mt-1 text-text-secondary">{t("timetable.review.classBody")}</p>
           {canMutate ? (
@@ -722,7 +725,7 @@ export function ClasseHoraireEditor({
           </dl>
 
           {worksOnSiteRestDay ? (
-            <p className={cn("rounded border p-2 text-xs", mfTone.info.panel)} role="note">
+            <p className={cn("rounded-tile border p-2 text-xs", mfTone.info.panel)} role="note">
               {t("timetable.editor.siteRestWarning", {
                 days: siteRestDays
                   .map((wd) => weekdayFmt.format(new Date(Date.UTC(2024, 0, wd))))

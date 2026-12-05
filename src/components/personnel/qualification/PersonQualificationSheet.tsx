@@ -442,7 +442,7 @@ export function PersonQualificationSheet({
         )}
 
         {certDraft ? (
-          <div className="grid gap-3 rounded-md border border-surface-border bg-surface-1 p-3 sm:grid-cols-2">
+          <div className="grid gap-3 rounded-tile border border-surface-border bg-surface-1 p-3 sm:grid-cols-2">
             <FormField
               name={`cert-type-${personnelId}`}
               label={t("col.certification")}
@@ -621,7 +621,7 @@ export function PersonQualificationSheet({
         )}
 
         {skillDraft ? (
-          <div className="grid gap-3 rounded-md border border-surface-border bg-surface-1 p-3 sm:grid-cols-3">
+          <div className="grid gap-3 rounded-tile border border-surface-border bg-surface-1 p-3 sm:grid-cols-3">
             <FormField name={`skill-${personnelId}`} label={t("col.skill")} required>
               <Select
                 value={skillDraft.reference_value_id}

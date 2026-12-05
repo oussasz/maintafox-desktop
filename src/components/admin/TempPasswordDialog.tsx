@@ -71,7 +71,7 @@ export function TempPasswordDialog({ open, temporaryPassword, onClose }: TempPas
             <p role="status" className={cn("text-sm", mfAlert.warning)}>
               {t("users.resetPassword.showOnceWarning")}
             </p>
-            <div className="flex items-center gap-2 rounded-lg border border-surface-border bg-surface-1 px-3 py-2">
+            <div className="flex items-center gap-2 rounded-tile border border-surface-border bg-surface-1 px-3 py-2">
               <code
                 className="flex-1 select-all break-all font-mono text-sm text-text-primary"
                 data-testid="temp-password-value"

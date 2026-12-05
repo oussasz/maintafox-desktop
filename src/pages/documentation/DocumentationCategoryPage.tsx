@@ -743,7 +743,7 @@ export function DocumentationCategoryPage() {
           row.original.equipmentId != null && row.original.equipmentCode ? (
             <Link
               to={`/equipment?assetId=${row.original.equipmentId}`}
-              className="rounded text-primary underline-offset-2 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+              className="rounded-control text-primary underline-offset-2 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
               title={t("list.openEquipment", { code: row.original.equipmentCode })}
             >
               <span className="font-mono text-xs">{row.original.equipmentCode}</span>
@@ -929,7 +929,7 @@ export function DocumentationCategoryPage() {
       {!loading && loadError == null && (expiry.expired > 0 || expiry.soon > 0) ? (
         <div
           role="status"
-          className="rounded-md border border-tone-warning-border bg-tone-warning-bg px-3 py-2 text-sm text-tone-warning-fg"
+          className="rounded-tile border border-tone-warning-border bg-tone-warning-bg px-3 py-2 text-sm text-tone-warning-fg"
         >
           {[
             expiry.expired > 0 ? t("expiry.expired", { count: expiry.expired }) : null,

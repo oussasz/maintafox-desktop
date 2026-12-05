@@ -152,7 +152,7 @@ export function SiteWorkWeekPanel({ entities }: { entities: { id: number; name: 
       ) : loading && rows.length === 0 ? (
         <LoadingState />
       ) : (
-        <ul className="divide-y divide-surface-border rounded-md border border-surface-border">
+        <ul className="divide-y divide-surface-border rounded-tile border border-surface-border">
           {rows.map((r) => (
             <li key={r.id} className="flex flex-wrap items-center gap-3 px-3 py-2 text-sm">
               <span className="w-48 font-medium text-text-primary">

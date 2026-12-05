@@ -283,7 +283,7 @@ export function ResponsibilityAssignDialog({
           </div>
 
           {!canBrowsePeople ? (
-            <p className="rounded-md border border-surface-border px-3 py-2 text-sm text-text-secondary">
+            <p className="rounded-tile border border-surface-border px-3 py-2 text-sm text-text-secondary">
               {t("responsibilities.dialog.needPersonnelView")}
             </p>
           ) : kind === "person" ? (
@@ -313,7 +313,7 @@ export function ResponsibilityAssignDialog({
                 <div
                   role="radiogroup"
                   aria-label={t("responsibilities.dialog.kind.person")}
-                  className="max-h-56 space-y-1 overflow-y-auto rounded-md border border-surface-border p-1"
+                  className="max-h-56 space-y-1 overflow-y-auto rounded-tile border border-surface-border p-1"
                 >
                   {people.map((p) => {
                     const selected = person?.id === p.id;
@@ -366,7 +366,7 @@ export function ResponsibilityAssignDialog({
           )}
 
           {isHandover && hasAssignee && (
-            <p className="rounded-md border border-surface-border bg-surface-1 px-3 py-2 text-sm text-text-secondary">
+            <p className="rounded-tile border border-surface-border bg-surface-1 px-3 py-2 text-sm text-text-secondary">
               {t("responsibilities.dialog.handoverHint")}
             </p>
           )}

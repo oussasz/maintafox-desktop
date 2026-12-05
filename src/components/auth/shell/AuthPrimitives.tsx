@@ -97,7 +97,7 @@ export function AuthLocaleSwitch({ className }: { className?: string }) {
       role="group"
       aria-label={t("login.language.group")}
       className={cn(
-        "inline-flex rounded-lg border border-surface-border bg-white p-0.5 text-xs font-semibold",
+        "inline-flex rounded-tile border border-surface-border bg-white p-0.5 text-xs font-semibold",
         className,
       )}
     >

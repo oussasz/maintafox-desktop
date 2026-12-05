@@ -305,7 +305,7 @@ export function PersonCapacityDays({ personnelId }: { personnelId: number }) {
       {days.map((d) => (
         <div
           key={d.day}
-          className="flex items-center justify-between gap-2 rounded border border-surface-border px-2 py-1.5 text-sm"
+          className="flex items-center justify-between gap-2 rounded-tile border border-surface-border px-2 py-1.5 text-sm"
         >
           <span>
             <span className="font-medium">{dayFmt.format(new Date(`${d.day}T00:00:00Z`))}</span>

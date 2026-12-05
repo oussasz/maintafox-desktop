@@ -434,7 +434,7 @@ export function UserDetailDialog({
                 {user.roles.length === 0 ? (
                   <p className="text-text-secondary">{t("users.detail.noRoles")}</p>
                 ) : (
-                  <ul className="divide-y divide-surface-border rounded-md border border-surface-border">
+                  <ul className="divide-y divide-surface-border rounded-tile border border-surface-border">
                     {user.roles.map((r) => {
                       const until = validity(r);
                       return (
@@ -479,7 +479,7 @@ export function UserDetailDialog({
                 {sessions.length === 0 ? (
                   <p className="text-text-secondary">{t("console.sessions.none")}</p>
                 ) : (
-                  <ul className="divide-y divide-surface-border rounded-md border border-surface-border">
+                  <ul className="divide-y divide-surface-border rounded-tile border border-surface-border">
                     {(showAllSessions ? sessions : sessions.slice(0, SESSIONS_SHOWN)).map((s) => (
                       <li
                         key={s.session_id}
@@ -538,7 +538,7 @@ export function UserDetailDialog({
                         <span
                           key={p}
                           title={p}
-                          className="rounded border border-surface-border bg-surface-1 px-1.5 py-0.5 text-[11px]"
+                          className="rounded-chip border border-surface-border bg-surface-1 px-1.5 py-0.5 text-[11px]"
                         >
                           {permissionText.label(p)}
                         </span>

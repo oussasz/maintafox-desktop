@@ -85,7 +85,7 @@ export function SyncWorkerStatusCard() {
   const paused = state === "paused";
 
   return (
-    <section className="rounded-md border border-surface-border bg-surface-0 p-3 space-y-2 text-xs">
+    <section className="rounded-tile border border-surface-border bg-surface-0 p-3 space-y-2 text-xs">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div>
           <p className="mb-1 text-2xs text-text-muted">{t("sync.worker.title")}</p>

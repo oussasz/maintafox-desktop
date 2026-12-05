@@ -224,7 +224,7 @@ export function DataImportPage() {
                 <p className="text-sm text-text-muted">
                   {t("choose.needs")} {entity.needs}
                 </p>
-                <div className="overflow-auto rounded-md border">
+                <div className="overflow-auto rounded-tile border">
                   <Table>
                     <TableHeader>
                       <TableRow>
@@ -324,7 +324,7 @@ export function DataImportPage() {
                   {t("preview.ignored", { columns: preview.batch.ignored_columns.join(", ") })}
                 </p>
               )}
-              <div className="max-h-[420px] overflow-auto rounded-md border">
+              <div className="max-h-[420px] overflow-auto rounded-tile border">
                 <Table>
                   <TableHeader>
                     <TableRow>

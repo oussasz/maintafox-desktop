@@ -188,7 +188,7 @@ export function SyncConflictList({
           return (
             <li
               key={c.id}
-              className="rounded-md border border-surface-border bg-surface-1 p-3 text-sm text-text-primary"
+              className="rounded-tile border border-surface-border bg-surface-1 p-3 text-sm text-text-primary"
             >
               <div className="flex flex-wrap items-start justify-between gap-2">
                 <p className="font-medium">

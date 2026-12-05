@@ -126,7 +126,7 @@ export function MoveNodeDialog({ open, onOpenChange, node }: MoveNodeDialogProps
             <div
               role="radiogroup"
               aria-label={t("move.targetLabel")}
-              className="max-h-72 space-y-1 overflow-y-auto rounded-md border border-surface-border p-1"
+              className="max-h-72 space-y-1 overflow-y-auto rounded-tile border border-surface-border p-1"
             >
               {visible.length === 0 ? (
                 <p className="px-3 py-4 text-sm text-text-muted">{t("move.noMatch")}</p>

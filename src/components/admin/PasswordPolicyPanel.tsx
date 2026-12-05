@@ -80,13 +80,13 @@ export function PasswordPolicyPanel() {
     setPolicy((p) => (p ? { ...p, [key]: val } : p));
 
   return (
-    <div className="rounded-lg border border-surface-border bg-surface-1 p-6">
+    <div className="rounded-card border border-surface-border bg-surface-1 p-6">
       <h2 className="text-lg font-semibold text-text-primary">{t("passwordPolicy.title")}</h2>
 
       {policy.unreadable_keys.length > 0 ? (
         <div
           role="alert"
-          className="mt-3 max-w-xl space-y-2 rounded-md border border-tone-danger-border bg-tone-danger-bg p-3 text-sm text-tone-danger-fg"
+          className="mt-3 max-w-xl space-y-2 rounded-tile border border-tone-danger-border bg-tone-danger-bg p-3 text-sm text-tone-danger-fg"
         >
           <p className="font-semibold">{t("passwordPolicy.unreadableTitle")}</p>
           <p>{t("passwordPolicy.unreadableBody", { keys: policy.unreadable_keys.join(", ") })}</p>
@@ -150,7 +150,7 @@ export function PasswordPolicyPanel() {
           />
         </div>
 
-        <div className="rounded-md bg-surface-2 p-3">
+        <div className="rounded-tile bg-surface-2 p-3">
           <p className="mb-1 text-xs font-medium text-text-muted">{t("passwordPolicy.preview")}</p>
           <p className="text-sm text-text-secondary">
             {t("passwordPolicy.previewText", { len: policy.min_length })}
@@ -231,7 +231,7 @@ export function LockoutPolicyPanel() {
   };
 
   return (
-    <div className="rounded-lg border border-surface-border bg-surface-1 p-6">
+    <div className="rounded-card border border-surface-border bg-surface-1 p-6">
       <h2 className="text-lg font-semibold text-text-primary">{t("lockoutPolicy.title")}</h2>
       <p className="mt-1 text-sm text-text-secondary">{t("lockoutPolicy.hint")}</p>
       <form onSubmit={handleSubmit} className="mt-4 max-w-md space-y-4">
@@ -290,9 +290,7 @@ function NumberField({
           onChange={(e) => onChange(Number(e.target.value))}
           min={min}
           max={max}
-          className="w-20 rounded-md border border-surface-border bg-surface-0
-                     px-2 py-1 text-right text-sm text-text-primary
-                     focus:border-primary focus:outline-none focus:ring-1 focus:ring-primary"
+          className="w-20 rounded-control border border-surface-border bg-surface-0 px-2 py-1 text-right text-sm text-text-primary focus:border-primary focus:outline-none focus:ring-1 focus:ring-primary"
         />
       </label>
       {hint && <p className="mt-0.5 text-xs text-text-muted">{hint}</p>}

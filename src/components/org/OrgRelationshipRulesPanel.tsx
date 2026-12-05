@@ -185,7 +185,7 @@ export function OrgRelationshipRulesPanel({
               {rules.length === 0 ? (
                 <EmptyState title={t("relationshipRules.empty")} />
               ) : (
-                <ul className="space-y-1.5 border border-surface-border rounded-md p-2 text-xs max-h-56 overflow-y-auto">
+                <ul className="space-y-1.5 border border-surface-border rounded-tile p-2 text-xs max-h-56 overflow-y-auto">
                   {rules.map((r) => (
                     <li
                       key={r.id}

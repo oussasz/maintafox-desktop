@@ -156,7 +156,7 @@ export function EditUserDialog({
         </DialogHeader>
 
         <div className="space-y-4 py-2">
-          <div className="grid grid-cols-1 gap-3 rounded-md border border-surface-border bg-surface-1/50 p-3 sm:grid-cols-2">
+          <div className="grid grid-cols-1 gap-3 rounded-tile border border-surface-border bg-surface-1/50 p-3 sm:grid-cols-2">
             <div>
               <p className="text-xs text-text-secondary">{t("users.fields.identityMode")}</p>
               <p className="text-sm font-medium">{user?.identity_mode ?? "—"}</p>

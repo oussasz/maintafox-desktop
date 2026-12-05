@@ -207,7 +207,7 @@ export function ProfileSettingsPanel() {
 
   if (loadError || !profile) {
     return (
-      <div className="space-y-3 rounded-md border border-destructive/40 bg-destructive/10 p-4">
+      <div className="space-y-3 rounded-card border border-destructive/40 bg-destructive/10 p-4">
         <p className="text-sm text-destructive">{loadError ?? t("profile.loadError")}</p>
         <Button type="button" variant="outline" size="sm" onClick={() => void loadData()}>
           {t("profile.retry")}
@@ -296,7 +296,7 @@ export function ProfileSettingsPanel() {
           )}
         </div>
 
-        <div className="rounded-lg border border-surface-border divide-y divide-surface-border">
+        <div className="rounded-tile border border-surface-border divide-y divide-surface-border">
           <InfoRow
             label={t("profile.displayName", "Display name")}
             value={draft.display_name ?? ""}
@@ -329,7 +329,7 @@ export function ProfileSettingsPanel() {
           <h2 className="mb-3 text-sm font-semibold text-text-primary">
             {t("profile.personnelSelfService", "Personnel Self-Service")}
           </h2>
-          <div className="rounded-lg border border-surface-border p-4 space-y-4">
+          <div className="rounded-card border border-surface-border p-4 space-y-4">
             <div className="text-xs text-text-muted">
               {t("profile.linkedPersonnelId", "Linked personnel ID")}: {profile.personnel_id}
             </div>
@@ -390,7 +390,7 @@ export function ProfileSettingsPanel() {
             </div>
 
             <div className="grid gap-2 md:grid-cols-2">
-              <div className="rounded border border-surface-border p-3">
+              <div className="rounded-tile border border-surface-border p-3">
                 <div className="mb-2 text-xs font-medium text-text-secondary">
                   {t("profile.workloadSummary", "Workload summary")}
                 </div>
@@ -408,7 +408,7 @@ export function ProfileSettingsPanel() {
                   {t("profile.pendingDi", "Pending DI")}: {workload?.pending_interventions ?? 0}
                 </div>
               </div>
-              <div className="rounded border border-surface-border p-3">
+              <div className="rounded-tile border border-surface-border p-3">
                 <div className="mb-2 text-xs font-medium text-text-secondary">
                   {t("profile.recentWorkHistory", "Recent work history")}
                 </div>
@@ -434,7 +434,7 @@ export function ProfileSettingsPanel() {
         <h2 className="text-sm font-semibold text-text-primary mb-3">
           {t("profile.security", "Security")}
         </h2>
-        <div className="rounded-lg border border-surface-border divide-y divide-surface-border">
+        <div className="rounded-tile border border-surface-border divide-y divide-surface-border">
           {/* Password */}
           <div className="flex items-center justify-between px-4 py-3">
             <div className="flex items-center gap-3">
@@ -525,7 +525,7 @@ export function ProfileSettingsPanel() {
         <h2 className="text-sm font-semibold text-text-primary mb-3">
           {t("profile.notificationPreferences", "Notification Preferences")}
         </h2>
-        <div className="rounded-lg border border-dashed border-surface-border px-4 py-6 text-center">
+        <div className="rounded-card border border-dashed border-surface-border px-4 py-6 text-center">
           <Bell className="mx-auto h-6 w-6 text-text-muted mb-2" />
           <p className="text-sm text-text-muted">
             {t(
@@ -546,7 +546,7 @@ export function ProfileSettingsPanel() {
             {t("profile.noSessions", "No session history.")}
           </p>
         ) : (
-          <div className="rounded-lg border border-surface-border overflow-hidden">
+          <div className="rounded-tile border border-surface-border overflow-hidden">
             <table className="w-full text-sm">
               <thead className="bg-surface-1 text-left text-xs text-text-muted">
                 <tr>
@@ -671,7 +671,7 @@ function InfoRow({
           type="text"
           value={value}
           onChange={(e) => onChange(e.target.value)}
-          className="flex-1 rounded-md border border-surface-border bg-surface-1 px-2 py-1 text-sm text-text-primary focus:border-primary focus:outline-none focus:ring-1 focus:ring-primary"
+          className="flex-1 rounded-control border border-surface-border bg-surface-1 px-2 py-1 text-sm text-text-primary focus:border-primary focus:outline-none focus:ring-1 focus:ring-primary"
         />
       ) : (
         <span className="text-sm text-text-primary">{value || "—"}</span>
@@ -731,7 +731,7 @@ function ChangePasswordDialog({
             onChange={(e) => setCurrent(e.target.value)}
             placeholder={t("profile.currentPassword", "Current password")}
             required
-            className="w-full rounded-md border border-surface-border bg-surface-1 px-3 py-2 text-sm text-text-primary placeholder:text-text-muted focus:border-primary focus:outline-none focus:ring-1 focus:ring-primary"
+            className="w-full rounded-tile border border-surface-border bg-surface-1 px-3 py-2 text-sm text-text-primary placeholder:text-text-muted focus:border-primary focus:outline-none focus:ring-1 focus:ring-primary"
           />
           <input
             type="password"
@@ -740,7 +740,7 @@ function ChangePasswordDialog({
             onChange={(e) => setNext(e.target.value)}
             placeholder={t("profile.newPassword", "New password")}
             required
-            className="w-full rounded-md border border-surface-border bg-surface-1 px-3 py-2 text-sm text-text-primary placeholder:text-text-muted focus:border-primary focus:outline-none focus:ring-1 focus:ring-primary"
+            className="w-full rounded-tile border border-surface-border bg-surface-1 px-3 py-2 text-sm text-text-primary placeholder:text-text-muted focus:border-primary focus:outline-none focus:ring-1 focus:ring-primary"
           />
           <input
             type="password"
@@ -749,7 +749,7 @@ function ChangePasswordDialog({
             onChange={(e) => setConfirm(e.target.value)}
             placeholder={t("profile.confirmPassword", "Confirm password")}
             required
-            className="w-full rounded-md border border-surface-border bg-surface-1 px-3 py-2 text-sm text-text-primary placeholder:text-text-muted focus:border-primary focus:outline-none focus:ring-1 focus:ring-primary"
+            className="w-full rounded-tile border border-surface-border bg-surface-1 px-3 py-2 text-sm text-text-primary placeholder:text-text-muted focus:border-primary focus:outline-none focus:ring-1 focus:ring-primary"
           />
           {error && <p className="text-xs text-text-danger">{error}</p>}
           <DialogFooter className="gap-2 sm:justify-end">
@@ -816,7 +816,7 @@ function PinSetupDialog({ onClose, onSuccess }: { onClose: () => void; onSuccess
             onChange={(e) => setPassword(e.target.value)}
             placeholder={t("profile.currentPassword", "Current password")}
             required
-            className="w-full rounded-md border border-surface-border bg-surface-1 px-3 py-2 text-sm text-text-primary placeholder:text-text-muted focus:border-primary focus:outline-none focus:ring-1 focus:ring-primary"
+            className="w-full rounded-tile border border-surface-border bg-surface-1 px-3 py-2 text-sm text-text-primary placeholder:text-text-muted focus:border-primary focus:outline-none focus:ring-1 focus:ring-primary"
           />
           <input
             type="text"
@@ -827,7 +827,7 @@ function PinSetupDialog({ onClose, onSuccess }: { onClose: () => void; onSuccess
             onChange={(e) => setPinValue(e.target.value.replace(/\D/g, ""))}
             placeholder={t("profile.newPin", "New PIN (4-6 digits)")}
             required
-            className="w-full rounded-md border border-surface-border bg-surface-1 px-3 py-2 text-sm text-text-primary placeholder:text-text-muted focus:border-primary focus:outline-none focus:ring-1 focus:ring-primary"
+            className="w-full rounded-tile border border-surface-border bg-surface-1 px-3 py-2 text-sm text-text-primary placeholder:text-text-muted focus:border-primary focus:outline-none focus:ring-1 focus:ring-primary"
           />
           <input
             type="text"
@@ -838,7 +838,7 @@ function PinSetupDialog({ onClose, onSuccess }: { onClose: () => void; onSuccess
             onChange={(e) => setConfirmPin(e.target.value.replace(/\D/g, ""))}
             placeholder={t("profile.confirmPin", "Confirm PIN")}
             required
-            className="w-full rounded-md border border-surface-border bg-surface-1 px-3 py-2 text-sm text-text-primary placeholder:text-text-muted focus:border-primary focus:outline-none focus:ring-1 focus:ring-primary"
+            className="w-full rounded-tile border border-surface-border bg-surface-1 px-3 py-2 text-sm text-text-primary placeholder:text-text-muted focus:border-primary focus:outline-none focus:ring-1 focus:ring-primary"
           />
           {error && <p className="text-xs text-text-danger">{error}</p>}
           <DialogFooter className="gap-2 sm:justify-end">
@@ -1005,7 +1005,7 @@ function TrustedDevicesDialog({
               <div
                 key={d.id}
                 className={cn(
-                  "flex items-center justify-between rounded-lg border px-3 py-2.5",
+                  "flex items-center justify-between rounded-tile border px-3 py-2.5",
                   d.is_revoked
                     ? "border-status-danger/35 bg-status-danger/10"
                     : "border-surface-border",

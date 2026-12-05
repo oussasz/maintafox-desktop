@@ -201,7 +201,7 @@ export function PersonScheduleExceptions({ personnelId }: { personnelId: number 
       {rows.length === 0 ? (
         <p className="text-sm text-text-muted">{t("timetable.exceptions.empty")}</p>
       ) : (
-        <ul className="divide-y divide-surface-border rounded-md border border-surface-border">
+        <ul className="divide-y divide-surface-border rounded-tile border border-surface-border">
           {rows.map((x) => {
             const started = x.valid_from <= today;
             return (

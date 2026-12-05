@@ -532,7 +532,7 @@ export function ExternalCompaniesPanel() {
       {alertCount > 0 ? (
         <p
           role="status"
-          className="rounded-md border border-surface-border bg-surface-1 px-3 py-2 text-sm text-text-primary"
+          className="rounded-tile border border-surface-border bg-surface-1 px-3 py-2 text-sm text-text-primary"
         >
           {t("companies.contractAlert", { count: alertCount })}
         </p>

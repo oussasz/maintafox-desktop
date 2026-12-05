@@ -447,7 +447,7 @@ export function NodeInspectorPanel({ readOnly = false }: NodeInspectorPanelProps
               {activeResponsibilities.length === 0 ? (
                 <button
                   type="button"
-                  className="text-left text-primary underline-offset-2 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring rounded"
+                  className="text-left text-primary underline-offset-2 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring rounded-control"
                   onClick={() => setTab("responsibilities")}
                 >
                   {t("designer.inspector.nobodyResponsible")}
@@ -474,7 +474,7 @@ export function NodeInspectorPanel({ readOnly = false }: NodeInspectorPanelProps
                   // A failed load is not "0 equipment".
                   <button
                     type="button"
-                    className="text-left text-tone-danger-fg underline-offset-2 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring rounded"
+                    className="text-left text-tone-danger-fg underline-offset-2 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring rounded-control"
                     onClick={() => setTab("equipment")}
                   >
                     {t("designer.inspector.equipmentCountUnavailable")}
@@ -482,7 +482,7 @@ export function NodeInspectorPanel({ readOnly = false }: NodeInspectorPanelProps
                 ) : (
                   <button
                     type="button"
-                    className="text-left text-primary underline-offset-2 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring rounded"
+                    className="text-left text-primary underline-offset-2 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring rounded-control"
                     onClick={() => setTab("equipment")}
                   >
                     {t("designer.inspector.equipmentCountValue", { count: equipment.length })}
@@ -511,7 +511,7 @@ export function NodeInspectorPanel({ readOnly = false }: NodeInspectorPanelProps
           {!readOnly && (
             <PermissionGate permission={P.ORG_MANAGE}>
               <Separator className="my-2" />
-              <div className="mt-3 space-y-2 rounded-lg border border-surface-border p-3">
+              <div className="mt-3 space-y-2 rounded-tile border border-surface-border p-3">
                 <p className="text-xs font-medium text-text-muted">
                   {t("designer.metadata.title")}
                 </p>
@@ -636,12 +636,12 @@ export function NodeInspectorPanel({ readOnly = false }: NodeInspectorPanelProps
                 {equipment.map((eq) => (
                   <li
                     key={eq.id}
-                    className="flex items-center justify-between gap-2 rounded-lg border border-surface-border p-3 text-sm"
+                    className="flex items-center justify-between gap-2 rounded-tile border border-surface-border p-3 text-sm"
                   >
                     <div className="min-w-0">
                       <Link
                         to={`/equipment?assetId=${eq.id}`}
-                        className="inline-flex max-w-full items-center gap-1.5 rounded text-primary underline-offset-2 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                        className="inline-flex max-w-full items-center gap-1.5 rounded-control text-primary underline-offset-2 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                         title={t("designer.inspector.openEquipment", { code: eq.asset_id_code })}
                       >
                         <span className="font-mono text-xs">{eq.asset_id_code}</span>
@@ -697,7 +697,7 @@ export function NodeInspectorPanel({ readOnly = false }: NodeInspectorPanelProps
                     </p>
                   )}
                   {equipResults.length > 0 && (
-                    <div className="space-y-1 max-h-48 overflow-y-auto border border-surface-border rounded-md p-1">
+                    <div className="space-y-1 max-h-48 overflow-y-auto border border-surface-border rounded-tile p-1">
                       {equipResults.map((eq) => (
                         <button
                           key={eq.id}
@@ -751,7 +751,7 @@ export function NodeInspectorPanel({ readOnly = false }: NodeInspectorPanelProps
           ) : (
             <ul className="space-y-2">
               {activeResponsibilities.map((r) => (
-                <li key={r.id} className="rounded-lg border border-surface-border p-3 text-sm">
+                <li key={r.id} className="rounded-tile border border-surface-border p-3 text-sm">
                   <div className="font-medium text-text-primary">
                     {responsibilityTypes.labelOf(r.responsibility_type)}
                   </div>
@@ -800,7 +800,7 @@ export function NodeInspectorPanel({ readOnly = false }: NodeInspectorPanelProps
           ) : (
             <ul className="space-y-2">
               {bindings.map((b) => (
-                <li key={b.id} className="rounded-lg border border-surface-border p-3 text-sm">
+                <li key={b.id} className="rounded-tile border border-surface-border p-3 text-sm">
                   <div className="flex items-center justify-between gap-2">
                     <span className="font-medium text-text-primary">{b.binding_type}</span>
                     {b.is_primary && (
@@ -831,7 +831,7 @@ export function NodeInspectorPanel({ readOnly = false }: NodeInspectorPanelProps
               {t("designer.inspector.actionsDescription")}
             </p>
             {readOnly && (
-              <div className="space-y-2 rounded-md border border-surface-border px-3 py-2">
+              <div className="space-y-2 rounded-tile border border-surface-border px-3 py-2">
                 <p className="text-sm text-text-secondary">
                   {t("designer.inspector.actionsNeedDraft")}
                 </p>

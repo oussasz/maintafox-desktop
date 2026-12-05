@@ -241,7 +241,7 @@ export function ReferenceImportWizard({
         {error && (
           <div
             role="alert"
-            className={`flex items-start gap-2 rounded border p-3 text-xs ${mfTone.danger.panel} ${mfTone.danger.text}`}
+            className={`flex items-start gap-2 rounded-tile border p-3 text-xs ${mfTone.danger.panel} ${mfTone.danger.text}`}
           >
             <XCircle className="h-3.5 w-3.5 shrink-0 mt-0.5" />
             <span>{error}</span>
@@ -251,7 +251,7 @@ export function ReferenceImportWizard({
         {/* ── Step 1: Upload ──────────────────────────────────────────── */}
         {step === "upload" && (
           <div className="space-y-4">
-            <div className="flex flex-col items-center justify-center border-2 border-dashed border-surface-border rounded-lg p-8 gap-3">
+            <div className="flex flex-col items-center justify-center border-2 border-dashed border-surface-border rounded-tile p-8 gap-3">
               <Upload className="h-8 w-8 text-text-muted/40" />
               <p className="text-sm text-text-muted">{t("import.dropzone")}</p>
               <label className="cursor-pointer">
@@ -261,14 +261,14 @@ export function ReferenceImportWizard({
                   className="sr-only"
                   onChange={(e) => void handleFileChange(e)}
                 />
-                <span className="inline-flex items-center rounded-md border border-input bg-background px-3 py-1.5 text-sm font-medium shadow-sm hover:bg-accent">
+                <span className="inline-flex items-center rounded-tile border border-input bg-background px-3 py-1.5 text-sm font-medium shadow-sm hover:bg-accent">
                   {t("import.browse")}
                 </span>
               </label>
             </div>
 
             {fileName && (
-              <div className="flex items-center justify-between rounded bg-surface-1 px-3 py-2 text-sm">
+              <div className="flex items-center justify-between rounded-tile bg-surface-1 px-3 py-2 text-sm">
                 <span className="truncate">{fileName}</span>
                 <Badge variant="secondary" className="text-xs">
                   {t("import.rowCount", { count: parsedRows.length })}
@@ -317,7 +317,7 @@ export function ReferenceImportWizard({
 
             {/* Row preview table */}
             {preview && (
-              <div className="max-h-64 overflow-auto border border-surface-border rounded">
+              <div className="max-h-64 overflow-auto border border-surface-border rounded-tile">
                 <table className="w-full text-xs">
                   <thead className={cn("sticky top-0", mfTable.header)}>
                     <tr>
@@ -476,7 +476,7 @@ function SummaryCard({
     error: mfTone.danger.text,
   };
   return (
-    <div className="rounded border border-surface-border p-2">
+    <div className="rounded-tile border border-surface-border p-2">
       <p className="text-xs text-text-muted">{label}</p>
       <p className={`text-lg font-semibold ${variant ? colors[variant] : "text-text-primary"}`}>
         {value}

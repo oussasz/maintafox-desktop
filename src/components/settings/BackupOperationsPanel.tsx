@@ -112,7 +112,7 @@ export function BackupProgressBar({
         aria-valuemin={0}
         aria-valuemax={100}
         aria-valuenow={percent ?? undefined}
-        className="h-2 w-full overflow-hidden rounded bg-muted"
+        className="h-2 w-full overflow-hidden rounded-full bg-muted"
       >
         <div className="h-full bg-primary transition-all" style={{ width: `${percent ?? 5}%` }} />
       </div>
@@ -126,7 +126,7 @@ export function BackupSummary({ result }: { result: RestoreTestResult }) {
   const { formatBytes, formatDateTime } = useFormatters();
   const isArchive = result.format === "archive";
   return (
-    <div className="space-y-1 rounded-md border border-border bg-muted/40 p-3 text-sm">
+    <div className="space-y-1 rounded-tile border border-border bg-muted/40 p-3 text-sm">
       <p className="font-medium">
         {isArchive ? t("backupOps.summary.archive") : t("backupOps.summary.databaseOnly")}
       </p>
@@ -419,7 +419,7 @@ export function BackupOperationsPanel({ onToast }: BackupOperationsPanelProps) {
   const restoreBusy = restore !== null && (restore.checking || restore.restoring);
 
   return (
-    <div className="space-y-4 rounded-lg border border-border p-4">
+    <div className="space-y-4 rounded-card border border-border p-4">
       <div>
         <h3 className="text-base font-semibold">{t("backupOps.title")}</h3>
         <p className="text-sm text-text-muted">{t("backupOps.description")}</p>
@@ -468,7 +468,7 @@ export function BackupOperationsPanel({ onToast }: BackupOperationsPanelProps) {
         ) : runs.length === 0 ? (
           <p className="text-sm text-text-muted">{t("backupOps.historyEmpty")}</p>
         ) : (
-          <div className="max-h-48 overflow-auto rounded-md border border-border">
+          <div className="max-h-48 overflow-auto rounded-tile border border-border">
             <table className="w-full text-sm">
               <thead className="bg-muted/50 text-left text-text-muted">
                 <tr>
@@ -504,7 +504,7 @@ export function BackupOperationsPanel({ onToast }: BackupOperationsPanelProps) {
       </div>
 
       {/* Kept apart and folded: erasing everything is never next to the everyday actions. */}
-      <details className="mt-6 space-y-2 rounded-md border border-destructive/30 bg-destructive/5 p-3">
+      <details className="mt-6 space-y-2 rounded-tile border border-destructive/30 bg-destructive/5 p-3">
         <summary className="flex cursor-pointer items-center gap-2 text-sm font-medium text-destructive">
           <RotateCcw className="h-4 w-4" />
           {t("backupOps.resetTitle")}

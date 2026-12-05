@@ -129,7 +129,7 @@ export function OrgDesignerLifecycleBar() {
       {/* Mode switch — only when both published and a draft exist */}
       {canUseModeSwitch && (
         <div
-          className="flex flex-wrap items-center gap-2 rounded-lg border border-surface-border bg-surface-1/50 p-2"
+          className="flex flex-wrap items-center gap-2 rounded-tile border border-surface-border bg-surface-1/50 p-2"
           role="group"
           aria-label={t("lifecycle.modeGroupLabel")}
         >
@@ -188,7 +188,7 @@ export function OrgDesignerLifecycleBar() {
       )}
 
       {!isDesign && hasDraft && (
-        <div className="flex flex-wrap items-center justify-between gap-2 rounded-md border border-surface-border bg-surface-0 px-3 py-2">
+        <div className="flex flex-wrap items-center justify-between gap-2 rounded-tile border border-surface-border bg-surface-0 px-3 py-2">
           <p className="text-xs text-text-muted max-w-prose">
             {t("lifecycle.publishedViewBanner")}
           </p>
@@ -218,7 +218,7 @@ export function OrgDesignerLifecycleBar() {
       )}
 
       {hasActive && !hasDraft && (
-        <div className="rounded-md border border-surface-border bg-surface-0 p-3 flex flex-wrap items-center justify-between gap-2">
+        <div className="rounded-tile border border-surface-border bg-surface-0 p-3 flex flex-wrap items-center justify-between gap-2">
           <p className="text-sm text-text-primary max-w-prose">{t("lifecycle.publishedNoDraft")}</p>
           <PermissionGate permission={P.ORG_ADMIN}>
             <Button className="gap-1.5" onClick={() => setForkOpen(true)}>

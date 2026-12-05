@@ -31,7 +31,7 @@ export function CrestIconPicker({
           <button
             type="button"
             className={cn(
-              "rounded-md border px-2 py-1 text-[10px]",
+              "rounded-control border px-2 py-1 text-[10px]",
               !iconKey
                 ? "border-text-primary bg-surface-2"
                 : "border-surface-border text-text-muted",
@@ -64,7 +64,7 @@ export function CrestIconPicker({
           <button
             type="button"
             className={cn(
-              "rounded-md border px-2 py-1 text-[10px]",
+              "rounded-control border px-2 py-1 text-[10px]",
               !accentColor
                 ? "border-text-primary bg-surface-2"
                 : "border-surface-border text-text-muted",

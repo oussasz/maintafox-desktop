@@ -218,7 +218,7 @@ export function PersonnelImportWizard() {
             ) : null}
 
             {preview ? (
-              <div className="h-[320px] overflow-auto rounded-md border">
+              <div className="h-[320px] overflow-auto rounded-tile border">
                 <Table>
                   <TableHeader>
                     <TableRow>
@@ -287,7 +287,7 @@ export function PersonnelImportWizard() {
             ) : null}
 
             {applyResult ? (
-              <div className="rounded-md border p-3 text-sm">
+              <div className="rounded-tile border p-3 text-sm">
                 <div className="mb-1 flex items-center gap-1 font-medium">
                   <ShieldCheck className="h-4 w-4" />
                   {t("import.applyResult.title")}

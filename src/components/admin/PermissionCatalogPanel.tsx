@@ -248,7 +248,7 @@ function DependencyViewer({
   const warnDeps = deps.filter((d) => d.dependency_type !== "hard");
 
   return (
-    <div className="w-72 shrink-0 rounded-lg border border-surface-border bg-surface-1 p-4">
+    <div className="w-72 shrink-0 rounded-card border border-surface-border bg-surface-1 p-4">
       <div className="flex items-center justify-between">
         <h4 className="text-sm font-semibold text-text-primary">
           {t("permissions.dependencies.title")}
@@ -290,7 +290,7 @@ function DependencyViewer({
           {hardDeps.map((d) => (
             <div
               key={d.id}
-              className="rounded-md border border-tone-danger-border bg-tone-danger-bg px-2 py-1 text-xs"
+              className="rounded-tile border border-tone-danger-border bg-tone-danger-bg px-2 py-1 text-xs"
             >
               {d.permission_name === permissionName ? (
                 <span>
@@ -319,7 +319,7 @@ function DependencyViewer({
           {warnDeps.map((d) => (
             <div
               key={d.id}
-              className="rounded-md border border-tone-warning-border bg-tone-warning-bg px-2 py-1 text-xs"
+              className="rounded-tile border border-tone-warning-border bg-tone-warning-bg px-2 py-1 text-xs"
             >
               {d.permission_name === permissionName ? (
                 <span>
@@ -482,7 +482,7 @@ export function PermissionCatalogPanel() {
                 setSearchQuery("");
               }}
               className={cn(
-                "flex w-full items-center justify-between rounded-md px-3 py-2 text-left text-sm transition-colors",
+                "flex w-full items-center justify-between rounded-tile px-3 py-2 text-left text-sm transition-colors",
                 selectedDomain === domain
                   ? "bg-primary/10 text-primary"
                   : "text-text-primary hover:bg-surface-2",
@@ -491,7 +491,7 @@ export function PermissionCatalogPanel() {
               <div className="flex items-center gap-2">
                 <span
                   className={cn(
-                    "inline-flex h-5 items-center rounded px-1.5 text-[10px] font-semibold uppercase",
+                    "inline-flex h-5 items-center rounded-full px-1.5 text-[10px] font-semibold uppercase",
                     mfPermissionDomainChip[domain] ?? mfChip.neutral,
                   )}
                 >
@@ -508,7 +508,7 @@ export function PermissionCatalogPanel() {
       </div>
 
       {/* Right main area: permission table */}
-      <div className="min-w-0 flex-1 rounded-lg border border-surface-border bg-surface-1 p-4">
+      <div className="min-w-0 flex-1 rounded-card border border-surface-border bg-surface-1 p-4">
         {/* Header */}
         <div className="mb-4 flex items-center justify-between">
           <div>
@@ -516,7 +516,7 @@ export function PermissionCatalogPanel() {
               <Shield className="h-5 w-5" />
               <span
                 className={cn(
-                  "inline-flex items-center rounded px-2 py-0.5 text-xs font-semibold uppercase",
+                  "inline-flex items-center rounded-chip px-2 py-0.5 text-xs font-semibold uppercase",
                   mfPermissionDomainChip[selectedDomain] ?? mfChip.neutral,
                 )}
               >

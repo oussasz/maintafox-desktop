@@ -58,7 +58,7 @@ export function SyncDeadLetterList({ count }: SyncDeadLetterListProps) {
   if (items.length === 0) return null;
 
   return (
-    <section className="rounded-md border border-surface-border bg-surface-0 p-3">
+    <section className="rounded-tile border border-surface-border bg-surface-0 p-3">
       <h3 className="mb-2 text-sm font-medium text-text-primary">
         {t("sync.replay.deadLetterTitle", { count })}
       </h3>
@@ -71,7 +71,7 @@ export function SyncDeadLetterList({ count }: SyncDeadLetterListProps) {
           return (
             <li
               key={item.id}
-              className="rounded-md border border-surface-border bg-surface-1 p-3 text-sm text-text-primary"
+              className="rounded-tile border border-surface-border bg-surface-1 p-3 text-sm text-text-primary"
             >
               <p>
                 <span>{entity}</span>

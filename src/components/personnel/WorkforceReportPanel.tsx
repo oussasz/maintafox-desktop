@@ -110,7 +110,7 @@ function WorkforceReportContent() {
               {skillsGap.map((row) => (
                 <div
                   key={row.personnel_id}
-                  className="flex items-center justify-between rounded border px-2 py-1 text-xs"
+                  className="flex items-center justify-between rounded-tile border px-2 py-1 text-xs"
                 >
                   <span className="font-mono">{row.employee_code}</span>
                   <span className="truncate px-2">{row.full_name}</span>

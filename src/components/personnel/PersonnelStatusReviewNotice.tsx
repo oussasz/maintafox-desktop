@@ -63,7 +63,7 @@ export function PersonnelStatusReviewNotice({
 
   return (
     <div
-      className={`rounded-md border border-tone-warning-border bg-tone-warning-bg px-3 py-2 text-sm ${className ?? ""}`}
+      className={`rounded-tile border border-tone-warning-border bg-tone-warning-bg px-3 py-2 text-sm ${className ?? ""}`}
     >
       <button
         type="button"

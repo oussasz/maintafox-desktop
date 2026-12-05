@@ -614,7 +614,7 @@ export const AvailabilityCalendar = forwardRef<
               <span
                 key={state}
                 className={cn(
-                  "rounded border px-1.5 py-0.5 text-[10px]",
+                  "rounded-chip border px-1.5 py-0.5 text-[10px]",
                   RESOURCE_TIMELINE_STATE_CLASS[state],
                 )}
               >
@@ -624,7 +624,10 @@ export const AvailabilityCalendar = forwardRef<
           : (Object.keys(CELL_STATE_CLASS) as Array<keyof typeof CELL_STATE_CLASS>).map((state) => (
               <span
                 key={state}
-                className={cn("rounded border px-1.5 py-0.5 text-[10px]", CELL_STATE_CLASS[state])}
+                className={cn(
+                  "rounded-chip border px-1.5 py-0.5 text-[10px]",
+                  CELL_STATE_CLASS[state],
+                )}
               >
                 {t(`availability.cell.${state}`)}
               </span>
@@ -689,7 +692,7 @@ export const AvailabilityCalendar = forwardRef<
                   <button
                     key={person.personnel_id}
                     type="button"
-                    className="w-full rounded-md border border-surface-border px-3 py-2 text-left hover:bg-surface-2"
+                    className="w-full rounded-tile border border-surface-border px-3 py-2 text-left hover:bg-surface-2"
                     onClick={() => {
                       setSelectedPersonId(person.personnel_id);
                       setSelectedBlockId(null);
@@ -711,7 +714,7 @@ export const AvailabilityCalendar = forwardRef<
                           <span
                             key={d}
                             className={cn(
-                              "rounded border px-1 text-[10px]",
+                              "rounded-chip border px-1 text-[10px]",
                               CELL_STATE_CLASS[state],
                             )}
                           >

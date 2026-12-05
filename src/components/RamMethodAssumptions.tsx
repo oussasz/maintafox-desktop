@@ -43,12 +43,12 @@ export function RamMethodAssumptions() {
   const { t } = useTranslation("reliability");
   const [open, setOpen] = useState<string | null>("weibull");
   return (
-    <section className="mb-6 rounded border border-border-1 bg-bg-1 p-3">
+    <section className="mb-6 rounded-tile border border-border-1 bg-bg-1 p-3">
       <h2 className="mb-2 font-medium">{t("ramAssumptions.title")}</h2>
       <p className="mb-3 text-xs text-fg-2">{t("ramAssumptions.disclaimer")}</p>
       <ul className="space-y-1">
         {BLOCKS.map((b) => (
-          <li key={b.id} className="rounded border border-surface-border/60 bg-bg-0">
+          <li key={b.id} className="rounded-tile border border-surface-border/60 bg-bg-0">
             <button
               type="button"
               className="flex w-full items-center justify-between px-2 py-1.5 text-left text-xs font-medium text-fg-1"

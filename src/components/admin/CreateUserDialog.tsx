@@ -380,7 +380,7 @@ export function CreateUserDialog({
                 {rolesLoadError}
               </p>
             ) : assignableRoles.length === 0 ? (
-              <p className="rounded-md border border-tone-warning-border bg-tone-warning-bg px-3 py-2 text-xs text-tone-warning-fg">
+              <p className="rounded-tile border border-tone-warning-border bg-tone-warning-bg px-3 py-2 text-xs text-tone-warning-fg">
                 {t("users.create.noRolesAvailable")}
               </p>
             ) : (
@@ -426,7 +426,7 @@ export function CreateUserDialog({
             <label className="text-sm font-medium">{t("users.create.linkPersonnel")}</label>
             <p className="text-xs text-text-secondary">{t("users.create.linkPersonnelHint")}</p>
             {lockPersonnel ? (
-              <p className="rounded-md border bg-surface-2 px-3 py-2 text-xs text-text-secondary">
+              <p className="rounded-tile border bg-surface-2 px-3 py-2 text-xs text-text-secondary">
                 {personnelId != null
                   ? t("users.create.personnelLocked", {
                       id: personnelId,

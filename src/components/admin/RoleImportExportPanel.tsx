@@ -240,7 +240,7 @@ export function RoleImportExportPanel() {
       <p className="text-sm text-text-muted">{t("importExport.description")}</p>
 
       {/* ═══════════ Export Section ═══════════ */}
-      <div className="rounded-lg border border-surface-border bg-surface-1 p-4 space-y-3">
+      <div className="rounded-card border border-surface-border bg-surface-1 p-4 space-y-3">
         <h3 className="text-sm font-semibold text-text-primary">
           {t("importExport.export.title", "Export Roles")}
         </h3>
@@ -254,7 +254,7 @@ export function RoleImportExportPanel() {
           </div>
         ) : (
           <>
-            <div className="max-h-60 overflow-y-auto rounded-md border">
+            <div className="max-h-60 overflow-y-auto rounded-tile border">
               <Table>
                 <TableHeader>
                   <TableRow>
@@ -307,7 +307,7 @@ export function RoleImportExportPanel() {
       <Separator />
 
       {/* ═══════════ Import Section ═══════════ */}
-      <div className="rounded-lg border border-surface-border bg-surface-1 p-4 space-y-3">
+      <div className="rounded-card border border-surface-border bg-surface-1 p-4 space-y-3">
         <h3 className="text-sm font-semibold text-text-primary">
           {t("importExport.import.title", "Import Roles")}
         </h3>
@@ -332,7 +332,7 @@ export function RoleImportExportPanel() {
             <h4 className="text-sm font-medium text-text-primary">
               {t("importExport.import.preview", "Import Preview")}
             </h4>
-            <div className="max-h-72 overflow-y-auto rounded-md border">
+            <div className="max-h-72 overflow-y-auto rounded-tile border">
               <Table>
                 <TableHeader>
                   <TableRow>
@@ -412,7 +412,7 @@ export function RoleImportExportPanel() {
                         </TableCell>
                         <TableCell>
                           {row.validating ? (
-                            <div className="h-4 w-16 animate-pulse rounded bg-muted" />
+                            <div className="h-4 w-16 animate-pulse rounded-full bg-muted" />
                           ) : status === "valid" ? (
                             <Badge variant="default" className="text-[10px]">
                               <CheckCircle className="mr-1 h-3 w-3" />
@@ -441,7 +441,7 @@ export function RoleImportExportPanel() {
             </div>
 
             {hasBlockedRoles && (
-              <div className="rounded-md border border-tone-attention-border bg-tone-attention-bg p-3 text-xs text-tone-attention-fg">
+              <div className="rounded-tile border border-tone-attention-border bg-tone-attention-bg p-3 text-xs text-tone-attention-fg">
                 <AlertTriangle className="mr-1.5 inline h-3.5 w-3.5" />
                 {t("importExport.import.skipped", "{{count}} role(s) skipped", {
                   count: importPreview.filter((r) => getPreviewStatus(r) === "blocked").length,
@@ -482,7 +482,7 @@ export function RoleImportExportPanel() {
                   </p>
                   <div className="max-h-40 overflow-y-auto space-y-1">
                     {importResult.skipped.map((s) => (
-                      <div key={s.name} className="rounded border p-2 text-xs">
+                      <div key={s.name} className="rounded-tile border p-2 text-xs">
                         <strong>{s.name}</strong>
                         <ul className="mt-0.5 list-inside list-disc text-destructive">
                           {s.errors.map((e, i) => (

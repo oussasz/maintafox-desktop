@@ -291,7 +291,7 @@ export function AdminAuditTimeline({ fixedFilter, compact = false }: AdminAuditT
           badges,
           tone: isBlocked ? ("danger" as TimelineTone) : undefined,
           details: evt.diff_json ? (
-            <pre className="mt-1 max-h-64 overflow-auto rounded-md border border-surface-border bg-surface-2 p-3 text-xs text-text-secondary">
+            <pre className="mt-1 max-h-64 overflow-auto rounded-tile border border-surface-border bg-surface-2 p-3 text-xs text-text-secondary">
               {formatDiffJson(evt.diff_json)}
             </pre>
           ) : undefined,
@@ -345,7 +345,7 @@ export function AdminAuditTimeline({ fixedFilter, compact = false }: AdminAuditT
         />
       ) : null}
       {!compact ? (
-        <div className="space-y-3 rounded-lg border border-surface-border bg-surface-0 p-3">
+        <div className="space-y-3 rounded-tile border border-surface-border bg-surface-0 p-3">
           <div className="flex flex-wrap items-end gap-3">
             {facetSelect(
               "audit-action",
@@ -450,7 +450,7 @@ export function AdminAuditTimeline({ fixedFilter, compact = false }: AdminAuditT
         empty={t("audit.empty")}
         error={
           error ? (
-            <div className="flex items-start gap-2 rounded-md border border-destructive/50 bg-destructive/10 p-3 text-sm text-destructive">
+            <div className="flex items-start gap-2 rounded-tile border border-destructive/50 bg-destructive/10 p-3 text-sm text-destructive">
               <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" />
               <span>{t("audit.loadError", { error })}</span>
             </div>

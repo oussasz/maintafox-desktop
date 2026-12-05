@@ -311,7 +311,7 @@ export function NodeTypeManagerPanel({
                   return (
                     <div
                       key={nt.id}
-                      className="flex items-center gap-3 rounded-lg border border-surface-border p-3"
+                      className="flex items-center gap-3 rounded-tile border border-surface-border p-3"
                     >
                       <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-primary-bg text-primary">
                         <RowIcon className="h-4 w-4" aria-hidden />

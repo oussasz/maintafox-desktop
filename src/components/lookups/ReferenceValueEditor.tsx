@@ -817,7 +817,7 @@ export function ReferenceValueEditor({ setId, domainId }: ReferenceValueEditorPr
             {showPermitRule && unusableRules.length > 0 ? (
               <p
                 role="alert"
-                className="mb-2 rounded-md border border-tone-danger-border bg-tone-danger-bg px-3 py-2 text-sm text-tone-danger-fg"
+                className="mb-2 rounded-tile border border-tone-danger-border bg-tone-danger-bg px-3 py-2 text-sm text-tone-danger-fg"
               >
                 {t("permitRules.unusableBanner", {
                   count: unusableRules.length,

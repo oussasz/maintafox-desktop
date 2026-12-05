@@ -90,7 +90,7 @@ export function SyncWaitingList({ count }: SyncWaitingListProps) {
 
   const unlisted = report.total - report.rows.length;
   return (
-    <section className="rounded-md border border-surface-border bg-surface-2/60 px-3 py-2 text-xs text-text-secondary">
+    <section className="rounded-tile border border-surface-border bg-surface-2/60 px-3 py-2 text-xs text-text-secondary">
       <p className="text-text-primary">{t("sync.waiting.title", { count: report.total })}</p>
       <ul className="mt-2 space-y-1">
         {report.groups.map((g) => (

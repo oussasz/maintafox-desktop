@@ -39,7 +39,7 @@ export function AppearanceSettingsPanel() {
             <label
               key={value}
               className={cn(
-                "flex min-h-11 cursor-pointer items-start gap-2 rounded-md border px-3 py-2 text-sm transition-colors focus-within:ring-2 focus-within:ring-ring",
+                "flex min-h-11 cursor-pointer items-start gap-2 rounded-tile border px-3 py-2 text-sm transition-colors focus-within:ring-2 focus-within:ring-ring",
                 selected
                   ? "border-primary bg-surface-2 text-text-primary"
                   : "border-surface-border bg-surface-1 text-text-secondary hover:bg-surface-2",

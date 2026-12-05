@@ -85,7 +85,7 @@ export function QualificationCheckNotice({
   return (
     <div
       role={blocked ? "alert" : "status"}
-      className={cn("rounded-md border p-3 text-sm", mfTone[tone].panel, className)}
+      className={cn("rounded-tile border p-3 text-sm", mfTone[tone].panel, className)}
     >
       {StepUpDialogElement}
       <div className="flex items-start gap-2">

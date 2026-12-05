@@ -227,7 +227,7 @@ export function LockScreen({
                 <div
                   // biome-ignore lint/suspicious/noArrayIndexKey: fixed-length visual PIN cells
                   key={`pin-cell-${i}`}
-                  className="flex h-12 w-12 items-center justify-center rounded-md border border-surface-border bg-surface-1 text-lg font-semibold text-text-primary"
+                  className="flex h-12 w-12 items-center justify-center rounded-tile border border-surface-border bg-surface-1 text-lg font-semibold text-text-primary"
                 >
                   {pinValue[i] ? "•" : ""}
                 </div>
@@ -262,11 +262,7 @@ export function LockScreen({
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}
                 placeholder={t("session.idleLocked.unlockPrompt")}
-                className="w-full rounded-md border border-surface-border bg-surface-1
-                           px-3 py-2 text-sm text-text-primary text-center
-                           placeholder:text-text-muted
-                           focus:border-primary focus:outline-none focus:ring-1
-                           focus:ring-primary"
+                className="w-full rounded-tile border border-surface-border bg-surface-1 px-3 py-2 text-sm text-text-primary text-center placeholder:text-text-muted focus:border-primary focus:outline-none focus:ring-1 focus:ring-primary"
                 disabled={loading}
               />
             </div>

@@ -655,7 +655,7 @@ export function PersonnelCreateDialog() {
 
           <div className="space-y-3 py-2">
             {localError || storeError ? (
-              <p className="rounded border border-destructive/30 bg-destructive/5 px-3 py-2 text-sm text-destructive">
+              <p className="rounded-tile border border-destructive/30 bg-destructive/5 px-3 py-2 text-sm text-destructive">
                 {localError ?? storeError}
               </p>
             ) : null}
@@ -728,7 +728,7 @@ export function PersonnelCreateDialog() {
             </div>
 
             {isExternal ? (
-              <div className="space-y-3 rounded-md border border-tone-attention-border bg-tone-attention-bg p-3">
+              <div className="space-y-3 rounded-tile border border-tone-attention-border bg-tone-attention-bg p-3">
                 <div className="space-y-1.5">
                   <div className="flex items-center justify-between gap-2">
                     <Label htmlFor="per-company">{t("field.company")} *</Label>
@@ -903,7 +903,7 @@ export function PersonnelCreateDialog() {
               // be silently dropped. They are maintained in the person's Qualifications tab.
               <>
                 <SectionLabel>{t("create.section.skills", "Skills")}</SectionLabel>
-                <p className="rounded-md border border-tone-info-border bg-tone-info-bg px-3 py-2 text-xs text-tone-info-fg">
+                <p className="rounded-tile border border-tone-info-border bg-tone-info-bg px-3 py-2 text-xs text-tone-info-fg">
                   {t("create.qualificationsInRecord")}
                 </p>
               </>

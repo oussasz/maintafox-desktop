@@ -306,7 +306,7 @@ export function DelegationManagerPanel() {
           key={d}
           type="button"
           onClick={() => onToggle(d)}
-          className={`rounded-md border px-2.5 py-1 text-xs font-medium transition-colors ${
+          className={`rounded-control border px-2.5 py-1 text-xs font-medium transition-colors ${
             selected.has(d)
               ? "border-primary bg-primary/10 text-primary"
               : "border-surface-border text-text-secondary hover:border-primary/50"

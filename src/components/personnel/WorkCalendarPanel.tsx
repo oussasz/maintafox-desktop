@@ -182,7 +182,7 @@ export function WorkCalendarPanel({ entities }: WorkCalendarPanelProps) {
           description={t("holidays.emptyHint")}
         />
       ) : (
-        <ul className="divide-y divide-surface-border rounded-md border border-surface-border">
+        <ul className="divide-y divide-surface-border rounded-tile border border-surface-border">
           {rows.map((h) => (
             <li key={h.id} className="flex flex-wrap items-center gap-3 px-3 py-2 text-sm">
               <span className="w-56 tabular-nums text-text-secondary">

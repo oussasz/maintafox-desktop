@@ -99,7 +99,7 @@ export function ForgotPasswordDialog({ open, onOpenChange }: ForgotPasswordDialo
                 return (
                   <li
                     key={`${contact.display_name}|${contact.email ?? ""}|${contact.phone ?? ""}`}
-                    className="rounded-lg border border-surface-border bg-surface-1 px-3 py-2.5"
+                    className="rounded-tile border border-surface-border bg-surface-1 px-3 py-2.5"
                   >
                     <p className="text-sm font-semibold text-text-primary">
                       {contact.display_name}

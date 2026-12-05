@@ -237,7 +237,7 @@ export function ImpactPreviewDrawer() {
                   {preview.blockers.map((issue, i) => (
                     <li
                       key={`${issue.code}-${i}`}
-                      className="rounded-md border border-status-danger/30 bg-status-danger/10 px-3 py-2 text-sm text-text-primary"
+                      className="rounded-tile border border-status-danger/30 bg-status-danger/10 px-3 py-2 text-sm text-text-primary"
                     >
                       {formatOrgValidationIssue(issue, t)}
                     </li>
@@ -256,7 +256,7 @@ export function ImpactPreviewDrawer() {
                   {preview.warnings.map((issue, i) => (
                     <li
                       key={`${issue.code}-${i}`}
-                      className="rounded-md border border-status-warning/30 bg-status-warning/10 px-3 py-2 text-sm text-text-primary"
+                      className="rounded-tile border border-status-warning/30 bg-status-warning/10 px-3 py-2 text-sm text-text-primary"
                     >
                       {formatOrgValidationIssue(issue, t)}
                     </li>
@@ -291,7 +291,7 @@ export function ImpactPreviewDrawer() {
                     {preview.dependencies.map((dep) => (
                       <div
                         key={dep.domain}
-                        className="flex items-center justify-between gap-2 rounded-md border border-surface-border px-3 py-2"
+                        className="flex items-center justify-between gap-2 rounded-tile border border-surface-border px-3 py-2"
                       >
                         <span className="text-sm text-text-primary">
                           {t(`preview.dependencyDomain.${dep.domain}`)}
@@ -364,7 +364,7 @@ function SummaryCard({
   value: string;
 }) {
   return (
-    <div className="rounded-lg border border-surface-border p-3 space-y-1">
+    <div className="rounded-tile border border-surface-border p-3 space-y-1">
       <div className="flex items-center gap-1.5 text-text-muted">
         {icon}
         <span className="text-xs">{label}</span>

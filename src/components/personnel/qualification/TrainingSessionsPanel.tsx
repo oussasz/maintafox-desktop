@@ -290,7 +290,7 @@ export function TrainingSessionsPanel({
             description={t("sessions.emptyHint")}
           />
         ) : (
-          <ul className="divide-y divide-surface-border rounded-md border border-surface-border">
+          <ul className="divide-y divide-surface-border rounded-tile border border-surface-border">
             {sessions.map((s) => {
               const ct =
                 s.certification_type_id != null ? certById.get(s.certification_type_id) : undefined;
@@ -331,7 +331,7 @@ export function TrainingSessionsPanel({
 
       <section className="space-y-3">
         {selected == null ? (
-          <p className="rounded-md border border-dashed border-surface-border p-6 text-center text-sm text-text-muted">
+          <p className="rounded-card border border-dashed border-surface-border p-6 text-center text-sm text-text-muted">
             {t("sessions.selectHint")}
           </p>
         ) : (

@@ -444,13 +444,13 @@ export function PolicyEditorPanel({
       {snapshotUnreadable ? (
         <p
           role="alert"
-          className="rounded-md border border-tone-danger-border bg-tone-danger-bg px-3 py-2 text-sm text-tone-danger-fg"
+          className="rounded-tile border border-tone-danger-border bg-tone-danger-bg px-3 py-2 text-sm text-tone-danger-fg"
         >
           {t("policy.unreadable")}
         </p>
       ) : null}
       {/* Status banner */}
-      <div className="flex items-center gap-3 rounded-md border bg-muted/30 p-3">
+      <div className="flex items-center gap-3 rounded-tile border bg-muted/30 p-3">
         <Shield className="h-5 w-5 shrink-0 text-primary" />
         <div className="flex-1">
           <div className="flex items-center gap-2">
@@ -481,7 +481,7 @@ export function PolicyEditorPanel({
         <div className="space-y-3">
           <h3 className="text-sm font-medium">{t("policy.activeConfig")}</h3>
           {hasActiveSnapshot ? (
-            <div className="rounded-lg border border-border bg-card">
+            <div className="rounded-tile border border-border bg-card">
               <ul className="divide-y divide-border px-4">
                 {Object.entries(activeValues)
                   .filter(([key]) => shownKeys.has(key))
@@ -514,7 +514,7 @@ export function PolicyEditorPanel({
               )}
             </div>
           ) : (
-            <div className="flex flex-col items-center gap-2 rounded-lg border border-dashed p-6 text-text-muted">
+            <div className="flex flex-col items-center gap-2 rounded-card border border-dashed p-6 text-text-muted">
               <FileText className="h-8 w-8" />
               <p className="text-sm">{t("policy.noSnapshot")}</p>
             </div>
@@ -526,7 +526,7 @@ export function PolicyEditorPanel({
           <h3 className="text-sm font-medium">{t("policy.draftConfig")}</h3>
           {editing ? (
             /* Edit form */
-            <div className="space-y-1 rounded-lg border border-tone-warning-border bg-tone-warning-bg px-4 py-1">
+            <div className="space-y-1 rounded-card border border-tone-warning-border bg-tone-warning-bg px-4 py-1">
               {fields.map((field) => {
                 const val = draftValues[field.key];
                 return (
@@ -602,7 +602,7 @@ export function PolicyEditorPanel({
             </div>
           ) : draftPolicy ? (
             /* Read-only draft diff */
-            <div className="rounded-lg border border-tone-warning-border bg-card">
+            <div className="rounded-tile border border-tone-warning-border bg-card">
               <ul className="divide-y divide-border px-4">
                 {Object.entries(draftSnapshotValues)
                   .filter(([key]) => shownKeys.has(key))
@@ -643,7 +643,7 @@ export function PolicyEditorPanel({
               </p>
             </div>
           ) : (
-            <div className="flex flex-col items-center gap-2 rounded-md border border-dashed p-6 text-text-muted">
+            <div className="flex flex-col items-center gap-2 rounded-card border border-dashed p-6 text-text-muted">
               <FileText className="h-8 w-8" />
               <p className="text-sm">{t("policy.noDraft")}</p>
             </div>
@@ -697,7 +697,7 @@ export function PolicyEditorPanel({
       {testResults && testResults.length > 0 && (
         <div className="space-y-2">
           <h3 className="text-sm font-medium">{t("policy.testResults")}</h3>
-          <div className="space-y-1 rounded-md border p-3">
+          <div className="space-y-1 rounded-tile border p-3">
             {testResults.map((result) => (
               <div key={result.rule_name} className="flex items-start gap-2 text-sm">
                 {result.severity === "pass" && (
