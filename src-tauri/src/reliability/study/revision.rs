@@ -29,7 +29,9 @@ pub const MAX_VALIDATION_NOTE: usize = 2000;
 /// the report is a string inside the row's payload, itself a string in the push body, so each quote
 /// takes four bytes (about 1.5 times the JSON). The server takes a push up to 32 MB and the PC
 /// batches by row count, not size: three revisions at the cap fit in one push; four can exceed it
-/// until pushes are batched by size. A 1000-row FMECA freezes to roughly 4 MB of JSON.
+/// until pushes are batched by size. The report holds the worksheets and, in its validation, the
+/// study's rows again: a very large FMECA with long texts can reach the cap, and is refused with
+/// `STUDY_REPORT_TOO_LARGE` rather than blocking the sync.
 pub const MAX_REPORT_BYTES: usize = 8 * 1024 * 1024;
 
 /// Version of [`study_content`]: a revision frozen under another version is not compared. Bump
@@ -98,9 +100,10 @@ fn outside_content(entity_type: &str, key: &str) -> bool {
 }
 
 /// A real number as text with 9 significant digits (as the decision seal keeps them). A value
-/// received by synchronisation can come back one bit off the sender's (decimal parsing), and as a
-/// JSON number the frozen copy would be parsed again on each PC: as rounded text it compares the
-/// same everywhere, unless the value sits on a rounding edge of the ninth digit.
+/// received by synchronisation can come back a unit or so in the last place off the sender's
+/// (decimal parsing), and as a JSON number the frozen copy would be parsed again on each PC: as
+/// rounded text it compares the same everywhere, unless the value sits on a rounding edge of the
+/// ninth digit.
 fn content_number(value: &mut Value) {
     match value {
         Value::Number(n) if n.as_i64().is_none() && n.as_u64().is_none() => {
@@ -549,7 +552,7 @@ mod float_tests {
         v
     }
 
-    /// A real received one bit off the sender's value still compares equal, and a change at the
+    /// A real received a unit in the last place off the sender's value still compares equal, and a change at the
     /// ninth digit is a change.
     #[test]
     fn a_real_one_bit_off_keeps_the_same_content() {
@@ -561,5 +564,15 @@ mod float_tests {
         }
         assert_ne!(text(1234.5678), text(1234.5679));
         assert_eq!(text(2.1), json!("2.10000000e0"));
+    }
+
+    /// Each quote of the report takes four bytes in the push: `"` → `\"` → `\\\"`.
+    #[test]
+    fn pushed_length_counts_both_escapes() {
+        assert_eq!(
+            super::pushed_len(r#"{"a":1}"#).expect("len"),
+            r#""\"{\\\"a\\\":1}\"""#.len()
+        );
+        assert_eq!(super::pushed_len("ab").expect("len"), 8);
     }
 }

@@ -2160,7 +2160,7 @@
     "STUDY_VALIDATED": "This study is validated: open a new revision to change it.",
     "STUDY_NOT_DRAFT": "Only a draft revision can be validated.",
     "STUDY_VALIDATION_NOTE_TOO_LONG": "The validation note is too long (2000 characters at most).",
-    "STUDY_CONTENT_UNREADABLE": "The study cannot be validated: one of its rows holds a link or a value that cannot be synchronised. Correct the row in the study, then validate again. If the message stays, report it to support with the study's name.",
+    "STUDY_CONTENT_UNREADABLE": "The study cannot be validated: one of its rows holds a link or a value that cannot be synchronised. Correct the row in the study, then validate again. If this message keeps appearing, generate a diagnostic report and send it to support with the study's name.",
     "STUDY_REPORT_TOO_LARGE": "The study report is too large to be validated and synchronised. Split the analysis into several studies, for example by equipment or by system, then validate each one.",
     "SYSTEM_MISSION_INVALID": "The mission time must be a positive number.",
     "SYSTEM_MODEL_INCOMPLETE": "The system model is incomplete: fix the blocks flagged in the diagram.",
