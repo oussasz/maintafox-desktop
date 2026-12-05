@@ -1019,6 +1019,47 @@ const RCM_ANSWERS = (over: Record<string, boolean> = {}) => ({
   ...over,
 });
 
+/** Mirrors `rcm_loop::worth_doing_criterion`: a safety consequence is judged on tolerable risk. */
+function worthDoingCriterion(a: Record<string, unknown>): "tolerable_risk" | "cost_effective" {
+  const safety = a["failure_evident"]
+    ? a["safety_or_environmental"]
+    : a["multiple_failure_affects_safety"];
+  return safety ? "tolerable_risk" : "cost_effective";
+}
+
+/** Mirrors `study::rcm` prefill: one basis key per question, as the engine sends it. */
+function rcmBases(p: {
+  detectability: number;
+  severity: number;
+  pf: number | null;
+  beta: number | null;
+  pattern: string;
+}) {
+  const fit =
+    p.beta == null
+      ? "no_fit"
+      : p.pattern === "wear_out"
+        ? "weibull_wear_out"
+        : "weibull_no_wear_out";
+  const b = (question: string, basis: string, score: number | null, value: number | null) => ({
+    question,
+    basis,
+    score,
+    value,
+  });
+  return [
+    b("failure_evident", "detection", p.detectability, null),
+    b("safety_or_environmental", "severity", p.severity, null),
+    b("operational_impact", "severity", p.severity, null),
+    b("multiple_failure_affects_safety", "severity", p.severity, null),
+    b("on_condition_feasible", p.pf != null ? "pf_interval" : "pf_unknown", null, p.pf),
+    b("scheduled_restoration_feasible", fit, null, p.beta),
+    b("scheduled_discard_feasible", fit, null, p.beta),
+    b("failure_finding_feasible", "analyst", null, null),
+    b("combination_feasible", "analyst", null, null),
+  ];
+}
+
 function rcmWorksheet(args: Args) {
   const studyId = Number(args?.["studyId"] ?? 1);
   const fm = fmecaWorksheet({ studyId });
@@ -1071,7 +1112,14 @@ function rcmWorksheet(args: Args) {
   ];
   const rows = fm.rows.map((r, i) => {
     const p = plans[i % plans.length]!;
-    const answers = { ...RCM_ANSWERS(p.over), weibull_beta: p.beta };
+    const safety = r.severity >= 9;
+    const base = RCM_ANSWERS(p.over);
+    const answers = {
+      ...base,
+      safety_or_environmental: base.failure_evident && safety,
+      multiple_failure_affects_safety: !base.failure_evident && safety,
+      weibull_beta: p.beta,
+    };
     const done = i < 4;
     return {
       item_id: r.item_id,
@@ -1085,23 +1133,17 @@ function rcmWorksheet(args: Args) {
       rpn: r.rpn,
       answers,
       prefilled: answers,
-      bases: [
-        {
-          question: "failure_evident",
-          basis: "Détectable en ronde d'après la description de l'effet",
-          score: r.detectability,
-          value: null,
-        },
-        {
-          question: "on_condition_feasible",
-          basis: "Intervalle P-F estimé par l'historique d'ordres de travail",
-          score: null,
-          value: p.pf,
-        },
-      ],
+      bases: rcmBases({
+        detectability: r.detectability,
+        severity: r.severity,
+        pf: p.pf,
+        beta: p.beta,
+        pattern: p.pattern,
+      }),
       recommendation: {
-        consequence_category: r.severity >= 9 ? "safety" : "operational",
+        consequence_category: safety ? "safety" : "operational",
         recommended_tactic: p.tactic,
+        worth_doing_criterion: worthDoingCriterion(answers),
         redesign_compulsory: false,
         path: ["evident_yes", "operational_yes", "on_condition_yes"],
       },
@@ -1448,6 +1490,7 @@ export const RAMS_ANSWERS: Record<string, (args: Args) => unknown> = {
     return {
       consequence_category: a["safety_or_environmental"] ? "safety" : "operational",
       recommended_tactic: tactic,
+      worth_doing_criterion: worthDoingCriterion(a),
       redesign_compulsory: false,
       path: [
         "evident_yes",
