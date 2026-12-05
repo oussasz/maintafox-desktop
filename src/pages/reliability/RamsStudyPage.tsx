@@ -380,7 +380,7 @@ export function RamsStudyPage() {
                     className={cn(
                       "inline-flex h-f34 items-center gap-f3 rounded-control px-f5 text-sm min-[1400px]:gap-f8 min-[1400px]:px-f8 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
                       on
-                        ? "bg-primary-bg font-semibold text-primary"
+                        ? "bg-primary-bg font-semibold text-tone-info-fg"
                         : "text-text-secondary hover:bg-surface-2 hover:text-text-primary",
                     )}
                   >

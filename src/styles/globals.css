@@ -22,7 +22,6 @@
   --color-primary: #0049ac;
   --color-primary-dark: #003a8c;
   --color-primary-light: #4d7fd0;
-  --color-primary-bg: #e6eefb;
   --color-accent: #f68714;
   --color-accent-dark: #e8780a;
 
@@ -82,6 +81,10 @@
 /* ── Dark theme (default fallback) ──────────────────────────────────────── */
 :root,
 .dark {
+  /* Selected / highlighted surface (theme aware, as the info tone): text on it uses
+     text-tone-info-fg. The -rgb channels feed Tailwind's `primary-bg` with opacity. */
+  --color-primary-bg: #1c3557;
+  --color-primary-bg-rgb: 28 53 87;
   --surface-0: #0f172a;
   --surface-1: #1e293b;
   --surface-2: #263244;
@@ -152,6 +155,8 @@
 
 /* ── Light theme — professional, clean ──────────────────────────────────── */
 .light {
+  --color-primary-bg: #e6eefb;
+  --color-primary-bg-rgb: 230 238 251;
   /* Icy-blue / white grounds (brand) */
   --surface-0: #f3f6fb;
   --surface-1: #ffffff;

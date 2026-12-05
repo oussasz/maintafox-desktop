@@ -313,7 +313,7 @@ export function NodeTypeManagerPanel({
                       key={nt.id}
                       className="flex items-center gap-3 rounded-tile border border-surface-border p-3"
                     >
-                      <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-primary-bg text-primary">
+                      <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-primary-bg text-tone-info-fg">
                         <RowIcon className="h-4 w-4" aria-hidden />
                       </div>
                       {/* Label + capabilities */}

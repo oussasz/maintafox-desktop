@@ -704,7 +704,7 @@ function PickedChips({
       {picked.map((p) => (
         <span
           key={p.id}
-          className="inline-flex items-center gap-1 rounded-full border border-primary/40 bg-primary-bg px-2.5 py-1 font-mono text-xs font-semibold text-primary"
+          className="inline-flex items-center gap-1 rounded-full border border-primary/40 bg-primary-bg px-2.5 py-1 font-mono text-xs font-semibold text-tone-info-fg"
         >
           {p.code}
           <button
