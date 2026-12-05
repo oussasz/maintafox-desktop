@@ -222,7 +222,7 @@ export function AssetCriticalityTab({
           />
         </div>
         <div
-          className="mt-3 flex flex-wrap items-center gap-3 rounded-md border border-surface-border bg-surface-1 p-3"
+          className="mt-3 flex flex-wrap items-center gap-3 rounded-tile border border-surface-border bg-surface-1 p-3"
           aria-live="polite"
         >
           {preview ? (

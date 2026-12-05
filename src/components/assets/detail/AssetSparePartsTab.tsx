@@ -106,7 +106,7 @@ export function AssetSparePartsTab({ asset }: { asset: Asset }) {
           description={t("spares.emptyHint")}
         />
       ) : (
-        <div className="overflow-x-auto rounded-md border border-surface-border">
+        <div className="overflow-x-auto rounded-tile border border-surface-border">
           <table className="w-full text-sm">
             <caption className="sr-only">{t("spares.caption", { code: asset.asset_code })}</caption>
             <thead>
@@ -361,7 +361,7 @@ function SparePartDialog({
               </div>
             </FormField>
             <ul
-              className="max-h-56 overflow-y-auto rounded-md border border-surface-border"
+              className="max-h-56 overflow-y-auto rounded-tile border border-surface-border"
               aria-label={t("spares.article")}
             >
               {searchFailed ? (
@@ -381,7 +381,7 @@ function SparePartDialog({
                         aria-pressed={selected}
                         disabled={taken || a.is_active === 0}
                         onClick={() => setArticle(a)}
-                        className={`flex min-h-[40px] w-full items-center gap-3 px-3 py-1.5 text-left text-sm hover:bg-surface-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-60 ${selected ? "bg-surface-2 font-medium" : ""}`}
+                        className={`flex min-h-f34 w-full items-center gap-3 px-3 py-1.5 text-left text-sm hover:bg-surface-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-60 ${selected ? "bg-surface-2 font-medium" : ""}`}
                       >
                         <span className="font-mono text-xs text-text-muted">{a.article_code}</span>
                         <span className="min-w-0 flex-1 truncate">{a.article_name}</span>
@@ -423,7 +423,7 @@ function SparePartDialog({
             onChange={(e) => setPosition(e.target.value)}
           />
         </FormField>
-        <label className="flex min-h-[44px] items-center gap-2 text-sm sm:col-span-2">
+        <label className="flex min-h-f34 items-center gap-2 text-sm sm:col-span-2">
           <Checkbox checked={critical} onCheckedChange={(v) => setCritical(v === true)} />
           {t("spares.criticalLabel")}
         </label>

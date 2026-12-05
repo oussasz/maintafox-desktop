@@ -332,7 +332,7 @@ export function AssetCostPanel({ reloadToken = 0 }: AssetCostPanelProps) {
         <section className="space-y-2" aria-label={t("assets.breakdown.title")}>
           <h3 className="text-sm font-medium text-text-primary">{t("assets.breakdown.title")}</h3>
           <p className="text-xs text-text-muted">{t("assets.breakdown.hint")}</p>
-          <div className="overflow-x-auto rounded-md border border-surface-border">
+          <div className="overflow-x-auto rounded-tile border border-surface-border">
             <table className="w-full text-sm">
               <thead className="bg-surface-2 text-xs text-text-muted">
                 <tr>

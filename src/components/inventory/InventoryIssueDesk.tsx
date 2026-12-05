@@ -527,7 +527,7 @@ export function InventoryIssueDesk({ reloadToken = 0 }: InventoryIssueDeskProps)
       </PermissionGate>
       <section
         aria-labelledby="inv-issue-desk-title"
-        className="rounded-lg border border-surface-border p-4"
+        className="rounded-card border border-surface-border p-4"
       >
         <div className="mb-4 flex items-start gap-3">
           <PackageCheck className="mt-0.5 h-5 w-5 text-text-muted" aria-hidden />
@@ -568,7 +568,7 @@ export function InventoryIssueDesk({ reloadToken = 0 }: InventoryIssueDeskProps)
               <ErrorState error={scanError} title={t("issueDesk.scan.notFound")} />
             ) : null}
             {scan ? (
-              <div className="flex flex-wrap items-center gap-2 rounded-md border border-surface-border bg-surface-2 p-3 text-sm">
+              <div className="flex flex-wrap items-center gap-2 rounded-tile border border-surface-border bg-surface-2 p-3 text-sm">
                 <span className="font-mono text-xs">{scan.article_code}</span>
                 <span className="font-medium">{scan.article_name}</span>
                 <StatusChip label={t(`issueDesk.scan.matched.${scan.matched_on}`)} tone="info" />
@@ -737,7 +737,7 @@ export function InventoryIssueDesk({ reloadToken = 0 }: InventoryIssueDeskProps)
                 className={cn(
                   "text-sm",
                   stockShort
-                    ? "rounded-md border border-status-warning/40 bg-status-warning/10 px-3 py-2 font-medium text-text-primary"
+                    ? "rounded-tile border border-status-warning/40 bg-status-warning/10 px-3 py-2 font-medium text-text-primary"
                     : "text-text-muted",
                 )}
               >
@@ -754,7 +754,7 @@ export function InventoryIssueDesk({ reloadToken = 0 }: InventoryIssueDeskProps)
 
             {scan && workOrder && returnTarget ? (
               <PermissionGate permission={P.INV_MANAGE}>
-                <div className="space-y-2 rounded-md border border-surface-border p-3">
+                <div className="space-y-2 rounded-tile border border-surface-border p-3">
                   <p className="text-sm font-medium">{t("issueDesk.return.title")}</p>
                   <p className="text-xs text-text-muted">
                     {t("issueDesk.return.hint", {
@@ -808,7 +808,7 @@ export function InventoryIssueDesk({ reloadToken = 0 }: InventoryIssueDeskProps)
             {outcome ? (
               <div
                 role="status"
-                className="space-y-1 rounded-md border border-surface-border p-3 text-sm"
+                className="space-y-1 rounded-tile border border-surface-border p-3 text-sm"
               >
                 <p className="font-medium">
                   {t("issueDesk.outcome.title", {
@@ -869,7 +869,7 @@ export function InventoryIssueDesk({ reloadToken = 0 }: InventoryIssueDeskProps)
 
       <section
         aria-labelledby="inv-expiring-title"
-        className="rounded-lg border border-surface-border p-4"
+        className="rounded-card border border-surface-border p-4"
       >
         <div className="mb-3 flex flex-wrap items-end justify-between gap-3">
           <h2 id="inv-expiring-title" className="text-base font-semibold">

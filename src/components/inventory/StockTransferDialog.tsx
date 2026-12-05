@@ -306,7 +306,7 @@ export function StockTransferDialog({
         </EntityFormSection>
 
         {canSubmit && destination ? (
-          <p className="rounded border border-surface-border bg-surface-subtle p-2.5 text-sm">
+          <p className="rounded-tile border border-surface-border bg-surface-subtle p-2.5 text-sm">
             {t("transfer.confirm", {
               qty: fmt(parsed),
               unit,

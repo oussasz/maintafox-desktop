@@ -519,7 +519,7 @@ export function InventoryAdjustmentDialog({
 
           {currentStock != null && delta !== 0 && Number.isFinite(qtyNumber) ? (
             <div className="space-y-2">
-              <div className="rounded-md border border-surface-border bg-surface-2/40 p-3 text-sm">
+              <div className="rounded-tile border border-surface-border bg-surface-2/40 p-3 text-sm">
                 <div className="flex items-center justify-between gap-3">
                   <span className="text-text-muted">{t("adjustStock.preview.current")}</span>
                   <span className="font-medium tabular-nums">{formatQty(currentStock)}</span>
@@ -617,7 +617,7 @@ export function InventoryAdjustmentDialog({
           ) : null}
 
           {tracked && delta !== 0 && locationId > 0 ? (
-            <fieldset className="space-y-2 rounded-md border border-dashed p-3">
+            <fieldset className="space-y-2 rounded-tile border border-dashed p-3">
               <legend className="px-1 text-xs font-medium">
                 {serialTracked ? t("adjustStock.lots.serialTitle") : t("adjustStock.lots.title")}
               </legend>

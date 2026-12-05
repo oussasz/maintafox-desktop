@@ -326,7 +326,7 @@ export function InventoryValuationPanel({ reloadToken = 0 }: InventoryValuationP
     <div className="space-y-6">
       <section
         aria-labelledby="inv-valuation-title"
-        className="rounded-lg border border-surface-border p-4"
+        className="rounded-card border border-surface-border p-4"
       >
         <div className="mb-4 flex flex-wrap items-end justify-between gap-3">
           <div>
@@ -419,7 +419,7 @@ export function InventoryValuationPanel({ reloadToken = 0 }: InventoryValuationP
 
       <section
         aria-labelledby="inv-periods-title"
-        className="rounded-lg border border-surface-border p-4"
+        className="rounded-card border border-surface-border p-4"
       >
         <div className="mb-3 flex flex-wrap items-center justify-between gap-3">
           <div>

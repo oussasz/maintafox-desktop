@@ -129,12 +129,12 @@ export function BudgetPeriodsPanel({
       {endedOpen > 0 ? (
         <p
           role="status"
-          className={`max-w-3xl rounded-md border px-3 py-2 text-sm ${mfTone.attention.panel}`}
+          className={`max-w-3xl rounded-tile border px-3 py-2 text-sm ${mfTone.attention.panel}`}
         >
           {t("periods.endedOpen", { count: endedOpen })}
         </p>
       ) : null}
-      <div className="overflow-x-auto rounded-lg border border-surface-border">
+      <div className="overflow-x-auto rounded-tile border border-surface-border">
         <table className="w-full text-sm">
           <caption className="sr-only">{t("periods.caption", { year: fiscalYear })}</caption>
           <thead className="bg-surface-2 text-xs uppercase tracking-wide text-text-secondary">

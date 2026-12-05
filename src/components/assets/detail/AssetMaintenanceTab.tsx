@@ -81,7 +81,7 @@ export function AssetMaintenanceTab({ asset }: { asset: Asset }) {
   return (
     <div className="space-y-4">
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <label className="flex min-h-[44px] items-center gap-2 text-sm">
+        <label className="flex min-h-f34 items-center gap-2 text-sm">
           <Switch checked={rollUp} onCheckedChange={setRollUp} />
           {t("maintenance.rollUp")}
         </label>
@@ -231,7 +231,7 @@ export function AssetMaintenanceTab({ asset }: { asset: Asset }) {
                   <li key={plan.id} className="flex flex-wrap items-center gap-3 py-2">
                     <Button
                       variant="link"
-                      className="h-auto min-h-[36px] p-0 font-mono text-xs"
+                      className="h-auto min-h-f34 p-0 font-mono text-xs"
                       onClick={() => void navigate(`/pm?planId=${plan.id}`)}
                     >
                       {plan.code}

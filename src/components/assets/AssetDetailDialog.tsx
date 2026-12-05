@@ -330,7 +330,7 @@ export function AssetDetailDialog({ onBackToOrigin }: { onBackToOrigin?: () => v
                   {TAB_IDS.map((id) => {
                     const Icon = TAB_ICON[id];
                     return (
-                      <TabsTrigger key={id} value={id} className="min-h-[36px] gap-1.5 text-xs">
+                      <TabsTrigger key={id} value={id} className="min-h-f34 gap-1.5 text-xs">
                         <Icon className="h-3.5 w-3.5" aria-hidden />
                         {t(`detail.tabs.${id}`)}
                       </TabsTrigger>

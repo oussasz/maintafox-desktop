@@ -226,7 +226,7 @@ export function InspectionRoundsPanel({
           return (
             <div className="w-28 space-y-1">
               <div
-                className="h-1.5 overflow-hidden rounded bg-surface-3"
+                className="h-1.5 overflow-hidden rounded-full bg-surface-3"
                 role="progressbar"
                 aria-label={t("rounds.progress", {
                   done: s.recorded_count,
@@ -490,7 +490,7 @@ export function PersonnelPicker({ id, value, onChange }: PersonnelPickerProps) {
   if (value) {
     return (
       <FormField name={id} label={t("schedule.assignee")}>
-        <div className="flex min-h-11 items-center justify-between rounded-md border border-surface-border px-3">
+        <div className="flex min-h-11 items-center justify-between rounded-tile border border-surface-border px-3">
           <span>
             {value.full_name}{" "}
             {value.employee_code ? (
@@ -549,7 +549,7 @@ export function PersonnelPicker({ id, value, onChange }: PersonnelPickerProps) {
         <p className="text-xs text-text-muted">{t("schedule.assigneeNone")}</p>
       ) : null}
       {results.length > 0 ? (
-        <ul className="max-h-56 overflow-y-auto rounded-md border border-surface-border">
+        <ul className="max-h-56 overflow-y-auto rounded-tile border border-surface-border">
           {results.map((p) => (
             <li key={p.id}>
               <button

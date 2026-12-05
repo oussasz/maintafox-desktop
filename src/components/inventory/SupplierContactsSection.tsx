@@ -178,7 +178,7 @@ export function SupplierContactsSection({ supplierId }: SupplierContactsSectionP
           {contacts.map((contact) => (
             <li
               key={contact.id}
-              className="flex flex-wrap items-center gap-2 rounded border border-surface-border p-1.5 text-xs"
+              className="flex flex-wrap items-center gap-2 rounded-tile border border-surface-border p-1.5 text-xs"
             >
               <span className="font-medium">{contact.contact_name}</span>
               {contact.contact_role ? (

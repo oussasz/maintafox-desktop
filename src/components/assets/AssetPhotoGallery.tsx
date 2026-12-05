@@ -89,7 +89,7 @@ function AssetPhotoImage({ photo, variant, fileState, onRetried }: AssetPhotoIma
   const imgClass =
     variant === "grid"
       ? "h-full w-full object-cover transition-transform group-hover:scale-105"
-      : "max-h-[85vh] max-w-[85vw] rounded-md object-contain";
+      : "max-h-[85vh] max-w-[85vw] rounded-tile object-contain";
 
   return (
     <img
@@ -255,7 +255,7 @@ export function AssetPhotoGallery({ assetId, onToast }: AssetPhotoGalleryProps) 
               <button
                 key={photo.id}
                 type="button"
-                className="group relative aspect-square overflow-hidden rounded-md border bg-surface-2 focus:outline-none focus:ring-2 focus:ring-ring"
+                className="group relative aspect-square overflow-hidden rounded-tile border bg-surface-2 focus:outline-none focus:ring-2 focus:ring-ring"
                 aria-label={t("photos.open", { name: photo.caption ?? photo.file_name })}
                 onClick={() => setLightboxIndex(idx)}
               >
@@ -315,7 +315,7 @@ export function AssetPhotoGallery({ assetId, onToast }: AssetPhotoGalleryProps) 
                   {t("photos.delete")}
                 </Button>
               </PermissionGate>
-              <div className="absolute bottom-3 left-3 rounded-md bg-black/60 px-2 py-1 text-xs text-white">
+              <div className="absolute bottom-3 left-3 rounded-tile bg-black/60 px-2 py-1 text-xs text-white">
                 {lightboxPhoto.caption ?? lightboxPhoto.file_name}
               </div>
             </div>

@@ -118,7 +118,7 @@ export function NonStockReviewPanel({ articles }: NonStockReviewPanelProps) {
       ) : (
         <ul className="space-y-2">
           {rows.map((a) => (
-            <li key={a.id} className="space-y-2 rounded-md border p-3 text-sm">
+            <li key={a.id} className="space-y-2 rounded-tile border p-3 text-sm">
               <div className="flex flex-wrap items-center gap-2">
                 <span className="font-medium">
                   {a.article_code} — {a.article_name}

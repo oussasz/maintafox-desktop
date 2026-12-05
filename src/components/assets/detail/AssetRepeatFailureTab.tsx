@@ -86,8 +86,8 @@ export function AssetRepeatFailureTab({ assetId }: { assetId: number }) {
         role="status"
         className={
           status.is_repeat_failure
-            ? "flex items-start gap-2 rounded-md border border-status-danger/40 bg-status-danger/10 p-3 text-sm"
-            : "flex items-start gap-2 rounded-md bg-surface-2 p-3 text-sm"
+            ? "flex items-start gap-2 rounded-tile border border-status-danger/40 bg-status-danger/10 p-3 text-sm"
+            : "flex items-start gap-2 rounded-tile bg-surface-2 p-3 text-sm"
         }
       >
         {status.is_repeat_failure ? (
@@ -232,7 +232,10 @@ function FiveWhySection({
             <p className="text-sm text-text-muted">{t("repeatFailures.fiveWhy.empty")}</p>
           ) : (
             whys.map((a) => (
-              <article key={a.id} className="space-y-1 rounded-md border border-surface-border p-3">
+              <article
+                key={a.id}
+                className="space-y-1 rounded-tile border border-surface-border p-3"
+              >
                 <p className="text-sm font-medium">{a.problem_statement}</p>
                 <ol className="list-decimal space-y-0.5 pl-5 text-sm">
                   {WHY_KEYS.map((k) => (a[k] ? <li key={k}>{a[k]}</li> : null))}
@@ -399,7 +402,7 @@ function ActionsSection({
       )}
       {draft ? (
         <form
-          className="grid gap-3 rounded-md border border-surface-border p-3 sm:grid-cols-2"
+          className="grid gap-3 rounded-tile border border-surface-border p-3 sm:grid-cols-2"
           onSubmit={(e) => {
             e.preventDefault();
             void save();
@@ -491,7 +494,7 @@ function OwnerPicker({
   if (value) {
     return (
       <FormField name="action-owner" label={label} required>
-        <div className="flex min-h-10 items-center justify-between rounded-md border border-surface-border px-3">
+        <div className="flex min-h-10 items-center justify-between rounded-tile border border-surface-border px-3">
           <span>
             {value.full_name}
             {value.employee_code ? (
@@ -549,7 +552,7 @@ function OwnerPicker({
         />
       </div>
       {results.length > 0 ? (
-        <ul className="max-h-48 overflow-y-auto rounded-md border border-surface-border">
+        <ul className="max-h-48 overflow-y-auto rounded-tile border border-surface-border">
           {results.map((p) => (
             <li key={p.id}>
               <button

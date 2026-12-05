@@ -356,7 +356,7 @@ export function ProcurementRulesPanel({ reloadToken = 0 }: { reloadToken?: numbe
     <div className="space-y-6">
       <section
         aria-labelledby="inv-fx-title"
-        className="rounded-lg border border-surface-border p-4"
+        className="rounded-card border border-surface-border p-4"
       >
         <div className="mb-3 flex flex-wrap items-start justify-between gap-3">
           <div>
@@ -394,7 +394,7 @@ export function ProcurementRulesPanel({ reloadToken = 0 }: { reloadToken?: numbe
 
       <section
         aria-labelledby="inv-limits-title"
-        className="rounded-lg border border-surface-border p-4"
+        className="rounded-card border border-surface-border p-4"
       >
         <div className="mb-3">
           <h2 id="inv-limits-title" className="text-base font-semibold">
@@ -408,7 +408,7 @@ export function ProcurementRulesPanel({ reloadToken = 0 }: { reloadToken?: numbe
         {!limitsError && !limitsLoading && onlySeededLimits ? (
           <p
             role="status"
-            className="mb-3 max-w-3xl rounded-md border border-status-warning/40 bg-status-warning/10 p-3 text-sm"
+            className="mb-3 max-w-3xl rounded-tile border border-status-warning/40 bg-status-warning/10 p-3 text-sm"
           >
             {t("rules.limits.firstUse", { currency: currencyCode })}
           </p>

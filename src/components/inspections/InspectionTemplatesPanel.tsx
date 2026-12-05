@@ -522,7 +522,7 @@ export function TemplateBuilderDialog({ target, onClose, onSaved }: TemplateBuil
           {problemCount > 0 ? (
             <div
               role="alert"
-              className="rounded-md border border-tone-danger-border bg-tone-danger-bg px-3 py-2 text-sm text-tone-danger-fg"
+              className="rounded-tile border border-tone-danger-border bg-tone-danger-bg px-3 py-2 text-sm text-tone-danger-fg"
               data-testid="template-row-errors"
             >
               <p className="font-medium">{t("templates.rowsInvalid", { count: problemCount })}</p>
@@ -563,8 +563,8 @@ export function TemplateBuilderDialog({ target, onClose, onSaved }: TemplateBuil
                     id={`check-row-${i}`}
                     className={
                       rowIssues.length > 0
-                        ? "space-y-2 rounded-md border-2 border-tone-danger-border p-3"
-                        : "space-y-2 rounded-md border border-surface-border p-3"
+                        ? "space-y-2 rounded-tile border-2 border-tone-danger-border p-3"
+                        : "space-y-2 rounded-tile border border-surface-border p-3"
                     }
                     aria-invalid={rowIssues.length > 0}
                   >
@@ -737,7 +737,7 @@ export function TemplateBuilderDialog({ target, onClose, onSaved }: TemplateBuil
               {t("templates.addStop")}
             </Button>
           </div>
-          <div className="space-y-2 rounded-md border border-dashed border-surface-border p-3">
+          <div className="space-y-2 rounded-tile border border-dashed border-surface-border p-3">
             <Label htmlFor="template-bulk">{t("templates.bulkTitle")}</Label>
             <p className="text-xs text-text-muted">{t("templates.bulkHint")}</p>
             <Textarea
@@ -873,7 +873,7 @@ function AddStopDialog({ open, excludeTemplateId, onClose, onAdd }: AddStopDialo
           description={t("templates.addStopAssetHint")}
         >
           {asset ? (
-            <div className="flex min-h-11 items-center justify-between rounded-md border border-surface-border px-3 text-sm">
+            <div className="flex min-h-11 items-center justify-between rounded-tile border border-surface-border px-3 text-sm">
               <span>
                 <span className="font-mono">{asset.asset_code}</span> {asset.asset_name}
               </span>

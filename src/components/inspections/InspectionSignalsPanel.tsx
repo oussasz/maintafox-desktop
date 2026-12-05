@@ -145,7 +145,7 @@ export function InspectionSignalsPanel({ refreshKey }: { refreshKey: number }) {
         <p className="text-xs">
           <Button
             variant="link"
-            className="h-auto min-h-[36px] p-0 text-xs"
+            className="h-auto min-h-f34 p-0 text-xs"
             onClick={() => void navigate("/reliability")}
           >
             {t("signals.openRams")}

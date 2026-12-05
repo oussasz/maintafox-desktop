@@ -152,7 +152,7 @@ export function VarianceReviewsPanel({
           {reviews.map((r) => {
             const next = NEXT_REVIEW_STATUS[r.review_status];
             return (
-              <li key={r.id} className="rounded-lg border border-surface-border bg-surface-1 p-3">
+              <li key={r.id} className="rounded-tile border border-surface-border bg-surface-1 p-3">
                 <div className="flex flex-wrap items-start justify-between gap-2">
                   <div className="min-w-0">
                     <div className="font-medium text-text-primary">

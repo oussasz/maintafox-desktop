@@ -567,7 +567,7 @@ export function InspectionScheduleDialog({
             <div className="space-y-3">
               <FormField name="sched-asset" label={t("schedules.meterAsset")} required>
                 {asset ? (
-                  <div className="flex min-h-11 items-center justify-between rounded-md border border-surface-border px-3 text-sm">
+                  <div className="flex min-h-11 items-center justify-between rounded-tile border border-surface-border px-3 text-sm">
                     <span>
                       <span className="font-mono">{asset.asset_code}</span> {asset.asset_name}
                     </span>

@@ -107,7 +107,7 @@ export function ProcurementAlertCards({
               type="button"
               onClick={() => onNavigate(tabForKind(alert.kind), alert)}
               className={cn(
-                "min-h-[44px] rounded-md border p-2.5 text-left transition hover:bg-surface-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+                "min-h-f34 rounded-tile border p-2.5 text-left transition hover:bg-surface-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
                 mfTone[tone].panel,
               )}
             >

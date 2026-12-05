@@ -74,7 +74,7 @@ function AssetLinkRow({
     <button
       type="button"
       onClick={onOpen}
-      className="flex min-h-[44px] w-full items-center gap-3 rounded-md border border-surface-border px-3 py-2 text-left hover:bg-surface-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+      className="flex min-h-f34 w-full items-center gap-3 rounded-tile border border-surface-border px-3 py-2 text-left hover:bg-surface-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
     >
       <span className="font-mono text-xs text-text-muted">{asset.asset_code}</span>
       <span className="min-w-0 flex-1 truncate text-sm">{asset.asset_name}</span>

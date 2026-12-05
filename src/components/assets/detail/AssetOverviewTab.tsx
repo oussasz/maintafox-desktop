@@ -117,7 +117,7 @@ export function AssetOverviewTab({ asset, onEditCommercial }: AssetOverviewTabPr
           value={asset.replacement_value != null ? formatCurrency(asset.replacement_value) : null}
         />
         {asset.notes ? (
-          <p className="whitespace-pre-wrap rounded-md bg-surface-2 p-2 text-xs">{asset.notes}</p>
+          <p className="whitespace-pre-wrap rounded-tile bg-surface-2 p-2 text-xs">{asset.notes}</p>
         ) : null}
         <PermissionGate permission={P.EQ_MANAGE}>
           <div className="flex justify-end pt-1">

@@ -2175,7 +2175,7 @@ export const ProcurementRepairablePanel = forwardRef<
 
           <div className="grid gap-4 lg:grid-cols-[220px_minmax(0,1fr)]">
             {/* Sub-tab sidebar */}
-            <nav className="rounded-md border p-2" aria-label={t("procurement.sectionsLabel")}>
+            <nav className="rounded-tile border p-2" aria-label={t("procurement.sectionsLabel")}>
               <div className="space-y-1">
                 {subTabs.map((tab) => (
                   <button
@@ -2216,7 +2216,7 @@ export const ProcurementRepairablePanel = forwardRef<
 
               {/* ── REQUISITIONS ── */}
               {activeTab === "requisitions" ? (
-                <section className="rounded-md border p-4">
+                <section className="rounded-card border p-4">
                   <h3 className="mb-2 text-sm font-semibold">
                     {t("procurement.requisitions.title")}
                   </h3>
@@ -2301,7 +2301,7 @@ export const ProcurementRepairablePanel = forwardRef<
 
               {/* ── PURCHASE ORDERS ── */}
               {activeTab === "purchase-orders" ? (
-                <section className="rounded-md border p-4">
+                <section className="rounded-card border p-4">
                   <h3 className="mb-3 text-sm font-semibold">
                     {t("procurement.purchaseOrders.title")}
                   </h3>
@@ -2381,7 +2381,7 @@ export const ProcurementRepairablePanel = forwardRef<
 
               {/* ── REPAIRABLES ── */}
               {activeTab === "repairables" ? (
-                <section className="rounded-md border p-4">
+                <section className="rounded-card border p-4">
                   <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
                     <h3 className="text-sm font-semibold">{t("procurement.repairables.title")}</h3>
                     {canProcure ? null : (
@@ -2426,7 +2426,7 @@ export const ProcurementRepairablePanel = forwardRef<
 
               {/* ── GOODS RECEIPTS ── */}
               {activeTab === "goods-receipts" ? (
-                <section className="rounded-md border p-4">
+                <section className="rounded-card border p-4">
                   <h3 className="mb-3 text-sm font-semibold">
                     {t("procurement.goodsReceipts.title")}
                   </h3>
@@ -2454,7 +2454,7 @@ export const ProcurementRepairablePanel = forwardRef<
                     />
                   )}
                   {selectedGrId ? (
-                    <div className="mt-4 rounded-md border p-3">
+                    <div className="mt-4 rounded-tile border p-3">
                       <h4 className="mb-2 text-xs font-semibold uppercase text-text-muted">
                         {t("procurement.goodsReceipts.lines.title")}
                       </h4>
@@ -2553,7 +2553,7 @@ export const ProcurementRepairablePanel = forwardRef<
 
               {/* ── SUPPLIERS ── */}
               {activeTab === "suppliers" ? (
-                <section className="rounded-md border p-4">
+                <section className="rounded-card border p-4">
                   <div className="mb-3 flex items-center justify-between">
                     <h3 className="text-sm font-semibold">{t("procurement.suppliers.title")}</h3>
                     <PermissionGate permission={P.INV_MANAGE}>
@@ -2602,7 +2602,7 @@ export const ProcurementRepairablePanel = forwardRef<
                     {selectedSupplierId ? (
                       <div className="space-y-4">
                         {/* Supplier header */}
-                        <div className="flex items-start justify-between gap-2 rounded-md border p-3">
+                        <div className="flex items-start justify-between gap-2 rounded-tile border p-3">
                           <div className="min-w-0">
                             <div className="font-semibold">
                               {selectedSupplier?.code} — {selectedSupplier?.name}
@@ -2670,11 +2670,11 @@ export const ProcurementRepairablePanel = forwardRef<
 
                         {/* Scorecard */}
                         {supplierScorecardLoading ? (
-                          <div className="rounded-md border p-3 text-sm text-text-muted">
+                          <div className="rounded-tile border p-3 text-sm text-text-muted">
                             {t("common:action.loading")}
                           </div>
                         ) : supplierScorecard ? (
-                          <div className="rounded-md border p-3">
+                          <div className="rounded-tile border p-3">
                             <div className="mb-2 text-xs font-semibold">
                               {t("procurement.suppliers.scorecard.title")}
                             </div>
@@ -2843,7 +2843,7 @@ export const ProcurementRepairablePanel = forwardRef<
                         <SupplierContactsSection supplierId={selectedSupplierId} />
 
                         {/* Purchase history */}
-                        <div className="rounded-md border p-3">
+                        <div className="rounded-tile border p-3">
                           <div className="mb-2 text-xs font-semibold">
                             {t("procurement.suppliers.purchaseHistory.title")}
                           </div>
@@ -2910,7 +2910,7 @@ export const ProcurementRepairablePanel = forwardRef<
                         </div>
 
                         {/* Price list */}
-                        <div className="rounded-md border p-3">
+                        <div className="rounded-tile border p-3">
                           <div className="mb-2 flex items-center justify-between">
                             <div className="text-xs font-semibold">
                               {t("procurement.suppliers.prices.title")}
@@ -2939,7 +2939,7 @@ export const ProcurementRepairablePanel = forwardRef<
                               {supplierPrices.map((price) => (
                                 <div
                                   key={price.id}
-                                  className="flex flex-wrap items-center gap-2 rounded border border-surface-border p-1.5"
+                                  className="flex flex-wrap items-center gap-2 rounded-tile border border-surface-border p-1.5"
                                 >
                                   <span className="font-medium">
                                     {price.article_code} — {price.article_name}
@@ -2968,7 +2968,7 @@ export const ProcurementRepairablePanel = forwardRef<
                         </div>
 
                         {/* Document links */}
-                        <div className="rounded-md border p-3">
+                        <div className="rounded-tile border p-3">
                           <div className="mb-2 flex items-center justify-between">
                             <div className="text-xs font-semibold">
                               {t("procurement.suppliers.documents.title")}
@@ -2996,7 +2996,7 @@ export const ProcurementRepairablePanel = forwardRef<
                               {supplierDocs.map((doc) => (
                                 <div
                                   key={doc.id}
-                                  className="flex flex-wrap items-center gap-2 rounded border border-surface-border p-1.5"
+                                  className="flex flex-wrap items-center gap-2 rounded-tile border border-surface-border p-1.5"
                                 >
                                   <span className="break-all font-medium">{doc.document_ref}</span>
                                   <span className="text-text-muted">
@@ -3020,7 +3020,7 @@ export const ProcurementRepairablePanel = forwardRef<
 
               {/* ── LIFECYCLE EVENTS ── */}
               {activeTab === "lifecycle" ? (
-                <section className="rounded-md border p-4">
+                <section className="rounded-card border p-4">
                   <h3 className="mb-1 text-sm font-semibold">{t("procurement.lifecycle.title")}</h3>
                   <p className="mb-3 text-xs text-text-muted">{t("procurement.lifecycle.hint")}</p>
                   <div className="mb-3 grid gap-2 md:grid-cols-4">
@@ -3116,7 +3116,7 @@ export const ProcurementRepairablePanel = forwardRef<
           </DialogHeader>
           {selectedRequisition ? (
             <div className="space-y-3">
-              <dl className="grid grid-cols-[max-content_1fr] gap-x-3 gap-y-1 rounded-md border p-3 text-sm">
+              <dl className="grid grid-cols-[max-content_1fr] gap-x-3 gap-y-1 rounded-tile border p-3 text-sm">
                 <dt className="text-text-muted">{t("procurement.requisitions.fields.source")}</dt>
                 <dd>{sourceLabel(selectedRequisition.demand_source_type)}</dd>
                 <dt className="text-text-muted">
@@ -3145,7 +3145,7 @@ export const ProcurementRepairablePanel = forwardRef<
                   reloadKey={selectedRequisition.row_version}
                 />
               ) : null}
-              <div className="rounded-md border p-3 text-sm">
+              <div className="rounded-tile border p-3 text-sm">
                 <div className="mb-2 font-medium">{t("procurement.requisitions.lines.title")}</div>
                 {reqLinesError ? (
                   <ErrorState error={reqLinesError} />
@@ -3188,7 +3188,7 @@ export const ProcurementRepairablePanel = forwardRef<
                   </>
                 )}
               </div>
-              <div className="rounded-md border p-3 text-sm">
+              <div className="rounded-tile border p-3 text-sm">
                 <div className="mb-2 font-medium">
                   {t("procurement.requisitions.history.title")}
                 </div>
@@ -3730,7 +3730,7 @@ export const ProcurementRepairablePanel = forwardRef<
             </div>
           </div>
           {repairArticleId > 0 ? (
-            <div className="mt-3 rounded-md border border-dashed p-2 text-xs">
+            <div className="mt-3 rounded-tile border border-dashed p-2 text-xs">
               <div className="mb-1 font-semibold">
                 {t("procurement.repairables.form.balancesTitle")}
               </div>

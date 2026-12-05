@@ -168,7 +168,7 @@ export function AssetHistoryView({ assetId }: { assetId: number }) {
       {mayHaveMore ? (
         <div
           role="status"
-          className="flex flex-wrap items-center justify-between gap-2 rounded-md border border-tone-info-border bg-tone-info-bg px-3 py-2 text-xs text-tone-info-fg"
+          className="flex flex-wrap items-center justify-between gap-2 rounded-tile border border-tone-info-border bg-tone-info-bg px-3 py-2 text-xs text-tone-info-fg"
         >
           <span>{t("history.partial", { count: events.length })}</span>
           <Button variant="outline" disabled={loadingMore} onClick={() => void loadOlder()}>

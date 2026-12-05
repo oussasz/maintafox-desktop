@@ -158,7 +158,7 @@ export function AssetIsolationPointsTab({ asset }: { asset: Asset }) {
       {writeError ? (
         <p
           role="alert"
-          className="rounded-md border border-tone-danger-border bg-tone-danger-bg px-3 py-2 text-sm text-tone-danger-fg"
+          className="rounded-tile border border-tone-danger-border bg-tone-danger-bg px-3 py-2 text-sm text-tone-danger-fg"
         >
           {writeError}
         </p>
@@ -166,7 +166,7 @@ export function AssetIsolationPointsTab({ asset }: { asset: Asset }) {
 
       {draft ? (
         <form
-          className="grid gap-2 rounded-md border border-dashed border-surface-border p-3 sm:grid-cols-2"
+          className="grid gap-2 rounded-tile border border-dashed border-surface-border p-3 sm:grid-cols-2"
           onSubmit={(e) => void handleSave(e)}
         >
           <p className="text-sm font-medium sm:col-span-2">
@@ -273,7 +273,7 @@ export function AssetIsolationPointsTab({ asset }: { asset: Asset }) {
               <li
                 key={p.id}
                 data-testid="asset-isolation-point"
-                className="flex flex-wrap items-center gap-2 rounded-md border border-surface-border p-2 text-sm"
+                className="flex flex-wrap items-center gap-2 rounded-tile border border-surface-border p-2 text-sm"
               >
                 <span className="font-mono font-medium">{p.point_code}</span>
                 <span>{p.label}</span>

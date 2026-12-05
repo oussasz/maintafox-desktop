@@ -174,7 +174,7 @@ export function InspectionFollowUpDialog({
           ) : (
             <>
               <dl
-                className="grid gap-2 rounded-md border border-surface-border bg-surface-2 p-3 text-sm sm:grid-cols-2"
+                className="grid gap-2 rounded-tile border border-surface-border bg-surface-2 p-3 text-sm sm:grid-cols-2"
                 data-testid="follow-up-context"
               >
                 <div>
@@ -229,7 +229,7 @@ export function InspectionFollowUpDialog({
               {blocker ? (
                 <p
                   role="alert"
-                  className="rounded-md border border-tone-warning-border bg-tone-warning-bg px-3 py-2 text-sm text-tone-warning-fg"
+                  className="rounded-tile border border-tone-warning-border bg-tone-warning-bg px-3 py-2 text-sm text-tone-warning-fg"
                 >
                   {t(blocker)}
                 </p>
@@ -296,7 +296,7 @@ export function FollowUpCreatedNotice({ created }: { created: FollowUpCreated })
   return (
     <p
       role="status"
-      className="flex flex-wrap items-center gap-2 rounded-md border border-tone-success-border bg-tone-success-bg px-3 py-2 text-sm text-tone-success-fg"
+      className="flex flex-wrap items-center gap-2 rounded-tile border border-tone-success-border bg-tone-success-bg px-3 py-2 text-sm text-tone-success-fg"
       data-testid="follow-up-created"
     >
       {created.kind === "di" ? t("followUp.createdDi") : t("followUp.createdWo")}

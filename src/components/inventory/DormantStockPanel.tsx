@@ -111,7 +111,7 @@ export function DormantStockPanel({ reloadToken = 0, onOpenArticle }: DormantSto
   return (
     <section
       aria-labelledby="inv-dormant-title"
-      className="rounded-lg border border-surface-border p-4"
+      className="rounded-card border border-surface-border p-4"
     >
       <div className="mb-4 flex flex-wrap items-end justify-between gap-3">
         <div>

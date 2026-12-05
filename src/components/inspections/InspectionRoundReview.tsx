@@ -111,7 +111,7 @@ export function InspectionRoundReview({ runner, onChanged }: InspectionRoundRevi
 
   return (
     <section
-      className="space-y-4 rounded-lg border border-surface-border bg-surface-1 p-4"
+      className="space-y-4 rounded-card border border-surface-border bg-surface-1 p-4"
       aria-label={t("review.title")}
     >
       <h3 className="flex items-center gap-2 text-base font-semibold">
@@ -136,7 +136,7 @@ export function InspectionRoundReview({ runner, onChanged }: InspectionRoundRevi
           {findings.map(({ anomaly, label }) => (
             <li
               key={anomaly.id}
-              className="space-y-2 rounded-md border border-tone-attention-border p-3"
+              className="space-y-2 rounded-tile border border-tone-attention-border p-3"
               data-testid="review-finding"
             >
               <p className="flex flex-wrap items-center gap-2 text-sm font-medium">

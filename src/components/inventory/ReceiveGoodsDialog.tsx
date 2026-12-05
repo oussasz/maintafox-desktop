@@ -507,7 +507,7 @@ export function ReceiveGoodsDialog({
           </div>
 
           {poCurrency ? (
-            <div className="space-y-1 rounded-md border border-dashed p-3">
+            <div className="space-y-1 rounded-tile border border-dashed p-3">
               <Label htmlFor="gr-rate">
                 {t("procurement.receive.rate.label", { from: poCurrency, to: currencyCode })}
               </Label>
@@ -557,7 +557,7 @@ export function ReceiveGoodsDialog({
                     lots: draft.lots.map((l) => (l.key === key ? { ...l, ...patch } : l)),
                   });
                 return (
-                  <div key={line.id} className="space-y-2 rounded-md border p-3">
+                  <div key={line.id} className="space-y-2 rounded-tile border p-3">
                     <div className="flex flex-wrap items-baseline justify-between gap-2">
                       <span className="text-sm font-medium">
                         {formatAssetLabel(line.article_code, line.article_name)}
@@ -688,7 +688,7 @@ export function ReceiveGoodsDialog({
                     </p>
 
                     {tracking.tracked && accepted > 0 ? (
-                      <fieldset className="space-y-2 rounded-md border border-dashed p-2">
+                      <fieldset className="space-y-2 rounded-tile border border-dashed p-2">
                         <legend className="px-1 text-xs font-medium">
                           {tracking.serial
                             ? t("procurement.receive.lots.serialTitle")
@@ -790,7 +790,7 @@ export function ReceiveGoodsDialog({
               })}
 
               {hasDemandLine ? (
-                <div className="space-y-1 rounded-md border border-dashed p-3">
+                <div className="space-y-1 rounded-tile border border-dashed p-3">
                   <Label htmlFor="gr-fulfillment">
                     {t("procurement.receive.fulfillmentAction")}
                   </Label>

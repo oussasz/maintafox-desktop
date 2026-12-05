@@ -150,7 +150,7 @@ export function BudgetVersionCompare({
       ) : null}
       {error ? <ErrorState error={error} title={t("planning.loadError")} /> : null}
       {left && right && !sameVersion && !error && !loading ? (
-        <div className="overflow-x-auto rounded-lg border border-surface-border">
+        <div className="overflow-x-auto rounded-tile border border-surface-border">
           <table className="w-full text-sm">
             <caption className="sr-only">{t("compare.title")}</caption>
             <thead className="bg-surface-2 text-xs uppercase tracking-wide text-text-secondary">

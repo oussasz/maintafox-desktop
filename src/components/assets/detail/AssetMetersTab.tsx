@@ -489,7 +489,7 @@ function CancelReadingDialog({
             onChange={(e) => setReason(e.target.value)}
           />
         </FormField>
-        <label className="flex min-h-[44px] items-center gap-2 text-sm">
+        <label className="flex min-h-f34 items-center gap-2 text-sm">
           <Checkbox checked={thenRecord} onCheckedChange={(v) => setThenRecord(v === true)} />
           {t("meters.cancelThenRecord")}
         </label>
@@ -610,7 +610,7 @@ function RecordReadingDialog({
         {warning ? (
           <div
             role="alert"
-            className="space-y-2 rounded-md border border-status-warning/40 bg-status-warning/10 p-3 text-sm sm:col-span-2"
+            className="space-y-2 rounded-tile border border-status-warning/40 bg-status-warning/10 p-3 text-sm sm:col-span-2"
           >
             <p className="font-medium">{t("meters.jumpTitle")}</p>
             <p>
@@ -870,7 +870,7 @@ function AddMeterDialog({
             onChange={(e) => setRollover(e.target.value)}
           />
         </FormField>
-        <label className="flex min-h-[44px] items-center gap-2 self-end text-sm">
+        <label className="flex min-h-f34 items-center gap-2 self-end text-sm">
           <Checkbox checked={primary} onCheckedChange={(v) => setPrimary(v === true)} />
           {t("meters.primary")}
         </label>

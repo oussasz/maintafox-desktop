@@ -153,7 +153,7 @@ export function BudgetPlanningPanel({
       {version && version.id !== referenceVersionId ? (
         <p
           role="status"
-          className="rounded-md border border-surface-border bg-surface-2 px-3 py-2 text-sm text-text-secondary"
+          className="rounded-tile border border-surface-border bg-surface-2 px-3 py-2 text-sm text-text-secondary"
         >
           {t("planning.notReference", { title: version.title ?? `v${version.version_no}` })}
         </p>
@@ -206,7 +206,7 @@ function CostCentersSection({
           description={t("planning.noCostCentersBody")}
         />
       ) : (
-        <div className="overflow-x-auto rounded-lg border border-surface-border">
+        <div className="overflow-x-auto rounded-tile border border-surface-border">
           <table className="w-full text-sm">
             <thead className="bg-surface-2 text-xs uppercase tracking-wide text-text-secondary">
               <tr>
@@ -556,7 +556,7 @@ function VersionsSection({
           description={t("planning.noVersionsBody")}
         />
       ) : (
-        <ul className="divide-y divide-surface-border rounded-lg border border-surface-border">
+        <ul className="divide-y divide-surface-border rounded-tile border border-surface-border">
           {versions.map((v) => (
             <li
               key={v.id}
@@ -647,7 +647,7 @@ function VersionsSection({
             </div>
             {sameScenarioOpen.length > 0 ? (
               <p
-                className="rounded-md border border-tone-warning-border bg-tone-warning-bg px-3 py-2 text-xs text-tone-warning-fg"
+                className="rounded-tile border border-tone-warning-border bg-tone-warning-bg px-3 py-2 text-xs text-tone-warning-fg"
                 role="status"
               >
                 {t("planning.sameScenarioExists", {
@@ -811,7 +811,7 @@ function LinesSection({
       {lines.length === 0 ? (
         <EmptyState title={t("planning.noLines")} description={t("planning.noLinesBody")} />
       ) : (
-        <div className="overflow-x-auto rounded-lg border border-surface-border">
+        <div className="overflow-x-auto rounded-tile border border-surface-border">
           <table className="w-full text-sm">
             <thead className="bg-surface-2 text-xs uppercase tracking-wide text-text-secondary">
               <tr>

@@ -673,7 +673,7 @@ export function AssetEditForm() {
           {submitError && (
             <div
               role="alert"
-              className="rounded-md border border-status-danger/30 bg-status-danger/10 px-3 py-2 text-sm text-status-danger"
+              className="rounded-tile border border-status-danger/30 bg-status-danger/10 px-3 py-2 text-sm text-status-danger"
             >
               {submitError}
             </div>

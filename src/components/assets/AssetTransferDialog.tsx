@@ -209,7 +209,7 @@ export function AssetTransferDialog({
             </FormField>
             <div
               data-testid="transfer-impact"
-              className="space-y-1 rounded-md border border-status-warning/30 bg-status-warning/10 px-3 py-2 text-sm"
+              className="space-y-1 rounded-tile border border-status-warning/30 bg-status-warning/10 px-3 py-2 text-sm"
             >
               <p className="flex items-center gap-1.5 font-medium">
                 <AlertTriangle className="h-4 w-4" aria-hidden />

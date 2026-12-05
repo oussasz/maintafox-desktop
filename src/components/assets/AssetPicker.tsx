@@ -110,7 +110,7 @@ export function highlightMatch(text: string, query: string): ReactNode {
   return (
     <>
       {before}
-      <mark className="rounded-sm bg-tone-attention-bg px-0.5 text-inherit">{match}</mark>
+      <mark className="rounded-tile bg-tone-attention-bg px-0.5 text-inherit">{match}</mark>
       {after}
     </>
   );
@@ -436,7 +436,7 @@ export function AssetPicker({
   if (value) {
     return (
       <div className={cn("space-y-1", className)} ref={rootRef}>
-        <div className="flex items-start gap-2 rounded-md border border-surface-border bg-surface-1 px-3 py-2">
+        <div className="flex items-start gap-2 rounded-tile border border-surface-border bg-surface-1 px-3 py-2">
           <div className="min-w-0 flex-1 space-y-0.5">
             <div className="flex items-center gap-2 flex-wrap">
               <span className="font-mono text-sm font-semibold">{value.asset_code}</span>
@@ -548,7 +548,7 @@ export function AssetPicker({
         <div
           id={listId}
           role="listbox"
-          className="absolute z-50 left-0 right-0 mt-1 rounded-md border border-surface-border bg-surface-0 shadow-lg max-h-72 overflow-y-auto"
+          className="absolute z-50 left-0 right-0 mt-1 rounded-card border border-surface-border bg-surface-0 shadow-lg max-h-72 overflow-y-auto"
         >
           {groupLabel && items.length > 0 && (
             <div className="px-3 py-1.5 text-[11px] font-semibold uppercase tracking-wide text-text-muted border-b border-surface-border">

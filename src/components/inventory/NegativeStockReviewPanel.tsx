@@ -291,7 +291,7 @@ export function NegativeStockReviewPanel({ reloadToken = 0 }: NegativeStockRevie
   const closed = list.items.filter((i) => i.status === "closed");
   return (
     <section
-      className="rounded-lg border border-surface-border bg-surface-1 p-4"
+      className="rounded-card border border-surface-border bg-surface-1 p-4"
       aria-labelledby="inv-negative-stock-title"
     >
       <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
@@ -322,7 +322,7 @@ export function NegativeStockReviewPanel({ reloadToken = 0 }: NegativeStockRevie
           {list.pending_counts.map((p) => (
             <li
               key={p.line_id}
-              className="flex flex-wrap items-center justify-between gap-2 rounded-md border border-primary/20 bg-primary-bg/60 px-3 py-2"
+              className="flex flex-wrap items-center justify-between gap-2 rounded-tile border border-primary/20 bg-primary-bg/60 px-3 py-2"
             >
               <div className="min-w-0 text-sm">
                 <div className="flex flex-wrap items-center gap-2">
@@ -381,7 +381,7 @@ export function NegativeStockReviewPanel({ reloadToken = 0 }: NegativeStockRevie
           {open.map((item) => (
             <li
               key={item.id}
-              className="flex flex-wrap items-center justify-between gap-2 rounded-md border border-status-danger/30 bg-status-danger/5 px-3 py-2"
+              className="flex flex-wrap items-center justify-between gap-2 rounded-tile border border-status-danger/30 bg-status-danger/5 px-3 py-2"
             >
               <div className="min-w-0 text-sm">
                 <div className="flex flex-wrap items-center gap-2">
@@ -420,7 +420,7 @@ export function NegativeStockReviewPanel({ reloadToken = 0 }: NegativeStockRevie
           {list.double_counts.map((item) => (
             <li
               key={`${item.article_id}-${item.location_id}`}
-              className="flex flex-wrap items-center justify-between gap-2 rounded-md border border-status-warning/35 bg-status-warning/10 px-3 py-2"
+              className="flex flex-wrap items-center justify-between gap-2 rounded-tile border border-status-warning/35 bg-status-warning/10 px-3 py-2"
             >
               <div className="min-w-0 text-sm">
                 <div className="flex flex-wrap items-center gap-2">
@@ -459,7 +459,7 @@ export function NegativeStockReviewPanel({ reloadToken = 0 }: NegativeStockRevie
           {list.double_postings.map((item) => (
             <li
               key={`${item.article_id}-${item.location_id}-${item.session_code}-${item.movement_type}`}
-              className="flex flex-wrap items-center justify-between gap-2 rounded-md border border-status-warning/35 bg-status-warning/10 px-3 py-2"
+              className="flex flex-wrap items-center justify-between gap-2 rounded-tile border border-status-warning/35 bg-status-warning/10 px-3 py-2"
             >
               <div className="min-w-0 text-sm">
                 <div className="flex flex-wrap items-center gap-2">
@@ -503,7 +503,7 @@ export function NegativeStockReviewPanel({ reloadToken = 0 }: NegativeStockRevie
           {list.over_quantities.map((item, i) => (
             <li
               key={`${item.kind}-${item.article_id}-${item.location_id}-${item.movements[0]?.movement_sync_id ?? ""}-${i}`}
-              className="flex flex-wrap items-center justify-between gap-2 rounded-md border border-status-warning/35 bg-status-warning/10 px-3 py-2"
+              className="flex flex-wrap items-center justify-between gap-2 rounded-tile border border-status-warning/35 bg-status-warning/10 px-3 py-2"
             >
               <div className="min-w-0 text-sm">
                 <div className="flex flex-wrap items-center gap-2">

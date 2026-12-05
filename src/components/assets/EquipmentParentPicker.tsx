@@ -172,7 +172,7 @@ export function EquipmentParentPicker({
       </div>
 
       {open && (
-        <div className="absolute left-0 right-0 top-full z-50 mt-1 rounded-md border border-surface-border bg-surface-1 p-2 shadow-lg">
+        <div className="absolute left-0 right-0 top-full z-50 mt-1 rounded-card border border-surface-border bg-surface-1 p-2 shadow-lg">
           <Input
             autoFocus
             value={query}
@@ -187,7 +187,7 @@ export function EquipmentParentPicker({
               if (e.key === "Escape") setOpen(false);
             }}
           />
-          <ul className="max-h-52 overflow-auto rounded-sm border border-surface-border/80 text-sm">
+          <ul className="max-h-52 overflow-auto rounded-tile border border-surface-border/80 text-sm">
             {!loading && query.trim().length < 2 && suggestedParents.length > 0 && (
               <>
                 <li className="border-b border-surface-border/80 px-3 py-1 text-[11px] font-medium text-text-muted">

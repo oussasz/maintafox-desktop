@@ -107,7 +107,7 @@ export function ProcurementRecommendationsPanel({
   return (
     <section
       id={id}
-      className="mb-4 rounded-md border border-surface-border bg-surface-1 p-3"
+      className="mb-4 rounded-tile border border-surface-border bg-surface-1 p-3"
       aria-label={t("procurement.recommendations.title")}
     >
       <div className="mb-2 flex items-center justify-between gap-2">
@@ -147,7 +147,7 @@ export function ProcurementRecommendationsPanel({
             return (
               <div
                 key={key}
-                className="flex flex-col gap-2 rounded border border-surface-border p-2.5 text-sm sm:flex-row sm:items-start sm:justify-between"
+                className="flex flex-col gap-2 rounded-tile border border-surface-border p-2.5 text-sm sm:flex-row sm:items-start sm:justify-between"
               >
                 <div className="min-w-0 space-y-1">
                   <div className="flex flex-wrap items-center gap-2">

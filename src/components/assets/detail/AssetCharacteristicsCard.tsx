@@ -149,7 +149,7 @@ export function AssetCharacteristicsCard({ assetId }: { assetId: number }) {
         </>
       )}
       {data.unlisted.length > 0 ? (
-        <div className="space-y-1 rounded-md bg-surface-2 p-2 text-xs">
+        <div className="space-y-1 rounded-tile bg-surface-2 p-2 text-xs">
           <p className="font-medium">{t("characteristics.unlisted")}</p>
           {data.unlisted.map((u) => (
             <p key={u.code}>

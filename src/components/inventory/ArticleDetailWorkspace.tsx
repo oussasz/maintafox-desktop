@@ -598,7 +598,10 @@ export function ArticleDetailWorkspace({
                 <p className="text-sm text-text-muted">{t("detail.stockPositions.empty")}</p>
               ) : (
                 balances.data.map((b) => (
-                  <div key={b.id} className="rounded border border-surface-border p-2.5 text-sm">
+                  <div
+                    key={b.id}
+                    className="rounded-tile border border-surface-border p-2.5 text-sm"
+                  >
                     <div className="flex items-start justify-between gap-2">
                       <div className="font-medium">
                         {formatSiteLabel(b.warehouse_code, b.warehouse_name)}
@@ -654,7 +657,7 @@ export function ArticleDetailWorkspace({
                   {purchaseHistory.data.map((row) => (
                     <div
                       key={row.purchase_order_id}
-                      className="rounded border border-surface-border p-2.5 text-sm"
+                      className="rounded-tile border border-surface-border p-2.5 text-sm"
                     >
                       <div className="flex flex-wrap items-center gap-2">
                         {onOpenPurchaseOrder ? (
@@ -782,7 +785,7 @@ export function ArticleDetailWorkspace({
                   {equivalents.data.map((eq) => (
                     <div
                       key={eq.id}
-                      className="flex flex-wrap items-center gap-2 rounded border border-surface-border p-2.5 text-sm"
+                      className="flex flex-wrap items-center gap-2 rounded-tile border border-surface-border p-2.5 text-sm"
                     >
                       <span className="font-medium">
                         {eq.equivalent_code} — {eq.equivalent_name}
@@ -828,7 +831,7 @@ export function ArticleDetailWorkspace({
                   {repairableHistory.data.map((row) => (
                     <div
                       key={row.order_id}
-                      className="rounded border border-surface-border p-2.5 text-sm"
+                      className="rounded-tile border border-surface-border p-2.5 text-sm"
                     >
                       <div className="flex flex-wrap items-center gap-2">
                         <span className="font-mono font-medium">{row.order_code}</span>
@@ -888,7 +891,7 @@ export function ArticleDetailWorkspace({
                   {documentLinks.data.map((doc) => (
                     <div
                       key={doc.id}
-                      className="flex flex-wrap items-center gap-2 rounded border border-surface-border p-2.5 text-sm"
+                      className="flex flex-wrap items-center gap-2 rounded-tile border border-surface-border p-2.5 text-sm"
                     >
                       <span className="break-all font-medium">{doc.document_ref}</span>
                       <Badge variant="outline" className="text-[10px]">
@@ -1229,7 +1232,7 @@ function SupplierPriceTable({ rows }: { rows: readonly PricedPurchase[] }) {
   const summaries = summarizeSupplierPrices(rows);
   if (summaries.length === 0) return null;
   return (
-    <div className="overflow-x-auto rounded border border-surface-border">
+    <div className="overflow-x-auto rounded-tile border border-surface-border">
       <table className="w-full text-xs">
         <caption className="px-2.5 pt-2 text-left text-sm font-medium">
           {t("article.priceHistory.title")}

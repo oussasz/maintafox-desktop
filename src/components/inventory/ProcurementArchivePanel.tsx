@@ -200,7 +200,7 @@ export function ProcurementArchivePanel({
   ];
 
   return (
-    <div className="rounded-md border">
+    <div className="rounded-tile border">
       <button
         type="button"
         className="flex min-h-f34 w-full items-center gap-2 px-4 py-2.5 text-left transition-colors hover:bg-muted/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"

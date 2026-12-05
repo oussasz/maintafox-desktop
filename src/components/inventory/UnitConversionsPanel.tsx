@@ -224,7 +224,7 @@ export function UnitConversionsPanel({ unitOptions, articles }: Props) {
         </p>
       ) : null}
 
-      <div className="flex flex-wrap items-end gap-2 rounded-md border border-surface-border p-2">
+      <div className="flex flex-wrap items-end gap-2 rounded-tile border border-surface-border p-2">
         <label className="flex flex-col gap-1">
           <span className="text-xs text-text-muted">{t("unitConversions.quantity")}</span>
           <Input

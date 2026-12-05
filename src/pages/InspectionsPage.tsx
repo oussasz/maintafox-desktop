@@ -399,7 +399,7 @@ export function InspectionsPage() {
           {generated ? (
             <div
               role="status"
-              className="space-y-1 rounded-md border border-tone-info-border bg-tone-info-bg px-3 py-2 text-sm text-tone-info-fg"
+              className="space-y-1 rounded-tile border border-tone-info-border bg-tone-info-bg px-3 py-2 text-sm text-tone-info-fg"
               data-testid="generation-result"
             >
               <p>
