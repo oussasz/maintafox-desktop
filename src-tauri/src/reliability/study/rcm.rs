@@ -528,6 +528,19 @@ mod tests {
         assert_eq!(rec.worth_doing_criterion, "tolerable_risk");
     }
 
+    /// The dangerous multiple failure follows the severity, also on a row the detection grid rates
+    /// evident: if the analyst finds the failure hidden, the suggestion is already right.
+    #[test]
+    fn multiple_failure_prefill_follows_the_severity() {
+        let s = default_scales();
+        // G 10 (safety), D 5 (evident).
+        let (a, _) = prefill_answers(&s, 10, 5, None, None);
+        assert!(a.failure_evident && a.safety_or_environmental && a.multiple_failure_affects_safety);
+        // G 8 (operational): no safety either way.
+        let (a, _) = prefill_answers(&s, 8, 5, None, None);
+        assert!(!a.multiple_failure_affects_safety);
+    }
+
     /// G6 (SAE JA1011 §5.7): with a safety consequence a P-F interval or a wear-out shows that a
     /// task can be done, not that it brings the risk to a tolerable level. The task questions are
     /// left to the analyst, the evidence is kept, and until answered the logic asks for redesign.

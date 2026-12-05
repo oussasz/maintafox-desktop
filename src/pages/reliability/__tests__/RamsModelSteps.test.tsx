@@ -557,10 +557,12 @@ describe("substitute FMECA grids", () => {
 });
 
 describe("StudyRcmStep", () => {
-  /** Answers a question of the RCM step by its plain text (en catalogue). */
   /** The P-F interval field, labelled for operating hours (the study's time basis). */
   const pfField = () =>
-    screen.getByLabelText(enReliability.rams.rcm.pfInterval.replace("{{unit}}", "operating h"));
+    screen.getByLabelText(
+      enReliability.rams.rcm.pfInterval.replace("{{unit}}", enReliability.rams.units.opHours),
+    );
+  /** Answers a question of the RCM step by its plain text (en catalogue). */
   const answerQ = (q: keyof typeof enReliability.rams.rcm.q, yes: boolean) =>
     fireEvent.click(
       within(screen.getByRole("group", { name: enReliability.rams.rcm.q[q].text })).getByRole(
@@ -631,9 +633,40 @@ describe("StudyRcmStep", () => {
     // The typed interval is shown as data for the analyst, with no suggested answer.
     expect(
       screen.getByText(
-        `${enReliability.rams.rcm.basis.tolerable_risk_analyst} P-F interval given: 720 h.`,
+        `${enReliability.rams.rcm.basis.tolerable_risk_analyst} P-F interval given: 720 operating h.`,
       ),
     ).toBeInTheDocument();
+  });
+
+  it("asks the task questions again when a safety failure turns out hidden (G6)", async () => {
+    // Pre-filled as the study does for a safety row: its multiple failure is dangerous too.
+    const safety = {
+      ...answers,
+      safety_or_environmental: true,
+      multiple_failure_affects_safety: true,
+    };
+    mockInvoke.mockImplementation(async (cmd: string) => {
+      if (cmd === "get_reliability_study_rcm")
+        return { ...rcm, rows: [{ ...rcmRow, answers: safety, prefilled: safety }] };
+      if (cmd === "preview_rcm_recommendation") return timeBased;
+      throw new Error(`unexpected ${cmd}`);
+    });
+    render(<StudyRcmStep study={study} editable onDecide={vi.fn()} onGoFmeca={() => undefined} />);
+    const q = enReliability.rams.rcm.q;
+    await screen.findByText(q.failure_evident.text);
+    answerQ("safety_or_environmental", true);
+    fireEvent.click(
+      within(
+        screen.getByRole("group", { name: q.scheduled_restoration_feasible.textTolerable }),
+      ).getByRole("button", { name: "Yes" }),
+    );
+    // Hidden: the restoration must now bring the multiple failure's risk to a tolerable level,
+    // another judgement than the failure's; the criterion stays tolerable risk.
+    answerQ("failure_evident", false);
+    for (const b of within(
+      screen.getByRole("group", { name: q.scheduled_restoration_feasible.textTolerableHidden }),
+    ).getAllByRole("button"))
+      expect(b).toHaveAttribute("aria-pressed", "false");
   });
 
   it("only suggests from a P-F interval: the analyst's answer stands (G6)", async () => {
@@ -648,7 +681,9 @@ describe("StudyRcmStep", () => {
     const pressed = (name: "Yes" | "No") =>
       within(screen.getByRole("group", { name: oc.text })).getByRole("button", { name });
     fireEvent.change(pfField(), { target: { value: "720" } });
-    expect(screen.getByText("P-F interval given: 720 h. Suggested: Yes.")).toBeInTheDocument();
+    expect(
+      screen.getByText("P-F interval given: 720 operating h. Suggested: Yes."),
+    ).toBeInTheDocument();
     expect(pressed("Yes")).toHaveAttribute("aria-pressed", "false");
     // The analyst judges a check inside the interval impractical: No stays through edits.
     answerQ("on_condition_feasible", false);
@@ -823,7 +858,9 @@ describe("StudyRcmStep", () => {
 
     // A known P-F interval suggests "monitoring possible"; the analyst answers.
     fireEvent.change(pfField(), { target: { value: "720" } });
-    expect(screen.getByText("P-F interval given: 720 h. Suggested: Yes.")).toBeInTheDocument();
+    expect(
+      screen.getByText("P-F interval given: 720 operating h. Suggested: Yes."),
+    ).toBeInTheDocument();
     answerQ("on_condition_feasible", true);
     answerQ("failure_evident", true);
     answerQ("safety_or_environmental", false);

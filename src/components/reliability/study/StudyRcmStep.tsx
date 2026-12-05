@@ -269,9 +269,14 @@ function RcmEditor({
 
   const answer = (q: RcmQuestion, v: boolean) => {
     const next = { ...answers, [q]: v };
-    // When the criterion changes (SAE JA1011 §5.7), an answer given to "worth doing" in the other
-    // terms no longer answers the question now asked: the task questions wait again.
-    const changed = worthDoingCriterion(next as unknown as RcmAnswers) !== criterion;
+    const nextCriterion = worthDoingCriterion(next as unknown as RcmAnswers);
+    // When the question a task answers changes, an answer given to the other one no longer
+    // answers it, so the task questions wait again: the criterion changes (SAE JA1011 §5.7), or
+    // under tolerable risk the risk is now the multiple failure's instead of the failure's (or
+    // back) because the failure became hidden or evident.
+    const changed =
+      nextCriterion !== criterion ||
+      (nextCriterion === "tolerable_risk" && next.failure_evident !== answers.failure_evident);
     setAnswers(next);
     setAnswered((s) => {
       const n = new Set(s);
@@ -316,12 +321,18 @@ function RcmEditor({
     criterion === "tolerable_risk" && TASK_QUESTIONS.has(q)
       ? t(`rams.rcm.q.${q}.${answers.failure_evident ? "textTolerable" : "textTolerableHidden"}`)
       : t(`rams.rcm.q.${q}.text`);
+  const unit = timeBasis === "operating" ? t("rams.units.opHours") : t("rams.units.calHours");
+  /** A P-F interval keeps the decimals typed (up to 2); a β always shows 2, a rating none. */
+  const basisValue = (key: string, v: number) =>
+    key === "pf_interval"
+      ? formatNumber(v, { maximumFractionDigits: 2 })
+      : formatDecimal(v, key.startsWith("weibull") ? 2 : 0);
   const basisText = (key: string, b: { score?: number | null; value?: number | null }) =>
     t(`rams.rcm.basis.${key}`, {
       score: b.score ?? "",
-      value: b.value != null ? formatDecimal(b.value, key.startsWith("weibull") ? 2 : 0) : "",
+      value: b.value != null ? basisValue(key, b.value) : "",
+      unit,
     });
-  const unit = timeBasis === "operating" ? t("rams.units.opHours") : t("rams.units.calHours");
   const needsJustification = tactic !== "" && tactic !== rec.recommended_tactic;
   const refusedTactic = critical && tactic === "run_to_failure";
   /** Shown to anyone on an open study; a missing right disables them with the reason. */
@@ -461,7 +472,11 @@ function RcmEditor({
                   <p className="text-sm text-text-primary">{questionText(q)}</p>
                   {data ? (
                     <p className="text-xs text-text-muted">
-                      {onRisk ? `${t("rams.rcm.basis.tolerable_risk_analyst")} ` : ""}
+                      {/* A question with no data (failure-finding, combination) is the analyst's
+                          anyway: no tolerable-risk line before "to be judged by the analyst". */}
+                      {onRisk && data.key !== "analyst"
+                        ? `${t("rams.rcm.basis.tolerable_risk_analyst")} `
+                        : ""}
                       {basisText(data.key, data)}
                       {DATA_BASES.has(data.key) && !isAnswered && !onRisk
                         ? ` ${t("rams.rcm.suggested", {

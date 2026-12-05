@@ -1509,7 +1509,7 @@
         "weibull_wear_out": "From the life analysis: clear wear-out (β = {{value}}).",
         "weibull_no_wear_out": "From the life analysis: no clear wear-out (β = {{value}}).",
         "no_fit": "No life analysis for this mode: to be judged.",
-        "pf_interval": "P-F interval given: {{value}} h.",
+        "pf_interval": "P-F interval given: {{value}} {{unit}}.",
         "pf_unknown": "P-F interval unknown: give it if there is a measurable warning sign.",
         "analyst": "To be judged by the analyst.",
         "tolerable_risk_analyst": "Safety or environmental consequence: the data only show whether the task can be done; whether it brings the risk to a tolerable level is for the analyst."

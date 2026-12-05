@@ -1509,7 +1509,7 @@
         "weibull_wear_out": "D'après la durée de vie : usure nette (β = {{value}}).",
         "weibull_no_wear_out": "D'après la durée de vie : pas d'usure nette (β = {{value}}).",
         "no_fit": "Pas d'analyse de durée de vie pour ce mode : à juger.",
-        "pf_interval": "Intervalle P-F indiqué : {{value}} h.",
+        "pf_interval": "Intervalle P-F indiqué : {{value}} {{unit}}.",
         "pf_unknown": "Intervalle P-F inconnu : indiquez-le s'il existe un signe avant-coureur mesurable.",
         "analyst": "À juger par l'analyste.",
         "tolerable_risk_analyst": "Conséquence sur la sécurité ou l'environnement : les données montrent seulement si la tâche est réalisable ; qu'elle ramène le risque à un niveau tolérable est à juger par l'analyste."
@@ -1540,19 +1540,19 @@
       },
       "tactic": {
         "condition_based": "Maintenance conditionnelle",
-        "time_based": "Remplacement ou restauration à âge fixe",
+        "time_based": "Remplacement ou remise en état à âge fixe",
         "failure_finding": "Essai de détection de panne cachée",
         "run_to_failure": "Fonctionnement jusqu'à la panne",
         "redesign": "Modification (reconception)"
       },
       "tacticBody": {
         "condition_based": "Surveiller le signe avant-coureur toutes les {{inspection}} {{unit}} (la moitié de l'intervalle P-F) et intervenir avant la défaillance.",
-        "time_based": "Remplacer ou restaurer la pièce à âge fixe ; intervalle économique de l'étape 2 : {{replacement}} {{unit}}.",
+        "time_based": "Remplacer ou remettre en état la pièce à âge fixe ; intervalle économique de l'étape 2 : {{replacement}} {{unit}}.",
         "failure_finding": "Tester périodiquement la fonction cachée pour trouver la panne avant qu'elle ne soit sollicitée.",
         "run_to_failure": "Aucune tâche proactive n'est justifiée : réparer à la panne.",
         "redesign": "Aucune tâche ne ramène le risque à un niveau tolérable : modifier l'installation.",
         "condition_based_noInterval": "Surveiller le signe avant-coureur et intervenir avant la défaillance. Indiquez l'intervalle P-F : la surveillance se fait à la moitié de cet intervalle.",
-        "time_based_noInterval": "Remplacer ou restaurer la pièce à âge fixe. L'étape 2 n'établit pas d'intervalle économique : fixez l'intervalle dans la décision."
+        "time_based_noInterval": "Remplacer ou remettre en état la pièce à âge fixe. L'étape 2 n'établit pas d'intervalle économique : fixez l'intervalle dans la décision."
       },
       "redesignCompulsory": "La reconception est obligatoire (risque sécurité ou environnement).",
       "fitNote": "Durée de vie de ce mode : β = {{beta}} — {{pattern}}.",
