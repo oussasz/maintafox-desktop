@@ -29,9 +29,7 @@ semver = "1"
 # OS toasts of notifications, shown from Rust only (no webview permission).
 tauri-plugin-notification = "2"
 serde = { version = "1", features = ["derive"] }
-# float_roundtrip: a real number received by sync parses back to the sender's exact value (the
-# default parser can be one bit off), so synchronised rows compare equal on every PC.
-serde_json = { version = "1", features = ["float_roundtrip"] }
+serde_json = "1"
 tokio = { version = "1", features = ["full"] }
 tokio-util = { version = "0.7", features = ["rt"] }
 sea-orm = { version = "1", features = ["sqlx-sqlite", "runtime-tokio-rustls", "macros"] }

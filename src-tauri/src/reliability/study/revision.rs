@@ -25,10 +25,11 @@ use crate::reliability::study::store::{get, get_study, REVISION_DRAFT, REVISION_
 /// Longest validation note kept (characters).
 pub const MAX_VALIDATION_NOTE: usize = 2000;
 
-/// Largest frozen report kept (bytes of JSON). The revision row travels whole in a sync push, which
-/// the server takes up to 32 MB and the PC batches by row count, not size: a few revisions of a
-/// very large study validated offline must still fit in one push. A 1000-row FMECA freezes to
-/// about 4 MB.
+/// Largest frozen report kept, as it travels: the revision row goes whole in a sync push, where
+/// the report is a string inside the row's payload, itself a string in the push body, so each quote
+/// takes four bytes (about 1.5 times the JSON). The server takes a push up to 32 MB and the PC
+/// batches by row count, not size: three revisions at the cap fit in one push; four can exceed it
+/// until pushes are batched by size. A 1000-row FMECA freezes to roughly 4 MB of JSON.
 pub const MAX_REPORT_BYTES: usize = 8 * 1024 * 1024;
 
 /// Version of [`study_content`]: a revision frozen under another version is not compared. Bump
@@ -96,14 +97,15 @@ fn outside_content(entity_type: &str, key: &str) -> bool {
         || (entity_type == "reliability_studies" && matches!(key, "status" | "revision_no" | "revision_state"))
 }
 
-/// A real number as text with 12 significant digits. A value received by synchronisation can come
-/// back one bit off the sender's (decimal parsing), and as a JSON number the frozen copy would be
-/// parsed again on each PC: as text it compares the same everywhere.
+/// A real number as text with 9 significant digits (as the decision seal keeps them). A value
+/// received by synchronisation can come back one bit off the sender's (decimal parsing), and as a
+/// JSON number the frozen copy would be parsed again on each PC: as rounded text it compares the
+/// same everywhere, unless the value sits on a rounding edge of the ninth digit.
 fn content_number(value: &mut Value) {
     match value {
         Value::Number(n) if n.as_i64().is_none() && n.as_u64().is_none() => {
             if let Some(f) = n.as_f64() {
-                *value = Value::String(format!("{f:.11e}"));
+                *value = Value::String(format!("{f:.8e}"));
             }
         }
         Value::Array(items) => items.iter_mut().for_each(content_number),
@@ -298,6 +300,12 @@ async fn user_name(db: &impl ConnectionTrait, user_id: i64) -> AppResult<Option<
     }
 }
 
+/// Bytes the frozen report takes in a sync push: escaped once as a string in the row's payload,
+/// and again as the payload string in the push body.
+fn pushed_len(report_json: &str) -> AppResult<usize> {
+    Ok(serde_json::to_string(&serde_json::to_string(report_json)?)?.len())
+}
+
 /// Validates the draft revision of a study: freezes its report and refuses edits until the next
 /// revision is opened. `STUDY_STALE` when the study changed since it was read, `STUDY_ARCHIVED`,
 /// `STUDY_NOT_DRAFT` when the revision is already validated, `STUDY_CONTENT_UNREADABLE` when a row
@@ -344,7 +352,7 @@ pub async fn validate_study(
         content: content.clone(),
     });
     let (report_json, report_sha256) = report::freeze(&frozen)?;
-    if report_json.len() > MAX_REPORT_BYTES {
+    if pushed_len(&report_json)? > MAX_REPORT_BYTES {
         return Err(invalid("STUDY_REPORT_TOO_LARGE"));
     }
 
@@ -492,7 +500,7 @@ mod content_tests {
     use serde_json::json;
 
     #[test]
-    fn real_numbers_compare_as_text_with_twelve_digits() {
+    fn real_numbers_compare_as_text_with_nine_digits() {
         // One bit apart, as a received value can be: the same text.
         let a = 0.1_f64 + 0.2;
         let b = f64::from_bits(a.to_bits() + 1);
@@ -500,7 +508,7 @@ mod content_tests {
         content_number(&mut x);
         content_number(&mut y);
         assert_eq!(x, y);
-        assert_eq!(x, json!({ "rate": "3.00000000000e-1", "n": 3 }));
+        assert_eq!(x, json!({ "rate": "3.00000000e-1", "n": 3 }));
     }
 
     #[test]
@@ -532,20 +540,26 @@ mod content_tests {
 
 #[cfg(test)]
 mod float_tests {
-    /// serde_json is built with `float_roundtrip`: a real number written by one PC parses back to
-    /// the same bits on another (the default parser is one bit off on about one value in nine).
+    use super::content_number;
+    use serde_json::{json, Value};
+
+    fn text(f: f64) -> Value {
+        let mut v = json!(f);
+        content_number(&mut v);
+        v
+    }
+
+    /// A real received one bit off the sender's value still compares equal, and a change at the
+    /// ninth digit is a change.
     #[test]
-    fn received_reals_parse_back_to_the_sender_bits() {
-        let mut x: u64 = 0x9E37_79B9_7F4A_7C15;
-        for _ in 0..20_000 {
-            // Deterministic spread of doubles over many magnitudes (no NaN or infinity).
-            x ^= x << 13;
-            x ^= x >> 7;
-            x ^= x << 17;
-            let f = f64::from_bits((x & 0x000F_FFFF_FFFF_FFFF) | (((x >> 52) % 1600 + 223) << 52));
-            let text = serde_json::to_string(&f).expect("write");
-            let back: f64 = serde_json::from_str(&text).expect("read");
-            assert_eq!(back.to_bits(), f.to_bits(), "{text}");
+    fn a_real_one_bit_off_keeps_the_same_content() {
+        for f in [0.1_f64, 2.1, 1234.5678, 3.3e-7, 87.6, 0.95, 1.0 / 3.0, 720.0 / 7.0] {
+            let up = f64::from_bits(f.to_bits() + 1);
+            let down = f64::from_bits(f.to_bits() - 1);
+            assert_eq!(text(f), text(up), "{f}");
+            assert_eq!(text(f), text(down), "{f}");
         }
+        assert_ne!(text(1234.5678), text(1234.5679));
+        assert_eq!(text(2.1), json!("2.10000000e0"));
     }
 }
