@@ -568,7 +568,6 @@ export function RamsNewStudyPage() {
                           action: (
                             <Button
                               variant="outline"
-                              className="h-9"
                               onClick={() => navigate(dataQualityHref(months, orgNodeId, classId))}
                             >
                               <Database aria-hidden />

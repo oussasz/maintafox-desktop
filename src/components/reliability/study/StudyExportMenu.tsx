@@ -130,11 +130,11 @@ export function StudyExportMenu({
         </Button>
       </DropdownMenuTrigger>
       <DropdownMenuContent align="end">
-        <DropdownMenuItem className="min-h-11" onClick={() => void print()}>
+        <DropdownMenuItem onClick={() => void print()}>
           <Printer className="mr-2 h-4 w-4" aria-hidden />
           {t("rams.export.print")}
         </DropdownMenuItem>
-        <DropdownMenuItem className="min-h-11" onClick={() => void csv()}>
+        <DropdownMenuItem onClick={() => void csv()}>
           <FileSpreadsheet className="mr-2 h-4 w-4" aria-hidden />
           {t("rams.export.csv")}
         </DropdownMenuItem>

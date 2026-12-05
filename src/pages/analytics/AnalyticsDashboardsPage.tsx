@@ -642,7 +642,7 @@ export function AnalyticsDashboardsPage() {
               <li>
                 <Button
                   variant="outline"
-                  className="h-auto min-h-11 w-full flex-col items-start gap-0.5 py-2 text-start"
+                  className="h-auto w-full flex-col items-start gap-0.5 py-2 text-start"
                   onClick={() => navigate(listLinks.pmDue("overdue"))}
                 >
                   <span>{td("overdueChooser.pm")}</span>
@@ -656,7 +656,7 @@ export function AnalyticsDashboardsPage() {
               <li>
                 <Button
                   variant="outline"
-                  className="h-auto min-h-11 w-full flex-col items-start gap-0.5 py-2 text-start"
+                  className="h-auto w-full flex-col items-start gap-0.5 py-2 text-start"
                   onClick={() => navigate(listLinks.workOrders({ scope: "overdue" }))}
                 >
                   <span>{td("overdueChooser.wo")}</span>
@@ -670,7 +670,7 @@ export function AnalyticsDashboardsPage() {
               <li>
                 <Button
                   variant="outline"
-                  className="h-auto min-h-11 w-full flex-col items-start gap-0.5 py-2 text-start"
+                  className="h-auto w-full flex-col items-start gap-0.5 py-2 text-start"
                   onClick={() => navigate(listLinks.requests({ waitingDays: 7 }))}
                 >
                   <span>{td("overdueChooser.di")}</span>

@@ -75,7 +75,6 @@ export function SavedReportNotice({ path, onDismiss }: { path: string; onDismiss
         type="button"
         size="sm"
         variant="outline"
-        className="h-9"
         onClick={() => void revealInFolder(path).catch(reportFailure)}
       >
         <FolderOpen className="mr-1.5" aria-hidden />
@@ -85,7 +84,6 @@ export function SavedReportNotice({ path, onDismiss }: { path: string; onDismiss
         type="button"
         size="icon"
         variant="ghost"
-        className="h-9 w-9"
         aria-label={t("save.dismiss")}
         onClick={onDismiss}
       >

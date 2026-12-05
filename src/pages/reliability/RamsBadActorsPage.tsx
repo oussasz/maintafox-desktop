@@ -293,7 +293,6 @@ export function RamsBadActorsPage() {
                   <Button
                     key={id}
                     variant={active ? "default" : "outline"}
-                    className="h-9"
                     aria-pressed={active}
                     onClick={() => setRanking(key, true, top)}
                   >
@@ -461,7 +460,7 @@ function FleetRow({
         <span className="flex flex-wrap items-center gap-1.5">
           <button
             type="button"
-            className="min-h-9 font-mono text-xs font-semibold text-primary underline underline-offset-2"
+            className="min-h-f34 font-mono text-xs font-semibold text-primary underline underline-offset-2"
             title={t("rams.fleet.openAsset", { code: row.asset_code })}
             onClick={() => onOpenAsset(row.equipment_id)}
           >
@@ -521,7 +520,7 @@ function FleetRow({
         {row.last_study_id != null ? (
           <button
             type="button"
-            className="min-h-9 text-start text-sm font-medium text-primary underline underline-offset-2"
+            className="min-h-f34 text-start text-sm font-medium text-primary underline underline-offset-2"
             onClick={() => {
               if (row.last_study_id != null) onOpenStudy(row.last_study_id);
             }}
@@ -541,7 +540,6 @@ function FleetRow({
       <td className="px-3 text-end">
         <Button
           variant="outline"
-          className="h-9"
           disabled={!canAnalyze}
           title={analyzeReason}
           aria-label={t("rams.badActors.analyzeNamed", { code: row.asset_code })}
@@ -577,7 +575,7 @@ function SortTh({
     >
       <button
         type="button"
-        className="inline-flex min-h-9 items-center gap-1 uppercase tracking-wide hover:text-text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+        className="inline-flex min-h-f34 items-center gap-1 uppercase tracking-wide hover:text-text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
         onClick={() => onSort(sortKey)}
       >
         {label}

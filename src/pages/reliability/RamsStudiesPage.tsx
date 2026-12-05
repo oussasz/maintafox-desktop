@@ -206,7 +206,6 @@ export function RamsStudiesPage() {
               {s.status === "archived" ? (
                 <Button
                   variant="ghost"
-                  className="h-9"
                   disabled={!canAnalyze}
                   title={reasonFor(P.RAM_ANALYZE)}
                   onClick={(e) => {
@@ -220,8 +219,8 @@ export function RamsStudiesPage() {
               ) : (
                 <>
                   <Button
+                    size="icon"
                     variant="ghost"
-                    className="h-9 w-9 p-0"
                     disabled={!canAnalyze}
                     title={reasonFor(P.RAM_ANALYZE) ?? t("rams.studies.rename")}
                     aria-label={t("rams.studies.renameNamed", { title: s.title })}
@@ -233,8 +232,8 @@ export function RamsStudiesPage() {
                     <Pencil aria-hidden />
                   </Button>
                   <Button
+                    size="icon"
                     variant="ghost"
-                    className="h-9 w-9 p-0"
                     disabled={!canAnalyze}
                     title={reasonFor(P.RAM_ANALYZE) ?? t("rams.studies.archive")}
                     aria-label={t("rams.studies.archiveNamed", { title: s.title })}

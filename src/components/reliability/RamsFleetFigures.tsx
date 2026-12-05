@@ -213,7 +213,7 @@ export function ClassFiguresTable({ view, scope }: { view: FleetView; scope: Ram
                       <td className="px-3">
                         <button
                           type="button"
-                          className="min-h-9 text-start font-medium text-primary underline-offset-2 hover:underline"
+                          className="min-h-f34 text-start font-medium text-primary underline-offset-2 hover:underline"
                           title={t("rams.indicators.filterClass", { label: c.label })}
                           onClick={() => scope.setClassId(c.id)}
                         >

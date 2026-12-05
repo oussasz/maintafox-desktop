@@ -132,7 +132,6 @@ export function StudyDataStep({
                   <Button
                     key={f}
                     variant={on ? "default" : "outline"}
-                    className="h-9"
                     aria-pressed={on}
                     onClick={() => setRecordFilter(f)}
                   >

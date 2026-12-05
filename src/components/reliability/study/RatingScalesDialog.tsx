@@ -119,7 +119,6 @@ export function RatingScalesDialog({
                   <td className="px-2 py-1.5">
                     {editable ? (
                       <Input
-                        className="h-9"
                         aria-label={t("rams.scales.definitionOf", { score: l.score })}
                         value={l[labelKey]}
                         onChange={(e) => update(l.score, { [labelKey]: e.target.value })}
@@ -149,7 +148,7 @@ export function RatingScalesDialog({
                     ) : kind === "occurrence" ? (
                       editable ? (
                         <DecimalField
-                          className="h-9 w-28"
+                          className="w-28"
                           decimals={3}
                           min={0}
                           aria-label={t("rams.scales.thresholdOf", { score: l.score })}

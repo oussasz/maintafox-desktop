@@ -257,7 +257,7 @@ export function StudySystemStep({
               aria-pressed={tab === k}
               onClick={() => setTab(k)}
               className={cn(
-                "min-h-9 rounded px-3 text-sm",
+                "h-f34 rounded-control px-3 text-sm",
                 tab === k ? "bg-primary text-white" : "text-text-secondary hover:bg-surface-2",
               )}
             >

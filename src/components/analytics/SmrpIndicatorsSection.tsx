@@ -108,7 +108,7 @@ function SmrpTile({
               type="button"
               variant="ghost"
               size="icon"
-              className="-mr-1 -mt-1 h-9 w-9 shrink-0 text-text-muted"
+              className="-mr-1 -mt-1 shrink-0 text-text-muted"
               aria-label={t("smrp.definitionAria", { title })}
             >
               <Info aria-hidden />
@@ -180,7 +180,7 @@ function SmrpTile({
         <Button
           type="button"
           variant="link"
-          className="mt-auto h-9 justify-start px-0 text-xs"
+          className="mt-auto justify-start px-0 text-xs"
           onClick={onOpen}
         >
           {openLabel ?? t("smrp.open")}

@@ -62,7 +62,7 @@ export function AdvancedTools({
             aria-pressed={tool === k}
             onClick={() => setTool(k)}
             className={cn(
-              "min-h-9 rounded px-3 text-sm",
+              "h-f34 rounded-control px-3 text-sm",
               tool === k ? "bg-primary text-white" : "text-text-secondary hover:bg-surface-2",
             )}
           >
@@ -185,7 +185,6 @@ function MarkovTool({ equipment }: { equipment: EquipmentLife[] }) {
                   <tr key={s.id} className="border-t border-surface-border">
                     <td className="px-2 py-1">
                       <Input
-                        className="h-9"
                         aria-label={t("rams.advanced.markov.state")}
                         value={s.label}
                         onChange={(e) =>
@@ -210,8 +209,8 @@ function MarkovTool({ equipment }: { equipment: EquipmentLife[] }) {
                     </td>
                     <td className="px-2 py-1 text-end">
                       <Button
+                        size="icon"
                         variant="ghost"
-                        className="h-9 w-9 p-0"
                         aria-label={t("rams.advanced.remove")}
                         onClick={() => {
                           setStates((xs) => xs.filter((x) => x.id !== s.id));
@@ -285,7 +284,7 @@ function MarkovTool({ equipment }: { equipment: EquipmentLife[] }) {
                     ))}
                     <td className="px-2 py-1">
                       <Input
-                        className="h-9 w-28"
+                        className="w-28"
                         inputMode="decimal"
                         aria-label={t("rams.advanced.markov.rate")}
                         value={x.rate}
@@ -298,8 +297,8 @@ function MarkovTool({ equipment }: { equipment: EquipmentLife[] }) {
                     </td>
                     <td className="px-2 py-1 text-end">
                       <Button
+                        size="icon"
                         variant="ghost"
-                        className="h-9 w-9 p-0"
                         aria-label={t("rams.advanced.remove")}
                         onClick={() => setTransitions((xs) => xs.filter((y) => y.key !== x.key))}
                       >
@@ -846,7 +845,6 @@ function EventTreeTool() {
                   </td>
                   <td className="px-3 py-1.5">
                     <Input
-                      className="h-9"
                       aria-label={t("rams.advanced.event_tree.consequence")}
                       value={consequences[s.index] ?? s.consequence ?? ""}
                       onChange={(e) =>
