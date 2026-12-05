@@ -72,7 +72,7 @@ function smrp(days: number) {
       previous_backlog_hours: 512,
       ready_backlog_hours: 288,
       open_work_orders: 63,
-      open_work_orders_rule: "active",
+      open_work_orders_rule: "open_work_to_do",
       work_orders_without_estimate: 7,
       without_estimate_list: [
         { id: 412, code: "OT-2026-0412", title: "Fuite vanne V-12" },
@@ -113,7 +113,7 @@ function executiveDashboard(args: Args) {
     org_node_id: filter.org_node_id ?? null,
     open_dis: kpi("open_dis", 18, 23),
     open_wos: kpi("open_wos", 63, 71),
-    open_wos_rule: "active",
+    open_wos_rule: "open_work_to_do",
     total_assets: kpi("total_assets", 140, 136),
     overdue_items: kpi("overdue_items", 9, 14),
     pm_overdue: kpi("pm_overdue", 4, 7),
