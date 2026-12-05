@@ -93,8 +93,8 @@ export function FleetKpiStrip({ view, scope }: { view: FleetView | null; scope: 
     ramsFailures: { from: period.start, to: period.end, classId, orgNodeId },
   });
   return (
-    // Six cards on one row from 960 px of content: same height, values and sub-lines aligned.
-    <div className="grid grid-cols-[repeat(auto-fit,minmax(150px,1fr))] gap-3">
+    // Three by three (labels never cut), six on one row on wide screens; same height, values aligned.
+    <div className="grid grid-cols-2 gap-3 lg:grid-cols-3 min-[1700px]:grid-cols-6">
       <KpiTile
         label={t("rams.kpi.short.availability")}
         fullLabel={t("rams.kpi.availabilityOf", { scope: scopeLabel })}
