@@ -248,6 +248,54 @@ export async function openReliabilityStudyRevision(
   return StudySchema.parse(raw);
 }
 
+const StudyRevisionSchema = z.object({
+  id: z.number(),
+  study_id: z.number(),
+  revision_no: z.number(),
+  report_schema_version: z.number(),
+  report_sha256: z.string(),
+  digest_ok: z.boolean(),
+  validated_by_id: z.number().nullable(),
+  validated_by_name: z.string().nullable(),
+  validated_at: z.string(),
+  validation_note: z.string(),
+});
+export type StudyRevision = z.infer<typeof StudyRevisionSchema>;
+
+const StudyRevisionReportSchema = z.object({
+  revision: StudyRevisionSchema,
+  report_json: z.string(),
+});
+export type StudyRevisionReport = z.infer<typeof StudyRevisionReportSchema>;
+
+/** Validates the draft revision of a study and freezes its report (RAMS G1; `ram.manage`). */
+export async function validateReliabilityStudy(
+  studyId: number,
+  expectedRowVersion: number,
+  note: string | null,
+): Promise<StudyRevision> {
+  const raw = await invoke<unknown>("validate_reliability_study", {
+    studyId,
+    expectedRowVersion,
+    note,
+  });
+  return StudyRevisionSchema.parse(raw);
+}
+
+/** Validated revisions of a study, latest first (`ram.view`). */
+export async function listReliabilityStudyRevisions(studyId: number): Promise<StudyRevision[]> {
+  const raw = await invoke<unknown>("list_reliability_study_revisions", { studyId });
+  return z.array(StudyRevisionSchema).parse(raw);
+}
+
+/** One validated revision with its frozen report and digest check (`ram.view`). */
+export async function getReliabilityStudyRevision(
+  revisionId: number,
+): Promise<StudyRevisionReport> {
+  const raw = await invoke<unknown>("get_reliability_study_revision", { revisionId });
+  return StudyRevisionReportSchema.parse(raw);
+}
+
 export interface SaveStudyCostsInput {
   study_id: number;
   expected_row_version: number;

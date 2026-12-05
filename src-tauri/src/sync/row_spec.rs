@@ -944,6 +944,8 @@ pub const ROW_SPECS: &[RowSpec] = &[
     spec("reliability_studies", &[r("created_by_id", USER)]),
     spec("reliability_study_assets", &[]),
     spec("reliability_study_record_events", &[r("actor_id", USER)]),
+    // Validated revisions of a study (migration 302, RAMS G1): append-only, the frozen report.
+    spec("reliability_study_revisions", &[r("validated_by_id", USER)]),
     RowSpec {
         // The PM trigger the decision will write keeps the meter it counts on.
         json_refs: &[json_ref(

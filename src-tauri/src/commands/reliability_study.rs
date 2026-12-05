@@ -12,6 +12,7 @@ use crate::reliability::study::domain::{
     SaveStudyCostsInput, SetStudyRecordInput, StudyDataset, StudyDecision, UpdateStudyInput, DECISION_PM_INTERVAL,
 };
 use crate::reliability::study::report::StudyReport;
+use crate::reliability::study::revision::{self, StudyRevision, StudyRevisionReport};
 use crate::reliability::study::{analysis, decisions, fleet_view, records, report, store};
 use crate::state::AppState;
 use crate::{require_permission, require_session};
@@ -142,6 +143,49 @@ pub async fn open_reliability_study_revision(
     let user = require_session!(state);
     require_permission!(state, &user, RAM_MANAGE, PermissionScope::Global);
     store::open_next_revision(&state.db, study_id, expected_row_version).await
+}
+
+/// Validates the draft revision of a study: its report is frozen with its digest and the study is
+/// refused edits until the next revision is opened (RAMS G1).
+#[tauri::command]
+pub async fn validate_reliability_study(
+    study_id: i64,
+    expected_row_version: i64,
+    note: Option<String>,
+    state: State<'_, AppState>,
+) -> AppResult<StudyRevision> {
+    let user = require_session!(state);
+    require_permission!(state, &user, RAM_MANAGE, PermissionScope::Global);
+    revision::validate_study(
+        &state.db,
+        study_id,
+        expected_row_version,
+        note.as_deref(),
+        i64::from(user.user_id),
+    )
+    .await
+}
+
+/// Validated revisions of a study, latest first.
+#[tauri::command]
+pub async fn list_reliability_study_revisions(
+    study_id: i64,
+    state: State<'_, AppState>,
+) -> AppResult<Vec<StudyRevision>> {
+    let user = require_session!(state);
+    require_permission!(state, &user, RAM_VIEW, PermissionScope::Global);
+    revision::list_revisions(&state.db, study_id).await
+}
+
+/// One validated revision with its frozen report and the check of its digest.
+#[tauri::command]
+pub async fn get_reliability_study_revision(
+    revision_id: i64,
+    state: State<'_, AppState>,
+) -> AppResult<StudyRevisionReport> {
+    let user = require_session!(state);
+    require_permission!(state, &user, RAM_VIEW, PermissionScope::Global);
+    revision::get_revision(&state.db, revision_id).await
 }
 
 /// Spare-parts stock for a service level (Poisson demand over the lead time).

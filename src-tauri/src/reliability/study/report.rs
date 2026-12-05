@@ -53,6 +53,15 @@ pub struct SystemReport {
     pub ft_result: Option<FtResult>,
 }
 
+/// Who validated the revision a frozen report belongs to (names, not ids: the report is printed).
+#[derive(Debug, Clone, Serialize, PartialEq, Eq)]
+pub struct ReportValidation {
+    pub revision_no: i64,
+    pub validated_by_name: Option<String>,
+    pub validated_at: String,
+    pub note: String,
+}
+
 #[derive(Debug, Clone, Serialize)]
 pub struct StudyReport {
     pub schema_version: u32,
@@ -67,6 +76,9 @@ pub struct StudyReport {
     pub system: Option<SystemReport>,
     pub decisions: Vec<StudyDecision>,
     pub refusals: Vec<SectionRefusal>,
+    /// Set in the report frozen at validation (`revision::validate_study`); `None` on the report
+    /// of the study as it stands.
+    pub validation: Option<ReportValidation>,
 }
 
 /// A refusal of the calculation becomes a refusal of the section; any other error stops the report.
@@ -138,6 +150,7 @@ pub async fn study_report(db: &DatabaseConnection, study_id: i64) -> AppResult<S
         system,
         decisions,
         refusals,
+        validation: None,
     })
 }
 

@@ -4336,6 +4336,90 @@ async fn validated_study_is_frozen_until_the_next_revision() {
         .expect("a draft can be changed again");
 }
 
+#[tokio::test]
+async fn validation_freezes_the_report_and_keeps_every_revision() {
+    use crate::reliability::study::revision::{get_revision, list_revisions, validate_study, MAX_VALIDATION_NOTE};
+    use crate::reliability::study::store::{get_study, open_next_revision};
+    let f = setup().await;
+    let id = life_fixture(&f).await;
+    let study = get_study(&f.db, id).await.expect("study");
+
+    assert_eq!(
+        refusal_code(validate_study(&f.db, id, study.row_version - 1, None, f.admin).await),
+        "STUDY_STALE"
+    );
+    let long = "x".repeat(MAX_VALIDATION_NOTE + 1);
+    assert_eq!(
+        refusal_code(validate_study(&f.db, id, study.row_version, Some(&long), f.admin).await),
+        "STUDY_VALIDATION_NOTE_TOO_LONG"
+    );
+    let first = validate_study(&f.db, id, study.row_version, Some("  Revue annuelle  "), f.admin)
+        .await
+        .expect("validate revision 1");
+    assert_eq!(
+        (first.revision_no, first.validation_note.as_str()),
+        (1, "Revue annuelle")
+    );
+    assert!(first.digest_ok);
+    let validated = get_study(&f.db, id).await.expect("study");
+    assert_eq!(
+        (
+            validated.revision_state.as_str(),
+            validated.editable,
+            validated.row_version
+        ),
+        ("validated", false, study.row_version + 1)
+    );
+    assert_eq!(
+        refusal_code(validate_study(&f.db, id, validated.row_version, None, f.admin).await),
+        "STUDY_NOT_DRAFT"
+    );
+
+    // The frozen report is the study as validated, with who validated it.
+    let stored = get_revision(&f.db, first.id).await.expect("revision 1");
+    assert!(stored.revision.digest_ok);
+    let report: serde_json::Value = serde_json::from_str(&stored.report_json).expect("report json");
+    assert_eq!(report["study"]["revision_state"], "validated");
+    assert_eq!(report["study"]["row_version"], validated.row_version);
+    assert_eq!(report["validation"]["revision_no"], 1);
+    assert_eq!(report["validation"]["note"], "Revue annuelle");
+    assert!(report["validation"]["validated_by_name"].is_string());
+
+    // Revision 2 is validated in its turn; revision 1 stays as it was signed.
+    let next = open_next_revision(&f.db, id, validated.row_version)
+        .await
+        .expect("next revision");
+    update_study(&f.db, update_basis(id, next.row_version, Some("suspend")))
+        .await
+        .expect("change the draft");
+    let draft = get_study(&f.db, id).await.expect("study");
+    let second = validate_study(&f.db, id, draft.row_version, None, f.admin)
+        .await
+        .expect("validate revision 2");
+    assert_eq!(second.revision_no, 2);
+    let list = list_revisions(&f.db, id).await.expect("revisions");
+    assert_eq!(list.iter().map(|r| r.revision_no).collect::<Vec<_>>(), vec![2, 1]);
+    let again = get_revision(&f.db, first.id).await.expect("revision 1 again");
+    assert_eq!(again.report_json, stored.report_json);
+
+    // A stored report changed afterwards no longer matches its digest.
+    exec(
+        &f.db,
+        &format!(
+            "UPDATE reliability_study_revisions SET report_json = report_json || ' ' WHERE id = {}",
+            first.id
+        ),
+    )
+    .await;
+    assert!(
+        !get_revision(&f.db, first.id)
+            .await
+            .expect("tampered")
+            .revision
+            .digest_ok
+    );
+}
+
 /// RAMS G2: the study report carries every section; a section the data cannot support is listed
 /// as a refusal instead of failing the report; the frozen JSON matches its SHA-256.
 #[tokio::test]
