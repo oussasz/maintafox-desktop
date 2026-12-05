@@ -261,7 +261,7 @@ function SyncIndicator({
   if (!isOnline) {
     return (
       <span
-        className="flex items-center gap-f5 rounded-chip px-f8 py-f5 text-xs
+        className="flex items-center gap-f5 rounded-control px-f8 py-f5 text-xs
                    bg-status-warning/10 text-status-warning"
         title={t("sync.offlineChangesSaved")}
       >
@@ -274,7 +274,7 @@ function SyncIndicator({
   if (state === "running") {
     return (
       <span
-        className="flex items-center gap-f5 rounded-chip px-f8 py-f5 text-xs
+        className="flex items-center gap-f5 rounded-control px-f8 py-f5 text-xs
                    text-text-secondary"
         title={t("sync.syncing")}
       >
@@ -287,7 +287,7 @@ function SyncIndicator({
   if (state === "degraded") {
     return (
       <span
-        className="flex items-center gap-f5 rounded-chip px-f8 py-f5 text-xs
+        className="flex items-center gap-f5 rounded-control px-f8 py-f5 text-xs
                    bg-status-warning/10 text-status-warning"
         title={t("sync.indicator.degradedTitle")}
       >
@@ -300,7 +300,7 @@ function SyncIndicator({
   if (state === "blocked" || state === "paused") {
     return (
       <span
-        className="flex items-center gap-f5 rounded-chip px-f8 py-f5 text-xs
+        className="flex items-center gap-f5 rounded-control px-f8 py-f5 text-xs
                    bg-status-warning/10 text-status-warning"
         title={
           state === "paused" ? t("sync.indicator.pausedTitle") : t("sync.indicator.blockedTitle")
@@ -317,7 +317,7 @@ function SyncIndicator({
   if (state === "error") {
     return (
       <span
-        className="flex items-center gap-f5 rounded-chip px-f8 py-f5 text-xs
+        className="flex items-center gap-f5 rounded-control px-f8 py-f5 text-xs
                    bg-status-danger/10 text-status-danger max-w-[min(28rem,55vw)]"
         title={errorDetailTitle}
       >
@@ -330,7 +330,7 @@ function SyncIndicator({
   if (state === "scheduled") {
     return (
       <span
-        className="flex items-center gap-f5 rounded-chip px-f8 py-f5 text-xs text-text-muted"
+        className="flex items-center gap-f5 rounded-control px-f8 py-f5 text-xs text-text-muted"
         title={t("sync.indicator.scheduled")}
       >
         <Clock className="h-f13 w-f13" />

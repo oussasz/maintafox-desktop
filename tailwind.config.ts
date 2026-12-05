@@ -209,15 +209,15 @@ export default {
         md: "6px",
         lg: "8px",
         xl: "12px",
-        /** Cards and panels (21). */
+        /** Cards, panels, menus, popovers, dialogs: radius 21, squircle where supported. */
         card: "var(--radius-card)",
-        /** The page canvas inside the navy frame (34). */
+        /** The page canvas inside the navy frame: radius 34, squircle where supported. */
         frame: "var(--radius-frame)",
-        /** Tiles inside a card (13). */
+        /** Tiles, textareas, notices inside a card: radius 13, squircle where supported. */
         tile: "var(--radius-tile)",
-        /** Buttons, inputs, selects, search, tabs, icon buttons, avatar: capsule or circle (half the height). */
+        /** 17 = half of 34: capsule for anything up to 34 high (buttons, inputs, tabs, menu items), circle for 34 × 34. */
         control: "var(--radius-control)",
-        /** Chips, badges, status chips, key caps: capsule (half the height). */
+        /** 10.5 = half of 21: capsule for anything up to 21 high (chips, badges, status chips, key caps). */
         chip: "var(--radius-chip)",
       },
       borderColor: {

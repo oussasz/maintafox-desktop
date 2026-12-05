@@ -96,7 +96,7 @@ function MyWorkBody({ data }: { data: HomeMyWork }) {
               {wo.by_urgency.map((u) => (
                 <li
                   key={u.urgency_code ?? "none"}
-                  className="rounded-chip border border-surface-border px-f8 py-f3 text-xs text-text-secondary"
+                  className="rounded-control border border-surface-border px-f8 py-f3 text-xs text-text-secondary"
                 >
                   {u.urgency_code ? urgencyLabel(u.urgency_code) : t("home.noUrgency")} ·{" "}
                   {n(u.count)}

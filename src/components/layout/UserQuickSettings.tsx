@@ -20,7 +20,7 @@ const THEMES: {
 ];
 
 const segment =
-  "min-h-8 min-w-9 rounded-chip px-f8 text-xs font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring";
+  "min-h-8 min-w-9 rounded-control px-f8 text-xs font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring";
 
 export function UserQuickSettings() {
   const { t } = useTranslation("shell");

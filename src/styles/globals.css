@@ -53,12 +53,20 @@
   --fib-21: 21px;
   --fib-34: 34px;
   --fib-55: 55px;
+  /*
+   * Panels: radius 34 / 21 / 13 (frame → card → tile, concentric), drawn as squircles where the
+   * engine supports it (block at the end of this file, docs/DESIGN_SYSTEM.md §1c).
+   */
   --radius-frame: var(--fib-34);
   --radius-card: var(--fib-21);
   --radius-tile: var(--fib-13);
-  /* Everything small is a capsule or a circle: radius = half the height, whatever the height. */
-  --radius-control: 9999px;
-  --radius-chip: 9999px;
+  /*
+   * Controls and chips: half of their standard height (34 → 17, 21 → 10.5). At that height, or
+   * smaller, they are capsules and circles; if one grows (a tab list that wraps, a two-line link)
+   * the corner stays soft instead of turning into a large stadium.
+   */
+  --radius-control: calc(var(--fib-34) / 2);
+  --radius-chip: calc(var(--fib-21) / 2);
   --control-height: var(--fib-34);
   --control-height-compact: var(--fib-21);
   --ease-spring: cubic-bezier(0.2, 0.9, 0.25, 1);
@@ -490,6 +498,22 @@
   .mf-rail-notch::after,
   .mf-rail-fade {
     transition: none;
+  }
+}
+
+/*
+ * Squircle panels (WebView2 / Chromium), the owner's choice after the corner study (option B):
+ * the curvature ramps up from the straight edge instead of jumping, at the same radius, which
+ * gives the crisp Apple-like squircle. Capsules and circles keep circular ends. Engines without
+ * corner-shape keep the plain radius.
+ */
+@supports (corner-shape: squircle) {
+  [class*="rounded-frame"],
+  [class*="rounded-r-frame"],
+  [class*="rounded-card"],
+  [class*="rounded-tile"],
+  [class*="rounded-t-tile"] {
+    corner-shape: squircle;
   }
 }
 

@@ -73,7 +73,7 @@ function PlanningBody({ data }: { data: HomePlanning }) {
               return (
                 <li
                   key={dim}
-                  className="rounded-chip border border-surface-border px-f8 py-f3 text-xs text-text-secondary"
+                  className="rounded-control border border-surface-border px-f8 py-f3 text-xs text-text-secondary"
                 >
                   {t(`home.planning.blocker.${dim}`)} · {formatNumber(c.count)}
                 </li>

@@ -39,7 +39,7 @@ export const mfLayout = {
     "flex h-f34 items-center rounded-control border border-surface-border p-f3 gap-f3 bg-surface-1/80",
   /** Fills the 34 px group (3 px padding); icon + visible name (L6-13) */
   viewToggleButton:
-    "inline-flex h-full min-w-f34 items-center justify-center gap-f8 rounded-chip px-f8 text-sm transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+    "inline-flex h-full min-w-f34 items-center justify-center gap-f8 rounded-control px-f8 text-sm transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
   /** Icon-only toolbar button (filter toggle, refresh): 34 × 34 circle, icon 21 */
   toolbarIconButton: "h-f34 w-f34 p-0 [&_svg]:size-f21",
   /** Primary header action (create): 34 px high */
@@ -421,7 +421,8 @@ export const mfTimeline = {
   list: "relative space-y-0",
   item: "relative flex gap-f13 last:pb-0",
   connector: "absolute left-f13 top-f34 h-full w-px bg-surface-border",
-  marker: "z-10 flex shrink-0 items-center justify-center rounded-chip border-2 transition-colors",
+  marker:
+    "z-10 flex shrink-0 items-center justify-center rounded-control border-2 transition-colors",
   icon: "[&_svg]:h-f13 [&_svg]:w-f13",
   content: "rounded-tile transition-colors hover:bg-surface-2/40",
   title: "text-sm font-medium text-text-primary",

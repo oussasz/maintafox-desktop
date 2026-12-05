@@ -134,7 +134,7 @@ export function DashboardWidgetGrid(props: {
               : {})}
           >
             {arranging ? (
-              <div className="absolute right-f13 top-f13 z-20 flex items-center gap-f5 rounded-chip bg-surface-1 p-f5 shadow-panel">
+              <div className="absolute right-f13 top-f13 z-20 flex items-center gap-f5 rounded-card bg-surface-1 p-f5 shadow-panel">
                 <span
                   className="flex h-f34 w-f34 cursor-grab items-center justify-center text-text-muted active:cursor-grabbing"
                   aria-hidden

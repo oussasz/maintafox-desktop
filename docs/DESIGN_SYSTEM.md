@@ -31,14 +31,11 @@ spacing, radius, height or icon values in shared components.
 
 | What | Value | Token |
 |---|---|---|
-| Window frame (page canvas) | radius 34 | `rounded-frame` |
-| Panels and cards | radius 21 (frame 34 − gap 13) | `rounded-card` |
-| Tiles inside a card | radius 13 | `rounded-tile` |
-| Buttons, inputs, selects, search, view switcher, tabs, menu items | capsule: radius = half the height | `rounded-control` |
-| Icon buttons and the avatar | 34 × 34 circle | `rounded-control` + `size-f34` |
-| Chips, badges, status chips, the Ctrl K key cap | capsule: radius = half the height | `rounded-chip` |
-| Textareas, multi-line fields, hints, info strips, kanban cards | radius 13 | `rounded-tile` |
-| Popovers, menus, select lists, dialogs | radius 21 | `rounded-card` |
+| Window frame (page canvas) | radius 34, squircle | `rounded-frame` |
+| Panels, cards, popovers, menus, select lists, dialogs | radius 21 (frame 34 − gap 13), squircle | `rounded-card` |
+| Tiles, textareas, multi-line fields, hints, info strips, kanban cards | radius 13, squircle | `rounded-tile` |
+| Anything up to 34 high: buttons, inputs, selects, search, view switcher, tabs, menu items | 17 (half of 34): capsule; 34 × 34 is a circle | `rounded-control` |
+| Anything up to 21 high: chips, badges, status chips, the Ctrl K key cap | 10.5 (half of 21): capsule | `rounded-chip` |
 | Control height | 34 (compact 21 only in dense rows) | `h-f34`, Button `size="compact"` |
 | Horizontal padding of a control / icon–label gap | 13 / 8 | `px-f13`, `gap-f8` |
 | Icons | 21 in an icon-only 34 control (and menu-rail rows), 13 beside text | `size-f21`, `size-f13` |
@@ -46,10 +43,31 @@ spacing, radius, height or icon values in shared components.
 | Shadows | two levels: card (`shadow-soft` = `shadow-card`), floating (`shadow-panel` = `shadow-floating`) | |
 
 - One shape family (owner decision, 2026-12): **everything small is a capsule or a circle, everything large
-  is a soft rounded panel.** The control and chip tokens are `9999px`, so the browser draws half the
-  height whatever the height — a 34 button, a 21 chip and the rail's orange bar share the same curve.
+  is a soft rounded panel.** Pick the token by the element's standard height, not by what it is.
 - Panels stay concentric: frame 34 → cards and panels 21 → tiles 13.
-- Plain round corners only — no `corner-shape: squircle`.
+
+### 1c. Corner study (2026-12)
+
+Why the values above, and why they hold when an element grows:
+
+1. **Curvature, not only radius.** A plain `border-radius` is a circular arc: the edge is straight
+   (curvature 0) and then suddenly curved (1/r). The eye reads that jump as a slight kink, and it gets
+   more visible as the radius grows (frame, cards). Apple draws *continuous* corners instead: the
+   curvature ramps up from 0 at the straight edge. In CSS that is `corner-shape: superellipse(k)` with
+   k > 1 (Chromium / WebView2).
+2. **Depth.** At the same radius a superellipse cuts less of the corner: `squircle` (k = 2) cuts 54 %
+   of a circle's depth (the depth along the diagonal is (1 − 2^(−1/n))·√2·R with n = 2^k), so it
+   reads crisper; matching a circle's depth would need 1.84 × the radius.
+3. **Owner's choice: B.** Three options were rendered side by side (tile 13, card 21, frame 34):
+   A circle, B squircle at the same radius, C superellipse(1.7) at 1.528 × the radius (Apple's
+   measured continuous corner with a circle's depth). The owner chose **B**: panels use
+   `corner-shape: squircle` at radius 34 / 21 / 13 — continuous curvature, crisper corners.
+   Engines without `corner-shape` (WebKitGTK on Linux) fall back to the plain radius.
+4. **Capsules that grow.** A `9999px` radius makes anything that wraps (a tab list on two lines, a
+   two-line link) a large stadium. The control and chip radii are therefore half of the standard
+   height (17, 10.5): capsule or circle at that height or below, a soft corner above it.
+   Capsules keep circular ends (no superellipse), like Apple's buttons.
+
 - One Lucide stroke width (1.75) everywhere, set once in `globals.css`.
 
 ## 2. Status tones — one colour vocabulary
