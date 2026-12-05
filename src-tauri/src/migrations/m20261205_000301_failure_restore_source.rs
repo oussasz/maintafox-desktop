@@ -15,8 +15,9 @@
 //!   `queries::restore_time` works out now (a dépannage restore at its verification), gets that
 //!   return to service with its source; any other time was typed by a person and is left alone. Nothing is lost: the previous value is the work order's `closed_at`,
 //!   still stored. Every PC runs this itself on the same synchronised work orders, so the change
-//!   is not sent (capture suppressed, as in migration 268), and works the time out again wherever
-//!   a work order's times change (close, reopen, verification, segment repair, arrival by sync in
+//!   is not sent (capture suppressed, as in migration 268), and works the time out again, also
+//!   unsent, wherever a work order's restore inputs change (close, reopen, completion,
+//!   verification, a downtime segment closed, segment repair, arrival by sync in
 //!   `sync::apply_hooks::after_upsert`), so PCs agree.
 
 use sea_orm::{ConnectionTrait, DatabaseBackend, Statement, TransactionTrait};

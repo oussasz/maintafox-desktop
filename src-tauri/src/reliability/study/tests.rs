@@ -2165,6 +2165,26 @@ async fn work_order_failures_are_restored_at_the_return_to_service() {
         (some("2026-04-03T11:00:00Z"), some("work_end")),
         "closed again: the new work end"
     );
+    // Its downtime segment closed by hand (`wo::delay::close_downtime_segment`, which re-derives
+    // itself): the end of the stop now restores it, ahead of the work end.
+    let open_segment: i64 =
+        f.db.query_one(Statement::from_string(
+            DbBackend::Sqlite,
+            format!("SELECT id FROM work_order_downtime_segments WHERE work_order_id = {end} AND ended_at IS NULL"),
+        ))
+        .await
+        .expect("query")
+        .expect("open segment")
+        .try_get("", "id")
+        .expect("id");
+    crate::wo::delay::close_downtime_segment(&f.db, open_segment, Some("2026-04-03T09:00:00Z".into()))
+        .await
+        .expect("close the segment");
+    assert_eq!(
+        row("g5end").await,
+        (some("2026-04-03T09:00:00Z"), some("downtime_segment")),
+        "segment closed: restored at the end of the stop"
+    );
 }
 
 /// RAMS G4 (IEC 60050-192): the repair time of a work-order failure leaves out only its logistic

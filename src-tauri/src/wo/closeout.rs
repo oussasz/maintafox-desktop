@@ -1091,7 +1091,7 @@ pub async fn save_verification(
         ],
     ))
     .await?;
-    // A return to service confirmed after a close (or before a re-close): its failure record (G5).
+    // A return to service confirmed on a reopened work order: its failure record (G5).
     crate::reliability::queries::rederive_restore_of_wo(&txn, input.wo_id).await?;
 
     // Stamp review fields; status stays completed until Close.

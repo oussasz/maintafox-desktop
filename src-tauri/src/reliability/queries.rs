@@ -1130,11 +1130,20 @@ pub(crate) async fn wo_restore_inputs(conn: &impl ConnectionTrait, wo_id: i64) -
 /// one worked out now (a derived time sent back by that PC); another time was typed by a person
 /// and is kept, as is `recorded`.
 ///
-/// Run on every PC wherever a work order's times change: migration, close, reopen, verification,
-/// downtime-segment repair, and the arrival by sync of the record or of its work order's times
-/// (there, not sent again). The result is a function of the synchronised work order, so PCs agree
-/// once they hold the same work order. `row_version` (the local edit counter, not the sync
-/// version) is bumped, so a form opened before the change cannot save the old time over it.
+/// Run on every PC wherever a work order's restore inputs change: migration 301, close, reopen,
+/// completion (`actual_end`), verification, a downtime segment closed (by hand, or when the last
+/// padlock is verified removed), downtime-segment repair, and the arrival by sync of the record,
+/// its work order, a downtime segment or a verification. Opening a segment changes nothing (open
+/// segments are not read). The change is never sent: each PC works it out from the synchronised
+/// work order, so PCs agree once they hold the same work order. `row_version` (the local edit
+/// counter, not the sync version) is bumped, so a form opened before the change cannot save the
+/// old time over it.
+///
+/// Known edge of the no-source rule: a typed time that happens to equal the derived one is taken
+/// as derived and moves with later work-order changes; and a record from a PC that has not
+/// upgraded can end "derived" on one PC and "typed, kept" on another depending on whether it
+/// arrives before or after a change of its work order's derived time. Both need a PC that has not
+/// upgraded and end once every PC carries migration 301.
 pub(crate) async fn rederive_restore_of_event(conn: &impl ConnectionTrait, event_id: i64) -> AppResult<bool> {
     let Some(row) = conn
         .query_one(Statement::from_sql_and_values(
@@ -1175,17 +1184,38 @@ pub(crate) async fn rederive_restore_of_event(conn: &impl ConnectionTrait, event
     if new_restored == restored && new_source == source.as_deref() {
         return Ok(false);
     }
-    conn.execute(Statement::from_sql_and_values(
-        DbBackend::Sqlite,
-        "UPDATE failure_events SET restored_at = ?, restored_at_source = ?, row_version = row_version + 1
-          WHERE id = ?",
-        [
-            opt_string(new_restored),
-            opt_string(new_source.map(str::to_string)),
-            event_id.into(),
-        ],
-    ))
-    .await?;
+    // Every PC derives this value from the same synchronised work order, so the change is not sent
+    // (capture suppressed, as for other derived rows): sending it would raise an edit conflict
+    // against an unsent edit of the record on another PC for a value both PCs compute anyway.
+    // Inside a received row's apply or the migration capture is already off: left as it is.
+    let suppressed = conn
+        .query_one(Statement::from_string(
+            DbBackend::Sqlite,
+            "SELECT 1 AS s FROM sync_capture_suppression LIMIT 1".to_string(),
+        ))
+        .await?
+        .is_some();
+    if !suppressed {
+        crate::sync::capture::begin_suppression(conn).await?;
+    }
+    let updated = conn
+        .execute(Statement::from_sql_and_values(
+            DbBackend::Sqlite,
+            "UPDATE failure_events SET restored_at = ?, restored_at_source = ?, row_version = row_version + 1
+              WHERE id = ?",
+            [
+                opt_string(new_restored),
+                opt_string(new_source.map(str::to_string)),
+                event_id.into(),
+            ],
+        ))
+        .await;
+    // Capture back on even when the update failed: a caller outside a transaction must not be
+    // left with capture off.
+    if !suppressed {
+        crate::sync::capture::end_suppression(conn).await?;
+    }
+    updated?;
     Ok(true)
 }
 
