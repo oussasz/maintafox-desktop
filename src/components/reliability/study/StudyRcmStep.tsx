@@ -581,6 +581,8 @@ function RcmEditor({
               const steps = rec.path.map((p) => t(`rams.rcm.path.${p.replace(":", "_")}`));
               return (
                 <ol
+                  // Explicit: WebKit drops list semantics once list-style is none (preflight).
+                  role="list"
                   className="truncate text-xs text-text-secondary"
                   title={steps.join(" → ")}
                   aria-label={t("rams.rcm.pathLabel")}
