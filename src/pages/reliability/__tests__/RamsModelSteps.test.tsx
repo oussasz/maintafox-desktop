@@ -462,6 +462,7 @@ const timeBased = {
   recommended_tactic: "time_based",
   redesign_compulsory: false,
   path: ["evident:yes", "safety_environmental:no", "operational:yes", "on_condition:no"],
+  worth_doing_criterion: "cost_effective",
 };
 
 const rcmRow: RcmRow = {
@@ -670,6 +671,7 @@ describe("StudyRcmStep", () => {
       recommended_tactic: "run_to_failure",
       redesign_compulsory: false,
       path: ["evident:yes", "safety_environmental:no", "operational:yes", "on_condition:no"],
+      worth_doing_criterion: "cost_effective",
     };
     const critical: RcmWorksheet = {
       ...rcm,

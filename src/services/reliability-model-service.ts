@@ -221,13 +221,22 @@ const RcmRowSchema = z.object({
   answers: RcmAnswersSchema,
   prefilled: RcmAnswersSchema,
   bases: z.array(
-    z.object({ question: z.string(), basis: z.string(), score: optNum, value: optNum }),
+    z.object({
+      question: z.string(),
+      basis: z.string(),
+      score: optNum,
+      value: optNum,
+      /** With `tolerable_risk_analyst`: the data basis showing the task can be done. */
+      evidence: z.string().optional(),
+    }),
   ),
   recommendation: z.object({
     consequence_category: z.string(),
     recommended_tactic: z.string(),
     redesign_compulsory: z.boolean(),
     path: z.array(z.string()),
+    /** `tolerable_risk` | `cost_effective` (SAE JA1011 §5.7): what makes a task worth doing. */
+    worth_doing_criterion: z.string(),
   }),
   saved: z
     .object({
