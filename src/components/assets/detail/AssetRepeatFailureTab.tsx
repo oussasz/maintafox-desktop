@@ -546,10 +546,13 @@ function OwnerPicker({
   return (
     <FormField name="action-owner" label={label} required error={problem ?? undefined}>
       <div className="relative">
-        <Search className="absolute left-2.5 top-3 h-4 w-4 text-text-muted" aria-hidden />
+        <Search
+          className="absolute left-f13 top-1/2 size-f13 -translate-y-1/2 text-text-muted"
+          aria-hidden
+        />
         <Input
           id="action-owner"
-          className="pl-9"
+          className="pl-f34"
           value={query}
           onChange={(e) => search(e.target.value)}
         />

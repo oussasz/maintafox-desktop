@@ -214,7 +214,6 @@ export function ReferenceAliasPanel({ value, canMutate, onClose }: ReferenceAlia
             title={String(t("editor.cancel"))}
             variant="ghost"
             size="icon"
-            className="h-9 w-9"
             onClick={onClose}
           >
             <X aria-hidden />

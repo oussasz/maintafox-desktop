@@ -535,7 +535,7 @@ export function PersonnelPicker({ id, value, onChange }: PersonnelPickerProps) {
         />
         {searching ? (
           <Loader2
-            className="absolute right-2.5 top-3.5 h-4 w-4 animate-spin text-text-muted"
+            className="absolute right-f13 top-1/2 size-f13 -translate-y-1/2 animate-spin text-text-muted"
             aria-hidden
           />
         ) : null}
