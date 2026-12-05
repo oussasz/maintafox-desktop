@@ -152,7 +152,6 @@ export function SmartFilterBar({
           type="button"
           variant="outline"
           size="icon"
-          className="[&_svg]:size-4"
           title={t("smartFilter.reset")}
           aria-label={t("smartFilter.reset")}
           onClick={onReset}
