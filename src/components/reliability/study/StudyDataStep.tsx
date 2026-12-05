@@ -140,7 +140,7 @@ export function StudyDataStep({
               })}
             </div>
             <div className={RAMS_TABLE_FRAME}>
-              <RamsScrollFrame>
+              <RamsScrollFrame labelledBy="rams-records">
                 <table className="w-full text-sm" aria-labelledby="rams-records">
                   <thead>
                     <tr className="whitespace-nowrap bg-surface-2 text-[11px] uppercase tracking-wide text-text-secondary">

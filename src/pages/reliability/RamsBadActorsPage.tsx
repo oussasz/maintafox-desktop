@@ -319,7 +319,7 @@ export function RamsBadActorsPage() {
               />
             ) : (
               <div className={RAMS_TABLE_FRAME}>
-                <RamsScrollFrame>
+                <RamsScrollFrame label={t("rams.nav.badActors")}>
                   <table className="w-full text-sm" aria-label={t("rams.nav.badActors")}>
                     <thead>
                       <tr className="whitespace-nowrap bg-surface-2 text-[11px] uppercase tracking-wide text-text-secondary">
