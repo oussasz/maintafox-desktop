@@ -512,26 +512,15 @@ export function PersonnelPage() {
               onValueChange={(v) => setActiveTab(v as PersonnelTab)}
               className="flex min-h-0 w-full flex-1 flex-col"
             >
-              <TabsList className="grid h-auto w-full max-w-3xl grid-cols-2 rounded-tile sm:grid-cols-3">
-                <TabsTrigger className="min-h-f34" value="directory">
-                  {t("tabs.directory")}
-                </TabsTrigger>
-                <TabsTrigger className="min-h-f34" value="availability">
-                  {t("tabs.availability")}
-                </TabsTrigger>
-                <TabsTrigger className="min-h-f34" value="teams">
-                  {t("tabs.teams")}
-                </TabsTrigger>
-                <TabsTrigger className="min-h-f34" value="companies">
-                  {t("tabs.companies")}
-                </TabsTrigger>
-                <TabsTrigger className="min-h-f34" value="calendar">
-                  {t("tabs.calendar")}
-                </TabsTrigger>
+              {/* One line of tabs; it scrolls sideways when the window is too narrow for all of them. */}
+              <TabsList className="w-fit max-w-full justify-start overflow-x-auto rounded-tile">
+                <TabsTrigger value="directory">{t("tabs.directory")}</TabsTrigger>
+                <TabsTrigger value="availability">{t("tabs.availability")}</TabsTrigger>
+                <TabsTrigger value="teams">{t("tabs.teams")}</TabsTrigger>
+                <TabsTrigger value="companies">{t("tabs.companies")}</TabsTrigger>
+                <TabsTrigger value="calendar">{t("tabs.calendar")}</TabsTrigger>
                 {canViewReports ? (
-                  <TabsTrigger className="min-h-f34" value="analytics">
-                    {t("tabs.analytics")}
-                  </TabsTrigger>
+                  <TabsTrigger value="analytics">{t("tabs.analytics")}</TabsTrigger>
                 ) : null}
               </TabsList>
 
