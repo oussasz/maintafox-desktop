@@ -120,7 +120,7 @@
       "step3": "Consultez l'historique des rapports déjà produits."
     },
     "admin": {
-      "title": "Administration",
+      "title": "Utilisateurs et rôles",
       "purpose": "Gérer les utilisateurs, leurs rôles et leurs droits d'accès.",
       "step1": "Ouvrez la liste des utilisateurs.",
       "step2": "Créez un utilisateur et attribuez-lui un rôle.",

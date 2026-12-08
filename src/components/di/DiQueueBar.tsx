@@ -83,7 +83,7 @@ export function DiQueueBar({ value, counts, onChange }: DiQueueBarProps) {
     >
       {/* One line of queues; it scrolls sideways when the window is too narrow for all of them. */}
       <ScrollFrame label={t("queues.label")}>
-        <div className="flex w-max items-center gap-1">
+        <div className="flex w-max items-center gap-1 p-f3">
           {visible.map((q) => {
             const selected = q.id === value;
             const count = counts ? q.count(counts) : null;

@@ -839,12 +839,13 @@ function InfoRow({ icon, label, value }: { icon?: ReactNode; label: string; valu
       <span className="shrink-0 whitespace-nowrap text-muted-foreground">
         {t("label.withColon", { label })}
       </span>
-      <span
-        className="min-w-0 truncate font-medium"
-        title={typeof value === "string" ? value : undefined}
-      >
-        {value}
-      </span>
+      {typeof value === "string" ? (
+        <span className="min-w-0 truncate font-medium" title={value}>
+          {value}
+        </span>
+      ) : (
+        <span className="min-w-0 font-medium">{value}</span>
+      )}
     </div>
   );
 }

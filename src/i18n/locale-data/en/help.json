@@ -120,7 +120,7 @@
       "step3": "Browse the history of reports already produced."
     },
     "admin": {
-      "title": "Administration",
+      "title": "Users & roles",
       "purpose": "Manage users, their roles and their access rights.",
       "step1": "Open the list of users.",
       "step2": "Create a user and give them a role.",
