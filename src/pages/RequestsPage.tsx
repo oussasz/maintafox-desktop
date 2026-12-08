@@ -831,6 +831,15 @@ export function RequestsPage() {
               total={total}
             />
           ) : null}
+          {canManageSla && (
+            <Button variant="outline" onClick={() => setSlaOpen(true)}>
+              {t("sla.title")}
+            </Button>
+          )}
+        </>
+      }
+      toolbar={
+        <>
           <ViewToggle value={view} options={viewOptions} onChange={switchView} />
           {recordView ? (
             <FilterToggleButton
@@ -839,11 +848,6 @@ export function RequestsPage() {
               activeCount={activeFilterCount}
             />
           ) : null}
-          {canManageSla && (
-            <Button variant="outline" onClick={() => setSlaOpen(true)}>
-              {t("sla.title")}
-            </Button>
-          )}
           <RefreshButton
             onRefresh={() => {
               // The dashboard reads its own figures: reload those, not the hidden list.

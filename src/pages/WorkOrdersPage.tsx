@@ -693,7 +693,7 @@ export function WorkOrdersPage() {
         header: t("list.columns.equipment"),
         cell: ({ row }) => (
           <span
-            className="block max-w-[13rem] truncate text-xs text-text-muted"
+            className="block max-w-[8rem] truncate text-xs text-text-muted"
             title={row.original.asset_label ?? undefined}
           >
             {row.original.asset_label ?? "—"}
@@ -871,6 +871,10 @@ export function WorkOrdersPage() {
               total={total}
             />
           ) : null}
+        </>
+      }
+      toolbar={
+        <>
           <ViewToggle value={activeView} options={viewOptions} onChange={switchView} />
           {recordView ? (
             <FilterToggleButton
