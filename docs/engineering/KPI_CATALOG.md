@@ -2661,3 +2661,42 @@ Displayed:
 
 Status:
 Partial (engine and IPC; screen pending)
+
+---
+
+# KPI-065
+
+Nom:
+System unavailability U(t) and availability of an RBD (study workspace)
+
+Module:
+Reliability (RAMS) — reliability study, RBD workspace
+
+Description:
+How likely the studied system is to be down over the mission, from its reliability block diagram: the unavailability curve U(t) with its mean, largest and smallest value, the system reliability at the mission time, the contribution of every block, and the system availability with repairs from the simulation. Shown beside the diagram (grids, chart on the canvas) and kept with the study.
+
+Formula:
+- Exact evaluation of the diagram by the existing engine (`study::system_model::evaluate_rbd_model`, IPC `evaluate_reliability_study_rbd`): R_system(t) from the block reliabilities (series, parallel, k-out-of-n).
+- U(t) = 1 − R_system(t), non-repairable (no repair between 0 and t); asked on a grid of 24 times up to the mission; mean = time-average of the piecewise-linear curve, max and min over the points after t = 0. Per block: the same 1 − R_block(t), time-averaged.
+- Availability: mean of the Monte Carlo simulation (IPC `simulate_reliability_study_system`, 1000 trials, fixed seed 1 so a result can be reproduced), repairs from the MTTR of each block.
+- Common-cause (β) is stored with the diagram but not applied until the common-cause engine is merged; the screen says "Non calculé" and shows no figure for it.
+
+Inputs:
+- RBD (blocks, series / parallel / k-out-of-n links), the life law of every block (study fit, equipment history, Weibull, exponential, reliability or rate), mission time, block MTTR
+
+Required fields:
+- `rbd_models.graph_json` (`rbd`, plus the diagram document under `workspace`), study mission hours; life data of the study or of the equipment
+
+Permission:
+`ram.view` (read), `ram.analyze` (edit and calculate)
+
+Trend sense:
+`down-good` for U(t); `up-good` for availability and reliability
+
+Displayed:
+- Reliability study — RBD workspace (right-panel grids Résultats / Blocs, U(t) chart and availability tag on the canvas)
+
+Status:
+Partial (engine and workspace; common-cause and SIL pie pending)
+
+---
