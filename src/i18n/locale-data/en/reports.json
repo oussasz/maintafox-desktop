@@ -1,7 +1,6 @@
 {
   "hub": {
     "title": "Analytics & reports",
-    "subtitle": "Management dashboards, report builder, schedules and export history.",
     "navAria": "Analytics module sections",
     "tabs": {
       "dashboards": "Executive Dashboards",
@@ -10,8 +9,6 @@
       "history": "Report history"
     },
     "dashboards": {
-      "title": "Executive Dashboards",
-      "subtitle": "Indicators for your role, over the chosen period and site.",
       "comingSoon": "Role-aware KPI widgets and filters arrive in the next milestone. Deep RAMS and report exports remain available on the other tabs.",
       "customize": "Customize",
       "customizeTitle": "Dashboard layout",
@@ -67,9 +64,9 @@
       "loading": "Loading the dashboards…",
       "loadError": "The dashboard figures could not be loaded",
       "trend": {
-        "stable": "Stable vs previous period",
-        "points": "{{change}} pts vs previous period",
-        "vsPrevious": "{{change}} vs previous period"
+        "stable": "Stable vs prev. period",
+        "points": "{{change}} pts vs prev. period",
+        "vsPrevious": "{{change}} vs prev. period"
       },
       "context": {
         "now": "Now",
@@ -83,7 +80,14 @@
         "costPending_one": "Last {{days}} days · {{count}} closed work order not yet costed",
         "costPending_other": "Last {{days}} days · {{count}} closed work orders not yet costed",
         "thisMonth": "Current month",
-        "thisYear": "Current year"
+        "thisYear": "Current year",
+        "overdueShort": "Overdue requests, PM and WOs",
+        "tooShort": "Period too short (< {{days}} days)"
+      },
+      "definition": {
+        "pmOverdue": "Open PM past their tolerance window (the due date when there is none), counted now.",
+        "pmDueToday": "Open PM due today.",
+        "pmDueNext7d": "Open PM due between now and 7 days from now."
       },
       "diStatus": {
         "openList": "Open the requests",
@@ -105,7 +109,8 @@
         "closed": "Closed",
         "archived": "Archived"
       },
-      "customizeScope": "This layout is yours: it does not change other users' dashboard."
+      "customizeScope": "This layout is yours: it does not change other users' dashboard.",
+      "openWos": "Open work orders — {{rule}}"
     },
     "customize": {
       "moveUp": "Move {{widget}} up",
@@ -121,7 +126,7 @@
     "title": "Report templates",
     "code": "Code",
     "name": "Title",
-    "defaultFormat": "Default format",
+    "defaultFormatValue": "Default format: {{format}}",
     "actions": "Export now",
     "subtitle": "Generate a report now as PDF or Excel. You choose where the file is saved. Each template covers a fixed period and scope (the whole plant): for another period or line, use the export of the relevant module (filtered list) or the dashboard.",
     "loading": "Loading the report templates…",
@@ -156,6 +161,7 @@
     "save": "Add schedule",
     "delete": "Delete",
     "next": "Next run",
+    "nextShort": "Next run",
     "noAccess": "You do not have permission to manage report schedules.",
     "subtitle": "Reports generated automatically and kept in the history, where you can download them. They are not sent by email and only run while Maintafox is open at the scheduled time; a missed report is generated at the next start.",
     "newTitle": "New schedule",
@@ -171,6 +177,7 @@
     "saving": "Adding…",
     "when": "When",
     "last": "Last run",
+    "lastShort": "Last run",
     "paused": "Paused",
     "never": "Not yet",
     "custom": "Custom schedule",
@@ -202,6 +209,7 @@
     "path": "Artifact / error",
     "detail": "Detail",
     "download": "Download",
+    "noDownload": "No file to download",
     "archived": "Stored in local archive",
     "statusValues": {
       "pending": "Pending",
@@ -242,7 +250,6 @@
   },
   "smrp": {
     "pmBy": {
-      "toggle": "Breakdown by site and trade",
       "site": "By site",
       "team": "By trade (plan's team)",
       "no_site": "No site",
@@ -250,7 +257,6 @@
     },
     "title": "SMRP indicators",
     "subtitle": "Maintenance management indicators in line with SMRP Best Practice metrics, computed from your work orders, schedules, PM and personnel. {{period}}.",
-    "definitionAria": "Definition of {{title}}",
     "formula": "Formula",
     "period": "Period",
     "unit": "Unit",
@@ -259,8 +265,8 @@
     "open": "Open the list",
     "periodValue": "Last {{days}} days ({{from}} – {{to}})",
     "hoursValue": "{{value}} h",
-    "trendStable": "Stable vs previous period",
-    "trendPoints": "{{change}} pts vs previous period",
+    "trendStable": "Stable vs prev. period",
+    "trendPoints": "{{change}} pts vs prev. period",
     "unitPercent": "Percentage (%)",
     "unitPercentYear": "Percentage of replacement value per year (%)",
     "schedule": {
@@ -268,7 +274,9 @@
       "none": "No frozen week ended in the period",
       "detail": "{{done}} done of {{total}} planned in the frozen baseline",
       "formula": "Baseline hours of the frozen weeks that ended in the period whose work was finished by the end of its week ÷ baseline hours. A job later released or cancelled counts as not done; weeks never frozen are not measured.",
-      "openWeek": "Open the weekly schedule"
+      "openWeek": "Open the weekly schedule",
+      "noneShort": "No frozen week ended",
+      "detailShort": "{{done}} of {{total}}"
     },
     "mix": {
       "basisHours": "Based on recorded labour hours",
@@ -295,7 +303,8 @@
       "title": "PM compliance",
       "none": "No PM was due in the period",
       "detail": "{{done}} of {{total}} done within their window",
-      "formula": "PM occurrences done within their tolerance window — not before it opens, not after it closes (without tolerance: on the due day) ÷ PM occurrences due in the period that are done or whose window has closed. Cancelled occurrences are excluded; those still inside their window are not counted yet. Same figure as the PM page and the home tile."
+      "formula": "PM occurrences done within their tolerance window — not before it opens, not after it closes (without tolerance: on the due day) ÷ PM occurrences due in the period that are done or whose window has closed. Cancelled occurrences are excluded; those still inside their window are not counted yet. Same figure as the PM page and the home tile.",
+      "noneShort": "No PM due in the period"
     },
     "backlog": {
       "title": "Backlog",
@@ -311,18 +320,26 @@
       "teamLine_one": "{{team}} {{hours}} ({{count}} WO)",
       "teamLine_other": "{{team}} {{hours}} ({{count}} WOs)",
       "noTeam": "No team",
-      "trend": "{{change}} weeks vs start of period",
+      "trend": "{{change}} wks vs start of period",
       "formula": "Planned hours of work orders not yet done ÷ weekly crew hours. Crew hours = working-day shifts of the work schedule of each active person.",
       "unit": "Weeks of work",
-      "period": "Now, compared with the start of the selected period"
+      "period": "Now, compared with the start of the selected period",
+      "weeksUnit": "weeks",
+      "noCapacityShort": "{{hours}} · capacity unknown",
+      "detailShort_one": "{{count}} open work order",
+      "detailShort_other": "{{count}} open work orders",
+      "openList": "Open work orders — {{rule}}"
     },
     "rav": {
       "title": "Maintenance cost / replacement value",
       "needsValue": "Needs a replacement value on assets ({{valued}} of {{total}} assets have one).",
       "detail": "{{cost}} a year (annualised) on {{rav}} of replacement value · {{valued}} of {{total}} assets valued",
       "formula": "Cost of work orders closed in the period on assets that have a replacement value, annualised, ÷ total replacement value of those assets.",
-      "openAssets": "Open the assets"
+      "openAssets": "Open the assets",
+      "short": "Cost / RAV",
+      "valuedShort": "{{valued}} of {{total}} assets valued"
     },
-    "wrenchTime": "Not measured: wrench time (share of hands-on work in paid time) needs work sampling, which is not recorded in Maintafox."
+    "wrenchTime": "Not measured: wrench time (share of hands-on work in paid time) needs work sampling, which is not recorded in Maintafox.",
+    "figures": "Figures"
   }
 }

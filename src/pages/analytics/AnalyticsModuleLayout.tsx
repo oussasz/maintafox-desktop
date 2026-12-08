@@ -38,7 +38,6 @@ export function AnalyticsModuleLayout() {
     <ModulePageShell
       icon={BarChart3}
       title={t("hub.title")}
-      description={t("hub.subtitle")}
       bodyClassName="flex min-h-0 flex-1 flex-col p-4"
     >
       <div className="mb-4 shrink-0 border-b border-surface-border">
@@ -52,7 +51,7 @@ export function AnalyticsModuleLayout() {
                   "inline-flex min-h-f34 items-center gap-1.5 rounded-t-md px-3 py-2 text-sm transition-colors",
                   isActive
                     ? "border border-b-0 border-surface-border bg-surface-1 font-medium text-text-primary"
-                    : "text-text-muted hover:bg-surface-2/70 hover:text-text-primary",
+                    : "text-text-muted hover:bg-surface-2 hover:text-text-primary",
                 );
               }}
             >

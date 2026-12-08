@@ -1,5 +1,5 @@
 import { Settings2 } from "lucide-react";
-import { Fragment, useCallback, useEffect, useMemo, useState } from "react";
+import { type ReactNode, useCallback, useEffect, useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { useNavigate } from "react-router-dom";
 
@@ -10,11 +10,15 @@ import {
 import { AnalyticsDiStatusChart } from "@/components/analytics/AnalyticsDiStatusChart";
 import { AnalyticsWorkloadChart } from "@/components/analytics/AnalyticsWorkloadChart";
 import { SmrpIndicatorsSection } from "@/components/analytics/SmrpIndicatorsSection";
-import { type KpiTrend, periodTrend } from "@/components/analytics/analytics-kpi-trend";
+import {
+  type KpiTrend,
+  kpiTrendTone,
+  periodTrend,
+} from "@/components/analytics/analytics-kpi-trend";
 import { SmartFilterBar } from "@/components/filters/SmartFilterBar";
 import { RefreshButton } from "@/components/layout/ModuleHeaderControls";
-import { VisualMetricCard } from "@/components/metrics/VisualMetricCard";
-import { useFleetKpiText } from "@/components/reliability/use-fleet-kpi-text";
+import { KpiTile } from "@/components/metrics/KpiTile";
+import { MIN_RATE_WINDOW_DAYS, useFleetKpiText } from "@/components/reliability/use-fleet-kpi-text";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { ErrorState, LoadingState } from "@/components/ui/data-state";
@@ -26,6 +30,8 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
+import { HelpHint } from "@/components/ui/help-hint";
+import { mfLayout } from "@/design-system/tokens";
 import { useFormatters } from "@/hooks/use-formatters";
 import { usePermissions } from "@/hooks/use-permissions";
 import { useCanReadList } from "@/lib/list-access";
@@ -98,8 +104,15 @@ const REFRESH_MS = 5 * 60 * 1000;
 
 interface KpiProps {
   title: string;
-  /** Period or scope of the figure, e.g. "Now" or "Last 30 days". */
+  /** Period or scope of the figure, e.g. "Now" or "Last 30 days", worded in full. */
   context: string;
+  /**
+   * One short line for the sub-line when `context` is long (e.g. "12 derniers mois"): the full
+   * `context` then goes behind the tile's "?".
+   */
+  shortContext?: string;
+  /** What the figure counts, behind the tile's "?" (for tiles without a trend or short context). */
+  definition?: string;
   value: string;
   available: boolean;
   unit?: string;
@@ -109,14 +122,9 @@ interface KpiProps {
    */
   trend?: KpiTrend | null;
   onOpen?: () => void;
+  /** What the tile opens (tooltip and accessible name). */
+  openLabel?: string;
 }
-
-/** Blocks made of tiles only (the others are cards with their own title). */
-const TILE_WIDGETS = new Set<string>([
-  ANALYTICS_DASHBOARD_WIDGET_IDS.OPS_KPIS,
-  ANALYTICS_DASHBOARD_WIDGET_IDS.PM_DUE,
-  ANALYTICS_DASHBOARD_WIDGET_IDS.MAINTENANCE_COST,
-]);
 
 export function AnalyticsDashboardsPage() {
   const { t } = useTranslation("reports");
@@ -292,18 +300,56 @@ export function AnalyticsDashboardsPage() {
     });
   };
 
-  const renderKpi = ({ title, context, value, available, unit, trend, onOpen }: KpiProps) => (
-    <VisualMetricCard
-      key={title}
-      title={title}
-      context={context}
-      value={value}
-      available={available}
-      unavailableLabel="—"
-      {...(unit ? { unit } : {})}
-      {...(trend ? { trendLabel: trendLabel(trend), trendSense: trend.sense } : {})}
-      {...(onOpen && available ? { onClick: onOpen } : {})}
-    />
+  // One tile shape for the whole page (the SMRP and RAMS tiles): the figure, its unit and one
+  // sub-line, the trend when there is one, else the period; the rest behind the tile's "?".
+  const renderKpi = ({
+    title,
+    context,
+    shortContext,
+    definition,
+    value,
+    available,
+    unit,
+    trend,
+    onOpen,
+    openLabel,
+  }: KpiProps) => {
+    const subLine = trend ? undefined : (shortContext ?? context);
+    // Every tile has its "?": what it counts, then the full context when the sub-line is shorter.
+    const helpLines = [definition, subLine === context ? undefined : context].filter(
+      (line): line is string => Boolean(line),
+    );
+    const help: ReactNode =
+      helpLines.length > 0 ? helpLines.map((line) => <p key={line}>{line}</p>) : undefined;
+    return (
+      <KpiTile
+        key={title}
+        label={title}
+        value={available ? value : "—"}
+        {...(unit && available ? { unit } : {})}
+        {...(subLine ? { hint: subLine } : {})}
+        trend={trend ? { label: trendLabel(trend), tone: kpiTrendTone(trend) } : null}
+        {...(help ? { help } : {})}
+        {...(onOpen && available ? { onOpen, ...(openLabel ? { openLabel } : {}) } : {})}
+      />
+    );
+  };
+
+  // Every block of tiles is a titled panel like the SMRP and RAMS ones, its name as in
+  // Personnaliser; the tiles fill each row (no hole when a row is short).
+  const tilePanel = (id: string, tiles: ReactNode) => (
+    <Card>
+      <CardHeader className="pb-2">
+        <div className="flex min-h-f21 items-center gap-f5">
+          <CardTitle className="text-base font-medium">
+            {t(ANALYTICS_WIDGET_LABEL_KEYS[id] ?? "")}
+          </CardTitle>
+        </div>
+      </CardHeader>
+      <CardContent>
+        <div className={mfLayout.tileRow}>{tiles}</div>
+      </CardContent>
+    </Card>
   );
 
   const count = (v: number | undefined) => formatNumber(Math.round(v ?? 0));
@@ -331,12 +377,17 @@ export function AnalyticsDashboardsPage() {
   // The reliability tiles open /reliability, which needs ram.view (the widget itself shows with
   // rep.view): without it the tile is a figure, not a link.
   const ramOpen = (open: () => void) => (can(P.RAM_VIEW) ? { onOpen: open } : {});
+  // MTBF, MTTR and Aₒ: the period on the sub-line, or the short reason they are not computed.
+  const rateShort = rel?.window_too_short
+    ? t("hub.dashboards.context.tooShort", { days: MIN_RATE_WINDOW_DAYS })
+    : horizonText;
 
   const renderWidget = (id: string) => {
     switch (id) {
       case ANALYTICS_DASHBOARD_WIDGET_IDS.OPS_KPIS:
-        return (
-          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
+        return tilePanel(
+          id,
+          <>
             {can(P.DI_VIEW) &&
               renderKpi({
                 title: td("kpi.openDis"),
@@ -350,11 +401,15 @@ export function AnalyticsDashboardsPage() {
               renderKpi({
                 title: td("kpi.openWos"),
                 context: openWosRule ? `${now} · ${openWosRule.label}` : now,
+                ...(openWosRule ? { shortContext: openWosRule.label } : {}),
                 value: count(data?.open_wos.value),
                 available: data?.open_wos.available ?? false,
                 trend: hubTrend(HUB.OPEN_WOS, data?.open_wos, "count"),
                 ...(openWosRule
-                  ? { onOpen: () => navigate(listLinks.workOrders({ scope: openWosRule.scope })) }
+                  ? {
+                      onOpen: () => navigate(listLinks.workOrders({ scope: openWosRule.scope })),
+                      openLabel: t("hub.dashboards.openWos", { rule: openWosRule.label }),
+                    }
                   : {}),
               })}
             {can(P.EQ_VIEW) &&
@@ -370,20 +425,23 @@ export function AnalyticsDashboardsPage() {
               renderKpi({
                 title: td("kpi.overdueItems"),
                 context: t("hub.dashboards.context.overdue"),
+                shortContext: t("hub.dashboards.context.overdueShort"),
                 value: count(data?.overdue_items.value),
                 available: data?.overdue_items.available ?? false,
                 trend: hubTrend(HUB.OVERDUE_ITEMS, data?.overdue_items, "count"),
                 // Three lists stand behind this figure: the user picks which one to open.
                 onOpen: () => setOverdueChooserOpen(true),
               })}
-          </div>
+          </>,
         );
       case ANALYTICS_DASHBOARD_WIDGET_IDS.PM_DUE:
-        return (
-          <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+        return tilePanel(
+          id,
+          <>
             {renderKpi({
               title: t("hub.dashboards.kpi.pmOverdue"),
               context: now,
+              definition: t("hub.dashboards.definition.pmOverdue"),
               value: count(data?.pm_overdue.value),
               available: data?.pm_overdue.available ?? false,
               trend: hubTrend(HUB.PM_OVERDUE, data?.pm_overdue, "count"),
@@ -392,6 +450,7 @@ export function AnalyticsDashboardsPage() {
             {renderKpi({
               title: t("hub.dashboards.kpi.pmDueToday"),
               context: t("hub.dashboards.context.today"),
+              definition: t("hub.dashboards.definition.pmDueToday"),
               value: count(data?.pm_due_today.value),
               available: data?.pm_due_today.available ?? false,
               onOpen: () => navigate(listLinks.pmDue("today")),
@@ -399,39 +458,44 @@ export function AnalyticsDashboardsPage() {
             {renderKpi({
               title: t("hub.dashboards.kpi.pmDueNext7d"),
               context: t("hub.dashboards.context.next7"),
+              definition: t("hub.dashboards.definition.pmDueNext7d"),
               value: count(data?.pm_due_next_7d.value),
               available: data?.pm_due_next_7d.available ?? false,
               onOpen: () => navigate(listLinks.pmDue("next7")),
             })}
-          </div>
+          </>,
         );
       case ANALYTICS_DASHBOARD_WIDGET_IDS.RELIABILITY_RAMS:
         return (
           <Card>
-            <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-              <CardTitle className="text-base font-medium">
-                {t("hub.dashboards.widgets.reliability")}
-              </CardTitle>
-              {can(P.RAM_VIEW) ? (
-                <Button
-                  type="button"
-                  variant="link"
-                  className="px-2 text-xs"
-                  onClick={openRamsEvidence}
-                >
-                  {td("widgets.reliability.openEvidence")}
-                </Button>
-              ) : null}
+            <CardHeader className="pb-2">
+              {/* Title, its "?" (how the figures are computed) and the evidence link on one row. */}
+              <div className="flex min-h-f21 items-center gap-f5">
+                <CardTitle className="text-base font-medium">
+                  {t("hub.dashboards.widgets.reliability")}
+                </CardTitle>
+                <HelpHint label={t("hub.dashboards.widgets.reliability")}>
+                  {t("hub.dashboards.reliabilityHint", { period: horizonText })}
+                </HelpHint>
+                {can(P.RAM_VIEW) ? (
+                  <Button
+                    type="button"
+                    variant="link"
+                    className="ms-auto h-auto px-0 text-xs"
+                    onClick={openRamsEvidence}
+                  >
+                    {td("kpi.openEvidence")}
+                  </Button>
+                ) : null}
+              </div>
             </CardHeader>
             <CardContent>
-              <p className="mb-3 text-xs text-text-muted">
-                {t("hub.dashboards.reliabilityHint", { period: horizonText })}
-              </p>
-              <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
+              <div className={mfLayout.tileRow}>
                 {/* Same labels and definitions as the RAMS home (`rams.kpi.*`). */}
                 {renderKpi({
                   title: tr("rams.kpi.mtbf"),
                   context: fleetText.rateContext("mtbf", rel, horizonText),
+                  shortContext: rateShort,
                   value: hours(data?.avg_mtbf_hours.value),
                   unit: "h",
                   available: data?.avg_mtbf_hours.available ?? false,
@@ -441,6 +505,7 @@ export function AnalyticsDashboardsPage() {
                 {renderKpi({
                   title: tr("rams.kpi.mttr"),
                   context: fleetText.rateContext("mttr", rel, horizonText),
+                  shortContext: rateShort,
                   value: hours(data?.avg_mttr_hours.value),
                   unit: "h",
                   available: data?.avg_mttr_hours.available ?? false,
@@ -448,8 +513,11 @@ export function AnalyticsDashboardsPage() {
                   ...ramOpen(openRamsDashboard),
                 })}
                 {renderKpi({
-                  title: tr("rams.kpi.availability"),
+                  // Short label so it fits a quarter-width tile; the full name opens the help.
+                  title: tr("rams.kpi.availabilityShort"),
+                  definition: tr("rams.kpi.availability"),
                   context: fleetText.rateContext("availability", rel, horizonText),
+                  shortContext: rateShort,
                   value: ratio(data?.avg_availability.value),
                   available: data?.avg_availability.available ?? false,
                   trend: hubTrend(HUB.AVG_AVAILABILITY, data?.avg_availability, "percentage"),
@@ -461,6 +529,7 @@ export function AnalyticsDashboardsPage() {
                     period: horizonText,
                     hours: formatNumber(Math.round(rel?.downtime_hours ?? 0)),
                   }),
+                  shortContext: horizonText,
                   value: count(data?.reliability_total_events),
                   available: rel != null,
                   ...ramOpen(() => navigate(`${ANALYTICS_RAMS_BASE_PATH}/foundation`)),
@@ -473,6 +542,7 @@ export function AnalyticsDashboardsPage() {
                     cause: rel?.records_missing_cause ?? 0,
                     mechanism: rel?.records_missing_mechanism ?? 0,
                   }),
+                  shortContext: horizonText,
                   value: ratio(data?.avg_data_quality.value),
                   available: data?.avg_data_quality.available ?? false,
                   trend: hubTrend(HUB.AVG_DATA_QUALITY, data?.avg_data_quality, "percentage"),
@@ -482,12 +552,14 @@ export function AnalyticsDashboardsPage() {
                 {renderKpi({
                   title: t("hub.dashboards.kpi.sampleSize"),
                   context: snapshotContext,
+                  shortContext: horizonText,
                   value: ratio(data?.sample_size_score.value),
                   available: data?.sample_size_score.available ?? false,
                 })}
                 {renderKpi({
                   title: t("hub.dashboards.kpi.snapshots"),
                   context: snapshotContext,
+                  shortContext: horizonText,
                   value: count(data?.reliability_snapshot_count),
                   available: rel != null || Boolean(data?.reliability_snapshot_count),
                 })}
@@ -496,25 +568,25 @@ export function AnalyticsDashboardsPage() {
           </Card>
         );
       case ANALYTICS_DASHBOARD_WIDGET_IDS.MAINTENANCE_COST:
-        return (
-          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
-            {renderKpi({
-              title: t("hub.dashboards.kpi.maintenanceCost"),
-              context:
-                (data?.maintenance_cost_pending ?? 0) > 0
-                  ? t("hub.dashboards.context.costPending", {
-                      days: horizon,
-                      count: data?.maintenance_cost_pending ?? 0,
-                    })
-                  : t("hub.dashboards.context.costSettled", { days: horizon }),
-              value: data?.maintenance_cost.available
-                ? formatCurrency(data.maintenance_cost.value)
-                : "—",
-              available: data?.maintenance_cost.available ?? false,
-              trend: hubTrend(HUB.MAINTENANCE_COST, data?.maintenance_cost),
-              ...(can(P.FIN_VIEW) ? { onOpen: () => navigate("/budget") } : {}),
-            })}
-          </div>
+        return tilePanel(
+          id,
+          renderKpi({
+            title: t("hub.dashboards.kpi.maintenanceCost"),
+            context:
+              (data?.maintenance_cost_pending ?? 0) > 0
+                ? t("hub.dashboards.context.costPending", {
+                    days: horizon,
+                    count: data?.maintenance_cost_pending ?? 0,
+                  })
+                : t("hub.dashboards.context.costSettled", { days: horizon }),
+            value: data?.maintenance_cost.available
+              ? formatCurrency(data.maintenance_cost.value)
+              : "—",
+            available: data?.maintenance_cost.available ?? false,
+            shortContext: t("hub.dashboards.context.horizon", { days: horizon }),
+            trend: hubTrend(HUB.MAINTENANCE_COST, data?.maintenance_cost),
+            ...(can(P.FIN_VIEW) ? { onOpen: () => navigate("/budget") } : {}),
+          }),
         );
       case ANALYTICS_DASHBOARD_WIDGET_IDS.WORKLOAD:
         return (
@@ -533,22 +605,18 @@ export function AnalyticsDashboardsPage() {
 
   return (
     <div className="space-y-4">
-      <div className="flex flex-wrap items-end justify-between gap-3">
-        <div>
-          <h2 className="text-base font-medium text-text-primary">{t("hub.dashboards.title")}</h2>
-          <p className="text-xs text-text-muted">{t("hub.dashboards.subtitle")}</p>
-        </div>
-        <div className="flex flex-wrap items-end gap-2">
-          <Button type="button" variant="outline" onClick={() => setCustomOpen(true)}>
-            <Settings2 className="mr-1.5" aria-hidden />
-            {t("hub.dashboards.customize")}
-          </Button>
-          <RefreshButton onRefresh={loadPayload} loading={loading} />
-        </div>
-      </div>
-
-      {/* One filter row, the same component as the OT/DI lists. */}
+      {/* One filter row, the same component as the OT/DI lists, with the page actions at its end
+          (the tab already names the page). */}
       <SmartFilterBar
+        actions={
+          <>
+            <Button type="button" variant="outline" onClick={() => setCustomOpen(true)}>
+              <Settings2 aria-hidden />
+              {t("hub.dashboards.customize")}
+            </Button>
+            <RefreshButton onRefresh={loadPayload} loading={loading} />
+          </>
+        }
         showSearch={false}
         searchPlaceholder=""
         searchValue=""
@@ -618,15 +686,7 @@ export function AnalyticsDashboardsPage() {
         <div className="space-y-4">
           <SmrpIndicatorsSection smrp={data?.smrp ?? null} can={can} />
           {visibleWidgets.map((w) => (
-            <Fragment key={w.id}>
-              {/* Tile blocks carry no card title of their own: name them as in Personnaliser. */}
-              {TILE_WIDGETS.has(w.id) && ANALYTICS_WIDGET_LABEL_KEYS[w.id] ? (
-                <h3 className="-mb-2 text-sm font-medium text-text-secondary">
-                  {t(ANALYTICS_WIDGET_LABEL_KEYS[w.id] ?? "")}
-                </h3>
-              ) : null}
-              {renderWidget(w.id)}
-            </Fragment>
+            <div key={w.id}>{renderWidget(w.id)}</div>
           ))}
         </div>
       )}

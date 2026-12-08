@@ -1,7 +1,7 @@
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 
-import { fireEvent, render, screen } from "@testing-library/react";
+import { fireEvent, render, screen, within } from "@testing-library/react";
 import { MemoryRouter, Route, Routes, useLocation } from "react-router-dom";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -127,6 +127,13 @@ function renderPage() {
   );
 }
 
+/** Opens the "?" of a tile: the text behind it renders in a popover. */
+function openTileHelp(title: string) {
+  const label = screen.getByText(title);
+  const host = label.closest("button")?.parentElement ?? label.closest("[class*='rounded-tile']");
+  fireEvent.click(within(host as HTMLElement).getByRole("button", { name: "ds.help.open" }));
+}
+
 function ListLocation() {
   const location = useLocation();
   return <p data-testid="list-location">{`${location.pathname}${location.search}`}</p>;
@@ -149,8 +156,11 @@ describe("AnalyticsDashboardsPage", () => {
         </Routes>
       </MemoryRouter>,
     );
-    const context = await screen.findByText(/woOpenRule\.not_yet_closed/);
-    fireEvent.click(context.closest("button") as HTMLElement);
+    // The rule is named behind the tile's "?" and the tile opens the list on it.
+    await screen.findByText("kpi.openWos");
+    openTileHelp("kpi.openWos");
+    expect(screen.getByText(/woOpenRule\.not_yet_closed/)).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: /hub\.dashboards\.openWos/ }));
     expect(await screen.findByTestId("list-location")).toHaveTextContent(
       "/work-orders?scope=not_closed",
     );
@@ -201,6 +211,7 @@ describe("AnalyticsDashboardsPage", () => {
     svc.getAnalyticsExecutiveDashboard.mockResolvedValue({ ...DATA, maintenance_cost_pending: 2 });
     renderPage();
     expect(await screen.findByText("hub.dashboards.kpi.maintenanceCost")).toBeInTheDocument();
+    openTileHelp("hub.dashboards.kpi.maintenanceCost");
     expect(screen.getByText("hub.dashboards.context.costPending:2")).toBeInTheDocument();
   });
 
@@ -212,6 +223,7 @@ describe("AnalyticsDashboardsPage", () => {
     });
     renderPage();
     expect(await screen.findByText("hub.dashboards.kpi.maintenanceCost")).toBeInTheDocument();
+    openTileHelp("hub.dashboards.kpi.maintenanceCost");
     expect(screen.getByText("hub.dashboards.context.costSettled")).toBeInTheDocument();
     expect(screen.queryByText("hub.dashboards.context.costPending:0")).not.toBeInTheDocument();
   });
@@ -234,14 +246,14 @@ describe("AnalyticsDashboardsPage", () => {
     expect(await screen.findByText(mtbf)).toBeInTheDocument();
     expect(screen.getByText(mtbf).closest("button")).toBeNull();
     expect(screen.getByText("rams.kpi.failures").closest("button")).toBeNull();
-    expect(screen.queryByText("widgets.reliability.openEvidence")).not.toBeInTheDocument();
+    expect(screen.queryByText("kpi.openEvidence")).not.toBeInTheDocument();
     first.unmount();
     // ram.view held: the same tile is a link.
     rights.can = () => true;
     renderPage();
     expect(await screen.findByText(mtbf)).toBeInTheDocument();
     expect(screen.getByText(mtbf).closest("button")).not.toBeNull();
-    expect(screen.getByText("widgets.reliability.openEvidence")).toBeInTheDocument();
+    expect(screen.getByText("kpi.openEvidence")).toBeInTheDocument();
   });
 
   it("does not colour a rising PM-due-today or PM-due-in-7-days count; only overdue is red", async () => {
@@ -252,11 +264,11 @@ describe("AnalyticsDashboardsPage", () => {
       pm_due_next_7d: kpi("pm_due_next_7d", 9, 5),
     });
     renderPage();
-    // The trend badge is red ("bg-status-danger") only for a rising "bad" sense.
+    // The trend is red ("text-tone-danger") only for a rising "bad" sense.
     const isRed = async (key: string) =>
       (await screen.findByText(key))
         .closest("button")
-        ?.querySelector("span[class*='bg-status-danger']") != null;
+        ?.querySelector("span[class*='text-tone-danger']") != null;
     expect(await screen.findByText("hub.dashboards.kpi.pmDueToday")).toBeInTheDocument();
     expect(await isRed("hub.dashboards.kpi.pmDueToday")).toBe(false);
     expect(await isRed("hub.dashboards.kpi.pmDueNext7d")).toBe(false);
@@ -277,7 +289,7 @@ describe("AnalyticsDashboardsPage", () => {
     for (const key of [
       "rams.kpi.mtbf",
       "rams.kpi.mttr",
-      "rams.kpi.availability",
+      "rams.kpi.availabilityShort",
       "rams.kpi.failures",
       "rams.kpi.dataQuality",
     ]) {
@@ -286,10 +298,15 @@ describe("AnalyticsDashboardsPage", () => {
     for (const old of ["mtbf", "mttr", "availability", "dataQuality", "failureEvents"]) {
       expect(screen.queryByText(`hub.dashboards.kpi.${old}`)).not.toBeInTheDocument();
     }
-    // MTBF context: its definition (window + basis), then "N exclus : …".
-    const mtbfCard = screen.getByText("rams.kpi.mtbf").closest("button") as HTMLElement;
-    expect(mtbfCard).toHaveTextContent("rams.kpi.mtbfHint · rams.kpi.excluded.outsideService:2");
+    // MTBF context, behind the tile's "?": its definition (window + basis), then "N exclus : …".
+    openTileHelp("rams.kpi.mtbf");
+    expect(
+      screen.getByText("rams.kpi.mtbfHint · rams.kpi.excluded.outsideService:2"),
+    ).toBeInTheDocument();
     expect(screen.queryByText(/rams\.kpi\.tooShort/)).not.toBeInTheDocument();
+    // Aₒ: short label on the tile, the full RAMS name first in its help.
+    openTileHelp("rams.kpi.availabilityShort");
+    expect(screen.getByText("rams.kpi.availability")).toBeInTheDocument();
   });
 
   it("shows counts only and says the period is too short under 90 days", async () => {
@@ -304,8 +321,10 @@ describe("AnalyticsDashboardsPage", () => {
     });
     renderPage();
     expect(await screen.findByText("rams.kpi.mtbf")).toBeInTheDocument();
-    // MTBF, MTTR and Aₒ: "—" and the reason.
-    expect(screen.getAllByText(/rams\.kpi\.tooShort/)).toHaveLength(3);
+    // MTBF, MTTR and Aₒ: "—" and the short reason; the full one is behind the "?".
+    expect(screen.getAllByText("hub.dashboards.context.tooShort")).toHaveLength(3);
+    openTileHelp("rams.kpi.mtbf");
+    expect(screen.getByText(/rams\.kpi\.tooShort/)).toBeInTheDocument();
     const failures = screen.getByText("rams.kpi.failures").closest("button") as HTMLElement;
     expect(failures).toHaveTextContent("2");
   });
@@ -313,12 +332,15 @@ describe("AnalyticsDashboardsPage", () => {
   it('names the sample-size score "Taille d\'échantillon" and says it comes from the snapshots', async () => {
     renderPage();
     const title = await screen.findByText("hub.dashboards.kpi.sampleSize");
-    const card = title.parentElement as HTMLElement;
-    expect(card).toHaveTextContent("hub.dashboards.context.snapshots");
+    const card = title.closest("[class*='rounded-tile']") as HTMLElement;
     expect(card).toHaveTextContent(/60\s?%/);
     expect(card).not.toHaveTextContent(/quality/i);
-    // The snapshot count says the same.
-    expect(screen.getAllByText("hub.dashboards.context.snapshots")).toHaveLength(2);
+    // Its "?" says it comes from the snapshots; the snapshot count says the same.
+    openTileHelp("hub.dashboards.kpi.sampleSize");
+    expect(screen.getByText("hub.dashboards.context.snapshots")).toBeInTheDocument();
+    fireEvent.keyDown(document.activeElement ?? document.body, { key: "Escape" });
+    openTileHelp("hub.dashboards.kpi.snapshots");
+    expect(screen.getAllByText("hub.dashboards.context.snapshots")).toHaveLength(1);
   });
 
   it("shows no trend on data quality when the window before had no record", async () => {

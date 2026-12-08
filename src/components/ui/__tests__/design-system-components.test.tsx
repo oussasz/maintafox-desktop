@@ -139,6 +139,26 @@ describe("KpiTile", () => {
     expect(beta.className).toContain("normal-case");
   });
 
+  it("shows the trend on the sub-line in its tone and names what the tile opens", () => {
+    render(
+      <KpiTile
+        label="Respect du planning"
+        value="78,8 %"
+        hint="12 derniers mois"
+        trend={{ label: "+6,8 pts vs période précédente", tone: "success" }}
+        onOpen={vi.fn()}
+        openLabel="Ouvrir le planning hebdomadaire"
+      />,
+    );
+    expect(screen.getByText("+6,8 pts vs période précédente").className).toContain(
+      mfTone.success.text,
+    );
+    const tile = screen.getByRole("button", {
+      name: "Respect du planning: 78,8 %. 12 derniers mois. +6,8 pts vs période précédente. Ouvrir le planning hebdomadaire",
+    });
+    expect(tile).toHaveAttribute("title", "Ouvrir le planning hebdomadaire");
+  });
+
   it("gives the full name to the tooltip and screen readers when the label is short", () => {
     render(<KpiTile label="Forme β" fullLabel="Paramètre de forme β" value="2,30" />);
     expect(screen.getByTitle("Paramètre de forme β")).toHaveAttribute("aria-hidden", "true");

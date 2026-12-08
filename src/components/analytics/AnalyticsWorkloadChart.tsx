@@ -1,5 +1,4 @@
 import * as d3 from "d3";
-import { useEffect, useRef } from "react";
 import { useTranslation } from "react-i18next";
 import { useNavigate } from "react-router-dom";
 
@@ -7,7 +6,6 @@ import {
   CHART_COLORS,
   DEFAULT_MARGIN,
   getInnerDimensions,
-  renderYAxis,
   useContainerSize,
 } from "@/components/charts/chart-utils";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -48,8 +46,6 @@ export function AnalyticsWorkloadChart(props: {
   const navigate = useNavigate();
   const { days, horizonDays, qualityBadge } = props;
   const [containerRef, containerSize] = useContainerSize<HTMLDivElement>();
-  const xAxisRef = useRef<SVGGElement | null>(null);
-  const yAxisRef = useRef<SVGGElement | null>(null);
 
   const width = containerSize.width;
   const height = 250;
@@ -67,21 +63,9 @@ export function AnalyticsWorkloadChart(props: {
   // One label every few days so they never overlap, dated in the app language (dd/mm/yyyy).
   const tickEvery = Math.max(1, Math.ceil(days.length / 10));
 
-  useEffect(() => {
-    if (xAxisRef.current) {
-      d3.select(xAxisRef.current)
-        .attr("transform", `translate(0,${innerHeight})`)
-        .call(
-          d3
-            .axisBottom(xScale)
-            .tickValues(days.filter((_, i) => i % tickEvery === 0).map((d) => d.date))
-            .tickFormat((v) => formatDate(String(v))) as never,
-        )
-        .selectAll("text")
-        .attr("class", "fill-current text-[10px]");
-    }
-    renderYAxis(yAxisRef.current, yScale, { integers: true, format: formatNumber });
-  }, [xScale, yScale, innerHeight, days, tickEvery, formatDate, formatNumber]);
+  const xTicks = days.filter((_, i) => i % tickEvery === 0);
+  // Counts: whole-number ticks only (no "0,5 work orders").
+  const yTicks = yScale.ticks(6).filter(Number.isInteger);
 
   const hasData = days.some((d) => d.di_created + d.wo_completed + d.pm_due > 0);
 
@@ -111,8 +95,43 @@ export function AnalyticsWorkloadChart(props: {
                   aria-label={t("chart.title", { days: horizonDays })}
                 >
                   <g transform={`translate(${MARGIN.left},${MARGIN.top})`}>
-                    <g ref={xAxisRef} />
-                    <g ref={yAxisRef} />
+                    {/* Axes drawn by React with the bars (not by d3 after the render), in the
+                        muted text colour, so they show in light and dark and use the app font. */}
+                    <g className="text-text-muted" aria-hidden>
+                      <line y2={innerHeight} className="stroke-current" />
+                      {yTicks.map((v) => (
+                        <g key={v} transform={`translate(0,${yScale(v)})`}>
+                          <line x2={-6} className="stroke-current" />
+                          <text
+                            x={-9}
+                            dy="0.32em"
+                            textAnchor="end"
+                            className="fill-current text-[10px]"
+                          >
+                            {formatNumber(v)}
+                          </text>
+                        </g>
+                      ))}
+                      <g transform={`translate(0,${innerHeight})`}>
+                        <line x2={innerWidth} className="stroke-current" />
+                        {xTicks.map((d) => (
+                          <g
+                            key={d.date}
+                            transform={`translate(${(xScale(d.date) ?? 0) + xScale.bandwidth() / 2},0)`}
+                          >
+                            <line y2={6} className="stroke-current" />
+                            <text
+                              y={9}
+                              dy="0.71em"
+                              textAnchor="middle"
+                              className="fill-current text-[10px]"
+                            >
+                              {formatDate(d.date)}
+                            </text>
+                          </g>
+                        ))}
+                      </g>
+                    </g>
                     {days.map((day) => {
                       const x0 = xScale(day.date) ?? 0;
                       let y0 = innerHeight;

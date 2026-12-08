@@ -75,6 +75,11 @@ const SMRP: SmrpKpis = {
   },
 };
 
+/** Opens the "?" help of a tile or of the section (its content renders in a popover). */
+function openHelp(label: string) {
+  fireEvent.click(screen.getByRole("button", { name: `ds.help.open[label=${label}]` }));
+}
+
 function renderSection(smrp: SmrpKpis | null = SMRP) {
   return render(
     <MemoryRouter>
@@ -145,36 +150,37 @@ describe("SmrpIndicatorsSection", () => {
     expect(within(pm).queryByText(/smrp\.trend/)).not.toBeInTheDocument();
     const schedule = screen.getByTestId("smrp-schedule");
     expect(within(schedule).getByText(/smrp\.trendPoints/)).toBeInTheDocument();
-    // Backlog states the capacity it used and the people left out.
-    const backlog = screen.getByTestId("smrp-backlog");
-    expect(within(backlog).getByText(/smrp\.backlog\.capacity/)).toBeInTheDocument();
-    expect(within(backlog).getByText(/smrp\.backlog\.withoutSchedule/)).toBeInTheDocument();
+    // The backlog's help states the capacity it used and the people left out.
+    expect(
+      within(screen.getByTestId("smrp-backlog")).getByText(/smrp\.backlog\.weeksUnit/),
+    ).toBeInTheDocument();
+    openHelp("smrp.backlog.title");
+    expect(screen.getByText(/smrp\.backlog\.capacity/)).toBeInTheDocument();
+    expect(screen.getByText(/smrp\.backlog\.withoutSchedule/)).toBeInTheDocument();
     // L1-21: the OT without estimate are named and the backlog is split by team.
-    expect(within(backlog).getByTestId("smrp-backlog-unestimated")).toHaveTextContent(
-      "OT-0007 Fuite vanne",
-    );
-    expect(within(backlog).getByTestId("smrp-backlog-by-team")).toHaveTextContent(
-      "smrp.backlog.byTeam",
-    );
+    expect(screen.getByTestId("smrp-backlog-unestimated")).toHaveTextContent("OT-0007 Fuite vanne");
+    expect(screen.getByTestId("smrp-backlog-by-team")).toHaveTextContent("smrp.backlog.byTeam");
   });
 
   it("says a replacement value is needed instead of inventing a ratio", () => {
     renderSection();
     const rav = screen.getByTestId("smrp-rav");
-    expect(within(rav).getByText(/smrp\.rav\.needsValue\[valued=0,total=12\]/)).toBeInTheDocument();
+    expect(within(rav).getByText("smrp.rav.valuedShort[valued=0,total=12]")).toBeInTheDocument();
     expect(within(rav).getByRole("button", { name: /smrp\.rav\.openAssets/ })).toBeInTheDocument();
+    // The full reason and the full name are in the help.
+    openHelp("smrp.rav.title");
+    expect(screen.getByText("smrp.rav.needsValue[valued=0,total=12]")).toBeInTheDocument();
   });
 
-  it("lists wrench time as not measured", () => {
+  it("lists wrench time as not measured, in the section's help", () => {
     renderSection();
+    openHelp("smrp.title");
     expect(screen.getByText("smrp.wrenchTime")).toBeInTheDocument();
   });
 
   it("opens the definition (formula, period, unit) of an indicator", () => {
     renderSection();
-    fireEvent.click(
-      screen.getAllByRole("button", { name: /smrp\.definitionAria/ })[0] as HTMLElement,
-    );
+    openHelp("smrp.schedule.title");
     expect(screen.getByText("smrp.schedule.formula")).toBeInTheDocument();
     expect(screen.getByText("smrp.unitPercent")).toBeInTheDocument();
     // The "stable" band, from the registry, is part of the definition.
@@ -196,16 +202,21 @@ describe("SmrpIndicatorsSection", () => {
         </Routes>
       </MemoryRouter>,
     );
-    const backlog = screen.getByTestId("smrp-backlog");
+    openHelp("smrp.backlog.title");
     expect(
-      within(backlog).getByText("woOpenRule.figure[rule=woOpenRule.open_work_to_do]"),
+      screen.getByText(/woOpenRule\.figure\[rule=woOpenRule\.open_work_to_do\]/),
     ).toBeInTheDocument();
-    fireEvent.click(within(backlog).getAllByRole("button").at(-1) as HTMLElement);
+    fireEvent.click(
+      within(screen.getByTestId("smrp-backlog")).getByRole("button", {
+        name: /smrp\.backlog\.openList\[rule=woOpenRule\.open_work_to_do\]/,
+      }),
+    );
     expect(screen.getByTestId("list-location")).toHaveTextContent("/work-orders?scope=open");
   });
 
-  it("splits PM compliance by site and by trade (L7-26)", () => {
+  it("splits PM compliance by site and by trade, in the PM help (L7-26)", () => {
     renderSection();
+    openHelp("smrp.pm.title");
     const bySite = screen.getByTestId("smrp-pm-by-site");
     expect(within(bySite).getByText("Sétif")).toBeInTheDocument();
     expect(within(bySite).getByText("smrp.pmBy.no_site")).toBeInTheDocument();
@@ -221,11 +232,11 @@ describe("SmrpIndicatorsSection", () => {
     });
     const tile = screen.getByTestId("smrp-schedule");
     expect(within(tile).getByText("—")).toBeInTheDocument();
-    expect(within(tile).getByText("smrp.schedule.none")).toBeInTheDocument();
+    expect(within(tile).getByText("smrp.schedule.noneShort")).toBeInTheDocument();
     expect(within(tile).queryByText(/smrp.schedule.detail/)).not.toBeInTheDocument();
     expect(
-      within(screen.getByTestId("smrp-planned")).getByTestId("smrp-planned-basis"),
-    ).toHaveTextContent("smrp.mix.basisHoursShort");
+      within(screen.getByTestId("smrp-planned")).getByText("smrp.mix.basisHoursShort"),
+    ).toBeInTheDocument();
   });
 
   it("renders nothing without data", () => {

@@ -28,6 +28,7 @@ export function AnalyticsDiStatusChart(props: { segments: AnalyticsDiStatusSegme
 
   return (
     <Card>
+      {/* Same header row as the RAMS reliability card: the link flush with the card's edge. */}
       <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
         <CardTitle className="text-base font-medium">
           {t("hub.dashboards.widgets.diStatus")}
@@ -35,7 +36,7 @@ export function AnalyticsDiStatusChart(props: { segments: AnalyticsDiStatusSegme
         <Button
           type="button"
           variant="link"
-          className="px-2 text-xs"
+          className="h-auto px-0 text-xs"
           onClick={() => navigate("/requests")}
         >
           {t("hub.dashboards.diStatus.openList")}
