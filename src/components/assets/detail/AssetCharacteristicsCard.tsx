@@ -7,6 +7,7 @@
 import { SlidersHorizontal } from "lucide-react";
 import { useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
+import { useNavigate } from "react-router-dom";
 
 import { PermissionGate } from "@/components/PermissionGate";
 import { useLoad } from "@/components/assets/detail/use-load";
@@ -14,6 +15,7 @@ import { DetailFieldRow, DetailSectionCard } from "@/components/detail";
 import { FormField } from "@/components/ui/FormField";
 import { Button } from "@/components/ui/button";
 import { ErrorState, LoadingState } from "@/components/ui/data-state";
+import { HelpHint } from "@/components/ui/help-hint";
 import { Input } from "@/components/ui/input";
 import {
   Select,
@@ -56,6 +58,7 @@ export function characteristicErrors(
 
 export function AssetCharacteristicsCard({ assetId }: { assetId: number }) {
   const { t } = useTranslation("equipment");
+  const navigate = useNavigate();
   const load = useMemo(() => () => getAssetCharacteristics(assetId), [assetId]);
   const { data, error, loading, reload, setData } = useLoad<AssetCharacteristicSheet>(
     load,
@@ -104,9 +107,24 @@ export function AssetCharacteristicsCard({ assetId }: { assetId: number }) {
   return (
     <DetailSectionCard title={t("characteristics.title")} icon={SlidersHorizontal}>
       {!data.family_code ? (
-        <p className="text-sm text-text-muted">{t("characteristics.noFamily")}</p>
+        <p className="flex items-center gap-f5 text-sm text-text-muted">
+          {t("characteristics.noFamilyShort")}
+          <HelpHint label={t("characteristics.title")}>{t("characteristics.noFamily")}</HelpHint>
+        </p>
       ) : data.items.length === 0 ? (
-        <p className="text-sm text-text-muted">{t("characteristics.none", { family })}</p>
+        <div className="flex flex-wrap items-center justify-between gap-x-f13 gap-y-f8">
+          <p className="flex items-center gap-f5 text-sm text-text-muted">
+            {t("characteristics.noneShort", { family })}
+            <HelpHint label={t("characteristics.title")}>
+              {t("characteristics.none", { family })}
+            </HelpHint>
+          </p>
+          <PermissionGate permission={P.REF_VIEW}>
+            <Button variant="outline" size="sm" onClick={() => void navigate("/lookups")}>
+              {t("characteristics.defineAction")}
+            </Button>
+          </PermissionGate>
+        </div>
       ) : draft ? (
         <form
           className="grid gap-3 sm:grid-cols-2"
