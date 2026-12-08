@@ -72,7 +72,6 @@
   "backlog": {
     "readyColumn": "Prêt",
     "blockedColumn": "Bloqué",
-    "readinessScore": "Disponibilité",
     "skillMatch": "Adéquation compétences",
     "risk": "Risque",
     "emptyReady": "Aucun OT prêt à planifier. Seuls les OT au statut « Prêt à planifier » (ou planifiés, assignés) apparaissent ici ; un OT en brouillon ou en cours n'y figure pas.",

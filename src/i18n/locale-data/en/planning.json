@@ -72,7 +72,6 @@
   "backlog": {
     "readyColumn": "Ready",
     "blockedColumn": "Blocked",
-    "readinessScore": "Readiness",
     "skillMatch": "Skill match",
     "risk": "Risk",
     "emptyReady": "No work order ready to plan. Only work orders at status 'Ready to plan' (or planned, assigned) appear here; a draft or in-progress one does not.",
