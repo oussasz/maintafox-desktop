@@ -224,7 +224,7 @@ export const defaultNavItems: NavItem[] = [
   },
   {
     key: "admin",
-    labelKey: "nav.admin",
+    labelKey: "nav.users",
     path: "/admin",
     icon: <ShieldCheck className="h-4 w-4" />,
     // Route allows adm.users, adm.roles or adm.permissions (PermissionRoute anyOf): the entry

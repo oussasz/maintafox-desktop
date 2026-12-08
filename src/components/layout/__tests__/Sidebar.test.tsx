@@ -121,7 +121,7 @@ describe("Sidebar ΓÇö permission-based filtering", () => {
     mockCan.mockImplementation((permission: PermissionName) => permission === P.ADM_ROLES);
     renderSidebar();
 
-    expect(await screen.findByText("nav.admin")).toBeInTheDocument();
+    expect(await screen.findByText("nav.users")).toBeInTheDocument();
   });
 });
 
