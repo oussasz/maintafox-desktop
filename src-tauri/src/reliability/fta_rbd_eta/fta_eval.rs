@@ -32,6 +32,8 @@ pub const EXACT_MCS_LIMIT: usize = 16;
 pub const MAX_CUT_SETS: usize = 50_000;
 /// The MGL model is given by β, γ and δ: groups of at most 4 members.
 pub const MGL_MAX_MEMBERS: usize = 4;
+/// Largest common-cause group (β-factor); member subsets are enumerated on a bit mask.
+pub const CCF_MAX_MEMBERS: usize = 16;
 /// Relative tolerance on equal member probabilities inside a CCF group.
 const CCF_EQUAL_TOLERANCE: f64 = 1e-9;
 
@@ -326,6 +328,11 @@ fn expand_ccf(graph: &FtaGraph) -> Result<(HashMap<String, f64>, Vec<CcfEventRes
             ));
         }
         let m = g.members.len();
+        if m > CCF_MAX_MEMBERS {
+            return Err(format!(
+                "GATE_REL_FTA_CCF_GROUP: group '{gid}': at most {CCF_MAX_MEMBERS} members ({m} given)"
+            ));
+        }
         if g.model == CcfModel::Mgl && m > MGL_MAX_MEMBERS {
             return Err(format!(
                 "GATE_REL_FTA_CCF_GROUP: group '{gid}': the MGL model takes at most {MGL_MAX_MEMBERS} members ({m} given)"
@@ -862,6 +869,16 @@ mod tests {
         // MGL on 3 members needs γ.
         g5.ccf_groups = vec![group("x", mgl, &["e1", "e2", "e3"], 0.1, None, None)];
         assert!(evaluate_fta(&g5).unwrap_err().starts_with("GATE_REL_FTA_CCF_FACTOR"));
+        // A group larger than the cap is refused (no silent loss of the common event).
+        let mut big = vec![("top", or(&["m0"]))];
+        let ids: Vec<String> = (0..=CCF_MAX_MEMBERS).map(|i| format!("m{i}")).collect();
+        for id in &ids {
+            big.push((id.as_str(), basic(0.01)));
+        }
+        let mut gb = graph(big);
+        let refs: Vec<&str> = ids.iter().map(String::as_str).collect();
+        gb.ccf_groups = vec![group("x", bf, &refs, 0.1, None, None)];
+        assert!(evaluate_fta(&gb).unwrap_err().starts_with("GATE_REL_FTA_CCF_GROUP"));
         // Five members are fine under the β-factor model.
         g5.ccf_groups = vec![group("x", bf, &["e1", "e2", "e3", "e4", "e5"], 0.1, None, None)];
         assert_eq!(evaluate_fta(&g5).unwrap().ccf_events.len(), 1);
