@@ -326,7 +326,7 @@ export function DiDetailDialog({
         onPointerDownOutside={(e) => e.preventDefault()}
       >
         {/* ── Header ──────────────────────────────────────────────────── */}
-        <DialogHeader className="px-6 pt-5 pb-3">
+        <DialogHeader className="px-6 pe-f55 pt-5 pb-3">
           {onBackToOrigin ? <BackToOriginButton onClick={onBackToOrigin} /> : null}
           <div className="flex items-start justify-between gap-4">
             <div className="space-y-1 min-w-0">
@@ -832,10 +832,11 @@ export function DiDetailDialog({
 // ── Sub-components ──────────────────────────────────────────────────────────
 
 function InfoRow({ icon, label, value }: { icon?: ReactNode; label: string; value: ReactNode }) {
+  const { t } = useTranslation("common");
   return (
     <div className="flex items-center gap-1.5">
       {icon}
-      <span className="text-muted-foreground">{label}:</span>
+      <span className="text-muted-foreground">{t("label.withColon", { label })}</span>
       <span className="font-medium">{value}</span>
     </div>
   );

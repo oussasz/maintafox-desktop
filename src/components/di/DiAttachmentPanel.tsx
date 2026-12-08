@@ -40,6 +40,8 @@ interface DiAttachmentPanelProps {
   diId: number;
   canUpload: boolean;
   canDelete: boolean;
+  /** False under a tab that already names the panel: the heading is then read only by screen readers. */
+  showHeading?: boolean;
 }
 
 // ── Helpers ───────────────────────────────────────────────────────────────────
@@ -67,7 +69,12 @@ function attachmentIcon(type: string) {
 
 // ── Component ─────────────────────────────────────────────────────────────────
 
-export function DiAttachmentPanel({ diId, canUpload, canDelete }: DiAttachmentPanelProps) {
+export function DiAttachmentPanel({
+  diId,
+  canUpload,
+  canDelete,
+  showHeading = true,
+}: DiAttachmentPanelProps) {
   const { t } = useTranslation("di");
   const { formatBytes, formatDate } = useFormatters();
   const [attachments, setAttachments] = useState<DiAttachment[]>([]);
@@ -314,7 +321,9 @@ export function DiAttachmentPanel({ diId, canUpload, canDelete }: DiAttachmentPa
 
   return (
     <div className="space-y-4">
-      <h3 className="text-sm font-semibold text-text-primary">{t("attachments.heading")}</h3>
+      <h3 className={showHeading ? "text-sm font-semibold text-text-primary" : "sr-only"}>
+        {t("attachments.heading")}
+      </h3>
 
       {error && (
         <div className="flex items-start gap-2 rounded-tile border border-destructive/50 bg-destructive/10 p-3 text-sm text-destructive">

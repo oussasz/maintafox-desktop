@@ -47,6 +47,7 @@ export function DiDetailPanel({
           diId={di.id}
           canUpload={canUploadAttachment}
           canDelete={canDeleteAttachment}
+          showHeading={false}
         />
       </TabsContent>
 

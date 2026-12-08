@@ -46,6 +46,7 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { Separator } from "@/components/ui/separator";
+import { StatusChip } from "@/components/ui/status-chip";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { WoAssetDocumentsCard } from "@/components/wo/WoAssetDocumentsCard";
 import { WoAttachmentPanel } from "@/components/wo/WoAttachmentPanel";
@@ -70,6 +71,7 @@ import { WoSubcontractingCard } from "@/components/wo/WoSubcontractingCard";
 import { useWoExecutionStanding } from "@/components/wo/use-wo-execution-standing";
 import { useWoTypeLabels } from "@/components/wo/use-wo-type-labels";
 import { formatWoShift } from "@/components/wo/wo-shift-label";
+import { WO_STATUS_TONE, toneOf } from "@/design-system/tone";
 import { useFormatters } from "@/hooks/use-formatters";
 import { usePermissions } from "@/hooks/use-permissions";
 import { needsPlanningApproval, useWoLifecycleActions } from "@/hooks/use-wo-lifecycle-actions";
@@ -83,7 +85,7 @@ import { useSessionStore } from "@/store/session-store";
 import { useWoStore } from "@/stores/wo-store";
 import { formatDate } from "@/utils/format-date";
 import { isWoLifecycleState } from "@/utils/wo-lifecycle";
-import { STATUS_STYLE, statusToI18nKey } from "@/utils/wo-status";
+import { statusToI18nKey } from "@/utils/wo-status";
 import type { WoCompletionGate, WoStatus, WorkOrder } from "@shared/ipc-types";
 import { P, type PermissionName } from "@shared/rbac/permissions.generated";
 
@@ -240,7 +242,7 @@ export function WoDetailDialog({
     return (
       <Dialog open={open} onOpenChange={(isOpen) => !isOpen && onClose()}>
         <DialogContent className="w-full max-w-5xl max-h-[90vh] flex flex-col p-0 gap-0">
-          <DialogHeader className="px-6 pt-5 pb-3">
+          <DialogHeader className="px-6 pe-f55 pt-5 pb-3">
             <DialogTitle>{t("detail.loading")}</DialogTitle>
             <DialogDescription>{t("detail.loadingHint")}</DialogDescription>
           </DialogHeader>
@@ -265,7 +267,7 @@ export function WoDetailDialog({
           className="w-full max-w-5xl max-h-[90vh] flex flex-col p-0 gap-0"
           onPointerDownOutside={(e) => e.preventDefault()}
         >
-          <DialogHeader className="px-6 pt-5 pb-3">
+          <DialogHeader className="px-6 pe-f55 pt-5 pb-3">
             {onBackToOrigin ? (
               <Button
                 type="button"
@@ -294,23 +296,21 @@ export function WoDetailDialog({
                 ) : null}
               </div>
               <div className="flex items-center gap-1.5 shrink-0 pt-0.5">
-                <Badge
-                  variant="outline"
-                  className={`text-xs border-0 ${STATUS_STYLE[wo.status_code ?? ""] ?? "bg-tone-neutral-bg"}`}
-                >
-                  {t(`status.${statusKey}` as const)}
-                </Badge>
+                <StatusChip
+                  label={t(`status.${statusKey}` as const)}
+                  tone={toneOf(WO_STATUS_TONE, wo.status_code ?? "draft")}
+                  dot
+                  size="md"
+                />
                 {/* L1-33: the lifecycle badge only when it says more than the status. */}
                 {isWoLifecycleState(wo.lifecycle_state) &&
                 t(`lifecycle.${wo.lifecycle_state}`) !== t(`status.${statusKey}` as const) ? (
-                  <Badge
-                    variant="outline"
-                    className="text-xs"
+                  <StatusChip
+                    label={t(`lifecycle.${wo.lifecycle_state}`)}
+                    tone="neutral"
+                    size="md"
                     title={t("lifecycle.title")}
-                    data-testid="wo-lifecycle-badge"
-                  >
-                    {t(`lifecycle.${wo.lifecycle_state}`)}
-                  </Badge>
+                  />
                 ) : null}
                 <WoDeisolationBadge wo={wo} />
                 {wo.requires_shutdown ? <WoShutdownBadge /> : null}
@@ -888,9 +888,10 @@ function FooterActions({
 }
 
 function InfoRow({ label, value }: { label: string; value: React.ReactNode }) {
+  const { t } = useTranslation("common");
   return (
     <div className="flex items-center gap-1.5">
-      <span className="text-muted-foreground">{label}:</span>
+      <span className="text-muted-foreground">{t("label.withColon", { label })}</span>
       <span className="font-medium">{value}</span>
     </div>
   );
