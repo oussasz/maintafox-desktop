@@ -861,6 +861,11 @@ pub struct SavedModel<T> {
     pub row_version: i64,
     pub title: String,
     pub spec: T,
+    /// The diagram of the modelling workspace (blocks, wires, pages, layout) stored beside the
+    /// study specification; the screen owns its format. `None` for a model made before it.
+    pub workspace: Option<serde_json::Value>,
+    /// The model was saved incomplete (a draft): its stored classic graph is not evaluable.
+    pub draft: bool,
 }
 
 #[derive(Debug, Clone, Serialize)]
@@ -879,6 +884,10 @@ pub struct SystemModel {
 #[derive(Debug, Deserialize)]
 struct StoredGraph<T> {
     study_spec: T,
+    #[serde(default)]
+    workspace: Option<serde_json::Value>,
+    #[serde(default)]
+    draft: bool,
 }
 
 async fn study_links(db: &impl ConnectionTrait, study_id: i64) -> AppResult<(Option<i64>, Option<i64>, Option<f64>)> {
@@ -925,6 +934,8 @@ async fn load_saved<T: for<'de> Deserialize<'de>>(
         row_version: get(&r, "row_version")?,
         title: get(&r, "title")?,
         spec: stored.study_spec,
+        workspace: stored.workspace,
+        draft: stored.draft,
     }))
 }
 
@@ -981,6 +992,13 @@ pub struct SaveSystemModelInput {
     pub rbd: Option<RbdSpec>,
     #[serde(default)]
     pub fta: Option<FtSpec>,
+    /// Diagram of the modelling workspace, stored with the RBD (opaque to the engine).
+    #[serde(default)]
+    pub workspace: Option<serde_json::Value>,
+    /// Keep an incomplete RBD as a draft (blocks without a value yet): the layout is saved, the
+    /// classic graph is marked draft and not evaluated.
+    #[serde(default)]
+    pub draft: bool,
 }
 
 async fn save_graph(
@@ -990,6 +1008,7 @@ async fn save_graph(
     existing: Option<i64>,
     graph_json: String,
     actor_id: i64,
+    evaluate: bool,
 ) -> AppResult<i64> {
     let first = study.assets.first().ok_or_else(|| invalid("STUDY_NO_ASSETS"))?;
     let title = format!("{} · {}", if kind == "rbd" { "RBD" } else { "FTA" }, study.title);
@@ -1064,7 +1083,10 @@ async fn save_graph(
             .id
         }
     };
-    // Stored result in the existing format, computed by the existing evaluators.
+    // Stored result in the existing format, computed by the existing evaluators (not for a draft).
+    if !evaluate {
+        return Ok(id);
+    }
     if kind == "rbd" {
         model_queries::evaluate_rbd_model(db, id).await?;
     } else {
@@ -1089,7 +1111,8 @@ pub async fn save_system_model(
     let mut new_fta = fta_id;
     if let Some(spec) = &input.rbd {
         let res = evaluate_rbd_spec(spec, &data, input.mission_hours);
-        if !res.issues.is_empty() {
+        let draft = input.draft && !res.issues.is_empty();
+        if !res.issues.is_empty() && !input.draft {
             return Err(invalid("SYSTEM_MODEL_INCOMPLETE"));
         }
         let nodes: serde_json::Map<String, serde_json::Value> = spec
@@ -1097,6 +1120,12 @@ pub async fn save_system_model(
             .iter()
             .map(|n| {
                 let v = match n.node_type.as_str() {
+                    // A draft has no evaluated value: the block carries none, so the stored
+                    // graph is refused by the classic evaluators instead of read as reliability 0.
+                    "block" if draft => serde_json::json!({ "kind": "block", "label": n.label }),
+                    "parallel" if draft && n.k.unwrap_or(1) != 1 => {
+                        serde_json::json!({ "kind": "block", "label": n.label })
+                    }
                     "block" => serde_json::json!({
                         "kind": "block",
                         "label": n.label,
@@ -1120,8 +1149,10 @@ pub async fn save_system_model(
             "nodes": nodes,
             "mission_hours": input.mission_hours,
             "study_spec": spec,
+            "workspace": input.workspace,
+            "draft": draft,
         });
-        new_rbd = Some(save_graph(db, &study, "rbd", rbd_id, graph.to_string(), actor_id).await?);
+        new_rbd = Some(save_graph(db, &study, "rbd", rbd_id, graph.to_string(), actor_id, !draft).await?);
     }
     if let Some(spec) = &input.fta {
         let res = evaluate_ft_spec(spec, &data, input.mission_hours);
@@ -1150,7 +1181,7 @@ pub async fn save_system_model(
             "mission_hours": input.mission_hours,
             "study_spec": spec,
         });
-        new_fta = Some(save_graph(db, &study, "fta", fta_id, graph.to_string(), actor_id).await?);
+        new_fta = Some(save_graph(db, &study, "fta", fta_id, graph.to_string(), actor_id, true).await?);
     }
     db.execute(Statement::from_sql_and_values(
         DbBackend::Sqlite,
