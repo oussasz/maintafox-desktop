@@ -235,7 +235,7 @@ export const EQUIPMENT_ANSWERS: Record<string, Answer> = {
   get_equipment_registry_metrics: () => ({
     scoped_total: ASSETS.length,
     cells: [
-      cell("EQUIP_STATUS_SUMMARY", 5, "count", { active_count: 5, down_count: 3 }),
+      cell("EQUIP_STATUS_SUMMARY", 3, "count", { active_count: 5, down_count: 3 }),
       cell("EQUIP_CRITICAL_AT_RISK", 2, "count"),
       cell("EQUIP_HEALTH_SCORE", 78, "percent", { series: [60, 70, 82, 75, 78] }),
       cell("EQUIP_OPEN_WORK", 7, "count"),

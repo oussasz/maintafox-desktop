@@ -299,8 +299,8 @@ export const mfVisualMetric = {
   badgeUp: "bg-status-success/10 text-status-success",
   badgeDown: "bg-status-danger/10 text-status-danger",
   /** Compact card (narrow strips): title, value with its figure beside it, context under. */
-  bodyCompact: "flex flex-col gap-f8 px-f13 py-f13",
-  titleCompact: "text-xs font-medium uppercase tracking-wide text-text-muted",
+  bodyCompact: "flex flex-col gap-f8 px-f8 py-f13",
+  titleCompact: "text-sm font-semibold text-text-primary",
   valueLineCompact: "flex min-h-f55 min-w-0 flex-wrap items-center justify-between gap-x-f8",
   vizWrapCompact: "ml-auto flex h-f55 w-[5.5rem] shrink-0 items-center justify-end",
   vizWrap:
@@ -323,11 +323,11 @@ export const mfVisualMetric = {
     teal: "bg-teal-500",
   },
   alertNormal:
-    "inline-flex items-center rounded-control border border-surface-border bg-surface-0/60 px-f8 py-f5 font-mono text-xs font-medium uppercase tracking-wide text-text-muted",
+    "inline-flex items-center rounded-control border border-surface-border bg-surface-0/60 px-f8 py-f5 text-xs font-normal text-text-muted",
   alertWarn:
-    "inline-flex animate-pulse items-center rounded-control bg-status-warning/15 px-f8 py-f5 font-mono text-xs font-semibold uppercase tracking-wide text-status-warning",
+    "inline-flex animate-pulse items-center rounded-control bg-status-warning/15 px-f8 py-f5 text-xs font-normal text-amber-700 dark:text-status-warning",
   alertDanger:
-    "inline-flex animate-pulse items-center rounded-control bg-status-danger/15 px-f8 py-f5 font-mono text-xs font-semibold uppercase tracking-wide text-status-danger",
+    "inline-flex animate-pulse items-center rounded-control bg-status-danger/15 px-f8 py-f5 text-xs font-normal text-status-danger",
 } as const;
 
 /**

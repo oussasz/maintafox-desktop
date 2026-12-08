@@ -182,7 +182,9 @@ export function EquipmentRegistryMetricCards() {
           const isActive = reg.drillFilter !== "none" && activeFocus === reg.drillFilter;
           const clickable = reg.drillFilter !== "none";
 
-          let context: string = t(reg.contextKey as "metrics.contextStatus");
+          // The definition sits behind the "?"; the one short line under the value is the status split.
+          const help = t(reg.contextKey as "metrics.contextStatus");
+          let context: string | undefined;
           if (
             reg.semanticKey === "EQUIP_STATUS_SUMMARY" &&
             cell?.active_count != null &&
@@ -199,6 +201,7 @@ export function EquipmentRegistryMetricCards() {
               key={reg.semanticKey}
               title={t(reg.labelKey as never)}
               context={context}
+              help={help}
               value={value}
               available={available}
               unavailableLabel="—"

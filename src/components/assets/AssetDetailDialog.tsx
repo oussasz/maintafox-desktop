@@ -333,11 +333,15 @@ export function AssetDetailDialog({ onBackToOrigin }: { onBackToOrigin?: () => v
 
             <div className="min-h-0 flex-1 overflow-y-auto px-6 py-4">
               <Tabs value={tab} onValueChange={(v) => setTab(v as AssetTab)}>
-                <TabsList className="h-auto w-full flex-wrap justify-start">
+                <TabsList className="h-auto w-full justify-start overflow-x-auto">
                   {TAB_IDS.map((id) => {
                     const Icon = TAB_ICON[id];
                     return (
-                      <TabsTrigger key={id} value={id} className="min-h-f34 gap-1.5 text-xs">
+                      <TabsTrigger
+                        key={id}
+                        value={id}
+                        className="min-h-f34 shrink-0 gap-1.5 px-f8 text-xs"
+                      >
                         <Icon className="h-3.5 w-3.5" aria-hidden />
                         {t(`detail.tabs.${id}`)}
                       </TabsTrigger>

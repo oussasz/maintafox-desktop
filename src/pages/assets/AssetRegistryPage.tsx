@@ -181,7 +181,7 @@ export function AssetRegistryPage() {
       {
         accessorKey: "asset_name",
         header: t("list.columns.name"),
-        meta: { grow: true },
+        meta: { grow: true, growMinClass: "min-w-[11rem]" },
         cell: ({ row }) => (
           <span className="block truncate" title={row.original.asset_name}>
             {row.original.asset_name}
@@ -193,7 +193,12 @@ export function AssetRegistryPage() {
         accessorFn: (a) => a.class_name ?? "",
         header: t("list.columns.class"),
         cell: ({ row }) => (
-          <span className="text-xs text-text-muted">{row.original.class_name ?? "—"}</span>
+          <span
+            className="block max-w-[7.5rem] truncate text-xs text-text-muted"
+            title={row.original.class_name ?? undefined}
+          >
+            {row.original.class_name ?? "—"}
+          </span>
         ),
       },
       {
@@ -215,21 +220,21 @@ export function AssetRegistryPage() {
       },
       {
         id: "location",
-        accessorFn: (a) => a.org_path ?? a.org_node_name ?? "",
-        header: t("list.columns.site"),
+        accessorFn: (a) => a.org_node_name ?? a.org_path ?? "",
+        header: t("list.columns.siteShort"),
         cell: ({ row }) => (
           <span
-            className="block max-w-[14rem] truncate text-xs text-text-muted"
+            className="block max-w-[9rem] truncate text-xs text-text-muted"
             title={row.original.org_path ?? row.original.org_node_name ?? undefined}
           >
-            {row.original.org_path ?? row.original.org_node_name ?? "—"}
+            {row.original.org_node_name ?? row.original.org_path ?? "—"}
           </span>
         ),
       },
       {
         id: "parent",
         accessorFn: (a) => a.parent_asset_code ?? "",
-        header: t("list.columns.parentName"),
+        header: t("list.columns.parentShort"),
         cell: ({ row }) => {
           const parentId = row.original.parent_asset_id;
           if (parentId == null) return <span className="text-xs text-text-muted">—</span>;
@@ -251,7 +256,7 @@ export function AssetRegistryPage() {
       {
         id: "meter",
         accessorFn: (a) => a.primary_meter_reading ?? -1,
-        header: t("list.columns.primaryMeter"),
+        header: t("list.columns.meterShort"),
         cell: ({ row }) =>
           row.original.primary_meter_reading != null ? (
             <span

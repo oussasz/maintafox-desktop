@@ -69,6 +69,9 @@
       "criticality": "Criticité",
       "family": "Famille",
       "parentName": "Équipement parent",
+      "parentShort": "Parent",
+      "siteShort": "Unité",
+      "meterShort": "Compteur",
       "primaryMeter": "Compteur principal",
       "repeatFailures": "Pannes répétitives"
     },
@@ -116,16 +119,16 @@
     "yes": "Oui",
     "no": "Non",
     "tabs": {
-      "overview": "Vue d’ensemble",
+      "overview": "Aperçu",
       "structure": "Structure",
       "maintenance": "Maintenance",
       "meters": "Compteurs",
-      "spares": "Pièces de rechange",
-      "documents": "Documents et photos",
+      "spares": "Pièces",
+      "documents": "Documents",
       "criticality": "Criticité",
       "history": "Historique",
-      "isolation": "Points d'isolement",
-      "repeatFailures": "Pannes répétitives"
+      "isolation": "Isolement",
+      "repeatFailures": "Pannes répétées"
     }
   },
   "form": {
@@ -1053,7 +1056,10 @@
   "characteristics": {
     "title": "Caractéristiques techniques",
     "noFamily": "Choisissez une famille pour cet équipement : ses caractéristiques s'affichent ici.",
+    "noFamilyShort": "Aucune famille choisie.",
     "none": "Aucune caractéristique n'est définie pour la famille {{family}}. Ajoutez-les dans Données de référence (Caractéristiques techniques par famille).",
+    "noneShort": "Aucune caractéristique pour la famille {{family}}.",
+    "defineAction": "Définir dans Données de référence",
     "hint": "Définies pour la famille {{family}} dans Données de référence.",
     "edit": "Modifier",
     "save": "Enregistrer",
