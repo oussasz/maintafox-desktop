@@ -1580,14 +1580,21 @@
     "plantUnitGeneral": "The general factor of a plant unit is set on the unit, in Reference data. Here, choose an article for a conversion of its own."
   },
   "page": {
-    "tabGroups": {
-      "daily": "Daily",
-      "setup": "Periodic and setup"
-    },
     "stockValueTotal": "Stock value: {{value}}",
     "stockValueUnavailable": "Stock value unavailable",
     "stockValueSomeUnvalued": "part of the stock has no cost",
     "title": "Inventory & procurement",
+    "tabsShort": {
+      "master": "Articles",
+      "issueDesk": "Issue desk",
+      "procurement": "Purchasing",
+      "controls": "Counts",
+      "valuation": "Valuation",
+      "topology": "Warehouses",
+      "rules": "Approvals",
+      "units": "Units",
+      "nonStock": "Non-stock"
+    },
     "tabs": {
       "master": "Articles",
       "topology": "Warehouses & locations",
@@ -1610,6 +1617,11 @@
     "unvaluedArticles_other": "{{count}} articles have stock without a cost"
   },
   "list": {
+    "columnsShort": {
+      "avgCost": "Avg cost",
+      "stockValue": "Value",
+      "reorderPoint": "Reorder"
+    },
     "columns": {
       "code": "Code",
       "name": "Article",

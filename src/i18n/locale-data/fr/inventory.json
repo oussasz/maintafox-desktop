@@ -1580,14 +1580,21 @@
     "plantUnitGeneral": "Le facteur général d'une unité de l'usine se règle sur l'unité, dans les Données de référence. Ici, choisissez un article pour une conversion qui lui est propre."
   },
   "page": {
-    "tabGroups": {
-      "daily": "Au quotidien",
-      "setup": "Périodique et paramétrage"
-    },
     "stockValueTotal": "Valeur du stock : {{value}}",
     "stockValueUnavailable": "Valeur du stock indisponible",
     "stockValueSomeUnvalued": "une partie du stock n'a pas de coût",
     "title": "Magasin & achats",
+    "tabsShort": {
+      "master": "Articles",
+      "issueDesk": "Comptoir",
+      "procurement": "Achats",
+      "controls": "Inventaires",
+      "valuation": "Valorisation",
+      "topology": "Magasins",
+      "rules": "Approbations",
+      "units": "Unités",
+      "nonStock": "Non stockées"
+    },
     "tabs": {
       "master": "Articles",
       "topology": "Magasins & emplacements",
@@ -1610,6 +1617,11 @@
     "unvaluedArticles_other": "{{count}} articles ont du stock sans coût"
   },
   "list": {
+    "columnsShort": {
+      "avgCost": "Coût moyen",
+      "stockValue": "Valeur",
+      "reorderPoint": "Seuil"
+    },
     "columns": {
       "code": "Code",
       "name": "Article",

@@ -264,15 +264,12 @@ describe("InventoryPage", () => {
     await waitFor(() =>
       expect(heading.parentElement).toHaveTextContent(/^Inventory & procurement2$/),
     );
-    for (const header of [
-      "On hand",
-      "Reserved",
-      "Available",
-      "Avg unit cost",
-      "Stock value",
-      "Reorder point",
-    ]) {
+    for (const header of ["On hand", "Reserved", "Available"]) {
       expect(screen.getByText(header)).toBeInTheDocument();
+    }
+    // The three long headers are shortened on screen; the full label stays in the tooltip.
+    for (const full of ["Avg unit cost", "Stock value", "Reorder point"]) {
+      expect(screen.getByTitle(full)).toBeInTheDocument();
     }
     // ART-002 has 3 available for a reorder point of 5: flagged, ART-001 (10) is not.
     const lowRow = screen.getByText("ART-002").closest("tr");

@@ -290,21 +290,25 @@ export function InventoryPage() {
       {
         accessorKey: "article_name",
         header: t("list.columns.name"),
-        cell: ({ row }) => (
-          <span className="block max-w-[220px] truncate" title={row.original.article_name}>
-            {row.original.article_name}
-          </span>
-        ),
-      },
-      {
-        id: "family",
-        accessorFn: (a) => a.family_name ?? a.family_code ?? "",
-        header: t("list.columns.family"),
-        cell: ({ row }) => (
-          <span className="text-xs text-text-muted">
-            {row.original.family_name ?? row.original.family_code ?? "—"}
-          </span>
-        ),
+        meta: { grow: true, growMinClass: "min-w-[12rem]" },
+        cell: ({ row }) => {
+          const family = row.original.family_name ?? row.original.family_code;
+          return (
+            <span className="block min-w-0">
+              <span className="block truncate" title={row.original.article_name}>
+                {row.original.article_name}
+              </span>
+              {family ? (
+                <span
+                  className="block truncate text-xs text-text-muted"
+                  title={`${t("list.columns.family")} : ${family}`}
+                >
+                  {family}
+                </span>
+              ) : null}
+            </span>
+          );
+        },
       },
       {
         accessorKey: "on_hand_qty",
@@ -358,7 +362,9 @@ export function InventoryPage() {
       },
       {
         accessorKey: "avg_unit_cost",
-        header: t("list.columns.avgCost"),
+        header: () => (
+          <span title={t("list.columns.avgCost")}>{t("list.columnsShort.avgCost")}</span>
+        ),
         cell: ({ row }) => (
           <span className="tabular-nums text-text-secondary">
             {row.original.avg_unit_cost != null ? formatCurrency(row.original.avg_unit_cost) : "—"}
@@ -367,7 +373,9 @@ export function InventoryPage() {
       },
       {
         accessorKey: "stock_value",
-        header: t("list.columns.stockValue"),
+        header: () => (
+          <span title={t("list.columns.stockValue")}>{t("list.columnsShort.stockValue")}</span>
+        ),
         cell: ({ row }) => {
           const { stock_value: value, unvalued_qty: unvalued, unit_code: unit } = row.original;
           return (
@@ -392,7 +400,9 @@ export function InventoryPage() {
       },
       {
         accessorKey: "reorder_point",
-        header: t("list.columns.reorderPoint"),
+        header: () => (
+          <span title={t("list.columns.reorderPoint")}>{t("list.columnsShort.reorderPoint")}</span>
+        ),
         cell: ({ row }) => (
           <span className="tabular-nums text-text-secondary">
             {row.original.reorder_point > 0 ? formatQty(row.original.reorder_point) : "—"}
@@ -888,30 +898,37 @@ export function InventoryPage() {
         onValueChange={(value) => setInvTab(value as InventoryTab)}
         className="flex min-h-0 flex-1 flex-col px-4 py-4"
       >
-        {/* Daily work first, then periodic / setup screens, with a visible separation. */}
-        <TabsList className="h-auto w-fit flex-wrap gap-y-1">
-          <span
-            className="pointer-events-none cursor-default select-none px-2 text-[10px] font-semibold uppercase tracking-wide text-text-muted"
-            aria-hidden
-          >
-            {t("page.tabGroups.daily")}
-          </span>
-          <TabsTrigger value="master">{t("page.tabs.master")}</TabsTrigger>
-          <TabsTrigger value="issueDesk">{t("page.tabs.issueDesk")}</TabsTrigger>
-          <TabsTrigger value="procurement">{t("page.tabs.procurement")}</TabsTrigger>
-          <TabsTrigger value="controls">{t("page.tabs.controls")}</TabsTrigger>
-          <span className="mx-1 h-6 w-px bg-surface-border" aria-hidden />
-          <span
-            className="pointer-events-none cursor-default select-none px-2 text-[10px] font-semibold uppercase tracking-wide text-text-muted"
-            aria-hidden
-          >
-            {t("page.tabGroups.setup")}
-          </span>
-          <TabsTrigger value="valuation">{t("page.tabs.valuation")}</TabsTrigger>
-          <TabsTrigger value="topology">{t("page.tabs.topology")}</TabsTrigger>
-          <TabsTrigger value="rules">{t("page.tabs.rules")}</TabsTrigger>
-          <TabsTrigger value="units">{t("unitConversions.tab")}</TabsTrigger>
-          <TabsTrigger value="nonStock">{t("nonStock.tab")}</TabsTrigger>
+        {/* Daily work first, then periodic / setup screens, separated by a rule. One row: the short
+            labels fit at 1280, the full label is the tooltip and the accessible name. */}
+        <TabsList className="h-auto w-full justify-start overflow-x-auto">
+          {(
+            [
+              ["master", t("page.tabs.master"), "master"],
+              ["issueDesk", t("page.tabs.issueDesk"), "issueDesk"],
+              ["procurement", t("page.tabs.procurement"), "procurement"],
+              ["controls", t("page.tabs.controls"), "controls"],
+              ["sep", "", ""],
+              ["valuation", t("page.tabs.valuation"), "valuation"],
+              ["topology", t("page.tabs.topology"), "topology"],
+              ["rules", t("page.tabs.rules"), "rules"],
+              ["units", t("unitConversions.tab"), "units"],
+              ["nonStock", t("nonStock.tab"), "nonStock"],
+            ] as const
+          ).map(([value, full, short]) =>
+            value === "sep" ? (
+              <span key="sep" className="mx-f5 h-f21 w-px shrink-0 bg-surface-border" aria-hidden />
+            ) : (
+              <TabsTrigger
+                key={value}
+                value={value}
+                title={full}
+                aria-label={full}
+                className="min-h-f34 shrink-0 px-f13 text-sm"
+              >
+                {t(`page.tabsShort.${short}`)}
+              </TabsTrigger>
+            ),
+          )}
         </TabsList>
 
         {lookupError ? (
@@ -933,7 +950,16 @@ export function InventoryPage() {
             />
           ) : (
             <div className={mfLayout.moduleWorkspaceSplit}>
-              <div className="flex w-[58%] min-w-[420px] flex-col border-r border-surface-border">
+              {/* No article chosen: the list has the whole width and every column; choosing one opens
+                  its record beside the list. */}
+              <div
+                className={cn(
+                  "flex min-w-0 flex-col",
+                  selectedArticle
+                    ? "w-[58%] min-w-[420px] border-r border-surface-border"
+                    : "flex-1",
+                )}
+              >
                 <SmartFilterBar
                   searchPlaceholder={t("filters.searchArticle")}
                   searchValue={masterSearchInput}
@@ -943,19 +969,24 @@ export function InventoryPage() {
                   resultCount={filteredArticles.length}
                   onReset={resetMasterFilters}
                 />
-                <div className="min-h-0 flex-1 overflow-auto p-1">
+                <div className="min-h-0 flex-1 overflow-auto px-f13 py-f8">
                   <DataTable
                     columns={articleColumns}
                     data={filteredArticles}
                     isLoading={loading}
                     searchable={false}
+                    density="compact"
+                    scrollLabel={t("page.tabs.master")}
                     onRowClick={openArticleDetails}
                     isRowSelected={(row) => row.id === selectedArticle?.id}
                   />
                 </div>
+                {selectedArticle ? null : (
+                  <p className="px-f13 pb-f8 text-xs text-text-muted">{t("detail.noSelection")}</p>
+                )}
               </div>
-              <div className="min-w-[300px] flex-1 overflow-hidden">
-                {selectedArticle ? (
+              {selectedArticle ? (
+                <div className="min-w-[300px] flex-1 overflow-hidden">
                   <ArticleDetailWorkspace
                     article={selectedArticle}
                     onEdit={beginEditSelectedArticle}
@@ -973,12 +1004,8 @@ export function InventoryPage() {
                         }
                       : {})}
                   />
-                ) : (
-                  <div className="flex h-full items-center justify-center p-6">
-                    <p className="text-sm text-text-muted">{t("detail.noSelection")}</p>
-                  </div>
-                )}
-              </div>
+                </div>
+              ) : null}
             </div>
           )}
         </TabsContent>

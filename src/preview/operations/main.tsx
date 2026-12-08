@@ -12,6 +12,7 @@ import { initI18n } from "@/i18n";
 import { installFakeEngine } from "@/mobile/preview/fake-engine";
 import { defaultNavItems } from "@/navigation/nav-registry";
 import { EquipmentPage } from "@/pages/EquipmentPage";
+import { InventoryPage } from "@/pages/InventoryPage";
 import { PersonnelPage } from "@/pages/PersonnelPage";
 import { PlanningPage } from "@/pages/PlanningPage";
 import { RequestsPage } from "@/pages/RequestsPage";
@@ -22,8 +23,14 @@ import "@/styles/globals.css";
 import { EQUIPMENT_ANSWERS } from "./equipment-data";
 import { PLANNING_ANSWERS } from "./planning-data";
 import { OPERATIONS_ANSWERS } from "./sample-data";
+import { STOCK_ANSWERS } from "./stock-data";
 
-installFakeEngine({ ...OPERATIONS_ANSWERS, ...EQUIPMENT_ANSWERS, ...PLANNING_ANSWERS });
+installFakeEngine({
+  ...OPERATIONS_ANSWERS,
+  ...EQUIPMENT_ANSWERS,
+  ...PLANNING_ANSWERS,
+  ...STOCK_ANSWERS,
+});
 initI18n();
 
 // The screens load for a signed-in, unlocked session.
@@ -67,6 +74,7 @@ function Preview() {
                   <Route path="/personnel" element={<PersonnelPage />} />
                   <Route path="/planning" element={<PlanningPage />} />
                   <Route path="/equipment" element={<EquipmentPage />} />
+                  <Route path="/inventory" element={<InventoryPage />} />
                 </Routes>
               </Suspense>
             </main>
