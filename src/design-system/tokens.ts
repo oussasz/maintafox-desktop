@@ -298,6 +298,11 @@ export const mfVisualMetric = {
     "inline-flex shrink-0 items-center rounded-control px-f5 py-f3 font-mono text-xs font-medium tabular-nums text-text-secondary",
   badgeUp: "bg-status-success/10 text-status-success",
   badgeDown: "bg-status-danger/10 text-status-danger",
+  /** Compact card (narrow strips): title, value with its figure beside it, context under. */
+  bodyCompact: "flex flex-col gap-f8 px-f13 py-f13",
+  titleCompact: "text-xs font-medium uppercase tracking-wide text-text-muted",
+  valueLineCompact: "flex min-h-f55 min-w-0 items-center justify-between gap-f8",
+  vizWrapCompact: "flex h-f55 w-[5.5rem] shrink-0 items-center justify-center",
   vizWrap:
     "flex h-[3.25rem] min-h-[3.25rem] min-w-[7rem] flex-1 basis-[48%] items-center justify-center self-stretch",
   viz: "h-full w-full min-h-[3.25rem]",

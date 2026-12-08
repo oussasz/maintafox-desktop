@@ -236,91 +236,98 @@ export function AssetDetailDialog({ onBackToOrigin }: { onBackToOrigin?: () => v
                     ) : null}
                     <AssetHealthBadge assetId={asset.id} />
                   </div>
+                  <div className="flex flex-wrap items-center gap-f8 pt-f8">
+                    <PermissionGate permission={P.OT_CREATE}>
+                      <Button
+                        className={mfLayout.primaryAction}
+                        disabled={retired}
+                        onClick={() => openCreateWo(undefined, assetToSearchResult(asset))}
+                      >
+                        <Wrench aria-hidden />
+                        {t("actions.createWo")}
+                      </Button>
+                    </PermissionGate>
+                    <PermissionGate permission={P.DI_CREATE}>
+                      <Button
+                        variant="outline"
+                        className="gap-1.5"
+                        disabled={retired}
+                        onClick={() => openCreateDi(undefined, assetToSearchResult(asset))}
+                      >
+                        <ClipboardList aria-hidden />
+                        {t("actions.createDi")}
+                      </Button>
+                    </PermissionGate>
+                    {retired ? (
+                      <span className="text-xs text-text-muted">{t("detail.retiredHint")}</span>
+                    ) : null}
+                    {retired ? (
+                      <PermissionGate permission={P.EQ_MANAGE}>
+                        <Button
+                          variant="outline"
+                          className="gap-1.5"
+                          onClick={() => setShowRecommission(true)}
+                        >
+                          <RotateCcw aria-hidden />
+                          {t("recommission.action")}
+                        </Button>
+                      </PermissionGate>
+                    ) : null}
+                    <PermissionGate permission={P.EQ_MANAGE}>
+                      <Button
+                        variant="outline"
+                        className="gap-1.5"
+                        onClick={() => openEditForm(asset)}
+                      >
+                        <Pencil aria-hidden />
+                        {t("editForm.button")}
+                      </Button>
+                      {!retired ? (
+                        <Button
+                          variant="outline"
+                          className="gap-1.5"
+                          onClick={() => setShowTransfer(true)}
+                        >
+                          <ArrowRightLeft aria-hidden />
+                          {t("transfer.action")}
+                        </Button>
+                      ) : null}
+                      {!retired ? (
+                        <Button
+                          variant="outline"
+                          className="gap-1.5 text-status-danger"
+                          onClick={() => setShowDecommission(true)}
+                        >
+                          <AlertTriangle aria-hidden />
+                          {t("decommission.action")}
+                        </Button>
+                      ) : null}
+                      <DropdownMenu>
+                        <DropdownMenuTrigger asChild>
+                          <Button
+                            variant="outline"
+                            className={mfLayout.toolbarIconButton}
+                            aria-label={t("actions.more")}
+                          >
+                            <MoreHorizontal aria-hidden />
+                          </Button>
+                        </DropdownMenuTrigger>
+                        <DropdownMenuContent align="start" className="w-56">
+                          <DropdownMenuItem
+                            className="gap-2"
+                            onSelect={() => setShowCommercial(true)}
+                          >
+                            <Receipt className="h-4 w-4" aria-hidden />
+                            {t("commercial.edit")}
+                          </DropdownMenuItem>
+                        </DropdownMenuContent>
+                      </DropdownMenu>
+                    </PermissionGate>
+                  </div>
                 </div>
                 <div className="hidden shrink-0 sm:block">
                   <AssetQrCode asset={asset} />
                 </div>
-              </div>
-              <div className="flex flex-wrap items-center gap-2 pt-3">
-                <PermissionGate permission={P.OT_CREATE}>
-                  <Button
-                    className={mfLayout.primaryAction}
-                    disabled={retired}
-                    onClick={() => openCreateWo(undefined, assetToSearchResult(asset))}
-                  >
-                    <Wrench aria-hidden />
-                    {t("actions.createWo")}
-                  </Button>
-                </PermissionGate>
-                <PermissionGate permission={P.DI_CREATE}>
-                  <Button
-                    variant="outline"
-                    className="gap-1.5"
-                    disabled={retired}
-                    onClick={() => openCreateDi(undefined, assetToSearchResult(asset))}
-                  >
-                    <ClipboardList aria-hidden />
-                    {t("actions.createDi")}
-                  </Button>
-                </PermissionGate>
-                {retired ? (
-                  <span className="text-xs text-text-muted">{t("detail.retiredHint")}</span>
-                ) : null}
-                {retired ? (
-                  <PermissionGate permission={P.EQ_MANAGE}>
-                    <Button
-                      variant="outline"
-                      className="gap-1.5"
-                      onClick={() => setShowRecommission(true)}
-                    >
-                      <RotateCcw aria-hidden />
-                      {t("recommission.action")}
-                    </Button>
-                  </PermissionGate>
-                ) : null}
-                <PermissionGate permission={P.EQ_MANAGE}>
-                  <Button variant="outline" className="gap-1.5" onClick={() => openEditForm(asset)}>
-                    <Pencil aria-hidden />
-                    {t("editForm.button")}
-                  </Button>
-                  {!retired ? (
-                    <Button
-                      variant="outline"
-                      className="gap-1.5"
-                      onClick={() => setShowTransfer(true)}
-                    >
-                      <ArrowRightLeft aria-hidden />
-                      {t("transfer.action")}
-                    </Button>
-                  ) : null}
-                  {!retired ? (
-                    <Button
-                      variant="outline"
-                      className="gap-1.5 text-status-danger"
-                      onClick={() => setShowDecommission(true)}
-                    >
-                      <AlertTriangle aria-hidden />
-                      {t("decommission.action")}
-                    </Button>
-                  ) : null}
-                  <DropdownMenu>
-                    <DropdownMenuTrigger asChild>
-                      <Button
-                        variant="outline"
-                        className={mfLayout.toolbarIconButton}
-                        aria-label={t("actions.more")}
-                      >
-                        <MoreHorizontal aria-hidden />
-                      </Button>
-                    </DropdownMenuTrigger>
-                    <DropdownMenuContent align="start" className="w-56">
-                      <DropdownMenuItem className="gap-2" onSelect={() => setShowCommercial(true)}>
-                        <Receipt className="h-4 w-4" aria-hidden />
-                        {t("commercial.edit")}
-                      </DropdownMenuItem>
-                    </DropdownMenuContent>
-                  </DropdownMenu>
-                </PermissionGate>
               </div>
             </DialogHeader>
 

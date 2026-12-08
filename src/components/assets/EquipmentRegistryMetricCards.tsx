@@ -202,6 +202,7 @@ export function EquipmentRegistryMetricCards() {
               value={value}
               available={available}
               unavailableLabel="—"
+              layout="compact"
               vizKind={reg.vizKind}
               {...(reg.valueKind === "percent" ? { unit: t("metrics.unit.percent") } : {})}
               {...(series ? { series } : {})}

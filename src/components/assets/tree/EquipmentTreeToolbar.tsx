@@ -21,7 +21,7 @@ export function EquipmentTreeToolbar({
   const { t } = useTranslation("equipment");
 
   return (
-    <div className="flex items-center gap-2 px-3 py-1.5 border-b border-surface-border bg-surface-0">
+    <div className="flex items-center gap-f8 px-f13 py-f8 border-b border-surface-border bg-surface-0">
       <Button
         type="button"
         variant="outline"

@@ -181,8 +181,11 @@ export function AssetRegistryPage() {
       {
         accessorKey: "asset_name",
         header: t("list.columns.name"),
+        meta: { grow: true },
         cell: ({ row }) => (
-          <span className="block max-w-[260px] truncate">{row.original.asset_name}</span>
+          <span className="block truncate" title={row.original.asset_name}>
+            {row.original.asset_name}
+          </span>
         ),
       },
       {
@@ -216,8 +219,8 @@ export function AssetRegistryPage() {
         header: t("list.columns.site"),
         cell: ({ row }) => (
           <span
-            className="block max-w-[220px] truncate text-xs text-text-muted"
-            title={row.original.org_path ?? undefined}
+            className="block max-w-[14rem] truncate text-xs text-text-muted"
+            title={row.original.org_path ?? row.original.org_node_name ?? undefined}
           >
             {row.original.org_path ?? row.original.org_node_name ?? "—"}
           </span>
@@ -333,6 +336,10 @@ export function AssetRegistryPage() {
             getRows={getExportRows}
             total={total}
           />
+        </>
+      }
+      toolbar={
+        <>
           <ViewToggle value={view} options={viewOptions} onChange={switchView} />
           <FilterToggleButton
             open={showFilters}
@@ -346,7 +353,7 @@ export function AssetRegistryPage() {
         showFilters ? (
           <>
             <AssetFilterBar />
-            <div className="border-b border-surface-border px-6 py-3">
+            <div className="border-b border-surface-border px-f21 py-f13">
               <EquipmentRegistryMetricCards />
             </div>
           </>
@@ -354,13 +361,13 @@ export function AssetRegistryPage() {
       }
     >
       {showError ? (
-        <div className="p-4">
+        <div className="px-f21 py-f13">
           <ErrorState error={error} onRetry={() => void runSearch()} retrying={loading} />
         </div>
       ) : (
         <>
           {results.length < total ? (
-            <div className="px-4 pt-3">
+            <div className="px-f21 pt-f13">
               <TruncationNotice
                 shown={results.length}
                 total={total}
@@ -370,7 +377,7 @@ export function AssetRegistryPage() {
             </div>
           ) : null}
           {view === "list" ? (
-            <div className="p-4">
+            <div className="px-f21 py-f13">
               {!loading && results.length === 0 ? (
                 <div className="py-12 text-center">
                   <p className="text-sm text-text-muted">{t("empty.list")}</p>
@@ -381,6 +388,8 @@ export function AssetRegistryPage() {
                   columns={columns}
                   data={results}
                   pageSize={20}
+                  density="compact"
+                  scrollLabel={t("registry.title")}
                   isLoading={loading}
                   skeletonRows={8}
                   onRowClick={(row) => selectAsset(row.id)}
@@ -388,7 +397,7 @@ export function AssetRegistryPage() {
               )}
             </div>
           ) : (
-            <div className="flex min-h-0 flex-1 flex-col p-4">
+            <div className="flex min-h-0 flex-1 flex-col px-f21 py-f13">
               <AssetResultTable />
             </div>
           )}

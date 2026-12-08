@@ -32,6 +32,11 @@ export interface VisualMetricCardProps {
   alertAttentionLabel?: string | undefined;
   /** Optional user accent for title + micro-viz stroke/fill. */
   accent?: OverviewKpiAccent | undefined;
+  /**
+   * "compact": a narrow strip card (title, value with its figure beside it, context under).
+   * Default "row" keeps the wide card of the home page.
+   */
+  layout?: "row" | "compact" | undefined;
   onClick?: (() => void) | undefined;
   className?: string | undefined;
 }
@@ -55,6 +60,7 @@ export function VisualMetricCard(props: VisualMetricCardProps) {
     alertNormalLabel,
     alertAttentionLabel,
     accent = OVERVIEW_KPI_ACCENTS.DEFAULT,
+    layout = "row",
     onClick,
     className,
   } = props;
@@ -78,51 +84,84 @@ export function VisualMetricCard(props: VisualMetricCardProps) {
     vizKind != null &&
     (vizKind === "gauge" || vizKind === "alert" || Boolean(usableSeries));
 
-  const inner = (
-    <div className={mfVisualMetric.body}>
-      <div className={showViz ? mfVisualMetric.dataWithViz : mfVisualMetric.data}>
-        <p className={cn(mfVisualMetric.title, accentTone)}>{title}</p>
-        {context ? <p className={mfVisualMetric.context}>{context}</p> : null}
-        <div className={mfVisualMetric.valueRow}>
-          <p className={mfVisualMetric.value}>
-            {available ? value : unavailableLabel}
-            {available && unit ? <span className={mfVisualMetric.unit}> {unit}</span> : null}
-          </p>
-          {available && trendLabel ? (
-            <span
-              className={cn(mfVisualMetric.badge, badgeTone ?? accentTone)}
-              {...(trendTitle ? { title: trendTitle } : {})}
-            >
-              {trendLabel}
-            </span>
-          ) : null}
-        </div>
-      </div>
-      {showViz && vizKind ? (
-        <div
-          className={cn(
-            mfVisualMetric.vizWrap,
-            gaugeStyle === "ring" && vizKind === "gauge" && "min-w-0 flex-none basis-auto",
-            accentTone,
-          )}
+  const vizNode =
+    showViz && vizKind ? (
+      <VisualMetricViz
+        kind={vizKind}
+        {...(usableSeries ? { series: usableSeries } : {})}
+        {...(gaugeValue != null ? { gaugeValue } : {})}
+        {...(gaugeStyle ? { gaugeStyle } : {})}
+        {...(alertCount != null ? { alertCount } : {})}
+        {...(alertNormalLabel ? { alertNormalLabel } : {})}
+        {...(alertAttentionLabel ? { alertAttentionLabel } : {})}
+      />
+    ) : null;
+
+  const valueNode = (
+    <div className={mfVisualMetric.valueRow}>
+      <p className={mfVisualMetric.value}>
+        {available ? value : unavailableLabel}
+        {available && unit ? <span className={mfVisualMetric.unit}> {unit}</span> : null}
+      </p>
+      {available && trendLabel ? (
+        <span
+          className={cn(mfVisualMetric.badge, badgeTone ?? accentTone)}
+          {...(trendTitle ? { title: trendTitle } : {})}
         >
-          <VisualMetricViz
-            kind={vizKind}
-            {...(usableSeries ? { series: usableSeries } : {})}
-            {...(gaugeValue != null ? { gaugeValue } : {})}
-            {...(gaugeStyle ? { gaugeStyle } : {})}
-            {...(alertCount != null ? { alertCount } : {})}
-            {...(alertNormalLabel ? { alertNormalLabel } : {})}
-            {...(alertAttentionLabel ? { alertAttentionLabel } : {})}
-          />
-        </div>
+          {trendLabel}
+        </span>
       ) : null}
     </div>
   );
 
+  const inner =
+    layout === "compact" ? (
+      <div className={mfVisualMetric.bodyCompact}>
+        <p className={cn(mfVisualMetric.titleCompact, accentTone)}>{title}</p>
+        <div className={mfVisualMetric.valueLineCompact}>
+          {valueNode}
+          {vizNode ? (
+            <div className={cn(mfVisualMetric.vizWrapCompact, accentTone)}>{vizNode}</div>
+          ) : null}
+        </div>
+        {context ? (
+          <p className="line-clamp-3 text-xs leading-snug text-text-secondary" title={context}>
+            {context}
+          </p>
+        ) : null}
+      </div>
+    ) : (
+      <div className={mfVisualMetric.body}>
+        <div className={showViz ? mfVisualMetric.dataWithViz : mfVisualMetric.data}>
+          <p className={cn(mfVisualMetric.title, accentTone)}>{title}</p>
+          {context ? <p className={mfVisualMetric.context}>{context}</p> : null}
+          {valueNode}
+        </div>
+        {vizNode ? (
+          <div
+            className={cn(
+              mfVisualMetric.vizWrap,
+              gaugeStyle === "ring" && vizKind === "gauge" && "min-w-0 flex-none basis-auto",
+              accentTone,
+            )}
+          >
+            {vizNode}
+          </div>
+        ) : null}
+      </div>
+    );
+
   if (onClick) {
     return (
-      <button type="button" onClick={onClick} className={cn(mfVisualMetric.card, className)}>
+      <button
+        type="button"
+        onClick={onClick}
+        className={cn(
+          mfVisualMetric.card,
+          layout === "compact" && "flex flex-col justify-start",
+          className,
+        )}
+      >
         {inner}
       </button>
     );
