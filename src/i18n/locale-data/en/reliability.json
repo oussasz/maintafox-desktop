@@ -2154,6 +2154,274 @@
       "pending_other": "{{count}} awaiting approval",
       "searchPlaceholder": "Decision, study, asset or plan",
       "empty": "No decision recorded. Decisions are taken in a study's Decisions tab."
+    },
+    "workspace": {
+      "header": {
+        "version": "Version {{no}}",
+        "draft": "Draft",
+        "validated": "Validated",
+        "report": "Report",
+        "more": "More actions"
+      },
+      "menu": {
+        "file": "File",
+        "edit": "Edit",
+        "document": "Document",
+        "diagram": "Diagram",
+        "data": "Data and calculations",
+        "simulation": "Simulation",
+        "group": "Group",
+        "save": "Save",
+        "back": "Back to studies",
+        "undo": "Undo",
+        "redo": "Redo",
+        "selectAll": "Select all",
+        "delete": "Delete selection",
+        "addPage": "Add a page",
+        "renamePage": "Rename the page",
+        "removePage": "Delete the page",
+        "fit": "Fit to window",
+        "zoomIn": "Zoom in",
+        "zoomOut": "Zoom out",
+        "fromEquipment": "Start from the study’s equipment",
+        "calculate": "Calculate",
+        "calculateButton": "Calculate",
+        "calculating": "Calculating…",
+        "simulate": "Calculate with simulation",
+        "groupSelection": "Group as common cause",
+        "ungroup": "Ungroup",
+        "addVote": "Add a k-out-of-n vote",
+        "addSubsystem": "Add a subsystem"
+      },
+      "tabs": {
+        "models": "Models",
+        "documents": "Documents"
+      },
+      "model": {
+        "rbd": "RBD diagram",
+        "fta": "Fault tree",
+        "advanced": "Advanced tools",
+        "sil": "SIL"
+      },
+      "doc": {
+        "life": "Life data",
+        "fmeca": "FMECA",
+        "rcm": "RCM",
+        "data": "Failure data",
+        "ishikawa": "Ishikawa",
+        "decisions": "Decisions"
+      },
+      "soon": {
+        "chip": "soon",
+        "title": "Coming soon",
+        "body": "This model arrives with the SIL calculation. The study’s other models remain available."
+      },
+      "page": {
+        "renameTitle": "Rename the page",
+        "name": "Page name",
+        "cancel": "Cancel",
+        "save": "Save"
+      },
+      "defaults": {
+        "page": "Page {{n}}",
+        "block": "Block",
+        "text": "Text",
+        "vote": "Vote",
+        "subsystem": "Subsystem",
+        "system": "System"
+      },
+      "kind": {
+        "input": "Input",
+        "output": "Output",
+        "voteNamed": "Vote {{k}} of {{n}}"
+      },
+      "law": {
+        "none": "To define",
+        "noPage": "Page to choose",
+        "equipment": "History {{code}}",
+        "study_fit": "Study fit",
+        "weibull": "Weibull",
+        "exponential": "Exponential",
+        "reliability": "Entered reliability",
+        "probability": "Entered probability",
+        "rate": "Entered rate",
+        "equipmentShort": "History",
+        "short": {
+          "study_fit": "Study",
+          "weibull": "Weibull",
+          "exponential": "Expo.",
+          "reliability": "Reliability",
+          "probability": "Probability",
+          "rate": "Rate"
+        }
+      },
+      "palette": {
+        "label": "Diagram tools",
+        "select": "Select",
+        "block": "Block",
+        "connector": "Connector",
+        "input": "Input node",
+        "output": "Output node",
+        "ccf": "Common-cause group",
+        "vote": "k-out-of-n vote",
+        "subsystem": "Subsystem",
+        "text": "Text",
+        "chart": "Chart"
+      },
+      "canvas": {
+        "label": "Reliability diagram",
+        "ccfNeedsTwo": "Draw around at least two blocks of the same page.",
+        "renamePage": "Rename the page",
+        "addPage": "Add a page",
+        "zoomOut": "Zoom out",
+        "zoomIn": "Zoom in",
+        "fit": "Fit to window",
+        "availability": "Availability",
+        "reliability": "Reliability"
+      },
+      "ccf": {
+        "defaultName": "Common cause",
+        "notApplied": "Not calculated",
+        "notAppliedHelp": "The β factor is saved with the group but not yet applied to the calculation: the group’s blocks are calculated as independent."
+      },
+      "chart": {
+        "title": "Unavailability U(t)",
+        "help": "U(t) = 1 − R(t): probability that the system has failed by time t, without repair. System availability, repairs included, comes from the simulation.",
+        "mean": "avg {{value}}",
+        "max": "max {{value}}",
+        "min": "min {{value}}",
+        "empty": "Run Σ Calculate to draw the curve.",
+        "hoursUnit": "h"
+      },
+      "panel": {
+        "label": "Model tables",
+        "params": "Parameters",
+        "assumptions": "Assumptions",
+        "results": "Results",
+        "blocks": "Blocks",
+        "wires": "Connectors",
+        "ccf": "CCF",
+        "degraded": "Degraded"
+      },
+      "grid": {
+        "searchBlock": "Search a block",
+        "addBlock": "Add a block",
+        "block": "Block",
+        "law": "Law",
+        "mttr": "MTTR",
+        "uMean": "U avg.",
+        "system": "System",
+        "from": "From",
+        "to": "To",
+        "group": "Group",
+        "blocks": "Blocks",
+        "beta": "β",
+        "state": "Status",
+        "vote": "Vote",
+        "branches": "Branches",
+        "empty": {
+          "blocks": "No block.",
+          "wires": "No connector.",
+          "ccf": "No common-cause group.",
+          "degraded": "No k-out-of-n vote."
+        }
+      },
+      "params": {
+        "mission": "Mission",
+        "hours": "h",
+        "missionHelp": "Duration over which the reliability and the U(t) curve are calculated.",
+        "scope": "Scope",
+        "period": "Period",
+        "life": "Life data",
+        "fit": "Weibull β {{beta}}, η {{eta}} h",
+        "noFit": "No fit",
+        "mttr": "Study MTTR",
+        "mttrHelp": "Mean time to repair recorded on the study’s equipment; each block can have its own."
+      },
+      "assume": {
+        "colWhat": "Assumption",
+        "colValue": "Value",
+        "independent": "Block failures",
+        "yes": "Independent",
+        "independentCcf": "Independent (CCF not applied)",
+        "noRepair": "Repairs for U(t)",
+        "noRepairValue": "Not taken into account",
+        "availability": "Availability",
+        "availabilityValue": "By simulation",
+        "simulation": "Simulation",
+        "simulationValue": "{{trials}} trials",
+        "basis": "Time basis",
+        "basisOperating": "Operating hours",
+        "basisCalendar": "Calendar hours"
+      },
+      "results": {
+        "none": "Run Σ Calculate to see the results.",
+        "colFigure": "Indicator",
+        "colValue": "Value",
+        "reliability": "Reliability at {{hours}} h",
+        "uMean": "Mean U",
+        "uMax": "Maximum U",
+        "uMin": "Minimum U",
+        "availability": "Mean availability",
+        "availabilityRange": "Availability (p5 – p95)",
+        "failures": "System failures (avg.)",
+        "downtime": "System downtime (avg.)",
+        "weakest": "Most critical block",
+        "singlePoints": "Single points of failure",
+        "noSimulation": "The simulation could not be calculated for this model."
+      },
+      "detail": {
+        "none": "Select an element of the diagram.",
+        "many": "{{count}} elements selected",
+        "delete": "Delete",
+        "name": "Name",
+        "groupCcf": "Group as common cause",
+        "openEquipment": "View the equipment",
+        "openLife": "Life data",
+        "mttr": "MTTR (h)",
+        "mttrHelp": "Mean time to repair, used by the simulation. Empty: the equipment’s own.",
+        "group": "Block type",
+        "groupHelp": "Groups the contributions by type in the results.",
+        "ccf": "CCF group",
+        "noCcf": "None",
+        "voteK": "Required (k)",
+        "voteHelp": "Number of branches that must work: 1 is a parallel, n a series.",
+        "subPage": "Page",
+        "choose": "Choose…",
+        "beta": "β (%)",
+        "betaHelp": "Share of failures due to a cause common to the whole group.",
+        "text": "Text",
+        "law": "Law"
+      },
+      "empty": {
+        "body": "The diagram is empty. Place blocks with the palette, or start from the study’s equipment.",
+        "fromEquipment": "Start from the study’s equipment"
+      },
+      "status": {
+        "needMission": "Mission to enter",
+        "calculating": "Calculating",
+        "done": "Calculated",
+        "stale": "Changed since the calculation",
+        "never": "Not calculated yet",
+        "saving": "Saving…",
+        "saveError": "Could not save"
+      },
+      "issue": {
+        "no_input": "The input node is missing.",
+        "multi_input": "One input node per page.",
+        "no_output": "The output node is missing.",
+        "multi_output": "One output node per page.",
+        "dangling": "{{node}}: connect it between the input and the output.",
+        "not_series_parallel": "The diagram must break down into series and parallels.",
+        "empty_branch": "A branch is empty.",
+        "empty_diagram": "Place at least one block.",
+        "vote_mismatch": "{{node}}: the vote does not join the branches of one parallel.",
+        "vote_k": "{{node}}: invalid required number.",
+        "subsystem_missing": "{{node}}: page to choose.",
+        "subsystem_reused": "{{node}}: page already used elsewhere.",
+        "subsystem_cycle": "{{node}}: the subsystem contains itself.",
+        "cycle": "The diagram contains a loop."
+      }
     }
   },
   "errors": {

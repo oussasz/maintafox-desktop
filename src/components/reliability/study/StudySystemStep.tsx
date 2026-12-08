@@ -47,9 +47,15 @@ function cleanFt(spec: FtSpec): FtSpec {
 export function StudySystemStep({
   study,
   editable,
+  only,
 }: {
   study: ReliabilityStudy;
   editable: boolean;
+  /**
+   * Shows one tool only (the study workspace hosts the diagram itself, and saves it): the
+   * switch between tools is hidden and the diagram is neither evaluated nor saved here.
+   */
+  only?: "fta" | "advanced";
 }) {
   const { t } = useTranslation("reliability");
   const { formatNumber } = useFormatters();
@@ -57,7 +63,7 @@ export function StudySystemStep({
   const [model, setModel] = useState<SystemModel | null>(null);
   const [error, setError] = useState<unknown>(null);
   const [loading, setLoading] = useState(true);
-  const [tab, setTab] = useState<Tab>("rbd");
+  const [tab, setTab] = useState<Tab>(only ?? "rbd");
   const [mission, setMission] = useState<number | null>(null);
   const [rbd, setRbd] = useState<RbdSpec | null>(null);
   const [fta, setFta] = useState<FtSpec | null>(null);
@@ -97,7 +103,7 @@ export function StudySystemStep({
   const missionOk = Number.isFinite(missionN) && missionN > 0;
 
   useEffect(() => {
-    if (!rbd || !missionOk) {
+    if (!rbd || !missionOk || only) {
       setRbdResult(null);
       return;
     }
@@ -118,7 +124,7 @@ export function StudySystemStep({
         });
     }, 300);
     return () => clearTimeout(h);
-  }, [rbd, missionN, missionOk, study.id]);
+  }, [rbd, missionN, missionOk, study.id, only]);
 
   useEffect(() => {
     if (!fta || !missionOk) {
@@ -227,7 +233,8 @@ export function StudySystemStep({
       const m = await saveReliabilityStudySystemModel({
         study_id: study.id,
         mission_hours: missionN,
-        rbd: rbd ? cleanRbd(rbd) : null,
+        // No diagram sent: the stored one is kept as it is.
+        rbd: rbd && !only ? cleanRbd(rbd) : null,
         fta: fta ? cleanFt(fta) : null,
       });
       setModel(m);
@@ -239,32 +246,36 @@ export function StudySystemStep({
     }
   };
   const incomplete =
-    (rbd != null && (rbdResult?.issues.length ?? 1) > 0) ||
+    (!only && rbd != null && (rbdResult?.issues.length ?? 1) > 0) ||
     (fta != null && (ftaResult?.issues.length ?? 1) > 0);
 
   return (
     <div className="grid gap-4">
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <div
-          className="inline-flex h-f34 items-center rounded-control border border-surface-border bg-surface-1 p-f3"
-          role="group"
-          aria-label={t("rams.system.tool")}
-        >
-          {(["rbd", "fta", "advanced"] as Tab[]).map((k) => (
-            <button
-              key={k}
-              type="button"
-              aria-pressed={tab === k}
-              onClick={() => setTab(k)}
-              className={cn(
-                "h-full rounded-control px-3 text-sm",
-                tab === k ? "bg-primary text-white" : "text-text-secondary hover:bg-surface-2",
-              )}
-            >
-              {t(`rams.system.tab.${k}`)}
-            </button>
-          ))}
-        </div>
+        {only ? (
+          <span />
+        ) : (
+          <div
+            className="inline-flex h-f34 items-center rounded-control border border-surface-border bg-surface-1 p-f3"
+            role="group"
+            aria-label={t("rams.system.tool")}
+          >
+            {(["rbd", "fta", "advanced"] as Tab[]).map((k) => (
+              <button
+                key={k}
+                type="button"
+                aria-pressed={tab === k}
+                onClick={() => setTab(k)}
+                className={cn(
+                  "h-full rounded-control px-3 text-sm",
+                  tab === k ? "bg-primary text-white" : "text-text-secondary hover:bg-surface-2",
+                )}
+              >
+                {t(`rams.system.tab.${k}`)}
+              </button>
+            ))}
+          </div>
+        )}
         <div className="flex flex-wrap items-end gap-2">
           <label className="grid gap-1 text-xs font-medium text-text-secondary">
             {t("rams.system.mission", {
@@ -302,7 +313,7 @@ export function StudySystemStep({
                 saving ||
                 !dirty ||
                 incomplete ||
-                (rbd == null && fta == null)
+                (only ? fta == null : rbd == null && fta == null)
               }
               title={
                 reasonFor(P.RAM_ANALYZE) ??
