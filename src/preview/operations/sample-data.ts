@@ -358,7 +358,19 @@ export const OPERATIONS_ANSWERS: Record<string, (args: Args) => unknown> = {
       is_active: true,
     })),
   list_finance_catalogs: () => ({
-    cost_categories: [],
+    cost_categories: [
+      ["labor", "Main-d'œuvre"],
+      ["parts", "Pièces"],
+      ["services", "Prestations"],
+      ["other", "Autres"],
+    ].map(([code, label], i) => ({
+      code,
+      label,
+      description: null,
+      is_active: true,
+      is_system: true,
+      sort_order: i,
+    })),
     variance_reasons: [],
     fiscal_year_start_month: 1,
   }),
