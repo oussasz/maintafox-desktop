@@ -2,14 +2,7 @@
  * Shared pieces of the reliability (RAMS) module screens: section card, callout, field and the
  * period presets of the fleet view.
  */
-import {
-  type PointerEvent as ReactPointerEvent,
-  type ReactNode,
-  useCallback,
-  useEffect,
-  useRef,
-  useState,
-} from "react";
+import { type ReactNode, useCallback, useState } from "react";
 import { useTranslation } from "react-i18next";
 
 import { Button } from "@/components/ui/button";
@@ -158,127 +151,8 @@ export const RAMS_SELECT_CLASS = cn(mfInput.nativeSelect, "w-auto min-w-[10rem]"
 export const RAMS_TABLE_FRAME =
   "overflow-clip rounded-tile border border-surface-border bg-surface-1";
 
-/** Width of the fade at a scrolled edge (Fibonacci 55 px). */
-const SCROLL_FADE = 55;
-
-/**
- * Horizontal scroll area of a wide table. Where more columns are hidden, the content fades out
- * over the full height (never a hard cut through a header), and a slim track under the table
- * always shows the position; its thumb can be dragged. The area takes keyboard focus so the
- * arrow keys scroll it.
- */
-export function RamsScrollFrame({
-  children,
-  labelledBy,
-  label,
-}: {
-  children: ReactNode;
-  /** Id of the element naming the table, for the focusable scroll region. */
-  labelledBy?: string;
-  /** Name of the scroll region when no element names it. */
-  label?: string;
-}) {
-  const ref = useRef<HTMLDivElement>(null);
-  const [view, setView] = useState({ start: false, end: false, size: 1, pos: 0 });
-  const measure = useCallback(() => {
-    const el = ref.current;
-    if (!el) return;
-    const left = Math.abs(el.scrollLeft);
-    const hidden = el.scrollWidth - el.clientWidth;
-    const next = {
-      start: left > 1,
-      end: hidden - left > 1,
-      size: el.scrollWidth > 0 ? el.clientWidth / el.scrollWidth : 1,
-      pos: el.scrollWidth > 0 ? left / el.scrollWidth : 0,
-    };
-    setView((v) =>
-      v.start === next.start &&
-      v.end === next.end &&
-      Math.abs(v.size - next.size) < 0.001 &&
-      Math.abs(v.pos - next.pos) < 0.001
-        ? v
-        : next,
-    );
-  }, []);
-  useEffect(() => {
-    const el = ref.current;
-    measure();
-    if (!el || typeof ResizeObserver === "undefined") return;
-    const ro = new ResizeObserver(measure);
-    ro.observe(el);
-    if (el.firstElementChild) ro.observe(el.firstElementChild);
-    return () => ro.disconnect();
-  }, [measure]);
-
-  const overflow = view.size < 0.999;
-  const mask = overflow
-    ? `linear-gradient(to right, ${view.start ? "transparent" : "#000"} 0, #000 ${
-        view.start ? SCROLL_FADE : 0
-      }px, #000 calc(100% - ${view.end ? SCROLL_FADE : 0}px), ${view.end ? "transparent" : "#000"} 100%)`
-    : undefined;
-
-  /** Drag the thumb: the content moves by the same share of its width. */
-  const onThumbDown = (e: ReactPointerEvent<HTMLDivElement>) => {
-    const el = ref.current;
-    const track = e.currentTarget.parentElement;
-    if (!el || !track) return;
-    e.preventDefault();
-    const startX = e.clientX;
-    const startLeft = el.scrollLeft;
-    const scale = el.scrollWidth / track.clientWidth;
-    const move = (ev: PointerEvent) => {
-      el.scrollLeft = startLeft + (ev.clientX - startX) * scale;
-    };
-    const up = () => {
-      window.removeEventListener("pointermove", move);
-      window.removeEventListener("pointerup", up);
-    };
-    window.addEventListener("pointermove", move);
-    window.addEventListener("pointerup", up);
-  };
-  /** Click on the track: centre the view on that point. */
-  const onTrackDown = (e: ReactPointerEvent<HTMLDivElement>) => {
-    const el = ref.current;
-    if (!el || e.target !== e.currentTarget) return;
-    const rect = e.currentTarget.getBoundingClientRect();
-    const share = (e.clientX - rect.left) / rect.width;
-    el.scrollLeft = share * el.scrollWidth - el.clientWidth / 2;
-  };
-
-  return (
-    <div>
-      <div
-        ref={ref}
-        onScroll={measure}
-        role={overflow ? "region" : undefined}
-        aria-labelledby={overflow ? labelledBy : undefined}
-        aria-label={overflow && !labelledBy ? label : undefined}
-        tabIndex={overflow ? 0 : undefined}
-        className="overflow-x-auto [scrollbar-width:none] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-primary [&::-webkit-scrollbar]:hidden"
-        style={mask ? { maskImage: mask, WebkitMaskImage: mask } : undefined}
-      >
-        {children}
-      </div>
-      {overflow ? (
-        <div
-          className="sticky bottom-0 z-[1] border-t border-surface-border bg-surface-1 px-f8 py-f5"
-          aria-hidden
-        >
-          <div
-            className="relative h-f5 cursor-pointer rounded-full bg-surface-3"
-            onPointerDown={onTrackDown}
-          >
-            <div
-              className="absolute inset-y-0 cursor-grab rounded-full bg-text-muted active:cursor-grabbing"
-              style={{ left: `${view.pos * 100}%`, width: `${view.size * 100}%` }}
-              onPointerDown={onThumbDown}
-            />
-          </div>
-        </div>
-      ) : null}
-    </div>
-  );
-}
+/** Horizontal scroll area of a wide table (the shared `ScrollFrame`, kept under its RAMS name). */
+export { ScrollFrame as RamsScrollFrame } from "@/components/ui/scroll-frame";
 
 export const RAMS_FILTER_LABEL = "text-[11px] font-medium uppercase tracking-wide text-text-muted";
 

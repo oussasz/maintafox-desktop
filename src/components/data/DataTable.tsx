@@ -8,20 +8,34 @@ import {
   getFilteredRowModel,
   getPaginationRowModel,
   getSortedRowModel,
+  type RowData,
   useReactTable,
 } from "@tanstack/react-table";
 import { ArrowDown, ArrowUp, ArrowUpDown } from "lucide-react";
 import { type ReactNode, useState } from "react";
 import { useTranslation } from "react-i18next";
 
+import { mfTable } from "@/design-system/tokens";
 import { cn } from "@/lib/utils";
 
 import { Input } from "../ui/input";
+import { ScrollFrame } from "../ui/scroll-frame";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "../ui/table";
 
 import { DataTablePagination } from "./DataTablePagination";
 
 // ─── Types ────────────────────────────────────────────────────────
+
+declare module "@tanstack/react-table" {
+  // eslint-disable-next-line @typescript-eslint/no-unused-vars
+  interface ColumnMeta<TData extends RowData, TValue> {
+    /**
+     * Compact tables: the column that takes the width left over, its text cut with "…" (give the
+     * cell a `title` with the full text). Every other column keeps the width of its content.
+     */
+    grow?: boolean;
+  }
+}
 
 export interface DataTableProps<TData, TValue> {
   /** TanStack column definitions */
@@ -46,6 +60,13 @@ export interface DataTableProps<TData, TValue> {
   emptyMessage?: string;
   /** Additional className for the outer wrapper */
   className?: string;
+  /**
+   * `compact`: one line per row (34 px header, 8 px cell padding, nothing wraps). A table wider
+   * than its space scrolls sideways, faded at the hidden edge, with a slim track under it.
+   */
+  density?: "comfortable" | "compact";
+  /** Name of the scroll region of a compact table, read by screen readers when it scrolls. */
+  scrollLabel?: string;
 }
 
 // ─── Sort indicator ───────────────────────────────────────────────
@@ -67,6 +88,26 @@ function SkeletonRow({ colCount }: { colCount: number }) {
         </TableCell>
       ))}
     </TableRow>
+  );
+}
+
+// ─── Frame ────────────────────────────────────────────────────────
+
+/** The table element: in a sideways scroll frame when compact, else the plain scroll wrapper. */
+function TableFrame({
+  compact,
+  label,
+  children,
+}: {
+  compact: boolean;
+  label?: string | undefined;
+  children: ReactNode;
+}) {
+  if (!compact) return <Table>{children}</Table>;
+  return (
+    <ScrollFrame label={label}>
+      <table className="w-full caption-bottom text-sm">{children}</table>
+    </ScrollFrame>
   );
 }
 
@@ -106,7 +147,10 @@ export function DataTable<TData, TValue>({
   skeletonRows = 5,
   emptyMessage,
   className,
+  density = "comfortable",
+  scrollLabel,
 }: DataTableProps<TData, TValue>) {
+  const compact = density === "compact";
   const { t } = useTranslation("common");
 
   const [sorting, setSorting] = useState<SortingState>([]);
@@ -144,8 +188,8 @@ export function DataTable<TData, TValue>({
       )}
 
       {/* Table */}
-      <div className="rounded-tile border">
-        <Table>
+      <div className={cn("rounded-tile border", compact && "overflow-clip")}>
+        <TableFrame compact={compact} label={scrollLabel}>
           <TableHeader>
             {table.getHeaderGroups().map((headerGroup) => (
               <TableRow key={headerGroup.id}>
@@ -154,7 +198,11 @@ export function DataTable<TData, TValue>({
                   return (
                     <TableHead
                       key={header.id}
-                      className={cn(canSort && "cursor-pointer select-none")}
+                      className={cn(
+                        canSort && "cursor-pointer select-none",
+                        compact && cn(mfTable.header, "h-f34 whitespace-nowrap px-f8"),
+                        compact && header.column.columnDef.meta?.grow && "w-full",
+                      )}
                       onClick={canSort ? header.column.getToggleSortingHandler() : undefined}
                       aria-sort={
                         header.column.getIsSorted() === "asc"
@@ -192,11 +240,26 @@ export function DataTable<TData, TValue>({
                     className={cn(onRowClick && "cursor-pointer", selected && "bg-muted")}
                     onClick={onRowClick ? () => onRowClick(row.original) : undefined}
                   >
-                    {row.getVisibleCells().map((cell) => (
-                      <TableCell key={cell.id}>
-                        {renderPart(cell.column.columnDef.cell, cell.getContext())}
-                      </TableCell>
-                    ))}
+                    {row.getVisibleCells().map((cell) => {
+                      const grow = compact && cell.column.columnDef.meta?.grow;
+                      return (
+                        <TableCell
+                          key={cell.id}
+                          className={cn(
+                            compact && "whitespace-nowrap px-f8 py-f5",
+                            grow && "min-w-[13rem] max-w-0",
+                          )}
+                        >
+                          {grow ? (
+                            <div className="truncate">
+                              {renderPart(cell.column.columnDef.cell, cell.getContext())}
+                            </div>
+                          ) : (
+                            renderPart(cell.column.columnDef.cell, cell.getContext())
+                          )}
+                        </TableCell>
+                      );
+                    })}
                   </TableRow>
                 );
               })
@@ -208,7 +271,7 @@ export function DataTable<TData, TValue>({
               </TableRow>
             )}
           </TableBody>
-        </Table>
+        </TableFrame>
       </div>
 
       {/* Pagination */}
