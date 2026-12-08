@@ -1241,7 +1241,7 @@
       "currencyHint": "Les prix de la commande sont dans cette devise. Chaque réception les convertit dans la devise de l'entreprise au taux du jour."
     },
     "lifecycle": {
-      "title": "Derniers changements de statut",
+      "title": "Historique des statuts",
       "hint": "Les 20 derniers changements de statut des demandes d'achat, bons de commande et réparables.",
       "to": "vers",
       "columns": {

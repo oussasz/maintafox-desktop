@@ -1241,7 +1241,7 @@
       "currencyHint": "Prices on the order are in this currency. Each receipt converts them into the company currency at the rate of the day."
     },
     "lifecycle": {
-      "title": "Latest lifecycle events",
+      "title": "Status history",
       "hint": "Last 20 status changes of requisitions, purchase orders and repairables.",
       "to": "to",
       "columns": {

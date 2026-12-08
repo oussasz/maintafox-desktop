@@ -2061,7 +2061,7 @@ export const ProcurementRepairablePanel = forwardRef<
 
   // ── Dashboard KPI strip ─────────────────────────────────────────────────────
   const kpiStrip = dashboard ? (
-    <div className="mb-4 grid grid-cols-2 gap-f8 sm:grid-cols-3 lg:grid-cols-[repeat(20,minmax(0,1fr))]">
+    <div className="mb-4 grid grid-cols-2 gap-f8 sm:grid-cols-3 lg:grid-cols-5">
       {(
         [
           {
@@ -2101,7 +2101,7 @@ export const ProcurementRepairablePanel = forwardRef<
           {
             key: "pendingReceipts",
             value: dashboard.pending_receipts,
-            context: t("procurement.dashboard.receivingTodayHint", {
+            help: t("procurement.dashboard.receivingTodayHint", {
               count: dashboard.receiving_today_count,
             }),
             onOpen: () => {
@@ -2136,25 +2136,21 @@ export const ProcurementRepairablePanel = forwardRef<
         ] as const satisfies readonly {
           key: string;
           value: number;
-          context?: string;
           help?: string;
           tone?: "attention" | "warning" | "danger";
           onOpen: () => void;
         }[]
-      ).map((tile, index) => (
+      ).map((tile) => (
         <VisualMetricCard
           key={tile.key}
           layout="compact"
+          dense
           title={t(`procurement.dashboard.${tile.key}`)}
           value={formatNumber(tile.value)}
-          {...("context" in tile ? { context: tile.context } : {})}
           {...("help" in tile ? { help: tile.help } : {})}
           onClick={tile.onOpen}
-          // Two rows of equal cards: four on top, five below. A tint only when the figure is > 0.
-          className={cn(
-            index < 4 ? "lg:col-span-5" : "lg:col-span-4",
-            "tone" in tile && tile.value > 0 ? mfTone[tile.tone].panel : undefined,
-          )}
+          // Equal cards on one 5-column grid (5 + 4). A tint only when the figure is > 0.
+          className={"tone" in tile && tile.value > 0 ? mfTone[tile.tone].panel : undefined}
         />
       ))}
     </div>

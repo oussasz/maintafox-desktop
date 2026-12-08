@@ -40,6 +40,8 @@ export interface VisualMetricCardProps {
    * Default "row" keeps the wide card of the home page.
    */
   layout?: "row" | "compact" | undefined;
+  /** With layout "compact" and no micro-viz: a slimmer strip card (about half the height). */
+  dense?: boolean | undefined;
   onClick?: (() => void) | undefined;
   className?: string | undefined;
 }
@@ -65,6 +67,7 @@ export function VisualMetricCard(props: VisualMetricCardProps) {
     alertAttentionLabel,
     accent = OVERVIEW_KPI_ACCENTS.DEFAULT,
     layout = "row",
+    dense = false,
     onClick,
     className,
   } = props;
@@ -138,7 +141,13 @@ export function VisualMetricCard(props: VisualMetricCardProps) {
             className="absolute inset-0 rounded-card focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
           />
         ) : null}
-        <div className={cn(mfVisualMetric.bodyCompact, onClick && "pointer-events-none relative")}>
+        <div
+          className={cn(
+            mfVisualMetric.bodyCompact,
+            dense && "gap-0 py-f5",
+            onClick && "pointer-events-none relative",
+          )}
+        >
           <div className="flex min-w-0 items-center gap-x-f3">
             <p className={mfVisualMetric.titleCompact}>{title}</p>
             {help ? (
@@ -149,7 +158,7 @@ export function VisualMetricCard(props: VisualMetricCardProps) {
               </span>
             ) : null}
           </div>
-          <div className={mfVisualMetric.valueLineCompact}>
+          <div className={cn(mfVisualMetric.valueLineCompact, dense && "min-h-0 [&>div]:mt-f3")}>
             {valueNode}
             {vizNode ? (
               <div className={cn(mfVisualMetric.vizWrapCompact, accentTone)}>{vizNode}</div>
