@@ -80,7 +80,7 @@ export function AssetResultTable() {
       ) : null}
       <div className="flex-1 overflow-y-auto">
         <ScrollFrame label={t("registry.title")}>
-          <table className="w-full min-w-max caption-bottom whitespace-nowrap text-sm">
+          <table className="w-full min-w-max caption-bottom whitespace-nowrap text-sm [&_td]:px-f8 [&_td]:py-f5 [&_th]:h-f34 [&_th]:px-f8">
             <TableHeader>
               <TableRow className={mfTable.header}>
                 <TableHead className="w-[180px]">{t("list.columns.code")}</TableHead>

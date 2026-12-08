@@ -99,7 +99,7 @@ export function VisualMetricCard(props: VisualMetricCardProps) {
 
   const valueNode = (
     <div className={mfVisualMetric.valueRow}>
-      <p className={mfVisualMetric.value}>
+      <p className={cn(mfVisualMetric.value, layout === "compact" && "whitespace-nowrap")}>
         {available ? value : unavailableLabel}
         {available && unit ? <span className={mfVisualMetric.unit}> {unit}</span> : null}
       </p>
