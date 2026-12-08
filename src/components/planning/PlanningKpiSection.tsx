@@ -12,7 +12,7 @@ import { addDays, errorText, parseDay } from "@/components/planning/weekly-sched
 import { Badge } from "@/components/ui/badge";
 import { Label } from "@/components/ui/label";
 import { Switch } from "@/components/ui/switch";
-import { mfMetric } from "@/design-system/tokens";
+import { mfEntityForm, mfMetric } from "@/design-system/tokens";
 import { mfTone } from "@/design-system/tone";
 import { useFormatters } from "@/hooks/use-formatters";
 import { cn } from "@/lib/utils";
@@ -58,7 +58,7 @@ export function PlanningKpiSection({ siteId, weekStart }: { siteId: number; week
   return (
     <section className={cn(mfMetric.panel, "shrink-0")} aria-label={t("kpis.title")}>
       <div className={mfMetric.header}>
-        <h3 className={mfMetric.title}>{t("kpis.title")}</h3>
+        <h3 className={mfEntityForm.sectionTitle}>{t("kpis.title")}</h3>
         <div className="flex items-center gap-2">
           <Switch
             id="kpi-exclude-unapproved"

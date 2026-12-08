@@ -7,7 +7,10 @@
   "views": {
     "gantt": "Tableau Gantt",
     "calendar": "Vue calendrier",
-    "week": "Programme hebdomadaire"
+    "week": "Programme hebdomadaire",
+    "ganttShort": "Gantt",
+    "calendarShort": "Calendrier",
+    "weekShort": "Semaine"
   },
   "calendar": {
     "today": "Aujourd'hui",
@@ -80,7 +83,8 @@
     "estimate": "{{hours}} h × {{crew}} pers.",
     "noCrew": "{{hours}} h · effectif à saisir",
     "notEstimated": "Non estimé",
-    "why": "Pourquoi c'est bloqué"
+    "why": "Pourquoi c'est bloqué",
+    "readinessChip": "Dispo. {{value}} %"
   },
   "blockers": {
     "missing_critical_part": "Pièces critiques non réservées",
@@ -93,7 +97,7 @@
     "location_unknown": "Lieu inconnu"
   },
   "board": {
-    "unassignedLane": "Équipe — pas encore affecté à une personne",
+    "unassignedLane": "Non affecté",
     "crewPool": "Pool équipe",
     "empty": "Aucun affecté ni engagement sur cet horizon.",
     "emptyWithCrew": "Aucun travail planifié — choisissez une carte Prêt à gauche et engagez-la sur ce calendrier.",
@@ -104,7 +108,8 @@
     "absenceTag": {
       "critical": "Absent — critique pour la planification",
       "plain": "Absent"
-    }
+    },
+    "unassignedLaneHint": "Équipe — pas encore affecté à une personne"
   },
   "commitment": {
     "formTitle": "Engager au planning",

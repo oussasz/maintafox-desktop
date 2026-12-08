@@ -39,7 +39,7 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
-import { mfAlert } from "@/design-system/tokens";
+import { mfAlert, mfEntityForm } from "@/design-system/tokens";
 import { mfTone } from "@/design-system/tone";
 import { useFormatters } from "@/hooks/use-formatters";
 import { useAppToast } from "@/hooks/use-toast";
@@ -212,7 +212,7 @@ export function WeeklySchedulePanel() {
         {view ? (
           <Badge
             variant={status === "draft" ? "outline" : "secondary"}
-            className="self-center"
+            className="mb-1.5 self-end font-normal"
             data-testid="weekly-status"
           >
             {t(`weekly.status.${status}`)}
@@ -429,9 +429,7 @@ export function WeeklySchedulePanel() {
 
       {view && view.events.length > 0 ? (
         <div>
-          <h3 className="text-xs font-semibold uppercase tracking-wide text-text-muted">
-            {t("weekly.history")}
-          </h3>
+          <h3 className={mfEntityForm.sectionTitle}>{t("weekly.history")}</h3>
           <ul className="mt-1 space-y-0.5 text-xs text-text-secondary">
             {view.events.map((e) => (
               <li key={e.id}>

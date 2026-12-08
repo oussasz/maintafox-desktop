@@ -18,6 +18,7 @@ import { useNavigate, useSearchParams } from "react-router-dom";
 import { PermissionGate } from "@/components/PermissionGate";
 import { SmartFilterBar } from "@/components/filters/SmartFilterBar";
 import type { SmartFilterDef } from "@/components/filters/smart-filter-types";
+import { ViewToggle, type ViewOption } from "@/components/layout/ModuleHeaderControls";
 import { AssigneeCapacityDetails } from "@/components/planning/AssigneeCapacityDetails";
 import { BreakInDialog } from "@/components/planning/BreakInDialog";
 import { CommitDialog } from "@/components/planning/CommitDialog";
@@ -65,6 +66,7 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
+import { HelpHint } from "@/components/ui/help-hint";
 import { Label } from "@/components/ui/label";
 import { ListAccessNote } from "@/components/ui/list-access-note";
 import {
@@ -74,7 +76,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
-import { mfLayout } from "@/design-system/tokens";
+import { mfEntityForm, mfLayout } from "@/design-system/tokens";
 import { usePermissions } from "@/hooks/use-permissions";
 import { useAppToast } from "@/hooks/use-toast";
 import { usePermissionsLoading, useReadableLists } from "@/lib/list-access";
@@ -370,6 +372,15 @@ export function PlanningPage() {
     setBoardScope(next);
     writeStoredBoardScope(sessionUserId, next);
   }
+
+  const viewOptions = useMemo<ViewOption<PlanningPageView>[]>(
+    () => [
+      { value: "gantt", label: t("views.ganttShort"), icon: GanttChart },
+      { value: "calendar", label: t("views.calendarShort"), icon: CalendarDays },
+      { value: "week", label: t("views.weekShort"), icon: CalendarCheck },
+    ],
+    [t],
+  );
 
   function selectPageView(next: PlanningPageView) {
     setPageView(next);
@@ -761,15 +772,14 @@ export function PlanningPage() {
       </div>
 
       <div className="flex flex-col gap-f8 border-b border-surface-border bg-surface-1/60 px-f21 py-f8">
-        <div className="flex flex-wrap items-baseline justify-between gap-2">
-          <p className="text-xs font-semibold uppercase tracking-wide text-text-primary">
-            {t("context.title")}
-          </p>
-          {!teamId ? (
-            <p className="text-[11px] text-text-muted">{t("context.modeAllHint")}</p>
-          ) : (
-            <p className="text-[11px] text-text-muted">{t("context.modeCrewHint")}</p>
-          )}
+        <div className="flex items-center justify-between gap-f13">
+          <div className="flex min-h-f21 items-center gap-f5">
+            <h2 className={mfEntityForm.sectionTitle}>{t("context.title")}</h2>
+            <HelpHint label={t("context.title")}>
+              <p>{!teamId ? t("context.modeAllHint") : t("context.modeCrewHint")}</p>
+            </HelpHint>
+          </div>
+          <ViewToggle value={pageView} options={viewOptions} onChange={selectPageView} />
         </div>
         <div className="flex flex-wrap items-end gap-3">
           <div className="min-w-[220px] space-y-1">
@@ -847,40 +857,6 @@ export function PlanningPage() {
                 {t("filters.horizonDays", { count: days })}
               </Button>
             ))}
-          </div>
-          <div className="ml-auto pb-0.5">
-            <div className={mfLayout.viewToggleGroup}>
-              <Button
-                variant={pageView === "gantt" ? "default" : "ghost"}
-                size="sm"
-                className={mfLayout.viewToggleButton}
-                onClick={() => selectPageView("gantt")}
-                title={t("views.gantt")}
-                aria-label={t("views.gantt")}
-              >
-                <GanttChart />
-              </Button>
-              <Button
-                variant={pageView === "calendar" ? "default" : "ghost"}
-                size="sm"
-                className={mfLayout.viewToggleButton}
-                onClick={() => selectPageView("calendar")}
-                title={t("views.calendar")}
-                aria-label={t("views.calendar")}
-              >
-                <CalendarDays />
-              </Button>
-              <Button
-                variant={pageView === "week" ? "default" : "ghost"}
-                size="sm"
-                className={mfLayout.viewToggleButton}
-                onClick={() => selectPageView("week")}
-                title={t("views.week")}
-                aria-label={t("views.week")}
-              >
-                <CalendarCheck />
-              </Button>
-            </div>
           </div>
         </div>
       </div>

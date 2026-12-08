@@ -299,10 +299,10 @@ export function ResourceTimeline({
 
   const zoomToolbar =
     showZoomControls && !error && !loading && groups.length > 0 ? (
-      <div className="mf-rt-toolbar">
+      <div className="flex shrink-0 items-center gap-f5">
         <Button
           type="button"
-          size="icon"
+          size="iconCompact"
           variant="outline"
           onClick={() => zoomBy(0.7)}
           title={t("resourceTimeline.zoomIn")}
@@ -312,7 +312,7 @@ export function ResourceTimeline({
         </Button>
         <Button
           type="button"
-          size="icon"
+          size="iconCompact"
           variant="outline"
           onClick={() => zoomBy(1.4)}
           title={t("resourceTimeline.zoomOut")}
@@ -322,7 +322,7 @@ export function ResourceTimeline({
         </Button>
         <Button
           type="button"
-          size="icon"
+          size="iconCompact"
           variant="outline"
           onClick={fitHorizon}
           title={t("resourceTimeline.fitHorizon")}
@@ -397,7 +397,7 @@ export function ResourceTimeline({
                     {...rootProps}
                     className={cn(
                       rootProps.className,
-                      "mf-rt-sidebar-header flex h-full items-center px-2 text-xs font-medium",
+                      "mf-rt-sidebar-header flex h-full items-center justify-between gap-f8 px-2 text-xs font-medium",
                     )}
                     style={{
                       ...libStyle,
@@ -405,7 +405,8 @@ export function ResourceTimeline({
                       color: "var(--text-secondary)",
                     }}
                   >
-                    {t("resourceTimeline.sidebarLabel")}
+                    <span className="truncate">{t("resourceTimeline.sidebarLabel")}</span>
+                    {zoomToolbar}
                   </div>
                 );
               }}
@@ -421,7 +422,6 @@ export function ResourceTimeline({
   return (
     <div className={cn("mf-resource-timeline flex min-h-0 flex-1 flex-col", className)}>
       <div className="mf-rt-frame">
-        {zoomToolbar}
         <div ref={measureRef} className="mf-rt-canvas">
           {canvasBody}
         </div>

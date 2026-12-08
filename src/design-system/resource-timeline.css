@@ -31,9 +31,9 @@
   --rt-state-shift-fg: var(--text-primary);
   --rt-state-shift-border: color-mix(in srgb, var(--color-primary-light) 45%, transparent);
 
-  --rt-state-commitment: color-mix(in srgb, var(--color-info) 28%, var(--surface-1));
+  --rt-state-commitment: color-mix(in srgb, var(--color-primary) 55%, var(--surface-1));
   --rt-state-commitment-fg: var(--text-primary);
-  --rt-state-commitment-border: color-mix(in srgb, var(--color-info) 45%, transparent);
+  --rt-state-commitment-border: color-mix(in srgb, var(--color-primary) 75%, transparent);
 
   --rt-state-leave: color-mix(in srgb, var(--surface-3) 70%, var(--surface-1));
   --rt-state-leave-fg: var(--text-secondary);
@@ -78,9 +78,9 @@
   --rt-state-shift-fg: var(--color-primary-dark);
   --rt-state-shift-border: color-mix(in srgb, var(--color-primary-light) 40%, transparent);
 
-  --rt-state-commitment: color-mix(in srgb, var(--color-info) 18%, var(--surface-1));
+  --rt-state-commitment: color-mix(in srgb, var(--color-primary) 16%, var(--surface-1));
   --rt-state-commitment-fg: var(--color-primary-dark);
-  --rt-state-commitment-border: color-mix(in srgb, var(--color-info) 40%, transparent);
+  --rt-state-commitment-border: color-mix(in srgb, var(--color-primary) 45%, transparent);
 
   --rt-state-leave: var(--surface-2);
   --rt-state-leave-fg: var(--text-secondary);
@@ -108,7 +108,7 @@
   --rt-grid-line: color-mix(in srgb, var(--surface-border) 85%, transparent);
   --rt-row-odd: var(--surface-0);
   --rt-row-even: var(--surface-1);
-  --rt-weekend: color-mix(in srgb, var(--color-accent) 10%, var(--surface-0));
+  --rt-weekend: color-mix(in srgb, var(--surface-3) 55%, var(--surface-0));
   --rt-today: var(--color-primary);
   --rt-item-radius: 4px;
   --rt-sidebar-width: 220px;
@@ -132,16 +132,6 @@
   border: 1px solid var(--rt-border);
   border-radius: var(--radius, 0.375rem);
   background: var(--rt-canvas-bg);
-}
-
-.mf-resource-timeline .mf-rt-toolbar {
-  display: flex;
-  flex-shrink: 0;
-  align-items: center;
-  gap: 0.25rem;
-  border-bottom: 1px solid var(--rt-border);
-  background: var(--rt-header-bg);
-  padding: 0.375rem 0.5rem;
 }
 
 .mf-resource-timeline .mf-rt-canvas {
@@ -298,6 +288,17 @@
   z-index: 51;
 }
 
+/*
+ * The library writes a default blue background, white text and border as inline styles, which
+ * beat any class. Each state class therefore only sets --rt-item-* and this one rule applies
+ * them (important), so a state (free / critical / commitment …) is actually visible.
+ */
+.mf-resource-timeline .react-calendar-timeline .rct-item.mf-rt-item {
+  background: var(--rt-item-bg, var(--surface-2)) !important;
+  border-color: var(--rt-item-border, var(--rt-border)) !important;
+  color: var(--rt-item-fg, var(--text-primary)) !important;
+}
+
 /* Items — semantic classes from ResourceTimeline (no inline color-mix / #000) */
 .mf-resource-timeline .react-calendar-timeline .rct-item.mf-rt-item {
   border-radius: var(--rt-item-radius);
@@ -331,84 +332,84 @@
 }
 
 .mf-resource-timeline .react-calendar-timeline .rct-item.mf-rt-item--free {
-  background: var(--rt-state-free);
-  border-color: var(--rt-state-free-border);
-  color: var(--rt-state-free-fg);
+  --rt-item-bg: var(--rt-state-free);
+  --rt-item-border: var(--rt-state-free-border);
+  --rt-item-fg: var(--rt-state-free-fg);
 }
 
 .mf-resource-timeline .react-calendar-timeline .rct-item.mf-rt-item--partial {
-  background: var(--rt-state-partial);
-  border-color: var(--rt-state-partial-border);
-  color: var(--rt-state-partial-fg);
+  --rt-item-bg: var(--rt-state-partial);
+  --rt-item-border: var(--rt-state-partial-border);
+  --rt-item-fg: var(--rt-state-partial-fg);
 }
 
 .mf-resource-timeline .react-calendar-timeline .rct-item.mf-rt-item--blocked {
-  background: var(--rt-state-blocked);
-  border-color: var(--rt-state-blocked-border);
-  color: var(--rt-state-blocked-fg);
+  --rt-item-bg: var(--rt-state-blocked);
+  --rt-item-border: var(--rt-state-blocked-border);
+  --rt-item-fg: var(--rt-state-blocked-fg);
 }
 
 .mf-resource-timeline .react-calendar-timeline .rct-item.mf-rt-item--critical {
-  background: var(--rt-state-critical);
-  border-color: var(--rt-state-critical-border);
-  color: var(--rt-state-critical-fg);
+  --rt-item-bg: var(--rt-state-critical);
+  --rt-item-border: var(--rt-state-critical-border);
+  --rt-item-fg: var(--rt-state-critical-fg);
 }
 
 .mf-resource-timeline .react-calendar-timeline .rct-item.mf-rt-item--rest {
-  background: var(--rt-state-rest);
-  border-color: var(--rt-state-rest-border);
-  color: var(--rt-state-rest-fg);
+  --rt-item-bg: var(--rt-state-rest);
+  --rt-item-border: var(--rt-state-rest-border);
+  --rt-item-fg: var(--rt-state-rest-fg);
 }
 
 .mf-resource-timeline .react-calendar-timeline .rct-item.mf-rt-item--shift {
-  background: var(--rt-state-shift);
-  border-color: var(--rt-state-shift-border);
-  color: var(--rt-state-shift-fg);
+  --rt-item-bg: var(--rt-state-shift);
+  --rt-item-border: var(--rt-state-shift-border);
+  --rt-item-fg: var(--rt-state-shift-fg);
 }
 
 .mf-resource-timeline .react-calendar-timeline .rct-item.mf-rt-item--commitment {
-  background: var(--rt-state-commitment);
-  border-color: var(--rt-state-commitment-border);
-  color: var(--rt-state-commitment-fg);
+  --rt-item-bg: var(--rt-state-commitment);
+  --rt-item-border: var(--rt-state-commitment-border);
+  --rt-item-fg: var(--rt-state-commitment-fg);
 }
 
 .mf-resource-timeline .react-calendar-timeline .rct-item.mf-rt-item--leave {
-  background: var(--rt-state-leave);
-  border-color: var(--rt-state-leave-border);
-  color: var(--rt-state-leave-fg);
+  --rt-item-bg: var(--rt-state-leave);
+  --rt-item-border: var(--rt-state-leave-border);
+  --rt-item-fg: var(--rt-state-leave-fg);
 }
 
 .mf-resource-timeline .react-calendar-timeline .rct-item.mf-rt-item--medical {
-  background: var(--rt-state-medical);
-  border-color: var(--rt-state-medical-border);
-  color: var(--rt-state-medical-fg);
+  --rt-item-bg: var(--rt-state-medical);
+  --rt-item-border: var(--rt-state-medical-border);
+  --rt-item-fg: var(--rt-state-medical-fg);
 }
 
 .mf-resource-timeline .react-calendar-timeline .rct-item.mf-rt-item--restriction {
-  background: var(--rt-state-restriction);
-  border-color: var(--rt-state-restriction-border);
-  color: var(--rt-state-restriction-fg);
+  --rt-item-bg: var(--rt-state-restriction);
+  --rt-item-border: var(--rt-state-restriction-border);
+  --rt-item-fg: var(--rt-state-restriction-fg);
 }
 
 .mf-resource-timeline .react-calendar-timeline .rct-item.mf-rt-item--training {
-  background: var(--rt-state-training);
-  border-color: var(--rt-state-training-border);
-  color: var(--rt-state-training-fg);
+  --rt-item-bg: var(--rt-state-training);
+  --rt-item-border: var(--rt-state-training-border);
+  --rt-item-fg: var(--rt-state-training-fg);
 }
 
 /* Adapter omitted state — chrome only (not semantic blocked) */
 .mf-resource-timeline .react-calendar-timeline .rct-item.mf-rt-item--unset {
-  background: var(--surface-2);
-  border-color: var(--rt-border);
-  color: var(--text-secondary);
+  --rt-item-bg: var(--surface-2);
+  --rt-item-border: var(--rt-border);
+  --rt-item-fg: var(--text-secondary);
 }
 
 /* A planned OT with no commitment yet ("to commit"): muted, dashed, read-only. */
 .mf-resource-timeline .react-calendar-timeline .rct-item.mf-rt-item--proposed {
-  background: transparent;
-  border-style: dashed;
-  border-color: var(--rt-border);
-  color: var(--text-secondary);
+  --rt-item-bg: transparent;
+  border-style: dashed !important;
+  --rt-item-border: var(--rt-border);
+  --rt-item-fg: var(--text-secondary);
   cursor: pointer;
 }
 

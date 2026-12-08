@@ -29,6 +29,7 @@ import {
 import { Badge } from "@/components/ui/badge";
 import { ScrollFrame } from "@/components/ui/scroll-frame";
 import { RESOURCE_TIMELINE_STATE_CLASS } from "@/design-system/resource-timeline-tokens";
+import { mfEntityForm } from "@/design-system/tokens";
 import { useFormatters } from "@/hooks/use-formatters";
 import { formatOrDash, formatPersonLabel } from "@/lib/display";
 import { cn } from "@/lib/utils";
@@ -106,7 +107,7 @@ export function PlanningBoard({
             <div className="flex flex-col leading-tight">
               <span
                 className="block truncate text-xs font-medium text-text-primary"
-                title={t("board.unassignedLane")}
+                title={t("board.unassignedLaneHint")}
               >
                 {t("board.unassignedLane")}
               </span>
@@ -140,7 +141,7 @@ export function PlanningBoard({
             className="block truncate text-xs font-medium text-text-primary"
             title={
               lane.personnelId == null
-                ? t("board.unassignedLane")
+                ? t("board.unassignedLaneHint")
                 : formatPersonLabel(lane.fullName)
             }
           >
@@ -331,9 +332,9 @@ export function PlanningBoard({
   return (
     <div className="flex min-h-0 flex-1 flex-col gap-2">
       <div className="space-y-1.5 px-1">
-        <p className="text-[10px] font-medium uppercase tracking-wide text-text-muted">
+        <h2 className={mfEntityForm.sectionTitle}>
           {laneMode === "crew" ? t("gantt.capacityTitleAllCrews") : t("gantt.capacityTitle")}
-        </p>
+        </h2>
         {capacityLoad.length === 0 ? (
           <span className="text-xs text-text-muted">{t("gantt.emptyCapacity")}</span>
         ) : (

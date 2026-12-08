@@ -662,11 +662,11 @@ export function CommitDialog({
 
               {candidate ? (
                 <div className="flex flex-wrap gap-1.5">
-                  <Badge variant="secondary" className="text-[10px]">
-                    {t("backlog.readinessScore")}: {formatDecimal(candidate.readiness_score, 1)}
+                  <Badge variant="secondary" className="text-[10px] font-normal">
+                    {t("backlog.readinessChip", { value: Math.round(candidate.readiness_score) })}
                   </Badge>
                   {candidate.priority_label ? (
-                    <Badge variant="outline" className="text-[10px]">
+                    <Badge variant="outline" className="text-[10px] font-normal">
                       {candidate.priority_label}
                     </Badge>
                   ) : null}
