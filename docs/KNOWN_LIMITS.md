@@ -303,6 +303,9 @@ Each figure says which one it shows, and its list link applies the same rule.
 |---|---|---|
 | The cost tile: a work order settled before the period and reopened inside it shows as a negative cost in the current period (consistent with the Finance cockpit). | Data | Accepted |
 | Imported maintenance history: the RAMS indicators are not yet limited to an "historique complet depuis le" date. If the imported history covers only part of the period, MTBF and availability are overstated. The import screen asks for a complete history of the period covered (CMMS Advisor, 2026-11-10); the observation start date per site comes in the next version. | Reliability | Next version |
+| SIL engine (`compute_reliability_sif`, engine only, no screen yet): a proof test interval below about 1e-13 h overflows the test count (internal error in a debug build; refused as "too fine" in a release build). Fix: refuse intervals under 1 h and count in floating point. | Reliability | SIL screen PR |
+| SIL engine: the work bound underweights 1oo2 / 1oo3 subsystems; the heaviest accepted input (16 × 1oo3, 10,000 tests with test windows) runs 15–30 s without progress or cancel. Fix: n³ + 64 per subsystem or a lower bound. | Reliability | SIL screen PR |
+| SIL engine notes: "mission not a whole number of intervals" ignores the first-test instants (staggered tests); "PFH assumes safe state on detected failures" is not raised for redundant subsystems with βD > 0; `architecture_sil` is shown for Route 2H before its data basis is confirmed (`achieved_sil` stays empty); type B under Route 2H below 60 % DC is only a note until the clause is checked; clause references for systematic capability (§7.6) and safe state on detection (§7.4.5) to be checked against the standard; the `SIL_*` result notes have no FR/EN texts yet. | Reliability | SIL screen PR |
 
 ## Assets
 
