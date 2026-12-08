@@ -526,6 +526,12 @@ export function docToSpec(doc: RbdDoc): SpecResult {
       stack.delete(pageId);
       return null;
     }
+    // A block or subsystem the input does not lead to would be left out of the result silently.
+    for (const n of pn) {
+      if ((n.kind === "block" || n.kind === "subsystem") && !state.has(n.id)) {
+        issues.push({ code: "dangling", node_id: n.id, page: pageId });
+      }
+    }
     post.reverse().forEach((id, i) => order.set(id, i));
     const reachMemo = new Map<string, Set<string>>();
     const reach = (id: string): Set<string> => {

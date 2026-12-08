@@ -100,12 +100,21 @@ export function useRbdWorkspace(
   const [stale, setStale] = useState(false);
   const labelsRef = useRef(labels);
   labelsRef.current = labels;
+  /** Counts the changes (diagram, mission): a save or a calculation that finished after another change is not the latest. */
+  const revRef = useRef(0);
+  /** Saves run one after another, so an older one never overwrites a newer one. */
+  const saveChain = useRef<Promise<void>>(Promise.resolve());
+  const calcRunning = useRef(false);
 
   const spec = useMemo(() => docToSpec(doc), [doc]);
 
   // Loading: the stored diagram, else the stored tree laid out, else an empty page.
   useEffect(() => {
     let live = true;
+    // Nothing of the previous study stays to be saved into this one.
+    revRef.current += 1;
+    setMissionState(null);
+    setSaveState("saved");
     setLoading(true);
     setError(null);
     getReliabilityStudySystemModel(studyId)
@@ -139,6 +148,7 @@ export function useRbdWorkspace(
       if (next === h.doc) return h;
       return { doc: next, past: [...h.past.slice(-(HISTORY - 1)), h.doc], future: [] };
     });
+    revRef.current += 1;
     setSaveState("dirty");
     setStale(true);
   }, []);
@@ -148,6 +158,7 @@ export function useRbdWorkspace(
       const prev = h.past[h.past.length - 1];
       return prev ? { doc: prev, past: h.past.slice(0, -1), future: [h.doc, ...h.future] } : h;
     });
+    revRef.current += 1;
     setSaveState("dirty");
     setStale(true);
   }, []);
@@ -157,6 +168,7 @@ export function useRbdWorkspace(
       const next = h.future[0];
       return next ? { doc: next, past: [...h.past, h.doc], future: h.future.slice(1) } : h;
     });
+    revRef.current += 1;
     setSaveState("dirty");
     setStale(true);
   }, []);
@@ -181,31 +193,38 @@ export function useRbdWorkspace(
 
   const setMission = useCallback((v: number | null) => {
     setMissionState(v);
+    revRef.current += 1;
     setSaveState("dirty");
     setStale(true);
   }, []);
 
   const missionOk = mission != null && Number.isFinite(mission) && mission > 0;
 
-  const saveNow = useCallback(async () => {
-    if (!editable || !missionOk || mission == null) return;
-    setSaveState("saving");
-    try {
-      const saved = await saveReliabilityStudySystemModel({
-        study_id: studyId,
-        mission_hours: mission,
-        rbd: cleanSpec(spec.spec),
-        workspace: doc,
-        draft: true,
-      });
-      setModel(saved);
-      setSaveState("saved");
-      setSavedAt(Date.now());
-      setSaveError(null);
-    } catch (e) {
-      setSaveState("error");
-      setSaveError(e);
-    }
+  const saveNow = useCallback((): Promise<void> => {
+    if (!editable || !missionOk || mission == null) return Promise.resolve();
+    const rev = revRef.current;
+    const run = async () => {
+      setSaveState("saving");
+      try {
+        const saved = await saveReliabilityStudySystemModel({
+          study_id: studyId,
+          mission_hours: mission,
+          rbd: cleanSpec(spec.spec),
+          workspace: doc,
+          draft: true,
+        });
+        setModel(saved);
+        setSavedAt(Date.now());
+        setSaveError(null);
+        // A change made while saving stays to be saved: it keeps the "dirty" state.
+        setSaveState(revRef.current === rev ? "saved" : "dirty");
+      } catch (e) {
+        setSaveError(e);
+        setSaveState(revRef.current === rev ? "error" : "dirty");
+      }
+    };
+    saveChain.current = saveChain.current.then(run);
+    return saveChain.current;
   }, [editable, missionOk, mission, studyId, spec.spec, doc]);
 
   const saveRef = useRef(saveNow);
@@ -227,17 +246,22 @@ export function useRbdWorkspace(
   );
 
   const calculate = useCallback(async () => {
-    if (!missionOk || mission == null || spec.issues.length > 0) return;
+    if (!missionOk || mission == null || spec.issues.length > 0 || calcRunning.current) return;
+    calcRunning.current = true;
+    const rev = revRef.current;
     setCalcStatus("running");
     setCalcError(null);
     try {
       const result = await calculateRbd(studyId, mission, cleanSpec(spec.spec));
       setCalc(result);
       setCalcStatus("done");
-      setStale(false);
+      // Changed while calculating: the result is of the previous diagram.
+      setStale(revRef.current !== rev);
     } catch (e) {
       setCalcError(e);
       setCalcStatus("error");
+    } finally {
+      calcRunning.current = false;
     }
   }, [missionOk, mission, spec, studyId]);
 

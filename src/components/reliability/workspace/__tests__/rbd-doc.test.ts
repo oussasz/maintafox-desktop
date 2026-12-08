@@ -135,6 +135,15 @@ describe("docToSpec", () => {
     expect(docToSpec(doc).issues.map((i) => i.code)).toContain("dangling");
   });
 
+  it("reports a block the input does not lead to instead of leaving it out", () => {
+    const doc = diagram({ A: "block", B: "block" }, ["E>A", "A>S"]);
+    const { issues } = docToSpec(doc);
+    const loose = doc.nodes.find((n) => n.label === "B");
+    expect(issues).toContainEqual(
+      expect.objectContaining({ code: "dangling", node_id: loose?.id }),
+    );
+  });
+
   it("reports an empty diagram", () => {
     const doc = diagram({}, ["E>S"]);
     expect(docToSpec(doc).issues.map((i) => i.code)).toContain("empty_diagram");
