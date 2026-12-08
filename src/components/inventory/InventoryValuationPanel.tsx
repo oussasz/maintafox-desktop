@@ -389,7 +389,7 @@ export function InventoryValuationPanel({ reloadToken = 0 }: InventoryValuationP
                     : "—"
                 }
                 {...(report && report.unvalued_qty > 0 ? { tone: "warning" as const } : {})}
-                hint={t("valuation.unvaluedByArticle")}
+                formula={t("valuation.unvaluedByArticle")}
               />
               <KpiTile
                 label={t("valuation.basis")}
@@ -398,7 +398,7 @@ export function InventoryValuationPanel({ reloadToken = 0 }: InventoryValuationP
                     ? t("valuation.frozenValue", { code: report.frozen_period_code })
                     : t("valuation.liveValue")
                 }
-                hint={
+                formula={
                   report?.frozen_period_code ? t("valuation.frozenHint") : t("valuation.liveHint")
                 }
               />

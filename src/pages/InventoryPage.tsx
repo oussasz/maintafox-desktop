@@ -872,14 +872,18 @@ export function InventoryPage() {
           </Button>
         </PermissionGate>
       ) : null}
-      {invTab === "procurement" ? (
-        <ViewToggle
-          value={procurementView}
-          options={procurementViewOptions}
-          onChange={switchProcurementView}
-        />
-      ) : null}
-      <RefreshButton onRefresh={refresh} loading={loading} />
+      {/* The view toggle and the refresh button wrap together, so the refresh never sits alone on a
+          row when the purchasing actions need two lines. */}
+      <span className="inline-flex items-center gap-f8">
+        {invTab === "procurement" ? (
+          <ViewToggle
+            value={procurementView}
+            options={procurementViewOptions}
+            onChange={switchProcurementView}
+          />
+        ) : null}
+        <RefreshButton onRefresh={refresh} loading={loading} />
+      </span>
     </>
   );
 
@@ -900,7 +904,7 @@ export function InventoryPage() {
       >
         {/* Daily work first, then periodic / setup screens, separated by a rule. One row: the short
             labels fit at 1280, the full label is the tooltip and the accessible name. */}
-        <TabsList className="h-auto w-full justify-start overflow-x-auto">
+        <TabsList className="h-auto w-full shrink-0 justify-start overflow-x-auto">
           {(
             [
               ["master", t("page.tabs.master"), "master"],
@@ -1010,11 +1014,17 @@ export function InventoryPage() {
           )}
         </TabsContent>
 
-        <TabsContent value="units" className="mt-4 data-[state=inactive]:hidden">
+        <TabsContent
+          value="units"
+          className="mt-4 min-h-0 flex-1 overflow-y-auto data-[state=inactive]:hidden"
+        >
           <UnitConversionsPanel unitOptions={unitOptions} articles={articles} />
         </TabsContent>
 
-        <TabsContent value="nonStock" className="mt-4 data-[state=inactive]:hidden">
+        <TabsContent
+          value="nonStock"
+          className="mt-4 min-h-0 flex-1 overflow-y-auto data-[state=inactive]:hidden"
+        >
           <NonStockReviewPanel articles={articles} />
         </TabsContent>
 
@@ -1022,7 +1032,10 @@ export function InventoryPage() {
           <WarehouseLocationPanel ref={warehousePanelRef} />
         </TabsContent>
 
-        <TabsContent value="procurement" className="mt-4 space-y-4">
+        <TabsContent
+          value="procurement"
+          className="mt-4 min-h-0 flex-1 space-y-4 overflow-y-auto data-[state=inactive]:hidden"
+        >
           <ProcurementRepairablePanel
             ref={procurementPanelRef}
             viewMode={procurementView}
@@ -1032,16 +1045,25 @@ export function InventoryPage() {
             onRequestHandled={() => setProcurementRequest(null)}
           />
         </TabsContent>
-        <TabsContent value="controls" className="mt-4 space-y-4">
+        <TabsContent
+          value="controls"
+          className="mt-4 min-h-0 flex-1 space-y-4 overflow-y-auto data-[state=inactive]:hidden"
+        >
           {invTab === "controls" ? (
             <NegativeStockReviewPanel reloadToken={controlsReloadToken} />
           ) : null}
           <InventoryControlsPanel reloadToken={controlsReloadToken} />
         </TabsContent>
-        <TabsContent value="issueDesk" className="mt-4 space-y-4">
+        <TabsContent
+          value="issueDesk"
+          className="mt-4 min-h-0 flex-1 space-y-4 overflow-y-auto data-[state=inactive]:hidden"
+        >
           {invTab === "issueDesk" ? <InventoryIssueDesk reloadToken={controlsReloadToken} /> : null}
         </TabsContent>
-        <TabsContent value="valuation" className="mt-4 space-y-4">
+        <TabsContent
+          value="valuation"
+          className="mt-4 min-h-0 flex-1 space-y-4 overflow-y-auto data-[state=inactive]:hidden"
+        >
           {invTab === "valuation" ? (
             <>
               <InventoryValuationPanel reloadToken={controlsReloadToken} />
@@ -1052,7 +1074,10 @@ export function InventoryPage() {
             </>
           ) : null}
         </TabsContent>
-        <TabsContent value="rules" className="mt-4 space-y-4">
+        <TabsContent
+          value="rules"
+          className="mt-4 min-h-0 flex-1 space-y-4 overflow-y-auto data-[state=inactive]:hidden"
+        >
           {invTab === "rules" ? <ProcurementRulesPanel reloadToken={controlsReloadToken} /> : null}
         </TabsContent>
       </Tabs>

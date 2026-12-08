@@ -10,6 +10,7 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
 
 import { Button } from "@/components/ui/button";
+import { Checkbox } from "@/components/ui/checkbox";
 import { StatusChip } from "@/components/ui/status-chip";
 import { mfInput } from "@/design-system/tokens";
 import { usePermissions } from "@/hooks/use-permissions";
@@ -94,11 +95,7 @@ export function NonStockReviewPanel({ articles }: NonStockReviewPanelProps) {
           <p className="text-xs text-text-muted">{t("nonStock.description")}</p>
         </div>
         <label className="flex items-center gap-2 text-sm">
-          <input
-            type="checkbox"
-            checked={toReviewOnly}
-            onChange={(e) => setToReviewOnly(e.target.checked)}
-          />
+          <Checkbox checked={toReviewOnly} onCheckedChange={setToReviewOnly} />
           {t("nonStock.toReviewOnly")}
         </label>
       </div>

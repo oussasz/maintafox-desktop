@@ -2060,7 +2060,7 @@ export const ProcurementRepairablePanel = forwardRef<
 
   // ── Dashboard KPI strip ─────────────────────────────────────────────────────
   const kpiStrip = dashboard ? (
-    <div className="mb-4 grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-5">
+    <div className="mb-4 grid grid-cols-2 gap-2 sm:grid-cols-3">
       <KpiTile
         label={t("procurement.dashboard.openRequisitions")}
         value={formatNumber(dashboard.open_requisitions)}
@@ -2109,14 +2109,14 @@ export const ProcurementRepairablePanel = forwardRef<
       <KpiTile
         label={t("procurement.dashboard.stockouts")}
         value={formatNumber(dashboard.low_stock_articles)}
-        hint={t("procurement.dashboard.stockoutsHint")}
+        formula={t("procurement.dashboard.stockoutsHint")}
         {...(dashboard.low_stock_articles > 0 ? { tone: "warning" as const } : {})}
         onOpen={() => openReorderSection()}
       />
       <KpiTile
         label={t("procurement.dashboard.criticalStockouts")}
         value={formatNumber(dashboard.critical_low_stock_articles)}
-        hint={t("procurement.dashboard.criticalStockoutsHint")}
+        formula={t("procurement.dashboard.criticalStockoutsHint")}
         {...(dashboard.critical_low_stock_articles > 0 ? { tone: "danger" as const } : {})}
         onOpen={() => openReorderSection()}
       />
