@@ -10,6 +10,7 @@
 
 import { useTranslation } from "react-i18next";
 
+import { ScrollFrame } from "@/components/ui/scroll-frame";
 import { mfTone } from "@/design-system/tone";
 import { usePermissions } from "@/hooks/use-permissions";
 import { cn } from "@/lib/utils";
@@ -78,45 +79,50 @@ export function DiQueueBar({ value, counts, onChange }: DiQueueBarProps) {
   return (
     <nav
       aria-label={t("queues.label")}
-      className="flex flex-wrap items-center gap-1 border-b border-surface-border bg-surface-1 px-6 py-2"
+      className="border-b border-surface-border bg-surface-1 px-6 py-2"
     >
-      {visible.map((q) => {
-        const selected = q.id === value;
-        const count = counts ? q.count(counts) : null;
-        const urgent = counts && q.attention ? q.attention(counts) > 0 : false;
-        return (
-          <button
-            key={q.id}
-            type="button"
-            aria-pressed={selected}
-            onClick={() => onChange(q.id)}
-            title={t(`queues.hint.${q.id}`)}
-            className={cn(
-              "inline-flex h-f34 shrink-0 items-center gap-2 rounded-control px-3 text-sm font-medium transition-colors",
-              "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
-              selected
-                ? "bg-primary/10 text-primary"
-                : "text-text-secondary hover:bg-surface-2 hover:text-text-primary",
-            )}
-          >
-            <span>{t(`queues.${q.id}`)}</span>
-            {count != null && count >= 0 ? (
-              <span
+      {/* One line of queues; it scrolls sideways when the window is too narrow for all of them. */}
+      <ScrollFrame label={t("queues.label")}>
+        <div className="flex w-max items-center gap-1">
+          {visible.map((q) => {
+            const selected = q.id === value;
+            const count = counts ? q.count(counts) : null;
+            const urgent = counts && q.attention ? q.attention(counts) > 0 : false;
+            return (
+              <button
+                key={q.id}
+                type="button"
+                aria-pressed={selected}
+                onClick={() => onChange(q.id)}
+                title={t(`queues.hint.${q.id}`)}
                 className={cn(
-                  "min-w-[1.5rem] rounded-full border px-1.5 py-0.5 text-center font-mono text-[11px] tabular-nums",
-                  urgent
-                    ? mfTone.attention.chip
-                    : selected
-                      ? "border-primary/30 bg-surface-1 text-primary"
-                      : "border-surface-border bg-surface-2 text-text-muted",
+                  "inline-flex h-f34 shrink-0 items-center gap-2 rounded-control px-3 text-sm font-medium transition-colors",
+                  "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+                  selected
+                    ? "bg-tone-info-bg text-tone-info-fg"
+                    : "text-text-secondary hover:bg-surface-2 hover:text-text-primary",
                 )}
               >
-                {count}
-              </span>
-            ) : null}
-          </button>
-        );
-      })}
+                <span>{t(`queues.${q.id}`)}</span>
+                {count != null && count >= 0 ? (
+                  <span
+                    className={cn(
+                      "min-w-[1.5rem] rounded-full border px-1.5 py-0.5 text-center text-[11px] tabular-nums",
+                      urgent
+                        ? mfTone.attention.chip
+                        : selected
+                          ? "border-tone-info-border bg-surface-1 text-tone-info-fg"
+                          : "border-surface-border bg-surface-2 text-text-muted",
+                    )}
+                  >
+                    {count}
+                  </span>
+                ) : null}
+              </button>
+            );
+          })}
+        </div>
+      </ScrollFrame>
     </nav>
   );
 }
