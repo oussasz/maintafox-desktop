@@ -473,7 +473,9 @@ export function RbdCanvas(props: RbdCanvasProps) {
 
   const outTag = useMemo(() => {
     if (!calc || calc.exact.system_reliability == null) return null;
-    return calc.availability != null
+    // Availability needs repair times: with none known, only the reliability is shown.
+    const blocks = calc.exact.nodes.filter((n) => n.node_type === "block").length;
+    return calc.availability != null && calc.unrepaired.length < blocks
       ? { label: t("rams.workspace.canvas.availability"), value: calc.availability }
       : { label: t("rams.workspace.canvas.reliability"), value: calc.exact.system_reliability };
   }, [calc, t]);

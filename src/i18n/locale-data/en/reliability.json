@@ -2364,6 +2364,7 @@
         "uMin": "Minimum U",
         "availability": "Mean availability",
         "availabilityRange": "Simulated availability (p5 – p95)",
+        "unrepaired": "Not repaired in U(t)",
         "failures": "System failures (avg.)",
         "downtime": "System downtime (avg.)",
         "weakest": "Most critical block",

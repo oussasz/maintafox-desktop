@@ -587,6 +587,18 @@ function ResultsTab({ ws, sci }: { ws: RbdWorkspace; sci: (v: number) => string 
           },
         ]
       : []),
+    ...(calc.unrepaired.length > 0
+      ? [
+          {
+            id: "unrepaired",
+            label: t("rams.workspace.results.unrepaired"),
+            value: calc.unrepaired
+              .map((id) => ws.doc.nodes.find((n) => n.id === id)?.label ?? "")
+              .filter(Boolean)
+              .join(", "),
+          },
+        ]
+      : []),
     ...(sim
       ? [
           {

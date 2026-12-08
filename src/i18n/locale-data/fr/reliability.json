@@ -2364,6 +2364,7 @@
         "uMin": "U minimale",
         "availability": "Disponibilité moyenne",
         "availabilityRange": "Disponibilité simulée (p5 – p95)",
+        "unrepaired": "Sans réparation dans U(t)",
         "failures": "Pannes système (moy.)",
         "downtime": "Arrêt système (moy.)",
         "weakest": "Bloc le plus critique",

@@ -66,17 +66,15 @@ export function blockAvailability(
     for (let l = 1; l < k; l++) s += (c[l] as number) * (m[k - l] as number);
     m[k] = s;
   }
-  // Probability of being down at step k after a renewal at time 0: failed at some step i
-  // (mid-step) and not yet repaired. Computed as unavailability, not as 1 − R − …: U is small and
-  // a difference of two numbers near 1 would lose it to the grid.
+  // Probability of being down at step x after a renewal at time 0: failed in some step i (at a
+  // uniform instant of it) and not yet repaired. Computed as unavailability, not as 1 − R − …: U is
+  // small and a difference of two numbers near 1 would lose it to the grid. The mean of the repair
+  // survival over a step is (1 − q) / h with q = e^−h, h = step / MTTR, so a coarse step stays exact.
+  const h = dt / mttr;
+  const q = Math.exp(-h);
+  const w = h > 1e-12 ? (1 - q) / h : 1;
   const d = new Float64Array(n + 1);
-  for (let x = 1; x <= n; x++) {
-    let s = 0;
-    for (let i = 1; i <= x; i++) {
-      s += (f[i] as number) * Math.exp(-((x - (i - 0.5)) * dt) / mttr);
-    }
-    d[x] = s;
-  }
+  for (let x = 1; x <= n; x++) d[x] = q * (d[x - 1] as number) + (f[x] as number) * w;
   const out: number[] = [];
   for (let p = 1; p <= points; p++) {
     const j = p * perPoint;
