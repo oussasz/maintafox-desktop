@@ -56,7 +56,7 @@ export function PlanningKpiSection({ siteId, weekStart }: { siteId: number; week
     t("kpis.hours", { hours: formatNumber(v, { maximumFractionDigits: 1 }) });
 
   return (
-    <section className={mfMetric.panel} aria-label={t("kpis.title")}>
+    <section className={cn(mfMetric.panel, "shrink-0")} aria-label={t("kpis.title")}>
       <div className={mfMetric.header}>
         <h3 className={mfMetric.title}>{t("kpis.title")}</h3>
         <div className="flex items-center gap-2">
@@ -77,7 +77,7 @@ export function PlanningKpiSection({ siteId, weekStart }: { siteId: number; week
       ) : null}
       {kpis ? (
         <>
-          <div className={cn(mfMetric.grid, "grid-cols-2 md:grid-cols-6")}>
+          <div className={cn(mfMetric.grid, "grid-cols-2 md:grid-cols-3")}>
             <Metric
               label={t("kpis.loading")}
               value={

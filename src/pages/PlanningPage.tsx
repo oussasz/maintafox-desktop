@@ -725,39 +725,6 @@ export function PlanningPage() {
             </DropdownMenu>
           ) : null}
 
-          <div className={mfLayout.viewToggleGroup}>
-            <Button
-              variant={pageView === "gantt" ? "default" : "ghost"}
-              size="sm"
-              className={mfLayout.viewToggleButton}
-              onClick={() => selectPageView("gantt")}
-              title={t("views.gantt")}
-              aria-label={t("views.gantt")}
-            >
-              <GanttChart />
-            </Button>
-            <Button
-              variant={pageView === "calendar" ? "default" : "ghost"}
-              size="sm"
-              className={mfLayout.viewToggleButton}
-              onClick={() => selectPageView("calendar")}
-              title={t("views.calendar")}
-              aria-label={t("views.calendar")}
-            >
-              <CalendarDays />
-            </Button>
-            <Button
-              variant={pageView === "week" ? "default" : "ghost"}
-              size="sm"
-              className={mfLayout.viewToggleButton}
-              onClick={() => selectPageView("week")}
-              title={t("views.week")}
-              aria-label={t("views.week")}
-            >
-              <CalendarCheck />
-            </Button>
-          </div>
-
           <div
             role="radiogroup"
             aria-label="A4 / A3"
@@ -793,7 +760,7 @@ export function PlanningPage() {
         </div>
       </div>
 
-      <div className="flex flex-col gap-2 border-b border-surface-border bg-surface-1/60 px-6 py-3">
+      <div className="flex flex-col gap-f8 border-b border-surface-border bg-surface-1/60 px-f21 py-f8">
         <div className="flex flex-wrap items-baseline justify-between gap-2">
           <p className="text-xs font-semibold uppercase tracking-wide text-text-primary">
             {t("context.title")}
@@ -880,6 +847,40 @@ export function PlanningPage() {
                 {t("filters.horizonDays", { count: days })}
               </Button>
             ))}
+          </div>
+          <div className="ml-auto pb-0.5">
+            <div className={mfLayout.viewToggleGroup}>
+              <Button
+                variant={pageView === "gantt" ? "default" : "ghost"}
+                size="sm"
+                className={mfLayout.viewToggleButton}
+                onClick={() => selectPageView("gantt")}
+                title={t("views.gantt")}
+                aria-label={t("views.gantt")}
+              >
+                <GanttChart />
+              </Button>
+              <Button
+                variant={pageView === "calendar" ? "default" : "ghost"}
+                size="sm"
+                className={mfLayout.viewToggleButton}
+                onClick={() => selectPageView("calendar")}
+                title={t("views.calendar")}
+                aria-label={t("views.calendar")}
+              >
+                <CalendarDays />
+              </Button>
+              <Button
+                variant={pageView === "week" ? "default" : "ghost"}
+                size="sm"
+                className={mfLayout.viewToggleButton}
+                onClick={() => selectPageView("week")}
+                title={t("views.week")}
+                aria-label={t("views.week")}
+              >
+                <CalendarCheck />
+              </Button>
+            </div>
           </div>
         </div>
       </div>

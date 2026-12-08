@@ -147,7 +147,24 @@ export function ResourceTimeline({
   showZoomControls = true,
   maxZoom = MS_DAY * 90,
 }: ResourceTimelineProps) {
-  const { t } = useTranslation("common");
+  const { t, i18n } = useTranslation("common");
+  // The library prints its top header (month / year) in English; name it in the app language.
+  const primaryLabel = useCallback(
+    ([from]: [{ valueOf(): number }, unknown], unit: string): string => {
+      const at = new Date(from.valueOf());
+      const lang = i18n.language || "fr";
+      if (unit === "year") return String(at.getFullYear());
+      if (unit === "day" || unit === "week")
+        return new Intl.DateTimeFormat(lang, {
+          weekday: "long",
+          day: "numeric",
+          month: "long",
+        }).format(at);
+      const label = new Intl.DateTimeFormat(lang, { month: "long", year: "numeric" }).format(at);
+      return label.charAt(0).toUpperCase() + label.slice(1);
+    },
+    [i18n.language],
+  );
   const [internalStart, setInternalStart] = useState(visibleTimeStart);
   const [internalEnd, setInternalEnd] = useState(visibleTimeEnd);
   const measureRef = useRef<HTMLDivElement>(null);
@@ -393,7 +410,7 @@ export function ResourceTimeline({
                 );
               }}
             </SidebarHeader>
-            <DateHeader unit="primaryHeader" />
+            <DateHeader unit="primaryHeader" labelFormat={primaryLabel} />
             <DateHeader />
           </TimelineHeaders>
         </Timeline>

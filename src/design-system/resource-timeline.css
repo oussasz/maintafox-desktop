@@ -309,9 +309,25 @@
   overflow: hidden;
 }
 
+/* A bar too narrow to show its label shows none (the tooltip names it), never a cut word. */
+.mf-resource-timeline .react-calendar-timeline .rct-item.mf-rt-item {
+  container-type: inline-size;
+}
+
+@container (max-width: 5rem) {
+  .rct-item-content {
+    visibility: hidden;
+  }
+}
+
 .mf-resource-timeline .react-calendar-timeline .rct-item.mf-rt-item .rct-item-content {
   border-radius: calc(var(--rt-item-radius) - 1px);
   padding: 0 6px;
+  box-sizing: border-box;
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .mf-resource-timeline .react-calendar-timeline .rct-item.mf-rt-item--free {

@@ -27,6 +27,7 @@ import {
   type ResourceTimelineTimeRangeHighlight,
 } from "@/components/timeline/ResourceTimeline";
 import { Badge } from "@/components/ui/badge";
+import { ScrollFrame } from "@/components/ui/scroll-frame";
 import { RESOURCE_TIMELINE_STATE_CLASS } from "@/design-system/resource-timeline-tokens";
 import { useFormatters } from "@/hooks/use-formatters";
 import { formatOrDash, formatPersonLabel } from "@/lib/display";
@@ -103,7 +104,10 @@ export function PlanningBoard({
           id: PLANNING_UNASSIGNED_GROUP_ID,
           title: (
             <div className="flex flex-col leading-tight">
-              <span className="text-xs font-medium text-text-primary">
+              <span
+                className="block truncate text-xs font-medium text-text-primary"
+                title={t("board.unassignedLane")}
+              >
                 {t("board.unassignedLane")}
               </span>
             </div>
@@ -132,7 +136,14 @@ export function PlanningBoard({
       id: lane.id,
       title: (
         <div className="flex flex-col leading-tight">
-          <span className="truncate text-xs font-medium text-text-primary">
+          <span
+            className="block truncate text-xs font-medium text-text-primary"
+            title={
+              lane.personnelId == null
+                ? t("board.unassignedLane")
+                : formatPersonLabel(lane.fullName)
+            }
+          >
             {lane.personnelId == null
               ? t("board.unassignedLane")
               : formatPersonLabel(lane.fullName)}
@@ -269,7 +280,7 @@ export function PlanningBoard({
       return (
         <div
           key={day}
-          className="shrink-0 rounded-tile border border-surface-border px-2 py-1 text-[10px] text-text-muted"
+          className="flex w-28 shrink-0 items-center whitespace-nowrap rounded-tile border border-surface-border px-2 py-1 text-[10px] text-text-muted"
         >
           {formatDayMonth(day)}
         </div>
@@ -290,7 +301,7 @@ export function PlanningBoard({
       <div
         key={day}
         className={cn(
-          "shrink-0 rounded-tile border px-2 py-1 text-[10px]",
+          "flex w-28 shrink-0 items-center justify-between gap-f5 whitespace-nowrap rounded-tile border px-2 py-1 text-[10px]",
           RESOURCE_TIMELINE_STATE_CLASS[state],
         )}
         title={
@@ -300,8 +311,8 @@ export function PlanningBoard({
           }) + (basisLabel ? ` · ${basisLabel}` : "")
         }
       >
-        <span className="font-medium">{formatDayMonth(day)}</span>{" "}
-        <Badge variant="outline" className="h-4 px-1 text-[9px]">
+        <span className="font-medium">{formatDayMonth(day)}</span>
+        <Badge variant="outline" className="h-4 shrink-0 px-1 text-[9px]">
           {row.utilization_ratio == null
             ? t("gantt.noCapacity")
             : `${Math.round(row.utilization_ratio * 100)}%`}
@@ -326,18 +337,27 @@ export function PlanningBoard({
         {capacityLoad.length === 0 ? (
           <span className="text-xs text-text-muted">{t("gantt.emptyCapacity")}</span>
         ) : (
-          <div className="space-y-1 overflow-x-auto pb-1">
-            {capacityRows.map((row) => (
-              <div key={row.teamId ?? "selected"} className="flex items-center gap-1.5">
-                {laneMode === "crew" ? (
-                  <span className="w-28 shrink-0 truncate text-[10px] font-medium text-text-secondary">
-                    {row.name}
-                  </span>
-                ) : null}
-                {capacityDays.map((day) => renderCapacityDay(day, row.byDay.get(day)))}
-              </div>
-            ))}
-          </div>
+          <ScrollFrame
+            label={
+              laneMode === "crew" ? t("gantt.capacityTitleAllCrews") : t("gantt.capacityTitle")
+            }
+          >
+            <div className="flex w-max flex-col gap-1 p-f3">
+              {capacityRows.map((row) => (
+                <div key={row.teamId ?? "selected"} className="flex items-center gap-1.5">
+                  {laneMode === "crew" ? (
+                    <span
+                      className="w-44 shrink-0 truncate text-[10px] font-medium text-text-secondary"
+                      title={row.name}
+                    >
+                      {row.name}
+                    </span>
+                  ) : null}
+                  {capacityDays.map((day) => renderCapacityDay(day, row.byDay.get(day)))}
+                </div>
+              ))}
+            </div>
+          </ScrollFrame>
         )}
       </div>
 
