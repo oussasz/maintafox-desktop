@@ -134,7 +134,7 @@ export function VisualMetricCard(props: VisualMetricCardProps) {
           <button
             type="button"
             onClick={onClick}
-            aria-label={`${title}: ${valueText}`}
+            aria-label={`${title}: ${valueText}${context ? `, ${context}` : ""}`}
             className="absolute inset-0 rounded-card focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
           />
         ) : null}
