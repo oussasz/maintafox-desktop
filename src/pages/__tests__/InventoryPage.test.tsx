@@ -264,15 +264,12 @@ describe("InventoryPage", () => {
     await waitFor(() =>
       expect(heading.parentElement).toHaveTextContent(/^Inventory & procurement2$/),
     );
-    for (const header of [
-      "On hand",
-      "Reserved",
-      "Available",
-      "Avg unit cost",
-      "Stock value",
-      "Reorder point",
-    ]) {
+    for (const header of ["On hand", "Reserved", "Available"]) {
       expect(screen.getByText(header)).toBeInTheDocument();
+    }
+    // The three long headers are shortened on screen; the full label stays in the tooltip.
+    for (const full of ["Avg unit cost", "Stock value", "Reorder point"]) {
+      expect(screen.getByTitle(full)).toBeInTheDocument();
     }
     // ART-002 has 3 available for a reorder point of 5: flagged, ART-001 (10) is not.
     const lowRow = screen.getByText("ART-002").closest("tr");
@@ -288,6 +285,28 @@ describe("InventoryPage", () => {
     expect(lowRow.textContent).toContain(money(50));
     // ART-001 was never costed: no invented value.
     expect(within(okRow).getAllByText("—").length).toBeGreaterThan(0);
+  });
+
+  it("sorts the article column by name or by family with the toggle in its header", async () => {
+    primeLists([
+      article({ id: 1, article_code: "ART-A", article_name: "Alpha", family_name: "Zinc" }),
+      article({ id: 2, article_code: "ART-B", article_name: "Bravo", family_name: "Acid" }),
+    ]);
+    renderPage();
+    await screen.findByText("ART-A");
+    const order = () =>
+      screen
+        .getAllByText(/^ART-[AB]$/)
+        .map((el) => el.textContent)
+        .join(",");
+
+    // Sorted by name from the start (default key): Alpha before Bravo.
+    expect(order()).toBe("ART-A,ART-B");
+
+    // Switch the key to family: Acid (Bravo) now comes before Zinc (Alpha).
+    fireEvent.click(screen.getByRole("button", { name: /Sort by: Name/ }));
+    await waitFor(() => expect(order()).toBe("ART-B,ART-A"));
+    expect(screen.getByRole("button", { name: /Sort by: Family/ })).toBeInTheDocument();
   });
 
   it("flags an article whose total on hand is negative with a text badge, and not a healthy one", async () => {

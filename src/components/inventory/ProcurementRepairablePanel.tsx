@@ -52,7 +52,7 @@ import { useLookupOptions } from "@/components/inventory/use-lookup-options";
 import { KanbanBoard } from "@/components/kanban";
 import type { KanbanCard, KanbanColumn } from "@/components/kanban";
 import { type ViewOption, ViewToggle } from "@/components/layout/ModuleHeaderControls";
-import { KpiTile } from "@/components/metrics/KpiTile";
+import { VisualMetricCard } from "@/components/metrics/VisualMetricCard";
 import { Timeline } from "@/components/timeline";
 import { ActionReason } from "@/components/ui/action-reason";
 import { Badge } from "@/components/ui/badge";
@@ -94,6 +94,7 @@ import {
   PURCHASE_PRIORITY_TONE,
   REPAIRABLE_STATUS_TONE,
   SUPPLIER_STATUS_TONE,
+  mfTone,
   toneOf,
 } from "@/design-system/tone";
 import { useFormatters } from "@/hooks/use-formatters";
@@ -2060,76 +2061,98 @@ export const ProcurementRepairablePanel = forwardRef<
 
   // ── Dashboard KPI strip ─────────────────────────────────────────────────────
   const kpiStrip = dashboard ? (
-    <div className="mb-4 grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-5">
-      <KpiTile
-        label={t("procurement.dashboard.openRequisitions")}
-        value={formatNumber(dashboard.open_requisitions)}
-        onOpen={() => {
-          setActiveTab("requisitions");
-          setReqStatusFilter(OPEN);
-        }}
-      />
-      <KpiTile
-        label={t("procurement.dashboard.pendingApprovals")}
-        value={formatNumber(dashboard.pending_approval_pos)}
-        {...(dashboard.pending_approval_pos > 0 ? { tone: "attention" as const } : {})}
-        onOpen={() => {
-          setActiveTab("purchase-orders");
-          setPoStatusFilter("SUBMITTED");
-        }}
-      />
-      <KpiTile
-        label={t("procurement.dashboard.openPos")}
-        value={formatNumber(dashboard.open_pos)}
-        onOpen={() => {
-          setActiveTab("purchase-orders");
-          setPoStatusFilter(OPEN);
-        }}
-      />
-      <KpiTile
-        label={t("procurement.dashboard.latePos")}
-        value={formatNumber(dashboard.overdue_pos)}
-        {...(dashboard.overdue_pos > 0 ? { tone: "danger" as const } : {})}
-        onOpen={() => {
-          setActiveTab("purchase-orders");
-          setPoStatusFilter(LATE);
-        }}
-      />
-      <KpiTile
-        label={t("procurement.dashboard.pendingReceipts")}
-        value={formatNumber(dashboard.pending_receipts)}
-        hint={t("procurement.dashboard.receivingTodayHint", {
-          count: dashboard.receiving_today_count,
-        })}
-        onOpen={() => {
-          setActiveTab("purchase-orders");
-          setPoStatusFilter("APPROVED");
-        }}
-      />
-      <KpiTile
-        label={t("procurement.dashboard.stockouts")}
-        value={formatNumber(dashboard.low_stock_articles)}
-        hint={t("procurement.dashboard.stockoutsHint")}
-        {...(dashboard.low_stock_articles > 0 ? { tone: "warning" as const } : {})}
-        onOpen={() => openReorderSection()}
-      />
-      <KpiTile
-        label={t("procurement.dashboard.criticalStockouts")}
-        value={formatNumber(dashboard.critical_low_stock_articles)}
-        hint={t("procurement.dashboard.criticalStockoutsHint")}
-        {...(dashboard.critical_low_stock_articles > 0 ? { tone: "danger" as const } : {})}
-        onOpen={() => openReorderSection()}
-      />
-      <KpiTile
-        label={t("procurement.dashboard.repairablesInRepair")}
-        value={formatNumber(dashboard.repairables_in_repair)}
-        onOpen={() => setActiveTab("repairables")}
-      />
-      <KpiTile
-        label={t("procurement.dashboard.activeSuppliers")}
-        value={formatNumber(dashboard.active_suppliers_count)}
-        onOpen={() => setActiveTab("suppliers")}
-      />
+    <div className="mb-4 grid grid-cols-2 gap-f8 sm:grid-cols-3 lg:grid-cols-5">
+      {(
+        [
+          {
+            key: "openRequisitions",
+            value: dashboard.open_requisitions,
+            onOpen: () => {
+              setActiveTab("requisitions");
+              setReqStatusFilter(OPEN);
+            },
+          },
+          {
+            key: "pendingApprovals",
+            value: dashboard.pending_approval_pos,
+            tone: "attention",
+            onOpen: () => {
+              setActiveTab("purchase-orders");
+              setPoStatusFilter("SUBMITTED");
+            },
+          },
+          {
+            key: "openPos",
+            value: dashboard.open_pos,
+            onOpen: () => {
+              setActiveTab("purchase-orders");
+              setPoStatusFilter(OPEN);
+            },
+          },
+          {
+            key: "latePos",
+            value: dashboard.overdue_pos,
+            tone: "danger",
+            onOpen: () => {
+              setActiveTab("purchase-orders");
+              setPoStatusFilter(LATE);
+            },
+          },
+          {
+            key: "pendingReceipts",
+            value: dashboard.pending_receipts,
+            help: t("procurement.dashboard.receivingTodayHint", {
+              count: dashboard.receiving_today_count,
+            }),
+            onOpen: () => {
+              setActiveTab("purchase-orders");
+              setPoStatusFilter("APPROVED");
+            },
+          },
+          {
+            key: "stockouts",
+            value: dashboard.low_stock_articles,
+            help: t("procurement.dashboard.stockoutsHint"),
+            tone: "warning",
+            onOpen: () => openReorderSection(),
+          },
+          {
+            key: "criticalStockouts",
+            value: dashboard.critical_low_stock_articles,
+            help: t("procurement.dashboard.criticalStockoutsHint"),
+            tone: "danger",
+            onOpen: () => openReorderSection(),
+          },
+          {
+            key: "repairablesInRepair",
+            value: dashboard.repairables_in_repair,
+            onOpen: () => setActiveTab("repairables"),
+          },
+          {
+            key: "activeSuppliers",
+            value: dashboard.active_suppliers_count,
+            onOpen: () => setActiveTab("suppliers"),
+          },
+        ] as const satisfies readonly {
+          key: string;
+          value: number;
+          help?: string;
+          tone?: "attention" | "warning" | "danger";
+          onOpen: () => void;
+        }[]
+      ).map((tile) => (
+        <VisualMetricCard
+          key={tile.key}
+          layout="compact"
+          dense
+          title={t(`procurement.dashboard.${tile.key}`)}
+          value={formatNumber(tile.value)}
+          {...("help" in tile ? { help: tile.help } : {})}
+          onClick={tile.onOpen}
+          // Equal cards on one 5-column grid (5 + 4). A tint only when the figure is > 0.
+          className={"tone" in tile && tile.value > 0 ? mfTone[tile.tone].panel : undefined}
+        />
+      ))}
     </div>
   ) : null;
 

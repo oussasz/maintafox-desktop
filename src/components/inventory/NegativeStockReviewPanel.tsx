@@ -23,6 +23,7 @@ import { useTranslation } from "react-i18next";
 import { PermissionGate } from "@/components/PermissionGate";
 import { useLookupOptions } from "@/components/inventory/use-lookup-options";
 import { Button } from "@/components/ui/button";
+import { Checkbox } from "@/components/ui/checkbox";
 import { ErrorState, LoadingState } from "@/components/ui/data-state";
 import { DecimalField } from "@/components/ui/decimal-field";
 import {
@@ -302,11 +303,7 @@ export function NegativeStockReviewPanel({ reloadToken = 0 }: NegativeStockRevie
           <p className="text-xs text-text-muted">{t("negativeStock.description")}</p>
         </div>
         <label className="flex items-center gap-2 text-xs text-text-muted">
-          <input
-            type="checkbox"
-            checked={includeClosed}
-            onChange={(e) => setIncludeClosed(e.target.checked)}
-          />
+          <Checkbox checked={includeClosed} onCheckedChange={setIncludeClosed} />
           {t("negativeStock.showClosed")}
         </label>
       </div>
