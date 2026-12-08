@@ -890,9 +890,16 @@ function FooterActions({
 function InfoRow({ label, value }: { label: string; value: React.ReactNode }) {
   const { t } = useTranslation("common");
   return (
-    <div className="flex items-center gap-1.5">
-      <span className="text-muted-foreground">{t("label.withColon", { label })}</span>
-      <span className="font-medium">{value}</span>
+    <div className="flex min-w-0 items-center gap-1.5">
+      <span className="shrink-0 whitespace-nowrap text-muted-foreground">
+        {t("label.withColon", { label })}
+      </span>
+      <span
+        className="min-w-0 truncate font-medium"
+        title={typeof value === "string" ? value : undefined}
+      >
+        {value}
+      </span>
     </div>
   );
 }

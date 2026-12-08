@@ -834,10 +834,17 @@ export function DiDetailDialog({
 function InfoRow({ icon, label, value }: { icon?: ReactNode; label: string; value: ReactNode }) {
   const { t } = useTranslation("common");
   return (
-    <div className="flex items-center gap-1.5">
+    <div className="flex min-w-0 items-center gap-1.5">
       {icon}
-      <span className="text-muted-foreground">{t("label.withColon", { label })}</span>
-      <span className="font-medium">{value}</span>
+      <span className="shrink-0 whitespace-nowrap text-muted-foreground">
+        {t("label.withColon", { label })}
+      </span>
+      <span
+        className="min-w-0 truncate font-medium"
+        title={typeof value === "string" ? value : undefined}
+      >
+        {value}
+      </span>
     </div>
   );
 }

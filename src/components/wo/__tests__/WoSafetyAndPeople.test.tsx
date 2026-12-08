@@ -269,4 +269,10 @@ describe("Needs shutdown", () => {
     render(<WoShutdownBadge />);
     expect(screen.getByText(enOt.shutdownRequirement.badge)).toBeInTheDocument();
   });
+
+  it("compact badge keeps its name for screen readers and the tooltip", () => {
+    render(<WoShutdownBadge compact />);
+    const icon = screen.getByRole("img", { name: enOt.shutdownRequirement.badge });
+    expect(icon).toHaveAttribute("title", expect.stringContaining(enOt.shutdownRequirement.help));
+  });
 });

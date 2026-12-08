@@ -682,7 +682,7 @@ export function WorkOrdersPage() {
             <span className="truncate" title={row.original.title}>
               {row.original.title}
             </span>
-            {row.original.requires_shutdown ? <WoShutdownBadge className="shrink-0" /> : null}
+            {row.original.requires_shutdown ? <WoShutdownBadge compact /> : null}
             <WoNoSiteBadge wo={row.original} />
           </div>
         ),
