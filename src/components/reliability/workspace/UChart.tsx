@@ -10,7 +10,7 @@ import { HelpHint } from "@/components/ui/help-hint";
 import { useFormatters } from "@/hooks/use-formatters";
 
 import { CHART_W } from "./rbd-doc";
-import { formatSci, niceTicks, superscript } from "./rbd-format";
+import { formatSci, niceTicks, tickLabel } from "./rbd-format";
 import type { CalcResult } from "./rbd-results";
 
 const L = 47;
@@ -37,10 +37,7 @@ export function UChart({ calc }: { calc: CalcResult | null }) {
     .map((p, i) => `${i === 0 ? "M" : "L"}${X(p.t).toFixed(1)} ${Y(p.u).toFixed(1)}`)
     .join("");
   const xTicks = [0, mission / 3, (2 * mission) / 3, mission];
-  const label = (v: number) => {
-    if (v === 0) return "0";
-    return `${formatDecimal(v / 10 ** ticks.exponent, 1)}·10${superscript(ticks.exponent)}`;
-  };
+  const label = (v: number) => tickLabel(v, (m, decimals) => formatDecimal(m, decimals));
 
   return (
     <section

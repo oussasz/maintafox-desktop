@@ -43,6 +43,27 @@ export function formatSci(v: number, mantissa: (m: number) => string): string {
   return `${mantissa(m)}·10${superscript(e)}`;
 }
 
+/**
+ * An axis tick written on its own: `0`, `5·10⁻³`, `2,5·10⁻²`, `0,5`; `mantissa` writes the number in
+ * front with as many decimals as it has (the locale's decimal sign).
+ */
+export function tickLabel(v: number, mantissa: (m: number, decimals: number) => string): string {
+  if (!Number.isFinite(v)) return "—";
+  if (v === 0) return "0";
+  const decimalsOf = (x: number) => String(x).split(".")[1]?.length ?? 0;
+  if (Math.abs(v) >= 0.1) {
+    const r = Number(v.toPrecision(6));
+    return mantissa(r, decimalsOf(r));
+  }
+  let e = exponentOf(v);
+  let m = Number((v / 10 ** e).toFixed(2));
+  if (m >= 10) {
+    m = 1;
+    e += 1;
+  }
+  return `${mantissa(m, decimalsOf(m))}·10${superscript(e)}`;
+}
+
 export interface Ticks {
   values: number[];
   /** Power of ten the tick labels share. */

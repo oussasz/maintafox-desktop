@@ -8,6 +8,7 @@ import {
   addEdge,
   addNode,
   addPage,
+  blockWidth,
   docFromSpec,
   docToSpec,
   emptyDoc,
@@ -55,6 +56,18 @@ function labelsOf(spec: RbdSpec, id: string): string {
   const inner = n.children.map((c) => labelsOf(spec, c)).join(",");
   return n.node_type === "series" ? `S(${inner})` : `P${n.k ?? 1}(${inner})`;
 }
+
+describe("blockWidth", () => {
+  it("fits the name on one line, from the base width up to a maximum, on the grid", () => {
+    expect(blockWidth("Pompe")).toBe(147);
+    expect(blockWidth("Collecteur et vannes")).toBeGreaterThan(147);
+    // a long name goes over two lines instead of widening the block without end
+    expect(blockWidth("P-102 Pompe alimentation chaudière (secours)")).toBeLessThanOrEqual(231);
+    expect(blockWidth("P-101 Pompe alimentation chaudière")).toBeGreaterThan(blockWidth("Pompe"));
+    expect(blockWidth("x".repeat(200))).toBe(231);
+    expect(blockWidth("Collecteur et vannes") % 21).toBe(0);
+  });
+});
 
 describe("docToSpec", () => {
   it("reads the pumping diagram: 1 out of 2 pumps, then a valve and a motor in series", () => {

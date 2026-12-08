@@ -26,7 +26,6 @@ import { UChart } from "./UChart";
 import type { Tool } from "./WorkspacePalette";
 import {
   BLOCK_H,
-  BLOCK_W,
   CHART_H,
   CHART_W,
   GRID,
@@ -52,7 +51,7 @@ import type { CalcResult } from "./rbd-results";
 
 const MIN_ZOOM = 0.25;
 /** The fit never goes below this zoom. */
-const FIT_FLOOR = 0.6;
+const FIT_FLOOR = 0.5;
 const MAX_ZOOM = 2;
 /** A press that moves less than this (screen pixels) is a click. */
 const CLICK_SLOP = 4;
@@ -824,19 +823,21 @@ function NodeShape({
           fontWeight={600}
           className="fill-text-primary"
         >
-          {n.kind === "vote" ? voteText : n.label.slice(0, 2)}
+          {n.kind === "vote" ? voteText : n.label.slice(0, 1).toUpperCase()}
         </text>
+        {n.kind === "vote" ? null : <title>{n.label}</title>}
       </g>
     );
   }
-  const x = n.x - BLOCK_W / 2;
+  const bw = nodeSize(n).w;
+  const x = n.x - bw / 2;
   const y = n.y - BLOCK_H / 2;
   return (
     <g data-wid={n.id} data-kind="node" className={wireTarget ? "cursor-pointer" : undefined}>
       <rect
         x={x}
         y={y}
-        width={BLOCK_W}
+        width={bw}
         height={BLOCK_H}
         rx={13}
         strokeWidth={on ? 2.2 : 1.2}
@@ -849,7 +850,7 @@ function NodeShape({
         <rect
           x={x + 4}
           y={y + 4}
-          width={BLOCK_W - 8}
+          width={bw - 8}
           height={BLOCK_H - 8}
           rx={10}
           fill="none"
@@ -860,13 +861,13 @@ function NodeShape({
       <foreignObject
         x={x + 10}
         y={y + 6}
-        width={BLOCK_W - 20}
+        width={bw - 20}
         height={BLOCK_H - 12}
         pointerEvents="none"
       >
         <div className="flex h-full flex-col justify-center">
           <span
-            className="truncate text-sm font-semibold leading-[21px] text-text-primary"
+            className="line-clamp-2 break-words text-sm font-semibold leading-[17px] text-text-primary"
             title={n.label}
           >
             {n.label}
@@ -885,9 +886,9 @@ function NodeShape({
         <>
           {[
             [x - 3, y - 3],
-            [x + BLOCK_W - 3, y - 3],
+            [x + bw - 3, y - 3],
             [x - 3, y + BLOCK_H - 3],
-            [x + BLOCK_W - 3, y + BLOCK_H - 3],
+            [x + bw - 3, y + BLOCK_H - 3],
           ].map(([cx, cy]) => (
             <rect
               key={`${cx}-${cy}`}

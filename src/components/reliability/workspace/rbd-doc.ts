@@ -11,7 +11,17 @@ export const DOC_VERSION = 1;
 /** Grid of the canvas (the dots): every element sits on it by its centre. */
 export const GRID = 21;
 export const BLOCK_W = 147;
-export const BLOCK_H = 55;
+export const BLOCK_H = 63;
+
+/**
+ * Width of a block: a name that fits on one line (up to 10 grid cells) sets the width; a longer
+ * name is written over two lines in a block of up to 11 cells; beyond that it is cut.
+ */
+export function blockWidth(label: string): number {
+  const oneLine = label.length * 7.8 + 24;
+  const fit = oneLine <= 10 * GRID ? oneLine : (label.length * 7.8) / 2 + 52;
+  return Math.min(11 * GRID, Math.max(BLOCK_W, Math.ceil(fit / GRID) * GRID));
+}
 export const NODE_R = 13;
 export const VOTE_R = 15;
 export const CHART_W = 441;
@@ -311,7 +321,7 @@ export function parseDoc(raw: unknown): RbdDoc | null {
 
 // ── Geometry ─────────────────────────────────────────────────────────────────────────────────
 
-export function nodeSize(n: Pick<WsNode, "kind">): { w: number; h: number } {
+export function nodeSize(n: Pick<WsNode, "kind" | "label">): { w: number; h: number } {
   switch (n.kind) {
     case "input":
     case "output":
@@ -319,7 +329,7 @@ export function nodeSize(n: Pick<WsNode, "kind">): { w: number; h: number } {
     case "vote":
       return { w: VOTE_R * 2, h: VOTE_R * 2 };
     default:
-      return { w: BLOCK_W, h: BLOCK_H };
+      return { w: blockWidth(n.label), h: BLOCK_H };
   }
 }
 
@@ -689,8 +699,8 @@ interface Extent {
   down: number;
 }
 
-const COL_GAP = 55;
-const ROW_GAP = 29;
+const COL_GAP = 34;
+const ROW_GAP = 34;
 
 /** Lays an engine tree out as a diagram: series left to right, parallel groups stacked. */
 export function docFromSpec(
@@ -713,7 +723,7 @@ export function docFromSpec(
     if (!n || seen.has(id)) {
       e = { w: 0, up: 0, down: 0 };
     } else if (n.node_type === "block") {
-      e = { w: BLOCK_W, up: BLOCK_H / 2, down: BLOCK_H / 2 };
+      e = { w: blockWidth(n.label), up: BLOCK_H / 2, down: BLOCK_H / 2 };
     } else {
       const next = new Set(seen).add(id);
       const kids = n.children.map((c) => measure(c, next));
@@ -757,7 +767,7 @@ export function docFromSpec(
     if (!n || seen.has(id)) return null;
     const ext = measure(id, seen);
     if (n.node_type === "block") {
-      const node = blankNode(n.id, pageId, "block", left + BLOCK_W / 2, cy, n.label);
+      const node = blankNode(n.id, pageId, "block", left + blockWidth(n.label) / 2, cy, n.label);
       node.source = n.source;
       node.mttr_hours = n.mttr_hours;
       node.group = n.group;
