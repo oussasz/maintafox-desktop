@@ -578,13 +578,17 @@ function ResultsTab({ ws, sci }: { ws: RbdWorkspace; sci: (v: number) => string 
           { id: "umin", label: t("rams.workspace.results.uMin"), value: sci(calc.stats.min) },
         ]
       : []),
-    ...(sim
+    ...(calc.availability != null
       ? [
           {
             id: "avail",
             label: t("rams.workspace.results.availability"),
-            value: pct(sim.availability.mean),
+            value: pct(calc.availability),
           },
+        ]
+      : []),
+    ...(sim
+      ? [
           {
             id: "range",
             label: t("rams.workspace.results.availabilityRange"),

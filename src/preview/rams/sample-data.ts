@@ -1563,7 +1563,23 @@ function simulationAt(args: Args) {
     downtime_hours: spread(down, down * 0.2),
     cost: null,
     mission_reliability: 0,
-    blocks: [],
+    // What the engine reports: the law and the repair time each block was run with.
+    blocks: input.spec.nodes.flatMap((n) => {
+      const life = n.node_type === "block" ? lifeOf(n, eq) : null;
+      return life
+        ? [
+            {
+              id: n.id,
+              label: n.label,
+              beta: life.beta,
+              eta: life.eta,
+              mttr_hours: n.mttr_hours ?? 12,
+              mttr_source: n.mttr_hours ? "node" : "equipment",
+              mean_failures: 0,
+            },
+          ]
+        : [];
+    }),
     issues: [],
   };
 }

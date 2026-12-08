@@ -2673,12 +2673,12 @@ Module:
 Reliability (RAMS) — reliability study, RBD workspace
 
 Description:
-How likely the studied system is to be down over the mission, from its reliability block diagram: the unavailability curve U(t) with its mean, largest and smallest value, the system reliability at the mission time, the contribution of every block, and the system availability with repairs from the simulation. Shown beside the diagram (grids, chart on the canvas) and kept with the study.
+How likely the studied system is to be down over the mission, from its reliability block diagram: the unavailability curve U(t) with its mean, largest and smallest value, the system reliability at the mission time, the contribution of every block, and the system availability (1 − mean U). Shown beside the diagram (grids, chart on the canvas) and kept with the study.
 
 Formula:
 - Exact evaluation of the diagram by the existing engine (`study::system_model::evaluate_rbd_model`, IPC `evaluate_reliability_study_rbd`): R_system(t) from the block reliabilities (series, parallel, k-out-of-n).
-- U(t) = 1 − R_system(t), non-repairable (no repair between 0 and t); asked on a grid of 24 times up to the mission; mean = time-average of the piecewise-linear curve, max and min over the points after t = 0. Per block: the same 1 − R_block(t), time-averaged.
-- Availability: mean of the Monte Carlo simulation (IPC `simulate_reliability_study_system`, 1000 trials, fixed seed 1 so a result can be reproduced), repairs from the MTTR of each block.
+- U(t) = 1 − A_system(t), repairs included: each block with a failure law (β, η) and a repair time (MTTR) is a work-then-repair alternating renewal process (Weibull work time, exponential repair of mean MTTR, as good as new after repair, the same process the simulation plays); its point unavailability is solved on a grid (`rbd-availability.ts`: U(t) = D(t) + ∫ D(t − u) dM(u)); the engine then combines the blocks' A(t) through the diagram. For an exponential block U settles near λ·MTTR / (1 + λ·MTTR). A block with no repair time is not repaired (its A is R(t)) and is listed. Asked on a grid of 24 times up to the mission; mean = time-average of the piecewise-linear curve, max and min over the points after t = 0. Per block: the same 1 − A(t), time-averaged.
+- Availability = 1 − mean U (one figure on the canvas tag and in the results grid). The Monte Carlo simulation (IPC `simulate_reliability_study_system`, 1000 trials, fixed seed 1) supplies the blocks' laws and repair times and the spread of availability (p5 – p95), failures and downtime.
 - Common-cause (β) is stored with the diagram but not applied until the common-cause engine is merged; the screen says "Non calculé" and shows no figure for it.
 
 Inputs:

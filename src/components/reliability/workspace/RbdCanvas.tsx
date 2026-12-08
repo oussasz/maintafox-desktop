@@ -474,9 +474,8 @@ export function RbdCanvas(props: RbdCanvasProps) {
 
   const outTag = useMemo(() => {
     if (!calc || calc.exact.system_reliability == null) return null;
-    const sim = calc.simulation;
-    return sim
-      ? { label: t("rams.workspace.canvas.availability"), value: sim.availability.mean }
+    return calc.availability != null
+      ? { label: t("rams.workspace.canvas.availability"), value: calc.availability }
       : { label: t("rams.workspace.canvas.reliability"), value: calc.exact.system_reliability };
   }, [calc, t]);
   const mainOutput = nodesShown.find((n) => n.kind === "output" && page === doc.pages[0]?.id);
