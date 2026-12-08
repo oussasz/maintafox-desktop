@@ -94,7 +94,14 @@ export interface RbdCanvasProps {
   /** Shown over an empty diagram. */
   empty: ReactNode;
   /** Label the new elements get. */
-  labels: { block: string; text: string; inLabel: string; outLabel: string; vote: string };
+  labels: {
+    block: string;
+    subsystem: string;
+    text: string;
+    inLabel: string;
+    outLabel: string;
+    vote: string;
+  };
   /** Text under the entry on a page that has none (set by the shell). */
   hint?: string | null;
   onHint?: (text: string) => void;
@@ -244,7 +251,7 @@ export function RbdCanvas(props: RbdCanvasProps) {
           kind,
           at.x,
           at.y,
-          kind === "vote" ? labels.vote : kind === "subsystem" ? labels.block : labels.block,
+          kind === "vote" ? labels.vote : kind === "subsystem" ? labels.subsystem : labels.block,
         );
         id = r.id;
         return r.doc;
@@ -438,11 +445,12 @@ export function RbdCanvas(props: RbdCanvasProps) {
       e.preventDefault();
     } else if (mod && e.key.toLowerCase() === "z") {
       e.preventDefault();
+      if (!editable) return;
       if (e.shiftKey) onRedo();
       else onUndo();
     } else if (mod && e.key.toLowerCase() === "y") {
       e.preventDefault();
-      onRedo();
+      if (editable) onRedo();
     } else if (mod && e.key.toLowerCase() === "a") {
       e.preventDefault();
       onSelect([...pageNodes.map((n) => n.id)]);

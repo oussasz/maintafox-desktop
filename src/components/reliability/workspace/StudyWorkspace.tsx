@@ -317,7 +317,7 @@ export function StudyWorkspace({
   /** Calculates, and puts the U(t) chart on the page the first time, as the result view. */
   const runCalculation = async () => {
     // The chart is added before the calculation: an edit marks the result as out of date.
-    if (doc.charts.length === 0) {
+    if (editable && doc.charts.length === 0) {
       ws.edit((d) => {
         const b = pageBounds(d, page);
         return addChart(d, page, b ? b.x0 : 0, b ? b.y1 + 55 : 210).doc;
@@ -477,6 +477,7 @@ export function StudyWorkspace({
         empty={blocks.length === 0 ? emptyOverlay : null}
         labels={{
           block: t("rams.workspace.defaults.block"),
+          subsystem: t("rams.workspace.defaults.subsystem"),
           text: t("rams.workspace.defaults.text"),
           inLabel: labels.input,
           outLabel: labels.output,

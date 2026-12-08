@@ -198,6 +198,26 @@ export function useRbdWorkspace(
     setStale(true);
   }, []);
 
+  const docRef = useRef(doc);
+  docRef.current = doc;
+  /** Another page shows other elements: the selection does not follow. */
+  const setPage = useCallback((p: string) => {
+    setPageState(p);
+    setSelection([]);
+  }, []);
+  /** An element picked from a grid on another page opens that page. */
+  const select = useCallback((ids: string[]) => {
+    setSelection(ids);
+    const id = ids.length === 1 ? ids[0] : undefined;
+    if (!id) return;
+    const d = docRef.current;
+    const on =
+      d.nodes.find((n) => n.id === id)?.page ??
+      d.edges.find((e) => e.id === id)?.page ??
+      d.ccf.find((g) => g.id === id)?.page;
+    if (on) setPageState(on);
+  }, []);
+
   const missionOk = mission != null && Number.isFinite(mission) && mission > 0;
 
   const saveNow = useCallback((): Promise<void> => {
@@ -273,9 +293,9 @@ export function useRbdWorkspace(
     model,
     doc,
     page,
-    setPage: setPageState,
+    setPage,
     selection,
-    select: setSelection,
+    select,
     edit,
     undo,
     redo,

@@ -21,6 +21,7 @@ import type { DocKey } from "./StudyWorkspace";
 import { type RbdDoc, addNode, blocksOf, freeSpot } from "./rbd-doc";
 import { formatSci } from "./rbd-format";
 import { lawLabel, nodeName } from "./rbd-labels";
+import { SIMULATION_TRIALS } from "./rbd-results";
 import type { RbdWorkspace } from "./useRbdWorkspace";
 
 export type PanelTab =
@@ -160,7 +161,9 @@ export function WorkspacePanel({
     if (node) setTab(node.kind === "vote" ? "degraded" : node.kind === "block" ? "blocks" : tab);
     else if (doc.edges.some((e) => e.id === first)) setTab("wires");
     else if (doc.ccf.some((g) => g.id === first)) setTab("ccf");
-  }, [first, doc, tab]);
+    // Only a new pick moves the grid: choosing another grid tab by hand stays.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [first]);
 
   const blocks = blocksOf(doc);
   const votes = doc.nodes.filter((n) => n.kind === "vote");
@@ -512,7 +515,9 @@ function AssumptionsTab({ ws }: { ws: RbdWorkspace }) {
     {
       id: "trials",
       what: t("rams.workspace.assume.simulation"),
-      value: t("rams.workspace.assume.simulationValue", { trials: formatNumber(1000) }),
+      value: t("rams.workspace.assume.simulationValue", {
+        trials: formatNumber(SIMULATION_TRIALS),
+      }),
     },
     {
       id: "basis",
