@@ -1143,16 +1143,33 @@ pub async fn save_system_model(
                 (n.id.clone(), v)
             })
             .collect();
+        // A save that sends no diagram (the classic editor) keeps the stored one.
+        let workspace = match &input.workspace {
+            Some(w) => Some(w.clone()),
+            None => load_saved::<RbdSpec>(db, "rbd_models", rbd_id)
+                .await?
+                .and_then(|m| m.workspace),
+        };
         let graph = serde_json::json!({
             "spec_version": 1,
             "root_id": spec.root_id,
             "nodes": nodes,
             "mission_hours": input.mission_hours,
             "study_spec": spec,
-            "workspace": input.workspace,
+            "workspace": workspace,
             "draft": draft,
         });
-        new_rbd = Some(save_graph(db, &study, "rbd", rbd_id, graph.to_string(), actor_id, !draft).await?);
+        let saved = save_graph(db, &study, "rbd", rbd_id, graph.to_string(), actor_id, !draft).await?;
+        if draft {
+            // The stored result belonged to the previous graph: it no longer describes this one.
+            db.execute(Statement::from_sql_and_values(
+                DbBackend::Sqlite,
+                "UPDATE rbd_models SET result_json = '{}' WHERE id = ?",
+                [saved.into()],
+            ))
+            .await?;
+        }
+        new_rbd = Some(saved);
     }
     if let Some(spec) = &input.fta {
         let res = evaluate_ft_spec(spec, &data, input.mission_hours);

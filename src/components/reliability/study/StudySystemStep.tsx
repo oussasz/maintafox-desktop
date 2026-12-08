@@ -233,7 +233,7 @@ export function StudySystemStep({
       const m = await saveReliabilityStudySystemModel({
         study_id: study.id,
         mission_hours: missionN,
-        // No diagram sent: the stored one is kept as it is.
+        // The stored workspace diagram is kept when none is sent.
         rbd: rbd && !only ? cleanRbd(rbd) : null,
         fta: fta ? cleanFt(fta) : null,
       });

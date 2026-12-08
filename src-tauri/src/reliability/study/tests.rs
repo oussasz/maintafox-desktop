@@ -3171,8 +3171,24 @@ async fn system_model_uses_equipment_history_and_saves_rbd_and_fault_tree() {
     .expect("draft");
     let kept = drafted.rbd.expect("rbd");
     assert!(kept.draft);
-    assert_eq!(kept.workspace, Some(workspace));
+    assert_eq!(kept.workspace, Some(workspace.clone()));
     assert_eq!(kept.spec, draft_spec);
+    // A save that sends no workspace (the classic editor) keeps the stored one.
+    let again = save_system_model(
+        &f.db,
+        SaveSystemModelInput {
+            study_id,
+            mission_hours: 1000.0,
+            rbd: Some(draft_spec.clone()),
+            fta: None,
+            workspace: None,
+            draft: true,
+        },
+        f.admin,
+    )
+    .await
+    .expect("draft again");
+    assert_eq!(again.rbd.expect("rbd").workspace, Some(workspace));
 }
 
 /// Applies a received row as the sync worker does (real layout, hooks, codec).
