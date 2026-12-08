@@ -780,6 +780,16 @@
     "clear": "Effacer la sélection",
     "triageResult": "{{done}} sur {{total}} admises en revue ; {{failed}} n'ont pas pu l'être (modifiées entre-temps ou plus au statut soumis)."
   },
+  "nextAction": {
+    "screening": "Trier la demande",
+    "review": "Examiner, puis approuver ou renvoyer pour précisions",
+    "answer": "Répondre à la question de la maintenance",
+    "approval": "Approuver, reporter ou clôturer",
+    "workOrder": "Créer l'OT",
+    "deferred": "Reprise le {{date}}",
+    "converted": "Suivre l'OT {{wo}}",
+    "closed": "Aucune : demande clôturée"
+  },
   "nextStep": {
     "screening": "En attente de tri par la maintenance",
     "review": "En cours d'examen par la maintenance",

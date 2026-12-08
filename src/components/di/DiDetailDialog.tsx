@@ -326,7 +326,7 @@ export function DiDetailDialog({
         onPointerDownOutside={(e) => e.preventDefault()}
       >
         {/* ── Header ──────────────────────────────────────────────────── */}
-        <DialogHeader className="px-6 pt-5 pb-3">
+        <DialogHeader className="px-6 pe-f55 pt-5 pb-3">
           {onBackToOrigin ? <BackToOriginButton onClick={onBackToOrigin} /> : null}
           <div className="flex items-start justify-between gap-4">
             <div className="space-y-1 min-w-0">
@@ -388,7 +388,7 @@ export function DiDetailDialog({
             <h3 id="di-detail-next-step" className="text-xs font-semibold text-text-muted">
               {t("detail.nextStep")}
             </h3>
-            <DiNextStepLabel di={di} className="text-sm" />
+            <DiNextStepLabel di={di} className="text-sm" variant="action" />
           </section>
 
           {/* The reviewer's question, while the requester has to answer */}
@@ -496,7 +496,7 @@ export function DiDetailDialog({
 
           {/* Info grid */}
           <Card>
-            <CardContent className="p-3 grid grid-cols-2 sm:grid-cols-3 gap-x-4 gap-y-2 text-xs">
+            <CardContent className="p-3 grid grid-flow-row-dense grid-cols-2 sm:grid-cols-3 gap-x-4 gap-y-2 text-xs">
               <InfoRow
                 icon={<Calendar className="h-3 w-3" aria-hidden />}
                 label={t("detail.fields.reportedAt")}
@@ -552,6 +552,7 @@ export function DiDetailDialog({
               <InfoRow
                 label={t("detail.fields.asset")}
                 value={formatAssetLabel(di.asset_code, di.asset_label)}
+                className="sm:col-span-2"
               />
               <InfoRow
                 label={t("detail.fields.orgNode")}
@@ -831,12 +832,31 @@ export function DiDetailDialog({
 
 // ── Sub-components ──────────────────────────────────────────────────────────
 
-function InfoRow({ icon, label, value }: { icon?: ReactNode; label: string; value: ReactNode }) {
+function InfoRow({
+  icon,
+  label,
+  value,
+  className,
+}: {
+  icon?: ReactNode;
+  label: string;
+  value: ReactNode;
+  className?: string;
+}) {
+  const { t } = useTranslation("common");
   return (
-    <div className="flex items-center gap-1.5">
+    <div className={cn("flex min-w-0 items-center gap-1.5", className)}>
       {icon}
-      <span className="text-muted-foreground">{label}:</span>
-      <span className="font-medium">{value}</span>
+      <span className="shrink-0 whitespace-nowrap text-muted-foreground">
+        {t("label.withColon", { label })}
+      </span>
+      {typeof value === "string" ? (
+        <span className="min-w-0 truncate font-medium" title={value}>
+          {value}
+        </span>
+      ) : (
+        <span className="min-w-0 font-medium">{value}</span>
+      )}
     </div>
   );
 }

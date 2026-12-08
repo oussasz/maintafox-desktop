@@ -617,7 +617,7 @@ export function RequestsPage() {
         accessorKey: "code",
         header: t("list.columns.number"),
         cell: ({ row }) => (
-          <span className="font-mono text-xs inline-flex items-center gap-1.5 flex-wrap">
+          <span className="inline-flex items-center gap-f5 font-mono text-xs">
             {row.original.code}
             <LinkedEntityBadge
               entity="work_order"
@@ -633,21 +633,24 @@ export function RequestsPage() {
       {
         accessorKey: "title",
         header: t("list.columns.subject"),
-        cell: ({ row }) => (
-          <span className="max-w-[220px] truncate block" title={row.original.title}>
-            {row.original.title}
-          </span>
-        ),
+        meta: { grow: true },
+        cell: ({ row }) => <span title={row.original.title}>{row.original.title}</span>,
       },
       {
         id: "equipment",
         accessorFn: (di) => di.asset_label ?? di.asset_code ?? "",
         header: t("list.columns.equipment"),
-        cell: ({ row }) => (
-          <span className="text-xs text-text-muted">
-            {row.original.asset_label ?? row.original.asset_code ?? "—"}
-          </span>
-        ),
+        cell: ({ row }) => {
+          const label = row.original.asset_label ?? row.original.asset_code;
+          return (
+            <span
+              className="block max-w-[13rem] truncate text-xs text-text-muted"
+              title={label ?? undefined}
+            >
+              {label ?? "—"}
+            </span>
+          );
+        },
       },
       {
         // L1-29: the equipment's criticality, the queues' second sort key after the urgency.
@@ -828,6 +831,15 @@ export function RequestsPage() {
               total={total}
             />
           ) : null}
+          {canManageSla && (
+            <Button variant="outline" onClick={() => setSlaOpen(true)}>
+              {t("sla.title")}
+            </Button>
+          )}
+        </>
+      }
+      toolbar={
+        <>
           <ViewToggle value={view} options={viewOptions} onChange={switchView} />
           {recordView ? (
             <FilterToggleButton
@@ -836,11 +848,6 @@ export function RequestsPage() {
               activeCount={activeFilterCount}
             />
           ) : null}
-          {canManageSla && (
-            <Button variant="outline" onClick={() => setSlaOpen(true)}>
-              {t("sla.title")}
-            </Button>
-          )}
           <RefreshButton
             onRefresh={() => {
               // The dashboard reads its own figures: reload those, not the hidden list.
@@ -948,7 +955,7 @@ export function RequestsPage() {
         </div>
       ) : null}
       {view === "list" && !showListError && !showEmpty && (
-        <div className="p-4">
+        <div className="px-f21 py-f13">
           <DataTable
             columns={columns}
             data={items}
@@ -956,6 +963,8 @@ export function RequestsPage() {
             isLoading={loading}
             skeletonRows={8}
             onRowClick={(row) => void openDi(row.id)}
+            density="compact"
+            scrollLabel={t("page.title")}
           />
         </div>
       )}

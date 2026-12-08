@@ -203,8 +203,8 @@ export function DiKanbanBoard({ filter, reloadSignal, onCardClick }: DiKanbanBoa
   // Read-only board: every review step needs inputs of its own dialog (validated urgency, return
   // or deferral reason, approval checks), so a drop could only bypass them.
   return (
-    <div className="flex h-full min-h-0 flex-col gap-2">
-      <p className="px-1 text-xs text-text-muted" data-testid="di-kanban-status-hint">
+    <div className="flex h-full min-h-0 flex-col gap-f8 px-f21">
+      <p className="text-xs text-text-muted" data-testid="di-kanban-status-hint">
         {t("kanban.statusFromDetailHint")}
       </p>
       <div className="min-h-0 flex-1">

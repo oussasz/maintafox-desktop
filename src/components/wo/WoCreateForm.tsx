@@ -678,7 +678,12 @@ export function WoCreateForm({
       <StickyActionBar
         hint={
           !isValid
-            ? t("form.missingHint", { items: Object.values(currentErrors).join(" · ") })
+            ? t("form.missingHint", {
+                // One list: each item without its own closing full stop.
+                items: Object.values(currentErrors)
+                  .map((m) => String(m).replace(/\.$/, ""))
+                  .join(" · "),
+              })
             : undefined
         }
       >

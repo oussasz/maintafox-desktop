@@ -676,10 +676,13 @@ export function WorkOrdersPage() {
       {
         accessorKey: "title",
         header: t("list.columns.title"),
+        meta: { grow: true },
         cell: ({ row }) => (
-          <div className="flex flex-col items-start gap-0.5">
-            <span className="max-w-[200px] truncate block">{row.original.title}</span>
-            {row.original.requires_shutdown ? <WoShutdownBadge /> : null}
+          <div className="flex min-w-0 items-center gap-f8">
+            <span className="truncate" title={row.original.title}>
+              {row.original.title}
+            </span>
+            {row.original.requires_shutdown ? <WoShutdownBadge compact /> : null}
             <WoNoSiteBadge wo={row.original} />
           </div>
         ),
@@ -689,7 +692,12 @@ export function WorkOrdersPage() {
         accessorFn: (wo) => wo.asset_label ?? "",
         header: t("list.columns.equipment"),
         cell: ({ row }) => (
-          <span className="text-xs text-text-muted">{row.original.asset_label ?? "—"}</span>
+          <span
+            className="block max-w-[8rem] truncate text-xs text-text-muted"
+            title={row.original.asset_label ?? undefined}
+          >
+            {row.original.asset_label ?? "—"}
+          </span>
         ),
       },
       {
@@ -709,14 +717,14 @@ export function WorkOrdersPage() {
           const s = row.original.status_code ?? "draft";
           const lc = row.original.lifecycle_state;
           return (
-            <div className="flex flex-col items-start gap-0.5">
+            <div className="flex items-center gap-f8">
               <StatusChip
                 label={t(`status.${statusToI18nKey(s)}`)}
                 tone={toneOf(WO_STATUS_TONE, s)}
                 dot
               />
               {isWoLifecycleState(lc) ? (
-                <span className="text-[10px] text-text-muted">{t(`lifecycle.${lc}`)}</span>
+                <span className="text-xs text-text-muted">{t(`lifecycle.${lc}`)}</span>
               ) : null}
               <WoDeisolationBadge wo={row.original} />
             </div>
@@ -863,6 +871,10 @@ export function WorkOrdersPage() {
               total={total}
             />
           ) : null}
+        </>
+      }
+      toolbar={
+        <>
           <ViewToggle value={activeView} options={viewOptions} onChange={switchView} />
           {recordView ? (
             <FilterToggleButton
@@ -939,7 +951,7 @@ export function WorkOrdersPage() {
       ) : null}
       {activeView === "integrity" && <WoIntegrityWorkbench reloadSignal={integrityTick} />}
       {activeView === "list" && !showListError && (
-        <div className="p-4">
+        <div className="px-f21 py-f13">
           <DataTable
             columns={columns}
             data={items}
@@ -947,6 +959,8 @@ export function WorkOrdersPage() {
             isLoading={loading}
             skeletonRows={8}
             onRowClick={(row) => void openWo(row.id)}
+            density="compact"
+            scrollLabel={t("page.title")}
           />
         </div>
       )}

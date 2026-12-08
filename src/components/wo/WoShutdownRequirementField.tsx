@@ -99,8 +99,31 @@ export function WoShutdownRequirementField({
 }
 
 /** Badge of a work order that needs the equipment stopped (lists, board, detail). */
-export function WoShutdownBadge({ className }: { className?: string }) {
+export function WoShutdownBadge({
+  className,
+  compact = false,
+}: {
+  className?: string;
+  /** Icon only, for a table row that keeps one line; the label stays in the tooltip and for screen readers. */
+  compact?: boolean;
+}) {
   const { t } = useTranslation("ot");
+  if (compact) {
+    return (
+      <span
+        role="img"
+        title={`${t("shutdownRequirement.badge")}\n${t("shutdownRequirement.help")}`}
+        aria-label={t("shutdownRequirement.badge")}
+        className={cn(
+          "inline-flex size-f21 shrink-0 items-center justify-center rounded-chip border",
+          mfTone.warning.chip,
+          className,
+        )}
+      >
+        <Power className="size-f13" aria-hidden />
+      </span>
+    );
+  }
   return (
     <StatusChip
       tone="warning"

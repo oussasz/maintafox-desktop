@@ -135,6 +135,7 @@
     "unknown": "Inconnu"
   },
   "label": {
+    "withColon": "{{label}} :",
     "name": "Nom",
     "description": "Description",
     "code": "Code",

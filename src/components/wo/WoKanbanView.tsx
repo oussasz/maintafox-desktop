@@ -204,8 +204,8 @@ export function WoKanbanView({ filter, reloadSignal, onCardClick }: WoKanbanView
   }
 
   return (
-    <div className="flex h-full min-h-0 flex-col gap-2">
-      <p className="px-1 text-xs text-text-muted" data-testid="wo-kanban-drag-hint">
+    <div className="flex h-full min-h-0 flex-col gap-f8 px-f21">
+      <p className="text-xs text-text-muted" data-testid="wo-kanban-drag-hint">
         {t("kanban.statusFromDetailHint")}
       </p>
       <div className="min-h-0 flex-1">

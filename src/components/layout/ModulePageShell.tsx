@@ -16,6 +16,11 @@ export interface ModulePageShellProps {
   countLabel?: string;
   description?: ReactNode;
   actions?: ReactNode;
+  /**
+   * A row of its own under the title and actions, right-aligned: the view switcher, filter toggle
+   * and refresh, so the action buttons keep the title row.
+   */
+  toolbar?: ReactNode;
   /** Second row under header (search/filters) — uses `mfLayout.moduleFilterBar` */
   filterBar?: React.ReactNode;
   children: ReactNode;
@@ -40,6 +45,7 @@ export function ModulePageShell({
   countLabel,
   description,
   actions,
+  toolbar,
   filterBar,
   children,
   className,
@@ -79,6 +85,9 @@ export function ModulePageShell({
             actions wrap to a second row first; the description still wraps. */}
         <div className="flex-1">{left}</div>
         {actions ? <div className={mfLayout.moduleHeaderActions}>{actions}</div> : null}
+        {toolbar ? (
+          <div className="flex basis-full flex-wrap items-center justify-end gap-f8">{toolbar}</div>
+        ) : null}
       </header>
       {filterBar}
       <div className={mfLayout.moduleWorkspace}>

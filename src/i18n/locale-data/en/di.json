@@ -780,6 +780,16 @@
     "clear": "Clear selection",
     "triageResult": "{{done}} of {{total}} admitted to review; {{failed}} could not be (changed meanwhile or no longer submitted)."
   },
+  "nextAction": {
+    "screening": "Screen the request",
+    "review": "Review, then approve or send back for details",
+    "answer": "Answer the maintenance question",
+    "approval": "Approve, defer or close",
+    "workOrder": "Create the work order",
+    "deferred": "Resumes on {{date}}",
+    "converted": "Follow work order {{wo}}",
+    "closed": "None: request closed"
+  },
   "nextStep": {
     "screening": "Waiting to be screened by maintenance",
     "review": "Being reviewed by maintenance",

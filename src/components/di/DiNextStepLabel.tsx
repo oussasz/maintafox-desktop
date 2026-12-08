@@ -5,7 +5,7 @@
 
 import { useTranslation } from "react-i18next";
 
-import { diNextStep } from "@/components/di/di-next-step";
+import { type DiNextStepKey, diNextStep } from "@/components/di/di-next-step";
 import { dispositionLabelKey } from "@/components/di/disposition-meta";
 import { mfTone } from "@/design-system/tone";
 import { cn } from "@/lib/utils";
@@ -15,15 +15,22 @@ import type { InterventionRequest } from "@shared/ipc-types";
 export function DiNextStepLabel({
   di,
   className,
+  variant = "state",
 }: {
   di: InterventionRequest;
   className?: string;
+  /** `state`: where the request stands (list). `action`: what the reader does next (detail). */
+  variant?: "state" | "action";
 }) {
   const { t, i18n } = useTranslation("di");
   const step = diNextStep(di);
   const locale = intlLocaleForLanguage(i18n.language);
   const dispositionKey = dispositionLabelKey(di.disposition_code);
-  const text = t(step.key, {
+  const key =
+    variant === "action"
+      ? (step.key.replace("nextStep.", "nextAction.") as `nextAction.${string}`)
+      : step.key;
+  const text = t(key as DiNextStepKey, {
     date: formatDate(step.until, locale, { day: "2-digit", month: "2-digit", year: "numeric" }),
     wo: step.woCode ?? "—",
     disposition: dispositionKey ? t(dispositionKey as "disposition.other") : t("status.closed"),
