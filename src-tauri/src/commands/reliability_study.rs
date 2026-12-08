@@ -5,6 +5,7 @@ use tauri::State;
 use crate::auth::rbac::PermissionScope;
 use crate::errors::AppResult;
 use crate::rbac::permissions::{OT_CREATE, PM_EDIT, RAM_ANALYZE, RAM_MANAGE, RAM_VIEW};
+use crate::reliability::sil::{evaluate_sif, SifInput, SifResult};
 use crate::reliability::spares::{size_stock, SparesInput, SparesResult};
 use crate::reliability::study::domain::{
     ApproverOption, AssetReliabilityFigures, CreateDecisionInput, CreateStudyInput, DecideDecisionInput, FleetView,
@@ -203,6 +204,17 @@ pub async fn compute_reliability_spares(input: SparesInput, state: State<'_, App
     let user = require_session!(state);
     require_permission!(state, &user, RAM_VIEW, PermissionScope::Global);
     size_stock(&input)
+}
+
+/// PFDavg / PFH and SIL of a safety instrumented function (IEC 61508-6, exact and simplified).
+#[tauri::command]
+pub async fn compute_reliability_sif(input: SifInput, state: State<'_, AppState>) -> AppResult<SifResult> {
+    let user = require_session!(state);
+    require_permission!(state, &user, RAM_VIEW, PermissionScope::Global);
+    // CPU-bound integration: off the async runtime.
+    tokio::task::spawn_blocking(move || evaluate_sif(&input))
+        .await
+        .map_err(|e| crate::errors::AppError::Internal(anyhow::anyhow!("SIF calculation stopped: {e}")))?
 }
 
 #[tauri::command]
