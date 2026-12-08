@@ -315,7 +315,7 @@
 }
 
 @container (max-width: 5rem) {
-  .rct-item-content {
+  .mf-resource-timeline .react-calendar-timeline .rct-item.mf-rt-item .rct-item-content {
     visibility: hidden;
   }
 }
