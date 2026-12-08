@@ -69,6 +69,9 @@
       "criticality": "Criticality",
       "family": "Family",
       "parentName": "Parent equipment",
+      "parentShort": "Parent",
+      "siteShort": "Org unit",
+      "meterShort": "Meter",
       "primaryMeter": "Main meter",
       "repeatFailures": "Repeat failures"
     },
@@ -120,11 +123,11 @@
       "structure": "Structure",
       "maintenance": "Maintenance",
       "meters": "Meters",
-      "spares": "Spare parts",
-      "documents": "Documents & photos",
+      "spares": "Spares",
+      "documents": "Documents",
       "criticality": "Criticality",
       "history": "History",
-      "isolation": "Isolation points",
+      "isolation": "Isolation",
       "repeatFailures": "Repeat failures"
     }
   },
@@ -1053,7 +1056,10 @@
   "characteristics": {
     "title": "Technical characteristics",
     "noFamily": "Choose a family for this equipment: its characteristics show here.",
+    "noFamilyShort": "No family chosen.",
     "none": "No characteristic is defined for the family {{family}}. Add them in Reference data (Technical characteristics per family).",
+    "noneShort": "No characteristic for the family {{family}}.",
+    "defineAction": "Define in Reference data",
     "hint": "Defined for the family {{family}} in Reference data.",
     "edit": "Edit",
     "save": "Save",

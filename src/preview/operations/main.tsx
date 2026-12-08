@@ -19,10 +19,11 @@ import { WorkOrdersPage } from "@/pages/WorkOrdersPage";
 import { useSessionStore } from "@/store/session-store";
 import "@/styles/globals.css";
 
+import { EQUIPMENT_ANSWERS } from "./equipment-data";
 import { PLANNING_ANSWERS } from "./planning-data";
 import { OPERATIONS_ANSWERS } from "./sample-data";
 
-installFakeEngine({ ...OPERATIONS_ANSWERS, ...PLANNING_ANSWERS });
+installFakeEngine({ ...OPERATIONS_ANSWERS, ...EQUIPMENT_ANSWERS, ...PLANNING_ANSWERS });
 initI18n();
 
 // The screens load for a signed-in, unlocked session.

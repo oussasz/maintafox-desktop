@@ -34,6 +34,8 @@ declare module "@tanstack/react-table" {
      * cell a `title` with the full text). Every other column keeps the width of its content.
      */
     grow?: boolean;
+    /** Width the growing column keeps when the table is wider than its frame (default 13rem). */
+    growMinClass?: string;
   }
 }
 
@@ -247,7 +249,11 @@ export function DataTable<TData, TValue>({
                           key={cell.id}
                           className={cn(
                             compact && "whitespace-nowrap px-f8 py-f5",
-                            grow && "min-w-[13rem] max-w-0",
+                            grow &&
+                              cn(
+                                cell.column.columnDef.meta?.growMinClass ?? "min-w-[13rem]",
+                                "max-w-0",
+                              ),
                           )}
                         >
                           {grow ? (
