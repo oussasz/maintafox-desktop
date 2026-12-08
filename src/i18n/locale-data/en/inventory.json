@@ -416,8 +416,8 @@
       "criticalStockouts": "Critical low stock",
       "activeSuppliers": "Active suppliers",
       "repairablesInRepair": "Repairables in repair",
-      "receivingTodayHint_one": "{{count}} delivery expected today",
-      "receivingTodayHint_other": "{{count}} deliveries expected today",
+      "receivingTodayHint_one": "{{count}} due today",
+      "receivingTodayHint_other": "{{count}} due today",
       "stockoutsHint": "Articles at or below their reorder point",
       "criticalStockoutsHint": "Critical spares at or below their reorder point"
     },
@@ -1606,7 +1606,8 @@
     },
     "actions": {
       "createArticle": "Create article",
-      "newRequisition": "New requisition"
+      "newRequisition": "New requisition",
+      "more": "More actions"
     },
     "viewList": "List view",
     "viewKanban": "Board view",
@@ -1636,7 +1637,12 @@
     },
     "belowReorder": "Reorder",
     "belowReorderHint": "Available stock is at or below the reorder point ({{reorderPoint}})",
-    "unvaluedHint": "{{qty}} {{unit}} in stock have no cost yet and are not included in the value"
+    "unvaluedHint": "{{qty}} {{unit}} in stock have no cost yet and are not included in the value",
+    "sort": {
+      "by": "Sort by: {{key}} (click to switch to {{other}})",
+      "name": "Name",
+      "family": "Family"
+    }
   },
   "controls": {
     "setInSettings": "Settings › Inventory",

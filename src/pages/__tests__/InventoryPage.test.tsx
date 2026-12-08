@@ -287,6 +287,29 @@ describe("InventoryPage", () => {
     expect(within(okRow).getAllByText("—").length).toBeGreaterThan(0);
   });
 
+  it("sorts the article column by name or by family with the toggle in its header", async () => {
+    primeLists([
+      article({ id: 1, article_code: "ART-A", article_name: "Alpha", family_name: "Zinc" }),
+      article({ id: 2, article_code: "ART-B", article_name: "Bravo", family_name: "Acid" }),
+    ]);
+    renderPage();
+    await screen.findByText("ART-A");
+    const order = () =>
+      screen
+        .getAllByText(/^ART-[AB]$/)
+        .map((el) => el.textContent)
+        .join(",");
+
+    // Sorted by name (default key): Alpha before Bravo.
+    fireEvent.click(screen.getByRole("columnheader", { name: /Article/ }));
+    expect(order()).toBe("ART-A,ART-B");
+
+    // Switch the key to family: Acid (Bravo) now comes before Zinc (Alpha).
+    fireEvent.click(screen.getByRole("button", { name: /Sort by: Name/ }));
+    await waitFor(() => expect(order()).toBe("ART-B,ART-A"));
+    expect(screen.getByRole("button", { name: /Sort by: Family/ })).toBeInTheDocument();
+  });
+
   it("flags an article whose total on hand is negative with a text badge, and not a healthy one", async () => {
     primeLists([
       article(),

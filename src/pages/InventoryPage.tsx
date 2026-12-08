@@ -1,5 +1,5 @@
 import type { ColumnDef } from "@tanstack/react-table";
-import { AlertTriangle, Columns3, List, PackageSearch, Plus } from "lucide-react";
+import { AlertTriangle, ChevronDown, Columns3, List, PackageSearch, Plus } from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { useNavigate, useSearchParams } from "react-router-dom";
@@ -51,6 +51,12 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
 import { StatusChip } from "@/components/ui/status-chip";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { mfLayout } from "@/design-system/tokens";
@@ -280,6 +286,8 @@ export function InventoryPage() {
     [formatNumber],
   );
 
+  const [articleSortKey, setArticleSortKey] = useState<"name" | "family">("name");
+
   const articleColumns: ColumnDef<InventoryArticleRow>[] = useMemo(
     () => [
       {
@@ -289,8 +297,41 @@ export function InventoryPage() {
       },
       {
         accessorKey: "article_name",
-        header: t("list.columns.name"),
+        // The family sits under the name; the header sorts by name or by family (small toggle).
+        header: () => {
+          const key = articleSortKey;
+          const other = key === "name" ? "family" : "name";
+          return (
+            <span className="inline-flex items-center gap-f5">
+              {t("list.columns.name")}
+              <button
+                type="button"
+                className="rounded-control border border-surface-border px-f5 text-xs font-normal normal-case tracking-normal text-text-secondary hover:bg-surface-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                title={t("list.sort.by", {
+                  key: t(`list.sort.${key}`),
+                  other: t(`list.sort.${other}`),
+                })}
+                aria-label={t("list.sort.by", {
+                  key: t(`list.sort.${key}`),
+                  other: t(`list.sort.${other}`),
+                })}
+                onClick={(e) => {
+                  e.stopPropagation();
+                  setArticleSortKey(other);
+                }}
+              >
+                {t(`list.sort.${key}`)}
+              </button>
+            </span>
+          );
+        },
         meta: { grow: true, growMinClass: "min-w-[12rem]" },
+        sortingFn: (a, b) => {
+          const byName = a.original.article_name.localeCompare(b.original.article_name);
+          if (articleSortKey === "name") return byName;
+          const family = (row: InventoryArticleRow) => row.family_name ?? row.family_code ?? "";
+          return family(a.original).localeCompare(family(b.original)) || byName;
+        },
         cell: ({ row }) => {
           const family = row.original.family_name ?? row.original.family_code;
           return (
@@ -424,7 +465,7 @@ export function InventoryPage() {
           ),
       },
     ],
-    [formatCurrency, formatQty, t],
+    [articleSortKey, formatCurrency, formatQty, t],
   );
 
   /**
@@ -836,20 +877,6 @@ export function InventoryPage() {
             <Plus aria-hidden />
             {t("page.actions.newRequisition")}
           </Button>
-          <Button
-            variant="outline"
-            className={mfLayout.primaryAction}
-            onClick={() => procurementPanelRef.current?.openCreatePo()}
-          >
-            {t("procurement.purchaseOrders.create")}
-          </Button>
-          <Button
-            variant="outline"
-            className={mfLayout.primaryAction}
-            onClick={() => procurementPanelRef.current?.openRepairable()}
-          >
-            {t("procurement.repairables.create")}
-          </Button>
         </PermissionGate>
       ) : null}
       {invTab === "master" ? (
@@ -861,15 +888,32 @@ export function InventoryPage() {
         />
       ) : null}
       {invTab === "procurement" ? (
-        // Receiving goods is its own right (inv.receive), separate from managing purchases.
-        <PermissionGate permission={P.INV_RECEIVE}>
-          <Button
-            variant="outline"
-            className={mfLayout.primaryAction}
-            onClick={() => procurementPanelRef.current?.openReceiveGoods()}
-          >
-            {t("procurement.purchaseOrders.actions.receive")}
-          </Button>
+        // One menu for the other purchasing actions, so the header stays on one row. Receiving goods
+        // is its own right (inv.receive), separate from managing purchases (inv.procure).
+        <PermissionGate anyOf={[P.INV_PROCURE, P.INV_RECEIVE]}>
+          <DropdownMenu>
+            <DropdownMenuTrigger asChild>
+              <Button variant="outline" className={mfLayout.primaryAction}>
+                {t("page.actions.more")}
+                <ChevronDown aria-hidden />
+              </Button>
+            </DropdownMenuTrigger>
+            <DropdownMenuContent align="end">
+              <PermissionGate permission={P.INV_PROCURE}>
+                <DropdownMenuItem onSelect={() => procurementPanelRef.current?.openCreatePo()}>
+                  {t("procurement.purchaseOrders.create")}
+                </DropdownMenuItem>
+                <DropdownMenuItem onSelect={() => procurementPanelRef.current?.openRepairable()}>
+                  {t("procurement.repairables.create")}
+                </DropdownMenuItem>
+              </PermissionGate>
+              <PermissionGate permission={P.INV_RECEIVE}>
+                <DropdownMenuItem onSelect={() => procurementPanelRef.current?.openReceiveGoods()}>
+                  {t("procurement.purchaseOrders.actions.receive")}
+                </DropdownMenuItem>
+              </PermissionGate>
+            </DropdownMenuContent>
+          </DropdownMenu>
         </PermissionGate>
       ) : null}
       {/* The view toggle and the refresh button wrap together, so the refresh never sits alone on a
@@ -975,6 +1019,13 @@ export function InventoryPage() {
                 />
                 <div className="min-h-0 flex-1 overflow-auto px-f13 py-f8">
                   <DataTable
+                    // A new key re-sorts: the table caches its sorted rows by sort state, not by sort function.
+                    key={articleSortKey}
+                    initialSorting={
+                      articleSortKey === "family"
+                        ? [{ id: "article_name", desc: false }]
+                        : undefined
+                    }
                     columns={articleColumns}
                     data={filteredArticles}
                     isLoading={loading}

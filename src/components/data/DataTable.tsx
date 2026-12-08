@@ -69,6 +69,8 @@ export interface DataTableProps<TData, TValue> {
   density?: "comfortable" | "compact";
   /** Name of the scroll region of a compact table, read by screen readers when it scrolls. */
   scrollLabel?: string;
+  /** Sort applied when the table mounts (the user can change it from the headers). */
+  initialSorting?: SortingState | undefined;
 }
 
 // ─── Sort indicator ───────────────────────────────────────────────
@@ -151,11 +153,12 @@ export function DataTable<TData, TValue>({
   className,
   density = "comfortable",
   scrollLabel,
+  initialSorting,
 }: DataTableProps<TData, TValue>) {
   const compact = density === "compact";
   const { t } = useTranslation("common");
 
-  const [sorting, setSorting] = useState<SortingState>([]);
+  const [sorting, setSorting] = useState<SortingState>(initialSorting ?? []);
   const [columnFilters, setColumnFilters] = useState<ColumnFiltersState>([]);
   const [globalFilter, setGlobalFilter] = useState("");
 

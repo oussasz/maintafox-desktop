@@ -416,8 +416,8 @@
       "criticalStockouts": "Stocks critiques bas",
       "activeSuppliers": "Fournisseurs actifs",
       "repairablesInRepair": "Réparables en réparation",
-      "receivingTodayHint_one": "{{count}} livraison attendue aujourd'hui",
-      "receivingTodayHint_other": "{{count}} livraisons attendues aujourd'hui",
+      "receivingTodayHint_one": "dont {{count}} attendue aujourd'hui",
+      "receivingTodayHint_other": "dont {{count}} attendues aujourd'hui",
       "stockoutsHint": "Articles au point de commande ou en dessous",
       "criticalStockoutsHint": "Pièces critiques au point de commande ou en dessous"
     },
@@ -1606,7 +1606,8 @@
     },
     "actions": {
       "createArticle": "Créer un article",
-      "newRequisition": "Nouvelle demande d'achat"
+      "newRequisition": "Nouvelle demande d'achat",
+      "more": "Autres actions"
     },
     "viewList": "Vue liste",
     "viewKanban": "Vue tableau",
@@ -1636,7 +1637,12 @@
     },
     "belowReorder": "À commander",
     "belowReorderHint": "Le stock disponible est au point de commande ou en dessous ({{reorderPoint}})",
-    "unvaluedHint": "{{qty}} {{unit}} en stock n'ont pas encore de coût et ne sont pas valorisés"
+    "unvaluedHint": "{{qty}} {{unit}} en stock n'ont pas encore de coût et ne sont pas valorisés",
+    "sort": {
+      "by": "Trier par : {{key}} (cliquer pour passer à {{other}})",
+      "name": "Nom",
+      "family": "Famille"
+    }
   },
   "controls": {
     "setInSettings": "Paramètres › Inventaire",
