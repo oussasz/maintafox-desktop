@@ -196,7 +196,7 @@ function CandidateCardBody({
           <div className="truncate text-sm font-semibold text-text-primary">{code}</div>
           {title ? <div className="truncate text-xs text-text-secondary">{title}</div> : null}
         </div>
-        <Badge variant="outline" className="shrink-0 text-[10px]">
+        <Badge variant="outline" className="shrink-0 text-[10px] font-normal">
           {t(`filters.sourceTypes.${candidate.source_type}`, {
             defaultValue: candidate.source_type,
           })}
@@ -204,19 +204,19 @@ function CandidateCardBody({
       </div>
 
       <div className="flex flex-wrap gap-1.5">
-        <Badge variant="secondary" className="text-[10px]">
-          {t("backlog.readinessScore")}: {formatDecimal(candidate.readiness_score, 1)}
+        <Badge variant="secondary" className="text-[10px] font-normal">
+          {t("backlog.readinessChip", { value: Math.round(candidate.readiness_score) })}
         </Badge>
         {candidate.skill_match_score != null && (
-          <Badge variant="outline" className="text-[10px]">
+          <Badge variant="outline" className="text-[10px] font-normal">
             {t("backlog.skillMatch")}: {Math.round(candidate.skill_match_score * 100)}%
           </Badge>
         )}
-        <Badge variant="outline" className="text-[10px]">
+        <Badge variant="outline" className="text-[10px] font-normal">
           {estimateLabel}
         </Badge>
         {candidate.priority_label ? (
-          <Badge variant="outline" className="text-[10px]">
+          <Badge variant="outline" className="text-[10px] font-normal">
             {candidate.priority_label}
           </Badge>
         ) : null}

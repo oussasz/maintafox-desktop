@@ -30,6 +30,7 @@ import {
 } from "@/components/ui/dialog";
 import { Label } from "@/components/ui/label";
 import { ListAccessNote } from "@/components/ui/list-access-note";
+import { ScrollFrame } from "@/components/ui/scroll-frame";
 import {
   Select,
   SelectContent,
@@ -38,7 +39,7 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
-import { mfAlert } from "@/design-system/tokens";
+import { mfAlert, mfEntityForm } from "@/design-system/tokens";
 import { mfTone } from "@/design-system/tone";
 import { useFormatters } from "@/hooks/use-formatters";
 import { useAppToast } from "@/hooks/use-toast";
@@ -209,7 +210,11 @@ export function WeeklySchedulePanel() {
           </Button>
         </div>
         {view ? (
-          <Badge variant={status === "draft" ? "outline" : "secondary"} data-testid="weekly-status">
+          <Badge
+            variant={status === "draft" ? "outline" : "secondary"}
+            className="mb-1.5 self-end font-normal"
+            data-testid="weekly-status"
+          >
             {t(`weekly.status.${status}`)}
           </Badge>
         ) : null}
@@ -333,86 +338,88 @@ export function WeeklySchedulePanel() {
       ) : null}
 
       {view ? (
-        <div className="overflow-x-auto">
-          <table className="w-full border-collapse text-xs">
-            <thead>
-              <tr>
-                <th className="w-40 border border-surface-border p-1 text-left">
-                  {t("weekly.crew")}
-                </th>
-                {days.map((d) => (
-                  <th
-                    key={d}
-                    className={cn(
-                      "border border-surface-border p-1 text-left font-medium",
-                      !working.has(d) && "bg-surface-2 text-text-muted",
-                    )}
-                  >
-                    {weekdayFormat.format(parseDay(d))} {formatDate(parseDay(d))}
-                    {!working.has(d) ? (
-                      <span className="ml-1 font-normal">({t("weekly.dayOff")})</span>
-                    ) : null}
-                  </th>
-                ))}
-              </tr>
-            </thead>
-            <tbody>
-              {view.crews.map((crew) => (
-                <tr key={crew.team_id}>
-                  <th
-                    scope="row"
-                    className="border border-surface-border p-1 text-left font-medium"
-                  >
-                    <span title={crew.team_code}>{crew.team_name}</span>
+        <div className="shrink-0">
+          <ScrollFrame label={t("weekly.title")}>
+            <table className="w-full min-w-max border-collapse text-xs">
+              <thead>
+                <tr>
+                  <th className="w-40 whitespace-nowrap border border-surface-border p-1 text-left">
+                    {t("weekly.crew")}
                   </th>
                   {days.map((d) => (
-                    <td
+                    <th
                       key={d}
                       className={cn(
-                        "border border-surface-border p-1 align-top",
-                        !working.has(d) && "bg-surface-2",
+                        "whitespace-nowrap border border-surface-border p-1 text-left font-medium",
+                        !working.has(d) && "bg-surface-2 text-text-muted",
                       )}
                     >
-                      <ul className="space-y-1">
-                        {commitmentsOnDay(view.commitments, crew.team_id, d).map((c) => (
-                          <li
-                            key={c.id}
-                            className={cn(
-                              "rounded-tile border px-1 py-0.5",
-                              c.status === "closed"
-                                ? "border-surface-border text-text-muted line-through"
-                                : c.has_blocking_conflict
-                                  ? "border-status-danger/40 bg-status-danger/10"
-                                  : "border-surface-border bg-surface-0",
-                            )}
-                            title={c.source_title ?? undefined}
-                          >
-                            {c.frozen_at ? (
-                              <Lock
-                                className="mr-1 inline h-3 w-3"
-                                aria-label={t("weekly.frozenJob")}
-                              />
-                            ) : null}
-                            {c.source_code ??
-                              `${t(`filters.sourceTypes.${c.source_type}`, { defaultValue: c.source_type })} #${c.source_id}`}
-                            {c.assigned_personnel_name ? ` · ${c.assigned_personnel_name}` : ""}
-                            {c.status === "closed" ? ` (${t("commitmentStatus.closed")})` : ""}
-                          </li>
-                        ))}
-                      </ul>
-                    </td>
+                      {weekdayFormat.format(parseDay(d))} {formatDate(parseDay(d))}
+                      {!working.has(d) ? (
+                        <span className="ml-1 font-normal">({t("weekly.dayOff")})</span>
+                      ) : null}
+                    </th>
                   ))}
                 </tr>
-              ))}
-              {view.crews.length === 0 ? (
-                <tr>
-                  <td colSpan={days.length + 1} className="p-2 text-text-muted">
-                    {t("weekly.noCrews")}
-                  </td>
-                </tr>
-              ) : null}
-            </tbody>
-          </table>
+              </thead>
+              <tbody>
+                {view.crews.map((crew) => (
+                  <tr key={crew.team_id}>
+                    <th
+                      scope="row"
+                      className="whitespace-nowrap border border-surface-border p-1 text-left font-medium"
+                    >
+                      <span title={crew.team_code}>{crew.team_name}</span>
+                    </th>
+                    {days.map((d) => (
+                      <td
+                        key={d}
+                        className={cn(
+                          "border border-surface-border p-1 align-top",
+                          !working.has(d) && "bg-surface-2",
+                        )}
+                      >
+                        <ul className="space-y-1">
+                          {commitmentsOnDay(view.commitments, crew.team_id, d).map((c) => (
+                            <li
+                              key={c.id}
+                              className={cn(
+                                "whitespace-nowrap rounded-tile border px-1 py-0.5",
+                                c.status === "closed"
+                                  ? "border-surface-border text-text-muted line-through"
+                                  : c.has_blocking_conflict
+                                    ? "border-status-danger/40 bg-status-danger/10"
+                                    : "border-surface-border bg-surface-0",
+                              )}
+                              title={c.source_title ?? undefined}
+                            >
+                              {c.frozen_at ? (
+                                <Lock
+                                  className="mr-1 inline h-3 w-3"
+                                  aria-label={t("weekly.frozenJob")}
+                                />
+                              ) : null}
+                              {c.source_code ??
+                                `${t(`filters.sourceTypes.${c.source_type}`, { defaultValue: c.source_type })} #${c.source_id}`}
+                              {c.assigned_personnel_name ? ` · ${c.assigned_personnel_name}` : ""}
+                              {c.status === "closed" ? ` (${t("commitmentStatus.closed")})` : ""}
+                            </li>
+                          ))}
+                        </ul>
+                      </td>
+                    ))}
+                  </tr>
+                ))}
+                {view.crews.length === 0 ? (
+                  <tr>
+                    <td colSpan={days.length + 1} className="p-2 text-text-muted">
+                      {t("weekly.noCrews")}
+                    </td>
+                  </tr>
+                ) : null}
+              </tbody>
+            </table>
+          </ScrollFrame>
         </div>
       ) : null}
 
@@ -422,9 +429,7 @@ export function WeeklySchedulePanel() {
 
       {view && view.events.length > 0 ? (
         <div>
-          <h3 className="text-xs font-semibold uppercase tracking-wide text-text-muted">
-            {t("weekly.history")}
-          </h3>
+          <h3 className={mfEntityForm.sectionTitle}>{t("weekly.history")}</h3>
           <ul className="mt-1 space-y-0.5 text-xs text-text-secondary">
             {view.events.map((e) => (
               <li key={e.id}>

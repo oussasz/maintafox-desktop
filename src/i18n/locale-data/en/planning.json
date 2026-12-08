@@ -7,7 +7,10 @@
   "views": {
     "gantt": "Gantt board",
     "calendar": "Calendar view",
-    "week": "Weekly schedule"
+    "week": "Weekly schedule",
+    "ganttShort": "Gantt",
+    "calendarShort": "Calendar",
+    "weekShort": "Week"
   },
   "calendar": {
     "today": "Today",
@@ -69,7 +72,6 @@
   "backlog": {
     "readyColumn": "Ready",
     "blockedColumn": "Blocked",
-    "readinessScore": "Readiness",
     "skillMatch": "Skill match",
     "risk": "Risk",
     "emptyReady": "No work order ready to plan. Only work orders at status 'Ready to plan' (or planned, assigned) appear here; a draft or in-progress one does not.",
@@ -80,7 +82,8 @@
     "estimate": "{{hours}} h × {{crew}} people",
     "noCrew": "{{hours}} h · crew size missing",
     "notEstimated": "Not estimated",
-    "why": "Why it is blocked"
+    "why": "Why it is blocked",
+    "readinessChip": "Avail. {{value}}%"
   },
   "blockers": {
     "missing_critical_part": "Critical parts not reserved",
@@ -93,7 +96,7 @@
     "location_unknown": "Location unknown"
   },
   "board": {
-    "unassignedLane": "Team — not yet assigned to a person",
+    "unassignedLane": "Unassigned",
     "crewPool": "Crew pool",
     "empty": "No assignees or commitments in this horizon.",
     "emptyWithCrew": "No scheduled work yet — pick a Ready card on the left and commit it to this calendar.",
@@ -104,7 +107,8 @@
     "absenceTag": {
       "critical": "Absent — critical for planning",
       "plain": "Absent"
-    }
+    },
+    "unassignedLaneHint": "Team — not yet assigned to a person"
   },
   "commitment": {
     "formTitle": "Commit to schedule",

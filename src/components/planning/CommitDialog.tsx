@@ -383,7 +383,10 @@ export function CommitDialog({
           id: PLANNING_UNASSIGNED_GROUP_ID,
           title: (
             <div className="flex flex-col leading-tight">
-              <span className="text-xs font-medium text-text-primary">
+              <span
+                className="text-xs font-medium text-text-primary"
+                title={t("board.unassignedLaneHint")}
+              >
                 {t("board.unassignedLane")}
               </span>
             </div>
@@ -408,7 +411,10 @@ export function CommitDialog({
       id: lane.id,
       title: (
         <div className="flex flex-col leading-tight">
-          <span className="truncate text-xs font-medium text-text-primary">
+          <span
+            className="truncate text-xs font-medium text-text-primary"
+            title={lane.personnelId == null ? t("board.unassignedLaneHint") : undefined}
+          >
             {lane.personnelId == null
               ? t("board.unassignedLane")
               : formatPersonLabel(lane.fullName)}
@@ -662,11 +668,11 @@ export function CommitDialog({
 
               {candidate ? (
                 <div className="flex flex-wrap gap-1.5">
-                  <Badge variant="secondary" className="text-[10px]">
-                    {t("backlog.readinessScore")}: {formatDecimal(candidate.readiness_score, 1)}
+                  <Badge variant="secondary" className="text-[10px] font-normal">
+                    {t("backlog.readinessChip", { value: Math.round(candidate.readiness_score) })}
                   </Badge>
                   {candidate.priority_label ? (
-                    <Badge variant="outline" className="text-[10px]">
+                    <Badge variant="outline" className="text-[10px] font-normal">
                       {candidate.priority_label}
                     </Badge>
                   ) : null}
