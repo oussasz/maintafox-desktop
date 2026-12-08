@@ -1021,11 +1021,7 @@ export function InventoryPage() {
                   <DataTable
                     // A new key re-sorts: the table caches its sorted rows by sort state, not by sort function.
                     key={articleSortKey}
-                    initialSorting={
-                      articleSortKey === "family"
-                        ? [{ id: "article_name", desc: false }]
-                        : undefined
-                    }
+                    initialSorting={[{ id: "article_name", desc: false }]}
                     columns={articleColumns}
                     data={filteredArticles}
                     isLoading={loading}

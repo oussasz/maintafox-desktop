@@ -300,8 +300,7 @@ describe("InventoryPage", () => {
         .map((el) => el.textContent)
         .join(",");
 
-    // Sorted by name (default key): Alpha before Bravo.
-    fireEvent.click(screen.getByRole("columnheader", { name: /Article/ }));
+    // Sorted by name from the start (default key): Alpha before Bravo.
     expect(order()).toBe("ART-A,ART-B");
 
     // Switch the key to family: Acid (Bravo) now comes before Zinc (Alpha).
