@@ -22,8 +22,10 @@
 //! Common-cause failures use the β-factor model of IEC 61508-6 Annex D: `β · λDU` and `βD · λDD`
 //! fail every channel of the subsystem at once (a common part in series with the voting), and the
 //! channels keep `(1 − β) · λDU`, `(1 − βD) · λDD`. A common undetected failure is revealed by the
-//! proof test of any channel. A subsystem without redundancy (`M = N`) already fails on one channel,
-//! so β is not applied there (as in IEC 61508-6 B.3.2.2.3, `2oo2`).
+//! proof test of any channel: with staggered tests this assumes the test procedure checks and
+//! restores every channel when a common-cause failure is found on one (a note says so). A
+//! subsystem without redundancy (`M = N`) already fails on one channel, so β is not applied there
+//! (as in IEC 61508-6 B.3.2.2.3, `2oo2`).
 //!
 //! The instantaneous `PFD(t)` of the SIF is `1 − Π(1 − PFDᵢ(t))` over the subsystems; PFDavg is its
 //! time average over the mission, integrated piece by piece between test, repair and test-window
@@ -34,9 +36,11 @@
 //! PFH is the time average of the unconditional dangerous failure intensity of the SIF,
 //! `w(t) = Σⱼ λⱼ (1 − qⱼ(t)) · Iⱼ(t)` over the undetected-failure parts `j`, where `Iⱼ` is the
 //! Birnbaum importance of part `j` (the probability that its failure alone loses the function).
-//! Detected failures are assumed to be acted on (safe state or repair within `MTTR`), as in the
-//! IEC 61508-6 B.3.3 formulas, so they make channels unavailable but do not count as dangerous
-//! failures of the function by themselves.
+//! Detected failures are assumed to be acted on, as in the IEC 61508-6 B.3.3 formulas: they make
+//! channels unavailable but do not count as dangerous failures of the function by themselves. In
+//! high demand or continuous mode, a subsystem without fault tolerance must then go to the safe
+//! state on a detected dangerous failure (IEC 61508-2 §7.4.5): a note says the result assumes it.
+//! The time a channel is off line for its test is not counted in PFH either (a note says so).
 //!
 //! **Cross-check.** For the architectures tabulated by IEC 61508-6 Annex B (`1oo1`, `1oo2`, `2oo2`,
 //! `2oo3`, `1oo3`) with a full proof test, simultaneous tests and no test window, the simplified
@@ -45,8 +49,10 @@
 //! **SIL.** From PFDavg (low demand, IEC 61508-1 Table 2) or PFH (high demand or continuous,
 //! Table 3), limited by the architectural constraints of IEC 61508-2 §7.4.4: Route 1H (safe failure
 //! fraction and HFT, Tables 2 and 3 for type A and type B elements) or Route 2H (minimum HFT,
-//! §7.4.4.3.1; failure data from field feedback at 90 % confidence). Subsystems in series: the
-//! lowest SIL (§7.4.4.2.3). The systematic capability of the elements is not assessed here.
+//! §7.4.4.3.1), the latter only once the analyst confirms the failure data come from field feedback
+//! at 90 % confidence (§7.4.4.3.3). Subsystems in series: the lowest SIL (§7.4.4.2.3). The SIL
+//! claimed is also limited by the systematic capability given for each subsystem (§7.4.2.2,
+//! §7.6); without it no SIL is claimed.
 
 use crate::errors::{AppError, AppResult};
 
@@ -57,6 +63,12 @@ pub const SIL_MAX_CHANNELS: u32 = 8;
 /// Proof tests of one channel over the mission (beyond it the test interval is unrealistic for
 /// the mission time).
 pub const SIL_MAX_TESTS_PER_CHANNEL: usize = 10_000;
+/// Longest mission time, hours (about 114 years).
+pub const SIL_MAX_MISSION_HOURS: f64 = 1_000_000.0;
+/// Shortest non-zero test, repair or restoration duration, hours (3.6 s).
+pub const SIL_MIN_DURATION_HOURS: f64 = 0.001;
+/// Bound on the work of one calculation (points × channel operations).
+const MAX_WORK: f64 = 1e9;
 /// Integration pieces per shortest test interval.
 const PIECES_PER_INTERVAL: f64 = 32.0;
 /// Integration pieces of one calculation.
@@ -123,7 +135,8 @@ pub struct SifSubsystemInput {
     pub lambda_d_per_hour: f64,
     /// Diagnostic coverage of the dangerous failures (0–1): `λDD = λD · DC`.
     pub diagnostic_coverage: f64,
-    /// Safe failure rate of one channel, per hour, for the safe failure fraction (Route 1H).
+    /// Safe failure rate of one channel, per hour, for the safe failure fraction (Route 1H). Leaves
+    /// out "no part" and "no effect" failures (IEC 61508-2 Annex C).
     #[serde(default)]
     pub lambda_s_per_hour: Option<f64>,
     /// Fraction of the undetected dangerous failures that cause common-cause failure (0–1).
@@ -149,6 +162,9 @@ pub struct SifSubsystemInput {
     /// Type A or B element, for Route 1H.
     #[serde(default)]
     pub element_type: Option<ElementType>,
+    /// Systematic capability of the subsystem's elements (SC 1–4, IEC 61508-2 §7.4.2.2, §7.6).
+    #[serde(default)]
+    pub systematic_capability: Option<u8>,
 }
 
 #[derive(Debug, Clone, serde::Deserialize, serde::Serialize, PartialEq)]
@@ -158,6 +174,9 @@ pub struct SifInput {
     /// stay hidden over it.
     pub mission_time_hours: f64,
     pub route: ArchitectureRoute,
+    /// Route 2H: the analyst confirms the failure rates come from field feedback, at a confidence
+    /// of at least 90 % (IEC 61508-2 §7.4.4.3.3). Without it Route 2H gives no SIL.
+    pub route_2h_data_confirmed: bool,
     /// SIL the function is required to reach (1–4).
     #[serde(default)]
     pub target_sil: Option<u8>,
@@ -215,7 +234,10 @@ pub struct SifResult {
     pub probability_sil: u8,
     /// Lowest architecture SIL of the subsystems; absent when one cannot be checked.
     pub architecture_sil: Option<u8>,
-    /// `min(probability, architecture)`; absent while the architecture is not checked.
+    /// Lowest systematic capability of the subsystems; absent when one is not given.
+    pub systematic_capability: Option<u8>,
+    /// `min(probability, architecture, systematic capability)`; absent while the architecture or
+    /// the systematic capability is not established (Route 2H: data basis not confirmed).
     pub achieved_sil: Option<u8>,
     pub target_sil: Option<u8>,
     pub meets_target: Option<bool>,
@@ -238,7 +260,10 @@ fn non_negative(x: f64) -> bool {
 }
 
 fn validate(input: &SifInput) -> AppResult<()> {
-    if !(input.mission_time_hours.is_finite() && input.mission_time_hours > 0.0) {
+    if !(input.mission_time_hours.is_finite()
+        && input.mission_time_hours > 0.0
+        && input.mission_time_hours <= SIL_MAX_MISSION_HOURS)
+    {
         return Err(invalid("GATE_REL_SIL_MISSION_TIME"));
     }
     if input.subsystems.is_empty() || input.subsystems.len() > SIL_MAX_SUBSYSTEMS {
@@ -268,15 +293,25 @@ fn validate(input: &SifInput) -> AppResult<()> {
         if !(t1.is_finite() && t1 > 0.0) {
             return Err(invalid("GATE_REL_SIL_TEST_INTERVAL"));
         }
-        if !non_negative(s.test_duration_hours) || !non_negative(s.mrt_hours) || !non_negative(s.mttr_hours) {
+        let duration = |d: f64| non_negative(d) && (d == 0.0 || d >= SIL_MIN_DURATION_HOURS);
+        if !duration(s.test_duration_hours) || !duration(s.mrt_hours) || !duration(s.mttr_hours) {
             return Err(invalid("GATE_REL_SIL_TEST_TIMES"));
         }
         // A test and the repair it may lead to fit inside one interval.
         if s.test_duration_hours + s.mrt_hours >= t1 {
             return Err(invalid("GATE_REL_SIL_TEST_TIMES"));
         }
+        // A mission shorter than the test interval never sees a test: its average would hide the
+        // interval's peak.
+        if input.mission_time_hours < t1 {
+            return Err(invalid("GATE_REL_SIL_MISSION_SHORTER_THAN_TEST"));
+        }
         if let Some(first) = &s.first_test_hours {
-            if first.len() != s.channels_n as usize || first.iter().any(|f| !(f.is_finite() && *f > 0.0)) {
+            if first.len() != s.channels_n as usize
+                || first
+                    .iter()
+                    .any(|f| !(f.is_finite() && *f > 0.0 && *f <= input.mission_time_hours))
+            {
                 return Err(invalid("GATE_REL_SIL_FIRST_TEST"));
             }
         }
@@ -284,16 +319,22 @@ fn validate(input: &SifInput) -> AppResult<()> {
             .first_test_hours
             .as_ref()
             .map_or(t1, |f| f.iter().copied().fold(f64::INFINITY, f64::min));
-        let tests = if earliest > input.mission_time_hours {
-            0.0
-        } else {
-            ((input.mission_time_hours - earliest) / t1).floor() + 1.0
-        };
-        if tests > SIL_MAX_TESTS_PER_CHANNEL as f64 {
+        if test_count(earliest, t1, input.mission_time_hours) > SIL_MAX_TESTS_PER_CHANNEL {
             return Err(invalid("GATE_REL_SIL_TOO_MANY_TESTS"));
+        }
+        if s.systematic_capability.is_some_and(|c| !(1..=4).contains(&c)) {
+            return Err(invalid("GATE_REL_SIL_SYSTEMATIC_CAPABILITY"));
         }
     }
     Ok(())
+}
+
+/// Proof tests of a channel first tested at `first` (≤ mission), every `t1`, up to the mission.
+fn test_count(first: f64, t1: f64, mission: f64) -> usize {
+    if first > mission {
+        return 0;
+    }
+    ((mission - first) / t1).floor() as usize + 1
 }
 
 /// A part revealed only at given instants (end of a proof test), then repaired for `mrt` hours.
@@ -444,15 +485,15 @@ impl Subsystem {
         for first in &firsts {
             let mut detections = Vec::new();
             let mut offline = Vec::new();
-            let mut start = *first;
-            while start <= mission {
+            // An index, not a running sum: the count is bounded by validation.
+            for i in 0..test_count(*first, t1, mission) {
+                let start = first + i as f64 * t1;
                 let end = start + s.test_duration_hours;
                 detections.push(end);
                 if !s.available_during_test && s.test_duration_hours > 0.0 {
                     offline.push((start, end));
                 }
                 breakpoints.extend([start, end, end + s.mrt_hours]);
-                start += t1;
             }
             all_detections.extend(detections.iter().copied());
             channels.push(Channel {
@@ -496,7 +537,11 @@ impl Subsystem {
             .channels
             .iter()
             .map(|c| ChannelState {
-                offline: c.offline.iter().any(|(a, b)| t >= *a && t < *b),
+                // Sorted, disjoint windows.
+                offline: {
+                    let k = c.offline.partition_point(|w| w.0 <= t);
+                    k > 0 && t < c.offline[k - 1].1
+                },
                 dd: q_detected(c.dd, self.mttr, t),
                 du_tested: c.du_tested.q(t),
                 du_hidden: q_hidden(c.du_hidden, t),
@@ -687,8 +732,13 @@ pub fn evaluate_sif(input: &SifInput) -> AppResult<SifResult> {
     for pair in breakpoints.windows(2) {
         pieces += ((pair[1] - pair[0]) / h_max).ceil().max(1.0) as usize;
     }
-    if pieces > MAX_PIECES {
-        return Err(invalid("GATE_REL_SIL_TOO_MANY_TESTS"));
+    let channel_work: f64 = input
+        .subsystems
+        .iter()
+        .map(|s| f64::from(s.channels_n).powi(3) + 8.0)
+        .sum();
+    if pieces > MAX_PIECES || pieces as f64 * GAUSS_NODES.len() as f64 * channel_work > MAX_WORK {
+        return Err(invalid("GATE_REL_SIL_TOO_FINE"));
     }
 
     let k = subsystems.len();
@@ -793,36 +843,74 @@ pub fn evaluate_sif(input: &SifInput) -> AppResult<SifResult> {
     let mut results = Vec::with_capacity(k);
     let mut iec_total = Some(IecSimplified { pfd_avg: 0.0, pfh: 0.0 });
     let mut arch_sil: Option<u8> = Some(4);
+    let mut sc_sil: Option<u8> = Some(4);
     for (j, s) in input.subsystems.iter().enumerate() {
         let hft = s.channels_n - s.voting_m;
+        let t1 = s.proof_test_interval_hours;
         let mut sub_notes = Vec::new();
         if hft == 0 && (s.beta > 0.0 || s.beta_d > 0.0) {
             sub_notes.push("SIL_CCF_NOT_APPLIED_NO_REDUNDANCY".to_string());
         }
+        let staggered = s
+            .first_test_hours
+            .as_ref()
+            .is_some_and(|f| f.iter().any(|x| (x - f[0]).abs() > 1e-9 * t1));
+        if staggered && hft > 0 && s.beta > 0.0 {
+            sub_notes.push("SIL_STAGGERED_CCF_ASSUMES_FULL_RESTORE".to_string());
+        }
+        let cycles = mission / t1;
+        if (cycles - cycles.round()).abs() > 1e-9 * cycles {
+            sub_notes.push("SIL_MISSION_NOT_WHOLE_TEST_INTERVALS".to_string());
+        }
         let lambda_dd = s.lambda_d_per_hour * s.diagnostic_coverage;
+        let lambda_du = s.lambda_d_per_hour - lambda_dd;
+        if mode == DemandMode::High {
+            if hft == 0 && lambda_dd > 0.0 {
+                sub_notes.push("SIL_PFH_ASSUMES_DD_SAFE_STATE".to_string());
+            }
+            if !s.available_during_test && s.test_duration_hours > 0.0 {
+                sub_notes.push("SIL_PFH_EXCLUDES_TEST_WINDOWS".to_string());
+            }
+        }
         let sff = s.lambda_s_per_hour.and_then(|ls| {
             let total = ls + s.lambda_d_per_hour;
             (total > 0.0).then(|| (ls + lambda_dd) / total)
         });
         let architecture = match input.route {
-            ArchitectureRoute::Route1h => match (s.element_type, sff) {
-                (Some(e), Some(f)) => Some(route_1h_sil(e, f, hft)),
-                (None, _) => {
+            ArchitectureRoute::Route1h => {
+                if s.element_type.is_none() {
                     sub_notes.push("SIL_ELEMENT_TYPE_UNKNOWN".to_string());
-                    None
                 }
-                (_, None) => {
+                if sff.is_none() {
                     sub_notes.push("SIL_SFF_UNKNOWN".to_string());
-                    None
                 }
-            },
-            ArchitectureRoute::Route2h => Some(route_2h_sil(mode, hft)),
+                match (s.element_type, sff) {
+                    (Some(e), Some(f)) => Some(route_1h_sil(e, f, hft)),
+                    _ => None,
+                }
+            }
+            ArchitectureRoute::Route2h => {
+                if s.element_type == Some(ElementType::TypeB) && s.diagnostic_coverage < 0.6 {
+                    sub_notes.push("SIL_ROUTE_2H_TYPE_B_DC_BELOW_60".to_string());
+                }
+                Some(route_2h_sil(mode, hft))
+            }
         };
         arch_sil = match (arch_sil, architecture) {
             (Some(a), Some(b)) => Some(a.min(b)),
             _ => None,
         };
+        if s.systematic_capability.is_none() {
+            sub_notes.push("SIL_SYSTEMATIC_CAPABILITY_NOT_GIVEN".to_string());
+        }
+        sc_sil = match (sc_sil, s.systematic_capability) {
+            (Some(a), Some(b)) => Some(a.min(b)),
+            _ => None,
+        };
         let iec = iec_simplified(s);
+        if iec.is_ok() && lambda_du * t1 > 0.1 {
+            sub_notes.push("SIL_IEC_LAMBDA_T_NOT_SMALL".to_string());
+        }
         match (&mut iec_total, &iec) {
             (Some(total), Ok(v)) => {
                 total.pfd_avg += v.pfd_avg;
@@ -863,13 +951,26 @@ pub fn evaluate_sif(input: &SifInput) -> AppResult<SifResult> {
     if below_sil4 {
         notes.push("SIL_BEYOND_SIL4_RANGE".to_string());
     }
-    match input.route {
-        ArchitectureRoute::Route2h => notes.push("SIL_ROUTE_2H_FIELD_DATA_REQUIRED".to_string()),
-        ArchitectureRoute::Route1h if arch_sil.is_none() => notes.push("SIL_ARCHITECTURE_NOT_CHECKED".to_string()),
-        ArchitectureRoute::Route1h => {}
+    let claimable_arch = match input.route {
+        ArchitectureRoute::Route2h if !input.route_2h_data_confirmed => {
+            notes.push("SIL_ROUTE_2H_DATA_NOT_CONFIRMED".to_string());
+            None
+        }
+        ArchitectureRoute::Route2h => arch_sil,
+        ArchitectureRoute::Route1h => {
+            if arch_sil.is_none() {
+                notes.push("SIL_ARCHITECTURE_NOT_CHECKED".to_string());
+            }
+            arch_sil
+        }
+    };
+    if sc_sil.is_none() {
+        notes.push("SIL_SYSTEMATIC_CAPABILITY_NOT_GIVEN".to_string());
     }
-    notes.push("SIL_SYSTEMATIC_CAPABILITY_NOT_ASSESSED".to_string());
-    let achieved = arch_sil.map(|a| a.min(probability));
+    let achieved = match (claimable_arch, sc_sil) {
+        (Some(a), Some(c)) => Some(a.min(c).min(probability)),
+        _ => None,
+    };
     Ok(SifResult {
         demand_mode: mode,
         mission_time_hours: mission,
@@ -880,6 +981,7 @@ pub fn evaluate_sif(input: &SifInput) -> AppResult<SifResult> {
         iec_simplified: iec_total,
         probability_sil: probability,
         architecture_sil: arch_sil,
+        systematic_capability: sc_sil,
         achieved_sil: achieved,
         target_sil: input.target_sil,
         meets_target: input.target_sil.and_then(|t| achieved.map(|a| a >= t)),
@@ -911,6 +1013,7 @@ mod tests {
             mrt_hours: 0.0,
             mttr_hours: 0.0,
             element_type: None,
+            systematic_capability: None,
         }
     }
 
@@ -919,6 +1022,7 @@ mod tests {
             demand_mode: DemandMode::Low,
             mission_time_hours: mission,
             route: ArchitectureRoute::Route2h,
+            route_2h_data_confirmed: false,
             target_sil: None,
             subsystems,
         }
@@ -977,7 +1081,7 @@ mod tests {
         let lambda = 1e-7;
         let mut s = sub(1, 2, lambda, t1);
         s.first_test_hours = Some(vec![t1 / 2.0, t1]);
-        let r = evaluate_sif(&sif(400.0 * t1, vec![s.clone()])).unwrap();
+        let r = evaluate_sif(&sif(200.0 * t1, vec![s.clone()])).unwrap();
         let x = lambda * t1;
         assert!(rel(r.pfd_avg, 5.0 / 24.0 * x * x) < 0.01, "{}", r.pfd_avg);
         assert_eq!(
@@ -985,7 +1089,7 @@ mod tests {
             Some("SIL_IEC_STAGGERED_TESTS")
         );
         s.first_test_hours = None;
-        let simultaneous = evaluate_sif(&sif(400.0 * t1, vec![s])).unwrap();
+        let simultaneous = evaluate_sif(&sif(200.0 * t1, vec![s])).unwrap();
         assert!(rel(simultaneous.pfd_avg, x * x / 3.0) < 0.01);
     }
 
@@ -1036,7 +1140,7 @@ mod tests {
         s.test_duration_hours = 4.0;
         s.available_during_test = false;
         let r = evaluate_sif(&sif(87_600.0, vec![s.clone()])).unwrap();
-        // About λT/2 + 9π/LT: the tenth test starts at the end of the mission.
+        // About λT/2 + 9τ/LT (τ test duration): the tenth test starts at the end of the mission.
         let expected = 1e-7 * 8_760.0 / 2.0 + 9.0 * 4.0 / 87_600.0;
         assert!(rel(r.pfd_avg, expected) < 0.01, "{} vs {expected}", r.pfd_avg);
         assert!((r.pfd_max - 1.0).abs() < 1e-12, "PFD is 1 during the test");
@@ -1159,6 +1263,7 @@ mod tests {
         s.mttr_hours = 8.0;
         s.lambda_s_per_hour = Some(1e-7); // SFF = (1 + 0.6)/2 = 0.8.
         s.element_type = Some(ElementType::TypeB);
+        s.systematic_capability = Some(3);
         let mut input = sif(87_600.0, vec![s.clone()]);
         input.route = ArchitectureRoute::Route1h;
         input.target_sil = Some(2);
@@ -1186,10 +1291,10 @@ mod tests {
         s.beta = 0.0;
         let plain = evaluate_sif(&sif(87_600.0, vec![s])).unwrap();
         assert!((r.pfd_avg - plain.pfd_avg).abs() < 1e-15);
-        assert_eq!(
-            r.subsystems[0].notes,
-            vec!["SIL_CCF_NOT_APPLIED_NO_REDUNDANCY".to_string()]
-        );
+        assert!(r.subsystems[0]
+            .notes
+            .iter()
+            .any(|n| n == "SIL_CCF_NOT_APPLIED_NO_REDUNDANCY"));
     }
 
     /// The curve rises between tests and drops at each test; it starts at 0.
@@ -1202,6 +1307,160 @@ mod tests {
         assert_eq!(at_test.len(), 2);
         assert!(at_test[0].pfd > 8e-3 && at_test[1].pfd < 1e-9, "{at_test:?}");
         assert!(r.curve.windows(2).all(|w| w[0].t_hours <= w[1].t_hours));
+    }
+
+    /// 2oo3 and 1oo3 with diagnostics and common cause: exact and simplified within a few per cent.
+    #[test]
+    fn exact_and_simplified_agree_for_2oo3_and_1oo3_with_ccf() {
+        for (m, n) in [(2, 3), (1, 3)] {
+            let mut s = sub(m, n, 5e-6, 8_760.0);
+            s.diagnostic_coverage = 0.6;
+            s.beta = 0.1;
+            s.beta_d = 0.05;
+            s.mrt_hours = 8.0;
+            s.mttr_hours = 8.0;
+            let r = evaluate_sif(&sif(87_600.0, vec![s])).unwrap();
+            let iec = r.iec_simplified.clone().unwrap();
+            assert!(
+                rel(r.pfd_avg, iec.pfd_avg) < 0.03,
+                "{m}oo{n}: {} vs {}",
+                r.pfd_avg,
+                iec.pfd_avg
+            );
+            assert!(rel(r.pfh, iec.pfh) < 0.05, "{m}oo{n}: {} vs {}", r.pfh, iec.pfh);
+        }
+    }
+
+    /// 1oo2 without diagnostics, common cause or repair: w(t) = 2λ q (1 − q), so
+    /// PFH = 2λ (E₁ − E₂) over whole intervals.
+    #[test]
+    fn pfh_of_1oo2_matches_its_closed_form() {
+        let (lambda, t1) = (2e-5, 8_760.0);
+        let mut input = sif(10.0 * t1, vec![sub(1, 2, lambda, t1)]);
+        input.demand_mode = DemandMode::High;
+        let r = evaluate_sif(&input).unwrap();
+        let x = lambda * t1;
+        let expected = 2.0 * lambda * (e_k(1, x) - e_k(2, x));
+        assert!(rel(r.pfh, expected) < 1e-9, "{} vs {expected}", r.pfh);
+        // λT = 0.175: the simplified formulas are outside their small-λT validity.
+        assert!(r.subsystems[0].notes.iter().any(|n| n == "SIL_IEC_LAMBDA_T_NOT_SMALL"));
+    }
+
+    /// Staggered tests with common cause: the common part is renewed more often (lower PFDavg),
+    /// which holds only if a failure found on one channel leads to restoring all: a note says so.
+    #[test]
+    fn staggered_tests_with_ccf_carry_their_assumption() {
+        let mut s = sub(1, 2, 5e-6, 8_760.0);
+        s.beta = 0.1;
+        let simultaneous = evaluate_sif(&sif(87_600.0, vec![s.clone()])).unwrap();
+        let note = "SIL_STAGGERED_CCF_ASSUMES_FULL_RESTORE";
+        assert!(!simultaneous.subsystems[0].notes.iter().any(|n| n == note));
+        s.first_test_hours = Some(vec![4_380.0, 8_760.0]);
+        let staggered = evaluate_sif(&sif(87_600.0, vec![s])).unwrap();
+        assert!(staggered.pfd_avg < simultaneous.pfd_avg);
+        assert!(staggered.subsystems[0].notes.iter().any(|n| n == note));
+    }
+
+    /// Route 1H through the whole calculation: each subsystem from its table, the function takes
+    /// the lowest; one subsystem without a safe failure rate leaves the architecture unchecked.
+    #[test]
+    fn route_1h_takes_the_lowest_subsystem() {
+        let mut sensors = sub(1, 2, 1e-7, 8_760.0);
+        sensors.diagnostic_coverage = 0.9;
+        sensors.mttr_hours = 8.0;
+        sensors.lambda_s_per_hour = Some(1e-7); // SFF = 1.9 / 2 = 0.95.
+        sensors.element_type = Some(ElementType::TypeA);
+        sensors.systematic_capability = Some(3);
+        let mut valves = sub(1, 1, 1e-7, 8_760.0);
+        valves.name = "Vannes".into();
+        valves.diagnostic_coverage = 0.6;
+        valves.mttr_hours = 8.0;
+        valves.lambda_s_per_hour = Some(1e-7); // SFF 0.8.
+        valves.element_type = Some(ElementType::TypeB);
+        valves.systematic_capability = Some(3);
+        let mut input = sif(87_600.0, vec![sensors, valves.clone()]);
+        input.route = ArchitectureRoute::Route1h;
+        let r = evaluate_sif(&input).unwrap();
+        assert_eq!(r.subsystems[0].architecture_sil, Some(4)); // Type A, SFF 90–99 %, HFT 1.
+        assert_eq!(r.subsystems[1].architecture_sil, Some(1)); // Type B, SFF 60–90 %, HFT 0.
+        assert_eq!(r.architecture_sil, Some(1));
+        assert_eq!(r.achieved_sil, Some(1));
+        valves.lambda_s_per_hour = None;
+        valves.element_type = None;
+        input.subsystems[1] = valves;
+        let r = evaluate_sif(&input).unwrap();
+        assert_eq!(r.architecture_sil, None);
+        assert_eq!(r.achieved_sil, None);
+        let notes = &r.subsystems[1].notes;
+        assert!(notes.iter().any(|n| n == "SIL_ELEMENT_TYPE_UNKNOWN"));
+        assert!(notes.iter().any(|n| n == "SIL_SFF_UNKNOWN"));
+    }
+
+    /// The systematic capability caps the SIL claimed; Route 2H claims nothing until its data
+    /// basis is confirmed.
+    #[test]
+    fn systematic_capability_and_route_2h_data_basis() {
+        let mut s = sub(1, 2, 1e-7, 8_760.0); // PFDavg ≈ 2.6e-7 with no β: SIL 4 by probability.
+        s.systematic_capability = Some(2);
+        let mut input = sif(87_600.0, vec![s.clone()]);
+        input.target_sil = Some(3);
+        let r = evaluate_sif(&input).unwrap();
+        assert_eq!(r.probability_sil, 4);
+        assert_eq!(r.architecture_sil, Some(3)); // Route 2H, HFT 1.
+        assert_eq!(r.achieved_sil, None);
+        assert!(r.notes.iter().any(|n| n == "SIL_ROUTE_2H_DATA_NOT_CONFIRMED"));
+        input.route_2h_data_confirmed = true;
+        let r = evaluate_sif(&input).unwrap();
+        assert_eq!(r.systematic_capability, Some(2));
+        assert_eq!(r.achieved_sil, Some(2));
+        assert_eq!(r.meets_target, Some(false));
+        s.systematic_capability = None;
+        input.subsystems = vec![s];
+        let r = evaluate_sif(&input).unwrap();
+        assert_eq!(r.achieved_sil, None);
+        assert!(r.notes.iter().any(|n| n == "SIL_SYSTEMATIC_CAPABILITY_NOT_GIVEN"));
+    }
+
+    /// High demand: the assumptions PFH rests on are named.
+    #[test]
+    fn pfh_assumptions_are_named() {
+        let mut s = sub(1, 1, 1e-7, 8_760.0);
+        s.diagnostic_coverage = 0.9;
+        s.mttr_hours = 8.0;
+        s.test_duration_hours = 2.0;
+        s.available_during_test = false;
+        let mut input = sif(87_600.0, vec![s]);
+        input.demand_mode = DemandMode::High;
+        let r = evaluate_sif(&input).unwrap();
+        let notes = &r.subsystems[0].notes;
+        assert!(notes.iter().any(|n| n == "SIL_PFH_ASSUMES_DD_SAFE_STATE"));
+        assert!(notes.iter().any(|n| n == "SIL_PFH_EXCLUDES_TEST_WINDOWS"));
+    }
+
+    /// A mission that is not a whole number of intervals is said so.
+    #[test]
+    fn mission_not_whole_intervals_is_noted() {
+        let r = evaluate_sif(&sif(1.5 * 8_760.0, vec![sub(1, 1, 1e-7, 8_760.0)])).unwrap();
+        let note = "SIL_MISSION_NOT_WHOLE_TEST_INTERVALS";
+        assert!(r.subsystems[0].notes.iter().any(|n| n == note));
+        let r = evaluate_sif(&sif(2.0 * 8_760.0, vec![sub(1, 1, 1e-7, 8_760.0)])).unwrap();
+        assert!(!r.subsystems[0].notes.iter().any(|n| n == note));
+    }
+
+    /// Inputs that would run for minutes are refused at once (16 × 8 channels off line for each of
+    /// 10 000 tests).
+    #[test]
+    fn heavy_input_is_refused_quickly() {
+        let mut s = sub(1, 8, 1e-6, 100.0);
+        s.test_duration_hours = 1.0;
+        s.available_during_test = false;
+        let input = sif(1_000_000.0, vec![s; 16]);
+        let started = std::time::Instant::now();
+        match evaluate_sif(&input) {
+            Err(AppError::ValidationFailed(c)) => assert_eq!(c[0], "GATE_REL_SIL_TOO_FINE"),
+            other => panic!("{other:?}"),
+        }
+        assert!(started.elapsed().as_secs() < 5);
     }
 
     #[test]
@@ -1234,6 +1493,22 @@ mod tests {
             code(with(&|s| s.proof_test_interval_hours = 1.0)),
             "GATE_REL_SIL_TOO_MANY_TESTS"
         );
+        assert_eq!(code(with(&|s| s.mttr_hours = 1e-9)), "GATE_REL_SIL_TEST_TIMES");
+        assert_eq!(
+            code(with(&|s| s.systematic_capability = Some(5))),
+            "GATE_REL_SIL_SYSTEMATIC_CAPABILITY"
+        );
+        assert_eq!(
+            code(with(&|s| s.first_test_hours = Some(vec![8_760.0, 90_000.0]))),
+            "GATE_REL_SIL_FIRST_TEST"
+        );
+        assert_eq!(
+            code(with(&|s| s.proof_test_interval_hours = 100_000.0)),
+            "GATE_REL_SIL_MISSION_SHORTER_THAN_TEST"
+        );
+        let mut i = ok.clone();
+        i.mission_time_hours = 1e17;
+        assert_eq!(code(i), "GATE_REL_SIL_MISSION_TIME");
         let mut i = ok.clone();
         i.target_sil = Some(5);
         assert_eq!(code(i), "GATE_REL_SIL_TARGET");
