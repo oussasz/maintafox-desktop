@@ -72,7 +72,8 @@
     "model": {
       "standard": "Maintafox IA Standard",
       "light": "Maintafox IA Léger"
-    }
+    },
+    "modelFile": "Fichier de modèle"
   },
   "errors": {
     "AI_LOW_MEMORY": "Mémoire libre insuffisante : {{free}} Go libres, {{need}} Go nécessaires. Fermez des applications puis réessayez.",
@@ -124,7 +125,8 @@
       "failures": "Défaillances",
       "availabilityPercent": "Disponibilité",
       "notes": "Notes",
-      "failureNotes": "Notes de défaillance"
+      "failureNotes": "Notes de défaillance",
+      "assetStatus": "Statut de l'équipement"
     }
   },
   "answer": {

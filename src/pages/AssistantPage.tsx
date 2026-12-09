@@ -176,9 +176,14 @@ export function AssistantPage() {
     const question = draft.trim();
     if (!question || pendingId) return;
     const requestId = newRequestId();
+    // A refused or failed exchange is left out entirely, its question too: only accepted
+    // questions and their answers go back to the assistant.
     const history: ChatMessage[] = [
       ...turns
-        .filter((x) => !x.notice && x.content.trim() !== "")
+        .filter((x, i) => {
+          const answer = x.role === "user" ? turns[i + 1] : x;
+          return !answer?.notice && x.content.trim() !== "";
+        })
         .map((x) => ({ role: x.role, content: x.content })),
       { role: "user", content: question },
     ];
@@ -283,11 +288,7 @@ export function AssistantPage() {
             </HelpHint>
           </div>
 
-          <div
-            ref={listRef}
-            className="min-h-0 flex-1 space-y-f13 overflow-y-auto px-f13 py-f13"
-            aria-live="polite"
-          >
+          <div ref={listRef} className="min-h-0 flex-1 space-y-f13 overflow-y-auto px-f13 py-f13">
             {turns.length === 0 ? (
               <div className="flex h-full flex-col items-center justify-center gap-f13 text-center">
                 <PersonaHead persona={persona} className="h-f55 w-f55" />
@@ -304,6 +305,11 @@ export function AssistantPage() {
               ))
             )}
           </div>
+
+          {/* Screen readers hear each finished line once, not every word as it is written. */}
+          <p className="sr-only" aria-live="polite">
+            {lastLine(turns)}
+          </p>
 
           <form onSubmit={onSubmit} className="flex items-end gap-f8 border-t border-border p-f8">
             <Textarea
@@ -417,6 +423,12 @@ export function AssistantPage() {
       </div>
     </ModulePageShell>
   );
+}
+
+function lastLine(turns: Turn[]): string {
+  const last = turns[turns.length - 1];
+  if (!last || last.role !== "assistant") return "";
+  return last.items?.[last.items.length - 1]?.text ?? "";
 }
 
 function PageTitle() {

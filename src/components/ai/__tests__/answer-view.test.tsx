@@ -16,6 +16,10 @@ vi.mock("react-i18next", () => ({
   }),
 }));
 
+vi.mock("@/components/assets/AssetStatusBadge", () => ({
+  AssetStatusBadge: ({ code }: { code: string }) => <span>{`badge:${code}`}</span>,
+}));
+
 const EQUIPMENT: AiSource = {
   key: "S2",
   kind: "equipment",
@@ -23,6 +27,7 @@ const EQUIPMENT: AiSource = {
   label: "CHD-01 — Chaudière vapeur 1",
   fields: [
     { key: "criticality", value: "A" },
+    { key: "assetStatus", value: "ACTIVE_IN_SERVICE" },
     { key: "workOrders", value: "14" },
     { key: "availabilityPercent", value: "97.5" },
     { key: "manufacturer", value: "Babcock" },
@@ -53,6 +58,9 @@ describe("PlantCards", () => {
     );
     expect(screen.getByText("card.percent(97,5)")).toBeInTheDocument();
     expect(screen.getByText("Babcock")).toBeInTheDocument();
+    // The lifecycle code is shown through the shared translated badge, never raw.
+    expect(screen.getByText("badge:ACTIVE_IN_SERVICE")).toBeInTheDocument();
+    expect(screen.queryByText("ACTIVE_IN_SERVICE")).not.toBeInTheDocument();
     expect(screen.queryByText("long internal notes")).not.toBeInTheDocument();
     expect(screen.getByText("card.history")).toBeInTheDocument();
     expect(screen.getByText("Correctif · Clôturé")).toBeInTheDocument();

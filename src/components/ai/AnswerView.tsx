@@ -3,6 +3,7 @@ import type { ReactElement } from "react";
 import { useTranslation } from "react-i18next";
 import { Link } from "react-router-dom";
 
+import { AssetStatusBadge } from "@/components/assets/AssetStatusBadge";
 import { StatusChip, Voyant } from "@/components/ui/status-chip";
 import { mfTone } from "@/design-system/tone";
 import { useFormatters } from "@/hooks/use-formatters";
@@ -10,7 +11,7 @@ import { cn } from "@/lib/utils";
 import type { AiField, AiItem, AiItemKind, AiSource } from "@/services/ai-service";
 
 /** Fields shown as chips at the top of a card. */
-const CHIP_KEYS = ["status", "type", "urgency", "criticality"];
+const CHIP_KEYS = ["assetStatus", "status", "type", "urgency", "criticality"];
 /** Equipment figures shown as tiles. */
 const STAT_KEYS = ["workOrders", "preventive", "failures", "availabilityPercent"];
 const DATE_KEYS = ["actualStart", "actualEnd", "closedAt", "date", "commissionedAt"];
@@ -69,14 +70,18 @@ function RecordCard({ card }: { card: AiSource }): ReactElement {
       </header>
       {chips.length > 0 ? (
         <div className="flex flex-wrap gap-x-f13 gap-y-f3">
-          {chips.map((f) => (
-            <StatusChip
-              key={f.key}
-              tone="neutral"
-              label={value(f)}
-              title={t(`card.field.${f.key}`)}
-            />
-          ))}
+          {chips.map((f) =>
+            f.key === "assetStatus" ? (
+              <AssetStatusBadge key={f.key} code={f.value} />
+            ) : (
+              <StatusChip
+                key={f.key}
+                tone="neutral"
+                label={value(f)}
+                title={t(`card.field.${f.key}`)}
+              />
+            ),
+          )}
         </div>
       ) : null}
       {stats.length > 0 ? (

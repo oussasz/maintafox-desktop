@@ -73,6 +73,15 @@ beforeEach(() => {
 });
 
 describe("AiSettingsPanel", () => {
+  it("offers Pause for a download started before the page was left", async () => {
+    useAiStore.setState({ status: { ...STATUS, transferRunning: true }, engine: "off" });
+    svc.getAiStatus.mockResolvedValue({ ...STATUS, transferRunning: true });
+    svc.cancelTransfer.mockResolvedValue(undefined);
+    render(<AiSettingsPanel />);
+    fireEvent.click(await screen.findByRole("button", { name: /settings.pause/ }));
+    expect(svc.cancelTransfer).toHaveBeenCalled();
+  });
+
   it("shows the PC check and the recommended model", async () => {
     render(<AiSettingsPanel />);
     expect(await screen.findByText("settings.pcOk")).toBeInTheDocument();

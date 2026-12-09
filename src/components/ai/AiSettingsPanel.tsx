@@ -95,7 +95,7 @@ export function AiSettingsPanel() {
     const selected = await open({
       multiple: false,
       directory: false,
-      filters: [{ name: "GGUF", extensions: ["gguf"] }],
+      filters: [{ name: t("settings.modelFile"), extensions: ["gguf"] }],
     });
     if (typeof selected !== "string") return;
     void run(model.id, () => importModel(model.id, selected, onProgress(model.id)));
@@ -121,6 +121,15 @@ export function AiSettingsPanel() {
       setError(appErrorReason(err));
     }
   };
+
+  // A download started before the person left this page keeps running in the core: follow it
+  // until it ends, and offer Pause for it.
+  const runningElsewhere = status?.transferRunning === true && transfer === null;
+  useEffect(() => {
+    if (!runningElsewhere) return;
+    const timer = window.setInterval(() => void refresh(), 3000);
+    return () => window.clearInterval(timer);
+  }, [runningElsewhere, refresh]);
 
   if (!status) {
     return null;
@@ -150,6 +159,16 @@ export function AiSettingsPanel() {
           </HelpHint>
         </span>
       </div>
+
+      {runningElsewhere ? (
+        <div className="flex items-center gap-f13 text-sm">
+          <StatusChip tone="progress" label={t("settings.progressLabel")} />
+          <Button variant="outline" size="sm" onClick={() => void cancelTransfer()}>
+            <Pause className="h-f13 w-f13" aria-hidden />
+            {t("settings.pause")}
+          </Button>
+        </div>
+      ) : null}
 
       <ul className="divide-y divide-border rounded-lg border border-border">
         {status.models.map((model) => {

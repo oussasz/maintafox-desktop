@@ -72,7 +72,8 @@
     "model": {
       "standard": "Maintafox AI Standard",
       "light": "Maintafox AI Light"
-    }
+    },
+    "modelFile": "Model file"
   },
   "errors": {
     "AI_LOW_MEMORY": "Not enough free memory: {{free}} GB free, {{need}} GB needed. Close some applications and try again.",
@@ -124,7 +125,8 @@
       "failures": "Failures",
       "availabilityPercent": "Availability",
       "notes": "Notes",
-      "failureNotes": "Failure notes"
+      "failureNotes": "Failure notes",
+      "assetStatus": "Equipment status"
     }
   },
   "answer": {
