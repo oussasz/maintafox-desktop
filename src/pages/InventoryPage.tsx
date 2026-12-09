@@ -1080,7 +1080,10 @@ export function InventoryPage() {
           <NonStockReviewPanel articles={articles} />
         </TabsContent>
 
-        <TabsContent value="topology" className="mt-4 min-h-0 flex-1 data-[state=inactive]:hidden">
+        <TabsContent
+          value="topology"
+          className="mt-4 flex min-h-0 flex-1 flex-col data-[state=inactive]:hidden"
+        >
           <WarehouseLocationPanel ref={warehousePanelRef} />
         </TabsContent>
 
