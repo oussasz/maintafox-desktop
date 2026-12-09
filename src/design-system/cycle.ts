@@ -64,7 +64,7 @@ export const CYCLE_FLOWS = {
     main: ["submitted", "in_review", "awaiting_approval", "approved", "closed"],
     held: { returned_for_clarification: "in_review", deferred: "awaiting_approval" },
   },
-  /** Work permit (PTW / LOTO) — `permit-service` statuses, terminal ones from `TERMINAL_PERMIT_STATUSES`. */
+  /** Work permit (PTW / LOTO) — the backend transition table, `src-tauri/src/permit/queries.rs` (`WP_STATUSES`, `assert_transition_set_status`). */
   permit: {
     main: ["draft", "pending_review", "approved", "issued", "active", "closed"],
     held: { suspended: "active", revalidation_required: "active" },
@@ -206,14 +206,21 @@ export function cyclePosition(
 
   const i = step(resolved);
   if (i >= 0) {
+    const isDone = done.includes(resolved);
+    const filled = segmentsFor(i, main.length);
+    // Only a finished record shows a full bar: a live one (an active permit) stays one short of it.
     return {
-      filled: segmentsFor(i, main.length),
-      state: done.includes(resolved) ? "done" : "progress",
+      filled: isDone ? filled : Math.min(CYCLE_SEGMENTS - 1, filled),
+      state: isDone ? "done" : "progress",
     };
   }
   const heldAt = f.held?.[code];
   if (heldAt) {
-    return { filled: segmentsFor(step(heldAt), main.length), state: "blocked" };
+    // Held at a step: never full, so it cannot be mistaken for a stopped (cancelled, expired) record.
+    return {
+      filled: Math.min(CYCLE_SEGMENTS - 1, segmentsFor(step(heldAt), main.length)),
+      state: "blocked",
+    };
   }
   if (f.ended?.includes(code)) return { filled: CYCLE_SEGMENTS, state: "blocked" };
   if (f.retired?.includes(code)) return { filled: CYCLE_SEGMENTS, state: "retired" };

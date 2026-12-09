@@ -75,7 +75,8 @@ describe("cyclePosition", () => {
   it("is blue in progress, green done, red when held or stopped", () => {
     expect(cyclePosition("permit", "active")?.state).toBe("progress");
     expect(cyclePosition("permit", "closed")?.state).toBe("done");
-    expect(cyclePosition("permit", "suspended")).toEqual({ filled: 5, state: "blocked" });
+    expect(cyclePosition("permit", "suspended")).toEqual({ filled: 4, state: "blocked" });
+    expect(cyclePosition("permit", "active")).toEqual({ filled: 4, state: "progress" });
     expect(cyclePosition("wo", "on_hold")).toEqual({ filled: 4, state: "blocked" });
     expect(cyclePosition("wo", "cancelled")).toEqual({ filled: CYCLE_SEGMENTS, state: "blocked" });
     expect(cyclePosition("repairable", "SCRAPPED")?.state).toBe("retired");
