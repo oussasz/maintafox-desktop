@@ -34,6 +34,10 @@ pub struct CriticalityMethod {
     pub class_c_min_risk: i64,
     /// A safety or environment score at or above this value makes the asset class A.
     pub hse_override_score: i64,
+    /// A safety or environment score at or above this value on the asset's latest assessment makes
+    /// it safety-critical (the "MP sécurité en retard" tile, KPI-077; CMMS Advisor F4 Q1). Not a
+    /// setting: the method's own threshold.
+    pub safety_critical_min_score: i64,
 }
 
 pub const RISK_5X5_V1: CriticalityMethod = CriticalityMethod {
@@ -44,7 +48,23 @@ pub const RISK_5X5_V1: CriticalityMethod = CriticalityMethod {
     class_b_min_risk: 8,
     class_c_min_risk: 4,
     hse_override_score: 5,
+    safety_critical_min_score: 4,
 };
+
+/// SQL predicate: the equipment `equipment_expr` (SQL written by the caller, never user input) is
+/// safety-critical — its latest assessment (latest `assessed_at`, then highest id) scores safety
+/// or environment at or above [`CriticalityMethod::safety_critical_min_score`] of
+/// [`RISK_5X5_V1`]. Equipment never assessed is not safety-critical (KPI-077).
+pub fn safety_critical_equipment_sql(equipment_expr: &str) -> String {
+    format!(
+        "EXISTS (SELECT 1 FROM equipment_criticality_assessments sca \
+           WHERE sca.id = (SELECT sca2.id FROM equipment_criticality_assessments sca2 \
+                            WHERE sca2.equipment_id = {equipment_expr} \
+                            ORDER BY sca2.assessed_at DESC, sca2.id DESC LIMIT 1) \
+             AND (sca.safety_score >= {min} OR sca.environment_score >= {min}))",
+        min = RISK_5X5_V1.safety_critical_min_score
+    )
+}
 
 /// Longest rationale kept with an assessment.
 pub const RATIONALE_MAX_CHARS: usize = 2000;

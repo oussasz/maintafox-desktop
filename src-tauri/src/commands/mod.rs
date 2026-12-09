@@ -51,6 +51,7 @@ pub mod reference;
 pub mod reliability;
 pub mod reliability_study;
 pub mod reports;
+pub mod role_dashboard;
 pub mod settings;
 pub mod sync;
 pub mod updater;

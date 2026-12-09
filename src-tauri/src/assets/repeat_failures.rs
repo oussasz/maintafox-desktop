@@ -143,6 +143,52 @@ pub async fn list_repeat_failure_assets(db: &impl ConnectionTrait) -> AppResult<
     Ok(RepeatFailureOverview { rule, assets })
 }
 
+/// Of the equipment with an unplanned failure in the rule's window ending at an instant, how many
+/// the rule flags (KPI-078, "Pannes répétitives %").
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
+pub struct RepeatFailureShare {
+    /// Equipment with at least `min_failures` unplanned failures in `[at − window_days, at]`.
+    pub flagged: i64,
+    /// Equipment with at least one unplanned failure in that window.
+    pub with_failure: i64,
+}
+
+/// [`RepeatFailureShare`] at `at`, under `rule` (its count and window; the window ends at `at`,
+/// not at now), over the equipment (alias `e`) that `equipment_predicate` keeps (SQL written by
+/// the caller, never user input; `binds` bind its `?`). The failures counted are the flag's:
+/// unplanned, on equipment not deleted, dated as RAMS reads them.
+pub async fn repeat_failure_share_at(
+    db: &impl ConnectionTrait,
+    rule: &RepeatFailureRule,
+    at: chrono::DateTime<chrono::Utc>,
+    equipment_predicate: &str,
+    binds: Vec<sea_orm::Value>,
+) -> AppResult<RepeatFailureShare> {
+    let since = crate::analytics::as_of::instant(crate::analytics::as_of::days_before(at, rule.window_days));
+    let until = crate::analytics::as_of::instant(at);
+    let sql = format!(
+        "SELECT COUNT(*) AS with_failure, COALESCE(SUM(CASE WHEN failures >= ? THEN 1 ELSE 0 END), 0) AS flagged \
+           FROM (SELECT e.id, COUNT(*) AS failures \
+                   FROM failure_events fe JOIN equipment e ON e.id = fe.equipment_id \
+                  WHERE fe.is_planned = 0 AND e.deleted_at IS NULL \
+                    AND {FAILURE_DATE_SQL} >= datetime(?) AND {FAILURE_DATE_SQL} <= datetime(?) \
+                    AND ({equipment_predicate}) \
+                  GROUP BY e.id)"
+    );
+    let mut values: Vec<sea_orm::Value> = vec![rule.min_failures.into(), since.into(), until.into()];
+    values.extend(binds);
+    let row = db
+        .query_one(Statement::from_sql_and_values(DbBackend::Sqlite, sql, values))
+        .await?
+        .ok_or_else(|| AppError::Internal(anyhow::anyhow!("repeat failure share returned no row")))?;
+    Ok(RepeatFailureShare {
+        flagged: row.try_get("", "flagged").map_err(|e| decode_err("flagged", e))?,
+        with_failure: row
+            .try_get("", "with_failure")
+            .map_err(|e| decode_err("with_failure", e))?,
+    })
+}
+
 /// Repeat-failure state of one equipment, with its follow-up counts.
 #[derive(Debug, Clone, Serialize)]
 pub struct AssetRepeatFailureStatus {

@@ -1039,6 +1039,7 @@ pub fn run() {
         commands::analytics_dashboard::get_analytics_executive_dashboard,
         commands::analytics_dashboard::get_analytics_dashboard_layout,
         commands::analytics_dashboard::save_analytics_dashboard_layout,
+        commands::role_dashboard::get_role_dashboard_kpis,
         commands::permit::list_permit_types,
         commands::permit::upsert_permit_type,
         commands::permit::list_work_permits,
