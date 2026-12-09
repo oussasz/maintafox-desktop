@@ -396,13 +396,17 @@ pub fn gate_input(history: &[ChatMessage]) -> String {
             serde_json::json!({ who: text })
         })
         .collect();
-    format!("<conversation>\n{}\n</conversation>", serde_json::Value::Array(turns))
+    // "<" is written as its JSON escape, so no message can show a literal tag such as
+    // "</conversation>" to the model (the JSON still means the same text).
+    let json = serde_json::Value::Array(turns).to_string().replace('<', "\\u003c");
+    format!("<conversation>\n{json}\n</conversation>")
 }
 
 /// The topic check never cuts the conversation it is given: its labels add at most this much to
 /// the `trim_history` budget.
-/// JSON escaping at most doubles the text (quotes, backslashes, line breaks).
-const GATE_INPUT_CHARS: usize = 2 * (MAX_HISTORY_CHARS + MAX_QUESTION_CHARS) + MAX_HISTORY_MESSAGES * 32 + 64;
+/// JSON escaping at most sextuples a "<" and doubles quotes, backslashes and line breaks: the bound
+/// assumes the worst character throughout.
+const GATE_INPUT_CHARS: usize = 6 * (MAX_HISTORY_CHARS + MAX_QUESTION_CHARS) + MAX_HISTORY_MESSAGES * 32 + 64;
 
 /// Classifies the question before any answer (second barrier: forbidden data is never sent to
 /// the model in the first place).
