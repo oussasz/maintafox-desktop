@@ -71,6 +71,7 @@
     "type": "Type",
     "asset": "Équipement",
     "workOrder": "Ordre de travail",
+    "workOrderShort": "OT",
     "expires": "Expire"
   },
   "status": {

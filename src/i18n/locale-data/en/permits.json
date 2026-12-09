@@ -71,6 +71,7 @@
     "type": "Type",
     "asset": "Asset",
     "workOrder": "Work order",
+    "workOrderShort": "WO",
     "expires": "Expires"
   },
   "status": {

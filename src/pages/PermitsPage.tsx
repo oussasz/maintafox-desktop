@@ -335,7 +335,7 @@ export function PermitsPage() {
         accessorFn: (row) => typeName(row.permit_type_code, row.permit_type_name),
         header: t("columns.type"),
         cell: ({ row }) => (
-          <span className="block max-w-[13rem] whitespace-normal text-xs">
+          <span className="whitespace-nowrap text-xs">
             {row.original.permit_type_name == null
               ? t("detail.none")
               : typeName(row.original.permit_type_code, row.original.permit_type_name)}
@@ -347,7 +347,7 @@ export function PermitsPage() {
         accessorFn: (row) => formatAssetLabel(row) ?? "",
         header: t("columns.asset"),
         cell: ({ row }) => (
-          <span className="block max-w-[16rem] whitespace-normal text-xs text-text-muted">
+          <span className="block max-w-[15rem] whitespace-normal text-xs text-text-muted">
             {formatAssetLabel(row.original) ?? t("detail.none")}
           </span>
         ),
@@ -355,7 +355,11 @@ export function PermitsPage() {
       {
         id: "workOrder",
         accessorFn: (row) => row.linked_work_order_code ?? "",
-        header: () => <span className="whitespace-nowrap">{t("columns.workOrder")}</span>,
+        header: () => (
+          <span className="whitespace-nowrap" title={t("columns.workOrder")}>
+            {t("columns.workOrderShort")}
+          </span>
+        ),
         cell: ({ row }) =>
           row.original.linked_work_order_code ? (
             <LinkedEntityBadge
