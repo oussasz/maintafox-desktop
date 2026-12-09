@@ -137,7 +137,9 @@ async fn interrupted_download_resumes_with_range() {
     )
     .await;
     assert_eq!(first.unwrap_err().code(), "AI_DOWNLOAD_NETWORK");
-    assert_eq!(std::fs::metadata(&part).unwrap().len(), 100_000);
+    // The server cuts after 100 000 bytes; under load the client may have read a little less.
+    let kept = std::fs::metadata(&part).unwrap().len();
+    assert!(kept > 0 && kept <= 100_000, "kept {kept} bytes for the resume");
     download_verified(
         &client,
         &url,

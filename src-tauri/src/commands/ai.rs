@@ -78,9 +78,17 @@ fn engine_error(e: EngineError) -> AppError {
     }
 }
 
+/// The detail (URL, hash, library text) stays in the log: the window gets only the code and a
+/// plain message, so no upstream name reaches it (white label, ADR-006 §7).
 fn transfer_error(e: TransferError) -> AppError {
     tracing::warn!("ai: model transfer failed: {}", e.detail());
-    coded(e.code(), e.detail())
+    let message = match &e {
+        TransferError::Network(_) => "The download was interrupted",
+        TransferError::Mismatch(_) => "The file is not the expected model",
+        TransferError::Cancelled => "The download was paused",
+        TransferError::Disk(_) => "The model file could not be written",
+    };
+    coded(e.code(), message)
 }
 
 fn status_of(app: &AppHandle, rt: &AiRuntime, transfer_running: bool) -> AppResult<AiStatus> {
@@ -226,7 +234,7 @@ pub async fn ai_download_model(
         &state,
         user.user_id.into(),
         "ai.model_installed",
-        serde_json::json!({"modelId": spec.id, "source": "download", "sha256": spec.sha256}),
+        serde_json::json!({"modelId": spec.id, "source": "download", "verified": true}),
     )
     .await?;
     status_of(&app, &rt, false)
@@ -270,7 +278,7 @@ pub async fn ai_import_model(
         &state,
         user.user_id.into(),
         "ai.model_installed",
-        serde_json::json!({"modelId": spec.id, "source": "file", "sha256": spec.sha256}),
+        serde_json::json!({"modelId": spec.id, "source": "file", "verified": true}),
     )
     .await?;
     status_of(&app, &rt, false)
@@ -469,23 +477,6 @@ pub async fn ai_chat(
     };
     let launch = launch_spec(&app)?;
 
-    // Plant data, read with this person's rights, before the model sees anything: the attached
-    // record, then the records whose code is typed in the question. Shown at once as cards.
-    let mut refs: Vec<ContextRef> = request.context.clone().into_iter().collect();
-    for r in context::detect(&state, &question).await {
-        if !refs.contains(&r) {
-            refs.push(r);
-        }
-    }
-    let sheet = context::build(&state, &refs).await?;
-    if !sheet.sources.is_empty() {
-        send_chat(
-            &on_event,
-            AiChatEvent::Cards {
-                cards: sheet.sources.clone(),
-            },
-        );
-    }
     let refused = |gate: Gate, cancelled: bool| AiChatOutcome {
         gate,
         answer: String::new(),
@@ -497,6 +488,26 @@ pub async fn ai_chat(
     let cancel = CancellationToken::new();
     rt.chats.lock().await.insert(request.request_id.clone(), cancel.clone());
     let result = async {
+        // Plant data, read with this person's rights, before the model sees anything: the
+        // attached record, then the records whose code is typed in the question. Shown at once.
+        let mut refs: Vec<ContextRef> = request.context.clone().into_iter().collect();
+        for r in context::detect(&state, &question).await {
+            if !refs.contains(&r) {
+                refs.push(r);
+            }
+        }
+        let sheet = context::build(&state, &refs).await?;
+        if !sheet.sources.is_empty() {
+            send_chat(
+                &on_event,
+                AiChatEvent::Cards {
+                    cards: sheet.sources.clone(),
+                },
+            );
+        }
+        if cancel.is_cancelled() {
+            return Ok(refused(Gate::Maintenance, true));
+        }
         if rt.engine.state_now() == EngineState::Off {
             send_chat(&on_event, AiChatEvent::Starting);
         }
@@ -510,7 +521,7 @@ pub async fn ai_chat(
                 Some(coded("AI_ENGINE_FAILED", "The AI engine did not answer"))
             }
         };
-        let gate = match chat::gate(client, &endpoint, &question, &cancel).await {
+        let gate = match chat::gate(client, &endpoint, &chat::gate_input(&history), &cancel).await {
             Ok(g) => g,
             Err(e) => {
                 return match engine_failed(e) {

@@ -59,6 +59,7 @@ fn field_label(key: &str) -> &'static str {
     match key {
         "type" => "Type",
         "status" => "Statut",
+        "assetStatus" => "Statut de l'équipement",
         "urgency" => "Urgence",
         "equipment" => "Équipement",
         "description" => "Description",
@@ -240,7 +241,8 @@ async fn equipment_part(state: &State<'_, AppState>, sheet: &mut FactSheet, id: 
     push(&mut l, "class", asset.class_name.as_ref());
     push(&mut l, "family", asset.family_name.as_ref());
     push(&mut l, "criticality", asset.criticality_code.as_ref());
-    push(&mut l, "status", Some(&asset.status_code));
+    // A lifecycle code (e.g. ACTIVE_IN_SERVICE): the window shows its translated label.
+    push(&mut l, "assetStatus", Some(&asset.status_code));
     push(&mut l, "manufacturer", asset.manufacturer.as_ref());
     push(&mut l, "model", asset.model.as_ref());
     push(&mut l, "site", asset.org_node_name.as_ref());

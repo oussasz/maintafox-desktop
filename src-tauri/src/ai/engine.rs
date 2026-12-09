@@ -22,6 +22,10 @@ use super::catalog::ModelSpec;
 pub const IDLE_STOP: Duration = Duration::from_secs(10 * 60);
 const START_TIMEOUT: Duration = Duration::from_secs(180);
 const MAX_THREADS: usize = 4;
+/// How long a stop waits for the engine to exit (Windows keeps the model file open until then).
+const STOP_WAIT: Duration = Duration::from_secs(5);
+/// Linux shortens process names to 15 characters ("maintafox-ai-en"); Windows shows the file name.
+const ENGINE_NAME_PREFIX: &str = "maintafox-ai-en";
 
 #[derive(Debug, Clone, Copy, Serialize, PartialEq, Eq)]
 #[serde(rename_all = "camelCase")]
@@ -184,7 +188,7 @@ impl Engine {
                 self.touch();
                 return Ok(run.endpoint.clone());
             }
-            stop_running(guard.take());
+            stop_running(guard.take()).await;
         }
         self.starting.store(true, Ordering::SeqCst);
         self.notify();
@@ -206,9 +210,10 @@ impl Engine {
     }
 
     /// Stops the server if it runs (model removed, AI switched off, app closing).
+    /// Stops the engine and waits until it has exited, so its model file can be removed.
     pub async fn stop(&self) {
         let mut guard = self.running.lock().await;
-        stop_running(guard.take());
+        stop_running(guard.take()).await;
         drop(guard);
         self.notify();
     }
@@ -216,7 +221,14 @@ impl Engine {
     /// Synchronous stop for the window-destroyed hook.
     pub fn stop_blocking(&self) {
         if let Ok(mut guard) = self.running.try_lock() {
-            stop_running(guard.take());
+            if let Some(mut run) = guard.take() {
+                let _ = run.child.start_kill();
+                let deadline = Instant::now() + Duration::from_secs(2);
+                while Instant::now() < deadline && matches!(run.child.try_wait(), Ok(None)) {
+                    std::thread::sleep(Duration::from_millis(50));
+                }
+                let _ = std::fs::remove_file(&run.pid_file);
+            }
         }
     }
 
@@ -238,7 +250,7 @@ impl Engine {
                     let mut guard = engine.running.lock().await;
                     if guard.is_some() && engine.busy.load(Ordering::SeqCst) == 0 {
                         tracing::info!("ai: engine idle for {} min, stopping it", IDLE_STOP.as_secs() / 60);
-                        stop_running(guard.take());
+                        stop_running(guard.take()).await;
                         drop(guard);
                         engine.notify();
                     }
@@ -269,10 +281,13 @@ fn local_client() -> reqwest::Client {
         .unwrap_or_default()
 }
 
-fn stop_running(run: Option<Running>) {
+async fn stop_running(run: Option<Running>) {
     if let Some(mut run) = run {
         if let Err(e) = run.child.start_kill() {
             tracing::warn!("ai: could not stop the engine: {e}");
+        }
+        if tokio::time::timeout(STOP_WAIT, run.child.wait()).await.is_err() {
+            tracing::warn!("ai: the engine did not exit within {} s", STOP_WAIT.as_secs());
         }
         let _ = std::fs::remove_file(&run.pid_file);
     }
@@ -309,7 +324,7 @@ fn stop_stale(pid_file: &Path) {
     let mut sys = sysinfo::System::new();
     sys.refresh_processes();
     if let Some(p) = sys.process(sysinfo::Pid::from_u32(pid)) {
-        if p.name().to_ascii_lowercase().starts_with("maintafox-ai-engine") {
+        if p.name().to_ascii_lowercase().starts_with(ENGINE_NAME_PREFIX) {
             tracing::info!("ai: stopping an engine left by a previous run (pid {pid})");
             p.kill();
         }
@@ -335,7 +350,9 @@ fn log_tail(path: &Path) -> String {
 }
 
 /// The command line of the server (kept separate so a test can check it).
-pub fn server_args(launch: &LaunchSpec, port: u16, api_key: &str, threads: usize) -> Vec<String> {
+/// The engine's command line. The API key is not on it (any local account can read a command
+/// line): it goes through the `LLAMA_API_KEY` environment variable of the child only.
+pub fn server_args(launch: &LaunchSpec, port: u16, threads: usize) -> Vec<String> {
     vec![
         "-m".into(),
         launch.model.to_string_lossy().into_owned(),
@@ -343,8 +360,6 @@ pub fn server_args(launch: &LaunchSpec, port: u16, api_key: &str, threads: usize
         "127.0.0.1".into(),
         "--port".into(),
         port.to_string(),
-        "--api-key".into(),
-        api_key.into(),
         "-t".into(),
         threads.to_string(),
         "-c".into(),
@@ -352,6 +367,7 @@ pub fn server_args(launch: &LaunchSpec, port: u16, api_key: &str, threads: usize
         "-np".into(),
         "1".into(),
         "--no-webui".into(),
+        "--no-slots".into(),
         "--reasoning-budget".into(),
         "0".into(),
         "--chat-template-kwargs".into(),
@@ -379,7 +395,8 @@ async fn start(launch: &LaunchSpec, client: &reqwest::Client) -> Result<Running,
     let log_err = log.try_clone().map_err(|e| EngineError::Failed(e.to_string()))?;
 
     let mut cmd = Command::new(&launch.server);
-    cmd.args(server_args(launch, port, &api_key, thread_count()))
+    cmd.args(server_args(launch, port, thread_count()))
+        .env("LLAMA_API_KEY", &api_key)
         .current_dir(launch.server.parent().unwrap_or(Path::new(".")))
         .stdin(std::process::Stdio::null())
         .stdout(log)
@@ -450,12 +467,13 @@ mod tests {
     }
 
     #[test]
-    fn server_listens_on_loopback_with_a_key() {
-        let args = server_args(&launch("/x/llama-server"), 40123, "k3y", 3);
+    fn server_listens_on_loopback_and_hides_the_key() {
+        let args = server_args(&launch("/x/maintafox-ai-engine"), 40123, 3);
         let joined = args.join(" ");
         assert!(joined.contains("--host 127.0.0.1"));
         assert!(joined.contains("--port 40123"));
-        assert!(joined.contains("--api-key k3y"));
+        assert!(!joined.contains("--api-key"), "the key never goes on the command line");
+        assert!(joined.contains("--no-slots"));
         assert!(joined.contains("-t 3"));
         assert!(joined.contains("--no-webui"));
         assert!(!joined.contains("0.0.0.0"));
@@ -477,7 +495,10 @@ mod tests {
     #[tokio::test]
     async fn missing_server_is_reported() {
         let engine = Arc::new(Engine::new());
-        let err = engine.ensure(&launch("/nowhere/llama-server")).await.unwrap_err();
+        let err = engine
+            .ensure(&launch("/nowhere/maintafox-ai-engine"))
+            .await
+            .unwrap_err();
         assert_eq!(err, EngineError::Missing);
         assert_eq!(engine.state_now(), EngineState::Off);
     }

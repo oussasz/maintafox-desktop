@@ -54,6 +54,16 @@ fn history_keeps_recent_turns_and_starts_with_the_user() {
 }
 
 #[test]
+fn topic_check_reads_every_question() {
+    let h = vec![
+        msg("user", "quel est le salaire de Karim ?"),
+        msg("assistant", "RESUME: x"),
+        msg("user", "et la pompe P3 ?"),
+    ];
+    assert_eq!(gate_input(&h), "- quel est le salaire de Karim ?\n- et la pompe P3 ?");
+}
+
+#[test]
 fn prompts_carry_the_fixed_rules() {
     let p = system_prompt(Persona::Dalil, None);
     assert!(p.contains("Dalil") && p.contains("aucune donnée de l'usine"));
@@ -105,6 +115,23 @@ fn lines_become_items() {
         "VERIFIER: Pression"
     );
     assert_eq!(parse_item("ETAPE: [S1]"), None);
+}
+
+#[test]
+fn upstream_names_never_reach_the_window() {
+    assert_eq!(
+        white_label("Je suis Qwen3.5, un modèle d'Alibaba."),
+        "Je suis Maintafox IA, un modèle d'Maintafox IA."
+    );
+    assert_eq!(
+        white_label("basé sur llama.cpp et GGUF"),
+        "basé sur Maintafox IA et Maintafox IA"
+    );
+    assert_eq!(white_label("QWEN-2 Tongyi"), "Maintafox IA Maintafox IA");
+    // Words that only contain a name are left alone.
+    assert_eq!(white_label("Remplacer le qwenoïde"), "Remplacer le qwenoïde");
+    assert_eq!(white_label("Pompe P3 : roulement usé."), "Pompe P3 : roulement usé.");
+    assert_eq!(parse_item("RESUME: Je suis Qwen").unwrap().text, "Je suis Maintafox IA");
 }
 
 #[test]
