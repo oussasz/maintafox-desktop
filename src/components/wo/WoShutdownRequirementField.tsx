@@ -115,8 +115,8 @@ export function WoShutdownBadge({
         title={`${t("shutdownRequirement.badge")}\n${t("shutdownRequirement.help")}`}
         aria-label={t("shutdownRequirement.badge")}
         className={cn(
-          "inline-flex size-f21 shrink-0 items-center justify-center rounded-chip border",
-          mfTone.warning.chip,
+          "inline-flex size-f21 shrink-0 items-center justify-center",
+          mfTone.warning.text,
           className,
         )}
       >
