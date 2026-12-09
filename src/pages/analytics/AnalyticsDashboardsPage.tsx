@@ -407,7 +407,9 @@ export function AnalyticsDashboardsPage() {
   };
 
   const rel = execData?.reliability ?? null;
-  const windowDays = kpiData?.reliability_window_days ?? periodDays;
+  // The capsule follows the window of the figures it labels (executive dashboard).
+  const windowDays =
+    execData?.reliability_window_days ?? kpiData?.reliability_window_days ?? periodDays;
   const widened = windowDays > periodDays;
   /** MTBF, MTTR and Aₒ: the "90 j" capsule and its help when the window exceeds the period. */
   const rateHelp = (figure: "mtbf" | "mttr" | "availability", full?: string): ReactNode => (
@@ -1211,7 +1213,11 @@ export function AnalyticsDashboardsPage() {
           ariaLabel={t("hub.roleDash.rolesAria")}
         />
         <span className="ms-auto flex flex-wrap items-center gap-f13">
-          {canReadOrg && siteOptions.length > 0 ? (
+          {/* Technicien and Magasinier figures are not per site: no picker that would change nothing. */}
+          {canReadOrg &&
+          siteOptions.length > 0 &&
+          role !== "technician" &&
+          role !== "storekeeper" ? (
             <Select
               value={orgNodeId == null ? ALL_SITES : String(orgNodeId)}
               onValueChange={(v) => setOrgNodeId(v === ALL_SITES ? null : Number(v))}

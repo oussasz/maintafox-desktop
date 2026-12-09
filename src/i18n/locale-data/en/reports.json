@@ -305,7 +305,7 @@
         "pareto": {
           "title": "Failure modes",
           "unit": "failures",
-          "help": "Unplanned failures of the period, by failure mode.",
+          "help": "Unplanned failures of the period, by failure mode. All your sites: this chart does not follow the site choice.",
           "noMode": "No mode"
         },
         "monthAxis": "month"

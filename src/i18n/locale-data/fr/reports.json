@@ -305,7 +305,7 @@
         "pareto": {
           "title": "Modes de défaillance",
           "unit": "pannes",
-          "help": "Pannes non planifiées de la période, par mode de défaillance.",
+          "help": "Pannes non planifiées de la période, par mode de défaillance. Tous vos sites : ce graphique ne suit pas le choix du site.",
           "noMode": "Sans mode"
         },
         "monthAxis": "mois"
