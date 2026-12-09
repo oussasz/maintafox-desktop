@@ -3,6 +3,7 @@ import {
   Globe,
   History,
   Link2,
+  Mail,
   Monitor,
   Palette,
   Search,
@@ -25,6 +26,7 @@ export type SettingsTabId =
   | "security"
   | "backup"
   | "integrations"
+  | "messaging"
   | "activity";
 
 export interface SettingsNavItem {
@@ -43,6 +45,8 @@ export const SETTINGS_TABS: SettingsNavItem[] = [
   { id: "security", icon: Shield, requiresAdmSettings: true },
   { id: "backup", icon: Wrench, requiresAdmSettings: true },
   { id: "integrations", icon: Link2, requiresAdmSettings: true },
+  // Messaging retention: `msg.manage`.
+  { id: "messaging", icon: Mail, permission: P.MSG_MANAGE },
   // Activity journal and audit log: `log.view` (activity_feed), not the settings right.
   { id: "activity", icon: History, permission: P.LOG_VIEW },
 ];

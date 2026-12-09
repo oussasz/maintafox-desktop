@@ -14,6 +14,7 @@ import { BackupOperationsPanel } from "@/components/settings/BackupOperationsPan
 import { ConnectionProfilesPanel } from "@/components/settings/ConnectionProfilesPanel";
 import { DatabaseRecoveryKeyPanel } from "@/components/settings/DatabaseRecoveryKeyPanel";
 import { DocumentHeaderSettingsPanel } from "@/components/settings/DocumentHeaderSettingsPanel";
+import { MessagingSettingsPanel } from "@/components/settings/MessagingSettingsPanel";
 import { NotificationsSettingsPanel } from "@/components/settings/NotificationsSettingsPanel";
 import { PolicyEditorPanel } from "@/components/settings/PolicyEditorPanel";
 import { ProfileSettingsPanel } from "@/components/settings/ProfileSettingsPanel";
@@ -413,6 +414,15 @@ export function SettingsPage() {
                       <PasswordPolicyPanel />
                       <LockoutPolicyPanel />
                       <PolicyEditorPanel domain="session" onToast={onToast} />
+                    </section>
+                  ) : null}
+
+                  {activeTab === "messaging" && can(P.MSG_MANAGE) ? (
+                    <section className="space-y-4">
+                      <p className="text-sm leading-relaxed text-text-muted">
+                        {t("tabs.messagingHint")}
+                      </p>
+                      <MessagingSettingsPanel />
                     </section>
                   ) : null}
 

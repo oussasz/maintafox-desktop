@@ -379,7 +379,8 @@
       "urgencyScale": "Urgency / priority of requests and work orders",
       "notificationRules": "Notifications (recipients and escalation)",
       "notificationCategories": "Notification categories",
-      "fmecaScales": "FMECA rating scales"
+      "fmecaScales": "FMECA rating scales",
+      "messagingGroups": "Groups"
     }
   },
   "domainLabels": {
@@ -615,6 +616,7 @@
     "reliability": "Reliability (FMECA)",
     "finance": "Finance",
     "measures": "Measures, documents and notifications",
+    "messaging": "Messaging",
     "other": "Other lists"
   }
 }

@@ -749,5 +749,9 @@
       "check": "Rechercher la mise à jour requise",
       "adminHint": "Un administrateur de cet ordinateur installe la mise à jour : connectez-vous en tant qu’administrateur, puis installez-la ici. Après le redémarrage, vérifiez de nouveau la licence."
     }
+  },
+  "messages": {
+    "open": "Messages",
+    "aria": "Messages, {{count}} non lus"
   }
 }

@@ -4,6 +4,7 @@ import { useTranslation } from "react-i18next";
 import { AdminRecoveryNotice } from "@/components/auth/AdminRecoveryNotice";
 import { BuiltinAdminWarning } from "@/components/auth/BuiltinAdminWarning";
 import { SingleAdministratorWarning } from "@/components/auth/SingleAdministratorWarning";
+import { MessagingDrawer } from "@/components/messaging/MessagingDrawer";
 import { SafetyRuleNotice } from "@/components/notifications/SafetyRuleNotice";
 import { ForcedRemovalAcknowledgementGate } from "@/components/permits/ForcedRemovalAcknowledgementGate";
 import { AppToastHost } from "@/components/shell/AppToastHost";
@@ -17,6 +18,7 @@ import { defaultNavItems } from "@/navigation/nav-registry";
 import { useAppStore } from "@/store/app-store";
 import { useSessionStore } from "@/store/session-store";
 import { useLocaleStore } from "@/stores/locale-store";
+import { useMessagingUiStore } from "@/stores/messaging-ui-store";
 import { useSyncOrchestratorStore } from "@/stores/sync-orchestrator-store";
 
 import { Sidebar } from "./Sidebar";
@@ -38,6 +40,8 @@ export function AppShell({ children }: AppShellProps) {
   const sessionAuthenticated = useSessionStore((s) => s.info?.is_authenticated === true);
   const sessionLocked = useSessionStore((s) => s.info?.is_locked === true);
   const sessionUserId = useSessionStore((s) => s.info?.user_id ?? null);
+  // Full-screen messaging takes the whole page area (the page stays mounted, only hidden).
+  const messagingFullScreen = useMessagingUiStore((s) => s.open && s.fullScreen);
   // While the forced-removal acknowledgement screen is shown, the rest of the app is inert
   // (unreachable by mouse, keyboard and screen readers).
   const [gateActive, setGateActive] = useState(false);
@@ -119,14 +123,18 @@ export function AppShell({ children }: AppShellProps) {
             data-testid="app-canvas"
           >
             <TopBar />
-            <main className="min-h-0 flex-1 overflow-auto">
-              <UpdateBanner />
-              <BuiltinAdminWarning sessionUserId={sessionUserId} className="m-f13" />
-              <SingleAdministratorWarning sessionUserId={sessionUserId} className="m-f13" />
-              <AdminRecoveryNotice sessionUserId={sessionUserId} className="m-f13" />
-              <SafetyRuleNotice sessionUserId={sessionUserId} className="m-f13" />
-              {children}
-            </main>
+            {/* The messaging drawer sits beside the page, under the top bar. */}
+            <div className="flex min-h-0 flex-1">
+              <main className={messagingFullScreen ? "hidden" : "min-h-0 min-w-0 flex-1 overflow-auto"}>
+                <UpdateBanner />
+                <BuiltinAdminWarning sessionUserId={sessionUserId} className="m-f13" />
+                <SingleAdministratorWarning sessionUserId={sessionUserId} className="m-f13" />
+                <AdminRecoveryNotice sessionUserId={sessionUserId} className="m-f13" />
+                <SafetyRuleNotice sessionUserId={sessionUserId} className="m-f13" />
+                {children}
+              </main>
+              <MessagingDrawer />
+            </div>
             <StatusBar />
           </div>
         </div>

@@ -3,6 +3,7 @@ import {
   Clock,
   Cloud,
   LogOut,
+  Mail,
   RefreshCw,
   Search,
   Settings,
@@ -25,9 +26,13 @@ import { usePermissions } from "@/hooks/use-permissions";
 import { useSession } from "@/hooks/use-session";
 import { isBlockingGateActive } from "@/lib/blocking-gate";
 import { useAppStore } from "@/store/app-store";
+import { useMessagingUiStore } from "@/stores/messaging-ui-store";
 import { useSyncOrchestratorStore } from "@/stores/sync-orchestrator-store";
 import type { DeviceTrustStatus } from "@shared/ipc-types";
 import { P } from "@shared/rbac/permissions.generated";
+
+/** How often the Messages button asks for the unread count. */
+const MESSAGE_POLL_MS = 30_000;
 
 export function TopBar() {
   const { t } = useTranslation("shell");
@@ -55,6 +60,24 @@ export function TopBar() {
   const rejectedOutbox = useSyncOrchestratorStore((s) => s.rejectedOutboxCount);
   const syncNeedsAttention = syncConflicts > 0 || rejectedOutbox > 0;
   const userMenuRef = useRef<HTMLDivElement>(null);
+
+  // Messages button: shown with `msg.use`; the unread count is asked every 30 s and again after
+  // the drawer marks something read.
+  const canUseMessages = can(P.MSG_USE);
+  const unreadMessages = useMessagingUiStore((s) => s.unreadCount);
+  const refreshUnread = useMessagingUiStore((s) => s.refreshUnread);
+  const resetUnread = useMessagingUiStore((s) => s.resetUnread);
+  const toggleMessages = useMessagingUiStore((s) => s.toggleDrawer);
+  const messagesOpen = useMessagingUiStore((s) => s.open);
+  useEffect(() => {
+    if (!canUseMessages) {
+      resetUnread();
+      return;
+    }
+    void refreshUnread();
+    const id = window.setInterval(() => void refreshUnread(), MESSAGE_POLL_MS);
+    return () => window.clearInterval(id);
+  }, [canUseMessages, refreshUnread, resetUnread]);
 
   // A synchronisation-conflict notification opens the sync center (`notification-links`).
   useEffect(() => {
@@ -154,6 +177,24 @@ export function TopBar() {
             </button>
             <SyncCenterModal open={syncCenterOpen} onOpenChange={setSyncCenterOpen} />
           </>
+        ) : null}
+
+        {canUseMessages ? (
+          <button
+            type="button"
+            onClick={toggleMessages}
+            title={t("messages.open")}
+            aria-label={t("messages.aria", { count: unreadMessages })}
+            aria-expanded={messagesOpen}
+            className="relative flex h-f34 w-f34 items-center justify-center rounded-control bg-surface-1 text-text-secondary shadow-soft transition-colors hover:text-text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+          >
+            <Mail className="size-f21" aria-hidden />
+            {unreadMessages > 0 ? (
+              <span className="absolute -right-f3 -top-f3 flex h-f13 min-w-f13 items-center justify-center rounded-chip bg-accent px-f3 font-mono text-2xs font-semibold leading-none text-brand-navy">
+                {unreadMessages > 99 ? "99+" : unreadMessages}
+              </span>
+            ) : null}
+          </button>
         ) : null}
 
         {/* Notification bell */}
