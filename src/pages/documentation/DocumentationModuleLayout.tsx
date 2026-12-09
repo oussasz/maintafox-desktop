@@ -12,17 +12,16 @@ import {
   documentCategoryPath,
   useDocumentCategories,
 } from "@/components/documentation/use-document-categories";
+import { ResizableSplit } from "@/components/layout/ResizableSplit";
 import { ErrorState, LoadingState } from "@/components/ui/data-state";
 import { EmptyState } from "@/components/ui/empty-state";
 import { ListAccessNote } from "@/components/ui/list-access-note";
 import { ReviewMark } from "@/components/ui/review-mark";
 import { mfLayout } from "@/design-system/tokens";
 import { cn } from "@/lib/utils";
-import { useLocaleStore } from "@/stores/locale-store";
 
 export function DocumentationModuleLayout() {
   const { t } = useTranslation("documentation");
-  const rtl = useLocaleStore((s) => s.direction === "rtl");
   const categories = useDocumentCategories();
 
   return (
@@ -37,49 +36,58 @@ export function DocumentationModuleLayout() {
         </div>
       </header>
 
-      <div className={cn("flex min-h-0 flex-1", rtl ? "flex-row-reverse" : "flex-row")}>
-        <aside className="flex w-52 shrink-0 flex-col border-e border-surface-border bg-surface-1 py-3">
-          <nav className="flex shrink-0 flex-col gap-0.5 px-2" aria-label={t("module.navAria")}>
-            {!categories.canRead ? (
-              <ListAccessNote list="documentCategories" className="px-3 py-2" />
-            ) : categories.error != null ? (
-              <ErrorState
-                className="px-3 py-4"
-                error={categories.error}
-                title={t("module.categoriesLoadError")}
-                onRetry={() => void categories.reload()}
-              />
-            ) : !categories.loaded ? (
-              <LoadingState />
-            ) : categories.values.length === 0 ? (
-              <p className="px-3 py-2 text-xs text-text-muted">{t("module.noCategories")}</p>
-            ) : (
-              categories.values.map((category) => (
-                <NavLink
-                  key={category.code}
-                  to={documentCategoryPath(category.code)}
-                  className={({ isActive }) =>
-                    cn(
-                      "flex min-h-f34 items-center gap-2 rounded-tile px-3 py-2 text-sm transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
-                      isActive
-                        ? "border border-primary/30 bg-surface-2 text-text-primary shadow-sm"
-                        : "border border-transparent text-text-muted hover:border-surface-border hover:bg-surface-2/80 hover:text-text-primary",
-                    )
-                  }
-                >
-                  <FileText className="h-4 w-4 shrink-0 opacity-90" aria-hidden />
-                  <span className="min-w-0 flex-1 truncate">{categories.text(category.code)}</span>
-                  {category.review_required ? <ReviewMark /> : null}
-                </NavLink>
-              ))
-            )}
-          </nav>
-        </aside>
-
-        <main className="min-h-0 min-w-0 flex-1 overflow-auto bg-surface-0">
-          <Outlet />
-        </main>
-      </div>
+      <ResizableSplit
+        storageKey="documentation.categories"
+        defaultShare={0.2}
+        minStart={176}
+        minEnd={480}
+        start={
+          <aside className="flex h-full min-h-0 w-full flex-col overflow-y-auto bg-surface-1 py-3">
+            <nav className="flex shrink-0 flex-col gap-0.5 px-2" aria-label={t("module.navAria")}>
+              {!categories.canRead ? (
+                <ListAccessNote list="documentCategories" className="px-3 py-2" />
+              ) : categories.error != null ? (
+                <ErrorState
+                  className="px-3 py-4"
+                  error={categories.error}
+                  title={t("module.categoriesLoadError")}
+                  onRetry={() => void categories.reload()}
+                />
+              ) : !categories.loaded ? (
+                <LoadingState />
+              ) : categories.values.length === 0 ? (
+                <p className="px-3 py-2 text-xs text-text-muted">{t("module.noCategories")}</p>
+              ) : (
+                categories.values.map((category) => (
+                  <NavLink
+                    key={category.code}
+                    to={documentCategoryPath(category.code)}
+                    className={({ isActive }) =>
+                      cn(
+                        "flex min-h-f34 items-center gap-2 rounded-tile px-3 py-2 text-sm transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+                        isActive
+                          ? "border border-primary/30 bg-surface-2 text-text-primary shadow-sm"
+                          : "border border-transparent text-text-muted hover:border-surface-border hover:bg-surface-2/80 hover:text-text-primary",
+                      )
+                    }
+                  >
+                    <FileText className="h-4 w-4 shrink-0 opacity-90" aria-hidden />
+                    <span className="min-w-0 flex-1 truncate">
+                      {categories.text(category.code)}
+                    </span>
+                    {category.review_required ? <ReviewMark /> : null}
+                  </NavLink>
+                ))
+              )}
+            </nav>
+          </aside>
+        }
+        end={
+          <main className="min-h-0 min-w-0 flex-1 overflow-auto bg-surface-0">
+            <Outlet />
+          </main>
+        }
+      />
     </div>
   );
 }
