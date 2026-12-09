@@ -184,7 +184,7 @@ export function AssetRegistryPage() {
         header: t("list.columns.name"),
         meta: { grow: true, frozen: true, growMinClass: "min-w-[11rem]" },
         cell: ({ row }) => (
-          <span className="block truncate" title={row.original.asset_name}>
+          <span className="block" title={row.original.asset_name}>
             {row.original.asset_name}
           </span>
         ),
@@ -195,7 +195,7 @@ export function AssetRegistryPage() {
         header: t("list.columns.class"),
         cell: ({ row }) => (
           <span
-            className="block max-w-[7.5rem] truncate text-xs text-text-muted"
+            className="block text-xs text-text-muted"
             title={row.original.class_name ?? undefined}
           >
             {row.original.class_name ?? "—"}
@@ -225,7 +225,7 @@ export function AssetRegistryPage() {
         header: t("list.columns.siteShort"),
         cell: ({ row }) => (
           <span
-            className="block max-w-[9rem] truncate text-xs text-text-muted"
+            className="block text-xs text-text-muted"
             title={row.original.org_path ?? row.original.org_node_name ?? undefined}
           >
             {row.original.org_node_name ?? row.original.org_path ?? "—"}

@@ -349,7 +349,7 @@ export function PermitsPage() {
         header: t("columns.asset"),
         cell: ({ row }) => (
           <span
-            className="block max-w-[15rem] truncate whitespace-nowrap text-xs text-text-muted"
+            className="block whitespace-nowrap text-xs text-text-muted"
             title={formatAssetLabel(row.original) ?? undefined}
           >
             {formatAssetLabel(row.original) ?? t("detail.none")}

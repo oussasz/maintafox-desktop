@@ -118,10 +118,10 @@ export function UserListPanel() {
           <div className="flex items-center gap-2">
             <OnlinePresenceIndicator userId={row.original.id} />
             <div className="min-w-0">
-              <div className="truncate font-medium text-text-primary">
+              <div className="font-medium text-text-primary">
                 {row.original.display_name ?? row.original.username}
               </div>
-              <div className="truncate font-mono text-[11px] text-text-secondary">
+              <div className="font-mono text-[11px] text-text-secondary">
                 {row.original.username}
               </div>
             </div>

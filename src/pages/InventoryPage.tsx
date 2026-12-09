@@ -338,12 +338,12 @@ export function InventoryPage() {
           const family = row.original.family_name ?? row.original.family_code;
           return (
             <span className="block min-w-0">
-              <span className="block truncate" title={row.original.article_name}>
+              <span className="block" title={row.original.article_name}>
                 {row.original.article_name}
               </span>
               {family ? (
                 <span
-                  className="block truncate text-xs text-text-muted"
+                  className="block text-xs text-text-muted"
                   title={`${t("list.columns.family")} : ${family}`}
                 >
                   {family}

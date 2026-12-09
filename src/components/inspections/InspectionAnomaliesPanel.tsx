@@ -180,14 +180,14 @@ export function InspectionAnomaliesPanel({
         cell: ({ row }) => (
           <Button
             variant="link"
-            className="h-auto max-w-[22rem] justify-start px-0 py-0 text-left text-xs"
+            className="h-auto justify-start px-0 py-0 text-left text-xs"
             title={`${row.original.template_name} · ${formatDateTime(row.original.round_scheduled_at)}`}
             onClick={(e) => {
               e.stopPropagation();
               onOpenRound(row.original.anomaly.round_id);
             }}
           >
-            <span className="truncate">
+            <span>
               {row.original.template_name} · {formatDateTime(row.original.round_scheduled_at)}
             </span>
           </Button>
