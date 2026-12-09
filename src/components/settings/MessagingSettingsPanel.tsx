@@ -156,9 +156,11 @@ export function MessagingSettingsPanel() {
           <p className="text-status-danger">{t("retention.previewFailed")}</p>
         ) : preview ? (
           preview.conversations_removed === 0 ? (
-            <p>{t("retention.previewNone", { cutoff: formatCutoff(preview.cutoff) })}</p>
+            <p style={{ textWrap: "pretty" }}>
+              {t("retention.previewNone", { cutoff: formatCutoff(preview.cutoff) })}
+            </p>
           ) : (
-            <p>
+            <p style={{ textWrap: "pretty" }}>
               {t("retention.previewResult", {
                 conversations: preview.conversations_removed,
                 messages: preview.messages_removed,
@@ -169,7 +171,9 @@ export function MessagingSettingsPanel() {
         ) : null}
       </div>
 
-      <p className="text-xs text-text-muted">{t("retention.explain")}</p>
+      <p className="text-xs text-text-muted" style={{ textWrap: "pretty" }}>
+        {t("retention.explain")}
+      </p>
       {saveError ? (
         <p className="text-sm text-status-danger" role="alert">
           {saveError}

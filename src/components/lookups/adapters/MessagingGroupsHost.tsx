@@ -11,7 +11,6 @@ import { messagingErrorText } from "@/components/messaging/messaging-format";
 import { Button } from "@/components/ui/button";
 import { ErrorState, LoadingState } from "@/components/ui/data-state";
 import { EmptyState } from "@/components/ui/empty-state";
-import { StatusChip } from "@/components/ui/status-chip";
 import {
   Table,
   TableBody,
@@ -108,7 +107,9 @@ export function MessagingGroupsHost() {
           {t("groups.new")}
         </Button>
       </div>
-      <p className="text-xs text-text-muted">{t("groups.intro")}</p>
+      <p className="max-w-3xl text-xs text-text-muted" style={{ textWrap: "pretty" }}>
+        {t("groups.intro")}
+      </p>
       <SmartFilterBar
         className="px-0"
         searchPlaceholder={t("groups.search")}
@@ -125,27 +126,30 @@ export function MessagingGroupsHost() {
       ) : shown.length === 0 ? (
         <EmptyState title={search.trim() ? t("groups.emptySearch") : t("groups.empty")} />
       ) : (
-        <Table>
+        <Table className="table-fixed">
           <TableHeader>
             <TableRow>
-              <TableHead>{t("groups.name")}</TableHead>
+              <TableHead className="w-[24%]">{t("groups.name")}</TableHead>
               <TableHead>{t("groups.description")}</TableHead>
-              <TableHead className="text-right">{t("groups.people")}</TableHead>
-              <TableHead>{t("groups.status")}</TableHead>
-              <TableHead />
+              <TableHead className="w-24 text-right">{t("groups.people")}</TableHead>
+              <TableHead className="w-32">{t("groups.status")}</TableHead>
+              <TableHead className="w-[210px]" />
             </TableRow>
           </TableHeader>
           <TableBody>
             {shown.map((g) => (
               <TableRow key={g.id} data-testid="group-row">
-                <TableCell className="font-medium">{g.name}</TableCell>
-                <TableCell className="text-text-secondary">{g.description}</TableCell>
+                <TableCell className="truncate font-medium" title={g.name}>
+                  {g.name}
+                </TableCell>
+                <TableCell className="truncate text-text-secondary" title={g.description}>
+                  {g.description}
+                </TableCell>
                 <TableCell className="text-right font-mono">{g.people_count}</TableCell>
                 <TableCell>
-                  <StatusChip
-                    label={g.is_active ? t("groups.active") : t("groups.inactive")}
-                    tone={g.is_active ? "success" : "neutral"}
-                  />
+                  <span className={g.is_active ? "text-sm" : "text-sm text-text-muted"}>
+                    {g.is_active ? t("groups.active") : t("groups.inactive")}
+                  </span>
                 </TableCell>
                 <TableCell className="whitespace-nowrap text-right">
                   <Button

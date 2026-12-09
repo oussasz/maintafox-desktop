@@ -87,7 +87,7 @@ export function RecipientPicker({ selected, onChange, exclude = [], autoFocus, k
           setQuery(e.target.value);
           setOpen(true);
         }}
-        onFocus={() => setOpen(true)}
+        onClick={() => setOpen(true)}
         onKeyDown={(e) => {
           if (e.key === "Escape") setOpen(false);
         }}

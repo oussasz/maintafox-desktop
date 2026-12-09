@@ -123,7 +123,7 @@ function MessagingDrawerPanel() {
               empty(t("pane.noThread"))
             )
           }
-          side={view === "compose" ? compose : empty(t("pane.noCompose"))}
+          side={view === "compose" ? compose : null}
         />
       ) : view === "compose" ? (
         compose

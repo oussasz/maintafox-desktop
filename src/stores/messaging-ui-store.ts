@@ -36,8 +36,20 @@ export const useMessagingUiStore = create<MessagingUiState>((set) => ({
   listVersion: 0,
   unreadCount: 0,
   openDrawer: () => set({ open: true }),
-  closeDrawer: () => set({ open: false, fullScreen: false }),
-  toggleDrawer: () => set((s) => ({ open: !s.open, fullScreen: s.open ? false : s.fullScreen })),
+  closeDrawer: () =>
+    set((s) => ({
+      open: false,
+      fullScreen: false,
+      view: s.selectedThreadId != null ? "thread" : "list",
+    })),
+  toggleDrawer: () =>
+    set((s) => ({
+      open: !s.open,
+      fullScreen: s.open ? false : s.fullScreen,
+      // A closed drawer never comes back on an unsent composer.
+      view:
+        s.open && s.view === "compose" ? (s.selectedThreadId != null ? "thread" : "list") : s.view,
+    })),
   setFullScreen: (fullScreen) => set({ fullScreen }),
   setFolder: (folder) => set({ folder }),
   showList: () => set({ view: "list", selectedThreadId: null }),

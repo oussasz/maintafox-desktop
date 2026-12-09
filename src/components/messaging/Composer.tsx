@@ -114,7 +114,7 @@ export function Composer({
       <div className="min-h-0 flex-1 space-y-f13 overflow-auto px-f21 py-f13">
         <div>
           <span className={fieldLabel}>{t("compose.recipients")}</span>
-          <RecipientPicker selected={recipients} onChange={setRecipients} autoFocus />
+          <RecipientPicker selected={recipients} onChange={setRecipients} />
           {errors.recipients ? (
             <p className={err} role="alert">
               {errors.recipients}

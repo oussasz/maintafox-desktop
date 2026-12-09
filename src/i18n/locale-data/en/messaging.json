@@ -15,7 +15,7 @@
     "archived": "Archived"
   },
   "search": {
-    "placeholder": "Search messages"
+    "placeholder": "Search"
   },
   "list": {
     "loading": "Loading messages…",
@@ -71,7 +71,7 @@
     "body": "Message",
     "bodyPlaceholder": "Write your message…",
     "links": "Linked records",
-    "linksPlaceholder": "Search a work order, request, equipment, permit or PM plan",
+    "linksPlaceholder": "Search a record (WO, request, equipment…)",
     "attach": "Attach files",
     "attachments": "Attachments",
     "removeAttachment": "Remove {{name}}",

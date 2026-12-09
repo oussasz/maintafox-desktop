@@ -15,7 +15,7 @@
     "archived": "Archivés"
   },
   "search": {
-    "placeholder": "Rechercher dans les messages"
+    "placeholder": "Rechercher"
   },
   "list": {
     "loading": "Chargement des messages…",
@@ -71,7 +71,7 @@
     "body": "Message",
     "bodyPlaceholder": "Écrivez votre message…",
     "links": "Fiches liées",
-    "linksPlaceholder": "Rechercher un OT, une DI, un équipement, un permis, un plan PM",
+    "linksPlaceholder": "Rechercher une fiche (OT, DI, équipement…)",
     "attach": "Joindre des fichiers",
     "attachments": "Pièces jointes",
     "removeAttachment": "Retirer {{name}}",
