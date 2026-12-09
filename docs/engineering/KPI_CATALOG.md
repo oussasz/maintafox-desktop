@@ -2709,6 +2709,43 @@ Partial (engine and IPC; screen, stored model and report pending)
 # KPI-066
 
 Nom:
+Fault tree: top-event probability with K-out-of-N gates and common-cause failures
+
+Module:
+Reliability (RAMS) — fault tree analysis
+
+Description:
+Probability that the undesired top event of a fault tree occurs, with its minimal cut sets, where redundant components can share common-cause failures and gates can vote K out of N.
+
+Formula:
+- Minimal cut sets by MOCUS: OR = union, AND = cross product, K-out-of-N = union of the cross products of every K inputs, inhibit = input AND condition; absorption keeps only minimal sets.
+- Common cause (NUREG/CR-5485, IEC 61508-6 Annex D) per group of m identical basic events of total probability Qt: MGL (m ≤ 4) Q_k = Π_{i≤k} ρᵢ · (1 − ρ_{k+1}) · Qt / C(m−1, k−1) per subset of k members, ρ₁ = 1, ρ₂ = β, ρ₃ = γ, ρ₄ = δ, ρₘ₊₁ = 0; β-factor Q₁ = (1 − β)·Qt and one event of all members Qₘ = β·Qt. A member fails by its independent part or any common event containing it.
+- Top probability: exact inclusion–exclusion up to 16 minimal cut sets, else the min-cut upper bound 1 − Π(1 − P(Cᵢ)) (stated in the result).
+- `src-tauri/src/reliability/fta_rbd_eta/fta_eval.rs`; IPC `evaluate_fta_model`.
+
+Inputs:
+- Basic events (probability, manual or from the equipment history), gates (AND, OR, K-out-of-N with K, inhibit), common-cause groups (members, model β-factor / MGL, β, γ, δ)
+
+Required fields:
+- FTA model `graph_json` (`nodes`, optional `ccf_groups`); older graphs without groups load unchanged
+
+Permission:
+`ram.analyze` (evaluate), `ram.manage` (edit the model), `ram.view` (read the stored result)
+
+Trend sense:
+`down-good`
+
+Displayed:
+- Fault-tree screen and study report (gates and groups editable in a later PR)
+
+Status:
+Partial (engine; screen editing pending)
+
+---
+
+# KPI-067
+
+Nom:
 System unavailability U(t) and availability of an RBD (study workspace)
 
 Module:
@@ -2742,4 +2779,5 @@ Status:
 Partial (engine and workspace; common-cause and SIL pie pending)
 
 ---
+
 

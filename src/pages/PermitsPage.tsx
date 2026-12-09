@@ -11,7 +11,7 @@
  */
 
 import type { ColumnDef } from "@tanstack/react-table";
-import { AlertTriangle, CalendarCheck, HardHat, Plus, Settings2, ShieldCheck } from "lucide-react";
+import { HardHat, Plus, Settings2 } from "lucide-react";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Link, useNavigate, useSearchParams } from "react-router-dom";
@@ -24,7 +24,7 @@ import type { SmartFilterDef } from "@/components/filters/smart-filter-types";
 import { FilterToggleButton, RefreshButton } from "@/components/layout/ModuleHeaderControls";
 import { ModulePageShell } from "@/components/layout/ModulePageShell";
 import { PermitTypesHost } from "@/components/lookups/adapters/PermitTypesHost";
-import { KpiTile } from "@/components/metrics/KpiTile";
+import { VisualMetricCard } from "@/components/metrics/VisualMetricCard";
 import { ForcedRemovalReviewList } from "@/components/permits/ForcedRemovalReviewList";
 import {
   PermitCreateDialog,
@@ -57,7 +57,7 @@ import {
 } from "@/components/ui/dialog";
 import { StatusChip } from "@/components/ui/status-chip";
 import { mfLayout } from "@/design-system/tokens";
-import { PERMIT_STATUS_TONE, toneOf } from "@/design-system/tone";
+import { PERMIT_STATUS_TONE, mfTone, toneOf } from "@/design-system/tone";
 import { permitExportRows } from "@/export/list-exports";
 import { useFormatters } from "@/hooks/use-formatters";
 import { usePermissions } from "@/hooks/use-permissions";
@@ -301,7 +301,7 @@ export function PermitsPage() {
           // Keyboard path to the detail (DataTable rows are pointer-only).
           <button
             type="button"
-            className="min-h-f34 rounded-control font-mono text-xs font-semibold text-text-primary underline-offset-2 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+            className="min-h-f34 whitespace-nowrap rounded-control font-mono text-xs font-semibold text-text-primary underline-offset-2 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
             aria-label={t("actions.select", { code: row.original.code })}
             onClick={(e) => {
               e.stopPropagation();
@@ -335,7 +335,7 @@ export function PermitsPage() {
         accessorFn: (row) => typeName(row.permit_type_code, row.permit_type_name),
         header: t("columns.type"),
         cell: ({ row }) => (
-          <span className="text-xs">
+          <span className="whitespace-nowrap text-xs">
             {row.original.permit_type_name == null
               ? t("detail.none")
               : typeName(row.original.permit_type_code, row.original.permit_type_name)}
@@ -347,7 +347,7 @@ export function PermitsPage() {
         accessorFn: (row) => formatAssetLabel(row) ?? "",
         header: t("columns.asset"),
         cell: ({ row }) => (
-          <span className="text-xs text-text-muted">
+          <span className="block max-w-[15rem] whitespace-normal text-xs text-text-muted">
             {formatAssetLabel(row.original) ?? t("detail.none")}
           </span>
         ),
@@ -355,7 +355,12 @@ export function PermitsPage() {
       {
         id: "workOrder",
         accessorFn: (row) => row.linked_work_order_code ?? "",
-        header: t("columns.workOrder"),
+        header: () => (
+          <span className="whitespace-nowrap" title={t("columns.workOrder")}>
+            <span aria-hidden="true">{t("columns.workOrderShort")}</span>
+            <span className="sr-only">{t("columns.workOrder")}</span>
+          </span>
+        ),
         cell: ({ row }) =>
           row.original.linked_work_order_code ? (
             <LinkedEntityBadge
@@ -372,7 +377,7 @@ export function PermitsPage() {
         accessorFn: (row) => row.expires_at ?? "",
         header: t("columns.expires"),
         cell: ({ row }) => (
-          <span className="text-xs text-text-muted">
+          <span className="whitespace-nowrap text-xs text-text-muted">
             {row.original.expires_at ? formatDateTime(row.original.expires_at) : t("detail.none")}
           </span>
         ),
@@ -530,47 +535,56 @@ export function PermitsPage() {
             ) : kpiLoading && kpi30d == null ? (
               <LoadingState />
             ) : (
-              <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4" data-testid="permits-kpis">
-                <KpiTile
-                  label={t("kpi.open")}
+              <div className="grid grid-cols-2 gap-f8 lg:grid-cols-4" data-testid="permits-kpis">
+                {/* Equal slim tiles; the definition sits behind the "?"; the hidden-outside-scope
+                    count stays visible as context. A tint only when the figure is above 0. */}
+                <VisualMetricCard
+                  layout="compact"
+                  dense
+                  title={t("kpi.open")}
                   value={openCount != null ? formatNumber(openCount) : "—"}
-                  hint={
-                    openHidden > 0
-                      ? `${t("kpi.openHint")} · ${t("siteScope.openHidden", { count: openHidden })}`
-                      : t("kpi.openHint")
+                  help={t("kpi.openHint")}
+                  context={
+                    openHidden > 0 ? t("siteScope.openHidden", { count: openHidden }) : undefined
                   }
-                  icon={HardHat}
                 />
-                <KpiTile
-                  label={t("kpi.overdue")}
+                <VisualMetricCard
+                  layout="compact"
+                  dense
+                  title={t("kpi.overdue")}
                   value={overdueCount != null ? formatNumber(overdueCount) : "—"}
-                  hint={
+                  help={t("kpi.overdueHint")}
+                  context={
                     overdueHidden > 0
-                      ? `${t("kpi.overdueHint")} · ${t("siteScope.overdueHidden", { count: overdueHidden })}`
-                      : t("kpi.overdueHint")
+                      ? t("siteScope.overdueHidden", { count: overdueHidden })
+                      : undefined
                   }
-                  icon={AlertTriangle}
-                  {...(overdueCount != null && overdueCount > 0 ? { tone: "danger" as const } : {})}
+                  className={
+                    overdueCount != null && overdueCount > 0 ? mfTone.danger.panel : undefined
+                  }
                 />
-                <KpiTile
-                  label={t("kpi.activated")}
+                <VisualMetricCard
+                  layout="compact"
+                  dense
+                  title={t("kpi.activated")}
                   value={kpi30d ? formatNumber(kpi30d.activated_count) : "—"}
-                  hint={t("kpi.period30d")}
-                  icon={CalendarCheck}
+                  context={t("kpi.period30d")}
                 />
                 {/* The server sends a share (0 to 1); `formatPercent` takes a percentage. */}
-                <KpiTile
-                  label={t("kpi.onTimeRate")}
+                <VisualMetricCard
+                  layout="compact"
+                  dense
+                  title={t("kpi.onTimeRate")}
                   value={kpi30d?.rate != null ? formatPercent(kpi30d.rate * 100) : "—"}
-                  hint={
+                  context={t("kpi.period30d")}
+                  help={
                     kpi30d
                       ? t("kpi.onTimeHint", {
                           onTime: formatNumber(kpi30d.handed_back_on_time_count),
                           activated: formatNumber(kpi30d.activated_count),
                         })
-                      : t("kpi.period30d")
+                      : undefined
                   }
-                  icon={ShieldCheck}
                 />
               </div>
             )}
@@ -604,6 +618,7 @@ export function PermitsPage() {
             columns={columns}
             data={permits}
             pageSize={20}
+            density="compact"
             isLoading={loading && permits.length === 0}
             skeletonRows={6}
             emptyMessage={

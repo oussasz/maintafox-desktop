@@ -209,27 +209,31 @@ export function QualificationMatrixView({
           {t("matrix.kpiExpiring", { count: kpis.expiring })}
         </span>
         <span className={mfTone.info.text}>{t("matrix.kpiPending", { count: kpis.pending })}</span>
-        <label className="ml-auto flex items-center gap-2">
-          <Switch
-            checked={problemsOnly}
-            onCheckedChange={setProblemsOnly}
-            aria-label={t("matrix.problemsOnly")}
-          />
-          {t("matrix.problemsOnly")}
-        </label>
-        <label className="flex items-center gap-2">
-          <Switch
-            checked={allColumns}
-            onCheckedChange={setAllColumns}
-            aria-label={t("matrix.allColumns")}
-          />
-          {t("matrix.allColumns")}
-        </label>
       </div>
-      <div className="flex flex-wrap gap-2" aria-label={t("matrix.legend")}>
-        {(["valid", "expiring_soon", "expired", "pending", "unvalidated"] as const).map((s) => (
-          <StatusChip key={s} label={t(`cellStatus.${s}`)} tone={MATRIX_CELL_TONE[s]} dot />
-        ))}
+      <div className="flex flex-wrap items-center justify-between gap-x-6 gap-y-2 text-sm">
+        <div className="flex flex-wrap gap-2" aria-label={t("matrix.legend")}>
+          {(["valid", "expiring_soon", "expired", "pending", "unvalidated"] as const).map((s) => (
+            <StatusChip key={s} label={t(`cellStatus.${s}`)} tone={MATRIX_CELL_TONE[s]} dot />
+          ))}
+        </div>
+        <div className="flex flex-wrap items-center gap-x-6 gap-y-2">
+          <label className="flex items-center gap-2">
+            <Switch
+              checked={problemsOnly}
+              onCheckedChange={setProblemsOnly}
+              aria-label={t("matrix.problemsOnly")}
+            />
+            {t("matrix.problemsOnly")}
+          </label>
+          <label className="flex items-center gap-2">
+            <Switch
+              checked={allColumns}
+              onCheckedChange={setAllColumns}
+              aria-label={t("matrix.allColumns")}
+            />
+            {t("matrix.allColumns")}
+          </label>
+        </div>
       </div>
 
       {error && !matrix ? (
@@ -262,9 +266,9 @@ export function QualificationMatrixView({
                     key={c.key}
                     scope="col"
                     title={c.label}
-                    className="h-36 min-w-[44px] border-b border-surface-border px-1 align-bottom font-medium text-text-secondary"
+                    className="h-48 min-w-[44px] border-b border-surface-border px-1 align-bottom font-medium text-text-secondary"
                   >
-                    <span className="inline-block max-h-32 overflow-hidden text-ellipsis whitespace-nowrap [writing-mode:vertical-rl] rotate-180">
+                    <span className="inline-block max-h-44 overflow-hidden text-ellipsis whitespace-nowrap [writing-mode:vertical-rl] rotate-180">
                       {c.kind === "skill" ? c.label : c.code}
                     </span>
                   </th>
