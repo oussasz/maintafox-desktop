@@ -479,6 +479,7 @@
       "rep": "Reports",
       "arc": "Archives",
       "doc": "Documentation",
+      "msg": "Messaging",
       "plan": "Planning",
       "log": "Activity log",
       "trn": "Training",
@@ -728,6 +729,14 @@
       "doc_manage": {
         "label": "Manage documentation",
         "description": "Create and edit documentation articles."
+      },
+      "msg_use": {
+        "label": "Use messaging",
+        "description": "Send and read internal messages with colleagues and teams."
+      },
+      "msg_manage": {
+        "label": "Manage messaging",
+        "description": "Manage messaging groups and how long conversations are kept."
       },
       "plan_view": {
         "label": "View planning",

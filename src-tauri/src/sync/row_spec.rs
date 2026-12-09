@@ -217,6 +217,15 @@ pub(crate) const LOCAL_ROW: &str = "-";
 /// RBAC scope references: the org node (or team) a role assignment is limited to, stored as the
 /// local id in text form. A tenant-wide assignment stores the licence tenant id (or nothing),
 /// which is the same on every device of the plant: it is sent unchanged.
+/// Records a message may point to (`messaging::links::LINK_KINDS`): the kind is the entity type.
+const MSG_LINK_TARGETS: &[(&str, &str)] = &[
+    ("work_orders", "work_orders"),
+    ("intervention_requests", "intervention_requests"),
+    ("equipment", "equipment"),
+    ("work_permits", "work_permits"),
+    ("pm_plans", "pm_plans"),
+];
+
 const SCOPE_TARGETS: &[(&str, &str)] = &[
     ("tenant", NOT_A_ROW),
     ("entity", "org_nodes"),
@@ -473,6 +482,58 @@ pub const ROW_SPECS: &[RowSpec] = &[
     // UUID) on every device, the same value the attachment row carries; the bytes travel through
     // object storage (upload by the sync worker, download queued by the apply hook).
     spec("media_attachments", &[]),
+    // ── Messaging (migration 303) ────────────────────────────────────────────────────────────
+    // Conversations, participants, messages and links are append-only; the plant's groups are
+    // edited (operator review); marks travel to their owner only (user scope). The author of each
+    // row is checked again on arrival (`messaging::sync_check`).
+    spec("msg_threads", &[r("created_by_id", USER)]),
+    spec("msg_groups", &[r("created_by_id", USER), r("updated_by_id", USER)]),
+    spec(
+        "msg_group_members",
+        &[
+            r("msg_group_id", "msg_groups"),
+            r("user_id", USER),
+            r("team_id", "teams"),
+            r("org_node_id", "org_nodes"),
+            r("added_by_id", USER),
+            r("removed_by_id", USER),
+        ],
+    ),
+    spec(
+        "msg_thread_participants",
+        &[
+            r("thread_id", "msg_threads"),
+            r("user_id", USER),
+            r("team_id", "teams"),
+            r("msg_group_id", "msg_groups"),
+            r("added_by_id", USER),
+        ],
+    ),
+    spec(
+        "msg_messages",
+        &[
+            r("thread_id", "msg_threads"),
+            r("author_id", USER),
+            r("reply_to_message_id", "msg_messages"),
+        ],
+    ),
+    // The linked record may be gone on the receiving PC: the link is kept, its record NULL (shown
+    // as unavailable).
+    spec(
+        "msg_message_links",
+        &[
+            r("message_id", "msg_messages"),
+            poly_hist("record_id", "record_kind", MSG_LINK_TARGETS),
+        ],
+    ),
+    spec(
+        "msg_user_marks",
+        &[
+            r("user_id", USER),
+            r("thread_id", "msg_threads"),
+            r("read_up_to_message_id", "msg_messages"),
+        ],
+    ),
     // ── Reference catalogs ──────────────────────────────────────────────────────────────────
     spec("lookup_domains", &[r("published_by_id", USER)]),
     spec(

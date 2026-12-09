@@ -479,6 +479,7 @@
       "rep": "Rapports",
       "arc": "Archives",
       "doc": "Documentation",
+      "msg": "Messagerie",
       "plan": "Planification",
       "log": "Journal d'activité",
       "trn": "Formation",
@@ -728,6 +729,14 @@
       "doc_manage": {
         "label": "Gérer la documentation",
         "description": "Créer et modifier les articles de documentation."
+      },
+      "msg_use": {
+        "label": "Utiliser la messagerie",
+        "description": "Envoyer et lire des messages internes avec des collègues et des équipes."
+      },
+      "msg_manage": {
+        "label": "Gérer la messagerie",
+        "description": "Gérer les groupes de messagerie et la durée de conservation des conversations."
       },
       "plan_view": {
         "label": "Voir le planning",

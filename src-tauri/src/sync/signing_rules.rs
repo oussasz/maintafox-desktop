@@ -456,6 +456,45 @@ pub static SIGNING_RULES: &[SigningRule] = &[
         authority: None,
     },
     SigningRule {
+        entity_type: "msg_group_members",
+        author_fields: &[author("added_by_id", &[]), author("removed_by_id", &["removed_at"])],
+        not_attribution: &["user_id"],
+        authority: Some(permissions::MSG_MANAGE),
+    },
+    SigningRule {
+        entity_type: "msg_groups",
+        author_fields: &[
+            author("created_by_id", &[]),
+            author("updated_by_id", &["name", "description", "is_active"]),
+        ],
+        not_attribution: &[],
+        authority: Some(permissions::MSG_MANAGE),
+    },
+    SigningRule {
+        entity_type: "msg_messages",
+        author_fields: &[author("author_id", &["body", "sent_at"])],
+        not_attribution: &[],
+        authority: None,
+    },
+    SigningRule {
+        entity_type: "msg_thread_participants",
+        author_fields: &[author("added_by_id", &[])],
+        not_attribution: &["user_id"],
+        authority: None,
+    },
+    SigningRule {
+        entity_type: "msg_threads",
+        author_fields: &[author("created_by_id", &["subject", "category_code", "is_important"])],
+        not_attribution: &[],
+        authority: None,
+    },
+    SigningRule {
+        entity_type: "msg_user_marks",
+        author_fields: &[author("user_id", &[])],
+        not_attribution: &[],
+        authority: None,
+    },
+    SigningRule {
         entity_type: "notification_acknowledgements",
         author_fields: &[author("acknowledged_by_id", &[])],
         not_attribution: &[],

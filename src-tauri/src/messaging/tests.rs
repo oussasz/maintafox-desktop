@@ -1,0 +1,517 @@
+//! Internal messaging: who sees what, unread counts, folders, groups and teams, recipients,
+//! categories, retention and the arrival re-check.
+
+use chrono::{Duration, Utc};
+use sea_orm::{ConnectionTrait, DatabaseConnection, DbBackend, Statement};
+
+use super::groups::{self, GroupMemberInput, SaveGroupInput};
+use super::queries::{self, Folder, NewMessageInput, NewThreadInput, RecipientInput};
+use super::*;
+use crate::auth::scope::{access_map_now, AccessMap};
+use crate::errors::AppError;
+use crate::settings::site::InboundVerdict;
+
+async fn exec(db: &DatabaseConnection, sql: &str, values: Vec<sea_orm::Value>) {
+    db.execute(Statement::from_sql_and_values(DbBackend::Sqlite, sql, values))
+        .await
+        .unwrap_or_else(|e| panic!("{sql}: {e}"));
+}
+
+async fn scalar(db: &DatabaseConnection, sql: &str, values: Vec<sea_orm::Value>) -> i64 {
+    db.query_one(Statement::from_sql_and_values(DbBackend::Sqlite, sql, values))
+        .await
+        .expect("query")
+        .expect("row")
+        .try_get_by_index::<i64>(0)
+        .expect("i64")
+}
+
+async fn scalar_text(db: &DatabaseConnection, sql: &str, id: i64) -> String {
+    db.query_one(Statement::from_sql_and_values(DbBackend::Sqlite, sql, [id.into()]))
+        .await
+        .expect("query")
+        .expect("row")
+        .try_get_by_index::<String>(0)
+        .expect("text")
+}
+
+/// A login; `role` is a seeded role held plant-wide (none: no right at all).
+async fn user(db: &DatabaseConnection, username: &str, role: Option<&str>) -> i64 {
+    exec(
+        db,
+        "INSERT INTO user_accounts (entity_sync_id, username, display_name, identity_mode, is_active, is_admin, \
+             force_password_change, created_at, updated_at) \
+         VALUES (?, ?, ?, 'local', 1, 0, 0, strftime('%Y-%m-%dT%H:%M:%SZ','now'), strftime('%Y-%m-%dT%H:%M:%SZ','now'))",
+        vec![format!("msg-user-{username}").into(), username.into(), username.into()],
+    )
+    .await;
+    let id = scalar(db, "SELECT id FROM user_accounts WHERE username = ?", vec![username.into()]).await;
+    if let Some(role) = role {
+        exec(
+            db,
+            "INSERT INTO user_scope_assignments (entity_sync_id, user_id, role_id, scope_type, scope_reference, \
+                 valid_from, valid_to, assigned_by_id, notes, created_at, updated_at) \
+             SELECT ?, ?, id, 'tenant', NULL, NULL, NULL, NULL, NULL, strftime('%Y-%m-%dT%H:%M:%SZ','now'), \
+                    strftime('%Y-%m-%dT%H:%M:%SZ','now') FROM roles WHERE name = ?",
+            vec![format!("msg-usa-{username}").into(), id.into(), role.into()],
+        )
+        .await;
+    }
+    id
+}
+
+async fn map(db: &DatabaseConnection, user_id: i64) -> AccessMap {
+    access_map_now(db, i32::try_from(user_id).expect("id")).await.expect("map")
+}
+
+fn to_user(id: i64) -> RecipientInput {
+    RecipientInput {
+        kind: PARTICIPANT_USER.into(),
+        id,
+    }
+}
+
+fn new_thread(subject: &str, recipients: Vec<RecipientInput>) -> NewThreadInput {
+    NewThreadInput {
+        subject: subject.into(),
+        category_code: None,
+        is_important: false,
+        recipients,
+        body: "Le roulement de la pompe P-101 chauffe, à vérifier avant la relève.".into(),
+        links: vec![],
+    }
+}
+
+fn code_of(err: AppError) -> String {
+    match err {
+        AppError::ValidationFailed(lines) => lines.join(" | "),
+        other => format!("{other:?}"),
+    }
+}
+
+/// Three operators (Amina writes, Karim receives, Sara is outside) and Nadia, who holds no right.
+struct People {
+    amina: i64,
+    karim: i64,
+    sara: i64,
+    nadia: i64,
+}
+
+async fn setup() -> (DatabaseConnection, People) {
+    let db = crate::db::test_db::seeded().await;
+    let people = People {
+        amina: user(&db, "amina", Some("Operator")).await,
+        karim: user(&db, "karim", Some("Operator")).await,
+        sara: user(&db, "sara", Some("Operator")).await,
+        nadia: user(&db, "nadia", None).await,
+    };
+    (db, people)
+}
+
+#[tokio::test]
+async fn operators_hold_msg_use_and_starter_categories_are_seeded() {
+    let (db, p) = setup().await;
+    assert!(access::may_use(&db, p.amina).await.unwrap());
+    assert!(!access::may_use(&db, p.nadia).await.unwrap());
+    for (code, _, _) in STARTER_CATEGORIES {
+        assert_eq!(checked_category(&db, Some(code)).await.unwrap().as_deref(), Some(*code));
+    }
+    let err = checked_category(&db, Some("nope")).await.unwrap_err();
+    assert!(code_of(err).contains(ERR_CATEGORY_NOT_IN_LIST));
+    assert_eq!(
+        retention::retention_years(&db).await.unwrap(),
+        DEFAULT_RETENTION_YEARS,
+        "migration 303 seeds the 3-year period"
+    );
+}
+
+#[tokio::test]
+async fn only_participants_see_a_conversation() {
+    let (db, p) = setup().await;
+    let m = map(&db, p.amina).await;
+    let sent = queries::create_thread(&db, &m, p.amina, &new_thread("Pompe P-101", vec![to_user(p.karim)]))
+        .await
+        .expect("sent");
+
+    let karim_inbox = queries::list_threads(&db, p.karim, Folder::Inbox, None, 50).await.unwrap();
+    assert_eq!(karim_inbox.len(), 1);
+    assert_eq!(karim_inbox[0].unread_count, 1);
+    assert_eq!(queries::unread_count(&db, p.karim).await.unwrap(), 1);
+
+    let amina_sent = queries::list_threads(&db, p.amina, Folder::Sent, None, 50).await.unwrap();
+    assert_eq!(amina_sent.len(), 1);
+    assert_eq!(amina_sent[0].unread_count, 0, "the author has read their own message");
+
+    assert!(queries::list_threads(&db, p.sara, Folder::Inbox, None, 50).await.unwrap().is_empty());
+    let err = queries::get_thread(&db, &map(&db, p.sara).await, p.sara, sent.thread_id)
+        .await
+        .unwrap_err();
+    assert!(code_of(err).contains(ERR_THREAD_NOT_FOUND));
+    let err = queries::send_message(
+        &db,
+        &map(&db, p.sara).await,
+        p.sara,
+        &NewMessageInput {
+            thread_id: sent.thread_id,
+            body: "intrusion".into(),
+            reply_to_message_id: None,
+            links: vec![],
+        },
+    )
+    .await
+    .unwrap_err();
+    assert!(code_of(err).contains(ERR_THREAD_NOT_FOUND));
+}
+
+#[tokio::test]
+async fn reading_clears_unread_and_an_answer_brings_an_archived_thread_back() {
+    let (db, p) = setup().await;
+    let sent = queries::create_thread(
+        &db,
+        &map(&db, p.amina).await,
+        p.amina,
+        &new_thread("Relève", vec![to_user(p.karim)]),
+    )
+    .await
+    .unwrap();
+    let detail = queries::get_thread(&db, &map(&db, p.karim).await, p.karim, sent.thread_id)
+        .await
+        .unwrap();
+    assert_eq!(detail.first_unread_message_id, Some(sent.message_id));
+    queries::mark_thread(&db, p.karim, sent.thread_id, MARK_READ).await.unwrap();
+    assert_eq!(queries::unread_count(&db, p.karim).await.unwrap(), 0);
+
+    queries::mark_thread(&db, p.karim, sent.thread_id, MARK_ARCHIVE).await.unwrap();
+    assert!(queries::list_threads(&db, p.karim, Folder::Inbox, None, 50).await.unwrap().is_empty());
+    assert_eq!(
+        queries::list_threads(&db, p.karim, Folder::Archived, None, 50).await.unwrap().len(),
+        1
+    );
+
+    // Amina answers: the conversation returns to Karim's inbox, unread.
+    queries::send_message(
+        &db,
+        &map(&db, p.amina).await,
+        p.amina,
+        &NewMessageInput {
+            thread_id: sent.thread_id,
+            body: "Roulement changé.".into(),
+            reply_to_message_id: Some(sent.message_id),
+            links: vec![],
+        },
+    )
+    .await
+    .unwrap();
+    let inbox = queries::list_threads(&db, p.karim, Folder::Inbox, None, 50).await.unwrap();
+    assert_eq!(inbox.len(), 1);
+    assert_eq!(inbox[0].unread_count, 1);
+
+    // A muted conversation is not counted in the badge.
+    queries::mark_thread(&db, p.karim, sent.thread_id, MARK_MUTE).await.unwrap();
+    assert_eq!(queries::unread_count(&db, p.karim).await.unwrap(), 0);
+
+    let err = queries::mark_thread(&db, p.karim, sent.thread_id, "explode").await.unwrap_err();
+    assert!(code_of(err).contains(ERR_MARK_UNKNOWN));
+}
+
+#[tokio::test]
+async fn recipients_must_hold_msg_use_and_texts_are_checked() {
+    let (db, p) = setup().await;
+    let m = map(&db, p.amina).await;
+    let err = queries::create_thread(&db, &m, p.amina, &new_thread("x", vec![to_user(p.nadia)]))
+        .await
+        .unwrap_err();
+    assert!(code_of(err).contains(ERR_RECIPIENT_NOT_ALLOWED));
+    let err = queries::create_thread(&db, &m, p.amina, &new_thread("x", vec![])).await.unwrap_err();
+    assert!(code_of(err).contains(ERR_NO_RECIPIENT));
+    let err = queries::create_thread(&db, &m, p.amina, &new_thread("  ", vec![to_user(p.karim)]))
+        .await
+        .unwrap_err();
+    assert!(code_of(err).contains(ERR_SUBJECT_REQUIRED));
+    let mut long = new_thread("x", vec![to_user(p.karim)]);
+    long.body = "a".repeat(MAX_BODY_CHARS + 1);
+    let err = queries::create_thread(&db, &m, p.amina, &long).await.unwrap_err();
+    assert!(code_of(err).contains(ERR_BODY_TOO_LONG));
+    let mut linked = new_thread("x", vec![to_user(p.karim)]);
+    linked.links = vec![links::LinkInput {
+        record_kind: "invoices".into(),
+        record_id: 1,
+    }];
+    let err = queries::create_thread(&db, &m, p.amina, &linked).await.unwrap_err();
+    assert!(code_of(err).contains(ERR_LINK_KIND_UNKNOWN));
+
+    let found = queries::search_recipients(&db, p.amina, "", 50).await.unwrap();
+    assert!(found.iter().any(|r| r.kind == PARTICIPANT_USER && r.id == p.karim));
+    assert!(!found.iter().any(|r| r.kind == PARTICIPANT_USER && r.id == p.nadia), "no right, not offered");
+    assert!(!found.iter().any(|r| r.kind == PARTICIPANT_USER && r.id == p.amina), "not oneself");
+}
+
+#[tokio::test]
+async fn group_and_team_members_see_their_conversations_while_they_belong() {
+    let (db, p) = setup().await;
+    let admin = scalar(&db, "SELECT id FROM user_accounts WHERE username = 'admin'", vec![]).await;
+    let group_id = groups::save_group(
+        &db,
+        admin,
+        &SaveGroupInput {
+            id: None,
+            expected_row_version: None,
+            name: "Équipe de quart A".into(),
+            description: "Relève de nuit".into(),
+            members: vec![GroupMemberInput {
+                kind: MEMBER_USER.into(),
+                id: p.sara,
+            }],
+        },
+    )
+    .await
+    .unwrap();
+    let err = groups::save_group(
+        &db,
+        admin,
+        &SaveGroupInput {
+            id: None,
+            expected_row_version: None,
+            name: "équipe de quart a".into(),
+            description: String::new(),
+            members: vec![],
+        },
+    )
+    .await
+    .unwrap_err();
+    assert!(code_of(err).contains(ERR_GROUP_NAME_TAKEN));
+
+    // Karim's team.
+    exec(
+        &db,
+        "INSERT INTO teams (entity_sync_id, code, name, team_type, status, created_at, updated_at) \
+         VALUES ('msg-team-1', 'MEC', 'Mécanique', 'maintenance', 'active', datetime('now'), datetime('now'))",
+        vec![],
+    )
+    .await;
+    let team = scalar(&db, "SELECT id FROM teams WHERE code = 'MEC'", vec![]).await;
+    exec(
+        &db,
+        "INSERT INTO personnel (employee_code, full_name, availability_status) VALUES ('K-1', 'Karim', 'available')",
+        vec![],
+    )
+    .await;
+    let personnel = scalar(&db, "SELECT id FROM personnel WHERE employee_code = 'K-1'", vec![]).await;
+    exec(
+        &db,
+        "UPDATE user_accounts SET personnel_id = ? WHERE id = ?",
+        vec![personnel.into(), p.karim.into()],
+    )
+    .await;
+    exec(
+        &db,
+        "INSERT INTO personnel_team_assignments (personnel_id, team_id, role_code, allocation_percent, is_lead, \
+             valid_from, valid_to, created_at, updated_at) VALUES (?, ?, 'member', 100, 0, NULL, NULL, datetime('now'), datetime('now'))",
+        vec![personnel.into(), team.into()],
+    )
+    .await;
+
+    let sent = queries::create_thread(
+        &db,
+        &map(&db, p.amina).await,
+        p.amina,
+        &new_thread(
+            "Arrêt ligne 2",
+            vec![
+                RecipientInput {
+                    kind: PARTICIPANT_GROUP.into(),
+                    id: group_id,
+                },
+                RecipientInput {
+                    kind: PARTICIPANT_TEAM.into(),
+                    id: team,
+                },
+            ],
+        ),
+    )
+    .await
+    .unwrap();
+    assert!(access::takes_part(&db, p.sara, sent.thread_id).await.unwrap(), "group member");
+    assert!(access::takes_part(&db, p.karim, sent.thread_id).await.unwrap(), "team member");
+    assert!(!access::takes_part(&db, p.nadia, sent.thread_id).await.unwrap());
+
+    // Sara leaves the group: the conversation is no longer hers.
+    let rv = groups::list_groups(&db).await.unwrap()[0].row_version;
+    groups::save_group(
+        &db,
+        admin,
+        &SaveGroupInput {
+            id: Some(group_id),
+            expected_row_version: Some(rv),
+            name: "Équipe de quart A".into(),
+            description: "Relève de nuit".into(),
+            members: vec![],
+        },
+    )
+    .await
+    .unwrap();
+    assert!(!access::takes_part(&db, p.sara, sent.thread_id).await.unwrap());
+    // A stale version is refused.
+    let err = groups::set_group_active(&db, admin, group_id, rv, false).await.unwrap_err();
+    assert!(code_of(err).contains(ERR_GROUP_STALE));
+}
+
+async fn age_thread(db: &DatabaseConnection, thread_id: i64, days: i64) {
+    let at = (Utc::now() - Duration::days(days)).format("%Y-%m-%dT%H:%M:%SZ").to_string();
+    exec(
+        db,
+        "UPDATE msg_messages SET sent_at = ? WHERE thread_id = ?",
+        vec![at.clone().into(), thread_id.into()],
+    )
+    .await;
+    exec(
+        db,
+        "UPDATE msg_threads SET created_at = ? WHERE id = ?",
+        vec![at.into(), thread_id.into()],
+    )
+    .await;
+}
+
+#[tokio::test]
+async fn retention_removes_whole_old_conversations_once_a_day() {
+    let (db, p) = setup().await;
+    let m = map(&db, p.amina).await;
+    let old = queries::create_thread(&db, &m, p.amina, &new_thread("Ancien", vec![to_user(p.karim)]))
+        .await
+        .unwrap();
+    let recent = queries::create_thread(&db, &m, p.amina, &new_thread("Récent", vec![to_user(p.karim)]))
+        .await
+        .unwrap();
+    queries::mark_thread(&db, p.karim, old.thread_id, MARK_STAR).await.unwrap();
+    age_thread(&db, old.thread_id, 4 * 366).await;
+
+    let preview = retention::preview(&db, 3, Utc::now()).await.unwrap();
+    assert_eq!(preview.conversations_removed, 1);
+    assert_eq!(preview.messages_removed, 1);
+    assert!(code_of(retention::preview(&db, 0, Utc::now()).await.unwrap_err()).contains(ERR_RETENTION_OUT_OF_RANGE));
+    assert!(code_of(retention::set_years(&db, p.amina, 11).await.unwrap_err()).contains(ERR_RETENTION_OUT_OF_RANGE));
+
+    let outbox_before = scalar(&db, "SELECT COUNT(*) FROM sync_outbox", vec![]).await;
+    let report = retention::purge_if_due(&db, None, Utc::now()).await.unwrap().expect("due");
+    assert_eq!(report.conversations_removed, 1);
+    assert_eq!(report.messages_removed, 1);
+    for table in ["msg_threads", "msg_messages", "msg_thread_participants", "msg_user_marks"] {
+        let left = scalar(
+            &db,
+            &format!(
+                "SELECT COUNT(*) FROM {table} WHERE {} = ?",
+                if table == "msg_threads" { "id" } else { "thread_id" }
+            ),
+            vec![old.thread_id.into()],
+        )
+        .await;
+        assert_eq!(left, 0, "{table} of the old conversation removed");
+    }
+    assert!(access::takes_part(&db, p.karim, recent.thread_id).await.unwrap(), "recent kept");
+    assert_eq!(
+        scalar(&db, "SELECT COUNT(*) FROM sync_outbox", vec![]).await,
+        outbox_before,
+        "the purge is local: nothing sent"
+    );
+    assert_eq!(
+        scalar(
+            &db,
+            "SELECT COUNT(*) FROM audit_events WHERE action_code = 'msg.retention.purged'",
+            vec![]
+        )
+        .await,
+        1
+    );
+    // Not again within the day.
+    assert!(retention::purge_if_due(&db, None, Utc::now() + Duration::hours(2)).await.unwrap().is_none());
+
+    // A longer period keeps more; the change is audited.
+    let setting = retention::set_years(&db, p.amina, 10).await.unwrap();
+    assert_eq!(setting.retention_years, 10);
+    assert_eq!(
+        scalar(
+            &db,
+            "SELECT COUNT(*) FROM audit_events WHERE action_code = 'msg.retention.changed'",
+            vec![]
+        )
+        .await,
+        1
+    );
+}
+
+fn payload(pairs: &[(&str, &str)]) -> serde_json::Map<String, serde_json::Value> {
+    pairs
+        .iter()
+        .map(|(k, v)| ((*k).to_string(), serde_json::Value::String((*v).to_string())))
+        .collect()
+}
+
+#[tokio::test]
+async fn a_received_row_needs_an_author_who_holds_the_right_here() {
+    let (db, p) = setup().await;
+    let now = Utc::now().format("%Y-%m-%dT%H:%M:%SZ").to_string();
+    let thread = |author: &str| payload(&[("created_by_sync_id", author), ("created_at", &now), ("subject", "x")]);
+
+    // An operator: accepted.
+    let verdict = sync_check::inbound_check(&db, "msg_threads", "t-1", &thread("msg-user-amina"))
+        .await
+        .unwrap();
+    assert!(verdict.is_none(), "{verdict:?}");
+    // Someone who never held msg.use: refused.
+    match sync_check::inbound_check(&db, "msg_threads", "t-2", &thread("msg-user-nadia"))
+        .await
+        .unwrap()
+    {
+        Some(InboundVerdict::Conflict { code, .. }) => assert_eq!(code, sync_check::MSG_AUTHOR_NOT_ALLOWED),
+        other => panic!("expected a conflict, got {other:?}"),
+    }
+    // An author not applied here yet: waits.
+    assert!(matches!(
+        sync_check::inbound_check(&db, "msg_threads", "t-3", &thread("unknown-user")).await.unwrap(),
+        Some(InboundVerdict::Defer(_))
+    ));
+    // A group made by an operator (no msg.manage): refused.
+    let group = payload(&[("created_by_sync_id", "msg-user-amina"), ("created_at", &now), ("name", "G")]);
+    assert!(matches!(
+        sync_check::inbound_check(&db, "msg_groups", "g-1", &group).await.unwrap(),
+        Some(InboundVerdict::Conflict { .. })
+    ));
+    // A message must come from someone in the conversation: Karim is, Sara is not (she waits for
+    // the next complete pull, her team or group rows may still be on their way).
+    let sent = queries::create_thread(&db, &map(&db, p.amina).await, p.amina, &new_thread("x", vec![to_user(p.karim)]))
+        .await
+        .unwrap();
+    let thread_sync = scalar_text(&db, "SELECT entity_sync_id FROM msg_threads WHERE id = ?", sent.thread_id).await;
+    let message = |author: &str| {
+        payload(&[
+            ("author_sync_id", author),
+            ("thread_sync_id", thread_sync.as_str()),
+            ("sent_at", now.as_str()),
+            ("body", "ok"),
+        ])
+    };
+    assert!(sync_check::inbound_check(&db, "msg_messages", "m-k", &message("msg-user-karim"))
+        .await
+        .unwrap()
+        .is_none());
+    assert!(matches!(
+        sync_check::inbound_check(&db, "msg_messages", "m-s", &message("msg-user-sara")).await.unwrap(),
+        Some(InboundVerdict::Defer(_))
+    ));
+    // The creator adds participants before their own row is here.
+    let added = payload(&[
+        ("added_by_sync_id", "msg-user-amina"),
+        ("thread_sync_id", thread_sync.as_str()),
+        ("created_at", now.as_str()),
+    ]);
+    assert!(sync_check::inbound_check(&db, "msg_thread_participants", "tp-x", &added)
+        .await
+        .unwrap()
+        .is_none());
+
+    // Marks are not judged.
+    assert!(sync_check::inbound_check(&db, "msg_user_marks", "m-1", &payload(&[]))
+        .await
+        .unwrap()
+        .is_none());
+}

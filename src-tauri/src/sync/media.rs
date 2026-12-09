@@ -253,7 +253,7 @@ pub async fn backfill_library_document_media(
 /// every `relative_path` the attachment commands write). A received file is only ever written
 /// inside one of them, so a row from another device cannot point at the database or settings.
 pub const MEDIA_STORAGE_DIRECTORIES: &[&str] =
-    &["wo_attachments", "di_attachments", "asset_photos", "library_documents"];
+    &["wo_attachments", "di_attachments", "asset_photos", "library_documents", "msg_attachments"];
 
 /// `relative_path` as a path inside one of [`MEDIA_STORAGE_DIRECTORIES`] (plain components only,
 /// at least a directory and a file name); `None` otherwise.

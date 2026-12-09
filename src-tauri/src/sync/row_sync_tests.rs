@@ -271,6 +271,17 @@ pub(crate) const CONFIG_NOTIFICATION_TYPES: &[&str] = &[
     "report_schedules",
 ];
 
+/// Internal messaging (migration 303): groups, conversations, messages, links and marks.
+pub(crate) const MESSAGING_TYPES: &[&str] = &[
+    "msg_groups",
+    "msg_group_members",
+    "msg_threads",
+    "msg_thread_participants",
+    "msg_messages",
+    "msg_message_links",
+    "msg_user_marks",
+];
+
 /// Personal items of a user.
 pub(crate) const PERSONAL_TYPES: &[&str] = &[
     "notification_preferences",
@@ -1222,6 +1233,7 @@ const DOMAIN_TYPES: &[&[&str]] = &[
     INSPECTION_PERMIT_TYPES,
     RELIABILITY_TYPES,
     CONFIG_NOTIFICATION_TYPES,
+    MESSAGING_TYPES,
     PERSONAL_TYPES,
 ];
 

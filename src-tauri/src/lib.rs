@@ -44,6 +44,7 @@ pub mod kpi_definitions;
 pub mod library_documents;
 pub mod license;
 pub mod locale;
+pub mod messaging;
 pub mod migrations;
 pub mod models;
 pub mod notifications;
@@ -296,6 +297,25 @@ pub fn run() {
         commands::settings::list_site_settings,
         commands::settings::set_site_setting,
         commands::settings::list_site_setting_events,
+        // ── Internal messaging (migration 303) ──
+        commands::messaging::msg_list_threads,
+        commands::messaging::msg_get_thread,
+        commands::messaging::msg_create_thread,
+        commands::messaging::msg_send_message,
+        commands::messaging::msg_add_participants,
+        commands::messaging::msg_mark_thread,
+        commands::messaging::msg_unread_count,
+        commands::messaging::msg_search_recipients,
+        commands::messaging::msg_search_link_targets,
+        commands::messaging::msg_list_categories,
+        commands::messaging::msg_add_attachment,
+        commands::messaging::msg_read_attachment,
+        commands::messaging::msg_list_groups,
+        commands::messaging::msg_save_group,
+        commands::messaging::msg_set_group_active,
+        commands::messaging::msg_get_retention,
+        commands::messaging::msg_preview_retention,
+        commands::messaging::msg_set_retention,
         // ── Document library (PRD §6.15) ──
         commands::library_documents::list_library_documents,
         commands::library_documents::list_document_categories,

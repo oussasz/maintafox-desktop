@@ -31,6 +31,7 @@ pub mod inventory_negative_stock;
 pub mod library_documents;
 pub mod license;
 pub mod locale;
+pub mod messaging;
 pub mod lookup;
 pub mod markov_mc;
 pub mod mobile;

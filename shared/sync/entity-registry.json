@@ -1506,6 +1506,149 @@
       "sync_status": "synced"
     },
     {
+      "entity_type": "msg_group_members",
+      "scope": "tenant",
+      "conflict_policy": "operator_review",
+      "apply_priority": 5,
+      "parents": [
+        "msg_groups",
+        "user_accounts",
+        "teams",
+        "org_nodes"
+      ],
+      "sync_status": "synced",
+      "authority": "msg.manage",
+      "author_fields": [
+        {
+          "field": "added_by_sync_id",
+          "guards": []
+        },
+        {
+          "field": "removed_by_sync_id",
+          "guards": [
+            "removed_at"
+          ]
+        }
+      ]
+    },
+    {
+      "entity_type": "msg_groups",
+      "scope": "tenant",
+      "conflict_policy": "operator_review",
+      "apply_priority": 1,
+      "parents": [
+        "user_accounts"
+      ],
+      "sync_status": "synced",
+      "authority": "msg.manage",
+      "author_fields": [
+        {
+          "field": "created_by_sync_id",
+          "guards": []
+        },
+        {
+          "field": "updated_by_sync_id",
+          "guards": [
+            "name",
+            "description",
+            "is_active"
+          ]
+        }
+      ]
+    },
+    {
+      "entity_type": "msg_message_links",
+      "scope": "tenant",
+      "conflict_policy": "append_only",
+      "apply_priority": 13,
+      "parents": [
+        "msg_messages",
+        "work_orders",
+        "intervention_requests",
+        "equipment",
+        "work_permits",
+        "pm_plans"
+      ],
+      "sync_status": "synced"
+    },
+    {
+      "entity_type": "msg_messages",
+      "scope": "tenant",
+      "conflict_policy": "append_only",
+      "apply_priority": 2,
+      "parents": [
+        "msg_threads",
+        "user_accounts"
+      ],
+      "sync_status": "synced",
+      "author_fields": [
+        {
+          "field": "author_sync_id",
+          "guards": [
+            "body",
+            "sent_at"
+          ]
+        }
+      ]
+    },
+    {
+      "entity_type": "msg_thread_participants",
+      "scope": "tenant",
+      "conflict_policy": "append_only",
+      "apply_priority": 5,
+      "parents": [
+        "msg_threads",
+        "user_accounts",
+        "teams",
+        "msg_groups"
+      ],
+      "sync_status": "synced",
+      "author_fields": [
+        {
+          "field": "added_by_sync_id",
+          "guards": []
+        }
+      ]
+    },
+    {
+      "entity_type": "msg_threads",
+      "scope": "tenant",
+      "conflict_policy": "append_only",
+      "apply_priority": 1,
+      "parents": [
+        "user_accounts"
+      ],
+      "sync_status": "synced",
+      "author_fields": [
+        {
+          "field": "created_by_sync_id",
+          "guards": [
+            "subject",
+            "category_code",
+            "is_important"
+          ]
+        }
+      ]
+    },
+    {
+      "entity_type": "msg_user_marks",
+      "scope": "user",
+      "conflict_policy": "append_only",
+      "apply_priority": 3,
+      "parents": [
+        "msg_threads",
+        "msg_messages",
+        "user_accounts"
+      ],
+      "sync_status": "synced",
+      "author_fields": [
+        {
+          "field": "user_sync_id",
+          "guards": []
+        }
+      ]
+    },
+    {
       "entity_type": "notification_acknowledgements",
       "scope": "user",
       "conflict_policy": "operator_review",

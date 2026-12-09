@@ -218,12 +218,12 @@ tokio::task_local! {
 }
 
 /// After a complete pull: an author who never arrived will not arrive.
-fn caught_up() -> bool {
+pub(crate) fn caught_up() -> bool {
     CAUGHT_UP.try_with(|_| ()).is_ok()
 }
 
 /// The last pass after a complete pull: rights still waiting in the inbox will not apply either.
-fn final_pass() -> bool {
+pub(crate) fn final_pass() -> bool {
     CAUGHT_UP.try_with(|f| *f).unwrap_or(false)
 }
 
@@ -410,7 +410,7 @@ enum AccountLoss {
 
 /// What this PC knows of the loss of a right by an author who does not hold it now ([`loss_time`]).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-enum Loss {
+pub(crate) enum Loss {
     /// Lost at this time.
     At(chrono::DateTime<Utc>),
     /// Held through a role that does not carry it any more (a role permission deleted, which
@@ -426,7 +426,12 @@ enum Loss {
 /// or deleted (its `deleted_at`, else `updated_at`), whichever came first. `admin_only`: the right
 /// is plant administration (an administrator role), else `permission` (an administrator role or a
 /// role carrying it).
-async fn loss_time(conn: &impl ConnectionTrait, author: i64, permission: &str, admin_only: bool) -> AppResult<Loss> {
+pub(crate) async fn loss_time(
+    conn: &impl ConnectionTrait,
+    author: i64,
+    permission: &str,
+    admin_only: bool,
+) -> AppResult<Loss> {
     let instant = |raw: Option<String>| raw.as_deref().and_then(crate::settings::site::instant);
     let Some(account) = conn
         .query_one(Statement::from_sql_and_values(
