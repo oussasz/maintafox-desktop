@@ -13,6 +13,7 @@ export default [
       "*.config.js",
       "*.config.ts",
       "scripts/**",
+      "src/lib/maintafox-loader/engine.js",
     ],
   },
   {

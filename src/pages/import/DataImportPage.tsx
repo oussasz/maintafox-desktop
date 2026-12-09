@@ -23,6 +23,7 @@ import { ModulePageShell } from "@/components/layout/ModulePageShell";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
+import { BusyPanel } from "@/components/ui/maintafox-loader";
 import { StatusChip } from "@/components/ui/status-chip";
 import {
   Table,
@@ -278,6 +279,7 @@ export function DataImportPage() {
                 </div>
               </div>
             )}
+            {busy ? <BusyPanel /> : null}
             {error && (
               <p role="alert" className="text-sm text-tone-danger-fg">
                 {error}
@@ -416,6 +418,7 @@ export function DataImportPage() {
                 </p>
               )}
 
+              {busy ? <BusyPanel /> : null}
               <div className="flex flex-wrap gap-2">
                 {!closed && (
                   <Button

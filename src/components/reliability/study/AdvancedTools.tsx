@@ -11,6 +11,7 @@ import { KpiTile } from "@/components/metrics/KpiTile";
 import { Button } from "@/components/ui/button";
 import { DecimalField } from "@/components/ui/decimal-field";
 import { Input } from "@/components/ui/input";
+import { BusyPanel } from "@/components/ui/maintafox-loader";
 import { useFormatters } from "@/hooks/use-formatters";
 import { usePermissions } from "@/hooks/use-permissions";
 import { cn } from "@/lib/utils";
@@ -349,6 +350,7 @@ function MarkovTool({ equipment }: { equipment: EquipmentLife[] }) {
           {t("rams.advanced.compute")}
         </Button>
       </div>
+      {busy ? <BusyPanel className="mt-3" message={t("rams.advanced.running")} /> : null}
       {result ? (
         <div className="mt-3 grid gap-3">
           <div className="grid grid-cols-[repeat(auto-fit,minmax(150px,1fr))] gap-3">
@@ -608,6 +610,7 @@ function SimulationTool({
           {busy ? t("rams.advanced.running") : t("rams.advanced.simulation.run")}
         </Button>
       </div>
+      {busy ? <BusyPanel className="mt-3" message={t("rams.advanced.running")} /> : null}
       {result ? (
         result.issues.length > 0 ? (
           <div className="mt-3">
@@ -817,6 +820,7 @@ function EventTreeTool() {
           {t("rams.advanced.compute")}
         </Button>
       </div>
+      {busy ? <BusyPanel className="mt-3" message={t("rams.advanced.running")} /> : null}
       {result ? (
         <div className={`${RAMS_TABLE_FRAME} mt-3`}>
           <table className="w-full text-sm">

@@ -79,6 +79,24 @@
   --control-height-compact: var(--fib-21);
   --ease-spring: cubic-bezier(0.2, 0.9, 0.25, 1);
 
+  /*
+   * Motion tokens (2026-12, docs/DESIGN_SYSTEM.md §Motion). Two springs, five durations, nothing
+   * else: transform and opacity only, every value switched off under prefers-reduced-motion.
+   * The springs are real spring curves sampled into linear() (stiffness / damping / mass in the
+   * comments); engines without linear() keep the cubic-bezier next to them.
+   */
+  --ease-out: cubic-bezier(0.2, 0.9, 0.25, 1);
+  --ease-spring-snappy: cubic-bezier(0.34, 1.45, 0.5, 1); /* press release, icon swap */
+  --ease-spring-soft: cubic-bezier(0.2, 0.9, 0.25, 1); /* morphs: dialog, menu, sliding pill */
+  --motion-instant: 100ms;
+  --motion-fast: 160ms;
+  --motion-base: 240ms;
+  --motion-slow: 320ms;
+  --motion-exit: 120ms;
+  --stagger: 14ms;
+  --lift: -1px;
+  --press-scale: 0.97;
+
   /* Transitions — invariant across themes */
   --transition-fast: 100ms;
   --transition-base: 150ms;
@@ -553,4 +571,94 @@
 /* One icon stroke everywhere (Lucide): the CSS property wins over each icon's attribute. */
 svg.lucide {
   stroke-width: 1.75;
+}
+
+/* ═══════════════════════════ Motion ═══════════════════════════════════
+ * Owner brief 2026-12-09: smooth buttons and morphs, nothing else moving. Rules:
+ * transform / opacity only (translate, scale and opacity, never layout), springs from the tokens at
+ * the top of this file, and prefers-reduced-motion switches every rule of this section off.
+ */
+@supports (transition-timing-function: linear(0, 1)) {
+  :root {
+    /* spring stiffness 600 · damping 28 · mass 1 — ~11 % overshoot, settles in 360 ms */
+    --ease-spring-snappy: linear(
+      0,
+      0.0583,
+      0.1993,
+      0.3792,
+      0.5651,
+      0.7346,
+      0.8749,
+      0.9808,
+      1.0524,
+      1.0938,
+      1.1107,
+      1.1098,
+      1.0972,
+      1.0783,
+      1.0574,
+      1.0374,
+      1.0202,
+      1.0067,
+      0.9971,
+      0.9911,
+      0.9881,
+      0.9875,
+      0.9884,
+      0.9903,
+      1
+    );
+    /* spring stiffness 380 · damping 32 · mass 0.7 — critically damped, settles in 320 ms */
+    --ease-spring-soft: linear(
+      0,
+      0.0395,
+      0.1298,
+      0.2413,
+      0.3563,
+      0.4649,
+      0.5623,
+      0.6467,
+      0.7178,
+      0.7768,
+      0.8248,
+      0.8635,
+      0.8943,
+      0.9186,
+      0.9377,
+      0.9525,
+      0.964,
+      0.9728,
+      0.9795,
+      0.9847,
+      0.9885,
+      0.9915,
+      0.9937,
+      0.9953,
+      1
+    );
+  }
+}
+@keyframes mf-fade-in {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+@keyframes mf-fade-out {
+  to {
+    opacity: 0;
+  }
+}
+/* A loader that is only needed when the wait is real: appears after 150 ms, so a fast load never flashes it. */
+.mf-delayed-in {
+  opacity: 0;
+  animation: mf-fade-in var(--motion-fast) var(--ease-out) 150ms both;
+}
+@media (prefers-reduced-motion: reduce) {
+  .mf-delayed-in {
+    opacity: 1;
+    animation: none;
+  }
 }

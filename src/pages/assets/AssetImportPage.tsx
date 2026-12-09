@@ -34,6 +34,7 @@ import {
 import { Checkbox } from "@/components/ui/checkbox";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { Label } from "@/components/ui/label";
+import { BusyPanel } from "@/components/ui/maintafox-loader";
 import { StatusChip } from "@/components/ui/status-chip";
 import {
   Table,
@@ -255,6 +256,11 @@ function ValidateStep() {
           </p>
         )}
       </CardContent>
+      {loading ? (
+        <CardContent>
+          <BusyPanel />
+        </CardContent>
+      ) : null}
       <CardFooter>
         <Button onClick={() => void validateBatch()} disabled={loading}>
           {loading && <Loader2 className="mr-2 animate-spin" />}
@@ -423,6 +429,11 @@ function PreviewStep() {
           </p>
         )}
       </CardContent>
+      {saving ? (
+        <CardContent>
+          <BusyPanel />
+        </CardContent>
+      ) : null}
       <CardFooter className="flex flex-wrap items-center gap-3">
         <Button
           onClick={() => setConfirmApply(true)}
