@@ -132,6 +132,10 @@ jobs:
       - name: Install dependencies
         run: pnpm install --frozen-lockfile
 
+      # Bundled AI engine (ADR-006): the pinned official llama.cpp server, checked by SHA-256.
+      - name: Fetch the bundled llama.cpp server
+        run: pnpm fetch:llama
+
       # Direct-download flavour (as the Windows installer), packed as .deb and AppImage. No updater
       # files: createUpdaterArtifacts is switched off, so no signing key is needed or used.
       - name: Build the app and the Linux packages
