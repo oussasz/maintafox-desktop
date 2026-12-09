@@ -160,7 +160,10 @@ export function InspectionRoundsPanel({
         meta: { grow: true, growMinClass: "min-w-[12rem]" },
         cell: ({ row }) => (
           <div className="min-w-0">
-            <p className="font-medium text-text-primary" title={row.original.template_name}>
+            <p
+              className="truncate font-medium text-text-primary"
+              title={row.original.template_name}
+            >
               {row.original.template_name}
             </p>
             <p className="font-mono text-xs text-text-muted">
