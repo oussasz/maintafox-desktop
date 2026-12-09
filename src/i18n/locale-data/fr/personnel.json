@@ -7,6 +7,11 @@
     "titleEdit": "Modifier personnel",
     "listsLoadError": "Impossible de lire les listes du personnel (Données de référence)"
   },
+  "picker": {
+    "none": "— Aucun —",
+    "empty": "Aucun résultat",
+    "search": "Rechercher…"
+  },
   "action": {
     "create": "Nouveau",
     "deactivate": "Désactiver",

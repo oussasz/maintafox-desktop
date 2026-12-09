@@ -20,6 +20,7 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
+import { HelpHint } from "@/components/ui/help-hint";
 import { Input } from "@/components/ui/input";
 import {
   Select,
@@ -340,9 +341,15 @@ export function CreateUserDialog({
 
           {/* The name shown as author and approver everywhere (else the login is shown). */}
           <div className="space-y-1.5">
-            <label className="text-sm font-medium" htmlFor="create-user-display-name">
-              {t("users.create.displayName")}
-            </label>
+            <div className="flex items-center gap-1.5">
+              <label className="text-sm font-medium" htmlFor="create-user-display-name">
+                {t("users.create.displayName")}
+              </label>
+              <HelpHint label={t("users.create.displayName")}>
+                {t("users.create.displayNameHint")}
+              </HelpHint>
+            </div>
+            <p className="text-xs text-text-secondary">{t("users.create.displayNameShort")}</p>
             <Input
               id="create-user-display-name"
               value={displayName}
@@ -350,15 +357,19 @@ export function CreateUserDialog({
               placeholder={t("users.create.displayNamePlaceholder")}
               autoComplete="off"
             />
-            <p className="text-xs text-text-secondary">{t("users.create.displayNameHint")}</p>
           </div>
 
           {/* Initial tenant role (required) */}
           <div className="space-y-1.5">
             <div className="flex items-center justify-between gap-2">
-              <label className="text-sm font-medium" htmlFor="create-user-role">
-                {t("users.create.roleLabel")} *
-              </label>
+              <div className="flex items-center gap-1.5">
+                <label className="text-sm font-medium" htmlFor="create-user-role">
+                  {t("users.create.roleLabel")} *
+                </label>
+                <HelpHint label={t("users.create.roleLabel")}>
+                  {t("users.create.roleHint")}
+                </HelpHint>
+              </div>
               {rolesLoadError ? (
                 <Button
                   type="button"
@@ -372,7 +383,7 @@ export function CreateUserDialog({
                 </Button>
               ) : null}
             </div>
-            <p className="text-xs text-text-secondary">{t("users.create.roleHint")}</p>
+            <p className="text-xs text-text-secondary">{t("users.create.roleShort")}</p>
             {rolesLoading ? (
               <p className="text-xs text-text-secondary">{t("common.loading")}</p>
             ) : rolesLoadError ? (
@@ -408,10 +419,15 @@ export function CreateUserDialog({
 
           {/* Where the role applies: the whole plant, or one site / node and below */}
           <div className="space-y-1.5">
-            <label className="text-sm font-medium" htmlFor="create-user-scope">
-              {t("users.create.scopeLabel")} *
-            </label>
-            <p className="text-xs text-text-secondary">{t("users.create.scopeHint")}</p>
+            <div className="flex items-center gap-1.5">
+              <label className="text-sm font-medium" htmlFor="create-user-scope">
+                {t("users.create.scopeLabel")} *
+              </label>
+              <HelpHint label={t("users.create.scopeLabel")}>
+                {t("users.create.scopeHint")}
+              </HelpHint>
+            </div>
+            <p className="text-xs text-text-secondary">{t("users.create.scopeShort")}</p>
             <ScopeNodeSelect
               id="create-user-scope"
               nodes={scopeNodes}
@@ -423,8 +439,14 @@ export function CreateUserDialog({
 
           {/* Optional link to personnel */}
           <div className="space-y-1.5">
-            <label className="text-sm font-medium">{t("users.create.linkPersonnel")}</label>
-            <p className="text-xs text-text-secondary">{t("users.create.linkPersonnelHint")}</p>
+            <div className="flex items-center gap-1.5">
+              <label className="text-sm font-medium" htmlFor="create-user-personnel">
+                {t("users.create.linkPersonnel")}
+              </label>
+              <HelpHint label={t("users.create.linkPersonnel")}>
+                {t("users.create.linkPersonnelHint")}
+              </HelpHint>
+            </div>
             {lockPersonnel ? (
               <p className="rounded-tile border bg-surface-2 px-3 py-2 text-xs text-text-secondary">
                 {personnelId != null
@@ -438,6 +460,7 @@ export function CreateUserDialog({
                 <p className="text-xs text-text-secondary">{t("common.loading")}</p>
               ) : (
                 <PersonnelPickerCombobox
+                  id="create-user-personnel"
                   items={offeredPersonnel}
                   value={personnelId}
                   onChange={(id) => {

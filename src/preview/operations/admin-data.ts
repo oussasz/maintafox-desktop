@@ -1758,7 +1758,32 @@ function buildDocumentationAnswers(): Answers {
   };
 }
 
+/** The seeded personnel lists (same labels as src-tauri/src/personnel/reference_lists.rs). */
+const opt = (code: string, label: string, label_en: string) => ({
+  code,
+  label,
+  label_en,
+  tag: null,
+  review_required: false,
+});
+
 export const ADMIN_ANSWERS: Answers = {
+  list_personnel_reference_options: () => ({
+    employment_statuses: [
+      opt("active", "Actif", "Active"),
+      opt("inactive", "Inactif", "Inactive"),
+      opt("suspended", "Suspendu", "Suspended"),
+      opt("terminated", "Sorti", "Terminated"),
+    ],
+    employment_types: [
+      opt("employee", "Salarié", "Employee"),
+      opt("contractor", "Sous-traitant", "Contractor"),
+      opt("temp", "Intérimaire", "Temporary"),
+      opt("vendor", "Fournisseur", "Vendor"),
+    ],
+    absence_types: [],
+    position_categories: [],
+  }),
   ...buildDocumentationAnswers(),
   read_document_branding_logo_preview: () => null,
   ...buildImportAnswers(),

@@ -245,7 +245,7 @@
     },
     "create": "New user",
     "create.title": "New user",
-    "create.description": "Create a user account, assign an initial tenant role, and set the authentication mode.",
+    "create.description": "Create an account, give it a role and choose how it signs in.",
     "create.roleLabel": "Initial role",
     "create.roleHint": "This role defines the user's permissions, plant-wide or on the site chosen below.",
     "create.rolePlaceholder": "Choose a role…",
@@ -300,7 +300,10 @@
       "error": "Failed to update user"
     },
     "create.scopeLabel": "Where this role applies",
-    "create.scopeHint": "The whole plant, or one site / node and everything below it. A user limited to a site sees and acts only on that site. Administrator roles always apply to the whole plant."
+    "create.scopeHint": "The whole plant, or one site / node and everything below it. A user limited to a site sees and acts only on that site. Administrator roles always apply to the whole plant.",
+    "create.displayNameShort": "Author and approver across the app.",
+    "create.roleShort": "What the user can do.",
+    "create.scopeShort": "The whole plant, or one site."
   },
   "profile": {
     "loadError": "Failed to load the profile.",
