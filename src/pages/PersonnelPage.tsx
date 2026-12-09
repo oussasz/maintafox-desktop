@@ -44,6 +44,7 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { mfLayout } from "@/design-system/tokens";
 import { type Tone, toneOf } from "@/design-system/tone";
 import { usePermissions } from "@/hooks/use-permissions";
+import { cn } from "@/lib/utils";
 import { getOrgDesignerSnapshot } from "@/services/org-designer-service";
 import { listPositions } from "@/services/personnel-service";
 import { usePersonnelStore } from "@/stores/personnel-store";
@@ -507,9 +508,11 @@ export function PersonnelPage() {
       bodyClassName={null}
     >
       {/* ── Tabs → tab-owned filters/content ─ */}
-      <div className={mfLayout.moduleWorkspaceBody}>
-        <div>
-          <div>
+      {/* A height chain down to the split: the page itself does not scroll, the list and the detail
+          scroll inside their own pane, both as tall as the window allows. */}
+      <div className={cn(mfLayout.moduleWorkspaceBody, "flex min-h-0 flex-1 flex-col")}>
+        <div className="flex min-h-0 flex-1 flex-col">
+          <div className="flex min-h-0 flex-1 flex-col">
             <Tabs
               value={activeTab}
               onValueChange={(v) => setActiveTab(v as PersonnelTab)}
@@ -566,7 +569,7 @@ export function PersonnelPage() {
                   defaultShare={0.55}
                   minStart={400}
                   minEnd={300}
-                  className={mfLayout.moduleWorkspaceSplit}
+                  className={cn(mfLayout.moduleWorkspaceSplit, "min-h-[22rem]")}
                   start={
                     <>
                       <div className="min-h-0 flex-1 overflow-auto p-1">
@@ -659,7 +662,7 @@ export function PersonnelPage() {
                 />
               </TabsContent>
 
-              <TabsContent value="teams" className="mt-4">
+              <TabsContent value="teams" className="mt-4 min-h-0 flex-1 overflow-y-auto">
                 <TeamCapacityBoard
                   ref={teamsRef}
                   entityId={filter.entity_id ?? null}
@@ -672,18 +675,18 @@ export function PersonnelPage() {
                 />
               </TabsContent>
 
-              <TabsContent value="companies" className="mt-4">
+              <TabsContent value="companies" className="mt-4 min-h-0 flex-1 overflow-y-auto">
                 <ExternalCompaniesPanel />
               </TabsContent>
 
-              <TabsContent value="calendar" className="mt-4">
+              <TabsContent value="calendar" className="mt-4 min-h-0 flex-1 overflow-y-auto">
                 <WorkCalendarPanel
                   entities={entityNodes.map((n) => ({ id: n.node_id, name: n.name }))}
                 />
               </TabsContent>
 
               {canViewReports ? (
-                <TabsContent value="analytics" className="mt-4">
+                <TabsContent value="analytics" className="mt-4 min-h-0 flex-1 overflow-y-auto">
                   <div className="flex flex-col gap-4">
                     <WorkforceReportPanel />
                   </div>
