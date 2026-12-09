@@ -1362,11 +1362,14 @@ pub async fn ingest_failure_event_from_closed_wo<C: ConnectionTrait>(
     let wo_row = db
         .query_one(Statement::from_sql_and_values(
             DbBackend::Sqlite,
-            "SELECT wo.equipment_id, wo.closed_at, wo.actual_start, wo.created_at, \
-                    wot.semantic_tag AS nature_code, wo.is_failure \
-             FROM work_orders wo \
-             LEFT JOIN reference_values wot ON wot.id = wo.type_id \
-             WHERE wo.id = ?",
+            format!(
+                "SELECT wo.equipment_id, wo.closed_at, wo.actual_start, wo.created_at, \
+                        wot.semantic_tag AS nature_code, {} AS is_failure \
+                 FROM work_orders wo \
+                 LEFT JOIN reference_values wot ON wot.id = wo.type_id \
+                 WHERE wo.id = ?",
+                crate::wo::types::stored_failure_sql("wo")
+            ),
             [wo_id.into()],
         ))
         .await?

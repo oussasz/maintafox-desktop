@@ -1690,9 +1690,9 @@ pub async fn close_wo(db: &DatabaseConnection, input: WoCloseInput) -> AppResult
 
     // ── "Vraie panne": the decision is stored before the gates, which read it — on the version
     // the screen loaded only (a stale close writes nothing; the close's update checks it again) ──
-    if current_rv != input.expected_row_version {
+    if let Err(e) = check_concurrency(u64::from(current_rv == input.expected_row_version)) {
         txn.rollback().await?;
-        check_concurrency(0)?; // no row at the loaded version: the usual conflict refusal
+        return Err(e);
     }
     if let Err(e) = store_close_failure_flag(&txn, input.wo_id, input.is_failure).await {
         txn.rollback().await?;

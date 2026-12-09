@@ -193,6 +193,28 @@ mod tests {
     }
 
     #[tokio::test]
+    async fn a_stale_close_stores_no_decision() {
+        let db = setup().await;
+        let actor = admin_id(&db).await;
+        let (wo_id, rv) = create_wo_in_progress(&db).await;
+        let rv = advance_to_completed_verified(&db, wo_id, rv).await;
+        let err = closeout::close_wo(
+            &db,
+            WoCloseInput {
+                wo_id,
+                actor_id: actor,
+                expected_row_version: rv - 1,
+                is_failure: Some(false),
+                ..Default::default()
+            },
+        )
+        .await
+        .expect_err("stale");
+        refused_with(err, "GATE_RECORD_CHANGED_ELSEWHERE");
+        assert_eq!(stored_flag(&db, wo_id).await, None, "nothing written");
+    }
+
+    #[tokio::test]
     async fn a_preventive_work_order_cannot_be_declared_a_failure() {
         let db = setup().await;
         let actor = admin_id(&db).await;

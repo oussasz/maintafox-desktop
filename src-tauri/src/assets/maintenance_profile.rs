@@ -275,7 +275,9 @@ pub async fn get_asset_maintenance_profile(
         let cost_at: String = get(row, "cost_at")?;
         note_cost_since(&mut profile.cost_since, &cost_at);
         profile.work_order_count += 1;
-        if is_failure == 1 || nature.is_some_and(|n| n.is_corrective()) {
+        // The import's own "défaillance" answer, as for its failure record (bulk_import::wo_history):
+        // a corrective history row marked "non" is no failure here either.
+        if is_failure == 1 {
             profile.failure_work_order_count += 1;
             let failure_at: String = get(row, "failure_at")?;
             if profile
