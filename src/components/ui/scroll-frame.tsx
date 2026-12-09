@@ -11,6 +11,9 @@ import {
   useState,
 } from "react";
 
+import { useViewportBoundedHeight } from "@/hooks/use-viewport-bounded-height";
+import { cn } from "@/lib/utils";
+
 /** Width of the fade at a scrolled edge (Fibonacci 55 px). */
 const SCROLL_FADE = 55;
 
@@ -24,14 +27,21 @@ export function ScrollFrame({
   children,
   labelledBy,
   label,
+  boundHeight = false,
 }: {
   children: ReactNode;
   /** Id of the element naming the table, for the focusable scroll region. */
   labelledBy?: string | undefined;
   /** Name of the scroll region when no element names it. */
   label?: string | undefined;
+  /**
+   * Keep the frame inside the visible area: the rows scroll up and down inside it (the header stays
+   * put with `sticky top-0`), so the sideways track under it is always in view.
+   */
+  boundHeight?: boolean;
 }) {
   const ref = useRef<HTMLDivElement>(null);
+  useViewportBoundedHeight(ref, boundHeight);
   const [view, setView] = useState({ start: false, end: false, size: 1, pos: 0 });
   const measure = useCallback(() => {
     const el = ref.current;
@@ -107,7 +117,13 @@ export function ScrollFrame({
         aria-labelledby={overflow ? labelledBy : undefined}
         aria-label={overflow && !labelledBy ? label : undefined}
         tabIndex={overflow ? 0 : undefined}
-        className="overflow-x-auto [scrollbar-width:none] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-primary [&::-webkit-scrollbar]:hidden"
+        className={cn(
+          "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-primary",
+          boundHeight
+            ? // Rows scroll up and down here (native bar); only the sideways bar is replaced by the track.
+              "overflow-auto [&::-webkit-scrollbar:horizontal]:hidden"
+            : "overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden",
+        )}
         style={mask ? { maskImage: mask, WebkitMaskImage: mask } : undefined}
       >
         {children}
