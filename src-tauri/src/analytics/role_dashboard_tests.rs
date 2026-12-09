@@ -865,18 +865,31 @@ async fn repeat_failure_share_is_pooled_over_the_readers_equipment() {
 async fn count_accuracy_and_self_approved_counts() {
     let db = setup().await;
     let now = fixed_now();
-    for (article, critical, created, self_approved, approved) in [
-        (1, 0, ts(now, -2, 0), 0, "NULL".to_string()),
-        (2, 0, ts(now, -2, 0), 0, "NULL".to_string()),
-        (3, 1, ts(now, -2, 0), 1, ts(now, -1, 0)),
-        (4, 0, ts(now, -40, 0), 1, ts(now, -40, 0)),
+    for (id, status) in [(1, "posted"), (2, "cancelled")] {
+        exec(
+            &db,
+            &format!(
+                "INSERT INTO inventory_count_sessions (id, session_code, warehouse_id, status) \
+                 VALUES ({id}, 'CC-RD-{id}', 1, '{status}')"
+            ),
+        )
+        .await;
+    }
+    // Session 2 is cancelled: its lines (5, 6) count in neither figure.
+    for (session, article, critical, created, self_approved, approved) in [
+        (1, 1, 0, ts(now, -2, 0), 0, "NULL".to_string()),
+        (1, 2, 0, ts(now, -2, 0), 0, "NULL".to_string()),
+        (1, 3, 1, ts(now, -2, 0), 1, ts(now, -1, 0)),
+        (1, 4, 0, ts(now, -40, 0), 1, ts(now, -40, 0)),
+        (2, 5, 1, ts(now, -2, 0), 1, ts(now, -1, 0)),
+        (2, 6, 0, ts(now, -40, 0), 0, "NULL".to_string()),
     ] {
         exec(
             &db,
             &format!(
                 "INSERT INTO inventory_count_lines (session_id, article_id, warehouse_id, location_id, system_qty, \
                  counted_qty, variance_qty, is_critical, approval_required, self_approved, approved_at, created_at, \
-                 updated_at) VALUES (1, {article}, 1, 1, 10, 9, -1, {critical}, {critical}, {self_approved}, \
+                 updated_at) VALUES ({session}, {article}, 1, 1, 10, 9, -1, {critical}, {critical}, {self_approved}, \
                  {approved}, {created}, {created})"
             ),
         )
