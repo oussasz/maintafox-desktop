@@ -51,6 +51,26 @@ function spaceBelow(el: HTMLElement, stop: HTMLElement | null): number {
   return below;
 }
 
+type ScrollSnapshot = { node: HTMLElement; top: number; left: number }[];
+
+/** Scroll positions of `el` and of every ancestor that has been scrolled. */
+function scrollPositions(el: HTMLElement): ScrollSnapshot {
+  const out: ScrollSnapshot = [];
+  for (let node: HTMLElement | null = el; node != null; node = node.parentElement) {
+    if (node.scrollTop !== 0 || node.scrollLeft !== 0) {
+      out.push({ node, top: node.scrollTop, left: node.scrollLeft });
+    }
+  }
+  return out;
+}
+
+function restoreScroll(saved: ScrollSnapshot): void {
+  for (const { node, top, left } of saved) {
+    if (node.scrollTop !== top) node.scrollTop = top;
+    if (node.scrollLeft !== left) node.scrollLeft = left;
+  }
+}
+
 /** The area whose height really limits `el`: not one that merely grows with the content. */
 function limitingScroller(el: HTMLElement): HTMLElement | null {
   let node: HTMLElement | null = el.parentElement;
@@ -80,7 +100,9 @@ export function useViewportBoundedHeight<T extends HTMLElement>(
       el.style.maxHeight = "";
       return;
     }
-    el.style.maxHeight = "";
+    // Probing shrinks content for a moment: the browser may clamp scroll positions then, so the
+    // positions of the element and of every scrolled ancestor are put back afterwards.
+    const saved = scrollPositions(el);
     const limit = limitingScroller(el);
     const rect = el.getBoundingClientRect();
     let room: number;
@@ -91,7 +113,9 @@ export function useViewportBoundedHeight<T extends HTMLElement>(
     }
     const free = Math.floor(room - spaceBelow(el, limit));
     // Less than `min` is left: keep the natural height (the page scrolls to the table).
-    el.style.maxHeight = free < min ? "" : `${free}px`;
+    const next = free < min ? "" : `${free}px`;
+    if (el.style.maxHeight !== next) el.style.maxHeight = next;
+    restoreScroll(saved);
   }, [ref, enabled, min]);
 
   // After every render: what sits above the table can change height (tiles, filters, banners).
@@ -106,7 +130,13 @@ export function useViewportBoundedHeight<T extends HTMLElement>(
     if (typeof ResizeObserver === "undefined") {
       return () => window.removeEventListener("resize", measure);
     }
-    const ro = new ResizeObserver(measure);
+    // Measured on the next frame: changing the element's size inside the observer callback would
+    // report "ResizeObserver loop" and could re-trigger itself.
+    let frame = 0;
+    const ro = new ResizeObserver(() => {
+      cancelAnimationFrame(frame);
+      frame = requestAnimationFrame(measure);
+    });
     // The element, its ancestors, and the blocks before each of them: whatever sits above the table
     // (tiles, filters, a banner that loads late) moves it.
     for (
@@ -120,6 +150,7 @@ export function useViewportBoundedHeight<T extends HTMLElement>(
     }
     return () => {
       window.removeEventListener("resize", measure);
+      cancelAnimationFrame(frame);
       ro.disconnect();
     };
   }, [ref, enabled, measure]);
