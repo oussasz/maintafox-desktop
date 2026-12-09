@@ -752,3 +752,181 @@ svg.lucide {
     scale: none;
   }
 }
+
+/* ── Menus and selects: open from the trigger ────────────────────────────
+ * Scale .92 → 1 from the point Radix gives us (the trigger side), 240 ms soft spring; items follow
+ * 14 ms apart (the first eight); closing is a 120 ms fade. translate / scale / opacity only.
+ */
+@media (prefers-reduced-motion: no-preference) {
+  .mf-pop {
+    transform-origin: var(
+      --radix-dropdown-menu-content-transform-origin,
+      var(--radix-select-content-transform-origin, center)
+    );
+  }
+  .mf-pop[data-state="open"] {
+    animation: mf-pop-in var(--motion-base) var(--ease-spring-soft) both;
+  }
+  .mf-pop[data-state="closed"] {
+    animation: mf-pop-out var(--motion-exit) var(--ease-out) both;
+  }
+  .mf-pop[data-side="top"] {
+    --mf-shift: 4px;
+  }
+  .mf-pop[data-state="open"]
+    :is([role="menuitem"], [role="menuitemcheckbox"], [role="menuitemradio"], [role="option"]) {
+    animation: mf-item-in var(--motion-base) var(--ease-out) both;
+    animation-delay: calc(var(--i, 0) * var(--stagger));
+  }
+  .mf-pop :is([role^="menuitem"], [role="option"]):nth-child(2) {
+    --i: 1;
+  }
+  .mf-pop :is([role^="menuitem"], [role="option"]):nth-child(3) {
+    --i: 2;
+  }
+  .mf-pop :is([role^="menuitem"], [role="option"]):nth-child(4) {
+    --i: 3;
+  }
+  .mf-pop :is([role^="menuitem"], [role="option"]):nth-child(5) {
+    --i: 4;
+  }
+  .mf-pop :is([role^="menuitem"], [role="option"]):nth-child(6) {
+    --i: 5;
+  }
+  .mf-pop :is([role^="menuitem"], [role="option"]):nth-child(7) {
+    --i: 6;
+  }
+  .mf-pop :is([role^="menuitem"], [role="option"]):nth-child(8) {
+    --i: 7;
+  }
+}
+@keyframes mf-pop-in {
+  from {
+    opacity: 0;
+    scale: 0.92;
+    translate: 0 var(--mf-shift, -4px);
+  }
+  to {
+    opacity: 1;
+    scale: 1;
+    translate: 0 0;
+  }
+}
+@keyframes mf-pop-out {
+  to {
+    opacity: 0;
+    scale: 0.96;
+  }
+}
+@keyframes mf-item-in {
+  from {
+    opacity: 0;
+    translate: 0 -3px;
+  }
+  to {
+    opacity: 1;
+    translate: 0 0;
+  }
+}
+
+/* ── Dialogs and sheets ──────────────────────────────────────────────────
+ * A dialog grows out of the control that opened it: it starts a quarter of the way toward that
+ * control (--mf-ox / --mf-oy, set in dialog.tsx from the last click) at 90 %, and settles in the
+ * centre with the soft spring. The overlay fades; closing is a short fade. A sheet slides in from
+ * its edge. translate / scale / opacity only.
+ */
+/* The dialog is centred by a -50% / -50% transform from the viewport's centre point, so the scale
+   must pivot on that point (the top-left of its own box), or it would drift while it grows. */
+.mf-dialog {
+  transform-origin: 0 0;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .mf-overlay[data-state="open"] {
+    animation: mf-fade-in var(--motion-base) var(--ease-out) both;
+  }
+  .mf-overlay[data-state="closed"] {
+    animation: mf-fade-out var(--motion-exit) var(--ease-out) both;
+  }
+  .mf-dialog[data-state="open"] {
+    animation: mf-dialog-in var(--motion-slow) var(--ease-spring-soft) both;
+  }
+  .mf-dialog[data-state="closed"] {
+    animation: mf-dialog-out var(--motion-exit) var(--ease-out) both;
+  }
+  .mf-sheet[data-state="open"] {
+    animation: mf-sheet-in var(--motion-slow) var(--ease-spring-soft) both;
+  }
+  .mf-sheet[data-state="closed"] {
+    animation: mf-sheet-out var(--motion-exit) var(--ease-out) both;
+  }
+}
+@keyframes mf-dialog-in {
+  from {
+    opacity: 0;
+    scale: 0.9;
+    translate: var(--mf-ox, 0px) var(--mf-oy, 0px);
+  }
+  to {
+    opacity: 1;
+    scale: 1;
+    translate: 0 0;
+  }
+}
+@keyframes mf-dialog-out {
+  to {
+    opacity: 0;
+    scale: 0.97;
+  }
+}
+.mf-sheet-right {
+  --mf-from: 100% 0;
+}
+.mf-sheet-left {
+  --mf-from: -100% 0;
+}
+.mf-sheet-top {
+  --mf-from: 0 -100%;
+}
+.mf-sheet-bottom {
+  --mf-from: 0 100%;
+}
+@keyframes mf-sheet-in {
+  from {
+    translate: var(--mf-from);
+  }
+  to {
+    translate: 0 0;
+  }
+}
+@keyframes mf-sheet-out {
+  to {
+    translate: var(--mf-from);
+  }
+}
+
+/* ── Tabs: one pill slides under the active tab ──────────────────────────
+ * Placed from tabs.tsx (--pill-x / y / w / h in px). The first placement is instant
+ * (data-ready is set one frame later), the next ones glide with the soft spring.
+ */
+.mf-tab-pill {
+  position: absolute;
+  left: 0;
+  top: 0;
+  z-index: 0;
+  pointer-events: none;
+  width: var(--pill-w, 0px);
+  height: var(--pill-h, 0px);
+  translate: var(--pill-x, 0px) var(--pill-y, 0px);
+}
+.mf-tab-pill[data-empty="true"] {
+  opacity: 0;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .mf-tab-pill[data-ready="true"] {
+    transition:
+      translate var(--motion-base) var(--ease-spring-soft),
+      width var(--motion-base) var(--ease-spring-soft),
+      height var(--motion-base) var(--ease-spring-soft),
+      opacity var(--motion-fast) var(--ease-out);
+  }
+}
