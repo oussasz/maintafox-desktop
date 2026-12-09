@@ -19,7 +19,6 @@ export {
 export {
   DI_STATUS_TONE,
   mfTone,
-  toneChipMap,
   toneOf,
   TONES,
   URGENCY_TONE,

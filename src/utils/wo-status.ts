@@ -5,8 +5,6 @@
  * Legacy snake_case codes from old data are remapped here for display purposes only.
  */
 
-import { toneChipMap, WO_STATUS_TONE } from "@/design-system/tone";
-
 /** Canonical i18n key for each lifecycle status */
 export type WoStatusKey =
   | "draft"
@@ -50,6 +48,3 @@ const STATUS_MAP: Record<string, WoStatusKey> = {
 export function statusToI18nKey(s: string): WoStatusKey {
   return STATUS_MAP[s] ?? "unknown";
 }
-
-/** Chip classes per status — derived from the shared tone vocabulary (design-system/tone.ts). */
-export const STATUS_STYLE: Record<string, string> = toneChipMap(WO_STATUS_TONE);

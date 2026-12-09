@@ -162,13 +162,6 @@ export function toneOf(map: Record<string, Tone>, code: string | null | undefine
   return map[code] ?? "neutral";
 }
 
-/** Chip classes for a status code through a tone map (drop-in for legacy `*_STYLE` maps). */
-export function toneChipMap(map: Record<string, Tone>): Record<string, string> {
-  return Object.fromEntries(
-    Object.entries(map).map(([code, tone]) => [code, `border ${mfTone[tone].chip}`]),
-  );
-}
-
 /** Work permit (PTW / LOTO) status → tone. */
 export const PERMIT_STATUS_TONE: Record<string, Tone> = {
   draft: "neutral",

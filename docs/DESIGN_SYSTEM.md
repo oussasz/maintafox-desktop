@@ -101,8 +101,8 @@ same colour in every module.
 - Tone reading: red is only for out of service, failed, expired, blocked or cancelled; planned, in-progress
   and "under maintenance" states are amber/orange (`attention`/`warning`); blue is informational or in
   stock; grey is draft, closed or retired; green is done / in service.
-- Legacy `*_STYLE` maps (`STATUS_STYLE`, `DI_STATUS_STYLE`, …) are derived with `toneChipMap` and stay for
-  existing call sites; new code uses `StatusChip`.
+- There are no tinted pill class maps any more (`*_STYLE`, `toneChipMap`, `mfTone[…].chip` on a state):
+  a state is `StatusChip` or `<Badge tone>`, nothing else.
 - Labels are always translated. A raw status code on screen is a bug.
 - Kanban boards (`components/kanban`) use the same tones: lane dot = the list chip tone of the lane's
   status, card accent and urgency chip = `urgencyTone(code)`. When a board lets cards change column, the
