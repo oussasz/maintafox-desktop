@@ -199,7 +199,6 @@ export function ExpiryRenewalPanel({ refreshKey = 0, onPlanSession }: ExpiryRene
                         ? MATRIX_CELL_TONE.expiring_soon
                         : MATRIX_CELL_TONE[r.status]
                     }
-                    dot
                   />
                   {can(P.TRN_CERTIFY) ? (
                     <Button size="sm" variant="ghost" onClick={() => setOpen(r)}>

@@ -2,7 +2,9 @@ import { AlertTriangle, CheckCircle2, Info, Loader2, Monitor, XCircle } from "lu
 import { forwardRef, type ButtonHTMLAttributes, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 
+import { Voyant } from "@/components/ui/status-chip";
 import { mfAuth, mfAuthAlert } from "@/design-system/tokens";
+import type { Tone } from "@/design-system/tone";
 import { cn } from "@/lib/utils";
 import { FOLLOW_SYSTEM_LOCALE, useLocaleStore } from "@/stores/locale-store";
 
@@ -147,30 +149,22 @@ export interface AuthStatusChipProps {
   className?: string;
 }
 
-const CHIP_TONE: Record<AuthStatusChipProps["tone"], { wrap: string; dot: string }> = {
-  ok: {
-    wrap: "bg-[var(--mfa-success-tint)] text-[var(--mfa-success)]",
-    dot: "bg-[var(--mfa-success)]",
-  },
-  warn: {
-    wrap: "bg-[var(--mfa-orange-tint)] text-[var(--text-warning)]",
-    dot: "bg-[var(--mfa-orange)]",
-  },
-  neutral: { wrap: "bg-surface-3 text-text-secondary", dot: "bg-text-muted" },
+const CHIP_TONE: Record<AuthStatusChipProps["tone"], Tone> = {
+  ok: "success",
+  warn: "warning",
+  neutral: "neutral",
 };
 
-/** Small status pill with a colour dot (connectivity, licence state). */
+/** Connectivity / licence state: a voyant (machine light) followed by the label. */
 export function AuthStatusChip({ tone, children, className }: AuthStatusChipProps) {
-  const palette = CHIP_TONE[tone];
   return (
     <span
       className={cn(
-        "inline-flex max-w-full items-center gap-1.5 rounded-full px-2.5 py-1 text-xs font-medium",
-        palette.wrap,
+        "inline-flex h-f21 max-w-full items-center gap-f8 whitespace-nowrap text-xs font-normal text-text-primary",
         className,
       )}
     >
-      <span className={cn("h-1.5 w-1.5 shrink-0 rounded-full", palette.dot)} aria-hidden />
+      <Voyant tone={CHIP_TONE[tone]} />
       <span className="truncate">{children}</span>
     </span>
   );

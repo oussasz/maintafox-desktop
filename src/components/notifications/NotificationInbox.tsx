@@ -387,14 +387,12 @@ export function NotificationInbox({
               <StatusChip
                 label={urgency.labelOf(row.urgency_code)}
                 tone={urgencyTone(row.urgency_code)}
-                dot
                 title={t("inbox.urgencyTitle")}
               />
             ) : (
               <StatusChip
                 label={t(`severity.${row.severity}`)}
                 tone={toneOf(NOTIFICATION_SEVERITY_TONE, row.severity)}
-                dot
               />
             )}
             {row.escalation_level > 0 ? (

@@ -386,14 +386,10 @@ export function PlanningCalendarView({
                       {chip.kind === "commitment" ? (
                         <>
                           {chip.commitment.frozen_at ? (
-                            <Badge variant="secondary" className="text-[10px]">
-                              {t("inspector.frozen")}
-                            </Badge>
+                            <Badge tone="info">{t("inspector.frozen")}</Badge>
                           ) : null}
                           {chip.commitment.has_blocking_conflict ? (
-                            <Badge variant="destructive" className="text-[10px]">
-                              {t("inspector.blockingConflict")}
-                            </Badge>
+                            <Badge tone="danger">{t("inspector.blockingConflict")}</Badge>
                           ) : null}
                         </>
                       ) : (

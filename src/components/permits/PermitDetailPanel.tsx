@@ -810,7 +810,7 @@ export function PermitDetailPanel({ permit, onChanged }: PermitDetailPanelProps)
                         {t("card.lock")} {iso.lock_number}
                       </span>
                     ) : null}
-                    <Badge variant="outline" className="ml-auto">
+                    <Badge tone="neutral" className="ml-auto">
                       {t(`isolation.state.${state}`)}
                     </Badge>
                   </div>
@@ -1131,7 +1131,7 @@ export function PermitDetailPanel({ permit, onChanged }: PermitDetailPanelProps)
                     </span>
                   ) : null}
                   {p.already_on_permit ? (
-                    <Badge variant="outline">{t("safety.proposed.alreadyOnPermit")}</Badge>
+                    <Badge tone="info">{t("safety.proposed.alreadyOnPermit")}</Badge>
                   ) : (
                     <Button
                       type="button"

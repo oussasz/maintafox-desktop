@@ -1,5 +1,3 @@
-import { DI_STATUS_TONE, toneChipMap } from "@/design-system/tone";
-
 export type DiStatusKey =
   | "new"
   | "pendingReview"
@@ -10,8 +8,6 @@ export type DiStatusKey =
   | "deferred"
   | "closed"
   | "cancelled";
-
-export const DI_STATUS_STYLE: Record<string, string> = toneChipMap(DI_STATUS_TONE);
 
 export const TERMINAL_DI_STATES = new Set(["closed"]);
 

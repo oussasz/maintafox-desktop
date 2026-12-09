@@ -35,7 +35,7 @@ spacing, radius, height or icon values in shared components.
 | Panels, cards, popovers, menus, select lists, dialogs | radius 21 (frame 34 − gap 13), squircle | `rounded-card` |
 | Tiles, textareas, multi-line fields, hints, info strips, kanban cards | radius 13, squircle | `rounded-tile` |
 | Buttons, inputs, selects, search, view switcher, tabs, menu items | capsule at any single-line height; square ones are circles | `rounded-control` |
-| Chips, badges, status chips, the Ctrl K key cap | capsule | `rounded-chip` |
+| Chips, count/tag badges, the Ctrl K key cap | capsule | `rounded-chip` |
 | A capsule control whose height follows its content (`h-auto`: wrapping tab list, multi-line button) | 17 (half of 34) | automatic (`--radius-grow`) |
 | Control height | 34 (compact 21 only in dense rows) | `h-f34`, Button `size="compact"` |
 | Horizontal padding of a control / icon–label gap | 13 / 8 | `px-f13`, `gap-f8` |
@@ -92,8 +92,17 @@ same colour in every module.
 
 - Add a module's map next to the existing ones (`WO_STATUS_TONE`, `DI_STATUS_TONE`, `DI_URGENCY_TONE`,
   `URGENCY_TONE`) and render with `<StatusChip label={t(...)} tone={toneOf(MAP, code)} />`.
-- Legacy `*_STYLE` maps (`STATUS_STYLE`, `DI_STATUS_STYLE`, …) are derived with `toneChipMap` and stay for
-  existing call sites; new code uses `StatusChip`.
+- **A state is shown as a voyant (machine light), never as a pill.** `StatusChip` (and `<Badge tone=…>`
+  for a state that is rendered as a badge) draws a small housing (13 × 21) holding one 7 × 14 bar in the
+  tone colour (`--lamp-*`, glow in dark mode only), then the label in regular weight and the normal text
+  colour: no background, no border, no tinted text. A caller that passes an `icon` keeps it, in the tone
+  colour, in place of the lamp. The label always stays: colour is never the only signal. Count and tag
+  badges ("12", a family name) keep the plain `Badge` look: only states get a voyant.
+- Tone reading: red is only for out of service, failed, expired, blocked or cancelled; planned, in-progress
+  and "under maintenance" states are amber/orange (`attention`/`warning`); blue is informational or in
+  stock; grey is draft, closed or retired; green is done / in service.
+- There are no tinted pill class maps any more (`*_STYLE`, `toneChipMap`, `mfTone[…].chip` on a state):
+  a state is `StatusChip` or `<Badge tone>`, nothing else.
 - Labels are always translated. A raw status code on screen is a bug.
 - Kanban boards (`components/kanban`) use the same tones: lane dot = the list chip tone of the lane's
   status, card accent and urgency chip = `urgencyTone(code)`. When a board lets cards change column, the

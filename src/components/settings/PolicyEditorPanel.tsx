@@ -455,16 +455,8 @@ export function PolicyEditorPanel({
         <div className="flex-1">
           <div className="flex items-center gap-2">
             <span className="text-sm font-medium">{t("policy.governedTitle")}</span>
-            {hasActiveSnapshot && (
-              <Badge variant="outline" className="bg-tone-success-bg text-xs text-tone-success-fg">
-                {t("policy.active")}
-              </Badge>
-            )}
-            {draftPolicy && (
-              <Badge className="bg-tone-warning-bg text-xs text-tone-warning-fg">
-                {t("policy.draftPending")}
-              </Badge>
-            )}
+            {hasActiveSnapshot && <Badge tone="success">{t("policy.active")}</Badge>}
+            {draftPolicy && <Badge tone="warning">{t("policy.draftPending")}</Badge>}
             {requiresStepUp && (
               <Badge variant="outline" className="text-xs">
                 {t("policy.requiresStepUp")}
@@ -745,9 +737,7 @@ export function PolicyEditorPanel({
                           {String(parsed)}
                         </span>
                         {s.validation_status === "draft" && (
-                          <Badge className="bg-tone-warning-bg text-xs text-tone-warning-fg">
-                            {t("policy.draftPending")}
-                          </Badge>
+                          <Badge tone="warning">{t("policy.draftPending")}</Badge>
                         )}
                       </div>
                     </li>

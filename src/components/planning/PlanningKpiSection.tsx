@@ -11,6 +11,7 @@ import { useTranslation } from "react-i18next";
 import { addDays, errorText, parseDay } from "@/components/planning/weekly-schedule-model";
 import { Badge } from "@/components/ui/badge";
 import { Label } from "@/components/ui/label";
+import { StatusChip } from "@/components/ui/status-chip";
 import { Switch } from "@/components/ui/switch";
 import { mfEntityForm, mfMetric } from "@/design-system/tokens";
 import { mfTone } from "@/design-system/tone";
@@ -149,17 +150,15 @@ export function PlanningKpiSection({ siteId, weekStart }: { siteId: number; week
                           to: formatDate(parseDay(w.week_end)),
                         })}
                         {w.awaiting_approval ? (
-                          <Badge variant="outline" className={cn("ml-2", mfTone.warning.chip)}>
-                            <AlertTriangle className="mr-1 h-3 w-3" aria-hidden />
-                            {t("weekly.frozenWithoutApproval")}
-                          </Badge>
+                          <StatusChip
+                            tone="warning"
+                            icon={AlertTriangle}
+                            className="ml-2"
+                            label={t("weekly.frozenWithoutApproval")}
+                          />
                         ) : null}
                         {w.reopened ? (
-                          <Badge
-                            variant="outline"
-                            className={cn("ml-2", mfTone.warning.chip)}
-                            title={t("kpis.reopenedHint")}
-                          >
+                          <Badge tone="warning" className="ml-2" title={t("kpis.reopenedHint")}>
                             {t("kpis.reopened")}
                           </Badge>
                         ) : null}

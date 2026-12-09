@@ -166,7 +166,6 @@ export function PmPlanDetailDialog({
               defaultValue: row.original.status,
             })}
             tone={toneOf(PM_VERSION_STATUS_TONE, row.original.status)}
-            dot
           />
         ),
       },

@@ -197,9 +197,7 @@ export function UpdateBanner({ embedded = false }: { embedded?: boolean } = {}) 
                 ? t("updates.banner.rollback", { version: offeredVersion })
                 : t("updates.banner.available", { version: offeredVersion })}
             </p>
-            {u.mandatory ? (
-              <Badge variant="destructive">{t("updates.banner.mandatory")}</Badge>
-            ) : null}
+            {u.mandatory ? <Badge tone="attention">{t("updates.banner.mandatory")}</Badge> : null}
           </div>
           {u.mandatory ? (
             <p className="text-text-secondary">

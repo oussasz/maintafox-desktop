@@ -144,10 +144,7 @@ export function WoArchivePanel({ onRowClick }: WoArchivePanelProps) {
           const s = row.original.status_code;
           const isCancelled = s === "cancelled";
           return (
-            <Badge
-              variant="outline"
-              className={`text-[10px] border-0 ${isCancelled ? "bg-tone-danger-bg text-tone-danger-fg" : "bg-tone-neutral-bg text-tone-neutral-fg"}`}
-            >
+            <Badge tone={isCancelled ? "danger" : "neutral"}>
               {isCancelled ? t("status.cancelled") : t("status.closed")}
             </Badge>
           );

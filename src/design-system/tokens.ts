@@ -322,12 +322,6 @@ export const mfVisualMetric = {
     danger: "bg-status-danger",
     teal: "bg-teal-500",
   },
-  alertNormal:
-    "inline-flex items-center rounded-control border border-surface-border bg-surface-0/60 px-f8 py-f5 text-xs font-normal text-text-muted",
-  alertWarn:
-    "inline-flex animate-pulse items-center rounded-control bg-status-warning/15 px-f8 py-f5 text-xs font-normal text-amber-700 dark:text-status-warning",
-  alertDanger:
-    "inline-flex animate-pulse items-center rounded-control bg-status-danger/15 px-f8 py-f5 text-xs font-normal text-status-danger",
 } as const;
 
 /**

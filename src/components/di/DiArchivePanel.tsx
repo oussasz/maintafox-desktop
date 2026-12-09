@@ -12,8 +12,9 @@ import { useTranslation } from "react-i18next";
 
 import { DataTable } from "@/components/data/DataTable";
 import { dispositionLabelKey } from "@/components/di/disposition-meta";
-import { diStatusToI18nKey, DI_STATUS_STYLE } from "@/components/di/status-meta";
+import { diStatusToI18nKey } from "@/components/di/status-meta";
 import { Badge } from "@/components/ui/badge";
+import { DI_STATUS_TONE, toneOf } from "@/design-system/tone";
 import { useFormatters } from "@/hooks/use-formatters";
 import { listDis } from "@/services/di-service";
 import type { InterventionRequest } from "@shared/ipc-types";
@@ -73,10 +74,7 @@ export function DiArchivePanel({ refreshKey = 0, onRowClick }: DiArchivePanelPro
           const s = row.original.status;
           const dispositionKey = dispositionLabelKey(row.original.disposition_code);
           return (
-            <Badge
-              variant="outline"
-              className={`text-[10px] border-0 ${DI_STATUS_STYLE[s] ?? "bg-neutral-100 text-neutral-500"}`}
-            >
+            <Badge tone={toneOf(DI_STATUS_TONE, s)}>
               {dispositionKey
                 ? t(dispositionKey as "disposition.other")
                 : t(`status.${diStatusToI18nKey(s)}` as const)}

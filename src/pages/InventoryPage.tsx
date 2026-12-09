@@ -456,12 +456,12 @@ export function InventoryPage() {
         cell: ({ row }) =>
           row.original.is_active === 1 ? (
             isBelowReorderPoint(row.original) ? (
-              <StatusChip label={t("list.belowReorder")} tone="warning" dot />
+              <StatusChip label={t("list.belowReorder")} tone="warning" />
             ) : (
-              <StatusChip label={t("filters.statusActive")} tone="success" dot />
+              <StatusChip label={t("filters.statusActive")} tone="success" />
             )
           ) : (
-            <StatusChip label={t("filters.statusInactive")} tone="neutral" dot />
+            <StatusChip label={t("filters.statusInactive")} tone="neutral" />
           ),
       },
     ],

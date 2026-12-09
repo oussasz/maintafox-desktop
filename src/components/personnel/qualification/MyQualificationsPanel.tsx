@@ -83,7 +83,6 @@ export function MyQualificationsPanel() {
                   defaultValue: t("certStatus.pending"),
                 })}
                 tone={toneOf(CERT_READINESS_TONE, c.readiness_status)}
-                dot
               />
             </li>
           ))}
@@ -108,7 +107,6 @@ export function MyQualificationsPanel() {
                   defaultValue: s.attendance_status,
                 })}
                 tone={ATTENDANCE_TONE[s.attendance_status] ?? "neutral"}
-                dot
               />
             </li>
           ))}

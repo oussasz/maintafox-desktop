@@ -38,9 +38,9 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
+import { StatusChip } from "@/components/ui/status-chip";
 import { Textarea } from "@/components/ui/textarea";
 import { mfAlert, mfEntityForm } from "@/design-system/tokens";
-import { mfTone } from "@/design-system/tone";
 import { useFormatters } from "@/hooks/use-formatters";
 import { useAppToast } from "@/hooks/use-toast";
 import { useCanReadList } from "@/lib/list-access";
@@ -211,18 +211,19 @@ export function WeeklySchedulePanel() {
         </div>
         {view ? (
           <Badge
-            variant={status === "draft" ? "outline" : "secondary"}
-            className="mb-1.5 self-end font-normal"
+            tone={status === "draft" ? "neutral" : "success"}
+            className="mb-1.5 self-end"
             data-testid="weekly-status"
           >
             {t(`weekly.status.${status}`)}
           </Badge>
         ) : null}
         {view?.awaiting_approval ? (
-          <Badge variant="outline" className={mfTone.warning.chip}>
-            <AlertTriangle className="mr-1 h-3 w-3" />
-            {t("weekly.frozenWithoutApproval")}
-          </Badge>
+          <StatusChip
+            tone="warning"
+            icon={AlertTriangle}
+            label={t("weekly.frozenWithoutApproval")}
+          />
         ) : null}
         {view ? (
           <PermissionGate permission={P.PLAN_CONFIRM}>

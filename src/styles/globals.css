@@ -149,6 +149,17 @@
   --tone-danger-fg: #ff9a92;
   --tone-danger-border: #6b2a2a;
 
+  /* Voyant (status light): vivid bar colour per tone + its housing. */
+  --lamp-neutral: #64748b;
+  --lamp-info: #60a5fa;
+  --lamp-progress: #2dd4bf;
+  --lamp-attention: #fb923c;
+  --lamp-warning: #fbbf24;
+  --lamp-success: #22c55e;
+  --lamp-danger: #ef4444;
+  --lamp-housing-bg: #0a1222;
+  --lamp-housing-border: #2a3a58;
+
   /* Two shadow levels only: card (soft) and floating (panel). */
   --shadow-card: var(--shadow-soft);
   --shadow-panel: 0 4px 16px 0 rgba(0, 0, 0, 0.5);
@@ -219,6 +230,17 @@
   --tone-danger-bg: #fdeceb;
   --tone-danger-fg: #b42318;
   --tone-danger-border: #f3b8b3;
+
+  /* Voyant (status light): bar colours kept ≥ 3:1 on white; the label carries the meaning too. */
+  --lamp-neutral: #64748b;
+  --lamp-info: #2563eb;
+  --lamp-progress: #0d9488;
+  --lamp-attention: #ea580c;
+  --lamp-warning: #d97706;
+  --lamp-success: #16a34a;
+  --lamp-danger: #dc2626;
+  --lamp-housing-bg: #eef1f6;
+  --lamp-housing-border: #cfd6e3;
 
   --shadow-card: var(--shadow-soft);
   --shadow-panel: 0 4px 20px 0 rgba(0, 0, 0, 0.09), 0 2px 6px -1px rgba(0, 0, 0, 0.05);
@@ -932,4 +954,32 @@ svg.lucide {
       height var(--motion-base) var(--ease-spring-soft),
       opacity var(--motion-fast) var(--ease-out);
   }
+}
+
+/* ── Voyant (status light) ───────────────────────────────────────────────────
+   A small housing (13 × 21, fib) holding one 7 × 14 bar in the tone colour. The glow is dark-mode
+   only. No motion: nothing here animates. */
+.mf-voyant {
+  display: inline-flex;
+  flex-shrink: 0;
+  align-items: center;
+  justify-content: center;
+  box-sizing: border-box;
+  width: var(--fib-13);
+  height: var(--fib-21);
+  border: 1px solid var(--lamp-housing-border);
+  border-radius: 4px;
+  background: var(--lamp-housing-bg);
+}
+.mf-voyant::before {
+  content: "";
+  display: block;
+  width: 7px;
+  height: 14px;
+  border-radius: 2px;
+  background: var(--lamp, var(--lamp-neutral));
+}
+.dark .mf-voyant::before,
+:root:not(.light) .mf-voyant::before {
+  box-shadow: 0 0 6px color-mix(in srgb, var(--lamp, var(--lamp-neutral)) 60%, transparent);
 }

@@ -233,9 +233,9 @@ export const WarehouseLocationPanel = forwardRef<WarehouseLocationPanelHandle>(
           header: t("topology.columns.status"),
           cell: ({ row }) =>
             row.original.is_active === 1 ? (
-              <StatusChip label={tc("status.active")} tone="success" dot />
+              <StatusChip label={tc("status.active")} tone="success" />
             ) : (
-              <StatusChip label={tc("status.inactive")} tone="neutral" dot />
+              <StatusChip label={tc("status.inactive")} tone="neutral" />
             ),
         },
       ],
@@ -325,7 +325,6 @@ export const WarehouseLocationPanel = forwardRef<WarehouseLocationPanelHandle>(
                             : tc("status.inactive")
                         }
                         tone={selectedWarehouse.is_active === 1 ? "success" : "neutral"}
-                        dot
                       />
                     }
                   />

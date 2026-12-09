@@ -770,17 +770,14 @@ export function DocumentationCategoryPage() {
           const date = formatDate(until);
           if (validity === "expired") {
             return (
-              <Badge variant="destructive" className="whitespace-nowrap">
+              <Badge tone="danger" className="whitespace-nowrap">
                 {t("list.validity.expired", { date })}
               </Badge>
             );
           }
           if (validity === "soon") {
             return (
-              <Badge
-                variant="outline"
-                className="whitespace-nowrap border-tone-warning-border bg-tone-warning-bg text-tone-warning-fg"
-              >
+              <Badge tone="warning" className="whitespace-nowrap">
                 {t("list.validity.soon", { date })}
               </Badge>
             );

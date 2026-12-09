@@ -475,10 +475,9 @@ export function ClasseHoraireEditor({
                                 : "timetable.editor.past",
                           )}
                           tone={inForce ? "success" : planned ? "info" : "neutral"}
-                          dot
                         />
                         {v.review_status === "to_review" ? (
-                          <StatusChip label={t("timetable.review.chip")} tone="attention" dot />
+                          <StatusChip label={t("timetable.review.chip")} tone="attention" />
                         ) : null}
                       </span>
                     </td>

@@ -1,9 +1,10 @@
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
-import { Columns3, List } from "lucide-react";
+import { AlertTriangle, Columns3, List } from "lucide-react";
 import { describe, expect, it, vi } from "vitest";
 
 import { ViewToggle } from "@/components/layout/ModuleHeaderControls";
 import { KpiTile } from "@/components/metrics/KpiTile";
+import { Badge } from "@/components/ui/badge";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { ErrorState, TruncationNotice } from "@/components/ui/data-state";
 import { StatusChip } from "@/components/ui/status-chip";
@@ -28,12 +29,38 @@ describe("tone vocabulary", () => {
 });
 
 describe("StatusChip", () => {
-  it("renders the translated label with the tone classes, never a raw code", () => {
-    render(<StatusChip label="En cours" tone="progress" dot />);
-    const chip = screen.getByText("En cours").parentElement as HTMLElement;
-    for (const cls of mfTone.progress.chip.split(" ")) {
-      expect(chip.className).toContain(cls);
+  it("renders a voyant in the tone colour and the label in the normal text colour, never a raw code", () => {
+    const { container } = render(<StatusChip label="En cours" tone="progress" />);
+    const label = screen.getByText("En cours");
+    const chip = label.parentElement as HTMLElement;
+    expect(chip.className).toContain("text-foreground");
+    // No pill: no border, no tinted background, no tinted text.
+    expect(chip.className).not.toMatch(/\bborder\b|bg-tone|text-tone/);
+    const lamp = container.querySelector(".mf-voyant") as HTMLElement;
+    expect(lamp).not.toBeNull();
+    expect(lamp.className).toContain(mfTone.progress.lamp);
+    expect(lamp).toHaveAttribute("aria-hidden", "true");
+  });
+
+  it("shows the caller's icon in the tone colour instead of the lamp", () => {
+    const { container } = render(
+      <StatusChip label="Attention" tone="warning" icon={AlertTriangle} />,
+    );
+    expect(container.querySelector(".mf-voyant")).toBeNull();
+    const icon = container.querySelector("svg") as SVGElement;
+    for (const cls of mfTone.warning.text.split(" ")) {
+      expect(icon.getAttribute("class")).toContain(cls);
     }
+  });
+});
+
+describe("Badge as a state", () => {
+  it("renders a voyant when it has a tone and keeps the plain look otherwise", () => {
+    const { container, rerender } = render(<Badge tone="danger">Expiré</Badge>);
+    expect(container.querySelector(".mf-voyant")).not.toBeNull();
+    rerender(<Badge variant="secondary">12</Badge>);
+    expect(container.querySelector(".mf-voyant")).toBeNull();
+    expect((screen.getByText("12") as HTMLElement).className).toContain("rounded-chip");
   });
 });
 

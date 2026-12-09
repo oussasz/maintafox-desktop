@@ -277,7 +277,7 @@ export function DocumentHistoryDialog({ doc, onOpenChange, onDownload }: History
                         : t("versions.noRevision")}
                     </span>
                     {i === 0 && v.supersededAt == null ? (
-                      <Badge variant="secondary">{t("versions.current")}</Badge>
+                      <Badge tone="success">{t("versions.current")}</Badge>
                     ) : null}
                   </div>
                   <div className="text-xs text-text-secondary">
