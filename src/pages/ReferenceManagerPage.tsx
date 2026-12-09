@@ -14,6 +14,7 @@ import { useSearchParams } from "react-router-dom";
 
 import { RefreshButton } from "@/components/layout/ModuleHeaderControls";
 import { ModulePageShell } from "@/components/layout/ModulePageShell";
+import { ResizableSplit } from "@/components/layout/ResizableSplit";
 import { DomainBrowserPanel } from "@/components/lookups/DomainBrowserPanel";
 import { ReferenceValueEditor } from "@/components/lookups/ReferenceValueEditor";
 import { WorkOrderTypeNatureReview } from "@/components/lookups/WorkOrderTypeNatureReview";
@@ -237,24 +238,34 @@ export function ReferenceManagerPage() {
     );
   } else {
     workspace = (
-      <div className="flex min-h-0 flex-1">
-        <DomainBrowserPanel onCreateDraftSet={(domainId) => void handleCreateDraftSet(domainId)} />
-        <main className="min-w-0 flex-1" aria-label={t("page.valuesPane")}>
-          {synthetic && selectedDomainId != null && selectedSetId != null ? (
-            <SyntheticDomainHost domainId={selectedDomainId} />
-          ) : selectedSetId != null && selectedDomainId != null ? (
-            <ReferenceValueEditor setId={selectedSetId} domainId={selectedDomainId} />
-          ) : (
-            <div className="flex h-full items-center justify-center p-6">
-              <EmptyState
-                icon={<Database className="h-10 w-10" aria-hidden />}
-                title={t("page.emptyState")}
-                description={t("page.emptyStateHint")}
-              />
-            </div>
-          )}
-        </main>
-      </div>
+      <ResizableSplit
+        storageKey="lookups.domains"
+        defaultShare={0.34}
+        minStart={320}
+        minEnd={420}
+        start={
+          <DomainBrowserPanel
+            onCreateDraftSet={(domainId) => void handleCreateDraftSet(domainId)}
+          />
+        }
+        end={
+          <main className="min-w-0 flex-1" aria-label={t("page.valuesPane")}>
+            {synthetic && selectedDomainId != null && selectedSetId != null ? (
+              <SyntheticDomainHost domainId={selectedDomainId} />
+            ) : selectedSetId != null && selectedDomainId != null ? (
+              <ReferenceValueEditor setId={selectedSetId} domainId={selectedDomainId} />
+            ) : (
+              <div className="flex h-full items-center justify-center p-6">
+                <EmptyState
+                  icon={<Database className="h-10 w-10" aria-hidden />}
+                  title={t("page.emptyState")}
+                  description={t("page.emptyStateHint")}
+                />
+              </div>
+            )}
+          </main>
+        }
+      />
     );
   }
 

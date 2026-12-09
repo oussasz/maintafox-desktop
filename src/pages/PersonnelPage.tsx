@@ -14,6 +14,7 @@ import { SmartFilterBar } from "@/components/filters/SmartFilterBar";
 import type { SmartFilterDef } from "@/components/filters/smart-filter-types";
 import { RefreshButton, ViewToggle } from "@/components/layout/ModuleHeaderControls";
 import { ModulePageShell } from "@/components/layout/ModulePageShell";
+import { ResizableSplit } from "@/components/layout/ResizableSplit";
 import {
   AvailabilityCalendar,
   type AvailabilityCalendarHandle,
@@ -43,7 +44,6 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { mfLayout } from "@/design-system/tokens";
 import { type Tone, toneOf } from "@/design-system/tone";
 import { usePermissions } from "@/hooks/use-permissions";
-import { cn } from "@/lib/utils";
 import { getOrgDesignerSnapshot } from "@/services/org-designer-service";
 import { listPositions } from "@/services/personnel-service";
 import { usePersonnelStore } from "@/stores/personnel-store";
@@ -561,86 +561,89 @@ export function PersonnelPage() {
                     onRetry={() => void loadLookups()}
                   />
                 ) : null}
-                <div className={mfLayout.moduleWorkspaceSplit}>
-                  {/* The list gets the room while nobody is selected (no empty half screen). */}
-                  <div
-                    className={cn(
-                      "flex min-w-[400px] flex-col transition-[width] duration-fast",
-                      hasDetailPanel ? "w-[55%] border-r border-surface-border" : "w-full",
-                    )}
-                  >
-                    <div className="min-h-0 flex-1 overflow-auto p-1">
-                      {loadError != null && !loading ? (
-                        <ErrorState
-                          className="mb-2"
-                          error={loadError}
-                          title={t("page.loadError")}
-                          onRetry={() => void (items.length > 0 ? loadMore() : loadPersonnel())}
-                        />
-                      ) : null}
-                      {loadError != null && items.length === 0 ? null : (
-                        <TruncationNotice
-                          className="mb-2"
-                          shown={items.length}
-                          total={total}
-                          onLoadMore={() => void loadMore()}
-                          loadingMore={loadingMore}
-                        />
+                <ResizableSplit
+                  storageKey="personnel.directory"
+                  defaultShare={0.55}
+                  minStart={400}
+                  minEnd={300}
+                  className={mfLayout.moduleWorkspaceSplit}
+                  start={
+                    <>
+                      <div className="min-h-0 flex-1 overflow-auto p-1">
+                        {loadError != null && !loading ? (
+                          <ErrorState
+                            className="mb-2"
+                            error={loadError}
+                            title={t("page.loadError")}
+                            onRetry={() => void (items.length > 0 ? loadMore() : loadPersonnel())}
+                          />
+                        ) : null}
+                        {loadError != null && items.length === 0 ? null : (
+                          <TruncationNotice
+                            className="mb-2"
+                            shown={items.length}
+                            total={total}
+                            onLoadMore={() => void loadMore()}
+                            loadingMore={loadingMore}
+                          />
+                        )}
+                        {loadError != null && items.length === 0
+                          ? null
+                          : view === "list" && (
+                              <DataTable
+                                columns={columns}
+                                data={items}
+                                searchable={false}
+                                density="compact"
+                                pageSize={20}
+                                isLoading={loading}
+                                skeletonRows={8}
+                                onRowClick={(row) => void openPersonnel(row.id)}
+                                isRowSelected={(row) => row.id === activePersonnel?.personnel.id}
+                              />
+                            )}
+                        {loadError != null && items.length === 0
+                          ? null
+                          : view === "cards" && (
+                              <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
+                                {loading
+                                  ? Array.from({ length: 6 }, (_, i) => (
+                                      <div
+                                        key={i}
+                                        className="h-48 animate-pulse rounded-tile border border-surface-border bg-muted/40"
+                                      />
+                                    ))
+                                  : items.map((p) => (
+                                      <PersonnelCard
+                                        key={p.id}
+                                        personnel={p}
+                                        onViewDetails={() => void openPersonnel(p.id)}
+                                      />
+                                    ))}
+                              </div>
+                            )}
+                      </div>
+                      {hasDetailPanel ? null : (
+                        <p className="shrink-0 px-3 py-2 text-xs text-text-muted">
+                          {t("detail.noSelection")}
+                        </p>
                       )}
-                      {loadError != null && items.length === 0
-                        ? null
-                        : view === "list" && (
-                            <DataTable
-                              columns={columns}
-                              data={items}
-                              searchable={false}
-                              density="compact"
-                              pageSize={20}
-                              isLoading={loading}
-                              skeletonRows={8}
-                              onRowClick={(row) => void openPersonnel(row.id)}
-                              isRowSelected={(row) => row.id === activePersonnel?.personnel.id}
-                            />
-                          )}
-                      {loadError != null && items.length === 0
-                        ? null
-                        : view === "cards" && (
-                            <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
-                              {loading
-                                ? Array.from({ length: 6 }, (_, i) => (
-                                    <div
-                                      key={i}
-                                      className="h-48 animate-pulse rounded-tile border border-surface-border bg-muted/40"
-                                    />
-                                  ))
-                                : items.map((p) => (
-                                    <PersonnelCard
-                                      key={p.id}
-                                      personnel={p}
-                                      onViewDetails={() => void openPersonnel(p.id)}
-                                    />
-                                  ))}
-                            </div>
-                          )}
-                    </div>
-                    {hasDetailPanel ? null : (
-                      <p className="shrink-0 px-3 py-2 text-xs text-text-muted">
-                        {t("detail.noSelection")}
-                      </p>
-                    )}
-                  </div>
-                  {hasDetailPanel ? (
-                    <div className="min-w-[300px] flex-1 overflow-hidden">
-                      {detailError != null ? (
-                        <div className="p-4">
-                          <ErrorState error={detailError} title={t("detail.loadError")} />
-                        </div>
-                      ) : activePersonnel ? (
-                        <PersonnelDetailWorkspace detail={activePersonnel} />
-                      ) : null}
-                    </div>
-                  ) : null}
-                </div>
+                    </>
+                  }
+                  end={
+                    hasDetailPanel ? (
+                      <>
+                        {detailError != null ? (
+                          <div className="p-4">
+                            <ErrorState error={detailError} title={t("detail.loadError")} />
+                          </div>
+                        ) : activePersonnel ? (
+                          <PersonnelDetailWorkspace detail={activePersonnel} />
+                        ) : null}
+                      </>
+                    ) : null
+                  }
+                />
               </TabsContent>
 
               <TabsContent value="availability" className="mt-4 flex min-h-0 flex-1 flex-col">
