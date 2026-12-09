@@ -402,6 +402,10 @@ const SystemModelSchema = z.object({
       row_version: num,
       title: z.string(),
       spec: z.object({ root_id: z.string(), nodes: z.array(RbdNodeSchema) }),
+      /** Diagram of the modelling workspace (opaque here; `workspace/rbd-doc.ts` reads it). */
+      workspace: z.unknown().nullable().optional(),
+      /** Saved incomplete: kept for its layout, not evaluable. */
+      draft: z.boolean().optional(),
     })
     .nullable(),
   fta: z
@@ -512,6 +516,10 @@ export async function saveReliabilityStudySystemModel(input: {
   mission_hours: number;
   rbd?: RbdSpec | null;
   fta?: FtSpec | null;
+  /** Diagram of the modelling workspace, stored with the RBD. */
+  workspace?: unknown;
+  /** Keep an incomplete RBD (blocks without a value yet) as a draft. */
+  draft?: boolean;
 }): Promise<SystemModel> {
   return SystemModelSchema.parse(
     await invoke<unknown>("save_reliability_study_system_model", { input }),

@@ -2154,6 +2154,275 @@
       "pending_other": "dont {{count}} en attente d'approbation",
       "searchPlaceholder": "Décision, étude, équipement ou plan",
       "empty": "Aucune décision enregistrée. Elles se prennent dans l'onglet Décisions d'une étude."
+    },
+    "workspace": {
+      "header": {
+        "version": "Version {{no}}",
+        "draft": "Brouillon",
+        "validated": "Validée",
+        "report": "Rapport",
+        "more": "Plus d’actions"
+      },
+      "menu": {
+        "file": "Fichier",
+        "edit": "Édition",
+        "document": "Document",
+        "diagram": "Diagramme",
+        "data": "Données et calculs",
+        "simulation": "Simulation",
+        "group": "Groupe",
+        "save": "Enregistrer",
+        "back": "Retour aux études",
+        "undo": "Annuler",
+        "redo": "Rétablir",
+        "selectAll": "Tout sélectionner",
+        "delete": "Supprimer la sélection",
+        "addPage": "Ajouter une page",
+        "renamePage": "Renommer la page",
+        "removePage": "Supprimer la page",
+        "fit": "Ajuster à la fenêtre",
+        "zoomIn": "Zoom avant",
+        "zoomOut": "Zoom arrière",
+        "fromEquipment": "Partir des équipements de l’étude",
+        "calculate": "Calculer",
+        "calculateButton": "Calculer",
+        "calculating": "Calcul…",
+        "simulate": "Lancer le calcul avec simulation",
+        "groupSelection": "Regrouper en cause commune",
+        "ungroup": "Dégrouper",
+        "addVote": "Ajouter un vote k parmi n",
+        "addSubsystem": "Ajouter un sous-système"
+      },
+      "tabs": {
+        "models": "Modèles",
+        "documents": "Documents"
+      },
+      "model": {
+        "rbd": "Diagramme RBD",
+        "fta": "Arbre de défaillance",
+        "advanced": "Outils avancés",
+        "sil": "SIL"
+      },
+      "doc": {
+        "life": "Données de vie",
+        "fmeca": "AMDEC",
+        "rcm": "RCM",
+        "data": "Données de défaillance",
+        "ishikawa": "Ishikawa",
+        "decisions": "Décisions"
+      },
+      "soon": {
+        "chip": "bientôt",
+        "title": "Bientôt disponible",
+        "body": "Ce modèle arrive avec le calcul SIL. Les autres modèles de l’étude restent disponibles."
+      },
+      "page": {
+        "renameTitle": "Renommer la page",
+        "name": "Nom de la page",
+        "cancel": "Annuler",
+        "save": "Enregistrer"
+      },
+      "defaults": {
+        "page": "Page {{n}}",
+        "block": "Bloc",
+        "text": "Texte",
+        "vote": "Vote",
+        "subsystem": "Sous-système",
+        "system": "Système"
+      },
+      "kind": {
+        "input": "Entrée",
+        "output": "Sortie",
+        "voteNamed": "Vote {{k}} sur {{n}}"
+      },
+      "law": {
+        "none": "À définir",
+        "noPage": "Page à choisir",
+        "equipment": "Historique {{code}}",
+        "study_fit": "Ajustement de l’étude",
+        "weibull": "Weibull",
+        "exponential": "Exponentielle",
+        "reliability": "Fiabilité saisie",
+        "probability": "Probabilité saisie",
+        "rate": "Taux saisi",
+        "equipmentShort": "Historique",
+        "short": {
+          "study_fit": "Étude",
+          "weibull": "Weibull",
+          "exponential": "Expo.",
+          "reliability": "Fiabilité",
+          "probability": "Probabilité",
+          "rate": "Taux"
+        }
+      },
+      "palette": {
+        "label": "Outils du diagramme",
+        "select": "Sélection",
+        "block": "Bloc",
+        "connector": "Connecteur",
+        "input": "Nœud d’entrée",
+        "output": "Nœud de sortie",
+        "ccf": "Groupe de cause commune",
+        "vote": "Vote k parmi n",
+        "subsystem": "Sous-système",
+        "text": "Texte",
+        "chart": "Graphique"
+      },
+      "canvas": {
+        "label": "Diagramme de fiabilité",
+        "ccfNeedsTwo": "Entourez au moins deux blocs d’une même page.",
+        "renamePage": "Renommer la page",
+        "addPage": "Ajouter une page",
+        "zoomOut": "Zoom arrière",
+        "zoomIn": "Zoom avant",
+        "fit": "Ajuster à la fenêtre",
+        "availability": "Disponibilité",
+        "reliability": "Fiabilité"
+      },
+      "ccf": {
+        "defaultName": "Cause commune",
+        "notApplied": "Non calculé",
+        "notAppliedHelp": "Le facteur β est enregistré avec le groupe mais pas encore appliqué au calcul : les blocs du groupe sont calculés comme indépendants."
+      },
+      "chart": {
+        "title": "Indisponibilité U(t)",
+        "help": "U(t) = 1 − A(t) : probabilité que le système soit en panne à l’instant t, réparations comprises (temps de réparation de chaque bloc, bloc remis à neuf après réparation). La disponibilité est 1 − la moyenne de U.",
+        "mean": "moy {{value}}",
+        "max": "max {{value}}",
+        "min": "min {{value}}",
+        "empty": "Lancez Σ Calculer pour tracer la courbe.",
+        "hoursUnit": "h"
+      },
+      "panel": {
+        "label": "Tables du modèle",
+        "params": "Paramètres",
+        "assumptions": "Hypothèses",
+        "results": "Résultats",
+        "blocks": "Blocs",
+        "wires": "Connecteurs",
+        "ccf": "CCF",
+        "degraded": "Dégradés"
+      },
+      "grid": {
+        "searchBlock": "Rechercher un bloc",
+        "addBlock": "Ajouter un bloc",
+        "block": "Bloc",
+        "law": "Loi",
+        "mttr": "MTTR",
+        "uMean": "U moy.",
+        "system": "Système",
+        "from": "De",
+        "to": "Vers",
+        "group": "Groupe",
+        "blocks": "Blocs",
+        "beta": "β",
+        "state": "État",
+        "vote": "Vote",
+        "branches": "Branches",
+        "empty": {
+          "blocks": "Aucun bloc.",
+          "wires": "Aucun connecteur.",
+          "ccf": "Aucun groupe de cause commune.",
+          "degraded": "Aucun vote k parmi n."
+        }
+      },
+      "params": {
+        "mission": "Mission",
+        "hours": "h",
+        "missionHelp": "Durée sur laquelle la fiabilité et la courbe U(t) sont calculées.",
+        "scope": "Périmètre",
+        "period": "Période",
+        "life": "Durée de vie",
+        "fit": "Weibull β {{beta}}, η {{eta}} h",
+        "noFit": "Pas d’ajustement",
+        "mttr": "MTTR de l’étude",
+        "mttrHelp": "Temps moyen de réparation constaté sur les équipements de l’étude ; chaque bloc peut avoir le sien."
+      },
+      "assume": {
+        "colWhat": "Hypothèse",
+        "colValue": "Valeur",
+        "independent": "Pannes des blocs",
+        "yes": "Indépendantes",
+        "independentCcf": "Indépendantes (CCF non appliqué)",
+        "noRepair": "Réparations pour U(t)",
+        "noRepairValue": "Temps de réparation des blocs",
+        "availability": "Disponibilité",
+        "availabilityValue": "1 − U moyenne",
+        "simulation": "Simulation",
+        "simulationValue": "{{trials}} tirages",
+        "basis": "Base de temps",
+        "basisOperating": "Heures de marche",
+        "basisCalendar": "Heures calendaires"
+      },
+      "results": {
+        "none": "Lancez Σ Calculer pour voir les résultats.",
+        "colFigure": "Indicateur",
+        "colValue": "Valeur",
+        "reliability": "Fiabilité à {{hours}} h",
+        "uMean": "U moyenne",
+        "uMax": "U maximale",
+        "uMin": "U minimale",
+        "availability": "Disponibilité moyenne",
+        "availabilityRange": "Disponibilité simulée (p5 – p95)",
+        "unrepaired": "Sans réparation dans U(t)",
+        "failures": "Pannes système (moy.)",
+        "downtime": "Arrêt système (moy.)",
+        "weakest": "Bloc le plus critique",
+        "singlePoints": "Points de défaillance uniques",
+        "noSimulation": "La simulation n’a pas pu être calculée pour ce modèle."
+      },
+      "detail": {
+        "none": "Sélectionnez un élément du diagramme.",
+        "many": "{{count}} éléments sélectionnés",
+        "delete": "Supprimer",
+        "name": "Nom",
+        "groupCcf": "Regrouper en cause commune",
+        "openEquipment": "Voir l’équipement",
+        "openLife": "Données de vie",
+        "mttr": "MTTR (h)",
+        "mttrHelp": "Temps moyen de réparation, utilisé par la simulation. Vide : celui de l’équipement.",
+        "group": "Type de bloc",
+        "groupHelp": "Regroupe les contributions par type dans les résultats.",
+        "ccf": "Groupe CCF",
+        "noCcf": "Aucun",
+        "voteK": "Requis (k)",
+        "voteHelp": "Nombre de branches qui doivent fonctionner : 1 est un parallèle, n une série.",
+        "subPage": "Page",
+        "choose": "Choisir…",
+        "beta": "β (%)",
+        "betaHelp": "Part des pannes due à une cause commune à tout le groupe.",
+        "text": "Texte",
+        "law": "Loi"
+      },
+      "empty": {
+        "body": "Le diagramme est vide. Placez des blocs avec la palette, ou partez des équipements de l’étude.",
+        "fromEquipment": "Partir des équipements de l’étude"
+      },
+      "status": {
+        "needMission": "Mission à indiquer",
+        "calculating": "Calcul en cours",
+        "done": "Calculé",
+        "stale": "Modifié depuis le calcul",
+        "never": "Pas encore calculé",
+        "saving": "Enregistrement…",
+        "saveError": "Enregistrement impossible"
+      },
+      "issue": {
+        "no_input": "Il manque le nœud d’entrée.",
+        "multi_input": "Un seul nœud d’entrée par page.",
+        "no_output": "Il manque le nœud de sortie.",
+        "multi_output": "Un seul nœud de sortie par page.",
+        "dangling": "{{node}} : à relier entre l’entrée et la sortie.",
+        "not_series_parallel": "Le schéma doit se décomposer en séries et parallèles.",
+        "empty_branch": "Une branche est vide.",
+        "empty_diagram": "Placez au moins un bloc.",
+        "vote_mismatch": "{{node}} : le vote ne regroupe pas les branches d’un même parallèle.",
+        "vote_k": "{{node}} : nombre requis invalide.",
+        "subsystem_missing": "{{node}} : page à choisir.",
+        "subsystem_reused": "{{node}} : page déjà utilisée ailleurs.",
+        "subsystem_cycle": "{{node}} : le sous-système se contient lui-même.",
+        "cycle": "Le schéma contient une boucle."
+      }
     }
   },
   "errors": {

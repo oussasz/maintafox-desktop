@@ -3088,6 +3088,8 @@ async fn system_model_uses_equipment_history_and_saves_rbd_and_fault_tree() {
             mission_hours: 1000.0,
             rbd: Some(rbd.clone()),
             fta: Some(fta.clone()),
+            workspace: None,
+            draft: false,
         },
         f.admin,
     )
@@ -3131,11 +3133,62 @@ async fn system_model_uses_equipment_history_and_saves_rbd_and_fault_tree() {
                 nodes: vec![],
             }),
             fta: None,
+            workspace: None,
+            draft: false,
         },
         f.admin,
     )
     .await;
     assert!(matches!(incomplete, Err(AppError::ValidationFailed(m)) if m[0] == "SYSTEM_MODEL_INCOMPLETE"));
+    // A draft keeps an incomplete diagram (a block without a value yet) with its workspace layout.
+    let draft_spec = RbdSpec {
+        root_id: "x".into(),
+        nodes: vec![RbdNode {
+            id: "x".into(),
+            label: "X".into(),
+            node_type: "block".into(),
+            children: vec![],
+            k: None,
+            source: None,
+            group: None,
+            mttr_hours: None,
+        }],
+    };
+    let workspace = serde_json::json!({ "v": 1, "pages": [{ "id": "p1", "name": "Page 1" }] });
+    let drafted = save_system_model(
+        &f.db,
+        SaveSystemModelInput {
+            study_id,
+            mission_hours: 1000.0,
+            rbd: Some(draft_spec.clone()),
+            fta: None,
+            workspace: Some(workspace.clone()),
+            draft: true,
+        },
+        f.admin,
+    )
+    .await
+    .expect("draft");
+    let kept = drafted.rbd.expect("rbd");
+    assert!(kept.draft);
+    assert_eq!(kept.workspace, Some(workspace.clone()));
+    assert_eq!(kept.spec, draft_spec);
+    // A save that sends no workspace (the classic editor) keeps the stored one.
+    let again = save_system_model(
+        &f.db,
+        SaveSystemModelInput {
+            study_id,
+            mission_hours: 1000.0,
+            rbd: Some(draft_spec.clone()),
+            fta: None,
+            workspace: None,
+            draft: true,
+        },
+        f.admin,
+    )
+    .await
+    .expect("draft again");
+    assert_eq!(again.rbd.expect("rbd").workspace, Some(workspace));
 }
 
 /// Applies a received row as the sync worker does (real layout, hooks, codec).

@@ -3,10 +3,12 @@
  * equipment's recorded MTBF, a Weibull or exponential life, a reliability, a probability or a
  * failure rate typed by the analyst. Shared by the system model editors.
  */
+import type { ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 
 import { DecimalField } from "@/components/ui/decimal-field";
 import { useFormatters } from "@/hooks/use-formatters";
+import { cn } from "@/lib/utils";
 import type { EquipmentLife, LifeSource } from "@/services/reliability-model-service";
 
 import { RAMS_SELECT_CLASS } from "./rams-ui";
@@ -34,27 +36,51 @@ export function defaultSource(kind: SourceKind, equipment: EquipmentLife[]): Lif
   }
 }
 
+/** A labelled control: stacked in the editors, label and control on one row in the workspace. */
+function Labeled({
+  label,
+  inline,
+  children,
+}: {
+  label: string;
+  inline: boolean;
+  children: ReactNode;
+}) {
+  return inline ? (
+    <label className="grid min-h-f34 grid-cols-[89px_minmax(0,1fr)] items-center gap-x-f13">
+      <span className="whitespace-nowrap text-sm text-text-muted">{label}</span>
+      {children}
+    </label>
+  ) : (
+    <label className="grid gap-1 text-xs font-medium text-text-secondary">
+      {label}
+      {children}
+    </label>
+  );
+}
+
 function NumberField({
   label,
   value,
   onChange,
   decimals = 4,
+  inline,
 }: {
   label: string;
   /** NaN means "not entered yet": the field is empty. */
   value: number;
   onChange: (v: number) => void;
   decimals?: number;
+  inline: boolean;
 }) {
   return (
-    <label className="grid gap-1 text-xs font-medium text-text-secondary">
-      {label}
+    <Labeled label={label} inline={inline}>
       <DecimalField
         decimals={decimals}
         value={Number.isFinite(value) ? value : null}
         onValueChange={(v) => onChange(v ?? Number.NaN)}
       />
-    </label>
+    </Labeled>
   );
 }
 
@@ -64,6 +90,8 @@ export function SourceFields({
   equipment,
   fit,
   disabled,
+  inline = false,
+  sourceLabel,
   onChange,
 }: {
   source: LifeSource | null;
@@ -71,16 +99,20 @@ export function SourceFields({
   equipment: EquipmentLife[];
   fit: [number, number] | null;
   disabled?: boolean;
+  /** Label and control on one row (the study workspace's element form). */
+  inline?: boolean;
+  /** Label of the source field; "Source de la valeur" when absent. */
+  sourceLabel?: string;
   onChange: (s: LifeSource | null) => void;
 }) {
   const { t } = useTranslation("reliability");
   const { formatDecimal, formatNumber } = useFormatters();
+  const select = inline ? cn(RAMS_SELECT_CLASS, "w-full") : RAMS_SELECT_CLASS;
   return (
-    <div className="grid gap-2">
-      <label className="grid gap-1 text-xs font-medium text-text-secondary">
-        {t("rams.system.source")}
+    <div className={inline ? "grid gap-f3" : "grid gap-2"}>
+      <Labeled label={sourceLabel ?? t("rams.system.source")} inline={inline}>
         <select
-          className={RAMS_SELECT_CLASS}
+          className={select}
           value={source?.kind ?? ""}
           disabled={disabled}
           onChange={(e) => onChange(defaultSource(e.target.value as SourceKind, equipment))}
@@ -95,9 +127,11 @@ export function SourceFields({
             </option>
           ))}
         </select>
-      </label>
+      </Labeled>
       {source?.kind === "study_fit" && fit ? (
-        <p className="text-xs text-text-muted">
+        <p
+          className={inline ? "m-0 text-xs text-text-muted ps-[102px]" : "text-xs text-text-muted"}
+        >
           {t("rams.system.fitValues", {
             beta: formatDecimal(fit[0], 2),
             eta: formatNumber(Math.round(fit[1])),
@@ -105,10 +139,9 @@ export function SourceFields({
         </p>
       ) : null}
       {source?.kind === "equipment_history" ? (
-        <label className="grid gap-1 text-xs font-medium text-text-secondary">
-          {t("rams.system.equipment")}
+        <Labeled label={t("rams.system.equipment")} inline={inline}>
           <select
-            className={RAMS_SELECT_CLASS}
+            className={select}
             value={source.equipment_id}
             disabled={disabled}
             onChange={(e) =>
@@ -127,16 +160,18 @@ export function SourceFields({
               </option>
             ))}
           </select>
-        </label>
+        </Labeled>
       ) : null}
       {source?.kind === "weibull" ? (
-        <div className="grid grid-cols-2 gap-2">
+        <div className={inline ? "grid gap-f3" : "grid grid-cols-2 gap-2"}>
           <NumberField
+            inline={inline}
             label={t("rams.system.beta")}
             value={source.beta}
             onChange={(v) => onChange({ ...source, beta: v })}
           />
           <NumberField
+            inline={inline}
             label={t("rams.system.eta")}
             value={source.eta}
             onChange={(v) => onChange({ ...source, eta: v })}
@@ -145,6 +180,7 @@ export function SourceFields({
       ) : null}
       {source?.kind === "exponential" ? (
         <NumberField
+          inline={inline}
           label={t("rams.system.mtbf")}
           value={source.mtbf_hours}
           onChange={(v) => onChange({ ...source, mtbf_hours: v })}
@@ -152,6 +188,7 @@ export function SourceFields({
       ) : null}
       {source?.kind === "reliability" ? (
         <NumberField
+          inline={inline}
           label={t("rams.system.reliabilityValue")}
           decimals={6}
           value={source.value}
@@ -160,6 +197,7 @@ export function SourceFields({
       ) : null}
       {source?.kind === "probability" ? (
         <NumberField
+          inline={inline}
           label={t("rams.system.probabilityValue")}
           decimals={6}
           value={source.value}
@@ -168,6 +206,7 @@ export function SourceFields({
       ) : null}
       {source?.kind === "rate" ? (
         <NumberField
+          inline={inline}
           label={t("rams.system.rate")}
           decimals={12}
           value={source.per_hour}

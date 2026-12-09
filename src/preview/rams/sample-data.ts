@@ -1181,6 +1181,26 @@ function rcmWorksheet(args: Args) {
   };
 }
 
+/** Diagrams saved from the workspace during the preview, by study (kept until the page reloads). */
+const savedDiagrams = new Map<number, { spec: RbdSpecLike; workspace: unknown; draft: boolean }>();
+
+function saveSystemModel(args: Args) {
+  const input = (args?.["input"] ?? {}) as {
+    study_id: number;
+    rbd?: RbdSpecLike | null;
+    workspace?: unknown;
+    draft?: boolean;
+  };
+  if (input.rbd) {
+    savedDiagrams.set(input.study_id, {
+      spec: input.rbd,
+      workspace: input.workspace ?? null,
+      draft: Boolean(input.draft),
+    });
+  }
+  return systemModel({ studyId: input.study_id });
+}
+
 function systemModel(args: Args) {
   const studyId = Number(args?.["studyId"] ?? 1);
   const eq =
@@ -1317,83 +1337,12 @@ function systemModel(args: Args) {
       model_id: 80 + studyId,
       row_version: 1,
       title: "Diagramme de fiabilité",
-      spec: { root_id: "root", nodes },
+      spec: savedDiagrams.get(studyId)?.spec ?? { root_id: "root", nodes },
+      workspace: savedDiagrams.get(studyId)?.workspace ?? null,
+      draft: savedDiagrams.get(studyId)?.draft ?? false,
     },
     fta: null,
     editable: true,
-  };
-}
-
-function rbdEvaluation() {
-  return {
-    mission_hours: 8760,
-    system_reliability: 0.8731,
-    nodes: [
-      {
-        id: "root",
-        label: "Système",
-        node_type: "series",
-        reliability: 0.8731,
-        birnbaum: null,
-        criticality: null,
-        basis: null,
-      },
-      {
-        id: "inlet",
-        label: "Collecteur et vannes",
-        node_type: "block",
-        reliability: 0.8449,
-        birnbaum: 0.98,
-        criticality: 0.62,
-        basis: {
-          kind: "exponential",
-          beta: null,
-          eta: null,
-          mtbf_hours: 52000,
-          failures: null,
-          hours: null,
-          asset_code: null,
-        },
-      },
-      {
-        id: "duty",
-        label: "Unités en parallèle",
-        node_type: "parallel",
-        reliability: 0.9644,
-        birnbaum: null,
-        criticality: null,
-        basis: null,
-      },
-      {
-        id: "a",
-        label: "P-101",
-        node_type: "block",
-        reliability: 0.62,
-        birnbaum: 0.36,
-        criticality: 0.1,
-        basis: null,
-      },
-      {
-        id: "b",
-        label: "P-102",
-        node_type: "block",
-        reliability: 0.78,
-        birnbaum: 0.38,
-        criticality: 0.06,
-        basis: null,
-      },
-      {
-        id: "drive",
-        label: "Alimentation électrique",
-        node_type: "block",
-        reliability: 0.97,
-        birnbaum: 0.87,
-        criticality: 0.2,
-        basis: null,
-      },
-    ],
-    groups: [],
-    issues: [],
   };
 }
 
@@ -1460,6 +1409,181 @@ function dataQuality(args: Args) {
   };
 }
 
+// ── RBD workspace answers: a small evaluator on the spec so Σ Calculer draws real curves ────────
+interface NodeLike {
+  id: string;
+  label: string;
+  node_type: string;
+  children: string[];
+  k: number | null;
+  source: { kind: string; [key: string]: unknown } | null;
+  mttr_hours: number | null;
+}
+interface RbdSpecLike {
+  root_id: string;
+  nodes: NodeLike[];
+}
+
+function lifeOf(
+  n: NodeLike,
+  equipmentId: Map<number, number>,
+): { beta: number; eta: number } | null {
+  const s = n.source;
+  if (!s) return null;
+  if (s.kind === "weibull") return { beta: Number(s["beta"]), eta: Number(s["eta"]) };
+  if (s.kind === "exponential") return { beta: 1, eta: Number(s["mtbf_hours"]) };
+  if (s.kind === "study_fit") return { beta: 2.1, eta: 4200 };
+  if (s.kind === "equipment_history") {
+    const mtbf = equipmentId.get(Number(s["equipment_id"]));
+    return mtbf ? { beta: 1, eta: mtbf } : { beta: 2.1, eta: 4200 };
+  }
+  return null;
+}
+
+function blockR(n: NodeLike, t: number, equipmentId: Map<number, number>): number | null {
+  if (n.source?.kind === "reliability") return Number(n.source["value"]);
+  const life = lifeOf(n, equipmentId);
+  return life ? Math.exp(-((t / life.eta) ** life.beta)) : null;
+}
+
+function kOfN(ps: number[], k: number): number {
+  // P(at least k of n work), independent branches.
+  let dp = [1];
+  for (const p of ps) {
+    const next = new Array<number>(dp.length + 1).fill(0);
+    dp.forEach((v, i) => {
+      next[i] = (next[i] ?? 0) + v * (1 - p);
+      next[i + 1] = (next[i + 1] ?? 0) + v * p;
+    });
+    dp = next;
+  }
+  return dp.slice(k).reduce((a, b) => a + b, 0);
+}
+
+function evalSpec(
+  spec: RbdSpecLike,
+  value: (n: NodeLike) => number | null,
+): { r: number | null; byId: Map<string, number | null>; missing: string[] } {
+  const by = new Map(spec.nodes.map((n) => [n.id, n]));
+  const byId = new Map<string, number | null>();
+  const missing: string[] = [];
+  const walk = (id: string): number | null => {
+    const n = by.get(id);
+    if (!n) return null;
+    let r: number | null;
+    if (n.node_type === "block") {
+      r = value(n);
+      if (r == null) missing.push(n.id);
+    } else {
+      const parts = n.children.map(walk);
+      if (parts.some((x) => x == null)) r = null;
+      else if (n.node_type === "series") r = (parts as number[]).reduce((a, b) => a * b, 1);
+      else r = kOfN(parts as number[], n.k ?? 1);
+    }
+    byId.set(id, r);
+    return r;
+  };
+  return { r: walk(spec.root_id), byId, missing };
+}
+
+function equipmentMtbf(studyId: number): Map<number, number> {
+  const m = systemModel({ studyId }).equipment;
+  return new Map(m.map((e) => [e.equipment_id, e.mtbf_hours]));
+}
+
+function rbdEvaluationAt(args: Args) {
+  const input = args?.["input"] as { study_id: number; mission_hours: number; spec: RbdSpecLike };
+  const eq = equipmentMtbf(input.study_id);
+  const { r, byId, missing } = evalSpec(input.spec, (n) => blockR(n, input.mission_hours, eq));
+  const blocks = input.spec.nodes.filter((n) => n.node_type === "block");
+  const weakest = [...blocks]
+    .filter((b) => byId.get(b.id) != null)
+    .sort((a, b) => (byId.get(a.id) as number) - (byId.get(b.id) as number))[0];
+  const rootNode = input.spec.nodes.find((n) => n.id === input.spec.root_id);
+  const single = (rootNode?.node_type === "series" ? rootNode.children : [])
+    .map((id) => input.spec.nodes.find((n) => n.id === id))
+    .filter((n): n is NodeLike => n?.node_type === "block");
+  return {
+    mission_hours: input.mission_hours,
+    system_reliability: r,
+    nodes: input.spec.nodes.map((n) => ({
+      id: n.id,
+      label: n.label,
+      node_type: n.node_type,
+      reliability: byId.get(n.id) ?? 0,
+      birnbaum: null,
+      criticality: null,
+      single_point: single.some((x) => x.id === n.id),
+      basis: null,
+    })),
+    groups: [],
+    issues: missing.map((id) => ({ node_id: id, code: "no_source" })),
+    interpretation:
+      r == null || !weakest
+        ? null
+        : {
+            weakest_block_label: weakest.label,
+            weakest_block_criticality: 1 - (byId.get(weakest.id) as number),
+            single_point_labels: single.map((n) => n.label),
+            mission_unreliability: 1 - r,
+          },
+  };
+}
+
+function simulationAt(args: Args) {
+  const input = args?.["input"] as {
+    study_id: number;
+    mission_hours: number;
+    trials: number;
+    seed: number | null;
+    spec: RbdSpecLike;
+  };
+  const eq = equipmentMtbf(input.study_id);
+  // Steady-state availability of each block (MTBF over MTBF + MTTR), then the structure.
+  const { r } = evalSpec(input.spec, (n) => {
+    const life = lifeOf(n, eq);
+    if (!life) return n.source?.kind === "reliability" ? Number(n.source["value"]) : null;
+    const mttr = n.mttr_hours ?? 12;
+    return life.eta / (life.eta + mttr);
+  });
+  const a = r ?? 0;
+  const spread = (mean: number, sd: number) => ({
+    mean,
+    p05: mean - 1.645 * sd,
+    p50: mean,
+    p95: mean + 1.645 * sd,
+  });
+  const down = (1 - a) * input.mission_hours;
+  return {
+    trials: input.trials,
+    seed: input.seed ?? 1,
+    mission_hours: input.mission_hours,
+    availability: spread(a, 0.004),
+    system_failures: spread(down / 14, 0.9),
+    downtime_hours: spread(down, down * 0.2),
+    cost: null,
+    mission_reliability: 0,
+    // What the engine reports: the law and the repair time each block was run with.
+    blocks: input.spec.nodes.flatMap((n) => {
+      const life = n.node_type === "block" ? lifeOf(n, eq) : null;
+      return life
+        ? [
+            {
+              id: n.id,
+              label: n.label,
+              beta: life.beta,
+              eta: life.eta,
+              mttr_hours: n.mttr_hours ?? 12,
+              mttr_source: n.mttr_hours ? "node" : "equipment",
+              mean_failures: 0,
+            },
+          ]
+        : [];
+    }),
+    issues: [],
+  };
+}
+
 export const RAMS_ANSWERS: Record<string, (args: Args) => unknown> = {
   get_reliability_fleet_view: fleetView,
   list_reliability_studies: () => [study(1), study(2), study(3)],
@@ -1473,7 +1597,9 @@ export const RAMS_ANSWERS: Record<string, (args: Args) => unknown> = {
   get_reliability_study_fmeca: fmecaWorksheet,
   get_reliability_study_rcm: rcmWorksheet,
   get_reliability_study_system_model: systemModel,
-  evaluate_reliability_study_rbd: rbdEvaluation,
+  evaluate_reliability_study_rbd: rbdEvaluationAt,
+  save_reliability_study_system_model: saveSystemModel,
+  simulate_reliability_study_system: simulationAt,
   get_reliability_data_quality: dataQuality,
   list_ram_ishikawa_diagrams: () => [],
   preview_rcm_recommendation: (args) => {

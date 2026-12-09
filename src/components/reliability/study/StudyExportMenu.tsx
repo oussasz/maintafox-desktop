@@ -41,9 +41,12 @@ export function StudyExportMenu({
   study,
   scope,
   analysis = null,
+  label,
 }: {
   study: ReliabilityStudy;
   scope: StudyReportScope;
+  /** Button text; the export label of the scope when absent. */
+  label?: string;
   /** The analysis shown on screen (the note exports what is read); fetched when absent. */
   analysis?: LifeAnalysis | null;
 }) {
@@ -126,7 +129,7 @@ export function StudyExportMenu({
       <DropdownMenuTrigger asChild>
         <Button variant="outline" className="gap-1.5" disabled={busy}>
           <Download aria-hidden />
-          {scope === "study" ? t("rams.export.button") : t("rams.export.noteButton")}
+          {label ?? (scope === "study" ? t("rams.export.button") : t("rams.export.noteButton"))}
         </Button>
       </DropdownMenuTrigger>
       <DropdownMenuContent align="end">
