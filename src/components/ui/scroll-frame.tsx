@@ -11,8 +11,11 @@ import {
   useState,
 } from "react";
 
-import { useViewportBoundedHeight } from "@/hooks/use-viewport-bounded-height";
+import { findScrollParent, useViewportBoundedHeight } from "@/hooks/use-viewport-bounded-height";
 import { cn } from "@/lib/utils";
+
+/** How much of the table must be in view before the pinned sideways track shows (px). */
+const TRACK_REVEAL = 120;
 
 /** Width of the fade at a scrolled edge (Fibonacci 55 px). */
 const SCROLL_FADE = 55;
@@ -73,6 +76,22 @@ export function ScrollFrame({
     return () => ro.disconnect();
   }, [measure]);
 
+  /**
+   * The sideways track is pinned to the bottom of the visible area; it only shows once at least
+   * `TRACK_REVEAL` px of the table are in view, so it never floats alone under tiles and filters.
+   */
+  const [inView, setInView] = useState(true);
+  useEffect(() => {
+    const el = ref.current;
+    if (!boundHeight || !el || typeof IntersectionObserver === "undefined") return;
+    const io = new IntersectionObserver(([entry]) => setInView(entry?.isIntersecting ?? true), {
+      root: findScrollParent(el),
+      rootMargin: `0px 0px -${TRACK_REVEAL}px 0px`,
+    });
+    io.observe(el);
+    return () => io.disconnect();
+  }, [boundHeight]);
+
   const overflow = view.size < 0.999;
   const mask = overflow
     ? `linear-gradient(to right, ${view.start ? "transparent" : "#000"} 0, #000 ${
@@ -130,7 +149,10 @@ export function ScrollFrame({
       </div>
       {overflow ? (
         <div
-          className="sticky bottom-0 z-[1] border-t border-surface-border bg-surface-1 px-f8 py-f5"
+          className={cn(
+            "sticky bottom-0 z-[1] border-t border-surface-border bg-surface-1 px-f8 py-f5",
+            !inView && "invisible",
+          )}
           aria-hidden
         >
           <div

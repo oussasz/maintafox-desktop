@@ -96,6 +96,9 @@ function SkeletonRow({ colCount }: { colCount: number }) {
   );
 }
 
+/** Floor of a comfortable table frame: the header and about six rows. */
+const COMFORTABLE_MIN_HEIGHT = 340;
+
 // ─── Frame ────────────────────────────────────────────────────────
 
 /**
@@ -113,7 +116,7 @@ function TableFrame({
   children: ReactNode;
 }) {
   const frame = useRef<HTMLDivElement>(null);
-  useViewportBoundedHeight(frame, !compact);
+  useViewportBoundedHeight(frame, !compact, COMFORTABLE_MIN_HEIGHT);
   if (!compact) {
     return (
       <div ref={frame} className="relative w-full overflow-auto">

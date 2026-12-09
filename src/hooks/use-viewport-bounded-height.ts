@@ -17,9 +17,20 @@
  */
 import { type RefObject, useCallback, useLayoutEffect } from "react";
 
-function isScroller(el: HTMLElement): boolean {
+/** Floor of a bounded frame: the header and about six compact rows. */
+export const MIN_FRAME_HEIGHT = 280;
+
+export function isScroller(el: HTMLElement): boolean {
   const { overflowY } = getComputedStyle(el);
   return overflowY === "auto" || overflowY === "scroll";
+}
+
+/** The nearest ancestor that scrolls vertically, or null when the page itself does. */
+export function findScrollParent(el: HTMLElement): HTMLElement | null {
+  for (let node = el.parentElement; node != null; node = node.parentElement) {
+    if (isScroller(node)) return node;
+  }
+  return null;
 }
 
 /** A computed length as a number; `auto`, `normal` and empty values count as 0. */
@@ -91,7 +102,7 @@ function limitingScroller(el: HTMLElement): HTMLElement | null {
 export function useViewportBoundedHeight<T extends HTMLElement>(
   ref: RefObject<T>,
   enabled = true,
-  min = 240,
+  min = MIN_FRAME_HEIGHT,
 ): void {
   const measure = useCallback(() => {
     const el = ref.current;
@@ -112,8 +123,9 @@ export function useViewportBoundedHeight<T extends HTMLElement>(
       room = window.innerHeight - (rect.top + window.scrollY);
     }
     const free = Math.floor(room - spaceBelow(el, limit));
-    // Less than `min` is left: keep the natural height (the page scrolls to the table).
-    const next = free < min ? "" : `${free}px`;
+    // Less than `min` is left (tiles and filters fill the screen): the frame keeps a floor of about
+    // six rows, and the page scrolls to it. Never a frame with no rows.
+    const next = `${Math.max(free, min)}px`;
     if (el.style.maxHeight !== next) el.style.maxHeight = next;
     restoreScroll(saved);
   }, [ref, enabled, min]);
