@@ -321,7 +321,7 @@ export function SettingsPage() {
       <ResizableSplit
         storageKey="settings.sections"
         defaultShare={0.22}
-        minStart={200}
+        minStart={256}
         minEnd={480}
         start={
           <div className="py-6 pl-6 pr-2">

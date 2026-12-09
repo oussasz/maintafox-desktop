@@ -937,6 +937,7 @@ export function RoleEditorPanel() {
         minStart={240}
         minEnd={420}
         className="flex-none overflow-visible"
+        endClassName="overflow-visible"
         start={
           <aside className="space-y-3 pr-3" aria-label={t("roles.list")}>
             <div className="flex items-center justify-between">

@@ -21,6 +21,7 @@ import {
 import { useTranslation } from "react-i18next";
 
 import { cn } from "@/lib/utils";
+import { useLocaleStore } from "@/stores/locale-store";
 
 const STORAGE_PREFIX = "maintafox:split:";
 /** Arrow key step, and the larger step with Shift (Fibonacci 21 / 89 px). */
@@ -79,6 +80,9 @@ export function ResizableSplit({
   endClassName,
 }: ResizableSplitProps) {
   const { t } = useTranslation("common");
+  // The desktop app keeps the reading direction in the locale store, not on the document: the split
+  // sets it on its own root so the list sits at the right edge in right-to-left languages.
+  const rtlLocale = useLocaleStore((s) => s.direction === "rtl");
   const rootRef = useRef<HTMLDivElement>(null);
   const [share, setShare] = useState<number>(() => readShare(storageKey) ?? defaultShare);
   const [width, setWidth] = useState(0);
@@ -190,6 +194,7 @@ export function ResizableSplit({
   return (
     <div
       ref={rootRef}
+      dir={rtlLocale ? "rtl" : undefined}
       className={cn("flex min-h-0 min-w-0 flex-1 overflow-hidden", className)}
       data-dragging={dragging || undefined}
     >
