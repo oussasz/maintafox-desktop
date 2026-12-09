@@ -9,6 +9,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import enCommon from "@/i18n/en/common.json";
 import enOt from "@/i18n/locale-data/en/ot.json";
 import enPermits from "@/i18n/locale-data/en/permits.json";
+import { describeAppError } from "@/lib/app-error";
 import type * as CloseoutService from "@/services/wo-closeout-service";
 import type * as WoService from "@/services/wo-service";
 import type { WorkOrder } from "@shared/ipc-types";
@@ -93,6 +94,12 @@ const WO = {
 
 const realFailureSwitch = () => screen.getByRole("switch", { name: enOt.closeout.realFailure });
 
+async function confirmClose() {
+  fireEvent.click(screen.getByRole("button", { name: enOt.closeout.closeWo }));
+  const confirm = await screen.findByRole("dialog", { name: enOt.closeout.confirmCloseTitle });
+  fireEvent.click(within(confirm).getByRole("button", { name: enOt.closeout.confirmCloseAction }));
+}
+
 describe('WoCloseOutPanel "vraie panne" (F4)', () => {
   beforeEach(() => {
     vi.clearAllMocks();
@@ -138,6 +145,65 @@ describe('WoCloseOutPanel "vraie panne" (F4)', () => {
     expect(closeout.closeWo).toHaveBeenCalledWith(
       expect.objectContaining({ wo_id: 42, is_failure: false }),
     );
+  });
+
+  it("closes on the version the switch saved", async () => {
+    const done = { ...WO, status_code: "completed" } as WorkOrder;
+    closeout.getWoForCloseOut.mockResolvedValue({ wo: done, failure_detail: null });
+    woService.setWorkOrderFailureFlag.mockResolvedValue({
+      ...done,
+      is_failure: false,
+      row_version: 8,
+    });
+    closeout.closeWo.mockResolvedValue({ ...done, status_code: "closed" });
+    const onClosed = vi.fn();
+    render(<WoCloseOutPanel wo={done} canEdit onClosed={onClosed} />);
+    await waitFor(() => expect(realFailureSwitch()).toHaveAttribute("aria-checked", "true"));
+
+    fireEvent.click(realFailureSwitch());
+    await waitFor(() => expect(realFailureSwitch()).toHaveAttribute("aria-checked", "false"));
+    await confirmClose();
+    await waitFor(() => expect(onClosed).toHaveBeenCalledTimes(1));
+    expect(closeout.closeWo).toHaveBeenCalledWith(
+      expect.objectContaining({ wo_id: 42, expected_row_version: 8, is_failure: false }),
+    );
+  });
+
+  it("shows why a change was not saved and keeps the switch as it was", async () => {
+    closeout.getWoForCloseOut.mockResolvedValue({ wo: WO, failure_detail: null });
+    const failure = new Error("GATE_RECORD_CHANGED_ELSEWHERE: changed elsewhere");
+    woService.setWorkOrderFailureFlag.mockRejectedValue(failure);
+    render(<WoCloseOutPanel wo={WO} canEdit onClosed={vi.fn()} />);
+    await waitFor(() => expect(realFailureSwitch()).toHaveAttribute("aria-checked", "true"));
+
+    fireEvent.click(realFailureSwitch());
+    expect(await screen.findByText(describeAppError(failure).title)).toBeInTheDocument();
+    expect(realFailureSwitch()).toHaveAttribute("aria-checked", "true");
+  });
+
+  it("is read-only without the right to edit", async () => {
+    closeout.getWoForCloseOut.mockResolvedValue({ wo: WO, failure_detail: null });
+    render(<WoCloseOutPanel wo={WO} canEdit={false} onClosed={vi.fn()} />);
+    await waitFor(() => expect(closeout.getWoForCloseOut).toHaveBeenCalledWith(42));
+    expect(realFailureSwitch()).toBeDisabled();
+    fireEvent.click(realFailureSwitch());
+    expect(woService.setWorkOrderFailureFlag).not.toHaveBeenCalled();
+  });
+
+  it("sends no decision when closing work that is not corrective", async () => {
+    const preventive = {
+      ...WO,
+      status_code: "completed",
+      nature_code: "preventive_predetermined",
+    } as WorkOrder;
+    closeout.getWoForCloseOut.mockResolvedValue({ wo: preventive, failure_detail: null });
+    closeout.closeWo.mockResolvedValue({ ...preventive, status_code: "closed" });
+    const onClosed = vi.fn();
+    render(<WoCloseOutPanel wo={preventive} canEdit onClosed={onClosed} />);
+    await waitFor(() => expect(closeout.getWoForCloseOut).toHaveBeenCalledWith(42));
+    await confirmClose();
+    await waitFor(() => expect(onClosed).toHaveBeenCalledTimes(1));
+    expect(closeout.closeWo.mock.calls[0]?.[0]).not.toHaveProperty("is_failure");
   });
 
   it("does not ask a work order that is not corrective", async () => {
