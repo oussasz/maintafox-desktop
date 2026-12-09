@@ -11,6 +11,7 @@ import {
   ANALYTICS_HUB_KPI_REGISTRY,
   DEFAULT_KPI_STABLE_BELOW,
   OVERVIEW_KPI_REGISTRY,
+  ROLE_DASHBOARD_KPI_REGISTRY,
   SMRP_KPI_REGISTRY,
   hubCatalogId,
   hubStableBelow,
@@ -44,7 +45,19 @@ describe("KPI catalog matches the registry", () => {
       band: e.stableBelow,
       sense: e.trendSense,
     })),
+    ...ROLE_DASHBOARD_KPI_REGISTRY.map((e) => ({
+      id: e.catalogId,
+      band: e.stableBelow,
+      sense: e.trendSense,
+    })),
   ];
+
+  it("every role dashboard tile has its catalog entry with a trend sense", () => {
+    for (const e of ROLE_DASHBOARD_KPI_REGISTRY) {
+      const written = field(section(e.catalogId), "Trend sense");
+      expect(written, `${e.catalogId} has no Trend sense in the catalog`).not.toBe("");
+    }
+  });
 
   // The hub tiles read the same fields through the accessors the screen uses.
   const hubEntries = ANALYTICS_HUB_KPI_REGISTRY.map((e) => ({
