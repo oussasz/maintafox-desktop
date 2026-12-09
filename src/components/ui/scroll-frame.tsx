@@ -41,7 +41,7 @@ export function ScrollFrame({
   boundHeight?: boolean;
 }) {
   const ref = useRef<HTMLDivElement>(null);
-  const bounded = useViewportBoundedHeight<HTMLDivElement>(104, 240, boundHeight);
+  useViewportBoundedHeight(ref, boundHeight);
   const [view, setView] = useState({ start: false, end: false, size: 1, pos: 0 });
   const measure = useCallback(() => {
     const el = ref.current;
@@ -109,7 +109,7 @@ export function ScrollFrame({
   };
 
   return (
-    <div ref={bounded.ref}>
+    <div>
       <div
         ref={ref}
         onScroll={measure}
@@ -124,10 +124,7 @@ export function ScrollFrame({
               "overflow-auto [&::-webkit-scrollbar:horizontal]:hidden"
             : "overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden",
         )}
-        style={{
-          ...(mask ? { maskImage: mask, WebkitMaskImage: mask } : {}),
-          ...(boundHeight && bounded.maxHeight != null ? { maxHeight: bounded.maxHeight } : {}),
-        }}
+        style={mask ? { maskImage: mask, WebkitMaskImage: mask } : undefined}
       >
         {children}
       </div>

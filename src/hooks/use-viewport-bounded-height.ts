@@ -1,45 +1,98 @@
 /**
- * Height a table may take so that its own scroll bar stays inside the visible area: the room left
- * between the table's top and the bottom of the scrolling area it sits in, less `reserve` for what
- * follows it (pager, page padding). The measure is taken in content coordinates, so it does not
- * depend on how far the page is scrolled, and it is redone when the window, the scrolling area or
- * the element itself changes size.
+ * Keeps a scrolling element (a table frame) inside the visible part of the screen: its maximum
+ * height is the room left between its top and the bottom of the area that scrolls the page, less
+ * what the layout puts under it (the pager, the padding, the sideways track). The rows then scroll
+ * inside it and the header stays put, so the sideways scroll bar is always in view.
+ *
+ * Two safeguards against a second scroll bar:
+ * - A scrolling ancestor whose own height follows its content (a wrapper that is not itself bounded)
+ *   is skipped: it would only measure the table against itself. The first ancestor that keeps its
+ *   height when the element is shrunk is the real limit.
+ * - When less than `min` px is left (the table sits below the fold of a page that scrolls anyway)
+ *   it keeps its natural height and the page scrolls to it.
+ *
+ * The limit is written straight onto the element (`style.maxHeight`) in a layout effect, so there is
+ * no extra render and no flash of the unbounded table. It is redone after every render, when the
+ * window resizes, and when the element, its ancestors or the blocks above it change size.
  */
-import { type RefObject, useCallback, useLayoutEffect, useRef, useState } from "react";
+import { type RefObject, useCallback, useLayoutEffect } from "react";
 
-function scrollParent(el: HTMLElement): HTMLElement | null {
+function isScroller(el: HTMLElement): boolean {
+  const { overflowY } = getComputedStyle(el);
+  return overflowY === "auto" || overflowY === "scroll";
+}
+
+/** A computed length as a number; `auto`, `normal` and empty values count as 0. */
+function px(value: string): number {
+  const n = parseFloat(value);
+  return Number.isFinite(n) ? n : 0;
+}
+
+/**
+ * What the layout puts under `el` before the end of `stop`: the siblings that follow it (and their
+ * margins) at every level, plus the bottom padding and border of its ancestors.
+ */
+function spaceBelow(el: HTMLElement, stop: HTMLElement | null): number {
+  let below = 0;
+  let node: HTMLElement | null = el;
+  while (node != null && node !== stop) {
+    for (let s = node.nextElementSibling; s != null; s = s.nextElementSibling) {
+      const cs = getComputedStyle(s);
+      if (cs.position === "absolute" || cs.position === "fixed" || cs.display === "none") continue;
+      below += s.getBoundingClientRect().height + px(cs.marginTop) + px(cs.marginBottom);
+    }
+    below += px(getComputedStyle(node).marginBottom);
+    node = node.parentElement;
+    if (node != null) {
+      const cs = getComputedStyle(node);
+      below += px(cs.paddingBottom) + px(cs.borderBottomWidth);
+    }
+  }
+  return below;
+}
+
+/** The area whose height really limits `el`: not one that merely grows with the content. */
+function limitingScroller(el: HTMLElement): HTMLElement | null {
   let node: HTMLElement | null = el.parentElement;
   while (node != null) {
-    const { overflowY } = getComputedStyle(node);
-    if (overflowY === "auto" || overflowY === "scroll") return node;
+    if (isScroller(node)) {
+      const before = node.clientHeight;
+      const saved = el.style.maxHeight;
+      el.style.maxHeight = "1px";
+      const after = node.clientHeight;
+      el.style.maxHeight = saved;
+      if (after >= before - 1) return node; // keeps its height: it is the limit
+    }
     node = node.parentElement;
   }
   return null;
 }
 
 export function useViewportBoundedHeight<T extends HTMLElement>(
-  reserve = 88,
-  min = 240,
+  ref: RefObject<T>,
   enabled = true,
-): { ref: RefObject<T>; maxHeight: number | undefined } {
-  const ref = useRef<T>(null);
-  const [maxHeight, setMaxHeight] = useState<number | undefined>(undefined);
-
+  min = 240,
+): void {
   const measure = useCallback(() => {
     const el = ref.current;
-    if (!enabled || el == null) return;
+    if (el == null) return;
+    if (!enabled) {
+      el.style.maxHeight = "";
+      return;
+    }
+    el.style.maxHeight = "";
+    const limit = limitingScroller(el);
     const rect = el.getBoundingClientRect();
-    const parent = scrollParent(el);
     let room: number;
-    if (parent != null) {
-      const parentRect = parent.getBoundingClientRect();
-      room = parent.clientHeight - (rect.top - parentRect.top + parent.scrollTop);
+    if (limit != null) {
+      room = limit.clientHeight - (rect.top - limit.getBoundingClientRect().top + limit.scrollTop);
     } else {
       room = window.innerHeight - (rect.top + window.scrollY);
     }
-    const next = Math.max(min, Math.floor(room - reserve));
-    setMaxHeight((prev) => (prev === next ? prev : next));
-  }, [enabled, min, reserve]);
+    const free = Math.floor(room - spaceBelow(el, limit));
+    // Less than `min` is left: keep the natural height (the page scrolls to the table).
+    el.style.maxHeight = free < min ? "" : `${free}px`;
+  }, [ref, enabled, min]);
 
   // After every render: what sits above the table can change height (tiles, filters, banners).
   useLayoutEffect(() => {
@@ -54,14 +107,20 @@ export function useViewportBoundedHeight<T extends HTMLElement>(
       return () => window.removeEventListener("resize", measure);
     }
     const ro = new ResizeObserver(measure);
-    ro.observe(el);
-    const parent = scrollParent(el);
-    if (parent != null) ro.observe(parent);
+    // The element, its ancestors, and the blocks before each of them: whatever sits above the table
+    // (tiles, filters, a banner that loads late) moves it.
+    for (
+      let node: HTMLElement | null = el;
+      node != null && node !== document.body;
+      node = node.parentElement
+    ) {
+      ro.observe(node);
+      for (let s = node.previousElementSibling; s != null; s = s.previousElementSibling)
+        ro.observe(s);
+    }
     return () => {
       window.removeEventListener("resize", measure);
       ro.disconnect();
     };
-  }, [enabled, measure]);
-
-  return { ref, maxHeight: enabled ? maxHeight : undefined };
+  }, [ref, enabled, measure]);
 }

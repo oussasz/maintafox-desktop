@@ -12,7 +12,7 @@ import {
   useReactTable,
 } from "@tanstack/react-table";
 import { ArrowDown, ArrowUp, ArrowUpDown } from "lucide-react";
-import { type ReactNode, useState } from "react";
+import { type ReactNode, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 
 import { mfTable } from "@/design-system/tokens";
@@ -112,14 +112,11 @@ function TableFrame({
   label?: string | undefined;
   children: ReactNode;
 }) {
-  const bounded = useViewportBoundedHeight<HTMLDivElement>(88, 240, !compact);
+  const frame = useRef<HTMLDivElement>(null);
+  useViewportBoundedHeight(frame, !compact);
   if (!compact) {
     return (
-      <div
-        ref={bounded.ref}
-        className="relative w-full overflow-auto"
-        style={bounded.maxHeight != null ? { maxHeight: bounded.maxHeight } : undefined}
-      >
+      <div ref={frame} className="relative w-full overflow-auto">
         <table className="w-full caption-bottom text-sm">{children}</table>
       </div>
     );
