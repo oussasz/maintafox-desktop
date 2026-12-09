@@ -4,6 +4,7 @@
 // contradicts another (a user's site is a node of the organisation tree, a role's holders are users).
 import type { Answer, Answers } from "@/mobile/preview/fake-engine";
 import registry from "@shared/rbac/permission-registry.json";
+import { P } from "@shared/rbac/permissions.generated";
 
 /** A command with no sample answer still lists nothing instead of failing, for `list_*`/`search_*`. */
 export function withListFallback(answers: Answers): Answers {
@@ -273,7 +274,7 @@ interface RoleSeed {
   permissions: string[];
 }
 
-/** Every right of the given categories (`"inv"`) or the exact rights named (`"ot.view"`). */
+/** Every right of the given categories (`"inv"`) or the exact rights named (constants from `P`). */
 function pick(...prefixes: string[]): string[] {
   return ALL_PERMISSION_NAMES.filter((n) => prefixes.some((p) => n === p || n.startsWith(`${p}.`)));
 }
@@ -322,14 +323,14 @@ const ROLES: RoleSeed[] = [
     name: "Magasinier",
     description: "Gestion du stock, réceptions et inventaires",
     system: false,
-    permissions: [...pick("inv"), "eq.view", "ot.view", "org.view", "ref.view", "doc.view"],
+    permissions: [...pick("inv"), P.EQ_VIEW, P.OT_VIEW, P.ORG_VIEW, P.REF_VIEW, P.DOC_VIEW],
   },
   {
     id: 7,
     name: "Responsable HSE",
     description: "Permis de travail, consignation et inspections",
     system: false,
-    permissions: [...pick("ptw", "ins", "trn"), "ot.view", "eq.view", "org.view", "per.view"],
+    permissions: [...pick("ptw", "ins", "trn"), P.OT_VIEW, P.EQ_VIEW, P.ORG_VIEW, P.PER_VIEW],
   },
 ];
 
@@ -848,7 +849,7 @@ const EVENTS: EventSeed[] = [
     role: 6,
     agoMs: -1 * DAY,
     stepUp: true,
-    diff: { permissions_added: ["inv.count"], permissions_removed: [] },
+    diff: { permissions_added: [P.INV_COUNT], permissions_removed: [] },
   },
   { id: 12, action: "account_locked", actor: 9, target: 9, agoMs: -55 * MINUTE },
   { id: 11, action: "user_created", actor: 7, target: 10, agoMs: -2 * DAY },
@@ -1574,7 +1575,7 @@ function settingDefinition(s: SettingSeed) {
     differs_from_shipped: changed,
     editor: s.dedicated ? "dedicated" : "section",
     risk: s.high ? "high" : "low",
-    required_permission: "adm.settings",
+    required_permission: P.ADM_SETTINGS,
     locked_reason: null,
     last_modified_at: changed ? at(-18 * DAY) : null,
     last_modified_by: changed ? userLabel(7) : null,
