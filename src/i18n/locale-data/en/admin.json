@@ -467,6 +467,7 @@
       "loadError": "The dependencies of this permission could not be loaded."
     },
     "domainLabels": {
+      "ia": "AI assistant",
       "eq": "Equipment",
       "di": "Intervention requests",
       "ot": "Work orders",
@@ -676,6 +677,14 @@
       "pm_approve": {
         "label": "Approve PM plans",
         "description": "Approve changes to preventive maintenance plans."
+      },
+      "ia_use": {
+        "label": "Use the AI assistant",
+        "description": "Ask Dalil and Marko; they read only what the person can see."
+      },
+      "ia_manage": {
+        "label": "Manage the AI assistant",
+        "description": "Install, remove, switch on or off the AI model on a PC."
       },
       "ram_view": {
         "label": "View reliability (RAMS)",
