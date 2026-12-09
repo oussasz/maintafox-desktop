@@ -1,37 +1,48 @@
-import { Settings2 } from "lucide-react";
-import { type ReactNode, useCallback, useEffect, useMemo, useState } from "react";
+/**
+ * "Tableaux de bord > Indicateurs": one dashboard per role (Technicien, Planificateur,
+ * Responsable, Fiabiliste, Magasinier, HSE), over a period (30 j, 90 j, 12 mois) and one of the
+ * reader's sites or all of them. Every figure is computed in Rust (`get_role_dashboard_kpis`, the
+ * executive dashboard, the SMRP set); this screen only lays them out. A figure the reader may not
+ * see arrives as null and is not drawn at all.
+ */
+import { type ReactNode, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { useNavigate } from "react-router-dom";
+import { useNavigate, useSearchParams } from "react-router-dom";
 
-import {
-  ANALYTICS_WIDGET_LABEL_KEYS,
-  AnalyticsCustomizeDialog,
-} from "@/components/analytics/AnalyticsCustomizeDialog";
-import { AnalyticsDiStatusChart } from "@/components/analytics/AnalyticsDiStatusChart";
-import { AnalyticsWorkloadChart } from "@/components/analytics/AnalyticsWorkloadChart";
-import { SmrpIndicatorsSection } from "@/components/analytics/SmrpIndicatorsSection";
+import { SegmentedChoice } from "@/components/analytics/SegmentedChoice";
 import {
   type KpiTrend,
   kpiTrendTone,
   periodTrend,
 } from "@/components/analytics/analytics-kpi-trend";
-import { SmartFilterBar } from "@/components/filters/SmartFilterBar";
-import { RefreshButton } from "@/components/layout/ModuleHeaderControls";
+import {
+  ChartCard,
+  ChartEmpty,
+  ChartLegend,
+  Columns,
+  HBars,
+  type HBarRow,
+  SERIES_COLORS,
+  StackedPercentBars,
+} from "@/components/analytics/role-dashboard-charts";
+import {
+  type RoleTrendKind,
+  pairTrend,
+  trendArrow,
+} from "@/components/analytics/role-dashboard-trend";
 import { KpiTile } from "@/components/metrics/KpiTile";
 import { MIN_RATE_WINDOW_DAYS, useFleetKpiText } from "@/components/reliability/use-fleet-kpi-text";
-import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { ExportCsvButton } from "@/components/ui/ExportCsvButton";
 import { ErrorState, LoadingState } from "@/components/ui/data-state";
-import { DateField } from "@/components/ui/date-field";
-import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogHeader,
-  DialogTitle,
-} from "@/components/ui/dialog";
 import { HelpHint } from "@/components/ui/help-hint";
-import { mfLayout } from "@/design-system/tokens";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
+import type { CsvCell } from "@/export/csv";
 import { useFormatters } from "@/hooks/use-formatters";
 import { usePermissions } from "@/hooks/use-permissions";
 import { useCanReadList } from "@/lib/list-access";
@@ -40,244 +51,294 @@ import { isSessionActiveForBackgroundWork } from "@/lib/session-ready";
 import { useWoOpenRuleText } from "@/lib/wo-open-rule";
 import {
   type AnalyticsExecutiveDashboardWithSmrp,
-  getAnalyticsDashboardLayout,
   getAnalyticsExecutiveDashboard,
 } from "@/services/analytics-dashboard-service";
+import { getOverviewKpis } from "@/services/dashboard-service";
+import { getHomeMyWork } from "@/services/home-service";
+import { listInventoryDormantStock } from "@/services/inventory-service";
 import { listOrgTree } from "@/services/org-node-service";
+import { getFailureModePareto } from "@/services/reliability-service";
+import { getReliabilityFleetView } from "@/services/reliability-study-service";
+import { getRoleDashboardKpis } from "@/services/role-dashboard-service";
 import { useSessionStore } from "@/store/session-store";
-import {
-  ANALYTICS_DASHBOARD_WIDGET_IDS,
-  ANALYTICS_DASHBOARD_WIDGET_PERMISSION,
-  type AnalyticsDashboardLayoutV1,
-  buildRoleDefaultAnalyticsLayout,
-  mergeWithDefaultAnalyticsLayout,
-  parseAnalyticsDashboardLayoutJson,
-} from "@shared/analytics-dashboard-layout";
-import type { AnalyticsKpiValue, OrgTreeRow } from "@shared/ipc-types";
-import {
-  ANALYTICS_RAMS_BASE_PATH,
-  DASHBOARD_KPI_DRILL_PATH,
-  DASHBOARD_KPI_KEYS,
-  RELIABILITY_RAM_EVIDENCE_HASH,
-} from "@shared/kpi-definitions";
+import type {
+  AnalyticsKpiValue,
+  OrgTreeRow,
+  OverviewKpiCell,
+  RoleDashboardBadActor,
+} from "@shared/ipc-types";
 import {
   type AnalyticsHubKpiKey,
   ANALYTICS_HUB_KPI_KEYS as HUB,
+  OVERVIEW_KPI_REGISTRY_BY_KEY,
+  OVERVIEW_KPI_SEMANTIC_KEYS,
+  ROLE_DASHBOARD_KPI_KEYS as RK,
+  SMRP_KPI_KEYS,
+  type OverviewKpiTrendSense,
   hubStableBelow,
   hubTrendSense,
+  roleDashboardStableBelow,
+  roleDashboardTrendSense,
+  smrpStableBelow,
+  smrpTrendSense,
 } from "@shared/overview-kpi-registry";
 import { P } from "@shared/rbac/permissions.generated";
 
-type Horizon = number;
+type Role = "technician" | "planner" | "manager" | "reliability" | "storekeeper" | "hse";
+type PeriodDays = 30 | 90 | 365;
 
-function localIsoDate(d: Date): string {
-  const p = (n: number) => String(n).padStart(2, "0");
-  return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}`;
-}
-
-/** Number of days (1 to 366) covered by the chosen period, today included. */
-function periodToDays(period: string, fromDate: string): Horizon {
-  const today = new Date();
-  const startOfDay = (d: Date) => new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime();
-  const dayMs = 86_400_000;
-  const since = (d: Date) => Math.round((startOfDay(today) - startOfDay(d)) / dayMs) + 1;
-  // 365 means "12 calendar months" for the backend: a calendar window of exactly 365 days uses 366.
-  const clamp = (n: number) => (n === 365 ? 366 : Math.max(1, Math.min(366, n)));
-  if (period === "month") return clamp(since(new Date(today.getFullYear(), today.getMonth(), 1)));
-  if (period === "year") return clamp(since(new Date(today.getFullYear(), 0, 1)));
-  if (period === "custom") {
-    const d = new Date(`${fromDate}T00:00:00`);
-    if (fromDate && !Number.isNaN(d.getTime())) return clamp(since(d));
-    return DEFAULT_HORIZON;
-  }
-  const n = Number(period);
-  return Number.isFinite(n) && n >= 1 ? n : DEFAULT_HORIZON;
-}
-/**
- * 12 rolling months when no other period is chosen: the RAMS home default, and long enough for
- * the MTBF (Advisor Q2; 7 and 30 days give counts only).
- */
-const DEFAULT_HORIZON: Horizon = 365;
-
+/** Order of the segments in the header. */
+const ROLE_SEGMENTS: Role[] = [
+  "technician",
+  "planner",
+  "manager",
+  "reliability",
+  "storekeeper",
+  "hse",
+];
+/** The tab opened first: the first one the user's rights allow, in this order. */
+const ROLE_DEFAULT_ORDER: Role[] = [
+  "manager",
+  "planner",
+  "reliability",
+  "hse",
+  "storekeeper",
+  "technician",
+];
+const PERIODS: { value: `${PeriodDays}`; key: string; days: PeriodDays; textKey: string }[] = [
+  { value: "30", key: "d30", days: 30, textKey: "d30" },
+  { value: "90", key: "d90", days: 90, textKey: "d90" },
+  { value: "365", key: "m12", days: 365, textKey: "m12" },
+];
+const DEFAULT_PERIOD: PeriodDays = 90;
+const ALL_SITES = "all";
 const REFRESH_MS = 5 * 60 * 1000;
-/** Select value for "no organization filter" (Radix Select does not accept ""). */
+/** Same default as the dormant-stock panel of the Magasin. */
+const DORMANT_MONTHS = 12;
+const TOP_N = 10;
 
-interface KpiProps {
-  title: string;
-  /** Period or scope of the figure, e.g. "Now" or "Last 30 days", worded in full. */
-  context: string;
-  /**
-   * One short line for the sub-line when `context` is long (e.g. "12 derniers mois"): the full
-   * `context` then goes behind the tile's "?".
-   */
-  shortContext?: string;
-  /** What the figure counts, behind the tile's "?" (for tiles without a trend or short context). */
-  definition?: string;
+interface Loaded<T> {
+  data: T | null;
+  error: unknown;
+  loading: boolean;
+  reload: () => void;
+}
+
+/** Runs `load` (when not null) and again when `deps` change or every five minutes. */
+function useLoaded<T>(load: (() => Promise<T>) | null, deps: readonly unknown[]): Loaded<T> {
+  const [state, setState] = useState<{ data: T | null; error: unknown; loading: boolean }>({
+    data: null,
+    error: null,
+    loading: load != null,
+  });
+  const [version, setVersion] = useState(0);
+  const loadRef = useRef(load);
+  loadRef.current = load;
+  const active = load != null;
+  useEffect(() => {
+    const run = loadRef.current;
+    if (!run) {
+      setState({ data: null, error: null, loading: false });
+      return;
+    }
+    let cancelled = false;
+    const fetchOnce = (first: boolean) => {
+      if (first) setState((s) => ({ ...s, error: null, loading: true }));
+      run()
+        .then((data) => {
+          if (!cancelled) setState({ data, error: null, loading: false });
+        })
+        .catch((error: unknown) => {
+          if (!cancelled) setState({ data: null, error, loading: false });
+        });
+    };
+    fetchOnce(true);
+    const id = setInterval(() => fetchOnce(false), REFRESH_MS);
+    return () => {
+      cancelled = true;
+      clearInterval(id);
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [active, version, ...deps]);
+  return { ...state, reload: () => setVersion((v) => v + 1) };
+}
+
+/** A tile before it is drawn: `null` value means "not shown". */
+interface TileSpec {
+  id: string;
+  label: string;
+  fullLabel?: string;
   value: string;
-  available: boolean;
   unit?: string;
-  /**
-   * Change vs the same measure at the start of the horizon (counts are rebuilt at that instant
-   * from lifecycle dates by the backend, `analytics::as_of`).
-   */
   trend?: KpiTrend | null;
+  /** The sub-line: the "90 j" window capsule, or what the figure counts. */
+  hint?: string;
+  help?: ReactNode;
   onOpen?: () => void;
-  /** What the tile opens (tooltip and accessible name). */
+  openLabel?: string;
+  /** For the export file. */
+  previous: string;
+}
+
+interface TileInput {
+  id: string;
+  label: string;
+  fullLabel?: string;
+  value: number | null | undefined;
+  previous?: number | null;
+  digits?: number;
+  unit?: string;
+  kind: RoleTrendKind;
+  sense?: OverviewKpiTrendSense;
+  stableBelow?: number;
+  /** A trend computed elsewhere (a hub figure with its own gate on the baseline). */
+  trend?: KpiTrend | null;
+  hint?: string;
+  help?: ReactNode;
+  onOpen?: () => void;
   openLabel?: string;
 }
 
 export function AnalyticsDashboardsPage() {
   const { t } = useTranslation("reports");
-  const { t: td } = useTranslation("dashboard");
   const { t: tr } = useTranslation("reliability");
   const fleetText = useFleetKpiText();
   const { can, canAny } = usePermissions();
-  const { formatCurrency, formatNumber, formatDecimal, formatPercent } = useFormatters();
+  const { formatNumber, formatDecimal, formatYearMonth, currencyCode } = useFormatters();
   const navigate = useNavigate();
   const woOpenRuleText = useWoOpenRuleText();
+  const [params, setParams] = useSearchParams();
   const sessionAuthenticated = useSessionStore((s) => s.info?.is_authenticated === true);
   const sessionLocked = useSessionStore((s) => s.info?.is_locked === true);
-  const isAdmin = useSessionStore((s) => s.info?.is_admin === true);
-
-  // Period choice: rolling presets (7/30/90 days, 12 months), the calendar month or year to date,
-  // or a free start date (until today). The backend takes the resulting number of days.
-  const [period, setPeriod] = useState<string>(String(DEFAULT_HORIZON));
-  const [fromDate, setFromDate] = useState("");
-  const horizon = useMemo(() => periodToDays(period, fromDate), [period, fromDate]);
-  const [orgNodeId, setOrgNodeId] = useState<number | null>(null);
-  const [orgRows, setOrgRows] = useState<OrgTreeRow[]>([]);
-  // The organisation scope filter needs the organisation view right: without it the tree is not
-  // requested and the filter is hidden (the dashboard stays plant-wide).
   const canReadOrg = useCanReadList("orgNodes");
-  const [data, setData] = useState<AnalyticsExecutiveDashboardWithSmrp | null>(null);
-  const [layout, setLayout] = useState<AnalyticsDashboardLayoutV1 | null>(null);
-  const [layoutSaved, setLayoutSaved] = useState(false);
-  const [error, setError] = useState<unknown>(null);
-  const [loading, setLoading] = useState(true);
-  const [customOpen, setCustomOpen] = useState(false);
-  const [overdueChooserOpen, setOverdueChooserOpen] = useState(false);
+  const ready = sessionAuthenticated && !sessionLocked && isSessionActiveForBackgroundWork();
 
-  const isPlannerHeavy = canAny(P.PLAN_VIEW, P.PM_VIEW, P.PM_EDIT);
-  const isSupervisorHeavy = canAny(P.DI_REVIEW, P.OT_CLOSE, P.DI_APPROVE) && !isPlannerHeavy;
-
-  const roleDefault = useMemo(
-    () =>
-      buildRoleDefaultAnalyticsLayout({
-        canDi: can(P.DI_VIEW),
-        canOt: can(P.OT_VIEW),
-        canPm: can(P.PM_VIEW),
-        canRep: can(P.REP_VIEW),
-        isPlannerHeavy,
-        isSupervisorHeavy: isSupervisorHeavy || Boolean(isAdmin),
-      }),
-    [can, isAdmin, isPlannerHeavy, isSupervisorHeavy],
-  );
-
-  const effectiveLayout = useMemo(() => {
-    if (layoutSaved && layout) {
-      return mergeWithDefaultAnalyticsLayout(layout);
-    }
-    return roleDefault;
-  }, [layout, layoutSaved, roleDefault]);
-
-  const loadPayload = useCallback(() => {
-    if (!isSessionActiveForBackgroundWork()) {
-      return;
-    }
-    setLoading(true);
-    setError(null);
-    getAnalyticsExecutiveDashboard({
-      horizon_days: horizon,
-      org_node_id: orgNodeId,
-    })
-      .then(setData)
-      .catch((e: unknown) => {
-        setData(null);
-        setError(e);
-      })
-      .finally(() => setLoading(false));
-  }, [horizon, orgNodeId]);
-
-  useEffect(() => {
-    if (!sessionAuthenticated || sessionLocked) {
-      return;
-    }
-    if (canReadOrg) {
-      void listOrgTree()
-        .then(setOrgRows)
-        .catch(() => setOrgRows([]));
-    }
-    void getAnalyticsDashboardLayout()
-      .then((p) => {
-        const parsed = parseAnalyticsDashboardLayoutJson(p.layout_json);
-        // The server returns the default layout JSON until the user saves one; both are merged
-        // with the role default so new widgets appear.
-        setLayout(parsed);
-        setLayoutSaved(true);
-      })
-      .catch(() => {
-        setLayout(null);
-        setLayoutSaved(false);
-      });
-  }, [sessionAuthenticated, sessionLocked, canReadOrg]);
-
-  useEffect(() => {
-    if (!sessionAuthenticated || sessionLocked) {
-      return;
-    }
-    loadPayload();
-    const id = setInterval(loadPayload, REFRESH_MS);
-    return () => clearInterval(id);
-  }, [loadPayload, sessionAuthenticated, sessionLocked]);
-
-  const canShowWidget = useCallback(
-    (id: string) => {
-      if (id === ANALYTICS_DASHBOARD_WIDGET_IDS.OPS_KPIS) {
-        return canAny(P.DI_VIEW, P.OT_VIEW, P.EQ_VIEW, P.PM_VIEW);
+  // ── Role, site, period ──────────────────────────────────────────────────────────────────────
+  const roleAllowed = useCallback(
+    (role: Role): boolean => {
+      switch (role) {
+        case "manager":
+          return canAny(P.DI_APPROVE, P.OT_CLOSE, P.DI_REVIEW);
+        case "planner":
+          return canAny(P.PLAN_VIEW, P.PM_EDIT);
+        case "reliability":
+          return can(P.RAM_VIEW);
+        case "hse":
+          return can(P.PTW_VIEW);
+        case "storekeeper":
+          return can(P.INV_VIEW);
+        case "technician":
+          return can(P.OT_VIEW);
       }
-      if (id === ANALYTICS_DASHBOARD_WIDGET_IDS.WORKLOAD) {
-        return canAny(P.DI_VIEW, P.OT_VIEW, P.PM_VIEW);
-      }
-      const p = ANALYTICS_DASHBOARD_WIDGET_PERMISSION[id];
-      return !p || can(p);
     },
     [can, canAny],
   );
+  const allowedRoles = useMemo(() => ROLE_SEGMENTS.filter(roleAllowed), [roleAllowed]);
+  const requested = params.get("role") as Role | null;
+  const role: Role | null =
+    requested && allowedRoles.includes(requested)
+      ? requested
+      : (ROLE_DEFAULT_ORDER.find((r) => allowedRoles.includes(r)) ?? null);
+  const setRole = (next: Role) => {
+    const p = new URLSearchParams(params);
+    p.set("role", next);
+    setParams(p, { replace: true });
+  };
 
-  const visibleWidgets = useMemo(
+  const [periodDays, setPeriodDays] = useState<PeriodDays>(DEFAULT_PERIOD);
+  const periodText = t(
+    `hub.roleDash.periodText.${PERIODS.find((p) => p.days === periodDays)?.textKey ?? "d90"}`,
+  );
+  const [orgNodeId, setOrgNodeId] = useState<number | null>(null);
+  const [orgRows, setOrgRows] = useState<OrgTreeRow[]>([]);
+  useEffect(() => {
+    if (!ready || !canReadOrg) return;
+    void listOrgTree()
+      .then(setOrgRows)
+      .catch(() => setOrgRows([]));
+  }, [ready, canReadOrg]);
+  // The reader's own sites only (the nodes a KPI may be aggregated on), as a tree.
+  const siteOptions = useMemo(
     () =>
-      effectiveLayout.widgets
-        .filter((w) => w.visible && canShowWidget(w.id))
-        .sort((a, b) => a.order - b.order),
-    [effectiveLayout, canShowWidget],
+      [...orgRows]
+        .filter((r) => r.can_aggregate_kpis)
+        .sort((a, b) => a.node.ancestor_path.localeCompare(b.node.ancestor_path))
+        .map((r) => ({
+          id: r.node.id,
+          label: `${"  ".repeat(Math.max(0, r.node.depth))}${r.node.name || r.node.code}`,
+        })),
+    [orgRows],
   );
 
-  // The organisation as a tree (parents before their children, indented by depth), not a flat
-  // alphabetical list: a site and its workshops read together.
-  const orgOptions = useMemo(() => {
-    return [...orgRows]
-      .sort((a, b) => a.node.ancestor_path.localeCompare(b.node.ancestor_path))
-      .map((r) => ({
-        id: r.node.id,
-        label: `${"  ".repeat(Math.max(0, r.node.depth))}${r.node.name || r.node.code}`,
-      }));
-  }, [orgRows]);
+  // ── Data ────────────────────────────────────────────────────────────────────────────────────
+  const needsKpis = role != null && role !== "technician";
+  const needsExec = role === "manager" || role === "planner" || role === "reliability";
+  const kpis = useLoaded(
+    ready && needsKpis
+      ? () => getRoleDashboardKpis({ period_days: periodDays, org_node_id: orgNodeId })
+      : null,
+    [ready, needsKpis, periodDays, orgNodeId],
+  );
+  const exec = useLoaded<AnalyticsExecutiveDashboardWithSmrp>(
+    ready && needsExec
+      ? () => getAnalyticsExecutiveDashboard({ horizon_days: periodDays, org_node_id: orgNodeId })
+      : null,
+    [ready, needsExec, periodDays, orgNodeId],
+  );
+  const mine = useLoaded(ready && role === "technician" ? () => getHomeMyWork() : null, [
+    ready,
+    role,
+  ]);
+  const overview = useLoaded(ready && role === "storekeeper" ? () => getOverviewKpis() : null, [
+    ready,
+    role,
+  ]);
+  const dormant = useLoaded(
+    ready && role === "storekeeper" ? () => listInventoryDormantStock(DORMANT_MONTHS) : null,
+    [ready, role],
+  );
+  const execData = exec.data;
+  const kpiData = kpis.data;
+  const fleetWindow = execData?.reliability ?? null;
+  const fleet = useLoaded(
+    ready && role === "reliability" && fleetWindow
+      ? () =>
+          getReliabilityFleetView({
+            period_start: fleetWindow.period_start,
+            period_end: fleetWindow.period_end,
+            org_node_id: orgNodeId,
+            sort_by: "downtime",
+            limit: 5,
+          })
+      : null,
+    [ready, role, fleetWindow?.period_start, fleetWindow?.period_end, orgNodeId],
+  );
+  const pareto = useLoaded(
+    ready && role === "reliability" && kpiData
+      ? () =>
+          getFailureModePareto({
+            metric: "count",
+            period_start: kpiData.period_start,
+            period_end: kpiData.period_end,
+          })
+      : null,
+    [ready, role, kpiData?.period_start, kpiData?.period_end],
+  );
 
-  /**
-   * The trend of a hub tile: its sense and its "stable" band both come from the KPI registry
-   * (D14), never from this screen. `percentage` is for a figure that is itself a percentage,
-   * `count` for a number of items (a small count changes in units, not in percent).
-   */
-  const hubTrend = (
-    key: AnalyticsHubKpiKey,
-    kpi: AnalyticsKpiValue | null | undefined,
-    kind: "percentage" | "count" | "measure" = "measure",
-  ) =>
-    kind === "percentage"
-      ? periodTrend(kpi, hubTrendSense(key), { stablePoints: hubStableBelow(key) })
-      : periodTrend(kpi, hubTrendSense(key), undefined, hubStableBelow(key), kind === "count");
+  const primary: Loaded<unknown>[] = [
+    ...(needsKpis ? [kpis] : []),
+    ...(needsExec ? [exec] : []),
+    ...(role === "technician" ? [mine] : []),
+    ...(role === "storekeeper" ? [overview] : []),
+  ];
+  const firstError = primary.find((l) => l.error)?.error;
+  const loading = primary.some((l) => l.loading && l.data == null);
+  const reloadAll = () => {
+    for (const l of primary) l.reload();
+  };
 
-  const trendLabel = (trend: KpiTrend) => {
+  // ── Tiles ───────────────────────────────────────────────────────────────────────────────────
+  const trendLabel = (trend: KpiTrend): string => {
     if (trend.points !== undefined) {
       if (trend.points === 0) return t("hub.dashboards.trend.stable");
       const shown = Math.round(trend.points * 10) / 10;
@@ -286,6 +347,7 @@ export function AnalyticsDashboardsPage() {
       });
     }
     if (trend.delta !== undefined) {
+      if (trend.delta === 0) return t("hub.dashboards.trend.stable");
       return t("hub.dashboards.trend.vsPrevious", {
         change: `${trend.delta > 0 ? "+" : ""}${formatDecimal(trend.delta, 0)}`,
       });
@@ -296,463 +358,925 @@ export function AnalyticsDashboardsPage() {
         ? Math.round(trend.percent)
         : Math.round(trend.percent * 10) / 10;
     return t("hub.dashboards.trend.vsPrevious", {
-      change: `${rounded > 0 ? "+" : ""}${formatPercent(rounded)}`,
+      change: `${rounded > 0 ? "+" : ""}${formatDecimal(rounded, Number.isInteger(rounded) ? 0 : 1)} %`,
     });
   };
 
-  // One tile shape for the whole page (the SMRP and RAMS tiles): the figure, its unit and one
-  // sub-line, the trend when there is one, else the period; the rest behind the tile's "?".
-  const renderKpi = ({
-    title,
-    context,
-    shortContext,
-    definition,
-    value,
-    available,
-    unit,
-    trend,
-    onOpen,
-    openLabel,
-  }: KpiProps) => {
-    const subLine = trend ? undefined : (shortContext ?? context);
-    // Every tile has its "?": what it counts, then the full context when the sub-line is shorter.
-    const helpLines = [definition, subLine === context ? undefined : context].filter(
-      (line): line is string => Boolean(line),
-    );
-    const help: ReactNode =
-      helpLines.length > 0 ? helpLines.map((line) => <p key={line}>{line}</p>) : undefined;
-    return (
-      <KpiTile
-        key={title}
-        label={title}
-        value={available ? value : "—"}
-        {...(unit && available ? { unit } : {})}
-        {...(subLine ? { hint: subLine } : {})}
-        trend={trend ? { label: trendLabel(trend), tone: kpiTrendTone(trend) } : null}
-        {...(help ? { help } : {})}
-        {...(onOpen && available ? { onOpen, ...(openLabel ? { openLabel } : {}) } : {})}
-      />
-    );
+  /** A tile with a value, or null (the figure is not available: nothing is drawn). */
+  const tile = (o: TileInput): TileSpec | null => {
+    if (o.value == null || !Number.isFinite(o.value)) return null;
+    const trend =
+      o.trend !== undefined
+        ? o.trend
+        : pairTrend(o.value, o.previous, o.sense ?? "neutral", o.stableBelow ?? 0.5, o.kind);
+    return {
+      id: o.id,
+      label: o.label,
+      ...(o.fullLabel ? { fullLabel: o.fullLabel } : {}),
+      value: formatDecimal(o.value, o.digits ?? 0),
+      ...(o.unit ? { unit: o.unit } : {}),
+      trend,
+      ...(o.hint ? { hint: o.hint } : {}),
+      ...(o.help ? { help: o.help } : {}),
+      ...(o.onOpen ? { onOpen: o.onOpen } : {}),
+      ...(o.openLabel ? { openLabel: o.openLabel } : {}),
+      previous: o.previous == null ? "" : formatDecimal(o.previous, o.digits ?? 0),
+    };
   };
 
-  // Every block of tiles is a titled panel like the SMRP and RAMS ones, its name as in
-  // Personnaliser; the tiles fill each row (no hole when a row is short).
-  const tilePanel = (id: string, tiles: ReactNode) => (
-    <Card>
-      <CardHeader className="pb-2">
-        <div className="flex min-h-f21 items-center gap-f5">
-          <CardTitle className="text-base font-medium">
-            {t(ANALYTICS_WIDGET_LABEL_KEYS[id] ?? "")}
-          </CardTitle>
-        </div>
-      </CardHeader>
-      <CardContent>
-        <div className={mfLayout.tileRow}>{tiles}</div>
-      </CardContent>
-    </Card>
+  /** Trend of an executive-dashboard figure, its sense and band from the KPI registry. */
+  const hubTile = (
+    key: AnalyticsHubKpiKey,
+    k: AnalyticsKpiValue | null | undefined,
+    base: Omit<TileInput, "value" | "previous" | "trend" | "kind">,
+    kind: RoleTrendKind,
+    scale = 1,
+  ): TileSpec | null => {
+    if (!k?.available) return null;
+    const trend =
+      kind === "percent"
+        ? periodTrend(k, hubTrendSense(key), { stablePoints: hubStableBelow(key) })
+        : periodTrend(k, hubTrendSense(key), undefined, hubStableBelow(key), kind === "count");
+    return tile({
+      ...base,
+      value: k.value * scale,
+      previous: k.previous_value * scale,
+      kind,
+      trend,
+    });
+  };
+
+  const rel = execData?.reliability ?? null;
+  const windowDays = kpiData?.reliability_window_days ?? periodDays;
+  const widened = windowDays > periodDays;
+  /** MTBF, MTTR and Aₒ: the "90 j" capsule and its help when the window exceeds the period. */
+  const rateHelp = (figure: "mtbf" | "mttr" | "availability", full?: string): ReactNode => (
+    <>
+      {full ? <p>{full}</p> : null}
+      <p>
+        {fleetText.rateContext(
+          figure,
+          rel,
+          widened ? t("hub.roleDash.periodText.d90") : periodText,
+        )}
+      </p>
+      {widened ? <p>{t("hub.roleDash.windowHelp", { days: MIN_RATE_WINDOW_DAYS })}</p> : null}
+    </>
   );
+  const windowCapsule = widened ? t("hub.roleDash.window", { days: windowDays }) : undefined;
 
-  const count = (v: number | undefined) => formatNumber(Math.round(v ?? 0));
-  const hours = (v: number | undefined) => (v != null ? formatDecimal(v, 1) : "—");
-  /** Projection ratios are 0..1; shown as a percentage like the Overview. */
-  const ratio = (v: number | undefined) => (v != null ? formatPercent(v * 100) : "—");
-  const now = t("hub.dashboards.context.now");
-  // "Open OT" here counts one named rule: the tile says which, and its link applies the same.
-  const openWosRule = woOpenRuleText(data?.open_wos_rule);
-  // "12 derniers mois" in the RAMS home's words (the backend takes 12 calendar months).
-  const horizonText =
-    period === "month"
-      ? t("hub.dashboards.context.thisMonth")
-      : period === "year"
-        ? t("hub.dashboards.context.thisYear")
-        : horizon === 365
-          ? fleetText.months(12)
-          : t("hub.dashboards.context.horizon", { days: horizon });
-  // Live fleet figures of the horizon (the RAMS home calculation): window, hours basis, exclusions.
-  const rel = data?.reliability ?? null;
-  const snapshotContext = t("hub.dashboards.context.snapshots", { period: horizonText });
-  const openRamsDashboard = () => navigate(`${ANALYTICS_RAMS_BASE_PATH}/dashboard`);
-  const openRamsEvidence = () =>
-    navigate(`${ANALYTICS_RAMS_BASE_PATH}/foundation${RELIABILITY_RAM_EVIDENCE_HASH}`);
-  // The reliability tiles open /reliability, which needs ram.view (the widget itself shows with
-  // rep.view): without it the tile is a figure, not a link.
-  const ramOpen = (open: () => void) => (can(P.RAM_VIEW) ? { onOpen: open } : {});
-  // MTBF, MTTR and Aₒ: the period on the sub-line, or the short reason they are not computed.
-  const rateShort = rel?.window_too_short
-    ? t("hub.dashboards.context.tooShort", { days: MIN_RATE_WINDOW_DAYS })
-    : horizonText;
+  const reliabilityTiles = (): (TileSpec | null)[] => [
+    hubTile(
+      HUB.AVG_AVAILABILITY,
+      execData?.avg_availability,
+      {
+        id: "availability",
+        label: tr("rams.kpi.availabilityShort"),
+        digits: 1,
+        unit: "%",
+        ...(windowCapsule ? { hint: windowCapsule } : {}),
+        help: rateHelp("availability", tr("rams.kpi.availability")),
+      },
+      "percent",
+      100,
+    ),
+    hubTile(
+      HUB.AVG_MTBF_HOURS,
+      execData?.avg_mtbf_hours,
+      {
+        id: "mtbf",
+        label: tr("rams.kpi.mtbf"),
+        digits: 0,
+        unit: "h",
+        ...(windowCapsule ? { hint: windowCapsule } : {}),
+        help: rateHelp("mtbf"),
+      },
+      "measure",
+    ),
+    hubTile(
+      HUB.AVG_MTTR_HOURS,
+      execData?.avg_mttr_hours,
+      {
+        id: "mttr",
+        label: tr("rams.kpi.mttr"),
+        digits: 1,
+        unit: "h",
+        ...(windowCapsule ? { hint: windowCapsule } : {}),
+        help: rateHelp("mttr"),
+      },
+      "measure",
+    ),
+  ];
 
-  const renderWidget = (id: string) => {
-    switch (id) {
-      case ANALYTICS_DASHBOARD_WIDGET_IDS.OPS_KPIS:
-        return tilePanel(
-          id,
-          <>
-            {can(P.DI_VIEW) &&
-              renderKpi({
-                title: td("kpi.openDis"),
-                context: now,
-                value: count(data?.open_dis.value),
-                available: data?.open_dis.available ?? false,
-                trend: hubTrend(HUB.OPEN_DIS, data?.open_dis, "count"),
-                onOpen: () => navigate(listLinks.requests({ scope: "open" })),
-              })}
-            {can(P.OT_VIEW) &&
-              renderKpi({
-                title: td("kpi.openWos"),
-                context: openWosRule ? `${now} · ${openWosRule.label}` : now,
-                ...(openWosRule ? { shortContext: openWosRule.label } : {}),
-                value: count(data?.open_wos.value),
-                available: data?.open_wos.available ?? false,
-                trend: hubTrend(HUB.OPEN_WOS, data?.open_wos, "count"),
-                ...(openWosRule
-                  ? {
-                      onOpen: () => navigate(listLinks.workOrders({ scope: openWosRule.scope })),
-                      openLabel: t("hub.dashboards.openWos", { rule: openWosRule.label }),
-                    }
-                  : {}),
-              })}
-            {can(P.EQ_VIEW) &&
-              renderKpi({
-                title: td("kpi.totalAssets"),
-                context: t("hub.dashboards.context.inService"),
-                value: count(data?.total_assets.value),
-                available: data?.total_assets.available ?? false,
-                trend: hubTrend(HUB.TOTAL_ASSETS, data?.total_assets, "count"),
-                onOpen: () => navigate(DASHBOARD_KPI_DRILL_PATH[DASHBOARD_KPI_KEYS.TOTAL_ASSETS]),
-              })}
-            {canAny(P.DI_VIEW, P.PM_VIEW, P.OT_VIEW) &&
-              renderKpi({
-                title: td("kpi.overdueItems"),
-                context: t("hub.dashboards.context.overdue"),
-                shortContext: t("hub.dashboards.context.overdueShort"),
-                value: count(data?.overdue_items.value),
-                available: data?.overdue_items.available ?? false,
-                trend: hubTrend(HUB.OVERDUE_ITEMS, data?.overdue_items, "count"),
-                // Three lists stand behind this figure: the user picks which one to open.
-                onOpen: () => setOverdueChooserOpen(true),
-              })}
-          </>,
-        );
-      case ANALYTICS_DASHBOARD_WIDGET_IDS.PM_DUE:
-        return tilePanel(
-          id,
-          <>
-            {renderKpi({
-              title: t("hub.dashboards.kpi.pmOverdue"),
-              context: now,
-              definition: t("hub.dashboards.definition.pmOverdue"),
-              value: count(data?.pm_overdue.value),
-              available: data?.pm_overdue.available ?? false,
-              trend: hubTrend(HUB.PM_OVERDUE, data?.pm_overdue, "count"),
-              onOpen: () => navigate(listLinks.pmDue("overdue")),
-            })}
-            {renderKpi({
-              title: t("hub.dashboards.kpi.pmDueToday"),
-              context: t("hub.dashboards.context.today"),
-              definition: t("hub.dashboards.definition.pmDueToday"),
-              value: count(data?.pm_due_today.value),
-              available: data?.pm_due_today.available ?? false,
-              onOpen: () => navigate(listLinks.pmDue("today")),
-            })}
-            {renderKpi({
-              title: t("hub.dashboards.kpi.pmDueNext7d"),
-              context: t("hub.dashboards.context.next7"),
-              definition: t("hub.dashboards.definition.pmDueNext7d"),
-              value: count(data?.pm_due_next_7d.value),
-              available: data?.pm_due_next_7d.available ?? false,
-              onOpen: () => navigate(listLinks.pmDue("next7")),
-            })}
-          </>,
-        );
-      case ANALYTICS_DASHBOARD_WIDGET_IDS.RELIABILITY_RAMS:
-        return (
-          <Card>
-            <CardHeader className="pb-2">
-              {/* Title, its "?" (how the figures are computed) and the evidence link on one row. */}
-              <div className="flex min-h-f21 items-center gap-f5">
-                <CardTitle className="text-base font-medium">
-                  {t("hub.dashboards.widgets.reliability")}
-                </CardTitle>
-                <HelpHint label={t("hub.dashboards.widgets.reliability")}>
-                  {t("hub.dashboards.reliabilityHint", { period: horizonText })}
-                </HelpHint>
-                {can(P.RAM_VIEW) ? (
-                  <Button
-                    type="button"
-                    variant="link"
-                    className="ms-auto h-auto px-0 text-xs"
-                    onClick={openRamsEvidence}
-                  >
-                    {td("kpi.openEvidence")}
-                  </Button>
-                ) : null}
-              </div>
-            </CardHeader>
-            <CardContent>
-              <div className={mfLayout.tileRow}>
-                {/* Same labels and definitions as the RAMS home (`rams.kpi.*`). */}
-                {renderKpi({
-                  title: tr("rams.kpi.mtbf"),
-                  context: fleetText.rateContext("mtbf", rel, horizonText),
-                  shortContext: rateShort,
-                  value: hours(data?.avg_mtbf_hours.value),
-                  unit: "h",
-                  available: data?.avg_mtbf_hours.available ?? false,
-                  trend: hubTrend(HUB.AVG_MTBF_HOURS, data?.avg_mtbf_hours),
-                  ...ramOpen(openRamsDashboard),
-                })}
-                {renderKpi({
-                  title: tr("rams.kpi.mttr"),
-                  context: fleetText.rateContext("mttr", rel, horizonText),
-                  shortContext: rateShort,
-                  value: hours(data?.avg_mttr_hours.value),
-                  unit: "h",
-                  available: data?.avg_mttr_hours.available ?? false,
-                  trend: hubTrend(HUB.AVG_MTTR_HOURS, data?.avg_mttr_hours),
-                  ...ramOpen(openRamsDashboard),
-                })}
-                {renderKpi({
-                  // Short label so it fits a quarter-width tile; the full name opens the help.
-                  title: tr("rams.kpi.availabilityShort"),
-                  definition: tr("rams.kpi.availability"),
-                  context: fleetText.rateContext("availability", rel, horizonText),
-                  shortContext: rateShort,
-                  value: ratio(data?.avg_availability.value),
-                  available: data?.avg_availability.available ?? false,
-                  trend: hubTrend(HUB.AVG_AVAILABILITY, data?.avg_availability, "percentage"),
-                  ...ramOpen(openRamsDashboard),
-                })}
-                {renderKpi({
-                  title: tr("rams.kpi.failures"),
-                  context: tr("rams.kpi.failuresHint", {
-                    period: horizonText,
-                    hours: formatNumber(Math.round(rel?.downtime_hours ?? 0)),
-                  }),
-                  shortContext: horizonText,
-                  value: count(data?.reliability_total_events),
-                  available: rel != null,
-                  ...ramOpen(() => navigate(`${ANALYTICS_RAMS_BASE_PATH}/foundation`)),
-                })}
-                {renderKpi({
-                  title: tr("rams.kpi.dataQuality"),
-                  context: tr("rams.kpi.dataQualityHint", {
-                    period: horizonText,
-                    mode: rel?.records_missing_mode ?? 0,
-                    cause: rel?.records_missing_cause ?? 0,
-                    mechanism: rel?.records_missing_mechanism ?? 0,
-                  }),
-                  shortContext: horizonText,
-                  value: ratio(data?.avg_data_quality.value),
-                  available: data?.avg_data_quality.available ?? false,
-                  trend: hubTrend(HUB.AVG_DATA_QUALITY, data?.avg_data_quality, "percentage"),
-                  ...ramOpen(openRamsEvidence),
-                })}
-                {/* From the stored snapshots (said on the card): a sample size, never quality. */}
-                {renderKpi({
-                  title: t("hub.dashboards.kpi.sampleSize"),
-                  context: snapshotContext,
-                  shortContext: horizonText,
-                  value: ratio(data?.sample_size_score.value),
-                  available: data?.sample_size_score.available ?? false,
-                })}
-                {renderKpi({
-                  title: t("hub.dashboards.kpi.snapshots"),
-                  context: snapshotContext,
-                  shortContext: horizonText,
-                  value: count(data?.reliability_snapshot_count),
-                  available: rel != null || Boolean(data?.reliability_snapshot_count),
-                })}
-              </div>
-            </CardContent>
-          </Card>
-        );
-      case ANALYTICS_DASHBOARD_WIDGET_IDS.MAINTENANCE_COST:
-        return tilePanel(
-          id,
-          renderKpi({
-            title: t("hub.dashboards.kpi.maintenanceCost"),
-            context:
-              (data?.maintenance_cost_pending ?? 0) > 0
-                ? t("hub.dashboards.context.costPending", {
-                    days: horizon,
-                    count: data?.maintenance_cost_pending ?? 0,
-                  })
-                : t("hub.dashboards.context.costSettled", { days: horizon }),
-            value: data?.maintenance_cost.available
-              ? formatCurrency(data.maintenance_cost.value)
-              : "—",
-            available: data?.maintenance_cost.available ?? false,
-            shortContext: t("hub.dashboards.context.horizon", { days: horizon }),
-            trend: hubTrend(HUB.MAINTENANCE_COST, data?.maintenance_cost),
-            ...(can(P.FIN_VIEW) ? { onOpen: () => navigate("/budget") } : {}),
-          }),
-        );
-      case ANALYTICS_DASHBOARD_WIDGET_IDS.WORKLOAD:
-        return (
-          <AnalyticsWorkloadChart
-            days={data?.workload_days ?? []}
-            horizonDays={horizon}
-            qualityBadge={data?.workload_quality_badge ?? null}
-          />
-        );
-      case ANALYTICS_DASHBOARD_WIDGET_IDS.DI_STATUS:
-        return <AnalyticsDiStatusChart segments={data?.di_status_segments ?? []} />;
-      default:
-        return null;
-    }
+  const smrp = execData?.smrp ?? null;
+  const scheduleTile = (): TileSpec | null => {
+    const m = smrp?.schedule_compliance;
+    if (!m) return null;
+    return tile({
+      id: "schedule",
+      label: t("hub.roleDash.tiles.schedule.label"),
+      fullLabel: t("hub.roleDash.tiles.schedule.full"),
+      value: m.current.value_pct,
+      previous: m.previous.value_pct,
+      digits: 0,
+      unit: "%",
+      kind: "percent",
+      sense: smrpTrendSense(SMRP_KPI_KEYS.SCHEDULE_COMPLIANCE),
+      stableBelow: smrpStableBelow(SMRP_KPI_KEYS.SCHEDULE_COMPLIANCE),
+      help: (
+        <>
+          <p>{t("hub.roleDash.tiles.schedule.full")}</p>
+          <p>{t("smrp.schedule.formula")}</p>
+        </>
+      ),
+    });
   };
+
+  const overviewSense = (key: string): { sense: OverviewKpiTrendSense; stableBelow: number } => {
+    const entry = OVERVIEW_KPI_REGISTRY_BY_KEY.get(key as never);
+    return { sense: entry?.trendSense ?? "neutral", stableBelow: entry?.stableBelow ?? 0.5 };
+  };
+
+  const backlogTile = (): TileSpec | null => {
+    const b = smrp?.backlog;
+    if (!b) return null;
+    const band = overviewSense(OVERVIEW_KPI_SEMANTIC_KEYS.MAINT_BACKLOG);
+    return tile({
+      id: "backlog",
+      label: t("hub.roleDash.tiles.backlog.label"),
+      value: b.weeks,
+      previous: b.previous_weeks,
+      digits: 1,
+      unit: t("hub.roleDash.tiles.backlog.unit"),
+      kind: "measure",
+      ...band,
+      help: <p>{t("hub.roleDash.tiles.backlog.help")}</p>,
+    });
+  };
+
+  const openWosTile = (): TileSpec | null => {
+    const rule = woOpenRuleText(execData?.open_wos_rule);
+    return hubTile(
+      HUB.OPEN_WOS,
+      execData?.open_wos,
+      {
+        id: "openWos",
+        label: t("hub.roleDash.tiles.openWos.label"),
+        ...(rule ? { help: <p>{rule.label}</p> } : {}),
+        ...(rule && can(P.OT_VIEW)
+          ? {
+              onOpen: () => navigate(listLinks.workOrders({ scope: rule.scope })),
+              openLabel: t("hub.dashboards.openWos", { rule: rule.label }),
+            }
+          : {}),
+      },
+      "count",
+    );
+  };
+
+  const safetyTiles = (): (TileSpec | null)[] => {
+    const hse = kpiData?.hse;
+    if (!hse) return [];
+    const p = hse.permits;
+    const count = (
+      key: (typeof RK)[keyof typeof RK],
+      id: string,
+      pair: { current: number; previous: number } | undefined,
+      helpText: string,
+    ) =>
+      pair
+        ? tile({
+            id,
+            label: t(`hub.roleDash.tiles.${id}.label`),
+            value: pair.current,
+            previous: pair.previous,
+            kind: "count",
+            sense: roleDashboardTrendSense(key),
+            stableBelow: roleDashboardStableBelow(key),
+            help: <p>{helpText}</p>,
+          })
+        : null;
+    const pm = hse.safety_pm_overdue;
+    return [
+      count(
+        RK.PERMITS_ISSUED,
+        "permitsIssued",
+        p?.issued,
+        t("hub.roleDash.tiles.permitsIssued.help"),
+      ),
+      count(
+        RK.PERMIT_SUSPENSIONS,
+        "suspensions",
+        p?.suspensions,
+        t("hub.roleDash.tiles.suspensions.help"),
+      ),
+      count(
+        RK.PERMITS_OVERDUE_HANDBACK,
+        "permitsOverdue",
+        p?.overdue_handback,
+        t("hub.roleDash.tiles.permitsOverdue.help"),
+      ),
+      count(
+        RK.FORCED_LOCK_REMOVALS,
+        "forcedRemovals",
+        p?.forced_removals,
+        t("hub.roleDash.tiles.forcedRemovals.help"),
+      ),
+      count(
+        RK.PERMIT_SELF_APPROVALS,
+        "selfApprovals",
+        p?.self_approvals,
+        t("hub.roleDash.tiles.selfApprovals.help"),
+      ),
+      pm
+        ? tile({
+            id: "safetyPm",
+            label: t("hub.roleDash.tiles.safetyPm.label"),
+            value: pm.current,
+            previous: pm.previous,
+            kind: "count",
+            sense: roleDashboardTrendSense(RK.SAFETY_PM_OVERDUE),
+            stableBelow: roleDashboardStableBelow(RK.SAFETY_PM_OVERDUE),
+            help: (
+              <p>
+                {t("hub.roleDash.tiles.safetyPm.help", {
+                  score: pm.safety_critical_min_score,
+                  missing: formatNumber(pm.equipment_without_assessment),
+                })}
+              </p>
+            ),
+          })
+        : null,
+    ];
+  };
+
+  // Tiles of the chosen role, in reading order.
+  const mainTiles: (TileSpec | null)[] = (() => {
+    switch (role) {
+      case "manager":
+        return [
+          ...reliabilityTiles(),
+          scheduleTile(),
+          backlogTile(),
+          smrp?.cost_to_rav
+            ? tile({
+                id: "costRav",
+                label: t("hub.roleDash.tiles.costRav.label"),
+                fullLabel: t("hub.roleDash.tiles.costRav.full"),
+                value: smrp.cost_to_rav.value_pct,
+                previous: smrp.cost_to_rav.previous_value_pct,
+                digits: 1,
+                unit: "%",
+                kind: "percent",
+                sense: smrpTrendSense(SMRP_KPI_KEYS.COST_TO_RAV),
+                stableBelow: smrpStableBelow(SMRP_KPI_KEYS.COST_TO_RAV),
+                help: (
+                  <>
+                    <p>{t("hub.roleDash.tiles.costRav.full")}</p>
+                    <p>{t("smrp.rav.formula")}</p>
+                  </>
+                ),
+              })
+            : null,
+        ];
+      case "planner": {
+        const pmEntry = overviewSense(OVERVIEW_KPI_SEMANTIC_KEYS.PM_COMPLIANCE);
+        const pmC = smrp?.pm_compliance;
+        return [
+          scheduleTile(),
+          backlogTile(),
+          smrp?.backlog
+            ? tile({
+                id: "readyBacklog",
+                label: t("hub.roleDash.tiles.readyBacklog.label"),
+                value: smrp.backlog.ready_weeks,
+                digits: 1,
+                unit: t("hub.roleDash.tiles.readyBacklog.unit"),
+                kind: "measure",
+                help: <p>{t("hub.roleDash.tiles.readyBacklog.help")}</p>,
+              })
+            : null,
+          pmC
+            ? tile({
+                id: "pmCompliance",
+                label: t("hub.roleDash.tiles.pmCompliance.label"),
+                fullLabel: t("hub.roleDash.tiles.pmCompliance.full"),
+                value: pmC.current.value_pct,
+                previous: pmC.previous.value_pct,
+                digits: 0,
+                unit: "%",
+                kind: "percent",
+                ...pmEntry,
+                help: <p>{t("smrp.pm.formula")}</p>,
+              })
+            : null,
+          hubTile(
+            HUB.PM_OVERDUE,
+            execData?.pm_overdue,
+            {
+              id: "pmOverdue",
+              label: t("hub.roleDash.tiles.pmOverdue.label"),
+              help: <p>{t("hub.dashboards.definition.pmOverdue")}</p>,
+              ...(can(P.PM_VIEW) ? { onOpen: () => navigate(listLinks.pmDue("overdue")) } : {}),
+            },
+            "count",
+          ),
+          openWosTile(),
+        ];
+      }
+      case "reliability": {
+        const rf = kpiData?.repeat_failures;
+        const top5 = fleet.data
+          ? fleet.data.rows.slice(0, 5).reduce((sum, r) => sum + r.downtime_share, 0)
+          : null;
+        return [
+          ...reliabilityTiles(),
+          rf
+            ? tile({
+                id: "repeat",
+                label: t("hub.roleDash.tiles.repeat.label"),
+                value: rf.share.current.value_pct,
+                previous: rf.share.previous.value_pct,
+                digits: 0,
+                unit: "%",
+                kind: "percent",
+                sense: roleDashboardTrendSense(RK.REPEAT_FAILURE_SHARE),
+                stableBelow: roleDashboardStableBelow(RK.REPEAT_FAILURE_SHARE),
+                hint: t("hub.roleDash.tiles.repeat.flagged", { count: rf.flagged.current }),
+                help: (
+                  <p>
+                    {t("hub.roleDash.tiles.repeat.help", {
+                      min: rf.min_failures,
+                      days: rf.window_days,
+                    })}
+                  </p>
+                ),
+              })
+            : null,
+          top5 != null && fleet.data && fleet.data.rows.length > 0
+            ? tile({
+                id: "concentration",
+                label: t("hub.roleDash.tiles.concentration.label"),
+                fullLabel: t("hub.roleDash.tiles.concentration.full"),
+                value: top5 * 100,
+                digits: 0,
+                unit: "%",
+                kind: "percent",
+                help: <p>{t("hub.roleDash.tiles.concentration.help")}</p>,
+              })
+            : null,
+          rel
+            ? tile({
+                id: "failures",
+                label: t("hub.roleDash.tiles.failures.label"),
+                value: rel.failure_count,
+                kind: "count",
+                ...(windowCapsule ? { hint: windowCapsule } : {}),
+                help: (
+                  <p>
+                    {tr("rams.kpi.failuresHint", {
+                      period: widened ? t("hub.roleDash.periodText.d90") : periodText,
+                      hours: formatNumber(Math.round(rel.downtime_hours)),
+                    })}
+                  </p>
+                ),
+              })
+            : null,
+        ];
+      }
+      case "storekeeper": {
+        const cell = (key: string): OverviewKpiCell | undefined =>
+          overview.data?.cells.find((c) => c.semantic_key === key);
+        const fromCell = (key: string, id: string, open?: () => void): TileSpec | null => {
+          const c = cell(key);
+          if (!c?.available) return null;
+          return tile({
+            id,
+            label: t(`hub.roleDash.tiles.${id}.label`),
+            fullLabel: t(`hub.roleDash.tiles.${id}.full`),
+            value: c.value,
+            previous: c.baseline_available === false ? null : c.previous_value,
+            kind: "count",
+            sense: c.trend_sense,
+            stableBelow: overviewSense(key).stableBelow,
+            help: <p>{t("hub.roleDash.snapshot")}</p>,
+            ...(open ? { onOpen: open } : {}),
+          });
+        };
+        const inv = kpiData?.inventory;
+        const dormantValue = dormant.data
+          ? dormant.data.reduce((sum, r) => sum + (r.stock_value ?? 0), 0)
+          : null;
+        return [
+          fromCell(OVERVIEW_KPI_SEMANTIC_KEYS.REORDER_ALERT, "reorder", () =>
+            navigate(listLinks.inventory({ belowReorder: true })),
+          ),
+          fromCell(OVERVIEW_KPI_SEMANTIC_KEYS.STOCK_OUT, "stockOut"),
+          dormantValue != null
+            ? tile({
+                id: "dormant",
+                label: t("hub.roleDash.tiles.dormant.label"),
+                value: dormantValue / 1000,
+                digits: dormantValue / 1000 >= 100 ? 0 : 1,
+                unit: t("hub.roleDash.charts.cost.unit", { currency: currencyCode }),
+                kind: "measure",
+                help: <p>{t("hub.roleDash.tiles.dormant.help", { months: DORMANT_MONTHS })}</p>,
+              })
+            : null,
+          inv
+            ? tile({
+                id: "countAccuracy",
+                label: t("hub.roleDash.tiles.countAccuracy.label"),
+                fullLabel: t("hub.roleDash.tiles.countAccuracy.full"),
+                value: inv.accuracy.current.value_pct,
+                previous: inv.accuracy.previous.value_pct,
+                digits: 0,
+                unit: "%",
+                kind: "percent",
+                sense: roleDashboardTrendSense(RK.COUNT_ACCURACY),
+                stableBelow: roleDashboardStableBelow(RK.COUNT_ACCURACY),
+                help: <p>{t("hub.roleDash.tiles.countAccuracy.help")}</p>,
+              })
+            : null,
+          inv
+            ? tile({
+                id: "countSelf",
+                label: t("hub.roleDash.tiles.countSelf.label"),
+                fullLabel: t("hub.roleDash.tiles.countSelf.full"),
+                value: inv.self_approved.current,
+                previous: inv.self_approved.previous,
+                kind: "count",
+                sense: roleDashboardTrendSense(RK.COUNT_SELF_APPROVALS),
+                stableBelow: roleDashboardStableBelow(RK.COUNT_SELF_APPROVALS),
+                help: <p>{t("hub.roleDash.tiles.countSelf.help")}</p>,
+              })
+            : null,
+        ];
+      }
+      case "hse":
+        return safetyTiles();
+      case "technician": {
+        const w = mine.data;
+        const own = <p>{t("hub.roleDash.tiles.my")}</p>;
+        return [
+          w?.work_orders
+            ? tile({
+                id: "myWos",
+                label: t("hub.roleDash.tiles.myWos.label"),
+                value: w.work_orders.open,
+                kind: "count",
+                help: own,
+              })
+            : null,
+          w?.work_orders
+            ? tile({
+                id: "myWosOverdue",
+                label: t("hub.roleDash.tiles.myWosOverdue.label"),
+                value: w.work_orders.overdue,
+                kind: "count",
+                help: own,
+              })
+            : null,
+          w?.pm
+            ? tile({
+                id: "myPm",
+                label: t("hub.roleDash.tiles.myPm.label"),
+                fullLabel: t("hub.roleDash.tiles.myPm.full"),
+                value: w.pm.due_next_7_days,
+                kind: "count",
+                help: own,
+              })
+            : null,
+          w?.requests
+            ? tile({
+                id: "myDis",
+                label: t("hub.roleDash.tiles.myDis.label"),
+                value: w.requests.open,
+                kind: "count",
+                help: <p>{t("hub.roleDash.tiles.myDis.help")}</p>,
+              })
+            : null,
+        ];
+      }
+      default:
+        return [];
+    }
+  })();
+
+  const shownMain = mainTiles.filter((x): x is TileSpec => x != null);
+  const shownSafety =
+    role === "manager" ? safetyTiles().filter((x): x is TileSpec => x != null) : [];
+
+  const renderTile = (s: TileSpec) => (
+    <KpiTile
+      key={s.id}
+      label={s.label}
+      {...(s.fullLabel ? { fullLabel: s.fullLabel } : {})}
+      value={s.value}
+      {...(s.unit ? { unit: s.unit } : {})}
+      {...(s.hint ? { hint: s.hint } : {})}
+      trend={
+        s.trend
+          ? {
+              label: `${trendArrow(s.trend)} ${trendLabel(s.trend)}`.trim(),
+              tone: kpiTrendTone(s.trend),
+            }
+          : null
+      }
+      {...(s.help ? { help: s.help } : {})}
+      {...(s.onOpen
+        ? { onOpen: s.onOpen, ...(s.openLabel ? { openLabel: s.openLabel } : {}) }
+        : {})}
+    />
+  );
+  const tileGrid = (specs: TileSpec[]) =>
+    specs.length === 0 ? null : (
+      <div className="grid grid-cols-2 gap-f13 md:grid-cols-3 xl:grid-cols-6">
+        {specs.map(renderTile)}
+      </div>
+    );
+
+  // ── Charts ──────────────────────────────────────────────────────────────────────────────────
+  const fmtK = (n: number) => formatDecimal(n, Number.isInteger(n) ? 0 : 1);
+  const fmtInt = (n: number) => formatNumber(Math.round(n));
+  const costUnit = t("hub.roleDash.charts.cost.unit", { currency: currencyCode });
+
+  const [metric, setMetric] = useState<"downtime" | "cost" | "count">("downtime");
+
+  const workMixCard = () => {
+    const wm = kpiData?.work_mix_monthly;
+    if (!wm) return null;
+    const keys = [
+      "preventive",
+      "condition_based",
+      "improvement",
+      "corrective",
+      "emergency",
+      "unclassified",
+    ] as const;
+    const rows = wm.months.map((m) => {
+      const split = wm.basis === "hours" ? m.hours : m.work_orders;
+      return { label: formatYearMonth(m.month), values: keys.map((k) => split[k]) };
+    });
+    const hasUnclassified = rows.some((r) => (r.values[5] ?? 0) > 0);
+    const used = hasUnclassified ? 6 : 5;
+    const empty = rows.every((r) => r.values.every((v) => v === 0));
+    const unit = t(
+      wm.basis === "hours"
+        ? "hub.roleDash.charts.workMix.unitHours"
+        : "hub.roleDash.charts.workMix.unitCount",
+    );
+    return (
+      <ChartCard
+        key="workMix"
+        testId="chart-work-mix"
+        title={t("hub.roleDash.charts.workMix.title")}
+        unit={unit}
+        help={t("hub.roleDash.charts.workMix.help")}
+      >
+        {empty ? (
+          <ChartEmpty text={t("hub.roleDash.charts.empty")} />
+        ) : (
+          <>
+            <ChartLegend
+              items={keys.slice(0, used).map((k, i) => ({
+                label: t(`hub.roleDash.charts.workMix.${k}`),
+                color: SERIES_COLORS[i] ?? SERIES_COLORS[5],
+              }))}
+            />
+            <StackedPercentBars
+              rows={rows.map((r) => ({ label: r.label, values: r.values.slice(0, used) }))}
+              unit="%"
+              format={(n) => formatNumber(n)}
+              ariaLabel={t("hub.roleDash.charts.workMix.title")}
+            />
+          </>
+        )}
+      </ChartCard>
+    );
+  };
+
+  const badActorsCard = () => {
+    const actors = kpiData?.bad_actors;
+    if (!actors) return null;
+    const hasCost = actors.some((a) => a.cost != null);
+    const value = (a: RoleDashboardBadActor): number =>
+      metric === "downtime"
+        ? a.downtime_hours.current
+        : metric === "cost"
+          ? (a.cost?.current ?? 0)
+          : a.failure_count.current;
+    const text = (a: RoleDashboardBadActor): string => {
+      const v = value(a);
+      if (metric === "downtime")
+        return `${formatDecimal(v, 1)} ${t("hub.roleDash.charts.badActors.unitHours")}`;
+      if (metric === "cost") return `${fmtK(Math.round(v / 100) / 10)} ${costUnit}`;
+      return `${formatNumber(v)} ${t(v > 1 ? "hub.roleDash.charts.badActors.unitFailures" : "hub.roleDash.charts.badActors.unitFailure")}`;
+    };
+    const rows: HBarRow[] = [...actors]
+      .filter((a) => value(a) > 0)
+      .sort((a, b) => value(b) - value(a))
+      .slice(0, TOP_N)
+      .map((a) => ({
+        label: `${a.asset_code} ${a.asset_label}`.trim(),
+        value: value(a),
+        text: text(a),
+      }));
+    const options = [
+      { value: "downtime" as const, label: t("hub.roleDash.charts.badActors.downtime") },
+      ...(hasCost
+        ? [{ value: "cost" as const, label: t("hub.roleDash.charts.badActors.cost") }]
+        : []),
+      { value: "count" as const, label: t("hub.roleDash.charts.badActors.count") },
+    ];
+    const active = options.some((o) => o.value === metric) ? metric : "downtime";
+    return (
+      <ChartCard
+        key="badActors"
+        testId="chart-bad-actors"
+        title={t("hub.roleDash.charts.badActors.title")}
+        unit={t("hub.roleDash.charts.badActors.unit")}
+        help={t("hub.roleDash.charts.badActors.help")}
+        actions={
+          <SegmentedChoice
+            value={active}
+            options={options}
+            onChange={setMetric}
+            ariaLabel={t("hub.roleDash.charts.badActors.title")}
+          />
+        }
+      >
+        {rows.length === 0 ? (
+          <ChartEmpty text={t("hub.roleDash.charts.empty")} />
+        ) : (
+          <HBars
+            rows={rows}
+            rowHeight={26}
+            labelWidth={150}
+            ariaLabel={t("hub.roleDash.charts.badActors.title")}
+          />
+        )}
+      </ChartCard>
+    );
+  };
+
+  const costCard = (only: "all" | "parts") => {
+    const cs = kpiData?.cost_split_monthly;
+    if (!cs) return null;
+    const hasOther = cs.months.some((m) => m.cost.other > 0);
+    const columns = cs.months.map((m) => ({
+      label: formatYearMonth(m.month),
+      values:
+        only === "parts"
+          ? [m.cost.parts / 1000]
+          : [
+              m.cost.labor / 1000,
+              m.cost.parts / 1000,
+              m.cost.services / 1000,
+              ...(hasOther ? [m.cost.other / 1000] : []),
+            ],
+    }));
+    const names = [
+      t("hub.roleDash.charts.cost.labor"),
+      t("hub.roleDash.charts.cost.parts"),
+      t("hub.roleDash.charts.cost.services"),
+      ...(hasOther ? [t("hub.roleDash.charts.cost.other")] : []),
+    ];
+    const empty = columns.every((c) => c.values.every((v) => v === 0));
+    const title = t(
+      only === "parts" ? "hub.roleDash.charts.parts.title" : "hub.roleDash.charts.cost.title",
+    );
+    return (
+      <ChartCard
+        key={`cost-${only}`}
+        testId={`chart-cost-${only}`}
+        title={title}
+        unit={costUnit}
+        help={t(
+          only === "parts" ? "hub.roleDash.charts.parts.help" : "hub.roleDash.charts.cost.help",
+        )}
+      >
+        {empty ? (
+          <ChartEmpty text={t("hub.roleDash.charts.empty")} />
+        ) : (
+          <>
+            {only === "all" ? (
+              <ChartLegend
+                items={names.map((label, i) => ({
+                  label,
+                  color: SERIES_COLORS[i] ?? SERIES_COLORS[5],
+                }))}
+              />
+            ) : null}
+            <Columns
+              columns={columns}
+              colors={only === "parts" ? [SERIES_COLORS[1]] : SERIES_COLORS}
+              yUnit={costUnit}
+              format={fmtK}
+              ariaLabel={title}
+            />
+          </>
+        )}
+      </ChartCard>
+    );
+  };
+
+  const ageingCard = () => {
+    const ag = kpiData?.wo_ageing;
+    if (!ag) return null;
+    const columns = ag.buckets.map((b) => ({
+      label:
+        b.max_days == null
+          ? t("hub.roleDash.charts.ageing.bucketOpen", { min: b.min_days - 1 })
+          : t("hub.roleDash.charts.ageing.bucket", { min: b.min_days, max: b.max_days }),
+      values: [b.work_orders],
+    }));
+    return (
+      <ChartCard
+        key="ageing"
+        testId="chart-ageing"
+        title={t("hub.roleDash.charts.ageing.title")}
+        unit={t("hub.roleDash.charts.ageing.unit")}
+        help={t("hub.roleDash.charts.ageing.help")}
+      >
+        <Columns
+          columns={columns}
+          colors={[SERIES_COLORS[0]]}
+          yUnit={t("hub.roleDash.charts.ageing.unit")}
+          format={fmtInt}
+          integers
+          showTotals
+          ariaLabel={t("hub.roleDash.charts.ageing.title")}
+        />
+      </ChartCard>
+    );
+  };
+
+  const backlogTeamsCard = () => {
+    const teams = smrp?.backlog?.by_team;
+    if (!teams) return null;
+    const rows: HBarRow[] = [...teams]
+      .filter((x) => x.backlog_hours > 0)
+      .sort((a, b) => b.backlog_hours - a.backlog_hours)
+      .map((x) => ({
+        label: x.team_name ?? t("smrp.backlog.noTeam"),
+        value: x.backlog_hours,
+        text: `${formatDecimal(x.backlog_hours, 1)} ${t("hub.roleDash.charts.backlogTeams.unit")}`,
+      }));
+    return (
+      <ChartCard
+        key="backlogTeams"
+        testId="chart-backlog-teams"
+        title={t("hub.roleDash.charts.backlogTeams.title")}
+        unit={t("hub.roleDash.charts.backlogTeams.unit")}
+        help={t("hub.roleDash.charts.backlogTeams.help")}
+      >
+        {rows.length === 0 ? (
+          <ChartEmpty text={t("hub.roleDash.charts.empty")} />
+        ) : (
+          <HBars rows={rows} ariaLabel={t("hub.roleDash.charts.backlogTeams.title")} />
+        )}
+      </ChartCard>
+    );
+  };
+
+  const paretoCard = () => {
+    const p = pareto.data;
+    if (!p) return null;
+    const rows: HBarRow[] = p.rows.slice(0, TOP_N).map((r) => ({
+      label: r.mode_label ?? t("hub.roleDash.charts.pareto.noMode"),
+      value: r.failure_count,
+      text: `${formatNumber(r.failure_count)} ${t("hub.roleDash.charts.pareto.unit")}`,
+    }));
+    return (
+      <ChartCard
+        key="pareto"
+        testId="chart-pareto"
+        title={t("hub.roleDash.charts.pareto.title")}
+        unit={t("hub.roleDash.charts.pareto.unit")}
+        help={t("hub.roleDash.charts.pareto.help")}
+      >
+        {rows.length === 0 ? (
+          <ChartEmpty text={t("hub.roleDash.charts.empty")} />
+        ) : (
+          <HBars rows={rows} ariaLabel={t("hub.roleDash.charts.pareto.title")} />
+        )}
+      </ChartCard>
+    );
+  };
+
+  const charts: ReactNode[] = (() => {
+    switch (role) {
+      case "manager":
+        return [workMixCard(), badActorsCard(), costCard("all"), ageingCard()];
+      case "planner":
+        return [ageingCard(), backlogTeamsCard()];
+      case "reliability":
+        return [badActorsCard(), paretoCard()];
+      case "storekeeper":
+        return [costCard("parts")];
+      default:
+        return [];
+    }
+  })().filter(Boolean) as ReactNode[];
+
+  // ── Export (the tiles as shown) ─────────────────────────────────────────────────────────────
+  const exportRows = useRef<CsvCell[][]>([]);
+  exportRows.current = [...shownMain, ...shownSafety].map((s) => [
+    s.fullLabel ?? s.label,
+    s.value,
+    s.unit ?? "",
+    s.previous,
+  ]);
+  const exportHeader = [
+    t("hub.roleDash.export.tile"),
+    t("hub.roleDash.export.value"),
+    t("hub.roleDash.export.unit"),
+    t("hub.roleDash.export.previous"),
+  ];
+
+  const periodOptions = PERIODS.map((p) => ({
+    value: p.value,
+    label: t(`hub.roleDash.periods.${p.key}`),
+  }));
+  const nothingToShow = shownMain.length === 0 && shownSafety.length === 0 && charts.length === 0;
 
   return (
-    <div className="space-y-4">
-      {/* One filter row, the same component as the OT/DI lists, with the page actions at its end
-          (the tab already names the page). */}
-      <SmartFilterBar
-        actions={
-          <>
-            <Button type="button" variant="outline" onClick={() => setCustomOpen(true)}>
-              <Settings2 aria-hidden />
-              {t("hub.dashboards.customize")}
-            </Button>
-            <RefreshButton onRefresh={loadPayload} loading={loading} />
-          </>
-        }
-        showSearch={false}
-        searchPlaceholder=""
-        searchValue=""
-        onSearchChange={() => undefined}
-        filters={[
-          {
-            id: "horizon",
-            kind: "select",
-            label: t("hub.dashboards.filters.horizon"),
-            options: [
-              { value: "7", label: t("hub.dashboards.filters.days7") },
-              { value: "30", label: t("hub.dashboards.filters.days30") },
-              { value: "90", label: t("hub.dashboards.filters.days90") },
-              { value: "month", label: t("hub.dashboards.filters.thisMonth") },
-              { value: "year", label: t("hub.dashboards.filters.thisYear") },
-              { value: "custom", label: t("hub.dashboards.filters.custom") },
-            ],
-            // 12 months is the dashboard's period when no other is chosen (shown as "all").
-            value: period === String(DEFAULT_HORIZON) ? null : period,
-            allLabel: t("hub.dashboards.filters.months12"),
-            onChange: (v) => setPeriod(v ?? String(DEFAULT_HORIZON)),
-          },
-          ...(canReadOrg
-            ? [
-                {
-                  id: "org",
-                  kind: "select" as const,
-                  label: t("hub.dashboards.filters.orgScope"),
-                  options: orgOptions.map((o) => ({ value: String(o.id), label: o.label })),
-                  value: orgNodeId === null ? null : String(orgNodeId),
-                  allLabel: t("hub.dashboards.filters.allOrgs"),
-                  onChange: (v: string | null) => setOrgNodeId(v ? Number(v) : null),
-                },
-              ]
-            : []),
-        ]}
-        onReset={() => {
-          setPeriod(String(DEFAULT_HORIZON));
-          setFromDate("");
-          setOrgNodeId(null);
-        }}
-      />
-      {period === "custom" ? (
-        <div className="flex flex-wrap items-center gap-2 text-sm text-text-secondary">
-          <span>{t("hub.dashboards.filters.customFrom")}</span>
-          <DateField
-            aria-label={t("hub.dashboards.filters.customFrom")}
-            className="w-44"
-            value={fromDate}
-            max={localIsoDate(new Date())}
-            onChange={setFromDate}
+    <div className="space-y-f13" data-testid="role-dashboards">
+      <div className="flex flex-wrap items-center gap-f13">
+        <SegmentedChoice
+          value={(role ?? "manager") as Role}
+          options={allowedRoles.map((r) => ({ value: r, label: t(`hub.roleDash.roles.${r}`) }))}
+          onChange={setRole}
+          ariaLabel={t("hub.roleDash.rolesAria")}
+        />
+        <span className="ms-auto flex flex-wrap items-center gap-f13">
+          {canReadOrg && siteOptions.length > 0 ? (
+            <Select
+              value={orgNodeId == null ? ALL_SITES : String(orgNodeId)}
+              onValueChange={(v) => setOrgNodeId(v === ALL_SITES ? null : Number(v))}
+            >
+              <SelectTrigger className="w-[13rem]" aria-label={t("hub.roleDash.siteAria")}>
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value={ALL_SITES}>{t("hub.roleDash.allSites")}</SelectItem>
+                {siteOptions.map((o) => (
+                  <SelectItem key={o.id} value={String(o.id)}>
+                    {o.label}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          ) : null}
+          <SegmentedChoice
+            value={String(periodDays) as `${PeriodDays}`}
+            options={periodOptions}
+            onChange={(v) => setPeriodDays(Number(v) as PeriodDays)}
+            ariaLabel={t("hub.roleDash.periodAria")}
           />
-          <span className="text-xs text-text-muted">{t("hub.dashboards.filters.customHint")}</span>
-        </div>
-      ) : null}
+          <ExportCsvButton
+            fileName={`${t("hub.roleDash.export.file")}-${role ?? "all"}.csv`}
+            header={exportHeader}
+            getRows={() => exportRows.current}
+            permission={P.REP_EXPORT}
+          />
+        </span>
+      </div>
 
-      {error ? (
+      {role == null ? (
+        <p className="text-sm text-text-muted">{t("hub.roleDash.noTab")}</p>
+      ) : firstError ? (
         <ErrorState
-          error={error}
+          error={firstError}
           title={t("hub.dashboards.loadError")}
-          onRetry={loadPayload}
+          onRetry={reloadAll}
           retrying={loading}
         />
-      ) : loading && !data ? (
+      ) : loading ? (
         <LoadingState label={t("hub.dashboards.loading")} />
       ) : (
-        <div className="space-y-4">
-          <SmrpIndicatorsSection smrp={data?.smrp ?? null} can={can} />
-          {visibleWidgets.map((w) => (
-            <div key={w.id}>{renderWidget(w.id)}</div>
-          ))}
+        <div className="space-y-f13">
+          {tileGrid(shownMain)}
+          {charts.length > 0 ? <div className="grid gap-f13 xl:grid-cols-2">{charts}</div> : null}
+          {shownSafety.length > 0 ? (
+            <section className="space-y-f8" data-testid="safety-row">
+              <div className="flex items-center gap-f8">
+                <h2 className="text-base font-semibold text-text-primary">
+                  {t("hub.roleDash.section.safety")}
+                </h2>
+                <HelpHint label={t("hub.roleDash.section.safety")}>
+                  {t("hub.roleDash.section.safetyHelp")}
+                </HelpHint>
+              </div>
+              {tileGrid(shownSafety)}
+            </section>
+          ) : null}
+          {nothingToShow ? (
+            <p className="text-sm text-text-muted">{t("hub.roleDash.charts.empty")}</p>
+          ) : null}
         </div>
       )}
-
-      <Dialog open={overdueChooserOpen} onOpenChange={setOverdueChooserOpen}>
-        <DialogContent className="max-w-md">
-          <DialogHeader>
-            <DialogTitle>{td("overdueChooser.title")}</DialogTitle>
-            <DialogDescription>{td("overdueChooser.description")}</DialogDescription>
-          </DialogHeader>
-          <ul className="space-y-2">
-            {canAny(P.PM_VIEW) ? (
-              <li>
-                <Button
-                  variant="outline"
-                  className="h-auto w-full flex-col items-start gap-0.5 py-2 text-start"
-                  onClick={() => navigate(listLinks.pmDue("overdue"))}
-                >
-                  <span>{td("overdueChooser.pm")}</span>
-                  <span className="text-xs font-normal text-text-muted">
-                    {td("overdueChooser.pmHint")}
-                  </span>
-                </Button>
-              </li>
-            ) : null}
-            {canAny(P.OT_VIEW) ? (
-              <li>
-                <Button
-                  variant="outline"
-                  className="h-auto w-full flex-col items-start gap-0.5 py-2 text-start"
-                  onClick={() => navigate(listLinks.workOrders({ scope: "overdue" }))}
-                >
-                  <span>{td("overdueChooser.wo")}</span>
-                  <span className="text-xs font-normal text-text-muted">
-                    {td("overdueChooser.woHint")}
-                  </span>
-                </Button>
-              </li>
-            ) : null}
-            {canAny(P.DI_VIEW) ? (
-              <li>
-                <Button
-                  variant="outline"
-                  className="h-auto w-full flex-col items-start gap-0.5 py-2 text-start"
-                  onClick={() => navigate(listLinks.requests({ waitingDays: 7 }))}
-                >
-                  <span>{td("overdueChooser.di")}</span>
-                  <span className="text-xs font-normal text-text-muted">
-                    {td("overdueChooser.diHint")}
-                  </span>
-                </Button>
-              </li>
-            ) : null}
-          </ul>
-        </DialogContent>
-      </Dialog>
-
-      <AnalyticsCustomizeDialog
-        open={customOpen}
-        onOpenChange={setCustomOpen}
-        layout={effectiveLayout}
-        onSaved={(next) => {
-          setLayout(next);
-          setLayoutSaved(true);
-        }}
-      />
     </div>
   );
 }

@@ -286,6 +286,210 @@ function run(
   };
 }
 
+/** The last six calendar months, oldest first (`YYYY-MM`), as the role dashboards chart them. */
+function lastMonths(count: number): { month: string; from: string; to: string }[] {
+  const now = new Date();
+  return Array.from({ length: count }, (_, i) => {
+    const d = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth() - (count - 1 - i), 1));
+    const next = new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth() + 1, 1));
+    return {
+      month: `${d.getUTCFullYear()}-${String(d.getUTCMonth() + 1).padStart(2, "0")}`,
+      from: d.toISOString(),
+      to: next.toISOString(),
+    };
+  });
+}
+
+const pair = (current: number, previous: number) => ({ current, previous });
+
+/** Stand-in figures of `get_role_dashboard_kpis` (shape: `RoleDashboardKpis`). */
+function roleDashboardKpis(args: Args) {
+  const filter = (args?.["filter"] ?? {}) as { period_days?: number; org_node_id?: number | null };
+  const days = filter.period_days ?? 90;
+  const months = Math.max(3, Math.min(12, Math.round(days / 30)));
+  const mix = [
+    [46, 9, 5, 32, 8, 0],
+    [44, 10, 4, 34, 8, 0],
+    [49, 11, 6, 28, 6, 0],
+    [51, 12, 5, 27, 5, 0],
+    [50, 13, 6, 26, 5, 0],
+    [53, 12, 6, 21, 4, 4],
+  ];
+  const split = (v: number[], k: number) => ({
+    preventive: (v[0] ?? 0) * k,
+    condition_based: (v[1] ?? 0) * k,
+    improvement: (v[2] ?? 0) * k,
+    corrective: (v[3] ?? 0) * k,
+    emergency: (v[4] ?? 0) * k,
+    unclassified: (v[5] ?? 0) * k,
+  });
+  const amounts = (v: number[]) => ({ hours: split(v, 3.1), work_orders: split(v, 0.4) });
+  const period = lastMonths(months);
+  const actors: [string, string, number, number, number | null][] = [
+    ["P-101", "Pompe alimentation", 38, 9, 412_000],
+    ["CP-03", "Compresseur", 31, 7, 655_000],
+    ["FR-01", "Four rotatif", 24, 5, 288_000],
+    ["CV-12", "Convoyeur", 17, 6, 143_000],
+    ["BR-02", "Broyeur", 12, 3, 97_000],
+    ["VE-07", "Ventilateur", 9, 4, 51_000],
+    ["P-102", "Pompe alimentation", 7, 2, 64_000],
+    ["MX-04", "Malaxeur", 6, 2, 38_000],
+    ["EL-01", "Élévateur", 4, 1, 22_000],
+    ["CH-02", "Chaudière", 3, 1, 19_000],
+    ["CV-14", "Convoyeur", 2, 1, 8_000],
+  ];
+  return {
+    period_days: days,
+    org_node_id: filter.org_node_id ?? null,
+    period_start: daysAgo(days).toISOString(),
+    period_end: new Date().toISOString(),
+    previous_start: daysAgo(days * 2).toISOString(),
+    reliability_window_days: Math.max(days, 90),
+    work_mix_monthly: {
+      basis: "hours" as const,
+      months: period.map((m, i) => ({
+        ...m,
+        ...amounts(mix[mix.length - period.length + i] ?? mix[0] ?? []),
+      })),
+      current: amounts([52, 12, 6, 26, 4, 0]),
+      previous: amounts([48, 11, 5, 29, 7, 0]),
+    },
+    bad_actors: actors.map(([code, label, downtime, failures, cost], i) => ({
+      equipment_id: 100 + i,
+      asset_code: code,
+      asset_label: label,
+      downtime_hours: pair(downtime, downtime * 0.9),
+      failure_count: pair(failures, Math.max(0, failures - 1)),
+      cost: cost == null ? null : pair(cost, cost * 0.85),
+    })),
+    cost_split_monthly: {
+      months: period.map((m, i) => ({
+        ...m,
+        cost: {
+          labor: 290_000 + i * 12_000,
+          parts: 230_000 + ((i * 37_000) % 90_000),
+          services: i % 2 === 0 ? 90_000 : 40_000,
+          other: 0,
+          total: 0,
+        },
+      })),
+      current: {
+        labor: 1_800_000,
+        parts: 1_400_000,
+        services: 400_000,
+        other: 0,
+        total: 3_600_000,
+      },
+      previous: {
+        labor: 1_700_000,
+        parts: 1_500_000,
+        services: 380_000,
+        other: 0,
+        total: 3_580_000,
+      },
+    },
+    wo_ageing: {
+      at: new Date().toISOString(),
+      buckets: [
+        { min_days: 0, max_days: 7, work_orders: 18 },
+        { min_days: 8, max_days: 30, work_orders: 23 },
+        { min_days: 31, max_days: 90, work_orders: 11 },
+        { min_days: 91, max_days: null, work_orders: 4 },
+      ],
+    },
+    hse: {
+      permits: {
+        issued: pair(42, 38),
+        suspensions: pair(3, 5),
+        overdue_handback: pair(1, 0),
+        forced_removals: pair(1, 0),
+        self_approvals: pair(0, 0),
+      },
+      safety_pm_overdue: {
+        current: 2,
+        previous: 1,
+        safety_critical_min_score: 4,
+        equipment_without_assessment: 6,
+      },
+    },
+    repeat_failures: {
+      share: { current: ratio(3, 12), previous: ratio(2, 13) },
+      flagged: pair(3, 2),
+      min_failures: 3,
+      window_days: 90,
+    },
+    inventory: {
+      accuracy: { current: ratio(188, 200), previous: ratio(171, 190) },
+      self_approved: pair(0, 2),
+    },
+  };
+}
+
+function myWork() {
+  return {
+    as_of: new Date().toISOString(),
+    work_orders: {
+      open: 6,
+      open_rule: "open_work_to_do",
+      overdue: 2,
+      today: 1,
+      by_urgency: [],
+      items: [],
+      deisolation_pending: 0,
+      deisolation_items: [],
+    },
+    requests: { open: 3, awaiting_my_answer: 1 },
+    rounds: null,
+    pm: { overdue: 1, due_next_7_days: 4, pending: 9, items: [] },
+    notifications: { unread: 5, to_acknowledge: 0 },
+  };
+}
+
+function overviewCell(key: string, catalog: string, value: number, previous: number) {
+  return {
+    semantic_key: key,
+    catalog_id: catalog,
+    value,
+    previous_value: previous,
+    available: true,
+    baseline_available: true,
+    quality_badge: null,
+    value_kind: "count" as const,
+    trend_sense: "up-bad" as const,
+    fleet: null,
+  };
+}
+
+function failureModePareto() {
+  const rows = [
+    ["Fuite externe", 14],
+    ["Vibration", 9],
+    ["Échauffement", 7],
+    ["Bruit anormal", 4],
+    [null, 3],
+  ] as const;
+  const total = rows.reduce((a, r) => a + r[1], 0);
+  let cumulative = 0;
+  return {
+    metric: "count" as const,
+    total,
+    rows: rows.map(([label, n], i) => {
+      cumulative += n / total;
+      return {
+        failure_mode_id: label == null ? null : 10 + i,
+        mode_code: label == null ? null : `FM-${10 + i}`,
+        mode_label: label,
+        failure_count: n,
+        total_cost: n * 21_000,
+        downtime_hours: n * 4.2,
+        value: n,
+        share: n / total,
+        cumulative_share: cumulative,
+      };
+    }),
+  };
+}
+
 export const ANALYTICS_ANSWERS: Record<string, (args: Args) => unknown> = {
   ...RAMS_ANSWERS,
   // Personnel availability (its filter bar has no search box, like the dashboards): empty answers.
@@ -294,6 +498,38 @@ export const ANALYTICS_ANSWERS: Record<string, (args: Args) => unknown> = {
   list_certification_expiry_drilldown: () => [],
   list_personnel_availability_blocks: () => [],
   get_analytics_executive_dashboard: executiveDashboard,
+  get_role_dashboard_kpis: roleDashboardKpis,
+  get_home_my_work: myWork,
+  get_overview_kpis: () => ({
+    horizon_days: 90,
+    cells: [
+      overviewCell("STOCK_OUT", "KPI-045", 4, 6),
+      overviewCell("REORDER_ALERT", "KPI-046", 11, 9),
+    ],
+  }),
+  list_inventory_dormant_stock: () => [
+    {
+      article_id: 1,
+      article_code: "ART-0412",
+      article_name: "Roulement 6309 C3",
+      on_hand_qty: 12,
+      stock_value: 184_000,
+      last_issue_at: null,
+      last_movement_at: null,
+      article_created_at: "2025-02-01T08:00:00Z",
+    },
+    {
+      article_id: 2,
+      article_code: "ART-0877",
+      article_name: "Joint torique 180 x 5",
+      on_hand_qty: 40,
+      stock_value: 62_000,
+      last_issue_at: null,
+      last_movement_at: null,
+      article_created_at: "2025-03-11T08:00:00Z",
+    },
+  ],
+  get_failure_mode_pareto: failureModePareto,
   // No saved layout: the screen uses the role default.
   get_analytics_dashboard_layout: () => {
     throw { code: "NOT_FOUND", message: "no saved layout" };
