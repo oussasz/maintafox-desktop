@@ -38,7 +38,7 @@ export function DocumentationModuleLayout() {
       </header>
 
       <div className={cn("flex min-h-0 flex-1", rtl ? "flex-row-reverse" : "flex-row")}>
-        <aside className="flex w-60 shrink-0 flex-col border-e border-surface-border bg-surface-1 py-3">
+        <aside className="flex w-52 shrink-0 flex-col border-e border-surface-border bg-surface-1 py-3">
           <nav className="flex shrink-0 flex-col gap-0.5 px-2" aria-label={t("module.navAria")}>
             {!categories.canRead ? (
               <ListAccessNote list="documentCategories" className="px-3 py-2" />

@@ -2,7 +2,7 @@
 // never built into the app): the real Operations screens (intervention requests, work orders) on
 // stand-in answers, to look at them in a browser. Pick a screen with the hash:
 // /operations-preview.html#/requests or #/work-orders
-import React, { Suspense } from "react";
+import React, { Suspense, lazy } from "react";
 import ReactDOM from "react-dom/client";
 import { HashRouter, Navigate, Route, Routes } from "react-router-dom";
 
@@ -77,6 +77,23 @@ const allRights: PermissionContextValue = {
   refresh: async () => undefined,
 };
 
+// Loaded on demand so the first paint of the other screens does not wait for the library pages.
+const DocumentationModuleLayout = lazy(() =>
+  import("@/pages/documentation/DocumentationModuleLayout").then((m) => ({
+    default: m.DocumentationModuleLayout,
+  })),
+);
+const DocumentationIndexRedirect = lazy(() =>
+  import("@/pages/documentation/DocumentationModuleLayout").then((m) => ({
+    default: m.DocumentationIndexRedirect,
+  })),
+);
+const DocumentationCategoryPage = lazy(() =>
+  import("@/pages/documentation/DocumentationCategoryPage").then((m) => ({
+    default: m.DocumentationCategoryPage,
+  })),
+);
+
 function Preview() {
   return (
     <PermissionContext.Provider value={allRights}>
@@ -106,6 +123,10 @@ function Preview() {
                   <Route path="/archive" element={<ArchivePage />} />
                   <Route path="/settings" element={<SettingsPage />} />
                   <Route path="/help" element={<HelpPage />} />
+                  <Route path="/documentation" element={<DocumentationModuleLayout />}>
+                    <Route index element={<DocumentationIndexRedirect />} />
+                    <Route path=":categorySlug" element={<DocumentationCategoryPage />} />
+                  </Route>
                 </Routes>
               </Suspense>
             </main>

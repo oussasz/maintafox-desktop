@@ -1705,7 +1705,61 @@ function buildImportAnswers(): Answers {
   };
 }
 
+function buildDocumentationAnswers(): Answers {
+  const cats = [
+    ["PROCEDURE", "Procédures", "Procedures"],
+    ["PLAN", "Plans et schémas", "Plans and diagrams"],
+    ["MANUEL", "Manuels constructeur", "Manufacturer manuals"],
+    ["CERTIF", "Certificats", "Certificates"],
+  ];
+  const docs = [
+    ["PROCEDURE", "Consignation d'une pompe", "PR-ELEC-012", "B", "2027-06-30", "Karim Haddad"],
+    ["PROCEDURE", "Remplacement d'un roulement", "PR-MEC-004", "A", null, "Nadia Benali"],
+    [
+      "PROCEDURE",
+      "Contrôle mensuel des extincteurs",
+      "PR-SEC-021",
+      "C",
+      "2026-12-20",
+      "Amine Ferhat",
+    ],
+    ["PLAN", "Schéma unifilaire poste 1", "PL-ELEC-001", "D", null, "Samir Ouali"],
+    ["MANUEL", "Manuel pompe centrifuge", "MN-POM-017", "A", null, "Yacine Belkacem"],
+  ];
+  return {
+    list_document_categories: () =>
+      cats.map(([code, label, label_en]) => ({ code, label, label_en, review_required: false })),
+    list_library_documents: (args: unknown) => {
+      const cat = (args as { category?: string | null } | undefined)?.category ?? null;
+      return docs
+        .filter((d) => cat == null || d[0] === cat)
+        .map((d, i) => ({
+          id: i + 1,
+          category: d[0],
+          equipmentId: null,
+          equipmentCode: null,
+          equipmentName: null,
+          title: d[1],
+          fileName: `${String(d[2]).toLowerCase()}.pdf`,
+          relativePath: `docs/${i + 1}.pdf`,
+          mimeType: "application/pdf",
+          sizeBytes: 240000 + i * 31000,
+          uploadedById: 1,
+          uploadedAt: "2026-11-1" + (i % 9) + "T09:00:00Z",
+          notes: null,
+          documentNumber: d[2],
+          revision: d[3],
+          validUntil: d[4],
+          previousVersionId: null,
+          supersededAt: null,
+          uploadedByName: d[5],
+        }));
+    },
+  };
+}
+
 export const ADMIN_ANSWERS: Answers = {
+  ...buildDocumentationAnswers(),
   read_document_branding_logo_preview: () => null,
   ...buildImportAnswers(),
   ...buildOrganisationAnswers(),
