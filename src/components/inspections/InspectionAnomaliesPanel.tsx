@@ -122,7 +122,10 @@ export function InspectionAnomaliesPanel({
                   defaultValue: t("anomalies.otherType"),
                 })}
               </p>
-              <p className="text-xs text-text-muted">
+              <p
+                className="text-xs text-text-muted"
+                title={`${r.checkpoint_code ?? ""}${r.checkpoint_description ? ` — ${r.checkpoint_description}` : ""}`}
+              >
                 <span className="font-mono">{r.checkpoint_code}</span>
                 {r.checkpoint_description ? ` — ${r.checkpoint_description}` : ""}
               </p>
