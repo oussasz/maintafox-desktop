@@ -356,5 +356,9 @@
     "openPersonnel": "Open Personnel (create the record)",
     "askAdmin": "Ask an administrator to link your account to your personnel record.",
     "howTo": "If the record does not exist yet, create it in Personnel, then open your account in Administration > Users and choose it."
+  },
+  "split": {
+    "resize": "Resize the panels",
+    "hint": "Drag to resize, double-click to reset"
   }
 }

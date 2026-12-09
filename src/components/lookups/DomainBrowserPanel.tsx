@@ -244,7 +244,7 @@ export function DomainBrowserPanel({ onCreateDraftSet }: DomainBrowserPanelProps
   );
 
   return (
-    <aside className="flex h-full w-[min(100%,28rem)] min-w-[20rem] shrink-0 flex-col border-r border-surface-border">
+    <aside className="flex h-full min-h-0 w-full min-w-0 flex-col">
       {/* Search */}
       <div className="border-b border-surface-border p-3">
         <div className="relative">

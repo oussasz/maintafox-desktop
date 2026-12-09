@@ -19,6 +19,7 @@ import {
   hardRequirements,
   planToggle,
 } from "@/components/admin/role-permission-rules";
+import { ResizableSplit } from "@/components/layout/ResizableSplit";
 import { Button } from "@/components/ui/button";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { ErrorState } from "@/components/ui/data-state";
@@ -929,283 +930,310 @@ export function RoleEditorPanel() {
   );
 
   return (
-    <div className="flex flex-col gap-4 lg:flex-row">
-      <aside className="w-full shrink-0 space-y-3 lg:w-72" aria-label={t("roles.list")}>
-        <div className="flex items-center justify-between">
-          <h3 className="text-sm font-semibold text-text-primary">{t("roles.list")}</h3>
-          {canEdit ? (
-            <Button variant="outline" size="sm" onClick={() => requestLeave({ kind: "create" })}>
-              <Plus className="mr-1" aria-hidden />
-              {t("console.roleEditor.new")}
-            </Button>
-          ) : null}
-        </div>
-        {loading ? <p className="text-xs text-text-secondary">{t("common.loading")}</p> : null}
-        {loadError != null ? (
-          <ErrorState
-            error={loadError}
-            title={t("console.roleEditor.loadError")}
-            onRetry={() => void load()}
-            retrying={loading}
-          />
-        ) : null}
-        <ul className="space-y-1">{listedRoles.map(renderRole)}</ul>
-        {formerRoles.length > 0 ? (
-          <details
-            className="rounded-tile border border-surface-border"
-            open={selectedIsFormer || undefined}
-          >
-            <summary className="cursor-pointer px-3 py-2 text-xs font-medium text-text-secondary">
-              {t("console.roleEditor.formerRoles", { count: formerRoles.length })}
-            </summary>
-            <p className="px-3 pb-2 text-[11px] text-text-secondary">
-              {t("console.roleEditor.formerRolesHint")}
-            </p>
-            <ul className="space-y-1 px-1 pb-1">{formerRoles.map(renderRole)}</ul>
-          </details>
-        ) : null}
-      </aside>
-
-      <section className="min-w-0 flex-1 rounded-card border border-surface-border bg-surface-0 p-4">
-        {!selected ? (
-          <p className="text-sm text-text-secondary">{t("roles.selectRole")}</p>
-        ) : catalog ? (
-          <div className="space-y-4">
-            <div className="flex flex-wrap items-start justify-between gap-3">
-              <div className="min-w-0 space-y-1">
-                <h3 className="text-lg font-semibold text-text-primary">{selectedLabel}</h3>
-                <div className="flex flex-wrap items-center gap-2">
-                  <StatusChip
-                    label={selected.is_system ? t("roles.system") : t("roles.custom")}
-                    tone={selected.is_system ? "neutral" : "info"}
-                  />
-                  <span className="text-xs text-text-secondary">
-                    {t("console.roleEditor.holdersCount", { count: holderCount })} ·{" "}
-                    {t("console.roleEditor.permissionsCount", { count: active.size })}
-                  </span>
-                </div>
-              </div>
-              <div className="flex flex-wrap gap-2">
-                <Button variant="outline" size="sm" onClick={() => setCompareBase(selected)}>
-                  <ArrowLeftRight className="mr-1.5" aria-hidden />
-                  {t("console.roleEditor.compare")}
+    <div className="flex flex-col gap-4">
+      <ResizableSplit
+        storageKey="admin.roles"
+        defaultShare={0.28}
+        minStart={240}
+        minEnd={420}
+        className="flex-none overflow-visible"
+        endClassName="overflow-visible"
+        start={
+          <aside className="space-y-3 pr-3" aria-label={t("roles.list")}>
+            <div className="flex items-center justify-between">
+              <h3 className="text-sm font-semibold text-text-primary">{t("roles.list")}</h3>
+              {canEdit ? (
+                <Button
+                  variant="outline"
+                  size="sm"
+                  onClick={() => requestLeave({ kind: "create" })}
+                >
+                  <Plus className="mr-1" aria-hidden />
+                  {t("console.roleEditor.new")}
                 </Button>
-                {canEdit ? (
-                  <Button
-                    variant="outline"
-                    size="sm"
-                    onClick={() => requestLeave({ kind: "clone", source: selected })}
-                  >
-                    <Copy className="mr-1.5" aria-hidden />
-                    {t("console.roleEditor.clone")}
-                  </Button>
-                ) : null}
-                {canEdit && !selected.is_system ? (
-                  <Button
-                    variant="outline"
-                    size="sm"
-                    disabled={holderCount > 0}
-                    title={holderCount > 0 ? t("console.roleEditor.retireBlocked") : undefined}
-                    onClick={() => setRetireTarget(selected)}
-                  >
-                    <Trash2 className="mr-1.5" aria-hidden />
-                    {t("console.roleEditor.retire")}
-                  </Button>
-                ) : null}
-              </div>
+              ) : null}
             </div>
-
-            {shipped ? (
-              <p className="text-sm text-text-secondary">
-                {roleText.description(
-                  selected.name,
-                  selected.description,
-                  matches.get(selected.name),
-                )}
-              </p>
-            ) : (
-              <div className="space-y-1.5">
-                <Label htmlFor="role-description">{t("roles.fields.description")}</Label>
-                <Textarea
-                  id="role-description"
-                  rows={2}
-                  value={description}
-                  disabled={!canEdit}
-                  onChange={(e) => setDescription(e.target.value)}
-                />
-              </div>
-            )}
-
-            {selected.is_system ? (
-              <p className="rounded-tile border border-surface-border bg-surface-1 p-3 text-xs text-text-secondary">
-                {t("console.roleEditor.systemReadOnly")}
-              </p>
-            ) : null}
-
-            {validationError != null ? (
+            {loading ? <p className="text-xs text-text-secondary">{t("common.loading")}</p> : null}
+            {loadError != null ? (
               <ErrorState
-                error={validationError}
-                title={t("console.roleEditor.validationError")}
-                onRetry={() => setValidationRun((n) => n + 1)}
-                className="py-4"
+                error={loadError}
+                title={t("console.roleEditor.loadError")}
+                onRetry={() => void load()}
+                retrying={loading}
               />
             ) : null}
-
-            {ruleNotice ? (
-              <div
-                className="rounded-tile border border-tone-attention-border bg-tone-attention-bg p-3 text-sm text-tone-attention-fg"
-                role="status"
+            <ul className="space-y-1">{listedRoles.map(renderRole)}</ul>
+            {formerRoles.length > 0 ? (
+              <details
+                className="rounded-tile border border-surface-border"
+                open={selectedIsFormer || undefined}
               >
-                {ruleNotice.notAdded.length > 0 ? (
-                  <>
-                    <p className="flex items-center gap-1.5 font-medium">
-                      <AlertTriangle className="h-4 w-4" aria-hidden />
-                      {t("console.roleEditor.notAddedTitle")}
-                    </p>
-                    <ul className="mt-1 list-inside list-disc text-xs">
-                      {ruleNotice.notAdded.map((l) => (
-                        <li key={`${l.perm}-${l.required}`}>
-                          {t("console.roleEditor.needs", {
-                            perm: text.label(l.perm, catalogDescriptions.get(l.perm)),
-                            required: text.label(l.required, catalogDescriptions.get(l.required)),
-                          })}
-                        </li>
-                      ))}
-                    </ul>
-                    <p className="mt-1 text-xs">{t("console.roleEditor.notAddedHint")}</p>
-                  </>
-                ) : null}
-                {ruleNotice.dependents.length > 0 ? (
-                  <>
-                    <p className="flex items-center gap-1.5 font-medium">
-                      <AlertTriangle className="h-4 w-4" aria-hidden />
-                      {t("console.roleEditor.dependentsTitle")}
-                    </p>
-                    <ul className="mt-1 list-inside list-disc text-xs">
-                      {ruleNotice.dependents.map((l) => (
-                        <li key={`${l.perm}-${l.required}`}>
-                          {t("console.roleEditor.needs", {
-                            perm: text.label(l.perm, catalogDescriptions.get(l.perm)),
-                            required: text.label(l.required, catalogDescriptions.get(l.required)),
-                          })}
-                        </li>
-                      ))}
-                    </ul>
-                    <p className="mt-1 text-xs">{t("console.roleEditor.dependentsHint")}</p>
-                  </>
-                ) : null}
-                <Button
-                  variant="ghost"
-                  size="compact"
-                  className="mt-1 px-2 text-xs"
-                  onClick={() => setRuleNotice(null)}
-                >
-                  {t("console.roleEditor.noticeDismiss")}
-                </Button>
-              </div>
-            ) : null}
-
-            {hardMissing.length > 0 ? (
-              <div
-                className="rounded-tile border border-tone-danger-border bg-tone-danger-bg p-3 text-sm text-tone-danger-fg"
-                role="alert"
-              >
-                <p className="flex items-center gap-1.5 font-medium">
-                  <AlertTriangle className="h-4 w-4" aria-hidden />
-                  {t("roles.hardDepErrors")}
+                <summary className="cursor-pointer px-3 py-2 text-xs font-medium text-text-secondary">
+                  {t("console.roleEditor.formerRoles", { count: formerRoles.length })}
+                </summary>
+                <p className="px-3 pb-2 text-[11px] text-text-secondary">
+                  {t("console.roleEditor.formerRolesHint")}
                 </p>
-                <ul className="mt-1 list-inside list-disc text-xs">
-                  {hardMissing.map((d) => (
-                    <li key={`${d.permission_name}-${d.required_permission_name}`}>
-                      {t("console.roleEditor.missingDependency", {
-                        perm: text.label(
-                          d.permission_name,
-                          catalogDescriptions.get(d.permission_name),
-                        ),
-                        required: text.label(
-                          d.required_permission_name,
-                          catalogDescriptions.get(d.required_permission_name),
-                        ),
-                      })}
-                    </li>
-                  ))}
-                </ul>
-              </div>
+                <ul className="space-y-1 px-1 pb-1">{formerRoles.map(renderRole)}</ul>
+              </details>
             ) : null}
+          </aside>
+        }
+        end={
+          <div className="min-w-0 flex-1 pl-3">
+            <section className="min-w-0 flex-1 rounded-card border border-surface-border bg-surface-0 p-4">
+              {!selected ? (
+                <p className="text-sm text-text-secondary">{t("roles.selectRole")}</p>
+              ) : catalog ? (
+                <div className="space-y-4">
+                  <div className="flex flex-wrap items-start justify-between gap-3">
+                    <div className="min-w-0 space-y-1">
+                      <h3 className="text-lg font-semibold text-text-primary">{selectedLabel}</h3>
+                      <div className="flex flex-wrap items-center gap-2">
+                        <StatusChip
+                          label={selected.is_system ? t("roles.system") : t("roles.custom")}
+                          tone={selected.is_system ? "neutral" : "info"}
+                        />
+                        <span className="text-xs text-text-secondary">
+                          {t("console.roleEditor.holdersCount", { count: holderCount })} ·{" "}
+                          {t("console.roleEditor.permissionsCount", { count: active.size })}
+                        </span>
+                      </div>
+                    </div>
+                    <div className="flex flex-wrap gap-2">
+                      <Button variant="outline" size="sm" onClick={() => setCompareBase(selected)}>
+                        <ArrowLeftRight className="mr-1.5" aria-hidden />
+                        {t("console.roleEditor.compare")}
+                      </Button>
+                      {canEdit ? (
+                        <Button
+                          variant="outline"
+                          size="sm"
+                          onClick={() => requestLeave({ kind: "clone", source: selected })}
+                        >
+                          <Copy className="mr-1.5" aria-hidden />
+                          {t("console.roleEditor.clone")}
+                        </Button>
+                      ) : null}
+                      {canEdit && !selected.is_system ? (
+                        <Button
+                          variant="outline"
+                          size="sm"
+                          disabled={holderCount > 0}
+                          title={
+                            holderCount > 0 ? t("console.roleEditor.retireBlocked") : undefined
+                          }
+                          onClick={() => setRetireTarget(selected)}
+                        >
+                          <Trash2 className="mr-1.5" aria-hidden />
+                          {t("console.roleEditor.retire")}
+                        </Button>
+                      ) : null}
+                    </div>
+                  </div>
 
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <div className="relative w-full max-w-xs">
-                <Search
-                  className="pointer-events-none absolute left-2.5 top-2.5 h-4 w-4 text-text-muted"
-                  aria-hidden
-                />
-                <Input
-                  value={permissionFilter}
-                  onChange={(e) => setPermissionFilter(e.target.value)}
-                  placeholder={t("console.roleEditor.filterPermissions")}
-                  aria-label={t("console.roleEditor.filterPermissions")}
-                  className="pl-8"
-                />
-              </div>
-            </div>
+                  {shipped ? (
+                    <p className="text-sm text-text-secondary">
+                      {roleText.description(
+                        selected.name,
+                        selected.description,
+                        matches.get(selected.name),
+                      )}
+                    </p>
+                  ) : (
+                    <div className="space-y-1.5">
+                      <Label htmlFor="role-description">{t("roles.fields.description")}</Label>
+                      <Textarea
+                        id="role-description"
+                        rows={2}
+                        value={description}
+                        disabled={!canEdit}
+                        onChange={(e) => setDescription(e.target.value)}
+                      />
+                    </div>
+                  )}
 
-            {hiddenHeld > 0 ? (
-              <p className="text-xs text-text-secondary">
-                {t("console.roleEditor.hiddenRetained", { count: hiddenHeld })}
-              </p>
-            ) : null}
+                  {selected.is_system ? (
+                    <p className="rounded-tile border border-surface-border bg-surface-1 p-3 text-xs text-text-secondary">
+                      {t("console.roleEditor.systemReadOnly")}
+                    </p>
+                  ) : null}
 
-            <PermissionMatrix
-              catalog={catalog}
-              active={active}
-              readOnly={selected.is_system || !canEdit}
-              onToggle={toggle}
-              filter={permissionFilter}
-              autoAdded={autoAdded}
-              onSensitiveGroup={(group, permissions) => setSensitiveAsk({ group, permissions })}
-            />
+                  {validationError != null ? (
+                    <ErrorState
+                      error={validationError}
+                      title={t("console.roleEditor.validationError")}
+                      onRetry={() => setValidationRun((n) => n + 1)}
+                      className="py-4"
+                    />
+                  ) : null}
 
-            {canEdit && dirty ? (
-              // Stays in view at the bottom while the long list of groups scrolls.
-              <div
-                role="region"
-                aria-label={t("console.roleEditor.saveBar")}
-                className="sticky bottom-0 z-10 -mx-4 -mb-4 flex flex-wrap items-center justify-between gap-2 rounded-b-lg border-t border-surface-border bg-surface-0 px-4 py-3 shadow-[0_-4px_12px_rgba(0,0,0,0.06)]"
-              >
-                <span className="text-sm text-text-secondary">
-                  {t("console.roleEditor.unsavedSummary", {
-                    added: pendingAdd.size,
-                    removed: pendingRemove.size,
-                  })}
-                </span>
-                <div className="flex gap-2">
-                  <Button
-                    variant="ghost"
-                    size="sm"
-                    onClick={() => {
-                      setPendingAdd(new Set());
-                      setPendingRemove(new Set());
-                      setDescription(selected.description ?? "");
-                    }}
-                  >
-                    {t("console.roleEditor.discard")}
-                  </Button>
-                  <Button
-                    size="sm"
-                    onClick={() => void save()}
-                    disabled={saving || hardMissing.length > 0}
-                  >
-                    {t("console.roleEditor.save", {
-                      added: pendingAdd.size,
-                      removed: pendingRemove.size,
-                    })}
-                  </Button>
+                  {ruleNotice ? (
+                    <div
+                      className="rounded-tile border border-tone-attention-border bg-tone-attention-bg p-3 text-sm text-tone-attention-fg"
+                      role="status"
+                    >
+                      {ruleNotice.notAdded.length > 0 ? (
+                        <>
+                          <p className="flex items-center gap-1.5 font-medium">
+                            <AlertTriangle className="h-4 w-4" aria-hidden />
+                            {t("console.roleEditor.notAddedTitle")}
+                          </p>
+                          <ul className="mt-1 list-inside list-disc text-xs">
+                            {ruleNotice.notAdded.map((l) => (
+                              <li key={`${l.perm}-${l.required}`}>
+                                {t("console.roleEditor.needs", {
+                                  perm: text.label(l.perm, catalogDescriptions.get(l.perm)),
+                                  required: text.label(
+                                    l.required,
+                                    catalogDescriptions.get(l.required),
+                                  ),
+                                })}
+                              </li>
+                            ))}
+                          </ul>
+                          <p className="mt-1 text-xs">{t("console.roleEditor.notAddedHint")}</p>
+                        </>
+                      ) : null}
+                      {ruleNotice.dependents.length > 0 ? (
+                        <>
+                          <p className="flex items-center gap-1.5 font-medium">
+                            <AlertTriangle className="h-4 w-4" aria-hidden />
+                            {t("console.roleEditor.dependentsTitle")}
+                          </p>
+                          <ul className="mt-1 list-inside list-disc text-xs">
+                            {ruleNotice.dependents.map((l) => (
+                              <li key={`${l.perm}-${l.required}`}>
+                                {t("console.roleEditor.needs", {
+                                  perm: text.label(l.perm, catalogDescriptions.get(l.perm)),
+                                  required: text.label(
+                                    l.required,
+                                    catalogDescriptions.get(l.required),
+                                  ),
+                                })}
+                              </li>
+                            ))}
+                          </ul>
+                          <p className="mt-1 text-xs">{t("console.roleEditor.dependentsHint")}</p>
+                        </>
+                      ) : null}
+                      <Button
+                        variant="ghost"
+                        size="compact"
+                        className="mt-1 px-2 text-xs"
+                        onClick={() => setRuleNotice(null)}
+                      >
+                        {t("console.roleEditor.noticeDismiss")}
+                      </Button>
+                    </div>
+                  ) : null}
+
+                  {hardMissing.length > 0 ? (
+                    <div
+                      className="rounded-tile border border-tone-danger-border bg-tone-danger-bg p-3 text-sm text-tone-danger-fg"
+                      role="alert"
+                    >
+                      <p className="flex items-center gap-1.5 font-medium">
+                        <AlertTriangle className="h-4 w-4" aria-hidden />
+                        {t("roles.hardDepErrors")}
+                      </p>
+                      <ul className="mt-1 list-inside list-disc text-xs">
+                        {hardMissing.map((d) => (
+                          <li key={`${d.permission_name}-${d.required_permission_name}`}>
+                            {t("console.roleEditor.missingDependency", {
+                              perm: text.label(
+                                d.permission_name,
+                                catalogDescriptions.get(d.permission_name),
+                              ),
+                              required: text.label(
+                                d.required_permission_name,
+                                catalogDescriptions.get(d.required_permission_name),
+                              ),
+                            })}
+                          </li>
+                        ))}
+                      </ul>
+                    </div>
+                  ) : null}
+
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <div className="relative w-full max-w-xs">
+                      <Search
+                        className="pointer-events-none absolute left-2.5 top-2.5 h-4 w-4 text-text-muted"
+                        aria-hidden
+                      />
+                      <Input
+                        value={permissionFilter}
+                        onChange={(e) => setPermissionFilter(e.target.value)}
+                        placeholder={t("console.roleEditor.filterPermissions")}
+                        aria-label={t("console.roleEditor.filterPermissions")}
+                        className="pl-8"
+                      />
+                    </div>
+                  </div>
+
+                  {hiddenHeld > 0 ? (
+                    <p className="text-xs text-text-secondary">
+                      {t("console.roleEditor.hiddenRetained", { count: hiddenHeld })}
+                    </p>
+                  ) : null}
+
+                  <PermissionMatrix
+                    catalog={catalog}
+                    active={active}
+                    readOnly={selected.is_system || !canEdit}
+                    onToggle={toggle}
+                    filter={permissionFilter}
+                    autoAdded={autoAdded}
+                    onSensitiveGroup={(group, permissions) =>
+                      setSensitiveAsk({ group, permissions })
+                    }
+                  />
+
+                  {canEdit && dirty ? (
+                    // Stays in view at the bottom while the long list of groups scrolls.
+                    <div
+                      role="region"
+                      aria-label={t("console.roleEditor.saveBar")}
+                      className="sticky bottom-0 z-10 -mx-4 -mb-4 flex flex-wrap items-center justify-between gap-2 rounded-b-lg border-t border-surface-border bg-surface-0 px-4 py-3 shadow-[0_-4px_12px_rgba(0,0,0,0.06)]"
+                    >
+                      <span className="text-sm text-text-secondary">
+                        {t("console.roleEditor.unsavedSummary", {
+                          added: pendingAdd.size,
+                          removed: pendingRemove.size,
+                        })}
+                      </span>
+                      <div className="flex gap-2">
+                        <Button
+                          variant="ghost"
+                          size="sm"
+                          onClick={() => {
+                            setPendingAdd(new Set());
+                            setPendingRemove(new Set());
+                            setDescription(selected.description ?? "");
+                          }}
+                        >
+                          {t("console.roleEditor.discard")}
+                        </Button>
+                        <Button
+                          size="sm"
+                          onClick={() => void save()}
+                          disabled={saving || hardMissing.length > 0}
+                        >
+                          {t("console.roleEditor.save", {
+                            added: pendingAdd.size,
+                            removed: pendingRemove.size,
+                          })}
+                        </Button>
+                      </div>
+                    </div>
+                  ) : null}
                 </div>
-              </div>
-            ) : null}
+              ) : null}
+            </section>
           </div>
-        ) : null}
-      </section>
+        }
+      />
 
       <CreateRoleDialog
         open={showCreate}
