@@ -24,6 +24,7 @@ import {
   deriveCellState,
   eachDateInclusive,
 } from "@/components/personnel/availability-model";
+import { personnelAvailabilityTone } from "@/components/personnel/personnel-status-styles";
 import { usePersonnelLists } from "@/components/personnel/use-personnel-lists";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -258,20 +259,20 @@ export function AvailabilityInspectorWorkspace({
         statusSlot={
           <div className="flex flex-wrap gap-1.5 pt-1">
             {availabilityState ? (
-              <Badge variant="secondary">
+              <Badge tone={personnelAvailabilityTone(availabilityState.status)}>
                 {t(`availability.inspector.state.${availabilityState.status}`, {
                   defaultValue: availabilityState.status,
                 })}
               </Badge>
             ) : null}
             {certWarning === "expired" ? (
-              <Badge variant="destructive">{t("availability.badges.certExpired")}</Badge>
+              <Badge tone="danger">{t("availability.badges.certExpired")}</Badge>
             ) : null}
             {certWarning === "expiring" ? (
-              <Badge variant="outline">{t("availability.badges.certExpiring")}</Badge>
+              <Badge tone="warning">{t("availability.badges.certExpiring")}</Badge>
             ) : null}
             {selectedBlock?.is_critical ? (
-              <Badge variant="destructive">{t("availability.detail.critical")}</Badge>
+              <Badge tone="danger">{t("availability.detail.critical")}</Badge>
             ) : null}
           </div>
         }
@@ -426,7 +427,7 @@ export function AvailabilityInspectorWorkspace({
                 value={formatOrDash(selectedBlock.created_by_label)}
               />
               {selectedBlock.is_critical ? (
-                <Badge variant="destructive" className="mt-2">
+                <Badge tone="danger" className="mt-2">
                   {t("availability.detail.critical")}
                 </Badge>
               ) : null}
@@ -519,12 +520,12 @@ export function AvailabilityInspectorWorkspace({
                         <span className="text-xs text-text-muted">L{row.proficiency_level}</span>
                       ) : null}
                       <Badge
-                        variant={
+                        tone={
                           row.coverage_status === "expired"
-                            ? "destructive"
+                            ? "danger"
                             : row.coverage_status === "missing"
-                              ? "outline"
-                              : "secondary"
+                              ? "warning"
+                              : "success"
                         }
                       >
                         {t(`skills.coverage.${row.coverage_status}`, row.coverage_status)}

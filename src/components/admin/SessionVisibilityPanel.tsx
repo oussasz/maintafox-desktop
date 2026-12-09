@@ -28,24 +28,12 @@ const AUTO_REFRESH_MS = 30_000;
 
 function TrustBadge({ status, t }: { status: string; t: (k: string, d: string) => string }) {
   if (status === "trusted") {
-    return (
-      <Badge variant="default" className="text-[10px]">
-        {t("sessions.badges.trusted", "Trusted")}
-      </Badge>
-    );
+    return <Badge tone="success">{t("sessions.badges.trusted", "Trusted")}</Badge>;
   }
   if (status === "revoked") {
-    return (
-      <Badge variant="destructive" className="text-[10px]">
-        {t("sessions.badges.revoked", "Revoked")}
-      </Badge>
-    );
+    return <Badge tone="danger">{t("sessions.badges.revoked", "Revoked")}</Badge>;
   }
-  return (
-    <Badge variant="secondary" className="text-[10px]">
-      {t("sessions.badges.unknown", "Unknown")}
-    </Badge>
-  );
+  return <Badge tone="neutral">{t("sessions.badges.unknown", "Unknown")}</Badge>;
 }
 
 export function SessionVisibilityPanel() {
@@ -112,9 +100,7 @@ export function SessionVisibilityPanel() {
           <div className="flex items-center gap-2">
             <span className="font-medium">{row.original.username}</span>
             {row.original.is_current_session && (
-              <Badge variant="outline" className="text-[10px] border-primary text-primary">
-                {t("sessions.badges.currentSession", "Current session")}
-              </Badge>
+              <Badge tone="info">{t("sessions.badges.currentSession", "Current session")}</Badge>
             )}
           </div>
         ),

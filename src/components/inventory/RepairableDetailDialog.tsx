@@ -350,9 +350,7 @@ export function RepairableDetailDialog({
                     dot
                   />
                   {order.warranty_active === 1 ? (
-                    <Badge variant="secondary">
-                      {t("procurement.repairableDetail.warrantyActive")}
-                    </Badge>
+                    <Badge tone="success">{t("procurement.repairableDetail.warrantyActive")}</Badge>
                   ) : null}
                 </>
               ) : (

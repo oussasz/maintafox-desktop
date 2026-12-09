@@ -741,7 +741,7 @@ export function ArticleDetailWorkspace({
                         </td>
                         <td className="py-2">
                           {u.is_critical_spare ? (
-                            <Badge variant="destructive">{t("article.usedOn.critical")}</Badge>
+                            <Badge tone="danger">{t("article.usedOn.critical")}</Badge>
                           ) : (
                             "—"
                           )}

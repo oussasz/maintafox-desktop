@@ -514,11 +514,11 @@ export function MobilePhonesPanel() {
         header: t("phones.columns.status"),
         cell: ({ row }) =>
           row.original.status === "active" ? (
-            <Badge variant="default">{t("phones.status.active")}</Badge>
+            <Badge tone="success">{t("phones.status.active")}</Badge>
           ) : row.original.status === "wipe_pending" ? (
-            <Badge variant="secondary">{t("phones.status.wipePending")}</Badge>
+            <Badge tone="attention">{t("phones.status.wipePending")}</Badge>
           ) : (
-            <Badge variant="outline">{t("phones.status.unknown")}</Badge>
+            <Badge tone="neutral">{t("phones.status.unknown")}</Badge>
           ),
       },
       {

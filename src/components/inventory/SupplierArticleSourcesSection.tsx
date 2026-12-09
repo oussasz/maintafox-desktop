@@ -42,7 +42,7 @@ import {
 import type { SupplierArticleSource, SupplierArticleSourceInput } from "@shared/ipc-types";
 import { P } from "@shared/rbac/permissions.generated";
 
-import { riskBadgeVariant } from "./supplier-sourcing";
+import { riskTone } from "./supplier-sourcing";
 
 /** Minimal article shape needed to pick a sourcing counterpart. */
 export interface SourceArticleOption {
@@ -313,24 +313,17 @@ export function SupplierArticleSourcesSection({
                         : formatAssetLabel(source.article_code, source.article_name)}
                     </span>
                     {source.is_preferred === 1 ? (
-                      <Badge className="h-4 text-[9px]">
-                        {t("procurement.suppliers.sources.preferred")}
-                      </Badge>
+                      <Badge tone="success">{t("procurement.suppliers.sources.preferred")}</Badge>
                     ) : null}
                     {source.risk_level ? (
-                      <Badge
-                        variant={riskBadgeVariant(source.risk_level)}
-                        className="h-4 text-[9px]"
-                      >
+                      <Badge tone={riskTone(source.risk_level)}>
                         {t(`procurement.suppliers.risk.${source.risk_level}`, {
                           defaultValue: source.risk_level,
                         })}
                       </Badge>
                     ) : null}
                     {source.is_active === 0 ? (
-                      <Badge variant="outline" className="h-4 text-[9px]">
-                        {tc("status.inactive")}
-                      </Badge>
+                      <Badge tone="neutral">{tc("status.inactive")}</Badge>
                     ) : null}
                   </div>
                   {source.supplier_article_code ? (

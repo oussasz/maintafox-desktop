@@ -13,7 +13,6 @@ import {
 } from "@/components/lookups/ReferenceValueTable";
 import {
   REF_TABLE_ACTIONS_GROUP_CLASS,
-  REF_TABLE_BADGE_CLASS,
   REF_TABLE_EMPTY_ACTIONS_MARK,
   REF_TABLE_TITLE_CLASS,
   refTableHeaderAddButtonClass,
@@ -251,9 +250,7 @@ export function InventoryArticleFamilyHost() {
                 />
               </ReferenceValueTableCell>
               <ReferenceValueTableCell>
-                <Badge variant="secondary" className={REF_TABLE_BADGE_CLASS}>
-                  {t("editor.statusNew")}
-                </Badge>
+                <Badge tone="info">{t("editor.statusNew")}</Badge>
               </ReferenceValueTableCell>
               <ReferenceValueTableCell align="right">
                 <div className={REF_TABLE_ACTIONS_GROUP_CLASS}>
@@ -324,10 +321,7 @@ export function InventoryArticleFamilyHost() {
                   )}
                 </ReferenceValueTableCell>
                 <ReferenceValueTableCell>
-                  <Badge
-                    variant={family.is_active === 1 ? "default" : "secondary"}
-                    className={REF_TABLE_BADGE_CLASS}
-                  >
+                  <Badge tone={family.is_active === 1 ? "success" : "neutral"}>
                     {family.is_active === 1 ? t("editor.statusActive") : t("editor.statusInactive")}
                   </Badge>
                 </ReferenceValueTableCell>

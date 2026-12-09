@@ -145,13 +145,11 @@ export function CommitmentInspectorDialog({
                 t("inspector.title")}
             </span>
             {commitment && commitment.status !== "committed" ? (
-              <Badge variant="outline">{t(`commitmentStatus.${commitment.status}`)}</Badge>
+              <Badge tone="neutral">{t(`commitmentStatus.${commitment.status}`)}</Badge>
             ) : null}
-            {commitment?.frozen_at ? (
-              <Badge variant="secondary">{t("inspector.frozen")}</Badge>
-            ) : null}
+            {commitment?.frozen_at ? <Badge tone="info">{t("inspector.frozen")}</Badge> : null}
             {commitment?.has_blocking_conflict ? (
-              <Badge variant="destructive">{t("inspector.blockingConflict")}</Badge>
+              <Badge tone="danger">{t("inspector.blockingConflict")}</Badge>
             ) : null}
           </DialogTitle>
           {commitment?.source_title ? (
@@ -208,7 +206,7 @@ export function CommitmentInspectorDialog({
                     ? formatCurrency(commitment.estimated_labor_cost)
                     : "—"}
                   {commitment.cost_variance_warning ? (
-                    <Badge variant="destructive" className="ml-2">
+                    <Badge tone="warning" className="ml-2">
                       {t("inspector.costVariance")}
                     </Badge>
                   ) : null}

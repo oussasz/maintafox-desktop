@@ -31,7 +31,7 @@ export interface BadgeProps
    * light) in this tone followed by the label, exactly like `StatusChip`. Count and tag badges
    * keep the default look and do not pass a tone.
    */
-  tone?: Tone;
+  tone?: Tone | undefined;
 }
 
 function Badge({ className, variant, tone, children, ...props }: BadgeProps) {

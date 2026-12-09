@@ -47,7 +47,7 @@ import {
 import { SupplierArticleSourcesSection } from "@/components/inventory/SupplierArticleSourcesSection";
 import { SupplierContactsSection } from "@/components/inventory/SupplierContactsSection";
 import { isPoLate } from "@/components/inventory/po-late";
-import { riskBadgeVariant } from "@/components/inventory/supplier-sourcing";
+import { riskTone } from "@/components/inventory/supplier-sourcing";
 import { useLookupOptions } from "@/components/inventory/use-lookup-options";
 import { KanbanBoard } from "@/components/kanban";
 import type { KanbanCard, KanbanColumn } from "@/components/kanban";
@@ -2747,10 +2747,7 @@ export const ProcurementRepairablePanel = forwardRef<
                                 <span className="text-text-muted">
                                   {t("procurement.suppliers.scorecard.risk")}
                                 </span>
-                                <Badge
-                                  variant={riskBadgeVariant(supplierScorecard.risk_level)}
-                                  className="h-4 text-[9px]"
-                                >
+                                <Badge tone={riskTone(supplierScorecard.risk_level)}>
                                   {t(`procurement.suppliers.risk.${supplierScorecard.risk_level}`, {
                                     defaultValue: supplierScorecard.risk_level,
                                   })}

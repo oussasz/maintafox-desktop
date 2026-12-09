@@ -1,19 +1,15 @@
 import { useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
 
-import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader } from "@/components/ui/card";
 import { ReviewMark } from "@/components/ui/review-mark";
+import { StatusChip } from "@/components/ui/status-chip";
 import { mfInput } from "@/design-system/tokens";
-import { cn } from "@/lib/utils";
 import type { Personnel } from "@shared/ipc-types";
 
 import { PersonnelPortrait } from "./PersonnelPortrait";
-import {
-  personnelAvailabilityBadgeClass,
-  personnelAvailabilityDotClass,
-} from "./personnel-status-styles";
+import { personnelAvailabilityTone } from "./personnel-status-styles";
 import { usePersonnelLists } from "./use-personnel-lists";
 
 export interface PersonnelCardProps {
@@ -51,22 +47,11 @@ export function PersonnelCard({ personnel, onViewDetails }: PersonnelCardProps) 
       <CardContent className="flex flex-1 flex-col gap-3 pt-0">
         <div className="h-px w-full bg-border" />
         <div className="flex items-center gap-2 text-sm">
-          <span
-            className={cn(
-              "inline-block h-2 w-2 shrink-0 rounded-full",
-              personnelAvailabilityDotClass(personnel.availability_status),
-            )}
-            aria-hidden
-          />
           <span className="text-muted-foreground">{t("card.statusLabel")}:</span>
-          <Badge
-            className={cn(
-              "text-xs font-normal",
-              personnelAvailabilityBadgeClass(personnel.availability_status),
-            )}
-          >
-            {t(`status.${personnel.availability_status}` as const)}
-          </Badge>
+          <StatusChip
+            tone={personnelAvailabilityTone(personnel.availability_status)}
+            label={t(`status.${personnel.availability_status}` as const)}
+          />
         </div>
         <div className="text-sm">
           <span className="text-muted-foreground">{t("card.teamLabel")}: </span>

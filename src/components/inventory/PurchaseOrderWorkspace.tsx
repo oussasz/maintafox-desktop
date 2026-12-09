@@ -314,7 +314,7 @@ export function PurchaseOrderWorkspace({
                   dot
                 />
                 {lateDays != null ? (
-                  <Badge variant="destructive">
+                  <Badge tone="danger">
                     {t("procurement.poWorkspace.lateByDays", { count: lateDays })}
                   </Badge>
                 ) : null}
@@ -636,7 +636,7 @@ export function PurchaseOrderWorkspace({
                     }}
                   />
                   {order.status === "CANCELLED" ? (
-                    <Badge variant="destructive" className="mt-2">
+                    <Badge tone="danger" className="mt-2">
                       {t("procurement.poWorkspace.timeline.CANCELLED")}
                     </Badge>
                   ) : null}

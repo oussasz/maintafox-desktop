@@ -333,7 +333,7 @@ export function TeamDetailWorkspace({
                 <Badge variant="outline" className="text-[10px]">
                   {t(`crews.types.${team.team_type}`, team.team_type)}
                 </Badge>
-                <Badge variant="secondary" className="text-[10px]">
+                <Badge tone={team.status === "active" ? "success" : "neutral"}>
                   {t(`crews.status.${team.status}`, team.status)}
                 </Badge>
               </div>

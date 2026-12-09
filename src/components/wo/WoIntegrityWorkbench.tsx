@@ -269,15 +269,10 @@ function FindingRow({
     }
   }, [onRefresh, repairKind, row.id, row.row_version]);
 
-  const severityClass =
-    row.severity === "error"
-      ? "bg-tone-danger-bg text-tone-danger-fg"
-      : "bg-tone-warning-bg text-tone-warning-fg";
-
   return (
     <div className="rounded-tile border border-surface-border p-2 text-xs space-y-2 bg-background">
       <div className="flex flex-wrap items-center gap-2">
-        <Badge variant="outline" className={`text-[10px] border-0 ${severityClass}`}>
+        <Badge tone={row.severity === "error" ? "danger" : "warning"}>
           {tText(`integrity.severity.${row.severity}`, row.severity)}
         </Badge>
         <span className="font-medium text-text-primary" title={row.finding_code}>

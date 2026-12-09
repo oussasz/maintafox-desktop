@@ -220,9 +220,10 @@ describe("KanbanBoard", () => {
         ]}
       />,
     );
-    expect(screen.getByText("Overdue").closest("span.rounded-chip")?.className).toContain(
-      "bg-tone-danger-bg",
-    );
+    // The card badge is a voyant in the shared danger tone.
+    expect(
+      screen.getByText("Overdue").parentElement?.querySelector(".mf-voyant")?.className,
+    ).toContain("--lamp-danger");
     expect(container.querySelector(".bg-tone-danger-fg")).not.toBeNull();
     expect(container.querySelector(".bg-tone-info-fg")).not.toBeNull();
     // No private palette any more.
