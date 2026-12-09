@@ -436,16 +436,16 @@ export const AvailabilityCalendar = forwardRef<
                 {p.employee_code}
               </span>
               {unknownPeople.has(p.personnel_id) ? (
-                <Badge variant="destructive" className="h-4 shrink-0 px-1 text-[10px] leading-none">
+                <Badge tone="neutral" className="shrink-0">
                   {t("availability.badges.unknown")}
                 </Badge>
               ) : null}
               {certWarnings.get(p.personnel_id) === "expired" ? (
-                <Badge variant="destructive" className="h-4 shrink-0 px-1 text-[10px] leading-none">
+                <Badge tone="danger" className="shrink-0">
                   {t("availability.badges.certExpired")}
                 </Badge>
               ) : certWarnings.get(p.personnel_id) === "expiring" ? (
-                <Badge variant="secondary" className="h-4 shrink-0 px-1 text-[10px] leading-none">
+                <Badge tone="warning" className="shrink-0">
                   {t("availability.badges.certExpiring")}
                 </Badge>
               ) : null}

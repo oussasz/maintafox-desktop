@@ -148,12 +148,12 @@ function RepairVsReplaceCard({ result }: { result: RepairVsReplaceResult }) {
             {t("procurement.repairableDetail.repairVsReplace.recommendation")}
           </div>
           <Badge
-            variant={
+            tone={
               result.recommendation === "REPAIR"
-                ? "default"
+                ? "success"
                 : result.recommendation === "REPLACE"
-                  ? "destructive"
-                  : "secondary"
+                  ? "attention"
+                  : "neutral"
             }
           >
             {t(`procurement.repairableDetail.repairVsReplace.${result.recommendation}`)}

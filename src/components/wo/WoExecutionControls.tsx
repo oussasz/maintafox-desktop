@@ -1192,9 +1192,7 @@ export const WoExecutionControls = forwardRef<WoExecutionControlsHandle, WoExecu
                     <div className="font-medium tabular-nums">{duration}</div>
                     <div className="text-xs text-muted-foreground">
                       {rateMissing ? (
-                        <Badge variant="outline" className="text-[10px]">
-                          {t("execution.rateMissing")}
-                        </Badge>
+                        <Badge tone="warning">{t("execution.rateMissing")}</Badge>
                       ) : (
                         <>
                           {formatCurrency(entry.hourly_rate ?? 0)}
