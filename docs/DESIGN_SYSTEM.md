@@ -99,7 +99,9 @@ same colour in every module.
      only). **Only** the operational state of a piece of equipment (in service, under maintenance, out of
      service, in stock, scrapped). A test fails if anything else renders it.
   2. `cycle` — **cycle progress**: 5 segments (13 × 5, 3 gap) filled up to the record's place in its
-     lifecycle; blue in progress, green when done, red when held, stopped or blocked, grey when retired.
+     lifecycle; blue in progress, green when done, amber when waiting
+     (on hold for parts or a shutdown, returned, deferred), red only when suspended or stopped (cancelled,
+     rejected, expired, missed), grey when retired.
      Pass `flow` + `code` (`design-system/cycle.ts`: work order, request, permit, requisition / PO / receipt,
      repair order, count session, PM occurrence / plan / version, inspection round, anomaly, report run,
      study decision, training attendance …). A flow's `main` list is the module's own status order (checked

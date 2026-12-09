@@ -5,25 +5,29 @@
  * No new order is invented here: every `main` list is the module's own status order (the Rust
  * state machine / the service's ordered list it is checked against in `cycle.test.ts`). A status
  * that is not on the main path takes one of three places:
- * - `held`: the record is stuck at a step of the main path (on hold, suspended, returned …) — it
- *   keeps that step's position and turns red;
+ * - `held`: the record waits at a step of the main path (on hold for parts or a shutdown, returned
+ *   for clarification, deferred …) — it keeps that step's position and turns amber;
+ * - `blocked`: held at a step because it is out of order (a suspended permit) — same position, red;
  * - `ended`: the cycle stopped without completing (cancelled, rejected, missed …) — red, full;
  * - `retired`: the cycle finished without an outcome to celebrate (superseded, scrapped …) — grey, full.
  *
- * Fill colours: blue while in progress, green when done, red when blocked or stopped.
+ * Fill colours: blue while in progress, green when done, amber when waiting, red when suspended or
+ * stopped (red is only for out of service, failed, expired, cancelled, suspended), grey when retired.
  */
 
 export const CYCLE_SEGMENTS = 5;
 
-export type CycleState = "progress" | "done" | "blocked" | "retired";
+export type CycleState = "progress" | "done" | "held" | "blocked" | "retired";
 
 export interface CycleFlow {
   /** Ordered statuses of the normal path, first to last. */
   main: readonly string[];
   /** Statuses of `main` that mean "done" (green). Default: the last one. */
   done?: readonly string[];
-  /** Status → the `main` status it is stuck at. */
+  /** Status → the `main` status it is waiting at (amber). */
   held?: Readonly<Record<string, string>>;
+  /** Status → the `main` status it is suspended at (red). */
+  blocked?: Readonly<Record<string, string>>;
   /** Statuses where the cycle stopped without completing. */
   ended?: readonly string[];
   /** Statuses where the cycle finished with nothing to celebrate (shown grey). */
@@ -67,7 +71,8 @@ export const CYCLE_FLOWS = {
   /** Work permit (PTW / LOTO) — the backend transition table, `src-tauri/src/permit/queries.rs` (`WP_STATUSES`, `assert_transition_set_status`). */
   permit: {
     main: ["draft", "pending_review", "approved", "issued", "active", "closed"],
-    held: { suspended: "active", revalidation_required: "active" },
+    held: { revalidation_required: "active" },
+    blocked: { suspended: "active" },
     ended: ["cancelled", "expired"],
     alias: { handed_back: "closed" },
   },
@@ -215,11 +220,18 @@ export function cyclePosition(
       state: isDone ? "done" : "progress",
     };
   }
+  // Held or suspended at a step: never full, so it cannot be mistaken for a stopped (cancelled, expired) record.
   const heldAt = f.held?.[code];
   if (heldAt) {
-    // Held at a step: never full, so it cannot be mistaken for a stopped (cancelled, expired) record.
     return {
       filled: Math.min(CYCLE_SEGMENTS - 1, segmentsFor(step(heldAt), main.length)),
+      state: "held",
+    };
+  }
+  const blockedAt = f.blocked?.[code];
+  if (blockedAt) {
+    return {
+      filled: Math.min(CYCLE_SEGMENTS - 1, segmentsFor(step(blockedAt), main.length)),
       state: "blocked",
     };
   }

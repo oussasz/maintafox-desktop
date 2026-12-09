@@ -72,6 +72,8 @@ describe("StatusChip", () => {
     const done = render(<StatusChip label="Clôturé" flow="wo" code="closed" />);
     expect(done.container.querySelector(".mf-cycle")?.className).toContain("--lamp-success");
     expect(done.container.querySelectorAll("i[data-on]")).toHaveLength(5);
+    const waiting = render(<StatusChip label="En attente" flow="wo" code="on_hold" />);
+    expect(waiting.container.querySelector(".mf-cycle")?.className).toContain("--lamp-warning");
     const held = render(<StatusChip label="Suspendu" flow="permit" code="suspended" />);
     expect(held.container.querySelector(".mf-cycle")?.className).toContain("--lamp-danger");
   });

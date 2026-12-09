@@ -70,6 +70,7 @@ export function Voyant({ tone, className }: { tone: Tone; className?: string }) 
 const CYCLE_MARK = {
   progress: "[--mark:var(--lamp-info)]",
   done: "[--mark:var(--lamp-success)]",
+  held: "[--mark:var(--lamp-warning)]",
   blocked: "[--mark:var(--lamp-danger)]",
   retired: "[--mark:var(--lamp-neutral)]",
 } as const;

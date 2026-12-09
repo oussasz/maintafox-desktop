@@ -11,6 +11,7 @@ function known(flow: keyof typeof CYCLE_FLOWS): string[] {
   const f = CYCLE_FLOWS[flow] as {
     main: readonly string[];
     held?: Record<string, string>;
+    blocked?: Record<string, string>;
     ended?: readonly string[];
     retired?: readonly string[];
     alias?: Record<string, string>;
@@ -18,6 +19,7 @@ function known(flow: keyof typeof CYCLE_FLOWS): string[] {
   return [
     ...f.main,
     ...Object.keys(f.held ?? {}),
+    ...Object.keys(f.blocked ?? {}),
     ...(f.ended ?? []),
     ...(f.retired ?? []),
     ...Object.keys(f.alias ?? {}),
@@ -72,12 +74,15 @@ describe("cyclePosition", () => {
     expect(cyclePosition("wo", "closed")).toEqual({ filled: 5, state: "done" });
   });
 
-  it("is blue in progress, green done, red when held or stopped", () => {
+  it("is blue in progress, green done, amber waiting, red only when suspended or stopped", () => {
     expect(cyclePosition("permit", "active")?.state).toBe("progress");
     expect(cyclePosition("permit", "closed")?.state).toBe("done");
     expect(cyclePosition("permit", "suspended")).toEqual({ filled: 4, state: "blocked" });
     expect(cyclePosition("permit", "active")).toEqual({ filled: 4, state: "progress" });
-    expect(cyclePosition("wo", "on_hold")).toEqual({ filled: 4, state: "blocked" });
+    expect(cyclePosition("wo", "on_hold")).toEqual({ filled: 4, state: "held" });
+    expect(cyclePosition("wo", "waiting_for_prerequisite")?.state).toBe("held");
+    expect(cyclePosition("permit", "revalidation_required")?.state).toBe("held");
+    expect(cyclePosition("pmPlan", "suspended")?.state).toBe("held");
     expect(cyclePosition("wo", "cancelled")).toEqual({ filled: CYCLE_SEGMENTS, state: "blocked" });
     expect(cyclePosition("repairable", "SCRAPPED")?.state).toBe("retired");
   });
