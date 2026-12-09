@@ -95,6 +95,7 @@ const DATA: AnalyticsExecutiveDashboardWithSmrp = {
   avg_mttr_hours: kpi("avg_mttr_hours", 3.5, 4),
   avg_availability: kpi("avg_availability", 0.962, 0.95),
   avg_data_quality: kpi("avg_data_quality", 0.875, 0.8),
+  reliability_window_days: 365,
   sample_size_score: kpi("sample_size_score", 0.6, 0.6),
   reliability: RELIABILITY,
   maintenance_cost: kpi("maintenance_cost", 12000, 10000),
@@ -313,6 +314,7 @@ describe("AnalyticsDashboardsPage", () => {
     svc.getAnalyticsExecutiveDashboard.mockResolvedValue({
       ...DATA,
       horizon_days: 30,
+      reliability_window_days: 90,
       avg_mtbf_hours: kpi("avg_mtbf_hours", 0, 0, false),
       avg_mttr_hours: kpi("avg_mttr_hours", 0, 0, false),
       avg_availability: kpi("avg_availability", 0, 0, false),

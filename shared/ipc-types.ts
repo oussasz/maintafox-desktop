@@ -10216,6 +10216,11 @@ export interface AnalyticsExecutiveDashboard {
   /** Coding completeness (complete records / records) of the live calculation (`study::fleet_kpis`). */
   avg_data_quality: AnalyticsKpiValue;
   /**
+   * Days of the window MTBF, MTTR and A_o are computed over: the horizon, or 90 when the horizon is
+   * shorter (a rate on fewer days is noise). Every other figure keeps the horizon.
+   */
+  reliability_window_days: number;
+  /**
    * "Taille d'échantillon": mean sample-size score of the latest stored KPI snapshot per equipment
    * refreshed in the horizon. A sample-size measure, never data quality.
    */

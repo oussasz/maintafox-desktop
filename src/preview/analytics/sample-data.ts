@@ -123,6 +123,7 @@ function executiveDashboard(args: Args) {
     avg_mttr_hours: kpi("avg_mttr_hours", 10.6, 12.1),
     avg_availability: kpi("avg_availability", 0.994, 0.991),
     avg_data_quality: kpi("avg_data_quality", 0.82, 0.76),
+    reliability_window_days: Math.max(days, 90),
     sample_size_score: kpi("sample_size_score", 0.71, 0.64),
     reliability: fleet,
     maintenance_cost: kpi("maintenance_cost", 18_400_000, 21_100_000),
