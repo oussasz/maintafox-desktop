@@ -329,10 +329,10 @@ export function TeamDetailWorkspace({
               />
             }
             statusSlot={
-              <div className="flex flex-wrap gap-1.5">
-                <Badge variant="outline" className="text-[10px]">
+              <div className="flex flex-wrap items-center gap-1.5">
+                <span className="text-xs text-muted-foreground">
                   {t(`crews.types.${team.team_type}`, team.team_type)}
-                </Badge>
+                </span>
                 <Badge tone={team.status === "active" ? "success" : "neutral"}>
                   {t(`crews.status.${team.status}`, team.status)}
                 </Badge>
