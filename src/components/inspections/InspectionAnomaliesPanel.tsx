@@ -234,7 +234,7 @@ export function InspectionAnomaliesPanel({
             return <span className="text-xs text-text-muted">—</span>;
           }
           return (
-            <div className="flex max-w-[16rem] flex-wrap gap-1.5">
+            <div className="flex flex-nowrap gap-1.5">
               {canDi ? (
                 <Button
                   size="sm"

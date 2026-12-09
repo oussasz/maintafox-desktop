@@ -430,7 +430,7 @@ export const WarehouseLocationPanel = forwardRef<WarehouseLocationPanelHandle>(
                         <div className="text-sm font-medium">
                           {t("topology.actions.editLocationNamed", { code: editLoc.code })}
                         </div>
-                        <div className="grid gap-2 md:grid-cols-2">
+                        <div className="grid grid-cols-2 gap-2">
                           <div className="space-y-1">
                             <Label htmlFor="el-code">{t("topology.fields.locationCode")}</Label>
                             <Input
@@ -447,7 +447,7 @@ export const WarehouseLocationPanel = forwardRef<WarehouseLocationPanelHandle>(
                               onChange={(e) => setEditLocName(e.target.value)}
                             />
                           </div>
-                          <div className="flex items-center gap-2">
+                          <div className="col-span-2 flex items-center gap-2">
                             <Switch
                               id="el-def"
                               checked={editLocDefault}
@@ -455,7 +455,7 @@ export const WarehouseLocationPanel = forwardRef<WarehouseLocationPanelHandle>(
                             />
                             <Label htmlFor="el-def">{t("topology.fields.defaultBin")}</Label>
                           </div>
-                          <div className="flex items-center gap-2">
+                          <div className="col-span-2 flex items-center gap-2">
                             <Switch
                               id="el-act"
                               checked={editLocActive}

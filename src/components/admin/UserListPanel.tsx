@@ -160,7 +160,7 @@ export function UserListPanel() {
             return <span className="text-xs text-text-muted">{t("console.noRole")}</span>;
           }
           return (
-            <ul className="flex max-w-[22rem] flex-col gap-0.5 text-xs">
+            <ul className="flex flex-col gap-0.5 text-xs">
               {roleRows.map((r) => (
                 <li key={r.assignment_id} className="flex items-center gap-1 whitespace-nowrap">
                   {r.is_emergency ? <Zap className="h-3 w-3 text-accent" aria-hidden /> : null}
