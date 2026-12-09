@@ -4,7 +4,6 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 
 import { DataTable } from "@/components/data/DataTable";
-import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
@@ -14,6 +13,7 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
+import { StatusChip } from "@/components/ui/status-chip";
 import { usePermissions } from "@/hooks/use-permissions";
 import { useStepUp } from "@/hooks/use-step-up";
 import { i18n } from "@/i18n";
@@ -29,22 +29,28 @@ const AUTO_REFRESH_MS = 30_000;
 function TrustBadge({ status, t }: { status: string; t: (k: string, d: string) => string }) {
   if (status === "trusted") {
     return (
-      <Badge variant="default" className="text-[10px]">
-        {t("sessions.badges.trusted", "Trusted")}
-      </Badge>
+      <StatusChip
+        className="font-normal"
+        tone="success"
+        label={t("sessions.badges.trusted", "Trusted")}
+      />
     );
   }
   if (status === "revoked") {
     return (
-      <Badge variant="destructive" className="text-[10px]">
-        {t("sessions.badges.revoked", "Revoked")}
-      </Badge>
+      <StatusChip
+        className="font-normal"
+        tone="danger"
+        label={t("sessions.badges.revoked", "Revoked")}
+      />
     );
   }
   return (
-    <Badge variant="secondary" className="text-[10px]">
-      {t("sessions.badges.unknown", "Unknown")}
-    </Badge>
+    <StatusChip
+      className="font-normal"
+      tone="neutral"
+      label={t("sessions.badges.unknown", "Unknown")}
+    />
   );
 }
 
@@ -112,9 +118,11 @@ export function SessionVisibilityPanel() {
           <div className="flex items-center gap-2">
             <span className="font-medium">{row.original.username}</span>
             {row.original.is_current_session && (
-              <Badge variant="outline" className="text-[10px] border-primary text-primary">
-                {t("sessions.badges.currentSession", "Current session")}
-              </Badge>
+              <StatusChip
+                className="font-normal"
+                tone="info"
+                label={t("sessions.badges.currentSession", "Current session")}
+              />
             )}
           </div>
         ),
@@ -149,11 +157,15 @@ export function SessionVisibilityPanel() {
         id: "roles",
         header: t("sessions.columns.roles", "Roles"),
         cell: ({ row }) => (
-          <div className="flex flex-wrap gap-1">
+          <div className="flex gap-1">
             {row.original.current_role_names.map((r) => (
-              <Badge key={r} variant="secondary" className="text-[10px]">
-                {roleLabel(t, r)}
-              </Badge>
+              <StatusChip
+                key={r}
+                className="font-normal"
+                tone="neutral"
+                label={roleLabel(t, r)}
+                title={roleLabel(t, r)}
+              />
             ))}
           </div>
         ),
@@ -162,19 +174,21 @@ export function SessionVisibilityPanel() {
         id: "actions",
         header: "",
         cell: ({ row }) => {
-          if (row.original.is_current_session || !can(P.ADM_USERS)) return null;
+          if (row.original.is_current_session || !can(P.ADM_USERS))
+            return <span className="block h-f34" />;
           return (
             <Button
               variant="ghost"
-              size="sm"
+              size="icon"
               className="text-destructive hover:text-destructive"
+              aria-label={t("sessions.revoke", "Revoke")}
+              title={t("sessions.revoke", "Revoke")}
               onClick={(e) => {
                 e.stopPropagation();
                 setRevokeTarget(row.original);
               }}
             >
-              <ShieldX className="mr-1" />
-              {t("sessions.revoke", "Revoke")}
+              <ShieldX aria-hidden />
             </Button>
           );
         },
@@ -205,6 +219,7 @@ export function SessionVisibilityPanel() {
       <DataTable<SessionSummary, unknown>
         columns={columns}
         data={sessions}
+        density="compact"
         isLoading={loading}
         skeletonRows={5}
         pageSize={20}

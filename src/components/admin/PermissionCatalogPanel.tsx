@@ -455,7 +455,7 @@ export function PermissionCatalogPanel() {
   return (
     <div className="flex gap-4">
       {/* Left sidebar: domain groups */}
-      <div className="w-56 shrink-0 space-y-1">
+      <div className="w-64 shrink-0 space-y-1">
         <div className="mb-3 flex items-center justify-between">
           <h3 className="text-sm font-semibold text-text-primary">{t("permissions.domains")}</h3>
           {can(P.ADM_PERMISSIONS) && (
@@ -488,10 +488,10 @@ export function PermissionCatalogPanel() {
                   : "text-text-primary hover:bg-surface-2",
               )}
             >
-              <div className="flex items-center gap-2">
+              <div className="flex min-w-0 items-center gap-2">
                 <span
                   className={cn(
-                    "inline-flex h-5 items-center rounded-chip px-1.5 text-[10px] font-semibold uppercase",
+                    "inline-flex h-5 shrink-0 items-center rounded-chip px-1.5 text-[10px] font-medium uppercase",
                     mfPermissionDomainChip[domain] ?? mfChip.neutral,
                   )}
                 >
@@ -567,11 +567,10 @@ export function PermissionCatalogPanel() {
           <div className="overflow-x-auto">
             <table className="w-full text-sm">
               <thead>
-                <tr className="border-b border-surface-border text-left text-xs font-medium uppercase tracking-wide text-text-secondary">
+                <tr className="whitespace-nowrap border-b border-surface-border text-left text-sm font-medium text-text-secondary">
                   <th className="px-3 py-2">{t("permissions.table.name")}</th>
                   <th className="px-3 py-2">{t("permissions.table.description")}</th>
-                  <th className="px-3 py-2 text-center">{t("permissions.table.dangerous")}</th>
-                  <th className="px-3 py-2 text-center">{t("permissions.table.stepUp")}</th>
+                  <th className="px-3 py-2">{t("permissions.table.sensitivity")}</th>
                   <th className="px-3 py-2 text-center">{t("permissions.table.type")}</th>
                 </tr>
               </thead>
@@ -585,7 +584,7 @@ export function PermissionCatalogPanel() {
                       depViewerPerm === perm.name && "bg-surface-2",
                     )}
                   >
-                    <td className="px-3 py-1">
+                    <td className="min-w-[11rem] px-3 py-1">
                       {/* The row action is a real button: reachable with Tab, opened with Enter. */}
                       <button
                         type="button"
@@ -601,36 +600,39 @@ export function PermissionCatalogPanel() {
                         {perm.name}
                       </span>
                     </td>
-                    <td className="px-3 py-2 text-text-secondary">
+                    <td className="min-w-[11rem] px-3 py-2 text-text-secondary">
                       {text.description(perm.name, perm.description) || "—"}
                     </td>
-                    <td className="px-3 py-2 text-center">
-                      {perm.is_dangerous && (
-                        <StatusChip
-                          tone="danger"
-                          icon={ShieldAlert}
-                          label={t("permissions.badges.dangerous")}
-                        />
-                      )}
+                    <td className="px-3 py-2">
+                      <div className="flex flex-col items-start gap-1">
+                        {perm.is_dangerous && (
+                          <StatusChip
+                            className="font-normal"
+                            tone="danger"
+                            icon={ShieldAlert}
+                            label={t("permissions.badges.dangerous")}
+                          />
+                        )}
+                        {perm.requires_step_up && (
+                          <StatusChip
+                            className="font-normal"
+                            tone="attention"
+                            icon={Lock}
+                            label={t("permissions.badges.stepUp")}
+                          />
+                        )}
+                      </div>
                     </td>
                     <td className="px-3 py-2 text-center">
-                      {perm.requires_step_up && (
-                        <StatusChip
-                          tone="attention"
-                          icon={Lock}
-                          label={t("permissions.badges.stepUp")}
-                        />
-                      )}
-                    </td>
-                    <td className="px-3 py-2 text-center">
-                      <Badge
-                        variant={perm.is_system ? "outline" : "secondary"}
-                        className="text-[10px]"
-                      >
-                        {perm.is_system
-                          ? t("permissions.badges.system")
-                          : t("permissions.badges.custom")}
-                      </Badge>
+                      <StatusChip
+                        className="font-normal"
+                        tone="neutral"
+                        label={
+                          perm.is_system
+                            ? t("permissions.badges.system")
+                            : t("permissions.badges.custom")
+                        }
+                      />
                     </td>
                   </tr>
                 ))}

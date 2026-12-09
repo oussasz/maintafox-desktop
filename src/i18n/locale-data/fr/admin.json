@@ -424,7 +424,8 @@
       "description": "Description",
       "dangerous": "Dangereux",
       "stepUp": "Mot de passe redemandé",
-      "type": "Type"
+      "type": "Type",
+      "sensitivity": "Sensibilité"
     },
     "badges": {
       "dangerous": "Dangereux",

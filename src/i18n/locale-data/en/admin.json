@@ -424,7 +424,8 @@
       "description": "Description",
       "dangerous": "Dangerous",
       "stepUp": "Step-up",
-      "type": "Type"
+      "type": "Type",
+      "sensitivity": "Sensitivity"
     },
     "badges": {
       "dangerous": "Dangerous",
