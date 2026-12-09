@@ -363,11 +363,13 @@ export function PersonnelPage() {
     () => [
       {
         accessorKey: "employee_code",
+        meta: { frozen: true },
         header: t("list.columns.code"),
         cell: ({ row }) => <span className="font-mono text-xs">{row.original.employee_code}</span>,
       },
       {
         accessorKey: "full_name",
+        meta: { frozen: true },
         header: t("list.columns.fullName"),
         cell: ({ row }) => (
           <span className="max-w-[200px] truncate font-medium">{row.original.full_name}</span>

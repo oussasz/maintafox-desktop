@@ -292,6 +292,7 @@ export function InventoryPage() {
     () => [
       {
         accessorKey: "article_code",
+        meta: { frozen: true },
         header: t("list.columns.code"),
         cell: ({ row }) => <span className="font-mono text-xs">{row.original.article_code}</span>,
       },
@@ -325,7 +326,7 @@ export function InventoryPage() {
             </span>
           );
         },
-        meta: { grow: true, growMinClass: "min-w-[12rem]" },
+        meta: { grow: true, frozen: true, growMinClass: "min-w-[12rem]" },
         sortingFn: (a, b) => {
           const byName = a.original.article_name.localeCompare(b.original.article_name);
           if (articleSortKey === "name") return byName;

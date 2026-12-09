@@ -31,6 +31,7 @@ export function ScrollFrame({
   labelledBy,
   label,
   boundHeight = false,
+  fillHeight = false,
 }: {
   children: ReactNode;
   /** Id of the element naming the table, for the focusable scroll region. */
@@ -42,9 +43,15 @@ export function ScrollFrame({
    * put with `sticky top-0`), so the sideways track under it is always in view.
    */
   boundHeight?: boolean;
+  /**
+   * With `boundHeight` and a bounded area above the table: the frame takes all of the room instead
+   * of its natural height, so the sideways track stays at the bottom of the visible area even for a
+   * short list (the way data grids do), never right under the last row.
+   */
+  fillHeight?: boolean;
 }) {
   const ref = useRef<HTMLDivElement>(null);
-  useViewportBoundedHeight(ref, boundHeight);
+  useViewportBoundedHeight(ref, boundHeight, undefined, fillHeight);
   const [view, setView] = useState({ start: false, end: false, size: 1, pos: 0 });
   const measure = useCallback(() => {
     const el = ref.current;
