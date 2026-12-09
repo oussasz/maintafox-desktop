@@ -256,17 +256,17 @@ function ValidateStep() {
           </p>
         )}
       </CardContent>
-      {loading ? (
-        <CardContent>
-          <BusyPanel />
-        </CardContent>
-      ) : null}
       <CardFooter>
         <Button onClick={() => void validateBatch()} disabled={loading}>
           {loading && <Loader2 className="mr-2 animate-spin" />}
           {t("import.validate.run")}
         </Button>
       </CardFooter>
+      {loading ? (
+        <CardContent>
+          <BusyPanel />
+        </CardContent>
+      ) : null}
     </Card>
   );
 }
@@ -429,11 +429,6 @@ function PreviewStep() {
           </p>
         )}
       </CardContent>
-      {saving ? (
-        <CardContent>
-          <BusyPanel />
-        </CardContent>
-      ) : null}
       <CardFooter className="flex flex-wrap items-center gap-3">
         <Button
           onClick={() => setConfirmApply(true)}
@@ -450,6 +445,11 @@ function PreviewStep() {
           </p>
         ) : null}
       </CardFooter>
+      {saving ? (
+        <CardContent>
+          <BusyPanel />
+        </CardContent>
+      ) : null}
       <ConfirmDialog
         open={confirmApply}
         onOpenChange={setConfirmApply}

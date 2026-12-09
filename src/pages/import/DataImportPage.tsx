@@ -418,7 +418,6 @@ export function DataImportPage() {
                 </p>
               )}
 
-              {busy ? <BusyPanel /> : null}
               <div className="flex flex-wrap gap-2">
                 {!closed && (
                   <Button
@@ -435,6 +434,7 @@ export function DataImportPage() {
                   {closed ? t("apply.another") : t("apply.cancel")}
                 </Button>
               </div>
+              {busy ? <BusyPanel /> : null}
               {!closed && importable === 0 && (
                 <p className="text-sm text-tone-warning-fg">{t("apply.nothing")}</p>
               )}
