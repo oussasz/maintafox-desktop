@@ -15,6 +15,7 @@ import { EquipmentPage } from "@/pages/EquipmentPage";
 import { InspectionsPage } from "@/pages/InspectionsPage";
 import { MyPadlocksPage } from "@/pages/MyPadlocksPage";
 import { PermitsPage } from "@/pages/PermitsPage";
+import { InventoryPage } from "@/pages/InventoryPage";
 import { PersonnelPage } from "@/pages/PersonnelPage";
 import { PlanningPage } from "@/pages/PlanningPage";
 import { RequestsPage } from "@/pages/RequestsPage";
@@ -27,11 +28,13 @@ import { COMPLIANCE_ANSWERS } from "./compliance-data";
 import { EQUIPMENT_ANSWERS } from "./equipment-data";
 import { PLANNING_ANSWERS } from "./planning-data";
 import { OPERATIONS_ANSWERS } from "./sample-data";
+import { STOCK_ANSWERS } from "./stock-data";
 
 installFakeEngine({
   ...OPERATIONS_ANSWERS,
   ...EQUIPMENT_ANSWERS,
   ...PLANNING_ANSWERS,
+  ...STOCK_ANSWERS,
   ...COMPLIANCE_ANSWERS,
 });
 initI18n();
@@ -81,6 +84,7 @@ function Preview() {
                   <Route path="/my-padlocks" element={<MyPadlocksPage />} />
                   <Route path="/inspections" element={<InspectionsPage />} />
                   <Route path="/training" element={<TrainingPage />} />
+                  <Route path="/inventory" element={<InventoryPage />} />
                 </Routes>
               </Suspense>
             </main>

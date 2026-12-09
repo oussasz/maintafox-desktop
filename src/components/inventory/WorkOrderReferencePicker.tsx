@@ -131,7 +131,7 @@ export function WorkOrderReferencePicker({
                     selected ? "bg-primary/10 font-medium text-text-primary" : "hover:bg-surface-2",
                   )}
                 >
-                  <span className="font-mono text-xs">{wo.code}</span>
+                  <span className="shrink-0 whitespace-nowrap font-mono text-xs">{wo.code}</span>
                   <span className="truncate text-text-secondary">{wo.title}</span>
                 </button>
               );

@@ -18,6 +18,6 @@
   },
   "files": {
     "include": ["src/**", "shared/**"],
-    "ignore": ["src/test/**"]
+    "ignore": ["src/test/**", "src/lib/maintafox-loader/engine.js"]
   }
 }
