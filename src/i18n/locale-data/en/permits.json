@@ -43,8 +43,8 @@
     "activated": "Permits activated",
     "period30d": "Last 30 days",
     "onTimeRate": "Hand-backs before expiry",
-    "overdue": "Expired permits, isolation in place",
-    "overdueHint": "Open permits past their expiry time: stop the work, remove the locks, close and hand back.",
+    "overdue": "Expired, still isolated",
+    "overdueHint": "Isolation still in place. Open permits past their expiry time: stop the work, remove the locks, close and hand back.",
     "onTimeHint": "{{onTime}} of the {{activated}} permits activated in the last 30 days were handed back before their expiry time"
   },
   "overdue": {
