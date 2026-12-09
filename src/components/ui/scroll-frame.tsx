@@ -83,11 +83,17 @@ export function ScrollFrame({
   const [inView, setInView] = useState(true);
   useEffect(() => {
     const el = ref.current;
-    if (!boundHeight || !el || typeof IntersectionObserver === "undefined") return;
-    const io = new IntersectionObserver(([entry]) => setInView(entry?.isIntersecting ?? true), {
-      root: findScrollParent(el),
-      rootMargin: `0px 0px -${TRACK_REVEAL}px 0px`,
-    });
+    if (!boundHeight || !el || typeof IntersectionObserver === "undefined") {
+      setInView(true);
+      return;
+    }
+    const io = new IntersectionObserver(
+      (entries) => setInView(entries.at(-1)?.isIntersecting ?? true),
+      {
+        root: findScrollParent(el),
+        rootMargin: `0px 0px -${TRACK_REVEAL}px 0px`,
+      },
+    );
     io.observe(el);
     return () => io.disconnect();
   }, [boundHeight]);
