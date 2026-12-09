@@ -357,7 +357,8 @@ export function PermitsPage() {
         accessorFn: (row) => row.linked_work_order_code ?? "",
         header: () => (
           <span className="whitespace-nowrap" title={t("columns.workOrder")}>
-            {t("columns.workOrderShort")}
+            <span aria-hidden="true">{t("columns.workOrderShort")}</span>
+            <span className="sr-only">{t("columns.workOrder")}</span>
           </span>
         ),
         cell: ({ row }) =>
