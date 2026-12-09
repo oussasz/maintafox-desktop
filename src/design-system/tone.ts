@@ -214,7 +214,7 @@ export const REPAIRABLE_STATUS_TONE: Record<string, Tone> = {
   SENT_FOR_REPAIR: "progress",
   RETURNED_FROM_REPAIR: "attention",
   CLOSED: "success",
-  SCRAPPED: "danger",
+  SCRAPPED: "neutral",
   CANCELLED: "neutral",
 };
 

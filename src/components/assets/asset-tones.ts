@@ -2,7 +2,7 @@
  * Equipment status and criticality on screen, read from the published reference lists
  * (`useEquipmentTaxonomy`):
  * - a status's tone follows its availability tag in EQUIPMENT.STATUS (`up`, `down`,
- *   `not_installed`, `retired`), never its code;
+ *   `not_installed`, `retired`), never its code — one exception: "En maintenance" is `down` but amber;
  * - a criticality's tone follows its rank in EQUIPMENT.CRITICALITY (the list order: the first level
  *   is the most critical, the backend's "critical" rule);
  * - labels: both lists are Maintafox (SYSTEM) lists, so their values are translated by code
@@ -42,6 +42,14 @@ const STATUS_TAG_TONE: Record<string, Tone> = {
 /** Criticality rank (0 = most critical) → tone. */
 const CRITICALITY_RANK_TONE: Tone[] = ["danger", "warning", "info"];
 
+/**
+ * A planned stop is not an outage: "En maintenance" carries the `down` availability tag (the machine
+ * does not produce) but reads amber, not red. Red stays for out of service.
+ */
+const STATUS_CODE_TONE: Record<string, Tone> = {
+  UNDER_MAINTENANCE: "warning",
+};
+
 const sameCode = (a: string, b: string) => a.trim().toUpperCase() === b.trim().toUpperCase();
 
 export function findStatus(
@@ -53,7 +61,12 @@ export function findStatus(
 }
 
 export function statusTone(catalog: EquipmentTaxonomyCatalog | null, code: string): Tone {
-  const tag = findStatus(catalog, code)?.semantic_tag;
+  const found = findStatus(catalog, code);
+  if (found && found.semantic_tag === "down") {
+    const byCode = STATUS_CODE_TONE[found.code.trim().toUpperCase()];
+    if (byCode) return byCode;
+  }
+  const tag = found?.semantic_tag;
   return (tag && STATUS_TAG_TONE[tag]) || "neutral";
 }
 
