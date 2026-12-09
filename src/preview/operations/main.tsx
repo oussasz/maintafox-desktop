@@ -14,6 +14,7 @@ import { installFakeEngine } from "@/mobile/preview/fake-engine";
 import { defaultNavItems } from "@/navigation/nav-registry";
 import { AdminPage } from "@/pages/AdminPage";
 import { ArchivePage } from "@/pages/ArchivePage";
+import { AssistantPage } from "@/pages/AssistantPage";
 import { EquipmentPage } from "@/pages/EquipmentPage";
 import { HelpPage } from "@/pages/HelpPage";
 import { InspectionsPage } from "@/pages/InspectionsPage";
@@ -33,6 +34,7 @@ import { useSessionStore } from "@/store/session-store";
 import "@/styles/globals.css";
 
 import { ADMIN_ANSWERS, withListFallback } from "./admin-data";
+import { AI_ANSWERS } from "./ai-data";
 import { COMPLIANCE_ANSWERS } from "./compliance-data";
 import { EQUIPMENT_ANSWERS } from "./equipment-data";
 import { PLANNING_ANSWERS } from "./planning-data";
@@ -47,6 +49,7 @@ installFakeEngine(
     ...STOCK_ANSWERS,
     ...COMPLIANCE_ANSWERS,
     ...ADMIN_ANSWERS,
+    ...AI_ANSWERS,
   }),
 );
 initI18n();
@@ -122,6 +125,7 @@ function Preview() {
                   <Route path="/imports" element={<DataImportPage />} />
                   <Route path="/archive" element={<ArchivePage />} />
                   <Route path="/settings" element={<SettingsPage />} />
+                  <Route path="/assistant" element={<AssistantPage />} />
                   <Route path="/help" element={<HelpPage />} />
                   <Route path="/documentation" element={<DocumentationModuleLayout />}>
                     <Route index element={<DocumentationIndexRedirect />} />

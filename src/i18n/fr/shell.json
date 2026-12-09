@@ -603,6 +603,8 @@
       "rams": "Fiabilité (RAMS)"
     },
     "dashboard": "Vue d'ensemble",
+    "assistant": "Assistant IA",
+    "assistantNotInstalled": "Assistant IA : à installer dans Paramètres",
     "vendorConsole": "Console fournisseur",
     "equipment": "Équipements",
     "requests": "Demandes d'intervention",

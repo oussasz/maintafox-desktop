@@ -603,6 +603,8 @@
       "rams": "Reliability (RAMS)"
     },
     "dashboard": "Overview",
+    "assistant": "AI assistant",
+    "assistantNotInstalled": "AI assistant: install it in Settings",
     "vendorConsole": "Vendor console",
     "equipment": "Equipment",
     "requests": "Intervention Requests",

@@ -15,13 +15,16 @@ import { useTranslation } from "react-i18next";
 import { Link, type Location, useLocation, useNavigate } from "react-router-dom";
 
 import { logoWhite } from "@/assets/logo";
+import { AI_SETTINGS_PATH, aiRailState } from "@/components/ai/ai-rail";
 import { useSidebarFolded } from "@/components/layout/use-sidebar-folded";
+import { Voyant } from "@/components/ui/status-chip";
 import { useModuleCapabilities } from "@/hooks/use-module-capabilities";
 import { usePermissions } from "@/hooks/use-permissions";
 import { isModuleCapabilityAllowed } from "@/lib/module-capability";
 import { cn } from "@/lib/utils";
+import { followAiEngineState, useAiStore } from "@/store/ai-store";
 import { useAppStore } from "@/store/app-store";
-import type { PermissionName } from "@shared/rbac/permissions.generated";
+import { P, type PermissionName } from "@shared/rbac/permissions.generated";
 
 export interface NavItem {
   key: string;
@@ -43,6 +46,11 @@ export interface NavItem {
    * when the user holds `requiredPermission` or any of these.
    */
   alsoVisibleWith?: PermissionName[];
+  /**
+   * The local AI assistant (ADR-006, optional): hidden until a model is installed on this PC;
+   * shown greyed (leading to Settings › Assistant IA) to a person who may install it.
+   */
+  aiAssistant?: boolean;
 }
 
 /** Same rule as the route guard: the primary permission or any alternative opens the item. */
@@ -220,6 +228,14 @@ export function Sidebar({ items }: SidebarProps) {
   const { capabilityMap } = useModuleCapabilities();
   const location = useLocation();
   const navigate = useNavigate();
+  const aiStatus = useAiStore((s) => s.status);
+  const aiEngine = useAiStore((s) => s.engine);
+  const refreshAi = useAiStore((s) => s.refresh);
+  useEffect(() => {
+    followAiEngineState();
+    void refreshAi();
+  }, [refreshAi]);
+  const ai = aiRailState(aiStatus, aiEngine, can(P.IA_USE), can(P.IA_MANAGE));
 
   // The menu always changes page inside this window. A modifier click or a middle click on a link
   // would otherwise ask the webview for a new window; route it in place instead.
@@ -237,8 +253,10 @@ export function Sidebar({ items }: SidebarProps) {
   const visibleItems = items.filter(
     (item) =>
       item.isGroupHeader ||
-      (canSeeNavItem(item, can) &&
-        isModuleCapabilityAllowed(capabilityMap, item.requiredPermission)),
+      (item.aiAssistant
+        ? ai.visible
+        : canSeeNavItem(item, can) &&
+          isModuleCapabilityAllowed(capabilityMap, item.requiredPermission)),
   );
 
   const groups = visibleItems
@@ -346,14 +364,17 @@ export function Sidebar({ items }: SidebarProps) {
   const renderItem = (item: NavItem, groupOpen: boolean, indexInGroup: number) => {
     const isActive = isNavItemActive(item, location);
     const label = t(item.labelKey as never);
+    const greyed = item.aiAssistant === true && ai.greyed;
+    const path = greyed ? AI_SETTINGS_PATH : item.path;
+    const hint = greyed ? t("nav.assistantNotInstalled") : label;
     return (
       <Link
         key={item.key}
-        to={item.path}
+        to={path}
         target="_self"
-        onClick={(e) => openInPlace(e, item.path)}
-        onAuxClick={(e) => openInPlace(e, item.path)}
-        title={expanded ? undefined : label}
+        onClick={(e) => openInPlace(e, path)}
+        onAuxClick={(e) => openInPlace(e, path)}
+        title={expanded && !greyed ? undefined : hint}
         aria-current={isActive ? "page" : undefined}
         data-notch-host={hostKey === item.key ? "true" : undefined}
         style={{ transitionDelay: groupOpen ? `${indexInGroup * 25}ms` : "0ms" }}
@@ -367,6 +388,7 @@ export function Sidebar({ items }: SidebarProps) {
             ? "font-semibold text-text-primary"
             : "text-white/80 hover:bg-white/[0.07] hover:text-white",
           !groupOpen && "-translate-y-2 opacity-0",
+          greyed && groupOpen && "opacity-50",
         )}
       >
         <span
@@ -383,6 +405,15 @@ export function Sidebar({ items }: SidebarProps) {
         <span className="mf-rail-fade truncate" style={fadeStyle()}>
           {label}
         </span>
+        {item.aiAssistant && ai.tone ? (
+          <span
+            className="mf-rail-fade ml-auto flex shrink-0"
+            style={fadeStyle()}
+            data-testid="ai-rail-voyant"
+          >
+            <Voyant tone={ai.tone} className={cn(ai.working && "animate-pulse")} />
+          </span>
+        ) : null}
       </Link>
     );
   };
