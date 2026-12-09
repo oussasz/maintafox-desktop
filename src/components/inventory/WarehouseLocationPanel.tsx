@@ -285,7 +285,7 @@ export const WarehouseLocationPanel = forwardRef<WarehouseLocationPanelHandle>(
         <ResizableSplit
           storageKey="inventory.warehouses"
           defaultShare={0.62}
-          minStart={560}
+          minStart={420}
           minEnd={300}
           start={
             <>
