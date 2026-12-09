@@ -395,6 +395,7 @@ export function AssetRegistryPage() {
                   data={results}
                   pageSize={20}
                   density="compact"
+                  fillHeight
                   scrollLabel={t("registry.title")}
                   isLoading={loading}
                   skeletonRows={8}

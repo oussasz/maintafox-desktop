@@ -32,6 +32,7 @@ export function ScrollFrame({
   label,
   boundHeight = false,
   fillHeight = false,
+  fadeStart = true,
 }: {
   children: ReactNode;
   /** Id of the element naming the table, for the focusable scroll region. */
@@ -49,6 +50,11 @@ export function ScrollFrame({
    * short list (the way data grids do), never right under the last row.
    */
   fillHeight?: boolean;
+  /**
+   * Fade the start edge once scrolled. Off when columns are frozen on that edge (a mask would fade
+   * them too); the end edge keeps its fade as the cue that more columns are hidden.
+   */
+  fadeStart?: boolean;
 }) {
   const ref = useRef<HTMLDivElement>(null);
   useViewportBoundedHeight(ref, boundHeight, undefined, fillHeight);
@@ -107,8 +113,8 @@ export function ScrollFrame({
 
   const overflow = view.size < 0.999;
   const mask = overflow
-    ? `linear-gradient(to right, ${view.start ? "transparent" : "#000"} 0, #000 ${
-        view.start ? SCROLL_FADE : 0
+    ? `linear-gradient(to right, ${fadeStart && view.start ? "transparent" : "#000"} 0, #000 ${
+        fadeStart && view.start ? SCROLL_FADE : 0
       }px, #000 calc(100% - ${view.end ? SCROLL_FADE : 0}px), ${view.end ? "transparent" : "#000"} 100%)`
     : undefined;
 

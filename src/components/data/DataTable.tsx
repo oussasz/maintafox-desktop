@@ -51,6 +51,9 @@ function columnId<TData, TValue>(def: ColumnDef<TData, TValue>): string | undefi
   return "accessorKey" in def && def.accessorKey != null ? String(def.accessorKey) : undefined;
 }
 
+/** Frozen columns stay frozen while they take at most this share of the frame's width. */
+const MAX_FROZEN_SHARE = 0.5;
+
 /**
  * Props of a frozen cell: stuck to the start edge at the offset measured for its position (the
  * `--frozen-N` variables of the table), the last one with a thin rule on its far side.
@@ -93,6 +96,11 @@ export interface DataTableProps<TData, TValue> {
   density?: "comfortable" | "compact";
   /** Name of the scroll region of a compact table, read by screen readers when it scrolls. */
   scrollLabel?: string;
+  /**
+   * Compact tables on a list screen: the frame takes the whole height of its pane (the sideways bar
+   * sits at the bottom of the visible area, like a data grid) instead of only the height of its rows.
+   */
+  fillHeight?: boolean;
   /** Sort applied when the table mounts (the user can change it from the headers). */
   initialSorting?: SortingState | undefined;
 }
@@ -132,10 +140,14 @@ const COMFORTABLE_MIN_HEIGHT = 340;
 function TableFrame({
   compact,
   label,
+  fillHeight,
+  fadeStart,
   children,
 }: {
   compact: boolean;
   label?: string | undefined;
+  fillHeight: boolean;
+  fadeStart: boolean;
   children: ReactNode;
 }) {
   const frame = useRef<HTMLDivElement>(null);
@@ -148,7 +160,7 @@ function TableFrame({
     );
   }
   return (
-    <ScrollFrame label={label} boundHeight fillHeight>
+    <ScrollFrame label={label} boundHeight fillHeight={fillHeight} fadeStart={fadeStart}>
       <table className="w-full caption-bottom text-sm">{children}</table>
     </ScrollFrame>
   );
@@ -192,6 +204,7 @@ export function DataTable<TData, TValue>({
   className,
   density = "comfortable",
   scrollLabel,
+  fillHeight = false,
   initialSorting,
 }: DataTableProps<TData, TValue>) {
   const compact = density === "compact";
@@ -218,18 +231,25 @@ export function DataTable<TData, TValue>({
     const table = root.querySelector("table");
     if (!table) return;
     // Each frozen column sits right after the widths of the frozen columns before it.
+    const heads = Array.from(table.querySelectorAll<HTMLElement>("thead th[data-frozen]"));
     const place = () => {
+      const widths = heads.map((th) => th.getBoundingClientRect().width);
+      const frame = root.querySelector<HTMLElement>("[data-scroll-frame]");
+      // Frozen columns that fill most of a narrow pane would leave no room to scroll: let go.
+      const tooWide =
+        frame != null &&
+        widths.reduce((sum, w) => sum + w, 0) > frame.clientWidth * MAX_FROZEN_SHARE;
       let offset = 0;
       for (let i = 0; i < frozenIds.length; i++) {
-        table.style.setProperty(`--frozen-${i}`, `${offset}px`);
-        const th = table.querySelector<HTMLElement>(`thead th[data-frozen="${i}"]`);
-        offset += th ? th.getBoundingClientRect().width : 0;
+        table.style.setProperty(`--frozen-${i}`, tooWide ? "auto" : `${offset}px`);
+        offset += widths[i] ?? 0;
       }
     };
     place();
     if (typeof ResizeObserver === "undefined") return;
     const ro = new ResizeObserver(place);
     ro.observe(table);
+    for (const th of heads) ro.observe(th);
     return () => ro.disconnect();
   }, [compact, frozenIds, data, isLoading]);
 
@@ -265,7 +285,12 @@ export function DataTable<TData, TValue>({
 
       {/* Table */}
       <div ref={gridRef} className={cn("rounded-tile border", compact && "overflow-clip")}>
-        <TableFrame compact={compact} label={scrollLabel}>
+        <TableFrame
+          compact={compact}
+          label={scrollLabel}
+          fillHeight={fillHeight}
+          fadeStart={frozenIds.length === 0}
+        >
           <TableHeader>
             {table.getHeaderGroups().map((headerGroup) => (
               <TableRow key={headerGroup.id}>
@@ -281,10 +306,11 @@ export function DataTable<TData, TValue>({
                         compact && cn(mfTable.header, "h-f34 whitespace-nowrap px-f8"),
                         compact && header.column.columnDef.meta?.grow && "w-full",
                         // A frozen header stays on the start edge, above the other headers.
-                        frozenIndex(header.column.id) >= 0 &&
+                        compact &&
+                          frozenIndex(header.column.id) >= 0 &&
                           "z-[4] data-[frozen-last]:shadow-[inset_-1px_0_0_var(--surface-border)] rtl:data-[frozen-last]:shadow-[inset_1px_0_0_var(--surface-border)]",
                       )}
-                      {...(frozenIndex(header.column.id) >= 0
+                      {...(compact && frozenIndex(header.column.id) >= 0
                         ? frozenProps(
                             frozenIndex(header.column.id),
                             frozenIndex(header.column.id) === frozenIds.length - 1,
@@ -344,7 +370,7 @@ export function DataTable<TData, TValue>({
                             compact && "whitespace-nowrap px-f8 py-f5",
                             // Frozen: opaque, so scrolled cells pass under it; follows the row state.
                             frozen >= 0 &&
-                              "sticky z-[3] bg-background group-hover/row:bg-muted group-data-[state=selected]/row:bg-muted data-[frozen-last]:shadow-[inset_-1px_0_0_var(--surface-border)] rtl:data-[frozen-last]:shadow-[inset_1px_0_0_var(--surface-border)]",
+                              "sticky z-[3] bg-background group-hover/row:bg-[color-mix(in_srgb,var(--muted)_50%,var(--background))] group-data-[state=selected]/row:bg-muted data-[frozen-last]:shadow-[inset_-1px_0_0_var(--surface-border)] rtl:data-[frozen-last]:shadow-[inset_1px_0_0_var(--surface-border)]",
                             grow &&
                               cn(
                                 cell.column.columnDef.meta?.growMinClass ?? "min-w-[13rem]",

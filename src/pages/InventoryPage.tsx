@@ -1029,6 +1029,7 @@ export function InventoryPage() {
                       isLoading={loading}
                       searchable={false}
                       density="compact"
+                      fillHeight
                       scrollLabel={t("page.tabs.master")}
                       onRowClick={openArticleDetails}
                       isRowSelected={(row) => row.id === selectedArticle?.id}

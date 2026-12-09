@@ -600,6 +600,7 @@ export function PersonnelPage() {
                                 data={items}
                                 searchable={false}
                                 density="compact"
+                                fillHeight
                                 pageSize={20}
                                 isLoading={loading}
                                 skeletonRows={8}

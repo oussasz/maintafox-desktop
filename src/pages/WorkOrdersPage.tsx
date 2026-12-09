@@ -960,6 +960,7 @@ export function WorkOrdersPage() {
             skeletonRows={8}
             onRowClick={(row) => void openWo(row.id)}
             density="compact"
+            fillHeight
             scrollLabel={t("page.title")}
           />
         </div>
