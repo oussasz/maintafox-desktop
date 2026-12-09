@@ -105,8 +105,8 @@ export const CYCLE_FLOWS = {
       "in_progress",
       "completed",
     ],
-    held: { deferred: "scheduled", missed: "scheduled" },
-    ended: ["cancelled"],
+    held: { deferred: "scheduled" },
+    ended: ["cancelled", "missed"],
   },
   /** PM plan lifecycle. */
   pmPlan: {
@@ -136,7 +136,8 @@ export const CYCLE_FLOWS = {
   /** Anomaly found by an inspection. */
   anomaly: {
     main: ["open", "triaged", "resolved"],
-    retired: ["deferred", "cancelled"],
+    held: { deferred: "triaged" },
+    ended: ["cancelled"],
   },
   /** Report run (Analytics → History). */
   report: {
