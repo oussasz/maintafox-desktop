@@ -249,11 +249,7 @@ function PartToIssueChip({ part }: { part: WoExecPart }) {
   const { t } = useTranslation("ot");
   if (!(part.pending_issue_qty > 0)) return null;
   return (
-    <Badge
-      variant="outline"
-      className="border-amber-500/60 text-[10px] text-amber-700 dark:text-amber-400"
-      title={t("execution.parts.toIssue.hint")}
-    >
+    <Badge tone="attention" title={t("execution.parts.toIssue.hint")}>
       {t("execution.parts.toIssue.badge", {
         qty: part.pending_issue_qty,
         unit: part.unit_symbol ?? "",
@@ -1196,9 +1192,7 @@ export const WoExecutionControls = forwardRef<WoExecutionControlsHandle, WoExecu
                     <div className="font-medium tabular-nums">{duration}</div>
                     <div className="text-xs text-muted-foreground">
                       {rateMissing ? (
-                        <Badge variant="outline" className="text-[10px]">
-                          {t("execution.rateMissing")}
-                        </Badge>
+                        <Badge tone="warning">{t("execution.rateMissing")}</Badge>
                       ) : (
                         <>
                           {formatCurrency(entry.hourly_rate ?? 0)}
@@ -1278,7 +1272,7 @@ export const WoExecutionControls = forwardRef<WoExecutionControlsHandle, WoExecu
                       </div>
                       {isUsed || isNotUsed ? (
                         <div className="flex items-center gap-1">
-                          <Badge variant={isUsed ? "default" : "secondary"} className="text-[10px]">
+                          <Badge tone={isUsed ? "success" : "neutral"}>
                             {isUsed
                               ? t("execution.parts.badge.used", {
                                   qty: part.quantity_used ?? 0,
@@ -1377,9 +1371,7 @@ export const WoExecutionControls = forwardRef<WoExecutionControlsHandle, WoExecu
                     {formatOrDash(part.article_ref ?? part.article_label)} ×{part.quantity_planned}
                     {part.unit_symbol ? ` ${part.unit_symbol}` : ""}
                   </span>
-                  <Badge variant="outline" className="text-[10px]">
-                    {t("planning.parts.cancelledStatus")}
-                  </Badge>
+                  <Badge tone="danger">{t("planning.parts.cancelledStatus")}</Badge>
                 </li>
               ))}
             </ul>
@@ -1896,16 +1888,7 @@ export const WoExecutionControls = forwardRef<WoExecutionControlsHandle, WoExecu
                   {tool.tool_code && (
                     <span className="text-xs text-muted-foreground">{tool.tool_code}</span>
                   )}
-                  <Badge
-                    variant={
-                      tool.usage_status === "used"
-                        ? "default"
-                        : tool.usage_status === "not_used"
-                          ? "secondary"
-                          : "outline"
-                    }
-                    className="text-[10px]"
-                  >
+                  <Badge tone={tool.usage_status === "used" ? "success" : "neutral"}>
                     {t(`execution.tools.status.${tool.usage_status}`, {
                       defaultValue: tool.usage_status,
                     })}

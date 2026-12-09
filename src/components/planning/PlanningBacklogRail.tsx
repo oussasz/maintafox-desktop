@@ -12,7 +12,6 @@ import {
 import { Badge } from "@/components/ui/badge";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { WoShutdownBadge } from "@/components/wo/WoShutdownRequirementField";
-import { mfTone } from "@/design-system/tone";
 import { useFormatters } from "@/hooks/use-formatters";
 import { cn } from "@/lib/utils";
 import type {
@@ -227,15 +226,11 @@ function CandidateCardBody({
         <div className="flex flex-wrap gap-1">
           {kinds.slice(0, 6).map((codeKey) =>
             kindBlocks(codeKey) ? (
-              <Badge key={codeKey} variant="destructive" className="text-[10px] font-normal">
+              <Badge key={codeKey} tone="danger">
                 {t(`blockers.${codeKey}`, { defaultValue: codeKey })}
               </Badge>
             ) : (
-              <Badge
-                key={codeKey}
-                variant="outline"
-                className={cn("text-[10px] font-normal", mfTone.warning.chip)}
-              >
+              <Badge key={codeKey} tone="warning">
                 {t(`blockers.${codeKey}`, { defaultValue: codeKey })}
               </Badge>
             ),

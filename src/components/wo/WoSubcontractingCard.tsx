@@ -213,7 +213,6 @@ export function WoSubcontractingCard({ wo, canEdit }: WoSubcontractingCardProps)
           <StatusChip
             label={t(`subcontracting.contractState.${contract.contract_state}`)}
             tone={CONTRACT_TONE[contract.contract_state] ?? "neutral"}
-            dot
           />
           {contract.contract_end ? (
             <span>

@@ -41,6 +41,8 @@ interface ToneClasses {
   panel: string;
   /** Solid bar segment (stacked bars, progress) */
   bar: string;
+  /** Sets the voyant (status light) bar colour: put it on the `mf-voyant` element. */
+  lamp: string;
 }
 
 export const mfTone: Record<Tone, ToneClasses> = {
@@ -50,6 +52,7 @@ export const mfTone: Record<Tone, ToneClasses> = {
     text: "text-tone-neutral-fg",
     panel: "border-tone-neutral-border bg-tone-neutral-bg",
     bar: "bg-tone-neutral-fg",
+    lamp: "[--lamp:var(--lamp-neutral)]",
   },
   info: {
     chip: "border-tone-info-border bg-tone-info-bg text-tone-info-fg",
@@ -57,6 +60,7 @@ export const mfTone: Record<Tone, ToneClasses> = {
     text: "text-tone-info-fg",
     panel: "border-tone-info-border bg-tone-info-bg",
     bar: "bg-tone-info-fg",
+    lamp: "[--lamp:var(--lamp-info)]",
   },
   progress: {
     chip: "border-tone-progress-border bg-tone-progress-bg text-tone-progress-fg",
@@ -64,6 +68,7 @@ export const mfTone: Record<Tone, ToneClasses> = {
     text: "text-tone-progress-fg",
     panel: "border-tone-progress-border bg-tone-progress-bg",
     bar: "bg-tone-progress-fg",
+    lamp: "[--lamp:var(--lamp-progress)]",
   },
   attention: {
     chip: "border-tone-attention-border bg-tone-attention-bg text-tone-attention-fg",
@@ -71,6 +76,7 @@ export const mfTone: Record<Tone, ToneClasses> = {
     text: "text-tone-attention-fg",
     panel: "border-tone-attention-border bg-tone-attention-bg",
     bar: "bg-tone-attention-fg",
+    lamp: "[--lamp:var(--lamp-attention)]",
   },
   warning: {
     chip: "border-tone-warning-border bg-tone-warning-bg text-tone-warning-fg",
@@ -78,6 +84,7 @@ export const mfTone: Record<Tone, ToneClasses> = {
     text: "text-tone-warning-fg",
     panel: "border-tone-warning-border bg-tone-warning-bg",
     bar: "bg-tone-warning-fg",
+    lamp: "[--lamp:var(--lamp-warning)]",
   },
   success: {
     chip: "border-tone-success-border bg-tone-success-bg text-tone-success-fg",
@@ -85,6 +92,7 @@ export const mfTone: Record<Tone, ToneClasses> = {
     text: "text-tone-success-fg",
     panel: "border-tone-success-border bg-tone-success-bg",
     bar: "bg-tone-success-fg",
+    lamp: "[--lamp:var(--lamp-success)]",
   },
   danger: {
     chip: "border-tone-danger-border bg-tone-danger-bg text-tone-danger-fg",
@@ -92,6 +100,7 @@ export const mfTone: Record<Tone, ToneClasses> = {
     text: "text-tone-danger-fg",
     panel: "border-tone-danger-border bg-tone-danger-bg",
     bar: "bg-tone-danger-fg",
+    lamp: "[--lamp:var(--lamp-danger)]",
   },
 };
 
@@ -153,13 +162,6 @@ export function toneOf(map: Record<string, Tone>, code: string | null | undefine
   return map[code] ?? "neutral";
 }
 
-/** Chip classes for a status code through a tone map (drop-in for legacy `*_STYLE` maps). */
-export function toneChipMap(map: Record<string, Tone>): Record<string, string> {
-  return Object.fromEntries(
-    Object.entries(map).map(([code, tone]) => [code, `border ${mfTone[tone].chip}`]),
-  );
-}
-
 /** Work permit (PTW / LOTO) status → tone. */
 export const PERMIT_STATUS_TONE: Record<string, Tone> = {
   draft: "neutral",
@@ -205,8 +207,8 @@ export const REPAIRABLE_STATUS_TONE: Record<string, Tone> = {
   SENT_FOR_REPAIR: "progress",
   RETURNED_FROM_REPAIR: "attention",
   CLOSED: "success",
-  SCRAPPED: "danger",
-  CANCELLED: "neutral",
+  SCRAPPED: "neutral",
+  CANCELLED: "danger",
 };
 
 /** Stock reservation status → tone. */

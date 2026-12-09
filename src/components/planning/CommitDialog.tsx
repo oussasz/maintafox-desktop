@@ -682,7 +682,7 @@ export function CommitDialog({
               {blockers.length > 0 ? (
                 <div className="flex flex-wrap gap-1">
                   {[...new Set(blockers)].slice(0, 8).map((codeKey) => (
-                    <Badge key={codeKey} variant="destructive" className="text-[10px] font-normal">
+                    <Badge key={codeKey} tone="danger">
                       {t(`blockers.${codeKey}`, { defaultValue: codeKey })}
                     </Badge>
                   ))}

@@ -148,12 +148,12 @@ function RepairVsReplaceCard({ result }: { result: RepairVsReplaceResult }) {
             {t("procurement.repairableDetail.repairVsReplace.recommendation")}
           </div>
           <Badge
-            variant={
+            tone={
               result.recommendation === "REPAIR"
-                ? "default"
+                ? "success"
                 : result.recommendation === "REPLACE"
-                  ? "destructive"
-                  : "secondary"
+                  ? "attention"
+                  : "neutral"
             }
           >
             {t(`procurement.repairableDetail.repairVsReplace.${result.recommendation}`)}
@@ -347,12 +347,9 @@ export function RepairableDetailDialog({
                       defaultValue: order.status,
                     })}
                     tone={toneOf(REPAIRABLE_STATUS_TONE, order.status)}
-                    dot
                   />
                   {order.warranty_active === 1 ? (
-                    <Badge variant="secondary">
-                      {t("procurement.repairableDetail.warrantyActive")}
-                    </Badge>
+                    <Badge tone="success">{t("procurement.repairableDetail.warrantyActive")}</Badge>
                   ) : null}
                 </>
               ) : (

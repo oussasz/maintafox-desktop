@@ -17,6 +17,7 @@ import { useNavigate } from "react-router-dom";
 import { Button } from "@/components/ui/button";
 import { ErrorState, LoadingState } from "@/components/ui/data-state";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
+import { StatusChip } from "@/components/ui/status-chip";
 import { type Tone, mfTone } from "@/design-system/tone";
 import { cn } from "@/lib/utils";
 import { HOME_PERIODS, type HomePeriod } from "@/services/home-service";
@@ -324,14 +325,7 @@ export function HomeRecordList(props: {
               </span>
               {r.progress ? <RowGauge {...r.progress} /> : null}
               {r.badge ? (
-                <span
-                  className={cn(
-                    "inline-flex h-f21 shrink-0 items-center rounded-chip border px-f8 text-xs font-medium",
-                    mfTone[r.tone ?? "neutral"].chip,
-                  )}
-                >
-                  {r.badge}
-                </span>
+                <StatusChip tone={r.tone ?? "neutral"} label={r.badge} className="shrink-0" />
               ) : null}
               {r.meta ? <span className="shrink-0 text-xs text-text-muted">{r.meta}</span> : null}
               <ChevronRight className="h-f13 w-f13 shrink-0 text-text-muted" aria-hidden />

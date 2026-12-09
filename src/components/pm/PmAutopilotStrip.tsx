@@ -103,7 +103,6 @@ export function PmAutopilotStrip() {
       <StatusChip
         label={control?.enabled ? t("autopilot.autoOn") : t("autopilot.autoOff")}
         tone={control?.enabled ? "success" : "neutral"}
-        dot
       />
       <span className="text-text-muted">
         {t("autopilot.lastRun")}: <span className="text-foreground">{lastRunLabel}</span>

@@ -11,6 +11,7 @@ import { useNavigate } from "react-router-dom";
 
 import { PermissionGate } from "@/components/PermissionGate";
 import { Button } from "@/components/ui/button";
+import { StatusChip } from "@/components/ui/status-chip";
 import { assetToSearchResult } from "@/lib/asset-to-search-result";
 import { cn } from "@/lib/utils";
 import { getAssetByIdSilent } from "@/services/asset-service";
@@ -87,9 +88,11 @@ export function HomeEquipmentTiles({ assets }: { assets: HomeSupervisionAssets }
             {selected.asset_code}
           </span>
           {selected.status_label ? (
-            <span className="inline-flex h-f21 shrink-0 items-center rounded-chip bg-status-danger px-f8 text-xs font-semibold">
-              {selected.status_label}
-            </span>
+            <StatusChip
+              tone="danger"
+              label={selected.status_label}
+              className="shrink-0 text-white"
+            />
           ) : null}
         </p>
         <p className="truncate text-sm text-white/75">{selected.name}</p>
@@ -150,9 +153,7 @@ function EquipmentTile(props: {
             <Cog className="size-f21" aria-hidden />
           </span>
           {asset.status_label ? (
-            <span className="inline-flex h-f21 items-center rounded-chip bg-white/20 px-f8 text-xs font-semibold">
-              {asset.status_label}
-            </span>
+            <StatusChip tone="danger" label={asset.status_label} className="text-white" />
           ) : null}
         </span>
         <span className="mt-f13 block truncate pr-f55 text-sm font-bold">{asset.asset_code}</span>

@@ -406,7 +406,6 @@ export function ArticleDetailWorkspace({
             <StatusChip
               label={article.is_active === 1 ? tc("status.active") : tc("status.inactive")}
               tone={article.is_active === 1 ? "success" : "neutral"}
-              dot
             />
             {lowStock ? (
               <StatusChip
@@ -676,7 +675,6 @@ export function ArticleDetailWorkspace({
                             defaultValue: row.status,
                           })}
                           tone={toneOf(PROCUREMENT_STATUS_TONE, row.status)}
-                          dot
                         />
                         {row.supplier_name ? (
                           <span className="text-xs text-text-muted">{row.supplier_name}</span>
@@ -741,7 +739,7 @@ export function ArticleDetailWorkspace({
                         </td>
                         <td className="py-2">
                           {u.is_critical_spare ? (
-                            <Badge variant="destructive">{t("article.usedOn.critical")}</Badge>
+                            <Badge tone="danger">{t("article.usedOn.critical")}</Badge>
                           ) : (
                             "—"
                           )}
@@ -840,7 +838,6 @@ export function ArticleDetailWorkspace({
                             defaultValue: row.status,
                           })}
                           tone={toneOf(REPAIRABLE_STATUS_TONE, row.status)}
-                          dot
                         />
                         <span className="tabular-nums">×{formatQty(row.quantity)}</span>
                       </div>

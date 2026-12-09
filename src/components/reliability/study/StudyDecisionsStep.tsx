@@ -283,7 +283,6 @@ export function StudyDecisionsStep({
                     <td className="px-3 py-2 text-xs text-text-secondary">{evidence(d)}</td>
                     <td className="px-3 py-2">
                       <StatusChip
-                        dot
                         tone={toneOf(RELIABILITY_DECISION_STATUS_TONE, d.status)}
                         label={t(`rams.decisions.status.${statusKey(d)}`)}
                       />

@@ -397,7 +397,6 @@ export function PersonQualificationSheet({
                         defaultValue: t("certStatus.pending"),
                       })}
                       tone={toneOf(CERT_READINESS_TONE, c.readiness_status)}
-                      dot
                     />
                   </td>
                   <td className="py-1.5 text-right">
@@ -575,7 +574,6 @@ export function PersonQualificationSheet({
                         <StatusChip
                           label={t("skillStatus.validated")}
                           tone="success"
-                          dot
                           {...(s.verified_by_name
                             ? {
                                 title: t("skillStatus.validatedBy", {
@@ -586,9 +584,9 @@ export function PersonQualificationSheet({
                             : {})}
                         />
                       ) : unvalidated ? (
-                        <StatusChip label={t("skillStatus.unvalidated")} tone="neutral" dot />
+                        <StatusChip label={t("skillStatus.unvalidated")} tone="neutral" />
                       ) : (
-                        <StatusChip label={t("skillStatus.recorded")} tone="info" dot />
+                        <StatusChip label={t("skillStatus.recorded")} tone="info" />
                       )}
                     </td>
                     <td className="py-1.5 text-right">

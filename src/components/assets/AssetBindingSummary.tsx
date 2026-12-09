@@ -212,7 +212,7 @@ function DomainCard({
             </span>
           )
         ) : (
-          <Badge variant="outline" className="mt-0.5 w-fit text-xs text-text-muted">
+          <Badge tone="neutral" className="mt-0.5 w-fit">
             {unavailableLabel}
           </Badge>
         )}

@@ -14,6 +14,7 @@ import { useTranslation } from "react-i18next";
 import { urgencyBorderClass } from "@/components/common/urgency/use-urgency-scale";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { WO_STATUS_TONE, toneOf } from "@/design-system/tone";
 import { statusToI18nKey } from "@/utils/wo-status";
 import type { WorkOrder } from "@shared/ipc-types";
 
@@ -283,7 +284,7 @@ export function WoCalendarView({ items, onSelect }: WoCalendarViewProps) {
                   >
                     <div className="flex items-center gap-2">
                       <span className="font-mono text-xs text-text-muted">{wo.code}</span>
-                      <Badge variant="outline" className="text-[10px] border-0 bg-surface-1">
+                      <Badge tone={toneOf(WO_STATUS_TONE, wo.status_code ?? "draft")}>
                         {t(`status.${statusToI18nKey(wo.status_code ?? "draft")}`)}
                       </Badge>
                     </div>

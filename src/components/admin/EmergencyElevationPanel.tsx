@@ -310,11 +310,7 @@ export function EmergencyElevationPanel() {
         header: t("emergency.columns.expiresAt", "Expires"),
         cell: ({ row }) => {
           if (row.original.is_expired) {
-            return (
-              <Badge variant="secondary" className="text-[10px] opacity-60">
-                {t("emergency.badges.expired", "Expired")}
-              </Badge>
-            );
+            return <Badge tone="danger">{t("emergency.badges.expired", "Expired")}</Badge>;
           }
           if (!row.original.emergency_expires_at) return "—";
           return (
@@ -339,13 +335,9 @@ export function EmergencyElevationPanel() {
         header: t("emergency.columns.status", "Status"),
         cell: ({ row }) =>
           row.original.is_expired ? (
-            <Badge variant="secondary" className="text-[10px] opacity-60">
-              {t("emergency.badges.expired", "Expired")}
-            </Badge>
+            <Badge tone="danger">{t("emergency.badges.expired", "Expired")}</Badge>
           ) : (
-            <Badge variant="default" className="bg-tone-attention-fg text-[10px]">
-              {t("emergency.badges.active", "Active")}
-            </Badge>
+            <Badge tone="attention">{t("emergency.badges.active", "Active")}</Badge>
           ),
       },
       {

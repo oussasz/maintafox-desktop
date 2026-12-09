@@ -459,11 +459,7 @@ export function AuditLogViewer({ className }: AuditLogViewerProps) {
                       {row.actor_display_name ?? row.actor_username ?? t("feed.system")}
                     </span>
                     <StatusChip label={authContextLabel(t, row.auth_context)} tone="neutral" />
-                    <StatusChip
-                      label={resultLabel(t, row.result)}
-                      tone={resultTone(row.result)}
-                      dot
-                    />
+                    <StatusChip label={resultLabel(t, row.result)} tone={resultTone(row.result)} />
                     <time className="text-xs text-text-muted" dateTime={row.happened_at}>
                       {formatDateTime(row.happened_at)}
                     </time>

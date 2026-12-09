@@ -213,7 +213,6 @@ function FragmentRow({
           <StatusChip
             label={t(`capacityDays.bases.${day.basis}`)}
             tone={toneOf(CAPACITY_BASIS_TONE, day.basis)}
-            dot
           />
         </td>
         <td className="py-1.5 text-right tabular-nums text-text-muted">
@@ -351,7 +350,6 @@ export function PersonCapacityDays({ personnelId }: { personnelId: number }) {
             <StatusChip
               label={t(`capacityDays.reasons.${d.reason}`)}
               tone={toneOf(DAY_REASON_TONE, d.reason)}
-              dot
             />
           </span>
         </div>

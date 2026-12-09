@@ -299,7 +299,6 @@ export function WoDetailDialog({
                 <StatusChip
                   label={t(`status.${statusKey}` as const)}
                   tone={toneOf(WO_STATUS_TONE, wo.status_code ?? "draft")}
-                  dot
                   size="md"
                 />
                 {/* L1-33: the lifecycle badge only when it says more than the status. */}
@@ -763,9 +762,7 @@ function FooterActions({
       {s === "planning" && can(P.OT_EDIT) && (
         <>
           {needsApproval && !can(P.OT_APPROVE) && (
-            <Badge variant="outline" className="text-xs">
-              {t("status.awaitingApproval")}
-            </Badge>
+            <Badge tone="attention">{t("status.awaitingApproval")}</Badge>
           )}
           {needsApproval && can(P.OT_APPROVE) && (
             <Button

@@ -14,6 +14,7 @@ import { urgencyBorderClass } from "@/components/common/urgency/use-urgency-scal
 import { diStatusToI18nKey } from "@/components/di/status-meta";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { DI_STATUS_TONE, toneOf } from "@/design-system/tone";
 import { intlLocaleForLanguage } from "@/utils/format-date";
 import type { InterventionRequest } from "@shared/ipc-types";
 
@@ -284,7 +285,7 @@ export function DiCalendarView({ items, onChipClick, onChipContextMenu }: DiCale
                   >
                     <div className="flex items-center gap-2">
                       <span className="font-mono text-xs text-text-muted">{di.code}</span>
-                      <Badge variant="outline" className="text-[10px] border-0 bg-surface-1">
+                      <Badge tone={toneOf(DI_STATUS_TONE, di.status)}>
                         {t(`status.${diStatusToI18nKey(di.status)}`)}
                       </Badge>
                     </div>

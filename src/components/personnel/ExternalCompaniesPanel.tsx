@@ -421,7 +421,6 @@ export function ExternalCompaniesPanel() {
                   days: row.original.contract_days_left ?? 0,
                 })}
                 tone={CONTRACT_STATE_TONE[row.original.contract_state] ?? "neutral"}
-                dot
               />
             ) : null}
           </div>
@@ -483,7 +482,6 @@ export function ExternalCompaniesPanel() {
           <StatusChip
             label={t(`companies.onboardingStatus.${row.original.onboarding_status}`)}
             tone={ONBOARDING_TONE[row.original.onboarding_status] ?? "neutral"}
-            dot
           />
         ),
       },
@@ -494,7 +492,6 @@ export function ExternalCompaniesPanel() {
           <StatusChip
             label={t(`companies.insuranceStatus.${row.original.insurance_status}`)}
             tone={INSURANCE_TONE[row.original.insurance_status] ?? "neutral"}
-            dot
           />
         ),
       },

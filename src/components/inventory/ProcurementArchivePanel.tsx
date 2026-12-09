@@ -79,7 +79,6 @@ export function ProcurementArchivePanel({
               defaultValue: row.original.status,
             })}
             tone={toneOf(PROCUREMENT_STATUS_TONE, row.original.status)}
-            dot
           />
         ),
       },
@@ -121,7 +120,6 @@ export function ProcurementArchivePanel({
               defaultValue: row.original.status,
             })}
             tone={toneOf(PROCUREMENT_STATUS_TONE, row.original.status)}
-            dot
           />
         ),
       },
@@ -166,7 +164,6 @@ export function ProcurementArchivePanel({
               defaultValue: row.original.status,
             })}
             tone={toneOf(REPAIRABLE_STATUS_TONE, row.original.status)}
-            dot
           />
         ),
       },

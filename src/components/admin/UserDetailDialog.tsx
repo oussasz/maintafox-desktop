@@ -282,13 +282,12 @@ export function UserDetailDialog({
                       user.is_active ? t("console.status.active") : t("console.status.disabled")
                     }
                     tone={user.is_active ? "success" : "neutral"}
-                    dot
                   />
                   {user.is_locked ? (
-                    <StatusChip label={t("console.status.locked")} tone="attention" dot />
+                    <StatusChip label={t("console.status.locked")} tone="attention" />
                   ) : null}
                   {user.force_password_change ? (
-                    <StatusChip label={t("console.status.mustChangePassword")} tone="info" dot />
+                    <StatusChip label={t("console.status.mustChangePassword")} tone="info" />
                   ) : null}
                 </span>
               ) : (

@@ -284,7 +284,7 @@ export function RecordsWithoutSitePanel({
                         </TableCell>
                         <TableCell>
                           {isWindows ? (
-                            <Badge variant={r.to_review ? "default" : "secondary"}>
+                            <Badge tone={r.to_review ? "attention" : "neutral"}>
                               {r.to_review
                                 ? t("org:noSite.windowToReview")
                                 : t("org:noSite.windowPlantWide")}

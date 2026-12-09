@@ -106,11 +106,7 @@ export function QualificationCheckNotice({
             <ul className="space-y-1">
               {check.gaps.map((g) => (
                 <li key={g.requirement_key} className="flex flex-wrap items-center gap-2">
-                  <StatusChip
-                    label={t(`gapStatus.${g.status}`)}
-                    tone={GAP_STATUS_TONE[g.status]}
-                    dot
-                  />
+                  <StatusChip label={t(`gapStatus.${g.status}`)} tone={GAP_STATUS_TONE[g.status]} />
                   <span>{describeGap(t, g, formatDate)}</span>
                 </li>
               ))}

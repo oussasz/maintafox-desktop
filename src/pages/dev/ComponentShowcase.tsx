@@ -136,7 +136,7 @@ function DesignSystemSection() {
       <h3 className="text-sm font-semibold">Status tones</h3>
       <div className="flex flex-wrap gap-2">
         {TONES.map((tone) => (
-          <StatusChip key={tone} tone={tone} label={`${tone} · ${TONE_EXAMPLES[tone]}`} dot />
+          <StatusChip key={tone} tone={tone} label={`${tone} · ${TONE_EXAMPLES[tone]}`} />
         ))}
       </div>
       <h3 className="text-sm font-semibold">Module header controls</h3>

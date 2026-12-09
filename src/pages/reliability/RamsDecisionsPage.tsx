@@ -168,7 +168,6 @@ export function RamsDecisionsPage() {
             label={t(`rams.decisions.status.${row.original.status}`, {
               defaultValue: row.original.status,
             })}
-            dot
           />
         ),
       },

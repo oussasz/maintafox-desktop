@@ -177,7 +177,6 @@ export function SiteWorkWeekPanel({ entities }: { entities: { id: number; name: 
                       : "timetable.editor.past",
                 )}
                 tone={inForce.has(r.id) ? "success" : r.effective_from > today ? "info" : "neutral"}
-                dot
               />
             </li>
           ))}
