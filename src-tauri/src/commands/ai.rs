@@ -72,16 +72,20 @@ fn engine_error(e: EngineError) -> AppError {
         ),
         EngineError::Missing => coded(e.code(), "The AI engine is not part of this installation"),
         EngineError::Failed(detail) => {
-            tracing::warn!("ai: engine failed: {detail}");
+            tracing::warn!("ai: engine failed: {}", chat::log_safe(detail));
             coded(e.code(), "The AI engine did not start")
         }
     }
 }
 
-/// The detail (URL, hash, library text) stays in the log: the window gets only the code and a
-/// plain message, so no upstream name reaches it (white label, ADR-006 §7).
+/// The window gets only the code and a plain message, and the log a cleaned detail (no address,
+/// no upstream name), so no upstream name reaches the customer (white label, ADR-006 §7).
 fn transfer_error(e: TransferError) -> AppError {
-    tracing::warn!("ai: model transfer failed: {}", e.detail());
+    tracing::warn!(
+        "ai: model transfer failed ({}): {}",
+        e.code(),
+        chat::log_safe(&e.detail())
+    );
     let message = match &e {
         TransferError::Network(_) => "The download was interrupted",
         TransferError::Mismatch(_) => "The file is not the expected model",
@@ -517,7 +521,7 @@ pub async fn ai_chat(
         let engine_failed = |e: chat::ChatError| match e {
             chat::ChatError::Cancelled => None,
             chat::ChatError::Engine(d) => {
-                tracing::warn!("ai: chat failed: {d}");
+                tracing::warn!("ai: chat failed: {}", chat::log_safe(&d));
                 Some(coded("AI_ENGINE_FAILED", "The AI engine did not answer"))
             }
         };

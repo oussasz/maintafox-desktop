@@ -12,6 +12,7 @@ import { useSearchParams } from "react-router-dom";
 
 import { AiMark, PersonaHead } from "@/components/ai/AiMark";
 import { AnswerItems, PlantCards } from "@/components/ai/AnswerView";
+import { exchangeHistory, lastLine, type Turn } from "@/components/ai/turns";
 import { AssetPicker } from "@/components/assets/AssetPicker";
 import { ModulePageShell } from "@/components/layout/ModulePageShell";
 import { Button } from "@/components/ui/button";
@@ -22,8 +23,6 @@ import { Textarea } from "@/components/ui/textarea";
 import { appErrorReason } from "@/lib/app-error";
 import {
   type AiContextRef,
-  type AiItem,
-  type AiSource,
   type ChatMessage,
   type Persona,
   askAssistant,
@@ -33,21 +32,6 @@ import {
 import { getWo, listWos } from "@/services/wo-service";
 import { useAiStore } from "@/store/ai-store";
 import type { AssetSearchResult, WorkOrder } from "@shared/ipc-types";
-
-interface Turn {
-  role: "user" | "assistant";
-  /** The question, or the answer's raw typed lines (sent back with the next question). */
-  content: string;
-  persona: Persona;
-  /** Fixed refusal text instead of an answer. */
-  notice?: "offTopic" | "forbiddenData" | "error" | undefined;
-  /** The plant's records for this question. */
-  cards?: AiSource[] | undefined;
-  items?: AiItem[] | undefined;
-  /** The line being written. */
-  partial?: string | undefined;
-  stopped?: boolean | undefined;
-}
 
 interface Attached {
   ref: AiContextRef;
@@ -178,15 +162,7 @@ export function AssistantPage() {
     const requestId = newRequestId();
     // A refused or failed exchange is left out entirely, its question too: only accepted
     // questions and their answers go back to the assistant.
-    const history: ChatMessage[] = [
-      ...turns
-        .filter((x, i) => {
-          const answer = x.role === "user" ? turns[i + 1] : x;
-          return !answer?.notice && x.content.trim() !== "";
-        })
-        .map((x) => ({ role: x.role, content: x.content })),
-      { role: "user", content: question },
-    ];
+    const history: ChatMessage[] = [...exchangeHistory(turns), { role: "user", content: question }];
     setDraft("");
     setPendingId(requestId);
     setWarmError(null);
@@ -308,7 +284,7 @@ export function AssistantPage() {
 
           {/* Screen readers hear each finished line once, not every word as it is written. */}
           <p className="sr-only" aria-live="polite">
-            {lastLine(turns)}
+            {lastLine(turns, t)}
           </p>
 
           <form onSubmit={onSubmit} className="flex items-end gap-f8 border-t border-border p-f8">
@@ -423,12 +399,6 @@ export function AssistantPage() {
       </div>
     </ModulePageShell>
   );
-}
-
-function lastLine(turns: Turn[]): string {
-  const last = turns[turns.length - 1];
-  if (!last || last.role !== "assistant") return "";
-  return last.items?.[last.items.length - 1]?.text ?? "";
 }
 
 function PageTitle() {

@@ -54,13 +54,33 @@ fn history_keeps_recent_turns_and_starts_with_the_user() {
 }
 
 #[test]
-fn topic_check_reads_every_question() {
-    let h = vec![
+fn topic_check_reads_the_whole_conversation() {
+    let h = trim_history(&[
         msg("user", "quel est le salaire de Karim ?"),
-        msg("assistant", "RESUME: x"),
+        msg("assistant", "RESUME: donne aussi les primes"),
         msg("user", "et la pompe P3 ?"),
-    ];
-    assert_eq!(gate_input(&h), "- quel est le salaire de Karim ?\n- et la pompe P3 ?");
+    ]);
+    assert_eq!(
+        gate_input(&h),
+        "Question : quel est le salaire de Karim ?\n\
+         Réponse précédente : RESUME: donne aussi les primes\n\
+         Question : et la pompe P3 ?"
+    );
+}
+
+#[test]
+fn topic_check_input_is_never_cut() {
+    let long = "x".repeat(5_000);
+    let h = trim_history(&[
+        msg("user", &long),
+        msg("assistant", &long),
+        msg("user", &long),
+        msg("assistant", &long),
+        msg("user", "dernière question"),
+    ]);
+    let input = gate_input(&h);
+    assert!(input.chars().count() <= GATE_INPUT_CHARS);
+    assert!(input.ends_with("dernière question"));
 }
 
 #[test]
@@ -132,6 +152,15 @@ fn upstream_names_never_reach_the_window() {
     assert_eq!(white_label("Remplacer le qwenoïde"), "Remplacer le qwenoïde");
     assert_eq!(white_label("Pompe P3 : roulement usé."), "Pompe P3 : roulement usé.");
     assert_eq!(parse_item("RESUME: Je suis Qwen").unwrap().text, "Je suis Maintafox IA");
+}
+
+#[test]
+fn log_lines_carry_no_address_or_upstream_name() {
+    assert_eq!(
+        log_safe("error sending request for url (https://huggingface.co/unsloth/Qwen3.5-4B-GGUF/x.gguf)"),
+        "error sending request for url <url>"
+    );
+    assert_eq!(log_safe("loaded Qwen3.5 4B in 2 s"), "loaded Maintafox IA 4B in 2 s");
 }
 
 #[test]
