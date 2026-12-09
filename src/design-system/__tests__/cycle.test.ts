@@ -79,6 +79,9 @@ describe("cyclePosition", () => {
     expect(cyclePosition("permit", "closed")?.state).toBe("done");
     expect(cyclePosition("permit", "suspended")).toEqual({ filled: 4, state: "blocked" });
     expect(cyclePosition("permit", "active")).toEqual({ filled: 4, state: "progress" });
+    expect(cyclePosition("di", "deferred")?.state).toBe("held");
+    expect(cyclePosition("anomaly", "deferred")?.state).toBe("held");
+    expect(cyclePosition("decision", "rejected")?.state).toBe("retired");
     expect(cyclePosition("wo", "on_hold")).toEqual({ filled: 4, state: "held" });
     expect(cyclePosition("wo", "waiting_for_prerequisite")?.state).toBe("held");
     expect(cyclePosition("permit", "revalidation_required")?.state).toBe("held");

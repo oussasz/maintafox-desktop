@@ -8,8 +8,9 @@
  * - `held`: the record waits at a step of the main path (on hold for parts or a shutdown, returned
  *   for clarification, deferred …) — it keeps that step's position and turns amber;
  * - `blocked`: held at a step because it is out of order (a suspended permit) — same position, red;
- * - `ended`: the cycle stopped without completing (cancelled, rejected, missed …) — red, full;
- * - `retired`: the cycle finished without an outcome to celebrate (superseded, scrapped …) — grey, full.
+ * - `ended`: the cycle stopped without completing (cancelled, failed, expired, missed …) — red, full;
+ * - `retired`: the cycle finished without an outcome to celebrate (superseded, scrapped, a rejected
+ *   study decision …) — grey, full.
  *
  * Fill colours: blue while in progress, green when done, amber when waiting, red when suspended or
  * stopped (red is only for out of service, failed, expired, cancelled, suspended), grey when retired.
@@ -152,7 +153,7 @@ export const CYCLE_FLOWS = {
   /** Reliability study decision. */
   decision: {
     main: ["proposed", "approved", "applied"],
-    ended: ["rejected"],
+    retired: ["rejected"],
   },
   /** Corrective action of a repeat-failure analysis. */
   correctiveAction: {
