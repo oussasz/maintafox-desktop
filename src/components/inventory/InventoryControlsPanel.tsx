@@ -648,6 +648,8 @@ export function InventoryControlsPanel({ reloadToken = 0 }: InventoryControlsPan
                 <StatusChip
                   label={sessionStatusLabel(selectedSession.status)}
                   tone={toneOf(COUNT_SESSION_STATUS_TONE, selectedSession.status)}
+                  flow="count"
+                  code={selectedSession.status}
                 />
                 {selectedSession.critical_abs_threshold != null ? (
                   <span

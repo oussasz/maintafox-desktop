@@ -158,7 +158,7 @@ export function AssetMetersTab({ asset }: { asset: Asset }) {
               {m.is_primary ? (
                 <StatusChip tone="info" label={t("registry.detail.primary")} />
               ) : null}
-              {!m.is_active ? <StatusChip tone="neutral" label={t("meters.inactive")} /> : null}
+              {!m.is_active ? <StatusChip kind="plain" muted label={t("meters.inactive")} /> : null}
             </div>
             <p className="text-xs text-text-muted">
               {m.last_read_at

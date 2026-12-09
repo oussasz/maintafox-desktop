@@ -299,6 +299,8 @@ export function WoDetailDialog({
                 <StatusChip
                   label={t(`status.${statusKey}` as const)}
                   tone={toneOf(WO_STATUS_TONE, wo.status_code ?? "draft")}
+                  flow="wo"
+                  code={wo.status_code ?? "draft"}
                   size="md"
                 />
                 {/* L1-33: the lifecycle badge only when it says more than the status. */}

@@ -220,10 +220,10 @@ describe("KanbanBoard", () => {
         ]}
       />,
     );
-    // The card badge is a voyant in the shared danger tone.
-    expect(
-      screen.getByText("Overdue").parentElement?.querySelector(".mf-voyant")?.className,
-    ).toContain("--lamp-danger");
+    // The card badge is a flag: an icon in the shared danger tone (the voyant is for equipment only).
+    const mark = screen.getByText("Overdue").parentElement?.querySelector("svg");
+    expect(mark?.getAttribute("class")).toContain("text-tone-danger-fg");
+    expect(container.querySelector(".mf-voyant")).toBeNull();
     expect(container.querySelector(".bg-tone-danger-fg")).not.toBeNull();
     expect(container.querySelector(".bg-tone-info-fg")).not.toBeNull();
     // No private palette any more.

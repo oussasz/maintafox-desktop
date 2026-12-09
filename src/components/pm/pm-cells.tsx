@@ -101,6 +101,8 @@ export function PmOccurrenceStatus({ occurrence }: { occurrence: PmOccurrenceRow
       <StatusChip
         label={t(`occurrenceStatus.${occurrence.status}`, { defaultValue: occurrence.status })}
         tone={toneOf(PM_OCCURRENCE_STATUS_TONE, occurrence.status)}
+        flow="pmOccurrence"
+        code={occurrence.status}
       />
       {isOccurrenceOverdue(occurrence) ? (
         <StatusChip label={t("labels.overdue")} tone="danger" />

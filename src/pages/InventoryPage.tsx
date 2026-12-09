@@ -460,10 +460,10 @@ export function InventoryPage() {
             isBelowReorderPoint(row.original) ? (
               <StatusChip label={t("list.belowReorder")} tone="warning" />
             ) : (
-              <StatusChip label={t("filters.statusActive")} tone="success" />
+              <StatusChip label={t("filters.statusActive")} kind="plain" />
             )
           ) : (
-            <StatusChip label={t("filters.statusInactive")} tone="neutral" />
+            <StatusChip label={t("filters.statusInactive")} kind="plain" muted />
           ),
       },
     ],

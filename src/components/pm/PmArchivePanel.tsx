@@ -53,7 +53,7 @@ export function PmArchivePanel({ plans, onOpenPlan }: PmArchivePanelProps) {
       {
         accessorKey: "lifecycle_status",
         header: t("table.lifecycle"),
-        cell: () => <StatusChip label={t("lifecycle.retired")} tone="neutral" />,
+        cell: () => <StatusChip label={t("lifecycle.retired")} kind="plain" muted />,
       },
       {
         accessorKey: "updated_at",

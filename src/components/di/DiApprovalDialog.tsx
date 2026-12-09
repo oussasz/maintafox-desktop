@@ -432,7 +432,12 @@ export function DiApprovalDialog() {
                     title={di.converted_to_wo_title}
                     className="text-[10px] px-1.5 py-0"
                   />
-                  <Badge tone={toneOf(DI_STATUS_TONE, di.status)} className="ml-auto">
+                  <Badge
+                    tone={toneOf(DI_STATUS_TONE, di.status)}
+                    flow="di"
+                    code={di.status}
+                    className="ml-auto"
+                  >
                     {t(`status.${diStatusToI18nKey(di.status)}` as const)}
                   </Badge>
                   <UrgencyBadge code={di.validated_urgency ?? di.reported_urgency} />

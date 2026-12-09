@@ -242,6 +242,8 @@ export function AssetMaintenanceTab({ asset }: { asset: Asset }) {
                         defaultValue: plan.lifecycle_status,
                       })}
                       tone={toneOf(PM_PLAN_LIFECYCLE_TONE, plan.lifecycle_status)}
+                      flow="pmPlan"
+                      code={plan.lifecycle_status}
                     />
                     <span className="text-xs text-text-muted">
                       {plan.next_due_at
@@ -294,6 +296,8 @@ export function AssetMaintenanceTab({ asset }: { asset: Asset }) {
                   <StatusChip
                     label={t(`ot:status.${statusToI18nKey(wo.status_code ?? "draft")}`)}
                     tone={toneOf(WO_STATUS_TONE, wo.status_code)}
+                    flow="wo"
+                    code={wo.status_code}
                   />
                 </li>
               ))}
@@ -329,6 +333,8 @@ export function AssetMaintenanceTab({ asset }: { asset: Asset }) {
                   <StatusChip
                     label={t(`di:status.${diStatusToI18nKey(di.status)}`)}
                     tone={toneOf(DI_STATUS_TONE, di.status)}
+                    flow="di"
+                    code={di.status}
                   />
                 </li>
               ))}

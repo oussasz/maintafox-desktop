@@ -722,6 +722,8 @@ export function WorkOrdersPage() {
               <StatusChip
                 label={t(`status.${statusToI18nKey(s)}`)}
                 tone={toneOf(WO_STATUS_TONE, s)}
+                flow="wo"
+                code={s}
               />
               {isWoLifecycleState(lc) ? (
                 <span className="text-xs text-text-muted">{t(`lifecycle.${lc}`)}</span>

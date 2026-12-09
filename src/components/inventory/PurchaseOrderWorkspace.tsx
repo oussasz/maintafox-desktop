@@ -311,6 +311,8 @@ export function PurchaseOrderWorkspace({
                 <StatusChip
                   label={t(`procurement.statuses.${order.status}`, { defaultValue: order.status })}
                   tone={toneOf(PROCUREMENT_STATUS_TONE, order.status)}
+                  flow="procurement"
+                  code={order.status}
                 />
                 {lateDays != null ? (
                   <Badge tone="danger">
@@ -659,6 +661,8 @@ export function PurchaseOrderWorkspace({
                                 defaultValue: gr.status,
                               })}
                               tone={toneOf(PROCUREMENT_STATUS_TONE, gr.status)}
+                              flow="procurement"
+                              code={gr.status}
                             />
                             <StatusChip
                               label={t(`procurement.postingStates.${gr.posting_state}`, {

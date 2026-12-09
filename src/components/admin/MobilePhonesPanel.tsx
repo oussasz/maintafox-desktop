@@ -514,7 +514,9 @@ export function MobilePhonesPanel() {
         header: t("phones.columns.status"),
         cell: ({ row }) =>
           row.original.status === "active" ? (
-            <Badge tone="success">{t("phones.status.active")}</Badge>
+            <Badge tone="success" kind="plain">
+              {t("phones.status.active")}
+            </Badge>
           ) : row.original.status === "wipe_pending" ? (
             <Badge tone="attention">{t("phones.status.wipePending")}</Badge>
           ) : (

@@ -210,6 +210,8 @@ export function InspectionRoundReview({ runner, onChanged }: InspectionRoundRevi
                 <StatusChip
                   label={t(`anomalyStatus.${r.anomaly.resolution_status}`)}
                   tone={toneOf(ANOMALY_STATUS_TONE, r.anomaly.resolution_status)}
+                  flow="anomaly"
+                  code={r.anomaly.resolution_status}
                 />
                 <LinkedEntityBadge
                   entity="di"

@@ -284,7 +284,11 @@ export function WoCalendarView({ items, onSelect }: WoCalendarViewProps) {
                   >
                     <div className="flex items-center gap-2">
                       <span className="font-mono text-xs text-text-muted">{wo.code}</span>
-                      <Badge tone={toneOf(WO_STATUS_TONE, wo.status_code ?? "draft")}>
+                      <Badge
+                        tone={toneOf(WO_STATUS_TONE, wo.status_code ?? "draft")}
+                        flow="wo"
+                        code={wo.status_code ?? "draft"}
+                      >
                         {t(`status.${statusToI18nKey(wo.status_code ?? "draft")}`)}
                       </Badge>
                     </div>
