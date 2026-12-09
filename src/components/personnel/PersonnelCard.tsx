@@ -1,11 +1,12 @@
 import { Check, ChevronsUpDown } from "lucide-react";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
+import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { ReviewMark } from "@/components/ui/review-mark";
 import { cn } from "@/lib/utils";
 import type { Personnel } from "@shared/ipc-types";
@@ -130,19 +131,8 @@ export function PersonnelPickerCombobox({
   const { t } = useTranslation("personnel");
   const [open, setOpen] = useState(false);
   const [query, setQuery] = useState("");
-  const rootRef = useRef<HTMLDivElement>(null);
-
-  useEffect(() => {
-    if (!open) return;
-    const onDoc = (e: MouseEvent) => {
-      if (rootRef.current && !rootRef.current.contains(e.target as Node)) {
-        setOpen(false);
-        setQuery("");
-      }
-    };
-    document.addEventListener("mousedown", onDoc);
-    return () => document.removeEventListener("mousedown", onDoc);
-  }, [open]);
+  const wrapRef = useRef<HTMLDivElement>(null);
+  const [triggerWidth, setTriggerWidth] = useState<number | undefined>(undefined);
 
   const selected = useMemo(() => items.find((p) => p.id === value) ?? null, [items, value]);
 
@@ -161,42 +151,47 @@ export function PersonnelPickerCombobox({
   };
 
   return (
-    <div ref={rootRef} className="relative w-full">
-      <Button
-        id={id}
-        type="button"
-        variant="outline"
-        role="combobox"
-        aria-expanded={open}
-        aria-haspopup="listbox"
-        disabled={disabled}
-        className={cn(
-          "h-auto w-full justify-between px-3 py-2 text-left font-normal",
-          !selected && "text-text-muted",
-        )}
-        onClick={() => setOpen((o) => !o)}
+    <div ref={wrapRef} className="w-full">
+      <Popover
+        open={open}
+        onOpenChange={(next) => {
+          if (next) setTriggerWidth(wrapRef.current?.getBoundingClientRect().width);
+          setOpen(next);
+          if (!next) setQuery("");
+        }}
       >
-        <span className="truncate">
-          {selected ? `${selected.full_name} (${selected.employee_code})` : placeholder}
-        </span>
-        <ChevronsUpDown className="ml-2 shrink-0 opacity-50" />
-      </Button>
-
-      {open ? (
-        <div className="absolute left-0 right-0 top-full z-50 mt-1 rounded-card border border-surface-border bg-surface-1 p-2 shadow-lg">
+        <PopoverTrigger asChild>
+          <Button
+            id={id}
+            type="button"
+            variant="outline"
+            role="combobox"
+            aria-expanded={open}
+            aria-haspopup="listbox"
+            disabled={disabled}
+            className={cn(
+              "h-auto w-full justify-between px-3 py-2 text-left font-normal",
+              !selected && "text-text-muted",
+            )}
+          >
+            <span className="truncate">
+              {selected ? `${selected.full_name} (${selected.employee_code})` : placeholder}
+            </span>
+            <ChevronsUpDown className="ml-2 shrink-0 opacity-50" />
+          </Button>
+        </PopoverTrigger>
+        <PopoverContent
+          align="start"
+          sideOffset={4}
+          className="p-2"
+          style={triggerWidth ? { width: triggerWidth } : undefined}
+        >
           <Input
             autoFocus
             value={query}
             onChange={(e) => setQuery(e.target.value)}
             placeholder={placeholder || t("picker.search")}
             className="mb-2 text-sm"
-            onKeyDown={(e) => {
-              if (e.key === "Escape") {
-                e.stopPropagation();
-                setOpen(false);
-                setQuery("");
-              }
-            }}
           />
           <ul
             role="listbox"
@@ -244,8 +239,8 @@ export function PersonnelPickerCombobox({
               ))
             )}
           </ul>
-        </div>
-      ) : null}
+        </PopoverContent>
+      </Popover>
     </div>
   );
 }
