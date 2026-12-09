@@ -209,7 +209,8 @@ export function InspectionTemplatesPanel({
         header: t("templates.columns.state"),
         cell: ({ row }) => {
           const x = row.original;
-          if (!x.is_active) return <StatusChip label={t("templates.inactive")} tone="neutral" />;
+          if (!x.is_active)
+            return <StatusChip label={t("templates.inactive")} kind="plain" muted />;
           if (x.current_version_id == null)
             return <StatusChip label={t("templates.unpublished")} tone="warning" />;
           return <StatusChip label={t("templates.published")} tone="success" />;

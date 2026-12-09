@@ -165,6 +165,8 @@ export function RamsDecisionsPage() {
         cell: ({ row }) => (
           <StatusChip
             tone={toneOf(RELIABILITY_DECISION_STATUS_TONE, row.original.status)}
+            flow="decision"
+            code={row.original.status}
             label={t(`rams.decisions.status.${row.original.status}`, {
               defaultValue: row.original.status,
             })}

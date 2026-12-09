@@ -58,7 +58,11 @@ export function PersonnelArchivePanel() {
       {
         accessorKey: "availability_status",
         header: t("list.columns.status"),
-        cell: () => <Badge tone="neutral">{t("status.inactive")}</Badge>,
+        cell: () => (
+          <Badge tone="neutral" kind="plain" muted>
+            {t("status.inactive")}
+          </Badge>
+        ),
       },
       {
         accessorKey: "position_name",

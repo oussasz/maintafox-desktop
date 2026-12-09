@@ -785,6 +785,8 @@ export function ReferenceValueEditor({ setId, domainId }: ReferenceValueEditorPr
         <StatusChip
           label={label(referenceSetStatusLabelKey(refSet.status))}
           tone={toneOf(REFERENCE_SET_STATUS_TONE, refSet.status)}
+          flow="referenceSet"
+          code={refSet.status}
         />
         {refSet.published_at && refSet.status !== "draft" ? (
           <span className="text-xs text-text-muted">

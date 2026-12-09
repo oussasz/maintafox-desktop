@@ -11,6 +11,7 @@
 import {
   AlertTriangle,
   CheckCircle2,
+  FilePen,
   FileText,
   History,
   Loader2,
@@ -456,7 +457,11 @@ export function PolicyEditorPanel({
           <div className="flex items-center gap-2">
             <span className="text-sm font-medium">{t("policy.governedTitle")}</span>
             {hasActiveSnapshot && <Badge tone="success">{t("policy.active")}</Badge>}
-            {draftPolicy && <Badge tone="warning">{t("policy.draftPending")}</Badge>}
+            {draftPolicy && (
+              <Badge tone="warning" icon={FilePen}>
+                {t("policy.draftPending")}
+              </Badge>
+            )}
             {requiresStepUp && (
               <Badge variant="outline" className="text-xs">
                 {t("policy.requiresStepUp")}
@@ -737,7 +742,9 @@ export function PolicyEditorPanel({
                           {String(parsed)}
                         </span>
                         {s.validation_status === "draft" && (
-                          <Badge tone="warning">{t("policy.draftPending")}</Badge>
+                          <Badge tone="warning" icon={FilePen}>
+                            {t("policy.draftPending")}
+                          </Badge>
                         )}
                       </div>
                     </li>

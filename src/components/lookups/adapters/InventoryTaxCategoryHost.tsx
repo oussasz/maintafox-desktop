@@ -344,7 +344,7 @@ export function InventoryTaxCategoryHost() {
                   )}
                 </ReferenceValueTableCell>
                 <ReferenceValueTableCell>
-                  <Badge tone={row.is_active === 1 ? "success" : "neutral"}>
+                  <Badge tone="neutral" kind="plain" muted={row.is_active !== 1}>
                     {row.is_active === 1 ? t("editor.statusActive") : t("editor.statusInactive")}
                   </Badge>
                 </ReferenceValueTableCell>
