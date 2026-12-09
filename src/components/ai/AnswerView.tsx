@@ -1,10 +1,9 @@
-import { ShieldAlert } from "lucide-react";
+import { Eye, type LucideIcon, Search, ShieldAlert } from "lucide-react";
 import type { ReactElement } from "react";
 import { useTranslation } from "react-i18next";
 import { Link } from "react-router-dom";
 
 import { AssetStatusBadge } from "@/components/assets/AssetStatusBadge";
-import { StatusChip, Voyant } from "@/components/ui/status-chip";
 import { mfTone } from "@/design-system/tone";
 import { useFormatters } from "@/hooks/use-formatters";
 import { cn } from "@/lib/utils";
@@ -74,12 +73,14 @@ function RecordCard({ card }: { card: AiSource }): ReactElement {
             f.key === "assetStatus" ? (
               <AssetStatusBadge key={f.key} code={f.value} />
             ) : (
-              <StatusChip
+              // Only equipment state gets a voyant: the other fields are plain text.
+              <span
                 key={f.key}
-                tone="neutral"
-                label={value(f)}
+                className="whitespace-nowrap text-xs text-text-primary"
                 title={t(`card.field.${f.key}`)}
-              />
+              >
+                {value(f)}
+              </span>
             ),
           )}
         </div>
@@ -189,10 +190,14 @@ function SourceLinks({ keys, cards }: { keys: string[]; cards: AiSource[] }): Re
   );
 }
 
-const SECTIONS: { kind: AiItemKind; tone: "info" | "attention" | null }[] = [
-  { kind: "finding", tone: "info" },
-  { kind: "step", tone: null },
-  { kind: "check", tone: "attention" },
+/** Findings and checks are marked by an icon in the tone colour (the voyant is for equipment only). */
+const SECTIONS: {
+  kind: AiItemKind;
+  mark: { icon: LucideIcon; tone: "info" | "attention" } | null;
+}[] = [
+  { kind: "finding", mark: { icon: Search, tone: "info" } },
+  { kind: "step", mark: null },
+  { kind: "check", mark: { icon: Eye, tone: "attention" } },
 ];
 
 /** The typed lines of an answer: summary, findings, steps, checks, safety. */
@@ -216,7 +221,7 @@ export function AnswerItems({
           <SourceLinks keys={i.sources} cards={cards} />
         </p>
       ))}
-      {SECTIONS.map(({ kind, tone }) => {
+      {SECTIONS.map(({ kind, mark }) => {
         const list = items.filter((i) => i.kind === kind);
         if (list.length === 0) return null;
         return (
@@ -227,8 +232,11 @@ export function AnswerItems({
             <ol className="space-y-f5">
               {list.map((i, n) => (
                 <li key={n} className="flex items-start gap-f8 text-sm text-text-primary">
-                  {tone ? (
-                    <Voyant tone={tone} className="mt-f3 shrink-0" />
+                  {mark ? (
+                    <mark.icon
+                      className={cn("mt-f3 h-f13 w-f13 shrink-0", mfTone[mark.tone].text)}
+                      aria-hidden
+                    />
                   ) : (
                     <span className="flex h-f21 w-f21 shrink-0 items-center justify-center rounded-full bg-surface-3 font-mono text-xs text-text-primary">
                       {n + 1}

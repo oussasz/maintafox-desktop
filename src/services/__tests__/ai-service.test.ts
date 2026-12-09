@@ -131,14 +131,11 @@ describe("aiRailState", () => {
     expect(aiRailState({ ...STATUS, supported: false }, "off", true, true).visible).toBe(false);
   });
 
-  it("shows the voyant once ready", () => {
+  it("opens once ready and is marked only while working", () => {
     const ready = { ...STATUS, installedModelId: "standard", ready: true };
-    expect(aiRailState(ready, "off", true, false)).toMatchObject({ visible: true, tone: null });
-    expect(aiRailState(ready, "ready", true, false).tone).toBe("success");
-    expect(aiRailState(ready, "busy", true, false)).toMatchObject({
-      tone: "progress",
-      working: true,
-    });
+    expect(aiRailState(ready, "off", true, false)).toMatchObject({ visible: true, working: false });
+    expect(aiRailState(ready, "ready", true, false).working).toBe(false);
+    expect(aiRailState(ready, "busy", true, false)).toMatchObject({ visible: true, working: true });
     expect(aiRailState(ready, "ready", false, false).visible).toBe(false);
   });
 });

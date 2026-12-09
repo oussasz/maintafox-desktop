@@ -1,4 +1,4 @@
-import { Download, FolderOpen, Pause, Trash2 } from "lucide-react";
+import { AlertTriangle, Check, Download, FolderOpen, Pause, Star, Trash2 } from "lucide-react";
 import { useCallback, useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 
@@ -142,8 +142,10 @@ export function AiSettingsPanel() {
   return (
     <section className="space-y-f13" aria-label={t("settings.title")}>
       <div className="flex flex-wrap items-center gap-x-f21 gap-y-f8 text-sm">
+        {/* Markers are an icon in the tone colour plus the label; the voyant is for equipment only. */}
         <StatusChip
-          tone={status.supported ? "success" : "danger"}
+          tone={status.supported ? "success" : "warning"}
+          icon={status.supported ? Check : AlertTriangle}
           label={
             status.supported
               ? t("settings.pcOk", { ram: gb(status.totalRamGb) })
@@ -151,7 +153,7 @@ export function AiSettingsPanel() {
           }
         />
         {!status.engineBundled ? (
-          <StatusChip tone="warning" label={t("settings.engineMissing")} />
+          <StatusChip tone="warning" icon={AlertTriangle} label={t("settings.engineMissing")} />
         ) : null}
         <span className="ml-auto">
           <HelpHint label={t("settings.helpLabel")} align="end">
@@ -162,7 +164,7 @@ export function AiSettingsPanel() {
 
       {runningElsewhere ? (
         <div className="flex items-center gap-f13 text-sm">
-          <StatusChip tone="progress" label={t("settings.progressLabel")} />
+          <StatusChip tone="progress" icon={Download} label={t("settings.progressLabel")} />
           <Button variant="outline" size="sm" onClick={() => void cancelTransfer()}>
             <Pause className="h-f13 w-f13" aria-hidden />
             {t("settings.pause")}
@@ -188,12 +190,15 @@ export function AiSettingsPanel() {
                     {t("settings.needsRam", { ram: gb(model.minTotalRamGb) })}
                   </p>
                 </div>
-                {recommended ? <StatusChip tone="info" label={t("settings.recommended")} /> : null}
+                {recommended ? (
+                  <StatusChip tone="info" icon={Star} label={t("settings.recommended")} />
+                ) : null}
                 {model.installed ? (
-                  <StatusChip tone="success" label={t("settings.installed")} />
+                  <StatusChip tone="success" icon={Check} label={t("settings.installed")} />
                 ) : model.partialBytes > 0 && !busyHere ? (
                   <StatusChip
                     tone="attention"
+                    icon={Pause}
                     label={t("settings.partial", {
                       percent: Math.floor((model.partialBytes / model.sizeBytes) * 100),
                     })}

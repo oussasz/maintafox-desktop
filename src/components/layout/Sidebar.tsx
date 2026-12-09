@@ -1,4 +1,4 @@
-import { ChevronRight, ChevronsLeft } from "lucide-react";
+import { ChevronRight, ChevronsLeft, Loader2 } from "lucide-react";
 import {
   type CSSProperties,
   type FocusEvent,
@@ -17,7 +17,7 @@ import { Link, type Location, useLocation, useNavigate } from "react-router-dom"
 import { logoWhite } from "@/assets/logo";
 import { AI_SETTINGS_PATH, aiRailState } from "@/components/ai/ai-rail";
 import { useSidebarFolded } from "@/components/layout/use-sidebar-folded";
-import { Voyant } from "@/components/ui/status-chip";
+import { mfTone } from "@/design-system/tone";
 import { useModuleCapabilities } from "@/hooks/use-module-capabilities";
 import { usePermissions } from "@/hooks/use-permissions";
 import { isModuleCapabilityAllowed } from "@/lib/module-capability";
@@ -405,13 +405,15 @@ export function Sidebar({ items }: SidebarProps) {
         <span className="mf-rail-fade truncate" style={fadeStyle()}>
           {label}
         </span>
-        {item.aiAssistant && ai.tone ? (
+        {item.aiAssistant && ai.working ? (
           <span
             className="mf-rail-fade ml-auto flex shrink-0"
             style={fadeStyle()}
-            data-testid="ai-rail-voyant"
+            title={t("nav.assistantWorking")}
+            data-testid="ai-rail-working"
           >
-            <Voyant tone={ai.tone} className={cn(ai.working && "animate-pulse")} />
+            <Loader2 className={cn("h-f13 w-f13 animate-spin", mfTone.progress.text)} aria-hidden />
+            <span className="sr-only">{t("nav.assistantWorking")}</span>
           </span>
         ) : null}
       </Link>

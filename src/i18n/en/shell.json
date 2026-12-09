@@ -641,7 +641,8 @@
     "ramsBadActors": "Bad actors",
     "ramsStudies": "Reliability studies",
     "ramsDecisions": "Reliability decisions",
-    "ramsQuality": "Data quality"
+    "ramsQuality": "Data quality",
+    "assistantWorking": "The assistant is working"
   },
   "notFound": {
     "title": "This page does not exist",

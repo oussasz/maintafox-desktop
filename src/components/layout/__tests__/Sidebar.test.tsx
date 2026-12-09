@@ -315,7 +315,7 @@ describe("Sidebar — local AI assistant (ADR-006)", () => {
     expect(link?.className).toContain("opacity-50");
   });
 
-  it("opens the assistant with its light once installed", async () => {
+  it("opens the assistant once installed, with no light (the voyant is for equipment)", async () => {
     useAiStore.setState({
       status: { ...status, installedModelId: "standard", ready: true },
       engine: "ready",
@@ -323,6 +323,15 @@ describe("Sidebar — local AI assistant (ADR-006)", () => {
     renderSidebar();
     const link = (await screen.findByText("nav.assistant")).closest("a");
     expect(link).toHaveAttribute("href", "/assistant");
-    expect(screen.getByTestId("ai-rail-voyant")).toBeInTheDocument();
+    expect(screen.queryByTestId("ai-rail-working")).not.toBeInTheDocument();
+  });
+
+  it("marks the assistant while it works", async () => {
+    useAiStore.setState({
+      status: { ...status, installedModelId: "standard", ready: true },
+      engine: "busy",
+    });
+    renderSidebar();
+    expect(await screen.findByTestId("ai-rail-working")).toBeInTheDocument();
   });
 });

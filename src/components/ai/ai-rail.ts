@@ -1,4 +1,3 @@
-import type { Tone } from "@/design-system/tone";
 import type { AiStatus, EngineState } from "@/services/ai-service";
 
 /** Where a person who may install the AI is sent while it is not installed. */
@@ -8,8 +7,7 @@ export interface AiRailState {
   visible: boolean;
   /** Shown but not usable yet: leads to Settings › Assistant IA. */
   greyed: boolean;
-  /** The voyant: ready (success), starting or answering (progress); none when off. */
-  tone: Tone | null;
+  /** Starting or answering: a spinning mark in the progress tone (the voyant is for equipment only). */
   working: boolean;
 }
 
@@ -23,19 +21,13 @@ export function aiRailState(
   canUse: boolean,
   canManage: boolean,
 ): AiRailState {
-  const hidden: AiRailState = { visible: false, greyed: false, tone: null, working: false };
+  const hidden: AiRailState = { visible: false, greyed: false, working: false };
   if (!status) return hidden;
   if (status.ready && canUse) {
-    const working = engine === "starting" || engine === "busy";
-    return {
-      visible: true,
-      greyed: false,
-      tone: working ? "progress" : engine === "ready" ? "success" : null,
-      working,
-    };
+    return { visible: true, greyed: false, working: engine === "starting" || engine === "busy" };
   }
   if (canManage && status.supported && status.engineBundled) {
-    return { visible: true, greyed: true, tone: null, working: false };
+    return { visible: true, greyed: true, working: false };
   }
   return hidden;
 }
