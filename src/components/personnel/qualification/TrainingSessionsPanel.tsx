@@ -315,11 +315,14 @@ export function TrainingSessionsPanel({
                         tone={upcoming ? "info" : "neutral"}
                       />
                     </span>
-                    <span className="block text-xs text-text-muted">
-                      {dateFmt.format(new Date(s.scheduled_start))}
-                      {s.location ? ` · ${s.location}` : ""}
-                      {" · "}
-                      {t("sessions.attendees", { count: countBySession.get(s.id) ?? 0 })}
+                    <span className="flex items-baseline justify-between gap-2 text-xs text-text-muted">
+                      <span className="min-w-0">
+                        {dateFmt.format(new Date(s.scheduled_start))}
+                        {s.location ? ` · ${s.location}` : ""}
+                      </span>
+                      <span className="shrink-0 whitespace-nowrap">
+                        {t("sessions.attendees", { count: countBySession.get(s.id) ?? 0 })}
+                      </span>
                     </span>
                   </button>
                 </li>
