@@ -177,20 +177,19 @@ export function DataImportPage() {
   return (
     <ModulePageShell icon={FileUp} title={t("title")} description={t("description")}>
       <div className="space-y-4">
-        <Card>
-          <CardHeader>
-            <CardTitle className="text-base">{t("guide.title")}</CardTitle>
-            <CardDescription>{t("guide.intro")}</CardDescription>
-          </CardHeader>
-          <CardContent>
-            <ol className="list-none space-y-1 text-sm">
-              {GUIDE_STEPS.map((s) => (
-                <li key={s}>{t(`guide.${s}`)}</li>
-              ))}
-            </ol>
-            <p className="mt-3 text-xs text-text-muted">{t("guide.rules")}</p>
-          </CardContent>
-        </Card>
+        {/* The loading order stays one click away; the wizard below is what people come for. */}
+        <details className="group rounded-card border border-surface-border bg-surface-1 px-f21 py-f13">
+          <summary className="cursor-pointer select-none text-base font-semibold text-text-primary">
+            {t("guide.title")}
+          </summary>
+          <p className="mt-f8 text-sm text-text-secondary">{t("guide.intro")}</p>
+          <ol className="mt-f8 list-none space-y-1 text-sm">
+            {GUIDE_STEPS.map((s) => (
+              <li key={s}>{t(`guide.${s}`)}</li>
+            ))}
+          </ol>
+          <p className="mt-3 text-xs text-text-muted">{t("guide.rules")}</p>
+        </details>
 
         {loadError && (
           <p role="alert" className="text-sm text-tone-danger-fg">

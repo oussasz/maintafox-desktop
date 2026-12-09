@@ -2,42 +2,56 @@
 // never built into the app): the real Operations screens (intervention requests, work orders) on
 // stand-in answers, to look at them in a browser. Pick a screen with the hash:
 // /operations-preview.html#/requests or #/work-orders
-import React, { Suspense } from "react";
+import React, { Suspense, lazy } from "react";
 import ReactDOM from "react-dom/client";
 import { HashRouter, Navigate, Route, Routes } from "react-router-dom";
 
 import { Sidebar } from "@/components/layout/Sidebar";
+import { ThemeProvider } from "@/components/ui/ThemeProvider";
 import { PermissionContext, type PermissionContextValue } from "@/contexts/PermissionContext";
-import { initI18n } from "@/i18n";
+import { ALL_NAMESPACES, i18n, initI18n } from "@/i18n";
 import { installFakeEngine } from "@/mobile/preview/fake-engine";
 import { defaultNavItems } from "@/navigation/nav-registry";
+import { AdminPage } from "@/pages/AdminPage";
+import { ArchivePage } from "@/pages/ArchivePage";
 import { EquipmentPage } from "@/pages/EquipmentPage";
+import { HelpPage } from "@/pages/HelpPage";
 import { InspectionsPage } from "@/pages/InspectionsPage";
 import { InventoryPage } from "@/pages/InventoryPage";
+import { LookupsPage } from "@/pages/LookupsPage";
 import { MyPadlocksPage } from "@/pages/MyPadlocksPage";
+import { OrgPage } from "@/pages/OrgPage";
 import { PermitsPage } from "@/pages/PermitsPage";
 import { PersonnelPage } from "@/pages/PersonnelPage";
 import { PlanningPage } from "@/pages/PlanningPage";
 import { RequestsPage } from "@/pages/RequestsPage";
+import { SettingsPage } from "@/pages/SettingsPage";
 import { TrainingPage } from "@/pages/TrainingPage";
 import { WorkOrdersPage } from "@/pages/WorkOrdersPage";
+import { DataImportPage } from "@/pages/import/DataImportPage";
 import { useSessionStore } from "@/store/session-store";
 import "@/styles/globals.css";
 
+import { ADMIN_ANSWERS, withListFallback } from "./admin-data";
 import { COMPLIANCE_ANSWERS } from "./compliance-data";
 import { EQUIPMENT_ANSWERS } from "./equipment-data";
 import { PLANNING_ANSWERS } from "./planning-data";
 import { OPERATIONS_ANSWERS } from "./sample-data";
 import { STOCK_ANSWERS } from "./stock-data";
 
-installFakeEngine({
-  ...OPERATIONS_ANSWERS,
-  ...EQUIPMENT_ANSWERS,
-  ...PLANNING_ANSWERS,
-  ...STOCK_ANSWERS,
-  ...COMPLIANCE_ANSWERS,
-});
+installFakeEngine(
+  withListFallback({
+    ...OPERATIONS_ANSWERS,
+    ...EQUIPMENT_ANSWERS,
+    ...PLANNING_ANSWERS,
+    ...STOCK_ANSWERS,
+    ...COMPLIANCE_ANSWERS,
+    ...ADMIN_ANSWERS,
+  }),
+);
 initI18n();
+// The module texts load on demand in the app; here they are all loaded up front.
+void i18n.loadNamespaces([...ALL_NAMESPACES]);
 
 // The screens load for a signed-in, unlocked session.
 useSessionStore.setState({
@@ -63,6 +77,23 @@ const allRights: PermissionContextValue = {
   refresh: async () => undefined,
 };
 
+// Loaded on demand so the first paint of the other screens does not wait for the library pages.
+const DocumentationModuleLayout = lazy(() =>
+  import("@/pages/documentation/DocumentationModuleLayout").then((m) => ({
+    default: m.DocumentationModuleLayout,
+  })),
+);
+const DocumentationIndexRedirect = lazy(() =>
+  import("@/pages/documentation/DocumentationModuleLayout").then((m) => ({
+    default: m.DocumentationIndexRedirect,
+  })),
+);
+const DocumentationCategoryPage = lazy(() =>
+  import("@/pages/documentation/DocumentationCategoryPage").then((m) => ({
+    default: m.DocumentationCategoryPage,
+  })),
+);
+
 function Preview() {
   return (
     <PermissionContext.Provider value={allRights}>
@@ -85,6 +116,17 @@ function Preview() {
                   <Route path="/inspections" element={<InspectionsPage />} />
                   <Route path="/training" element={<TrainingPage />} />
                   <Route path="/inventory" element={<InventoryPage />} />
+                  <Route path="/admin" element={<AdminPage />} />
+                  <Route path="/org" element={<OrgPage />} />
+                  <Route path="/lookups" element={<LookupsPage />} />
+                  <Route path="/imports" element={<DataImportPage />} />
+                  <Route path="/archive" element={<ArchivePage />} />
+                  <Route path="/settings" element={<SettingsPage />} />
+                  <Route path="/help" element={<HelpPage />} />
+                  <Route path="/documentation" element={<DocumentationModuleLayout />}>
+                    <Route index element={<DocumentationIndexRedirect />} />
+                    <Route path=":categorySlug" element={<DocumentationCategoryPage />} />
+                  </Route>
                 </Routes>
               </Suspense>
             </main>
@@ -97,9 +139,14 @@ function Preview() {
 
 const root = document.getElementById("root");
 if (root) {
+  // The app loads a page's namespaces before showing it (`lazyPage`); the preview mounts the page
+  // directly, so it loads them all first, or the screen draws raw "[ns.key]" until they arrive.
+  await i18n.loadNamespaces([...ALL_NAMESPACES]).catch(() => undefined);
   ReactDOM.createRoot(root).render(
     <React.StrictMode>
-      <Preview />
+      <ThemeProvider>
+        <Preview />
+      </ThemeProvider>
     </React.StrictMode>,
   );
 }

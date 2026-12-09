@@ -63,6 +63,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
+import { StatusChip } from "@/components/ui/status-chip";
 import { mfLayout } from "@/design-system/tokens";
 import { saveBlobWithDialog } from "@/export/download";
 import { isExportCancelled } from "@/export/types";
@@ -726,7 +727,7 @@ export function DocumentationCategoryPage() {
         header: t("list.columns.file"),
         cell: ({ row }) => (
           <div className="text-text-secondary">
-            <div className="break-all">{row.original.fileName}</div>
+            <div>{row.original.fileName}</div>
             <div className="text-xs text-text-muted">{formatSize(row.original.sizeBytes)}</div>
             <MediaFileStateBadge
               state={fileStates.get(row.original.relativePath)}
@@ -770,16 +771,20 @@ export function DocumentationCategoryPage() {
           const date = formatDate(until);
           if (validity === "expired") {
             return (
-              <Badge tone="danger" className="whitespace-nowrap">
-                {t("list.validity.expired", { date })}
-              </Badge>
+              <StatusChip
+                tone="danger"
+                className="font-normal"
+                label={t("list.validity.expired", { date })}
+              />
             );
           }
           if (validity === "soon") {
             return (
-              <Badge tone="warning" className="whitespace-nowrap">
-                {t("list.validity.soon", { date })}
-              </Badge>
+              <StatusChip
+                tone="warning"
+                className="font-normal"
+                label={t("list.validity.soon", { date })}
+              />
             );
           }
           return (
@@ -793,8 +798,11 @@ export function DocumentationCategoryPage() {
         accessorKey: "uploadedAt",
         header: t("list.columns.uploaded"),
         cell: ({ row }) => (
-          <span className="whitespace-nowrap text-xs text-text-secondary">
-            {formatDateTime(row.original.uploadedAt)}
+          <span
+            className="whitespace-nowrap text-xs text-text-secondary"
+            title={formatDateTime(row.original.uploadedAt)}
+          >
+            {formatDate(row.original.uploadedAt)}
           </span>
         ),
       },
@@ -974,7 +982,13 @@ export function DocumentationCategoryPage() {
             : {})}
         />
       ) : (
-        <DataTable columns={columns} data={shown} pageSize={25} emptyMessage={t("list.noMatch")} />
+        <DataTable
+          columns={columns}
+          data={shown}
+          pageSize={25}
+          density="compact"
+          emptyMessage={t("list.noMatch")}
+        />
       )}
 
       <DocumentUploadDialog

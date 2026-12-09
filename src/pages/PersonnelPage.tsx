@@ -43,6 +43,7 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { mfLayout } from "@/design-system/tokens";
 import { type Tone, toneOf } from "@/design-system/tone";
 import { usePermissions } from "@/hooks/use-permissions";
+import { cn } from "@/lib/utils";
 import { getOrgDesignerSnapshot } from "@/services/org-designer-service";
 import { listPositions } from "@/services/personnel-service";
 import { usePersonnelStore } from "@/stores/personnel-store";
@@ -495,6 +496,8 @@ export function PersonnelPage() {
     </>
   );
 
+  const hasDetailPanel = activePersonnel != null || detailError != null;
+
   return (
     <ModulePageShell
       icon={Users}
@@ -559,7 +562,13 @@ export function PersonnelPage() {
                   />
                 ) : null}
                 <div className={mfLayout.moduleWorkspaceSplit}>
-                  <div className="flex w-[55%] min-w-[400px] flex-col border-r border-surface-border">
+                  {/* The list gets the room while nobody is selected (no empty half screen). */}
+                  <div
+                    className={cn(
+                      "flex min-w-[400px] flex-col transition-[width] duration-fast",
+                      hasDetailPanel ? "w-[55%] border-r border-surface-border" : "w-full",
+                    )}
+                  >
                     <div className="min-h-0 flex-1 overflow-auto p-1">
                       {loadError != null && !loading ? (
                         <ErrorState
@@ -585,6 +594,7 @@ export function PersonnelPage() {
                               columns={columns}
                               data={items}
                               searchable={false}
+                              density="compact"
                               pageSize={20}
                               isLoading={loading}
                               skeletonRows={8}
@@ -613,20 +623,23 @@ export function PersonnelPage() {
                             </div>
                           )}
                     </div>
-                  </div>
-                  <div className="min-w-[300px] flex-1 overflow-hidden">
-                    {detailError != null ? (
-                      <div className="p-4">
-                        <ErrorState error={detailError} title={t("detail.loadError")} />
-                      </div>
-                    ) : activePersonnel ? (
-                      <PersonnelDetailWorkspace detail={activePersonnel} />
-                    ) : (
-                      <div className="flex h-full items-center justify-center p-6">
-                        <p className="text-sm text-text-muted">{t("detail.noSelection")}</p>
-                      </div>
+                    {hasDetailPanel ? null : (
+                      <p className="shrink-0 px-3 py-2 text-xs text-text-muted">
+                        {t("detail.noSelection")}
+                      </p>
                     )}
                   </div>
+                  {hasDetailPanel ? (
+                    <div className="min-w-[300px] flex-1 overflow-hidden">
+                      {detailError != null ? (
+                        <div className="p-4">
+                          <ErrorState error={detailError} title={t("detail.loadError")} />
+                        </div>
+                      ) : activePersonnel ? (
+                        <PersonnelDetailWorkspace detail={activePersonnel} />
+                      ) : null}
+                    </div>
+                  ) : null}
                 </div>
               </TabsContent>
 
