@@ -132,15 +132,20 @@ export function UserListPanel() {
         id: "status",
         header: t("console.columns.status"),
         cell: ({ row }) => (
-          <div className="flex flex-wrap items-center gap-1">
+          <div className="flex items-center gap-1">
             <StatusChip
+              className="font-normal"
               label={
                 row.original.is_active ? t("console.status.active") : t("console.status.disabled")
               }
               tone={row.original.is_active ? "success" : "neutral"}
             />
             {row.original.is_locked ? (
-              <StatusChip label={t("console.status.locked")} tone="attention" />
+              <StatusChip
+                className="font-normal"
+                label={t("console.status.locked")}
+                tone="attention"
+              />
             ) : null}
           </div>
         ),
@@ -156,7 +161,7 @@ export function UserListPanel() {
           return (
             <ul className="flex max-w-[22rem] flex-col gap-0.5 text-xs">
               {roleRows.map((r) => (
-                <li key={r.assignment_id} className="flex items-center gap-1">
+                <li key={r.assignment_id} className="flex items-center gap-1 whitespace-nowrap">
                   {r.is_emergency ? <Zap className="h-3 w-3 text-accent" aria-hidden /> : null}
                   <span className="font-medium text-text-primary">{roleLabel(t, r.role_name)}</span>
                   <span className="text-text-secondary">
@@ -314,6 +319,7 @@ export function UserListPanel() {
         <DataTable
           columns={columns}
           data={users}
+          density="compact"
           isLoading={loading}
           skeletonRows={8}
           pageSize={20}

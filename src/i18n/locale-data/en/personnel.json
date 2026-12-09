@@ -7,6 +7,11 @@
     "titleEdit": "Edit Personnel",
     "listsLoadError": "Could not read the personnel lists (Reference data)"
   },
+  "picker": {
+    "none": "— None —",
+    "empty": "No match",
+    "search": "Search…"
+  },
   "action": {
     "create": "New",
     "deactivate": "Deactivate",

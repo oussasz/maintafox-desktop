@@ -1,5 +1,5 @@
 import type { TFunction } from "i18next";
-import { AlertTriangle, Archive, ArrowLeft, FolderTree, ShieldAlert } from "lucide-react";
+import { Archive, ArrowLeft, FolderTree } from "lucide-react";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
 
@@ -13,7 +13,7 @@ import {
   purgeModeLabel,
   restorePolicyLabel,
 } from "@/components/archive/archive-labels";
-import { KpiTile } from "@/components/metrics/KpiTile";
+import { VisualMetricCard } from "@/components/metrics/VisualMetricCard";
 import { Timeline } from "@/components/timeline";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -24,7 +24,7 @@ import { EmptyState } from "@/components/ui/empty-state";
 import { Input } from "@/components/ui/input";
 import { StatusChip } from "@/components/ui/status-chip";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { ARCHIVE_ACTION_RESULT_TONE, toneOf } from "@/design-system/tone";
+import { ARCHIVE_ACTION_RESULT_TONE, mfTone, toneOf } from "@/design-system/tone";
 import { saveBlobWithDialog } from "@/export/download";
 import { isExportCancelled } from "@/export/types";
 import { useFormatters } from "@/hooks/use-formatters";
@@ -506,23 +506,27 @@ export function ArchiveExplorer({ className }: ArchiveExplorerProps) {
               <LoadingState label={t("explorer.loading")} />
             ) : (
               <>
-                <div className="grid grid-cols-1 gap-3 md:grid-cols-3">
-                  <KpiTile
-                    label={t("stats.total")}
+                {/* Equal slim tiles; the definition of the exception sits behind its "?". */}
+                <div className="grid grid-cols-1 gap-f8 md:grid-cols-3">
+                  <VisualMetricCard
+                    layout="compact"
+                    dense
+                    title={t("stats.total")}
                     value={formatNumber(stats.total)}
-                    icon={Archive}
                   />
-                  <KpiTile
-                    label={t("stats.legalHold")}
+                  <VisualMetricCard
+                    layout="compact"
+                    dense
+                    title={t("stats.legalHold")}
                     value={formatNumber(stats.legalHoldCount)}
-                    icon={ShieldAlert}
-                    {...(stats.legalHoldCount > 0 ? { tone: "attention" as const } : {})}
+                    {...(stats.legalHoldCount > 0 ? { className: mfTone.attention.panel } : {})}
                   />
-                  <KpiTile
-                    label={t("stats.withoutHold")}
+                  <VisualMetricCard
+                    layout="compact"
+                    dense
+                    title={t("stats.withoutHold")}
                     value={formatNumber(stats.withoutHold)}
-                    hint={t("stats.withoutHoldHint")}
-                    icon={AlertTriangle}
+                    help={t("stats.withoutHoldHint")}
                   />
                 </div>
 

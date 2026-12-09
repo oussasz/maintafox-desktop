@@ -7,6 +7,7 @@ import { ModulePageShell } from "@/components/layout/ModulePageShell";
 import { canSeeNavItem } from "@/components/layout/Sidebar";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { mfLayout } from "@/design-system/tokens";
 import { useModuleCapabilities } from "@/hooks/use-module-capabilities";
 import { usePermissions } from "@/hooks/use-permissions";
 import { isModuleCapabilityAllowed } from "@/lib/module-capability";
@@ -63,19 +64,21 @@ export function HelpPage() {
       title={t("page.title")}
       description={t("page.subtitle")}
       filterBar={
-        <div className="relative w-full max-w-md">
-          <Search
-            className="pointer-events-none absolute start-2.5 top-1/2 h-4 w-4 -translate-y-1/2 text-text-muted"
-            aria-hidden
-          />
-          <Input
-            type="search"
-            value={query}
-            onChange={(e) => setQuery(e.target.value)}
-            aria-label={t("page.searchLabel")}
-            placeholder={t("page.searchPlaceholder")}
-            className="ps-8"
-          />
+        <div className={mfLayout.moduleFilterBar}>
+          <div className="relative w-full max-w-md">
+            <Search
+              className="pointer-events-none absolute start-2.5 top-1/2 h-4 w-4 -translate-y-1/2 text-text-muted"
+              aria-hidden
+            />
+            <Input
+              type="search"
+              value={query}
+              onChange={(e) => setQuery(e.target.value)}
+              aria-label={t("page.searchLabel")}
+              placeholder={t("page.searchPlaceholder")}
+              className="ps-8"
+            />
+          </div>
         </div>
       }
     >
@@ -128,7 +131,7 @@ export function HelpPage() {
                       {t(`modules.${guide.id}.purpose` as never)}
                     </p>
                     <div>
-                      <p className="text-xs font-semibold uppercase tracking-wider text-text-muted">
+                      <p className="text-sm font-medium text-text-secondary">
                         {t("page.stepsLabel")}
                       </p>
                       <ol className="mt-1 list-decimal space-y-0.5 ps-5 text-sm text-text-secondary">

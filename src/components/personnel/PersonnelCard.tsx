@@ -1,11 +1,13 @@
-import { useMemo, useState } from "react";
+import { Check, ChevronsUpDown } from "lucide-react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader } from "@/components/ui/card";
+import { Input } from "@/components/ui/input";
 import { ReviewMark } from "@/components/ui/review-mark";
 import { StatusChip } from "@/components/ui/status-chip";
-import { mfInput } from "@/design-system/tokens";
+import { cn } from "@/lib/utils";
 import type { Personnel } from "@shared/ipc-types";
 
 import { PersonnelPortrait } from "./PersonnelPortrait";
@@ -96,58 +98,154 @@ interface PersonnelPickerComboboxProps {
   onChange: (personnelId: number | null) => void;
   placeholder?: string;
   disabled?: boolean;
+  id?: string;
 }
 
+/**
+ * One searchable control to pick a person: the field shows the chosen name, and opens a list with
+ * its own search box (name or employee code). Not a search box above a separate select.
+ */
 export function PersonnelPickerCombobox({
   items,
   value,
   onChange,
-  placeholder = "Select personnel",
+  placeholder = "",
   disabled = false,
+  id,
 }: PersonnelPickerComboboxProps) {
+  const { t } = useTranslation("personnel");
+  const [open, setOpen] = useState(false);
   const [query, setQuery] = useState("");
+  const rootRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    if (!open) return;
+    const onDoc = (e: MouseEvent) => {
+      if (rootRef.current && !rootRef.current.contains(e.target as Node)) {
+        setOpen(false);
+        setQuery("");
+      }
+    };
+    // Escape closes only this list: the window capture phase runs before the dialog's own document
+    // capture listener, so the dialog (and its "discard changes?" prompt) never sees the key.
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key !== "Escape") return;
+      e.stopPropagation();
+      setOpen(false);
+      setQuery("");
+    };
+    document.addEventListener("mousedown", onDoc);
+    window.addEventListener("keydown", onKey, true);
+    return () => {
+      document.removeEventListener("mousedown", onDoc);
+      window.removeEventListener("keydown", onKey, true);
+    };
+  }, [open]);
+
+  // Keep the whole list on screen when the field sits near the bottom of a scrolling dialog.
+  const listRef = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (open) listRef.current?.scrollIntoView({ block: "nearest" });
+  }, [open]);
+
+  const selected = useMemo(() => items.find((p) => p.id === value) ?? null, [items, value]);
+
   const filtered = useMemo(() => {
     const term = query.trim().toLowerCase();
-    let base: Personnel[];
-    if (!term) {
-      base = items.slice(0, 100);
-    } else {
-      base = items
-        .filter((p) => `${p.full_name} ${p.employee_code}`.toLowerCase().includes(term))
-        .slice(0, 100);
-    }
-    if (value != null) {
-      const selected = items.find((p) => p.id === value);
-      if (selected && !base.some((p) => p.id === value)) {
-        base = [selected, ...base].slice(0, 100);
-      }
-    }
-    return base;
-  }, [items, query, value]);
+    const base = term
+      ? items.filter((p) => `${p.full_name} ${p.employee_code}`.toLowerCase().includes(term))
+      : items;
+    return base.slice(0, 100);
+  }, [items, query]);
+
+  const pick = (next: number | null) => {
+    onChange(next);
+    setOpen(false);
+    setQuery("");
+  };
 
   return (
-    <div className="space-y-2">
-      <input
-        type="text"
-        value={query}
-        onChange={(e) => setQuery(e.target.value)}
-        placeholder={placeholder}
-        className="h-f34 w-full rounded-control border bg-background px-f13 py-0 text-sm"
+    <div ref={rootRef} className="relative w-full">
+      <Button
+        id={id}
+        type="button"
+        variant="outline"
+        role="combobox"
+        aria-expanded={open}
+        aria-haspopup="listbox"
         disabled={disabled}
-      />
-      <select
-        className={mfInput.nativeSelect}
-        value={value ?? ""}
-        onChange={(e) => onChange(e.target.value ? Number(e.target.value) : null)}
-        disabled={disabled}
+        className={cn(
+          "h-auto w-full justify-between px-3 py-2 text-left font-normal",
+          !selected && "text-text-muted",
+        )}
+        onClick={() => setOpen((o) => !o)}
       >
-        <option value="">--</option>
-        {filtered.map((p) => (
-          <option key={p.id} value={p.id}>
-            {p.full_name} ({p.employee_code})
-          </option>
-        ))}
-      </select>
+        <span className="truncate">
+          {selected ? `${selected.full_name} (${selected.employee_code})` : placeholder}
+        </span>
+        <ChevronsUpDown className="ml-2 shrink-0 opacity-50" />
+      </Button>
+
+      {open ? (
+        <div
+          ref={listRef}
+          className="absolute left-0 right-0 top-full z-50 mt-1 rounded-card border border-surface-border bg-surface-1 p-2 shadow-lg"
+        >
+          <Input
+            autoFocus
+            value={query}
+            onChange={(e) => setQuery(e.target.value)}
+            placeholder={placeholder || t("picker.search")}
+            className="mb-2 text-sm"
+          />
+          <ul
+            role="listbox"
+            className="max-h-60 overflow-auto rounded-tile border border-surface-border/80"
+          >
+            <li>
+              <button
+                type="button"
+                className="flex w-full items-center gap-2 px-2 py-2 text-left text-sm text-text-muted hover:bg-muted"
+                onClick={() => pick(null)}
+              >
+                <Check
+                  className={cn("h-4 w-4 shrink-0", value == null ? "opacity-100" : "opacity-0")}
+                />
+                {t("picker.none")}
+              </button>
+            </li>
+            {filtered.length === 0 ? (
+              <li className="px-2 py-3 text-center text-xs text-text-muted">{t("picker.empty")}</li>
+            ) : (
+              filtered.map((p) => (
+                <li key={p.id}>
+                  <button
+                    type="button"
+                    role="option"
+                    aria-selected={p.id === value}
+                    className={cn(
+                      "flex w-full items-center gap-2 px-2 py-2 text-left text-sm hover:bg-muted",
+                      p.id === value && "bg-muted/80",
+                    )}
+                    onClick={() => pick(p.id)}
+                  >
+                    <Check
+                      className={cn(
+                        "h-4 w-4 shrink-0",
+                        p.id === value ? "opacity-100" : "opacity-0",
+                      )}
+                    />
+                    <span className="truncate">{p.full_name}</span>
+                    <span className="ml-auto shrink-0 text-xs text-text-muted">
+                      {p.employee_code}
+                    </span>
+                  </button>
+                </li>
+              ))
+            )}
+          </ul>
+        </div>
+      ) : null}
     </div>
   );
 }

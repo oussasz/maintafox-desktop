@@ -427,7 +427,7 @@ export function OrganizationTreePanel({
                       <Badge
                         key={c.key}
                         variant="secondary"
-                        className="text-[10px] px-1.5 py-0"
+                        className="px-1.5 py-0 text-[10px] font-normal"
                         title={c.title}
                       >
                         {c.label}

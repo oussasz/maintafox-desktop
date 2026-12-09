@@ -244,7 +244,7 @@ export function DomainBrowserPanel({ onCreateDraftSet }: DomainBrowserPanelProps
   );
 
   return (
-    <aside className="flex h-full w-[min(100%,24rem)] min-w-[20rem] shrink-0 flex-col border-r border-surface-border">
+    <aside className="flex h-full w-[min(100%,28rem)] min-w-[20rem] shrink-0 flex-col border-r border-surface-border">
       {/* Search */}
       <div className="border-b border-surface-border p-3">
         <div className="relative">
@@ -331,7 +331,7 @@ export function DomainBrowserPanel({ onCreateDraftSet }: DomainBrowserPanelProps
               {showGroupHeader ? (
                 <div
                   role="presentation"
-                  className="sticky top-0 z-10 border-b border-surface-border bg-surface-1 px-3 py-1 text-[11px] font-semibold uppercase tracking-wide text-text-muted"
+                  className="sticky top-0 z-10 border-b border-surface-border bg-surface-1 px-3 py-1 text-xs font-medium text-text-secondary"
                 >
                   {t(`groups.${group}`)}
                 </div>

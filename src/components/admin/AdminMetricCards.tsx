@@ -3,12 +3,12 @@
  * exception (people without a role). Each tile opens the tab behind its figure. A failed load is
  * said (with retry) instead of keeping stale numbers silently.
  */
-import { AlertTriangle, MonitorSmartphone, Shield, Users } from "lucide-react";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 
-import { KpiTile } from "@/components/metrics/KpiTile";
+import { VisualMetricCard } from "@/components/metrics/VisualMetricCard";
 import { ErrorState } from "@/components/ui/data-state";
+import { mfTone } from "@/design-system/tone";
 import { useFormatters } from "@/hooks/use-formatters";
 import { getAdminStats } from "@/services/rbac-service";
 import type { AdminStatsPayload } from "@shared/ipc-types";
@@ -48,8 +48,8 @@ export function AdminMetricCards({ onOpen, canOpen }: AdminMetricCardsProps = {}
     };
   }, [load]);
 
-  const opener = (target: AdminMetricTarget) =>
-    onOpen && (canOpen?.(target) ?? true) ? { onOpen: () => onOpen(target) } : {};
+  const open = (target: AdminMetricTarget) =>
+    onOpen && (canOpen?.(target) ?? true) ? { onClick: () => onOpen(target) } : {};
   const value = (n: number | undefined) => (n == null ? "—" : formatNumber(n));
 
   if (error != null && stats == null) {
@@ -65,40 +65,46 @@ export function AdminMetricCards({ onOpen, canOpen }: AdminMetricCardsProps = {}
 
   return (
     <div className="space-y-2">
-      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
-        <KpiTile
-          label={t("metrics.activeUsers")}
+      {/* Equal slim tiles; the definition of the exception sits behind its "?"; a tint only when
+          somebody has no role. Each tile opens the tab behind its figure. */}
+      <div className="grid grid-cols-2 gap-f8 lg:grid-cols-4">
+        <VisualMetricCard
+          layout="compact"
+          dense
+          title={t("metrics.activeUsers")}
           value={value(stats?.active_users)}
-          icon={Users}
-          {...opener("users")}
+          {...open("users")}
         />
-        <KpiTile
-          label={t("metrics.roles")}
+        <VisualMetricCard
+          layout="compact"
+          dense
+          title={t("metrics.roles")}
           value={value(stats?.total_roles)}
-          icon={Shield}
-          {...(stats
-            ? {
-                hint: t("metrics.rolesSplit", {
+          context={
+            stats
+              ? t("metrics.rolesSplit", {
                   system: formatNumber(stats.system_roles),
                   custom: formatNumber(stats.custom_roles),
-                }),
-              }
-            : {})}
-          {...opener("roles")}
+                })
+              : undefined
+          }
+          {...open("roles")}
         />
-        <KpiTile
-          label={t("metrics.activeSessions")}
+        <VisualMetricCard
+          layout="compact"
+          dense
+          title={t("metrics.activeSessions")}
           value={value(stats?.active_sessions)}
-          icon={MonitorSmartphone}
-          {...opener("sessions")}
+          {...open("sessions")}
         />
-        <KpiTile
-          label={t("metrics.unassigned")}
+        <VisualMetricCard
+          layout="compact"
+          dense
+          title={t("metrics.unassigned")}
           value={value(stats?.unassigned_users)}
-          icon={AlertTriangle}
-          hint={t("metrics.unassignedHint")}
-          {...(stats && stats.unassigned_users > 0 ? { tone: "attention" as const } : {})}
-          {...opener("users")}
+          help={t("metrics.unassignedHint")}
+          {...(stats && stats.unassigned_users > 0 ? { className: mfTone.attention.panel } : {})}
+          {...open("users")}
         />
       </div>
       {error != null ? (
