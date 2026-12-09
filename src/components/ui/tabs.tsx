@@ -29,31 +29,43 @@ const TabsList = React.forwardRef<
     const list = listRef.current;
     const pill = pillRef.current;
     if (!list || !pill) return;
+    let frame = 0;
+    // Transitions are armed one frame after a placement, so a pill that appears (first mount, or a
+    // list shown after being hidden) is placed instantly instead of flying in from the corner.
+    const arm = () => {
+      cancelAnimationFrame(frame);
+      frame = requestAnimationFrame(() => {
+        pill.dataset["ready"] = "true";
+      });
+    };
     const place = () => {
       const active = list.querySelector<HTMLElement>('[role="tab"][data-state="active"]');
       if (!active || active.offsetWidth === 0) {
         pill.dataset["empty"] = "true";
+        delete pill.dataset["ready"];
         return;
       }
+      const wasEmpty = pill.dataset["empty"] === "true";
       delete pill.dataset["empty"];
+      if (wasEmpty) delete pill.dataset["ready"];
       pill.style.setProperty("--pill-x", `${active.offsetLeft}px`);
       pill.style.setProperty("--pill-y", `${active.offsetTop}px`);
       pill.style.setProperty("--pill-w", `${active.offsetWidth}px`);
       pill.style.setProperty("--pill-h", `${active.offsetHeight}px`);
+      if (wasEmpty || pill.dataset["ready"] !== "true") arm();
     };
     place();
-    const frame = requestAnimationFrame(() => {
-      pill.dataset["ready"] = "true";
-    });
     const mutations = new MutationObserver(place);
     mutations.observe(list, {
       subtree: true,
       childList: true,
+      characterData: true,
       attributes: true,
       attributeFilter: ["data-state"],
     });
     const resizes = new ResizeObserver(place);
     resizes.observe(list);
+    for (const tab of list.querySelectorAll('[role="tab"]')) resizes.observe(tab);
     return () => {
       cancelAnimationFrame(frame);
       mutations.disconnect();

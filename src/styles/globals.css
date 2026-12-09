@@ -720,7 +720,7 @@ svg.lucide {
   inset: 0;
   display: grid;
   place-items: center;
-  animation: mf-swap-in var(--motion-base) var(--ease-spring-snappy) both;
+  animation: mf-swap-in var(--motion-base) var(--ease-spring-snappy) backwards;
 }
 .mf-btn-status > svg {
   width: var(--fib-13);
@@ -765,18 +765,21 @@ svg.lucide {
     );
   }
   .mf-pop[data-state="open"] {
-    animation: mf-pop-in var(--motion-base) var(--ease-spring-soft) both;
+    animation: mf-pop-in var(--motion-base) var(--ease-spring-soft) backwards;
   }
   .mf-pop[data-state="closed"] {
-    animation: mf-pop-out var(--motion-exit) var(--ease-out) both;
+    animation: mf-pop-out var(--motion-exit) var(--ease-out) forwards;
   }
   .mf-pop[data-side="top"] {
     --mf-shift: 4px;
   }
   .mf-pop[data-state="open"]
     :is([role="menuitem"], [role="menuitemcheckbox"], [role="menuitemradio"], [role="option"]) {
-    animation: mf-item-in var(--motion-base) var(--ease-out) both;
-    animation-delay: calc(var(--i, 0) * var(--stagger));
+    animation: mf-item-in var(--motion-base) var(--ease-out) backwards;
+    animation-delay: calc(var(--i, 7) * var(--stagger));
+  }
+  .mf-pop :is([role^="menuitem"], [role="option"]):nth-child(1) {
+    --i: 0;
   }
   .mf-pop :is([role^="menuitem"], [role="option"]):nth-child(2) {
     --i: 1;
@@ -842,22 +845,22 @@ svg.lucide {
 }
 @media (prefers-reduced-motion: no-preference) {
   .mf-overlay[data-state="open"] {
-    animation: mf-fade-in var(--motion-base) var(--ease-out) both;
+    animation: mf-fade-in var(--motion-base) var(--ease-out) backwards;
   }
   .mf-overlay[data-state="closed"] {
-    animation: mf-fade-out var(--motion-exit) var(--ease-out) both;
+    animation: mf-fade-out var(--motion-exit) var(--ease-out) forwards;
   }
   .mf-dialog[data-state="open"] {
-    animation: mf-dialog-in var(--motion-slow) var(--ease-spring-soft) both;
+    animation: mf-dialog-in var(--motion-slow) var(--ease-spring-soft) backwards;
   }
   .mf-dialog[data-state="closed"] {
-    animation: mf-dialog-out var(--motion-exit) var(--ease-out) both;
+    animation: mf-dialog-out var(--motion-exit) var(--ease-out) forwards;
   }
   .mf-sheet[data-state="open"] {
-    animation: mf-sheet-in var(--motion-slow) var(--ease-spring-soft) both;
+    animation: mf-sheet-in var(--motion-slow) var(--ease-spring-soft) backwards;
   }
   .mf-sheet[data-state="closed"] {
-    animation: mf-sheet-out var(--motion-exit) var(--ease-out) both;
+    animation: mf-sheet-out var(--motion-exit) var(--ease-out) forwards;
   }
 }
 @keyframes mf-dialog-in {
