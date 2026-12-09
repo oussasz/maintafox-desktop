@@ -74,7 +74,16 @@ const PEOPLE_ROWS: PersonRow[] = [
   [3, "EMP-0103", "Samir Ouali", "employee", 1, "Technicien mécanicien", "technician", null],
   [4, "EMP-0104", "Yacine Belkacem", "employee", 1, "Mécanicien", "technician", null],
   [5, "EMP-0105", "Amine Ferhat", "employee", 2, "Électricien", "technician", null],
-  [6, "EMP-0106", "Lilia Mansouri", "employee", 3, "Technicienne instrumentation", "technician", null],
+  [
+    6,
+    "EMP-0106",
+    "Lilia Mansouri",
+    "employee",
+    3,
+    "Technicienne instrumentation",
+    "technician",
+    null,
+  ],
   [7, "EMP-0107", "Brahimi O.", "employee", 1, "Responsable maintenance", "engineer", null],
   [8, "EMP-0108", "Rachid Meziane", "employee", 3, "Automaticien", "technician", null],
   [9, "EXT-0021", "Hamid Rezig", "contractor", null, "Échafaudeur", "contractor", 1],
@@ -126,16 +135,24 @@ const personName = (id: number): string => PEOPLE_ROWS.find((p) => p[0] === id)?
 
 // ── Permits ──────────────────────────────────────────────────────────────────────────────────
 
-const PERMIT_TYPES_ROWS: [number, string, string, boolean, boolean, boolean, number | null, boolean][] =
-  [
-    // id, code, name (seeded English text), hse, gas, isolation, max hours, three-person
-    [1, "loto", "LOTO", false, false, true, 24, true],
-    [2, "hot_work", "Hot work", true, true, false, 8, false],
-    [3, "confined_space", "Confined space", true, true, true, 8, true],
-    [4, "cold_work", "Cold work", false, false, false, 72, false],
-    [5, "electrical_lv", "Electrical LV", false, false, true, 12, false],
-    [6, "work_at_height", "Work at height", true, false, false, 12, false],
-  ];
+const PERMIT_TYPES_ROWS: [
+  number,
+  string,
+  string,
+  boolean,
+  boolean,
+  boolean,
+  number | null,
+  boolean,
+][] = [
+  // id, code, name (seeded English text), hse, gas, isolation, max hours, three-person
+  [1, "loto", "LOTO", false, false, true, 24, true],
+  [2, "hot_work", "Hot work", true, true, false, 8, false],
+  [3, "confined_space", "Confined space", true, true, true, 8, true],
+  [4, "cold_work", "Cold work", false, false, false, 72, false],
+  [5, "electrical_lv", "Electrical LV", false, false, true, 12, false],
+  [6, "work_at_height", "Work at height", true, false, false, 12, false],
+];
 const PERMIT_TYPES = PERMIT_TYPES_ROWS.map(([id, code, name, hse, gas, iso, max, three]) => ({
   id,
   entity_sync_id: `ptype-${id}`,
@@ -170,7 +187,10 @@ function permit(id: number, f: Record<string, unknown>) {
   const assetCode = String(f["asset"] ?? "PMP-101");
   const a = ASSETS[assetCode] ?? { id: 101, label: "" };
   const wo = (f["wo"] as string | undefined) ?? null;
-  const { type: _t, asset: _a, wo: _w, ...rest } = f;
+  const rest: Record<string, unknown> = { ...f };
+  delete rest["type"];
+  delete rest["asset"];
+  delete rest["wo"];
   return {
     id,
     entity_sync_id: `permit-${id}`,
@@ -324,17 +344,39 @@ const PERMITS = [
     expires_at: at(-11, 17),
   }),
 ];
-const permitById = (id: number) => PERMITS.find((p) => p.id === id) ?? PERMITS[0];
+const permitById = (id: number) => {
+  const found = PERMITS.find((p) => p.id === id) ?? PERMITS[0];
+  if (!found) throw new Error("preview: no permit sample");
+  return found;
+};
 
 const ENERGY = [
-  { id: 1, code: "electrical", label: "Électrique", label_en: "Electrical", review_required: false },
+  {
+    id: 1,
+    code: "electrical",
+    label: "Électrique",
+    label_en: "Electrical",
+    review_required: false,
+  },
   { id: 2, code: "hydraulic", label: "Hydraulique", label_en: "Hydraulic", review_required: false },
   { id: 3, code: "mechanical", label: "Mécanique", label_en: "Mechanical", review_required: false },
   { id: 4, code: "pneumatic", label: "Pneumatique", label_en: "Pneumatic", review_required: false },
 ];
 const METHODS = [
-  { id: 11, code: "lock_breaker", label: "Cadenassage disjoncteur", label_en: "Breaker lockout", review_required: false },
-  { id: 12, code: "lock_valve", label: "Cadenassage vanne", label_en: "Valve lockout", review_required: false },
+  {
+    id: 11,
+    code: "lock_breaker",
+    label: "Cadenassage disjoncteur",
+    label_en: "Breaker lockout",
+    review_required: false,
+  },
+  {
+    id: 12,
+    code: "lock_valve",
+    label: "Cadenassage vanne",
+    label_en: "Valve lockout",
+    review_required: false,
+  },
   { id: 13, code: "blind", label: "Joint plein", label_en: "Blind flange", review_required: false },
 ];
 
@@ -479,7 +521,8 @@ const ISOLATIONS = [
     forced_removal: true,
     forced_authorized_by_id: 2,
     forced_authorized_by_name: "Nadia Benali",
-    forced_reason: "Le titulaire du cadenas a quitté le site (fin de poste) ; remise en service urgente.",
+    forced_reason:
+      "Le titulaire du cadenas a quitté le site (fin de poste) ; remise en service urgente.",
     forced_worker_absent: true,
     forced_contact_attempts: [
       { at: atH(-124), method: "phone", result: "Pas de réponse" },
@@ -594,7 +637,10 @@ function gasTest(id: number, permitId: number, f: Record<string, unknown>) {
   };
 }
 const GAS_TESTS: Record<number, unknown[]> = {
-  3: [gasTest(1, 3, {}), gasTest(2, 3, { measured_at: atH(-6), counts: false, lel_percent: 12, within_limits: false })],
+  3: [
+    gasTest(1, 3, {}),
+    gasTest(2, 3, { measured_at: atH(-6), counts: false, lel_percent: 12, within_limits: false }),
+  ],
   4: [gasTest(3, 4, { lel_percent: 1 })],
   8: [gasTest(4, 8, { measured_at: atH(-30), counts: false })],
 };
@@ -747,7 +793,12 @@ const WORKERS = [
   }),
   worker(4, 1, { personnel_id: 7, role_on_permit: "Chef d'équipe", is_me: true }),
   worker(5, 2, { personnel_id: 5, role_on_permit: "Électricien" }),
-  worker(6, 2, { personnel_id: 7, role_on_permit: "Chef d'équipe", is_me: true, open_lock: lockOf(3) }),
+  worker(6, 2, {
+    personnel_id: 7,
+    role_on_permit: "Chef d'équipe",
+    is_me: true,
+    open_lock: lockOf(3),
+  }),
   worker(7, 3, {
     personnel_id: null,
     external_name: "Farid Tounsi",
@@ -825,10 +876,7 @@ function round(id: number, f: Record<string, unknown>) {
     ...f,
   };
 }
-function summary(
-  r: ReturnType<typeof round>,
-  f: Record<string, unknown>,
-): Record<string, unknown> {
+function summary(r: ReturnType<typeof round>, f: Record<string, unknown>): Record<string, unknown> {
   const tpl = TEMPLATES.find((t) => t.id === r.template_id) ?? TEMPLATES[0];
   return {
     round: r,
@@ -851,58 +899,172 @@ function summary(
   };
 }
 const ROUNDS = [
-  summary(round(1, { template_id: 1, status: "in_progress", started_at: atH(-1), completion_percentage: 58, scheduled_at: at(0, 7) }), {
-    recorded_count: 7,
-    exception_count: 1,
-    open_anomaly_count: 1,
-  }),
-  summary(round(2, { template_id: 2, status: "scheduled", assigned_to_id: 5, scheduled_at: at(0, 10), schedule_id: 2 }), {
-    checkpoint_count: 9,
-    schedule_code: "PLN-ELEC-J",
-    schedule_name: "Ronde électrique quotidienne",
-  }),
-  summary(round(3, { template_id: 3, status: "released", assigned_to_id: 3, scheduled_at: at(0, 13), schedule_id: 3 }), {
-    checkpoint_count: 14,
-    schedule_code: "PLN-CONV-J",
-    schedule_name: "Ronde convoyeurs",
-  }),
-  summary(round(4, { template_id: 1, status: "scheduled", assigned_to_id: 4, scheduled_at: at(-1, 7), window_end_at: at(-1, 18) }), {
-    is_overdue: true,
-  }),
-  summary(round(5, { template_id: 4, status: "scheduled", assigned_to_id: null, assigned_team_id: 1, scheduled_at: at(-3, 9), schedule_id: 4, window_end_at: at(-3, 17) }), {
-    is_overdue: true,
-    assigned_to_name: null,
-    assigned_team_name: "Équipe mécanique A",
-    checkpoint_count: 20,
-    schedule_code: "PLN-HSE-M",
-    schedule_name: "Contrôle HSE mensuel",
-  }),
-  summary(round(6, { template_id: 1, status: "completed_with_findings", completed_at: at(-1, 9), started_at: at(-1, 8), completion_percentage: 100, scheduled_at: at(-1, 7) }), {
-    recorded_count: 12,
-    exception_count: 3,
-    open_anomaly_count: 2,
-  }),
-  summary(round(7, { template_id: 2, status: "completed", assigned_to_id: 5, completed_at: at(-2, 11), started_at: at(-2, 10), completion_percentage: 100, scheduled_at: at(-2, 10), schedule_id: 2 }), {
-    checkpoint_count: 9,
-    recorded_count: 9,
-  }),
-  summary(round(8, { template_id: 3, status: "reviewed", assigned_to_id: 3, completed_at: at(-4, 15), started_at: at(-4, 13), reviewed_at: at(-3, 8), reviewed_by_id: 1, completion_percentage: 100, scheduled_at: at(-4, 13), schedule_id: 3 }), {
-    checkpoint_count: 14,
-    recorded_count: 14,
-    reviewed_by_name: "Karim Haddad",
-  }),
-  summary(round(9, { template_id: 5, status: "missed", assigned_to_id: 8, scheduled_at: at(-6, 9), missed_at: at(-5, 9), schedule_id: 5 }), {
-    checkpoint_count: 8,
-    schedule_code: "PLN-AIR-H",
-    schedule_name: "Ronde air comprimé hebdomadaire",
-  }),
-  summary(round(10, { template_id: 1, status: "reviewed", completed_at: at(-8, 9), started_at: at(-8, 8), reviewed_at: at(-7, 8), reviewed_by_id: 1, completion_percentage: 100, scheduled_at: at(-8, 7) }), {
-    recorded_count: 12,
-    reviewed_by_name: "Karim Haddad",
-  }),
+  summary(
+    round(1, {
+      template_id: 1,
+      status: "in_progress",
+      started_at: atH(-1),
+      completion_percentage: 58,
+      scheduled_at: at(0, 7),
+    }),
+    {
+      recorded_count: 7,
+      exception_count: 1,
+      open_anomaly_count: 1,
+    },
+  ),
+  summary(
+    round(2, {
+      template_id: 2,
+      status: "scheduled",
+      assigned_to_id: 5,
+      scheduled_at: at(0, 10),
+      schedule_id: 2,
+    }),
+    {
+      checkpoint_count: 9,
+      schedule_code: "PLN-ELEC-J",
+      schedule_name: "Ronde électrique quotidienne",
+    },
+  ),
+  summary(
+    round(3, {
+      template_id: 3,
+      status: "released",
+      assigned_to_id: 3,
+      scheduled_at: at(0, 13),
+      schedule_id: 3,
+    }),
+    {
+      checkpoint_count: 14,
+      schedule_code: "PLN-CONV-J",
+      schedule_name: "Ronde convoyeurs",
+    },
+  ),
+  summary(
+    round(4, {
+      template_id: 1,
+      status: "scheduled",
+      assigned_to_id: 4,
+      scheduled_at: at(-1, 7),
+      window_end_at: at(-1, 18),
+    }),
+    {
+      is_overdue: true,
+    },
+  ),
+  summary(
+    round(5, {
+      template_id: 4,
+      status: "scheduled",
+      assigned_to_id: null,
+      assigned_team_id: 1,
+      scheduled_at: at(-3, 9),
+      schedule_id: 4,
+      window_end_at: at(-3, 17),
+    }),
+    {
+      is_overdue: true,
+      assigned_to_name: null,
+      assigned_team_name: "Équipe mécanique A",
+      checkpoint_count: 20,
+      schedule_code: "PLN-HSE-M",
+      schedule_name: "Contrôle HSE mensuel",
+    },
+  ),
+  summary(
+    round(6, {
+      template_id: 1,
+      status: "completed_with_findings",
+      completed_at: at(-1, 9),
+      started_at: at(-1, 8),
+      completion_percentage: 100,
+      scheduled_at: at(-1, 7),
+    }),
+    {
+      recorded_count: 12,
+      exception_count: 3,
+      open_anomaly_count: 2,
+    },
+  ),
+  summary(
+    round(7, {
+      template_id: 2,
+      status: "completed",
+      assigned_to_id: 5,
+      completed_at: at(-2, 11),
+      started_at: at(-2, 10),
+      completion_percentage: 100,
+      scheduled_at: at(-2, 10),
+      schedule_id: 2,
+    }),
+    {
+      checkpoint_count: 9,
+      recorded_count: 9,
+    },
+  ),
+  summary(
+    round(8, {
+      template_id: 3,
+      status: "reviewed",
+      assigned_to_id: 3,
+      completed_at: at(-4, 15),
+      started_at: at(-4, 13),
+      reviewed_at: at(-3, 8),
+      reviewed_by_id: 1,
+      completion_percentage: 100,
+      scheduled_at: at(-4, 13),
+      schedule_id: 3,
+    }),
+    {
+      checkpoint_count: 14,
+      recorded_count: 14,
+      reviewed_by_name: "Karim Haddad",
+    },
+  ),
+  summary(
+    round(9, {
+      template_id: 5,
+      status: "missed",
+      assigned_to_id: 8,
+      scheduled_at: at(-6, 9),
+      missed_at: at(-5, 9),
+      schedule_id: 5,
+    }),
+    {
+      checkpoint_count: 8,
+      schedule_code: "PLN-AIR-H",
+      schedule_name: "Ronde air comprimé hebdomadaire",
+    },
+  ),
+  summary(
+    round(10, {
+      template_id: 1,
+      status: "reviewed",
+      completed_at: at(-8, 9),
+      started_at: at(-8, 8),
+      reviewed_at: at(-7, 8),
+      reviewed_by_id: 1,
+      completion_percentage: 100,
+      scheduled_at: at(-8, 7),
+    }),
+    {
+      recorded_count: 12,
+      reviewed_by_name: "Karim Haddad",
+    },
+  ),
 ];
 
-const CHECKS: [string, string, string, number | null, number | null, number | null, number | null, string | null][] = [
+const CHECKS: [
+  string,
+  string,
+  string,
+  number | null,
+  number | null,
+  number | null,
+  number | null,
+  string | null,
+][] = [
   // code, description, type, normal min, normal max, warning min, warning max, unit
   ["P1", "Pression de refoulement", "numeric", 3.5, 5.5, 3, 6, "bar"],
   ["P2", "Température palier côté accouplement", "numeric", 20, 70, 10, 85, "°C"],
@@ -1004,7 +1166,11 @@ function anomalyRow(id: number, a: Record<string, unknown>, f: Record<string, un
   };
 }
 const ANOMALY_ROWS = [
-  anomalyRow(1, { description: "Vibrations au-dessus du seuil d'alerte (8,2 mm/s)", severity: 3 }, {}),
+  anomalyRow(
+    1,
+    { description: "Vibrations au-dessus du seuil d'alerte (8,2 mm/s)", severity: 3 },
+    {},
+  ),
   anomalyRow(
     2,
     { description: "Température palier élevée (82 °C)", severity: 2, round_id: 6 },
@@ -1023,7 +1189,14 @@ const ANOMALY_ROWS = [
   ),
   anomalyRow(
     3,
-    { description: "Fuite visible à la garniture", severity: 2, round_id: 1, resolution_status: "triaged", routing_decision: "di", linked_di_id: 3 },
+    {
+      description: "Fuite visible à la garniture",
+      severity: 2,
+      round_id: 1,
+      resolution_status: "triaged",
+      routing_decision: "di",
+      linked_di_id: 3,
+    },
     {
       round_status: "in_progress",
       checkpoint_code: "P4",
@@ -1044,7 +1217,12 @@ const ANOMALY_ROWS = [
   ),
   anomalyRow(
     4,
-    { description: "Éclairage de secours HS dans la salle MCC", severity: 1, round_id: 7, resolution_status: "deferred" },
+    {
+      description: "Éclairage de secours HS dans la salle MCC",
+      severity: 1,
+      round_id: 7,
+      resolution_status: "deferred",
+    },
     {
       template_code: "RND-ELEC",
       template_name: "Ronde postes électriques MCC",
@@ -1065,7 +1243,14 @@ const ANOMALY_ROWS = [
   ),
   anomalyRow(
     5,
-    { description: "Courroie convoyeur effilochée", severity: 2, round_id: 8, resolution_status: "resolved", routing_decision: "wo", linked_work_order_id: 1090 },
+    {
+      description: "Courroie convoyeur effilochée",
+      severity: 2,
+      round_id: 8,
+      resolution_status: "resolved",
+      routing_decision: "wo",
+      linked_work_order_id: 1090,
+    },
     {
       template_code: "RND-CONV",
       template_name: "Ronde convoyeurs et tapis",
@@ -1132,13 +1317,40 @@ function schedule(id: number, f: Record<string, unknown>, s: Record<string, unkn
   };
 }
 const SCHEDULES = [
-  schedule(1, { assigned_to_name: "Yacine Belkacem", overdue_round_count: 1, open_round_count: 3 }, { code: "PLN-POMPES-J", name: "Ronde pompes quotidienne", template_id: 1 }),
-  schedule(2, { assigned_to_name: "Amine Ferhat" }, { code: "PLN-ELEC-J", name: "Ronde électrique quotidienne", template_id: 2, assigned_to_id: 5 }),
-  schedule(3, { assigned_to_name: "Samir Ouali", next_due_at: at(2, 13) }, { code: "PLN-CONV-J", name: "Ronde convoyeurs", template_id: 3, interval_unit: "day", interval_value: 2, assigned_to_id: 3 }),
+  schedule(
+    1,
+    { assigned_to_name: "Yacine Belkacem", overdue_round_count: 1, open_round_count: 3 },
+    { code: "PLN-POMPES-J", name: "Ronde pompes quotidienne", template_id: 1 },
+  ),
+  schedule(
+    2,
+    { assigned_to_name: "Amine Ferhat" },
+    { code: "PLN-ELEC-J", name: "Ronde électrique quotidienne", template_id: 2, assigned_to_id: 5 },
+  ),
+  schedule(
+    3,
+    { assigned_to_name: "Samir Ouali", next_due_at: at(2, 13) },
+    {
+      code: "PLN-CONV-J",
+      name: "Ronde convoyeurs",
+      template_id: 3,
+      interval_unit: "day",
+      interval_value: 2,
+      assigned_to_id: 3,
+    },
+  ),
   schedule(
     4,
     { assigned_team_name: "Équipe mécanique A", overdue_round_count: 1, next_due_at: at(18, 9) },
-    { code: "PLN-HSE-M", name: "Contrôle HSE mensuel", template_id: 4, interval_unit: "month", interval_value: 1, assigned_to_id: null, assigned_team_id: 1 },
+    {
+      code: "PLN-HSE-M",
+      name: "Contrôle HSE mensuel",
+      template_id: 4,
+      interval_unit: "month",
+      interval_value: 1,
+      assigned_to_id: null,
+      assigned_team_id: 1,
+    },
   ),
   schedule(
     5,
@@ -1189,7 +1401,8 @@ const SIGNALS = [
 }));
 
 function runner(roundId: number) {
-  const s = (ROUNDS.find((r) => (r["round"] as { id: number }).id === roundId) ?? ROUNDS[0]) as Record<string, unknown>;
+  const s = (ROUNDS.find((r) => (r["round"] as { id: number }).id === roundId) ??
+    ROUNDS[0]) as Record<string, unknown>;
   const results = [
     result(0, "pass", 4.2),
     result(1, "warning", 78),
@@ -1214,7 +1427,9 @@ function runner(roundId: number) {
               round_scheduled_at: at(-d, 7),
               recorded_at: at(-d, 8),
               result_status: "pass",
-              numeric_value: (cp.normal_min ?? 0) + ((cp.normal_max ?? 5) - (cp.normal_min ?? 0)) * (0.4 + d / 20),
+              numeric_value:
+                (cp.normal_min ?? 0) +
+                ((cp.normal_max ?? 5) - (cp.normal_min ?? 0)) * (0.4 + d / 20),
               text_value: null,
               boolean_value: null,
               comment: null,
@@ -1345,7 +1560,13 @@ function matrix(args: Args) {
   return { columns: MATRIX_COLUMNS, rows, generated_on: day(0) };
 }
 
-function session(id: number, course: string, certId: number | null, startDays: number, f: Record<string, unknown>) {
+function session(
+  id: number,
+  course: string,
+  certId: number | null,
+  startDays: number,
+  f: Record<string, unknown>,
+) {
   return {
     id,
     entity_sync_id: `sess-${id}`,
@@ -1362,19 +1583,32 @@ function session(id: number, course: string, certId: number | null, startDays: n
 }
 const SESSIONS = [
   session(1, "Recyclage habilitation électrique B1V", 1, 12, {}),
-  session(2, "Consignation LOTO — initiale", 2, 26, { location: "Atelier mécanique", instructor_id: 2 }),
-  session(3, "Espace confiné CATEC", 3, -20, { instructor_id: 7, location: "Centre agréé Safetech (Alger)" }),
+  session(2, "Consignation LOTO — initiale", 2, 26, {
+    location: "Atelier mécanique",
+    instructor_id: 2,
+  }),
+  session(3, "Espace confiné CATEC", 3, -20, {
+    instructor_id: 7,
+    location: "Centre agréé Safetech (Alger)",
+  }),
   session(4, "Travail en hauteur", 4, -75, { location: "Plateau pédagogique", min_pass_score: 80 }),
   session(5, "Sauveteur secouriste du travail", 7, 40, { instructor_id: null }),
 ];
-function attendance(id: number, sessionId: number, personnelId: number, status: string, score: number | null) {
+function attendance(
+  id: number,
+  sessionId: number,
+  personnelId: number,
+  status: string,
+  score: number | null,
+) {
   return {
     id,
     entity_sync_id: `att-${id}`,
     session_id: sessionId,
     personnel_id: personnelId,
     attendance_status: status,
-    completed_at: status === "passed" || status === "failed" ? at(sessionId === 3 ? -20 : -75, 17) : null,
+    completed_at:
+      status === "passed" || status === "failed" ? at(sessionId === 3 ? -20 : -75, 17) : null,
     score,
     row_version: 1,
   };
@@ -1429,13 +1663,35 @@ function certReq(id: number, certId: number, f: Record<string, unknown>) {
   });
 }
 const REQUIREMENTS = [
-  certReq(1, 3, { target_kind: "permit_type", target_code: "confined_space", target_label: "Espace confiné" }),
-  certReq(2, 8, { target_kind: "permit_type", target_code: "hot_work", target_label: "Travaux par point chaud" }),
-  certReq(3, 4, { target_kind: "permit_type", target_code: "work_at_height", target_label: "Travail en hauteur", coverage: "any" }),
-  certReq(4, 1, { target_kind: "permit_type", target_code: "electrical_lv", target_label: "Électricité BT" }),
+  certReq(1, 3, {
+    target_kind: "permit_type",
+    target_code: "confined_space",
+    target_label: "Espace confiné",
+  }),
+  certReq(2, 8, {
+    target_kind: "permit_type",
+    target_code: "hot_work",
+    target_label: "Travaux par point chaud",
+  }),
+  certReq(3, 4, {
+    target_kind: "permit_type",
+    target_code: "work_at_height",
+    target_label: "Travail en hauteur",
+    coverage: "any",
+  }),
+  certReq(4, 1, {
+    target_kind: "permit_type",
+    target_code: "electrical_lv",
+    target_label: "Électricité BT",
+  }),
   certReq(5, 2, { target_kind: "loto_role", target_code: "isolation_apply" }),
   certReq(6, 2, { target_kind: "loto_role", target_code: "isolation_verify" }),
-  certReq(7, 1, { target_kind: "work_order_type", target_code: "corrective", target_label: "Correctif", coverage: "any" }),
+  certReq(7, 1, {
+    target_kind: "work_order_type",
+    target_code: "corrective",
+    target_label: "Correctif",
+    coverage: "any",
+  }),
   requirement(8, {
     target_kind: "work_order_type",
     target_code: "preventive",
@@ -1445,10 +1701,23 @@ const REQUIREMENTS = [
     skill_label: "Alignement et roulements",
     min_proficiency_level: 3,
   }),
-  certReq(9, 6, { target_kind: "work_order", work_order_id: 1118, work_order_code: "OT-2026-0118", target_label: "Remplacement garniture pompe", notes: "Levage du groupe moteur-pompe" }),
+  certReq(9, 6, {
+    target_kind: "work_order",
+    work_order_id: 1118,
+    work_order_code: "OT-2026-0118",
+    target_label: "Remplacement garniture pompe",
+    notes: "Levage du groupe moteur-pompe",
+  }),
 ];
 
-function pending(id: number, kind: "skill" | "certification", personnelId: number, code: string, label: string, f: Record<string, unknown>) {
+function pending(
+  id: number,
+  kind: "skill" | "certification",
+  personnelId: number,
+  code: string,
+  label: string,
+  f: Record<string, unknown>,
+) {
   const p = PEOPLE_ROWS.find((x) => x[0] === personnelId);
   return {
     kind,
@@ -1470,11 +1739,31 @@ function pending(id: number, kind: "skill" | "certification", personnelId: numbe
   };
 }
 const PENDING = [
-  pending(11, "certification", 4, "CATEC", "Travail en espace confiné (CATEC)", { issued_at: day(-30), valid_to: day(1065), issuing_body: "Safetech Alger", certificate_ref: "SAF-2026-0187" }),
-  pending(12, "certification", 9, "TRAV-HAUT", "Travail en hauteur et port du harnais", { issued_at: day(-12), valid_to: day(1083), issuing_body: "AlgérieForm", certificate_ref: "AF-4471", source_type: "upload" }),
-  pending(21, "skill", 6, "SK-AUTOM", "Automatisme / API", { proficiency_level: 3, source_type: "declared" }),
-  pending(22, "skill", 3, "SK-ALIGN", "Alignement et roulements", { proficiency_level: 4, source_type: "import" }),
-  pending(23, "skill", 8, "SK-HYDRAU", "Hydraulique industrielle", { proficiency_level: 2, valid_to: day(365) }),
+  pending(11, "certification", 4, "CATEC", "Travail en espace confiné (CATEC)", {
+    issued_at: day(-30),
+    valid_to: day(1065),
+    issuing_body: "Safetech Alger",
+    certificate_ref: "SAF-2026-0187",
+  }),
+  pending(12, "certification", 9, "TRAV-HAUT", "Travail en hauteur et port du harnais", {
+    issued_at: day(-12),
+    valid_to: day(1083),
+    issuing_body: "AlgérieForm",
+    certificate_ref: "AF-4471",
+    source_type: "upload",
+  }),
+  pending(21, "skill", 6, "SK-AUTOM", "Automatisme / API", {
+    proficiency_level: 3,
+    source_type: "declared",
+  }),
+  pending(22, "skill", 3, "SK-ALIGN", "Alignement et roulements", {
+    proficiency_level: 4,
+    source_type: "import",
+  }),
+  pending(23, "skill", 8, "SK-HYDRAU", "Hydraulique industrielle", {
+    proficiency_level: 2,
+    valid_to: day(365),
+  }),
 ];
 
 const OVERRIDES = [
@@ -1503,7 +1792,8 @@ const OVERRIDES = [
         source_code: "corrective",
       },
     ],
-    reason: "Recyclage planifié la semaine prochaine ; travail encadré par le chef d'équipe électricité.",
+    reason:
+      "Recyclage planifié la semaine prochaine ; travail encadré par le chef d'équipe électricité.",
     approved_by_id: 2,
     approved_by_name: "Nadia Benali",
     approved_at: at(-3, 9),
@@ -1552,7 +1842,13 @@ const OVERRIDES = [
   },
 ];
 
-function cert(id: number, personnelId: number, typeId: number, status: string, expiresInDays: number | null) {
+function cert(
+  id: number,
+  personnelId: number,
+  typeId: number,
+  status: string,
+  expiresInDays: number | null,
+) {
   const t = CERT_TYPES.find((x) => x.id === typeId);
   return {
     id,
@@ -1818,7 +2114,9 @@ export const COMPLIANCE_ANSWERS: Record<string, Answer> = {
     const f = (args?.["filter"] ?? {}) as { statuses?: string[] | null; round_id?: number | null };
     const items = ANOMALY_ROWS.filter(
       (r) =>
-        (!f.statuses || f.statuses.length === 0 || f.statuses.includes(r.anomaly.resolution_status)) &&
+        (!f.statuses ||
+          f.statuses.length === 0 ||
+          f.statuses.includes(r.anomaly.resolution_status)) &&
         (f.round_id == null || r.anomaly.round_id === f.round_id),
     );
     return { items, total: items.length };
