@@ -3,6 +3,7 @@
  * (article sources list, comparison card, scorecard).
  */
 
+import type { Tone } from "@/design-system/tone";
 import type { SupplierArticleSource } from "@shared/ipc-types";
 
 export type RiskLevel = "LOW" | "MEDIUM" | "HIGH";
@@ -20,16 +21,15 @@ export function normalizeRiskLevel(value: string | null | undefined): RiskLevel 
   return upper in RISK_RANK ? (upper as RiskLevel) : null;
 }
 
-export function riskBadgeVariant(
-  value: string | null | undefined,
-): "secondary" | "outline" | "destructive" {
+/** Tone of a supplier risk level (voyant): high = red, medium = amber, low / unknown = grey. */
+export function riskTone(value: string | null | undefined): Tone {
   switch (normalizeRiskLevel(value)) {
     case "HIGH":
-      return "destructive";
+      return "danger";
     case "MEDIUM":
-      return "outline";
+      return "warning";
     default:
-      return "secondary";
+      return "neutral";
   }
 }
 

@@ -15,6 +15,7 @@ import {
 } from "@/components/ui/dialog";
 import { MaintafoxLoader } from "@/components/ui/maintafox-loader";
 import { Separator } from "@/components/ui/separator";
+import { StatusChip } from "@/components/ui/status-chip";
 import {
   Table,
   TableBody,
@@ -415,23 +416,23 @@ export function RoleImportExportPanel() {
                           {row.validating ? (
                             <div className="h-4 w-16 animate-pulse rounded-full bg-muted" />
                           ) : status === "valid" ? (
-                            <Badge variant="default" className="text-[10px]">
-                              <CheckCircle className="mr-1 h-3 w-3" />
-                              {t("importExport.import.badges.valid", "Valid")}
-                            </Badge>
+                            <StatusChip
+                              tone="success"
+                              icon={CheckCircle}
+                              label={t("importExport.import.badges.valid", "Valid")}
+                            />
                           ) : status === "warnings" ? (
-                            <Badge
-                              variant="outline"
-                              className="border-tone-attention-border text-tone-attention-fg text-[10px]"
-                            >
-                              <AlertTriangle className="mr-1 h-3 w-3" />
-                              {t("importExport.import.badges.hasWarnings", "Warnings")}
-                            </Badge>
+                            <StatusChip
+                              tone="attention"
+                              icon={AlertTriangle}
+                              label={t("importExport.import.badges.hasWarnings", "Warnings")}
+                            />
                           ) : status === "blocked" ? (
-                            <Badge variant="destructive" className="text-[10px]">
-                              <XCircle className="mr-1 h-3 w-3" />
-                              {t("importExport.import.badges.blocked", "Blocked")}
-                            </Badge>
+                            <StatusChip
+                              tone="danger"
+                              icon={XCircle}
+                              label={t("importExport.import.badges.blocked", "Blocked")}
+                            />
                           ) : null}
                         </TableCell>
                       </TableRow>

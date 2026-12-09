@@ -14,6 +14,7 @@ import { LinkedEntityBadge } from "@/components/common/LinkedEntityBadge";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
+import { WO_STATUS_TONE, toneOf } from "@/design-system/tone";
 import { useWoStore } from "@/stores/wo-store";
 
 // ── Component ─────────────────────────────────────────────────────────────────
@@ -84,8 +85,8 @@ export function WoDiManagementPanel() {
                   {wo.asset_label ?? "—"}
                 </span>
                 <Badge
-                  variant="outline"
-                  className="text-[10px] border-0 bg-tone-neutral-bg text-tone-neutral-fg shrink-0"
+                  tone={toneOf(WO_STATUS_TONE, wo.status_code ?? "draft")}
+                  className="shrink-0"
                 >
                   {t(`status.${wo.status_code ?? "draft"}`)}
                 </Badge>

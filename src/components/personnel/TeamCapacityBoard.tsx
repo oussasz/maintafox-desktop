@@ -358,7 +358,7 @@ export const TeamCapacityBoard = forwardRef<TeamCapacityBoardHandle, TeamCapacit
           accessorKey: "status",
           header: t("crews.form.status"),
           cell: ({ row }) => (
-            <Badge variant="secondary" className="text-[10px]">
+            <Badge tone={row.original.status === "active" ? "success" : "neutral"}>
               {t(`crews.status.${row.original.status}`, row.original.status)}
             </Badge>
           ),

@@ -138,10 +138,9 @@ export function UserListPanel() {
                 row.original.is_active ? t("console.status.active") : t("console.status.disabled")
               }
               tone={row.original.is_active ? "success" : "neutral"}
-              dot
             />
             {row.original.is_locked ? (
-              <StatusChip label={t("console.status.locked")} tone="attention" dot />
+              <StatusChip label={t("console.status.locked")} tone="attention" />
             ) : null}
           </div>
         ),

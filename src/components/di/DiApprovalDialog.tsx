@@ -22,7 +22,7 @@ import {
   resolveDiOriginLabel,
   useDiReferenceLabels,
 } from "@/components/di/di-reference-labels";
-import { DI_STATUS_STYLE, diStatusToI18nKey } from "@/components/di/status-meta";
+import { diStatusToI18nKey } from "@/components/di/status-meta";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
@@ -37,6 +37,7 @@ import {
 import { Label } from "@/components/ui/label";
 import { Separator } from "@/components/ui/separator";
 import { Textarea } from "@/components/ui/textarea";
+import { DI_STATUS_TONE, toneOf } from "@/design-system/tone";
 import { printHtml } from "@/export/print-manager";
 import { useAccessAt } from "@/hooks/use-access-at";
 import { useSession } from "@/hooks/use-session";
@@ -431,10 +432,7 @@ export function DiApprovalDialog() {
                     title={di.converted_to_wo_title}
                     className="text-[10px] px-1.5 py-0"
                   />
-                  <Badge
-                    variant="outline"
-                    className={`text-[10px] border-0 ml-auto ${DI_STATUS_STYLE[di.status] ?? "bg-tone-neutral-bg"}`}
-                  >
+                  <Badge tone={toneOf(DI_STATUS_TONE, di.status)} className="ml-auto">
                     {t(`status.${diStatusToI18nKey(di.status)}` as const)}
                   </Badge>
                   <UrgencyBadge code={di.validated_urgency ?? di.reported_urgency} />

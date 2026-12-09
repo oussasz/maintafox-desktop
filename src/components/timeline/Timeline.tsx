@@ -6,7 +6,7 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { ErrorState } from "@/components/ui/data-state";
 import { mfTimeline } from "@/design-system/tokens";
-import { mfTone } from "@/design-system/tone";
+import type { Tone } from "@/design-system/tone";
 import { cn } from "@/lib/utils";
 import { formatDateTime, intlLocaleForLanguage } from "@/utils/format-date";
 
@@ -22,13 +22,13 @@ import type {
 } from "./types";
 
 /** Timeline badge tones on the design-system tone vocabulary (same chips as the lists). */
-const BADGE_TONE: Record<TimelineTone, string> = {
-  default: "",
-  success: mfTone.success.chip,
-  warning: mfTone.warning.chip,
-  danger: mfTone.danger.chip,
-  info: mfTone.info.chip,
-  muted: mfTone.neutral.chip,
+const BADGE_TONE: Record<TimelineTone, Tone | undefined> = {
+  default: undefined,
+  success: "success",
+  warning: "warning",
+  danger: "danger",
+  info: "info",
+  muted: "neutral",
 };
 
 const STEP_MARKER: Record<TimelineStepState, string> = {
@@ -52,7 +52,8 @@ function EntryBadges({ badges }: { badges?: TimelineBadge[] | undefined }) {
         <Badge
           key={`${b.label}-${i}`}
           variant="outline"
-          className={cn(mfTimeline.badge, b.tone ? BADGE_TONE[b.tone] : undefined)}
+          tone={b.tone ? BADGE_TONE[b.tone] : undefined}
+          className={b.tone && BADGE_TONE[b.tone] ? undefined : mfTimeline.badge}
         >
           {b.label}
         </Badge>

@@ -1,6 +1,7 @@
 import * as d3 from "d3";
 import { useId, useMemo } from "react";
 
+import { StatusChip } from "@/components/ui/status-chip";
 import { mfVisualMetric } from "@/design-system/tokens";
 import { cn } from "@/lib/utils";
 import type { OverviewKpiVizKind } from "@shared/overview-kpi-registry";
@@ -221,11 +222,8 @@ export function VisualMetricAlertBadge(props: {
   normalLabel: string;
   attentionLabel: string;
 }) {
-  if (props.count <= 0) {
-    return <span className={mfVisualMetric.alertNormal}>{props.normalLabel}</span>;
-  }
-  const tone = props.count >= 5 ? mfVisualMetric.alertDanger : mfVisualMetric.alertWarn;
-  return <span className={tone}>{props.attentionLabel}</span>;
+  if (props.count <= 0) return <StatusChip tone="success" label={props.normalLabel} />;
+  return <StatusChip tone={props.count >= 5 ? "danger" : "warning"} label={props.attentionLabel} />;
 }
 
 export function VisualMetricViz(props: {

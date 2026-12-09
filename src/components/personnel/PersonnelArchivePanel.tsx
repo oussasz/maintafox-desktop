@@ -13,8 +13,6 @@ import { listPersonnel } from "@/services/personnel-service";
 import { usePersonnelStore } from "@/stores/personnel-store";
 import type { Personnel } from "@shared/ipc-types";
 
-const INACTIVE_TABLE_BADGE = "bg-tone-neutral-bg text-tone-neutral-fg";
-
 export function PersonnelArchivePanel() {
   const { t } = useTranslation("personnel");
   const openPersonnel = usePersonnelStore((s) => s.openPersonnel);
@@ -60,11 +58,7 @@ export function PersonnelArchivePanel() {
       {
         accessorKey: "availability_status",
         header: t("list.columns.status"),
-        cell: () => (
-          <Badge variant="outline" className={`text-[10px] border-0 ${INACTIVE_TABLE_BADGE}`}>
-            {t("status.inactive")}
-          </Badge>
-        ),
+        cell: () => <Badge tone="neutral">{t("status.inactive")}</Badge>,
       },
       {
         accessorKey: "position_name",

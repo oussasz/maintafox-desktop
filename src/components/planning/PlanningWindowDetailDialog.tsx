@@ -41,9 +41,7 @@ export function PlanningWindowDetailDialog({
           <DialogTitle className="flex flex-wrap items-center gap-2">
             <span>{t("windows.detailTitle")}</span>
             {planningWindow ? <Badge variant="secondary">{typeLabel}</Badge> : null}
-            {planningWindow?.is_locked ? (
-              <Badge variant="outline">{t("windows.locked")}</Badge>
-            ) : null}
+            {planningWindow?.is_locked ? <Badge tone="neutral">{t("windows.locked")}</Badge> : null}
           </DialogTitle>
         </DialogHeader>
 

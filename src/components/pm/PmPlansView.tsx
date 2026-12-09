@@ -69,7 +69,6 @@ export function PmPlansView({ plans, loading, onOpenPlan }: PmPlansViewProps) {
               defaultValue: row.original.lifecycle_status,
             })}
             tone={toneOf(PM_PLAN_LIFECYCLE_TONE, row.original.lifecycle_status)}
-            dot
           />
         ),
       },

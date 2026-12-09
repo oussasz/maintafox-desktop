@@ -397,7 +397,7 @@ export function PersonnelPage() {
         header: t("list.columns.status"),
         cell: ({ row }) => {
           const s = row.original.availability_status;
-          return <StatusChip label={t(`status.${s}`)} tone={toneOf(AVAILABILITY_TONE, s)} dot />;
+          return <StatusChip label={t(`status.${s}`)} tone={toneOf(AVAILABILITY_TONE, s)} />;
         },
       },
       {

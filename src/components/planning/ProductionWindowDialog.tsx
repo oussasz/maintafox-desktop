@@ -36,11 +36,9 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { Switch } from "@/components/ui/switch";
-import { mfTone } from "@/design-system/tone";
 import { useFormatters } from "@/hooks/use-formatters";
 import { formatOrDash } from "@/lib/display";
 import { useCanReadList } from "@/lib/list-access";
-import { cn } from "@/lib/utils";
 import { listOrgTree } from "@/services/org-node-service";
 import { listPublishedReferenceValuesByDomainCode } from "@/services/reference-service";
 import type {
@@ -243,12 +241,12 @@ export function ProductionWindowDialog({
                 · {windowScopeLabel(window, t("windows.plantWide"))} ·{" "}
                 {formatDateTime(window.start_datetime)} – {formatDateTime(window.end_datetime)}
                 {window.is_locked === 1 && (
-                  <Badge className="ml-2" variant="secondary">
+                  <Badge tone="neutral" className="ml-2">
                     {t("windows.locked")}
                   </Badge>
                 )}
                 {window.scope_review_required === 1 && (
-                  <Badge className={cn("ml-2", mfTone.warning.chip)} variant="outline">
+                  <Badge tone="warning" className="ml-2">
                     {t("windows.scopeReview")}
                   </Badge>
                 )}

@@ -25,7 +25,7 @@ import {
 import type { SupplierArticleSource } from "@shared/ipc-types";
 import { P } from "@shared/rbac/permissions.generated";
 
-import { computeCompositeRatings, effectiveUnitPrice, riskBadgeVariant } from "./supplier-sourcing";
+import { computeCompositeRatings, effectiveUnitPrice, riskTone } from "./supplier-sourcing";
 
 const MAX_STARS = 5;
 
@@ -152,9 +152,7 @@ export function SupplierComparisonCard({
                       {formatAssetLabel(source.supplier_code, source.supplier_name)}
                     </span>
                     {source.is_preferred === 1 ? (
-                      <Badge className="h-5 text-xs">
-                        {t("procurement.suppliers.sources.preferred")}
-                      </Badge>
+                      <Badge tone="success">{t("procurement.suppliers.sources.preferred")}</Badge>
                     ) : null}
                   </div>
                 </TableCell>
@@ -166,7 +164,7 @@ export function SupplierComparisonCard({
                 </TableCell>
                 <TableCell className="px-2 py-1.5 text-xs">
                   {source.risk_level ? (
-                    <Badge variant={riskBadgeVariant(source.risk_level)} className="h-5 text-xs">
+                    <Badge tone={riskTone(source.risk_level)}>
                       {t(`procurement.suppliers.risk.${source.risk_level}`, {
                         defaultValue: source.risk_level,
                       })}

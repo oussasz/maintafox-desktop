@@ -77,11 +77,7 @@ export function OverrideLogPanel({ refreshKey = 0 }: { refreshKey?: number }) {
           <ul className="space-y-1">
             {row.original.gaps.map((g) => (
               <li key={g.requirement_key} className="flex items-center gap-1.5">
-                <StatusChip
-                  label={t(`gapStatus.${g.status}`)}
-                  tone={GAP_STATUS_TONE[g.status]}
-                  dot
-                />
+                <StatusChip label={t(`gapStatus.${g.status}`)} tone={GAP_STATUS_TONE[g.status]} />
                 <span className="text-xs">{describeGap(t, g, formatDate)}</span>
               </li>
             ))}

@@ -311,10 +311,9 @@ export function PurchaseOrderWorkspace({
                 <StatusChip
                   label={t(`procurement.statuses.${order.status}`, { defaultValue: order.status })}
                   tone={toneOf(PROCUREMENT_STATUS_TONE, order.status)}
-                  dot
                 />
                 {lateDays != null ? (
-                  <Badge variant="destructive">
+                  <Badge tone="danger">
                     {t("procurement.poWorkspace.lateByDays", { count: lateDays })}
                   </Badge>
                 ) : null}
@@ -636,7 +635,7 @@ export function PurchaseOrderWorkspace({
                     }}
                   />
                   {order.status === "CANCELLED" ? (
-                    <Badge variant="destructive" className="mt-2">
+                    <Badge tone="danger" className="mt-2">
                       {t("procurement.poWorkspace.timeline.CANCELLED")}
                     </Badge>
                   ) : null}
@@ -660,7 +659,6 @@ export function PurchaseOrderWorkspace({
                                 defaultValue: gr.status,
                               })}
                               tone={toneOf(PROCUREMENT_STATUS_TONE, gr.status)}
-                              dot
                             />
                             <StatusChip
                               label={t(`procurement.postingStates.${gr.posting_state}`, {

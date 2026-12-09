@@ -27,6 +27,7 @@ const CATALOG: EquipmentTaxonomyCatalog = {
     opt(3, "IN_STOCK", "not_installed"),
     opt(4, "SCRAPPED", "retired"),
     opt(5, "SITE_STATUS", null),
+    opt(6, "OUT_OF_SERVICE", "down"),
   ],
   // List order = rank (the backend sorts by sort_order): X is the most critical here.
   criticalities: [opt(10, "X"), opt(11, "A"), opt(12, "B"), opt(13, "C")],
@@ -38,8 +39,10 @@ const CATALOG: EquipmentTaxonomyCatalog = {
 describe("equipment status from the reference list", () => {
   it("takes the tone from the availability tag, never the code", () => {
     expect(statusTone(CATALOG, "active_in_service")).toBe("success");
-    expect(statusTone(CATALOG, "UNDER_MAINTENANCE")).toBe("danger");
+    // A planned stop is amber, not red; red is only for out of service.
+    expect(statusTone(CATALOG, "UNDER_MAINTENANCE")).toBe("warning");
     expect(statusTone(CATALOG, "IN_STOCK")).toBe("info");
+    expect(statusTone(CATALOG, "OUT_OF_SERVICE")).toBe("danger");
     expect(statusTone(CATALOG, "SCRAPPED")).toBe("neutral");
     expect(statusTone(CATALOG, "SITE_STATUS")).toBe("neutral");
     expect(statusTone(null, "ACTIVE_IN_SERVICE")).toBe("neutral");
