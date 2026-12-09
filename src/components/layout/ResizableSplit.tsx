@@ -185,7 +185,7 @@ export function ResizableSplit({
   };
 
   const hasEnd = end != null && end !== false;
-  const label = t("split.resize", "Resize the panels");
+  const label = t("split.resize");
 
   return (
     <div
@@ -209,7 +209,7 @@ export function ResizableSplit({
             role="separator"
             aria-orientation="vertical"
             aria-label={label}
-            title={t("split.hint", "Drag to resize, double-click to reset")}
+            title={t("split.hint")}
             aria-valuemin={Math.round(minShare * 100)}
             aria-valuemax={Math.round(maxShare * 100)}
             aria-valuenow={Math.round((width > 0 ? startPx / width : share) * 100)}
