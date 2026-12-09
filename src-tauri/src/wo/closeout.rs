@@ -1625,11 +1625,13 @@ impl PreflightResult {
 }
 
 /// Store on the work order being closed whether the equipment really failed (migration 303): the
-/// close's decision `decided`, else the value already stored, else a corrective work order is a
-/// failure ([`crate::wo::types::effective_is_failure`]). A closed work order always carries the
-/// value its failure record, its gates and the reliability figures were judged with. Only corrective
-/// work can be a failure: `Some(true)` on another nature is refused. Written in the close's
-/// transaction without a row-version bump (the close's own update makes the one bump).
+/// close's decision `decided`, else the value readers already see (a recorded failure stays one),
+/// else a corrective work order is a failure ([`crate::wo::types::effective_is_failure`]). A closed
+/// corrective work order always carries the value its failure record, its gates and the reliability
+/// figures were judged with. Only corrective work can be a failure: `Some(true)` on another nature
+/// is refused, and such a work order is stored NULL, so a stored `0` always means "declared not a
+/// failure". Written in the close's transaction without a row-version bump (the close's own update
+/// makes the one bump; `close_wo` checks the version first).
 pub(crate) async fn store_close_failure_flag(
     txn: &impl ConnectionTrait,
     wo_id: i64,
@@ -1647,10 +1649,11 @@ pub(crate) async fn store_close_failure_flag(
     if corrective {
         crate::wo::failure_flag::refuse_unrecording(txn, wo_id, is_failure).await?;
     }
+    let value: Option<i64> = corrective.then_some(i64::from(is_failure));
     txn.execute(Statement::from_sql_and_values(
         DbBackend::Sqlite,
         "UPDATE work_orders SET is_failure = ? WHERE id = ?",
-        [i64::from(is_failure).into(), wo_id.into()],
+        [value.into(), wo_id.into()],
     ))
     .await?;
     Ok(is_failure)
@@ -1680,12 +1683,17 @@ pub async fn close_wo(db: &DatabaseConnection, input: WoCloseInput) -> AppResult
     let before_close = queries::get_work_order(&txn, input.wo_id).await?;
 
     // ── Guard: completed → closed ─────────────────────────────────────────
-    let (from_code, current_status, _rv) = load_wo_status(&txn, input.wo_id).await?;
+    let (from_code, current_status, current_rv) = load_wo_status(&txn, input.wo_id).await?;
     use crate::wo::workflow::state_machine::{assert_action_allowed, WoAction};
     assert_action_allowed(&current_status, WoAction::Close).map_err(|e| AppError::ValidationFailed(vec![e]))?;
     guard_wo_transition(&current_status, &WoStatus::Closed).map_err(|e| AppError::ValidationFailed(vec![e]))?;
 
-    // ── "Vraie panne": the decision is stored before the gates, which read it ──
+    // ── "Vraie panne": the decision is stored before the gates, which read it — on the version
+    // the screen loaded only (a stale close writes nothing; the close's update checks it again) ──
+    if current_rv != input.expected_row_version {
+        txn.rollback().await?;
+        check_concurrency(0)?; // no row at the loaded version: the usual conflict refusal
+    }
     if let Err(e) = store_close_failure_flag(&txn, input.wo_id, input.is_failure).await {
         txn.rollback().await?;
         return Err(e);

@@ -5675,7 +5675,7 @@ export interface WorkOrder {
   closeout_validation_passed?: boolean;
   no_downtime_attestation?: boolean;
   no_downtime_attestation_reason?: string | null;
-  /** "Vraie panne" (migration 303): true the equipment failed, false it did not, null not decided yet. */
+  /** "Vraie panne" (migration 303): true the equipment failed (always once its failure record exists), false it did not, null not decided yet or not corrective work. */
   is_failure?: boolean | null;
   row_version: number;
   created_at: string;

@@ -1237,10 +1237,13 @@ pub(crate) async fn collect_completion_gates(
     let wo_type_row = conn
         .query_one(Statement::from_sql_and_values(
             DbBackend::Sqlite,
-            "SELECT wot.semantic_tag AS nature_code, wo.is_failure, wo.root_cause_summary \
-             FROM work_orders wo \
-             LEFT JOIN reference_values wot ON wot.id = wo.type_id \
-             WHERE wo.id = ?",
+            format!(
+                "SELECT wot.semantic_tag AS nature_code, {} AS is_failure, wo.root_cause_summary \
+                 FROM work_orders wo \
+                 LEFT JOIN reference_values wot ON wot.id = wo.type_id \
+                 WHERE wo.id = ?",
+                crate::wo::types::stored_failure_sql("wo")
+            ),
             [wo_id.into()],
         ))
         .await?

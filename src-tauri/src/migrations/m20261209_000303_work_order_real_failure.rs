@@ -6,12 +6,14 @@
 //! had not failed (a loose cover, an adjustment found during a round) counted as a failure.
 //!
 //! - `work_orders.is_failure` (synced, NULL): `1` the equipment failed, `0` it did not. NULL means
-//!   not decided yet (an open work order, or a row from a PC without the column). The value a reader
-//!   uses is [`crate::wo::types::effective_is_failure`]: only a corrective nature can be a failure,
-//!   and an undecided corrective work order is one (the behaviour before this migration).
-//! - Back-fill of the CLOSED work orders only: `1` when the type's nature is corrective, else `0`,
-//!   the value the close now stores. It writes exactly what every reader already assumed, so no
-//!   figure moves and no failure record is touched. Every PC computes the same values from the same
+//!   not decided yet (an open work order, or a row from a PC without the column) or not corrective
+//!   work (only corrective work stores a value). Readers see `1` once the failure record exists
+//!   ([`crate::wo::types::stored_failure_sql`]) and pass it to
+//!   [`crate::wo::types::effective_is_failure`]: only a corrective nature can be a failure, and an
+//!   undecided corrective work order is one (the behaviour before this migration).
+//! - Back-fill of the CLOSED corrective work orders only: `1`, the value their close now stores.
+//!   It writes exactly what every reader already assumed, so no figure moves and no failure record
+//!   is touched. Every PC computes the same values from the same
 //!   synchronised work orders, so the back-fill is not sent (capture suppressed, as in migration
 //!   301).
 //! - `v_ram_data_quality_issues` (migration 237) is recreated so that its "work order without a
@@ -22,8 +24,6 @@
 use sea_orm::{ConnectionTrait, DatabaseBackend, Statement, TransactionTrait};
 use sea_orm_migration::prelude::*;
 
-use crate::wo::types::effective_failure_sql;
-
 pub struct Migration;
 
 impl MigrationName for Migration {
@@ -32,11 +32,20 @@ impl MigrationName for Migration {
     }
 }
 
-/// The view of migration 237, its work orders without a failure mode limited to real failures.
-fn view_sql() -> String {
-    let failure = effective_failure_sql("wo.is_failure", "wot.semantic_tag");
-    format!(
-        "CREATE VIEW v_ram_data_quality_issues AS
+/// Back-fill: every undecided CLOSED corrective work order gets `1`, what its close stores now.
+/// Fixed SQL (a migration never calls code that may change later); the corrective test is
+/// `wo::types::tag_is_nature_sql(.., CORRECTIVE)` as of this migration. Idempotent.
+pub(crate) const BACKFILL_SQL: &str = "UPDATE work_orders SET is_failure = 1
+     WHERE is_failure IS NULL
+       AND status_id IN (SELECT id FROM work_order_statuses WHERE code = 'closed')
+       AND type_id IN (
+         SELECT id FROM reference_values
+          WHERE COALESCE(TRIM(semantic_tag, ' ' || char(9) || char(10) || char(13)), '')
+                IN ('corrective_immediate', 'corrective_deferred'))";
+
+/// The view of migration 237, its work orders without a failure mode limited to real failures
+/// (`wo::types::effective_failure_sql("wo", "wot.semantic_tag")` as of this migration, fixed SQL).
+pub(crate) const VIEW_SQL: &str = "CREATE VIEW v_ram_data_quality_issues AS
          SELECT DISTINCT wo.equipment_id AS equipment_id,
                 'MISSING_FAILURE_MODE' AS issue_code,
                 'blocking' AS severity,
@@ -47,7 +56,11 @@ fn view_sql() -> String {
          WHERE wo.equipment_id IS NOT NULL
            AND wo.closed_at IS NOT NULL
            AND wfd.failure_mode_id IS NULL
-           AND {failure}
+           AND COALESCE(TRIM(wot.semantic_tag, ' ' || char(9) || char(10) || char(13)), '')
+               IN ('corrective_immediate', 'corrective_deferred')
+           AND COALESCE(CASE WHEN EXISTS (SELECT 1 FROM failure_events fe
+                                           WHERE fe.source_type = 'work_order' AND fe.source_id = wo.id)
+                             THEN 1 ELSE wo.is_failure END, 1) = 1
 
          UNION ALL
 
@@ -79,9 +92,7 @@ fn view_sql() -> String {
                 'warning' AS severity,
                 'maintafox://ram/equipment/' || s.equipment_id || '/inspection' AS remediation_url
          FROM inspection_reliability_signals s
-         WHERE s.checkpoint_coverage_ratio < 0.85"
-    )
-}
+         WHERE s.checkpoint_coverage_ratio < 0.85";
 
 #[async_trait::async_trait]
 impl MigrationTrait for Migration {
@@ -117,9 +128,7 @@ impl MigrationTrait for Migration {
                 .map_err(|e| DbErr::Custom(e.to_string()))?;
         }
         // Undecided closed work orders only: idempotent, never overwrites a decision.
-        crate::wo::types::backfill_closed_failure_flags(&txn)
-            .await
-            .map_err(|e| DbErr::Custom(e.to_string()))?;
+        txn.execute_unprepared(BACKFILL_SQL).await?;
         if capture {
             crate::sync::capture::end_suppression(&txn)
                 .await
@@ -127,7 +136,7 @@ impl MigrationTrait for Migration {
         }
         txn.execute_unprepared("DROP VIEW IF EXISTS v_ram_data_quality_issues")
             .await?;
-        txn.execute_unprepared(&view_sql()).await?;
+        txn.execute_unprepared(VIEW_SQL).await?;
         txn.commit().await?;
         Ok(())
     }

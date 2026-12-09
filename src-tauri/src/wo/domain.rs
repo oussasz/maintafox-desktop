@@ -219,9 +219,9 @@ pub struct WorkOrder {
     pub closeout_validation_passed: bool,
     pub no_downtime_attestation: bool,
     pub no_downtime_attestation_reason: Option<String>,
-    /// "Vraie panne" (migration 303): the equipment really failed (`Some(true)`), did not
-    /// (`Some(false)`), or not decided yet (`None`). Read through
-    /// `wo::types::effective_is_failure`, never alone.
+    /// "Vraie panne" (migration 303): the equipment really failed (`Some(true)`, always once the
+    /// failure record exists: `wo::types::stored_failure_sql`), did not (`Some(false)`), or not
+    /// decided / not corrective (`None`). Read through `wo::types::effective_is_failure`, never alone.
     #[serde(default)]
     pub is_failure: Option<bool>,
     pub row_version: i64,

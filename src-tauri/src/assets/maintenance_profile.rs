@@ -153,7 +153,7 @@ pub async fn get_asset_maintenance_profile(
         .query_all(Statement::from_sql_and_values(
             DbBackend::Sqlite,
             format!(
-                "SELECT wo.id, t.semantic_tag AS nature_code, wo.is_failure, s.code AS status_code, \
+                "SELECT wo.id, t.semantic_tag AS nature_code, {failure} AS is_failure, s.code AS status_code, \
                     CASE WHEN {not_closed} THEN 1 ELSE 0 END AS not_closed, \
                     COALESCE(wo.downtime_hours, 0.0) AS downtime_hours, \
                     COALESCE(wo.actual_start, wo.created_at) AS failure_at, \
@@ -162,7 +162,8 @@ pub async fn get_asset_maintenance_profile(
                  LEFT JOIN reference_values t ON t.id = wo.type_id \
                  JOIN work_order_statuses s ON s.id = wo.status_id \
                  WHERE wo.equipment_id IN ({placeholders}) AND s.code <> 'cancelled'",
-                not_closed = crate::wo::backlog::NOT_CLOSED_SQL
+                not_closed = crate::wo::backlog::NOT_CLOSED_SQL,
+                failure = crate::wo::types::stored_failure_sql("wo")
             ),
             binds,
         ))

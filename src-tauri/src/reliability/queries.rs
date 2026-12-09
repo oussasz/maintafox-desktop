@@ -2458,7 +2458,7 @@ pub async fn list_wos_missing_failure_mode(
            AND {}",
         crate::wo::closeout::failure_detail_of_wo_sql("wo.id"),
         // Real failures only ("vraie panne", migration 303): other work needs no failure mode.
-        crate::wo::types::effective_failure_sql("wo.is_failure", "wot.semantic_tag")
+        crate::wo::types::effective_failure_sql("wo", "wot.semantic_tag")
     );
     let mut vals: Vec<sea_orm::Value> = Vec::new();
     if let Some(eid) = equipment_id {

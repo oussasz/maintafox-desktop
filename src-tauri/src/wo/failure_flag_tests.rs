@@ -6,12 +6,13 @@ mod tests {
     use sea_orm::{ConnectionTrait, DbBackend, Statement};
 
     use crate::errors::AppError;
+    use crate::migrations::m20261209_000303_work_order_real_failure::BACKFILL_SQL;
     use crate::wo::closeout::{self, WoCloseInput};
     use crate::wo::closeout_tests::tests::{
         admin_id, advance_to_completed_verified, clear_rams_for_close_gate, create_wo_in_progress, setup,
     };
     use crate::wo::failure_flag::{self, WoFailureFlagInput, CODE_CLOSED, CODE_NOT_CORRECTIVE, CODE_RECORDED};
-    use crate::wo::types::{effective_is_failure, MaintenanceNature};
+    use crate::wo::types::{effective_is_failure, work_order_is_failure, MaintenanceNature};
 
     async fn stored_flag(db: &sea_orm::DatabaseConnection, wo_id: i64) -> Option<i64> {
         db.query_one(Statement::from_sql_and_values(
@@ -111,18 +112,18 @@ mod tests {
         }
         set_stored_flag(&db, closed_decided, Some(0)).await;
 
-        crate::wo::types::backfill_closed_failure_flags(&db)
-            .await
-            .expect("backfill");
+        db.execute_unprepared(BACKFILL_SQL).await.expect("backfill");
         assert_eq!(stored_flag(&db, closed_corrective).await, Some(1));
-        assert_eq!(stored_flag(&db, closed_preventive).await, Some(0));
+        assert_eq!(
+            stored_flag(&db, closed_preventive).await,
+            None,
+            "only corrective work stores a value"
+        );
         assert_eq!(stored_flag(&db, open_corrective).await, None, "open stays undecided");
         assert_eq!(stored_flag(&db, closed_decided).await, Some(0), "a decision is kept");
 
         // Run twice: nothing changes.
-        crate::wo::types::backfill_closed_failure_flags(&db)
-            .await
-            .expect("backfill again");
+        db.execute_unprepared(BACKFILL_SQL).await.expect("backfill again");
         assert_eq!(stored_flag(&db, closed_corrective).await, Some(1));
     }
 
@@ -224,7 +225,8 @@ mod tests {
         )
         .await
         .expect("close preventive");
-        assert_eq!(closed.is_failure, Some(false));
+        assert_eq!(closed.is_failure, None, "not corrective: nothing stored");
+        assert_eq!(stored_flag(&db, wo_id).await, None);
         assert_eq!(failure_event_count(&db, wo_id).await, 0);
     }
 
@@ -359,5 +361,75 @@ mod tests {
         .expect_err("recorded");
         refused_with(err, CODE_RECORDED);
         assert_eq!(stored_flag(&db, wo_id).await, Some(1));
+
+        // Nor at the close.
+        let err = closeout::store_close_failure_flag(&db, wo_id, Some(false))
+            .await
+            .expect_err("recorded at close");
+        refused_with(err, CODE_RECORDED);
+
+        // A stored 0 next to the record (a close from a PC without the column, a sync race) still
+        // reads as a failure everywhere: the record wins.
+        set_stored_flag(&db, wo_id, Some(0)).await;
+        assert!(work_order_is_failure(&db, wo_id).await.expect("reading"));
+        let wo = crate::wo::queries::get_work_order(&db, wo_id)
+            .await
+            .expect("read")
+            .expect("wo");
+        assert_eq!(wo.is_failure, Some(true));
+        assert!(closeout::store_close_failure_flag(&db, wo_id, None)
+            .await
+            .expect("close keeps it a failure"));
+        assert_eq!(stored_flag(&db, wo_id).await, Some(1));
+    }
+
+    #[tokio::test]
+    async fn the_data_quality_view_lists_real_failures_only() {
+        let db = setup().await;
+        let actor = admin_id(&db).await;
+        let (wo_id, rv) = create_wo_in_progress(&db).await;
+        let rv = advance_to_completed_verified(&db, wo_id, rv).await;
+        clear_rams_for_close_gate(&db, wo_id).await;
+        closeout::close_wo(
+            &db,
+            WoCloseInput {
+                wo_id,
+                actor_id: actor,
+                expected_row_version: rv,
+                is_failure: Some(false),
+                ..Default::default()
+            },
+        )
+        .await
+        .expect("close, not a failure");
+        db.execute(Statement::from_sql_and_values(
+            DbBackend::Sqlite,
+            "INSERT INTO work_order_failure_details (work_order_id) VALUES (?)",
+            [wo_id.into()],
+        ))
+        .await
+        .expect("uncoded failure details");
+
+        async fn flagged(db: &sea_orm::DatabaseConnection, wo_id: i64) -> bool {
+            db.query_one(Statement::from_sql_and_values(
+                DbBackend::Sqlite,
+                "SELECT COUNT(*) AS n FROM v_ram_data_quality_issues v \
+                  WHERE v.issue_code = 'MISSING_FAILURE_MODE' \
+                    AND v.equipment_id = (SELECT equipment_id FROM work_orders WHERE id = ?)",
+                [wo_id.into()],
+            ))
+            .await
+            .expect("view")
+            .expect("row")
+            .try_get::<i64>("", "n")
+            .expect("n")
+                > 0
+        }
+        assert!(!flagged(&db, wo_id).await, "not a real failure: no coding gap");
+        set_stored_flag(&db, wo_id, None).await;
+        assert!(
+            flagged(&db, wo_id).await,
+            "an undecided corrective work order is a failure"
+        );
     }
 }
