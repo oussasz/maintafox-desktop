@@ -8,6 +8,7 @@ import { LockoutPolicyPanel, PasswordPolicyPanel } from "@/components/admin/Pass
 import { AiSettingsPanel } from "@/components/ai/AiSettingsPanel";
 import { DiagnosticsPanel } from "@/components/diagnostics/DiagnosticsPanel";
 import { ModulePageShell } from "@/components/layout/ModulePageShell";
+import { ResizableSplit } from "@/components/layout/ResizableSplit";
 import { LicenseEnforcementPanel } from "@/components/license/LicenseEnforcementPanel";
 import { ActivityLogSettingsSection } from "@/components/settings/ActivityLogSettingsSection";
 import { AppearanceSettingsPanel } from "@/components/settings/AppearanceSettingsPanel";
@@ -37,7 +38,6 @@ import { Timeline } from "@/components/timeline";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { ErrorState, LoadingState } from "@/components/ui/data-state";
-import { mfLayout } from "@/design-system/tokens";
 import { usePermissions } from "@/hooks/use-permissions";
 import { i18n } from "@/i18n";
 import { describeAppError } from "@/lib/app-error";
@@ -319,212 +319,219 @@ export function SettingsPage() {
       description={t("page.description")}
       bodyClassName={null}
     >
-      <div className={mfLayout.moduleWorkspaceSplit}>
-        <div className="shrink-0 border-r border-surface-border py-6 pl-6 pr-2">
-          <SettingsCategorySidebar
-            tabs={visibleTabs}
-            activeTab={activeTab}
-            onSelectTab={handleSelectTab}
-          />
-        </div>
-
-        <div className="flex min-h-0 min-w-0 flex-1 flex-col gap-6 overflow-auto p-6">
-          {canManageSettings && error != null ? (
-            <ErrorState
-              className="shrink-0 py-4"
-              error={error}
-              title={t("page.loadError")}
-              onRetry={() => void loadAll({ allowEnsure: true })}
+      <ResizableSplit
+        storageKey="settings.sections"
+        defaultShare={0.22}
+        minStart={256}
+        minEnd={480}
+        start={
+          <div className="py-6 pl-6 pr-2">
+            <SettingsCategorySidebar
+              tabs={visibleTabs}
+              activeTab={activeTab}
+              onSelectTab={handleSelectTab}
             />
-          ) : null}
+          </div>
+        }
+        end={
+          <div className="flex min-h-0 min-w-0 flex-1 flex-col gap-6 overflow-auto p-6">
+            {canManageSettings && error != null ? (
+              <ErrorState
+                className="shrink-0 py-4"
+                error={error}
+                title={t("page.loadError")}
+                onRetry={() => void loadAll({ allowEnsure: true })}
+              />
+            ) : null}
 
-          <Card className="shrink-0">
-            <CardHeader className="pb-3">
-              <CardTitle className="flex items-center gap-2 text-lg">
-                {t(`tabs.${activeTab}` as "tabs.general")}
-                {(contentRefreshing || restoringDefaults) && !initialLoading ? (
-                  <Loader2
-                    className="h-4 w-4 animate-spin text-text-muted"
-                    aria-label={t("page.loading")}
-                  />
-                ) : null}
-              </CardTitle>
-            </CardHeader>
-            <CardContent className="flex flex-col gap-6">
-              {permissionsLoading || (isAdmSettingsTab(activeTab) && initialLoading) ? (
-                <LoadingState label={t("page.loading")} className="py-12" />
-              ) : (
-                <>
-                  {activeTab === "profile" ? (
-                    <section className="space-y-4">
-                      <p className="text-sm leading-relaxed text-text-muted">
-                        {t("tabs.profileHint")}
-                      </p>
-                      <AppearanceSettingsPanel />
-                      <ProfileSettingsPanel />
-                    </section>
-                  ) : null}
-
-                  {activeTab === "notifications" ? (
-                    <section className="space-y-4">
-                      <p className="text-sm leading-relaxed text-text-muted">
-                        {t("tabs.notificationsHint")}
-                      </p>
-                      <NotificationsSettingsPanel />
-                    </section>
-                  ) : null}
-
-                  {activeTab === "general" && canManageSettings ? (
-                    <section className="space-y-4">
-                      <p className="text-sm leading-relaxed text-text-muted">
-                        {t("tabs.generalHint")}
-                      </p>
-                      <AppearanceSettingsPanel />
-                      <DocumentHeaderSettingsPanel
-                        onToast={onToast}
-                        onSaved={() => void loadAll({ silent: true, allowEnsure: false })}
-                      />
-                      {hasStoredSettings ? (
-                        <SettingsCatalogSections
-                          categories={GENERAL_CATEGORIES}
-                          definitions={definitions}
-                          currencies={currencies}
-                          rolesAllowed={overview?.roles_allowed_to_change ?? []}
-                          canEdit={canManageSettings}
-                          onSaved={() => void loadAll({ silent: true, allowEnsure: false })}
-                          onToast={onToast}
-                        />
-                      ) : (
-                        emptyState
-                      )}
-                      <SiteRulesPanel onToast={onToast} />
-                      <SiteRulesPanel
-                        onToast={onToast}
-                        rule={DEPANNAGE_AUTO_VALIDATION_SITE_RULE}
-                        textKey="depannageValidation"
-                      />
-                    </section>
-                  ) : null}
-
-                  {activeTab === "security" && canManageSettings ? (
-                    <section className="space-y-6">
-                      <p className="text-sm leading-relaxed text-text-muted">
-                        {t("tabs.securityHint")}
-                      </p>
-                      <PasswordPolicyPanel />
-                      <LockoutPolicyPanel />
-                      <PolicyEditorPanel domain="session" onToast={onToast} />
-                    </section>
-                  ) : null}
-
-                  {activeTab === "assistant" && can(P.IA_MANAGE) ? <AiSettingsPanel /> : null}
-
-                  {activeTab === "activity" && can(P.LOG_VIEW) ? (
-                    <section className="space-y-6">
-                      <p className="text-sm leading-relaxed text-text-muted">
-                        {t("tabs.activityHint")}
-                      </p>
-                      <ActivityLogSettingsSection />
-                    </section>
-                  ) : null}
-
-                  {activeTab === "backup" && canManageSettings ? (
-                    <section className="space-y-6">
-                      {hasStoredSettings ? (
-                        <SettingsCatalogSections
-                          categories={BACKUP_CATEGORIES}
-                          definitions={definitions}
-                          currencies={currencies}
-                          rolesAllowed={overview?.roles_allowed_to_change ?? []}
-                          canEdit={canManageSettings}
-                          onSaved={() => void loadAll({ silent: true, allowEnsure: false })}
-                          onToast={onToast}
-                        />
-                      ) : (
-                        emptyState
-                      )}
-                      <BackupOperationsPanel onToast={onToast} />
-                      <DatabaseRecoveryKeyPanel onToast={onToast} />
-                      <PolicyEditorPanel domain="backup" onToast={onToast} />
-                    </section>
-                  ) : null}
-
-                  {activeTab === "integrations" && canManageSettings ? (
-                    <section className="space-y-6">
-                      <p className="text-sm leading-relaxed text-text-muted">
-                        {t("tabs.integrationsHint")}
-                      </p>
-                      <SyncFeedbackPanel />
-                      {/* `get_license_enforcement_state` asks for lic.view. */}
-                      <PermissionGate permission={P.LIC_VIEW}>
-                        <LicenseEnforcementPanel />
-                      </PermissionGate>
-                      <ConnectionProfilesPanel onToast={onToast} />
-                      <DiagnosticsPanel />
-                    </section>
-                  ) : null}
-                </>
-              )}
-            </CardContent>
-          </Card>
-
-          {canManageSettings && (auditLog.length > 0 || auditLogError != null) ? (
             <Card className="shrink-0">
               <CardHeader className="pb-3">
                 <CardTitle className="flex items-center gap-2 text-lg">
-                  <History className="h-5 w-5" />
-                  {t("auditLog.title")}
+                  {t(`tabs.${activeTab}` as "tabs.general")}
+                  {(contentRefreshing || restoringDefaults) && !initialLoading ? (
+                    <Loader2
+                      className="h-4 w-4 animate-spin text-text-muted"
+                      aria-label={t("page.loading")}
+                    />
+                  ) : null}
                 </CardTitle>
               </CardHeader>
-              <CardContent>
-                {auditLogError != null ? (
-                  <ErrorState
-                    error={auditLogError}
-                    title={t("auditLog.loadError")}
-                    onRetry={() => void loadAuditLog()}
-                  />
+              <CardContent className="flex flex-col gap-6">
+                {permissionsLoading || (isAdmSettingsTab(activeTab) && initialLoading) ? (
+                  <LoadingState label={t("page.loading")} className="py-12" />
                 ) : (
-                  <Timeline
-                    items={auditLog}
-                    aria-label={t("auditLog.title")}
-                    getEntry={(evt) => {
-                      const def = definitions.find((d) => d.key === evt.setting_key_or_domain);
-                      const valueChange =
-                        def && (evt.old_value_json != null || evt.new_value_json != null)
-                          ? `${formatSettingValue(def, evt.old_value_json, tAny)} → ${formatSettingValue(def, evt.new_value_json, tAny)}`
-                          : null;
-                      return {
-                        id: String(evt.id),
-                        // A key without a catalogue entry gets its own label when one exists, else
-                        // a plain "technical setting"; never the raw key.
-                        title: def
-                          ? tAny(`keys.${def.key}`)
-                          : tAny(`keys.${evt.setting_key_or_domain}`, {
-                              defaultValue: t("auditLog.technicalSetting"),
-                            }),
-                        // Only a reason a person wrote is shown; the English sentences the app writes
-                        // itself are replaced by a plain line.
-                        description:
-                          valueChange ??
-                          (evt.change_summary && !isGeneratedSummary(evt.change_summary)
-                            ? evt.change_summary
-                            : t("auditLog.changed")),
-                        timestamp: evt.changed_at,
-                        ...(evt.changed_by_name ? { actor: evt.changed_by_name } : {}),
-                        ...(evt.required_step_up
-                          ? {
-                              badges: [{ label: t("auditLog.stepUp"), tone: "info" as const }],
-                            }
-                          : {}),
-                      };
-                    }}
-                  />
+                  <>
+                    {activeTab === "profile" ? (
+                      <section className="space-y-4">
+                        <p className="text-sm leading-relaxed text-text-muted">
+                          {t("tabs.profileHint")}
+                        </p>
+                        <AppearanceSettingsPanel />
+                        <ProfileSettingsPanel />
+                      </section>
+                    ) : null}
+
+                    {activeTab === "notifications" ? (
+                      <section className="space-y-4">
+                        <p className="text-sm leading-relaxed text-text-muted">
+                          {t("tabs.notificationsHint")}
+                        </p>
+                        <NotificationsSettingsPanel />
+                      </section>
+                    ) : null}
+
+                    {activeTab === "general" && canManageSettings ? (
+                      <section className="space-y-4">
+                        <p className="text-sm leading-relaxed text-text-muted">
+                          {t("tabs.generalHint")}
+                        </p>
+                        <AppearanceSettingsPanel />
+                        <DocumentHeaderSettingsPanel
+                          onToast={onToast}
+                          onSaved={() => void loadAll({ silent: true, allowEnsure: false })}
+                        />
+                        {hasStoredSettings ? (
+                          <SettingsCatalogSections
+                            categories={GENERAL_CATEGORIES}
+                            definitions={definitions}
+                            currencies={currencies}
+                            rolesAllowed={overview?.roles_allowed_to_change ?? []}
+                            canEdit={canManageSettings}
+                            onSaved={() => void loadAll({ silent: true, allowEnsure: false })}
+                            onToast={onToast}
+                          />
+                        ) : (
+                          emptyState
+                        )}
+                        <SiteRulesPanel onToast={onToast} />
+                        <SiteRulesPanel
+                          onToast={onToast}
+                          rule={DEPANNAGE_AUTO_VALIDATION_SITE_RULE}
+                          textKey="depannageValidation"
+                        />
+                      </section>
+                    ) : null}
+
+                    {activeTab === "security" && canManageSettings ? (
+                      <section className="space-y-6">
+                        <p className="text-sm leading-relaxed text-text-muted">
+                          {t("tabs.securityHint")}
+                        </p>
+                        <PasswordPolicyPanel />
+                        <LockoutPolicyPanel />
+                        <PolicyEditorPanel domain="session" onToast={onToast} />
+                      </section>
+                    ) : null}
+
+                    {activeTab === "assistant" && can(P.IA_MANAGE) ? <AiSettingsPanel /> : null}
+
+                    {activeTab === "activity" && can(P.LOG_VIEW) ? (
+                      <section className="space-y-6">
+                        <p className="text-sm leading-relaxed text-text-muted">
+                          {t("tabs.activityHint")}
+                        </p>
+                        <ActivityLogSettingsSection />
+                      </section>
+                    ) : null}
+
+                    {activeTab === "backup" && canManageSettings ? (
+                      <section className="space-y-6">
+                        {hasStoredSettings ? (
+                          <SettingsCatalogSections
+                            categories={BACKUP_CATEGORIES}
+                            definitions={definitions}
+                            currencies={currencies}
+                            rolesAllowed={overview?.roles_allowed_to_change ?? []}
+                            canEdit={canManageSettings}
+                            onSaved={() => void loadAll({ silent: true, allowEnsure: false })}
+                            onToast={onToast}
+                          />
+                        ) : (
+                          emptyState
+                        )}
+                        <BackupOperationsPanel onToast={onToast} />
+                        <DatabaseRecoveryKeyPanel onToast={onToast} />
+                        <PolicyEditorPanel domain="backup" onToast={onToast} />
+                      </section>
+                    ) : null}
+
+                    {activeTab === "integrations" && canManageSettings ? (
+                      <section className="space-y-6">
+                        <p className="text-sm leading-relaxed text-text-muted">
+                          {t("tabs.integrationsHint")}
+                        </p>
+                        <SyncFeedbackPanel />
+                        {/* `get_license_enforcement_state` asks for lic.view. */}
+                        <PermissionGate permission={P.LIC_VIEW}>
+                          <LicenseEnforcementPanel />
+                        </PermissionGate>
+                        <ConnectionProfilesPanel onToast={onToast} />
+                        <DiagnosticsPanel />
+                      </section>
+                    ) : null}
+                  </>
                 )}
               </CardContent>
             </Card>
-          ) : null}
-        </div>
-      </div>
+
+            {canManageSettings && (auditLog.length > 0 || auditLogError != null) ? (
+              <Card className="shrink-0">
+                <CardHeader className="pb-3">
+                  <CardTitle className="flex items-center gap-2 text-lg">
+                    <History className="h-5 w-5" />
+                    {t("auditLog.title")}
+                  </CardTitle>
+                </CardHeader>
+                <CardContent>
+                  {auditLogError != null ? (
+                    <ErrorState
+                      error={auditLogError}
+                      title={t("auditLog.loadError")}
+                      onRetry={() => void loadAuditLog()}
+                    />
+                  ) : (
+                    <Timeline
+                      items={auditLog}
+                      aria-label={t("auditLog.title")}
+                      getEntry={(evt) => {
+                        const def = definitions.find((d) => d.key === evt.setting_key_or_domain);
+                        const valueChange =
+                          def && (evt.old_value_json != null || evt.new_value_json != null)
+                            ? `${formatSettingValue(def, evt.old_value_json, tAny)} → ${formatSettingValue(def, evt.new_value_json, tAny)}`
+                            : null;
+                        return {
+                          id: String(evt.id),
+                          // A key without a catalogue entry gets its own label when one exists, else
+                          // a plain "technical setting"; never the raw key.
+                          title: def
+                            ? tAny(`keys.${def.key}`)
+                            : tAny(`keys.${evt.setting_key_or_domain}`, {
+                                defaultValue: t("auditLog.technicalSetting"),
+                              }),
+                          // Only a reason a person wrote is shown; the English sentences the app writes
+                          // itself are replaced by a plain line.
+                          description:
+                            valueChange ??
+                            (evt.change_summary && !isGeneratedSummary(evt.change_summary)
+                              ? evt.change_summary
+                              : t("auditLog.changed")),
+                          timestamp: evt.changed_at,
+                          ...(evt.changed_by_name ? { actor: evt.changed_by_name } : {}),
+                          ...(evt.required_step_up
+                            ? {
+                                badges: [{ label: t("auditLog.stepUp"), tone: "info" as const }],
+                              }
+                            : {}),
+                        };
+                      }}
+                    />
+                  )}
+                </CardContent>
+              </Card>
+            ) : null}
+          </div>
+        }
+      />
     </ModulePageShell>
   );
 }

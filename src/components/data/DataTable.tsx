@@ -12,15 +12,16 @@ import {
   useReactTable,
 } from "@tanstack/react-table";
 import { ArrowDown, ArrowUp, ArrowUpDown } from "lucide-react";
-import { type ReactNode, useState } from "react";
+import { type ReactNode, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 
 import { mfTable } from "@/design-system/tokens";
+import { useViewportBoundedHeight } from "@/hooks/use-viewport-bounded-height";
 import { cn } from "@/lib/utils";
 
 import { Input } from "../ui/input";
 import { ScrollFrame } from "../ui/scroll-frame";
-import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "../ui/table";
+import { TableBody, TableCell, TableHead, TableHeader, TableRow } from "../ui/table";
 
 import { DataTablePagination } from "./DataTablePagination";
 
@@ -95,9 +96,16 @@ function SkeletonRow({ colCount }: { colCount: number }) {
   );
 }
 
+/** Floor of a comfortable table frame: the header and about six rows. */
+const COMFORTABLE_MIN_HEIGHT = 340;
+
 // ─── Frame ────────────────────────────────────────────────────────
 
-/** The table element: in a sideways scroll frame when compact, else the plain scroll wrapper. */
+/**
+ * The table element. Both densities keep their own scroll area inside the visible part of the
+ * screen: the rows scroll up and down in it, the header stays put, and the sideways scroll bar
+ * under it is always in view (never at the very end of a long list).
+ */
 function TableFrame({
   compact,
   label,
@@ -107,9 +115,17 @@ function TableFrame({
   label?: string | undefined;
   children: ReactNode;
 }) {
-  if (!compact) return <Table>{children}</Table>;
+  const frame = useRef<HTMLDivElement>(null);
+  useViewportBoundedHeight(frame, !compact, COMFORTABLE_MIN_HEIGHT);
+  if (!compact) {
+    return (
+      <div ref={frame} className="relative w-full overflow-auto">
+        <table className="w-full caption-bottom text-sm">{children}</table>
+      </div>
+    );
+  }
   return (
-    <ScrollFrame label={label}>
+    <ScrollFrame label={label} boundHeight>
       <table className="w-full caption-bottom text-sm">{children}</table>
     </ScrollFrame>
   );
@@ -204,6 +220,8 @@ export function DataTable<TData, TValue>({
                     <TableHead
                       key={header.id}
                       className={cn(
+                        // The header stays in view while the rows scroll under it.
+                        "sticky top-0 z-[2] bg-surface-1",
                         canSort && "cursor-pointer select-none",
                         compact && cn(mfTable.header, "h-f34 whitespace-nowrap px-f8"),
                         compact && header.column.columnDef.meta?.grow && "w-full",

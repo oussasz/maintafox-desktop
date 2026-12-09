@@ -356,5 +356,9 @@
     "openPersonnel": "Ouvrir le Personnel (créer la fiche)",
     "askAdmin": "Demandez à un administrateur de lier votre compte à votre fiche du personnel.",
     "howTo": "Si la fiche n'existe pas encore, créez-la dans Personnel, puis ouvrez votre compte dans Administration > Utilisateurs et choisissez-la."
+  },
+  "split": {
+    "resize": "Redimensionner les panneaux",
+    "hint": "Glisser pour redimensionner, double-clic pour rétablir"
   }
 }

@@ -1,21 +1,17 @@
 /**
  * OrgDesignerPropertyPanel — enterprise-style right property chrome.
  *
- * Desktop: horizontally resizable (left-edge drag), collapsible, fixed bounds.
+ * Desktop: docked next to the tree on the shared ResizableSplit (draggable line, width kept per
+ * screen), collapsible. Collapsed or on narrow viewports the tree takes the full width.
  * Narrow viewports: tree stays full-width; inspector/audit open in a Sheet drawer.
  * Does not own node business logic — hosts NodeInspectorPanel + AuditTimeline.
  */
 
 import { PanelRightClose, PanelRightOpen } from "lucide-react";
-import {
-  useCallback,
-  useEffect,
-  useRef,
-  useState,
-  type PointerEvent as ReactPointerEvent,
-} from "react";
+import { type ReactNode, useCallback, useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 
+import { ResizableSplit } from "@/components/layout/ResizableSplit";
 import { AuditTimeline } from "@/components/org/AuditTimeline";
 import { NodeInspectorPanel } from "@/components/org/NodeInspectorPanel";
 import { Button } from "@/components/ui/button";
@@ -28,31 +24,11 @@ import {
 } from "@/components/ui/sheet";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { useMediaQuery } from "@/hooks/useMediaQuery";
-import { cn } from "@/lib/utils";
 import { useOrgDesignerStore } from "@/stores/org-designer-store";
 
-const DEFAULT_WIDTH = 360;
-const MIN_WIDTH = 320;
-const MAX_WIDTH = 600;
-const WIDTH_STORAGE_KEY = "org-designer-inspector-width";
 const COLLAPSED_STORAGE_KEY = "org-designer-inspector-collapsed";
 /** Match Tailwind `lg` — below this, use drawer instead of docked panel. */
 const DESKTOP_QUERY = "(min-width: 1024px)";
-
-function clampWidth(width: number): number {
-  return Math.min(MAX_WIDTH, Math.max(MIN_WIDTH, Math.round(width)));
-}
-
-function readStoredWidth(): number {
-  try {
-    const raw = localStorage.getItem(WIDTH_STORAGE_KEY);
-    if (!raw) return DEFAULT_WIDTH;
-    const n = Number(raw);
-    return Number.isFinite(n) ? clampWidth(n) : DEFAULT_WIDTH;
-  } catch {
-    return DEFAULT_WIDTH;
-  }
-}
 
 function readStoredCollapsed(): boolean {
   try {
@@ -95,26 +71,17 @@ function PropertyPanelTabs({ readOnly }: { readOnly: boolean }) {
 
 interface OrgDesignerPropertyPanelProps {
   readOnly: boolean;
+  /** The tree: it is shown beside the inspector (docked) or alone (collapsed / narrow window). */
+  tree: ReactNode;
 }
 
-export function OrgDesignerPropertyPanel({ readOnly }: OrgDesignerPropertyPanelProps) {
+export function OrgDesignerPropertyPanel({ readOnly, tree }: OrgDesignerPropertyPanelProps) {
   const { t } = useTranslation("org");
   const isDesktop = useMediaQuery(DESKTOP_QUERY, true);
   const selectedNodeId = useOrgDesignerStore((s) => s.selectedNodeId);
 
-  const [width, setWidth] = useState(readStoredWidth);
   const [collapsed, setCollapsed] = useState(readStoredCollapsed);
   const [drawerOpen, setDrawerOpen] = useState(false);
-
-  const dragRef = useRef<{ startX: number; startWidth: number } | null>(null);
-
-  useEffect(() => {
-    try {
-      localStorage.setItem(WIDTH_STORAGE_KEY, String(width));
-    } catch {
-      /* ignore quota */
-    }
-  }, [width]);
 
   useEffect(() => {
     try {
@@ -135,37 +102,10 @@ export function OrgDesignerPropertyPanel({ readOnly }: OrgDesignerPropertyPanelP
     setCollapsed(next);
   }, []);
 
-  const onResizePointerDown = useCallback(
-    (e: ReactPointerEvent<HTMLDivElement>) => {
-      e.preventDefault();
-      e.currentTarget.setPointerCapture(e.pointerId);
-      dragRef.current = { startX: e.clientX, startWidth: width };
-    },
-    [width],
-  );
-
-  const onResizePointerMove = useCallback((e: ReactPointerEvent<HTMLDivElement>) => {
-    const drag = dragRef.current;
-    if (!drag) return;
-    // Dragging the left edge: move left → wider panel.
-    const delta = drag.startX - e.clientX;
-    setWidth(clampWidth(drag.startWidth + delta));
-  }, []);
-
-  const onResizePointerUp = useCallback((e: ReactPointerEvent<HTMLDivElement>) => {
-    if (dragRef.current) {
-      dragRef.current = null;
-      try {
-        e.currentTarget.releasePointerCapture(e.pointerId);
-      } catch {
-        /* already released */
-      }
-    }
-  }, []);
-
   if (!isDesktop) {
     return (
       <>
+        {tree}
         <div className="flex w-10 shrink-0 flex-col items-center border-l border-surface-border bg-surface-1 py-2">
           <Button
             type="button"
@@ -203,78 +143,54 @@ export function OrgDesignerPropertyPanel({ readOnly }: OrgDesignerPropertyPanelP
 
   if (collapsed) {
     return (
-      <div className="flex w-10 shrink-0 flex-col items-center border-l border-surface-border bg-surface-1 py-2">
-        <Button
-          type="button"
-          variant="ghost"
-          size="icon"
-          onClick={() => persistCollapse(false)}
-          title={t("designer.propertyPanel.expand")}
-          aria-label={t("designer.propertyPanel.expand")}
-        >
-          <PanelRightOpen />
-        </Button>
-      </div>
+      <>
+        {tree}
+        <div className="flex w-10 shrink-0 flex-col items-center border-l border-surface-border bg-surface-1 py-2">
+          <Button
+            type="button"
+            variant="ghost"
+            size="icon"
+            onClick={() => persistCollapse(false)}
+            title={t("designer.propertyPanel.expand")}
+            aria-label={t("designer.propertyPanel.expand")}
+          >
+            <PanelRightOpen />
+          </Button>
+        </div>
+      </>
     );
   }
 
   return (
-    <aside
-      className="relative flex min-h-0 shrink-0 flex-col self-stretch overflow-hidden border-l border-surface-border bg-surface-0"
-      style={{ width }}
-      aria-label={t("designer.propertyPanel.title")}
-    >
-      {/* Left-edge resize handle */}
-      <div
-        role="separator"
-        aria-orientation="vertical"
-        aria-valuemin={MIN_WIDTH}
-        aria-valuemax={MAX_WIDTH}
-        aria-valuenow={width}
-        aria-label={t("designer.propertyPanel.resize")}
-        tabIndex={0}
-        className={cn(
-          "absolute inset-y-0 left-0 z-10 w-1.5 cursor-col-resize touch-none",
-          "hover:bg-primary/20 active:bg-primary/30",
-          "focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring",
-        )}
-        onPointerDown={onResizePointerDown}
-        onPointerMove={onResizePointerMove}
-        onPointerUp={onResizePointerUp}
-        onPointerCancel={onResizePointerUp}
-        onKeyDown={(e) => {
-          if (e.key === "ArrowLeft") {
-            e.preventDefault();
-            setWidth((w) => clampWidth(w + 16));
-          } else if (e.key === "ArrowRight") {
-            e.preventDefault();
-            setWidth((w) => clampWidth(w - 16));
-          } else if (e.key === "Home") {
-            e.preventDefault();
-            setWidth(MIN_WIDTH);
-          } else if (e.key === "End") {
-            e.preventDefault();
-            setWidth(MAX_WIDTH);
-          }
-        }}
-      />
-
-      <div className="flex shrink-0 items-center justify-end gap-1 border-b border-surface-border/60 px-1 py-0.5">
-        <Button
-          type="button"
-          variant="ghost"
-          size="iconCompact"
-          onClick={() => persistCollapse(true)}
-          title={t("designer.propertyPanel.collapse")}
-          aria-label={t("designer.propertyPanel.collapse")}
+    <ResizableSplit
+      storageKey="org.designer"
+      defaultShare={0.62}
+      minStart={420}
+      minEnd={320}
+      start={tree}
+      end={
+        <aside
+          className="flex min-h-0 flex-1 flex-col overflow-hidden bg-surface-0"
+          aria-label={t("designer.propertyPanel.title")}
         >
-          <PanelRightClose />
-        </Button>
-      </div>
+          <div className="flex shrink-0 items-center justify-end gap-1 border-b border-surface-border/60 px-1 py-0.5">
+            <Button
+              type="button"
+              variant="ghost"
+              size="iconCompact"
+              onClick={() => persistCollapse(true)}
+              title={t("designer.propertyPanel.collapse")}
+              aria-label={t("designer.propertyPanel.collapse")}
+            >
+              <PanelRightClose />
+            </Button>
+          </div>
 
-      <div className="flex min-h-0 flex-1 flex-col overflow-hidden">
-        <PropertyPanelTabs readOnly={readOnly} />
-      </div>
-    </aside>
+          <div className="flex min-h-0 flex-1 flex-col overflow-hidden">
+            <PropertyPanelTabs readOnly={readOnly} />
+          </div>
+        </aside>
+      }
+    />
   );
 }
