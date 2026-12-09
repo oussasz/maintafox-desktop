@@ -38,6 +38,8 @@ export interface ButtonProps
    * The action is running: the label gives way to a small spinner inside the same box (the button
    * never changes size) and the button is disabled. Pass it, true or false, to opt in to the
    * label ↔ spinner ↔ check swap; leave it out and the button renders exactly as before.
+   * Opting in wraps the children in one inline-flex label box: do not combine it with
+   * `justify-between`, `truncate` or direct-child (`[&>svg]`) selectors on the same button.
    */
   loading?: boolean;
   /** The action just succeeded: the label gives way to a check mark; the caller resets it. */
@@ -55,7 +57,7 @@ const Button = React.forwardRef<HTMLButtonElement, ButtonProps>(
         <Comp
           className={cn(buttonVariants({ variant, size, className }))}
           ref={ref}
-          {...(disabled === undefined ? {} : { disabled })}
+          disabled={disabled}
           {...props}
         >
           {children}
@@ -67,7 +69,7 @@ const Button = React.forwardRef<HTMLButtonElement, ButtonProps>(
     const status = loading ? "loading" : success ? "success" : undefined;
     return (
       <button
-        className={cn(buttonVariants({ variant, size, className }), "relative")}
+        className={cn(buttonVariants({ variant, size, className }))}
         ref={ref}
         disabled={Boolean(disabled) || Boolean(loading)}
         aria-busy={loading ? true : undefined}
