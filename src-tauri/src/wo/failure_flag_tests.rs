@@ -193,18 +193,21 @@ mod tests {
     }
 
     #[tokio::test]
-    async fn a_stale_close_stores_no_decision() {
+    async fn a_stale_close_is_refused_before_the_decision_is_read() {
         let db = setup().await;
         let actor = admin_id(&db).await;
         let (wo_id, rv) = create_wo_in_progress(&db).await;
         let rv = advance_to_completed_verified(&db, wo_id, rv).await;
+        make_preventive(&db, wo_id).await;
+        // A refused decision on a stale version: the version check answers first, so the work order
+        // is left exactly as it was, whatever the decision said.
         let err = closeout::close_wo(
             &db,
             WoCloseInput {
                 wo_id,
                 actor_id: actor,
                 expected_row_version: rv - 1,
-                is_failure: Some(false),
+                is_failure: Some(true),
                 ..Default::default()
             },
         )
