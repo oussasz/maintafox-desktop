@@ -188,7 +188,7 @@ export const mfEntityForm = {
   sectionTitle: "text-sm font-semibold text-text-primary",
   sectionDescription: "text-xs text-text-muted",
   fieldGroup: "space-y-f13 rounded-tile border border-surface-border/60 bg-surface-2/40 p-f13",
-  fieldGroupTitle: "text-xs font-semibold uppercase tracking-wide text-text-secondary",
+  fieldGroupTitle: "text-sm font-semibold text-text-secondary",
   divider: "border-t border-surface-border",
   hint: "rounded-tile border border-status-warning/30 bg-status-warning/10 px-f13 py-f8 text-sm text-status-warning",
   hintInfo:

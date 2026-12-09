@@ -76,11 +76,7 @@ function nextKey() {
 }
 
 function SectionLabel({ children }: { children: React.ReactNode }) {
-  return (
-    <p className="mt-4 border-b pb-1 text-[11px] font-semibold uppercase tracking-widest text-text-secondary">
-      {children}
-    </p>
-  );
+  return <p className="mt-4 border-b pb-1 text-sm font-semibold text-text-secondary">{children}</p>;
 }
 
 export function PersonnelCreateDialog() {

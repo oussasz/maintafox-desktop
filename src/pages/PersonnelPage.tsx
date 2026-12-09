@@ -43,6 +43,7 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { mfLayout } from "@/design-system/tokens";
 import { type Tone, toneOf } from "@/design-system/tone";
 import { usePermissions } from "@/hooks/use-permissions";
+import { cn } from "@/lib/utils";
 import { getOrgDesignerSnapshot } from "@/services/org-designer-service";
 import { listPositions } from "@/services/personnel-service";
 import { usePersonnelStore } from "@/stores/personnel-store";
@@ -559,7 +560,13 @@ export function PersonnelPage() {
                   />
                 ) : null}
                 <div className={mfLayout.moduleWorkspaceSplit}>
-                  <div className="flex w-[55%] min-w-[400px] flex-col border-r border-surface-border">
+                  {/* The list gets the room while nobody is selected (no empty half screen). */}
+                  <div
+                    className={cn(
+                      "flex min-w-[400px] flex-col border-r border-surface-border transition-[width] duration-fast",
+                      activePersonnel != null || detailError != null ? "w-[55%]" : "w-[75%]",
+                    )}
+                  >
                     <div className="min-h-0 flex-1 overflow-auto p-1">
                       {loadError != null && !loading ? (
                         <ErrorState
@@ -585,6 +592,7 @@ export function PersonnelPage() {
                               columns={columns}
                               data={items}
                               searchable={false}
+                              density="compact"
                               pageSize={20}
                               isLoading={loading}
                               skeletonRows={8}
