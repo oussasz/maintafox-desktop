@@ -234,7 +234,8 @@ describe("PmDuplicatePlanDialog — guidance and safety", () => {
     const { onDuplicate } = renderDialog("fixed", CALENDAR, {
       plan: { asset_scope_type: "family", asset_scope_id: 3, asset_code: null, asset_name: null },
     });
-    expect(await screen.findByRole("combobox")).toHaveTextContent("POMPES — Pompes");
+    // The scope options load asynchronously: wait for the label, not the first render of the box.
+    await waitFor(() => expect(screen.getByRole("combobox")).toHaveTextContent("POMPES — Pompes"));
     expect(screen.queryByText("Meter of the target equipment")).not.toBeInTheDocument();
     fireEvent.change(screen.getByLabelText("Code"), { target: { value: "PM-FAM" } });
     fireEvent.click(screen.getByRole("button", { name: "Duplicate" }));
