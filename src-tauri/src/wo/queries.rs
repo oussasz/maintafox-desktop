@@ -188,7 +188,7 @@ const WO_COLS: &str = "\
     wo.is_depannage, wo.breakdown_at, wo.machine_stopped, \
     wo.validated_by_id, wo.validated_at, wo.validation_auto_approved, \
     wo.entity_sync_id, wo.closeout_validation_profile_id, wo.closeout_validation_passed, \
-    wo.no_downtime_attestation, wo.no_downtime_attestation_reason, \
+    wo.no_downtime_attestation, wo.no_downtime_attestation_reason, wo.is_failure, \
     wo.row_version, wo.created_at, wo.updated_at";
 
 /// Join columns appended when full joins are present. `nature_code` is the nature the type's tag

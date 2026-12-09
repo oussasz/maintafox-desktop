@@ -296,6 +296,8 @@ Each figure says which one it shows, and its list link applies the same rule.
 | Retirement and recommission rules are checked on the PC where the action is taken; such an event received by sync from another PC is applied as recorded there, not re-checked. | Data | Accepted |
 | A person whose stored employment status is unknown keeps being read as before (not active, neither ended nor inactive) until reviewed. | Data | Accepted |
 | The asset identity edit refuses a retired status or end-of-life date from any path; retirement goes only through Déclasser. | Data | Accepted |
+| "Vraie panne" (F4, migration 303) cannot be changed once the work order is closed: requalifying a closed work order would have to withdraw or raise its failure record with an audit trail and a CMMS Advisor rule. For the same reason, a work order reopened after a close that raised its failure record cannot be declared "pas une vraie panne" (refused with the reason). | Data | After pilot (F4 follow-up) |
+| A work order written by a PC on an earlier version carries no "vraie panne" decision: it is read as before (a corrective work order is a failure). | Data | Accepted |
 
 ## Analytics and finance
 

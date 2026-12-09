@@ -1285,6 +1285,18 @@ pub(crate) async fn after_failure_event_received(
     Ok(())
 }
 
+/// Whether a failure record was raised from the work order `wo_id` (at an earlier close).
+pub(crate) async fn wo_has_failure_record(conn: &impl ConnectionTrait, wo_id: i64) -> AppResult<bool> {
+    Ok(conn
+        .query_one(Statement::from_sql_and_values(
+            DbBackend::Sqlite,
+            "SELECT 1 AS ok FROM failure_events WHERE source_type = ? AND source_id = ? LIMIT 1",
+            [WO_FAILURE_SOURCE.into(), wo_id.into()],
+        ))
+        .await?
+        .is_some())
+}
+
 /// Re-derives the failure records of one work order (its times changed or arrived here).
 pub(crate) async fn rederive_restore_of_wo(conn: &impl ConnectionTrait, wo_id: i64) -> AppResult<()> {
     let rows = conn
@@ -1335,7 +1347,8 @@ pub(crate) async fn rederive_wo_restore_times(conn: &impl ConnectionTrait) -> Ap
     Ok(())
 }
 
-/// Ingest the governed failure event for a closed corrective / emergency WO.
+/// Ingest the governed failure event for a closed WO that is a real failure ("vraie panne",
+/// `wo::types::effective_is_failure`: corrective nature, not declared otherwise).
 ///
 /// Generic over the connection so `wo::closeout` runs it inside the close transaction (audit P1-6):
 /// if ingest fails the close is rolled back instead of silently losing the reliability record.
@@ -1350,7 +1363,7 @@ pub async fn ingest_failure_event_from_closed_wo<C: ConnectionTrait>(
         .query_one(Statement::from_sql_and_values(
             DbBackend::Sqlite,
             "SELECT wo.equipment_id, wo.closed_at, wo.actual_start, wo.created_at, \
-                    wot.semantic_tag AS nature_code \
+                    wot.semantic_tag AS nature_code, wo.is_failure \
              FROM work_orders wo \
              LEFT JOIN reference_values wot ON wot.id = wo.type_id \
              WHERE wo.id = ?",
@@ -1362,15 +1375,21 @@ pub async fn ingest_failure_event_from_closed_wo<C: ConnectionTrait>(
             id: wo_id.to_string(),
         })?;
 
-    // Only corrective work (EN 13306 nature of the OT type) is a failure event.
+    // Only a real failure is a failure event: corrective work (EN 13306 nature of the OT type) not
+    // declared "pas une vraie panne" (migration 303). MTBF, MTTR, availability and the Weibull
+    // studies read these events, so they count real failures only.
     let nature_code: Option<String> = wo_row
         .try_get("", "nature_code")
         .map_err(|e| decode_err("nature_code", e))?;
-    if !nature_code
-        .as_deref()
-        .and_then(crate::wo::types::MaintenanceNature::parse)
-        .is_some_and(|n| n.is_corrective())
-    {
+    let stored: Option<i64> = wo_row
+        .try_get("", "is_failure")
+        .map_err(|e| decode_err("is_failure", e))?;
+    if !crate::wo::types::effective_is_failure(
+        nature_code
+            .as_deref()
+            .and_then(crate::wo::types::MaintenanceNature::parse),
+        stored.map(|v| v != 0),
+    ) {
         return Ok(None);
     }
 
@@ -2438,7 +2457,8 @@ pub async fn list_wos_missing_failure_mode(
            AND wfd.failure_mode_id IS NULL
            AND {}",
         crate::wo::closeout::failure_detail_of_wo_sql("wo.id"),
-        crate::wo::types::tag_is_nature_sql("wot.semantic_tag", &crate::wo::types::MaintenanceNature::CORRECTIVE)
+        // Real failures only ("vraie panne", migration 303): other work needs no failure mode.
+        crate::wo::types::effective_failure_sql("wo.is_failure", "wot.semantic_tag")
     );
     let mut vals: Vec<sea_orm::Value> = Vec::new();
     if let Some(eid) = equipment_id {

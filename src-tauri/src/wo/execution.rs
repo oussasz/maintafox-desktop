@@ -1232,11 +1232,12 @@ pub(crate) async fn collect_completion_gates(
         },
     });
 
-    // ── RAMS (corrective natures only, EN 13306) ──────────────────────────
+    // ── RAMS (real failures only: corrective nature, EN 13306, not declared "pas une vraie
+    // panne", migration 303) ──
     let wo_type_row = conn
         .query_one(Statement::from_sql_and_values(
             DbBackend::Sqlite,
-            "SELECT wot.semantic_tag AS nature_code, wo.root_cause_summary \
+            "SELECT wot.semantic_tag AS nature_code, wo.is_failure, wo.root_cause_summary \
              FROM work_orders wo \
              LEFT JOIN reference_values wot ON wot.id = wo.type_id \
              WHERE wo.id = ?",
@@ -1250,10 +1251,15 @@ pub(crate) async fn collect_completion_gates(
     let nature_code: Option<String> = wo_type_row
         .try_get("", "nature_code")
         .map_err(|e| decode_err("nature_code", e))?;
-    let rams_required = nature_code
-        .as_deref()
-        .and_then(crate::wo::types::MaintenanceNature::parse)
-        .is_some_and(|n| n.is_corrective());
+    let stored_failure: Option<i64> = wo_type_row
+        .try_get("", "is_failure")
+        .map_err(|e| decode_err("is_failure", e))?;
+    let rams_required = crate::wo::types::effective_is_failure(
+        nature_code
+            .as_deref()
+            .and_then(crate::wo::types::MaintenanceNature::parse),
+        stored_failure.map(|v| v != 0),
+    );
 
     let mut symptom_ok = true;
     let mut failure_mode_ok = true;

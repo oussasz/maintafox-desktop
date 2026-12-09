@@ -867,6 +867,80 @@ pub async fn work_order_nature(conn: &impl ConnectionTrait, wo_id: i64) -> AppRe
     Ok(raw.as_deref().and_then(MaintenanceNature::parse))
 }
 
+/// "Vraie panne" (migration 303): whether a work order of `nature` with the stored
+/// `work_orders.is_failure` value `stored` counts as a failure of its equipment (EN 13306 §3.1).
+/// Only corrective work can be a failure; an undecided corrective work order (`None`: open, or
+/// written by a PC without the column) is one. The one Rust reading of the flag; SQL readers use
+/// [`effective_failure_sql`], which gives the same answer.
+pub const fn effective_is_failure(nature: Option<MaintenanceNature>, stored: Option<bool>) -> bool {
+    let corrective = match nature {
+        Some(n) => n.is_corrective(),
+        None => false,
+    };
+    corrective
+        && match stored {
+            Some(v) => v,
+            None => true,
+        }
+}
+
+/// SQL predicate, 0 or 1 (never NULL): [`effective_is_failure`] of the work order whose
+/// `is_failure` column is `is_failure_col` and whose type's tag is `tag_col` (e.g. `"wo.is_failure"`,
+/// `"wot.semantic_tag"`). Both are column names written in the code, never user input.
+pub(crate) fn effective_failure_sql(is_failure_col: &str, tag_col: &str) -> String {
+    format!(
+        "({} AND COALESCE({is_failure_col}, 1) = 1)",
+        tag_is_nature_sql(tag_col, &MaintenanceNature::CORRECTIVE)
+    )
+}
+
+/// The flag as stored and the nature of the work order `wo_id`.
+pub async fn work_order_failure_inputs(
+    conn: &impl ConnectionTrait,
+    wo_id: i64,
+) -> AppResult<(Option<MaintenanceNature>, Option<bool>)> {
+    let row = conn
+        .query_one(Statement::from_sql_and_values(
+            DbBackend::Sqlite,
+            "SELECT t.semantic_tag AS nature, wo.is_failure FROM work_orders wo \
+               LEFT JOIN reference_values t ON t.id = wo.type_id \
+              WHERE wo.id = ?",
+            [wo_id.into()],
+        ))
+        .await?
+        .ok_or_else(|| AppError::NotFound {
+            entity: "WorkOrder".into(),
+            id: wo_id.to_string(),
+        })?;
+    let raw: Option<String> = row.try_get("", "nature").map_err(decode)?;
+    let stored: Option<i64> = row.try_get("", "is_failure").map_err(decode)?;
+    Ok((
+        raw.as_deref().and_then(MaintenanceNature::parse),
+        stored.map(|v| v != 0),
+    ))
+}
+
+/// Whether the work order `wo_id` is a real failure ([`effective_is_failure`]).
+pub async fn work_order_is_failure(conn: &impl ConnectionTrait, wo_id: i64) -> AppResult<bool> {
+    let (nature, stored) = work_order_failure_inputs(conn, wo_id).await?;
+    Ok(effective_is_failure(nature, stored))
+}
+
+/// Migration 303 back-fill: every CLOSED work order still undecided gets the value its close would
+/// store now — 1 when its type's nature is corrective, else 0. Open and cancelled work orders stay
+/// undecided (NULL). Idempotent.
+pub(crate) async fn backfill_closed_failure_flags(conn: &impl ConnectionTrait) -> AppResult<()> {
+    conn.execute_unprepared(&format!(
+        "UPDATE work_orders SET is_failure = \
+            COALESCE((SELECT {corrective} FROM reference_values t WHERE t.id = work_orders.type_id), 0) \
+          WHERE is_failure IS NULL \
+            AND status_id IN (SELECT id FROM work_order_statuses WHERE code = 'closed')",
+        corrective = tag_is_nature_sql("t.semantic_tag", &MaintenanceNature::CORRECTIVE)
+    ))
+    .await?;
+    Ok(())
+}
+
 /// The shipped request types (`DI.REQUEST_TYPE`) that name the work of the OT they become:
 /// `(request type code, nature)`. Written as the semantic tag of those values (startup seed and
 /// migration 198); the conversion reads the tag, never this table, so a plant's own request type
