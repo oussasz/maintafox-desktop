@@ -7,7 +7,7 @@ import { HashRouter, Navigate, Route, Routes } from "react-router-dom";
 
 import { Sidebar } from "@/components/layout/Sidebar";
 import { PermissionContext, type PermissionContextValue } from "@/contexts/PermissionContext";
-import { initI18n } from "@/i18n";
+import { ALL_NAMESPACES, i18n, initI18n } from "@/i18n";
 import { installFakeEngine } from "@/mobile/preview/fake-engine";
 import { defaultNavItems } from "@/navigation/nav-registry";
 import { RamsBadActorsPage } from "@/pages/reliability/RamsBadActorsPage";
@@ -64,6 +64,9 @@ function Preview() {
 
 const root = document.getElementById("root");
 if (root) {
+  // The app loads a page's namespaces before showing it (`lazyPage`); the preview mounts the page
+  // directly, so it loads them all first, or the screen draws raw "[ns.key]" until they arrive.
+  await i18n.loadNamespaces([...ALL_NAMESPACES]).catch(() => undefined);
   ReactDOM.createRoot(root).render(
     <React.StrictMode>
       <Preview />

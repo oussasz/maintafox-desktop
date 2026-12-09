@@ -1,4 +1,4 @@
-import { Suspense, lazy } from "react";
+import { Suspense } from "react";
 import { Navigate, Outlet, type RouteObject, createBrowserRouter } from "react-router-dom";
 
 import { AuthGuard } from "@/components/auth/AuthGuard";
@@ -7,158 +7,167 @@ import { ProductLicenseGate } from "@/components/auth/ProductLicenseGate";
 import { AppShell } from "@/components/layout/AppShell";
 import { KeepQueryRedirect } from "@/components/reliability/rams-nav";
 import { LoadingScreen, PageLoader } from "@/components/ui/maintafox-loader";
+import { lazyPage } from "@/i18n/lazy-page";
 import { DashboardPage } from "@/pages/DashboardPage";
 import { NotFoundPage, RouteErrorPage } from "@/pages/NotFoundPage";
 import { P } from "@shared/rbac/permissions.generated";
 
 // Lazy-load all module pages
-const EquipmentPage = lazy(() =>
+const EquipmentPage = lazyPage("EquipmentPage", () =>
   import("@/pages/EquipmentPage").then((m) => ({ default: m.EquipmentPage })),
 );
-const AssetImportPage = lazy(() =>
+const AssetImportPage = lazyPage("AssetImportPage", () =>
   import("@/pages/assets/AssetImportPage").then((m) => ({
     default: m.AssetImportPage,
   })),
 );
-const DataImportPage = lazy(() =>
+const DataImportPage = lazyPage("DataImportPage", () =>
   import("@/pages/import/DataImportPage").then((m) => ({ default: m.DataImportPage })),
 );
-const RequestsPage = lazy(() =>
+const RequestsPage = lazyPage("RequestsPage", () =>
   import("@/pages/RequestsPage").then((m) => ({ default: m.RequestsPage })),
 );
-const WorkOrdersPage = lazy(() =>
+const WorkOrdersPage = lazyPage("WorkOrdersPage", () =>
   import("@/pages/WorkOrdersPage").then((m) => ({
     default: m.WorkOrdersPage,
   })),
 );
-const PlanningPage = lazy(() =>
+const PlanningPage = lazyPage("PlanningPage", () =>
   import("@/pages/PlanningPage").then((m) => ({ default: m.PlanningPage })),
 );
-const PmPage = lazy(() => import("@/pages/PmPage").then((m) => ({ default: m.PmPage })));
-const ComponentShowcase = lazy(() =>
+const PmPage = lazyPage("PmPage", () =>
+  import("@/pages/PmPage").then((m) => ({ default: m.PmPage })),
+);
+const ComponentShowcase = lazyPage("ComponentShowcase", () =>
   import("@/pages/dev/ComponentShowcase").then((m) => ({ default: m.ComponentShowcase })),
 );
-const PermitsPage = lazy(() =>
+const PermitsPage = lazyPage("PermitsPage", () =>
   import("@/pages/PermitsPage").then((m) => ({ default: m.PermitsPage })),
 );
-const InspectionsPage = lazy(() =>
+const InspectionsPage = lazyPage("InspectionsPage", () =>
   import("@/pages/InspectionsPage").then((m) => ({
     default: m.InspectionsPage,
   })),
 );
-const MyPadlocksPage = lazy(() =>
+const MyPadlocksPage = lazyPage("MyPadlocksPage", () =>
   import("@/pages/MyPadlocksPage").then((m) => ({ default: m.MyPadlocksPage })),
 );
-const TrainingPage = lazy(() =>
+const TrainingPage = lazyPage("TrainingPage", () =>
   import("@/pages/TrainingPage").then((m) => ({ default: m.TrainingPage })),
 );
-const InventoryPage = lazy(() =>
+const InventoryPage = lazyPage("InventoryPage", () =>
   import("@/pages/InventoryPage").then((m) => ({ default: m.InventoryPage })),
 );
-const AnalyticsModuleLayout = lazy(() =>
+const AnalyticsModuleLayout = lazyPage("AnalyticsModuleLayout", () =>
   import("@/pages/analytics/AnalyticsModuleLayout").then((m) => ({
     default: m.AnalyticsModuleLayout,
   })),
 );
-const AnalyticsIndexRedirect = lazy(() =>
+const AnalyticsIndexRedirect = lazyPage("AnalyticsModuleLayout", () =>
   import("@/pages/analytics/AnalyticsModuleLayout").then((m) => ({
     default: m.AnalyticsIndexRedirect,
   })),
 );
-const AnalyticsDashboardsPage = lazy(() =>
+const AnalyticsDashboardsPage = lazyPage("AnalyticsDashboardsPage", () =>
   import("@/pages/analytics/AnalyticsDashboardsPage").then((m) => ({
     default: m.AnalyticsDashboardsPage,
   })),
 );
-const AnalyticsTemplatesPage = lazy(() =>
+const AnalyticsTemplatesPage = lazyPage("AnalyticsTemplatesPage", () =>
   import("@/pages/analytics/AnalyticsTemplatesPage").then((m) => ({
     default: m.AnalyticsTemplatesPage,
   })),
 );
-const AnalyticsSchedulesPage = lazy(() =>
+const AnalyticsSchedulesPage = lazyPage("AnalyticsSchedulesPage", () =>
   import("@/pages/analytics/AnalyticsSchedulesPage").then((m) => ({
     default: m.AnalyticsSchedulesPage,
   })),
 );
-const AnalyticsHistoryPage = lazy(() =>
+const AnalyticsHistoryPage = lazyPage("AnalyticsHistoryPage", () =>
   import("@/pages/analytics/AnalyticsHistoryPage").then((m) => ({
     default: m.AnalyticsHistoryPage,
   })),
 );
-const RamsHomePage = lazy(() =>
+const RamsHomePage = lazyPage("RamsHomePage", () =>
   import("@/pages/reliability/RamsHomePage").then((m) => ({ default: m.RamsHomePage })),
 );
-const RamsBadActorsPage = lazy(() =>
+const RamsBadActorsPage = lazyPage("RamsBadActorsPage", () =>
   import("@/pages/reliability/RamsBadActorsPage").then((m) => ({
     default: m.RamsBadActorsPage,
   })),
 );
-const RamsDecisionsPage = lazy(() =>
+const RamsDecisionsPage = lazyPage("RamsDecisionsPage", () =>
   import("@/pages/reliability/RamsDecisionsPage").then((m) => ({
     default: m.RamsDecisionsPage,
   })),
 );
-const RamsStudiesPage = lazy(() =>
+const RamsStudiesPage = lazyPage("RamsStudiesPage", () =>
   import("@/pages/reliability/RamsStudiesPage").then((m) => ({ default: m.RamsStudiesPage })),
 );
-const RamsNewStudyPage = lazy(() =>
+const RamsNewStudyPage = lazyPage("RamsNewStudyPage", () =>
   import("@/pages/reliability/RamsNewStudyPage").then((m) => ({
     default: m.RamsNewStudyPage,
   })),
 );
-const RamsDataQualityPage = lazy(() =>
+const RamsDataQualityPage = lazyPage("RamsDataQualityPage", () =>
   import("@/pages/reliability/RamsDataQualityPage").then((m) => ({
     default: m.RamsDataQualityPage,
   })),
 );
-const RamsStudyPage = lazy(() =>
+const RamsStudyPage = lazyPage("RamsStudyPage", () =>
   import("@/pages/reliability/RamsStudyPage").then((m) => ({
     default: m.RamsStudyPage,
   })),
 );
-const BudgetPage = lazy(() =>
+const BudgetPage = lazyPage("BudgetPage", () =>
   import("@/pages/BudgetPage").then((m) => ({ default: m.BudgetPage })),
 );
-const PersonnelPage = lazy(() =>
+const PersonnelPage = lazyPage("PersonnelPage", () =>
   import("@/pages/PersonnelPage").then((m) => ({ default: m.PersonnelPage })),
 );
-const AdminPage = lazy(() => import("@/pages/AdminPage").then((m) => ({ default: m.AdminPage })));
-const UnauthorizedPage = lazy(() =>
+const AdminPage = lazyPage("AdminPage", () =>
+  import("@/pages/AdminPage").then((m) => ({ default: m.AdminPage })),
+);
+const UnauthorizedPage = lazyPage("UnauthorizedPage", () =>
   import("@/pages/UnauthorizedPage").then((m) => ({ default: m.UnauthorizedPage })),
 );
-const OrgPage = lazy(() => import("@/pages/OrgPage").then((m) => ({ default: m.OrgPage })));
-const LookupsPage = lazy(() =>
+const OrgPage = lazyPage("OrgPage", () =>
+  import("@/pages/OrgPage").then((m) => ({ default: m.OrgPage })),
+);
+const LookupsPage = lazyPage("LookupsPage", () =>
   import("@/pages/LookupsPage").then((m) => ({ default: m.LookupsPage })),
 );
-const DocumentationModuleLayout = lazy(() =>
+const DocumentationModuleLayout = lazyPage("DocumentationModuleLayout", () =>
   import("@/pages/documentation/DocumentationModuleLayout").then((m) => ({
     default: m.DocumentationModuleLayout,
   })),
 );
-const DocumentationCategoryPage = lazy(() =>
+const DocumentationCategoryPage = lazyPage("DocumentationCategoryPage", () =>
   import("@/pages/documentation/DocumentationCategoryPage").then((m) => ({
     default: m.DocumentationCategoryPage,
   })),
 );
-const DocumentationIndexRedirect = lazy(() =>
+const DocumentationIndexRedirect = lazyPage("DocumentationModuleLayout", () =>
   import("@/pages/documentation/DocumentationModuleLayout").then((m) => ({
     default: m.DocumentationIndexRedirect,
   })),
 );
-const ArchivePage = lazy(() =>
+const ArchivePage = lazyPage("ArchivePage", () =>
   import("@/pages/ArchivePage").then((m) => ({ default: m.ArchivePage })),
 );
-const NotificationsPage = lazy(() =>
+const NotificationsPage = lazyPage("NotificationsPage", () =>
   import("@/pages/NotificationsPage").then((m) => ({ default: m.NotificationsPage })),
 );
-const SettingsPage = lazy(() =>
+const SettingsPage = lazyPage("SettingsPage", () =>
   import("@/pages/SettingsPage").then((m) => ({ default: m.SettingsPage })),
 );
-const HelpPage = lazy(() => import("@/pages/HelpPage").then((m) => ({ default: m.HelpPage })));
-const LoginPage = lazy(() =>
+const HelpPage = lazyPage("HelpPage", () =>
+  import("@/pages/HelpPage").then((m) => ({ default: m.HelpPage })),
+);
+const LoginPage = lazyPage("LoginPage", () =>
   import("@/pages/auth/LoginPage").then((m) => ({ default: m.LoginPage })),
 );
-const SetupInitialAdminPage = lazy(() =>
+const SetupInitialAdminPage = lazyPage("SetupInitialAdminPage", () =>
   import("@/pages/auth/SetupInitialAdminPage").then((m) => ({ default: m.SetupInitialAdminPage })),
 );
 
