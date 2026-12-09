@@ -220,6 +220,8 @@ export function ReferenceManagerPage() {
           <StatusChip
             label={label(referenceSetStatusLabelKey(selectedSet.status))}
             tone={toneOf(REFERENCE_SET_STATUS_TONE, selectedSet.status)}
+            flow="referenceSet"
+            code={selectedSet.status}
           />
         </>
       ) : null}

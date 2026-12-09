@@ -107,6 +107,8 @@ export function MyQualificationsPanel() {
                   defaultValue: s.attendance_status,
                 })}
                 tone={ATTENDANCE_TONE[s.attendance_status] ?? "neutral"}
+                flow="training"
+                code={s.attendance_status}
               />
             </li>
           ))}

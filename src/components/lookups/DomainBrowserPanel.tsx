@@ -483,6 +483,8 @@ export function DomainBrowserPanel({ onCreateDraftSet }: DomainBrowserPanelProps
                             <StatusChip
                               label={label(referenceSetStatusLabelKey(refSet.status))}
                               tone={toneOf(REFERENCE_SET_STATUS_TONE, refSet.status)}
+                              flow="referenceSet"
+                              code={refSet.status}
                               className="shrink-0"
                             />
                           ) : null}

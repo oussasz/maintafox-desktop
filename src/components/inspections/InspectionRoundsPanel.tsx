@@ -215,6 +215,8 @@ export function InspectionRoundsPanel({
           <StatusChip
             label={t(`status.${row.original.round.status}`)}
             tone={toneOf(ROUND_STATUS_TONE, row.original.round.status)}
+            flow="round"
+            code={row.original.round.status}
           />
         ),
       },

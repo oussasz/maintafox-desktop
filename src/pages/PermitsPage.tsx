@@ -321,6 +321,8 @@ export function PermitsPage() {
             <StatusChip
               label={statusLabel(row.original.status)}
               tone={toneOf(PERMIT_STATUS_TONE, row.original.status)}
+              flow="permit"
+              code={row.original.status}
             />
             {isPermitOverdue(row.original) ? (
               <StatusChip label={t("overdue.chip")} tone="danger" />

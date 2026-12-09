@@ -198,6 +198,8 @@ export function InspectionAnomaliesPanel({
           <StatusChip
             label={t(`anomalyStatus.${row.original.anomaly.resolution_status}`)}
             tone={toneOf(ANOMALY_STATUS_TONE, row.original.anomaly.resolution_status)}
+            flow="anomaly"
+            code={row.original.anomaly.resolution_status}
           />
         ),
       },

@@ -405,7 +405,8 @@ export function ArticleDetailWorkspace({
           <div className="flex flex-wrap items-center gap-1.5">
             <StatusChip
               label={article.is_active === 1 ? tc("status.active") : tc("status.inactive")}
-              tone={article.is_active === 1 ? "success" : "neutral"}
+              kind="plain"
+              muted={article.is_active !== 1}
             />
             {lowStock ? (
               <StatusChip
@@ -675,6 +676,8 @@ export function ArticleDetailWorkspace({
                             defaultValue: row.status,
                           })}
                           tone={toneOf(PROCUREMENT_STATUS_TONE, row.status)}
+                          flow="procurement"
+                          code={row.status}
                         />
                         {row.supplier_name ? (
                           <span className="text-xs text-text-muted">{row.supplier_name}</span>
@@ -838,6 +841,8 @@ export function ArticleDetailWorkspace({
                             defaultValue: row.status,
                           })}
                           tone={toneOf(REPAIRABLE_STATUS_TONE, row.status)}
+                          flow="repairable"
+                          code={row.status}
                         />
                         <span className="tabular-nums">×{formatQty(row.quantity)}</span>
                       </div>

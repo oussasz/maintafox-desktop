@@ -585,6 +585,8 @@ export function DiCreateForm({
                   <StatusChip
                     label={t(`status.${diStatusToI18nKey(di.status)}` as const)}
                     tone={toneOf(DI_STATUS_TONE, di.status)}
+                    flow="di"
+                    code={di.status}
                   />
                 </li>
               ))}
