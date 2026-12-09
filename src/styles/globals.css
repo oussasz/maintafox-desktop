@@ -983,3 +983,49 @@ svg.lucide {
 :root:not(.light) .mf-voyant::before {
   box-shadow: 0 0 6px color-mix(in srgb, var(--lamp, var(--lamp-neutral)) 60%, transparent);
 }
+
+/* Cycle progress (workflow statuses): 5 segments filled up to the record's place in its lifecycle. */
+.mf-cycle {
+  display: inline-flex;
+  flex-shrink: 0;
+  align-items: center;
+  gap: 3px;
+}
+.mf-cycle > i {
+  display: block;
+  width: 13px;
+  height: 5px;
+  border-radius: 2px;
+  background: color-mix(in srgb, currentColor 16%, transparent);
+}
+.mf-cycle > i[data-on] {
+  background: var(--mark, var(--lamp-neutral));
+}
+
+/* Level bars (priority, criticality): three rising bars filled up to the level. */
+.mf-level {
+  display: inline-flex;
+  flex-shrink: 0;
+  align-items: flex-end;
+  gap: 2px;
+  height: 13px;
+}
+.mf-level > i {
+  display: block;
+  width: 4px;
+  border-radius: 1px;
+  background: color-mix(in srgb, currentColor 16%, transparent);
+}
+.mf-level > i:nth-child(1) {
+  height: 5px;
+}
+.mf-level > i:nth-child(2) {
+  height: 9px;
+}
+.mf-level > i:nth-child(3) {
+  height: 13px;
+}
+.mf-level > i[data-on] {
+  background: var(--mark, var(--lamp-neutral));
+}
+

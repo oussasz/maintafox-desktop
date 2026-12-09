@@ -29,20 +29,20 @@ describe("tone vocabulary", () => {
 });
 
 describe("StatusChip", () => {
-  it("renders a voyant in the tone colour and the label in the normal text colour, never a raw code", () => {
-    const { container } = render(<StatusChip label="En cours" tone="progress" />);
-    const label = screen.getByText("En cours");
+  it("equipment: a voyant in the tone colour, label in the normal text colour, never a raw code", () => {
+    const { container } = render(<StatusChip label="En service" tone="success" kind="equipment" />);
+    const label = screen.getByText("En service");
     const chip = label.parentElement as HTMLElement;
     expect(chip.className).toContain("text-foreground");
     // No pill: no border, no tinted background, no tinted text.
     expect(chip.className).not.toMatch(/\bborder\b|bg-tone|text-tone/);
     const lamp = container.querySelector(".mf-voyant") as HTMLElement;
     expect(lamp).not.toBeNull();
-    expect(lamp.className).toContain(mfTone.progress.lamp);
+    expect(lamp.className).toContain(mfTone.success.lamp);
     expect(lamp).toHaveAttribute("aria-hidden", "true");
   });
 
-  it("shows the caller's icon in the tone colour instead of the lamp", () => {
+  it("flag (the default): an icon in the tone colour instead of the voyant", () => {
     const { container } = render(
       <StatusChip label="Attention" tone="warning" icon={AlertTriangle} />,
     );
@@ -52,11 +52,71 @@ describe("StatusChip", () => {
       expect(icon.getAttribute("class")).toContain(cls);
     }
   });
+
+  it("flag without an icon takes the tone's own icon, never the voyant", () => {
+    const { container } = render(<StatusChip label="Installé" tone="success" />);
+    expect(container.querySelector(".mf-voyant")).toBeNull();
+    expect(container.querySelector("svg")).not.toBeNull();
+  });
+
+  it("cycle: 5 segments filled up to the record's place in its lifecycle", () => {
+    const { container } = render(<StatusChip label="En exécution" flow="wo" code="in_progress" />);
+    const mark = container.querySelector(".mf-cycle") as HTMLElement;
+    expect(mark.querySelectorAll("i")).toHaveLength(5);
+    expect(mark.querySelectorAll("i[data-on]")).toHaveLength(4);
+    expect(mark.className).toContain("--lamp-info");
+    expect(container.querySelector(".mf-voyant")).toBeNull();
+  });
+
+  it("cycle: green when done, red when held or stopped", () => {
+    const done = render(<StatusChip label="Clôturé" flow="wo" code="closed" />);
+    expect(done.container.querySelector(".mf-cycle")?.className).toContain("--lamp-success");
+    expect(done.container.querySelectorAll("i[data-on]")).toHaveLength(5);
+    const held = render(<StatusChip label="Suspendu" flow="permit" code="suspended" />);
+    expect(held.container.querySelector(".mf-cycle")?.className).toContain("--lamp-danger");
+  });
+
+  it("cycle: an unknown status falls back to a flag, never an invented position", () => {
+    const { container } = render(<StatusChip label="?" flow="wo" code="not_a_status" />);
+    expect(container.querySelector(".mf-cycle")).toBeNull();
+    expect(container.querySelector("svg")).not.toBeNull();
+  });
+
+  it("level: three rising bars filled to the level, red top / amber middle / grey low", () => {
+    const top = render(<StatusChip label="Urgente" level={3} />);
+    expect(top.container.querySelectorAll(".mf-level i[data-on]")).toHaveLength(3);
+    expect(top.container.querySelector(".mf-level")?.className).toContain("--lamp-danger");
+    const mid = render(<StatusChip label="Élevée" level={2} />);
+    expect(mid.container.querySelectorAll(".mf-level i[data-on]")).toHaveLength(2);
+    expect(mid.container.querySelector(".mf-level")?.className).toContain("--lamp-warning");
+    const low = render(<StatusChip label="Normale" level={1} />);
+    expect(low.container.querySelectorAll(".mf-level i[data-on]")).toHaveLength(1);
+    expect(low.container.querySelector(".mf-level")?.className).toContain("--lamp-neutral");
+  });
+
+  it("plain: the label alone, muted when off", () => {
+    const on = render(<StatusChip label="Actif" kind="plain" />);
+    expect(on.container.querySelector("svg, .mf-voyant, .mf-cycle, .mf-level")).toBeNull();
+    expect((screen.getByText("Actif").parentElement as HTMLElement).className).toContain(
+      "text-foreground",
+    );
+    const off = render(<StatusChip label="Inactif" kind="plain" muted />);
+    expect((off.getByText("Inactif").parentElement as HTMLElement).className).toContain(
+      "text-text-muted",
+    );
+  });
 });
 
 describe("Badge as a state", () => {
-  it("renders a voyant when it has a tone and keeps the plain look otherwise", () => {
+  it("renders like a StatusChip when it has a tone and keeps the tag look otherwise", () => {
     const { container, rerender } = render(<Badge tone="danger">Expiré</Badge>);
+    expect(container.querySelector(".mf-voyant")).toBeNull();
+    expect(container.querySelector("svg")).not.toBeNull();
+    rerender(
+      <Badge tone="success" kind="equipment">
+        En service
+      </Badge>,
+    );
     expect(container.querySelector(".mf-voyant")).not.toBeNull();
     rerender(<Badge variant="secondary">12</Badge>);
     expect(container.querySelector(".mf-voyant")).toBeNull();

@@ -63,6 +63,7 @@ function CardBadge({ badge }: { badge: KanbanBadge }) {
     <StatusChip
       label={badge.label}
       tone={badge.tone ?? DEFAULT_TONE}
+      level={badge.level}
       {...(badge.icon ? { icon: badge.icon } : {})}
     />
   );
