@@ -150,6 +150,7 @@ export function ScrollFrame({
     <div>
       <div
         ref={ref}
+        data-scroll-frame=""
         onScroll={measure}
         role={overflow ? "region" : undefined}
         aria-labelledby={overflow ? labelledBy : undefined}

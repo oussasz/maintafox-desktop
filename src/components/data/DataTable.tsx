@@ -250,6 +250,9 @@ export function DataTable<TData, TValue>({
     const ro = new ResizeObserver(place);
     ro.observe(table);
     for (const th of heads) ro.observe(th);
+    // A narrower pane does not change the table's own size once it overflows: watch the frame.
+    const frame = root.querySelector<HTMLElement>("[data-scroll-frame]");
+    if (frame) ro.observe(frame);
     return () => ro.disconnect();
   }, [compact, frozenIds, data, isLoading]);
 
