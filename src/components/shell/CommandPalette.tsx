@@ -17,6 +17,7 @@ import { PERMIT_QUERY_SELECT } from "@/components/permits/permit-rules";
 import { Dialog, DialogContent, DialogTitle } from "@/components/ui";
 import { useModuleCapabilities } from "@/hooks/use-module-capabilities";
 import { usePermissions } from "@/hooks/use-permissions";
+import { assetRecordPath } from "@/lib/asset-record-path";
 import { invoke } from "@/lib/ipc-invoke";
 import { isModuleCapabilityAllowed } from "@/lib/module-capability";
 import { cn } from "@/lib/utils";
@@ -171,7 +172,7 @@ export function CommandPalette({ open, onOpenChange }: CommandPaletteProps) {
                   key: `asset-${asset.id}`,
                   label: `${asset.asset_code} · ${asset.asset_name}`,
                   kind: t("commandPalette.kind.equipment"),
-                  path: `/equipment?assetId=${asset.id}`,
+                  path: assetRecordPath(asset.id),
                   icon: <Cog className="h-4 w-4" />,
                 }),
               ),

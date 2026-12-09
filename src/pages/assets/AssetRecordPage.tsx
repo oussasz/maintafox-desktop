@@ -6,6 +6,7 @@
  * order, request) are mounted here, like on the registry.
  */
 
+import { ArrowLeft } from "lucide-react";
 import { useCallback } from "react";
 import { useTranslation } from "react-i18next";
 import { useLocation, useNavigate, useParams, useSearchParams } from "react-router-dom";
@@ -14,6 +15,7 @@ import { AssetEditForm } from "@/components/assets/AssetEditForm";
 import { AssetRecord, type AssetSection, parseAssetSection } from "@/components/assets/AssetRecord";
 import { DiFormDialog } from "@/components/di/DiFormDialog";
 import { hasScreenToReturnTo } from "@/components/ui/back-to-origin-button";
+import { Button } from "@/components/ui/button";
 import { ErrorState } from "@/components/ui/data-state";
 import { WoFormDialog } from "@/components/wo/WoFormDialog";
 import { type AssetRecordNavState, assetRecordPath } from "@/lib/asset-record-path";
@@ -47,9 +49,17 @@ export function AssetRecordPage() {
     [setSearchParams, location.state],
   );
 
+  // "Équipements" always opens the registry: a step back could land on an earlier section or
+  // another record opened from this one.
+  const backToRegistry = useCallback(() => void navigate("/equipment"), [navigate]);
+
   if (!Number.isInteger(id) || id <= 0) {
     return (
-      <div className="p-f21">
+      <div className="flex flex-col items-start gap-f13 p-f21">
+        <Button variant="outline" className="gap-f8 rounded-full" onClick={backToRegistry}>
+          <ArrowLeft aria-hidden />
+          {t("record.back")}
+        </Button>
         <ErrorState title={t("record.invalidId")} error={null} />
       </div>
     );
@@ -61,7 +71,7 @@ export function AssetRecordPage() {
         assetId={id}
         section={section}
         onSectionChange={onSectionChange}
-        onBack={() => void navigate("/equipment")}
+        onBack={backToRegistry}
         {...(cameFromOtherScreen ? { onBackToOrigin: () => void navigate(-1) } : {})}
         onOpenAsset={(childId) =>
           void navigate(assetRecordPath(childId), {
