@@ -16,6 +16,9 @@ import { P } from "@shared/rbac/permissions.generated";
 const EquipmentPage = lazyPage("EquipmentPage", () =>
   import("@/pages/EquipmentPage").then((m) => ({ default: m.EquipmentPage })),
 );
+const AssetRecordPage = lazyPage("AssetRecordPage", () =>
+  import("@/pages/assets/AssetRecordPage").then((m) => ({ default: m.AssetRecordPage })),
+);
 const AssetImportPage = lazyPage("AssetImportPage", () =>
   import("@/pages/assets/AssetImportPage").then((m) => ({
     default: m.AssetImportPage,
@@ -232,6 +235,8 @@ const routes: RouteObject[] = [
                     element: <PermissionRoute permission={P.EQ_VIEW} />,
                     children: [
                       { path: "equipment", element: <EquipmentPage /> },
+                      // One asset's record; the static `equipment/import` segment wins over `:assetId`.
+                      { path: "equipment/:assetId", element: <AssetRecordPage /> },
                       // The import screen needs the import right (the backend commands do too).
                       {
                         element: <PermissionRoute permission={P.EQ_IMPORT} />,
