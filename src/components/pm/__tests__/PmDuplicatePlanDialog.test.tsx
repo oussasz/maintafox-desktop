@@ -152,7 +152,10 @@ describe("PmDuplicatePlanDialog", () => {
     const duplicate = screen.getByRole("button", { name: "Duplicate" });
     expect(duplicate).toBeDisabled();
     fireEvent.change(screen.getByLabelText("Code"), { target: { value: "PM-PUMP-2" } });
-    expect(await screen.findByRole("combobox")).toHaveTextContent("Heures marche (h)");
+    // The meters load asynchronously: wait for the label instead of the first render of the box.
+    await waitFor(() =>
+      expect(screen.getByRole("combobox")).toHaveTextContent("Heures marche (h)"),
+    );
     fireEvent.click(duplicate);
     await waitFor(() => expect(onDuplicate).toHaveBeenCalled());
     expect(onDuplicate.mock.calls[0]?.[0]).toEqual({
