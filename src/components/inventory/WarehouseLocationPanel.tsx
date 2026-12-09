@@ -7,6 +7,7 @@ import { PermissionGate } from "@/components/PermissionGate";
 import { DataTable } from "@/components/data/DataTable";
 import { DetailFieldRow, DetailSectionCard, EntityDetailHeader } from "@/components/detail";
 import { SmartFilterBar } from "@/components/filters/SmartFilterBar";
+import { ResizableSplit } from "@/components/layout/ResizableSplit";
 import { Button } from "@/components/ui/button";
 import { ErrorState } from "@/components/ui/data-state";
 import {
@@ -20,7 +21,6 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { StatusChip } from "@/components/ui/status-chip";
 import { Switch } from "@/components/ui/switch";
-import { mfLayout } from "@/design-system/tokens";
 import {
   createInventoryStockLocation,
   createInventoryWarehouse,
@@ -281,200 +281,213 @@ export const WarehouseLocationPanel = forwardRef<WarehouseLocationPanelHandle>(
     );
 
     return (
-      <div className={mfLayout.moduleWorkspaceSplit}>
-        <div className="flex w-[62%] min-w-[560px] flex-col border-r border-surface-border">
-          <SmartFilterBar
-            searchPlaceholder={t("filters.searchWarehouse")}
-            searchValue={searchInput}
-            onSearchInputChange={setSearchInput}
-            onSearchChange={(q) => setSearchFilter(q.trim())}
-            filters={[]}
-            resultCount={filteredWarehouses.length}
-            onReset={resetTopologyFilters}
-          />
-          <div className="min-h-0 flex-1 overflow-auto p-1">
-            <DataTable
-              columns={whColumns}
-              data={filteredWarehouses}
-              isLoading={false}
-              searchable={false}
-              onRowClick={selectWarehouse}
-              isRowSelected={(row) => row.id === selectedWarehouse?.id}
-            />
-          </div>
-        </div>
-
-        <div className="min-w-[300px] flex-1 overflow-hidden">
-          {selectedWarehouse ? (
-            <div className="flex h-full flex-col space-y-4 overflow-auto p-4">
-              <EntityDetailHeader
-                code={selectedWarehouse.code}
-                designation={selectedWarehouse.name}
-                statusSlot={
-                  <StatusChip
-                    label={
-                      selectedWarehouse.is_active === 1
-                        ? tc("status.active")
-                        : tc("status.inactive")
-                    }
-                    tone={selectedWarehouse.is_active === 1 ? "success" : "neutral"}
-                    dot
-                  />
-                }
+      <>
+        <ResizableSplit
+          storageKey="inventory.warehouses"
+          defaultShare={0.62}
+          minStart={560}
+          minEnd={300}
+          start={
+            <>
+              <SmartFilterBar
+                searchPlaceholder={t("filters.searchWarehouse")}
+                searchValue={searchInput}
+                onSearchInputChange={setSearchInput}
+                onSearchChange={(q) => setSearchFilter(q.trim())}
+                filters={[]}
+                resultCount={filteredWarehouses.length}
+                onReset={resetTopologyFilters}
               />
-
-              <DetailSectionCard title={t("topology.sections.warehouse")} icon={WarehouseIcon}>
-                <DetailFieldRow
-                  label={t("topology.fields.code")}
-                  value={selectedWarehouse.code}
-                  mono
+              <div className="min-h-0 flex-1 overflow-auto p-1">
+                <DataTable
+                  columns={whColumns}
+                  data={filteredWarehouses}
+                  isLoading={false}
+                  searchable={false}
+                  onRowClick={selectWarehouse}
+                  isRowSelected={(row) => row.id === selectedWarehouse?.id}
                 />
-                <PermissionGate permission={P.INV_MANAGE}>
-                  <div className="space-y-3 pt-1">
-                    <div className="space-y-1">
-                      <Label htmlFor="wh-name">{t("topology.fields.name")}</Label>
-                      <Input
-                        id="wh-name"
-                        value={whName}
-                        onChange={(e) => setWhName(e.target.value)}
+              </div>
+            </>
+          }
+          end={
+            <>
+              {selectedWarehouse ? (
+                <div className="flex h-full flex-col space-y-4 overflow-auto p-4">
+                  <EntityDetailHeader
+                    code={selectedWarehouse.code}
+                    designation={selectedWarehouse.name}
+                    statusSlot={
+                      <StatusChip
+                        label={
+                          selectedWarehouse.is_active === 1
+                            ? tc("status.active")
+                            : tc("status.inactive")
+                        }
+                        tone={selectedWarehouse.is_active === 1 ? "success" : "neutral"}
+                        dot
                       />
-                    </div>
-                    <div className="flex items-center gap-2">
-                      <Switch id="wh-active" checked={whActive} onCheckedChange={setWhActive} />
-                      <Label htmlFor="wh-active">{t("topology.fields.active")}</Label>
-                    </div>
-                    <Button
-                      type="button"
-                      onClick={() => void handleSaveWarehouse()}
-                      disabled={saving || whSaving || !whName.trim()}
-                    >
-                      {t("topology.actions.saveWarehouse")}
-                    </Button>
-                  </div>
-                </PermissionGate>
-              </DetailSectionCard>
+                    }
+                  />
 
-              <DetailSectionCard title={t("topology.sections.locations")} icon={MapPin}>
-                <PermissionGate permission={P.INV_MANAGE}>
-                  <div className="mb-3 space-y-3 rounded-tile border border-surface-border p-3">
-                    <div className="grid gap-2 md:grid-cols-3">
-                      <div className="space-y-1">
-                        <Label htmlFor="new-loc-code">{t("topology.fields.locationCode")}</Label>
-                        <Input
-                          id="new-loc-code"
-                          value={newLocCode}
-                          onChange={(e) => setNewLocCode(e.target.value)}
-                          placeholder={t("topology.placeholders.locationCode")}
-                        />
-                      </div>
-                      <div className="space-y-1">
-                        <Label htmlFor="new-loc-name">{t("topology.fields.locationName")}</Label>
-                        <Input
-                          id="new-loc-name"
-                          value={newLocName}
-                          onChange={(e) => setNewLocName(e.target.value)}
-                          placeholder={t("topology.placeholders.locationName")}
-                        />
-                      </div>
-                      <div className="flex items-end gap-2 pb-0.5">
-                        <div className="flex items-center gap-2">
-                          <Switch
-                            id="new-loc-def"
-                            checked={newLocDefault}
-                            onCheckedChange={setNewLocDefault}
+                  <DetailSectionCard title={t("topology.sections.warehouse")} icon={WarehouseIcon}>
+                    <DetailFieldRow
+                      label={t("topology.fields.code")}
+                      value={selectedWarehouse.code}
+                      mono
+                    />
+                    <PermissionGate permission={P.INV_MANAGE}>
+                      <div className="space-y-3 pt-1">
+                        <div className="space-y-1">
+                          <Label htmlFor="wh-name">{t("topology.fields.name")}</Label>
+                          <Input
+                            id="wh-name"
+                            value={whName}
+                            onChange={(e) => setWhName(e.target.value)}
                           />
-                          <Label htmlFor="new-loc-def">{t("topology.fields.defaultBin")}</Label>
+                        </div>
+                        <div className="flex items-center gap-2">
+                          <Switch id="wh-active" checked={whActive} onCheckedChange={setWhActive} />
+                          <Label htmlFor="wh-active">{t("topology.fields.active")}</Label>
+                        </div>
+                        <Button
+                          type="button"
+                          onClick={() => void handleSaveWarehouse()}
+                          disabled={saving || whSaving || !whName.trim()}
+                        >
+                          {t("topology.actions.saveWarehouse")}
+                        </Button>
+                      </div>
+                    </PermissionGate>
+                  </DetailSectionCard>
+
+                  <DetailSectionCard title={t("topology.sections.locations")} icon={MapPin}>
+                    <PermissionGate permission={P.INV_MANAGE}>
+                      <div className="mb-3 space-y-3 rounded-tile border border-surface-border p-3">
+                        <div className="grid gap-2 md:grid-cols-3">
+                          <div className="space-y-1">
+                            <Label htmlFor="new-loc-code">
+                              {t("topology.fields.locationCode")}
+                            </Label>
+                            <Input
+                              id="new-loc-code"
+                              value={newLocCode}
+                              onChange={(e) => setNewLocCode(e.target.value)}
+                              placeholder={t("topology.placeholders.locationCode")}
+                            />
+                          </div>
+                          <div className="space-y-1">
+                            <Label htmlFor="new-loc-name">
+                              {t("topology.fields.locationName")}
+                            </Label>
+                            <Input
+                              id="new-loc-name"
+                              value={newLocName}
+                              onChange={(e) => setNewLocName(e.target.value)}
+                              placeholder={t("topology.placeholders.locationName")}
+                            />
+                          </div>
+                          <div className="flex items-end gap-2 pb-0.5">
+                            <div className="flex items-center gap-2">
+                              <Switch
+                                id="new-loc-def"
+                                checked={newLocDefault}
+                                onCheckedChange={setNewLocDefault}
+                              />
+                              <Label htmlFor="new-loc-def">{t("topology.fields.defaultBin")}</Label>
+                            </div>
+                          </div>
+                        </div>
+                        <Button
+                          type="button"
+                          variant="secondary"
+                          disabled={locSaving || !newLocCode.trim() || !newLocName.trim()}
+                          onClick={() => void handleAddLocation()}
+                        >
+                          {t("topology.actions.addLocation")}
+                        </Button>
+                      </div>
+                    </PermissionGate>
+
+                    {locLoadError ? (
+                      <ErrorState
+                        error={locLoadError}
+                        onRetry={() => void reloadLocations(selectedWarehouse.id)}
+                      />
+                    ) : locations.length === 0 ? (
+                      <p className="text-xs text-text-muted">{t("topology.emptyLocations")}</p>
+                    ) : (
+                      <DataTable
+                        columns={locColumns}
+                        data={locations}
+                        searchable={false}
+                        isLoading={false}
+                      />
+                    )}
+
+                    {editLoc ? (
+                      <div className="mt-3 space-y-2 rounded-tile border bg-muted/30 p-3">
+                        <div className="text-sm font-medium">
+                          {t("topology.actions.editLocationNamed", { code: editLoc.code })}
+                        </div>
+                        <div className="grid gap-2 md:grid-cols-2">
+                          <div className="space-y-1">
+                            <Label htmlFor="el-code">{t("topology.fields.locationCode")}</Label>
+                            <Input
+                              id="el-code"
+                              value={editLocCode}
+                              onChange={(e) => setEditLocCode(e.target.value)}
+                            />
+                          </div>
+                          <div className="space-y-1">
+                            <Label htmlFor="el-name">{t("topology.fields.locationName")}</Label>
+                            <Input
+                              id="el-name"
+                              value={editLocName}
+                              onChange={(e) => setEditLocName(e.target.value)}
+                            />
+                          </div>
+                          <div className="flex items-center gap-2">
+                            <Switch
+                              id="el-def"
+                              checked={editLocDefault}
+                              onCheckedChange={setEditLocDefault}
+                            />
+                            <Label htmlFor="el-def">{t("topology.fields.defaultBin")}</Label>
+                          </div>
+                          <div className="flex items-center gap-2">
+                            <Switch
+                              id="el-act"
+                              checked={editLocActive}
+                              onCheckedChange={setEditLocActive}
+                            />
+                            <Label htmlFor="el-act">{t("topology.fields.active")}</Label>
+                          </div>
+                        </div>
+                        <div className="flex gap-2">
+                          <Button
+                            type="button"
+                            disabled={locSaving || !editLocCode.trim() || !editLocName.trim()}
+                            onClick={() => void saveEditLocation()}
+                          >
+                            {t("topology.actions.saveLocation")}
+                          </Button>
+                          <Button type="button" variant="outline" onClick={cancelEditLocation}>
+                            {tc("action.cancel")}
+                          </Button>
                         </div>
                       </div>
-                    </div>
-                    <Button
-                      type="button"
-                      variant="secondary"
-                      disabled={locSaving || !newLocCode.trim() || !newLocName.trim()}
-                      onClick={() => void handleAddLocation()}
-                    >
-                      {t("topology.actions.addLocation")}
-                    </Button>
-                  </div>
-                </PermissionGate>
-
-                {locLoadError ? (
-                  <ErrorState
-                    error={locLoadError}
-                    onRetry={() => void reloadLocations(selectedWarehouse.id)}
-                  />
-                ) : locations.length === 0 ? (
-                  <p className="text-xs text-text-muted">{t("topology.emptyLocations")}</p>
-                ) : (
-                  <DataTable
-                    columns={locColumns}
-                    data={locations}
-                    searchable={false}
-                    isLoading={false}
-                  />
-                )}
-
-                {editLoc ? (
-                  <div className="mt-3 space-y-2 rounded-tile border bg-muted/30 p-3">
-                    <div className="text-sm font-medium">
-                      {t("topology.actions.editLocationNamed", { code: editLoc.code })}
-                    </div>
-                    <div className="grid gap-2 md:grid-cols-2">
-                      <div className="space-y-1">
-                        <Label htmlFor="el-code">{t("topology.fields.locationCode")}</Label>
-                        <Input
-                          id="el-code"
-                          value={editLocCode}
-                          onChange={(e) => setEditLocCode(e.target.value)}
-                        />
-                      </div>
-                      <div className="space-y-1">
-                        <Label htmlFor="el-name">{t("topology.fields.locationName")}</Label>
-                        <Input
-                          id="el-name"
-                          value={editLocName}
-                          onChange={(e) => setEditLocName(e.target.value)}
-                        />
-                      </div>
-                      <div className="flex items-center gap-2">
-                        <Switch
-                          id="el-def"
-                          checked={editLocDefault}
-                          onCheckedChange={setEditLocDefault}
-                        />
-                        <Label htmlFor="el-def">{t("topology.fields.defaultBin")}</Label>
-                      </div>
-                      <div className="flex items-center gap-2">
-                        <Switch
-                          id="el-act"
-                          checked={editLocActive}
-                          onCheckedChange={setEditLocActive}
-                        />
-                        <Label htmlFor="el-act">{t("topology.fields.active")}</Label>
-                      </div>
-                    </div>
-                    <div className="flex gap-2">
-                      <Button
-                        type="button"
-                        disabled={locSaving || !editLocCode.trim() || !editLocName.trim()}
-                        onClick={() => void saveEditLocation()}
-                      >
-                        {t("topology.actions.saveLocation")}
-                      </Button>
-                      <Button type="button" variant="outline" onClick={cancelEditLocation}>
-                        {tc("action.cancel")}
-                      </Button>
-                    </div>
-                  </div>
-                ) : null}
-              </DetailSectionCard>
-            </div>
-          ) : (
-            <div className="flex h-full items-center justify-center p-6">
-              <p className="text-sm text-text-muted">{t("topology.noSelection")}</p>
-            </div>
-          )}
-        </div>
+                    ) : null}
+                  </DetailSectionCard>
+                </div>
+              ) : (
+                <div className="flex h-full items-center justify-center p-6">
+                  <p className="text-sm text-text-muted">{t("topology.noSelection")}</p>
+                </div>
+              )}
+            </>
+          }
+        />
 
         <Dialog
           open={createOpen}
@@ -528,7 +541,7 @@ export const WarehouseLocationPanel = forwardRef<WarehouseLocationPanelHandle>(
             </DialogFooter>
           </DialogContent>
         </Dialog>
-      </div>
+      </>
     );
   },
 );
