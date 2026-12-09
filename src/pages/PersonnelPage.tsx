@@ -652,7 +652,10 @@ export function PersonnelPage() {
                 />
               </TabsContent>
 
-              <TabsContent value="availability" className="mt-4 flex min-h-0 flex-1 flex-col">
+              <TabsContent
+                value="availability"
+                className="mt-4 flex min-h-0 flex-1 flex-col data-[state=inactive]:hidden"
+              >
                 <AvailabilityCalendar
                   ref={availabilityRef}
                   entityId={filter.entity_id ?? null}
@@ -665,7 +668,10 @@ export function PersonnelPage() {
                 />
               </TabsContent>
 
-              <TabsContent value="teams" className="mt-4 flex min-h-0 flex-1 flex-col">
+              <TabsContent
+                value="teams"
+                className="mt-4 flex min-h-0 flex-1 flex-col data-[state=inactive]:hidden"
+              >
                 <TeamCapacityBoard
                   ref={teamsRef}
                   entityId={filter.entity_id ?? null}
