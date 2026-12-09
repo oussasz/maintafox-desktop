@@ -157,9 +157,10 @@ export function InspectionRoundsPanel({
         id: "template",
         accessorFn: (s) => s.template_name,
         header: t("rounds.columns.checklist"),
+        meta: { grow: true, growMinClass: "min-w-[12rem]" },
         cell: ({ row }) => (
           <div className="min-w-0">
-            <p className="truncate font-medium text-text-primary">{row.original.template_name}</p>
+            <p className="font-medium text-text-primary">{row.original.template_name}</p>
             <p className="font-mono text-xs text-text-muted">
               {row.original.template_code}
               {row.original.schedule_code ? ` · ${row.original.schedule_code}` : ""}
@@ -224,7 +225,7 @@ export function InspectionRoundsPanel({
           const s = row.original;
           const pct = s.checkpoint_count > 0 ? (100 * s.recorded_count) / s.checkpoint_count : 0;
           return (
-            <div className="w-28 space-y-1">
+            <div className="w-24 space-y-1">
               <div
                 className="h-1.5 overflow-hidden rounded-full bg-surface-3"
                 role="progressbar"
@@ -287,7 +288,7 @@ export function InspectionRoundsPanel({
           return (
             <Button
               size="sm"
-              className="min-w-28"
+              className="min-w-24"
               variant={ROUND_OPEN_STATUSES.has(s.round.status) ? "default" : "outline"}
               disabled={busy}
               aria-label={`${actionLabel(s)} — ${s.template_name}`}
@@ -328,6 +329,7 @@ export function InspectionRoundsPanel({
         columns={columns}
         data={rounds}
         pageSize={20}
+        density="compact"
         isLoading={loading}
         skeletonRows={6}
         onRowClick={(s) => onOpenRound(s.round.id)}
