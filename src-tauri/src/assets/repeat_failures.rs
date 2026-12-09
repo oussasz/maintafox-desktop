@@ -39,6 +39,10 @@ pub const TEXT_MAX_CHARS: usize = 2000;
 /// Date of a failure as RAMS reads it (alias `fe`).
 const FAILURE_DATE_SQL: &str = "datetime(COALESCE(fe.failed_at, fe.detected_at, fe.created_at))";
 
+/// The failures the rule counts (aliases `fe`, `e`): unplanned, on equipment not deleted. One
+/// definition for the flag and the fleet share (KPI-078), so a later filter applies to both.
+const COUNTED_FAILURE_SQL: &str = "fe.is_planned = 0 AND e.deleted_at IS NULL";
+
 fn decode_err(column: &str, e: sea_orm::DbErr) -> AppError {
     AppError::Internal(anyhow::anyhow!(
         "repeat failure row decode failed for column '{column}': {e}"
@@ -114,7 +118,7 @@ async fn counts(
         "SELECT e.id AS asset_id, e.asset_id_code AS asset_code, e.name AS asset_name, \
                 COUNT(*) AS failure_count, MAX({FAILURE_DATE_SQL}) AS last_failure_at \
            FROM failure_events fe JOIN equipment e ON e.id = fe.equipment_id \
-          WHERE fe.is_planned = 0 AND e.deleted_at IS NULL \
+          WHERE {COUNTED_FAILURE_SQL} \
             AND {FAILURE_DATE_SQL} >= datetime(?) \
             AND (? IS NULL OR e.id = ?) \
           GROUP BY e.id, e.asset_id_code, e.name \
@@ -170,7 +174,7 @@ pub async fn repeat_failure_share_at(
         "SELECT COUNT(*) AS with_failure, COALESCE(SUM(CASE WHEN failures >= ? THEN 1 ELSE 0 END), 0) AS flagged \
            FROM (SELECT e.id, COUNT(*) AS failures \
                    FROM failure_events fe JOIN equipment e ON e.id = fe.equipment_id \
-                  WHERE fe.is_planned = 0 AND e.deleted_at IS NULL \
+                  WHERE {COUNTED_FAILURE_SQL} \
                     AND {FAILURE_DATE_SQL} >= datetime(?) AND {FAILURE_DATE_SQL} <= datetime(?) \
                     AND ({equipment_predicate}) \
                   GROUP BY e.id)"

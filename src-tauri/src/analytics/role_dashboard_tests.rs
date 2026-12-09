@@ -638,6 +638,8 @@ async fn permit_figures_follow_their_rules_and_the_readers_sites() {
         ("P3", SITE_A, "closed", t(-10), t(-8), t(-7), null(), t(-9)),
         ("P4", SITE_A, "cancelled", t(-4), t(-3), null(), null(), null()),
         ("P5", SITE_B, "active", t(-3), t(-1), null(), t(-3), null()),
+        // Never issued: a draft gets its planned expiry at creation; it is not "hors délai".
+        ("P6", SITE_A, "draft", null(), t(-2), null(), null(), null()),
     ] {
         let self_flag = if self_at == "NULL" { "0" } else { "1" };
         let hse_flag = if hse_self_at == "NULL" { "NULL" } else { "1" };
@@ -699,7 +701,7 @@ async fn permit_figures_follow_their_rules_and_the_readers_sites() {
     assert_eq!(
         (a.overdue_handback.current, a.overdue_handback.previous),
         (2, 0),
-        "P1 still open, P3 late; P4 cancelled, P2 on time"
+        "P1 still open, P3 late; P4 cancelled, P2 on time, P6 never issued"
     );
     assert_eq!(
         (a.forced_removals.current, a.forced_removals.previous),

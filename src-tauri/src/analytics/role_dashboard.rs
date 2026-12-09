@@ -871,7 +871,7 @@ pub async fn permit_kpis(db: &DatabaseConnection, window: SmrpWindow, ptw: &Scop
     .await?;
     let overdue_handback = count_pair(
         db,
-        "FROM work_permits wp WHERE wp.status <> 'cancelled' \
+        "FROM work_permits wp WHERE wp.status <> 'cancelled' AND wp.issued_at IS NOT NULL \
            AND (COALESCE(wp.handed_back_at, wp.closed_at) IS NULL \
                 OR datetime(COALESCE(wp.handed_back_at, wp.closed_at)) > datetime(wp.expires_at))",
         "wp.expires_at",
@@ -989,7 +989,8 @@ pub async fn repeat_failures(
 pub async fn inventory_kpis(db: &DatabaseConnection, window: SmrpWindow) -> AppResult<InventoryKpis> {
     let sql = format!(
         "SELECT COUNT(*) AS lines, COALESCE(SUM(CASE WHEN l.is_critical = 0 THEN 1 ELSE 0 END), 0) AS within \
-           FROM inventory_count_lines l WHERE {}",
+           FROM inventory_count_lines l JOIN inventory_count_sessions s ON s.id = l.session_id \
+          WHERE s.status <> 'cancelled' AND {}",
         in_window_sql("l.created_at")
     );
     let mut ratios = [SmrpRatio::of(0.0, 0.0); 2];
@@ -1006,7 +1007,8 @@ pub async fn inventory_kpis(db: &DatabaseConnection, window: SmrpWindow) -> AppR
     }
     let self_approved = count_pair(
         db,
-        "FROM inventory_count_lines l WHERE l.self_approved = 1",
+        "FROM inventory_count_lines l JOIN inventory_count_sessions s ON s.id = l.session_id \
+          WHERE l.self_approved = 1 AND s.status <> 'cancelled'",
         "l.approved_at",
         &ScopeSql::everywhere(),
         window,
