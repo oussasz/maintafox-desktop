@@ -69,7 +69,7 @@
   "stats": {
     "total": "Enregistrements archivés",
     "legalHold": "Suppression bloquée",
-    "withoutHold": "Suppression non bloquée",
+    "withoutHold": "Sans blocage",
     "withoutHoldHint": "Supprimables à la fin de leur durée de conservation"
   },
   "explorer": {

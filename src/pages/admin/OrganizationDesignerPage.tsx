@@ -226,7 +226,7 @@ export function OrganizationDesignerPage() {
         <div className={mfLayout.moduleWorkspaceSplit}>
           <aside className="w-44 shrink-0 border-r border-surface-border flex min-h-0 flex-col">
             <div className="p-4 space-y-2">
-              <h2 className="text-xs font-semibold text-text-muted uppercase tracking-wider">
+              <h2 className="text-sm font-semibold text-text-secondary">
                 {t("designer.modelSummary")}
               </h2>
               <div className="text-xs text-text-muted space-y-1">
