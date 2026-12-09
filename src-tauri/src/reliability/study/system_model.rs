@@ -671,6 +671,7 @@ fn fta_graph(spec: &FtSpec, p: &HashMap<String, f64>) -> FtaGraph {
         spec_version: 1,
         top_id: spec.top_id.clone(),
         nodes,
+        ccf_groups: Vec::new(),
     }
 }
 
