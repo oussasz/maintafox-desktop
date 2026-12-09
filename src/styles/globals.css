@@ -79,6 +79,24 @@
   --control-height-compact: var(--fib-21);
   --ease-spring: cubic-bezier(0.2, 0.9, 0.25, 1);
 
+  /*
+   * Motion tokens (2026-12, docs/DESIGN_SYSTEM.md §Motion). Two springs, five durations, nothing
+   * else: transform and opacity only, every value switched off under prefers-reduced-motion.
+   * The springs are real spring curves sampled into linear() (stiffness / damping / mass in the
+   * comments); engines without linear() keep the cubic-bezier next to them.
+   */
+  --ease-out: cubic-bezier(0.2, 0.9, 0.25, 1);
+  --ease-spring-snappy: cubic-bezier(0.34, 1.45, 0.5, 1); /* press release, icon swap */
+  --ease-spring-soft: cubic-bezier(0.2, 0.9, 0.25, 1); /* morphs: dialog, menu, sliding pill */
+  --motion-instant: 100ms;
+  --motion-fast: 160ms;
+  --motion-base: 240ms;
+  --motion-slow: 320ms;
+  --motion-exit: 120ms;
+  --stagger: 14ms;
+  --lift: -1px;
+  --press-scale: 0.97;
+
   /* Transitions — invariant across themes */
   --transition-fast: 100ms;
   --transition-base: 150ms;
@@ -553,4 +571,365 @@
 /* One icon stroke everywhere (Lucide): the CSS property wins over each icon's attribute. */
 svg.lucide {
   stroke-width: 1.75;
+}
+
+/* ═══════════════════════════ Motion ═══════════════════════════════════
+ * Owner brief 2026-12-09: smooth buttons and morphs, nothing else moving. Rules:
+ * transform / opacity only (translate, scale and opacity, never layout), springs from the tokens at
+ * the top of this file, and prefers-reduced-motion switches every rule of this section off.
+ */
+@supports (transition-timing-function: linear(0, 1)) {
+  :root {
+    /* spring stiffness 600 · damping 28 · mass 1 — ~11 % overshoot, settles in 360 ms */
+    --ease-spring-snappy: linear(
+      0,
+      0.0583,
+      0.1993,
+      0.3792,
+      0.5651,
+      0.7346,
+      0.8749,
+      0.9808,
+      1.0524,
+      1.0938,
+      1.1107,
+      1.1098,
+      1.0972,
+      1.0783,
+      1.0574,
+      1.0374,
+      1.0202,
+      1.0067,
+      0.9971,
+      0.9911,
+      0.9881,
+      0.9875,
+      0.9884,
+      0.9903,
+      1
+    );
+    /* spring stiffness 380 · damping 32 · mass 0.7 — critically damped, settles in 320 ms */
+    --ease-spring-soft: linear(
+      0,
+      0.0395,
+      0.1298,
+      0.2413,
+      0.3563,
+      0.4649,
+      0.5623,
+      0.6467,
+      0.7178,
+      0.7768,
+      0.8248,
+      0.8635,
+      0.8943,
+      0.9186,
+      0.9377,
+      0.9525,
+      0.964,
+      0.9728,
+      0.9795,
+      0.9847,
+      0.9885,
+      0.9915,
+      0.9937,
+      0.9953,
+      1
+    );
+  }
+}
+@keyframes mf-fade-in {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+@keyframes mf-fade-out {
+  to {
+    opacity: 0;
+  }
+}
+/* A loader that is only needed when the wait is real: appears after 150 ms, so a fast load never flashes it. */
+.mf-delayed-in {
+  opacity: 0;
+  animation: mf-fade-in var(--motion-fast) var(--ease-out) 150ms both;
+}
+@media (prefers-reduced-motion: reduce) {
+  .mf-delayed-in {
+    opacity: 1;
+    animation: none;
+  }
+}
+
+/* ── Buttons: hover lift, press, loading → success ───────────────────────
+ * Hover lifts a filled button 1 px (translate, no layout shift); press squeezes it to 97 % and
+ * releases with the snappy spring. Colours and the focus ring fade in 160 ms. Ghost, link and icon
+ * buttons only get the press. The status swap keeps the button's size: the label stays in the box,
+ * hidden, and the spinner / check sits on top of it.
+ */
+.mf-btn {
+  transition:
+    color var(--motion-fast) var(--ease-out),
+    background-color var(--motion-fast) var(--ease-out),
+    border-color var(--motion-fast) var(--ease-out),
+    box-shadow var(--motion-fast) var(--ease-out),
+    translate var(--motion-base) var(--ease-spring-snappy),
+    scale var(--motion-base) var(--ease-spring-snappy);
+}
+@media (hover: hover) and (pointer: fine) and (prefers-reduced-motion: no-preference) {
+  .mf-btn-lift:hover:not(:disabled):not([aria-disabled="true"]) {
+    translate: 0 var(--lift);
+  }
+}
+/* The status swap positions its spinner on the button; zero specificity, so a caller's own
+   position class (absolute, fixed, sticky) still wins. */
+:where(.mf-btn[data-status]) {
+  position: relative;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .mf-btn:active:not(:disabled):not([aria-disabled="true"]) {
+    scale: var(--press-scale);
+  }
+}
+.mf-btn:active:not(:disabled):not([aria-disabled="true"]) {
+  transition:
+    color var(--motion-fast) var(--ease-out),
+    background-color var(--motion-fast) var(--ease-out),
+    border-color var(--motion-fast) var(--ease-out),
+    box-shadow var(--motion-fast) var(--ease-out),
+    translate var(--motion-instant) var(--ease-out),
+    scale var(--motion-instant) var(--ease-out);
+}
+.mf-btn-label {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: inherit;
+  transition:
+    opacity var(--motion-fast) var(--ease-out),
+    scale var(--motion-base) var(--ease-spring-snappy);
+}
+.mf-btn[data-status] .mf-btn-label {
+  opacity: 0;
+  scale: 0.6;
+}
+.mf-btn-status {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  animation: mf-swap-in var(--motion-base) var(--ease-spring-snappy) backwards;
+}
+.mf-btn-status > svg {
+  width: var(--fib-13);
+  height: var(--fib-13);
+}
+.mf-btn[data-status="loading"]:disabled {
+  opacity: 1;
+}
+@keyframes mf-swap-in {
+  from {
+    opacity: 0;
+    scale: 0.5;
+  }
+  to {
+    opacity: 1;
+    scale: 1;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .mf-btn,
+  .mf-btn:active:not(:disabled):not([aria-disabled="true"]),
+  .mf-btn-label {
+    transition: none;
+  }
+  .mf-btn-status {
+    animation: none;
+  }
+  .mf-btn[data-status] .mf-btn-label {
+    scale: none;
+  }
+}
+
+/* ── Menus and selects: open from the trigger ────────────────────────────
+ * Scale .92 → 1 from the point Radix gives us (the trigger side), 240 ms soft spring; items follow
+ * 14 ms apart (the first eight); closing is a 120 ms fade. translate / scale / opacity only.
+ */
+@media (prefers-reduced-motion: no-preference) {
+  .mf-pop {
+    transform-origin: var(
+      --radix-dropdown-menu-content-transform-origin,
+      var(--radix-select-content-transform-origin, center)
+    );
+  }
+  .mf-pop[data-state="open"] {
+    animation: mf-pop-in var(--motion-base) var(--ease-spring-soft) backwards;
+  }
+  .mf-pop[data-state="closed"] {
+    animation: mf-pop-out var(--motion-exit) var(--ease-out) forwards;
+  }
+  .mf-pop[data-side="top"] {
+    --mf-shift: 4px;
+  }
+  .mf-pop[data-state="open"]
+    :is([role="menuitem"], [role="menuitemcheckbox"], [role="menuitemradio"], [role="option"]) {
+    animation: mf-item-in var(--motion-base) var(--ease-out) backwards;
+    animation-delay: calc(var(--i, 7) * var(--stagger));
+  }
+  .mf-pop :is([role^="menuitem"], [role="option"]):nth-child(1) {
+    --i: 0;
+  }
+  .mf-pop :is([role^="menuitem"], [role="option"]):nth-child(2) {
+    --i: 1;
+  }
+  .mf-pop :is([role^="menuitem"], [role="option"]):nth-child(3) {
+    --i: 2;
+  }
+  .mf-pop :is([role^="menuitem"], [role="option"]):nth-child(4) {
+    --i: 3;
+  }
+  .mf-pop :is([role^="menuitem"], [role="option"]):nth-child(5) {
+    --i: 4;
+  }
+  .mf-pop :is([role^="menuitem"], [role="option"]):nth-child(6) {
+    --i: 5;
+  }
+  .mf-pop :is([role^="menuitem"], [role="option"]):nth-child(7) {
+    --i: 6;
+  }
+  .mf-pop :is([role^="menuitem"], [role="option"]):nth-child(8) {
+    --i: 7;
+  }
+}
+@keyframes mf-pop-in {
+  from {
+    opacity: 0;
+    scale: 0.92;
+    translate: 0 var(--mf-shift, -4px);
+  }
+  to {
+    opacity: 1;
+    scale: 1;
+    translate: 0 0;
+  }
+}
+@keyframes mf-pop-out {
+  to {
+    opacity: 0;
+    scale: 0.96;
+  }
+}
+@keyframes mf-item-in {
+  from {
+    opacity: 0;
+    translate: 0 -3px;
+  }
+  to {
+    opacity: 1;
+    translate: 0 0;
+  }
+}
+
+/* ── Dialogs and sheets ──────────────────────────────────────────────────
+ * A dialog grows out of the control that opened it: it starts a quarter of the way toward that
+ * control (--mf-ox / --mf-oy, set in dialog.tsx from the last click) at 90 %, and settles in the
+ * centre with the soft spring. The overlay fades; closing is a short fade. A sheet slides in from
+ * its edge. translate / scale / opacity only.
+ */
+/* The dialog is centred by a -50% / -50% transform from the viewport's centre point, so the scale
+   must pivot on that point (the top-left of its own box), or it would drift while it grows. */
+.mf-dialog {
+  transform-origin: 0 0;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .mf-overlay[data-state="open"] {
+    animation: mf-fade-in var(--motion-base) var(--ease-out) backwards;
+  }
+  .mf-overlay[data-state="closed"] {
+    animation: mf-fade-out var(--motion-exit) var(--ease-out) forwards;
+  }
+  .mf-dialog[data-state="open"] {
+    animation: mf-dialog-in var(--motion-slow) var(--ease-spring-soft) backwards;
+  }
+  .mf-dialog[data-state="closed"] {
+    animation: mf-dialog-out var(--motion-exit) var(--ease-out) forwards;
+  }
+  .mf-sheet[data-state="open"] {
+    animation: mf-sheet-in var(--motion-slow) var(--ease-spring-soft) backwards;
+  }
+  .mf-sheet[data-state="closed"] {
+    animation: mf-sheet-out var(--motion-exit) var(--ease-out) forwards;
+  }
+}
+@keyframes mf-dialog-in {
+  from {
+    opacity: 0;
+    scale: 0.9;
+    translate: var(--mf-ox, 0px) var(--mf-oy, 0px);
+  }
+  to {
+    opacity: 1;
+    scale: 1;
+    translate: 0 0;
+  }
+}
+@keyframes mf-dialog-out {
+  to {
+    opacity: 0;
+    scale: 0.97;
+  }
+}
+.mf-sheet-right {
+  --mf-from: 100% 0;
+}
+.mf-sheet-left {
+  --mf-from: -100% 0;
+}
+.mf-sheet-top {
+  --mf-from: 0 -100%;
+}
+.mf-sheet-bottom {
+  --mf-from: 0 100%;
+}
+@keyframes mf-sheet-in {
+  from {
+    translate: var(--mf-from);
+  }
+  to {
+    translate: 0 0;
+  }
+}
+@keyframes mf-sheet-out {
+  to {
+    translate: var(--mf-from);
+  }
+}
+
+/* ── Tabs: one pill slides under the active tab ──────────────────────────
+ * Placed from tabs.tsx (--pill-x / y / w / h in px). The first placement is instant
+ * (data-ready is set one frame later), the next ones glide with the soft spring.
+ */
+.mf-tab-pill {
+  position: absolute;
+  left: 0;
+  top: 0;
+  z-index: 0;
+  pointer-events: none;
+  width: var(--pill-w, 0px);
+  height: var(--pill-h, 0px);
+  translate: var(--pill-x, 0px) var(--pill-y, 0px);
+}
+.mf-tab-pill[data-empty="true"] {
+  opacity: 0;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .mf-tab-pill[data-ready="true"] {
+    transition:
+      translate var(--motion-base) var(--ease-spring-soft),
+      width var(--motion-base) var(--ease-spring-soft),
+      height var(--motion-base) var(--ease-spring-soft),
+      opacity var(--motion-fast) var(--ease-out);
+  }
 }

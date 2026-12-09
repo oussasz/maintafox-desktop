@@ -6,6 +6,7 @@ import { PermissionRoute } from "@/components/auth/PermissionRoute";
 import { ProductLicenseGate } from "@/components/auth/ProductLicenseGate";
 import { AppShell } from "@/components/layout/AppShell";
 import { KeepQueryRedirect } from "@/components/reliability/rams-nav";
+import { LoadingScreen, PageLoader } from "@/components/ui/maintafox-loader";
 import { DashboardPage } from "@/pages/DashboardPage";
 import { NotFoundPage, RouteErrorPage } from "@/pages/NotFoundPage";
 import { P } from "@shared/rbac/permissions.generated";
@@ -163,13 +164,7 @@ const SetupInitialAdminPage = lazy(() =>
 
 function PageSuspense() {
   return (
-    <Suspense
-      fallback={
-        <div className="flex h-full items-center justify-center">
-          <div className="h-6 w-6 animate-spin rounded-full border-2 border-surface-3 border-t-primary" />
-        </div>
-      }
-    >
+    <Suspense fallback={<PageLoader />}>
       <Outlet />
     </Suspense>
   );
@@ -196,13 +191,7 @@ const routes: RouteObject[] = [
       {
         path: "login",
         element: (
-          <Suspense
-            fallback={
-              <div className="flex h-screen items-center justify-center bg-surface-0">
-                <div className="h-6 w-6 animate-spin rounded-full border-2 border-surface-3 border-t-primary" />
-              </div>
-            }
-          >
+          <Suspense fallback={<LoadingScreen />}>
             <LoginPage />
           </Suspense>
         ),
@@ -210,13 +199,7 @@ const routes: RouteObject[] = [
       {
         path: "admin-setup",
         element: (
-          <Suspense
-            fallback={
-              <div className="flex h-screen items-center justify-center bg-surface-0">
-                <div className="h-6 w-6 animate-spin rounded-full border-2 border-surface-3 border-t-primary" />
-              </div>
-            }
-          >
+          <Suspense fallback={<LoadingScreen />}>
             <SetupInitialAdminPage />
           </Suspense>
         ),

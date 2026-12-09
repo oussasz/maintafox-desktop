@@ -335,11 +335,14 @@ export const mfVisualMetric = {
  * Prefer `<Button variant="…" />`; use these strings with `cn()` for native `<button>` when needed.
  */
 export const mfButton = {
-  base: "inline-flex items-center justify-center gap-f8 whitespace-nowrap rounded-control text-sm font-medium ring-offset-background transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:pointer-events-none disabled:opacity-50",
-  primary: "bg-primary text-primary-foreground hover:bg-primary-dark",
-  secondary: "bg-secondary text-secondary-foreground hover:bg-secondary/80",
-  destructive: "bg-destructive text-destructive-foreground hover:bg-destructive/90",
-  outline: "border border-input bg-background hover:bg-accent hover:text-accent-foreground",
+  base: "mf-btn inline-flex items-center justify-center gap-f8 whitespace-nowrap rounded-control text-sm font-medium ring-offset-background focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:pointer-events-none disabled:opacity-50",
+  primary: "mf-btn-lift bg-primary text-primary-foreground hover:bg-primary-dark hover:shadow-card",
+  secondary:
+    "mf-btn-lift bg-secondary text-secondary-foreground hover:bg-secondary/80 hover:shadow-card",
+  destructive:
+    "mf-btn-lift bg-destructive text-destructive-foreground hover:bg-destructive/90 hover:shadow-card",
+  outline:
+    "mf-btn-lift border border-input bg-background hover:bg-accent hover:text-accent-foreground hover:shadow-card",
   ghost: "hover:bg-accent hover:text-accent-foreground",
   /** `text-tone-info-fg`: the primary blue in light, a lighter blue that stays readable in dark. */
   link: "text-tone-info-fg underline-offset-4 hover:underline",

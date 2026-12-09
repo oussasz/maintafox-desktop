@@ -23,6 +23,7 @@ import { ModulePageShell } from "@/components/layout/ModulePageShell";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
+import { BusyPanel } from "@/components/ui/maintafox-loader";
 import { StatusChip } from "@/components/ui/status-chip";
 import {
   Table,
@@ -278,6 +279,7 @@ export function DataImportPage() {
                 </div>
               </div>
             )}
+            {busy ? <BusyPanel /> : null}
             {error && (
               <p role="alert" className="text-sm text-tone-danger-fg">
                 {error}
@@ -419,11 +421,12 @@ export function DataImportPage() {
               <div className="flex flex-wrap gap-2">
                 {!closed && (
                   <Button
-                    disabled={busy || importable === 0}
+                    loading={busy}
+                    disabled={importable === 0}
                     onClick={() => setConfirmApply(true)}
                     data-testid="bulk-import-apply"
                   >
-                    {busy ? <Loader2 className="mr-2 animate-spin" /> : <Play className="mr-2" />}
+                    <Play className="mr-2" />
                     {t("apply.run", { n: importable })}
                   </Button>
                 )}
@@ -432,6 +435,7 @@ export function DataImportPage() {
                   {closed ? t("apply.another") : t("apply.cancel")}
                 </Button>
               </div>
+              {busy ? <BusyPanel /> : null}
               {!closed && importable === 0 && (
                 <p className="text-sm text-tone-warning-fg">{t("apply.nothing")}</p>
               )}

@@ -30,6 +30,10 @@ if (typeof Element.prototype.scrollIntoView !== "function") {
   Element.prototype.scrollIntoView = function scrollIntoView() {};
 }
 
+// jsdom has no canvas: getContext logs "not implemented". The Maintafox loader checks for a 2D
+// context and draws nothing without one, so answer null quietly.
+HTMLCanvasElement.prototype.getContext = (() => null) as unknown as HTMLCanvasElement["getContext"];
+
 afterEach(() => {
   cleanup();
   // Reset localStorage to prevent Zustand persist cross-contamination

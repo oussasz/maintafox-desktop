@@ -1,6 +1,7 @@
 import type { ReactNode } from "react";
 import { Outlet } from "react-router-dom";
 
+import { PageLoader } from "@/components/ui/maintafox-loader";
 import { usePermissions } from "@/hooks/use-permissions";
 import { type PermissionName } from "@shared/rbac/permissions.generated";
 
@@ -30,11 +31,7 @@ export function PermissionRoute({ permission, anyOf, allOf, fallback }: Permissi
   const { can, canAny, canAll, isLoading } = usePermissions();
 
   if (isLoading) {
-    return (
-      <div className="flex h-full items-center justify-center">
-        <div className="h-6 w-6 animate-spin rounded-full border-2 border-surface-3 border-t-primary" />
-      </div>
-    );
+    return <PageLoader />;
   }
 
   let allowed = false;

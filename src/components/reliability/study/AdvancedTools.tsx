@@ -11,8 +11,10 @@ import { KpiTile } from "@/components/metrics/KpiTile";
 import { Button } from "@/components/ui/button";
 import { DecimalField } from "@/components/ui/decimal-field";
 import { Input } from "@/components/ui/input";
+import { BusyPanel } from "@/components/ui/maintafox-loader";
 import { useFormatters } from "@/hooks/use-formatters";
 import { usePermissions } from "@/hooks/use-permissions";
+import { useSuccessFlash } from "@/hooks/use-success-flash";
 import { cn } from "@/lib/utils";
 import { listAssetCostHistory } from "@/services/finance-cost-service";
 import {
@@ -103,6 +105,7 @@ function MarkovTool({ equipment }: { equipment: EquipmentLife[] }) {
   const [transitions, setTransitions] = useState<TransitionRow[]>([]);
   const [result, setResult] = useState<MarkovResult | null>(null);
   const [busy, setBusy] = useState(false);
+  const [ok, flash] = useSuccessFlash();
   // Results belong to the inputs they were computed from: any change clears them.
   useEffect(() => setResult(null), [states, transitions]);
 
@@ -333,11 +336,14 @@ function MarkovTool({ equipment }: { equipment: EquipmentLife[] }) {
       </div>
       <div className="mt-3 flex justify-end">
         <Button
-          disabled={!valid || busy}
+          loading={busy}
+          success={ok}
+          disabled={!valid}
           onClick={async () => {
             setBusy(true);
             try {
               setResult(await evaluateReliabilityMarkov(input));
+              flash();
             } catch {
               setResult(null);
             } finally {
@@ -349,6 +355,7 @@ function MarkovTool({ equipment }: { equipment: EquipmentLife[] }) {
           {t("rams.advanced.compute")}
         </Button>
       </div>
+      {busy ? <BusyPanel className="mt-3" message={t("rams.advanced.running")} /> : null}
       {result ? (
         <div className="mt-3 grid gap-3">
           <div className="grid grid-cols-[repeat(auto-fit,minmax(150px,1fr))] gap-3">
@@ -448,6 +455,7 @@ function SimulationTool({
   const [costBusy, setCostBusy] = useState(false);
   const [result, setResult] = useState<SimulationResult | null>(null);
   const [busy, setBusy] = useState(false);
+  const [ok, flash] = useSuccessFlash();
   useEffect(() => setResult(null), [trials, seed, costH, costR, rbd, missionHours]);
   if (!rbd || missionHours == null || !(missionHours > 0)) {
     return (
@@ -582,7 +590,9 @@ function SimulationTool({
       </div>
       <div className="mt-3 flex justify-end">
         <Button
-          disabled={busy || !(trialsN >= 1)}
+          loading={busy}
+          success={ok}
+          disabled={!(trialsN >= 1)}
           onClick={async () => {
             setBusy(true);
             try {
@@ -597,6 +607,7 @@ function SimulationTool({
                   repair_cost: costR,
                 }),
               );
+              flash();
             } catch {
               setResult(null);
             } finally {
@@ -608,6 +619,7 @@ function SimulationTool({
           {busy ? t("rams.advanced.running") : t("rams.advanced.simulation.run")}
         </Button>
       </div>
+      {busy ? <BusyPanel className="mt-3" message={t("rams.advanced.running")} /> : null}
       {result ? (
         result.issues.length > 0 ? (
           <div className="mt-3">
@@ -712,6 +724,7 @@ function EventTreeTool() {
   const [consequences, setConsequences] = useState<Record<number, string>>({});
   const [result, setResult] = useState<EventTreeResult | null>(null);
   const [busy, setBusy] = useState(false);
+  const [ok, flash] = useSuccessFlash();
   useEffect(() => setResult(null), [initiator, frequency, barriers, consequences]);
   const freqN = num(frequency);
   const valid =
@@ -788,7 +801,9 @@ function EventTreeTool() {
           {t("rams.advanced.event_tree.addBarrier")}
         </Button>
         <Button
-          disabled={!valid || busy}
+          loading={busy}
+          success={ok}
+          disabled={!valid}
           onClick={async () => {
             setBusy(true);
             try {
@@ -806,6 +821,7 @@ function EventTreeTool() {
                   ),
                 }),
               );
+              flash();
             } catch {
               setResult(null);
             } finally {
@@ -817,6 +833,7 @@ function EventTreeTool() {
           {t("rams.advanced.compute")}
         </Button>
       </div>
+      {busy ? <BusyPanel className="mt-3" message={t("rams.advanced.running")} /> : null}
       {result ? (
         <div className={`${RAMS_TABLE_FRAME} mt-3`}>
           <table className="w-full text-sm">

@@ -32,6 +32,9 @@ artifacts are retained, and CI/changelog alignment is restored from `origin/main
 ## [Unreleased]
 
 ### Added
+- UI: motion system — the animated Maintafox loader for app start, page loading and long actions;
+  smooth button hover / press / loading → success, sliding tab pill, menu / select / dialog open
+  animations; all off under reduced motion (`docs/DESIGN_SYSTEM.md` §6b)
 - Org: Structure model service — versioned schema lifecycle (draft → active →
   superseded → archived) with atomic publish transition (P2-SP01-F01-S1)
 - Org: Node type service — tenant-defined vocabulary with 5 capability flags
