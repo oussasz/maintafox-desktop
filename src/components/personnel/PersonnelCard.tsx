@@ -1,12 +1,11 @@
 import { Check, ChevronsUpDown } from "lucide-react";
-import { useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
-import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { ReviewMark } from "@/components/ui/review-mark";
 import { cn } from "@/lib/utils";
 import type { Personnel } from "@shared/ipc-types";
@@ -131,8 +130,37 @@ export function PersonnelPickerCombobox({
   const { t } = useTranslation("personnel");
   const [open, setOpen] = useState(false);
   const [query, setQuery] = useState("");
-  const wrapRef = useRef<HTMLDivElement>(null);
-  const [triggerWidth, setTriggerWidth] = useState<number | undefined>(undefined);
+  const rootRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    if (!open) return;
+    const onDoc = (e: MouseEvent) => {
+      if (rootRef.current && !rootRef.current.contains(e.target as Node)) {
+        setOpen(false);
+        setQuery("");
+      }
+    };
+    // Escape closes only this list: the window capture phase runs before the dialog's own document
+    // capture listener, so the dialog (and its "discard changes?" prompt) never sees the key.
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key !== "Escape") return;
+      e.stopPropagation();
+      setOpen(false);
+      setQuery("");
+    };
+    document.addEventListener("mousedown", onDoc);
+    window.addEventListener("keydown", onKey, true);
+    return () => {
+      document.removeEventListener("mousedown", onDoc);
+      window.removeEventListener("keydown", onKey, true);
+    };
+  }, [open]);
+
+  // Keep the whole list on screen when the field sits near the bottom of a scrolling dialog.
+  const listRef = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (open) listRef.current?.scrollIntoView({ block: "nearest" });
+  }, [open]);
 
   const selected = useMemo(() => items.find((p) => p.id === value) ?? null, [items, value]);
 
@@ -151,40 +179,31 @@ export function PersonnelPickerCombobox({
   };
 
   return (
-    <div ref={wrapRef} className="w-full">
-      <Popover
-        open={open}
-        onOpenChange={(next) => {
-          if (next) setTriggerWidth(wrapRef.current?.getBoundingClientRect().width);
-          setOpen(next);
-          if (!next) setQuery("");
-        }}
+    <div ref={rootRef} className="relative w-full">
+      <Button
+        id={id}
+        type="button"
+        variant="outline"
+        role="combobox"
+        aria-expanded={open}
+        aria-haspopup="listbox"
+        disabled={disabled}
+        className={cn(
+          "h-auto w-full justify-between px-3 py-2 text-left font-normal",
+          !selected && "text-text-muted",
+        )}
+        onClick={() => setOpen((o) => !o)}
       >
-        <PopoverTrigger asChild>
-          <Button
-            id={id}
-            type="button"
-            variant="outline"
-            role="combobox"
-            aria-expanded={open}
-            aria-haspopup="listbox"
-            disabled={disabled}
-            className={cn(
-              "h-auto w-full justify-between px-3 py-2 text-left font-normal",
-              !selected && "text-text-muted",
-            )}
-          >
-            <span className="truncate">
-              {selected ? `${selected.full_name} (${selected.employee_code})` : placeholder}
-            </span>
-            <ChevronsUpDown className="ml-2 shrink-0 opacity-50" />
-          </Button>
-        </PopoverTrigger>
-        <PopoverContent
-          align="start"
-          sideOffset={4}
-          className="p-2"
-          style={triggerWidth ? { width: triggerWidth } : undefined}
+        <span className="truncate">
+          {selected ? `${selected.full_name} (${selected.employee_code})` : placeholder}
+        </span>
+        <ChevronsUpDown className="ml-2 shrink-0 opacity-50" />
+      </Button>
+
+      {open ? (
+        <div
+          ref={listRef}
+          className="absolute left-0 right-0 top-full z-50 mt-1 rounded-card border border-surface-border bg-surface-1 p-2 shadow-lg"
         >
           <Input
             autoFocus
@@ -239,8 +258,8 @@ export function PersonnelPickerCombobox({
               ))
             )}
           </ul>
-        </PopoverContent>
-      </Popover>
+        </div>
+      ) : null}
     </div>
   );
 }
