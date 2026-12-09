@@ -7,23 +7,30 @@ export interface StatusChipProps {
   /** Translated label — never a raw status code. */
   label: string;
   tone: Tone;
+  /** Replaces the lamp: shown in the tone colour, no background. */
   icon?: LucideIcon;
-  /** Leading dot instead of an icon (dense tables). */
+  /** @deprecated The voyant is always shown; kept so existing callers still compile. */
   dot?: boolean;
   size?: "sm" | "md";
   title?: string;
   className?: string;
 }
 
+/** The voyant itself: housing + one bar in the tone colour. Decorative — the label carries the meaning. */
+export function Voyant({ tone, className }: { tone: Tone; className?: string }) {
+  return <span className={cn("mf-voyant", mfTone[tone].lamp, className)} aria-hidden />;
+}
+
 /**
- * The one status/priority chip of the app. Colour comes from the tone vocabulary
- * (`design-system/tone.ts`), so a given meaning looks the same in every module.
+ * The one status/priority indicator of the app: a "voyant" (machine light) — a small housing with
+ * one bar in the tone colour — followed by the label in regular weight and the normal text colour.
+ * Colour comes from the tone vocabulary (`design-system/tone.ts`), so a given meaning looks the
+ * same in every module; the label always stays, colour is never the only signal.
  */
 export function StatusChip({
   label,
   tone,
   icon: Icon,
-  dot = false,
   size = "sm",
   title,
   className,
@@ -32,16 +39,16 @@ export function StatusChip({
     <span
       title={title}
       className={cn(
-        "inline-flex max-w-full items-center gap-f5 whitespace-nowrap rounded-chip border font-medium",
-        size === "sm" ? "h-f21 px-f8 text-xs" : "h-f21 px-f8 text-sm",
-        mfTone[tone].chip,
+        "inline-flex h-f21 max-w-full items-center gap-f8 whitespace-nowrap font-normal text-foreground",
+        size === "sm" ? "text-xs" : "text-sm",
         className,
       )}
     >
-      {Icon ? <Icon className="h-f13 w-f13 shrink-0" aria-hidden /> : null}
-      {!Icon && dot ? (
-        <span className={cn("h-f5 w-f5 shrink-0 rounded-full", mfTone[tone].dot)} aria-hidden />
-      ) : null}
+      {Icon ? (
+        <Icon className={cn("h-f13 w-f13 shrink-0", mfTone[tone].text)} aria-hidden />
+      ) : (
+        <Voyant tone={tone} />
+      )}
       <span className="truncate">{label}</span>
     </span>
   );

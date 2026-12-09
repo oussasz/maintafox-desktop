@@ -1,6 +1,8 @@
 import { cva, type VariantProps } from "class-variance-authority";
 import * as React from "react";
 
+import { Voyant } from "@/components/ui/status-chip";
+import type { Tone } from "@/design-system/tone";
 import { cn } from "@/lib/utils";
 
 const badgeVariants = cva(
@@ -23,10 +25,35 @@ const badgeVariants = cva(
 );
 
 export interface BadgeProps
-  extends React.HTMLAttributes<HTMLDivElement>, VariantProps<typeof badgeVariants> {}
+  extends React.HTMLAttributes<HTMLDivElement>, VariantProps<typeof badgeVariants> {
+  /**
+   * Marks the badge as a STATE (expired, to review, active…): it then renders as a voyant (machine
+   * light) in this tone followed by the label, exactly like `StatusChip`. Count and tag badges
+   * keep the default look and do not pass a tone.
+   */
+  tone?: Tone;
+}
 
-function Badge({ className, variant, ...props }: BadgeProps) {
-  return <div className={cn(badgeVariants({ variant }), className)} {...props} />;
+function Badge({ className, variant, tone, children, ...props }: BadgeProps) {
+  if (tone) {
+    return (
+      <div
+        className={cn(
+          "inline-flex h-f21 max-w-full items-center gap-f8 whitespace-nowrap text-xs font-normal text-foreground",
+          className,
+        )}
+        {...props}
+      >
+        <Voyant tone={tone} />
+        {children}
+      </div>
+    );
+  }
+  return (
+    <div className={cn(badgeVariants({ variant }), className)} {...props}>
+      {children}
+    </div>
+  );
 }
 
 export { Badge, badgeVariants };
