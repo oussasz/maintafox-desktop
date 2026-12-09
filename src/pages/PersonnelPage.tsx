@@ -512,7 +512,7 @@ export function PersonnelPage() {
       {/* ── Tabs → tab-owned filters/content ─ */}
       {/* A height chain down to the split: the page itself does not scroll, the list and the detail
           scroll inside their own pane, both as tall as the window allows. */}
-      <div className={cn(mfLayout.moduleWorkspaceBody, "flex min-h-0 flex-1 flex-col")}>
+      <div className={cn(mfLayout.moduleWorkspaceBody, "flex min-h-[30rem] flex-1 flex-col")}>
         <div className="flex min-h-0 flex-1 flex-col">
           <div className="flex min-h-0 flex-1 flex-col">
             <Tabs
@@ -664,7 +664,7 @@ export function PersonnelPage() {
                 />
               </TabsContent>
 
-              <TabsContent value="teams" className="mt-4 min-h-0 flex-1 overflow-y-auto">
+              <TabsContent value="teams" className="mt-4 flex min-h-0 flex-1 flex-col">
                 <TeamCapacityBoard
                   ref={teamsRef}
                   entityId={filter.entity_id ?? null}
