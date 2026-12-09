@@ -1152,6 +1152,8 @@ export function WoCloseOutPanel({ wo, canEdit, onClosed }: WoCloseOutPanelProps)
                         defaultValue: tPermits("status.unknown"),
                       })}
                       tone={toneOf(PERMIT_STATUS_TONE, p.status)}
+                      flow="permit"
+                      code={p.status}
                     />
                   </span>
                 ))}

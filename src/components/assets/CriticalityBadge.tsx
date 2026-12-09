@@ -8,7 +8,11 @@
 
 import { useTranslation } from "react-i18next";
 
-import { criticalityLabelKey, criticalityTone } from "@/components/assets/asset-tones";
+import {
+  criticalityLabelKey,
+  criticalityLevel,
+  criticalityTone,
+} from "@/components/assets/asset-tones";
 import { StatusChip } from "@/components/ui/status-chip";
 import { useEquipmentTaxonomy } from "@/stores/equipment-taxonomy-store";
 
@@ -33,6 +37,7 @@ export function CriticalityBadge({ criticality, compact }: CriticalityBadgeProps
       label={compact ? code : `${code} — ${label}`}
       title={`${t("detail.fields.criticality")} ${code} — ${label}`}
       tone={criticalityTone(catalog, code)}
+      level={criticalityLevel(catalog, code)}
     />
   );
 }

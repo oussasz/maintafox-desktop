@@ -53,6 +53,7 @@ function EntryBadges({ badges }: { badges?: TimelineBadge[] | undefined }) {
           key={`${b.label}-${i}`}
           variant="outline"
           tone={b.tone ? BADGE_TONE[b.tone] : undefined}
+          icon={b.icon}
           className={b.tone && BADGE_TONE[b.tone] ? undefined : mfTimeline.badge}
         >
           {b.label}

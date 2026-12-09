@@ -21,9 +21,11 @@ import { StatusChip } from "@/components/ui/status-chip";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import {
   PM_EXECUTION_RESULT_TONE,
+  PM_FINDING_SEVERITY_LEVEL,
   PM_FINDING_SEVERITY_TONE,
   PM_PLAN_LIFECYCLE_TONE,
   PM_VERSION_STATUS_TONE,
+  levelOf,
   toneOf,
 } from "@/design-system/tone";
 import { useFormatters } from "@/hooks/use-formatters";
@@ -166,6 +168,8 @@ export function PmPlanDetailDialog({
               defaultValue: row.original.status,
             })}
             tone={toneOf(PM_VERSION_STATUS_TONE, row.original.status)}
+            flow="pmVersion"
+            code={row.original.status}
           />
         ),
       },
@@ -419,6 +423,8 @@ export function PmPlanDetailDialog({
                 defaultValue: plan.lifecycle_status,
               })}
               tone={toneOf(PM_PLAN_LIFECYCLE_TONE, plan.lifecycle_status)}
+              flow="pmPlan"
+              code={plan.lifecycle_status}
               size="md"
             />
             <StatusChip
@@ -688,6 +694,7 @@ export function PmPlanDetailDialog({
                               <StatusChip
                                 label={t(`severity.${f.severity}`, { defaultValue: f.severity })}
                                 tone={toneOf(PM_FINDING_SEVERITY_TONE, f.severity)}
+                                level={levelOf(PM_FINDING_SEVERITY_LEVEL, f.severity)}
                               />
                             ) : null}
                           </div>
@@ -763,6 +770,7 @@ export function PmPlanDetailDialog({
                                 defaultValue: r.latest_severity,
                               })}
                               tone={toneOf(PM_FINDING_SEVERITY_TONE, r.latest_severity)}
+                              level={levelOf(PM_FINDING_SEVERITY_LEVEL, r.latest_severity)}
                             />
                           ) : null}
                           <span className="text-xs text-text-muted">

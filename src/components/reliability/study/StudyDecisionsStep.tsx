@@ -284,6 +284,8 @@ export function StudyDecisionsStep({
                     <td className="px-3 py-2">
                       <StatusChip
                         tone={toneOf(RELIABILITY_DECISION_STATUS_TONE, d.status)}
+                        flow="decision"
+                        code={d.status}
                         label={t(`rams.decisions.status.${statusKey(d)}`)}
                       />
                       {d.sync_refused_at != null ? (

@@ -157,6 +157,42 @@ export const URGENCY_TONE: Record<string, Tone> = {
   low: "neutral",
 };
 
+/** Level of the rising bars (priority, criticality, severity): 1 low … 3 top. */
+export type Level = 1 | 2 | 3;
+
+/** Urgency scale code → level bars (the label keeps the finer rank, "P1 · …"). */
+export const URGENCY_LEVEL: Record<string, Level> = {
+  emergency: 3,
+  urgent: 3,
+  high: 2,
+  normal: 1,
+  low: 1,
+};
+
+/** Purchase priority → level bars. */
+export const PURCHASE_PRIORITY_LEVEL: Record<string, Level> = {
+  EMERGENCY: 3,
+  HIGH: 2,
+  NORMAL: 1,
+  LOW: 1,
+};
+
+/** PM finding severity → level bars. */
+export const PM_FINDING_SEVERITY_LEVEL: Record<string, Level> = {
+  low: 1,
+  medium: 2,
+  high: 3,
+  critical: 3,
+};
+
+/** Level of a code; `undefined` for an unknown one (the caller then shows the flag treatment). */
+export function levelOf(
+  map: Record<string, Level>,
+  code: string | null | undefined,
+): Level | undefined {
+  return code ? map[code] : undefined;
+}
+
 export function toneOf(map: Record<string, Tone>, code: string | null | undefined): Tone {
   if (!code) return "neutral";
   return map[code] ?? "neutral";

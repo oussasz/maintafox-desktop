@@ -171,6 +171,8 @@ export function VarianceReviewsPanel({
                     </span>
                     <StatusChip
                       tone={toneOf(REVIEW_STATUS_TONE, r.review_status)}
+                      flow="varianceReview"
+                      code={r.review_status}
                       label={t(`reviewStatus.${r.review_status}`)}
                     />
                   </div>

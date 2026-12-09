@@ -281,7 +281,8 @@ export function UserDetailDialog({
                     label={
                       user.is_active ? t("console.status.active") : t("console.status.disabled")
                     }
-                    tone={user.is_active ? "success" : "neutral"}
+                    kind="plain"
+                    muted={!user.is_active}
                   />
                   {user.is_locked ? (
                     <StatusChip label={t("console.status.locked")} tone="attention" />

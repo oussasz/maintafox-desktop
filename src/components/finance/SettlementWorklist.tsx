@@ -203,6 +203,8 @@ export function SettlementWorklist({
             <div className="space-y-0.5">
               <StatusChip
                 tone={toneOf(SETTLEMENT_STATUS_TONE, s.status)}
+                flow="settlement"
+                code={s.status}
                 label={t(`settlement.status.${s.status}`)}
               />
               {s.duplicate_active ? (

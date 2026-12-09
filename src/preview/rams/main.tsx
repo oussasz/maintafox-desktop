@@ -6,6 +6,7 @@ import ReactDOM from "react-dom/client";
 import { HashRouter, Navigate, Route, Routes } from "react-router-dom";
 
 import { Sidebar } from "@/components/layout/Sidebar";
+import { TopBar } from "@/components/layout/TopBar";
 import { PermissionContext, type PermissionContextValue } from "@/contexts/PermissionContext";
 import { ALL_NAMESPACES, i18n, initI18n } from "@/i18n";
 import { installFakeEngine } from "@/mobile/preview/fake-engine";
@@ -37,24 +38,27 @@ function Preview() {
   return (
     <PermissionContext.Provider value={allRights}>
       <HashRouter>
-        {/* Same frame as the app shell: navy frame, menu rail, rounded page canvas. */}
+        {/* Same frame as the app shell: navy frame, menu rail, rounded page canvas with its top bar. */}
         <div className="flex h-screen overflow-hidden bg-frame">
           <Sidebar items={defaultNavItems} />
-          <div className="flex min-w-0 flex-1 flex-col py-3 pr-3">
-            <main className="min-h-0 flex-1 overflow-hidden rounded-frame bg-surface-0">
-              <Suspense fallback={null}>
-                <Routes>
-                  <Route path="/" element={<Navigate to="/reliability" replace />} />
-                  <Route path="/reliability" element={<RamsHomePage />} />
-                  <Route path="/reliability/bad-actors" element={<RamsBadActorsPage />} />
-                  <Route path="/reliability/decisions" element={<RamsDecisionsPage />} />
-                  <Route path="/reliability/data-quality" element={<RamsDataQualityPage />} />
-                  <Route path="/reliability/studies" element={<RamsStudiesPage />} />
-                  <Route path="/reliability/new" element={<RamsNewStudyPage />} />
-                  <Route path="/reliability/studies/:studyId" element={<RamsStudyPage />} />
-                </Routes>
-              </Suspense>
-            </main>
+          <div className="flex min-w-0 flex-1 flex-col py-f13 pr-f13">
+            <div className="relative flex min-h-0 flex-1 flex-col overflow-hidden rounded-frame bg-surface-0">
+              <TopBar />
+              <main className="min-h-0 flex-1 overflow-auto">
+                <Suspense fallback={null}>
+                  <Routes>
+                    <Route path="/" element={<Navigate to="/reliability" replace />} />
+                    <Route path="/reliability" element={<RamsHomePage />} />
+                    <Route path="/reliability/bad-actors" element={<RamsBadActorsPage />} />
+                    <Route path="/reliability/decisions" element={<RamsDecisionsPage />} />
+                    <Route path="/reliability/data-quality" element={<RamsDataQualityPage />} />
+                    <Route path="/reliability/studies" element={<RamsStudiesPage />} />
+                    <Route path="/reliability/new" element={<RamsNewStudyPage />} />
+                    <Route path="/reliability/studies/:studyId" element={<RamsStudyPage />} />
+                  </Routes>
+                </Suspense>
+              </main>
+            </div>
           </div>
         </div>
       </HashRouter>

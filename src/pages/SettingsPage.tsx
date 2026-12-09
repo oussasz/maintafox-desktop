@@ -1,4 +1,4 @@
-import { History, Loader2, Settings } from "lucide-react";
+import { History, Loader2, Settings, ShieldCheck } from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { useSearchParams } from "react-router-dom";
@@ -516,7 +516,13 @@ export function SettingsPage() {
                           ...(evt.changed_by_name ? { actor: evt.changed_by_name } : {}),
                           ...(evt.required_step_up
                             ? {
-                                badges: [{ label: t("auditLog.stepUp"), tone: "info" as const }],
+                                badges: [
+                                  {
+                                    label: t("auditLog.stepUp"),
+                                    tone: "info" as const,
+                                    icon: ShieldCheck,
+                                  },
+                                ],
                               }
                             : {}),
                         };

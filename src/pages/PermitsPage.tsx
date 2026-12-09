@@ -321,6 +321,8 @@ export function PermitsPage() {
             <StatusChip
               label={statusLabel(row.original.status)}
               tone={toneOf(PERMIT_STATUS_TONE, row.original.status)}
+              flow="permit"
+              code={row.original.status}
             />
             {isPermitOverdue(row.original) ? (
               <StatusChip label={t("overdue.chip")} tone="danger" />
@@ -346,7 +348,10 @@ export function PermitsPage() {
         accessorFn: (row) => formatAssetLabel(row) ?? "",
         header: t("columns.asset"),
         cell: ({ row }) => (
-          <span className="block max-w-[15rem] whitespace-normal text-xs text-text-muted">
+          <span
+            className="block max-w-[15rem] truncate whitespace-nowrap text-xs text-text-muted"
+            title={formatAssetLabel(row.original) ?? undefined}
+          >
             {formatAssetLabel(row.original) ?? t("detail.none")}
           </span>
         ),

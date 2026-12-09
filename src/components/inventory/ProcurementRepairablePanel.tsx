@@ -91,9 +91,11 @@ import { Textarea } from "@/components/ui/textarea";
 import {
   POSTING_STATE_TONE,
   PROCUREMENT_STATUS_TONE,
+  PURCHASE_PRIORITY_LEVEL,
   PURCHASE_PRIORITY_TONE,
   REPAIRABLE_STATUS_TONE,
   SUPPLIER_STATUS_TONE,
+  levelOf,
   mfTone,
   toneOf,
 } from "@/design-system/tone";
@@ -1269,6 +1271,8 @@ export const ProcurementRepairablePanel = forwardRef<
       <StatusChip
         label={t(`procurement.statuses.${status}`, { defaultValue: status })}
         tone={toneOf(PROCUREMENT_STATUS_TONE, status)}
+        flow="procurement"
+        code={status}
       />
     ),
     [t],
@@ -1278,6 +1282,8 @@ export const ProcurementRepairablePanel = forwardRef<
       <StatusChip
         label={t(`procurement.repairableStatuses.${status}`, { defaultValue: status })}
         tone={toneOf(REPAIRABLE_STATUS_TONE, status)}
+        flow="repairable"
+        code={status}
       />
     ),
     [t],
@@ -1288,6 +1294,7 @@ export const ProcurementRepairablePanel = forwardRef<
         <StatusChip
           label={priorityLabel(priority)}
           tone={toneOf(PURCHASE_PRIORITY_TONE, priority)}
+          level={levelOf(PURCHASE_PRIORITY_LEVEL, priority)}
         />
       ) : (
         "—"
@@ -1681,6 +1688,7 @@ export const ProcurementRepairablePanel = forwardRef<
                 {
                   label: priorityLabel(req.purchase_priority),
                   tone: toneOf(PURCHASE_PRIORITY_TONE, req.purchase_priority),
+                  level: levelOf(PURCHASE_PRIORITY_LEVEL, req.purchase_priority),
                 },
               ],
             }
