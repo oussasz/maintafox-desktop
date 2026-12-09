@@ -23,5 +23,5 @@ export function AssetStatusBadge({ code, size = "sm" }: AssetStatusBadgeProps) {
   const option = findStatus(catalog, code);
   // Until the list arrives (or if it cannot be read) the code stays readable as entered.
   const label = key ? t(key as never) : (option?.label ?? code);
-  return <StatusChip label={label} tone={statusTone(catalog, code)} size={size} />;
+  return <StatusChip label={label} tone={statusTone(catalog, code)} kind="equipment" size={size} />;
 }

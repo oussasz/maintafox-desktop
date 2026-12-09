@@ -166,7 +166,8 @@ export function CertificationCatalogPanel({
         cell: ({ row }) => (
           <StatusChip
             label={row.original.is_active ? t("catalog.active") : t("catalog.inactive")}
-            tone={row.original.is_active ? "success" : "neutral"}
+            kind="plain"
+            muted={!row.original.is_active}
           />
         ),
       },

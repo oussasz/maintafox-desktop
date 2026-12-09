@@ -521,7 +521,8 @@ function StudyMetaLine({ dataset }: { dataset: StudyDataset }) {
         </span>
       ) : null}
       <StatusChip
-        tone={archived ? "neutral" : "success"}
+        kind="plain"
+        muted={archived}
         label={archived ? t("rams.study.archived") : t("rams.studiesPage.statusActive")}
       />
       <HelpHint label={t("rams.study.aboutLabel")}>

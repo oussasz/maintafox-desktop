@@ -226,7 +226,8 @@ export function InspectionSchedulesPanel({
             label={
               row.original.schedule.is_active ? t("schedules.active") : t("schedules.inactive")
             }
-            tone={row.original.schedule.is_active ? "success" : "neutral"}
+            kind="plain"
+            muted={!row.original.schedule.is_active}
           />
         ),
       },
