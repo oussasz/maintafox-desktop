@@ -2,10 +2,12 @@ import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 
 import { act, render, screen } from "@testing-library/react";
+import { Suspense } from "react";
 import { useTranslation } from "react-i18next";
 import { beforeAll, describe, expect, it } from "vitest";
 
 import { i18n, initI18n } from "@/i18n";
+import { lazyPage } from "@/i18n/lazy-page";
 import { PAGE_NAMESPACES, loadPageNamespaces } from "@/i18n/page-namespaces";
 import { findVisibleI18nKeys } from "@/test/find-visible-i18n-keys";
 
@@ -60,7 +62,7 @@ describe("routed pages wait for their translation namespaces", () => {
 describe("a page never draws raw [ns.key]", () => {
   const firstKey = (() => {
     const fr = JSON.parse(
-      readFileSync(join(SRC, "i18n", "locale-data", "fr", "budget.json"), "utf8"),
+      readFileSync(join(SRC, "i18n", "locale-data", "fr", "help.json"), "utf8"),
     );
     const walk = (o: Record<string, unknown>, path: string[]): string => {
       for (const [k, v] of Object.entries(o)) {
@@ -73,7 +75,7 @@ describe("a page never draws raw [ns.key]", () => {
   })();
 
   function Probe() {
-    const { t } = useTranslation("budget");
+    const { t } = useTranslation("help");
     return <p data-testid="probe">{t(firstKey)}</p>;
   }
 
@@ -83,7 +85,7 @@ describe("a page never draws raw [ns.key]", () => {
   });
 
   it("shows keys while the namespace is missing, and text once the page gate has loaded it", async () => {
-    expect(i18n.hasResourceBundle("fr", "budget")).toBe(false);
+    expect(i18n.hasResourceBundle("fr", "help")).toBe(false);
 
     // What the old route did: mount at once, namespace still on its way.
     const early = render(<Probe />);
@@ -92,10 +94,29 @@ describe("a page never draws raw [ns.key]", () => {
 
     // What `lazyPage` does: the namespaces are loaded before the page mounts.
     await act(async () => {
-      await loadPageNamespaces("BudgetPage");
+      await loadPageNamespaces("HelpPage");
     });
     render(<Probe />);
     expect(findVisibleI18nKeys(screen.getByTestId("probe"))).toEqual([]);
     expect(screen.getByTestId("probe").textContent).not.toContain("[");
+  });
+
+  it("lazyPage mounts the page only after its namespaces are loaded", async () => {
+    // `help` is not loaded at start-up (it is not an issue namespace), so the first mount of a
+    // page that reads it only has text if the gate waited for it.
+    await act(async () => {
+      i18n.removeResourceBundle("fr", "help");
+      i18n.removeResourceBundle("en", "help");
+    });
+    expect(i18n.hasResourceBundle("fr", "help")).toBe(false);
+
+    const Page = lazyPage("HelpPage", async () => ({ default: Probe }));
+    render(
+      <Suspense fallback={<p data-testid="loader">loading</p>}>
+        <Page />
+      </Suspense>,
+    );
+    const probes = await screen.findAllByTestId("probe");
+    expect(findVisibleI18nKeys(probes[probes.length - 1] as Element)).toEqual([]);
   });
 });
