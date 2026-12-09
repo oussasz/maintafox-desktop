@@ -34,6 +34,8 @@ declare module "@tanstack/react-table" {
      * cell a `title` with the full text). Every other column keeps the width of its content.
      */
     grow?: boolean;
+    /** Width the growing column keeps when the table is wider than its frame (default 13rem). */
+    growMinClass?: string;
   }
 }
 
@@ -67,6 +69,8 @@ export interface DataTableProps<TData, TValue> {
   density?: "comfortable" | "compact";
   /** Name of the scroll region of a compact table, read by screen readers when it scrolls. */
   scrollLabel?: string;
+  /** Sort applied when the table mounts (the user can change it from the headers). */
+  initialSorting?: SortingState | undefined;
 }
 
 // ─── Sort indicator ───────────────────────────────────────────────
@@ -149,11 +153,12 @@ export function DataTable<TData, TValue>({
   className,
   density = "comfortable",
   scrollLabel,
+  initialSorting,
 }: DataTableProps<TData, TValue>) {
   const compact = density === "compact";
   const { t } = useTranslation("common");
 
-  const [sorting, setSorting] = useState<SortingState>([]);
+  const [sorting, setSorting] = useState<SortingState>(initialSorting ?? []);
   const [columnFilters, setColumnFilters] = useState<ColumnFiltersState>([]);
   const [globalFilter, setGlobalFilter] = useState("");
 
@@ -247,7 +252,11 @@ export function DataTable<TData, TValue>({
                           key={cell.id}
                           className={cn(
                             compact && "whitespace-nowrap px-f8 py-f5",
-                            grow && "min-w-[13rem] max-w-0",
+                            grow &&
+                              cn(
+                                cell.column.columnDef.meta?.growMinClass ?? "min-w-[13rem]",
+                                "max-w-0",
+                              ),
                           )}
                         >
                           {grow ? (

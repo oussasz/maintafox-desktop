@@ -4,6 +4,7 @@ import * as React from "react";
 import { useTranslation } from "react-i18next";
 
 import { mfModal } from "@/design-system/tokens";
+import { dialogOriginOffset } from "@/lib/interaction-origin";
 import { cn } from "@/lib/utils";
 
 const Dialog = DialogPrimitive.Root;
@@ -29,11 +30,7 @@ const DialogOverlay = React.forwardRef<
 >(({ className, ...props }, ref) => (
   <DialogPrimitive.Overlay
     ref={ref}
-    className={cn(
-      mfModal.overlay,
-      "data-[state=open]:animate-in data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=open]:fade-in-0",
-      className,
-    )}
+    className={cn(mfModal.overlay, "mf-overlay", className)}
     {...props}
   />
 ));
@@ -80,12 +77,15 @@ const DialogContent = React.forwardRef<
       onEscapeKeyDown,
       onInteractOutside,
       onInputCapture,
+      style,
       ...props
     },
     ref,
   ) => {
     const { t } = useTranslation("common");
     const closeLabel = t("action.close");
+    // The dialog grows out of the control that opened it: the offset is read once, on mount.
+    const [origin] = React.useState(dialogOriginOffset);
     const [dirty, setDirty] = React.useState(false);
     const [asking, setAsking] = React.useState(false);
     const guarded = confirmDiscard && dirty;
@@ -126,13 +126,20 @@ const DialogContent = React.forwardRef<
         <DialogPrimitive.Content
           ref={setRefs}
           className={cn(
-            "fixed left-[50%] top-[50%] z-50 grid w-full max-w-lg translate-x-[-50%] translate-y-[-50%] data-[state=open]:animate-in data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=open]:fade-in-0 data-[state=closed]:zoom-out-95 data-[state=open]:zoom-in-95 data-[state=closed]:slide-out-to-left-1/2 data-[state=closed]:slide-out-to-top-[48%] data-[state=open]:slide-in-from-left-1/2 data-[state=open]:slide-in-from-top-[48%]",
+            "mf-dialog fixed left-[50%] top-[50%] z-50 grid w-full max-w-lg translate-x-[-50%] translate-y-[-50%]",
             mfModal.content,
             "max-h-[calc(100dvh-2rem)] overflow-y-auto",
             STICKY_FOOTER,
             className,
           )}
           {...props}
+          style={
+            {
+              "--mf-ox": `${origin.x}px`,
+              "--mf-oy": `${origin.y}px`,
+              ...style,
+            } as React.CSSProperties
+          }
           onInputCapture={(e) => {
             onInputCapture?.(e);
             const root = e.currentTarget;

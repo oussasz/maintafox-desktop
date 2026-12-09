@@ -8,6 +8,7 @@ import { SafetyRuleNotice } from "@/components/notifications/SafetyRuleNotice";
 import { ForcedRemovalAcknowledgementGate } from "@/components/permits/ForcedRemovalAcknowledgementGate";
 import { AppToastHost } from "@/components/shell/AppToastHost";
 import { DatabaseRecoveryScreen } from "@/components/startup/DatabaseRecoveryScreen";
+import { LoadingScreen } from "@/components/ui/maintafox-loader";
 import { UpdateBanner } from "@/components/updates/UpdateBanner";
 import { mfAuth } from "@/design-system/tokens";
 import { useIdleLock } from "@/hooks/use-idle-lock";
@@ -84,18 +85,7 @@ export function AppShell({ children }: AppShellProps) {
   }
 
   if (appStatus === "loading") {
-    return (
-      <div
-        className="flex h-screen flex-col items-center justify-center
-                   bg-surface-0 gap-f13"
-      >
-        <div
-          className="h-f34 w-f34 animate-spin rounded-full border-2
-                     border-surface-3 border-t-primary"
-        />
-        <p className="text-sm text-text-secondary">{startupMsg || t("startup.loading")}</p>
-      </div>
-    );
+    return <LoadingScreen message={startupMsg || t("startup.loading")} />;
   }
 
   if (appStatus === "database_key_required") {

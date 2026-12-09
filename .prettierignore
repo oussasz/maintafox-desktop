@@ -10,3 +10,6 @@ shared/rbac/permissions.generated.ts
 
 # Generated sync registry export and the vendored server allowlist (compared by tests)
 shared/sync/
+
+# Owner's loader animation, vendored verbatim (huge data tables)
+src/lib/maintafox-loader/engine.js

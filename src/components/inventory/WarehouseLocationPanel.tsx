@@ -282,7 +282,7 @@ export const WarehouseLocationPanel = forwardRef<WarehouseLocationPanelHandle>(
 
     return (
       <div className={mfLayout.moduleWorkspaceSplit}>
-        <div className="flex w-[55%] min-w-[400px] flex-col border-r border-surface-border">
+        <div className="flex w-[62%] min-w-[560px] flex-col border-r border-surface-border">
           <SmartFilterBar
             searchPlaceholder={t("filters.searchWarehouse")}
             searchValue={searchInput}

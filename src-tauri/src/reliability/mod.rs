@@ -18,6 +18,7 @@ pub mod rcm_loop;
 mod rcm_loop_tests;
 pub mod readiness;
 pub mod readiness_gate;
+pub mod sil;
 pub mod spares;
 pub mod special;
 pub mod study;

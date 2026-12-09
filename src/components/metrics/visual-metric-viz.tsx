@@ -159,7 +159,7 @@ function SemiGauge({ value }: { value: number }) {
   const cy = 38;
   const r = 28;
   const start = Math.PI;
-  const end = 0;
+  const end = 2 * Math.PI;
   const angle = start + (end - start) * pct;
 
   const polar = (a: number) => ({
@@ -174,17 +174,14 @@ function SemiGauge({ value }: { value: number }) {
 
   const track = `M ${trackStart.x} ${trackStart.y} A ${r} ${r} 0 ${largeArc} 1 ${trackEnd.x} ${trackEnd.y}`;
   const fill =
-    pct <= 0
-      ? ""
-      : `M ${trackStart.x} ${trackStart.y} A ${r} ${r} 0 ${pct > 0.5 ? 1 : 0} 1 ${fillEnd.x} ${fillEnd.y}`;
+    pct <= 0 ? "" : `M ${trackStart.x} ${trackStart.y} A ${r} ${r} 0 0 1 ${fillEnd.x} ${fillEnd.y}`;
 
   return (
     <svg viewBox="0 0 80 44" className={cn(mfVisualMetric.viz, "text-primary")} aria-hidden>
       <path
         d={track}
         fill="none"
-        stroke="currentColor"
-        strokeOpacity={0.18}
+        className="stroke-surface-3"
         strokeWidth={5}
         strokeLinecap="round"
       />
@@ -202,15 +199,7 @@ function RingGauge({ value }: { value: number }) {
   const c = 2 * Math.PI * r;
   return (
     <svg viewBox="0 0 56 56" className="size-f55 shrink-0 -rotate-90" aria-hidden>
-      <circle
-        cx={28}
-        cy={28}
-        r={r}
-        fill="none"
-        stroke="currentColor"
-        strokeOpacity={0.15}
-        strokeWidth={6}
-      />
+      <circle cx={28} cy={28} r={r} fill="none" className="stroke-surface-3" strokeWidth={6} />
       {pct > 0 ? (
         <circle
           cx={28}

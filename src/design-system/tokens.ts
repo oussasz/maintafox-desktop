@@ -298,6 +298,11 @@ export const mfVisualMetric = {
     "inline-flex shrink-0 items-center rounded-control px-f5 py-f3 font-mono text-xs font-medium tabular-nums text-text-secondary",
   badgeUp: "bg-status-success/10 text-status-success",
   badgeDown: "bg-status-danger/10 text-status-danger",
+  /** Compact card (narrow strips): title, value with its figure beside it, context under. */
+  bodyCompact: "flex flex-col gap-f8 px-f8 py-f13",
+  titleCompact: "text-sm font-semibold text-text-primary",
+  valueLineCompact: "flex min-h-f55 min-w-0 flex-wrap items-center justify-between gap-x-f8",
+  vizWrapCompact: "ml-auto flex h-f55 w-[5.5rem] shrink-0 items-center justify-end",
   vizWrap:
     "flex h-[3.25rem] min-h-[3.25rem] min-w-[7rem] flex-1 basis-[48%] items-center justify-center self-stretch",
   viz: "h-full w-full min-h-[3.25rem]",
@@ -318,11 +323,11 @@ export const mfVisualMetric = {
     teal: "bg-teal-500",
   },
   alertNormal:
-    "inline-flex items-center rounded-control border border-surface-border bg-surface-0/60 px-f8 py-f5 font-mono text-xs font-medium uppercase tracking-wide text-text-muted",
+    "inline-flex items-center rounded-control border border-surface-border bg-surface-0/60 px-f8 py-f5 text-xs font-normal text-text-muted",
   alertWarn:
-    "inline-flex animate-pulse items-center rounded-control bg-status-warning/15 px-f8 py-f5 font-mono text-xs font-semibold uppercase tracking-wide text-status-warning",
+    "inline-flex animate-pulse items-center rounded-control bg-status-warning/15 px-f8 py-f5 text-xs font-normal text-amber-700 dark:text-status-warning",
   alertDanger:
-    "inline-flex animate-pulse items-center rounded-control bg-status-danger/15 px-f8 py-f5 font-mono text-xs font-semibold uppercase tracking-wide text-status-danger",
+    "inline-flex animate-pulse items-center rounded-control bg-status-danger/15 px-f8 py-f5 text-xs font-normal text-status-danger",
 } as const;
 
 /**
@@ -330,11 +335,14 @@ export const mfVisualMetric = {
  * Prefer `<Button variant="…" />`; use these strings with `cn()` for native `<button>` when needed.
  */
 export const mfButton = {
-  base: "inline-flex items-center justify-center gap-f8 whitespace-nowrap rounded-control text-sm font-medium ring-offset-background transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:pointer-events-none disabled:opacity-50",
-  primary: "bg-primary text-primary-foreground hover:bg-primary-dark",
-  secondary: "bg-secondary text-secondary-foreground hover:bg-secondary/80",
-  destructive: "bg-destructive text-destructive-foreground hover:bg-destructive/90",
-  outline: "border border-input bg-background hover:bg-accent hover:text-accent-foreground",
+  base: "mf-btn inline-flex items-center justify-center gap-f8 whitespace-nowrap rounded-control text-sm font-medium ring-offset-background focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:pointer-events-none disabled:opacity-50",
+  primary: "mf-btn-lift bg-primary text-primary-foreground hover:bg-primary-dark hover:shadow-card",
+  secondary:
+    "mf-btn-lift bg-secondary text-secondary-foreground hover:bg-secondary/80 hover:shadow-card",
+  destructive:
+    "mf-btn-lift bg-destructive text-destructive-foreground hover:bg-destructive/90 hover:shadow-card",
+  outline:
+    "mf-btn-lift border border-input bg-background hover:bg-accent hover:text-accent-foreground hover:shadow-card",
   ghost: "hover:bg-accent hover:text-accent-foreground",
   /** `text-tone-info-fg`: the primary blue in light, a lighter blue that stays readable in dark. */
   link: "text-tone-info-fg underline-offset-4 hover:underline",

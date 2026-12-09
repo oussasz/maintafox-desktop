@@ -147,7 +147,24 @@ export function ResourceTimeline({
   showZoomControls = true,
   maxZoom = MS_DAY * 90,
 }: ResourceTimelineProps) {
-  const { t } = useTranslation("common");
+  const { t, i18n } = useTranslation("common");
+  // The library prints its top header (month / year) in English; name it in the app language.
+  const primaryLabel = useCallback(
+    ([from]: [{ valueOf(): number }, unknown], unit: string): string => {
+      const at = new Date(from.valueOf());
+      const lang = i18n.language || "fr";
+      if (unit === "year") return String(at.getFullYear());
+      if (unit === "day" || unit === "week")
+        return new Intl.DateTimeFormat(lang, {
+          weekday: "long",
+          day: "numeric",
+          month: "long",
+        }).format(at);
+      const label = new Intl.DateTimeFormat(lang, { month: "long", year: "numeric" }).format(at);
+      return label.charAt(0).toUpperCase() + label.slice(1);
+    },
+    [i18n.language],
+  );
   const [internalStart, setInternalStart] = useState(visibleTimeStart);
   const [internalEnd, setInternalEnd] = useState(visibleTimeEnd);
   const measureRef = useRef<HTMLDivElement>(null);
@@ -282,10 +299,10 @@ export function ResourceTimeline({
 
   const zoomToolbar =
     showZoomControls && !error && !loading && groups.length > 0 ? (
-      <div className="mf-rt-toolbar">
+      <div className="flex shrink-0 items-center gap-f5">
         <Button
           type="button"
-          size="icon"
+          size="iconCompact"
           variant="outline"
           onClick={() => zoomBy(0.7)}
           title={t("resourceTimeline.zoomIn")}
@@ -295,7 +312,7 @@ export function ResourceTimeline({
         </Button>
         <Button
           type="button"
-          size="icon"
+          size="iconCompact"
           variant="outline"
           onClick={() => zoomBy(1.4)}
           title={t("resourceTimeline.zoomOut")}
@@ -305,7 +322,7 @@ export function ResourceTimeline({
         </Button>
         <Button
           type="button"
-          size="icon"
+          size="iconCompact"
           variant="outline"
           onClick={fitHorizon}
           title={t("resourceTimeline.fitHorizon")}
@@ -380,7 +397,7 @@ export function ResourceTimeline({
                     {...rootProps}
                     className={cn(
                       rootProps.className,
-                      "mf-rt-sidebar-header flex h-full items-center px-2 text-xs font-medium",
+                      "mf-rt-sidebar-header flex h-full items-center justify-between gap-f8 px-2 text-xs font-medium",
                     )}
                     style={{
                       ...libStyle,
@@ -388,12 +405,13 @@ export function ResourceTimeline({
                       color: "var(--text-secondary)",
                     }}
                   >
-                    {t("resourceTimeline.sidebarLabel")}
+                    <span className="truncate">{t("resourceTimeline.sidebarLabel")}</span>
+                    {zoomToolbar}
                   </div>
                 );
               }}
             </SidebarHeader>
-            <DateHeader unit="primaryHeader" />
+            <DateHeader unit="primaryHeader" labelFormat={primaryLabel} />
             <DateHeader />
           </TimelineHeaders>
         </Timeline>
@@ -404,7 +422,6 @@ export function ResourceTimeline({
   return (
     <div className={cn("mf-resource-timeline flex min-h-0 flex-1 flex-col", className)}>
       <div className="mf-rt-frame">
-        {zoomToolbar}
         <div ref={measureRef} className="mf-rt-canvas">
           {canvasBody}
         </div>

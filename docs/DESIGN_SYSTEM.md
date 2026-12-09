@@ -151,6 +151,29 @@ behind it, pass `onOpen` so the tile opens that filtered list. Every KPI states 
 - Every record reference that has a screen is a link to it (`LinkedEntityBadge`).
 - A button either works, or is removed, or is disabled with a visible reason.
 
+## 6b. Motion (2026-12)
+
+Owner brief: smooth buttons and morphs, nothing else moving. Tokens sit next to the `--fib-*` tokens
+in `src/styles/globals.css`; the rules are in the "Motion" sections at the end of that file.
+
+- **Tokens:** `--motion-instant` 100 · `-fast` 160 · `-base` 240 · `-slow` 320 · `-exit` 120 ms;
+  `--ease-spring-snappy` (spring 600 / 28 / 1, small overshoot: press release, icon swap, success) and
+  `--ease-spring-soft` (spring 380 / 32 / 0.7, no overshoot: morphs); `--lift` −1 px, `--press-scale`
+  .97, `--stagger` 14 ms. The springs are real spring curves sampled into `linear()`.
+- **Only `translate`, `scale` and `opacity` animate** (plus width / height of the sliding tab pill),
+  never layout. Hover never moves anything around a control.
+- **Button:** filled variants lift 1 px on hover; every button squeezes to 97 % on press. `loading` /
+  `success` props swap the label for a small spinner / check inside the same box.
+- **Tabs:** one pill slides under the active tab. **Menus and selects:** open from the trigger (scale
+  .92 → 1, items stagger 14 ms, the first eight). **Dialogs:** grow out of the control that opened them;
+  sheets slide in from their edge.
+- **Loader:** the animated logo (`MaintafoxLoader`) is the only large wait indicator: `LoadingScreen`
+  (app start, session check), `PageLoader` (a page loading), `BusyPanel` (a long action, in place of its
+  result). Inline spinners in 34 px controls stay small icons.
+- **`prefers-reduced-motion: reduce`** switches every animation and transition off; the loader shows its
+  first frame.
+- Preview: `motion-preview.html` (dev server) shows all of it on one page (`#dark`, `#boot`).
+
 ## 7. Accessibility
 
 - Targets: one control height of 34 px for module chrome, top bar and form controls (owner decision,

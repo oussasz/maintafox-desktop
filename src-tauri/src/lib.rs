@@ -1173,6 +1173,7 @@ pub fn run() {
         commands::reliability_study::save_reliability_study_system_model,
         commands::reliability_study::evaluate_reliability_markov,
         commands::reliability_study::compute_reliability_spares,
+        commands::reliability_study::compute_reliability_sif,
         commands::reliability_study::get_reliability_study_life_diagnostics,
         commands::reliability_study::get_reliability_study_report,
         commands::reliability_study::open_reliability_study_revision,

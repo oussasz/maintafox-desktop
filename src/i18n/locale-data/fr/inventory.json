@@ -416,8 +416,8 @@
       "criticalStockouts": "Stocks critiques bas",
       "activeSuppliers": "Fournisseurs actifs",
       "repairablesInRepair": "Réparables en réparation",
-      "receivingTodayHint_one": "{{count}} livraison attendue aujourd'hui",
-      "receivingTodayHint_other": "{{count}} livraisons attendues aujourd'hui",
+      "receivingTodayHint_one": "dont {{count}} attendue aujourd'hui",
+      "receivingTodayHint_other": "dont {{count}} attendues aujourd'hui",
       "stockoutsHint": "Articles au point de commande ou en dessous",
       "criticalStockoutsHint": "Pièces critiques au point de commande ou en dessous"
     },
@@ -1241,7 +1241,7 @@
       "currencyHint": "Les prix de la commande sont dans cette devise. Chaque réception les convertit dans la devise de l'entreprise au taux du jour."
     },
     "lifecycle": {
-      "title": "Derniers changements de statut",
+      "title": "Historique des statuts",
       "hint": "Les 20 derniers changements de statut des demandes d'achat, bons de commande et réparables.",
       "to": "vers",
       "columns": {
@@ -1580,14 +1580,21 @@
     "plantUnitGeneral": "Le facteur général d'une unité de l'usine se règle sur l'unité, dans les Données de référence. Ici, choisissez un article pour une conversion qui lui est propre."
   },
   "page": {
-    "tabGroups": {
-      "daily": "Au quotidien",
-      "setup": "Périodique et paramétrage"
-    },
     "stockValueTotal": "Valeur du stock : {{value}}",
     "stockValueUnavailable": "Valeur du stock indisponible",
     "stockValueSomeUnvalued": "une partie du stock n'a pas de coût",
     "title": "Magasin & achats",
+    "tabsShort": {
+      "master": "Articles",
+      "issueDesk": "Comptoir",
+      "procurement": "Achats",
+      "controls": "Inventaires",
+      "valuation": "Valorisation",
+      "topology": "Magasins",
+      "rules": "Approbations",
+      "units": "Unités",
+      "nonStock": "Non stockées"
+    },
     "tabs": {
       "master": "Articles",
       "topology": "Magasins & emplacements",
@@ -1599,7 +1606,8 @@
     },
     "actions": {
       "createArticle": "Créer un article",
-      "newRequisition": "Nouvelle demande d'achat"
+      "newRequisition": "Nouvelle demande d'achat",
+      "more": "Autres actions"
     },
     "viewList": "Vue liste",
     "viewKanban": "Vue tableau",
@@ -1610,6 +1618,11 @@
     "unvaluedArticles_other": "{{count}} articles ont du stock sans coût"
   },
   "list": {
+    "columnsShort": {
+      "avgCost": "Coût moyen",
+      "stockValue": "Valeur",
+      "reorderPoint": "Seuil"
+    },
     "columns": {
       "code": "Code",
       "name": "Article",
@@ -1624,7 +1637,12 @@
     },
     "belowReorder": "À commander",
     "belowReorderHint": "Le stock disponible est au point de commande ou en dessous ({{reorderPoint}})",
-    "unvaluedHint": "{{qty}} {{unit}} en stock n'ont pas encore de coût et ne sont pas valorisés"
+    "unvaluedHint": "{{qty}} {{unit}} en stock n'ont pas encore de coût et ne sont pas valorisés",
+    "sort": {
+      "by": "Trier par : {{key}} (cliquer pour passer à {{other}})",
+      "name": "Nom",
+      "family": "Famille"
+    }
   },
   "controls": {
     "setInSettings": "Paramètres › Inventaire",

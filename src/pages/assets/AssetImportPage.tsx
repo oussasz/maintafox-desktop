@@ -34,6 +34,7 @@ import {
 import { Checkbox } from "@/components/ui/checkbox";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { Label } from "@/components/ui/label";
+import { BusyPanel } from "@/components/ui/maintafox-loader";
 import { StatusChip } from "@/components/ui/status-chip";
 import {
   Table,
@@ -256,11 +257,15 @@ function ValidateStep() {
         )}
       </CardContent>
       <CardFooter>
-        <Button onClick={() => void validateBatch()} disabled={loading}>
-          {loading && <Loader2 className="mr-2 animate-spin" />}
+        <Button onClick={() => void validateBatch()} loading={loading}>
           {t("import.validate.run")}
         </Button>
       </CardFooter>
+      {loading ? (
+        <CardContent>
+          <BusyPanel />
+        </CardContent>
+      ) : null}
     </Card>
   );
 }
@@ -426,10 +431,10 @@ function PreviewStep() {
       <CardFooter className="flex flex-wrap items-center gap-3">
         <Button
           onClick={() => setConfirmApply(true)}
-          disabled={!canApply || saving}
+          loading={saving}
+          disabled={!canApply}
           data-testid="apply-button"
         >
-          {saving && <Loader2 className="mr-2 animate-spin" />}
           <Play className="mr-2" />
           {t("import.apply.run")}
         </Button>
@@ -439,6 +444,11 @@ function PreviewStep() {
           </p>
         ) : null}
       </CardFooter>
+      {saving ? (
+        <CardContent>
+          <BusyPanel />
+        </CardContent>
+      ) : null}
       <ConfirmDialog
         open={confirmApply}
         onOpenChange={setConfirmApply}

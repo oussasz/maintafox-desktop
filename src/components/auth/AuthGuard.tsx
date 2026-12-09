@@ -2,6 +2,7 @@ import { useCallback } from "react";
 import { useTranslation } from "react-i18next";
 import { Link, Navigate, Outlet } from "react-router-dom";
 
+import { LoadingScreen } from "@/components/ui/maintafox-loader";
 import { PermissionProvider } from "@/contexts/PermissionContext";
 import { useSession } from "@/hooks/use-session";
 import { clearPermissionCache } from "@/lib/permission-cache";
@@ -69,14 +70,7 @@ export function AuthGuard() {
 
   // 1. Loading
   if (isBootstrapping) {
-    return (
-      <div className="flex h-screen items-center justify-center bg-surface-0">
-        <div
-          className="h-8 w-8 animate-spin rounded-full border-2
-                     border-surface-3 border-t-primary"
-        />
-      </div>
-    );
+    return <LoadingScreen />;
   }
 
   const info = session.info;

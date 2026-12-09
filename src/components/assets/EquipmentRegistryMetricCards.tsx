@@ -50,13 +50,13 @@ function MetricStripSkeleton() {
     >
       {Array.from({ length: 5 }).map((_, i) => (
         <div key={i} className={cn(mfVisualMetric.cardStatic, "animate-pulse")} aria-hidden>
-          <div className={mfVisualMetric.body}>
-            <div className="min-w-0 flex-1 space-y-2">
-              <div className="h-3 w-24 rounded-full bg-surface-2" />
-              <div className="h-2.5 w-32 rounded-full bg-surface-2/80" />
-              <div className="h-7 w-16 rounded-tile bg-surface-2" />
+          <div className={mfVisualMetric.bodyCompact}>
+            <div className="h-3 w-24 rounded-full bg-surface-2" />
+            <div className={mfVisualMetric.valueLineCompact}>
+              <div className="h-f34 w-f55 rounded-tile bg-surface-2" />
+              <div className="h-f34 w-f55 shrink-0 rounded-tile bg-surface-2/60" />
             </div>
-            <div className="h-[3.25rem] w-[7rem] shrink-0 rounded-tile bg-surface-2/60" />
+            <div className="h-2.5 w-32 rounded-full bg-surface-2/80" />
           </div>
         </div>
       ))}
@@ -182,7 +182,9 @@ export function EquipmentRegistryMetricCards() {
           const isActive = reg.drillFilter !== "none" && activeFocus === reg.drillFilter;
           const clickable = reg.drillFilter !== "none";
 
-          let context: string = t(reg.contextKey as "metrics.contextStatus");
+          // The definition sits behind the "?"; the one short line under the value is the status split.
+          const help = t(reg.contextKey as "metrics.contextStatus");
+          let context: string | undefined;
           if (
             reg.semanticKey === "EQUIP_STATUS_SUMMARY" &&
             cell?.active_count != null &&
@@ -199,9 +201,11 @@ export function EquipmentRegistryMetricCards() {
               key={reg.semanticKey}
               title={t(reg.labelKey as never)}
               context={context}
+              help={help}
               value={value}
               available={available}
               unavailableLabel="—"
+              layout="compact"
               vizKind={reg.vizKind}
               {...(reg.valueKind === "percent" ? { unit: t("metrics.unit.percent") } : {})}
               {...(series ? { series } : {})}

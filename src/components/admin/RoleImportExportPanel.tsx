@@ -13,6 +13,7 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
+import { MaintafoxLoader } from "@/components/ui/maintafox-loader";
 import { Separator } from "@/components/ui/separator";
 import {
   Table,
@@ -250,7 +251,7 @@ export function RoleImportExportPanel() {
 
         {loading ? (
           <div className="h-20 flex items-center justify-center">
-            <div className="h-5 w-5 animate-spin rounded-full border-2 border-surface-3 border-t-primary" />
+            <MaintafoxLoader size={34} />
           </div>
         ) : (
           <>
