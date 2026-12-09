@@ -11,6 +11,12 @@ import {
   useState,
 } from "react";
 
+import { findScrollParent, useViewportBoundedHeight } from "@/hooks/use-viewport-bounded-height";
+import { cn } from "@/lib/utils";
+
+/** How much of the table must be in view before the pinned sideways track shows (px). */
+const TRACK_REVEAL = 120;
+
 /** Width of the fade at a scrolled edge (Fibonacci 55 px). */
 const SCROLL_FADE = 55;
 
@@ -24,14 +30,21 @@ export function ScrollFrame({
   children,
   labelledBy,
   label,
+  boundHeight = false,
 }: {
   children: ReactNode;
   /** Id of the element naming the table, for the focusable scroll region. */
   labelledBy?: string | undefined;
   /** Name of the scroll region when no element names it. */
   label?: string | undefined;
+  /**
+   * Keep the frame inside the visible area: the rows scroll up and down inside it (the header stays
+   * put with `sticky top-0`), so the sideways track under it is always in view.
+   */
+  boundHeight?: boolean;
 }) {
   const ref = useRef<HTMLDivElement>(null);
+  useViewportBoundedHeight(ref, boundHeight);
   const [view, setView] = useState({ start: false, end: false, size: 1, pos: 0 });
   const measure = useCallback(() => {
     const el = ref.current;
@@ -62,6 +75,28 @@ export function ScrollFrame({
     if (el.firstElementChild) ro.observe(el.firstElementChild);
     return () => ro.disconnect();
   }, [measure]);
+
+  /**
+   * The sideways track is pinned to the bottom of the visible area; it only shows once at least
+   * `TRACK_REVEAL` px of the table are in view, so it never floats alone under tiles and filters.
+   */
+  const [inView, setInView] = useState(true);
+  useEffect(() => {
+    const el = ref.current;
+    if (!boundHeight || !el || typeof IntersectionObserver === "undefined") {
+      setInView(true);
+      return;
+    }
+    const io = new IntersectionObserver(
+      (entries) => setInView(entries.at(-1)?.isIntersecting ?? true),
+      {
+        root: findScrollParent(el),
+        rootMargin: `0px 0px -${TRACK_REVEAL}px 0px`,
+      },
+    );
+    io.observe(el);
+    return () => io.disconnect();
+  }, [boundHeight]);
 
   const overflow = view.size < 0.999;
   const mask = overflow
@@ -107,14 +142,23 @@ export function ScrollFrame({
         aria-labelledby={overflow ? labelledBy : undefined}
         aria-label={overflow && !labelledBy ? label : undefined}
         tabIndex={overflow ? 0 : undefined}
-        className="overflow-x-auto [scrollbar-width:none] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-primary [&::-webkit-scrollbar]:hidden"
+        className={cn(
+          "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-primary",
+          boundHeight
+            ? // Rows scroll up and down here (native bar); only the sideways bar is replaced by the track.
+              "overflow-auto [&::-webkit-scrollbar:horizontal]:hidden"
+            : "overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden",
+        )}
         style={mask ? { maskImage: mask, WebkitMaskImage: mask } : undefined}
       >
         {children}
       </div>
       {overflow ? (
         <div
-          className="sticky bottom-0 z-[1] border-t border-surface-border bg-surface-1 px-f8 py-f5"
+          className={cn(
+            "sticky bottom-0 z-[1] border-t border-surface-border bg-surface-1 px-f8 py-f5",
+            !inView && "invisible",
+          )}
           aria-hidden
         >
           <div
