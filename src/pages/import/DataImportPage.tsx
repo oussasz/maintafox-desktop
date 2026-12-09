@@ -421,11 +421,12 @@ export function DataImportPage() {
               <div className="flex flex-wrap gap-2">
                 {!closed && (
                   <Button
-                    disabled={busy || importable === 0}
+                    loading={busy}
+                    disabled={importable === 0}
                     onClick={() => setConfirmApply(true)}
                     data-testid="bulk-import-apply"
                   >
-                    {busy ? <Loader2 className="mr-2 animate-spin" /> : <Play className="mr-2" />}
+                    <Play className="mr-2" />
                     {t("apply.run", { n: importable })}
                   </Button>
                 )}

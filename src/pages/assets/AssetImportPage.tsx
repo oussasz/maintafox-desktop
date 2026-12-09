@@ -257,8 +257,7 @@ function ValidateStep() {
         )}
       </CardContent>
       <CardFooter>
-        <Button onClick={() => void validateBatch()} disabled={loading}>
-          {loading && <Loader2 className="mr-2 animate-spin" />}
+        <Button onClick={() => void validateBatch()} loading={loading}>
           {t("import.validate.run")}
         </Button>
       </CardFooter>
@@ -432,10 +431,10 @@ function PreviewStep() {
       <CardFooter className="flex flex-wrap items-center gap-3">
         <Button
           onClick={() => setConfirmApply(true)}
-          disabled={!canApply || saving}
+          loading={saving}
+          disabled={!canApply}
           data-testid="apply-button"
         >
-          {saving && <Loader2 className="mr-2 animate-spin" />}
           <Play className="mr-2" />
           {t("import.apply.run")}
         </Button>

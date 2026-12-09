@@ -14,6 +14,7 @@ import { Input } from "@/components/ui/input";
 import { BusyPanel } from "@/components/ui/maintafox-loader";
 import { useFormatters } from "@/hooks/use-formatters";
 import { usePermissions } from "@/hooks/use-permissions";
+import { useSuccessFlash } from "@/hooks/use-success-flash";
 import { cn } from "@/lib/utils";
 import { listAssetCostHistory } from "@/services/finance-cost-service";
 import {
@@ -104,6 +105,7 @@ function MarkovTool({ equipment }: { equipment: EquipmentLife[] }) {
   const [transitions, setTransitions] = useState<TransitionRow[]>([]);
   const [result, setResult] = useState<MarkovResult | null>(null);
   const [busy, setBusy] = useState(false);
+  const [ok, flash] = useSuccessFlash();
   // Results belong to the inputs they were computed from: any change clears them.
   useEffect(() => setResult(null), [states, transitions]);
 
@@ -334,11 +336,14 @@ function MarkovTool({ equipment }: { equipment: EquipmentLife[] }) {
       </div>
       <div className="mt-3 flex justify-end">
         <Button
-          disabled={!valid || busy}
+          loading={busy}
+          success={ok}
+          disabled={!valid}
           onClick={async () => {
             setBusy(true);
             try {
               setResult(await evaluateReliabilityMarkov(input));
+              flash();
             } catch {
               setResult(null);
             } finally {
@@ -450,6 +455,7 @@ function SimulationTool({
   const [costBusy, setCostBusy] = useState(false);
   const [result, setResult] = useState<SimulationResult | null>(null);
   const [busy, setBusy] = useState(false);
+  const [ok, flash] = useSuccessFlash();
   useEffect(() => setResult(null), [trials, seed, costH, costR, rbd, missionHours]);
   if (!rbd || missionHours == null || !(missionHours > 0)) {
     return (
@@ -584,7 +590,9 @@ function SimulationTool({
       </div>
       <div className="mt-3 flex justify-end">
         <Button
-          disabled={busy || !(trialsN >= 1)}
+          loading={busy}
+          success={ok}
+          disabled={!(trialsN >= 1)}
           onClick={async () => {
             setBusy(true);
             try {
@@ -599,6 +607,7 @@ function SimulationTool({
                   repair_cost: costR,
                 }),
               );
+              flash();
             } catch {
               setResult(null);
             } finally {
@@ -715,6 +724,7 @@ function EventTreeTool() {
   const [consequences, setConsequences] = useState<Record<number, string>>({});
   const [result, setResult] = useState<EventTreeResult | null>(null);
   const [busy, setBusy] = useState(false);
+  const [ok, flash] = useSuccessFlash();
   useEffect(() => setResult(null), [initiator, frequency, barriers, consequences]);
   const freqN = num(frequency);
   const valid =
@@ -791,7 +801,9 @@ function EventTreeTool() {
           {t("rams.advanced.event_tree.addBarrier")}
         </Button>
         <Button
-          disabled={!valid || busy}
+          loading={busy}
+          success={ok}
+          disabled={!valid}
           onClick={async () => {
             setBusy(true);
             try {
@@ -809,6 +821,7 @@ function EventTreeTool() {
                   ),
                 }),
               );
+              flash();
             } catch {
               setResult(null);
             } finally {

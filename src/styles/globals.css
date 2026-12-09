@@ -662,3 +662,90 @@ svg.lucide {
     animation: none;
   }
 }
+
+/* ── Buttons: hover lift, press, loading → success ───────────────────────
+ * Hover lifts a filled button 1 px (translate, no layout shift); press squeezes it to 97 % and
+ * releases with the snappy spring. Colours and the focus ring fade in 160 ms. Ghost, link and icon
+ * buttons only get the press. The status swap keeps the button's size: the label stays in the box,
+ * hidden, and the spinner / check sits on top of it.
+ */
+.mf-btn {
+  transition:
+    color var(--motion-fast) var(--ease-out),
+    background-color var(--motion-fast) var(--ease-out),
+    border-color var(--motion-fast) var(--ease-out),
+    box-shadow var(--motion-fast) var(--ease-out),
+    translate var(--motion-base) var(--ease-spring-snappy),
+    scale var(--motion-base) var(--ease-spring-snappy);
+}
+@media (hover: hover) and (pointer: fine) {
+  .mf-btn-lift:hover:not(:disabled):not([aria-disabled="true"]) {
+    translate: 0 var(--lift);
+  }
+}
+.mf-btn:active:not(:disabled):not([aria-disabled="true"]) {
+  scale: var(--press-scale);
+  transition:
+    color var(--motion-fast) var(--ease-out),
+    background-color var(--motion-fast) var(--ease-out),
+    border-color var(--motion-fast) var(--ease-out),
+    box-shadow var(--motion-fast) var(--ease-out),
+    translate var(--motion-instant) var(--ease-out),
+    scale var(--motion-instant) var(--ease-out);
+}
+.mf-btn-label {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: inherit;
+  transition:
+    opacity var(--motion-fast) var(--ease-out),
+    scale var(--motion-base) var(--ease-spring-snappy);
+}
+.mf-btn[data-status] .mf-btn-label {
+  opacity: 0;
+  scale: 0.6;
+}
+.mf-btn-status {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  animation: mf-swap-in var(--motion-base) var(--ease-spring-snappy) both;
+}
+.mf-btn-status > svg {
+  width: var(--fib-13);
+  height: var(--fib-13);
+}
+.mf-btn[data-status="loading"]:disabled {
+  opacity: 1;
+  cursor: progress;
+}
+@keyframes mf-swap-in {
+  from {
+    opacity: 0;
+    scale: 0.5;
+  }
+  to {
+    opacity: 1;
+    scale: 1;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .mf-btn,
+  .mf-btn:active:not(:disabled):not([aria-disabled="true"]),
+  .mf-btn-label {
+    transition: none;
+  }
+  .mf-btn-lift:hover:not(:disabled),
+  .mf-btn:active:not(:disabled):not([aria-disabled="true"]) {
+    translate: none;
+    scale: none;
+  }
+  .mf-btn-status {
+    animation: none;
+  }
+  .mf-btn[data-status] .mf-btn-label {
+    scale: none;
+  }
+}
