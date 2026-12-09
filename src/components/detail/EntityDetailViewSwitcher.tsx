@@ -30,14 +30,14 @@ export function EntityDetailViewSwitcher({
   }, [activeId]);
 
   return (
-    <div className="flex flex-nowrap items-center gap-2 -m-1 overflow-x-auto p-1">
+    <div className="flex flex-nowrap items-center gap-2 overflow-x-auto">
       {tabs.map((tab) => (
         <Button
           key={tab.id}
           ref={activeId === tab.id ? activeRef : undefined}
           type="button"
           size="compact"
-          className="shrink-0 px-3 text-xs"
+          className="shrink-0 px-3 text-xs focus-visible:ring-inset focus-visible:ring-offset-0"
           variant={activeId === tab.id ? "default" : "outline"}
           onClick={() => onChange(tab.id)}
         >
