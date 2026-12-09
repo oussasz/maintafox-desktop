@@ -15,6 +15,7 @@ import {
   Pause,
   Play,
   PlayCircle,
+  ShieldCheck,
   ShieldX,
   User,
   Wrench,
@@ -29,7 +30,7 @@ import {
   payloadChangesUnavailable,
 } from "@/components/activity/activity-labels";
 import { Timeline } from "@/components/timeline";
-import type { TimelineEntry, TimelineTone } from "@/components/timeline";
+import type { TimelineBadge, TimelineEntry, TimelineTone } from "@/components/timeline";
 import { mfTone } from "@/design-system/tone";
 import { useLatestHistory } from "@/hooks/use-latest-history";
 import { formatPersonLabel } from "@/lib/display";
@@ -163,11 +164,15 @@ export function WoAuditTimeline({ woId }: WoAuditTimelineProps) {
               : evt.apply_result === "partial"
                 ? "audit.partial"
                 : null;
-        const badges = resultKey
+        const badges: TimelineBadge[] = resultKey
           ? [{ label: t(resultKey), tone: resultTone(evt.apply_result) }]
           : [];
         if (evt.requires_step_up === 1) {
-          badges.push({ label: t("audit.stepUp"), tone: "info" as TimelineTone });
+          badges.push({
+            label: t("audit.stepUp"),
+            tone: "info" as TimelineTone,
+            icon: ShieldCheck,
+          });
         }
         // The stored summary is the backend's own record (English); the screen reads the action
         // in the UI language instead.
