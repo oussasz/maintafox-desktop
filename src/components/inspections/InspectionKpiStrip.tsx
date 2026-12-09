@@ -2,19 +2,12 @@
  * Module figures (PRD §6.25): rounds due / done / overdue / missed, compliance and open
  * anomalies. Each tile opens the list that reproduces its figure (`kpiDrillDown`).
  */
-import {
-  AlertTriangle,
-  CalendarCheck,
-  CalendarClock,
-  CalendarX,
-  Gauge,
-  ListChecks,
-} from "lucide-react";
 import { useTranslation } from "react-i18next";
 
-import { KpiTile } from "@/components/metrics/KpiTile";
+import { VisualMetricCard } from "@/components/metrics/VisualMetricCard";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui";
 import { ErrorState } from "@/components/ui/data-state";
+import { mfTone } from "@/design-system/tone";
 import { useFormatters } from "@/hooks/use-formatters";
 import type { InspectionKpis } from "@shared/ipc-types";
 
@@ -53,6 +46,69 @@ export function InspectionKpiStrip({
   const value = (n: number | undefined) => (n == null ? "—" : formatNumber(n));
   const periodHint = t("kpi.periodHint", { count: periodDays });
 
+  const tiles: {
+    key: InspectionKpiKey;
+    label: string;
+    value: string;
+    unit?: string;
+    hint: string;
+    count: number;
+    tone?: "danger" | "attention";
+  }[] = [
+    {
+      key: "due",
+      label: t("kpi.due"),
+      value: value(kpis?.due_count),
+      hint: periodHint,
+      count: 0,
+    },
+    {
+      key: "done",
+      label: t("kpi.done"),
+      value: value(kpis?.done_count),
+      hint: periodHint,
+      count: 0,
+    },
+    {
+      key: "overdue",
+      label: t("kpi.overdue"),
+      value: value(kpis?.overdue_count),
+      hint: t("kpi.nowHint"),
+      count: kpis?.overdue_count ?? 0,
+      tone: "danger",
+    },
+    {
+      key: "missed",
+      label: t("kpi.missed"),
+      value: value(kpis?.missed_count),
+      hint: periodHint,
+      count: kpis?.missed_count ?? 0,
+      tone: "danger",
+    },
+    {
+      key: "compliance",
+      label: t("kpi.compliance"),
+      value:
+        kpis?.compliance_pct == null
+          ? "—"
+          : formatNumber(kpis.compliance_pct, { maximumFractionDigits: 0 }),
+      ...(kpis?.compliance_pct == null ? {} : { unit: "%" }),
+      hint:
+        kpis && kpis.due_count > 0
+          ? t("kpi.complianceHint", { done: kpis.done_on_time_count, due: kpis.due_count })
+          : t("kpi.complianceNone"),
+      count: 0,
+    },
+    {
+      key: "anomalies",
+      label: t("kpi.openAnomalies"),
+      value: value(kpis?.open_anomaly_count),
+      hint: t("kpi.nowHint"),
+      count: kpis?.open_anomaly_count ?? 0,
+      tone: "attention",
+    },
+  ];
+
   return (
     <section aria-label={t("kpi.title")} className="space-y-2" data-testid="inspection-kpis">
       <div className="flex flex-wrap items-center justify-between gap-2">
@@ -75,61 +131,21 @@ export function InspectionKpiStrip({
           </Select>
         </div>
       </div>
-      <div className="grid grid-cols-2 gap-3 md:grid-cols-3 2xl:grid-cols-6">
-        <KpiTile
-          label={t("kpi.due")}
-          value={value(kpis?.due_count)}
-          hint={periodHint}
-          icon={CalendarClock}
-          onOpen={() => onOpen("due")}
-        />
-        <KpiTile
-          label={t("kpi.done")}
-          value={value(kpis?.done_count)}
-          hint={periodHint}
-          icon={CalendarCheck}
-          onOpen={() => onOpen("done")}
-        />
-        <KpiTile
-          label={t("kpi.overdue")}
-          value={value(kpis?.overdue_count)}
-          hint={t("kpi.nowHint")}
-          icon={AlertTriangle}
-          {...(kpis && kpis.overdue_count > 0 ? { tone: "danger" as const } : {})}
-          onOpen={() => onOpen("overdue")}
-        />
-        <KpiTile
-          label={t("kpi.missed")}
-          value={value(kpis?.missed_count)}
-          hint={periodHint}
-          icon={CalendarX}
-          {...(kpis && kpis.missed_count > 0 ? { tone: "danger" as const } : {})}
-          onOpen={() => onOpen("missed")}
-        />
-        <KpiTile
-          label={t("kpi.compliance")}
-          value={
-            kpis?.compliance_pct == null
-              ? "—"
-              : formatNumber(kpis.compliance_pct, { maximumFractionDigits: 0 })
-          }
-          {...(kpis?.compliance_pct == null ? {} : { unit: "%" })}
-          hint={
-            kpis && kpis.due_count > 0
-              ? t("kpi.complianceHint", { done: kpis.done_on_time_count, due: kpis.due_count })
-              : t("kpi.complianceNone")
-          }
-          icon={Gauge}
-          onOpen={() => onOpen("compliance")}
-        />
-        <KpiTile
-          label={t("kpi.openAnomalies")}
-          value={value(kpis?.open_anomaly_count)}
-          hint={t("kpi.nowHint")}
-          icon={ListChecks}
-          {...(kpis && kpis.open_anomaly_count > 0 ? { tone: "attention" as const } : {})}
-          onOpen={() => onOpen("anomalies")}
-        />
+      <div className="grid grid-cols-2 gap-f8 md:grid-cols-3 2xl:grid-cols-6">
+        {tiles.map((tile) => (
+          <VisualMetricCard
+            key={tile.key}
+            layout="compact"
+            dense
+            title={tile.label}
+            value={tile.value}
+            {...(tile.unit ? { unit: tile.unit } : {})}
+            help={tile.hint}
+            onClick={() => onOpen(tile.key)}
+            // A tint only when the figure is above 0.
+            className={tile.tone && tile.count > 0 ? mfTone[tile.tone].panel : undefined}
+          />
+        ))}
       </div>
     </section>
   );

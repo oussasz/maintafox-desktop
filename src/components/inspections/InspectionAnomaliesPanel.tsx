@@ -111,6 +111,7 @@ export function InspectionAnomaliesPanel({
         id: "finding",
         accessorFn: (r) => r.checkpoint_code ?? "",
         header: t("anomalies.columns.finding"),
+        meta: { grow: true, growMinClass: "min-w-[14rem]" },
         cell: ({ row }) => {
           const r = row.original;
           return (
@@ -121,7 +122,10 @@ export function InspectionAnomaliesPanel({
                   defaultValue: t("anomalies.otherType"),
                 })}
               </p>
-              <p className="text-xs text-text-muted">
+              <p
+                className="text-xs text-text-muted"
+                title={`${r.checkpoint_code ?? ""}${r.checkpoint_description ? ` — ${r.checkpoint_description}` : ""}`}
+              >
                 <span className="font-mono">{r.checkpoint_code}</span>
                 {r.checkpoint_description ? ` — ${r.checkpoint_description}` : ""}
               </p>
@@ -176,7 +180,7 @@ export function InspectionAnomaliesPanel({
         cell: ({ row }) => (
           <Button
             variant="link"
-            className="px-0 text-left text-xs"
+            className="h-auto max-w-[22rem] whitespace-normal px-0 py-0 text-left text-xs"
             onClick={(e) => {
               e.stopPropagation();
               onOpenRound(row.original.anomaly.round_id);
@@ -226,7 +230,7 @@ export function InspectionAnomaliesPanel({
             return <span className="text-xs text-text-muted">—</span>;
           }
           return (
-            <div className="flex flex-wrap gap-1.5">
+            <div className="flex max-w-[16rem] flex-wrap gap-1.5">
               {canDi ? (
                 <Button
                   size="sm"
@@ -302,6 +306,7 @@ export function InspectionAnomaliesPanel({
           columns={columns}
           data={rows}
           pageSize={20}
+          density="compact"
           isLoading={loading}
           skeletonRows={6}
         />

@@ -208,7 +208,7 @@ export function PendingValidationPanel({ refreshKey = 0, onChanged }: PendingVal
             setItem(ALL);
           }}
         >
-          <SelectTrigger aria-label={t("validation.kind")} className="w-48">
+          <SelectTrigger aria-label={t("validation.kind")} className="w-56">
             <SelectValue />
           </SelectTrigger>
           <SelectContent>
@@ -218,7 +218,7 @@ export function PendingValidationPanel({ refreshKey = 0, onChanged }: PendingVal
           </SelectContent>
         </Select>
         <Select value={item} onValueChange={setItem}>
-          <SelectTrigger aria-label={t("validation.item")} className="w-56">
+          <SelectTrigger aria-label={t("validation.item")} className="w-72">
             <SelectValue />
           </SelectTrigger>
           <SelectContent>

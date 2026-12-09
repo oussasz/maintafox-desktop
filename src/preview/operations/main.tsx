@@ -12,14 +12,19 @@ import { initI18n } from "@/i18n";
 import { installFakeEngine } from "@/mobile/preview/fake-engine";
 import { defaultNavItems } from "@/navigation/nav-registry";
 import { EquipmentPage } from "@/pages/EquipmentPage";
+import { InspectionsPage } from "@/pages/InspectionsPage";
 import { InventoryPage } from "@/pages/InventoryPage";
+import { MyPadlocksPage } from "@/pages/MyPadlocksPage";
+import { PermitsPage } from "@/pages/PermitsPage";
 import { PersonnelPage } from "@/pages/PersonnelPage";
 import { PlanningPage } from "@/pages/PlanningPage";
 import { RequestsPage } from "@/pages/RequestsPage";
+import { TrainingPage } from "@/pages/TrainingPage";
 import { WorkOrdersPage } from "@/pages/WorkOrdersPage";
 import { useSessionStore } from "@/store/session-store";
 import "@/styles/globals.css";
 
+import { COMPLIANCE_ANSWERS } from "./compliance-data";
 import { EQUIPMENT_ANSWERS } from "./equipment-data";
 import { PLANNING_ANSWERS } from "./planning-data";
 import { OPERATIONS_ANSWERS } from "./sample-data";
@@ -30,6 +35,7 @@ installFakeEngine({
   ...EQUIPMENT_ANSWERS,
   ...PLANNING_ANSWERS,
   ...STOCK_ANSWERS,
+  ...COMPLIANCE_ANSWERS,
 });
 initI18n();
 
@@ -74,6 +80,10 @@ function Preview() {
                   <Route path="/personnel" element={<PersonnelPage />} />
                   <Route path="/planning" element={<PlanningPage />} />
                   <Route path="/equipment" element={<EquipmentPage />} />
+                  <Route path="/permits" element={<PermitsPage />} />
+                  <Route path="/my-padlocks" element={<MyPadlocksPage />} />
+                  <Route path="/inspections" element={<InspectionsPage />} />
+                  <Route path="/training" element={<TrainingPage />} />
                   <Route path="/inventory" element={<InventoryPage />} />
                 </Routes>
               </Suspense>

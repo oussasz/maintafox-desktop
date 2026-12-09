@@ -241,7 +241,7 @@ describe("describeAppError (module outside the licence)", () => {
     await i18n.changeLanguage("fr");
     const d = describeAppError(off("active"));
     expect(d.title).toBe("Module non inclus dans votre licence");
-    expect(d.description).toContain("« Formations & habilitations »");
+    expect(d.description).toContain("« Habilitations »");
     expect(d.title).not.toBe(String(i18n.t("errors:appError.PERMISSION_DENIED")));
     expect(d.technical).toBeNull();
   });
