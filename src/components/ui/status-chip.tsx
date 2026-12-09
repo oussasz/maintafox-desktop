@@ -9,8 +9,6 @@ export interface StatusChipProps {
   tone: Tone;
   /** Replaces the lamp: shown in the tone colour, no background. */
   icon?: LucideIcon;
-  /** @deprecated The voyant is always shown; kept so existing callers still compile. */
-  dot?: boolean;
   size?: "sm" | "md";
   title?: string;
   className?: string;

@@ -21,19 +21,6 @@ export function normalizeRiskLevel(value: string | null | undefined): RiskLevel 
   return upper in RISK_RANK ? (upper as RiskLevel) : null;
 }
 
-export function riskBadgeVariant(
-  value: string | null | undefined,
-): "secondary" | "outline" | "destructive" {
-  switch (normalizeRiskLevel(value)) {
-    case "HIGH":
-      return "destructive";
-    case "MEDIUM":
-      return "outline";
-    default:
-      return "secondary";
-  }
-}
-
 /** Tone of a supplier risk level (voyant): high = red, medium = amber, low / unknown = grey. */
 export function riskTone(value: string | null | undefined): Tone {
   switch (normalizeRiskLevel(value)) {

@@ -37,7 +37,6 @@ export function DiSlaStatusBadge({ status, requestStatus, className }: DiSlaStat
     <StatusChip
       label={reasonKey ? t(reasonKey) : t(`sla.status.${status}`)}
       tone={toneOf(DI_SLA_TONE, status)}
-      dot
       {...(className ? { className } : {})}
     />
   );

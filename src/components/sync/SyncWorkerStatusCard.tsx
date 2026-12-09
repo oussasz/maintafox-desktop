@@ -91,7 +91,6 @@ export function SyncWorkerStatusCard() {
           <p className="mb-1 text-2xs text-text-muted">{t("sync.worker.title")}</p>
           <StatusChip
             size="md"
-            dot
             tone={toneFor(state)}
             label={t(`sync.worker.state.${state ?? "starting"}`)}
           />

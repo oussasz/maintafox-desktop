@@ -32,7 +32,6 @@ export function UrgencyBadge({ code, size = "sm", className }: UrgencyBadgeProps
       label={level?.rank != null ? `P${level.rank} · ${labelOf(code)}` : labelOf(code)}
       tone={urgencyTone(code)}
       size={size}
-      dot
       {...(title ? { title } : {})}
       {...(className ? { className } : {})}
     />

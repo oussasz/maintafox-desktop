@@ -45,7 +45,7 @@ function Badge({ className, variant, tone, children, ...props }: BadgeProps) {
         {...props}
       >
         <Voyant tone={tone} />
-        {children}
+        <span className="min-w-0 truncate">{children}</span>
       </div>
     );
   }

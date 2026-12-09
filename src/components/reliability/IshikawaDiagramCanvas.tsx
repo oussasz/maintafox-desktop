@@ -807,7 +807,7 @@ function IshikawaDiagramInner({
         >
           {t("governance.promoteMenu")}
         </button>
-        {dirty ? <StatusChip tone="warning" dot label={t("governance.unsaved")} /> : null}
+        {dirty ? <StatusChip tone="warning" label={t("governance.unsaved")} /> : null}
       </div>
       {canManage && selectedNodeId == null ? (
         <ActionReason id="ishikawa-promote-reason">

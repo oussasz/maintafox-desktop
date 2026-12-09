@@ -1269,7 +1269,6 @@ export const ProcurementRepairablePanel = forwardRef<
       <StatusChip
         label={t(`procurement.statuses.${status}`, { defaultValue: status })}
         tone={toneOf(PROCUREMENT_STATUS_TONE, status)}
-        dot
       />
     ),
     [t],
@@ -1279,7 +1278,6 @@ export const ProcurementRepairablePanel = forwardRef<
       <StatusChip
         label={t(`procurement.repairableStatuses.${status}`, { defaultValue: status })}
         tone={toneOf(REPAIRABLE_STATUS_TONE, status)}
-        dot
       />
     ),
     [t],

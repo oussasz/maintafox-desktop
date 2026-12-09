@@ -332,10 +332,9 @@ export function TeamTimetablePanel({
                             ? "info"
                             : "neutral"
                       }
-                      dot
                     />
                     {l.review_status === "to_review" ? (
-                      <StatusChip label={t("timetable.review.chip")} tone="attention" dot />
+                      <StatusChip label={t("timetable.review.chip")} tone="attention" />
                     ) : null}
                   </span>
                 </td>

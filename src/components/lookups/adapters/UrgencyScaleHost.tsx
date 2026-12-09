@@ -247,7 +247,6 @@ export function UrgencyScaleHost() {
                   <StatusChip
                     label={urgencyLevelLabel(row, i18n.language)}
                     tone={urgencyTone(row.code)}
-                    dot
                   />
                 </ReferenceValueTableCell>
                 <ReferenceValueTableCell>

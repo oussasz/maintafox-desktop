@@ -213,7 +213,7 @@ export function QualificationMatrixView({
       <div className="flex flex-wrap items-center justify-between gap-x-6 gap-y-2 text-sm">
         <div className="flex flex-wrap gap-2" aria-label={t("matrix.legend")}>
           {(["valid", "expiring_soon", "expired", "pending", "unvalidated"] as const).map((s) => (
-            <StatusChip key={s} label={t(`cellStatus.${s}`)} tone={MATRIX_CELL_TONE[s]} dot />
+            <StatusChip key={s} label={t(`cellStatus.${s}`)} tone={MATRIX_CELL_TONE[s]} />
           ))}
         </div>
         <div className="flex flex-wrap items-center gap-x-6 gap-y-2">
