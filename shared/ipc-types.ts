@@ -5675,6 +5675,8 @@ export interface WorkOrder {
   closeout_validation_passed?: boolean;
   no_downtime_attestation?: boolean;
   no_downtime_attestation_reason?: string | null;
+  /** "Vraie panne" (migration 304): true the equipment failed (always once its failure record exists), false it did not, null not decided yet or not corrective work. */
+  is_failure?: boolean | null;
   row_version: number;
   created_at: string;
   updated_at: string;
@@ -6084,6 +6086,13 @@ export interface WoBreakdownAtInput {
   breakdown_at: string;
 }
 
+/** "Vraie panne" of an open corrective work order (`set_work_order_failure_flag`, ot.edit; audited). */
+export interface WoFailureFlagInput {
+  wo_id: number;
+  is_failure: boolean;
+  expected_row_version: number;
+}
+
 /** After-the-fact validation of a dépannage (`validate_depannage_wo`, ot.approve, never its starter). */
 export interface WoDepannageValidateInput {
   wo_id: number;
@@ -6211,6 +6220,8 @@ export interface WoCloseInput {
   fmeca_parts_override_reason?: string | null;
   fmeca_parts_override_signed_by_id?: number | null;
   fmeca_parts_override_signer_password?: string | null;
+  /** "Vraie panne": null/absent keeps the stored decision, else a corrective work order is a failure. */
+  is_failure?: boolean | null;
 }
 
 export interface WoLaborEntry {

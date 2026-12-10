@@ -264,6 +264,7 @@
       "wo__reopened": "Work order reopened",
       "wo__cancelled": "Work order cancelled",
       "wo__equipment_changed": "Work order equipment changed",
+      "wo__failure_flag_changed": "Work order \"real failure\" changed",
       "wo__site_moved": "Work order moved with its equipment",
       "wo__permit_requirement_changed": "Work order permit requirement changed",
       "wo__service_cost_updated": "Work order service cost updated",

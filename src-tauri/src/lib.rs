@@ -989,6 +989,7 @@ pub fn run() {
         commands::wo::emergency_reassign_wo,
         commands::wo::start_depannage_wo,
         commands::wo::set_wo_breakdown_at,
+        commands::wo::set_work_order_failure_flag,
         commands::wo::join_wo,
         commands::wo::validate_depannage_wo,
         commands::wo::get_depannage_times,

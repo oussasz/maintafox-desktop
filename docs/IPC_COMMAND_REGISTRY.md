@@ -652,6 +652,7 @@ these commands.
 | `update_sla_rule` | `commands::di::update_sla_rule` | Yes + di.admin | `db` (read + write), `session` (read) | `di-conversion-service.ts::updateSlaRule` |
 | `list_di_change_events` | `commands::di::list_di_change_events` | Yes + di.view | `db` (read), `session` (read) | `di-audit-service.ts::listDiChangeEvents` |
 | `list_all_di_change_events` | `commands::di::list_all_di_change_events` | Yes + di.admin | `db` (read), `session` (read) | `di-audit-service.ts::listAllDiChangeEvents` |
+| `set_work_order_failure_flag` | `commands::wo::set_work_order_failure_flag` | Yes + ot.edit (at the work order's site) | `db` (read + write), `session` (read) | `wo-service.ts::setWorkOrderFailureFlag` — "vraie panne" of an open corrective work order (`{ wo_id, is_failure, expected_row_version }` → `WorkOrder`); refused once closed/cancelled or when not corrective; audited `failure_flag_changed` (F4, migration 304) |
 | `get_role_dashboard_kpis` | `commands::role_dashboard::get_role_dashboard_kpis` | Yes + rep.view (each figure on its own permission's sites) | `db` (read), `session` (read), `permission_cache` (read) | `role-dashboard-service.ts::getRoleDashboardKpis` |
 
 ## Rules

@@ -1331,6 +1331,7 @@ Inputs:
 - `failure_events` (unplanned, dated by COALESCE(failed_at, detected_at, created_at))
 - `equipment` (class, org node incl. descendants, commissioning / decommissioning dates)
 - Run-hour data (`study::clock`: meter, runtime log, operating schedule)
+- Real failures only ("vraie panne", F4, migration 304): a closed work order raises its failure record only when `work_orders.is_failure` makes it one (`wo::types::effective_is_failure`: corrective nature, not declared "pas une vraie panne" at the close or by `set_work_order_failure_flag`; undecided = failure; a work order whose failure record exists stays a failure, `wo::types::stored_failure_sql`). Back-filled closed work orders keep their records, so past figures do not move.
 
 Required fields:
 - `failure_events.is_planned`, `failed_at` / `detected_at` / `created_at`, `equipment_id`
@@ -1367,6 +1368,7 @@ KPI snapshots keep their own MTTR (Σ active repair hours / repairs) for the rep
 
 Inputs:
 - `failure_events.failed_at`, `restored_at`
+- Real failures only ("vraie panne", F4, migration 304): a closed work order raises its failure record only when `work_orders.is_failure` makes it one (`wo::types::effective_is_failure`: corrective nature, not declared "pas une vraie panne" at the close or by `set_work_order_failure_flag`; undecided = failure; a work order whose failure record exists stays a failure, `wo::types::stored_failure_sql`). Back-filled closed work orders keep their records, so past figures do not move.
 
 Required fields:
 - failure and back-in-service times
@@ -1406,6 +1408,7 @@ Inputs:
 - Exposure hours and downtime hours used by `reliability/compute.rs` (`algorithm_version = reliability_kpi_v3`; v3 counts every unplanned failure)
 - `reliability_kpi_snapshots.availability_operational` (also written to `availability` for existing consumers)
 - `reliability_kpi_snapshots.availability_inherent`
+- Real failures only ("vraie panne", F4, migration 304): a closed work order raises its failure record only when `work_orders.is_failure` makes it one (`wo::types::effective_is_failure`: corrective nature, not declared "pas une vraie panne" at the close or by `set_work_order_failure_flag`; undecided = failure; a work order whose failure record exists stays a failure, `wo::types::stored_failure_sql`). Back-filled closed work orders keep their records, so past figures do not move.
 
 Required fields:
 - `t_exp_hours`, downtime hours, active repair hours
@@ -1841,6 +1844,7 @@ complete records / records over the window (live `study::fleet_kpis`)
 
 Inputs:
 - `failure_events` and `work_order_failure_details` coding
+- Real failures only ("vraie panne", F4, migration 304): a closed work order raises its failure record only when `work_orders.is_failure` makes it one (`wo::types::effective_is_failure`: corrective nature, not declared "pas une vraie panne" at the close or by `set_work_order_failure_flag`; undecided = failure; a work order whose failure record exists stays a failure, `wo::types::stored_failure_sql`). Back-filled closed work orders keep their records, so past figures do not move.
 
 Required fields:
 - failure mode, cause / cause not determined, mechanism
