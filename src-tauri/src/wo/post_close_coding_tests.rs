@@ -9,8 +9,8 @@ mod tests {
     use crate::errors::AppError;
     use crate::wo::closeout_tests::tests::{admin_id, create_wo_in_progress, setup};
     use crate::wo::post_close_coding::{
-        complete_coding, is_coding_completion, PostCloseCodingInput, AUDIT_ACTION, CODE_CAUSE_NOT_DETERMINED,
-        CODE_NOT_CLOSED, CODE_NOT_FAILURE, CODE_VALUE,
+        complete_coding, is_coding_completion, received_completion_allowed, PostCloseCodingInput, AUDIT_ACTION,
+        CODE_CAUSE_NOT_DETERMINED, CODE_NOT_CLOSED, CODE_NOT_FAILURE, CODE_VALUE,
     };
 
     async fn exec(db: &DatabaseConnection, sql: &str, values: Vec<sea_orm::Value>) {
@@ -346,5 +346,56 @@ mod tests {
         let mut repaired = new_row;
         repaired.insert("is_permanent_repair".into(), json!(1));
         assert!(!is_coding_completion(None, &repaired, &ignored));
+
+        // "Cause non déterminée" keeps cause and mechanism empty, received or not.
+        let mut nd_local = local.clone();
+        nd_local.insert("cause_not_determined".into(), json!(1));
+        let mut nd_cause = nd_local.clone();
+        nd_cause.insert("failure_cause_id".into(), json!(9));
+        assert!(!is_coding_completion(Some(&nd_local), &nd_cause, &ignored));
+        let mut nd_mode = nd_local.clone();
+        nd_mode.insert("failure_mode_sync_id".into(), json!("m-1"));
+        assert!(is_coding_completion(Some(&nd_local), &nd_mode, &ignored));
+    }
+
+    #[tokio::test]
+    async fn a_received_coding_applies_only_where_this_pc_would_save_it() {
+        let db = setup().await;
+        let (wo_id, rv) = closed_failure(&db).await;
+        exec(
+            &db,
+            "UPDATE work_orders SET entity_sync_id = 'wo-sync-1' WHERE id = ?",
+            vec![wo_id.into()],
+        )
+        .await;
+        assert!(received_completion_allowed(&db, "wo-sync-1", true)
+            .await
+            .expect("check"));
+
+        // Once the work order has its coding row, a second (new) row is refused; a change to it is not.
+        let mode = value_id(&db, "WORK.FAILURE_MODES", "PCC-BRG").await;
+        complete_coding(&db, input(wo_id, rv, Some(mode)), admin_id(&db).await)
+            .await
+            .expect("coded");
+        assert!(!received_completion_allowed(&db, "wo-sync-1", true)
+            .await
+            .expect("check"));
+        assert!(received_completion_allowed(&db, "wo-sync-1", false)
+            .await
+            .expect("check"));
+
+        // Not a real failure, or not here: refused.
+        exec(
+            &db,
+            "UPDATE work_orders SET is_failure = 0 WHERE id = ?",
+            vec![wo_id.into()],
+        )
+        .await;
+        assert!(!received_completion_allowed(&db, "wo-sync-1", false)
+            .await
+            .expect("check"));
+        assert!(!received_completion_allowed(&db, "wo-unknown", false)
+            .await
+            .expect("check"));
     }
 }

@@ -252,6 +252,36 @@ pub async fn complete_coding(
 /// this path created), it differs only in the five coding columns. A new row must carry nothing
 /// but coding (no symptom, repair kind, "cause non déterminée" or notes). `ignored` are keys that
 /// change with every save.
+/// A coding row received from another PC under the sync exception applies only where this PC's own
+/// save would ([`complete_coding`]): the work order here is a real failure and, for a row new here,
+/// has no coding row yet (a second row would make readers switch rows, losing the close-out's
+/// symptom and notes, and count the work order twice).
+pub(crate) async fn received_completion_allowed<C: ConnectionTrait>(
+    conn: &C,
+    wo_sync_id: &str,
+    new_row: bool,
+) -> AppResult<bool> {
+    let wo = conn
+        .query_one(Statement::from_sql_and_values(
+            DbBackend::Sqlite,
+            format!(
+                "SELECT {} AS real_failure, \
+                        (SELECT COUNT(*) FROM work_order_failure_details fd \
+                          WHERE fd.work_order_id = wo.id) AS details \
+                 FROM work_orders wo \
+                 LEFT JOIN reference_values wot ON wot.id = wo.type_id \
+                 WHERE wo.entity_sync_id = ?",
+                crate::wo::types::effective_failure_sql("wo", "wot.semantic_tag"),
+            ),
+            [wo_sync_id.into()],
+        ))
+        .await?;
+    let Some(wo) = wo else {
+        return Ok(false);
+    };
+    Ok(wo.try_get::<i64>("", "real_failure")? == 1 && (!new_row || wo.try_get::<i64>("", "details")? == 0))
+}
+
 pub(crate) fn is_coding_completion(
     local: Option<&serde_json::Map<String, serde_json::Value>>,
     row: &serde_json::Map<String, serde_json::Value>,
@@ -260,6 +290,11 @@ pub(crate) fn is_coding_completion(
     use serde_json::Value;
     let coding = |k: &str| CODING_COLUMNS.iter().any(|(c, _, _)| same_column(k, c));
     let null = Value::Null;
+    // "Cause non déterminée" keeps cause and mechanism empty, as in [`complete_coding`].
+    let set = |column: &str| row.iter().any(|(k, v)| same_column(k, column) && is_set_value(v));
+    if set("cause_not_determined") && (set("failure_cause_id") || set("failure_mechanism_id")) {
+        return false;
+    }
     match local {
         Some(local) => {
             let keys: std::collections::BTreeSet<&String> = local.keys().chain(row.keys()).collect();
@@ -289,6 +324,18 @@ pub(crate) fn is_coding_completion(
             .into_iter()
             .all(unset)
         }
+    }
+}
+
+/// A payload value that holds something: not null, not false or 0, not blank.
+fn is_set_value(value: &serde_json::Value) -> bool {
+    use serde_json::Value;
+    match value {
+        Value::Null => false,
+        Value::Bool(b) => *b,
+        Value::Number(n) => n.as_f64() != Some(0.0),
+        Value::String(s) => !s.trim().is_empty(),
+        _ => true,
     }
 }
 

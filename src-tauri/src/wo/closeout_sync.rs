@@ -687,8 +687,9 @@ pub(crate) async fn inbound_closeout_child_check(
             Parent::Missing => false,
         };
         // A coding completed after the close (`wo::post_close_coding`, decision 2026-12-10): on a
-        // work order closed here, a failure coding row that changes only the five coding columns is
-        // accepted (the work order stays closed; its audit entry comes with it).
+        // work order closed here that is a real failure, a failure coding row that changes only the
+        // five coding columns is accepted (the work order stays closed; its audit entry comes with
+        // it). A new row is accepted only when the work order has none here yet.
         let closed_here = match &parent {
             Parent::InGroup { before, after, .. } => before.as_deref() == Some("closed") && after == "closed",
             Parent::Held { status, .. } => status == "closed",
@@ -698,6 +699,7 @@ pub(crate) async fn inbound_closeout_child_check(
             && closed_here
             && table == "work_order_failure_details"
             && crate::wo::post_close_coding::is_coding_completion(local.as_ref(), &row, IGNORED_KEYS)
+            && crate::wo::post_close_coding::received_completion_allowed(conn, &wo_sync, local.is_none()).await?
         {
             return Ok(None);
         }
