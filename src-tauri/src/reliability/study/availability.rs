@@ -34,7 +34,7 @@ use std::collections::BTreeMap;
 
 use rand::rngs::StdRng;
 use rand::{Rng, SeedableRng};
-use sea_orm::{ConnectionTrait, DatabaseConnection, DbBackend, Statement};
+use sea_orm::{ConnectionTrait, DatabaseConnection, DbBackend, Statement, TransactionTrait};
 use serde::{Deserialize, Serialize};
 
 use crate::errors::{AppError, AppResult};
@@ -61,6 +61,9 @@ pub const MAX_TRIALS: i64 = 10_000;
 /// solver resolves, and a simulation finite.
 pub const MIN_TIME_HOURS: f64 = 0.1;
 pub const MAX_TIME_HOURS: f64 = 10_000_000.0;
+/// Shape bounds of a Weibull life.
+pub const MIN_WEIBULL_SHAPE: f64 = 0.1;
+pub const MAX_WEIBULL_SHAPE: f64 = 20.0;
 /// Longest simulated mission, hours (about 114 years).
 pub const MAX_MISSION_HOURS: f64 = 1_000_000.0;
 /// Cap on the expected events of one simulation (trials × mission × units × total rate), so a
@@ -183,9 +186,14 @@ pub enum UnitLife {
 
 impl UnitLife {
     fn validate(&self) -> AppResult<()> {
+        if let UnitLife::Weibull { beta, .. } = self {
+            if !(beta.is_finite() && (MIN_WEIBULL_SHAPE..=MAX_WEIBULL_SHAPE).contains(beta)) {
+                return Err(invalid("AVAILABILITY_WEIBULL_SHAPE_INVALID"));
+            }
+        }
         let ok = match self {
             UnitLife::Exponential { mean_up_hours } => time_ok(*mean_up_hours),
-            UnitLife::Weibull { beta, eta } => beta.is_finite() && (0.1..=20.0).contains(beta) && time_ok(*eta),
+            UnitLife::Weibull { eta, .. } => time_ok(*eta),
         };
         if ok {
             Ok(())
@@ -322,6 +330,11 @@ pub fn evaluate_markov_model_spec(spec: &MarkovModelSpec, max_states: usize) -> 
         let long = |t: &str| t.chars().count() > MAX_LABEL_CHARS;
         if chain.transitions.len() > n * n || chain.states.iter().any(|s| long(&s.id) || long(&s.label)) {
             return Err(invalid("AVAILABILITY_CHAIN_TOO_LARGE"));
+        }
+        // Rates as the mean times of the templates allow: within what the solver resolves.
+        let rate_ok = |r: f64| r.is_finite() && (1.0 / MAX_TIME_HOURS..=1.0 / MIN_TIME_HOURS).contains(&r);
+        if chain.transitions.iter().any(|t| !rate_ok(t.rate_per_hour)) {
+            return Err(invalid("AVAILABILITY_RATE_INVALID"));
         }
         chain
     } else {
@@ -752,7 +765,7 @@ fn graph_json<S: Serialize>(kind: &str, spec: &S, source: &CapturedSource) -> St
     .to_string()
 }
 
-async fn store_result(db: &DatabaseConnection, table: &str, id: i64, result_json: String) -> AppResult<()> {
+async fn store_result(db: &impl ConnectionTrait, table: &str, id: i64, result_json: String) -> AppResult<()> {
     db.execute(Statement::from_sql_and_values(
         DbBackend::Sqlite,
         format!("UPDATE {table} SET result_json = ?, row_version = row_version + 1, updated_at = ? WHERE id = ?"),
@@ -837,18 +850,21 @@ pub async fn save_availability_models(
         }
     }
 
-    // 2. The study may have been validated (here or by sync) while the simulation ran.
-    let study = get_study(db, study.id).await?;
+    // 2. One transaction: the models and the study link are written together or not at all. The
+    // study may have been validated (here or by sync) while the simulation ran: re-read inside
+    // the transaction, and the link update below is guarded again.
+    let txn = db.begin().await?;
+    let study = get_study(&txn, study.id).await?;
     ensure_editable(&study)?;
     let title_of = |what: &str| format!("{what} · {}", study.title);
 
     if let Some(m) = markov {
         let graph = graph_json(KIND_STUDY_MARKOV, &m.spec, &m.source);
         let equipment_id = m.spec.source_equipment_id.or(first_asset).unwrap_or_default();
-        let id = match current_row_version(db, "markov_models", markov_id).await? {
+        let id = match current_row_version(&txn, "markov_models", markov_id).await? {
             Some((id, v)) => {
                 model_queries::update_markov_model(
-                    db,
+                    &txn,
                     UpdateMarkovModelInput {
                         id,
                         expected_row_version: v,
@@ -862,7 +878,7 @@ pub async fn save_availability_models(
             }
             None => {
                 model_queries::create_markov_model(
-                    db,
+                    &txn,
                     Some(actor_id),
                     CreateMarkovModelInput {
                         equipment_id,
@@ -875,7 +891,7 @@ pub async fn save_availability_models(
                 .id
             }
         };
-        store_result(db, "markov_models", id, m.result_json).await?;
+        store_result(&txn, "markov_models", id, m.result_json).await?;
         new_markov = Some(id);
     }
 
@@ -884,10 +900,10 @@ pub async fn save_availability_models(
         let equipment_id = m.spec.source_equipment_id.or(first_asset).unwrap_or_default();
         // The seed is at most 2^53 − 1 (checked by the simulation), so it fits an i64.
         let seed = i64::try_from(m.spec.seed).map_err(|_| invalid("AVAILABILITY_SEED_INVALID"))?;
-        let id = match current_row_version(db, "mc_models", mc_id).await? {
+        let id = match current_row_version(&txn, "mc_models", mc_id).await? {
             Some((id, v)) => {
                 model_queries::update_mc_model(
-                    db,
+                    &txn,
                     UpdateMcModelInput {
                         id,
                         expected_row_version: v,
@@ -903,7 +919,7 @@ pub async fn save_availability_models(
             }
             None => {
                 model_queries::create_mc_model(
-                    db,
+                    &txn,
                     Some(actor_id),
                     CreateMcModelInput {
                         equipment_id,
@@ -918,11 +934,11 @@ pub async fn save_availability_models(
                 .id
             }
         };
-        store_result(db, "mc_models", id, m.result_json).await?;
+        store_result(&txn, "mc_models", id, m.result_json).await?;
         new_mc = Some(id);
     }
 
-    let linked = db
+    let linked = txn
         .execute(Statement::from_sql_and_values(
             DbBackend::Sqlite,
             "UPDATE reliability_studies SET markov_model_id = ?, mc_model_id = ?,
@@ -943,8 +959,12 @@ pub async fn save_availability_models(
         ))
         .await?;
     if linked.rows_affected() == 0 {
+        // Dropping the transaction rolls the model writes back.
+        let now = get_study(&txn, study.id).await?;
+        ensure_editable(&now)?;
         return Err(invalid("STUDY_VALIDATED"));
     }
+    txn.commit().await?;
     get_system_model(db, study.id).await
 }
 
@@ -1203,6 +1223,47 @@ mod tests {
         };
         match evaluate_markov_model_spec(&custom, 32) {
             Err(AppError::ValidationFailed(codes)) => assert_eq!(codes[0], "AVAILABILITY_CHAIN_TOO_LARGE"),
+            other => panic!("expected a refusal, got {other:?}"),
+        }
+    }
+
+    #[test]
+    fn typed_chain_rates_and_weibull_shape_are_bounded() {
+        let state = |id: &str, up: bool| MarkovState {
+            id: id.into(),
+            label: id.into(),
+            up,
+        };
+        let custom = |rate: f64| MarkovModelSpec {
+            template: "custom".into(),
+            architecture: None,
+            times: None,
+            custom: Some(MarkovInput {
+                states: vec![state("a", true), state("b", false)],
+                transitions: vec![
+                    MarkovTransition {
+                        from: "a".into(),
+                        to: "b".into(),
+                        rate_per_hour: rate,
+                    },
+                    MarkovTransition {
+                        from: "b".into(),
+                        to: "a".into(),
+                        rate_per_hour: 0.1,
+                    },
+                ],
+            }),
+            source_equipment_id: None,
+        };
+        assert!(evaluate_markov_model_spec(&custom(0.01), 32).is_ok());
+        for rate in [0.0, 1e-9, 100.0, f64::NAN] {
+            match evaluate_markov_model_spec(&custom(rate), 32) {
+                Err(AppError::ValidationFailed(codes)) => assert_eq!(codes[0], "AVAILABILITY_RATE_INVALID"),
+                other => panic!("expected a refusal for {rate}, got {other:?}"),
+            }
+        }
+        match (UnitLife::Weibull { beta: 30.0, eta: 500.0 }).validate() {
+            Err(AppError::ValidationFailed(codes)) => assert_eq!(codes[0], "AVAILABILITY_WEIBULL_SHAPE_INVALID"),
             other => panic!("expected a refusal, got {other:?}"),
         }
     }

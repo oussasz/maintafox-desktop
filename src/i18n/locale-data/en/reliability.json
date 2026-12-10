@@ -2590,6 +2590,8 @@
     "AVAILABILITY_SEED_INVALID": "The seed is too large.",
     "AVAILABILITY_CHAIN_TOO_LARGE": "The typed chain is too large (too many transitions or state names too long).",
     "AVAILABILITY_MODEL_OF_STUDY": "This model belongs to a reliability study: change it from the study.",
-    "SIMULATION_TOO_LONG": "The simulation would take too long: shorten the simulated time or use fewer trials."
+    "SIMULATION_TOO_LONG": "The simulation would take too long: shorten the simulated time or use fewer trials.",
+    "AVAILABILITY_WEIBULL_SHAPE_INVALID": "The Weibull shape β must be between 0.1 and 20.",
+    "AVAILABILITY_RATE_INVALID": "Each rate of the chain must be between 1e-7 and 10 per hour."
   }
 }

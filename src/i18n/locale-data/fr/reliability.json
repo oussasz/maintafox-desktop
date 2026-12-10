@@ -2590,6 +2590,8 @@
     "AVAILABILITY_SEED_INVALID": "La graine est trop grande.",
     "AVAILABILITY_CHAIN_TOO_LARGE": "La chaîne saisie est trop grande (transitions ou noms d'état trop longs).",
     "AVAILABILITY_MODEL_OF_STUDY": "Ce modèle appartient à une étude de fiabilité : modifiez-le depuis l'étude.",
-    "SIMULATION_TOO_LONG": "La simulation serait trop longue : réduisez la durée simulée ou le nombre de tirages."
+    "SIMULATION_TOO_LONG": "La simulation serait trop longue : réduisez la durée simulée ou le nombre de tirages.",
+    "AVAILABILITY_WEIBULL_SHAPE_INVALID": "La forme β de la loi de Weibull doit être comprise entre 0,1 et 20.",
+    "AVAILABILITY_RATE_INVALID": "Chaque taux de la chaîne doit être compris entre 1e-7 et 10 par heure."
   }
 }

@@ -100,7 +100,7 @@ pub async fn list_mc_models(db: &DatabaseConnection, filter: McModelsFilter) -> 
 }
 
 pub async fn create_mc_model(
-    db: &DatabaseConnection,
+    db: &impl ConnectionTrait,
     user_id: Option<i64>,
     input: CreateMcModelInput,
 ) -> AppResult<McModel> {
@@ -130,7 +130,7 @@ pub async fn create_mc_model(
     load_mc_by_id(db, id).await
 }
 
-pub async fn update_mc_model(db: &DatabaseConnection, input: UpdateMcModelInput) -> AppResult<McModel> {
+pub async fn update_mc_model(db: &impl ConnectionTrait, input: UpdateMcModelInput) -> AppResult<McModel> {
     let now = crate::clock::now().to_rfc3339();
     let mut sets = Vec::new();
     let mut vals: Vec<sea_orm::Value> = Vec::new();
@@ -180,7 +180,7 @@ pub async fn update_mc_model(db: &DatabaseConnection, input: UpdateMcModelInput)
     load_mc_by_id(db, input.id).await
 }
 
-async fn load_mc_by_id(db: &DatabaseConnection, id: i64) -> AppResult<McModel> {
+async fn load_mc_by_id(db: &impl ConnectionTrait, id: i64) -> AppResult<McModel> {
     let row = db
         .query_one(Statement::from_sql_and_values(
             DbBackend::Sqlite,
@@ -250,7 +250,7 @@ pub async fn list_markov_models(db: &DatabaseConnection, filter: MarkovModelsFil
 }
 
 pub async fn create_markov_model(
-    db: &DatabaseConnection,
+    db: &impl ConnectionTrait,
     user_id: Option<i64>,
     input: CreateMarkovModelInput,
 ) -> AppResult<MarkovModel> {
@@ -277,7 +277,7 @@ pub async fn create_markov_model(
     load_markov_by_id(db, id).await
 }
 
-pub async fn update_markov_model(db: &DatabaseConnection, input: UpdateMarkovModelInput) -> AppResult<MarkovModel> {
+pub async fn update_markov_model(db: &impl ConnectionTrait, input: UpdateMarkovModelInput) -> AppResult<MarkovModel> {
     let now = crate::clock::now().to_rfc3339();
     let mut sets = Vec::new();
     let mut vals: Vec<sea_orm::Value> = Vec::new();
@@ -319,7 +319,7 @@ pub async fn update_markov_model(db: &DatabaseConnection, input: UpdateMarkovMod
     load_markov_by_id(db, input.id).await
 }
 
-async fn load_markov_by_id(db: &DatabaseConnection, id: i64) -> AppResult<MarkovModel> {
+async fn load_markov_by_id(db: &impl ConnectionTrait, id: i64) -> AppResult<MarkovModel> {
     let row = db
         .query_one(Statement::from_sql_and_values(
             DbBackend::Sqlite,
