@@ -16,6 +16,11 @@ vi.mock("react-i18next", () => ({
   }),
 }));
 
+vi.mock("@/components/assets/CriticalityBadge", () => ({
+  CriticalityBadge: ({ criticality }: { criticality: string }) => (
+    <span>{`criticality:${criticality}`}</span>
+  ),
+}));
 vi.mock("@/components/assets/AssetStatusBadge", () => ({
   AssetStatusBadge: ({ code }: { code: string }) => <span>{`badge:${code}`}</span>,
 }));
@@ -61,6 +66,10 @@ describe("PlantCards", () => {
     // The lifecycle code is shown through the shared translated badge, never raw.
     expect(screen.getByText("badge:ACTIVE_IN_SERVICE")).toBeInTheDocument();
     expect(screen.queryByText("ACTIVE_IN_SERVICE")).not.toBeInTheDocument();
+    expect(screen.getByTitle("card.field.assetStatus")).toBeInTheDocument();
+    // A lone criticality letter goes through the shared badge (level name and bars).
+    expect(screen.getByText("criticality:A")).toBeInTheDocument();
+    expect(screen.queryByText(/^A$/)).not.toBeInTheDocument();
     expect(screen.queryByText("long internal notes")).not.toBeInTheDocument();
     expect(screen.getByText("card.history")).toBeInTheDocument();
     expect(screen.getByText("Correctif · Clôturé")).toBeInTheDocument();

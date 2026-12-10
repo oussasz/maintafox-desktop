@@ -169,12 +169,23 @@ async fn begin_transfer(rt: &AiRuntime) -> AppResult<CancellationToken> {
     Ok(token)
 }
 
+/// Stops the engine before the model is removed, replaced or switched off. Running answers are
+/// stopped, and no chat can start the engine again until the returned guard is dropped.
+async fn exclusive_stop(rt: &AiRuntime) -> tokio::sync::RwLockWriteGuard<'_, ()> {
+    for token in rt.chats.lock().await.values() {
+        token.cancel();
+    }
+    let guard = rt.model_use.write().await;
+    rt.engine.stop().await;
+    guard
+}
+
 /// After a verified transfer: records the model as installed and stops an engine still running
 /// the previous model.
 async fn adopt(app: &AppHandle, rt: &AiRuntime, spec: &ModelSpec) -> AppResult<()> {
     let paths = ai::paths(app).map_err(io)?;
     let previous = paths.read_config();
-    rt.engine.stop().await;
+    let _exclusive = exclusive_stop(rt).await;
     paths
         .write_config(&AiConfig {
             installed_model_id: Some(spec.id.to_string()),
@@ -322,7 +333,7 @@ pub async fn ai_remove_model(
     if rt.transfer.lock().await.is_some() {
         return Err(coded("AI_TRANSFER_RUNNING", "A model download is running"));
     }
-    rt.engine.stop().await;
+    let _exclusive = exclusive_stop(&rt).await;
     let paths = ai::paths(&app).map_err(io)?;
     let config = paths.read_config();
     for m in catalog::MODELS {
@@ -366,6 +377,7 @@ pub async fn ai_set_enabled(
         PermissionScope::Global
     );
     require_step_up!(state);
+    let _exclusive = if enabled { None } else { Some(exclusive_stop(&rt).await) };
     let paths = ai::paths(&app).map_err(io)?;
     let config = paths.read_config();
     paths
@@ -374,9 +386,6 @@ pub async fn ai_set_enabled(
             enabled,
         })
         .map_err(io)?;
-    if !enabled {
-        rt.engine.stop().await;
-    }
     audit(
         &state,
         user.user_id.into(),
@@ -412,6 +421,7 @@ fn launch_spec(app: &AppHandle) -> AppResult<LaunchSpec> {
 pub async fn ai_warm_up(app: AppHandle, state: State<'_, AppState>, rt: State<'_, AiRuntime>) -> AppResult<()> {
     let user = require_session!(state);
     require_permission!(state, &user, crate::rbac::permissions::IA_USE, PermissionScope::Global);
+    let _model = rt.model_use.read().await;
     let launch = launch_spec(&app)?;
     rt.engine.ensure(&launch).await.map(|_| ()).map_err(engine_error)
 }
@@ -479,7 +489,8 @@ pub async fn ai_chat(
             ]))
         }
     };
-    let launch = launch_spec(&app)?;
+    // Refuse at once when the model is missing or switched off (checked again before starting).
+    launch_spec(&app)?;
 
     let refused = |gate: Gate, cancelled: bool| AiChatOutcome {
         gate,
@@ -515,6 +526,13 @@ pub async fn ai_chat(
         if rt.engine.state_now() == EngineState::Off {
             send_chat(&on_event, AiChatEvent::Starting);
         }
+        // Held until the answer ends: a removal waits for it (and stops it) before deleting.
+        let _model = rt.model_use.read().await;
+        if cancel.is_cancelled() {
+            return Ok(refused(Gate::Maintenance, true));
+        }
+        // Read again under the guard: the model may have been removed or switched off meanwhile.
+        let launch = launch_spec(&app)?;
         let endpoint = rt.engine.ensure(&launch).await.map_err(engine_error)?;
         let _busy = rt.engine.busy_guard();
         let client = rt.engine.client();

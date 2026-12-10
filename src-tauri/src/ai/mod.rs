@@ -20,7 +20,7 @@ use std::path::PathBuf;
 use std::sync::Arc;
 
 use tauri::{AppHandle, Emitter, Manager};
-use tokio::sync::Mutex;
+use tokio::sync::{Mutex, RwLock};
 use tokio_util::sync::CancellationToken;
 
 use engine::{Engine, EngineState};
@@ -35,6 +35,9 @@ pub struct AiRuntime {
     pub transfer: Mutex<Option<CancellationToken>>,
     /// Answers being generated, by request id (to stop one).
     pub chats: Mutex<HashMap<String, CancellationToken>>,
+    /// Read while a chat or a warm-up uses the engine; written while the model is removed,
+    /// replaced or switched off, so no chat restarts the engine between the stop and the change.
+    pub model_use: RwLock<()>,
 }
 
 impl AiRuntime {
@@ -48,6 +51,7 @@ impl AiRuntime {
             engine,
             transfer: Mutex::new(None),
             chats: Mutex::new(HashMap::new()),
+            model_use: RwLock::new(()),
         }
     }
 }

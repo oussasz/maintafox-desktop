@@ -398,9 +398,21 @@ export function Sidebar({ items }: SidebarProps) {
             "motion-reduce:transition-none motion-reduce:group-hover/it:scale-100",
             "[&>svg]:size-f21",
             isActive && "text-primary dark:text-primary-light",
+            item.aiAssistant && ai.working && !expanded && "relative",
           )}
         >
           {item.icon}
+          {item.aiAssistant && ai.working && !expanded ? (
+            // Folded rail: the label and its spinner are hidden, so the icon carries it.
+            <Loader2
+              className={cn(
+                "absolute -bottom-f3 -right-f3 !size-f8 animate-spin",
+                mfTone.progress.text,
+              )}
+              aria-hidden
+              data-testid="ai-rail-working-folded"
+            />
+          ) : null}
         </span>
         <span className="mf-rail-fade truncate" style={fadeStyle()}>
           {label}

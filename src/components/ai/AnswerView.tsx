@@ -4,6 +4,7 @@ import { useTranslation } from "react-i18next";
 import { Link } from "react-router-dom";
 
 import { AssetStatusBadge } from "@/components/assets/AssetStatusBadge";
+import { CriticalityBadge } from "@/components/assets/CriticalityBadge";
 import { mfTone } from "@/design-system/tone";
 import { useFormatters } from "@/hooks/use-formatters";
 import { cn } from "@/lib/utils";
@@ -71,9 +72,14 @@ function RecordCard({ card }: { card: AiSource }): ReactElement {
         <div className="flex flex-wrap gap-x-f13 gap-y-f3">
           {chips.map((f) =>
             f.key === "assetStatus" ? (
-              <AssetStatusBadge key={f.key} code={f.value} />
+              <span key={f.key} title={t(`card.field.${f.key}`)}>
+                <AssetStatusBadge code={f.value} />
+              </span>
+            ) : f.key === "criticality" ? (
+              // A lone "A" says nothing: the shared badge shows the level, its name and bars.
+              <CriticalityBadge key={f.key} criticality={f.value} />
             ) : (
-              // Only equipment state gets a voyant: the other fields are plain text.
+              // Only equipment state gets a voyant: the other fields (words) are plain text.
               <span
                 key={f.key}
                 className="whitespace-nowrap text-xs text-text-primary"
