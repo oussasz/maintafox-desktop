@@ -5,6 +5,7 @@ import {
   buildScheduleCron,
   localUtcOffsetMinutes,
 } from "@/components/analytics/report-schedule-cron";
+import { signedInAnswers } from "@/mobile/preview/fake-engine";
 import { RAMS_ANSWERS } from "@/preview/rams/sample-data";
 
 type Args = Record<string, unknown> | undefined;
@@ -492,6 +493,9 @@ function failureModePareto() {
 
 export const ANALYTICS_ANSWERS: Record<string, (args: Args) => unknown> = {
   ...RAMS_ANSWERS,
+  // The shell asks the engine for the session; without this answer it signs the preview out and
+  // the dashboards never load their figures.
+  get_session_info: signedInAnswers()["get_session_info"] as (args: Args) => unknown,
   // Personnel availability (its filter bar has no search box, like the dashboards): empty answers.
   list_availability_calendar: () => [],
   list_team_capacity_summary: () => [],

@@ -282,14 +282,17 @@ export function Columns({
   const ph = height - T - B;
   const totals = columns.map((c) => c.values.reduce((a, b) => a + b, 0));
   const ymax = niceMax(Math.max(...totals, 0));
-  const steps = integers && ymax < 4 ? ymax : 4;
+  // Whole-number ticks: 4 steps when they divide the top (20, 100), else 5 (25, 250), and one
+  // per unit under 4.
+  const steps = integers ? (ymax < 4 ? ymax : ymax % 4 === 0 ? 4 : 5) : 4;
   const ticks = Array.from({ length: steps + 1 }, (_, i) => (ymax * i) / steps);
   const bw = Math.min(55, (pw / Math.max(columns.length, 1)) * 0.55);
   return (
     <div ref={ref} className="w-full">
       {w > 0 ? (
         <svg width={w} height={height} role="img" aria-label={ariaLabel}>
-          <text x={L - 8} y={10} className={TICK} textAnchor="end">
+          {/* From the left edge: a unit longer than the tick column must not be cut. */}
+          <text x={0} y={10} className={TICK} textAnchor="start">
             {yUnit}
           </text>
           {ticks.map((v) => {
