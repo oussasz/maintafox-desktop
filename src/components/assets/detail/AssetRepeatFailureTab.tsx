@@ -385,6 +385,8 @@ function ActionsSection({
                 <td className="py-1.5 pr-2">
                   <StatusChip
                     tone={STATUS_TONE[a.status]}
+                    flow="correctiveAction"
+                    code={a.status}
                     label={t(`repeatFailures.actions.statuses.${a.status}`)}
                   />
                 </td>

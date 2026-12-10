@@ -149,7 +149,7 @@ export function AssetSparePartsTab({ asset }: { asset: Asset }) {
                           <StatusChip tone="attention" label={t("spares.critical")} />
                         ) : null}
                         {!line.article_is_active ? (
-                          <StatusChip tone="neutral" label={t("spares.articleInactive")} />
+                          <StatusChip kind="plain" muted label={t("spares.articleInactive")} />
                         ) : null}
                       </span>
                     </td>

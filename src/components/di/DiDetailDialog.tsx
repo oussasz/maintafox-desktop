@@ -342,6 +342,8 @@ export function DiDetailDialog({
               <StatusChip
                 label={t(`status.${diStatusToI18nKey(di.status)}` as const)}
                 tone={toneOf(DI_STATUS_TONE, di.status)}
+                flow="di"
+                code={di.status}
                 size="md"
               />
               <LinkedEntityBadge
@@ -451,6 +453,8 @@ export function DiDetailDialog({
                       <StatusChip
                         label={t(`status.${diStatusToI18nKey(s.status)}` as const)}
                         tone={toneOf(DI_STATUS_TONE, s.status)}
+                        flow="di"
+                        code={s.status}
                       />
                       <span className="text-text-muted">{shortDate(s.submitted_at)}</span>
                     </button>

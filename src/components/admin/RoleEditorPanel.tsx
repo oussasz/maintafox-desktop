@@ -930,14 +930,16 @@ export function RoleEditorPanel() {
   );
 
   return (
-    <div className="flex flex-col gap-4">
+    <div className="flex min-h-[28rem] flex-1 flex-col gap-4">
+      {/* Bounded to the window: the role list and the editor each scroll inside their own pane, and
+          the save bar sticks to the bottom of the editor pane. */}
       <ResizableSplit
         storageKey="admin.roles"
         defaultShare={0.28}
         minStart={240}
         minEnd={420}
-        className="flex-none overflow-visible"
-        endClassName="overflow-visible"
+        startClassName="overflow-y-auto"
+        endClassName="overflow-y-auto"
         start={
           <aside className="space-y-3 pr-3" aria-label={t("roles.list")}>
             <div className="flex items-center justify-between">

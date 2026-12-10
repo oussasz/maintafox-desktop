@@ -347,6 +347,8 @@ export function RepairableDetailDialog({
                       defaultValue: order.status,
                     })}
                     tone={toneOf(REPAIRABLE_STATUS_TONE, order.status)}
+                    flow="repairable"
+                    code={order.status}
                   />
                   {order.warranty_active === 1 ? (
                     <Badge tone="success">{t("procurement.repairableDetail.warrantyActive")}</Badge>

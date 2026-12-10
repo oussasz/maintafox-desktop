@@ -92,12 +92,27 @@ same colour in every module.
 
 - Add a module's map next to the existing ones (`WO_STATUS_TONE`, `DI_STATUS_TONE`, `DI_URGENCY_TONE`,
   `URGENCY_TONE`) and render with `<StatusChip label={t(...)} tone={toneOf(MAP, code)} />`.
-- **A state is shown as a voyant (machine light), never as a pill.** `StatusChip` (and `<Badge tone=…>`
-  for a state that is rendered as a badge) draws a small housing (13 × 21) holding one 7 × 14 bar in the
-  tone colour (`--lamp-*`, glow in dark mode only), then the label in regular weight and the normal text
-  colour: no background, no border, no tinted text. A caller that passes an `icon` keeps it, in the tone
-  colour, in place of the lamp. The label always stays: colour is never the only signal. Count and tag
-  badges ("12", a family name) keep the plain `Badge` look: only states get a voyant.
+- **A state is shown by the mark that fits its meaning, never as a pill.** One component, `StatusChip` (and
+  `<Badge tone=…>` for a state rendered as a badge), five `kind`s; the label always stays (regular weight,
+  normal text colour, no background, no border): colour is never the only signal.
+  1. `equipment` — the **voyant** (13 × 21 housing, one 7 × 14 bar in the tone colour, glow in dark mode
+     only). **Only** the operational state of a piece of equipment (in service, under maintenance, out of
+     service, in stock, scrapped). A test fails if anything else renders it.
+  2. `cycle` — **cycle progress**: 5 segments (13 × 5, 3 gap) filled up to the record's place in its
+     lifecycle; blue in progress, green when done, amber when waiting
+     (on hold for parts or a shutdown, returned, deferred), red only when suspended or stopped (cancelled,
+     expired, failed, missed), grey when retired (superseded, scrapped, a rejected study decision).
+     Pass `flow` + `code` (`design-system/cycle.ts`: work order, request, permit, requisition / PO / receipt,
+     repair order, count session, PM occurrence / plan / version, inspection round, anomaly, report run,
+     study decision, training attendance …). A flow's `main` list is the module's own status order (checked
+     against the Rust state machine / service list in `cycle.test.ts`) — never invent an order here.
+  3. `level` — **level bars** for priority, urgency, criticality, severity: 3 rising bars (4 wide, 5 / 9 / 13
+     tall) filled to the level; red for the top, amber for the middle, grey for the low. Pass `level` (1–3).
+  4. `flag` (the default) — an **icon that matches the meaning** (check, star, clock, alert …) in the tone
+     colour; with no `icon` the tone's own icon (`TONE_ICON`). Markers: installed, recommended, expired,
+     to review, internal …
+  5. `plain` — the label alone; `muted` when the state is "off" (inactive, archived).
+  Count and tag badges ("12", a family name) keep the plain `Badge` look: only states get a mark.
 - Tone reading: red is only for out of service, failed, expired, blocked or cancelled; planned, in-progress
   and "under maintenance" states are amber/orange (`attention`/`warning`); blue is informational or in
   stock; grey is draft, closed or retired; green is done / in service.

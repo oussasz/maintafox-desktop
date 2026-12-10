@@ -37,6 +37,7 @@ import {
   ViewToggle,
 } from "@/components/layout/ModuleHeaderControls";
 import { ModulePageShell } from "@/components/layout/ModulePageShell";
+import { ResizableSplit } from "@/components/layout/ResizableSplit";
 import { useMeasureUnits } from "@/components/lookups/MeasureUnitPicker";
 import { ExportCsvButton } from "@/components/ui/ExportCsvButton";
 import { hasScreenToReturnTo } from "@/components/ui/back-to-origin-button";
@@ -292,6 +293,7 @@ export function InventoryPage() {
     () => [
       {
         accessorKey: "article_code",
+        meta: { frozen: true },
         header: t("list.columns.code"),
         cell: ({ row }) => <span className="font-mono text-xs">{row.original.article_code}</span>,
       },
@@ -325,7 +327,7 @@ export function InventoryPage() {
             </span>
           );
         },
-        meta: { grow: true, growMinClass: "min-w-[12rem]" },
+        meta: { grow: true, frozen: true, growMinClass: "min-w-[12rem]" },
         sortingFn: (a, b) => {
           const byName = a.original.article_name.localeCompare(b.original.article_name);
           if (articleSortKey === "name") return byName;
@@ -458,10 +460,10 @@ export function InventoryPage() {
             isBelowReorderPoint(row.original) ? (
               <StatusChip label={t("list.belowReorder")} tone="warning" />
             ) : (
-              <StatusChip label={t("filters.statusActive")} tone="success" />
+              <StatusChip label={t("filters.statusActive")} kind="plain" />
             )
           ) : (
-            <StatusChip label={t("filters.statusInactive")} tone="neutral" />
+            <StatusChip label={t("filters.statusInactive")} kind="plain" muted />
           ),
       },
     ],
@@ -988,7 +990,10 @@ export function InventoryPage() {
           />
         ) : null}
 
-        <TabsContent value="master" className="mt-4 min-h-0 flex-1 data-[state=inactive]:hidden">
+        <TabsContent
+          value="master"
+          className="mt-4 flex min-h-0 flex-1 flex-col data-[state=inactive]:hidden"
+        >
           {loadError && articles.length === 0 ? (
             <ErrorState
               error={loadError}
@@ -997,47 +1002,48 @@ export function InventoryPage() {
               retrying={loading}
             />
           ) : (
-            <div className={mfLayout.moduleWorkspaceSplit}>
-              {/* No article chosen: the list has the whole width and every column; choosing one opens
-                  its record beside the list. */}
-              <div
-                className={cn(
-                  "flex min-w-0 flex-col",
-                  selectedArticle
-                    ? "w-[58%] min-w-[420px] border-r border-surface-border"
-                    : "flex-1",
-                )}
-              >
-                <SmartFilterBar
-                  searchPlaceholder={t("filters.searchArticle")}
-                  searchValue={masterSearchInput}
-                  onSearchInputChange={setMasterSearchInput}
-                  onSearchChange={onMasterSearchChange}
-                  filters={masterFilterDefs}
-                  resultCount={filteredArticles.length}
-                  onReset={resetMasterFilters}
-                />
-                <div className="min-h-0 flex-1 overflow-auto px-f13 py-f8">
-                  <DataTable
-                    // A new key re-sorts: the table caches its sorted rows by sort state, not by sort function.
-                    key={articleSortKey}
-                    initialSorting={[{ id: "article_name", desc: false }]}
-                    columns={articleColumns}
-                    data={filteredArticles}
-                    isLoading={loading}
-                    searchable={false}
-                    density="compact"
-                    scrollLabel={t("page.tabs.master")}
-                    onRowClick={openArticleDetails}
-                    isRowSelected={(row) => row.id === selectedArticle?.id}
+            <ResizableSplit
+              storageKey="stock.articles"
+              defaultShare={0.58}
+              minStart={420}
+              minEnd={300}
+              className={mfLayout.moduleWorkspaceSplit}
+              start={
+                <>
+                  <SmartFilterBar
+                    searchPlaceholder={t("filters.searchArticle")}
+                    searchValue={masterSearchInput}
+                    onSearchInputChange={setMasterSearchInput}
+                    onSearchChange={onMasterSearchChange}
+                    filters={masterFilterDefs}
+                    resultCount={filteredArticles.length}
+                    onReset={resetMasterFilters}
                   />
-                </div>
-                {selectedArticle ? null : (
-                  <p className="px-f13 pb-f8 text-xs text-text-muted">{t("detail.noSelection")}</p>
-                )}
-              </div>
-              {selectedArticle ? (
-                <div className="min-w-[300px] flex-1 overflow-hidden">
+                  <div className="min-h-0 flex-1 overflow-auto px-f13 py-f8">
+                    <DataTable
+                      // A new key re-sorts: the table caches its sorted rows by sort state, not by sort function.
+                      key={articleSortKey}
+                      initialSorting={[{ id: "article_name", desc: false }]}
+                      columns={articleColumns}
+                      data={filteredArticles}
+                      isLoading={loading}
+                      searchable={false}
+                      density="compact"
+                      fillHeight
+                      scrollLabel={t("page.tabs.master")}
+                      onRowClick={openArticleDetails}
+                      isRowSelected={(row) => row.id === selectedArticle?.id}
+                    />
+                  </div>
+                  {selectedArticle ? null : (
+                    <p className="px-f13 pb-f8 text-xs text-text-muted">
+                      {t("detail.noSelection")}
+                    </p>
+                  )}
+                </>
+              }
+              end={
+                selectedArticle ? (
                   <ArticleDetailWorkspace
                     article={selectedArticle}
                     onEdit={beginEditSelectedArticle}
@@ -1055,9 +1061,9 @@ export function InventoryPage() {
                         }
                       : {})}
                   />
-                </div>
-              ) : null}
-            </div>
+                ) : null
+              }
+            />
           )}
         </TabsContent>
 
@@ -1075,7 +1081,10 @@ export function InventoryPage() {
           <NonStockReviewPanel articles={articles} />
         </TabsContent>
 
-        <TabsContent value="topology" className="mt-4 min-h-0 flex-1 data-[state=inactive]:hidden">
+        <TabsContent
+          value="topology"
+          className="mt-4 flex min-h-0 flex-1 flex-col data-[state=inactive]:hidden"
+        >
           <WarehouseLocationPanel ref={warehousePanelRef} />
         </TabsContent>
 

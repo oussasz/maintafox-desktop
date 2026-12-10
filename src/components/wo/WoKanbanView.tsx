@@ -17,7 +17,11 @@ import { Calendar as CalendarIcon, Power, User } from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef } from "react";
 import { useTranslation } from "react-i18next";
 
-import { urgencyTone, useUrgencyScale } from "@/components/common/urgency/use-urgency-scale";
+import {
+  urgencyLevel,
+  urgencyTone,
+  useUrgencyScale,
+} from "@/components/common/urgency/use-urgency-scale";
 import { KanbanBoard, type ServerLaneDef, useServerColumns } from "@/components/kanban";
 import type { KanbanBadge, KanbanCard, KanbanColumn } from "@/components/kanban";
 import { ErrorState, LoadingState } from "@/components/ui/data-state";
@@ -151,7 +155,11 @@ export function WoKanbanView({ filter, reloadSignal, onCardClick }: WoKanbanView
       const urgency = wo.urgency_code ? urgencyTone(wo.urgency_code) : undefined;
       const badges: KanbanBadge[] = [];
       if (wo.urgency_code && urgency) {
-        badges.push({ label: urgencyLabel(wo.urgency_code), tone: urgency });
+        badges.push({
+          label: urgencyLabel(wo.urgency_code),
+          tone: urgency,
+          level: urgencyLevel(wo.urgency_code),
+        });
       }
       if (wo.requires_shutdown) {
         badges.push({ label: t("shutdownRequirement.badge"), tone: "warning", icon: Power });

@@ -7,6 +7,7 @@ import ReactDOM from "react-dom/client";
 import { HashRouter, Navigate, Route, Routes } from "react-router-dom";
 
 import { Sidebar } from "@/components/layout/Sidebar";
+import { TopBar } from "@/components/layout/TopBar";
 import { ThemeProvider } from "@/components/ui/ThemeProvider";
 import { PermissionContext, type PermissionContextValue } from "@/contexts/PermissionContext";
 import { ALL_NAMESPACES, i18n, initI18n } from "@/i18n";
@@ -98,38 +99,41 @@ function Preview() {
   return (
     <PermissionContext.Provider value={allRights}>
       <HashRouter>
-        {/* Same frame as the app shell: navy frame, menu rail, rounded page canvas. */}
+        {/* Same frame as the app shell: navy frame, menu rail, rounded page canvas with its top bar. */}
         <div className="flex h-screen overflow-hidden bg-frame">
           <Sidebar items={defaultNavItems} />
-          <div className="flex min-w-0 flex-1 flex-col py-3 pr-3">
-            <main className="min-h-0 flex-1 overflow-hidden rounded-frame bg-surface-0">
-              <Suspense fallback={null}>
-                <Routes>
-                  <Route path="/" element={<Navigate to="/requests" replace />} />
-                  <Route path="/requests" element={<RequestsPage />} />
-                  <Route path="/work-orders" element={<WorkOrdersPage />} />
-                  <Route path="/personnel" element={<PersonnelPage />} />
-                  <Route path="/planning" element={<PlanningPage />} />
-                  <Route path="/equipment" element={<EquipmentPage />} />
-                  <Route path="/permits" element={<PermitsPage />} />
-                  <Route path="/my-padlocks" element={<MyPadlocksPage />} />
-                  <Route path="/inspections" element={<InspectionsPage />} />
-                  <Route path="/training" element={<TrainingPage />} />
-                  <Route path="/inventory" element={<InventoryPage />} />
-                  <Route path="/admin" element={<AdminPage />} />
-                  <Route path="/org" element={<OrgPage />} />
-                  <Route path="/lookups" element={<LookupsPage />} />
-                  <Route path="/imports" element={<DataImportPage />} />
-                  <Route path="/archive" element={<ArchivePage />} />
-                  <Route path="/settings" element={<SettingsPage />} />
-                  <Route path="/help" element={<HelpPage />} />
-                  <Route path="/documentation" element={<DocumentationModuleLayout />}>
-                    <Route index element={<DocumentationIndexRedirect />} />
-                    <Route path=":categorySlug" element={<DocumentationCategoryPage />} />
-                  </Route>
-                </Routes>
-              </Suspense>
-            </main>
+          <div className="flex min-w-0 flex-1 flex-col py-f13 pr-f13">
+            <div className="relative flex min-h-0 flex-1 flex-col overflow-hidden rounded-frame bg-surface-0">
+              <TopBar />
+              <main className="min-h-0 flex-1 overflow-auto">
+                <Suspense fallback={null}>
+                  <Routes>
+                    <Route path="/" element={<Navigate to="/requests" replace />} />
+                    <Route path="/requests" element={<RequestsPage />} />
+                    <Route path="/work-orders" element={<WorkOrdersPage />} />
+                    <Route path="/personnel" element={<PersonnelPage />} />
+                    <Route path="/planning" element={<PlanningPage />} />
+                    <Route path="/equipment" element={<EquipmentPage />} />
+                    <Route path="/permits" element={<PermitsPage />} />
+                    <Route path="/my-padlocks" element={<MyPadlocksPage />} />
+                    <Route path="/inspections" element={<InspectionsPage />} />
+                    <Route path="/training" element={<TrainingPage />} />
+                    <Route path="/inventory" element={<InventoryPage />} />
+                    <Route path="/admin" element={<AdminPage />} />
+                    <Route path="/org" element={<OrgPage />} />
+                    <Route path="/lookups" element={<LookupsPage />} />
+                    <Route path="/imports" element={<DataImportPage />} />
+                    <Route path="/archive" element={<ArchivePage />} />
+                    <Route path="/settings" element={<SettingsPage />} />
+                    <Route path="/help" element={<HelpPage />} />
+                    <Route path="/documentation" element={<DocumentationModuleLayout />}>
+                      <Route index element={<DocumentationIndexRedirect />} />
+                      <Route path=":categorySlug" element={<DocumentationCategoryPage />} />
+                    </Route>
+                  </Routes>
+                </Suspense>
+              </main>
+            </div>
           </div>
         </div>
       </HashRouter>
