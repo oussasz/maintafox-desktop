@@ -70,6 +70,7 @@ import { isExportCancelled } from "@/export/types";
 import { useFormatters } from "@/hooks/use-formatters";
 import { usePermissions } from "@/hooks/use-permissions";
 import { describeAppError } from "@/lib/app-error";
+import { assetRecordPath } from "@/lib/asset-record-path";
 import { assetToSearchResult } from "@/lib/asset-to-search-result";
 import { getAssetByIdSilent } from "@/services/asset-service";
 import {
@@ -743,7 +744,7 @@ export function DocumentationCategoryPage() {
         cell: ({ row }) =>
           row.original.equipmentId != null && row.original.equipmentCode ? (
             <Link
-              to={`/equipment?assetId=${row.original.equipmentId}`}
+              to={assetRecordPath(row.original.equipmentId)}
               className="rounded-control text-primary underline-offset-2 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
               title={t("list.openEquipment", { code: row.original.equipmentCode })}
             >

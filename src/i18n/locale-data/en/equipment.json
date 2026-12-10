@@ -1116,5 +1116,18 @@
         "cancelled": "Cancelled"
       }
     }
+  },
+  "record": {
+    "back": "Equipment",
+    "newDi": "New request",
+    "newWo": "New work order",
+    "qr": "QR code",
+    "retired": "Retired equipment",
+    "components": "{{count}} component(s)",
+    "sections": "Equipment sections",
+    "invalidId": "Equipment not found",
+    "help": {
+      "criticality": "The equipment's criticality class (A to D), from its assessment. \"To review\": the class comes from an older list and a planner must confirm it."
+    }
   }
 }

@@ -183,7 +183,8 @@ export function AssetMaintenanceTab({ asset }: { asset: Asset }) {
               label={t("maintenance.kpi.costVsReplacement")}
               value={
                 p.cost_to_replacement_ratio != null
-                  ? formatPercent(p.cost_to_replacement_ratio)
+                  ? // The profile gives a fraction (0.15 = 15 %); formatPercent takes a percent.
+                    formatPercent(p.cost_to_replacement_ratio * 100)
                   : "—"
               }
               hint={
