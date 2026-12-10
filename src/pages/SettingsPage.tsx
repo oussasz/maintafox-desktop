@@ -62,10 +62,15 @@ const GENERAL_CATEGORIES = [
 ] as const;
 const BACKUP_CATEGORIES = ["backup"] as const;
 /**
- * Tabs whose fields are catalogue settings. The change journal lists catalogue settings only, so it
- * is shown under these tabs and not under the assistant, messaging, activity… tabs it has nothing to do with.
+ * Tabs whose fields write to the settings change journal (catalogue settings, and the security
+ * policies under "security"). It is not shown under the assistant, messaging, activity… tabs it has
+ * nothing to do with.
  */
-const AUDIT_LOG_TABS: ReadonlySet<SettingsTabId> = new Set<SettingsTabId>(["general", "backup"]);
+const AUDIT_LOG_TABS: ReadonlySet<SettingsTabId> = new Set<SettingsTabId>([
+  "general",
+  "security",
+  "backup",
+]);
 const SETTINGS_TAB_IDS = new Set<SettingsTabId>(SETTINGS_TABS.map((tab) => tab.id));
 
 function parseSettingsTab(raw: string | null): SettingsTabId {
