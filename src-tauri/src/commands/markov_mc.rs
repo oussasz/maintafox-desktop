@@ -71,7 +71,7 @@ pub async fn update_mc_model(input: UpdateMcModelInput, state: State<'_, AppStat
         PermissionScope::Global
     );
     let _ = user;
-    crate::reliability::study::store::ensure_model_editable(
+    crate::reliability::study::availability::ensure_not_study_model(
         &state.db,
         crate::reliability::study::store::StudyModel::McModel(input.id),
     )
@@ -89,7 +89,7 @@ pub async fn delete_mc_model(id: i64, state: State<'_, AppState>) -> AppResult<(
         PermissionScope::Global
     );
     let _ = user;
-    crate::reliability::study::store::ensure_model_editable(
+    crate::reliability::study::availability::ensure_not_study_model(
         &state.db,
         crate::reliability::study::store::StudyModel::McModel(id),
     )
@@ -106,7 +106,7 @@ pub async fn evaluate_mc_model(id: i64, state: State<'_, AppState>) -> AppResult
         crate::rbac::permissions::RAM_ANALYZE,
         PermissionScope::Global
     );
-    crate::reliability::study::store::ensure_model_editable(
+    crate::reliability::study::availability::ensure_not_study_model(
         &state.db,
         crate::reliability::study::store::StudyModel::McModel(id),
     )
@@ -148,7 +148,7 @@ pub async fn update_markov_model(input: UpdateMarkovModelInput, state: State<'_,
         PermissionScope::Global
     );
     let _ = user;
-    crate::reliability::study::store::ensure_model_editable(
+    crate::reliability::study::availability::ensure_not_study_model(
         &state.db,
         crate::reliability::study::store::StudyModel::MarkovModel(input.id),
     )
@@ -166,7 +166,7 @@ pub async fn delete_markov_model(id: i64, state: State<'_, AppState>) -> AppResu
         PermissionScope::Global
     );
     let _ = user;
-    crate::reliability::study::store::ensure_model_editable(
+    crate::reliability::study::availability::ensure_not_study_model(
         &state.db,
         crate::reliability::study::store::StudyModel::MarkovModel(id),
     )
@@ -183,7 +183,7 @@ pub async fn evaluate_markov_model(id: i64, state: State<'_, AppState>) -> AppRe
         crate::rbac::permissions::RAM_ANALYZE,
         PermissionScope::Global
     );
-    crate::reliability::study::store::ensure_model_editable(
+    crate::reliability::study::availability::ensure_not_study_model(
         &state.db,
         crate::reliability::study::store::StudyModel::MarkovModel(id),
     )

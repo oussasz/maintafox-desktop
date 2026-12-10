@@ -2583,9 +2583,13 @@
     "RATING_SCALE_LABEL": "Chaque cotation doit avoir une définition en français et en anglais.",
     "STUDY_METHOD_INVALID": "Méthode d'étude inconnue.",
     "AVAILABILITY_ARCHITECTURE_INVALID": "L'architecture n'est pas valide (2 à 4 unités, au moins une de secours).",
-    "AVAILABILITY_TIME_INVALID": "Les durées de fonctionnement et d'arrêt doivent être positives.",
+    "AVAILABILITY_TIME_INVALID": "Les durées de fonctionnement et d'arrêt doivent être comprises entre 0,1 h et 10 000 000 h.",
     "AVAILABILITY_TEMPLATE_INVALID": "Ce modèle n'est pas reconnu.",
     "AVAILABILITY_SOURCE_NOT_IN_STUDY": "L'équipement choisi ne fait pas partie de l'étude.",
-    "AVAILABILITY_NO_STUDY_FIT": "L'étude n'a pas encore d'ajustement de Weibull."
+    "AVAILABILITY_NO_STUDY_FIT": "L'étude n'a pas encore d'ajustement de Weibull.",
+    "AVAILABILITY_SEED_INVALID": "La graine est trop grande.",
+    "AVAILABILITY_CHAIN_TOO_LARGE": "La chaîne saisie est trop grande (transitions ou noms d'état trop longs).",
+    "AVAILABILITY_MODEL_OF_STUDY": "Ce modèle appartient à une étude de fiabilité : modifiez-le depuis l'étude.",
+    "SIMULATION_TOO_LONG": "La simulation serait trop longue : réduisez la durée simulée ou le nombre de tirages."
   }
 }

@@ -48,7 +48,7 @@ use crate::reliability::study::advanced::{
     evaluate_markov, spread, MarkovInput, MarkovResult, MarkovState, MarkovTransition, Spread,
 };
 use crate::reliability::study::analysis::HOURS_PER_YEAR;
-use crate::reliability::study::store::{ensure_editable, get, get_study};
+use crate::reliability::study::store::{ensure_editable, get, get_study, StudyModel, REVISION_DRAFT, STUDY_ACTIVE};
 use crate::reliability::study::system_model::{get_system_model, load_source_data, SourceData, SystemModel};
 
 pub const MODE_ACTIVE: &str = "active";
@@ -57,6 +57,19 @@ pub const MAX_UNITS: u32 = 4;
 /// Trials of a redundancy simulation (CMMS Advisor: 2,000 by default, 500 to 10,000).
 pub const MIN_TRIALS: i64 = 500;
 pub const MAX_TRIALS: i64 = 10_000;
+/// Bounds of a mean time (up, down, Weibull η), hours: keeps the rates of a chain within what the
+/// solver resolves, and a simulation finite.
+pub const MIN_TIME_HOURS: f64 = 0.1;
+pub const MAX_TIME_HOURS: f64 = 10_000_000.0;
+/// Longest simulated mission, hours (about 114 years).
+pub const MAX_MISSION_HOURS: f64 = 1_000_000.0;
+/// Cap on the expected events of one simulation (trials × mission × units × total rate), so a
+/// request cannot hold a worker for minutes.
+pub const MAX_SIMULATION_EVENTS: f64 = 50_000_000.0;
+/// Largest seed a client keeps exactly (2^53 − 1, a JavaScript safe integer).
+pub const MAX_SEED: u64 = 9_007_199_254_740_991;
+/// Longest state id or label of a typed chain.
+const MAX_LABEL_CHARS: usize = 80;
 /// Graph kinds stored in `markov_models` / `mc_models` for a study model.
 pub const KIND_STUDY_MARKOV: &str = "study_availability_markov";
 pub const KIND_STUDY_PETRI: &str = "study_redundancy_petri";
@@ -69,6 +82,11 @@ fn invalid(code: &str) -> AppError {
 
 fn positive(v: f64) -> bool {
     v.is_finite() && v > 0.0
+}
+
+/// A mean time within [`MIN_TIME_HOURS`, `MAX_TIME_HOURS`].
+fn time_ok(v: f64) -> bool {
+    v.is_finite() && (MIN_TIME_HOURS..=MAX_TIME_HOURS).contains(&v)
 }
 
 // ── Inputs ──────────────────────────────────────────────────────────────────────────────────
@@ -129,7 +147,7 @@ pub struct UnitTimes {
 
 impl UnitTimes {
     fn validate(&self) -> AppResult<()> {
-        if positive(self.mean_up_hours) && positive(self.mean_down_hours) {
+        if time_ok(self.mean_up_hours) && time_ok(self.mean_down_hours) {
             Ok(())
         } else {
             Err(invalid("AVAILABILITY_TIME_INVALID"))
@@ -166,8 +184,8 @@ pub enum UnitLife {
 impl UnitLife {
     fn validate(&self) -> AppResult<()> {
         let ok = match self {
-            UnitLife::Exponential { mean_up_hours } => positive(*mean_up_hours),
-            UnitLife::Weibull { beta, eta } => positive(*beta) && positive(*eta),
+            UnitLife::Exponential { mean_up_hours } => time_ok(*mean_up_hours),
+            UnitLife::Weibull { beta, eta } => beta.is_finite() && (0.1..=20.0).contains(beta) && time_ok(*eta),
         };
         if ok {
             Ok(())
@@ -295,9 +313,17 @@ pub fn evaluate_markov_model_spec(spec: &MarkovModelSpec, max_states: usize) -> 
         return Err(invalid("AVAILABILITY_TEMPLATE_INVALID"));
     }
     let chain = if spec.template == "custom" {
-        spec.custom
+        let chain = spec
+            .custom
             .clone()
-            .ok_or_else(|| invalid("AVAILABILITY_TEMPLATE_INVALID"))?
+            .ok_or_else(|| invalid("AVAILABILITY_TEMPLATE_INVALID"))?;
+        // Stored and synced with the study: bounded size.
+        let n = chain.states.len();
+        let long = |t: &str| t.chars().count() > MAX_LABEL_CHARS;
+        if chain.transitions.len() > n * n || chain.states.iter().any(|s| long(&s.id) || long(&s.label)) {
+            return Err(invalid("AVAILABILITY_CHAIN_TOO_LARGE"));
+        }
+        chain
     } else {
         let (Some(arch), Some(times)) = (&spec.architecture, &spec.times) else {
             return Err(invalid("AVAILABILITY_TEMPLATE_INVALID"));
@@ -366,14 +392,25 @@ pub fn simulate_petri(spec: &PetriModelSpec, max_trials: i64) -> AppResult<Petri
     let arch = &spec.architecture;
     arch.validate()?;
     spec.life.validate()?;
-    if !positive(spec.mean_down_hours) {
+    if !time_ok(spec.mean_down_hours) {
         return Err(invalid("AVAILABILITY_TIME_INVALID"));
     }
-    if !positive(spec.mission_hours) {
+    if !positive(spec.mission_hours) || spec.mission_hours > MAX_MISSION_HOURS {
         return Err(invalid("SIMULATION_MISSION_INVALID"));
     }
     if spec.trials < MIN_TRIALS || spec.trials > MAX_TRIALS.min(max_trials) {
         return Err(invalid("SIMULATION_TRIALS_INVALID"));
+    }
+    if spec.seed > MAX_SEED {
+        return Err(invalid("AVAILABILITY_SEED_INVALID"));
+    }
+    // Expected events: failures and repairs of every unit over the mission, in every trial.
+    let events = spec.trials as f64
+        * spec.mission_hours
+        * f64::from(arch.units)
+        * (1.0 / spec.life.mean_hours() + 1.0 / spec.mean_down_hours);
+    if events > MAX_SIMULATION_EVENTS {
+        return Err(invalid("SIMULATION_TOO_LONG"));
     }
     let n = arch.units as usize;
     let k = arch.required as usize;
@@ -718,8 +755,8 @@ fn graph_json<S: Serialize>(kind: &str, spec: &S, source: &CapturedSource) -> St
 async fn store_result(db: &DatabaseConnection, table: &str, id: i64, result_json: String) -> AppResult<()> {
     db.execute(Statement::from_sql_and_values(
         DbBackend::Sqlite,
-        format!("UPDATE {table} SET result_json = ? WHERE id = ?"),
-        [result_json.into(), id.into()],
+        format!("UPDATE {table} SET result_json = ?, row_version = row_version + 1, updated_at = ? WHERE id = ?"),
+        [result_json.into(), crate::clock::now().to_rfc3339().into(), id.into()],
     ))
     .await?;
     Ok(())
@@ -731,6 +768,13 @@ fn tool_disabled() -> AppError {
     ])
 }
 
+/// What a save writes for one model, computed before anything is written.
+struct PreparedModel<S> {
+    spec: S,
+    result_json: String,
+    source: CapturedSource,
+}
+
 pub async fn save_availability_models(
     db: &DatabaseConnection,
     input: SaveAvailabilityModelsInput,
@@ -738,27 +782,69 @@ pub async fn save_availability_models(
 ) -> AppResult<SystemModel> {
     let study = get_study(db, input.study_id).await?;
     ensure_editable(&study)?;
-    let flags: GuardrailFlags = load_guardrails(db).await?;
-    let (data, _) = load_source_data(db, &study).await?;
     let (markov_id, mc_id) = study_availability_links(db, study.id).await?;
-    let first_asset = study
-        .assets
-        .first()
-        .ok_or_else(|| invalid("STUDY_NO_ASSETS"))?
-        .equipment_id;
-    let period = (study.period_start.as_str(), study.period_end.as_str());
     let mut new_markov = if input.clear_markov { None } else { markov_id };
     let mut new_mc = if input.clear_petri { None } else { mc_id };
 
-    if let Some(spec) = &input.markov {
-        if !flags.markov_enabled {
-            return Err(tool_disabled());
+    // 1. Everything is computed and checked first: an invalid model writes nothing.
+    let mut markov: Option<PreparedModel<MarkovModelSpec>> = None;
+    let mut petri: Option<PreparedModel<PetriModelSpec>> = None;
+    let mut first_asset = None;
+    if input.markov.is_some() || input.petri.is_some() {
+        let flags: GuardrailFlags = load_guardrails(db).await?;
+        let (data, _) = load_source_data(db, &study).await?;
+        first_asset = Some(
+            study
+                .assets
+                .first()
+                .ok_or_else(|| invalid("STUDY_NO_ASSETS"))?
+                .equipment_id,
+        );
+        let period = (study.period_start.as_str(), study.period_end.as_str());
+        if let Some(spec) = &input.markov {
+            if !flags.markov_enabled {
+                return Err(tool_disabled());
+            }
+            let result = evaluate_markov_model_spec(spec, flags.markov_max_states.max(2) as usize)?;
+            markov = Some(PreparedModel {
+                spec: spec.clone(),
+                result_json: serde_json::to_string(&result)?,
+                source: capture(period, &data, spec.source_equipment_id, false)?,
+            });
         }
-        let result = evaluate_markov_model_spec(spec, flags.markov_max_states.max(2) as usize)?;
-        let source = capture(period, &data, spec.source_equipment_id, false)?;
-        let title = format!("Markov · {}", study.title);
-        let graph = graph_json(KIND_STUDY_MARKOV, spec, &source);
-        let equipment_id = spec.source_equipment_id.unwrap_or(first_asset);
+        if let Some(spec) = &input.petri {
+            if !flags.monte_carlo_enabled {
+                return Err(tool_disabled());
+            }
+            let mut spec = spec.clone();
+            if spec.life_from_study_fit {
+                // The stored source says "study fit": the life is that fit, whatever was sent.
+                let (beta, eta) = data.fit.ok_or_else(|| invalid("AVAILABILITY_NO_STUDY_FIT"))?;
+                spec.life = UnitLife::Weibull { beta, eta };
+            }
+            let source = capture(period, &data, spec.source_equipment_id, spec.life_from_study_fit)?;
+            let max_trials = flags.mc_max_trials.max(1);
+            let sim_spec = spec.clone();
+            // CPU-bound: off the async runtime.
+            let result = tokio::task::spawn_blocking(move || simulate_petri(&sim_spec, max_trials))
+                .await
+                .map_err(|e| AppError::SyncError(format!("simulation task: {e}")))??;
+            petri = Some(PreparedModel {
+                spec,
+                result_json: serde_json::to_string(&result)?,
+                source,
+            });
+        }
+    }
+
+    // 2. The study may have been validated (here or by sync) while the simulation ran.
+    let study = get_study(db, study.id).await?;
+    ensure_editable(&study)?;
+    let title_of = |what: &str| format!("{what} · {}", study.title);
+
+    if let Some(m) = markov {
+        let graph = graph_json(KIND_STUDY_MARKOV, &m.spec, &m.source);
+        let equipment_id = m.spec.source_equipment_id.or(first_asset).unwrap_or_default();
         let id = match current_row_version(db, "markov_models", markov_id).await? {
             Some((id, v)) => {
                 model_queries::update_markov_model(
@@ -766,7 +852,7 @@ pub async fn save_availability_models(
                     UpdateMarkovModelInput {
                         id,
                         expected_row_version: v,
-                        title: Some(title),
+                        title: Some(title_of("Markov")),
                         graph_json: Some(graph),
                         status: None,
                     },
@@ -780,7 +866,7 @@ pub async fn save_availability_models(
                     Some(actor_id),
                     CreateMarkovModelInput {
                         equipment_id,
-                        title,
+                        title: title_of("Markov"),
                         graph_json: Some(graph),
                         status: None,
                     },
@@ -789,25 +875,15 @@ pub async fn save_availability_models(
                 .id
             }
         };
-        store_result(db, "markov_models", id, serde_json::to_string(&result)?).await?;
+        store_result(db, "markov_models", id, m.result_json).await?;
         new_markov = Some(id);
     }
 
-    if let Some(spec) = &input.petri {
-        if !flags.monte_carlo_enabled {
-            return Err(tool_disabled());
-        }
-        let max_trials = flags.mc_max_trials.max(1);
-        let sim_spec = spec.clone();
-        // CPU-bound: off the async runtime.
-        let result = tokio::task::spawn_blocking(move || simulate_petri(&sim_spec, max_trials))
-            .await
-            .map_err(|e| AppError::SyncError(format!("simulation task: {e}")))??;
-        let source = capture(period, &data, spec.source_equipment_id, spec.life_from_study_fit)?;
-        let title = format!("Petri · {}", study.title);
-        let graph = graph_json(KIND_STUDY_PETRI, spec, &source);
-        let equipment_id = spec.source_equipment_id.unwrap_or(first_asset);
-        let seed = i64::from_ne_bytes(spec.seed.to_ne_bytes());
+    if let Some(m) = petri {
+        let graph = graph_json(KIND_STUDY_PETRI, &m.spec, &m.source);
+        let equipment_id = m.spec.source_equipment_id.or(first_asset).unwrap_or_default();
+        // The seed is at most 2^53 − 1 (checked by the simulation), so it fits an i64.
+        let seed = i64::try_from(m.spec.seed).map_err(|_| invalid("AVAILABILITY_SEED_INVALID"))?;
         let id = match current_row_version(db, "mc_models", mc_id).await? {
             Some((id, v)) => {
                 model_queries::update_mc_model(
@@ -815,9 +891,9 @@ pub async fn save_availability_models(
                     UpdateMcModelInput {
                         id,
                         expected_row_version: v,
-                        title: Some(title),
+                        title: Some(title_of("Petri")),
                         graph_json: Some(graph),
-                        trials: Some(spec.trials),
+                        trials: Some(m.spec.trials),
                         seed: Some(seed),
                         status: None,
                     },
@@ -831,9 +907,9 @@ pub async fn save_availability_models(
                     Some(actor_id),
                     CreateMcModelInput {
                         equipment_id,
-                        title,
+                        title: title_of("Petri"),
                         graph_json: Some(graph),
-                        trials: Some(spec.trials),
+                        trials: Some(m.spec.trials),
                         seed: Some(seed),
                         status: None,
                     },
@@ -842,27 +918,52 @@ pub async fn save_availability_models(
                 .id
             }
         };
-        store_result(db, "mc_models", id, serde_json::to_string(&result)?).await?;
+        store_result(db, "mc_models", id, m.result_json).await?;
         new_mc = Some(id);
     }
 
-    db.execute(Statement::from_sql_and_values(
-        DbBackend::Sqlite,
-        "UPDATE reliability_studies SET markov_model_id = ?, mc_model_id = ?,
-            row_version = row_version + 1, updated_at = ? WHERE id = ?",
-        [
-            new_markov
-                .map(sea_orm::Value::from)
-                .unwrap_or_else(|| sea_orm::Value::from(None::<i64>)),
-            new_mc
-                .map(sea_orm::Value::from)
-                .unwrap_or_else(|| sea_orm::Value::from(None::<i64>)),
-            crate::clock::now().to_rfc3339().into(),
-            study.id.into(),
-        ],
-    ))
-    .await?;
+    let linked = db
+        .execute(Statement::from_sql_and_values(
+            DbBackend::Sqlite,
+            "UPDATE reliability_studies SET markov_model_id = ?, mc_model_id = ?,
+                row_version = row_version + 1, updated_at = ?
+             WHERE id = ? AND status = ? AND revision_state = ?",
+            [
+                new_markov
+                    .map(sea_orm::Value::from)
+                    .unwrap_or_else(|| sea_orm::Value::from(None::<i64>)),
+                new_mc
+                    .map(sea_orm::Value::from)
+                    .unwrap_or_else(|| sea_orm::Value::from(None::<i64>)),
+                crate::clock::now().to_rfc3339().into(),
+                study.id.into(),
+                STUDY_ACTIVE.into(),
+                REVISION_DRAFT.into(),
+            ],
+        ))
+        .await?;
+    if linked.rows_affected() == 0 {
+        return Err(invalid("STUDY_VALIDATED"));
+    }
     get_system_model(db, study.id).await
+}
+
+/// Refuses a change through the general Markov / Monte Carlo commands to a model a study uses:
+/// the study's own tab saves it, with its inputs and figures; an outside edit would leave the
+/// study pointing at a model it can no longer read.
+pub async fn ensure_not_study_model(db: &impl ConnectionTrait, model: StudyModel) -> AppResult<()> {
+    let (column, id) = model.link();
+    let linked = db
+        .query_one(Statement::from_sql_and_values(
+            DbBackend::Sqlite,
+            format!("SELECT 1 AS one FROM reliability_studies WHERE {column} = ? LIMIT 1"),
+            [id.into()],
+        ))
+        .await?;
+    if linked.is_some() {
+        return Err(invalid("AVAILABILITY_MODEL_OF_STUDY"));
+    }
+    Ok(())
 }
 
 #[cfg(test)]
@@ -1033,6 +1134,77 @@ mod tests {
         assert!(simulate_petri(&spec, 1_000_000).is_err());
         spec.trials = 2_000;
         assert!(simulate_petri(&spec, 1_000).is_err());
+    }
+
+    #[test]
+    fn petri_refuses_unbounded_work_and_unsafe_seeds() {
+        let base = petri(
+            arch(MODE_ACTIVE, 2, 1, 1, 0.0, 0.0),
+            UnitLife::Exponential { mean_up_hours: 500.0 },
+        );
+        let err = |spec: &PetriModelSpec| match simulate_petri(spec, 1_000_000) {
+            Err(AppError::ValidationFailed(codes)) => codes[0].clone(),
+            other => panic!("expected a refusal, got {other:?}"),
+        };
+        let mut spec = base.clone();
+        spec.mission_hours = MAX_MISSION_HOURS * 2.0;
+        assert_eq!(err(&spec), "SIMULATION_MISSION_INVALID");
+        let mut spec = base.clone();
+        spec.mean_down_hours = 0.5;
+        spec.mission_hours = MAX_MISSION_HOURS;
+        spec.trials = 10_000;
+        assert_eq!(err(&spec), "SIMULATION_TOO_LONG");
+        let mut spec = base.clone();
+        spec.seed = MAX_SEED + 1;
+        assert_eq!(err(&spec), "AVAILABILITY_SEED_INVALID");
+        let mut spec = base;
+        spec.mean_down_hours = MAX_TIME_HOURS * 10.0;
+        assert_eq!(err(&spec), "AVAILABILITY_TIME_INVALID");
+    }
+
+    #[test]
+    fn markov_refuses_out_of_range_times_and_oversized_chains() {
+        let spec = MarkovModelSpec {
+            template: "single".into(),
+            architecture: Some(arch(MODE_ACTIVE, 1, 1, 1, 0.0, 0.0)),
+            times: Some(UnitTimes {
+                mean_up_hours: 0.01,
+                mean_down_hours: 10.0,
+            }),
+            custom: None,
+            source_equipment_id: None,
+        };
+        assert!(evaluate_markov_model_spec(&spec, 32).is_err());
+        let state = |id: &str, up: bool| MarkovState {
+            id: id.into(),
+            label: "x".repeat(MAX_LABEL_CHARS + 1),
+            up,
+        };
+        let custom = MarkovModelSpec {
+            template: "custom".into(),
+            architecture: None,
+            times: None,
+            custom: Some(MarkovInput {
+                states: vec![state("a", true), state("b", false)],
+                transitions: vec![
+                    MarkovTransition {
+                        from: "a".into(),
+                        to: "b".into(),
+                        rate_per_hour: 0.01,
+                    },
+                    MarkovTransition {
+                        from: "b".into(),
+                        to: "a".into(),
+                        rate_per_hour: 0.1,
+                    },
+                ],
+            }),
+            source_equipment_id: None,
+        };
+        match evaluate_markov_model_spec(&custom, 32) {
+            Err(AppError::ValidationFailed(codes)) => assert_eq!(codes[0], "AVAILABILITY_CHAIN_TOO_LARGE"),
+            other => panic!("expected a refusal, got {other:?}"),
+        }
     }
 
     #[test]

@@ -13,6 +13,8 @@ import type {
 export const PETRI_DEFAULT_TRIALS = 2000;
 export const PETRI_MIN_TRIALS = 500;
 export const PETRI_MAX_TRIALS = 10000;
+/** Longest simulated time the engine accepts, hours. */
+export const PETRI_MAX_MISSION_HOURS = 1_000_000;
 /** Fixed default seed: the same inputs give the same result (saved with the model). */
 export const PETRI_DEFAULT_SEED = 20261210;
 export const HOURS_PER_YEAR = 8760;

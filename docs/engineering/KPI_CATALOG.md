@@ -2833,6 +2833,8 @@ Formula:
 - Event-driven simulation, all units new at t = 0; unit life exponential (mean up time) or the study Weibull fit (β, η); repair exponential of mean MDT, as good as new; no ageing in standby; a failed start goes to the repair queue (`study::availability::simulate_petri`).
 - Availability = up time / mission per trial (mean, P5, P50, P95); outages per year = mean outages × 8,766 / mission; MDT = total down time / outages; mission reliability = share of trials with no outage; crew occupancy = busy crew hours / (crews × mission); waiting share = share of the mission with at least one failed unit waiting for a crew.
 - Trials 500–10,000 (default 2,000), fixed seed (default 20261210); mission = study period hours, else 8,760.
+- Common cause with a Weibull life: the independent part keeps the shape β with η / (1 − β_ccf) and the common cause is exponential of mean (mean life / β_ccf), so the long-run failure rate per unit is unchanged (the hazard at a given age is not split exactly).
+- Bounds: mean times 0.1 h to 10,000,000 h, mission ≤ 1,000,000 h, seed ≤ 2^53 − 1, at most 5·10^7 expected events per simulation.
 
 Inputs:
 - Architecture, crews, start failure, common cause β, unit life (study fit, study equipment or typed), mean down time, mission, trials, seed

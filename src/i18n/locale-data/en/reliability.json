@@ -2583,9 +2583,13 @@
     "RATING_SCALE_LABEL": "Every rating needs a definition in French and in English.",
     "STUDY_METHOD_INVALID": "Unknown study method.",
     "AVAILABILITY_ARCHITECTURE_INVALID": "The architecture is not valid (2 to 4 units, at least one spare).",
-    "AVAILABILITY_TIME_INVALID": "Up and down times must be positive.",
+    "AVAILABILITY_TIME_INVALID": "Up and down times must be between 0.1 h and 10,000,000 h.",
     "AVAILABILITY_TEMPLATE_INVALID": "This model is not recognised.",
     "AVAILABILITY_SOURCE_NOT_IN_STUDY": "The chosen equipment is not part of the study.",
-    "AVAILABILITY_NO_STUDY_FIT": "The study has no Weibull fit yet."
+    "AVAILABILITY_NO_STUDY_FIT": "The study has no Weibull fit yet.",
+    "AVAILABILITY_SEED_INVALID": "The seed is too large.",
+    "AVAILABILITY_CHAIN_TOO_LARGE": "The typed chain is too large (too many transitions or state names too long).",
+    "AVAILABILITY_MODEL_OF_STUDY": "This model belongs to a reliability study: change it from the study.",
+    "SIMULATION_TOO_LONG": "The simulation would take too long: shorten the simulated time or use fewer trials."
   }
 }

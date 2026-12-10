@@ -148,18 +148,25 @@ pub enum StudyModel {
     McModel(i64),
 }
 
+impl StudyModel {
+    /// The `reliability_studies` column that links the model, and the model id.
+    pub fn link(self) -> (&'static str, i64) {
+        match self {
+            StudyModel::FmecaAnalysis(id) => ("fmeca_analysis_id", id),
+            StudyModel::RcmStudy(id) => ("rcm_study_id", id),
+            StudyModel::RbdModel(id) => ("rbd_model_id", id),
+            StudyModel::FtaModel(id) => ("fta_model_id", id),
+            StudyModel::MarkovModel(id) => ("markov_model_id", id),
+            StudyModel::McModel(id) => ("mc_model_id", id),
+        }
+    }
+}
+
 /// Refuses a change made through the general RAMS commands (FMECA, RCM, diagrams) to a model a
 /// study uses when that study cannot be edited (`STUDY_ARCHIVED`, `STUDY_VALIDATED`), as the
 /// study's own steps do (RAMS G1). A model no study uses is not concerned.
 pub async fn ensure_model_editable(db: &impl ConnectionTrait, model: StudyModel) -> AppResult<()> {
-    let (column, id) = match model {
-        StudyModel::FmecaAnalysis(id) => ("fmeca_analysis_id", id),
-        StudyModel::RcmStudy(id) => ("rcm_study_id", id),
-        StudyModel::RbdModel(id) => ("rbd_model_id", id),
-        StudyModel::FtaModel(id) => ("fta_model_id", id),
-        StudyModel::MarkovModel(id) => ("markov_model_id", id),
-        StudyModel::McModel(id) => ("mc_model_id", id),
-    };
+    let (column, id) = model.link();
     let rows = db
         .query_all(Statement::from_sql_and_values(
             DbBackend::Sqlite,
