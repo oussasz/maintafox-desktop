@@ -131,7 +131,7 @@ export function SettingsCategorySidebar({
                   className={cn(
                     "flex w-full items-center gap-3 rounded-tile px-3 py-2 text-sm font-medium transition-colors",
                     isActive
-                      ? "bg-primary/10 text-primary"
+                      ? "bg-primary/10 text-primary dark:bg-primary-light/20 dark:text-text-primary"
                       : "text-text-muted hover:bg-muted hover:text-text-primary",
                   )}
                   aria-current={isActive ? "page" : undefined}
@@ -152,7 +152,7 @@ export function SettingsCategorySidebar({
                   className={cn(
                     "flex w-full items-center gap-3 rounded-tile px-3 py-2 text-sm font-medium transition-colors",
                     isActive
-                      ? "bg-primary/10 text-primary"
+                      ? "bg-primary/10 text-primary dark:bg-primary-light/20 dark:text-text-primary"
                       : "text-text-muted hover:bg-muted hover:text-text-primary",
                   )}
                   aria-current={isActive ? "page" : undefined}

@@ -721,6 +721,11 @@ async fn start_sync_worker(app: &AppHandle, state: &crate::state::AppState) {
         Ok(added) => tracing::info!(added, "startup: library documents queued for file sync"),
         Err(e) => warn!("startup: library documents could not be queued for file sync: {e}"),
     }
+    match crate::sync::media::requeue_downloads_now_in_a_media_folder(&state.db).await {
+        Ok(0) => {}
+        Ok(queued) => tracing::info!(queued, "startup: refused file downloads queued again"),
+        Err(e) => warn!("startup: refused file downloads could not be queued again: {e}"),
+    }
     let config = SyncWorkerConfig {
         api_base_url: env!("MAINTAFOX_CONTROL_PLANE_API_BASE_URL").to_string(),
         media_root,

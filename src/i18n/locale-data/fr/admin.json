@@ -984,6 +984,7 @@
       "selectRole": "Choisir un rôle",
       "scopeType": "Type de périmètre",
       "scopeReference": "Référence du périmètre",
+      "scopeReferencePlaceholder": "Laisser vide : tout le périmètre du type choisi",
       "allowedDomains": "Domaines autorisés",
       "selectDomains": "Sélectionner les domaines",
       "requiresStepUp": "Redemander le mot de passe à la publication"

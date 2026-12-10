@@ -79,9 +79,11 @@
     "AI_LOW_MEMORY": "Not enough free memory: {{free}} GB free, {{need}} GB needed. Close some applications and try again.",
     "AI_ENGINE_MISSING": "The AI engine is not part of this installation.",
     "AI_ENGINE_FAILED": "The assistant could not start or answer. Try again.",
+    "AI_ENGINE_STOPPED": "The assistant was stopped while starting (model removed or switched off).",
     "AI_NOT_INSTALLED": "No AI model is installed on this PC.",
     "AI_DISABLED": "The assistants are switched off on this PC.",
     "AI_TRANSFER_RUNNING": "A download is already running.",
+    "AI_MODEL_REMOVING": "The AI model is being removed.",
     "AI_DOWNLOAD_NETWORK": "The download was interrupted. It will resume where it stopped.",
     "AI_MODEL_CHECKSUM_MISMATCH": "The file does not match the expected model; it was deleted.",
     "AI_DOWNLOAD_CANCELLED": "Download paused.",
@@ -137,5 +139,25 @@
       "safety": "Safety"
     },
     "general": "General knowledge: no plant record attached. Attach a work order or equipment, or type its code."
+  },
+  "field": {
+    "trigger": "AI assistant",
+    "install": "Install it in Settings › AI assistant",
+    "unavailable": "AI assistant not available on this PC",
+    "correct": "Correct",
+    "complete": "Complete",
+    "correctHint": "Spelling and grammar, nothing else changed",
+    "completeHint": "Points out what is missing, invents nothing",
+    "writeFirst": "Write the text first",
+    "working": "Writing a proposal…",
+    "stop": "Stop",
+    "accept": "Accept",
+    "refuse": "Refuse",
+    "close": "Close",
+    "nothingToChange": "Nothing to change.",
+    "nothingMissing": "Nothing is missing.",
+    "rejected": "Proposal dropped: it changed the facts. The text stays as it is.",
+    "changed": "The text changed meanwhile: run the assistant again.",
+    "tooLong": "Proposal too long for this field ({{max}} characters at most)."
   }
 }

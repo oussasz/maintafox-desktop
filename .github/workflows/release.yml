@@ -117,7 +117,7 @@ jobs:
         env:
           CODESIGNTOOL_DOWNLOAD_URL: ${{ vars.CODESIGNTOOL_DOWNLOAD_URL }}
           CODESIGNTOOL_SHA256: ${{ vars.CODESIGNTOOL_SHA256 }}
-          # Presence only: the credentials themselves reach the build step alone.
+          # Presence only: the credentials themselves reach the AI engine signing and build steps.
           HAS_ES_USERNAME: ${{ secrets.ES_USERNAME != '' }}
           HAS_ES_PASSWORD: ${{ secrets.ES_PASSWORD != '' }}
           HAS_ES_CREDENTIAL_ID: ${{ secrets.ES_CREDENTIAL_ID != '' }}
@@ -171,6 +171,27 @@ jobs:
       # Bundled AI engine (ADR-006): the pinned official llama.cpp server, checked by SHA-256.
       - name: Fetch the bundled llama.cpp server
         run: pnpm fetch:llama
+
+      # The engine is a bundle resource, which Tauri's signCommand does not sign: its executable
+      # and libraries are signed here with the same script, before the installer packs them.
+      - name: Sign the bundled AI engine (Authenticode)
+        if: steps.codesign.outputs.signed == 'true'
+        shell: pwsh
+        env:
+          ES_USERNAME: ${{ secrets.ES_USERNAME }}
+          ES_PASSWORD: ${{ secrets.ES_PASSWORD }}
+          ES_CREDENTIAL_ID: ${{ secrets.ES_CREDENTIAL_ID }}
+          ES_TOTP_SECRET: ${{ secrets.ES_TOTP_SECRET }}
+        run: |
+          $script = (Resolve-Path scripts/release/sign-windows.ps1).Path
+          $files = @(Get-ChildItem -Path src-tauri/llama -File | Where-Object { $_.Extension -in ".exe", ".dll" })
+          if (-not ($files | Where-Object { $_.Name -eq "maintafox-ai-engine.exe" })) {
+            Write-Host "::error::maintafox-ai-engine.exe is missing from src-tauri/llama."; exit 1
+          }
+          foreach ($file in $files) {
+            powershell -NoProfile -ExecutionPolicy Bypass -File $script $file.FullName
+            if ($LASTEXITCODE -ne 0) { Write-Host "::error::signing $($file.Name) failed."; exit 1 }
+          }
 
       # Built WITHOUT the updater signing key (createUpdaterArtifacts off; the key is not in this
       # job at all). Tauri's signCommand Authenticode-signs the app and the installer during the

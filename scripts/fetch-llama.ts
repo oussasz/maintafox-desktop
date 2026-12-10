@@ -66,6 +66,8 @@ const TARGETS: Record<string, Target> = {
 };
 
 const LLAMA_LICENSE_URL = `https://raw.githubusercontent.com/ggml-org/llama.cpp/${LLAMA_RELEASE}/LICENSE`;
+// The licence text at that tag, checked like the archives (it is shipped with the engine).
+const LLAMA_LICENSE_SHA256 = "94f29bbed6a22c35b992c5c6ebf0e7c92f13b836b90f36f461c9cf2f0f1d010d";
 
 function hostTarget(): string {
   if (process.arch !== "x64")
@@ -134,8 +136,15 @@ async function main(): Promise<void> {
     // White label (ADR-006): the process and the file carry our own name. The libraries keep
     // their names because the server loads them by name.
     renameSync(join(out, server), join(out, `maintafox-ai-engine${exe}`));
-    if (!existsSync(join(out, "LICENSE")))
-      writeFileSync(join(out, "LICENSE"), await download(LLAMA_LICENSE_URL));
+    if (!existsSync(join(out, "LICENSE"))) {
+      const licence = await download(LLAMA_LICENSE_URL);
+      const licenceDigest = createHash("sha256").update(licence).digest("hex");
+      if (licenceDigest !== LLAMA_LICENSE_SHA256)
+        throw new Error(
+          `SHA-256 mismatch for the llama.cpp LICENSE: expected ${LLAMA_LICENSE_SHA256}, got ${licenceDigest}`,
+        );
+      writeFileSync(join(out, "LICENSE"), licence);
+    }
     writeFileSync(
       join(out, "VERSION"),
       `llama.cpp ${LLAMA_RELEASE} ${targetName} ${target.sha256}\n`,

@@ -1,0 +1,103 @@
+# Training TEST installer (owner request 2026-12-10): builds the Windows NSIS installer from the
+# branch chosen in "Use workflow from", so it can be installed on a Windows PC and tried before a
+# release. It is a test build, not a release:
+# - run it by hand (Actions > Test installer (Windows) > Run workflow), choosing the branch;
+# - the installer is UNSIGNED (no Authenticode, no updater signature: createUpdaterArtifacts is
+#   turned off for this build), so Windows SmartScreen warns when it is run;
+# - no secrets, no environment, no upload to the control API, no GitHub release: the only output
+#   is the workflow artifact `maintafox-test-installer`, kept 7 days;
+# - it talks to the production control server (shared/control-plane.json): use a test licence and
+#   test data only.
+#
+# Supply-chain rules as in release.yml: no `${{ }}` value is pasted into a script, every
+# third-party action is pinned to a full commit SHA (the version is in the comment), no build cache
+# is restored.
+name: Test installer (Windows)
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: test-installer-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  CARGO_TERM_COLOR: always
+  SQLX_OFFLINE: "true"
+  FORCE_JAVASCRIPT_ACTIONS_TO_NODE24: "true"
+
+jobs:
+  build:
+    name: Build the unsigned Windows test installer
+    runs-on: windows-latest
+    timeout-minutes: 90
+    steps:
+      - name: Checkout
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
+
+      # The toolchain of src-tauri/rust-toolchain.toml, so this job never drifts from CI.
+      - name: Rust toolchain version
+        id: toolchain
+        shell: pwsh
+        run: |
+          $match = Select-String -Path src-tauri/rust-toolchain.toml -Pattern '^channel = "(.+)"' | Select-Object -First 1
+          if (-not $match) { Write-Host "::error::No channel in src-tauri/rust-toolchain.toml."; exit 1 }
+          "channel=$($match.Matches[0].Groups[1].Value)" >> $env:GITHUB_OUTPUT
+
+      - name: Install Rust (MSVC)
+        uses: dtolnay/rust-toolchain@e2a55d2ffb04f378e9626c28d38b36d230d1e12f # master 2026-10-09 (input handling fix)
+        with:
+          toolchain: ${{ steps.toolchain.outputs.channel }}
+          targets: x86_64-pc-windows-msvc
+
+      - name: Setup pnpm
+        uses: pnpm/action-setup@fc06bc1257f339d1d5d8b3a19a8cae5388b55320 # v4.4.0
+
+      - name: Setup Node.js
+        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version: "22"
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      # Bundled AI engine (ADR-006): the pinned official llama.cpp server, checked by SHA-256.
+      - name: Fetch the bundled llama.cpp server
+        run: pnpm fetch:llama
+
+      # No updater signing key is available to this job, so the updater artifacts are switched off;
+      # nothing is Authenticode-signed either.
+      - name: Build the installer
+        shell: pwsh
+        run: |
+          $configPath = Join-Path $env:RUNNER_TEMP "test-installer.conf.json"
+          [System.IO.File]::WriteAllText($configPath, (@{ bundle = @{ createUpdaterArtifacts = $false } } | ConvertTo-Json -Depth 5))
+          pnpm tauri build --bundles nsis --config $configPath
+          if ($LASTEXITCODE -ne 0) { Write-Host "::error::tauri build failed."; exit 1 }
+
+      - name: Locate the installer
+        id: installer
+        shell: pwsh
+        run: |
+          $found = @(Get-ChildItem src-tauri/target/release/bundle/nsis -Filter "*-setup.exe" -ErrorAction SilentlyContinue)
+          if ($found.Count -ne 1) {
+            Write-Host "::error::Expected exactly one *-setup.exe in src-tauri/target/release/bundle/nsis, found $($found.Count)."; exit 1
+          }
+          $installer = $found[0]
+          $sha = (Get-FileHash -LiteralPath $installer.FullName -Algorithm SHA256).Hash.ToLowerInvariant()
+          $mb = [math]::Round($installer.Length / 1MB, 1)
+          "path=$($installer.FullName)" >> $env:GITHUB_OUTPUT
+          "## Test installer (UNSIGNED)`n`n- File: ``$($installer.Name)`` ($mb MB)`n- SHA-256: ``$sha```n`nNot code-signed: Windows SmartScreen will warn (More info > Run anyway). It uses the production control server: test licence and test data only. Kept 7 days." >> $env:GITHUB_STEP_SUMMARY
+
+      - name: Keep the installer as a workflow artifact
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: maintafox-test-installer
+          path: ${{ steps.installer.outputs.path }}
+          if-no-files-found: error
+          retention-days: 7

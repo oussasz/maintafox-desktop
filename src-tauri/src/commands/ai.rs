@@ -1,6 +1,7 @@
 //! IPC commands of the local AI assistants (ADR-006).
 //!
-//! - `ia.use`: ask Dalil or Marko (`ai_chat`, `ai_cancel_chat`, `ai_warm_up`).
+//! - `ia.use`: ask Dalil or Marko (`ai_chat`, `ai_cancel_chat`, `ai_warm_up`), and the "IA" assist
+//!   in long text fields (`ai_assist`).
 //! - `ia.manage` + step-up: install, import, remove, switch on or off (audited).
 //! - `ai_status`: any signed-in person (the rail decides whether to show the assistant).
 //!
@@ -13,6 +14,7 @@ use tauri::ipc::Channel;
 use tauri::{AppHandle, State};
 use tokio_util::sync::CancellationToken;
 
+use crate::ai::assist::{self, AssistMode, MarkerLanguage};
 use crate::ai::catalog::{self, ModelSpec};
 use crate::ai::chat::{self, ChatMessage, Gate, Persona};
 use crate::ai::context::{self, ContextRef, Source};
@@ -71,6 +73,7 @@ fn engine_error(e: EngineError) -> AppError {
             issue_params(&[("free", format!("{free:.1}")), ("need", format!("{need:.1}"))]),
         ),
         EngineError::Missing => coded(e.code(), "The AI engine is not part of this installation"),
+        EngineError::Stopped => coded(e.code(), "The AI engine was stopped while starting"),
         EngineError::Failed(detail) => {
             tracing::warn!("ai: engine failed: {}", chat::log_safe(detail));
             coded(e.code(), "The AI engine did not start")
@@ -147,7 +150,7 @@ async fn audit(state: &AppState, user_id: i64, action: &str, details: serde_json
 #[tauri::command]
 pub async fn ai_status(app: AppHandle, state: State<'_, AppState>, rt: State<'_, AiRuntime>) -> AppResult<AiStatus> {
     let _user = require_session!(state);
-    let running = rt.transfer.lock().await.is_some();
+    let running = transfer_running(&rt).await;
     status_of(&app, &rt, running)
 }
 
@@ -158,10 +161,18 @@ fn model(model_id: &str) -> AppResult<&'static ModelSpec> {
     })
 }
 
-/// Takes the single transfer slot, or refuses when one is running.
+/// A download or import holds the transfer slot (a removal holding it is not shown as one).
+async fn transfer_running(rt: &AiRuntime) -> bool {
+    rt.transfer.lock().await.is_some() && !rt.removing.load(std::sync::atomic::Ordering::SeqCst)
+}
+
+/// Takes the single transfer slot, or refuses when a download, import or removal holds it.
 async fn begin_transfer(rt: &AiRuntime) -> AppResult<CancellationToken> {
     let mut slot = rt.transfer.lock().await;
     if slot.is_some() {
+        if rt.removing.load(std::sync::atomic::Ordering::SeqCst) {
+            return Err(coded("AI_MODEL_REMOVING", "The AI model is being removed"));
+        }
         return Err(coded("AI_TRANSFER_RUNNING", "A model download is already running"));
     }
     let token = CancellationToken::new();
@@ -169,12 +180,36 @@ async fn begin_transfer(rt: &AiRuntime) -> AppResult<CancellationToken> {
     Ok(token)
 }
 
+/// Stops the engine before the model is removed, replaced or switched off. Running answers are
+/// stopped, and no chat can start the engine again until the returned guard is dropped.
+async fn exclusive_stop(rt: &AiRuntime) -> tokio::sync::RwLockWriteGuard<'_, ()> {
+    // One queued request for the write lock (fair: no new chat takes the read lock after it).
+    let write = rt.model_use.write();
+    tokio::pin!(write);
+    let mut tick = tokio::time::interval(std::time::Duration::from_millis(50));
+    let guard = loop {
+        // Again on each tick: a chat that registered meanwhile is stopped too, and a start in
+        // progress (which holds no answer yet) gives up instead of loading the model.
+        for token in rt.chats.lock().await.values() {
+            token.cancel();
+        }
+        rt.engine.abort_start();
+        tokio::select! {
+            guard = &mut write => break guard,
+            _ = tick.tick() => {}
+        }
+    };
+    rt.engine.stop().await;
+    guard
+}
+
 /// After a verified transfer: records the model as installed and stops an engine still running
 /// the previous model.
 async fn adopt(app: &AppHandle, rt: &AiRuntime, spec: &ModelSpec) -> AppResult<()> {
     let paths = ai::paths(app).map_err(io)?;
+    let _exclusive = exclusive_stop(rt).await;
+    // Read under the lock: a switch-off that ran meanwhile is kept.
     let previous = paths.read_config();
-    rt.engine.stop().await;
     paths
         .write_config(&AiConfig {
             installed_model_id: Some(spec.id.to_string()),
@@ -228,12 +263,13 @@ pub async fn ai_download_model(
             |e| send_progress(&on_progress, e),
         )
         .await
-        .map_err(transfer_error)
+        .map_err(transfer_error)?;
+        // Still holding the slot: no removal can delete the file between the check and this.
+        adopt(&app, &rt, spec).await
     }
     .await;
     *rt.transfer.lock().await = None;
     result?;
-    adopt(&app, &rt, spec).await?;
     audit(
         &state,
         user.user_id.into(),
@@ -264,20 +300,24 @@ pub async fn ai_import_model(
     let spec = model(&model_id)?;
     let paths = ai::paths(&app).map_err(io)?;
     let token = begin_transfer(&rt).await?;
-    let result = download::import_verified(
-        std::path::Path::new(&file_path),
-        spec.size_bytes,
-        spec.sha256,
-        &paths.partial_file(spec),
-        &paths.model_file(spec),
-        &token,
-        |e| send_progress(&on_progress, e),
-    )
-    .await
-    .map_err(transfer_error);
+    let result = async {
+        download::import_verified(
+            std::path::Path::new(&file_path),
+            spec.size_bytes,
+            spec.sha256,
+            &paths.partial_file(spec),
+            &paths.model_file(spec),
+            &token,
+            |e| send_progress(&on_progress, e),
+        )
+        .await
+        .map_err(transfer_error)?;
+        // Still holding the slot: no removal can delete the file between the check and this.
+        adopt(&app, &rt, spec).await
+    }
+    .await;
     *rt.transfer.lock().await = None;
     result?;
-    adopt(&app, &rt, spec).await?;
     audit(
         &state,
         user.user_id.into(),
@@ -319,11 +359,32 @@ pub async fn ai_remove_model(
         PermissionScope::Global
     );
     require_step_up!(state);
-    if rt.transfer.lock().await.is_some() {
-        return Err(coded("AI_TRANSFER_RUNNING", "A model download is running"));
+    // Holds the transfer slot for the whole removal: no download can start and write a
+    // partial file while the files are deleted.
+    begin_transfer(&rt).await?;
+    rt.removing.store(true, std::sync::atomic::Ordering::SeqCst);
+    let removed = remove_model_files(&app, &rt).await;
+    {
+        let mut slot = rt.transfer.lock().await;
+        rt.removing.store(false, std::sync::atomic::Ordering::SeqCst);
+        *slot = None;
     }
-    rt.engine.stop().await;
-    let paths = ai::paths(&app).map_err(io)?;
+    let config = removed?;
+    audit(
+        &state,
+        user.user_id.into(),
+        "ai.model_removed",
+        serde_json::json!({"modelId": config.installed_model_id}),
+    )
+    .await?;
+    status_of(&app, &rt, false)
+}
+
+/// Stops the engine, deletes every model file and records that none is installed.
+/// Returns the settings as they were before.
+async fn remove_model_files(app: &AppHandle, rt: &AiRuntime) -> AppResult<AiConfig> {
+    let _exclusive = exclusive_stop(rt).await;
+    let paths = ai::paths(app).map_err(io)?;
     let config = paths.read_config();
     for m in catalog::MODELS {
         for f in [paths.model_file(m), paths.partial_file(m)] {
@@ -340,14 +401,7 @@ pub async fn ai_remove_model(
             enabled: config.enabled,
         })
         .map_err(io)?;
-    audit(
-        &state,
-        user.user_id.into(),
-        "ai.model_removed",
-        serde_json::json!({"modelId": config.installed_model_id}),
-    )
-    .await?;
-    status_of(&app, &rt, false)
+    Ok(config)
 }
 
 /// Switches the assistants on or off on this PC without removing the model.
@@ -366,6 +420,7 @@ pub async fn ai_set_enabled(
         PermissionScope::Global
     );
     require_step_up!(state);
+    let _exclusive = if enabled { None } else { Some(exclusive_stop(&rt).await) };
     let paths = ai::paths(&app).map_err(io)?;
     let config = paths.read_config();
     paths
@@ -374,9 +429,6 @@ pub async fn ai_set_enabled(
             enabled,
         })
         .map_err(io)?;
-    if !enabled {
-        rt.engine.stop().await;
-    }
     audit(
         &state,
         user.user_id.into(),
@@ -384,7 +436,7 @@ pub async fn ai_set_enabled(
         serde_json::json!({"modelId": config.installed_model_id}),
     )
     .await?;
-    status_of(&app, &rt, rt.transfer.lock().await.is_some())
+    status_of(&app, &rt, transfer_running(&rt).await)
 }
 
 /// The installed, switched-on model and how to start it; refuses otherwise.
@@ -412,6 +464,7 @@ fn launch_spec(app: &AppHandle) -> AppResult<LaunchSpec> {
 pub async fn ai_warm_up(app: AppHandle, state: State<'_, AppState>, rt: State<'_, AiRuntime>) -> AppResult<()> {
     let user = require_session!(state);
     require_permission!(state, &user, crate::rbac::permissions::IA_USE, PermissionScope::Global);
+    let _model = rt.model_use.read().await;
     let launch = launch_spec(&app)?;
     rt.engine.ensure(&launch).await.map(|_| ()).map_err(engine_error)
 }
@@ -479,7 +532,8 @@ pub async fn ai_chat(
             ]))
         }
     };
-    let launch = launch_spec(&app)?;
+    // Refuse at once when the model is missing or switched off (checked again before starting).
+    launch_spec(&app)?;
 
     let refused = |gate: Gate, cancelled: bool| AiChatOutcome {
         gate,
@@ -515,7 +569,19 @@ pub async fn ai_chat(
         if rt.engine.state_now() == EngineState::Off {
             send_chat(&on_event, AiChatEvent::Starting);
         }
-        let endpoint = rt.engine.ensure(&launch).await.map_err(engine_error)?;
+        // Held until the answer ends: a removal waits for it (and stops it) before deleting.
+        let _model = rt.model_use.read().await;
+        if cancel.is_cancelled() {
+            return Ok(refused(Gate::Maintenance, true));
+        }
+        // Read again under the guard: the model may have been removed or switched off meanwhile.
+        let launch = launch_spec(&app)?;
+        let endpoint = match rt.engine.ensure(&launch).await {
+            Ok(endpoint) => endpoint,
+            // Stopped by the person, or by a removal that called off the start.
+            Err(_) if cancel.is_cancelled() => return Ok(refused(Gate::Maintenance, true)),
+            Err(e) => return Err(engine_error(e)),
+        };
         let _busy = rt.engine.busy_guard();
         let client = rt.engine.client();
         let engine_failed = |e: chat::ChatError| match e {
@@ -570,6 +636,126 @@ pub async fn ai_chat(
             items: answer.items,
             cards: sheet.sources.clone(),
             cancelled,
+        })
+    }
+    .await;
+    rt.chats.lock().await.remove(&request.request_id);
+    result
+}
+
+#[derive(Debug, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct AiAssistRequest {
+    /// Chosen by the window, to stop this proposal with `ai_cancel_chat`.
+    pub request_id: String,
+    pub mode: AssistMode,
+    /// What the person wrote in the field.
+    pub text: String,
+    /// Language of the "[à préciser : …]" markers (the window's language).
+    pub language: MarkerLanguage,
+}
+
+/// Why there is, or is not, a proposal.
+#[derive(Debug, Clone, Copy, Serialize, PartialEq, Eq)]
+#[serde(rename_all = "camelCase")]
+pub enum AssistStatus {
+    Proposed,
+    /// Compléter found nothing missing.
+    NothingMissing,
+    /// The model's text added a fact or drifted from the person's text: not shown.
+    Rejected,
+    OffTopic,
+    ForbiddenData,
+    Cancelled,
+}
+
+#[derive(Debug, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct AiAssistOutcome {
+    pub status: AssistStatus,
+    /// The text to show under the field, with Accepter / Refuser. Never written by the AI.
+    pub proposal: Option<String>,
+}
+
+/// "IA" in a long text field: Corriger or Compléter what the person wrote. Only a
+/// proposal comes back; the person accepts it into the field and saves as usual.
+#[tauri::command]
+pub async fn ai_assist(
+    app: AppHandle,
+    state: State<'_, AppState>,
+    rt: State<'_, AiRuntime>,
+    request: AiAssistRequest,
+) -> AppResult<AiAssistOutcome> {
+    let user = require_session!(state);
+    require_permission!(state, &user, crate::rbac::permissions::IA_USE, PermissionScope::Global);
+    match assist::check_input(&request.text) {
+        Ok(()) => {}
+        Err(assist::InputError::Empty) => {
+            return Err(AppError::ValidationFailed(vec![
+                "GATE_AI_ASSIST_EMPTY: Write the text first; the assistant only works on what you wrote".into(),
+            ]))
+        }
+        Err(assist::InputError::TooLong) => {
+            return Err(AppError::ValidationFailed(vec![format!(
+                "GATE_AI_ASSIST_TOO_LONG:max={max}: The text is longer than {max} characters",
+                max = assist::MAX_ASSIST_CHARS
+            )]))
+        }
+    }
+    launch_spec(&app)?;
+    let outcome = |status: AssistStatus, proposal: Option<String>| AiAssistOutcome { status, proposal };
+
+    let cancel = CancellationToken::new();
+    rt.chats.lock().await.insert(request.request_id.clone(), cancel.clone());
+    let result = async {
+        // Held until the proposal is ready: a removal waits for it (and stops it) first.
+        let _model = rt.model_use.read().await;
+        if cancel.is_cancelled() {
+            return Ok(outcome(AssistStatus::Cancelled, None));
+        }
+        let launch = launch_spec(&app)?;
+        let endpoint = match rt.engine.ensure(&launch).await {
+            Ok(endpoint) => endpoint,
+            Err(_) if cancel.is_cancelled() => return Ok(outcome(AssistStatus::Cancelled, None)),
+            Err(e) => return Err(engine_error(e)),
+        };
+        let _busy = rt.engine.busy_guard();
+        let client = rt.engine.client();
+        let failed = |e: chat::ChatError| match e {
+            chat::ChatError::Cancelled => Ok(outcome(AssistStatus::Cancelled, None)),
+            chat::ChatError::Engine(d) => {
+                tracing::warn!("ai: assist failed: {}", chat::log_safe(&d));
+                Err(coded("AI_ENGINE_FAILED", "The AI engine did not answer"))
+            }
+        };
+        // Same topic check as Dalil and Marko (closed when in doubt).
+        let turn = [ChatMessage {
+            role: "user".into(),
+            content: request.text.clone(),
+        }];
+        match chat::gate(client, &endpoint, &chat::gate_input(&turn), &cancel).await {
+            Ok(Gate::Maintenance) => {}
+            Ok(Gate::OffTopic) => return Ok(outcome(AssistStatus::OffTopic, None)),
+            Ok(Gate::ForbiddenData) => return Ok(outcome(AssistStatus::ForbiddenData, None)),
+            Err(e) => return failed(e),
+        }
+        let answer = match assist::ask(client, &endpoint, request.mode, &request.text, &cancel).await {
+            Ok(a) => a,
+            Err(e) => return failed(e),
+        };
+        Ok(match request.mode {
+            AssistMode::Complete => {
+                let missing = assist::missing_points(&answer);
+                match assist::with_markers(&request.text, &missing, request.language) {
+                    Some(text) => outcome(AssistStatus::Proposed, Some(text)),
+                    None => outcome(AssistStatus::NothingMissing, None),
+                }
+            }
+            AssistMode::Correct => match assist::check_rewrite(&request.text, &answer) {
+                Some(text) if text.trim() == request.text.trim() => outcome(AssistStatus::NothingMissing, None),
+                Some(text) => outcome(AssistStatus::Proposed, Some(text)),
+                None => outcome(AssistStatus::Rejected, None),
+            },
         })
     }
     .await;

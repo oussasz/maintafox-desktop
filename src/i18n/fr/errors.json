@@ -192,6 +192,8 @@
     "GATE_REF_PARENT_REQUIRED": "Valeur refusée : chaque valeur de cette liste doit être rattachée à une valeur de la liste parente.",
     "GATE_SLA_RULE_NEEDS_SCOPE": "Règle refusée : une règle de délai s'applique à une origine et/ou à une criticité. Les délais d'un niveau pour toutes les demandes se règlent dans l'échelle d'urgence.",
     "GATE_URGENCY_SCALE_INVALID": "Urgence refusée : ce n'est pas un niveau de l'échelle d'urgence. Choisissez un niveau de la liste.",
+    "GATE_AI_ASSIST_EMPTY": "Écrivez d'abord le texte : l'assistant ne travaille que sur ce que vous avez écrit.",
+    "GATE_AI_ASSIST_TOO_LONG": "Le texte dépasse {{max}} caractères. Raccourcissez-le pour utiliser l'assistant.",
     "GATE_LABEL_AR_TOO_LONG": "Libellé arabe trop long : {{max}} caractères au maximum.",
     "GATE_WO_SUBTYPE_INVALID": "Sous-type refusé : il n'existe pas, est inactif ou n'appartient pas à la nature du type d'OT choisi.",
     "GATE_REOPEN_WINDOW_NOT_SET": "Réouverture impossible : le délai de réouverture n'est pas réglé. Demandez à un administrateur de le renseigner dans les paramètres.",

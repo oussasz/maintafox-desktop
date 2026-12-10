@@ -16,6 +16,7 @@ use std::time::{Duration, Instant};
 use serde::Serialize;
 use tokio::process::{Child, Command};
 use tokio::sync::Mutex;
+use tokio_util::sync::CancellationToken;
 
 use super::catalog::ModelSpec;
 
@@ -51,6 +52,8 @@ pub enum EngineError {
     LowMemory(f64, f64),
     /// The process exited or never answered; the detail is the end of its log.
     Failed(String),
+    /// The start was called off: the model is being removed, replaced or switched off.
+    Stopped,
 }
 
 impl EngineError {
@@ -59,6 +62,7 @@ impl EngineError {
             EngineError::Missing => "AI_ENGINE_MISSING",
             EngineError::LowMemory(..) => "AI_LOW_MEMORY",
             EngineError::Failed(_) => "AI_ENGINE_FAILED",
+            EngineError::Stopped => "AI_ENGINE_STOPPED",
         }
     }
 }
@@ -107,6 +111,8 @@ pub struct Engine {
     watcher_started: AtomicBool,
     listener: std::sync::Mutex<Option<StateListener>>,
     client: reqwest::Client,
+    /// Cancelled by [`Engine::abort_start`]: a start in progress gives up at once.
+    abort: std::sync::Mutex<CancellationToken>,
 }
 
 impl Default for Engine {
@@ -125,7 +131,21 @@ impl Engine {
             watcher_started: AtomicBool::new(false),
             listener: std::sync::Mutex::new(None),
             client: local_client(),
+            abort: std::sync::Mutex::new(CancellationToken::new()),
         }
+    }
+
+    /// Calls off a start in progress (and any start already waiting for it), so that a removal
+    /// does not wait for the model to finish loading. Later starts are not affected.
+    pub fn abort_start(&self) {
+        if let Ok(mut token) = self.abort.lock() {
+            token.cancel();
+            *token = CancellationToken::new();
+        }
+    }
+
+    fn abort_token(&self) -> CancellationToken {
+        self.abort.lock().map(|t| t.clone()).unwrap_or_default()
     }
 
     /// Called on every state change (the app emits it to the window for the rail light).
@@ -181,6 +201,8 @@ impl Engine {
     /// Returns a running server for `launch.model_id`, starting it (or restarting it on another
     /// model) when needed.
     pub async fn ensure(self: &Arc<Self>, launch: &LaunchSpec) -> Result<Endpoint, EngineError> {
+        // Taken before waiting for the lock: an abort meanwhile also stops this start.
+        let abort = self.abort_token();
         let mut guard = self.running.lock().await;
         if let Some(run) = guard.as_mut() {
             let alive = matches!(run.child.try_wait(), Ok(None));
@@ -192,7 +214,7 @@ impl Engine {
         }
         self.starting.store(true, Ordering::SeqCst);
         self.notify();
-        let started = start(launch, &self.client).await;
+        let started = start(launch, &self.client, &abort).await;
         self.starting.store(false, Ordering::SeqCst);
         let result = match started {
             Ok(run) => {
@@ -377,7 +399,14 @@ pub fn server_args(launch: &LaunchSpec, port: u16, threads: usize) -> Vec<String
     ]
 }
 
-async fn start(launch: &LaunchSpec, client: &reqwest::Client) -> Result<Running, EngineError> {
+async fn start(
+    launch: &LaunchSpec,
+    client: &reqwest::Client,
+    abort: &CancellationToken,
+) -> Result<Running, EngineError> {
+    if abort.is_cancelled() {
+        return Err(EngineError::Stopped);
+    }
     if !launch.server.is_file() {
         return Err(EngineError::Missing);
     }
@@ -422,12 +451,15 @@ async fn start(launch: &LaunchSpec, client: &reqwest::Client) -> Result<Running,
                 log_tail(&launch.log_file)
             )));
         }
-        let health = client
+        let request = client
             .get(format!("{base_url}/health"))
             .bearer_auth(&api_key)
             .timeout(Duration::from_secs(2))
-            .send()
-            .await;
+            .send();
+        let health = tokio::select! {
+            r = request => r,
+            _ = abort.cancelled() => return Err(called_off(child, &launch.pid_file).await),
+        };
         if let Ok(resp) = health {
             if resp.status().is_success() {
                 tracing::info!("ai: engine ready on {base_url} with {}", launch.model_id);
@@ -447,8 +479,19 @@ async fn start(launch: &LaunchSpec, client: &reqwest::Client) -> Result<Running,
                 START_TIMEOUT.as_secs()
             )));
         }
-        tokio::time::sleep(Duration::from_millis(500)).await;
+        tokio::select! {
+            _ = tokio::time::sleep(Duration::from_millis(500)) => {}
+            _ = abort.cancelled() => return Err(called_off(child, &launch.pid_file).await),
+        }
     }
+}
+
+/// A start called off: the process is killed and waited for, so the model file is free to be
+/// removed.
+async fn called_off(mut child: Child, pid_file: &Path) -> EngineError {
+    let _ = child.kill().await;
+    let _ = std::fs::remove_file(pid_file);
+    EngineError::Stopped
 }
 
 #[cfg(test)]
@@ -501,6 +544,42 @@ mod tests {
             .unwrap_err();
         assert_eq!(err, EngineError::Missing);
         assert_eq!(engine.state_now(), EngineState::Off);
+    }
+
+    #[cfg(unix)]
+    #[tokio::test]
+    async fn a_start_in_progress_can_be_called_off() {
+        use std::os::unix::fs::PermissionsExt;
+        let dir = tempfile::tempdir().unwrap();
+        // A server that never answers /health: the start would wait for its full timeout.
+        let server = dir.path().join("maintafox-ai-engine");
+        std::fs::write(&server, "#!/bin/sh\nexec sleep 60\n").unwrap();
+        std::fs::set_permissions(&server, std::fs::Permissions::from_mode(0o755)).unwrap();
+        let mut spec = launch(server.to_str().unwrap());
+        spec.need_free_ram_gb = 0.0;
+        spec.log_file = dir.path().join("e.log");
+        spec.pid_file = dir.path().join("e.pid");
+
+        let engine = Arc::new(Engine::new());
+        let starting = {
+            let (engine, spec) = (engine.clone(), spec.clone());
+            tokio::spawn(async move { engine.ensure(&spec).await })
+        };
+        tokio::time::sleep(Duration::from_millis(300)).await;
+        engine.abort_start();
+        let result = tokio::time::timeout(Duration::from_secs(5), starting)
+            .await
+            .expect("the start gives up at once")
+            .unwrap();
+        assert_eq!(result.unwrap_err(), EngineError::Stopped);
+        assert_eq!(engine.state_now(), EngineState::Off);
+        assert!(!spec.pid_file.exists());
+        // Later starts are not called off.
+        let err = engine
+            .ensure(&launch("/nowhere/maintafox-ai-engine"))
+            .await
+            .unwrap_err();
+        assert_eq!(err, EngineError::Missing);
     }
 
     #[test]

@@ -250,6 +250,7 @@ export function InspectionFollowUpDialog({
               </FormField>
               <FormField name="follow-up-description" label={t("followUp.descriptionLabel")}>
                 <Textarea
+                  aiAssist
                   id="follow-up-description"
                   rows={7}
                   value={description}

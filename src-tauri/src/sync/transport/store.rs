@@ -365,6 +365,9 @@ pub struct PendingMediaDownload {
     /// Where the file goes under the media root; `None` for a row sent by an app version that did
     /// not send the storage location.
     pub relative_path: Option<String>,
+    /// Parent type of its `media_attachments` row (`None` when that row is gone): the file is
+    /// written only inside the folder of that type (`sync::media::parent_folder_check`).
+    pub parent_entity_type: Option<String>,
     pub attempt_count: i64,
 }
 
@@ -373,10 +376,12 @@ pub async fn list_due_media_downloads(db: &DatabaseConnection, limit: u32) -> Ap
     let rows = db
         .query_all(Statement::from_sql_and_values(
             DatabaseBackend::Sqlite,
-            "SELECT entity_sync_id, object_key, content_sha256, byte_size, relative_path, attempt_count
-             FROM sync_media_downloads
-             WHERE status = 'pending' AND (next_attempt_at IS NULL OR next_attempt_at <= ?)
-             ORDER BY created_at ASC, entity_sync_id ASC
+            "SELECT d.entity_sync_id, d.object_key, d.content_sha256, d.byte_size, d.relative_path,
+                    d.attempt_count, ma.parent_entity_type
+             FROM sync_media_downloads d
+             LEFT JOIN media_attachments ma ON ma.entity_sync_id = d.entity_sync_id
+             WHERE d.status = 'pending' AND (d.next_attempt_at IS NULL OR d.next_attempt_at <= ?)
+             ORDER BY d.created_at ASC, d.entity_sync_id ASC
              LIMIT ?",
             [now_utc().into(), i64::from(limit).into()],
         ))
@@ -393,6 +398,7 @@ pub async fn list_due_media_downloads(db: &DatabaseConnection, limit: u32) -> Ap
                     .map_err(|e| decode("content_sha256", e))?,
                 byte_size: r.try_get("", "byte_size").map_err(|e| decode("byte_size", e))?,
                 relative_path: opt(r, "relative_path")?,
+                parent_entity_type: opt(r, "parent_entity_type")?,
                 attempt_count: r.try_get("", "attempt_count").map_err(|e| decode("attempt_count", e))?,
             })
         })
