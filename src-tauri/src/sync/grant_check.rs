@@ -381,7 +381,10 @@ pub(crate) async fn with_review_collection<T>(run: impl std::future::Future<Outp
 /// - first until nothing more applies, an author never received being judged as one whose loss is
 ///   not known here (applied, listed for review), while rights still waiting in the inbox keep their
 ///   grants waiting: a grant by B then waits for B's own role if that role can still apply;
-/// - then once more with those waits ended: each grant is decided ([`author_check`]).
+/// - then once more with those waits ended: each grant is decided ([`author_check`]);
+/// - then a last time for messaging rows that wait for another messaging row (a participant or
+///   member row the second pass may apply after the message, a link's message, the message
+///   answered, the conversation): each is decided ([`messaging_final_pass`]).
 ///
 /// Returns whether a row the rights are read from was written
 /// (`materialize::MaterializeInboxResult::rights_changed`), so the caller refreshes them (AU-107).
