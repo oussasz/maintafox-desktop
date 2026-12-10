@@ -133,8 +133,9 @@ jobs:
         run: pnpm install --frozen-lockfile
 
       # Bundled AI engine (ADR-006): the pinned official llama.cpp server, checked by SHA-256.
+      # --if-present: this job builds a release tag, and tags older than ADR-006 have no such script.
       - name: Fetch the bundled llama.cpp server
-        run: pnpm fetch:llama
+        run: pnpm run --if-present fetch:llama
 
       # Direct-download flavour (as the Windows installer), packed as .deb and AppImage. No updater
       # files: createUpdaterArtifacts is switched off, so no signing key is needed or used.
