@@ -751,7 +751,7 @@ pub async fn ai_assist(
                     None => outcome(AssistStatus::NothingMissing, None),
                 }
             }
-            mode => match assist::check_rewrite(mode, &request.text, &answer) {
+            AssistMode::Correct => match assist::check_rewrite(&request.text, &answer) {
                 Some(text) if text.trim() == request.text.trim() => outcome(AssistStatus::NothingMissing, None),
                 Some(text) => outcome(AssistStatus::Proposed, Some(text)),
                 None => outcome(AssistStatus::Rejected, None),

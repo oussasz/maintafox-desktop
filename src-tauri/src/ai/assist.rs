@@ -133,7 +133,7 @@ pub async fn ask(
             {"role": "user", "content": assist_input(text)}
         ],
         "temperature": match mode { AssistMode::Correct => 0.1, AssistMode::Complete => 0.2 },
-        // About 3.5 characters per token, with room for accents and a longer rewording.
+        // About 3.5 characters per token, with room for accents.
         "max_tokens": match mode {
             AssistMode::Complete => 200,
             _ => (chars / 2 + 200).min(2_600),
@@ -244,8 +244,12 @@ fn figures(text: &str) -> Vec<(String, HashSet<String>)> {
             continue;
         }
         let mut figure = String::new();
-        if token[..start].ends_with(['-', '−']) && body.starts_with(char::is_numeric) {
-            figure.push('-');
+        if body.starts_with(char::is_numeric) {
+            if token[..start].ends_with(['-', '−']) {
+                figure.push('-');
+            } else if token[..start].ends_with('+') {
+                figure.push('+');
+            }
         }
         figure.push_str(&lower);
         // The unit written apart, when nothing (a comma, a full stop) separates it from the number.
@@ -313,7 +317,9 @@ const POLARITY: &[&str] = &[
 ];
 
 /// "ne" written joined to its verb ("nest", "n'est", "nont"), and English "isnt", "don't"…
-const JOINED_NE: &[&str] = &["nest", "nont", "nai", "netait", "navait", "navons", "nemp"];
+const JOINED_NE: &[&str] = &[
+    "nest", "nont", "nai", "na", "nen", "ny", "netait", "netaient", "navait", "navaient", "navons", "nemp",
+];
 const JOINED_NOT: &[&str] = &[
     "dont", "doesnt", "didnt", "isnt", "wasnt", "arent", "werent", "cant", "wont", "couldnt",
 ];
@@ -338,8 +344,8 @@ fn polarity(text: &str) -> HashMap<String, usize> {
     counts
 }
 
-/// Words a rewording may add without adding a fact (articles, prepositions, auxiliaries; accents
-/// folded). Anything else it adds counts as new content.
+/// Words that say nothing on their own (articles, prepositions, auxiliaries; accents folded): never
+/// taken as the word a figure belongs to.
 const LINKING: &[&str] = &[
     "le", "la", "les", "un", "une", "des", "du", "de", "au", "aux", "et", "en", "est", "sont", "ete", "etait",
     "etaient", "avec", "dans", "pour", "sur", "par", "il", "elle", "qui", "que", "the", "an", "of", "to", "and", "was",
@@ -368,12 +374,11 @@ const ELISIONS: &[(&str, &str)] = &[
 /// Words one letter apart that mean different things (accents folded).
 const LOOKALIKES: &[(&str, &str)] = &[
     ("coupe", "couple"),
+    ("faible", "fiable"),
     ("coupee", "couplee"),
     ("coupes", "couples"),
     ("sale", "sable"),
     ("serre", "serie"),
-    ("pose", "posee"),
-    ("bloque", "bloquee"),
 ];
 
 /// Prefixes that turn a word around ("normale" / "anormale", "monté" / "démonté").
@@ -381,28 +386,36 @@ const NEGATING_PREFIXES: &[&str] = &[
     "a", "in", "im", "ir", "il", "de", "des", "dis", "mal", "non", "un", "mis",
 ];
 
+/// Letters to change, add, remove or swap with the next one ("pmope" → "pompe" is one).
 fn edit_distance(a: &[char], b: &[char]) -> usize {
-    let mut row: Vec<usize> = (0..=b.len()).collect();
-    for (i, ca) in a.iter().enumerate() {
-        let mut prev = row[0];
-        row[0] = i + 1;
-        for (j, cb) in b.iter().enumerate() {
-            let cur = row[j + 1];
-            row[j + 1] = if ca == cb { prev } else { 1 + prev.min(cur).min(row[j]) };
-            prev = cur;
+    let mut d = vec![vec![0usize; b.len() + 1]; a.len() + 1];
+    for (i, row) in d.iter_mut().enumerate() {
+        row[0] = i;
+    }
+    for (j, cell) in d[0].iter_mut().enumerate() {
+        *cell = j;
+    }
+    for i in 1..=a.len() {
+        for j in 1..=b.len() {
+            let cost = usize::from(a[i - 1] != b[j - 1]);
+            let mut best = (d[i - 1][j] + 1).min(d[i][j - 1] + 1).min(d[i - 1][j - 1] + cost);
+            if i > 1 && j > 1 && a[i - 1] == b[j - 2] && a[i - 2] == b[j - 1] {
+                best = best.min(d[i - 2][j - 2] + 1);
+            }
+            d[i][j] = best;
         }
     }
-    row[b.len()]
+    d[a.len()][b.len()]
 }
 
-/// The word is the person's own, or a respelling of it (one letter off for a short word).
-fn is_respelling(word: &str, theirs: &[Vec<char>]) -> bool {
-    let w: Vec<char> = word.chars().collect();
-    let tolerance = if w.len() <= 4 { 1 } else { (w.len() * 3 / 10).max(2) };
-    theirs
-        .iter()
-        .any(|o| o.len().abs_diff(w.len()) <= tolerance && edit_distance(&w, o) <= tolerance)
+/// A word in the plural (final s or x; accents folded).
+fn plural(w: &str) -> bool {
+    w.chars().count() > 3 && (w.ends_with('s') || w.ends_with('x'))
 }
+
+/// Auxiliaries after which "-er" is a mistake for "-é" ("j'ai changer" → "j'ai changé"). Not "a",
+/// which may stand for "à" ("travail a finir").
+const AUXILIARIES: &[&str] = &["ai", "avons", "avez", "ont", "ete"];
 
 /// `p` is `o` respelled: the same first letter, a few letters off, never a word turned around by a
 /// prefix or the Darija "-ch".
@@ -415,6 +428,10 @@ fn same_word(o: &str, p: &str) -> bool {
         return o.replace(',', ".") == p.replace(',', ".");
     }
     let (oc, pc): (Vec<char>, Vec<char>) = (o.chars().collect(), p.chars().collect());
+    // A tag ("GE-A") is never respelled.
+    if o.contains('-') || p.contains('-') {
+        return false;
+    }
     // Short words and Roman numerals ("II", "III") are never respelled.
     let roman = |w: &[char]| w.iter().all(|c| "ivxlcdm".contains(*c));
     if oc.len() <= 3 || pc.len() <= 3 || (roman(&oc) && roman(&pc)) || oc[0] != pc[0] {
@@ -426,19 +443,18 @@ fn same_word(o: &str, p: &str) -> bool {
     {
         return false;
     }
-    // "vérifié" and "à vérifier" are not the same fact (done / to do); nor "checked" and "check".
-    let tense = |w: &str| {
-        if w.ends_with("er") || w.ends_with("ers") {
-            1
-        } else if w.ends_with("ing") {
-            2
-        } else if w.ends_with("ed") {
-            3
-        } else {
-            0
-        }
+    // "vérifié" / "à vérifier", "changez" / "changé", "finir" / "fini", "checked" / "check" are not
+    // the same fact (done, to do, an order): the ending r or z, -ing and -ed never come or go.
+    let ending_added = |a: &str, b: &str| {
+        a.strip_suffix(['r', 'z'])
+            .is_some_and(|stem| !b.ends_with(['r', 'z']) && (b.starts_with(stem) || stem.starts_with(b)))
     };
-    if tense(o) != tense(p) {
+    let english = |w: &str| (w.ends_with("ing"), w.ends_with("ed"));
+    if ending_added(o, p) || ending_added(p, o) || english(o) != english(p) {
+        return false;
+    }
+    // One more or one less: "roulement" / "roulements" (see `only_respelled` for agreement).
+    if plural(o) != plural(p) {
         return false;
     }
     let turned = |a: &str, b: &str| {
@@ -471,10 +487,34 @@ fn plain_words(text: &str) -> Vec<String> {
 fn only_respelled(original: &str, proposed: &str) -> bool {
     let (theirs, ours) = (plain_words(original), plain_words(proposed));
     let elided = |t: &str, p: &str| ELISIONS.iter().any(|&(full, short)| t == full && p == short);
+    // Codes the person wrote in capitals ("GE", "PRS") stay exactly as they are.
+    let caps = capitalised(original);
+    let respelled = |i: usize, p: &str| {
+        let t = theirs[i].as_str();
+        if t == p {
+            return true;
+        }
+        if caps.contains(t) {
+            return false;
+        }
+        let prev = i.checked_sub(1).map(|k| theirs[k].as_str());
+        // "j'ai changer" → "j'ai changé".
+        if prev.is_some_and(|w| AUXILIARIES.contains(&w))
+            && t.strip_suffix("er").is_some_and(|stem| p == format!("{stem}e"))
+        {
+            return true;
+        }
+        // Agreement with the word before ("roulements changé" → "changés"), never a new plural.
+        if plural(t) != plural(p) {
+            let strip = |w: &str| w.trim_end_matches(['s', 'x']).to_string();
+            return prev.is_some_and(|w| plural(w) == plural(p)) && same_word(&strip(t), &strip(p));
+        }
+        same_word(t, p)
+    };
     let (mut i, mut j) = (0, 0);
     while i < theirs.len() {
         let Some(p) = ours.get(j) else { return false };
-        if same_word(&theirs[i], p) || elided(&theirs[i], p) {
+        if respelled(i, p) || elided(&theirs[i], p) {
             i += 1;
             j += 1;
         } else if ours.get(j + 1).is_some_and(|q| format!("{p}{q}") == theirs[i]) {
@@ -493,6 +533,16 @@ fn only_respelled(original: &str, proposed: &str) -> bool {
         }
     }
     ours[j..].iter().all(|p| INSERTABLE.contains(&p.as_str()))
+}
+
+/// The words the person wrote with two capitals or more (folded), never respelled.
+fn capitalised(text: &str) -> HashSet<String> {
+    text.split(is_separator)
+        .map(|w| w.trim_matches(|c: char| !c.is_alphanumeric()))
+        .filter(|w| w.chars().filter(|c| c.is_uppercase()).count() >= 2)
+        .flat_map(words)
+        .flat_map(|w| w.split(['\'', '’']).map(str::to_string).collect::<Vec<_>>())
+        .collect()
 }
 
 /// A name or an acronym the person never wrote: two capitals or more ("SKF"), or a capital
@@ -532,7 +582,7 @@ fn unwrap_answer(answer: &str) -> String {
 
 /// Checks a Corriger proposal against the person's text. `None`: dropped (the field
 /// is left as it is). The text returned carries no upstream name.
-pub fn check_rewrite(mode: AssistMode, original: &str, answer: &str) -> Option<String> {
+pub fn check_rewrite(original: &str, answer: &str) -> Option<String> {
     let proposed = white_label(&unwrap_answer(answer));
     if proposed.is_empty() || proposed.contains("<texte>") || proposed.contains("</texte>") {
         return None;
@@ -548,26 +598,10 @@ pub fn check_rewrite(mode: AssistMode, original: &str, answer: &str) -> Option<S
     if new_name(original, &proposed) {
         return None;
     }
+    // About the same length (a correction neither drops nor adds a sentence).
     let (before, after) = (original.trim().chars().count() as f64, proposed.chars().count() as f64);
-    let ratio = after / before.max(1.0);
-    let (min_ratio, max_ratio, min_kept) = match mode {
-        AssistMode::Correct => (0.75, 1.3, 0.5),
-        AssistMode::Complete => return None,
-    };
-    if !(min_ratio..=max_ratio).contains(&ratio) {
+    if !(0.75..=1.3).contains(&(after / before.max(1.0))) {
         return None;
-    }
-    let theirs_all = words(original);
-    let ours = words(&proposed);
-    let ours_chars: Vec<Vec<char>> = ours.iter().map(|w| w.chars().collect()).collect();
-    // Most of the person's words stay, respelled at most (short words such as "le", "de" are not
-    // counted).
-    let theirs: Vec<&String> = theirs_all.iter().filter(|w| w.chars().count() >= 4).collect();
-    if !theirs.is_empty() {
-        let kept = theirs.iter().filter(|w| is_respelling(w, &ours_chars)).count() as f64 / theirs.len() as f64;
-        if kept < min_kept {
-            return None;
-        }
     }
     // A correction only respells the person's words, in their order.
     if !only_respelled(original, &proposed) {
