@@ -319,6 +319,9 @@ pub async fn apply_reliability_study_decision(
 use crate::reliability::study::advanced::{
     EventTreeInput, EventTreeResult, MarkovInput, MarkovResult, SimulationInput, SimulationResult,
 };
+use crate::reliability::study::availability::{
+    MarkovModelResult, MarkovModelSpec, PetriModelSpec, PetriResult, SaveAvailabilityModelsInput,
+};
 use crate::reliability::study::data_quality::{DataQualityFilter, DataQualityView};
 use crate::reliability::study::fmeca::{FmecaWorksheet, SaveFmecaItemInput};
 use crate::reliability::study::rcm::{RcmWorksheet, SaveRcmInput};
@@ -326,7 +329,7 @@ use crate::reliability::study::scales::RatingScales;
 use crate::reliability::study::system_model::{
     EvaluateFtInput, EvaluateRbdInput, FtResult, RbdResult, SaveSystemModelInput, SystemModel,
 };
-use crate::reliability::study::{advanced, data_quality, fmeca, rcm, scales, system_model};
+use crate::reliability::study::{advanced, availability, data_quality, fmeca, rcm, scales, system_model};
 
 fn tool_disabled() -> crate::errors::AppError {
     crate::errors::AppError::ValidationFailed(vec![
@@ -478,6 +481,52 @@ pub async fn simulate_reliability_study_system(
     tokio::task::spawn_blocking(move || advanced::simulate(&input, &data, max_trials))
         .await
         .map_err(|e| crate::errors::AppError::SyncError(format!("simulation task: {e}")))?
+}
+
+/// Markov availability model of an architecture (or a typed chain), computed without writing.
+#[tauri::command]
+pub async fn evaluate_reliability_availability_markov(
+    input: MarkovModelSpec,
+    state: State<'_, AppState>,
+) -> AppResult<MarkovModelResult> {
+    let user = require_session!(state);
+    require_permission!(state, &user, RAM_VIEW, PermissionScope::Global);
+    let flags = crate::reliability::markov_mc::guardrails::load_guardrails(&state.db).await?;
+    if !flags.markov_enabled {
+        return Err(tool_disabled());
+    }
+    availability::evaluate_markov_model_spec(&input, flags.markov_max_states.max(2) as usize)
+}
+
+/// Redundancy simulation (stochastic Petri net) of an architecture, computed without writing.
+#[tauri::command]
+pub async fn simulate_reliability_redundancy(
+    input: PetriModelSpec,
+    state: State<'_, AppState>,
+) -> AppResult<PetriResult> {
+    let user = require_session!(state);
+    require_permission!(state, &user, RAM_VIEW, PermissionScope::Global);
+    let flags = crate::reliability::markov_mc::guardrails::load_guardrails(&state.db).await?;
+    if !flags.monte_carlo_enabled {
+        return Err(tool_disabled());
+    }
+    let max_trials = flags.mc_max_trials.max(1);
+    // CPU-bound: off the async runtime.
+    tokio::task::spawn_blocking(move || availability::simulate_petri(&input, max_trials))
+        .await
+        .map_err(|e| crate::errors::AppError::SyncError(format!("simulation task: {e}")))?
+}
+
+/// Saves the Markov and / or Petri model with the study (inputs, seed, results and the values
+/// they came from), or takes one off it.
+#[tauri::command]
+pub async fn save_reliability_study_availability_models(
+    input: SaveAvailabilityModelsInput,
+    state: State<'_, AppState>,
+) -> AppResult<SystemModel> {
+    let user = require_session!(state);
+    require_permission!(state, &user, RAM_ANALYZE, PermissionScope::Global);
+    availability::save_availability_models(&state.db, input, i64::from(user.user_id)).await
 }
 
 /// Data-quality worklist of the reliability module.

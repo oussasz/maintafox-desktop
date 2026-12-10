@@ -144,6 +144,8 @@ pub enum StudyModel {
     RcmStudy(i64),
     RbdModel(i64),
     FtaModel(i64),
+    MarkovModel(i64),
+    McModel(i64),
 }
 
 /// Refuses a change made through the general RAMS commands (FMECA, RCM, diagrams) to a model a
@@ -155,6 +157,8 @@ pub async fn ensure_model_editable(db: &impl ConnectionTrait, model: StudyModel)
         StudyModel::RcmStudy(id) => ("rcm_study_id", id),
         StudyModel::RbdModel(id) => ("rbd_model_id", id),
         StudyModel::FtaModel(id) => ("fta_model_id", id),
+        StudyModel::MarkovModel(id) => ("markov_model_id", id),
+        StudyModel::McModel(id) => ("mc_model_id", id),
     };
     let rows = db
         .query_all(Statement::from_sql_and_values(

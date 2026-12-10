@@ -26,6 +26,7 @@ use crate::reliability::fta_rbd_eta::fta_eval::{evaluate_fta, FtaGraph, FtaNodeK
 use crate::reliability::fta_rbd_eta::queries as model_queries;
 use crate::reliability::life_metrics::reliability;
 use crate::reliability::study::analysis::life_analysis;
+use crate::reliability::study::availability::{load_study_availability, SavedMarkovModel, SavedPetriModel};
 use crate::reliability::study::clock::{load_clock, parse_instant, StudyClock};
 use crate::reliability::study::domain::{LifeAnalysisRequest, ReliabilityStudy};
 use crate::reliability::study::records::BASIS_OPERATING;
@@ -220,6 +221,9 @@ pub struct FtResult {
 #[derive(Debug, Clone, Default)]
 pub struct SourceData {
     pub fit: Option<(f64, f64)>,
+    /// Confidence bounds of the fitted β (the availability models warn on constant rates only
+    /// when 1 lies outside them).
+    pub fit_beta_ci: Option<(f64, f64)>,
     pub study_mttr_hours: Option<f64>,
     pub equipment: HashMap<i64, EquipmentLife>,
 }
@@ -233,6 +237,12 @@ pub struct EquipmentLife {
     pub hours: f64,
     pub mtbf_hours: Option<f64>,
     pub mttr_hours: Option<f64>,
+    /// Mean down time: failure → return to service (waiting included), over the failures with
+    /// both times (IEC 61703 mean down time, the availability models' repair time).
+    pub mean_down_time_hours: Option<f64>,
+    /// The hours are calendar hours (no operating-hours data): the mean up time is MTBF minus
+    /// the mean down time.
+    pub calendar_basis: bool,
 }
 
 /// Life distribution of a source: `(β, η, basis)`.
@@ -809,7 +819,15 @@ pub async fn load_source_data(db: &DatabaseConnection, study: &ReliabilityStudy)
         let row = db
             .query_one(Statement::from_sql_and_values(
                 DbBackend::Sqlite,
-                "SELECT COUNT(*) AS n, COALESCE(SUM(active_repair_hours), 0.0) AS rep FROM failure_events
+                "SELECT COUNT(*) AS n, COALESCE(SUM(active_repair_hours), 0.0) AS rep,
+                        COALESCE(SUM(CASE WHEN failed_at IS NOT NULL AND restored_at IS NOT NULL
+                                           AND julianday(restored_at) >= julianday(failed_at)
+                                      THEN (julianday(restored_at) - julianday(failed_at)) * 24.0
+                                      ELSE 0.0 END), 0.0) AS down,
+                        SUM(CASE WHEN failed_at IS NOT NULL AND restored_at IS NOT NULL
+                                  AND julianday(restored_at) >= julianday(failed_at)
+                             THEN 1 ELSE 0 END) AS down_n
+                 FROM failure_events
                  WHERE equipment_id = ? AND COALESCE(is_planned, 0) = 0
                    AND datetime(COALESCE(failed_at, detected_at, created_at)) >= datetime(?)
                    AND datetime(COALESCE(failed_at, detected_at, created_at)) <= datetime(?)",
@@ -820,9 +838,14 @@ pub async fn load_source_data(db: &DatabaseConnection, study: &ReliabilityStudy)
                 ],
             ))
             .await?;
-        let (n, rep): (i64, f64) = match row {
-            Some(r) => (get(&r, "n")?, get(&r, "rep")?),
-            None => (0, 0.0),
+        let (n, rep, down, down_n): (i64, f64, f64, i64) = match row {
+            Some(r) => (
+                get(&r, "n")?,
+                get(&r, "rep")?,
+                get(&r, "down")?,
+                get::<Option<i64>>(&r, "down_n")?.unwrap_or(0),
+            ),
+            None => (0, 0.0, 0.0, 0),
         };
         let clock = load_clock(db, asset.equipment_id).await?;
         let clock = if operating && clock.is_operating() {
@@ -843,12 +866,15 @@ pub async fn load_source_data(db: &DatabaseConnection, study: &ReliabilityStudy)
                 hours,
                 mtbf_hours: (n > 0 && hours > 0.0).then(|| hours / n as f64),
                 mttr_hours: (n > 0).then(|| rep / n as f64),
+                mean_down_time_hours: (down_n > 0).then(|| down / down_n as f64),
+                calendar_basis: !clock.is_operating(),
             },
         );
     }
     Ok((
         SourceData {
             fit: a.fit.as_ref().map(|f| (f.beta, f.eta)),
+            fit_beta_ci: a.fit.as_ref().map(|f| (f.beta_lower, f.beta_upper)),
             study_mttr_hours: (repair_n > 0).then(|| repair_sum / repair_n as f64),
             equipment,
         },
@@ -875,10 +901,16 @@ pub struct SystemModel {
     pub mission_hours: Option<f64>,
     pub time_basis: String,
     pub fit: Option<(f64, f64)>,
+    /// Confidence bounds of the fitted β.
+    pub fit_beta_ci: Option<(f64, f64)>,
     pub study_mttr_hours: Option<f64>,
     pub equipment: Vec<EquipmentLife>,
     pub rbd: Option<SavedModel<RbdSpec>>,
     pub fta: Option<SavedModel<FtSpec>>,
+    /// Markov availability model saved with the study, with its stored result.
+    pub markov: Option<SavedMarkovModel>,
+    /// Redundancy simulation (Petri net) saved with the study, with its stored result.
+    pub petri: Option<SavedPetriModel>,
     pub editable: bool,
 }
 
@@ -946,15 +978,19 @@ pub async fn get_system_model(db: &DatabaseConnection, study_id: i64) -> AppResu
     let (rbd_id, fta_id, mission) = study_links(db, study_id).await?;
     let mut equipment: Vec<EquipmentLife> = data.equipment.values().cloned().collect();
     equipment.sort_by(|a, b| a.asset_code.cmp(&b.asset_code));
+    let (markov, petri) = load_study_availability(db, study_id).await?;
     Ok(SystemModel {
         study_id,
         mission_hours: mission,
         time_basis: basis,
         fit: data.fit,
+        fit_beta_ci: data.fit_beta_ci,
         study_mttr_hours: data.study_mttr_hours,
         equipment,
         rbd: load_saved(db, "rbd_models", rbd_id).await?,
         fta: load_saved(db, "fta_models", fta_id).await?,
+        markov,
+        petri,
         editable: study.editable,
     })
 }

@@ -5,6 +5,7 @@
 
 pub mod advanced;
 pub mod analysis;
+pub mod availability;
 pub mod clock;
 pub mod data_quality;
 pub mod decision_sync;
