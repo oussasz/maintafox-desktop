@@ -400,4 +400,17 @@ describe("HistoryStructureQueue", () => {
     view.unmount();
     expect(svc.cancelAnswer).toHaveBeenCalledWith(again);
   });
+
+  it("reads the next lines once the loaded ones are saved, without looping on an empty answer", async () => {
+    svc.saveWoHistoryCoding.mockResolvedValue({ record_id: 1, row_version: 4 });
+    show({ total: 2, lines: [line(1)] });
+    await openQueue();
+    fireEvent.change(field("mode"), { target: { value: "15" } });
+    // The server answers an empty page although it still counts one line.
+    svc.listHistoryToStructure.mockResolvedValue({ total: 1, lines: [] });
+    fireEvent.click(screen.getByTestId("history-structure-save"));
+    await waitFor(() => expect(svc.listHistoryToStructure).toHaveBeenCalledTimes(2));
+    await act(async () => new Promise((r) => setTimeout(r, 50)));
+    expect(svc.listHistoryToStructure).toHaveBeenCalledTimes(2);
+  });
 });

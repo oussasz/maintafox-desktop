@@ -192,10 +192,15 @@ export function HistoryStructureQueue({
     else if (next && !proposals[next.recordId]) start(next.recordId);
   }, [visible, auto, open, current, next, proposals, start]);
 
-  // The last loaded lines were all saved but more remain: read the next ones.
+  // The last loaded lines were all saved but more remain: read the next ones, once per save (an
+  // answer that is empty again does not loop).
+  const savedSinceLoad = useRef(false);
   useEffect(() => {
-    if (queue && queue.lines.length === 0 && queue.total > 0) setReload((n) => n + 1);
-  }, [queue]);
+    if (!visible || !queue || queue.lines.length > 0 || queue.total === 0) return;
+    if (!savedSinceLoad.current) return;
+    savedSinceLoad.current = false;
+    setReload((n) => n + 1);
+  }, [visible, queue]);
 
   // The answer may come while the person is choosing values: it fills only what is still empty.
   const currentProposal = current ? proposals[current.recordId] : undefined;
@@ -315,6 +320,7 @@ export function HistoryStructureQueue({
         delete rest[saved];
         return rest;
       });
+      savedSinceLoad.current = true;
       setQueue((q) =>
         q ? { total: q.total - 1, lines: q.lines.filter((l) => l.recordId !== saved) } : q,
       );
