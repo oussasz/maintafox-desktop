@@ -12,8 +12,9 @@ import {
   useReactTable,
 } from "@tanstack/react-table";
 import { ArrowDown, ArrowUp, ArrowUpDown } from "lucide-react";
-import { type ReactNode, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { type ReactNode, useContext, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
+import { UNSAFE_RouteContext as RouteContext } from "react-router-dom";
 
 import { mfTable } from "@/design-system/tokens";
 import { useViewportBoundedHeight } from "@/hooks/use-viewport-bounded-height";
@@ -55,12 +56,21 @@ function columnId<TData, TValue>(def: ColumnDef<TData, TValue>): string | undefi
   return "accessorKey" in def && def.accessorKey != null ? String(def.accessorKey) : undefined;
 }
 
-/** Key of the widths of a table that names none: the screen it is on and its first three columns. */
-function defaultWidthsKey<TData, TValue>(columns: ColumnDef<TData, TValue>[]): string {
+/**
+ * Key of the widths of a table that names none: the screen it is on and its first three columns.
+ * The screen is the route pattern (`studies/:studyId`), not the concrete path, so the widths are
+ * shared by every record of a screen; outside a router (tests) it is the location path.
+ */
+function defaultWidthsKey<TData, TValue>(
+  columns: ColumnDef<TData, TValue>[],
+  routePattern: string,
+): string {
   const where =
-    typeof window === "undefined"
-      ? ""
-      : `${window.location.pathname}${window.location.hash.split("?")[0] ?? ""}`;
+    routePattern !== ""
+      ? routePattern
+      : typeof window === "undefined"
+        ? ""
+        : `${window.location.pathname}${window.location.hash.split("?")[0] ?? ""}`;
   return `${where}::${columns
     .slice(0, 3)
     .map((c) => columnId(c) ?? "")
@@ -250,7 +260,14 @@ export function DataTable<TData, TValue>({
   // The widths belong to a table: its screen (the route) and its first columns, so two screens with
   // a "code | name" table keep their own widths, and a trailing column that comes and goes with a
   // permission does not lose them.
-  const widthsKey = useMemo(() => storageKey ?? defaultWidthsKey(columns), [storageKey, columns]);
+  const routePattern = useContext(RouteContext)
+    .matches.map((m) => m.route.path ?? "")
+    .filter((path) => path !== "")
+    .join("/");
+  const widthsKey = useMemo(
+    () => storageKey ?? defaultWidthsKey(columns, routePattern),
+    [storageKey, columns, routePattern],
+  );
   const { widths, setWidth, commit, reset } = useColumnWidths(widthsKey, resizableColumns);
   // With a width on every column the sizes are exact: the table is their sum (blank room after the
   // last column when that is narrower than the frame), instead of being stretched over the frame.

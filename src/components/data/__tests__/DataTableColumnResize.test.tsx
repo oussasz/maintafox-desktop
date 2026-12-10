@@ -4,7 +4,8 @@
  * sort triggered by the edge.
  */
 import type { ColumnDef } from "@tanstack/react-table";
-import { fireEvent, render, screen, within } from "@testing-library/react";
+import { act, fireEvent, render, screen, within } from "@testing-library/react";
+import { MemoryRouter, Route, Routes, useNavigate } from "react-router-dom";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { DataTable } from "../DataTable";
@@ -143,5 +144,31 @@ describe("DataTable column resize", () => {
     render(<DataTable columns={columns} data={data} density="compact" storageKey="wo.list" />);
     fireEvent.keyDown(edges()[0] as HTMLElement, { key: "ArrowRight" });
     expect(window.localStorage.getItem("maintafox:cols:wo.list")).not.toBeNull();
+  });
+
+  it("shares the widths of a screen across the records of a parameter route", () => {
+    let go: (to: string) => void = () => {};
+    function Nav() {
+      const navigate = useNavigate();
+      go = (to) => navigate(to);
+      return null;
+    }
+    render(
+      <MemoryRouter initialEntries={["/studies/1"]}>
+        <Nav />
+        <Routes>
+          <Route
+            path="studies/:studyId"
+            element={<DataTable columns={columns} data={data} density="compact" />}
+          />
+        </Routes>
+      </MemoryRouter>,
+    );
+    fireEvent.keyDown(edges()[0] as HTMLElement, { key: "ArrowRight" });
+    expect(
+      window.localStorage.getItem("maintafox:cols:studies/:studyId::code|name|actions"),
+    ).not.toBeNull();
+    act(() => go("/studies/2"));
+    expect(screen.getByRole("columnheader", { name: /Code/ })).toHaveStyle({ width: "141px" });
   });
 });
