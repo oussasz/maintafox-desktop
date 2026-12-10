@@ -169,11 +169,16 @@ const SYNTHETIC_CATALOGS: readonly SyntheticCatalog[] = [
     },
     "fmecaScales",
   ),
-  syntheticCatalog(MESSAGING_GROUPS_DOMAIN_ID, MESSAGING_GROUPS_CATALOG_CODE, "Groupes de messagerie", {
-    governance_level: "tenant_managed",
-    governance_category: "operational_dictionary",
-    is_extendable: true,
-  }),
+  syntheticCatalog(
+    MESSAGING_GROUPS_DOMAIN_ID,
+    MESSAGING_GROUPS_CATALOG_CODE,
+    "Groupes de messagerie",
+    {
+      governance_level: "tenant_managed",
+      governance_category: "operational_dictionary",
+      is_extendable: true,
+    },
+  ),
   syntheticCatalog(
     NOTIFICATION_CATEGORIES_DOMAIN_ID,
     "NOTIFICATION.CATEGORIES",

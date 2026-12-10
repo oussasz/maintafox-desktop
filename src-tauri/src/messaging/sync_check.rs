@@ -220,7 +220,9 @@ async fn participation(
     if super::access::took_part_at(conn, author_id, thread_id, at).await? {
         return Ok(None);
     }
-    if grant_check::caught_up() {
+    // Participant rows may still be deferred in the earlier passes after a complete pull (their
+    // author's rights still arriving): only the last pass settles that someone did not take part.
+    if grant_check::final_pass() {
         return conflict(
             MSG_AUTHOR_NOT_PARTICIPANT,
             format!("{what}: its author {author_sync} did not take part in the conversation; not applied"),
@@ -253,7 +255,8 @@ async fn link_author(
         .map(|r| r.try_get::<Option<String>>("", "author"))
         .transpose()?;
     match author {
-        None if grant_check::caught_up() => conflict(
+        // The message may still be deferred until the last pass after a complete pull.
+        None if grant_check::final_pass() => conflict(
             MSG_LINK_NOT_AUTHOR,
             format!("{what}: its message {message_sync} never arrived here; not applied"),
         ),
@@ -292,7 +295,8 @@ async fn reply_in_thread(
             MSG_REPLY_OUTSIDE,
             format!("{what}: answers message {reply_sync} of another conversation; not applied"),
         ),
-        None if grant_check::caught_up() => conflict(
+        // The message answered may still be deferred until the last pass after a complete pull.
+        None if grant_check::final_pass() => conflict(
             MSG_REPLY_OUTSIDE,
             format!("{what}: answers message {reply_sync}, which never arrived here; not applied"),
         ),
@@ -464,6 +468,19 @@ pub(crate) async fn inbound_media_check(
             return conflict(
                 MSG_CHANGE_REFUSED,
                 "received change of a message's file; not applied".to_string(),
+            );
+        }
+        // Only a message's own file lives in the message folder: another record's file named there
+        // could take the place of a message file not downloaded yet.
+        let path = field(received, "relative_path").unwrap_or("");
+        if std::path::Path::new(path).components().next()
+            == Some(std::path::Component::Normal(std::ffi::OsStr::new(
+                super::attachments::STORAGE_DIRECTORY,
+            )))
+        {
+            return conflict(
+                MSG_CHANGE_REFUSED,
+                "received file of another record placed in the message folder; not applied".to_string(),
             );
         }
         return Ok(None);

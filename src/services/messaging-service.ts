@@ -9,7 +9,15 @@ export const MESSAGE_FOLDERS = ["inbox", "starred", "archived", "sent"] as const
 export type MessageFolder = (typeof MESSAGE_FOLDERS)[number];
 
 /** Marks a person sets on a conversation (`messaging::MARK_KINDS`). */
-export const MESSAGE_MARKS = ["read", "archive", "unarchive", "star", "unstar", "mute", "unmute"] as const;
+export const MESSAGE_MARKS = [
+  "read",
+  "archive",
+  "unarchive",
+  "star",
+  "unstar",
+  "mute",
+  "unmute",
+] as const;
 export type MessageMark = (typeof MESSAGE_MARKS)[number];
 
 /** Who a conversation is sent to (`messaging::PARTICIPANT_*`). */
@@ -21,7 +29,13 @@ export const GROUP_MEMBER_KINDS = ["user", "team", "org_node"] as const;
 export type GroupMemberKind = (typeof GROUP_MEMBER_KINDS)[number];
 
 /** Records a message may point to (`messaging::links::LINK_KINDS`). */
-export const LINK_KINDS = ["work_orders", "intervention_requests", "equipment", "work_permits", "pm_plans"] as const;
+export const LINK_KINDS = [
+  "work_orders",
+  "intervention_requests",
+  "equipment",
+  "work_permits",
+  "pm_plans",
+] as const;
 export type LinkKind = (typeof LINK_KINDS)[number];
 
 const ParticipantSchema = z.object({
@@ -204,8 +218,16 @@ export interface SaveGroupInput {
   members: { kind: GroupMemberKind; id: number }[];
 }
 
-export async function listThreads(folder: MessageFolder, search?: string, limit?: number): Promise<ThreadSummary[]> {
-  const raw = await invoke<unknown>("msg_list_threads", { folder, search: search ?? null, limit: limit ?? null });
+export async function listThreads(
+  folder: MessageFolder,
+  search?: string,
+  limit?: number,
+): Promise<ThreadSummary[]> {
+  const raw = await invoke<unknown>("msg_list_threads", {
+    folder,
+    search: search ?? null,
+    limit: limit ?? null,
+  });
   return z.array(ThreadSummarySchema).parse(raw);
 }
 
@@ -221,7 +243,10 @@ export async function sendMessage(input: NewMessageInput): Promise<Sent> {
   return SentSchema.parse(await invoke<unknown>("msg_send_message", { input }));
 }
 
-export async function addParticipants(threadId: number, recipients: RecipientInput[]): Promise<number> {
+export async function addParticipants(
+  threadId: number,
+  recipients: RecipientInput[],
+): Promise<number> {
   return invoke<number>("msg_add_participants", { threadId, recipients });
 }
 
@@ -235,7 +260,9 @@ export async function getUnreadMessageCount(): Promise<number> {
 }
 
 export async function searchRecipients(query: string): Promise<RecipientOption[]> {
-  return z.array(RecipientOptionSchema).parse(await invoke<unknown>("msg_search_recipients", { query }));
+  return z
+    .array(RecipientOptionSchema)
+    .parse(await invoke<unknown>("msg_search_recipients", { query }));
 }
 
 export async function searchLinkTargets(query: string, kinds?: LinkKind[]): Promise<RecordCard[]> {

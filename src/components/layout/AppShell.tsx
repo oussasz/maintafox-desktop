@@ -145,7 +145,9 @@ export function AppShell({ children }: AppShellProps) {
             <TopBar />
             {/* The messaging drawer sits beside the page, under the top bar. */}
             <div className="flex min-h-0 flex-1">
-              <main className={messagingFullScreen ? "hidden" : "min-h-0 min-w-0 flex-1 overflow-auto"}>
+              <main
+                className={messagingFullScreen ? "hidden" : "min-h-0 min-w-0 flex-1 overflow-auto"}
+              >
                 <UpdateBanner />
                 <BuiltinAdminWarning sessionUserId={sessionUserId} className="m-f13" />
                 <SingleAdministratorWarning sessionUserId={sessionUserId} className="m-f13" />

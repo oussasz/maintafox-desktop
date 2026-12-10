@@ -816,6 +816,25 @@ async fn message_files_stay_in_their_folder_and_nothing_is_deleted_by_sync() {
     }
     assert!(attachments::path_belongs_to(&own, &message_sync));
     assert!(!attachments::path_belongs_to(&own, "another-message"));
+    // Another record's file never lands in the message folder; its own folder is fine.
+    let other = |path: &str| {
+        payload(&[
+            ("parent_entity_type", "work_orders"),
+            ("parent_entity_sync_id", "wo-1"),
+            ("relative_path", path),
+            ("content_sha256", "abc"),
+        ])
+    };
+    assert_eq!(
+        conflict_code(sync_check::inbound_media_check(&db, "f-3", &other(&own)).await.unwrap()),
+        sync_check::MSG_CHANGE_REFUSED
+    );
+    assert!(
+        sync_check::inbound_media_check(&db, "f-4", &other("wo_attachments/wo-1/f.pdf"))
+            .await
+            .unwrap()
+            .is_none()
+    );
 
     for entity_type in ["msg_groups", "msg_group_members", "msg_messages", "msg_settings"] {
         assert_eq!(

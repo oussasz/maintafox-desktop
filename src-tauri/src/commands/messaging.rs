@@ -12,8 +12,8 @@ use crate::errors::{AppError, AppResult};
 use crate::messaging::groups::{self, MessagingGroup, SaveGroupInput};
 use crate::messaging::links::{self, RecordCard};
 use crate::messaging::queries::{
-    self, AttachmentView, Folder, NewMessageInput, NewThreadInput, RecipientInput, RecipientOption, Sent,
-    ThreadDetail, ThreadSummary,
+    self, AttachmentView, Folder, NewMessageInput, NewThreadInput, RecipientInput, RecipientOption, Sent, ThreadDetail,
+    ThreadSummary,
 };
 use crate::messaging::retention::{self, RetentionPreview, RetentionSetting};
 use crate::messaging::{attachments, refuse};
@@ -232,7 +232,14 @@ pub async fn msg_set_group_active(
 ) -> AppResult<()> {
     let user = require_session!(state);
     require_permission!(state, &user, MSG_MANAGE, PermissionScope::Global);
-    groups::set_group_active(&state.db, i64::from(user.user_id), group_id, expected_row_version, active).await
+    groups::set_group_active(
+        &state.db,
+        i64::from(user.user_id),
+        group_id,
+        expected_row_version,
+        active,
+    )
+    .await
 }
 
 // ── Retention (msg.manage, step-up to change) ───────────────────────────────────────────────────
