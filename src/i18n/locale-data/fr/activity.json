@@ -258,6 +258,7 @@
       "wo__reopened": "OT rouvert",
       "wo__cancelled": "OT annulé",
       "wo__equipment_changed": "Équipement de l'OT modifié",
+      "wo__failure_flag_changed": "« Vraie panne » de l'OT modifiée",
       "wo__site_moved": "OT déplacé avec son équipement",
       "wo__permit_requirement_changed": "Exigence de permis de l'OT modifiée",
       "wo__service_cost_updated": "Coût de prestation de l'OT modifié",
