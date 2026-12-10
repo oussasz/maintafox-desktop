@@ -30,11 +30,14 @@ export interface EntityActivityTimelineProps {
   /** Map typeKey → display badge label */
   typeLabel: (typeKey: string) => string;
   kindFilterOptions?: { value: string; label: string }[];
+  /** Accessible name of the timeline (the entity's activity heading). */
+  ariaLabel?: string;
 }
 
 export function EntityActivityTimeline({
   items,
   emptyLabel,
+  ariaLabel,
   todayLabel,
   searchPlaceholder,
   kindAllLabel,
@@ -128,7 +131,7 @@ export function EntityActivityTimeline({
         locale={i18n.language}
         density="compact"
         empty={emptyLabel}
-        aria-label="Entity activity"
+        aria-label={ariaLabel ?? searchPlaceholder}
       />
     </div>
   );
