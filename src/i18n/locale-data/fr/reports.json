@@ -1,9 +1,9 @@
 {
   "hub": {
-    "title": "Analyses et rapports",
+    "title": "Tableaux de bord",
     "navAria": "Sections du module Analytique",
     "tabs": {
-      "dashboards": "Tableaux de bord",
+      "dashboards": "Indicateurs",
       "templates": "Générateur de rapports",
       "schedules": "Planifications",
       "history": "Historique des rapports"
@@ -115,6 +115,209 @@
     "customize": {
       "moveUp": "Monter {{widget}}",
       "moveDown": "Descendre {{widget}}"
+    },
+    "roleDash": {
+      "rolesAria": "Rôle",
+      "periodAria": "Période",
+      "siteAria": "Site",
+      "roles": {
+        "technician": "Technicien",
+        "planner": "Planificateur",
+        "manager": "Responsable",
+        "reliability": "Fiabiliste",
+        "storekeeper": "Magasinier",
+        "hse": "HSE"
+      },
+      "allSites": "Tous mes sites",
+      "periods": {
+        "d30": "30 j",
+        "d90": "90 j",
+        "m12": "12 mois"
+      },
+      "periodText": {
+        "d30": "30 derniers jours",
+        "d90": "90 derniers jours",
+        "m12": "12 derniers mois"
+      },
+      "noTab": "Aucun tableau de bord n’est ouvert à votre profil.",
+      "window": "{{days}} j",
+      "windowHelp": "Calculé sur {{days}} jours minimum : sur une période plus courte, trop peu de pannes pour être fiable.",
+      "snapshot": "À ce jour : la période choisie ne change pas ce chiffre.",
+      "section": {
+        "safety": "Sécurité",
+        "safetyHelp": "Permis de travail et maintenance préventive des équipements critiques pour la sécurité, sur la période choisie."
+      },
+      "tiles": {
+        "schedule": {
+          "label": "Respect planning",
+          "full": "Respect du planning (SMRP)"
+        },
+        "backlog": {
+          "label": "Backlog",
+          "unit": "sem.",
+          "help": "Heures prévues des OT non encore réalisés ÷ heures hebdomadaires de l’équipe. À ce jour."
+        },
+        "readyBacklog": {
+          "label": "Backlog prêt",
+          "unit": "sem.",
+          "help": "Part du backlog dont les OT sont prêts à planifier (rien ne les bloque), exprimée en semaines d’équipe."
+        },
+        "costRav": {
+          "label": "Coût / VRA",
+          "full": "Coût de maintenance / valeur de remplacement"
+        },
+        "pmCompliance": {
+          "label": "Conformité MP",
+          "full": "Respect des MP"
+        },
+        "pmOverdue": {
+          "label": "MP en retard"
+        },
+        "openWos": {
+          "label": "OT ouverts"
+        },
+        "repeat": {
+          "label": "Pannes répétitives",
+          "help": "Équipements en panne répétée ÷ équipements ayant eu au moins une panne, sur la même fenêtre. Règle : au moins {{min}} pannes en {{days}} jours (Paramètres > Fiabilité).",
+          "flagged_one": "{{count}} équipement",
+          "flagged_other": "{{count}} équipements"
+        },
+        "concentration": {
+          "label": "Concentration arrêts",
+          "full": "Concentration des arrêts (top 5)",
+          "help": "Part des heures d’arrêt non planifié causée par les 5 équipements les plus arrêtés, sur la période de fiabilité."
+        },
+        "failures": {
+          "label": "Pannes"
+        },
+        "reorder": {
+          "label": "Sous seuil",
+          "full": "Articles sous le seuil de réapprovisionnement"
+        },
+        "stockOut": {
+          "label": "Ruptures",
+          "full": "Articles en rupture de stock"
+        },
+        "dormant": {
+          "label": "Stock dormant",
+          "help": "Valeur du stock sans sortie depuis {{months}} mois. À ce jour."
+        },
+        "countAccuracy": {
+          "label": "Exactitude comptages",
+          "full": "Exactitude des comptages",
+          "help": "Lignes d’inventaire comptées dans la tolérance ÷ lignes comptées sur la période."
+        },
+        "countSelf": {
+          "label": "Comptages auto-appr.",
+          "full": "Comptages auto-approuvés",
+          "help": "Lignes d’inventaire approuvées par la personne qui les a comptées, sur la période."
+        },
+        "permitsIssued": {
+          "label": "Permis délivrés",
+          "help": "Permis de travail délivrés sur la période."
+        },
+        "suspensions": {
+          "label": "Suspensions",
+          "help": "Suspensions de permis sur la période : chaque événement compte, pas chaque permis."
+        },
+        "permitsOverdue": {
+          "label": "Permis hors délai",
+          "help": "Permis non annulés dont l’expiration tombe dans la période et qui n’ont pas été rendus ou clos avant l’expiration. Un permis encore ouvert compte."
+        },
+        "forcedRemovals": {
+          "label": "Retraits forcés",
+          "help": "Cadenas et consignations retirés de force sur la période."
+        },
+        "selfApprovals": {
+          "label": "Auto-approbations",
+          "help": "Permis approuvés sans second contrôle vérifié. Autorisé seulement sur les sites sans contrôle à 4 yeux ; attendu 0 ailleurs."
+        },
+        "safetyPm": {
+          "label": "MP sécurité en retard",
+          "help": "MP en retard sur les équipements critiques pour la sécurité (note de sécurité ou d’environnement ≥ {{score}} à la dernière évaluation). À ce jour. {{missing}} équipements actifs sans évaluation de criticité ne sont pas comptés."
+        },
+        "myWos": {
+          "label": "Mes OT ouverts"
+        },
+        "myWosOverdue": {
+          "label": "Mes OT en retard"
+        },
+        "myPm": {
+          "label": "Mes MP sous 7 j",
+          "full": "Mes MP dues sous 7 jours"
+        },
+        "myDis": {
+          "label": "Mes DI en attente",
+          "help": "Demandes d’intervention que vous avez soumises et qui ne sont pas encore clôturées. À ce jour."
+        },
+        "my": "Vos propres ordres de travail et maintenances. À ce jour : la période et le site choisis ne changent pas ce chiffre."
+      },
+      "charts": {
+        "empty": "Pas de données sur cette période.",
+        "workMix": {
+          "title": "Répartition du travail",
+          "unitHours": "% des heures",
+          "unitCount": "% des OT",
+          "help": "Nature des OT (EN 13306) par mois de clôture. « Non classé » : types d’OT sans nature renseignée, jamais fondus dans une autre barre. Sans heures pointées, le graphique passe en nombre d’OT.",
+          "preventive": "Préventif",
+          "condition_based": "Conditionnel",
+          "improvement": "Amélioration",
+          "corrective": "Correctif",
+          "emergency": "Urgence",
+          "unclassified": "Non classé"
+        },
+        "badActors": {
+          "title": "Mauvais acteurs",
+          "unit": "top 10",
+          "help": "Les 10 équipements les plus pénalisants sur la période : heures d’arrêt, coût ou nombre de pannes selon le choix.",
+          "downtime": "Arrêt",
+          "cost": "Coût",
+          "count": "Pannes",
+          "unitHours": "h",
+          "unitFailures": "pannes",
+          "unitFailure": "panne"
+        },
+        "cost": {
+          "title": "Coûts de maintenance",
+          "help": "Coût des OT par mois de clôture, en milliers dans la devise du client.",
+          "labor": "Main-d’œuvre",
+          "parts": "Pièces",
+          "services": "Sous-traitance",
+          "other": "Autres",
+          "unit": "k {{currency}}"
+        },
+        "parts": {
+          "title": "Coût des pièces",
+          "help": "Pièces consommées par les OT, par mois de clôture, en milliers dans la devise du client."
+        },
+        "ageing": {
+          "title": "Âge des OT ouverts",
+          "unit": "nombre d’OT",
+          "help": "OT ouverts à ce jour, selon leur âge depuis la création. Tranches fixes : 0–7, 8–30, 31–90 et plus de 90 jours.",
+          "bucket": "{{min}}–{{max}} j",
+          "bucketOpen": "> {{min}} j"
+        },
+        "backlogTeams": {
+          "title": "Backlog par équipe",
+          "unit": "h",
+          "help": "Heures prévues des OT non réalisés, par équipe, à ce jour."
+        },
+        "pareto": {
+          "title": "Modes de défaillance",
+          "unit": "pannes",
+          "help": "Pannes non planifiées de la période, par mode de défaillance. Tous vos sites : ce graphique ne suit pas le choix du site.",
+          "noMode": "Sans mode"
+        },
+        "monthAxis": "mois"
+      },
+      "export": {
+        "file": "tableau-de-bord",
+        "tile": "Indicateur",
+        "value": "Valeur",
+        "unit": "Unité",
+        "previous": "Période précédente",
+        "role": "Rôle"
+      }
     }
   },
   "page": {
