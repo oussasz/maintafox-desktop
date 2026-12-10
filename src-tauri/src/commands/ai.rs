@@ -1,6 +1,7 @@
 //! IPC commands of the local AI assistants (ADR-006).
 //!
-//! - `ia.use`: ask Dalil or Marko (`ai_chat`, `ai_cancel_chat`, `ai_warm_up`).
+//! - `ia.use`: ask Dalil or Marko (`ai_chat`, `ai_cancel_chat`, `ai_warm_up`), and the "IA" assist
+//!   in long text fields (`ai_assist`).
 //! - `ia.manage` + step-up: install, import, remove, switch on or off (audited).
 //! - `ai_status`: any signed-in person (the rail decides whether to show the assistant).
 //!
@@ -13,6 +14,7 @@ use tauri::ipc::Channel;
 use tauri::{AppHandle, State};
 use tokio_util::sync::CancellationToken;
 
+use crate::ai::assist::{self, AssistMode, MarkerLanguage};
 use crate::ai::catalog::{self, ModelSpec};
 use crate::ai::chat::{self, ChatMessage, Gate, Persona};
 use crate::ai::context::{self, ContextRef, Source};
@@ -634,6 +636,126 @@ pub async fn ai_chat(
             items: answer.items,
             cards: sheet.sources.clone(),
             cancelled,
+        })
+    }
+    .await;
+    rt.chats.lock().await.remove(&request.request_id);
+    result
+}
+
+#[derive(Debug, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct AiAssistRequest {
+    /// Chosen by the window, to stop this proposal with `ai_cancel_chat`.
+    pub request_id: String,
+    pub mode: AssistMode,
+    /// What the person wrote in the field.
+    pub text: String,
+    /// Language of the "[à préciser : …]" markers (the window's language).
+    pub language: MarkerLanguage,
+}
+
+/// Why there is, or is not, a proposal.
+#[derive(Debug, Clone, Copy, Serialize, PartialEq, Eq)]
+#[serde(rename_all = "camelCase")]
+pub enum AssistStatus {
+    Proposed,
+    /// Compléter found nothing missing.
+    NothingMissing,
+    /// The model's text added a fact or drifted from the person's text: not shown.
+    Rejected,
+    OffTopic,
+    ForbiddenData,
+    Cancelled,
+}
+
+#[derive(Debug, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct AiAssistOutcome {
+    pub status: AssistStatus,
+    /// The text to show under the field, with Accepter / Refuser. Never written by the AI.
+    pub proposal: Option<String>,
+}
+
+/// "IA" in a long text field: Corriger, Reformuler or Compléter what the person wrote. Only a
+/// proposal comes back; the person accepts it into the field and saves as usual.
+#[tauri::command]
+pub async fn ai_assist(
+    app: AppHandle,
+    state: State<'_, AppState>,
+    rt: State<'_, AiRuntime>,
+    request: AiAssistRequest,
+) -> AppResult<AiAssistOutcome> {
+    let user = require_session!(state);
+    require_permission!(state, &user, crate::rbac::permissions::IA_USE, PermissionScope::Global);
+    match assist::check_input(&request.text) {
+        Ok(()) => {}
+        Err(assist::InputError::Empty) => {
+            return Err(AppError::ValidationFailed(vec![
+                "GATE_AI_ASSIST_EMPTY: Write the text first; the assistant only works on what you wrote".into(),
+            ]))
+        }
+        Err(assist::InputError::TooLong) => {
+            return Err(AppError::ValidationFailed(vec![format!(
+                "GATE_AI_ASSIST_TOO_LONG:max={max}: The text is longer than {max} characters",
+                max = assist::MAX_ASSIST_CHARS
+            )]))
+        }
+    }
+    launch_spec(&app)?;
+    let outcome = |status: AssistStatus, proposal: Option<String>| AiAssistOutcome { status, proposal };
+
+    let cancel = CancellationToken::new();
+    rt.chats.lock().await.insert(request.request_id.clone(), cancel.clone());
+    let result = async {
+        // Held until the proposal is ready: a removal waits for it (and stops it) first.
+        let _model = rt.model_use.read().await;
+        if cancel.is_cancelled() {
+            return Ok(outcome(AssistStatus::Cancelled, None));
+        }
+        let launch = launch_spec(&app)?;
+        let endpoint = match rt.engine.ensure(&launch).await {
+            Ok(endpoint) => endpoint,
+            Err(_) if cancel.is_cancelled() => return Ok(outcome(AssistStatus::Cancelled, None)),
+            Err(e) => return Err(engine_error(e)),
+        };
+        let _busy = rt.engine.busy_guard();
+        let client = rt.engine.client();
+        let failed = |e: chat::ChatError| match e {
+            chat::ChatError::Cancelled => Ok(outcome(AssistStatus::Cancelled, None)),
+            chat::ChatError::Engine(d) => {
+                tracing::warn!("ai: assist failed: {}", chat::log_safe(&d));
+                Err(coded("AI_ENGINE_FAILED", "The AI engine did not answer"))
+            }
+        };
+        // Same topic check as Dalil and Marko (closed when in doubt).
+        let turn = [ChatMessage {
+            role: "user".into(),
+            content: request.text.clone(),
+        }];
+        match chat::gate(client, &endpoint, &chat::gate_input(&turn), &cancel).await {
+            Ok(Gate::Maintenance) => {}
+            Ok(Gate::OffTopic) => return Ok(outcome(AssistStatus::OffTopic, None)),
+            Ok(Gate::ForbiddenData) => return Ok(outcome(AssistStatus::ForbiddenData, None)),
+            Err(e) => return failed(e),
+        }
+        let answer = match assist::ask(client, &endpoint, request.mode, &request.text, &cancel).await {
+            Ok(a) => a,
+            Err(e) => return failed(e),
+        };
+        Ok(match request.mode {
+            AssistMode::Complete => {
+                let missing = assist::missing_points(&answer);
+                match assist::with_markers(&request.text, &missing, request.language) {
+                    Some(text) => outcome(AssistStatus::Proposed, Some(text)),
+                    None => outcome(AssistStatus::NothingMissing, None),
+                }
+            }
+            mode => match assist::check_rewrite(mode, &request.text, &answer) {
+                Some(text) if text.trim() == request.text.trim() => outcome(AssistStatus::NothingMissing, None),
+                Some(text) => outcome(AssistStatus::Proposed, Some(text)),
+                None => outcome(AssistStatus::Rejected, None),
+            },
         })
     }
     .await;

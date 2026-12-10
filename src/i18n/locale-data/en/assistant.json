@@ -139,5 +139,26 @@
       "safety": "Safety"
     },
     "general": "General knowledge: no plant record attached. Attach a work order or equipment, or type its code."
+  },
+  "field": {
+    "trigger": "AI assistant",
+    "install": "Install it in Settings › AI assistant",
+    "unavailable": "AI assistant not available on this PC",
+    "correct": "Correct",
+    "rephrase": "Rephrase",
+    "complete": "Complete",
+    "correctHint": "Spelling and grammar, nothing else changed",
+    "rephraseHint": "Same content, clearer",
+    "completeHint": "Points out what is missing, invents nothing",
+    "writeFirst": "Write the text first",
+    "working": "Writing a proposal…",
+    "stop": "Stop",
+    "accept": "Accept",
+    "refuse": "Refuse",
+    "close": "Close",
+    "nothingToChange": "Nothing to change.",
+    "nothingMissing": "Nothing is missing.",
+    "rejected": "Proposal dropped: it changed the facts. The text stays as it is.",
+    "changed": "The text changed meanwhile: run the assistant again."
   }
 }

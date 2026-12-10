@@ -767,6 +767,7 @@ export function DiCreateForm({
         >
           <div className="relative">
             <Textarea
+              aiAssist
               id="description"
               value={description}
               maxLength={DESC_MAX}

@@ -698,6 +698,7 @@ export function WoCloseOutPanel({ wo, canEdit, onClosed }: WoCloseOutPanelProps)
         <div className="space-y-2">
           <Label htmlFor="wo-narrative">{t("closeout.narrative")}</Label>
           <Textarea
+            aiAssist
             id="wo-narrative"
             placeholder={t("closeout.narrativePlaceholder")}
             value={narrative}
@@ -813,6 +814,7 @@ export function WoCloseOutPanel({ wo, canEdit, onClosed }: WoCloseOutPanelProps)
         <div className="space-y-2">
           <Label htmlFor="wo-corrective-action">{t("closeout.correctiveAction")}</Label>
           <Textarea
+            aiAssist
             id="wo-corrective-action"
             placeholder={t("closeout.correctiveActionPlaceholder")}
             value={correctiveAction}
@@ -825,6 +827,7 @@ export function WoCloseOutPanel({ wo, canEdit, onClosed }: WoCloseOutPanelProps)
         <div className="space-y-2">
           <Label htmlFor="wo-root-cause">{t("closeout.rootCause")}</Label>
           <Textarea
+            aiAssist
             id="wo-root-cause"
             placeholder={t("closeout.rootCausePlaceholder")}
             value={rootCauseSummary}

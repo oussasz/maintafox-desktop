@@ -578,6 +578,7 @@ export function WoCreateForm({
         {/* Description */}
         <FormField name="description" label={t("form.description.label")}>
           <Textarea
+            aiAssist
             id="wo-description"
             value={description}
             placeholder={t("form.description.placeholder")}
@@ -647,6 +648,7 @@ export function WoCreateForm({
         {/* Notes */}
         <FormField name="notes" label={t("form.notes.label")}>
           <Textarea
+            aiAssist
             id="wo-notes"
             value={notes}
             rows={2}

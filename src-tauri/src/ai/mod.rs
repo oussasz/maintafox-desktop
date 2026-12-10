@@ -8,6 +8,7 @@
 //! - [`chat`]: prompts, topic check, streamed answers.
 //! - [`context`]: the fact sheet, read with the person's own rights.
 
+pub mod assist;
 pub mod catalog;
 pub mod chat;
 pub mod context;
