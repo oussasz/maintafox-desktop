@@ -21,6 +21,8 @@ use crate::ai::context::{self, ContextRef, Source};
 use crate::ai::download::{self, TransferError, TransferEvent};
 use crate::ai::engine::{self, EngineError, EngineState, LaunchSpec};
 use crate::ai::store::AiConfig;
+use crate::ai::structurer::{self, CodingAsk, CodingProposal, CodingText};
+use crate::ai::structurer_db;
 use crate::ai::{self as ai, AiRuntime};
 use crate::audit::writer::{write_audit_event, AuditEventInput};
 use crate::auth::rbac::PermissionScope;
@@ -761,6 +763,189 @@ pub async fn ai_assist(
     .await;
     rt.chats.lock().await.remove(&request.request_id);
     result
+}
+
+/// The OT structurer at close-out: what the person wrote about the work order.
+#[derive(Debug, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct AiStructureWoRequest {
+    pub request_id: String,
+    pub wo_id: i64,
+    /// The title, description, narrative, cause and action as they are in the window (saved or not).
+    pub text: String,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub enum StructureStatus {
+    Proposed,
+    /// The text says nothing the reference values can code.
+    NothingFound,
+    /// The plant has no published failure-coding values.
+    NoCatalogue,
+    Cancelled,
+}
+
+#[derive(Debug, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct AiStructureOutcome {
+    pub status: StructureStatus,
+    pub proposal: Option<CodingProposal>,
+}
+
+/// Shortest text worth coding (characters).
+const MIN_STRUCTURE_CHARS: usize = 8;
+
+/// The equipment of a work order as the model reads it: "code — name".
+async fn wo_equipment_label(db: &sea_orm::DatabaseConnection, wo_id: i64) -> AppResult<String> {
+    use sea_orm::{ConnectionTrait, DbBackend, Statement};
+    let row = db
+        .query_one(Statement::from_sql_and_values(
+            DbBackend::Sqlite,
+            "SELECT COALESCE(e.asset_id_code, '') AS code, COALESCE(e.name, '') AS name
+             FROM work_orders wo LEFT JOIN equipment e ON e.id = wo.equipment_id WHERE wo.id = ?",
+            [wo_id.into()],
+        ))
+        .await?;
+    let Some(row) = row else { return Ok(String::new()) };
+    let code: String = row.try_get("", "code").unwrap_or_default();
+    let name: String = row.try_get("", "name").unwrap_or_default();
+    Ok([code, name]
+        .into_iter()
+        .filter(|s| !s.trim().is_empty())
+        .collect::<Vec<_>>()
+        .join(" — "))
+}
+
+/// Proposes the failure coding of a work order from what the person wrote. Only values of the
+/// plant's reference data come back (checked here); nothing is saved: the window shows each value
+/// as "Suggestion IA" in an empty field and the person saves through the existing close-out.
+#[tauri::command]
+pub async fn ai_structure_wo(
+    app: AppHandle,
+    state: State<'_, AppState>,
+    rt: State<'_, AiRuntime>,
+    request: AiStructureWoRequest,
+) -> AppResult<AiStructureOutcome> {
+    let user = require_session!(state);
+    require_permission!(state, &user, crate::rbac::permissions::IA_USE, PermissionScope::Global);
+    crate::wo::access::require_on_wo(
+        &state.db,
+        &state.permission_cache,
+        user.user_id,
+        crate::rbac::permissions::OT_VIEW,
+        request.wo_id,
+    )
+    .await?;
+    if request.text.trim().chars().count() < MIN_STRUCTURE_CHARS {
+        return Err(AppError::ValidationFailed(vec![
+            "GATE_AI_STRUCTURE_EMPTY: Describe the work first; the assistant codes only what is written".into(),
+        ]));
+    }
+    let outcome = |status: StructureStatus, proposal: Option<CodingProposal>| AiStructureOutcome { status, proposal };
+    let catalogue = structurer_db::load_catalogue(&state.db).await?;
+    if catalogue.values.is_empty() {
+        return Ok(outcome(StructureStatus::NoCatalogue, None));
+    }
+    let text = CodingText {
+        text: request.text.clone(),
+        equipment: wo_equipment_label(&state.db, request.wo_id).await?,
+    };
+    launch_spec(&app)?;
+
+    let cancel = CancellationToken::new();
+    rt.chats.lock().await.insert(request.request_id.clone(), cancel.clone());
+    let result = async {
+        // Held until the proposal is ready: a removal waits for it (and stops it) first.
+        let _model = rt.model_use.read().await;
+        if cancel.is_cancelled() {
+            return Ok(outcome(StructureStatus::Cancelled, None));
+        }
+        let launch = launch_spec(&app)?;
+        let endpoint = match rt.engine.ensure(&launch).await {
+            Ok(endpoint) => endpoint,
+            Err(_) if cancel.is_cancelled() => return Ok(outcome(StructureStatus::Cancelled, None)),
+            Err(e) => return Err(engine_error(e)),
+        };
+        let _busy = rt.engine.busy_guard();
+        let ask = CodingAsk {
+            coding: true,
+            real_failure: false,
+        };
+        match structurer::propose(rt.engine.client(), &endpoint, &text, &catalogue, ask, &cancel).await {
+            Ok(p) if p.is_empty() => Ok(outcome(StructureStatus::NothingFound, None)),
+            Ok(p) => Ok(outcome(StructureStatus::Proposed, Some(p))),
+            Err(chat::ChatError::Cancelled) => Ok(outcome(StructureStatus::Cancelled, None)),
+            Err(chat::ChatError::Engine(d)) => {
+                tracing::warn!("ai: structurer failed: {}", chat::log_safe(&d));
+                Err(coded("AI_ENGINE_FAILED", "The AI engine did not answer"))
+            }
+        }
+    }
+    .await;
+    rt.chats.lock().await.remove(&request.request_id);
+    result
+}
+
+/// The coding fields an audit may name as suggested by the AI and kept by the person.
+const CODING_FIELDS: [&str; 7] = [
+    "symptom",
+    "mode",
+    "cause",
+    "mechanism",
+    "detection",
+    "effect",
+    "isFailure",
+];
+
+/// Records, after the person saved the close-out, which saved values were AI suggestions they kept
+/// ("suggéré par IA, validé par <personne>"). The values themselves are in the save's own audit.
+#[tauri::command]
+pub async fn ai_note_accepted_coding(wo_id: i64, fields: Vec<String>, state: State<'_, AppState>) -> AppResult<()> {
+    let user = require_session!(state);
+    require_permission!(state, &user, crate::rbac::permissions::IA_USE, PermissionScope::Global);
+    crate::wo::access::require_on_wo(
+        &state.db,
+        &state.permission_cache,
+        user.user_id,
+        crate::rbac::permissions::OT_EDIT,
+        wo_id,
+    )
+    .await?;
+    let kept: Vec<&str> = CODING_FIELDS
+        .into_iter()
+        .filter(|f| fields.iter().any(|g| g == f))
+        .collect();
+    if kept.is_empty() {
+        return Ok(());
+    }
+    write_audit_event(
+        &state.db,
+        AuditEventInput {
+            action_code: "ai.coding_accepted".to_string(),
+            target_type: Some("work_order".to_string()),
+            target_id: Some(wo_id.to_string()),
+            actor_id: Some(i64::from(user.user_id)),
+            auth_context: "session".to_string(),
+            result: "success".to_string(),
+            before_hash: None,
+            after_hash: None,
+            retention_class: "standard".to_string(),
+            // One flag per kept field ("aiMode": true…), each with its own label in the activity log.
+            details_json: Some(serde_json::Value::Object(
+                kept.iter()
+                    .map(|f| {
+                        (
+                            format!("ai{}{}", f[..1].to_uppercase(), &f[1..]),
+                            serde_json::Value::Bool(true),
+                        )
+                    })
+                    .collect(),
+            )),
+        },
+    )
+    .await
+    .map(|_| ())
 }
 
 /// Stops an answer being written.

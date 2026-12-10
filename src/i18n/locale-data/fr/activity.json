@@ -271,7 +271,8 @@
       "permit__worker_withdrawn": "Intervenant retiré du permis",
       "permit__personal_lock_placed": "Cadenas personnel posé sur la boîte de consignation",
       "permit__personal_lock_removed": "Cadenas personnel retiré",
-      "permit__personal_lock_forced_removal": "Cadenas personnel retiré de force (propriétaire absent)"
+      "permit__personal_lock_forced_removal": "Cadenas personnel retiré de force (propriétaire absent)",
+      "ai__coding_accepted": "Codage IA accepté"
     },
     "module": {
       "none": "Sans module",
@@ -419,7 +420,14 @@
       "old_value": "Ancienne valeur",
       "new_value": "Nouvelle valeur",
       "modelId": "Modèle IA",
-      "verified": "Fichier vérifié"
+      "verified": "Fichier vérifié",
+      "aiSymptom": "Symptôme suggéré par l'IA",
+      "aiMode": "Mode suggéré par l'IA",
+      "aiCause": "Cause suggérée par l'IA",
+      "aiMechanism": "Mécanisme suggéré par l'IA",
+      "aiDetection": "Détection suggérée par l'IA",
+      "aiEffect": "Effet suggéré par l'IA",
+      "aiIsFailure": "« Vraie panne » suggérée par l'IA"
     },
     "detailValue": {
       "modelId": {
@@ -428,6 +436,34 @@
       },
       "verified": {
         "true": "Oui",
+        "false": "Non"
+      },
+      "aiSymptom": {
+        "true": "Oui, validé",
+        "false": "Non"
+      },
+      "aiMode": {
+        "true": "Oui, validé",
+        "false": "Non"
+      },
+      "aiCause": {
+        "true": "Oui, validé",
+        "false": "Non"
+      },
+      "aiMechanism": {
+        "true": "Oui, validé",
+        "false": "Non"
+      },
+      "aiDetection": {
+        "true": "Oui, validé",
+        "false": "Non"
+      },
+      "aiEffect": {
+        "true": "Oui, validé",
+        "false": "Non"
+      },
+      "aiIsFailure": {
+        "true": "Oui, validé",
         "false": "Non"
       }
     }

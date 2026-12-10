@@ -161,5 +161,17 @@
     "rejected": "Proposal dropped: it changed the facts. The text stays as it is.",
     "changed": "The text changed meanwhile: run the assistant again.",
     "tooLong": "Proposal too long for this field ({{max}} characters at most)."
+  },
+  "coding": {
+    "propose": "Suggest coding",
+    "hint": "The AI reads what is written and fills only the empty fields, with values from Reference data. Nothing is saved without you.",
+    "working": "Reading the report…",
+    "filled_one": "{{count}} field suggested: check it before saving.",
+    "filled_other": "{{count}} fields suggested: check them before saving.",
+    "nothingEmpty": "The fields are already filled: nothing to suggest.",
+    "nothingFound": "The text does not say enough to code the failure.",
+    "noCatalogue": "No failure codes are published in Reference data.",
+    "suggestion": "AI suggestion",
+    "suggestionHint": "Suggested by the AI: keep, change or clear the value before saving."
   }
 }

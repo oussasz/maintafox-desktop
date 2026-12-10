@@ -1836,6 +1836,8 @@ Share of the unplanned failure records of the scope that are completely coded: a
 
 The stored snapshot `data_quality_score` is a sample-size score (1 when the failure count reaches the minimum sample, less below), not data quality: the Analytique hub shows its mean as "Taille d'échantillon" (en "Sample size"), from the snapshots, and never calls it quality.
 
+The OT structurer ("IA" › Proposer le codage at close-out, and the "À structurer" history queue) only proposes values for these fields, from the published reference values; nothing counts until the person saves through the existing close-out or history coding, so this KPI keeps one input path. The audit event `ai.coding_accepted` names the saved fields that were AI suggestions (no separate KPI).
+
 Formula:
 complete records / records over the window (live `study::fleet_kpis`)
 

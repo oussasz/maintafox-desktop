@@ -246,3 +246,41 @@ export const CodingProposalSchema = z.object({
   isFailure: z.boolean().nullable(),
 });
 export type CodingProposal = z.infer<typeof CodingProposalSchema>;
+
+export const StructureStatusSchema = z.enum([
+  "proposed",
+  "nothingFound",
+  "noCatalogue",
+  "cancelled",
+]);
+export const AiStructureOutcomeSchema = z.object({
+  status: StructureStatusSchema,
+  proposal: CodingProposalSchema.nullable(),
+});
+export type AiStructureOutcome = z.infer<typeof AiStructureOutcomeSchema>;
+
+/** Asks for the failure coding of a work order from what is written in the close-out window. */
+export async function structureWorkOrder(request: {
+  requestId: string;
+  woId: number;
+  text: string;
+}): Promise<AiStructureOutcome> {
+  const raw = await invoke<unknown>("ai_structure_wo", { request }, { notifyOnError: false });
+  return AiStructureOutcomeSchema.parse(raw);
+}
+
+/** The coding fields an AI suggestion may fill. */
+export type CodingField =
+  | "symptom"
+  | "mode"
+  | "cause"
+  | "mechanism"
+  | "detection"
+  | "effect"
+  | "isFailure";
+
+/** After the person saved: which saved values were AI suggestions they kept (audit only). */
+export async function noteAcceptedCoding(woId: number, fields: CodingField[]): Promise<void> {
+  if (fields.length === 0) return;
+  await invoke<null>("ai_note_accepted_coding", { woId, fields }, { notifyOnError: false });
+}

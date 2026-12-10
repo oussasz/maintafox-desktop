@@ -193,6 +193,7 @@
     "GATE_URGENCY_SCALE_INVALID": "Urgency refused: it is not a level of the urgency scale. Choose a level from the list.",
     "GATE_AI_ASSIST_EMPTY": "Write the text first: the assistant only works on what you wrote.",
     "GATE_AI_ASSIST_TOO_LONG": "The text is longer than {{max}} characters. Shorten it to use the assistant.",
+    "GATE_AI_STRUCTURE_EMPTY": "Describe the work first: the assistant only codes what is written.",
     "GATE_LABEL_AR_TOO_LONG": "Arabic label too long: {{max}} characters at most.",
     "GATE_WO_SUBTYPE_INVALID": "Sub-type refused: it does not exist, is inactive or does not belong to the nature of the chosen work order type.",
     "GATE_REOPEN_WINDOW_NOT_SET": "Cannot reopen: the reopen window is not set. Ask an administrator to set it in the settings.",
