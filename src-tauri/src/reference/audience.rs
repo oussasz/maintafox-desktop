@@ -225,6 +225,10 @@ pub const MODULE_CATALOGS: &[ModuleCatalog] = &[
         code: MODULE_CATALOG_FMECA_RATING_SCALES,
         audience: DomainAudience::Company,
     },
+    ModuleCatalog {
+        code: MODULE_CATALOG_MESSAGING_GROUPS,
+        audience: DomainAudience::Company,
+    },
 ];
 
 pub const MODULE_CATALOG_URGENCY_SCALE: &str = "WORK.URGENCY_SCALE";
@@ -242,6 +246,9 @@ pub const MODULE_CATALOG_PERMIT_TYPES: &str = "PERMIT.TYPES";
 /// codes), of which this catalog edits the definitions and attributes (`reliability::study::scales`,
 /// right `ram.manage`).
 pub const MODULE_CATALOG_FMECA_RATING_SCALES: &str = "RELIABILITY.FMECA_SCALES";
+/// The plant's messaging groups (`msg_groups`, edited through `msg_save_group`, right
+/// `msg.manage`; `messaging::groups`).
+pub const MODULE_CATALOG_MESSAGING_GROUPS: &str = "MSG.GROUPS";
 
 /// Audience of a module catalog, `None` for an unknown code.
 pub fn module_catalog_audience(code: &str) -> Option<DomainAudience> {

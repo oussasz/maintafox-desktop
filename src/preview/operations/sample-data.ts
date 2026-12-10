@@ -233,6 +233,7 @@ export const SAMPLE_WOS: Row[] = [
     status_code: "in_progress",
     status_label: "En cours",
     type_code: "preventive",
+    requires_permit: true,
     actual_start: at(0, 8),
     asset_code: "VEN-12",
     asset_label: "Ventilateur d'extraction four 1",

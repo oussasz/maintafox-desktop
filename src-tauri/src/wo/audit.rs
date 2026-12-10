@@ -358,6 +358,11 @@ fn stored_values(wo: &WorkOrder) -> Vec<(&'static str, serde_json::Value)> {
             wo.validation_auto_approved
                 .map_or(serde_json::Value::Null, serde_json::Value::Bool),
         ),
+        // "Vraie panne" (migration 304).
+        (
+            "is_failure",
+            wo.is_failure.map_or(serde_json::Value::Null, serde_json::Value::Bool),
+        ),
     ]
 }
 

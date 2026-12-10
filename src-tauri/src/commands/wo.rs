@@ -1166,6 +1166,37 @@ pub async fn set_wo_breakdown_at(
     Ok(result)
 }
 
+/// "Vraie panne": records whether the equipment of an open corrective work order really failed
+/// (`wo::failure_flag`); ot.edit at the work order's site; audited with old → new.
+#[tauri::command]
+pub async fn set_work_order_failure_flag(
+    input: crate::wo::failure_flag::WoFailureFlagInput,
+    state: State<'_, AppState>,
+) -> AppResult<crate::wo::domain::WorkOrder> {
+    let user = require_session!(state);
+    require_on_wo(&state, user.user_id, crate::rbac::permissions::OT_EDIT, input.wo_id).await?;
+    let before = queries::get_work_order(&state.db, input.wo_id).await.ok().flatten();
+    let expected = input.expected_row_version;
+    let wo = crate::wo::failure_flag::set_failure_flag(&state.db, input).await?;
+    audit::record_wo_change_with_diff(
+        &state.db,
+        audit::WoAuditInput {
+            wo_id: Some(wo.id),
+            action: "failure_flag_changed".into(),
+            actor_id: Some(i64::from(user.user_id)),
+            summary: Some("Real failure (vraie panne) changed".into()),
+            details_json: None,
+            requires_step_up: false,
+            apply_result: "applied".into(),
+        },
+        before.as_ref(),
+        Some(&wo),
+        Some(expected),
+    )
+    .await;
+    Ok(wo)
+}
+
 /// Validates a dépannage after the fact (four-eyes): ot.approve at the work order's site, never by
 /// the person who started it (`wo::depannage_validation`); audited.
 #[tauri::command]

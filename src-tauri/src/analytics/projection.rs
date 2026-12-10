@@ -11,7 +11,7 @@ use crate::kpi_definitions;
 use crate::reliability::fleet::{pooled_fleet_kpis, pooled_fleet_series, FleetWindow};
 use crate::reliability::readiness::DQ_GREEN_THRESHOLD;
 use crate::reliability::study::domain::FleetKpis;
-use crate::reliability::study::fleet_kpis::{fleet_kpis, horizon_start, FleetScope};
+use crate::reliability::study::fleet_kpis::{fleet_kpis, horizon_start, FleetScope, MIN_RATE_WINDOW_DAYS};
 
 #[derive(Debug, Clone, Deserialize)]
 pub struct AnalyticsExecutiveFilter {
@@ -84,12 +84,16 @@ pub struct AnalyticsExecutiveDashboard {
     /// Fleet reliability figures over `[now − horizon, now]` vs the horizon before it, from the one
     /// live calculation `study::fleet_kpis` (the RAMS home figures; definitions there): MTBF,
     /// MTTR (restore), A_o, and the coding completeness (`avg_data_quality`: complete records /
-    /// records). Under 90 days they are not given (`reliability.window_too_short`). The `avg_`
-    /// prefix is historical: they are pooled ratios, never means of ratios.
+    /// records). MTBF, MTTR and A_o are computed over [`Self::reliability_window_days`] (at least
+    /// 90 days: a rate on fewer days is noise), the rest over the horizon. The `avg_` prefix is
+    /// historical: they are pooled ratios, never means of ratios.
     pub avg_mtbf_hours: AnalyticsKpiValue,
     pub avg_mttr_hours: AnalyticsKpiValue,
     pub avg_availability: AnalyticsKpiValue,
     pub avg_data_quality: AnalyticsKpiValue,
+    /// Window of MTBF, MTTR and A_o: the horizon, or 90 days when the horizon is shorter (CMMS
+    /// Advisor F4 Q7; the screen says so). Every other figure keeps the horizon.
+    pub reliability_window_days: i64,
     /// "Taille d'échantillon": mean sample-size score of the latest stored KPI snapshot of each
     /// equipment refreshed in the horizon (1 when its failure count reaches the minimum sample,
     /// less below; `compute::compute_reliability_kpis`). A sample-size measure, never data quality.
@@ -268,6 +272,8 @@ pub async fn build_executive_dashboard(
         )
     };
 
+    let rate_window = horizon.max(MIN_RATE_WINDOW_DAYS);
+
     // ── Reliability figures over the horizon: the one live calculation (RAMS home) ──
     // `study::fleet_kpis` over [now − horizon, now] vs the horizon before it; the same figures as
     // the RAMS home for the same window and site. Only the sample-size score and the snapshot
@@ -297,6 +303,30 @@ pub async fn build_executive_dashboard(
         };
         let cur = fleet_kpis(db, &cur_scope).await?;
         let prev = fleet_kpis(db, &prev_scope).await?;
+        // MTBF, MTTR and A_o: never on fewer than 90 days (`MIN_RATE_WINDOW_DAYS`); a shorter
+        // horizon reads them over the 90 days ending now and the 90 days before.
+        let longer = if rate_window > horizon {
+            let rate_start = horizon_start(now, rate_window);
+            let rate_scope = FleetScope {
+                start: rate_start,
+                ..cur_scope
+            };
+            let rate_prev_scope = FleetScope {
+                start: horizon_start(rate_start, rate_window),
+                end: rate_start,
+                ..cur_scope
+            };
+            Some((
+                fleet_kpis(db, &rate_scope).await?,
+                fleet_kpis(db, &rate_prev_scope).await?,
+            ))
+        } else {
+            None
+        };
+        let (rate_cur, rate_prev) = match &longer {
+            Some((c, p)) => (c, p),
+            None => (&cur, &prev),
+        };
         let snaps = pooled_fleet_kpis(
             db,
             FleetWindow {
@@ -320,20 +350,20 @@ pub async fn build_executive_dashboard(
         (
             float_kpi(
                 "avg_mtbf_hours",
-                cur.mtbf_hours,
-                prev.mtbf_hours,
+                rate_cur.mtbf_hours,
+                rate_prev.mtbf_hours,
                 Some(kpi_definitions::catalog::MTBF),
             ),
             float_kpi(
                 "avg_mttr_hours",
-                cur.mttr_hours,
-                prev.mttr_hours,
+                rate_cur.mttr_hours,
+                rate_prev.mttr_hours,
                 Some(kpi_definitions::catalog::MTTR),
             ),
             float_kpi(
                 "avg_availability",
-                cur.availability_operational,
-                prev.availability_operational,
+                rate_cur.availability_operational,
+                rate_prev.availability_operational,
                 Some(kpi_definitions::catalog::AVAILABILITY),
             ),
             float_kpi(
@@ -613,6 +643,7 @@ pub async fn build_executive_dashboard(
     Ok(AnalyticsExecutiveDashboard {
         horizon_days: horizon,
         org_node_id: org,
+        reliability_window_days: rate_window,
         open_dis,
         open_wos,
         open_wos_rule: crate::wo::backlog::RULE_NOT_YET_CLOSED.to_string(),

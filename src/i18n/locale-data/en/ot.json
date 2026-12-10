@@ -925,6 +925,8 @@
     "narrativePlaceholder": "Describe the observed failure…",
     "sectionFailure": "Failure analysis",
     "isoFailureTaxonomyHint": "Failure mode: how the failure manifests. Failure cause: why it occurred (ISO 14224 failure data).",
+    "realFailure": "Real failure",
+    "realFailureHelp": "Yes if the equipment had failed. Only real failures count in the MTBF, the MTTR and the reliability studies.",
     "causeNotDetermined": "Cause not determined",
     "failureMode": "Failure mode",
     "failureModePlaceholder": "Mode…",

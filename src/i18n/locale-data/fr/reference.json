@@ -379,7 +379,8 @@
       "urgencyScale": "Urgence / priorité des DI et OT",
       "notificationRules": "Notifications (destinataires et escalade)",
       "notificationCategories": "Catégories de notification",
-      "fmecaScales": "Échelles AMDEC"
+      "fmecaScales": "Échelles AMDEC",
+      "messagingGroups": "Groupes"
     }
   },
   "domainLabels": {
@@ -615,6 +616,7 @@
     "reliability": "Fiabilité (AMDEC)",
     "finance": "Finance",
     "measures": "Mesures, documents et notifications",
+    "messaging": "Messagerie",
     "other": "Autres listes"
   }
 }

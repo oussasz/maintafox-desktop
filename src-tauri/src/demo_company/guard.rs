@@ -94,6 +94,7 @@ pub const SYSTEM_TABLES: &[&str] = &[
     "inventory_valuation_policies",
     "lookup_domains",
     "lookup_values",
+    "msg_settings",
     "notification_categories",
     "notification_escalation_policies",
     "notification_escalation_steps",

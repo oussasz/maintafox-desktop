@@ -57,6 +57,7 @@ const SYNTHETIC_DOMAIN_NAME_KEY: Record<string, string> = {
   "NOTIFICATION.CATEGORIES": "synthetic.domains.notificationCategories",
   "PERMIT.TYPES": "synthetic.domains.permitTypes",
   "RELIABILITY.FMECA_SCALES": "synthetic.domains.fmecaScales",
+  "MSG.GROUPS": "synthetic.domains.messagingGroups",
 };
 
 /**
@@ -93,6 +94,7 @@ export const REFERENCE_DOMAIN_GROUPS = [
   "reliability",
   "finance",
   "measures",
+  "messaging",
   "other",
 ] as const;
 
@@ -114,6 +116,7 @@ const DOMAIN_GROUP_BY_PREFIX: Record<string, ReferenceDomainGroup> = {
   MEASURE: "measures",
   DOCUMENT: "measures",
   NOTIFICATION: "measures",
+  MSG: "messaging",
 };
 
 /** The group a list is shown under, from the module prefix of its code. */

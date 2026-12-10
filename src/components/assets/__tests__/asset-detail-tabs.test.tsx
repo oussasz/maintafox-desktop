@@ -84,6 +84,7 @@ const method = {
   class_b_min_risk: 8,
   class_c_min_risk: 4,
   hse_override_score: 5,
+  safety_critical_min_score: 4,
 };
 
 beforeEach(() => {
