@@ -10,6 +10,7 @@
  */
 
 import { useTranslation } from "react-i18next";
+import { useNavigate } from "react-router-dom";
 
 import { AssetStatusBadge } from "@/components/assets/AssetStatusBadge";
 import { CriticalityBadge } from "@/components/assets/CriticalityBadge";
@@ -25,6 +26,7 @@ import { StatusChip } from "@/components/ui/status-chip";
 import { TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { mfTable } from "@/design-system/tokens";
 import { describeAppError } from "@/lib/app-error";
+import { type AssetRecordNavState, assetRecordPath } from "@/lib/asset-record-path";
 import { cn } from "@/lib/utils";
 import { useAssetSearchStore } from "@/stores/asset-search-store";
 import type { AssetSearchResult } from "@shared/ipc-types";
@@ -35,14 +37,15 @@ const LEVEL_INDENT_PX = 16;
 export function AssetResultTable() {
   const { t } = useTranslation("equipment");
   const filters = useAssetSearchStore((s) => s.filters);
-  const selectedId = useAssetSearchStore((s) => s.selectedResultId);
-  const selectAsset = useAssetSearchStore((s) => s.selectAsset);
+  const navigate = useNavigate();
   const tree = useEquipmentTree(filters);
   const repeat = useRepeatFailureAssets(filters);
 
-  // Opens the asset record (AssetDetailDialog); load errors are shown by the page.
+  // Opens the asset's record page; load errors are shown by the page.
   const handleRowClick = (asset: AssetSearchResult) => {
-    selectAsset(asset.id);
+    void navigate(assetRecordPath(asset.id), {
+      state: { fromList: true } satisfies AssetRecordNavState,
+    });
   };
 
   if (tree.rootError != null && !tree.rows.some((r) => r.kind === "asset")) {
@@ -153,12 +156,7 @@ export function AssetResultTable() {
                       if (e.key === "Enter") handleRowClick(asset);
                     }}
                     tabIndex={0}
-                    data-state={asset.id === selectedId ? "selected" : undefined}
-                    className={cn(
-                      "cursor-pointer",
-                      asset.id === selectedId && "bg-muted",
-                      !asset.is_match && "text-text-muted",
-                    )}
+                    className={cn("cursor-pointer", !asset.is_match && "text-text-muted")}
                     title={asset.is_match ? undefined : t("tree.contextRow")}
                   >
                     <TableCell className="py-1.5">

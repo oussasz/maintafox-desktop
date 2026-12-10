@@ -5,6 +5,7 @@
  * them into its own filters, so they appear as active filter chips the user can clear — never
  * a hidden filter. Only filters a list can really apply are offered here.
  */
+import { assetRecordPath } from "@/lib/asset-record-path";
 import type { DiQueue } from "@shared/ipc-types";
 
 /**
@@ -105,8 +106,8 @@ export const listLinks = {
     ])}`,
   /** One work order's sheet (the work-orders page opens it from the address). */
   workOrder: (id: number) => `/work-orders${query([[LIST_PARAM.openWo, id]])}`,
-  /** One equipment's record (the equipment page opens it from the address). */
-  asset: (id: number) => `/equipment${query([["assetId", id]])}`,
+  /** One equipment's record (the asset record page). */
+  asset: (id: number) => assetRecordPath(id),
   /** The guided new reliability (RAMS) study with one equipment handed over (ticked). */
   ramsAsset: (equipmentId: number) =>
     `/reliability/new${query([[LIST_PARAM.equipment, equipmentId]])}`,

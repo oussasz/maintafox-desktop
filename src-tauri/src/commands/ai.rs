@@ -528,7 +528,7 @@ pub async fn ai_chat(
         Some(m) if m.role == "user" => m.content.clone(),
         _ => {
             return Err(AppError::ValidationFailed(vec![
-                "The conversation must end with a question".into(),
+                "GATE_AI_NO_QUESTION: The conversation must end with a question".into(),
             ]))
         }
     };

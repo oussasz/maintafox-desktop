@@ -670,13 +670,14 @@ export function WorkOrdersPage() {
     () => [
       {
         accessorKey: "code",
+        meta: { frozen: true },
         header: t("list.columns.number"),
         cell: ({ row }) => <span className="font-mono text-xs">{row.original.code}</span>,
       },
       {
         accessorKey: "title",
         header: t("list.columns.title"),
-        meta: { grow: true },
+        meta: { grow: true, frozen: true },
         cell: ({ row }) => (
           <div className="flex min-w-0 items-center gap-f8">
             <span className="truncate" title={row.original.title}>
@@ -961,6 +962,7 @@ export function WorkOrdersPage() {
             skeletonRows={8}
             onRowClick={(row) => void openWo(row.id)}
             density="compact"
+            fillHeight
             scrollLabel={t("page.title")}
           />
         </div>
