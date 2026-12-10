@@ -583,6 +583,8 @@ export function PermitDetailPanel({ permit, onChanged }: PermitDetailPanelProps)
             size="md"
             label={t(`status.${permit.status}`, { defaultValue: t("status.unknown") })}
             tone={toneOf(PERMIT_STATUS_TONE, permit.status)}
+            flow="permit"
+            code={permit.status}
           />
         </span>
       </header>

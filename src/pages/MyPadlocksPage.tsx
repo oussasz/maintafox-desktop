@@ -17,6 +17,7 @@ import { ModulePageShell } from "@/components/layout/ModulePageShell";
 import { PermitWorkersPanel } from "@/components/permits/PermitWorkersPanel";
 import { ErrorState } from "@/components/ui/data-state";
 import { StatusChip } from "@/components/ui/status-chip";
+import { PERMIT_STATUS_TONE, toneOf } from "@/design-system/tone";
 import { listMyPadlockPermits, type MyPadlockPermit } from "@/services/permit-workers-service";
 
 export function MyPadlocksPage() {
@@ -70,7 +71,12 @@ export function MyPadlocksPage() {
             <li key={permit.id} className="space-y-2 rounded-tile border border-surface-border p-3">
               <div className="flex flex-wrap items-center gap-2">
                 <span className="font-medium text-text-primary">{permit.code}</span>
-                <StatusChip label={t(`status.${permit.status}`, permit.status)} tone="info" />
+                <StatusChip
+                  label={t(`status.${permit.status}`, permit.status)}
+                  tone={toneOf(PERMIT_STATUS_TONE, permit.status)}
+                  flow="permit"
+                  code={permit.status}
+                />
                 {permit.asset_label ? (
                   <span className="text-xs text-text-muted">{permit.asset_label}</span>
                 ) : null}

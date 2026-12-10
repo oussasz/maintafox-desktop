@@ -83,6 +83,8 @@ export function ReservationInsightsPanel({ reservations }: ReservationInsightsPa
                   <StatusChip
                     label={t(`detail.reservationStatuses.${r.status}`, { defaultValue: r.status })}
                     tone={toneOf(RESERVATION_STATUS_TONE, r.status)}
+                    flow="reservation"
+                    code={r.status}
                   />
                   <span className="font-medium tabular-nums">
                     {t("detail.reservations.reservedQty", {

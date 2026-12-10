@@ -97,6 +97,16 @@ export function criticalityTone(catalog: EquipmentTaxonomyCatalog | null, code: 
   return rank == null ? "neutral" : (CRITICALITY_RANK_TONE[rank] ?? "neutral");
 }
 
+/** Rising level bars of a criticality: the first level (most critical) is the top, the third and below the lowest. */
+export function criticalityLevel(
+  catalog: EquipmentTaxonomyCatalog | null,
+  code: string | null | undefined,
+): 1 | 2 | 3 | undefined {
+  const rank = criticalityRank(catalog, code);
+  if (rank == null) return undefined;
+  return rank === 0 ? 3 : rank === 1 ? 2 : 1;
+}
+
 export function criticalityLabelKey(code: string): string | null {
   return CRITICALITY_LABEL_KEY[code.trim().toUpperCase()] ?? null;
 }

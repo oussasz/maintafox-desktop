@@ -323,7 +323,9 @@ export function SupplierArticleSourcesSection({
                       </Badge>
                     ) : null}
                     {source.is_active === 0 ? (
-                      <Badge tone="neutral">{tc("status.inactive")}</Badge>
+                      <Badge tone="neutral" kind="plain" muted>
+                        {tc("status.inactive")}
+                      </Badge>
                     ) : null}
                   </div>
                   {source.supplier_article_code ? (

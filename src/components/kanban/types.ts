@@ -16,6 +16,8 @@ export interface KanbanBadge {
   label: string;
   tone?: KanbanTone | undefined;
   icon?: LucideIcon | undefined;
+  /** Priority / criticality: shown as rising level bars (1–3). */
+  level?: 1 | 2 | 3 | undefined;
 }
 
 /** Icon + text pair rendered in the card footer meta row. */

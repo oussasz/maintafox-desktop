@@ -90,6 +90,7 @@ export function HomeEquipmentTiles({ assets }: { assets: HomeSupervisionAssets }
           {selected.status_label ? (
             <StatusChip
               tone="danger"
+              kind="equipment"
               label={selected.status_label}
               className="shrink-0 text-white"
             />
@@ -153,7 +154,12 @@ function EquipmentTile(props: {
             <Cog className="size-f21" aria-hidden />
           </span>
           {asset.status_label ? (
-            <StatusChip tone="danger" label={asset.status_label} className="text-white" />
+            <StatusChip
+              tone="danger"
+              kind="equipment"
+              label={asset.status_label}
+              className="text-white"
+            />
           ) : null}
         </span>
         <span className="mt-f13 block truncate pr-f55 text-sm font-bold">{asset.asset_code}</span>

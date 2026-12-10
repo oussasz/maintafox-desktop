@@ -86,6 +86,8 @@ export function WoDiManagementPanel() {
                 </span>
                 <Badge
                   tone={toneOf(WO_STATUS_TONE, wo.status_code ?? "draft")}
+                  flow="wo"
+                  code={wo.status_code ?? "draft"}
                   className="shrink-0"
                 >
                   {t(`status.${wo.status_code ?? "draft"}`)}

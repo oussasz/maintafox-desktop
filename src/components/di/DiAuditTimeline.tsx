@@ -11,6 +11,7 @@ import {
   Check,
   XCircle,
   Zap,
+  ShieldCheck,
   ShieldX,
   Clock,
   CornerUpLeft,
@@ -21,7 +22,7 @@ import { useCallback, useMemo } from "react";
 import { useTranslation } from "react-i18next";
 
 import { Timeline } from "@/components/timeline";
-import type { TimelineEntry, TimelineTone } from "@/components/timeline";
+import type { TimelineBadge, TimelineEntry, TimelineTone } from "@/components/timeline";
 import { mfTone } from "@/design-system/tone";
 import { useLatestHistory } from "@/hooks/use-latest-history";
 import { formatPersonLabel } from "@/lib/display";
@@ -103,11 +104,15 @@ export function DiAuditTimeline({ diId }: DiAuditTimelineProps) {
   const entries: TimelineEntry[] = useMemo(
     () =>
       events.map((evt) => {
-        const badges = [
+        const badges: TimelineBadge[] = [
           { label: resultLabel(evt.apply_result), tone: resultTone(evt.apply_result) },
         ];
         if (evt.requires_step_up === 1) {
-          badges.push({ label: t("auditTimeline.stepUp"), tone: "info" as TimelineTone });
+          badges.push({
+            label: t("auditTimeline.stepUp"),
+            tone: "info" as TimelineTone,
+            icon: ShieldCheck,
+          });
         }
         return {
           id: String(evt.id),

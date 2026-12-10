@@ -20,6 +20,7 @@ import { PersonScheduleExceptions } from "@/components/personnel/PersonScheduleE
 import { PersonnelPortrait } from "@/components/personnel/PersonnelPortrait";
 import { PersonCapacityDays } from "@/components/personnel/TeamCapacityDays";
 import { absenceBlockTitle } from "@/components/personnel/absence-block-display";
+import { personnelEmploymentTone } from "@/components/personnel/personnel-status-styles";
 import { PersonQualificationSheet } from "@/components/personnel/qualification/PersonQualificationSheet";
 import { usePersonnelLists } from "@/components/personnel/use-personnel-lists";
 import { Timeline, type TimelineEntry } from "@/components/timeline";
@@ -300,12 +301,12 @@ export function PersonnelDetailWorkspace({ detail }: PersonnelDetailWorkspacePro
         designation={p.full_name}
         statusSlot={
           <div className="flex flex-wrap items-center gap-1.5">
-            <Badge variant="outline" className="text-[10px] capitalize">
+            <span className="text-xs capitalize text-muted-foreground">
               {p.employment_origin
                 ? t(`employmentOrigin.${p.employment_origin}`, p.employment_origin)
                 : "—"}
-            </Badge>
-            <Badge variant="outline" className="text-[10px]">
+            </span>
+            <Badge tone={personnelEmploymentTone(p.employment_status)}>
               {p.employment_status ? lists.text("employment_statuses", p.employment_status) : "—"}
             </Badge>
             {statusToReview ? <ReviewMark /> : null}
@@ -495,11 +496,7 @@ export function PersonnelDetailWorkspace({ detail }: PersonnelDetailWorkspacePro
                     <span className="font-medium">
                       {t("detail.rates.effectiveFrom")}: {fmt(rc.effective_from)}
                     </span>
-                    {isActive ? (
-                      <Badge variant="secondary" className="text-[10px]">
-                        {t("detail.rates.active")}
-                      </Badge>
-                    ) : null}
+                    {isActive ? <Badge tone="success">{t("detail.rates.active")}</Badge> : null}
                   </div>
                   <div className="mt-1 text-text-muted">
                     {t("detail.rates.labor")}: {formatCurrency(rc.labor_rate)} ·{" "}

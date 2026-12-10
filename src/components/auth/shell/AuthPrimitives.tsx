@@ -2,7 +2,7 @@ import { AlertTriangle, CheckCircle2, Info, Loader2, Monitor, XCircle } from "lu
 import { forwardRef, type ButtonHTMLAttributes, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 
-import { Voyant } from "@/components/ui/status-chip";
+import { StatusChip } from "@/components/ui/status-chip";
 import { mfAuth, mfAuthAlert } from "@/design-system/tokens";
 import type { Tone } from "@/design-system/tone";
 import { cn } from "@/lib/utils";
@@ -155,17 +155,9 @@ const CHIP_TONE: Record<AuthStatusChipProps["tone"], Tone> = {
   neutral: "neutral",
 };
 
-/** Connectivity / licence state: a voyant (machine light) followed by the label. */
+/** Connectivity / licence state: an icon of the meaning followed by the label. */
 export function AuthStatusChip({ tone, children, className }: AuthStatusChipProps) {
   return (
-    <span
-      className={cn(
-        "inline-flex h-f21 max-w-full items-center gap-f8 whitespace-nowrap text-xs font-normal text-text-primary",
-        className,
-      )}
-    >
-      <Voyant tone={CHIP_TONE[tone]} />
-      <span className="truncate">{children}</span>
-    </span>
+    <StatusChip tone={CHIP_TONE[tone]} label={children} {...(className ? { className } : {})} />
   );
 }

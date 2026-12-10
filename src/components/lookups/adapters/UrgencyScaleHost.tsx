@@ -11,7 +11,11 @@ import { Check, Lock, Pencil, X } from "lucide-react";
 import { useCallback, useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 
-import { urgencyLevelLabel, urgencyTone } from "@/components/common/urgency/use-urgency-scale";
+import {
+  urgencyLevel,
+  urgencyLevelLabel,
+  urgencyTone,
+} from "@/components/common/urgency/use-urgency-scale";
 import {
   ReferenceValueTable,
   ReferenceValueTableBody,
@@ -247,6 +251,7 @@ export function UrgencyScaleHost() {
                   <StatusChip
                     label={urgencyLevelLabel(row, i18n.language)}
                     tone={urgencyTone(row.code)}
+                    level={urgencyLevel(row.code)}
                   />
                 </ReferenceValueTableCell>
                 <ReferenceValueTableCell>

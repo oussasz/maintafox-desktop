@@ -74,7 +74,7 @@ export function DiArchivePanel({ refreshKey = 0, onRowClick }: DiArchivePanelPro
           const s = row.original.status;
           const dispositionKey = dispositionLabelKey(row.original.disposition_code);
           return (
-            <Badge tone={toneOf(DI_STATUS_TONE, s)}>
+            <Badge tone={toneOf(DI_STATUS_TONE, s)} flow="di" code={s}>
               {dispositionKey
                 ? t(dispositionKey as "disposition.other")
                 : t(`status.${diStatusToI18nKey(s)}` as const)}

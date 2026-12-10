@@ -138,14 +138,11 @@ function Preview() {
   return (
     <PermissionContext.Provider value={allRights}>
       <HashRouter>
-        {/* Same frame as the app shell: navy frame, menu rail, rounded page canvas. */}
+        {/* Same frame as the app shell: navy frame, menu rail, rounded page canvas with its top bar. */}
         <div className="flex h-screen overflow-hidden bg-frame">
           <Sidebar items={defaultNavItems} />
-          <div className="flex min-w-0 flex-1 flex-col py-3 pr-3">
-            <div
-              className="relative flex min-h-0 flex-1 flex-col overflow-hidden rounded-frame bg-surface-0"
-              data-testid="app-canvas"
-            >
+          <div className="flex min-w-0 flex-1 flex-col py-f13 pr-f13">
+            <div className="relative flex min-h-0 flex-1 flex-col overflow-hidden rounded-frame bg-surface-0">
               <TopBar />
               <div className="flex min-h-0 flex-1">
                 <PreviewMain />

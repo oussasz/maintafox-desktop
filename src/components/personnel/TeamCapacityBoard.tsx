@@ -6,6 +6,7 @@ import { PermissionGate } from "@/components/PermissionGate";
 import { DataTable } from "@/components/data/DataTable";
 import { SmartFilterBar } from "@/components/filters/SmartFilterBar";
 import type { SmartFilterDef } from "@/components/filters/smart-filter-types";
+import { ResizableSplit } from "@/components/layout/ResizableSplit";
 import { CrestIconPicker } from "@/components/personnel/CrestIconPicker";
 import { CrewBadge } from "@/components/personnel/CrewBadge";
 import { TeamDetailWorkspace } from "@/components/personnel/TeamDetailWorkspace";
@@ -316,6 +317,7 @@ export const TeamCapacityBoard = forwardRef<TeamCapacityBoardHandle, TeamCapacit
         {
           id: "crest",
           header: "",
+          meta: { frozen: true },
           cell: ({ row }) => (
             <CrewBadge
               code={row.original.code}
@@ -329,11 +331,13 @@ export const TeamCapacityBoard = forwardRef<TeamCapacityBoardHandle, TeamCapacit
         {
           accessorKey: "code",
           header: t("crews.list.code"),
+          meta: { frozen: true },
           cell: ({ row }) => <span className="font-mono text-xs">{row.original.code}</span>,
         },
         {
           accessorKey: "name",
           header: t("crews.list.name"),
+          meta: { grow: true, frozen: true },
           cell: ({ row }) => <span className="font-medium">{row.original.name}</span>,
         },
         {
@@ -456,23 +460,27 @@ export const TeamCapacityBoard = forwardRef<TeamCapacityBoardHandle, TeamCapacit
         ) : null}
 
         {!loading && tableRows.length > 0 ? (
-          <div className={cn(mfLayout.moduleWorkspaceSplit, "min-h-0 flex-1")}>
-            <div
-              className={cn(
-                "flex min-h-0 flex-col overflow-auto border-r border-surface-border",
-                detailTeamId != null ? "w-[55%] min-w-[360px]" : "w-full",
-              )}
-            >
-              <DataTable
-                columns={columns}
-                data={tableRows}
-                pageSize={20}
-                onRowClick={(row) => openDetail(row)}
-                isRowSelected={(row) => row.id === detailTeamId}
-              />
-            </div>
-            {detailTeamId != null ? (
-              <div className="min-w-[300px] flex-1 overflow-hidden">
+          <ResizableSplit
+            storageKey="personnel.teams"
+            defaultShare={0.55}
+            minStart={360}
+            minEnd={300}
+            className={cn(mfLayout.moduleWorkspaceSplit, "min-h-0 flex-1")}
+            start={
+              <div className="flex min-h-0 flex-1 flex-col overflow-auto">
+                <DataTable
+                  columns={columns}
+                  data={tableRows}
+                  pageSize={20}
+                  density="compact"
+                  fillHeight
+                  onRowClick={(row) => openDetail(row)}
+                  isRowSelected={(row) => row.id === detailTeamId}
+                />
+              </div>
+            }
+            end={
+              detailTeamId != null ? (
                 <TeamDetailWorkspace
                   teamId={detailTeamId}
                   dateFrom={dateFrom}
@@ -487,9 +495,9 @@ export const TeamCapacityBoard = forwardRef<TeamCapacityBoardHandle, TeamCapacit
                   onRosterChanged={refresh}
                   {...(detailTeamId === openTeamId ? { initialTab: "capacity" } : {})}
                 />
-              </div>
-            ) : null}
-          </div>
+              ) : null
+            }
+          />
         ) : null}
 
         <Dialog open={dialogOpen} onOpenChange={setDialogOpen}>

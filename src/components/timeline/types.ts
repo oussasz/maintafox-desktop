@@ -1,3 +1,4 @@
+import type { LucideIcon } from "lucide-react";
 import type { ReactNode } from "react";
 
 /** Semantic tone for badges and row emphasis. */
@@ -11,6 +12,8 @@ export type TimelineDensity = "compact" | "comfortable";
 export interface TimelineBadge {
   label: string;
   tone?: TimelineTone | undefined;
+  /** Icon of the marker's meaning (step-up → shield …); default: the tone's own icon. */
+  icon?: LucideIcon | undefined;
 }
 
 export interface TimelineLink {
