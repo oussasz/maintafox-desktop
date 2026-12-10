@@ -1248,6 +1248,12 @@ pub const ROW_SPECS: &[RowSpec] = &[
                         // deletes `work_permits` rows): its sync id is in the sealed hash, and a
                         // deleted target would be encoded empty, breaking that PC's chain.
                         ("permit_role", "work_permits"),
+                        // A messaging group created, changed, deactivated or reactivated
+                        // (`messaging::groups`): groups are never hard-deleted.
+                        ("msg_group", "msg_groups"),
+                        // Message retention changed or applied (`messaging::retention`): the target
+                        // is the settings key, the same on every PC, sent as it is.
+                        ("msg_settings", NOT_A_ROW),
                         // A block's critical flag changed (`personnel::availability`): the target
                         // is already the block's sync id, the same on every PC, sent as it is, so
                         // the audit is unchanged when the block is deleted later.

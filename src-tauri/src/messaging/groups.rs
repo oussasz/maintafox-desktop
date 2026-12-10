@@ -242,14 +242,18 @@ pub async fn save_group<C: ConnectionTrait + TransactionTrait>(
         }
         wanted.push(m.clone());
     }
+    // Compared here, not in SQL: SQLite's LOWER folds only ASCII ("Équipe" and "équipe" are one name).
+    let wanted_name = name.to_lowercase();
     let taken = db
-        .query_one(Statement::from_sql_and_values(
+        .query_all(Statement::from_sql_and_values(
             DbBackend::Sqlite,
-            "SELECT 1 AS ok FROM msg_groups WHERE LOWER(TRIM(name)) = LOWER(?) AND id <> ?",
-            [name.into(), input.id.unwrap_or(0).into()],
+            "SELECT name FROM msg_groups WHERE id <> ?",
+            [input.id.unwrap_or(0).into()],
         ))
         .await?
-        .is_some();
+        .iter()
+        .filter_map(|row| row.try_get::<String>("", "name").ok())
+        .any(|other| other.trim().to_lowercase() == wanted_name);
     if taken {
         return Err(refuse(ERR_GROUP_NAME_TAKEN, "another group has this name"));
     }
