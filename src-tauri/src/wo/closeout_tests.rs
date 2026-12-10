@@ -877,7 +877,9 @@ pub(crate) mod tests {
         let rv = advance_to_completed_verified(db, wo_id, rv).await;
         let now = chrono::Utc::now().to_rfc3339();
         let hash = crate::auth::password::hash_password(SIGNER_PASSWORD).expect("hash");
-        // The failure mode and the suggested article are plain ids here (no catalogue rows).
+        // A published failure mode (the close checks it, "cause non déterminée" or not); the
+        // suggested article is a plain id here (no catalogue row).
+        let (mode, _) = crate::wo::gap06_regression_tests::tests::ensure_failure_mode_and_cause_ids(db).await;
         db.execute_unprepared("PRAGMA foreign_keys = OFF")
             .await
             .expect("fk off");
@@ -885,15 +887,16 @@ pub(crate) mod tests {
             "UPDATE closeout_validation_policies SET require_fmeca_parts_for_critical = 1, \
              fmeca_parts_override_allowed_roles_json = '[\"Administrator\"]'"
                 .to_string(),
-            format!("UPDATE work_order_failure_details SET failure_mode_id = 9101 WHERE work_order_id = {wo_id}"),
+            format!("UPDATE work_order_failure_details SET failure_mode_id = {mode} WHERE work_order_id = {wo_id}"),
             "INSERT INTO fmeca_analyses (entity_sync_id, equipment_id, title, created_at, updated_at) \
              VALUES ('fa-signer-test', 1, 'Pompe', datetime('now'), datetime('now'))"
                 .to_string(),
-            "INSERT INTO fmeca_items (entity_sync_id, analysis_id, failure_mode_id, severity, occurrence, \
-             detectability, rpn, review_required, updated_at) \
-             SELECT 'fi-signer-test', id, 9101, 10, 10, 10, 1000, 0, datetime('now') FROM fmeca_analyses \
-             WHERE entity_sync_id = 'fa-signer-test'"
-                .to_string(),
+            format!(
+                "INSERT INTO fmeca_items (entity_sync_id, analysis_id, failure_mode_id, severity, occurrence, \
+                 detectability, rpn, review_required, updated_at) \
+                 SELECT 'fi-signer-test', id, {mode}, 10, 10, 10, 1000, 0, datetime('now') FROM fmeca_analyses \
+                 WHERE entity_sync_id = 'fa-signer-test'"
+            ),
             "INSERT INTO fmeca_item_parts (fmeca_item_id, article_id) \
              SELECT id, 9202 FROM fmeca_items WHERE entity_sync_id = 'fi-signer-test'"
                 .to_string(),
