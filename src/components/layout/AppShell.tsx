@@ -1,4 +1,4 @@
-import { type ReactNode, useEffect, useRef, useState } from "react";
+import { type ReactNode, useContext, useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 
 import { AdminRecoveryNotice } from "@/components/auth/AdminRecoveryNotice";
@@ -11,6 +11,7 @@ import { AppToastHost } from "@/components/shell/AppToastHost";
 import { DatabaseRecoveryScreen } from "@/components/startup/DatabaseRecoveryScreen";
 import { LoadingScreen } from "@/components/ui/maintafox-loader";
 import { UpdateBanner } from "@/components/updates/UpdateBanner";
+import { PermissionContext } from "@/contexts/PermissionContext";
 import { mfAuth } from "@/design-system/tokens";
 import { useIdleLock } from "@/hooks/use-idle-lock";
 import { useUpdateScheduler } from "@/hooks/use-updater";
@@ -20,6 +21,7 @@ import { useSessionStore } from "@/store/session-store";
 import { useLocaleStore } from "@/stores/locale-store";
 import { useMessagingUiStore } from "@/stores/messaging-ui-store";
 import { useSyncOrchestratorStore } from "@/stores/sync-orchestrator-store";
+import { P } from "@shared/rbac/permissions.generated";
 
 import { Sidebar } from "./Sidebar";
 import { StatusBar } from "./StatusBar";
@@ -41,7 +43,25 @@ export function AppShell({ children }: AppShellProps) {
   const sessionLocked = useSessionStore((s) => s.info?.is_locked === true);
   const sessionUserId = useSessionStore((s) => s.info?.user_id ?? null);
   // Full-screen messaging takes the whole page area (the page stays mounted, only hidden).
-  const messagingFullScreen = useMessagingUiStore((s) => s.open && s.fullScreen);
+  // Read without throwing (no provider in some tests): without `msg.use` there is no drawer, so
+  // the page must never be hidden for it.
+  const permissions = useContext(PermissionContext);
+  const canUseMessages = permissions?.can(P.MSG_USE) ?? false;
+  const permissionsLoading = permissions?.isLoading ?? false;
+  const messagingFullScreen = useMessagingUiStore((s) => s.open && s.fullScreen) && canUseMessages;
+  const resetMessaging = useMessagingUiStore((s) => s.reset);
+  // Another person signs in (or out): nothing of the previous user's drawer carries over.
+  const lastUserId = useRef(sessionUserId);
+  useEffect(() => {
+    if (lastUserId.current !== sessionUserId) {
+      lastUserId.current = sessionUserId;
+      resetMessaging();
+    }
+  }, [sessionUserId, resetMessaging]);
+  // The right was lost while the drawer was open: it closes and its state is dropped.
+  useEffect(() => {
+    if (permissions && !permissionsLoading && !canUseMessages) resetMessaging();
+  }, [permissions, permissionsLoading, canUseMessages, resetMessaging]);
   // While the forced-removal acknowledgement screen is shown, the rest of the app is inert
   // (unreachable by mouse, keyboard and screen readers).
   const [gateActive, setGateActive] = useState(false);

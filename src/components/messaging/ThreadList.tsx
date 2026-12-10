@@ -1,9 +1,10 @@
 import { Link2, Paperclip, Star, TriangleAlert, VolumeX } from "lucide-react";
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 
 import { SmartFilterBar } from "@/components/filters/SmartFilterBar";
 import { EmptyState } from "@/components/ui/empty-state";
+import { useDebouncedValue } from "@/hooks/useDebouncedValue";
 import { cn } from "@/lib/utils";
 import { type MessageFolder, type ThreadSummary, listThreads } from "@/services/messaging-service";
 import { useMessagingUiStore } from "@/stores/messaging-ui-store";
@@ -25,22 +26,29 @@ export function ThreadList({
   const listVersion = useMessagingUiStore((s) => s.listVersion);
   const unread = useMessagingUiStore((s) => s.unreadCount);
   const [search, setSearch] = useState("");
+  // One request per pause in typing, not per keystroke.
+  const debouncedSearch = useDebouncedValue(search, 250);
   const [threads, setThreads] = useState<ThreadSummary[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
+  // Only the latest request may answer (folder or search changed meanwhile).
+  const requestToken = useRef(0);
   const load = useCallback(async () => {
+    const token = ++requestToken.current;
     setLoading(true);
     setError(null);
     try {
-      setThreads(await listThreads(folder, search.trim() || undefined));
+      const rows = await listThreads(folder, debouncedSearch.trim() || undefined);
+      if (token === requestToken.current) setThreads(rows);
     } catch (e) {
+      if (token !== requestToken.current) return;
       setThreads([]);
       setError(messagingErrorText(e));
     } finally {
-      setLoading(false);
+      if (token === requestToken.current) setLoading(false);
     }
-  }, [folder, search]);
+  }, [folder, debouncedSearch]);
 
   // `listVersion` is bumped when a conversation changed (marked, sent).
   // biome-ignore lint/correctness/useExhaustiveDependencies: reload on version bump

@@ -1,6 +1,39 @@
 import { create } from "zustand";
 
-import { type MessageFolder, getUnreadMessageCount } from "@/services/messaging-service";
+import {
+  type MessageFolder,
+  type RecipientOption,
+  type RecordCard,
+  getUnreadMessageCount,
+} from "@/services/messaging-service";
+
+/** The new-message form, kept here so it survives the full-screen toggle and a closed drawer. */
+export interface ComposeDraft {
+  recipients: RecipientOption[];
+  subject: string;
+  category: string | null;
+  important: boolean;
+  body: string;
+  links: RecordCard[];
+  /** Files still to upload (after a send: only those that failed). */
+  files: File[];
+  /** Set once the message is sent: a retry only uploads the files again. */
+  sent: { threadId: number; messageId: number } | null;
+}
+
+export const EMPTY_DRAFT: ComposeDraft = {
+  recipients: [],
+  subject: "",
+  category: null,
+  important: false,
+  body: "",
+  links: [],
+  files: [],
+  sent: null,
+};
+
+/** The Messages button of the top bar: focus returns to it when the drawer closes. */
+export const MESSAGES_BUTTON_ID = "messages-button";
 
 /** What the drawer shows in its (single) pane: the list, one conversation, or the composer. */
 export type MessagingView = "list" | "thread" | "compose";
@@ -14,6 +47,11 @@ export interface MessagingUiState {
   /** Bumped after something changed (sent, marked) so the list reloads. */
   listVersion: number;
   unreadCount: number;
+  draft: ComposeDraft;
+  patchDraft: (patch: Partial<ComposeDraft>) => void;
+  clearDraft: () => void;
+  /** Back to the initial state (sign-out, another user, lost right). */
+  reset: () => void;
   openDrawer: () => void;
   closeDrawer: () => void;
   toggleDrawer: () => void;
@@ -27,7 +65,7 @@ export interface MessagingUiState {
   resetUnread: () => void;
 }
 
-export const useMessagingUiStore = create<MessagingUiState>((set) => ({
+export const useMessagingUiStore = create<MessagingUiState>((set, get) => ({
   open: false,
   fullScreen: false,
   view: "list",
@@ -35,6 +73,20 @@ export const useMessagingUiStore = create<MessagingUiState>((set) => ({
   selectedThreadId: null,
   listVersion: 0,
   unreadCount: 0,
+  draft: EMPTY_DRAFT,
+  patchDraft: (patch) => set((s) => ({ draft: { ...s.draft, ...patch } })),
+  clearDraft: () => set({ draft: EMPTY_DRAFT }),
+  reset: () =>
+    set({
+      open: false,
+      fullScreen: false,
+      view: "list",
+      folder: "inbox",
+      selectedThreadId: null,
+      listVersion: 0,
+      unreadCount: 0,
+      draft: EMPTY_DRAFT,
+    }),
   openDrawer: () => set({ open: true }),
   closeDrawer: () =>
     set((s) => ({
@@ -59,7 +111,13 @@ export const useMessagingUiStore = create<MessagingUiState>((set) => ({
   refreshUnread: async () => {
     try {
       const n = await getUnreadMessageCount();
-      set({ unreadCount: typeof n === "number" ? n : 0 });
+      const next = typeof n === "number" ? n : 0;
+      const { unreadCount, open } = get();
+      // New mail while the drawer is open: the list reloads.
+      set((s) => ({
+        unreadCount: next,
+        listVersion: open && next > unreadCount ? s.listVersion + 1 : s.listVersion,
+      }));
     } catch {
       /* silent: the badge keeps its last value */
     }

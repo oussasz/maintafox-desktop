@@ -26,7 +26,7 @@ import { usePermissions } from "@/hooks/use-permissions";
 import { useSession } from "@/hooks/use-session";
 import { isBlockingGateActive } from "@/lib/blocking-gate";
 import { useAppStore } from "@/store/app-store";
-import { useMessagingUiStore } from "@/stores/messaging-ui-store";
+import { MESSAGES_BUTTON_ID, useMessagingUiStore } from "@/stores/messaging-ui-store";
 import { useSyncOrchestratorStore } from "@/stores/sync-orchestrator-store";
 import type { DeviceTrustStatus } from "@shared/ipc-types";
 import { P } from "@shared/rbac/permissions.generated";
@@ -182,6 +182,7 @@ export function TopBar() {
         {canUseMessages ? (
           <button
             type="button"
+            id={MESSAGES_BUTTON_ID}
             onClick={toggleMessages}
             title={t("messages.open")}
             aria-label={t("messages.aria", { count: unreadMessages })}

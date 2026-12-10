@@ -12,6 +12,7 @@ import {
   createThread,
 } from "@/services/messaging-service";
 import { pushAppToast } from "@/store/app-toast-store";
+import { useMessagingUiStore } from "@/stores/messaging-ui-store";
 
 import { AttachmentPicker } from "./AttachmentPicker";
 import { CategorySelect } from "./CategorySelect";
@@ -49,55 +50,72 @@ export function Composer({
   onCancel: () => void;
 }) {
   const { t } = useTranslation("messaging");
-  const [recipients, setRecipients] = useState<RecipientOption[]>([]);
-  const [subject, setSubject] = useState("");
-  const [category, setCategory] = useState<string | null>(null);
-  const [important, setImportant] = useState(false);
-  const [body, setBody] = useState("");
-  const [links, setLinks] = useState<RecordCardData[]>([]);
-  const [files, setFiles] = useState<File[]>([]);
+  const draft = useMessagingUiStore((st) => st.draft);
+  const patchDraft = useMessagingUiStore((st) => st.patchDraft);
+  const clearDraft = useMessagingUiStore((st) => st.clearDraft);
+  const { recipients, subject, category, important, body, links, files, sent: alreadySent } = draft;
+  const setRecipients = (v: RecipientOption[]) => patchDraft({ recipients: v });
+  const setSubject = (v: string) => patchDraft({ subject: v });
+  const setCategory = (v: string | null) => patchDraft({ category: v });
+  const setImportant = (v: boolean) => patchDraft({ important: v });
+  const setBody = (v: string) => patchDraft({ body: v });
+  const setLinks = (v: RecordCardData[]) => patchDraft({ links: v });
+  const setFiles = (v: File[]) => patchDraft({ files: v });
   const [errors, setErrors] = useState<ComposerValidation>({});
   const [serverError, setServerError] = useState<string | null>(null);
   const [sending, setSending] = useState(false);
 
   async function submit() {
-    const problems = validateComposer(t as never, { recipients, subject, body });
-    setErrors(problems);
     setServerError(null);
-    if (Object.keys(problems).length > 0) return;
+    if (!alreadySent) {
+      const problems = validateComposer(t as never, { recipients, subject, body });
+      setErrors(problems);
+      if (Object.keys(problems).length > 0) return;
+    }
     if (files.some((f) => fileProblem(f))) return;
     setSending(true);
     try {
-      const sent = await createThread({
-        subject: subject.trim(),
-        category_code: category,
-        is_important: important,
-        recipients: recipients.map((r) => ({
-          kind: r.kind as "user" | "team" | "msg_group",
-          id: r.id,
-        })),
-        body,
-        links: links.flatMap((l) =>
-          l.record_id == null
-            ? []
-            : [{ record_kind: l.record_kind as LinkKind, record_id: l.record_id }],
-        ),
-      });
-      const failed = await uploadMessageFiles(sent.message_id, files);
-      if (failed.length > 0) {
-        pushAppToast({
-          title: t("compose.sentWithErrors", { names: failed.join(", ") }),
-          variant: "destructive",
+      let sent = alreadySent;
+      if (!sent) {
+        const created = await createThread({
+          subject: subject.trim(),
+          category_code: category,
+          is_important: important,
+          recipients: recipients.map((r) => ({
+            kind: r.kind as "user" | "team" | "msg_group",
+            id: r.id,
+          })),
+          body,
+          links: links.flatMap((l) =>
+            l.record_id == null
+              ? []
+              : [{ record_kind: l.record_kind as LinkKind, record_id: l.record_id }],
+          ),
         });
-      } else {
-        pushAppToast({ title: t("compose.sent"), variant: "success" });
+        sent = { threadId: created.thread_id, messageId: created.message_id };
+        patchDraft({ sent });
       }
-      onSent(sent.thread_id);
+      const failed = await uploadMessageFiles(sent.messageId, files);
+      if (failed.length > 0) {
+        // The message is sent: the form stays, with the files that failed, until they all go.
+        patchDraft({ files: failed });
+        return;
+      }
+      clearDraft();
+      pushAppToast({ title: t("compose.sent"), variant: "success" });
+      onSent(sent.threadId);
     } catch (e) {
       setServerError(messagingErrorText(e));
     } finally {
       setSending(false);
     }
+  }
+
+  function cancel() {
+    const sent = alreadySent;
+    clearDraft();
+    if (sent) onSent(sent.threadId);
+    else onCancel();
   }
 
   const fieldLabel = "mb-f3 block text-xs font-medium text-text-secondary";
@@ -180,6 +198,11 @@ export function Composer({
           <LinkPicker selected={links} onChange={setLinks} />
         </div>
         <AttachmentPicker files={files} onChange={setFiles} />
+        {alreadySent && files.length > 0 ? (
+          <p className="text-sm text-status-danger" role="alert">
+            {t("compose.attachmentsFailed", { names: files.map((f) => f.name).join(", ") })}
+          </p>
+        ) : null}
         {serverError ? (
           <p className="text-sm text-status-danger" role="alert">
             {serverError}
@@ -187,11 +210,15 @@ export function Composer({
         ) : null}
       </div>
       <div className="flex shrink-0 justify-end gap-f8 border-t border-surface-border px-f21 py-f13">
-        <Button type="button" variant="outline" onClick={onCancel} disabled={sending}>
+        <Button type="button" variant="outline" onClick={cancel} disabled={sending}>
           {t("compose.cancel")}
         </Button>
         <Button type="submit" disabled={sending}>
-          {sending ? t("compose.sending") : t("compose.send")}
+          {sending
+            ? t("compose.sending")
+            : alreadySent
+              ? t("compose.retryAttachments")
+              : t("compose.send")}
         </Button>
       </div>
     </form>

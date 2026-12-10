@@ -1,5 +1,5 @@
 import { User, Users } from "lucide-react";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 
 import { Input } from "@/components/ui/input";
@@ -15,17 +15,27 @@ interface Props {
   onChange: (next: RecipientOption[]) => void;
   /** People already in the conversation (not offered again). */
   exclude?: RecipientOption[];
-  autoFocus?: boolean;
   /** Only these kinds are offered (all when absent). */
   kinds?: readonly string[];
 }
 
-export function RecipientPicker({ selected, onChange, exclude = [], autoFocus, kinds }: Props) {
+export function RecipientPicker({ selected, onChange, exclude = [], kinds }: Props) {
   const { t } = useTranslation("messaging");
   const [query, setQuery] = useState("");
   const debounced = useDebouncedValue(query, 250);
   const [results, setResults] = useState<RecipientOption[]>([]);
   const [open, setOpen] = useState(false);
+  const root = useRef<HTMLDivElement>(null);
+
+  // A click elsewhere, or focus leaving the picker, closes the suggestions.
+  useEffect(() => {
+    if (!open) return;
+    const away = (e: MouseEvent) => {
+      if (root.current && !root.current.contains(e.target as Node)) setOpen(false);
+    };
+    document.addEventListener("mousedown", away);
+    return () => document.removeEventListener("mousedown", away);
+  }, [open]);
   const [searching, setSearching] = useState(false);
 
   useEffect(() => {
@@ -53,7 +63,13 @@ export function RecipientPicker({ selected, onChange, exclude = [], autoFocus, k
   );
 
   return (
-    <div className="relative">
+    <div
+      ref={root}
+      className="relative"
+      onBlur={(e) => {
+        if (!e.currentTarget.contains(e.relatedTarget as Node | null)) setOpen(false);
+      }}
+    >
       <div className="flex flex-wrap gap-f5 pb-f5">
         {selected.map((r) => (
           <span
@@ -80,7 +96,6 @@ export function RecipientPicker({ selected, onChange, exclude = [], autoFocus, k
       </div>
       <Input
         value={query}
-        autoFocus={autoFocus}
         placeholder={t("compose.recipientsPlaceholder")}
         aria-label={t("compose.recipients")}
         onChange={(e) => {
@@ -89,7 +104,11 @@ export function RecipientPicker({ selected, onChange, exclude = [], autoFocus, k
         }}
         onClick={() => setOpen(true)}
         onKeyDown={(e) => {
-          if (e.key === "Escape") setOpen(false);
+          if (e.key === "Escape" && open) {
+            // Closes the suggestions only, not the drawer.
+            e.stopPropagation();
+            setOpen(false);
+          }
         }}
       />
       {open ? (

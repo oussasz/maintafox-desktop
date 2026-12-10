@@ -63,7 +63,11 @@ export function LinkPicker({
         }}
         onFocus={() => setOpen(true)}
         onKeyDown={(e) => {
-          if (e.key === "Escape") setOpen(false);
+          if (e.key === "Escape" && open) {
+            // Closes the suggestions only, not the drawer.
+            e.stopPropagation();
+            setOpen(false);
+          }
         }}
       />
       {open ? (

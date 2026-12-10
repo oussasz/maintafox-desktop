@@ -2,7 +2,7 @@ import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { MemoryRouter } from "react-router-dom";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-import { useMessagingUiStore } from "@/stores/messaging-ui-store";
+import { EMPTY_DRAFT, useMessagingUiStore } from "@/stores/messaging-ui-store";
 import { P } from "@shared/rbac/permissions.generated";
 
 import { MessagingDrawer } from "../MessagingDrawer";
@@ -16,6 +16,9 @@ vi.mock("react-i18next", () => ({
     t: (key: string, o?: Record<string, unknown>) => (o?.["name"] ? `${key}:${o["name"]}` : key),
     i18n: { language: "fr", resolvedLanguage: "fr" },
   }),
+}));
+vi.mock("@/services/documentation-service", () => ({
+  fileToNumberArray: async () => [1, 2, 3],
 }));
 vi.mock("@/components/sync/MediaFileStatus", () => ({
   useMediaFileStates: () => ({ states: new Map(), refresh: async () => undefined }),
@@ -134,6 +137,7 @@ describe("MessagingDrawer", () => {
       folder: "inbox",
       selectedThreadId: null,
       unreadCount: 0,
+      draft: EMPTY_DRAFT,
     });
   });
 
@@ -174,5 +178,47 @@ describe("MessagingDrawer", () => {
     perms.allowed = new Set();
     mount();
     expect(screen.queryByTestId("messaging-drawer")).not.toBeInTheDocument();
+  });
+
+  it("keeps the draft across the full-screen toggle", async () => {
+    mount();
+    fireEvent.click(await screen.findByLabelText("newMessage"));
+    fireEvent.change(await screen.findByLabelText("compose.subject"), {
+      target: { value: "Arrêt four" },
+    });
+    fireEvent.click(screen.getByLabelText("fullScreen"));
+    expect(await screen.findByLabelText("compose.subject")).toHaveValue("Arrêt four");
+  });
+
+  it("offers a retry of the attachments that failed after the message was sent", async () => {
+    svc.createThread.mockResolvedValue({ thread_id: 11, message_id: 5 });
+    svc.searchRecipients.mockResolvedValue([
+      { kind: "user", id: 3, label: "Samir Ouali", detail: null, member_count: null },
+    ]);
+    svc.addMessageAttachment.mockRejectedValueOnce(new Error("boom"));
+    svc.addMessageAttachment.mockResolvedValue({});
+    useMessagingUiStore.setState({
+      view: "compose",
+      draft: {
+        recipients: [
+          { kind: "user", id: 3, label: "Samir Ouali", detail: null, member_count: null },
+        ],
+        subject: "Objet",
+        category: null,
+        important: false,
+        body: "Corps",
+        links: [],
+        files: [new File(["abc"], "plan.pdf", { type: "application/pdf" })],
+        sent: null,
+      },
+    });
+    mount();
+    fireEvent.click(await screen.findByRole("button", { name: "compose.send" }));
+    const retry = await screen.findByRole("button", { name: "compose.retryAttachments" });
+    expect(svc.createThread).toHaveBeenCalledTimes(1);
+    fireEvent.click(retry);
+    await waitFor(() => expect(svc.addMessageAttachment).toHaveBeenCalledTimes(2));
+    // No second message is created by the retry.
+    expect(svc.createThread).toHaveBeenCalledTimes(1);
   });
 });

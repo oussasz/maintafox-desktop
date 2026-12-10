@@ -84,13 +84,19 @@ export function ThreadView({ threadId }: { threadId: number }) {
   const firstUnreadRef = useRef<HTMLDivElement | null>(null);
   const scrolledFor = useRef<number | null>(null);
 
+  // Each call takes a token: only the latest answer is shown (a quick thread switch must not
+  // bring back the previous conversation).
+  const loadToken = useRef(0);
   const load = useCallback(async () => {
+    const token = ++loadToken.current;
     try {
       const detail = await getThread(threadId);
+      if (token !== loadToken.current) return null;
       setThread(detail);
       setError(null);
       return detail;
     } catch (e) {
+      if (token !== loadToken.current) return null;
       setError(messagingErrorText(e));
       return null;
     }
@@ -267,6 +273,7 @@ export function ThreadView({ threadId }: { threadId: number }) {
       </div>
 
       <ReplyBox
+        key={threadId}
         threadId={threadId}
         replyTo={replyTo}
         onCancelReply={() => setReplyTo(null)}
@@ -334,42 +341,52 @@ function ReplyBox({
   const [files, setFiles] = useState<File[]>([]);
   const [error, setError] = useState<string | null>(null);
   const [sending, setSending] = useState(false);
+  const [sentMessageId, setSentMessageId] = useState<number | null>(null);
 
   async function submit() {
     setError(null);
-    if (body.trim() === "") return setError(t("compose.validation.body"));
-    if (body.length > BODY_MAX)
-      return setError(t("compose.validation.bodyTooLong", { max: BODY_MAX }));
+    if (sentMessageId == null) {
+      if (body.trim() === "") return setError(t("compose.validation.body"));
+      if (body.length > BODY_MAX)
+        return setError(t("compose.validation.bodyTooLong", { max: BODY_MAX }));
+    }
     if (files.some((f) => fileProblem(f))) return;
     setSending(true);
     try {
-      const sent = await sendMessage({
-        thread_id: threadId,
-        body,
-        reply_to_message_id: replyTo?.message_id ?? null,
-        links: links.flatMap((l) =>
-          l.record_id == null
-            ? []
-            : [{ record_kind: l.record_kind as LinkKind, record_id: l.record_id }],
-        ),
-      });
-      const failed = await uploadMessageFiles(sent.message_id, files);
-      if (failed.length > 0) {
-        pushAppToast({
-          title: t("compose.sentWithErrors", { names: failed.join(", ") }),
-          variant: "destructive",
+      let messageId = sentMessageId;
+      if (messageId == null) {
+        const sent = await sendMessage({
+          thread_id: threadId,
+          body,
+          reply_to_message_id: replyTo?.message_id ?? null,
+          links: links.flatMap((l) =>
+            l.record_id == null
+              ? []
+              : [{ record_kind: l.record_kind as LinkKind, record_id: l.record_id }],
+          ),
         });
+        messageId = sent.message_id;
+        // The message is sent: its text is not kept, only the files that still have to go.
+        setSentMessageId(messageId);
+        setBody("");
+        setLinks([]);
+        setShowLinks(false);
+        await onSent();
       }
-      setBody("");
-      setLinks([]);
-      setFiles([]);
-      setShowLinks(false);
-      await onSent();
+      const failed = await uploadMessageFiles(messageId, files);
+      setFiles(failed);
+      if (failed.length === 0) setSentMessageId(null);
     } catch (e) {
       setError(messagingErrorText(e));
     } finally {
       setSending(false);
     }
+  }
+
+  function dismissFailedFiles() {
+    setFiles([]);
+    setSentMessageId(null);
+    setError(null);
   }
 
   return (
@@ -396,6 +413,14 @@ function ReplyBox({
           {error}
         </p>
       ) : null}
+      {sentMessageId != null && files.length > 0 ? (
+        <p className="text-xs text-status-danger" role="alert">
+          {t("compose.attachmentsFailed", { names: files.map((f) => f.name).join(", ") })}{" "}
+          <button type="button" className="underline" onClick={dismissFailedFiles}>
+            {t("compose.cancel")}
+          </button>
+        </p>
+      ) : null}
       <div className="flex items-center justify-between gap-f8">
         <Button
           type="button"
@@ -409,7 +434,11 @@ function ReplyBox({
         </Button>
         <Button type="button" onClick={() => void submit()} disabled={sending}>
           <Send aria-hidden />
-          {t("thread.send")}
+          {sending
+            ? t("compose.sending")
+            : sentMessageId != null
+              ? t("compose.retryAttachments")
+              : t("thread.send")}
         </Button>
       </div>
     </div>

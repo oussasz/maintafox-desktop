@@ -11,9 +11,9 @@ export function fileProblem(file: File): FileProblem | null {
   return null;
 }
 
-/** Adds each file to the sent message; returns the names that failed (the message itself is sent). */
-export async function uploadMessageFiles(messageId: number, files: File[]): Promise<string[]> {
-  const failed: string[] = [];
+/** Adds each file to the sent message; returns the files that failed (the message itself is sent). */
+export async function uploadMessageFiles(messageId: number, files: File[]): Promise<File[]> {
+  const failed: File[] = [];
   for (const file of files) {
     try {
       await addMessageAttachment({
@@ -23,7 +23,7 @@ export async function uploadMessageFiles(messageId: number, files: File[]): Prom
         fileBytes: await fileToNumberArray(file),
       });
     } catch {
-      failed.push(file.name);
+      failed.push(file);
     }
   }
   return failed;

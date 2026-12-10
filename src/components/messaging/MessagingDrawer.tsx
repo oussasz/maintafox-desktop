@@ -1,10 +1,11 @@
 import { ArrowLeft, Maximize2, Minimize2, PenSquare, X } from "lucide-react";
+import { useEffect, useRef } from "react";
 import { useTranslation } from "react-i18next";
 
 import { Button } from "@/components/ui/button";
 import { usePermissions } from "@/hooks/use-permissions";
 import { cn } from "@/lib/utils";
-import { useMessagingUiStore } from "@/stores/messaging-ui-store";
+import { MESSAGES_BUTTON_ID, useMessagingUiStore } from "@/stores/messaging-ui-store";
 import { P } from "@shared/rbac/permissions.generated";
 
 import { Composer } from "./Composer";
@@ -30,6 +31,14 @@ function MessagingDrawerPanel() {
   const { closeDrawer, setFullScreen, showList, openThread, openCompose, bumpList } =
     useMessagingUiStore.getState();
 
+  const asideRef = useRef<HTMLElement>(null);
+
+  // Focus goes into the drawer when it opens and back to the Messages button when it closes.
+  useEffect(() => {
+    asideRef.current?.focus();
+    return () => document.getElementById(MESSAGES_BUTTON_ID)?.focus();
+  }, []);
+
   if (!can(P.MSG_USE)) return null;
 
   const onSent = (threadId: number) => {
@@ -54,10 +63,15 @@ function MessagingDrawerPanel() {
 
   return (
     <aside
+      ref={asideRef}
+      tabIndex={-1}
+      onKeyDown={(e) => {
+        if (e.key === "Escape") closeDrawer();
+      }}
       aria-label={t("title")}
       data-testid="messaging-drawer"
       className={cn(
-        "flex min-h-0 flex-col border-s border-surface-border bg-surface-0",
+        "flex min-h-0 flex-col border-s border-surface-border bg-surface-0 focus:outline-none",
         fullScreen ? "min-w-0 flex-1" : "w-[420px] shrink-0",
       )}
     >

@@ -83,7 +83,6 @@
     "noResult": "No result",
     "searching": "Searching…",
     "charCount": "{{count}} / {{max}}",
-    "sentWithErrors": "Message sent, but some attachments could not be added: {{names}}",
     "sent": "Message sent",
     "kind": {
       "user": "Person",
@@ -101,7 +100,9 @@
       "attachmentEmpty": "{{name}} is empty."
     },
     "addParticipantsTitle": "Add participants",
-    "add": "Add"
+    "add": "Add",
+    "retryAttachments": "Retry attachments",
+    "attachmentsFailed": "Attachments not sent: {{names}}"
   },
   "recordKinds": {
     "work_orders": "Work order",

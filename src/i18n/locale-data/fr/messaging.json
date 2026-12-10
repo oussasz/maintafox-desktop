@@ -83,7 +83,6 @@
     "noResult": "Aucun résultat",
     "searching": "Recherche…",
     "charCount": "{{count}} / {{max}}",
-    "sentWithErrors": "Message envoyé, mais certaines pièces jointes n'ont pas pu l'être : {{names}}",
     "sent": "Message envoyé",
     "kind": {
       "user": "Personne",
@@ -101,7 +100,9 @@
       "attachmentEmpty": "{{name}} est vide."
     },
     "addParticipantsTitle": "Ajouter des participants",
-    "add": "Ajouter"
+    "add": "Ajouter",
+    "retryAttachments": "Réessayer les pièces jointes",
+    "attachmentsFailed": "Pièces jointes non envoyées : {{names}}"
   },
   "recordKinds": {
     "work_orders": "Ordre de travail",
