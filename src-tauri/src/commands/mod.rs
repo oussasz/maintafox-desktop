@@ -34,6 +34,7 @@ pub mod license;
 pub mod locale;
 pub mod lookup;
 pub mod markov_mc;
+pub mod messaging;
 pub mod mobile;
 pub mod mobile_enrolment;
 pub mod notifications;

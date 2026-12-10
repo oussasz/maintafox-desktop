@@ -752,5 +752,9 @@
       "check": "Check for the required update",
       "adminHint": "An administrator of this computer installs the update: sign in as an administrator, then install it here. After the restart, check the licence again."
     }
+  },
+  "messages": {
+    "open": "Messages",
+    "aria": "Messages, {{count}} unread"
   }
 }

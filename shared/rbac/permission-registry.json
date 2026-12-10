@@ -1042,6 +1042,24 @@
       "aliases": []
     },
     {
+      "name": "msg.use",
+      "description": "Send and read internal messages with colleagues and teams",
+      "category": "msg",
+      "is_dangerous": false,
+      "requires_step_up": false,
+      "usage": "both",
+      "aliases": []
+    },
+    {
+      "name": "msg.manage",
+      "description": "Manage messaging groups and how long conversations are kept",
+      "category": "msg",
+      "is_dangerous": false,
+      "requires_step_up": false,
+      "usage": "both",
+      "aliases": []
+    },
+    {
       "name": "ia.use",
       "description": "Ask the local AI maintenance assistants (Dalil, Marko); suggestions only",
       "category": "ia",
@@ -1114,6 +1132,7 @@
     { "permission": "arc.export", "requires": "arc.view", "dep_type": "hard" },
     { "permission": "arc.purge", "requires": "arc.restore", "dep_type": "hard" },
     { "permission": "adm.audit", "requires": "log.view", "dep_type": "warn" },
+    { "permission": "msg.manage", "requires": "msg.use", "dep_type": "hard" },
     { "permission": "ia.manage", "requires": "ia.use", "dep_type": "hard" }
   ],
   "role_defaults": {
@@ -1136,6 +1155,7 @@
       "ent.manage",
       "act.manage",
       "fin.approve",
+      "msg.manage",
       "ia.manage"
     ],
     "operator": [
@@ -1170,7 +1190,8 @@
       "ptw.lock_own",
       "ins.view",
       "ins.execute",
-      "cfg.view"
+      "cfg.view",
+      "msg.use"
     ],
     "planner": [
       "ot.view",
@@ -1205,7 +1226,8 @@
       "log.view",
       "ram.view",
       "sync.view",
-      "cfg.view"
+      "cfg.view",
+      "msg.use"
     ],
     "finance_manager": [
       "fin.view",
@@ -1222,7 +1244,8 @@
       "plan.view",
       "rep.view",
       "rep.export",
-      "doc.view"
+      "doc.view",
+      "msg.use"
     ]
   },
   "role_templates": {
@@ -1251,6 +1274,7 @@
       "org.view",
       "doc.view",
       "rep.view",
+      "msg.use",
       "ia.use"
     ],
     "Technician Template": [
@@ -1267,6 +1291,7 @@
       "ptw.lock_own",
       "doc.view",
       "trn.view",
+      "msg.use",
       "ia.use"
     ],
     "Planner Template": [
@@ -1283,9 +1308,10 @@
       "pm.create",
       "pm.edit",
       "inv.view",
+      "msg.use",
       "ia.use"
     ],
-    "Observer Template": ["ot.view", "di.view", "pm.view", "eq.view"],
+    "Observer Template": ["ot.view", "di.view", "pm.view", "eq.view", "msg.use"],
     "Finance Manager Template": [
       "fin.view",
       "fin.budget",
@@ -1301,7 +1327,8 @@
       "plan.view",
       "rep.view",
       "rep.export",
-      "doc.view"
+      "doc.view",
+      "msg.use"
     ],
     "Storekeeper Template": [
       "inv.view",
@@ -1311,7 +1338,8 @@
       "ot.view",
       "eq.view",
       "ref.view",
-      "doc.view"
+      "doc.view",
+      "msg.use"
     ],
     "Buyer Template": [
       "inv.view",
@@ -1322,7 +1350,8 @@
       "ref.view",
       "rep.view",
       "rep.export",
-      "doc.view"
+      "doc.view",
+      "msg.use"
     ],
     "HSE Manager Template": [
       "ptw.view",
@@ -1341,6 +1370,7 @@
       "log.view",
       "doc.view",
       "rep.view",
+      "msg.use",
       "ia.use"
     ],
     "Maintenance Manager Template": [
@@ -1386,6 +1416,8 @@
       "ref.view",
       "doc.view",
       "log.view",
+      "msg.use",
+      "msg.manage",
       "ia.use"
     ],
     "Cost Controller Template": [
@@ -1400,8 +1432,9 @@
       "eq.view",
       "org.view",
       "ref.view",
-      "doc.view"
+      "doc.view",
+      "msg.use"
     ],
-    "Production Operator Template": ["di.view", "di.create.own", "eq.view"]
+    "Production Operator Template": ["di.view", "di.create.own", "eq.view", "msg.use"]
   }
 }

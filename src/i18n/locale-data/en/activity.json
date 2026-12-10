@@ -147,6 +147,8 @@
       "pm__plan_site_changed": "PM plan moved to another site",
       "pm__missed": "PM missed",
       "pm__follow_up_created": "Follow-up created from PM",
+      "msg__retention__changed": "Message retention period changed",
+      "msg__retention__purged": "Old conversations removed (retention)",
       "pm__finding__follow_up_created": "Follow-up created from a PM finding",
       "pm__due": "PM due",
       "pm__deferred": "PM deferred",

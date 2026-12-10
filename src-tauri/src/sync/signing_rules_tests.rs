@@ -12,11 +12,15 @@ use super::signing_rules::{author_payload_key, signing_rule, SERVER_ONLY_TYPES, 
 const USER: &str = "user_accounts";
 
 /// Rights the server can judge as an `authority` (plant-wide holder in its own state).
+/// `msg.manage` (messaging groups and retention period) is judged once the vendor console's
+/// `AUTHORITY_RIGHTS` lists it: a release step of messaging. Until then the server refuses to load
+/// a registry naming it, so the step cannot be skipped without notice.
 const KNOWN_AUTHORITIES: &[&str] = &[
     permissions::ADM_USERS,
     permissions::ADM_ROLES,
     permissions::ADM_SETTINGS,
     permissions::ORG_ADMIN,
+    permissions::MSG_MANAGE,
 ];
 
 fn is_user_reference(role: &Role) -> bool {

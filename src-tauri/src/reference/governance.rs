@@ -120,7 +120,9 @@ fn category_for_known_code(code: &str) -> Option<GovernanceCategory> {
         | "PERSONNEL.EMPLOYMENT_TYPES"
         | "PERSONNEL.ABSENCE_TYPES"
         | "PERSONNEL.POSITION_CATEGORIES"
-        | "DOCUMENT.CATEGORIES" => Some(GovernanceCategory::OperationalDictionary),
+        | "DOCUMENT.CATEGORIES"
+        // Message categories of each plant (`messaging`).
+        | "MSG.CATEGORY" => Some(GovernanceCategory::OperationalDictionary),
 
         // Equipment classes (ISO 14224 taxonomy): the product seeds the baseline classes, each plant
         // adds its own (presses, boilers, transformers, packaging lines, …) through draft → publish.
