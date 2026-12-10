@@ -168,6 +168,10 @@ jobs:
       - name: Install dependencies
         run: pnpm install --frozen-lockfile
 
+      # Bundled AI engine (ADR-006): the pinned official llama.cpp server, checked by SHA-256.
+      - name: Fetch the bundled llama.cpp server
+        run: pnpm fetch:llama
+
       # Built WITHOUT the updater signing key (createUpdaterArtifacts off; the key is not in this
       # job at all). Tauri's signCommand Authenticode-signs the app and the installer during the
       # build, so the ES_* credentials must be in this step: every build script and package script

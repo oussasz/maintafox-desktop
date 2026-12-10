@@ -467,6 +467,7 @@
       "loadError": "Les dépendances de cette permission n'ont pas pu être chargées."
     },
     "domainLabels": {
+      "ia": "Assistant IA",
       "eq": "Équipements",
       "di": "Demandes d'intervention",
       "ot": "Ordres de travail",
@@ -676,6 +677,14 @@
       "pm_approve": {
         "label": "Approuver les plans préventifs",
         "description": "Approuver les modifications des plans de maintenance préventive."
+      },
+      "ia_use": {
+        "label": "Utiliser l'assistant IA",
+        "description": "Poser des questions à Dalil et Marko ; ils lisent seulement ce que la personne peut voir."
+      },
+      "ia_manage": {
+        "label": "Gérer l'assistant IA",
+        "description": "Installer, supprimer, activer ou désactiver le modèle IA sur un poste."
       },
       "ram_view": {
         "label": "Voir la fiabilité (RAMS)",

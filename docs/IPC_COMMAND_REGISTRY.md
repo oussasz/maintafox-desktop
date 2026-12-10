@@ -558,6 +558,28 @@ Each entry must include:
 ---
 
 
+### Local AI assistants (ADR-006)
+
+Module `src-tauri/src/commands/ai.rs`; TS service `src/services/ai-service.ts`. State: `AiRuntime`
+(managed next to `AppState`: engine, transfer slot, chats in progress) and `db` for the audit and the
+reused read commands. Files under `<app data>/ai`. Optional feature: with no model installed nothing
+changes. The window never calls the local engine (127.0.0.1, random key); everything goes through
+these commands.
+
+| Command | Input | Output | Auth | Description |
+|---|---|---|---|---|
+| `ai_status` | None | `AiStatus { supported, totalRamGb, availableRamGb, engineBundled, recommendedModelId, installedModelId, enabled, ready, engine, transferRunning, models[] }` | Session | Hardware check, installed model, engine state (`off\|starting\|ready\|busy`) |
+| `ai_download_model` | `modelId`, `onProgress: Channel<TransferEvent>` | `AiStatus` | `ia.manage` + step-up | Pinned URL, resumable (`Range`), size + SHA-256 check, audit `ai.model_installed`. Errors `AI_DOWNLOAD_*`, `AI_MODEL_CHECKSUM_MISMATCH`, `AI_TRANSFER_RUNNING` |
+| `ai_import_model` | `modelId`, `filePath`, `onProgress` | `AiStatus` | `ia.manage` + step-up | Same checks from a file (USB key, offline site) |
+| `ai_cancel_transfer` | None | `()` | `ia.manage` | Pauses a download (part kept) or stops an import |
+| `ai_remove_model` | None | `AiStatus` | `ia.manage` + step-up | Stops the engine, deletes model and partial files, audit `ai.model_removed` |
+| `ai_set_enabled` | `enabled` | `AiStatus` | `ia.manage` + step-up | Switches the assistants on or off on this PC, audit `ai.enabled`/`ai.disabled` |
+| `ai_warm_up` | None | `()` | `ia.use` | Starts the engine ahead of the first question. Errors `AI_DISABLED`, `AI_NOT_INSTALLED`, `AI_ENGINE_MISSING`, `AI_LOW_MEMORY`, `AI_ENGINE_FAILED` |
+| `ai_chat` | `request { requestId, persona: dalil\|marko, messages[], context: {kind: workOrder\|equipment, id} \| null }`, `onEvent: Channel<AiChatEvent>` | `AiChatOutcome { gate, answer, items[], cards[], cancelled }`; events `cards`, `item`, `partial`, `starting` | `ia.use` | Cards read through `get_wo` / `list_wo` / `list_assets` / `get_asset_by_id` / `get_asset_history_summary` with the caller's rights (attached record and codes typed in the question), topic check (fail closed), then typed lines (summary, finding, step, check, safety) forced by a grammar. Writes nothing |
+| `ai_cancel_chat` | `requestId` | `()` | `ia.use` | Stops an answer being written |
+
+---
+
 ## Command Summary
 
 | Command | Rust handler | Auth required | AppState fields used | TypeScript service |

@@ -282,6 +282,7 @@
     "security": "Sécurité",
     "backup": "Sauvegarde & Ops",
     "integrations": "Système & Sync",
+    "assistant": "Assistant IA",
     "activity": "Journal d'activité",
     "profileHint": "Informations du compte, mot de passe, PIN, appareils de confiance et historique de session.",
     "notificationsHint": "Boîte de réception, accusés, reports et préférences par catégorie.",

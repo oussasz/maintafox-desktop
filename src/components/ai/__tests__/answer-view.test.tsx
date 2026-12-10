@@ -1,0 +1,91 @@
+/**
+ * The assistant answers with the plant's own cards and typed lines, not free text: records link
+ * to their screens, figures are formatted, and each line shows the record it relies on by code.
+ */
+import { render, screen } from "@testing-library/react";
+import { MemoryRouter } from "react-router-dom";
+import { describe, expect, it, vi } from "vitest";
+
+import { AnswerItems, PlantCards } from "@/components/ai/AnswerView";
+import type { AiItem, AiSource } from "@/services/ai-service";
+
+vi.mock("react-i18next", () => ({
+  useTranslation: () => ({
+    t: (key: string, o?: { value?: string }) => (o?.value ? `${key}(${o.value})` : key),
+    i18n: { language: "fr", resolvedLanguage: "fr" },
+  }),
+}));
+
+vi.mock("@/components/assets/AssetStatusBadge", () => ({
+  AssetStatusBadge: ({ code }: { code: string }) => <span>{`badge:${code}`}</span>,
+}));
+
+const EQUIPMENT: AiSource = {
+  key: "S2",
+  kind: "equipment",
+  id: 1,
+  label: "CHD-01 — Chaudière vapeur 1",
+  fields: [
+    { key: "criticality", value: "A" },
+    { key: "assetStatus", value: "ACTIVE_IN_SERVICE" },
+    { key: "workOrders", value: "14" },
+    { key: "availabilityPercent", value: "97.5" },
+    { key: "manufacturer", value: "Babcock" },
+    { key: "notes", value: "long internal notes" },
+  ],
+  primary: true,
+};
+const RECENT: AiSource = {
+  key: "S3",
+  kind: "workOrder",
+  id: 9,
+  label: "OT-2026-0301 — Fuite vanne",
+  fields: [
+    { key: "type", value: "Correctif" },
+    { key: "status", value: "Clôturé" },
+  ],
+  primary: false,
+};
+
+const renderIn = (ui: React.ReactElement) => render(<MemoryRouter>{ui}</MemoryRouter>);
+
+describe("PlantCards", () => {
+  it("shows a record card with figures and the recent history", () => {
+    renderIn(<PlantCards cards={[EQUIPMENT, RECENT]} />);
+    expect(screen.getByRole("link", { name: "CHD-01 — Chaudière vapeur 1" })).toHaveAttribute(
+      "href",
+      "/equipment?assetId=1",
+    );
+    expect(screen.getByText("card.percent(97,5)")).toBeInTheDocument();
+    expect(screen.getByText("Babcock")).toBeInTheDocument();
+    // The lifecycle code is shown through the shared translated badge, never raw.
+    expect(screen.getByText("badge:ACTIVE_IN_SERVICE")).toBeInTheDocument();
+    expect(screen.queryByText("ACTIVE_IN_SERVICE")).not.toBeInTheDocument();
+    expect(screen.queryByText("long internal notes")).not.toBeInTheDocument();
+    expect(screen.getByText("card.history")).toBeInTheDocument();
+    expect(screen.getByText("Correctif · Clôturé")).toBeInTheDocument();
+    expect(screen.queryByText(/^1$/)).not.toBeInTheDocument();
+  });
+});
+
+describe("AnswerItems", () => {
+  it("groups typed lines and links each to its record by code", () => {
+    const items: AiItem[] = [
+      { kind: "summary", text: "Joint usé.", sources: [] },
+      { kind: "step", text: "Consigner la chaudière.", sources: ["S2"] },
+      { kind: "step", text: "Changer le joint.", sources: [] },
+      { kind: "safety", text: "Gants thermiques.", sources: [] },
+    ];
+    renderIn(<AnswerItems items={items} cards={[EQUIPMENT]} partial="Contrô" />);
+    expect(screen.getByText("Joint usé.")).toBeInTheDocument();
+    expect(screen.getByText("answer.section.step")).toBeInTheDocument();
+    expect(screen.getByText("2")).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "CHD-01" })).toHaveAttribute(
+      "href",
+      "/equipment?assetId=1",
+    );
+    expect(screen.getByText("answer.section.safety")).toBeInTheDocument();
+    expect(screen.queryByText("answer.section.finding")).not.toBeInTheDocument();
+    expect(screen.getByText("Contrô")).toBeInTheDocument();
+  });
+});

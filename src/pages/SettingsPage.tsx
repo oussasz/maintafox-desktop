@@ -5,6 +5,7 @@ import { useSearchParams } from "react-router-dom";
 
 import { PermissionGate } from "@/components/PermissionGate";
 import { LockoutPolicyPanel, PasswordPolicyPanel } from "@/components/admin/PasswordPolicyPanel";
+import { AiSettingsPanel } from "@/components/ai/AiSettingsPanel";
 import { DiagnosticsPanel } from "@/components/diagnostics/DiagnosticsPanel";
 import { ModulePageShell } from "@/components/layout/ModulePageShell";
 import { ResizableSplit } from "@/components/layout/ResizableSplit";
@@ -421,6 +422,8 @@ export function SettingsPage() {
                         <PolicyEditorPanel domain="session" onToast={onToast} />
                       </section>
                     ) : null}
+
+                    {activeTab === "assistant" && can(P.IA_MANAGE) ? <AiSettingsPanel /> : null}
 
                     {activeTab === "activity" && can(P.LOG_VIEW) ? (
                       <section className="space-y-6">
