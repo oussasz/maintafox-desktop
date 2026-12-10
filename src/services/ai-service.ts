@@ -198,7 +198,7 @@ export async function cancelAnswer(requestId: string): Promise<void> {
   await invoke<void>("ai_cancel_chat", { requestId }, { notifyOnError: false });
 }
 
-export const AssistModeSchema = z.enum(["correct", "rephrase", "complete"]);
+export const AssistModeSchema = z.enum(["correct", "complete"]);
 export type AssistMode = z.infer<typeof AssistModeSchema>;
 
 export const AssistStatusSchema = z.enum([
@@ -218,7 +218,7 @@ export const AiAssistOutcomeSchema = z.object({
 export type AiAssistOutcome = z.infer<typeof AiAssistOutcomeSchema>;
 
 /**
- * Corriger, Reformuler or Compléter what the person wrote in a field. Only a proposal comes back
+ * Corriger or Compléter what the person wrote in a field. Only a proposal comes back
  * (checked in Rust: no new fact; Compléter only adds "[à préciser : …]" markers); nothing is saved.
  */
 export async function assistText(request: {

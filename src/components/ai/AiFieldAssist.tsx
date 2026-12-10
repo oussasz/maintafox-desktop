@@ -22,7 +22,7 @@ import { type AssistMode, assistText, cancelAnswer } from "@/services/ai-service
 import { useAiStore } from "@/store/ai-store";
 import { P } from "@shared/rbac/permissions.generated";
 
-const MODES: AssistMode[] = ["correct", "rephrase", "complete"];
+const MODES: AssistMode[] = ["correct", "complete"];
 
 type Phase =
   | { kind: "idle" }
@@ -31,7 +31,7 @@ type Phase =
   | { kind: "notice"; text: string };
 
 /**
- * "IA" in a long text field (owner decision 2026-12-09): Corriger, Reformuler or Compléter what
+ * "IA" in a long text field (owner decision 2026-12-09): Corriger or Compléter what
  * the person wrote. The proposal shows under the field with Accepter / Refuser; accepting only
  * replaces the field's text, and the person saves as usual. The AI never writes by itself.
  */

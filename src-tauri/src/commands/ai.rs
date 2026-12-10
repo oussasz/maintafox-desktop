@@ -677,7 +677,7 @@ pub struct AiAssistOutcome {
     pub proposal: Option<String>,
 }
 
-/// "IA" in a long text field: Corriger, Reformuler or Compléter what the person wrote. Only a
+/// "IA" in a long text field: Corriger or Compléter what the person wrote. Only a
 /// proposal comes back; the person accepts it into the field and saves as usual.
 #[tauri::command]
 pub async fn ai_assist(
