@@ -232,23 +232,33 @@ struct MixTotals {
     emergency_count: f64,
 }
 
+/// The work of a completed work order (alias `wo`) in the work mix: its labour hours
+/// (`work_order_interveners`), else its actual duration, else 0. Shared with the monthly mix of the
+/// role dashboards (`analytics::role_dashboard`, KPI-068), so both add up to the same hours.
+pub(crate) const WO_MIX_HOURS_SQL: &str = "COALESCE( \
+      (SELECT SUM(i.hours_worked) FROM work_order_interveners i WHERE i.work_order_id = wo.id), \
+      wo.actual_duration_hours, 0)";
+
+/// When a work order (alias `wo`) counts as completed in the work mix.
+pub(crate) const WO_MIX_COMPLETED_AT_SQL: &str = "COALESCE(wo.mechanically_completed_at, wo.closed_at)";
+
 async fn work_mix_totals(db: &DatabaseConnection, window: SmrpWindow, org: Option<i64>) -> AppResult<MixTotals> {
     let rows = db
         .query_all(Statement::from_sql_and_values(
             DbBackend::Sqlite,
-            "SELECT t.semantic_tag AS nature_code, COUNT(*) AS n, \
-                    COALESCE(SUM(COALESCE( \
-                      (SELECT SUM(i.hours_worked) FROM work_order_interveners i WHERE i.work_order_id = wo.id), \
-                      wo.actual_duration_hours, 0)), 0) AS hours \
-             FROM work_orders wo \
-             LEFT JOIN reference_values t ON t.id = wo.type_id \
-             JOIN work_order_statuses s ON s.id = wo.status_id \
-             WHERE s.code <> 'cancelled' \
-               AND COALESCE(wo.mechanically_completed_at, wo.closed_at) IS NOT NULL \
-               AND datetime(COALESCE(wo.mechanically_completed_at, wo.closed_at)) >= datetime(?) \
-               AND datetime(COALESCE(wo.mechanically_completed_at, wo.closed_at)) < datetime(?) \
-               AND (? IS NULL OR wo.entity_id IN (SELECT d.id FROM org_nodes d JOIN org_nodes a ON d.ancestor_path LIKE a.ancestor_path || '%' WHERE a.id = ?)) \
-             GROUP BY t.semantic_tag",
+            format!(
+                "SELECT t.semantic_tag AS nature_code, COUNT(*) AS n, \
+                        COALESCE(SUM({WO_MIX_HOURS_SQL}), 0) AS hours \
+                 FROM work_orders wo \
+                 LEFT JOIN reference_values t ON t.id = wo.type_id \
+                 JOIN work_order_statuses s ON s.id = wo.status_id \
+                 WHERE s.code <> 'cancelled' \
+                   AND {WO_MIX_COMPLETED_AT_SQL} IS NOT NULL \
+                   AND datetime({WO_MIX_COMPLETED_AT_SQL}) >= datetime(?) \
+                   AND datetime({WO_MIX_COMPLETED_AT_SQL}) < datetime(?) \
+                   AND (? IS NULL OR wo.entity_id IN (SELECT d.id FROM org_nodes d JOIN org_nodes a ON d.ancestor_path LIKE a.ancestor_path || '%' WHERE a.id = ?)) \
+                 GROUP BY t.semantic_tag"
+            ),
             vec![
                 instant(window.from).into(),
                 instant(window.to).into(),

@@ -557,6 +557,21 @@ Each entry must include:
 
 ---
 
+### `get_role_dashboard_kpis`
+| Field | Value |
+|---|---|
+| **Location** | `src-tauri/src/commands/role_dashboard.rs` (engine `src-tauri/src/analytics/role_dashboard.rs`) |
+| **Input** | `filter: { period_days: 30 \| 90 \| 365, org_node_id: number \| null }` (other periods refused `GATE_ROLE_DASHBOARD_PERIOD_INVALID`) |
+| **Output** | `AppResult<RoleDashboardKpis>` → `{ period_days, org_node_id, period_start, period_end, previous_start, reliability_window_days, work_mix_monthly, bad_actors, cost_split_monthly, wo_ageing, hse: { permits, safety_pm_overdue }, repeat_failures, inventory }`; every figure carries its current and previous value; a figure is `null` when the reader lacks its permission there |
+| **TS Type** | `RoleDashboardKpis` (`shared/ipc-types.ts`) |
+| **Auth required** | Yes + rep.view somewhere; a given `org_node_id` must be inside the reader's rep.view scope (`SCOPE_OUTSIDE_SITE`). Per figure: ot.view (work mix, ageing), ram.view (bad actors; cost needs fin.view at the equipment's site), fin.view (cost split), ptw.view (permits), pm.view (overdue safety PM), eq.view (repeat failures), inv.view plant-wide and all sites only (stock counts) — each read on the reader's own sites, never plant-wide for a site user |
+| **AppState fields** | `db` (read), `session` (read), `permission_cache` (read) |
+| **TS Service** | `src/services/role-dashboard-service.ts::getRoleDashboardKpis` |
+| **Phase** | F4 PR 4 (Tableaux de bord) |
+| **Description** | Read-only figures of the "Tableaux de bord" role tabs, KPI-068 to KPI-080 (`docs/engineering/KPI_CATALOG.md`): monthly work mix by nature, bad actors top 10, monthly cost split, open-OT ageing, HSE row, repeat-failure share, stock-count accuracy and self-approvals. Rates are pooled over the scope. |
+
+---
+
 
 ### Local AI assistants (ADR-006)
 
@@ -637,6 +652,7 @@ these commands.
 | `update_sla_rule` | `commands::di::update_sla_rule` | Yes + di.admin | `db` (read + write), `session` (read) | `di-conversion-service.ts::updateSlaRule` |
 | `list_di_change_events` | `commands::di::list_di_change_events` | Yes + di.view | `db` (read), `session` (read) | `di-audit-service.ts::listDiChangeEvents` |
 | `list_all_di_change_events` | `commands::di::list_all_di_change_events` | Yes + di.admin | `db` (read), `session` (read) | `di-audit-service.ts::listAllDiChangeEvents` |
+| `get_role_dashboard_kpis` | `commands::role_dashboard::get_role_dashboard_kpis` | Yes + rep.view (each figure on its own permission's sites) | `db` (read), `session` (read), `permission_cache` (read) | `role-dashboard-service.ts::getRoleDashboardKpis` |
 
 ## Rules
 

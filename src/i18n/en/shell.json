@@ -616,7 +616,7 @@
     "inventory": "Stock & Purchasing",
     "personnel": "Personnel",
     "training": "Qualifications",
-    "analytics": "Analytics",
+    "analytics": "Dashboards",
     "reliability": "Reliability (RAMS)",
     "ramsWeibull": "Life analysis (Weibull)",
     "ramsFmeca": "FMECA (failures, causes, severity)",
