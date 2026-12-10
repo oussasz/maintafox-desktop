@@ -243,6 +243,20 @@ fn a_correction_keeps_the_number_the_tense_and_the_tags() {
         ("groupe GE-A en defaut", "Groupe GE-B en défaut."),
         ("pompe PRS en defaut", "Pompe PRT en défaut."),
         ("jeu +0,2 mm", "Jeu 0,2 mm."),
+        (
+            "Change le joint de la pompe 2 et verifie l'alignement",
+            "Changé le joint de la pompe 2 et vérifié l'alignement.",
+        ),
+        ("changé le joint", "Change le joint."),
+        ("Pompe 3 : graisse le palier", "Pompe 3 : graissé le palier."),
+        (
+            "Remplacé roulements côté accouplement",
+            "Remplacé roulement côté accouplement.",
+        ),
+        ("Changé 4 bougies, filtre à air", "Changé 4 bougies, filtres à air."),
+        ("Vibration < 4,5 mm/s", "Vibration 4,5 mm/s."),
+        ("Vibration ≤ 4,5 mm/s", "Vibration ≥ 4,5 mm/s."),
+        ("Vibration <4,5 mm/s", "Vibration 4,5 mm/s."),
     ] {
         assert_eq!(check_rewrite(note, answer), None, "{note} → {answer}");
     }
@@ -257,6 +271,12 @@ fn everyday_french_mistakes_are_corrected() {
         ("le moteur na pas démarré", "Le moteur n'a pas démarré."),
         ("vanne bloqué", "Vanne bloquée."),
         ("la pmope du moteru", "La pompe du moteur."),
+        ("joint change, essai ok", "Joint changé, essai OK."),
+        ("vanne fermee", "Vanne fermée."),
+        ("le joint a ete change", "Le joint a été changé."),
+        ("les roulement sont usés", "Les roulements sont usés."),
+        ("2 roulement changés", "2 roulements changés."),
+        ("Vibration < 4,5 mm/s", "Vibration ＜ 4,5 mm/s."),
     ] {
         assert!(check_rewrite(note, answer).is_some(), "{note} → {answer}");
     }
