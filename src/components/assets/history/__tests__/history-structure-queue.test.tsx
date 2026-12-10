@@ -265,7 +265,7 @@ describe("HistoryStructureQueue", () => {
     fireEvent.click(screen.getByTestId("history-structure-save"));
     await waitFor(() => expect(screen.getByText("OT-2")).toBeInTheDocument());
     expect(field("mode").value).toBe("200");
-    expect(screen.getByText("history.structure.position:1")).toBeInTheDocument();
+    expect(screen.getByText("history.structure.position")).toBeInTheDocument();
     expect(svc.proposeHistoryCoding).toHaveBeenCalledTimes(2);
   });
 
@@ -284,8 +284,78 @@ describe("HistoryStructureQueue", () => {
 
     expect(await screen.findByRole("alert")).toBeInTheDocument();
     expect(onSaved).not.toHaveBeenCalled();
+    // The line is read again (its version may have changed).
+    await waitFor(() => expect(svc.listHistoryToStructure).toHaveBeenCalledTimes(2));
     expect(screen.getByText("OT-1")).toBeInTheDocument();
     expect(field("mode").value).toBe("11");
+  });
+
+  it("reads the line again after a refused save, keeping the values on screen", async () => {
+    svc.proposeHistoryCoding.mockResolvedValue(proposed());
+    svc.saveWoHistoryCoding
+      .mockRejectedValueOnce({
+        code: "VALIDATION_FAILED",
+        message: "GATE_RECORD_CHANGED_ELSEWHERE",
+      })
+      .mockResolvedValueOnce({ record_id: 1, row_version: 6 });
+    const view = show({ total: 1, lines: [line(1)] });
+    await openQueue();
+    fireEvent.click(screen.getByTestId("history-structure-propose"));
+    await waitFor(() => expect(field("mode").value).toBe("11"));
+    // Changed elsewhere meanwhile: the reload brings version 5.
+    svc.listHistoryToStructure.mockResolvedValue({ total: 1, lines: [line(1, { rowVersion: 5 })] });
+    fireEvent.click(screen.getByTestId("history-structure-save"));
+    expect(await screen.findByRole("alert")).toBeInTheDocument();
+    await waitFor(() => expect(svc.listHistoryToStructure).toHaveBeenCalledTimes(2));
+    expect(field("mode").value).toBe("11");
+
+    fireEvent.click(screen.getByTestId("history-structure-save"));
+    await waitFor(() => expect(svc.saveWoHistoryCoding).toHaveBeenCalledTimes(2));
+    expect(svc.saveWoHistoryCoding).toHaveBeenLastCalledWith(
+      expect.objectContaining({ record_id: 1, expected_row_version: 5, failure_mode_id: 11 }),
+    );
+    view.unmount();
+  });
+
+  it("stops the question of a saved line, so the next line can be asked", async () => {
+    const first = deferred<AiStructureOutcome>();
+    svc.proposeHistoryCoding
+      .mockReturnValueOnce(first.promise)
+      .mockResolvedValueOnce(proposed({ failureModeId: 200 }));
+    svc.saveWoHistoryCoding.mockResolvedValue({ record_id: 1, row_version: 4 });
+    show({ total: 2, lines: [line(1), line(2)] });
+    await openQueue();
+    fireEvent.click(screen.getByTestId("history-structure-propose"));
+    await waitFor(() => expect(svc.proposeHistoryCoding).toHaveBeenCalledTimes(1));
+    const requestId = (svc.proposeHistoryCoding.mock.calls[0]?.[0] as { requestId: string })
+      .requestId;
+    // The person codes line 1 without waiting for the AI.
+    fireEvent.change(field("mode"), { target: { value: "15" } });
+    fireEvent.click(screen.getByTestId("history-structure-save"));
+    await waitFor(() => expect(svc.cancelAnswer).toHaveBeenCalledWith(requestId));
+    // Line 2 is asked at once and filled; the late answer of line 1 is dropped.
+    await waitFor(() => expect(field("mode").value).toBe("200"));
+    expect(svc.proposeHistoryCoding.mock.calls[1]?.[0]).toEqual(
+      expect.objectContaining({ recordId: 2 }),
+    );
+    await act(async () => first.resolve({ status: "cancelled", proposal: null }));
+    expect(field("mode").value).toBe("200");
+  });
+
+  it("shows Arrêter while the next line is prepared, and stops it", async () => {
+    const ahead = deferred<AiStructureOutcome>();
+    svc.proposeHistoryCoding.mockResolvedValueOnce(proposed()).mockReturnValueOnce(ahead.promise);
+    show({ total: 2, lines: [line(1), line(2)] });
+    await openQueue();
+    fireEvent.click(screen.getByTestId("history-structure-propose"));
+    await waitFor(() => expect(field("mode").value).toBe("11"));
+    expect(await screen.findByText("history.structure.preparingNext")).toBeInTheDocument();
+    fireEvent.click(screen.getByText("history.structure.stop"));
+    const requestId = (svc.proposeHistoryCoding.mock.calls[1]?.[0] as { requestId: string })
+      .requestId;
+    expect(svc.cancelAnswer).toHaveBeenCalledWith(requestId);
+    await act(async () => ahead.resolve({ status: "cancelled", proposal: null }));
+    expect(svc.proposeHistoryCoding).toHaveBeenCalledTimes(2);
   });
 
   it("says when the AI found nothing, and when a proposal fails", async () => {

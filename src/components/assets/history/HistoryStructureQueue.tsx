@@ -130,26 +130,23 @@ export function HistoryStructureQueue({
   const next: HistoryLine | null =
     lines.length > 1 ? (lines[(at + 1) % lines.length] ?? null) : null;
 
-  // Read when the answer comes (it may take a minute): the values on screen then, not at the click.
-  const codingNow = useRef(coding);
-  codingNow.current = coding;
-
-  // A new line: its own coding, no AI mark, no notice.
+  // A new line: its own coding, no AI mark, no notice. Reset while rendering, so no render (and no
+  // answer arriving then) ever sees the new line with the previous line's values.
   const applied = useRef(new Set<number>());
-  const currentRef = useRef(current);
-  currentRef.current = current;
   const currentId = current?.recordId ?? null;
-  useEffect(() => {
-    const line = currentRef.current;
-    if (!line) return;
-    const own = codingOf(line);
-    codingNow.current = own;
-    setCoding(own);
+  const [codingLine, setCodingLine] = useState<number | null>(null);
+  if (current && currentId !== codingLine) {
+    setCodingLine(currentId);
+    setCoding(codingOf(current));
     setAiFields(new Set());
     setNotice(null);
     setSaveError(null);
-    applied.current.delete(line.recordId);
-  }, [currentId]);
+    applied.current.delete(current.recordId);
+  }
+
+  // Read when the answer comes (it may take a minute): the values on screen then, not at the click.
+  const codingNow = useRef(coding);
+  codingNow.current = coding;
 
   // Proposals still being prepared stop when the person leaves the page.
   const inFlight = useRef(new Set<string>());
@@ -189,11 +186,16 @@ export function HistoryStructureQueue({
 
   // One question at a time: the current line first, then the next one ahead.
   useEffect(() => {
-    if (!auto || !open || !current) return;
+    if (!visible || !auto || !open || !current) return;
     if (Object.values(proposals).some((p) => p.kind === "working")) return;
     if (!proposals[current.recordId]) start(current.recordId);
     else if (next && !proposals[next.recordId]) start(next.recordId);
-  }, [auto, open, current, next, proposals, start]);
+  }, [visible, auto, open, current, next, proposals, start]);
+
+  // The last loaded lines were all saved but more remain: read the next ones.
+  useEffect(() => {
+    if (queue && queue.lines.length === 0 && queue.total > 0) setReload((n) => n + 1);
+  }, [queue]);
 
   // The answer may come while the person is choosing values: it fills only what is still empty.
   const currentProposal = current ? proposals[current.recordId] : undefined;
@@ -292,11 +294,12 @@ export function HistoryStructureQueue({
 
   const save = async () => {
     if (!current || coding.mode == null) return;
+    const saved = current.recordId;
     setSaving(true);
     setSaveError(null);
     try {
       await saveWoHistoryCoding({
-        record_id: current.recordId,
+        record_id: saved,
         expected_row_version: current.rowVersion,
         failure_mode_id: coding.mode,
         failure_cause_id: coding.cause,
@@ -304,19 +307,31 @@ export function HistoryStructureQueue({
         detection_method_id: coding.detection,
         failure_effect_id: coding.effect,
       });
-      const left = lines.filter((l) => l.recordId !== current.recordId);
-      setQueue({ total: queue.total - 1, lines: left });
-      if (left.length === 0 && queue.total - 1 > 0) setReload((n) => n + 1);
-      setIndex((i) => Math.min(i, Math.max(left.length - 1, 0)));
+      // A proposal still being prepared for the saved line is no longer needed.
+      const pending = proposals[saved];
+      if (pending?.kind === "working") void cancelAnswer(pending.requestId).catch(() => undefined);
+      setProposals((all) => {
+        const rest = { ...all };
+        delete rest[saved];
+        return rest;
+      });
+      setQueue((q) =>
+        q ? { total: q.total - 1, lines: q.lines.filter((l) => l.recordId !== saved) } : q,
+      );
       onSaved();
     } catch (err) {
       setSaveError(describeAppError(err).title);
+      // Changed or coded elsewhere meanwhile: read the line again (its new version; a line coded
+      // elsewhere leaves). The values on screen stay while it is the same line.
+      setReload((n) => n + 1);
     } finally {
       setSaving(false);
     }
   };
 
-  const working = currentProposal?.kind === "working" ? currentProposal : null;
+  // The current line's question, or the next line's being prepared ahead: both can be stopped.
+  const working = Object.values(proposals).some((p) => p.kind === "working");
+  const workingHere = currentProposal?.kind === "working";
   const position = at + 1;
 
   return (
@@ -357,7 +372,7 @@ export function HistoryStructureQueue({
               </span>
             ) : null}
             <span className="ml-auto whitespace-nowrap text-xs text-muted-foreground">
-              {t("history.structure.position", { index: position, count: queue.total })}
+              {t("history.structure.position", { index: position, total: queue.total })}
             </span>
           </div>
 
@@ -415,7 +430,7 @@ export function HistoryStructureQueue({
                   aria-hidden
                 />
                 <span className="whitespace-nowrap text-xs text-muted-foreground">
-                  {t("history.structure.working")}
+                  {t(workingHere ? "history.structure.working" : "history.structure.preparingNext")}
                 </span>
                 <Button type="button" variant="ghost" size="compact" onClick={stop}>
                   {t("history.structure.stop")}
@@ -428,7 +443,6 @@ export function HistoryStructureQueue({
                 size="compact"
                 className="shrink-0 gap-f5"
                 disabled={saving || currentProposal?.kind === "done"}
-                title={t("history.structure.proposeHint")}
                 onClick={propose}
                 data-testid="history-structure-propose"
               >
