@@ -220,6 +220,8 @@ fn figures(text: &str) -> Vec<(String, HashSet<String>)> {
     }
     // "<=", ">=", "+/-" written in ASCII are the same signs as "≤", "≥", "±".
     let text = text
+        .replace('＜', "<")
+        .replace('＞', ">")
         .replace("+/-", "±")
         .replace("+-", "±")
         .replace("<=", "≤")
@@ -468,26 +470,26 @@ const PLURAL_BEFORE: &[&str] = &[
     "leurs",
     "plusieurs",
     "quelques",
-    "deux",
-    "trois",
-    "quatre",
-    "cinq",
-    "six",
-    "sept",
-    "huit",
-    "neuf",
-    "dix",
     "these",
     "those",
-    "two",
-    "three",
     "several",
 ];
 
+/// Numbers written as words: a count only when they open their clause, like "2" ("Pompe deux
+/// roulement" is pump two). Not "neuf", which also means "new".
+const NUMERALS_PLURAL: &[&str] = &[
+    "deux", "trois", "quatre", "cinq", "six", "sept", "huit", "dix", "two", "three", "four", "five",
+];
+const NUMERALS_SINGLE: &[&str] = &["one", "1"];
+
+/// Words that tie a noun to the one before ("roulement des moteurs"): a participle after it may
+/// belong to either, so its number may not change.
+const LINKING_PREPOSITIONS: &[&str] = &["de", "des", "du", "d", "of", "au", "aux"];
+
 /// Words after which a noun is singular ("le roulement", "un joint").
 const SINGULAR_BEFORE: &[&str] = &[
-    "le", "la", "l", "un", "une", "du", "au", "ce", "cet", "cette", "mon", "ma", "son", "sa", "an", "one", "this",
-    "that", "each", "chaque",
+    "le", "la", "l", "un", "une", "du", "au", "ce", "cet", "cette", "mon", "ma", "son", "sa", "an", "this", "that",
+    "each", "chaque",
 ];
 
 /// The word without a final s or x (the word-by-word check guards the number of a noun).
@@ -602,7 +604,15 @@ fn word_list(text: &str) -> Vec<Word> {
     let mut out: Vec<Word> = vec![];
     for line in text.lines() {
         let (mut starts, mut opens) = (true, true);
+        let line_start = out.len();
         for token in line.split_whitespace() {
+            // French spacing: "change ;" ends the word before.
+            let lone_mark = !token.contains(char::is_alphanumeric) && token.starts_with([',', '.', ';', ':', '!', '?']);
+            if lone_mark && out.len() > line_start {
+                if let Some(last) = out.last_mut() {
+                    last.ends = true;
+                }
+            }
             if token.starts_with('(') {
                 opens = true;
             }
@@ -696,13 +706,16 @@ fn only_respelled(original: &str, proposed: &str) -> bool {
             // A number is a count only when it opens its clause ("2 roulements changés"); "Pompe 2
             // roulement" is one bearing of pump 2.
             let counted = i.checked_sub(1).is_some_and(|k| theirs[k].opens);
+            let two_back = i.checked_sub(2).map(|k| theirs[k].plain.as_str());
             let agrees = prev.is_some_and(|w| {
                 if tw.done || pw.done {
-                    plural(w) == to_plural || (to_plural && PLURAL_BEFORE.contains(&w))
+                    // "Roulement des moteurs remplacé": the bearing or the motors? Leave it.
+                    !two_back.is_some_and(|b| LINKING_PREPOSITIONS.contains(&b))
+                        && (plural(w) == to_plural || (to_plural && PLURAL_BEFORE.contains(&w)))
                 } else if to_plural {
-                    PLURAL_BEFORE.contains(&w) || (counted && two_or_more(w))
+                    PLURAL_BEFORE.contains(&w) || (counted && (two_or_more(w) || NUMERALS_PLURAL.contains(&w)))
                 } else {
-                    SINGULAR_BEFORE.contains(&w) || (counted && w == "1")
+                    SINGULAR_BEFORE.contains(&w) || (counted && NUMERALS_SINGLE.contains(&w))
                 }
             });
             return agrees && same_word(singular(t), singular(p));
@@ -716,15 +729,17 @@ fn only_respelled(original: &str, proposed: &str) -> bool {
         if respelled(i, j) || elided(&theirs[i].plain, p) {
             i += 1;
             j += 1;
-        } else if ours
-            .get(j + 1)
-            .is_some_and(|q| format!("{p}{}", q.plain) == theirs[i].plain)
+        } else if !DETERMINERS.contains(&p.as_str())
+            && ours
+                .get(j + 1)
+                .is_some_and(|q| format!("{p}{}", q.plain) == theirs[i].plain)
         {
             i += 1;
             j += 2;
-        } else if theirs
-            .get(i + 1)
-            .is_some_and(|t| format!("{}{}", theirs[i].plain, t.plain) == *p)
+        } else if !DETERMINERS.contains(&theirs[i].plain.as_str())
+            && theirs
+                .get(i + 1)
+                .is_some_and(|t| format!("{}{}", theirs[i].plain, t.plain) == *p)
         {
             i += 2;
             j += 1;

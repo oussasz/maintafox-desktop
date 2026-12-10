@@ -267,6 +267,13 @@ fn a_correction_keeps_the_number_the_tense_and_the_tags() {
             "Pompe 3, changé joint et vérifié l'alignement.",
         ),
         ("1) change joint", "1) Changé joint."),
+        ("Pump two bearing worn", "Pump two bearings worn."),
+        ("Line one filters clogged", "Line one filter clogged."),
+        ("Pompe deux roulement à changer", "Pompe deux roulements à changer."),
+        ("Moteur neuf, roulement HS", "Moteur neuf, roulements HS."),
+        ("Roulement des moteurs remplacé", "Roulement des moteurs remplacés."),
+        ("Roulements du moteur changés", "Roulements du moteur changé."),
+        ("outil de montage", "Outil démontage."),
     ] {
         assert_eq!(check_rewrite(note, answer), None, "{note} → {answer}");
     }
@@ -291,6 +298,9 @@ fn everyday_french_mistakes_are_corrected() {
         ("defaut d'etancheite du joint", "Défaut d'étanchéité du joint."),
         ("fuite cote accouplement", "Fuite côté accouplement."),
         ("Vibration <= 4,5 mm/s", "Vibration ≤ 4,5 mm/s."),
+        ("Vibration <= 4,5 mm/s", "Vibration ＜= 4,5 mm/s."),
+        ("deux roulement changés", "Deux roulements changés."),
+        ("joint change ; essai ok", "Joint changé ; essai OK."),
     ] {
         assert!(check_rewrite(note, answer).is_some(), "{note} → {answer}");
     }
