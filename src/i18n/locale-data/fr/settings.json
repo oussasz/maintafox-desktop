@@ -289,7 +289,9 @@
     "generalHint": "Langue, devise et exercice fiscal, ordres de travail, fiabilité, en-tête des documents imprimés. Chaque paramètre montre sa valeur livrée, qui peut le modifier et son historique.",
     "securityHint": "Politique mot de passe et session.",
     "integrationsHint": "État de sync, licence, connexions et diagnostics.",
-    "activityHint": "Ce qui a été fait dans l'application, par qui et quand, et le journal d'audit."
+    "activityHint": "Ce qui a été fait dans l'application, par qui et quand, et le journal d'audit.",
+    "messaging": "Messagerie",
+    "messagingHint": "Durée de conservation des conversations de la messagerie interne."
   },
   "backupOps": {
     "title": "Opérations de sauvegarde",

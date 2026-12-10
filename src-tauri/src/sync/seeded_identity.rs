@@ -63,6 +63,7 @@ pub const SEEDED_ROWS: &[(&str, &str, &str)] = &[
         "1 = 1",
     ),
     ("notification_rules", "t.category_code", "1 = 1"),
+    ("msg_settings", "'default'", "1 = 1"),
     ("positions", "t.code", "1 = 1"),
     ("ram_advanced_guardrails", "'default'", "1 = 1"),
     ("reliability_dashboard_policies", "t.scope_code", "1 = 1"),

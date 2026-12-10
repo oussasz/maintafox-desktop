@@ -460,6 +460,17 @@ pub async fn run_startup_sequence(app: AppHandle) -> AppResult<()> {
         info!("startup: notification scheduler started");
     }
 
+    // Phase 5 (messaging): conversations older than the plant's period are removed from this PC
+    // once a day, capture suppressed (`messaging::retention`). Non-fatal.
+    {
+        let purge_db = app_state.db.clone();
+        let media_root = app.path().app_data_dir().ok();
+        tauri::async_runtime::spawn(async move {
+            crate::messaging::retention::start_purge_scheduler(purge_db, media_root).await;
+        });
+        info!("startup: messaging retention purge started");
+    }
+
     // Phase 5 (permits): running work under an expired permit is put on hold, every minute
     // (`permit::ended_hold::start_expiry_watch`; L4-08, CMMS Advisor decision 9). Non-fatal.
     {

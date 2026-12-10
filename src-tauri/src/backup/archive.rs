@@ -73,6 +73,7 @@ pub const FILE_DIRECTORIES: &[&str] = &[
     "di_attachments",
     "asset_photos",
     "library_documents",
+    "msg_attachments",
     "personnel_photos",
     "inspection_evidence",
     "tenant_branding",

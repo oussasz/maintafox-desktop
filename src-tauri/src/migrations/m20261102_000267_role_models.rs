@@ -133,8 +133,8 @@ impl MigrationTrait for Migration {
 mod tests {
     use super::*;
     use crate::rbac::permissions::{
-        DI_CREATE_OWN, DI_VIEW, EQ_VIEW, INV_MANAGE, INV_PROCURE, INV_VIEW, OT_EDIT, OT_EMERGENCY_ASSIGN, PLAN_EDIT,
-        PTW_CLOSE, PTW_ISSUE, PTW_VIEW,
+        DI_CREATE_OWN, DI_VIEW, EQ_VIEW, INV_MANAGE, INV_PROCURE, INV_VIEW, MSG_USE, OT_EDIT, OT_EMERGENCY_ASSIGN,
+        PLAN_EDIT, PTW_CLOSE, PTW_ISSUE, PTW_VIEW,
     };
 
     fn rights(name: &str) -> &'static [&'static str] {
@@ -165,7 +165,8 @@ mod tests {
     fn production_operator_only_reports_problems() {
         let mut r = rights("Production Operator Template").to_vec();
         r.sort_unstable();
-        let mut expected = vec![DI_CREATE_OWN, DI_VIEW, EQ_VIEW];
+        // Plus internal messaging, which every shipped model holds (v0.9.4, owner decision 2026-12-09).
+        let mut expected = vec![DI_CREATE_OWN, DI_VIEW, EQ_VIEW, MSG_USE];
         expected.sort_unstable();
         assert_eq!(r, expected);
     }

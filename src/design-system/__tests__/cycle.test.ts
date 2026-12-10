@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 
 import { ROUND_STATUSES } from "@/components/inspections/inspection-rules";
 import { CYCLE_FLOWS, CYCLE_SEGMENTS, cyclePosition, segmentsFor } from "@/design-system/cycle";
+import { ISOLATION_STATE_TONE, PERMIT_STATUS_TONE } from "@/design-system/tone";
 import { DI_OPEN_STATUSES } from "@/services/di-service";
 import { TERMINAL_PERMIT_STATUSES } from "@/services/permit-service";
 import { WoStatusSchema } from "@/services/wo-service";
@@ -84,10 +85,29 @@ describe("cyclePosition", () => {
     expect(cyclePosition("decision", "rejected")?.state).toBe("retired");
     expect(cyclePosition("wo", "on_hold")).toEqual({ filled: 4, state: "held" });
     expect(cyclePosition("wo", "waiting_for_prerequisite")?.state).toBe("held");
-    expect(cyclePosition("permit", "revalidation_required")?.state).toBe("held");
+    // Every permit state meaning "the work must stop" is red, at the step it stopped.
+    expect(cyclePosition("permit", "revalidation_required")).toEqual({
+      filled: 4,
+      state: "blocked",
+    });
     expect(cyclePosition("pmPlan", "suspended")?.state).toBe("held");
     expect(cyclePosition("wo", "cancelled")).toEqual({ filled: CYCLE_SEGMENTS, state: "blocked" });
     expect(cyclePosition("repairable", "SCRAPPED")?.state).toBe("retired");
+  });
+
+  it("permit: every state where the work must stop is red and danger, never amber or neutral", () => {
+    for (const s of ["suspended", "revalidation_required", "cancelled", "expired"]) {
+      expect(cyclePosition("permit", s)?.state, s).toBe("blocked");
+      expect(PERMIT_STATUS_TONE[s], s).toBe("danger");
+    }
+  });
+
+  it("isolation lines: nothing still to be worked looks neutral or positive", () => {
+    for (const s of ["pending", "applied", "takenOff"]) {
+      expect(["attention", "warning", "danger"], s).toContain(ISOLATION_STATE_TONE[s]);
+    }
+    expect(ISOLATION_STATE_TONE["verified"]).toBe("success");
+    expect(ISOLATION_STATE_TONE["cancelled"]).toBe("neutral");
   });
 
   it("resolves legacy aliases and returns null for an unknown status", () => {

@@ -206,11 +206,27 @@ export const PERMIT_STATUS_TONE: Record<string, Tone> = {
   issued: "info",
   active: "success",
   suspended: "danger",
-  revalidation_required: "warning",
+  // Work must stop until the permit is revalidated: same tone as a suspension.
+  revalidation_required: "danger",
   closed: "neutral",
   handed_back: "neutral",
   cancelled: "danger",
   expired: "danger",
+};
+
+/**
+ * One isolation line of a permit (LOTO) → tone of its flag (icon + text). Nothing is neutral or
+ * positive until the zero-energy test is done: a line not fitted, or fitted and not verified, or a
+ * lock off whose removal is not verified yet, still has to be worked. Neutral only for a line
+ * cancelled before it was ever fitted (nothing was left in place).
+ */
+export const ISOLATION_STATE_TONE: Record<string, Tone> = {
+  pending: "attention",
+  applied: "warning",
+  verified: "success",
+  takenOff: "warning",
+  removed: "success",
+  cancelled: "neutral",
 };
 
 // ── Inventory & procurement ──────────────────────────────────────────────────

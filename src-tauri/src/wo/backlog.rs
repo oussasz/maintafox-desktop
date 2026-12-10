@@ -55,6 +55,10 @@ pub const NOT_CLOSED_SQL: &str = concat!("(s.code NOT IN ", wo_closed_statuses_s
 
 /// Rule code of a figure counting "Open (work to do)" OTs ([`OPEN_STATUS_SQL`]).
 pub const RULE_OPEN_WORK_TO_DO: &str = "open_work_to_do";
+
+/// Upper bounds (whole days since creation, inclusive) of the ageing buckets of open OTs:
+/// 0–7, 8–30, 31–90; older is "> 90" (KPI-071). Every ageing chart uses these bounds.
+pub const WO_AGE_BUCKET_MAX_DAYS: [i64; 3] = [7, 30, 90];
 /// Rule code of a figure counting "Not yet closed" OTs ([`NOT_CLOSED_SQL`]).
 pub const RULE_NOT_YET_CLOSED: &str = "not_yet_closed";
 

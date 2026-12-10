@@ -314,6 +314,131 @@ export function smrpTrendSense(key: SmrpKpiKey): OverviewKpiTrendSense {
 }
 
 /**
+ * Tiles of the "Tableaux de bord" role tabs that no Overview, SMRP or hub entry shows (KPI-072 to
+ * KPI-080; figures from `get_role_dashboard_kpis`, `analytics::role_dashboard`). Each carries its
+ * trend sense and "stable" band here, the only place they are written (D14). The charts of the
+ * same page (KPI-068 to KPI-071) have a catalog entry only.
+ */
+export const ROLE_DASHBOARD_KPI_KEYS = {
+  PERMITS_ISSUED: "PERMITS_ISSUED",
+  PERMIT_SUSPENSIONS: "PERMIT_SUSPENSIONS",
+  PERMITS_OVERDUE_HANDBACK: "PERMITS_OVERDUE_HANDBACK",
+  FORCED_LOCK_REMOVALS: "FORCED_LOCK_REMOVALS",
+  PERMIT_SELF_APPROVALS: "PERMIT_SELF_APPROVALS",
+  SAFETY_PM_OVERDUE: "SAFETY_PM_OVERDUE",
+  REPEAT_FAILURE_SHARE: "REPEAT_FAILURE_SHARE",
+  COUNT_ACCURACY: "COUNT_ACCURACY",
+  COUNT_SELF_APPROVALS: "COUNT_SELF_APPROVALS",
+} as const;
+
+export type RoleDashboardKpiKey =
+  (typeof ROLE_DASHBOARD_KPI_KEYS)[keyof typeof ROLE_DASHBOARD_KPI_KEYS];
+
+export interface RoleDashboardKpiRegistryEntry {
+  key: RoleDashboardKpiKey;
+  catalogId: string;
+  permission: PermissionName;
+  trendSense: OverviewKpiTrendSense;
+  valueKind: Extract<OverviewKpiValueKind, "count" | "percent">;
+  /**
+   * Change below which the trend reads "stable": percentage points for a `percent` tile, percent
+   * of the previous value for a count.
+   */
+  stableBelow: number;
+}
+
+export const ROLE_DASHBOARD_KPI_REGISTRY: RoleDashboardKpiRegistryEntry[] = [
+  {
+    // Activity, neither good nor bad.
+    key: ROLE_DASHBOARD_KPI_KEYS.PERMITS_ISSUED,
+    catalogId: "KPI-072",
+    permission: P.PTW_VIEW,
+    trendSense: "neutral",
+    valueKind: "count",
+    stableBelow: 0.5,
+  },
+  {
+    // A suspension is a safety stop: more is not by itself worse.
+    key: ROLE_DASHBOARD_KPI_KEYS.PERMIT_SUSPENSIONS,
+    catalogId: "KPI-073",
+    permission: P.PTW_VIEW,
+    trendSense: "neutral",
+    valueKind: "count",
+    stableBelow: 0.5,
+  },
+  {
+    key: ROLE_DASHBOARD_KPI_KEYS.PERMITS_OVERDUE_HANDBACK,
+    catalogId: "KPI-074",
+    permission: P.PTW_VIEW,
+    trendSense: "up-bad",
+    valueKind: "count",
+    stableBelow: 0.5,
+  },
+  {
+    key: ROLE_DASHBOARD_KPI_KEYS.FORCED_LOCK_REMOVALS,
+    catalogId: "KPI-075",
+    permission: P.PTW_VIEW,
+    trendSense: "up-bad",
+    valueKind: "count",
+    stableBelow: 0.5,
+  },
+  {
+    key: ROLE_DASHBOARD_KPI_KEYS.PERMIT_SELF_APPROVALS,
+    catalogId: "KPI-076",
+    permission: P.PTW_VIEW,
+    trendSense: "up-bad",
+    valueKind: "count",
+    stableBelow: 0.5,
+  },
+  {
+    key: ROLE_DASHBOARD_KPI_KEYS.SAFETY_PM_OVERDUE,
+    catalogId: "KPI-077",
+    permission: P.PM_VIEW,
+    trendSense: "up-bad",
+    valueKind: "count",
+    stableBelow: 0.5,
+  },
+  {
+    key: ROLE_DASHBOARD_KPI_KEYS.REPEAT_FAILURE_SHARE,
+    catalogId: "KPI-078",
+    permission: P.EQ_VIEW,
+    trendSense: "up-bad",
+    valueKind: "percent",
+    stableBelow: 0.5,
+  },
+  {
+    key: ROLE_DASHBOARD_KPI_KEYS.COUNT_ACCURACY,
+    catalogId: "KPI-079",
+    permission: P.INV_VIEW,
+    trendSense: "up-good",
+    valueKind: "percent",
+    stableBelow: 0.5,
+  },
+  {
+    key: ROLE_DASHBOARD_KPI_KEYS.COUNT_SELF_APPROVALS,
+    catalogId: "KPI-080",
+    permission: P.INV_VIEW,
+    trendSense: "up-bad",
+    valueKind: "count",
+    stableBelow: 0.5,
+  },
+];
+
+export const ROLE_DASHBOARD_KPI_REGISTRY_BY_KEY = new Map(
+  ROLE_DASHBOARD_KPI_REGISTRY.map((e) => [e.key, e]),
+);
+
+/** The "stable" band of a role dashboard tile (points for a percentage, else percent). */
+export function roleDashboardStableBelow(key: RoleDashboardKpiKey): number {
+  return ROLE_DASHBOARD_KPI_REGISTRY_BY_KEY.get(key)?.stableBelow ?? DEFAULT_KPI_STABLE_BELOW;
+}
+
+/** The trend sense of a role dashboard tile (registry only; screens never carry a copy). */
+export function roleDashboardTrendSense(key: RoleDashboardKpiKey): OverviewKpiTrendSense {
+  return ROLE_DASHBOARD_KPI_REGISTRY_BY_KEY.get(key)?.trendSense ?? "neutral";
+}
+
+/**
  * The figures of the Analytics hub's operational, PM and reliability tiles. A tile that shows the
  * same measure as an Overview entry (same catalog id, same Rust function) points at it with
  * `overviewKey` and reads its trend sense and band there: they are never written twice (D14).

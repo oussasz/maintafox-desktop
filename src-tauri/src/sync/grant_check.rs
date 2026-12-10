@@ -213,18 +213,33 @@ tokio::task_local! {
     /// event, once one grant was listed, so the next grants of the run join the same notice.
     static RUN_NOTICE: std::sync::Mutex<Option<i64>>;
     /// Set while the rows still waiting are applied after a complete pull
-    /// ([`release_after_complete_pull`]); `true` in its last pass, when nothing waits any longer.
-    static CAUGHT_UP: bool;
+    /// ([`release_after_complete_pull`]): its pass, [`PASS_RELEASE`], [`PASS_RIGHTS_FINAL`] or
+    /// [`PASS_MESSAGING_FINAL`].
+    static CAUGHT_UP: u8;
 }
 
+/// First pass after a complete pull: rows waiting for an author are released.
+const PASS_RELEASE: u8 = 0;
+/// Second pass: rights still waiting in the inbox will not apply.
+const PASS_RIGHTS_FINAL: u8 = 1;
+/// Third pass: messaging rows that depend on other messaging rows (participation, a link's
+/// message, the message answered), which the second pass may still have applied after them.
+const PASS_MESSAGING_FINAL: u8 = 2;
+
 /// After a complete pull: an author who never arrived will not arrive.
-fn caught_up() -> bool {
+pub(crate) fn caught_up() -> bool {
     CAUGHT_UP.try_with(|_| ()).is_ok()
 }
 
-/// The last pass after a complete pull: rights still waiting in the inbox will not apply either.
-fn final_pass() -> bool {
-    CAUGHT_UP.try_with(|f| *f).unwrap_or(false)
+/// The pass after a complete pull where rights still waiting in the inbox will not apply either.
+pub(crate) fn final_pass() -> bool {
+    CAUGHT_UP.try_with(|p| *p >= PASS_RIGHTS_FINAL).unwrap_or(false)
+}
+
+/// The last pass after a complete pull: a messaging row another messaging row waits for (a
+/// participant, a message, a conversation) will not arrive any more.
+pub(crate) fn messaging_final_pass() -> bool {
+    CAUGHT_UP.try_with(|p| *p >= PASS_MESSAGING_FINAL).unwrap_or(false)
 }
 
 fn review_texts(lines: &[String]) -> (String, String) {
@@ -366,7 +381,10 @@ pub(crate) async fn with_review_collection<T>(run: impl std::future::Future<Outp
 /// - first until nothing more applies, an author never received being judged as one whose loss is
 ///   not known here (applied, listed for review), while rights still waiting in the inbox keep their
 ///   grants waiting: a grant by B then waits for B's own role if that role can still apply;
-/// - then once more with those waits ended: each grant is decided ([`author_check`]).
+/// - then once more with those waits ended: each grant is decided ([`author_check`]);
+/// - then a last time for messaging rows that wait for another messaging row (a participant or
+///   member row the second pass may apply after the message, a link's message, the message
+///   answered, the conversation): each is decided ([`messaging_final_pass`]).
 ///
 /// Returns whether a row the rights are read from was written
 /// (`materialize::MaterializeInboxResult::rights_changed`), so the caller refreshes them (AU-107).
@@ -375,10 +393,14 @@ pub(crate) async fn release_after_complete_pull(db: &sea_orm::DatabaseConnection
         .query_one(Statement::from_string(
             DbBackend::Sqlite,
             // Accounts too: a password change or a re-enable waits for its author
-            // (`sync::credential_check`); and delegation policies ([`delegation_policy_check`]).
+            // (`sync::credential_check`); delegation policies ([`delegation_policy_check`]); and
+            // messaging rows waiting for their author's rights or participation
+            // (`messaging::sync_check`, judged final on the last pass).
             "SELECT 1 AS w FROM sync_inbox WHERE apply_status = 'deferred' \
                AND entity_type IN ('user_scope_assignments', 'role_permissions', 'user_accounts', \
-                                   'delegated_admin_policies') LIMIT 1"
+                                   'delegated_admin_policies', 'msg_threads', 'msg_messages', \
+                                   'msg_thread_participants', 'msg_message_links', 'msg_groups', \
+                                   'msg_group_members', 'msg_settings') LIMIT 1"
                 .to_string(),
         ))
         .await?
@@ -386,16 +408,17 @@ pub(crate) async fn release_after_complete_pull(db: &sea_orm::DatabaseConnection
     if !waiting {
         return Ok(false);
     }
-    // `materialize_inbox` sweeps the waiting rows until a sweep applies nothing: a fixpoint. Both
+    // `materialize_inbox` sweeps the waiting rows until a sweep applies nothing: a fixpoint. The
     // passes share one review notice.
     with_review_collection(async {
-        let first = CAUGHT_UP
-            .scope(false, crate::sync::materialize::materialize_inbox(db, 200, true))
-            .await?;
-        let last = CAUGHT_UP
-            .scope(true, crate::sync::materialize::materialize_inbox(db, 200, true))
-            .await?;
-        AppResult::Ok(first.rights_changed || last.rights_changed)
+        let mut rights_changed = false;
+        for pass in [PASS_RELEASE, PASS_RIGHTS_FINAL, PASS_MESSAGING_FINAL] {
+            let run = CAUGHT_UP
+                .scope(pass, crate::sync::materialize::materialize_inbox(db, 200, true))
+                .await?;
+            rights_changed |= run.rights_changed;
+        }
+        AppResult::Ok(rights_changed)
     })
     .await
 }
@@ -410,7 +433,7 @@ enum AccountLoss {
 
 /// What this PC knows of the loss of a right by an author who does not hold it now ([`loss_time`]).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-enum Loss {
+pub(crate) enum Loss {
     /// Lost at this time.
     At(chrono::DateTime<Utc>),
     /// Held through a role that does not carry it any more (a role permission deleted, which
@@ -426,7 +449,12 @@ enum Loss {
 /// or deleted (its `deleted_at`, else `updated_at`), whichever came first. `admin_only`: the right
 /// is plant administration (an administrator role), else `permission` (an administrator role or a
 /// role carrying it).
-async fn loss_time(conn: &impl ConnectionTrait, author: i64, permission: &str, admin_only: bool) -> AppResult<Loss> {
+pub(crate) async fn loss_time(
+    conn: &impl ConnectionTrait,
+    author: i64,
+    permission: &str,
+    admin_only: bool,
+) -> AppResult<Loss> {
     let instant = |raw: Option<String>| raw.as_deref().and_then(crate::settings::site::instant);
     let Some(account) = conn
         .query_one(Statement::from_sql_and_values(

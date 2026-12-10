@@ -867,6 +867,84 @@ pub async fn work_order_nature(conn: &impl ConnectionTrait, wo_id: i64) -> AppRe
     Ok(raw.as_deref().and_then(MaintenanceNature::parse))
 }
 
+/// "Vraie panne" (migration 304): whether a work order of `nature` with the stored
+/// "vraie panne" value `stored` ([`stored_failure_sql`]) counts as a failure of its equipment
+/// (EN 13306 §3.1). Only corrective work can be a failure; an undecided corrective work order
+/// (`None`: open, or written by a PC without the column) is one. The one Rust reading of the flag; SQL readers use
+/// [`effective_failure_sql`], which gives the same answer.
+pub const fn effective_is_failure(nature: Option<MaintenanceNature>, stored: Option<bool>) -> bool {
+    let corrective = match nature {
+        Some(n) => n.is_corrective(),
+        None => false,
+    };
+    corrective
+        && match stored {
+            Some(v) => v,
+            None => true,
+        }
+}
+
+/// SQL expression: the "vraie panne" value a reader passes to [`effective_is_failure`] for the work
+/// order aliased `wo` (e.g. `"wo"`, `"fw"`): `1` when the work order already raised its failure
+/// record (`failure_events`, source `work_order`), else its stored `is_failure` (NULL undecided).
+/// A recorded failure stays one whatever the flag says — a close received from a PC without the
+/// column, or a flag changed elsewhere while the close was in flight, cannot leave a record that the
+/// gates and figures disagree with. `wo` is an alias written in the code, never user input.
+pub(crate) fn stored_failure_sql(wo: &str) -> String {
+    format!(
+        "(CASE WHEN EXISTS (SELECT 1 FROM failure_events fe \
+                             WHERE fe.source_type = 'work_order' AND fe.source_id = {wo}.id) \
+               THEN 1 ELSE {wo}.is_failure END)"
+    )
+}
+
+/// SQL predicate, 0 or 1 (never NULL): [`effective_is_failure`] of the work order aliased `wo`
+/// whose type's tag is `tag_col` (e.g. `"wo"`, `"wot.semantic_tag"`), its stored value read
+/// through [`stored_failure_sql`]. Both are names written in the code, never user input.
+pub(crate) fn effective_failure_sql(wo: &str, tag_col: &str) -> String {
+    format!(
+        "({} AND COALESCE({}, 1) = 1)",
+        tag_is_nature_sql(tag_col, &MaintenanceNature::CORRECTIVE),
+        stored_failure_sql(wo)
+    )
+}
+
+/// The nature of the work order `wo_id` and its "vraie panne" value as readers see it
+/// ([`stored_failure_sql`]: `Some(true)` once its failure record exists).
+pub async fn work_order_failure_inputs(
+    conn: &impl ConnectionTrait,
+    wo_id: i64,
+) -> AppResult<(Option<MaintenanceNature>, Option<bool>)> {
+    let row = conn
+        .query_one(Statement::from_sql_and_values(
+            DbBackend::Sqlite,
+            format!(
+                "SELECT t.semantic_tag AS nature, {} AS is_failure FROM work_orders wo \
+                   LEFT JOIN reference_values t ON t.id = wo.type_id \
+                  WHERE wo.id = ?",
+                stored_failure_sql("wo")
+            ),
+            [wo_id.into()],
+        ))
+        .await?
+        .ok_or_else(|| AppError::NotFound {
+            entity: "WorkOrder".into(),
+            id: wo_id.to_string(),
+        })?;
+    let raw: Option<String> = row.try_get("", "nature").map_err(decode)?;
+    let stored: Option<i64> = row.try_get("", "is_failure").map_err(decode)?;
+    Ok((
+        raw.as_deref().and_then(MaintenanceNature::parse),
+        stored.map(|v| v != 0),
+    ))
+}
+
+/// Whether the work order `wo_id` is a real failure ([`effective_is_failure`]).
+pub async fn work_order_is_failure(conn: &impl ConnectionTrait, wo_id: i64) -> AppResult<bool> {
+    let (nature, stored) = work_order_failure_inputs(conn, wo_id).await?;
+    Ok(effective_is_failure(nature, stored))
+}
+
 /// The shipped request types (`DI.REQUEST_TYPE`) that name the work of the OT they become:
 /// `(request type code, nature)`. Written as the semantic tag of those values (startup seed and
 /// migration 198); the conversion reads the tag, never this table, so a plant's own request type

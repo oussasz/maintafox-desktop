@@ -89,6 +89,8 @@ export interface WoCloseInput {
   fmeca_parts_override_reason?: string | null;
   fmeca_parts_override_signed_by_id?: number | null;
   fmeca_parts_override_signer_password?: string | null;
+  /** "Vraie panne": null/absent keeps the stored decision, else a corrective work order is a failure. */
+  is_failure?: boolean | null;
 }
 
 export interface WoReopenInput {

@@ -38,6 +38,7 @@ import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { DecimalField } from "@/components/ui/decimal-field";
+import { HelpHint } from "@/components/ui/help-hint";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import {
@@ -48,6 +49,7 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { StatusChip } from "@/components/ui/status-chip";
+import { Switch } from "@/components/ui/switch";
 import { Textarea } from "@/components/ui/textarea";
 import { WoCodingAssist } from "@/components/wo/WoCodingAssist";
 import {
@@ -79,7 +81,7 @@ import {
   updateServiceCost,
   updateWoRca,
 } from "@/services/wo-closeout-service";
-import { evaluateWoCompletionGates } from "@/services/wo-service";
+import { evaluateWoCompletionGates, setWorkOrderFailureFlag } from "@/services/wo-service";
 import { useWoStore } from "@/stores/wo-store";
 import type { WoCompletionGate, WorkOrder } from "@shared/ipc-types";
 import { P } from "@shared/rbac/permissions.generated";
@@ -89,6 +91,8 @@ import {
   type RepairType,
   type StoredCloseOut,
   formFromStored,
+  isCorrectiveWo,
+  realFailureShown,
   sameStored,
   storedOf,
   toSave,
@@ -235,6 +239,11 @@ export function WoCloseOutPanel({ wo, canEdit, onClosed }: WoCloseOutPanelProps)
     setUnconfirmed(without(field));
   }, []);
   const confirmAi = useCallback((field: CodingField) => setUnconfirmed(without(field)), []);
+  // "Vraie panne" (corrective work orders): saved at once by its own command, so the completion
+  // and close gates read it; sent again with the close.
+  const [isFailure, setIsFailure] = useState<boolean | null>(null);
+  const [savingFailureFlag, setSavingFailureFlag] = useState(false);
+  const [failureFlagError, setFailureFlagError] = useState<string | null>(null);
 
   // Version of the work order the S1-S3 form was loaded at: sent with each save so a change
   // made meanwhile (another person, another PC) is refused instead of silently overwritten.
@@ -314,6 +323,7 @@ export function WoCloseOutPanel({ wo, canEdit, onClosed }: WoCloseOutPanelProps)
     setRootCauseSummary(form.rootCauseSummary);
     setCorrectiveAction(form.correctiveAction);
     setServiceCost(form.serviceCost);
+    setIsFailure(form.isFailure);
   }, []);
 
   // ── Pre-populate from the stored close-out (GA-049) ─────────────────
@@ -427,6 +437,7 @@ export function WoCloseOutPanel({ wo, canEdit, onClosed }: WoCloseOutPanelProps)
       rootCauseSummary,
       correctiveAction,
       serviceCost,
+      isFailure,
     });
     // The version and the stored close-out move with each step that succeeds (three calls): a
     // later step that fails never makes the next save look changed by someone else.
@@ -517,6 +528,7 @@ export function WoCloseOutPanel({ wo, canEdit, onClosed }: WoCloseOutPanelProps)
     rootCauseSummary,
     correctiveAction,
     serviceCost,
+    isFailure,
     refreshActiveWo,
     applyForm,
     aiFields,
@@ -568,6 +580,29 @@ export function WoCloseOutPanel({ wo, canEdit, onClosed }: WoCloseOutPanelProps)
   // Locked fields keep their AI mark hidden; un-ticking the box shows it again.
   const aiShown = (field: CodingField) =>
     aiFields.has(field) && !(causeNotDetermined && LOCKED_BY_CAUSE_ND.includes(field));
+  // ── "Vraie panne" ──────────────────────────────────────────────────────
+
+  const handleFailureFlag = useCallback(
+    (next: boolean) => {
+      if (!canEdit) return;
+      setSavingFailureFlag(true);
+      setFailureFlagError(null);
+      return setWorkOrderFailureFlag({
+        wo_id: currentWo.id,
+        is_failure: next,
+        expected_row_version: currentWo.row_version,
+      })
+        .then(async (updated) => {
+          setCurrentWo(updated);
+          setIsFailure(updated.is_failure ?? null);
+          followOwnWrite(currentWo.row_version, updated.row_version);
+          await refreshActiveWo();
+        })
+        .catch((err: unknown) => setFailureFlagError(describeAppError(err).title))
+        .finally(() => setSavingFailureFlag(false));
+    },
+    [canEdit, currentWo.id, currentWo.row_version, followOwnWrite, refreshActiveWo],
+  );
 
   // ── Submit verification ────────────────────────────────────────────────
 
@@ -628,6 +663,7 @@ export function WoCloseOutPanel({ wo, canEdit, onClosed }: WoCloseOutPanelProps)
       fmeca_parts_override_signed_by_id:
         fmecaOverrideSignerId.trim() !== "" ? Number(fmecaOverrideSignerId) : null,
       fmeca_parts_override_signer_password: fmecaOverrideSignerPassword || null,
+      ...(isCorrectiveWo(currentWo) ? { is_failure: realFailureShown(isFailure) } : {}),
     })
       .then(() => onClosed())
       .catch((err: unknown) => {
@@ -648,6 +684,7 @@ export function WoCloseOutPanel({ wo, canEdit, onClosed }: WoCloseOutPanelProps)
     fmecaOverrideReason,
     fmecaOverrideSignerId,
     fmecaOverrideSignerPassword,
+    isFailure,
   ]);
 
   const handleReopen = useCallback(() => {
@@ -885,6 +922,24 @@ export function WoCloseOutPanel({ wo, canEdit, onClosed }: WoCloseOutPanelProps)
             />
           }
         />
+        {isCorrectiveWo(currentWo) && (
+          <div className="space-y-2">
+            <div className="flex items-center gap-2">
+              <Switch
+                id="wo-real-failure"
+                checked={realFailureShown(isFailure)}
+                onCheckedChange={(v) => void handleFailureFlag(v)}
+                disabled={!isDetailEditable || savingFailureFlag}
+                aria-labelledby="wo-real-failure-label"
+              />
+              <Label id="wo-real-failure-label" htmlFor="wo-real-failure">
+                {t("closeout.realFailure")}
+              </Label>
+              <HelpHint label={t("closeout.realFailure")}>{t("closeout.realFailureHelp")}</HelpHint>
+            </div>
+            {failureFlagError && <ErrorBanner message={failureFlagError} />}
+          </div>
+        )}
         <p className="text-xs text-muted-foreground">{t("closeout.isoFailureTaxonomyHint")}</p>
 
         <div className="flex items-center gap-2">

@@ -889,11 +889,28 @@ async fn executive_dashboard_fleet_wide_values() {
         Some(kpi_definitions::catalog::PM_ADHERENCE)
     );
 
-    // Reliability (L2-10): the live calculation over the last 30 days. Under 90 days: counts
-    // only, no MTBF / MTTR / A_o (they were 300 h / 2 h / 98 % from the stored snapshots).
+    // Reliability (L2-10): the live calculation over the last 30 days for the counts; MTBF, MTTR
+    // and A_o never on fewer than 90 days (CMMS Advisor F4 Q7), so over the last 90 days
+    // (E1 −20 d, E2 −50 d) against the 90 days before (E1 −100 d).
     let rel = x.reliability.as_ref().expect("live figures");
     assert!(rel.window_too_short);
-    assert!(!x.avg_mtbf_hours.available && !x.avg_mttr_hours.available && !x.avg_availability.available);
+    assert_eq!(x.reliability_window_days, 90);
+    assert!(x.avg_mtbf_hours.available && x.avg_mttr_hours.available && x.avg_availability.available);
+    let end = chrono::DateTime::parse_from_rfc3339(&rel.period_end)
+        .expect("end")
+        .with_timezone(&chrono::Utc);
+    let rate_start = crate::reliability::study::fleet_kpis::horizon_start(end, 90);
+    let rates = live_kpis(&db, &rate_start.to_rfc3339(), &rel.period_end, None).await;
+    assert_eq!(rates.failure_count, 2);
+    assert_eq!(Some(x.avg_mtbf_hours.value), rates.mtbf_hours);
+    assert_eq!(Some(x.avg_mttr_hours.value), rates.mttr_hours);
+    assert_eq!(Some(x.avg_availability.value), rates.availability_operational);
+    // Two assets × 90 days of calendar hours / two failures.
+    assert!(near(x.avg_mtbf_hours.value, 90.0 * 24.0), "{}", x.avg_mtbf_hours.value);
+    let before = crate::reliability::study::fleet_kpis::horizon_start(rate_start, 90);
+    let rates_before = live_kpis(&db, &before.to_rfc3339(), &rate_start.to_rfc3339(), None).await;
+    assert_eq!(rates_before.failure_count, 1);
+    assert_eq!(x.avg_mtbf_hours.previous_value, rates_before.mtbf_hours.unwrap_or(0.0));
     assert_eq!(
         x.reliability_total_events, 1,
         "E1 −20 d; the planned −30 d record is not a failure"
