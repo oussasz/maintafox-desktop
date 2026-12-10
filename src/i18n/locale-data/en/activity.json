@@ -417,7 +417,19 @@
       "from": "From",
       "to": "To",
       "old_value": "Old value",
-      "new_value": "New value"
+      "new_value": "New value",
+      "modelId": "AI model",
+      "verified": "File verified"
+    },
+    "detailValue": {
+      "modelId": {
+        "standard": "Maintafox AI Standard",
+        "light": "Maintafox AI Light"
+      },
+      "verified": {
+        "true": "Yes",
+        "false": "No"
+      }
     }
   },
   "page": {
