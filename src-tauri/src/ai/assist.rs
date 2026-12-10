@@ -218,6 +218,18 @@ fn figures(text: &str) -> Vec<(String, HashSet<String>)> {
         Fig(String),
         Word(String),
     }
+    // A bullet ("- 2 roulements") is not a minus sign.
+    let text: String = text
+        .lines()
+        .map(|l| {
+            let l = l.trim_start();
+            ["- ", "– ", "• ", "* "]
+                .iter()
+                .find_map(|b| l.strip_prefix(b))
+                .unwrap_or(l)
+        })
+        .collect::<Vec<_>>()
+        .join("\n");
     // "<=", ">=", "+/-" written in ASCII are the same signs as "≤", "≥", "±".
     let text = text
         .replace('＜', "<")
@@ -247,7 +259,7 @@ fn figures(text: &str) -> Vec<(String, HashSet<String>)> {
         let Some(start) = token.find(|c: char| c.is_alphanumeric()) else {
             // A sign on its own ("jeu + 0,2 mm", "T = - 5 °C") still belongs to the number after it.
             pending_sign = match token.trim() {
-                "-" | "−" => Some('-'),
+                "-" | "−" | "–" => Some('-'),
                 "+" => Some('+'),
                 t => sign_of(t),
             };
@@ -272,7 +284,7 @@ fn figures(text: &str) -> Vec<(String, HashSet<String>)> {
         }
         let mut figure = String::new();
         if body.starts_with(char::is_numeric) {
-            if token[..start].ends_with(['-', '−']) {
+            if token[..start].ends_with(['-', '−', '–']) {
                 figure.push('-');
             } else if token[..start].ends_with('+') {
                 figure.push('+');
@@ -415,10 +427,22 @@ const LOOKALIKES: &[(&str, &str)] = &[
     ("serre", "serie"),
 ];
 
-/// Prefixes that turn a word around ("normale" / "anormale", "monté" / "démonté").
 /// Pieces that, joined to the next word, negate it ("in correct" → "incorrect").
 const NEGATION_PIECES: &[&str] = &["in", "im", "ir", "il", "dis", "mal", "non", "un", "mis"];
 
+/// Words that "a" negates when joined to it ("a normal" → "anormal"); "a pres" → "après" is fine.
+const A_NEGATED: &[&str] = &[
+    "anormal",
+    "anormale",
+    "anormales",
+    "anormaux",
+    "atypique",
+    "atypiques",
+    "asymetrique",
+    "asymetriques",
+];
+
+/// Prefixes that turn a word around ("normale" / "anormale", "monté" / "démonté").
 const NEGATING_PREFIXES: &[&str] = &[
     "a", "in", "im", "ir", "il", "de", "des", "dis", "mal", "non", "un", "mis",
 ];
@@ -709,8 +733,16 @@ fn only_respelled(original: &str, proposed: &str) -> bool {
         // "roulements changé" → "changés"). Never "Graisseur sur roulements changé" → "changés".
         let ending = |w: &str| w.len() - w.trim_end_matches(['e', 's', 'x']).len();
         if (tw.done || pw.done) && t[t.len() - ending(t)..] != p[p.len() - ending(p)..] {
-            let own_noun = i.checked_sub(1).is_some_and(|k| theirs[k].opens && !theirs[k].done)
-                && prev.is_some_and(|w| plural(w) == plural(p));
+            // The noun right before, alone in its clause or after its article ("vanne bloqué",
+            // "la vanne bloqué"), not one in brackets ("Roulements (moteur) changés").
+            let noun = |k: usize| !theirs[k].ends && !theirs[k].done;
+            let own_noun = i.checked_sub(1).is_some_and(|k| {
+                noun(k)
+                    && (theirs[k].opens
+                        || k.checked_sub(1).is_some_and(|d| {
+                            theirs[d].opens && !theirs[d].ends && DETERMINERS.contains(&theirs[d].plain.as_str())
+                        }))
+            }) && prev.is_some_and(|w| plural(w) == plural(p));
             let stem = |w: &str| w[..w.len() - ending(w)].to_string();
             return own_noun && (stem(t) == stem(p) || same_word(&stem(t), &stem(p)));
         }
@@ -742,6 +774,7 @@ fn only_respelled(original: &str, proposed: &str) -> bool {
             j += 1;
         } else if !DETERMINERS.contains(&p.as_str())
             && !NEGATION_PIECES.contains(&p.as_str())
+            && !A_NEGATED.contains(&theirs[i].plain.as_str())
             && ours
                 .get(j + 1)
                 .is_some_and(|q| format!("{p}{}", q.plain) == theirs[i].plain)
@@ -750,6 +783,7 @@ fn only_respelled(original: &str, proposed: &str) -> bool {
             j += 2;
         } else if !DETERMINERS.contains(&theirs[i].plain.as_str())
             && !NEGATION_PIECES.contains(&theirs[i].plain.as_str())
+            && !A_NEGATED.contains(&p.as_str())
             && theirs
                 .get(i + 1)
                 .is_some_and(|t| format!("{}{}", theirs[i].plain, t.plain) == *p)
