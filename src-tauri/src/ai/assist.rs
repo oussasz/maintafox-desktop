@@ -259,7 +259,7 @@ fn figures(text: &str) -> Vec<(String, HashSet<String>)> {
         let Some(start) = token.find(|c: char| c.is_alphanumeric()) else {
             // A sign on its own ("jeu + 0,2 mm", "T = - 5 °C") still belongs to the number after it.
             pending_sign = match token.trim() {
-                "-" | "−" | "–" => Some('-'),
+                "-" | "−" | "–" | "—" => Some('-'),
                 "+" => Some('+'),
                 t => sign_of(t),
             };
@@ -284,7 +284,7 @@ fn figures(text: &str) -> Vec<(String, HashSet<String>)> {
         }
         let mut figure = String::new();
         if body.starts_with(char::is_numeric) {
-            if token[..start].ends_with(['-', '−', '–']) {
+            if token[..start].ends_with(['-', '−', '–', '—']) {
                 figure.push('-');
             } else if token[..start].ends_with('+') {
                 figure.push('+');
@@ -436,6 +436,7 @@ const A_NEGATED: &[&str] = &[
     "anormale",
     "anormales",
     "anormaux",
+    "anormalement",
     "atypique",
     "atypiques",
     "asymetrique",
@@ -535,6 +536,12 @@ fn two_or_more(w: &str) -> bool {
             .is_ok_and(|n| n.is_finite() && n >= 2.0)
 }
 
+/// Words right without an accent that mean something else with it ("vide" empty, "vidé"
+/// emptied): they take a final "é" only after "a", "est"…
+const WORDS_IN_E: &[&str] = &[
+    "vide", "ferme", "casse", "purge", "regle", "serre", "controle", "marche",
+];
+
 /// Nouns written with a final "é" ("côté accouplement", "qualité de l'huile").
 const NOUNS_IN_E: &[&str] = &[
     "cote",
@@ -625,6 +632,8 @@ struct Word {
     starts: bool,
     /// The first word of a clause (a sentence, or after a comma, ";" or a bracket).
     opens: bool,
+    /// The first word of a line, a bullet or a sentence ended by ".", "!" or "?" (not ":").
+    head: bool,
     /// The last word of a clause (a comma, a full stop, ";", ")" or the end of the line follows).
     ends: bool,
 }
@@ -633,7 +642,7 @@ struct Word {
 fn word_list(text: &str) -> Vec<Word> {
     let mut out: Vec<Word> = vec![];
     for line in text.lines() {
-        let (mut starts, mut opens) = (true, true);
+        let (mut starts, mut opens, mut head) = (true, true, true);
         let line_start = out.len();
         for token in line.split_whitespace() {
             // French spacing: "change ;" ends the word before.
@@ -665,9 +674,10 @@ fn word_list(text: &str) -> Vec<Word> {
                         done,
                         starts,
                         opens,
+                        head,
                         ends: false,
                     });
-                    (starts, opens) = (false, false);
+                    (starts, opens, head) = (false, false, false);
                 }
             }
             let closes = token.ends_with([',', '.', ';', ':', '!', '?', ')']);
@@ -681,6 +691,9 @@ fn word_list(text: &str) -> Vec<Word> {
             }
             if token.ends_with(['.', '!', '?', ':']) {
                 starts = true;
+            }
+            if token.ends_with(['.', '!', '?']) {
+                head = true;
             }
         }
         if let Some(last) = out.last_mut() {
@@ -715,9 +728,12 @@ fn only_respelled(original: &str, proposed: &str) -> bool {
             return false;
         }
         if !tw.done && pw.done {
-            let participle = prev.is_some_and(|w| PARTICIPLE_AFTER.contains(&w) || DETERMINERS.contains(&w))
-                || NOUNS_IN_E.contains(&t)
-                || (!tw.starts && tw.ends);
+            let after_auxiliary = prev.is_some_and(|w| PARTICIPLE_AFTER.contains(&w));
+            let participle = after_auxiliary
+                || (!WORDS_IN_E.contains(&t)
+                    && (prev.is_some_and(|w| DETERMINERS.contains(&w))
+                        || NOUNS_IN_E.contains(&t)
+                        || (!tw.starts && tw.ends)));
             if !participle {
                 return false;
             }
@@ -738,9 +754,9 @@ fn only_respelled(original: &str, proposed: &str) -> bool {
             let noun = |k: usize| !theirs[k].ends && !theirs[k].done;
             let own_noun = i.checked_sub(1).is_some_and(|k| {
                 noun(k)
-                    && (theirs[k].opens
+                    && (theirs[k].head
                         || k.checked_sub(1).is_some_and(|d| {
-                            theirs[d].opens && !theirs[d].ends && DETERMINERS.contains(&theirs[d].plain.as_str())
+                            theirs[d].head && !theirs[d].ends && DETERMINERS.contains(&theirs[d].plain.as_str())
                         }))
             }) && prev.is_some_and(|w| plural(w) == plural(p));
             let stem = |w: &str| w[..w.len() - ending(w)].to_string();
