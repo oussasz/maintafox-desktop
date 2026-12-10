@@ -3,7 +3,7 @@
  * pattern as `ResizableSplit`). Only the columns the user touched have an entry; every other column
  * keeps its default width, so a table with nothing stored looks exactly as it always did.
  */
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useRef, useState } from "react";
 
 const STORAGE_PREFIX = "maintafox:cols:";
 
@@ -44,45 +44,50 @@ function write(key: string, widths: ColumnWidths) {
 }
 
 export function useColumnWidths(storageKey: string, enabled: boolean) {
-  const [widths, setWidths] = useState<ColumnWidths>(() => (enabled ? read(storageKey) : {}));
+  // The widths belong to a key: a table that reuses the component for another key reads that key's
+  // widths in the same render (no frame with the old key's widths).
+  const [state, setState] = useState<{ key: string; widths: ColumnWidths }>(() => ({
+    key: storageKey,
+    widths: enabled ? read(storageKey) : {},
+  }));
+  const current =
+    state.key === storageKey ? state : { key: storageKey, widths: enabled ? read(storageKey) : {} };
+  if (current !== state) setState(current);
+  const widths = current.widths;
 
-  // A table that reuses the component for another key reads that key's widths.
-  useEffect(() => {
-    setWidths(enabled ? read(storageKey) : {});
-  }, [storageKey, enabled]);
+  // The latest widths and key, so the callbacks write to storage outside a state updater.
+  const latest = useRef({ key: storageKey, widths });
+  latest.current = { key: storageKey, widths };
+
+  const apply = useCallback((next: ColumnWidths, persist: boolean) => {
+    const { key } = latest.current;
+    latest.current = { key, widths: next };
+    setState({ key, widths: next });
+    if (persist) write(key, next);
+  }, []);
 
   /** Sets one column's width; `persist: false` while the pointer is still dragging. */
   const setWidth = useCallback(
     (id: string, px: number, persist = true) => {
-      setWidths((prev) => {
-        const next = { ...prev, [id]: px };
-        if (persist) write(storageKey, next);
-        return next;
-      });
+      apply({ ...latest.current.widths, [id]: px }, persist);
     },
-    [storageKey],
+    [apply],
   );
 
   /** Writes what is on screen (the end of a drag). */
   const commit = useCallback(() => {
-    setWidths((prev) => {
-      write(storageKey, prev);
-      return prev;
-    });
-  }, [storageKey]);
+    write(latest.current.key, latest.current.widths);
+  }, []);
 
   /** Back to the default width of one column. */
   const reset = useCallback(
     (id: string) => {
-      setWidths((prev) => {
-        if (!(id in prev)) return prev;
-        const rest = { ...prev };
-        delete rest[id];
-        write(storageKey, rest);
-        return rest;
-      });
+      if (!(id in latest.current.widths)) return;
+      const rest = { ...latest.current.widths };
+      delete rest[id];
+      apply(rest, true);
     },
-    [storageKey],
+    [apply],
   );
 
   return { widths, setWidth, commit, reset };

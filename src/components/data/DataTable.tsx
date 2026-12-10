@@ -55,6 +55,18 @@ function columnId<TData, TValue>(def: ColumnDef<TData, TValue>): string | undefi
   return "accessorKey" in def && def.accessorKey != null ? String(def.accessorKey) : undefined;
 }
 
+/** Key of the widths of a table that names none: the screen it is on and its first three columns. */
+function defaultWidthsKey<TData, TValue>(columns: ColumnDef<TData, TValue>[]): string {
+  const where =
+    typeof window === "undefined"
+      ? ""
+      : `${window.location.pathname}${window.location.hash.split("?")[0] ?? ""}`;
+  return `${where}::${columns
+    .slice(0, 3)
+    .map((c) => columnId(c) ?? "")
+    .join("|")}`;
+}
+
 /** A column the user has sized: exactly this wide, whatever the content (cut with "…"). */
 function widthStyle(px: number) {
   return { width: px, minWidth: px, maxWidth: px } as const;
@@ -158,26 +170,34 @@ function TableFrame({
   label,
   fillHeight,
   fadeStart,
+  fixedWidth,
   children,
 }: {
   compact: boolean;
   label?: string | undefined;
   fillHeight: boolean;
   fadeStart: boolean;
+  /** Every column has a width the user set: the table is exactly as wide as their sum. */
+  fixedWidth: number | null;
   children: ReactNode;
 }) {
+  const tableStyle = fixedWidth != null ? { width: fixedWidth } : undefined;
   const frame = useRef<HTMLDivElement>(null);
   useViewportBoundedHeight(frame, !compact, COMFORTABLE_MIN_HEIGHT);
   if (!compact) {
     return (
       <div ref={frame} className="relative w-full overflow-auto">
-        <table className="w-full caption-bottom text-sm">{children}</table>
+        <table className="w-full caption-bottom text-sm" style={tableStyle}>
+          {children}
+        </table>
       </div>
     );
   }
   return (
     <ScrollFrame label={label} boundHeight fillHeight={fillHeight} fadeStart={fadeStart}>
-      <table className="w-full caption-bottom text-sm">{children}</table>
+      <table className="w-full caption-bottom text-sm" style={tableStyle}>
+        {children}
+      </table>
     </ScrollFrame>
   );
 }
@@ -227,11 +247,24 @@ export function DataTable<TData, TValue>({
 }: DataTableProps<TData, TValue>) {
   const compact = density === "compact";
   const { t } = useTranslation("common");
-  const widthsKey = useMemo(
-    () => storageKey ?? columns.map((c) => columnId(c) ?? "").join("|"),
-    [storageKey, columns],
-  );
+  // The widths belong to a table: its screen (the route) and its first columns, so two screens with
+  // a "code | name" table keep their own widths, and a trailing column that comes and goes with a
+  // permission does not lose them.
+  const widthsKey = useMemo(() => storageKey ?? defaultWidthsKey(columns), [storageKey, columns]);
   const { widths, setWidth, commit, reset } = useColumnWidths(widthsKey, resizableColumns);
+  // With a width on every column the sizes are exact: the table is their sum (blank room after the
+  // last column when that is narrower than the frame), instead of being stretched over the frame.
+  const fixedWidth = useMemo(() => {
+    if (!resizableColumns || columns.length === 0) return null;
+    let sum = 0;
+    for (const c of columns) {
+      const id = columnId(c);
+      const w = id == null || c.enableResizing === false ? undefined : widths[id];
+      if (w == null) return null;
+      sum += w;
+    }
+    return sum;
+  }, [resizableColumns, columns, widths]);
 
   const [sorting, setSorting] = useState<SortingState>(initialSorting ?? []);
   const [columnFilters, setColumnFilters] = useState<ColumnFiltersState>([]);
@@ -316,6 +349,7 @@ export function DataTable<TData, TValue>({
           label={scrollLabel}
           fillHeight={fillHeight}
           fadeStart={frozenIds.length === 0}
+          fixedWidth={fixedWidth}
         >
           <TableHeader>
             {table.getHeaderGroups().map((headerGroup) => (
@@ -326,6 +360,7 @@ export function DataTable<TData, TValue>({
                   const canResize =
                     resizableColumns &&
                     !header.isPlaceholder &&
+                    header.subHeaders.length === 0 &&
                     header.column.columnDef.enableResizing !== false;
                   const frozenAt = compact ? frozenIndex(header.column.id) : -1;
                   return (
@@ -337,6 +372,8 @@ export function DataTable<TData, TValue>({
                         canSort && "cursor-pointer select-none",
                         compact && cn(mfTable.header, "h-f34 whitespace-nowrap px-f8"),
                         compact && header.column.columnDef.meta?.grow && "w-full",
+                        // A narrowed header is cut at its width, not drawn under its neighbour.
+                        sized != null && "overflow-hidden",
                         // A frozen header stays on the start edge, above the other headers.
                         compact &&
                           frozenIndex(header.column.id) >= 0 &&
@@ -363,8 +400,19 @@ export function DataTable<TData, TValue>({
                       }
                     >
                       {header.isPlaceholder ? null : (
-                        <span className="inline-flex items-center">
-                          {renderPart(header.column.columnDef.header, header.getContext())}
+                        <span
+                          className={cn(
+                            "inline-flex items-center",
+                            sized != null && "max-w-full [&>svg]:shrink-0",
+                          )}
+                        >
+                          {sized != null ? (
+                            <span className="min-w-0 truncate">
+                              {renderPart(header.column.columnDef.header, header.getContext())}
+                            </span>
+                          ) : (
+                            renderPart(header.column.columnDef.header, header.getContext())
+                          )}
                           {canSort && <SortIndicator direction={header.column.getIsSorted()} />}
                         </span>
                       )}
@@ -433,7 +481,8 @@ export function DataTable<TData, TValue>({
                               ),
                             // A column the user sized: the text is cut at that width with "…", and
                             // the caps a screen put on its cell content no longer apply.
-                            sized != null && "overflow-hidden text-ellipsis [&>*]:!max-w-none",
+                            sized != null &&
+                              "overflow-hidden whitespace-nowrap text-ellipsis [&>*]:!max-w-none",
                           )}
                         >
                           {grow ? (

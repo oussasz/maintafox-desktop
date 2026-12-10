@@ -49,6 +49,9 @@ beforeEach(() => {
   });
 });
 
+/** The default key: the screen (jsdom: "/") and the first three columns. */
+const KEY = "/::code|name|actions";
+
 function edges() {
   return screen.getAllByRole("separator");
 }
@@ -93,9 +96,23 @@ describe("DataTable column resize", () => {
     pointer("pointermove", 180);
     pointer("pointerup", 180);
     expect(screen.getByRole("columnheader", { name: /Code/ })).toHaveStyle({ width: "200px" });
+    expect(JSON.parse(window.localStorage.getItem(`maintafox:cols:${KEY}`) ?? "{}")).toEqual({
+      code: 200,
+    });
+  });
+
+  it("drops a drag the system cancels and restores the width it had", () => {
+    render(<DataTable columns={columns} data={data} density="compact" />);
+    const edge = edges()[0] as HTMLElement;
+    const pointer = (type: string, clientX: number) =>
+      fireEvent(edge, new MouseEvent(type, { bubbles: true, button: 0, clientX }));
+    pointer("pointerdown", 100);
+    pointer("pointermove", 180);
+    pointer("pointercancel", 0);
     expect(
-      JSON.parse(window.localStorage.getItem("maintafox:cols:code|name|actions") ?? "{}"),
-    ).toEqual({ code: 200 });
+      screen.getByRole("columnheader", { name: /Code/ }).getAttribute("style") ?? "",
+    ).not.toContain("width");
+    expect(window.localStorage.getItem(`maintafox:cols:${KEY}`)).toBeNull();
   });
 
   it("goes back to the default width on a double click or Enter", () => {
@@ -108,7 +125,7 @@ describe("DataTable column resize", () => {
       screen.getByRole("columnheader", { name: /Code/ }).getAttribute("style") ?? "",
     ).not.toContain("width");
     fireEvent.keyDown(nameEdge, { key: "Enter" });
-    expect(window.localStorage.getItem("maintafox:cols:code|name|actions")).toBeNull();
+    expect(window.localStorage.getItem(`maintafox:cols:${KEY}`)).toBeNull();
   });
 
   it("does not sort the column when its edge is clicked", () => {

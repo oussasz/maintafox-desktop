@@ -9,6 +9,7 @@ import {
   type KeyboardEvent as ReactKeyboardEvent,
   type MouseEvent as ReactMouseEvent,
   type PointerEvent as ReactPointerEvent,
+  useEffect,
   useRef,
   useState,
 } from "react";
@@ -44,8 +45,21 @@ export function ColumnResizeHandle({
 }: ColumnResizeHandleProps) {
   const { t } = useTranslation("common");
   const [dragging, setDragging] = useState(false);
-  const drag = useRef<{ startX: number; startWidth: number; rtl: boolean } | null>(null);
+  const drag = useRef<{
+    startX: number;
+    startWidth: number;
+    startSized: number | null;
+    rtl: boolean;
+  } | null>(null);
   const frame = useRef<number | null>(null);
+
+  // A frame still pending when the header goes away must not resize a table that is gone.
+  useEffect(
+    () => () => {
+      if (frame.current != null) cancelAnimationFrame(frame.current);
+    },
+    [],
+  );
 
   const cell = (el: HTMLElement) => el.parentElement as HTMLElement;
 
@@ -58,6 +72,7 @@ export function ColumnResizeHandle({
     drag.current = {
       startX: e.clientX,
       startWidth: th.getBoundingClientRect().width,
+      startSized: width,
       rtl: getComputedStyle(th).direction === "rtl",
     };
     setDragging(true);
@@ -89,6 +104,23 @@ export function ColumnResizeHandle({
       e.currentTarget.releasePointerCapture(e.pointerId);
     }
     onCommit();
+  };
+
+  // The system took the pointer (a gesture, a lost capture): drop the drag, restore the width.
+  const onPointerCancel = (e: ReactPointerEvent<HTMLDivElement>) => {
+    const d = drag.current;
+    if (d == null) return;
+    drag.current = null;
+    if (frame.current != null) {
+      cancelAnimationFrame(frame.current);
+      frame.current = null;
+    }
+    setDragging(false);
+    if (e.currentTarget.hasPointerCapture(e.pointerId)) {
+      e.currentTarget.releasePointerCapture(e.pointerId);
+    }
+    if (d.startSized == null) onReset();
+    else onResize(d.startSized, true);
   };
 
   const onKeyDown = (e: ReactKeyboardEvent<HTMLDivElement>) => {
@@ -140,7 +172,7 @@ export function ColumnResizeHandle({
       onPointerDown={onPointerDown}
       onPointerMove={onPointerMove}
       onPointerUp={onPointerUp}
-      onPointerCancel={onPointerUp}
+      onPointerCancel={onPointerCancel}
       onClick={swallow}
       onDoubleClick={(e) => {
         e.stopPropagation();
