@@ -161,6 +161,8 @@
     "intro": "A group gathers people, teams or organisation units: you write to the group, not to each person. Teams from Personnel are already recipients without a group.",
     "new": "New group",
     "edit": "Edit",
+    "actions": "Actions",
+    "actionsFor": "Actions for group {{name}}",
     "name": "Name",
     "description": "Description",
     "members": "Members",

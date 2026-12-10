@@ -1,9 +1,11 @@
 import type { ReactNode } from "react";
 
+import { ResizableSplit } from "@/components/layout/ResizableSplit";
+
 /**
- * Three panes side by side: list | conversation | composer-or-empty. Plain columns for now; the
- * shared `ResizableSplit` (PR #396) replaces this body once it is merged. Kept in one component
- * so that swap touches nothing else.
+ * Full screen: the list and one second pane, in the app's shared split (draggable, width kept on
+ * this computer). The second pane is the conversation, or the composer while writing a new
+ * message (the conversation comes back on send or cancel), so nothing overflows at 1280 px.
  */
 export function MessagingFullScreenLayout({
   list,
@@ -12,18 +14,21 @@ export function MessagingFullScreenLayout({
 }: {
   list: ReactNode;
   detail: ReactNode;
-  /** The composer: its column exists only while composing (two panes otherwise). */
+  /** The composer: shown in place of the conversation while composing. */
   side: ReactNode | null;
 }) {
   return (
     <div className="flex min-h-0 flex-1" data-testid="messaging-fullscreen">
-      <section className="flex w-[320px] shrink-0 flex-col border-e border-surface-border">
-        {list}
-      </section>
-      <section className="flex min-w-[340px] flex-1 flex-col border-e border-surface-border">
-        {detail}
-      </section>
-      {side ? <section className="flex w-[380px] shrink-0 flex-col">{side}</section> : null}
+      <ResizableSplit
+        storageKey="messaging.fullscreen"
+        defaultShare={0.4}
+        minStart={420}
+        minEnd={480}
+        start={list}
+        end={side ?? detail}
+        startClassName="flex min-h-0 flex-col"
+        endClassName="flex min-h-0 flex-col"
+      />
     </div>
   );
 }

@@ -2,23 +2,24 @@
  * Données de référence host of the messaging groups (Messagerie → Groupes, live table).
  * Needs the right to manage messaging (`msg.manage`, the right of the commands themselves).
  */
-import { Plus } from "lucide-react";
+import type { ColumnDef } from "@tanstack/react-table";
+import { MoreHorizontal, Plus } from "lucide-react";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
 
+import { DataTable } from "@/components/data/DataTable";
 import { SmartFilterBar } from "@/components/filters/SmartFilterBar";
 import { messagingErrorText } from "@/components/messaging/messaging-format";
 import { Button } from "@/components/ui/button";
 import { ErrorState, LoadingState } from "@/components/ui/data-state";
-import { EmptyState } from "@/components/ui/empty-state";
 import {
-  Table,
-  TableBody,
-  TableCell,
-  TableHead,
-  TableHeader,
-  TableRow,
-} from "@/components/ui/table";
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
+import { EmptyState } from "@/components/ui/empty-state";
+import { StatusChip } from "@/components/ui/status-chip";
 import { usePermissions } from "@/hooks/use-permissions";
 import {
   type MessagingGroup,
@@ -64,23 +65,106 @@ export function MessagingGroupsHost() {
     );
   }, [groups, search]);
 
-  async function toggle(g: MessagingGroup) {
-    try {
-      await setMessagingGroupActive(g.id, g.row_version, !g.is_active);
-      pushAppToast({
-        title: g.is_active ? t("groups.deactivated") : t("groups.reactivated"),
-        variant: "success",
-      });
-      await load();
-    } catch (e) {
-      pushAppToast({
-        title: t("groups.actionFailed"),
-        description: messagingErrorText(e),
-        variant: "destructive",
-      });
-      await load();
-    }
-  }
+  const toggle = useCallback(
+    async (g: MessagingGroup) => {
+      try {
+        await setMessagingGroupActive(g.id, g.row_version, !g.is_active);
+        pushAppToast({
+          title: g.is_active ? t("groups.deactivated") : t("groups.reactivated"),
+          variant: "success",
+        });
+        await load();
+      } catch (e) {
+        pushAppToast({
+          title: t("groups.actionFailed"),
+          description: messagingErrorText(e),
+          variant: "destructive",
+        });
+        await load();
+      }
+    },
+    [load, t],
+  );
+
+  const openEdit = useCallback((g: MessagingGroup) => {
+    setEditing(g);
+    setDialogOpen(true);
+  }, []);
+
+  // Compact list table: every column keeps its content width, the description takes the rest.
+  const columns = useMemo<ColumnDef<MessagingGroup>[]>(
+    () => [
+      {
+        accessorKey: "name",
+        header: t("groups.name"),
+        meta: { frozen: true },
+        cell: ({ row }) => (
+          <span className="whitespace-nowrap font-medium">{row.original.name}</span>
+        ),
+      },
+      {
+        accessorKey: "description",
+        header: t("groups.description"),
+        meta: { grow: true, growMinClass: "min-w-[8rem]" },
+        cell: ({ row }) => (
+          <span className="block truncate text-text-secondary" title={row.original.description}>
+            {row.original.description}
+          </span>
+        ),
+      },
+      {
+        accessorKey: "people_count",
+        header: t("groups.people"),
+        cell: ({ row }) => (
+          <span className="block text-right font-mono tabular-nums">
+            {row.original.people_count}
+          </span>
+        ),
+      },
+      {
+        accessorKey: "is_active",
+        header: t("groups.status"),
+        cell: ({ row }) => (
+          <StatusChip
+            label={row.original.is_active ? t("groups.active") : t("groups.inactive")}
+            kind="plain"
+            muted={!row.original.is_active}
+          />
+        ),
+      },
+      {
+        id: "actions",
+        header: () => <span className="sr-only">{t("groups.actions")}</span>,
+        enableSorting: false,
+        cell: ({ row }) => (
+          <span className="flex justify-end">
+            <DropdownMenu>
+              <DropdownMenuTrigger asChild>
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="iconCompact"
+                  aria-label={t("groups.actionsFor", { name: row.original.name })}
+                  onClick={(e) => e.stopPropagation()}
+                >
+                  <MoreHorizontal aria-hidden />
+                </Button>
+              </DropdownMenuTrigger>
+              <DropdownMenuContent align="end" onClick={(e) => e.stopPropagation()}>
+                <DropdownMenuItem onSelect={() => openEdit(row.original)}>
+                  {t("groups.edit")}
+                </DropdownMenuItem>
+                <DropdownMenuItem onSelect={() => void toggle(row.original)}>
+                  {row.original.is_active ? t("groups.deactivate") : t("groups.reactivate")}
+                </DropdownMenuItem>
+              </DropdownMenuContent>
+            </DropdownMenu>
+          </span>
+        ),
+      },
+    ],
+    [t, toggle, openEdit],
+  );
 
   if (isLoading) return <LoadingState />;
   if (!canManage) {
@@ -126,51 +210,14 @@ export function MessagingGroupsHost() {
       ) : shown.length === 0 ? (
         <EmptyState title={search.trim() ? t("groups.emptySearch") : t("groups.empty")} />
       ) : (
-        <Table className="table-fixed">
-          <TableHeader>
-            <TableRow>
-              <TableHead className="w-[24%]">{t("groups.name")}</TableHead>
-              <TableHead>{t("groups.description")}</TableHead>
-              <TableHead className="w-24 text-right">{t("groups.people")}</TableHead>
-              <TableHead className="w-32">{t("groups.status")}</TableHead>
-              <TableHead className="w-[210px]" />
-            </TableRow>
-          </TableHeader>
-          <TableBody>
-            {shown.map((g) => (
-              <TableRow key={g.id} data-testid="group-row">
-                <TableCell className="truncate font-medium" title={g.name}>
-                  {g.name}
-                </TableCell>
-                <TableCell className="truncate text-text-secondary" title={g.description}>
-                  {g.description}
-                </TableCell>
-                <TableCell className="text-right font-mono">{g.people_count}</TableCell>
-                <TableCell>
-                  <span className={g.is_active ? "text-sm" : "text-sm text-text-muted"}>
-                    {g.is_active ? t("groups.active") : t("groups.inactive")}
-                  </span>
-                </TableCell>
-                <TableCell className="whitespace-nowrap text-right">
-                  <Button
-                    type="button"
-                    size="sm"
-                    variant="ghost"
-                    onClick={() => {
-                      setEditing(g);
-                      setDialogOpen(true);
-                    }}
-                  >
-                    {t("groups.edit")}
-                  </Button>
-                  <Button type="button" size="sm" variant="ghost" onClick={() => void toggle(g)}>
-                    {g.is_active ? t("groups.deactivate") : t("groups.reactivate")}
-                  </Button>
-                </TableCell>
-              </TableRow>
-            ))}
-          </TableBody>
-        </Table>
+        <DataTable
+          columns={columns}
+          data={shown}
+          density="compact"
+          storageKey="lookups.messaging-groups"
+          onRowClick={openEdit}
+          emptyMessage={t("groups.empty")}
+        />
       )}
       <MessagingGroupDialog
         open={dialogOpen}

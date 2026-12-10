@@ -60,7 +60,7 @@ describe("MessagingGroupsHost", () => {
   it("sends the row version when saving and shows the stale text on refusal", async () => {
     svc.saveMessagingGroup.mockRejectedValue(new Error("MSG_GROUP_STALE: changed"));
     render(<MessagingGroupsHost />);
-    fireEvent.click(await screen.findByRole("button", { name: "Modifier" }));
+    fireEvent.click(await screen.findByText("Responsables maintenance"));
     fireEvent.click(await screen.findByRole("button", { name: "Enregistrer" }));
     await waitFor(() =>
       expect(svc.saveMessagingGroup).toHaveBeenCalledWith(
@@ -77,7 +77,11 @@ describe("MessagingGroupsHost", () => {
   it("deactivates a group with its row version", async () => {
     svc.setMessagingGroupActive.mockResolvedValue(undefined);
     render(<MessagingGroupsHost />);
-    fireEvent.click(await screen.findByRole("button", { name: "Désactiver" }));
+    fireEvent.keyDown(
+      await screen.findByRole("button", { name: "Actions du groupe Responsables maintenance" }),
+      { key: "Enter" },
+    );
+    fireEvent.click(await screen.findByRole("menuitem", { name: "Désactiver" }));
     await waitFor(() => expect(svc.setMessagingGroupActive).toHaveBeenCalledWith(1, 3, false));
   });
 });

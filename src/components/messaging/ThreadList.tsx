@@ -168,7 +168,7 @@ function ThreadRow({
           </span>
           <span className="flex items-center gap-f5">
             {th.is_important ? (
-              <span className="inline-flex shrink-0 items-center gap-f3 text-xs font-medium text-status-warning">
+              <span className="inline-flex shrink-0 items-center gap-f3 text-xs font-medium text-text-warning">
                 <TriangleAlert className="size-f13" aria-hidden />
                 {t("list.important")}
               </span>

@@ -206,7 +206,7 @@ export function ThreadView({ threadId }: { threadId: number }) {
         </div>
         <div className="flex flex-wrap items-center gap-x-f13 gap-y-f3 text-sm">
           {thread.is_important ? (
-            <span className="inline-flex items-center gap-f3 font-medium text-status-warning">
+            <span className="inline-flex items-center gap-f3 font-medium text-text-warning">
               <TriangleAlert className="size-f13" aria-hidden />
               {t("thread.important")}
             </span>

@@ -144,7 +144,7 @@ function Preview() {
           <div className="flex min-w-0 flex-1 flex-col py-f13 pr-f13">
             <div className="relative flex min-h-0 flex-1 flex-col overflow-hidden rounded-frame bg-surface-0">
               <TopBar />
-              <div className="flex min-h-0 flex-1">
+              <div className="relative flex min-h-0 flex-1">
                 <PreviewMain />
                 <MessagingDrawer />
               </div>

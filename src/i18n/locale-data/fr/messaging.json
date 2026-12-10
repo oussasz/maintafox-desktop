@@ -161,6 +161,8 @@
     "intro": "Un groupe réunit des personnes, des équipes ou des entités de l'organisation : on écrit au groupe, pas à chaque personne. Les équipes du Personnel sont déjà des destinataires sans groupe.",
     "new": "Nouveau groupe",
     "edit": "Modifier",
+    "actions": "Actions",
+    "actionsFor": "Actions du groupe {{name}}",
     "name": "Nom",
     "description": "Description",
     "members": "Membres",

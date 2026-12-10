@@ -53,6 +53,18 @@ export const mfLayout = {
   moduleCount: "font-mono tabular-nums",
 } as const;
 
+/**
+ * Side drawer opened from the top bar (messaging). It sits beside the page while the page keeps at
+ * least `pageMinPx`; below that it lies over the page from the end edge (shadow, no dimmed
+ * background, the page stays usable).
+ */
+export const mfSideDrawer = {
+  widthPx: 420,
+  pageMinPx: 900,
+  /** Classes of the drawer while it lies over the page (its parent is the positioned room). */
+  overlay: "absolute inset-y-0 end-0 z-30 shadow-floating",
+} as const;
+
 /** Elevated panels — matches DI/OT cards and Settings sections (`border-surface-border`, `shadow-panel`). */
 export const mfCard = {
   panel: "rounded-card border border-surface-border bg-surface-1 p-f13 shadow-panel",

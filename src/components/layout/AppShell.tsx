@@ -143,8 +143,8 @@ export function AppShell({ children }: AppShellProps) {
             data-testid="app-canvas"
           >
             <TopBar />
-            {/* The messaging drawer sits beside the page, under the top bar. */}
-            <div className="flex min-h-0 flex-1">
+            {/* The messaging drawer sits beside the page, under the top bar (over it when narrow). */}
+            <div className="relative flex min-h-0 flex-1">
               <main
                 className={messagingFullScreen ? "hidden" : "min-h-0 min-w-0 flex-1 overflow-auto"}
               >

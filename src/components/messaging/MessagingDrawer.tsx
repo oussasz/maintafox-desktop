@@ -1,8 +1,9 @@
 import { ArrowLeft, Maximize2, Minimize2, PenSquare, X } from "lucide-react";
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 
 import { Button } from "@/components/ui/button";
+import { mfSideDrawer } from "@/design-system";
 import { usePermissions } from "@/hooks/use-permissions";
 import { cn } from "@/lib/utils";
 import { MESSAGES_BUTTON_ID, useMessagingUiStore } from "@/stores/messaging-ui-store";
@@ -39,6 +40,21 @@ function MessagingDrawerPanel() {
     return () => document.getElementById(MESSAGES_BUTTON_ID)?.focus();
   }, []);
 
+  // Beside the page while the page keeps its minimum width; over it otherwise. The same element
+  // only changes its classes, so it keeps its width, scroll and focus.
+  const [overPage, setOverPage] = useState(false);
+  useEffect(() => {
+    const room = asideRef.current?.parentElement;
+    if (room == null) return;
+    const measure = () =>
+      setOverPage(room.clientWidth - mfSideDrawer.widthPx < mfSideDrawer.pageMinPx);
+    measure();
+    if (typeof ResizeObserver === "undefined") return;
+    const ro = new ResizeObserver(measure);
+    ro.observe(room);
+    return () => ro.disconnect();
+  }, []);
+
   if (!can(P.MSG_USE)) return null;
 
   const onSent = (threadId: number) => {
@@ -73,7 +89,9 @@ function MessagingDrawerPanel() {
       className={cn(
         "flex min-h-0 flex-col border-s border-surface-border bg-surface-0 focus:outline-none",
         fullScreen ? "min-w-0 flex-1" : "w-[420px] shrink-0",
+        !fullScreen && overPage && mfSideDrawer.overlay,
       )}
+      data-placement={fullScreen ? "full" : overPage ? "over" : "beside"}
     >
       <header className="flex shrink-0 items-center gap-f8 px-f21 py-f13">
         {inSideDetail ? (
