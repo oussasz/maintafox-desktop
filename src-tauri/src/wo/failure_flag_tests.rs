@@ -168,7 +168,7 @@ mod tests {
         )
         .await
         .expect_err("coding required");
-        refused_with(err, "GATE_CLOSEOUT_FAILURE_MODE_REQUIRED");
+        refused_with(err, "GATE_CLOSEOUT_FAILURE_CODING_REQUIRED");
         assert_eq!(stored_flag(&db, wo_id).await, None, "the refused close stored nothing");
 
         let closed = closeout::close_wo(

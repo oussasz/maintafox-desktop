@@ -22,6 +22,13 @@ use crate::wo::workflow::transition::{check_concurrency, load_wo_status};
 
 /// Refusal: the work order is not corrective, so it cannot be a failure.
 pub const CODE_NOT_CORRECTIVE: &str = "GATE_WO_FAILURE_NOT_CORRECTIVE";
+/// Refusal for declaring a non-corrective work order a real failure (flag command and close).
+pub(crate) fn not_corrective_refusal() -> AppError {
+    AppError::ValidationFailed(vec![format!(
+        "{CODE_NOT_CORRECTIVE}: Seul un OT correctif peut être déclaré « vraie panne »."
+    )])
+}
+
 /// Refusal: the work order is closed or cancelled.
 pub const CODE_CLOSED: &str = "GATE_WO_FAILURE_FLAG_CLOSED";
 /// Refusal: a failure record was raised from this work order at an earlier close (reopened since);
@@ -61,9 +68,7 @@ pub async fn set_failure_flag(db: &DatabaseConnection, input: WoFailureFlagInput
     }
     let nature = crate::wo::types::work_order_nature(&txn, input.wo_id).await?;
     if !nature.is_some_and(|n| n.is_corrective()) {
-        return Err(AppError::ValidationFailed(vec![format!(
-            "{CODE_NOT_CORRECTIVE}: Seul un OT correctif peut être déclaré « vraie panne »."
-        )]));
+        return Err(not_corrective_refusal());
     }
     refuse_unrecording(&txn, input.wo_id, input.is_failure).await?;
     let now = crate::wo::time::now_utc_z();

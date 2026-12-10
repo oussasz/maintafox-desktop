@@ -1640,10 +1640,7 @@ pub(crate) async fn store_close_failure_flag(
     let (nature, stored) = crate::wo::types::work_order_failure_inputs(txn, wo_id).await?;
     let corrective = nature.is_some_and(|n| n.is_corrective());
     if decided == Some(true) && !corrective {
-        return Err(AppError::ValidationFailed(vec![format!(
-            "{}: Seul un OT correctif peut être déclaré « vraie panne ».",
-            crate::wo::failure_flag::CODE_NOT_CORRECTIVE
-        )]));
+        return Err(crate::wo::failure_flag::not_corrective_refusal());
     }
     let is_failure = crate::wo::types::effective_is_failure(nature, decided.or(stored));
     if corrective {
