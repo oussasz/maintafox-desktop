@@ -26,7 +26,7 @@ import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { ErrorState } from "@/components/ui/data-state";
 import { DateTimeField } from "@/components/ui/date-time-field";
 import { StatusChip } from "@/components/ui/status-chip";
-import { PERMIT_STATUS_TONE, toneOf } from "@/design-system/tone";
+import { ISOLATION_STATE_TONE, PERMIT_STATUS_TONE, toneOf } from "@/design-system/tone";
 import { useSession } from "@/hooks/use-session";
 import { appErrorReason } from "@/lib/app-error";
 import {
@@ -812,9 +812,11 @@ export function PermitDetailPanel({ permit, onChanged }: PermitDetailPanelProps)
                         {t("card.lock")} {iso.lock_number}
                       </span>
                     ) : null}
-                    <Badge tone="neutral" className="ml-auto">
-                      {t(`isolation.state.${state}`)}
-                    </Badge>
+                    <StatusChip
+                      label={t(`isolation.state.${state}`)}
+                      tone={toneOf(ISOLATION_STATE_TONE, state)}
+                      className="ml-auto"
+                    />
                   </div>
                   {iso.energy_type.trim() || iso.isolation_method.trim() ? (
                     <p className="text-xs text-text-muted" data-testid="isolation-original-entry">

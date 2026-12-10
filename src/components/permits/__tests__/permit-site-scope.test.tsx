@@ -90,6 +90,7 @@ vi.mock("@/hooks/use-session", () => ({
 
 const gate = vi.hoisted(() => ({ permit: null as unknown }));
 const svc = vi.hoisted(() => ({
+  TERMINAL_PERMIT_STATUSES: new Set(["closed", "handed_back", "cancelled", "expired"]),
   getPermitForWorkOrder: vi.fn(),
   listPermitIsolations: vi.fn(),
   listPermitIsolationOptions: vi.fn(),
@@ -404,6 +405,42 @@ describe("create dialog", () => {
       renderCard(site);
       expect(await screen.findByRole("button", { name: enPermits.woGate.create })).toBeTruthy();
       expect(rightsAt.asked.every((n) => n === 0)).toBe(true);
+    });
+
+    it.each([
+      ["suspended", enPermits.woGate.stopSuspended],
+      ["revalidation_required", enPermits.woGate.stopRevalidation],
+      ["expired", enPermits.woGate.stopExpired],
+      ["cancelled", enPermits.woGate.stopCancelled],
+    ])("says to stop the work, in the danger tone, for a %s permit", async (status, sentence) => {
+      rightsAt.byNode.set(0, [P.PTW_VIEW]);
+      svc.getPermitForWorkOrder.mockResolvedValue(permit({ status, linked_work_order_id: 9 }));
+      render(
+        <MemoryRouter>
+          <WoPermitGateCard workOrderId={9} />
+        </MemoryRouter>,
+      );
+      const card = await screen.findByTestId("wo-permit-gate");
+      expect(card).toHaveAttribute("role", "alert");
+      expect(card.className).toContain("tone-danger");
+      expect(card).toHaveTextContent(sentence);
+      // The permit's own status reads next to it, with its cycle mark.
+      expect(card).toHaveTextContent(enPermits.status[status as keyof typeof enPermits.status]);
+    });
+
+    it("stays green only for an active permit", async () => {
+      rightsAt.byNode.set(0, [P.PTW_VIEW]);
+      svc.getPermitForWorkOrder.mockResolvedValue(
+        permit({ status: "active", linked_work_order_id: 9 }),
+      );
+      render(
+        <MemoryRouter>
+          <WoPermitGateCard workOrderId={9} />
+        </MemoryRouter>,
+      );
+      const card = await screen.findByTestId("wo-permit-gate");
+      expect(card).not.toHaveAttribute("role", "alert");
+      expect(card.className).toContain("tone-success");
     });
   });
 });
