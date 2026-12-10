@@ -420,7 +420,7 @@ function ReplyBox({
           </button>
         </p>
       ) : null}
-      <div className="flex items-start gap-f5">
+      <div className="flex items-center gap-f5">
         <Button
           type="button"
           variant="outline"

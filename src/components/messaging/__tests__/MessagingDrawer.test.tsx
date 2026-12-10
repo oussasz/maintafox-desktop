@@ -174,7 +174,7 @@ describe("MessagingDrawer", () => {
     expect(svc.createThread).not.toHaveBeenCalled();
   });
 
-  it("closes on Escape and gives the focus back to the Messages button", async () => {
+  it("closes on Escape unless an open list inside handled it, and gives the focus back", async () => {
     const button = document.createElement("button");
     button.id = MESSAGES_BUTTON_ID;
     document.body.appendChild(button);

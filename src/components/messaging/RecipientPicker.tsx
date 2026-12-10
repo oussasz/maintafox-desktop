@@ -127,7 +127,7 @@ export function RecipientPicker({ selected, onChange, exclude = [], kinds }: Pro
               <li key={recipientKey(r)} role="option" aria-selected={false}>
                 <button
                   type="button"
-                  className="flex w-full items-center justify-between gap-f8 px-f13 py-f8 text-left text-sm hover:bg-surface-2"
+                  className="flex w-full items-center justify-between gap-f8 px-f13 py-f8 text-start text-sm hover:bg-surface-2"
                   onClick={() => {
                     onChange([...selected, r]);
                     setQuery("");

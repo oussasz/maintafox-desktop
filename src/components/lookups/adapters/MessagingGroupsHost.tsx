@@ -114,7 +114,7 @@ export function MessagingGroupsHost() {
       },
       {
         accessorKey: "people_count",
-        header: t("groups.people"),
+        header: () => <span className="block text-end">{t("groups.people")}</span>,
         cell: ({ row }) => (
           <span className="block text-end font-mono tabular-nums">{row.original.people_count}</span>
         ),
