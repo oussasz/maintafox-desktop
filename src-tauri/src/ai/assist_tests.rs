@@ -284,6 +284,13 @@ fn a_correction_keeps_the_number_the_tense_and_the_tags() {
         ("joint interieur fuyard", "Joint inférieur fuyard."),
         ("Roulements (moteur) changés", "Roulements (moteur) changé."),
         ("Courroie (ventilateur) changée", "Courroie (ventilateur) changé."),
+        ("Roulements : pompe changés", "Roulements : pompe changée."),
+        ("Roulements, pompe changés", "Roulements, pompe changé."),
+        (
+            "Joint changé, bac de rétention vide",
+            "Joint changé, bac de rétention vidé.",
+        ),
+        ("T = —5 °C", "T = 5 °C."),
         ("T = – 5 °C", "T = 5 °C."),
         ("T = –5 °C", "T = 5 °C."),
         ("Bruit anormal au palier", "Bruit a normal au palier."),
