@@ -114,13 +114,16 @@ export function InspectionAnomaliesPanel({
         meta: { grow: true, growMinClass: "min-w-[10rem]" },
         cell: ({ row }) => {
           const r = row.original;
+          const anomalyTypeLabel = t(`review.anomalyType.${r.anomaly.anomaly_type}`, {
+            defaultValue: t("anomalies.otherType"),
+          });
           return (
             <div className="min-w-0 space-y-0.5">
-              <p className="flex items-center gap-1.5 truncate font-medium text-text-primary">
+              <p className="flex min-w-0 items-center gap-1.5 font-medium text-text-primary">
                 <FileWarning className="h-4 w-4 shrink-0 text-tone-attention-fg" aria-hidden />
-                {t(`review.anomalyType.${r.anomaly.anomaly_type}`, {
-                  defaultValue: t("anomalies.otherType"),
-                })}
+                <span className="truncate" title={anomalyTypeLabel}>
+                  {anomalyTypeLabel}
+                </span>
               </p>
               <p
                 className="truncate text-xs text-text-muted"
