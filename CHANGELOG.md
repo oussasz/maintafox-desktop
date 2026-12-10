@@ -11,6 +11,20 @@ Versions follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ---
 
+## [0.9.4] — 2026-12-11
+
+The complete 0.9.4, for internal test PCs only (not for plant data). Release notes for users:
+`docs/release/notes/0.9.4.en.md` and `0.9.4.fr.md` (everything merged since v0.9.3).
+
+### Changed
+
+- Version set to `0.9.4` in `package.json`, `src-tauri/Cargo.toml`, `src-tauri/Cargo.lock` and
+  `src-tauri/tauri.conf.json`.
+- The v0.9.3 release line is merged into the dev branch, so a tag cut from it carries the updater
+  public key, the release notes and the release-only fixes.
+
+---
+
 ## [0.9.0] — 2026-10-21
 
 Phase 8 test installer, for internal test PCs only (Internal release ring), not for plant data.
