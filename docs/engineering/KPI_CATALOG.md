@@ -1324,7 +1324,7 @@ Fleet_MTBF = Σ T / number of unplanned failures of the scope, over [now − win
 - Windows under 90 days give counts only: no MTBF / MTTR / A_o ("période trop courte pour le MTBF").
 - Never an average of per-asset MTBF values.
 - 12 months = now minus 12 calendar months on every screen (RAMS home, Analytique, Vue d'ensemble).
-A reliability study is a life analysis by failure mode: its default record selection leaves out failures with no mode (decided live from the record; "cause non déterminée" stays in, and keeps the failure mode and effect observed at close-out: only the cause and the mechanism are left empty), the analyst can include them, so a study's MTBF can differ from the fleet MTBF.
+A reliability study is a life analysis by failure mode: its default record selection leaves out failures with no mode (decided live from the record; "cause non déterminée" stays in when it has a mode: since #417 the close-out may keep the observed failure mode and effect with an undetermined cause, only the cause and the mechanism are left empty; records saved before #417 with an undetermined cause have no mode and stay out by default), the analyst can include them, so a study's MTBF can differ from the fleet MTBF.
 Stored KPI snapshots (`reliability_kpi_snapshots`, `reliability/compute.rs`) count the same failures (every unplanned one) but keep their own exposure basis; they feed only the reports, the trend series (said on screen: "série issue des instantanés") and the sample-size score.
 
 Inputs:
