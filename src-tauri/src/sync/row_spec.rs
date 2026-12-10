@@ -1218,6 +1218,10 @@ pub const ROW_SPECS: &[RowSpec] = &[
                         // A refused vendor recovery code: the target is the vendor's code id
                         // (`auth::recovery_code`), sent as it is.
                         ("admin_recovery_code", NOT_A_ROW),
+                        // Local AI model installed, imported, removed, switched on or off
+                        // (`commands::ai`, ADR-006): the target is the catalogue model id
+                        // ("standard", "light"), the same on every PC, sent as it is.
+                        ("ai_model", NOT_A_ROW),
                         // A stock count posted on two PCs (`inventory::count_sync`): the target is
                         // already the row's sync id, the same on every PC, sent as it is.
                         ("inventory_transactions", NOT_A_ROW),
