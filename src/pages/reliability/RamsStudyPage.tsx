@@ -161,7 +161,7 @@ function StudyDateField({
 }
 
 /** Model tabs of the workspace, by the `model` address parameter. */
-const MODEL_KEYS: readonly ModelKey[] = ["rbd", "fta", "advanced", "sil"];
+const MODEL_KEYS: readonly ModelKey[] = ["rbd", "fta", "markov", "petri", "advanced", "sil"];
 
 export function RamsStudyPage() {
   const { t } = useTranslation("reliability");

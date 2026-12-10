@@ -387,13 +387,146 @@ const EquipmentLifeSchema = z.object({
   hours: num,
   mtbf_hours: optNum,
   mttr_hours: optNum,
+  /** Mean down time: failure → return to service, waiting included (IEC 61703). */
+  mean_down_time_hours: optNum.optional(),
+  /** Calendar hours (no operating-hours data): mean up time = MTBF − mean down time. */
+  calendar_basis: z.boolean().optional(),
 });
+
+// ── Availability models (Markov, Petri) ─────────────────────────────────────────────────────
+
+const SpreadSchema = z.object({ mean: num, p05: num, p50: num, p95: num });
+
+const MarkovResultSchema = z.object({
+  states: z.array(
+    z.object({ id: z.string(), label: z.string(), up: z.boolean(), probability: num }),
+  ),
+  availability: num,
+  failures_per_year: num,
+  mean_up_time_hours: optNum,
+  mean_down_time_hours: optNum,
+});
+
+const MarkovChainSchema = z.object({
+  states: z.array(z.object({ id: z.string(), label: z.string(), up: z.boolean() })),
+  transitions: z.array(z.object({ from: z.string(), to: z.string(), rate_per_hour: num })),
+});
+
+const ArchitectureSchema = z.object({
+  mode: z.enum(["active", "standby"]),
+  units: num,
+  required: num,
+  crews: num,
+  start_failure: num,
+  common_cause_beta: num,
+});
+
+export const MARKOV_TEMPLATES = [
+  "single",
+  "active_1oo2",
+  "standby",
+  "two_of_three",
+  "custom",
+] as const;
+export type MarkovTemplate = (typeof MARKOV_TEMPLATES)[number];
+
+const MarkovModelSpecSchema = z.object({
+  template: z.enum(MARKOV_TEMPLATES),
+  architecture: ArchitectureSchema.nullable().optional(),
+  times: z.object({ mean_up_hours: num, mean_down_hours: num }).nullable().optional(),
+  custom: MarkovChainSchema.nullable().optional(),
+  source_equipment_id: optNum.optional(),
+});
+
+const MarkovModelResultSchema = z.object({
+  chain: MarkovChainSchema,
+  solution: MarkovResultSchema,
+  unavailability_hours_per_year: num,
+});
+
+const UnitLifeSchema = z.discriminatedUnion("kind", [
+  z.object({ kind: z.literal("exponential"), mean_up_hours: num }),
+  z.object({ kind: z.literal("weibull"), beta: num, eta: num }),
+]);
+
+const PetriModelSpecSchema = z.object({
+  architecture: ArchitectureSchema,
+  life: UnitLifeSchema,
+  mean_down_hours: num,
+  mission_hours: num,
+  trials: num,
+  seed: num,
+  life_from_study_fit: z.boolean().optional(),
+  source_equipment_id: optNum.optional(),
+});
+
+const PetriResultSchema = z.object({
+  trials: num,
+  seed: num,
+  mission_hours: num,
+  availability: SpreadSchema,
+  system_failures: SpreadSchema,
+  downtime_hours: SpreadSchema,
+  failures_per_year: num,
+  mean_down_time_hours: optNum,
+  mission_reliability: num,
+  crew_occupancy: num,
+  waiting_share: num,
+  unit_failures: num,
+  failed_starts: num,
+  markov_reference: z.object({ availability: num, failures_per_year: num }).nullable(),
+});
+
+/** Values the inputs of a saved model came from, copied when it was saved. */
+const CapturedSourceSchema = z.object({
+  captured_at: z.string(),
+  period_start: z.string(),
+  period_end: z.string(),
+  equipment_id: optNum.optional(),
+  asset_code: optStr.optional(),
+  asset_name: optStr.optional(),
+  failures: optNum.optional(),
+  hours: optNum.optional(),
+  mtbf_hours: optNum.optional(),
+  mean_down_time_hours: optNum.optional(),
+  calendar_basis: z.boolean().nullable().optional(),
+  fit: z.tuple([num, num]).nullable().optional(),
+});
+
+const savedModelFields = {
+  model_id: num,
+  row_version: num,
+  title: z.string(),
+  source: CapturedSourceSchema,
+  saved_at: z.string(),
+};
+const SavedMarkovModelSchema = z.object({
+  ...savedModelFields,
+  spec: MarkovModelSpecSchema,
+  result: MarkovModelResultSchema,
+});
+const SavedPetriModelSchema = z.object({
+  ...savedModelFields,
+  spec: PetriModelSpecSchema,
+  result: PetriResultSchema,
+});
+
+export type Architecture = z.infer<typeof ArchitectureSchema>;
+export type MarkovChain = z.infer<typeof MarkovChainSchema>;
+export type MarkovModelSpec = z.infer<typeof MarkovModelSpecSchema>;
+export type MarkovModelResult = z.infer<typeof MarkovModelResultSchema>;
+export type UnitLife = z.infer<typeof UnitLifeSchema>;
+export type PetriModelSpec = z.infer<typeof PetriModelSpecSchema>;
+export type PetriResult = z.infer<typeof PetriResultSchema>;
+export type CapturedSource = z.infer<typeof CapturedSourceSchema>;
 
 const SystemModelSchema = z.object({
   study_id: num,
   mission_hours: optNum,
   time_basis: z.string(),
   fit: z.tuple([num, num]).nullable(),
+  /** Confidence bounds of the fitted β. */
+  fit_beta_ci: z.tuple([num, num]).nullable().optional(),
   study_mttr_hours: optNum,
   equipment: z.array(EquipmentLifeSchema),
   rbd: z
@@ -416,6 +549,10 @@ const SystemModelSchema = z.object({
       spec: z.object({ top_id: z.string(), nodes: z.array(FtNodeSchema) }),
     })
     .nullable(),
+  /** Markov availability model saved with the study, with its stored result. */
+  markov: SavedMarkovModelSchema.nullable().optional(),
+  /** Redundancy simulation (Petri net) saved with the study, with its stored result. */
+  petri: SavedPetriModelSchema.nullable().optional(),
   editable: z.boolean(),
 });
 
@@ -533,16 +670,6 @@ export interface MarkovInput {
   transitions: { from: string; to: string; rate_per_hour: number }[];
 }
 
-const MarkovResultSchema = z.object({
-  states: z.array(
-    z.object({ id: z.string(), label: z.string(), up: z.boolean(), probability: num }),
-  ),
-  availability: num,
-  failures_per_year: num,
-  mean_up_time_hours: optNum,
-  mean_down_time_hours: optNum,
-});
-
 export type MarkovResult = z.infer<typeof MarkovResultSchema>;
 
 export async function evaluateReliabilityMarkov(input: MarkovInput): Promise<MarkovResult> {
@@ -578,8 +705,6 @@ export async function evaluateReliabilityEventTree(
     await invoke<unknown>("evaluate_reliability_event_tree", { input }),
   );
 }
-
-const SpreadSchema = z.object({ mean: num, p05: num, p50: num, p95: num });
 
 const SimulationResultSchema = z.object({
   trials: num,
@@ -617,6 +742,35 @@ export async function simulateReliabilityStudySystem(input: {
 }): Promise<SimulationResult> {
   return SimulationResultSchema.parse(
     await invoke<unknown>("simulate_reliability_study_system", { input }),
+  );
+}
+
+/** Markov availability model of an architecture (or a typed chain); nothing is written. */
+export async function evaluateAvailabilityMarkov(
+  input: MarkovModelSpec,
+): Promise<MarkovModelResult> {
+  return MarkovModelResultSchema.parse(
+    await invoke<unknown>("evaluate_reliability_availability_markov", { input }),
+  );
+}
+
+/** Redundancy simulation (stochastic Petri net); nothing is written. */
+export async function simulateRedundancy(input: PetriModelSpec): Promise<PetriResult> {
+  return PetriResultSchema.parse(
+    await invoke<unknown>("simulate_reliability_redundancy", { input }),
+  );
+}
+
+/** Saves the Markov and / or Petri model with the study, or takes one off it. */
+export async function saveStudyAvailabilityModels(input: {
+  study_id: number;
+  markov?: MarkovModelSpec | null;
+  petri?: PetriModelSpec | null;
+  clear_markov?: boolean;
+  clear_petri?: boolean;
+}): Promise<SystemModel> {
+  return SystemModelSchema.parse(
+    await invoke<unknown>("save_reliability_study_availability_models", { input }),
   );
 }
 

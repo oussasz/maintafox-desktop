@@ -49,7 +49,7 @@ import { lawLabel } from "./rbd-labels";
 import { useRbdWorkspace } from "./useRbdWorkspace";
 
 export type DocKey = "life" | "fmeca" | "rcm" | "data" | "ishikawa" | "decisions";
-export type ModelKey = "rbd" | "fta" | "advanced" | "sil";
+export type ModelKey = "rbd" | "fta" | "markov" | "petri" | "advanced" | "sil";
 export type WsTab = { kind: "model"; key: ModelKey } | { kind: "doc"; key: DocKey };
 
 /** Documents that have a tab of their own; the others open from the Document menu. */
@@ -58,6 +58,8 @@ const ALL_DOCS: readonly DocKey[] = ["life", "fmeca", "rcm", "data", "ishikawa",
 const MODELS: readonly { key: ModelKey; soon?: boolean }[] = [
   { key: "rbd" },
   { key: "fta" },
+  { key: "markov" },
+  { key: "petri" },
   { key: "advanced" },
   { key: "sil", soon: true },
 ];

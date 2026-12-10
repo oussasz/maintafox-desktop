@@ -1,6 +1,8 @@
 // DESIGN PREVIEW ONLY (rams-preview.html): stand-in answers of the reliability commands, so the
 // real RAMS screens can be looked at in a browser. Never built into the app.
 
+import { AVAILABILITY_ANSWERS, saveAvailability, savedAvailability } from "./availability-sample";
+
 const NOW = new Date();
 const iso = (d: Date) => d.toISOString();
 const monthsAgo = (m: number) => {
@@ -1214,6 +1216,8 @@ function systemModel(args: Args) {
             hours: 29200,
             mtbf_hours: 4171,
             mttr_hours: 14,
+            mean_down_time_hours: 22,
+            calendar_basis: true,
           },
           {
             equipment_id: 6,
@@ -1223,6 +1227,8 @@ function systemModel(args: Args) {
             hours: 28800,
             mtbf_hours: 7200,
             mttr_hours: 11,
+            mean_down_time_hours: 18,
+            calendar_basis: true,
           },
         ]
       : studyId === 3
@@ -1235,6 +1241,8 @@ function systemModel(args: Args) {
               hours: 30100,
               mtbf_hours: 5017,
               mttr_hours: 6,
+              mean_down_time_hours: 9,
+              calendar_basis: true,
             },
             {
               equipment_id: 8,
@@ -1244,6 +1252,8 @@ function systemModel(args: Args) {
               hours: 29800,
               mtbf_hours: 5960,
               mttr_hours: 5,
+              mean_down_time_hours: 8,
+              calendar_basis: true,
             },
           ]
         : [
@@ -1255,6 +1265,8 @@ function systemModel(args: Args) {
               hours: 29600,
               mtbf_hours: 3289,
               mttr_hours: 12,
+              mean_down_time_hours: 31,
+              calendar_basis: true,
             },
             {
               equipment_id: 4,
@@ -1264,6 +1276,8 @@ function systemModel(args: Args) {
               hours: 29000,
               mtbf_hours: 5800,
               mttr_hours: 10,
+              mean_down_time_hours: 24,
+              calendar_basis: true,
             },
           ];
   const [a, b] = eq as [(typeof eq)[number], (typeof eq)[number]];
@@ -1331,6 +1345,7 @@ function systemModel(args: Args) {
     mission_hours: 8760,
     time_basis: "calendar",
     fit: [2.1, 4200] as [number, number],
+    fit_beta_ci: [1.4, 3.0] as [number, number],
     study_mttr_hours: 11,
     equipment: eq,
     rbd: {
@@ -1342,6 +1357,7 @@ function systemModel(args: Args) {
       draft: savedDiagrams.get(studyId)?.draft ?? false,
     },
     fta: null,
+    ...savedAvailability(studyId),
     editable: true,
   };
 }
@@ -1600,6 +1616,8 @@ export const RAMS_ANSWERS: Record<string, (args: Args) => unknown> = {
   evaluate_reliability_study_rbd: rbdEvaluationAt,
   save_reliability_study_system_model: saveSystemModel,
   simulate_reliability_study_system: simulationAt,
+  ...AVAILABILITY_ANSWERS,
+  save_reliability_study_availability_models: (args) => saveAvailability(args, systemModel),
   get_reliability_data_quality: dataQuality,
   list_ram_ishikawa_diagrams: () => [],
   preview_rcm_recommendation: (args) => {

@@ -1,6 +1,7 @@
 /**
  * Advanced tools of the system model (specialists), with guided forms and no JSON:
- * Markov chain (states and rates), Monte Carlo simulation of the study block diagram, event tree.
+ * Monte Carlo simulation of the study block diagram and event tree (the Markov chain is its own
+ * model tab now).
  * Every result is computed on request ("Calculer"); nothing is written.
  */
 import { Play, Plus, Trash2 } from "lucide-react";
@@ -20,20 +21,17 @@ import { listAssetCostHistory } from "@/services/finance-cost-service";
 import {
   type EquipmentLife,
   type EventTreeResult,
-  type MarkovInput,
-  type MarkovResult,
   type RbdSpec,
   type SimulationResult,
   evaluateReliabilityEventTree,
-  evaluateReliabilityMarkov,
   simulateReliabilityStudySystem,
 } from "@/services/reliability-model-service";
 import { P } from "@shared/rbac/permissions.generated";
 
 import { newNodeId } from "./SystemRbdEditor";
-import { RAMS_SELECT_CLASS, RAMS_TABLE_FRAME, RamsCallout, RamsCard } from "./rams-ui";
+import { RAMS_TABLE_FRAME, RamsCallout, RamsCard } from "./rams-ui";
 
-type Tool = "markov" | "simulation" | "event_tree";
+type Tool = "simulation" | "event_tree";
 
 const num = (v: string): number => (v.trim() === "" ? Number.NaN : Number(v.replace(",", ".")));
 
@@ -49,7 +47,7 @@ export function AdvancedTools({
   equipment: EquipmentLife[];
 }) {
   const { t } = useTranslation("reliability");
-  const [tool, setTool] = useState<Tool>("markov");
+  const [tool, setTool] = useState<Tool>("simulation");
   return (
     <div className="grid gap-4">
       <div
@@ -57,7 +55,7 @@ export function AdvancedTools({
         role="group"
         aria-label={t("rams.advanced.tools")}
       >
-        {(["markov", "simulation", "event_tree"] as Tool[]).map((k) => (
+        {(["simulation", "event_tree"] as Tool[]).map((k) => (
           <button
             key={k}
             type="button"
@@ -72,7 +70,6 @@ export function AdvancedTools({
           </button>
         ))}
       </div>
-      {tool === "markov" ? <MarkovTool equipment={equipment} /> : null}
       {tool === "simulation" ? (
         <SimulationTool
           studyId={studyId}
@@ -83,343 +80,6 @@ export function AdvancedTools({
       ) : null}
       {tool === "event_tree" ? <EventTreeTool /> : null}
     </div>
-  );
-}
-
-interface StateRow {
-  id: string;
-  label: string;
-  up: boolean;
-}
-interface TransitionRow {
-  key: string;
-  from: string;
-  to: string;
-  rate: string;
-}
-
-function MarkovTool({ equipment }: { equipment: EquipmentLife[] }) {
-  const { t } = useTranslation("reliability");
-  const { formatDecimal, formatNumber } = useFormatters();
-  const [states, setStates] = useState<StateRow[]>([]);
-  const [transitions, setTransitions] = useState<TransitionRow[]>([]);
-  const [result, setResult] = useState<MarkovResult | null>(null);
-  const [busy, setBusy] = useState(false);
-  const [ok, flash] = useSuccessFlash();
-  // Results belong to the inputs they were computed from: any change clears them.
-  useEffect(() => setResult(null), [states, transitions]);
-
-  const fromEquipment = (eq: EquipmentLife) => {
-    if (eq.mtbf_hours == null || eq.mttr_hours == null || eq.mttr_hours <= 0) return;
-    const up = newNodeId("m");
-    const down = newNodeId("m");
-    setStates([
-      { id: up, label: t("rams.advanced.markov.running", { code: eq.asset_code }), up: true },
-      { id: down, label: t("rams.advanced.markov.failed", { code: eq.asset_code }), up: false },
-    ]);
-    setTransitions([
-      { key: newNodeId("t"), from: up, to: down, rate: (1 / eq.mtbf_hours).toPrecision(4) },
-      { key: newNodeId("t"), from: down, to: up, rate: (1 / eq.mttr_hours).toPrecision(4) },
-    ]);
-    setResult(null);
-  };
-
-  const input: MarkovInput = {
-    states: states.map((s) => ({ id: s.id, label: s.label, up: s.up })),
-    transitions: transitions.map((x) => ({ from: x.from, to: x.to, rate_per_hour: num(x.rate) })),
-  };
-  const valid =
-    states.length >= 2 &&
-    states.some((s) => s.up) &&
-    states.some((s) => !s.up) &&
-    transitions.length > 0 &&
-    input.transitions.every(
-      (x) => Number.isFinite(x.rate_per_hour) && x.rate_per_hour > 0 && x.from !== x.to,
-    );
-
-  return (
-    <RamsCard title={t("rams.advanced.markov.title")} help={t("rams.advanced.markov.hint")}>
-      <div className="flex flex-wrap items-end gap-2">
-        <label className="grid gap-1 text-xs font-medium text-text-secondary">
-          {t("rams.advanced.markov.fromEquipment")}
-          <select
-            className={RAMS_SELECT_CLASS}
-            value=""
-            onChange={(e) => {
-              const eq = equipment.find((x) => x.equipment_id === Number(e.target.value));
-              if (eq) fromEquipment(eq);
-            }}
-          >
-            <option value="">{t("rams.fmeca.choose")}</option>
-            {equipment.map((eq) => (
-              <option
-                key={eq.equipment_id}
-                value={eq.equipment_id}
-                disabled={eq.mtbf_hours == null || eq.mttr_hours == null}
-              >
-                {eq.mtbf_hours != null && eq.mttr_hours != null
-                  ? t("rams.advanced.markov.equipmentOption", {
-                      code: eq.asset_code,
-                      mtbf: formatNumber(Math.round(eq.mtbf_hours)),
-                      mttr: formatDecimal(eq.mttr_hours, 1),
-                    })
-                  : t("rams.system.equipmentNoFailure", { code: eq.asset_code })}
-              </option>
-            ))}
-          </select>
-        </label>
-      </div>
-      <div className="mt-3 grid gap-4 lg:grid-cols-2">
-        <div>
-          <h4 className="text-xs font-semibold uppercase tracking-wide text-text-secondary">
-            {t("rams.advanced.markov.states")}
-          </h4>
-          <div className={`${RAMS_TABLE_FRAME} mt-1`}>
-            <table className="w-full text-sm">
-              <thead>
-                <tr className="bg-surface-2 text-[11px] uppercase text-text-secondary">
-                  <th className="px-2 py-2 text-start">{t("rams.advanced.markov.state")}</th>
-                  <th className="px-2 py-2 text-start">{t("rams.advanced.markov.up")}</th>
-                  <th className="px-2 py-2" />
-                </tr>
-              </thead>
-              <tbody>
-                {states.map((s) => (
-                  <tr key={s.id} className="border-t border-surface-border">
-                    <td className="px-2 py-1">
-                      <Input
-                        aria-label={t("rams.advanced.markov.state")}
-                        value={s.label}
-                        onChange={(e) =>
-                          setStates((xs) =>
-                            xs.map((x) => (x.id === s.id ? { ...x, label: e.target.value } : x)),
-                          )
-                        }
-                      />
-                    </td>
-                    <td className="px-2 py-1">
-                      <input
-                        type="checkbox"
-                        className="h-4 w-4 accent-primary"
-                        aria-label={t("rams.advanced.markov.upOf", { state: s.label })}
-                        checked={s.up}
-                        onChange={(e) =>
-                          setStates((xs) =>
-                            xs.map((x) => (x.id === s.id ? { ...x, up: e.target.checked } : x)),
-                          )
-                        }
-                      />
-                    </td>
-                    <td className="px-2 py-1 text-end">
-                      <Button
-                        size="icon"
-                        variant="ghost"
-                        aria-label={t("rams.advanced.remove")}
-                        onClick={() => {
-                          setStates((xs) => xs.filter((x) => x.id !== s.id));
-                          setTransitions((xs) =>
-                            xs.filter((x) => x.from !== s.id && x.to !== s.id),
-                          );
-                        }}
-                      >
-                        <Trash2 aria-hidden />
-                      </Button>
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-          <Button
-            variant="outline"
-            className="mt-2"
-            onClick={() =>
-              setStates((xs) => [
-                ...xs,
-                {
-                  id: newNodeId("m"),
-                  label: t("rams.advanced.markov.newState", { n: xs.length + 1 }),
-                  up: xs.length === 0,
-                },
-              ])
-            }
-          >
-            <Plus aria-hidden />
-            {t("rams.advanced.markov.addState")}
-          </Button>
-        </div>
-        <div>
-          <h4 className="text-xs font-semibold uppercase tracking-wide text-text-secondary">
-            {t("rams.advanced.markov.transitions")}
-          </h4>
-          <div className={`${RAMS_TABLE_FRAME} mt-1`}>
-            <table className="w-full text-sm">
-              <thead>
-                <tr className="bg-surface-2 text-[11px] uppercase text-text-secondary">
-                  <th className="px-2 py-2 text-start">{t("rams.advanced.markov.from")}</th>
-                  <th className="px-2 py-2 text-start">{t("rams.advanced.markov.to")}</th>
-                  <th className="px-2 py-2 text-start">{t("rams.advanced.markov.rate")}</th>
-                  <th className="px-2 py-2" />
-                </tr>
-              </thead>
-              <tbody>
-                {transitions.map((x) => (
-                  <tr key={x.key} className="border-t border-surface-border">
-                    {(["from", "to"] as const).map((k) => (
-                      <td key={k} className="px-2 py-1">
-                        <select
-                          className={cn(RAMS_SELECT_CLASS, "min-w-0")}
-                          aria-label={t(`rams.advanced.markov.${k}`)}
-                          value={x[k]}
-                          onChange={(e) =>
-                            setTransitions((xs) =>
-                              xs.map((y) => (y.key === x.key ? { ...y, [k]: e.target.value } : y)),
-                            )
-                          }
-                        >
-                          {states.map((s) => (
-                            <option key={s.id} value={s.id}>
-                              {s.label}
-                            </option>
-                          ))}
-                        </select>
-                      </td>
-                    ))}
-                    <td className="px-2 py-1">
-                      <Input
-                        className="w-28"
-                        inputMode="decimal"
-                        aria-label={t("rams.advanced.markov.rate")}
-                        value={x.rate}
-                        onChange={(e) =>
-                          setTransitions((xs) =>
-                            xs.map((y) => (y.key === x.key ? { ...y, rate: e.target.value } : y)),
-                          )
-                        }
-                      />
-                    </td>
-                    <td className="px-2 py-1 text-end">
-                      <Button
-                        size="icon"
-                        variant="ghost"
-                        aria-label={t("rams.advanced.remove")}
-                        onClick={() => setTransitions((xs) => xs.filter((y) => y.key !== x.key))}
-                      >
-                        <Trash2 aria-hidden />
-                      </Button>
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-          <Button
-            variant="outline"
-            className="mt-2"
-            disabled={states.length < 2}
-            onClick={() =>
-              setTransitions((xs) => [
-                ...xs,
-                {
-                  key: newNodeId("t"),
-                  from: states[0]?.id ?? "",
-                  to: states[1]?.id ?? "",
-                  rate: "",
-                },
-              ])
-            }
-          >
-            <Plus aria-hidden />
-            {t("rams.advanced.markov.addTransition")}
-          </Button>
-        </div>
-      </div>
-      <div className="mt-3 flex justify-end">
-        <Button
-          loading={busy}
-          success={ok}
-          disabled={!valid}
-          onClick={async () => {
-            setBusy(true);
-            try {
-              setResult(await evaluateReliabilityMarkov(input));
-              flash();
-            } catch {
-              setResult(null);
-            } finally {
-              setBusy(false);
-            }
-          }}
-        >
-          <Play aria-hidden />
-          {t("rams.advanced.compute")}
-        </Button>
-      </div>
-      {busy ? <BusyPanel className="mt-3" message={t("rams.advanced.running")} /> : null}
-      {result ? (
-        <div className="mt-3 grid gap-3">
-          <div className="grid grid-cols-[repeat(auto-fit,minmax(150px,1fr))] gap-3">
-            <KpiTile
-              label={t("rams.advanced.markov.availability")}
-              value={formatDecimal(result.availability * 100, 3)}
-              unit="%"
-            />
-            <KpiTile
-              label={t("rams.advanced.markov.frequency")}
-              value={formatDecimal(result.failures_per_year, 2)}
-              unit={t("rams.advanced.perYear")}
-            />
-            <KpiTile
-              label={t("rams.advanced.markov.mut")}
-              value={
-                result.mean_up_time_hours == null
-                  ? "—"
-                  : formatNumber(Math.round(result.mean_up_time_hours))
-              }
-              unit="h"
-            />
-            <KpiTile
-              label={t("rams.advanced.markov.mdt")}
-              value={
-                result.mean_down_time_hours == null
-                  ? "—"
-                  : formatDecimal(result.mean_down_time_hours, 1)
-              }
-              unit="h"
-            />
-          </div>
-          <div className={RAMS_TABLE_FRAME}>
-            <table className="w-full text-sm">
-              <thead>
-                <tr className="bg-surface-2 text-[11px] uppercase text-text-secondary">
-                  <th className="px-3 py-2 text-start">{t("rams.advanced.markov.state")}</th>
-                  <th className="px-3 py-2 text-end">{t("rams.advanced.markov.probability")}</th>
-                </tr>
-              </thead>
-              <tbody>
-                {result.states.map((s) => (
-                  <tr key={s.id} className="h-9 border-t border-surface-border">
-                    <td className="px-3">
-                      {s.label}{" "}
-                      <span className="text-xs text-text-muted">
-                        (
-                        {s.up
-                          ? t("rams.advanced.markov.upShort")
-                          : t("rams.advanced.markov.downShort")}
-                        )
-                      </span>
-                    </td>
-                    <td className="px-3 text-end font-mono">
-                      {formatDecimal(s.probability * 100, 4)} %
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        </div>
-      ) : null}
-    </RamsCard>
   );
 }
 
