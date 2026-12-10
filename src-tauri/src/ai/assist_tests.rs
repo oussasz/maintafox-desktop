@@ -257,6 +257,16 @@ fn a_correction_keeps_the_number_the_tense_and_the_tags() {
         ("Vibration < 4,5 mm/s", "Vibration 4,5 mm/s."),
         ("Vibration ≤ 4,5 mm/s", "Vibration ≥ 4,5 mm/s."),
         ("Vibration <4,5 mm/s", "Vibration 4,5 mm/s."),
+        ("Pompe 2 roulement à changer", "Pompe 2 roulements à changer."),
+        ("Ligne 1 filtres HS", "Ligne 1 filtre HS."),
+        ("Vibration <= 4,5 mm/s", "Vibration 4,5 mm/s."),
+        ("Vibration >= 4,5 mm/s", "Vibration <= 4,5 mm/s."),
+        ("jeu +/-0,2 mm", "Jeu -0,2 mm."),
+        (
+            "Pompe 3, change joint et verifie alignement",
+            "Pompe 3, changé joint et vérifié l'alignement.",
+        ),
+        ("1) change joint", "1) Changé joint."),
     ] {
         assert_eq!(check_rewrite(note, answer), None, "{note} → {answer}");
     }
@@ -277,6 +287,10 @@ fn everyday_french_mistakes_are_corrected() {
         ("les roulement sont usés", "Les roulements sont usés."),
         ("2 roulement changés", "2 roulements changés."),
         ("Vibration < 4,5 mm/s", "Vibration ＜ 4,5 mm/s."),
+        ("qualite de l'huile correcte", "Qualité de l'huile correcte."),
+        ("defaut d'etancheite du joint", "Défaut d'étanchéité du joint."),
+        ("fuite cote accouplement", "Fuite côté accouplement."),
+        ("Vibration <= 4,5 mm/s", "Vibration ≤ 4,5 mm/s."),
     ] {
         assert!(check_rewrite(note, answer).is_some(), "{note} → {answer}");
     }
