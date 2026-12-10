@@ -3,7 +3,7 @@
  *
  * Equipment registry (OT/DI module pattern): header with count and actions, filter bar with the
  * KPI strip, then the list (flat, paged) or the structure tree. Selecting an asset opens its
- * record (AssetDetailDialog); `?assetId=<id>` opens a record from another screen.
+ * record page (`/equipment/<id>`); `?assetId=<id>` links from other screens redirect there.
  */
 
 import type { ColumnDef } from "@tanstack/react-table";
@@ -14,7 +14,6 @@ import { useNavigate, useSearchParams } from "react-router-dom";
 
 import { PermissionGate } from "@/components/PermissionGate";
 import { AssetCreateForm } from "@/components/assets/AssetCreateForm";
-import { AssetDetailDialog } from "@/components/assets/AssetDetailDialog";
 import { AssetEditForm } from "@/components/assets/AssetEditForm";
 import { AssetFilterBar } from "@/components/assets/AssetFilterBar";
 import { AssetResultTable } from "@/components/assets/AssetResultTable";
@@ -33,13 +32,13 @@ import {
 } from "@/components/layout/ModuleHeaderControls";
 import { ModulePageShell } from "@/components/layout/ModulePageShell";
 import { ExportCsvButton } from "@/components/ui/ExportCsvButton";
-import { hasScreenToReturnTo } from "@/components/ui/back-to-origin-button";
 import { Button } from "@/components/ui/button";
 import { ErrorState, TruncationNotice } from "@/components/ui/data-state";
 import { WoFormDialog } from "@/components/wo/WoFormDialog";
 import { mfLayout } from "@/design-system/tokens";
 import { assetExportRows } from "@/export/list-exports";
 import { useFormatters } from "@/hooks/use-formatters";
+import { type AssetRecordNavState, assetRecordPath } from "@/lib/asset-record-path";
 import { LIST_PARAM, textParam, withoutParams } from "@/lib/list-links";
 import { useAssetSearchStore } from "@/stores/asset-search-store";
 import { useAssetStore } from "@/stores/asset-store";
@@ -87,19 +86,20 @@ export function AssetRegistryPage() {
   const filters = useAssetSearchStore((s) => s.filters);
   const runSearch = useAssetSearchStore((s) => s.runSearch);
   const loadMore = useAssetSearchStore((s) => s.loadMore);
-  const selectAsset = useAssetSearchStore((s) => s.selectAsset);
-  const selectedAssetId = useAssetSearchStore((s) => s.selectedResultId);
   const openCreateForm = useAssetStore((s) => s.openCreateForm);
   const showCreateForm = useAssetStore((s) => s.showCreateForm);
 
   const [view, setView] = useState<RegistryView>(readView);
   const [showFilters, setShowFilters] = useState(readShowFilters);
   const [searchParams, setSearchParams] = useSearchParams();
-  const [openedFromLink, setOpenedFromLink] = useState(false);
-  // "Retour" only belongs to the asset opened from a link: forget it once the sheet is closed.
-  useEffect(() => {
-    if (selectedAssetId == null) setOpenedFromLink(false);
-  }, [selectedAssetId]);
+  // A row, tree node or parent link opens the record page (its back button names the registry).
+  const openAsset = useCallback(
+    (id: number) =>
+      void navigate(assetRecordPath(id), {
+        state: { fromList: true } satisfies AssetRecordNavState,
+      }),
+    [navigate],
+  );
 
   useEffect(() => {
     void runSearch();
@@ -113,23 +113,17 @@ export function AssetRegistryPage() {
   }, [showCreateForm, runSearch]);
 
   // Deep link from other modules (org inspector, history, notifications): /equipment?assetId=42
+  // becomes the record page; the entry is replaced so "Retour" still reaches the origin screen.
   useEffect(() => {
     const raw = searchParams.get("assetId");
     if (!raw) return;
     const id = Number(raw);
     if (Number.isInteger(id) && id > 0) {
-      setOpenedFromLink(hasScreenToReturnTo());
-      selectAsset(id);
+      void navigate(assetRecordPath(id), { replace: true });
+    } else {
+      setSearchParams(withoutParams(searchParams, "assetId"), { replace: true });
     }
-    setSearchParams(
-      (prev) => {
-        const next = new URLSearchParams(prev);
-        next.delete("assetId");
-        return next;
-      },
-      { replace: true },
-    );
-  }, [searchParams, selectAsset, setSearchParams]);
+  }, [searchParams, navigate, setSearchParams]);
 
   // A link may carry a status filter (?status=<code>): it becomes the registry's status filter,
   // shown as a chip the user can clear, then leaves the address.
@@ -245,7 +239,7 @@ export function AssetRegistryPage() {
               className="h-auto min-h-[32px] p-0 font-mono text-xs"
               onClick={(e) => {
                 e.stopPropagation();
-                selectAsset(parentId);
+                openAsset(parentId);
               }}
               title={row.original.parent_asset_name ?? undefined}
             >
@@ -272,7 +266,7 @@ export function AssetRegistryPage() {
           ),
       },
     ],
-    [t, formatDecimal, selectAsset],
+    [t, formatDecimal, openAsset],
   );
 
   // Export: the rows the list holds now, with the labels the screen shows.
@@ -399,7 +393,7 @@ export function AssetRegistryPage() {
                   scrollLabel={t("registry.title")}
                   isLoading={loading}
                   skeletonRows={8}
-                  onRowClick={(row) => selectAsset(row.id)}
+                  onRowClick={(row) => openAsset(row.id)}
                 />
               )}
             </div>
@@ -411,17 +405,6 @@ export function AssetRegistryPage() {
         </>
       )}
 
-      <AssetDetailDialog
-        {...(openedFromLink
-          ? {
-              onBackToOrigin: () => {
-                setOpenedFromLink(false);
-                selectAsset(null);
-                void navigate(-1);
-              },
-            }
-          : {})}
-      />
       <AssetCreateForm />
       <AssetEditForm />
       <WoFormDialog />
