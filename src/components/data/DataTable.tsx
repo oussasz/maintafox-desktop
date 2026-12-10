@@ -12,7 +12,7 @@ import {
   useReactTable,
 } from "@tanstack/react-table";
 import { ArrowDown, ArrowUp, ArrowUpDown } from "lucide-react";
-import { type ReactNode, useRef, useState } from "react";
+import { type ReactNode, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 
 import { mfTable } from "@/design-system/tokens";
@@ -37,7 +37,33 @@ declare module "@tanstack/react-table" {
     grow?: boolean;
     /** Width the growing column keeps when the table is wider than its frame (default 13rem). */
     growMinClass?: string;
+    /**
+     * Compact tables: the column stays in view on the start edge while the table scrolls sideways
+     * (the identifying columns: code and name). Give it to the first columns, in order.
+     */
+    frozen?: boolean;
   }
+}
+
+/** The id TanStack gives a column definition (explicit `id`, else its `accessorKey`). */
+function columnId<TData, TValue>(def: ColumnDef<TData, TValue>): string | undefined {
+  if (def.id != null) return def.id;
+  return "accessorKey" in def && def.accessorKey != null ? String(def.accessorKey) : undefined;
+}
+
+/** Frozen columns stay frozen while they take at most this share of the frame's width. */
+const MAX_FROZEN_SHARE = 0.5;
+
+/**
+ * Props of a frozen cell: stuck to the start edge at the offset measured for its position (the
+ * `--frozen-N` variables of the table), the last one with a thin rule on its far side.
+ */
+function frozenProps(index: number, last: boolean) {
+  return {
+    "data-frozen": index,
+    "data-frozen-last": last ? "" : undefined,
+    style: { insetInlineStart: `var(--frozen-${index}, 0px)` },
+  } as const;
 }
 
 export interface DataTableProps<TData, TValue> {
@@ -70,6 +96,11 @@ export interface DataTableProps<TData, TValue> {
   density?: "comfortable" | "compact";
   /** Name of the scroll region of a compact table, read by screen readers when it scrolls. */
   scrollLabel?: string;
+  /**
+   * Compact tables on a list screen: the frame takes the whole height of its pane (the sideways bar
+   * sits at the bottom of the visible area, like a data grid) instead of only the height of its rows.
+   */
+  fillHeight?: boolean;
   /** Sort applied when the table mounts (the user can change it from the headers). */
   initialSorting?: SortingState | undefined;
 }
@@ -109,10 +140,14 @@ const COMFORTABLE_MIN_HEIGHT = 340;
 function TableFrame({
   compact,
   label,
+  fillHeight,
+  fadeStart,
   children,
 }: {
   compact: boolean;
   label?: string | undefined;
+  fillHeight: boolean;
+  fadeStart: boolean;
   children: ReactNode;
 }) {
   const frame = useRef<HTMLDivElement>(null);
@@ -125,7 +160,7 @@ function TableFrame({
     );
   }
   return (
-    <ScrollFrame label={label} boundHeight>
+    <ScrollFrame label={label} boundHeight fillHeight={fillHeight} fadeStart={fadeStart}>
       <table className="w-full caption-bottom text-sm">{children}</table>
     </ScrollFrame>
   );
@@ -169,6 +204,7 @@ export function DataTable<TData, TValue>({
   className,
   density = "comfortable",
   scrollLabel,
+  fillHeight = false,
   initialSorting,
 }: DataTableProps<TData, TValue>) {
   const compact = density === "compact";
@@ -177,6 +213,48 @@ export function DataTable<TData, TValue>({
   const [sorting, setSorting] = useState<SortingState>(initialSorting ?? []);
   const [columnFilters, setColumnFilters] = useState<ColumnFiltersState>([]);
   const [globalFilter, setGlobalFilter] = useState("");
+
+  // Frozen (identifying) columns, in order: they stay on the start edge while the table scrolls.
+  const frozenIds = useMemo(
+    () =>
+      columns
+        .filter((c) => c.meta?.frozen)
+        .map(columnId)
+        .filter((id): id is string => id != null),
+    [columns],
+  );
+  const frozenIndex = (id: string) => frozenIds.indexOf(id);
+  const gridRef = useRef<HTMLDivElement>(null);
+  useLayoutEffect(() => {
+    const root = gridRef.current;
+    if (!compact || frozenIds.length === 0 || !root) return;
+    const table = root.querySelector("table");
+    if (!table) return;
+    // Each frozen column sits right after the widths of the frozen columns before it.
+    const heads = Array.from(table.querySelectorAll<HTMLElement>("thead th[data-frozen]"));
+    const place = () => {
+      const widths = heads.map((th) => th.getBoundingClientRect().width);
+      const frame = root.querySelector<HTMLElement>("[data-scroll-frame]");
+      // Frozen columns that fill most of a narrow pane would leave no room to scroll: let go.
+      const tooWide =
+        frame != null &&
+        widths.reduce((sum, w) => sum + w, 0) > frame.clientWidth * MAX_FROZEN_SHARE;
+      let offset = 0;
+      for (let i = 0; i < frozenIds.length; i++) {
+        table.style.setProperty(`--frozen-${i}`, tooWide ? "auto" : `${offset}px`);
+        offset += widths[i] ?? 0;
+      }
+    };
+    place();
+    if (typeof ResizeObserver === "undefined") return;
+    const ro = new ResizeObserver(place);
+    ro.observe(table);
+    for (const th of heads) ro.observe(th);
+    // A narrower pane does not change the table's own size once it overflows: watch the frame.
+    const frame = root.querySelector<HTMLElement>("[data-scroll-frame]");
+    if (frame) ro.observe(frame);
+    return () => ro.disconnect();
+  }, [compact, frozenIds, data, isLoading]);
 
   const table: TanStackTable<TData> = useReactTable({
     data,
@@ -209,8 +287,13 @@ export function DataTable<TData, TValue>({
       )}
 
       {/* Table */}
-      <div className={cn("rounded-tile border", compact && "overflow-clip")}>
-        <TableFrame compact={compact} label={scrollLabel}>
+      <div ref={gridRef} className={cn("rounded-tile border", compact && "overflow-clip")}>
+        <TableFrame
+          compact={compact}
+          label={scrollLabel}
+          fillHeight={fillHeight}
+          fadeStart={frozenIds.length === 0}
+        >
           <TableHeader>
             {table.getHeaderGroups().map((headerGroup) => (
               <TableRow key={headerGroup.id}>
@@ -225,7 +308,17 @@ export function DataTable<TData, TValue>({
                         canSort && "cursor-pointer select-none",
                         compact && cn(mfTable.header, "h-f34 whitespace-nowrap px-f8"),
                         compact && header.column.columnDef.meta?.grow && "w-full",
+                        // A frozen header stays on the start edge, above the other headers.
+                        compact &&
+                          frozenIndex(header.column.id) >= 0 &&
+                          "z-[4] data-[frozen-last]:shadow-[inset_-1px_0_0_var(--surface-border)] rtl:data-[frozen-last]:shadow-[inset_1px_0_0_var(--surface-border)]",
                       )}
+                      {...(compact && frozenIndex(header.column.id) >= 0
+                        ? frozenProps(
+                            frozenIndex(header.column.id),
+                            frozenIndex(header.column.id) === frozenIds.length - 1,
+                          )
+                        : {})}
                       onClick={canSort ? header.column.getToggleSortingHandler() : undefined}
                       aria-sort={
                         header.column.getIsSorted() === "asc"
@@ -260,16 +353,27 @@ export function DataTable<TData, TValue>({
                   <TableRow
                     key={row.id}
                     data-state={selected ? "selected" : undefined}
-                    className={cn(onRowClick && "cursor-pointer", selected && "bg-muted")}
+                    className={cn(
+                      "group/row",
+                      onRowClick && "cursor-pointer",
+                      selected && "bg-muted",
+                    )}
                     onClick={onRowClick ? () => onRowClick(row.original) : undefined}
                   >
                     {row.getVisibleCells().map((cell) => {
                       const grow = compact && cell.column.columnDef.meta?.grow;
+                      const frozen = compact ? frozenIndex(cell.column.id) : -1;
                       return (
                         <TableCell
                           key={cell.id}
+                          {...(frozen >= 0
+                            ? frozenProps(frozen, frozen === frozenIds.length - 1)
+                            : {})}
                           className={cn(
                             compact && "whitespace-nowrap px-f8 py-f5",
+                            // Frozen: opaque, so scrolled cells pass under it; follows the row state.
+                            frozen >= 0 &&
+                              "sticky z-[3] bg-background group-hover/row:bg-[color-mix(in_srgb,var(--muted)_50%,var(--background))] group-data-[state=selected]/row:bg-muted data-[frozen-last]:shadow-[inset_-1px_0_0_var(--surface-border)] rtl:data-[frozen-last]:shadow-[inset_1px_0_0_var(--surface-border)]",
                             grow &&
                               cn(
                                 cell.column.columnDef.meta?.growMinClass ?? "min-w-[13rem]",
