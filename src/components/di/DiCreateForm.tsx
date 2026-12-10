@@ -765,21 +765,21 @@ export function DiCreateForm({
           error={fieldError("description")}
           required
         >
-          <div className="relative">
-            <Textarea
-              aiAssist
-              id="description"
-              value={description}
-              maxLength={DESC_MAX}
-              rows={4}
-              onChange={(e: ChangeEvent<HTMLTextAreaElement>) => setDescription(e.target.value)}
-              onBlur={() => markTouched("description")}
-              placeholder={t("form.description.placeholder")}
-            />
-            <span className="absolute right-2 bottom-2 text-[10px] text-text-muted">
-              {description.length}/{DESC_MAX}
-            </span>
-          </div>
+          <Textarea
+            aiAssist
+            id="description"
+            value={description}
+            maxLength={DESC_MAX}
+            rows={4}
+            onChange={(e: ChangeEvent<HTMLTextAreaElement>) => setDescription(e.target.value)}
+            onBlur={() => markTouched("description")}
+            placeholder={t("form.description.placeholder")}
+            corner={
+              <span className="text-[10px] tabular-nums text-text-muted">
+                {description.length}/{DESC_MAX}
+              </span>
+            }
+          />
         </FormField>
 
         {/* Observed at */}

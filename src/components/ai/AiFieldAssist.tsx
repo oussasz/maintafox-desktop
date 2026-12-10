@@ -38,10 +38,13 @@ type Phase =
 export function AiFieldAssist({
   fieldRef,
   disabled,
+  corner,
   children,
 }: {
   fieldRef: RefObject<HTMLTextAreaElement | null>;
   disabled?: boolean | undefined;
+  /** The field's own small text (a character count), shown before the mark. */
+  corner?: ReactNode;
   children: ReactNode;
 }) {
   const { t, i18n } = useTranslation("assistant");
@@ -69,7 +72,12 @@ export function AiFieldAssist({
   if (state === "hidden") {
     return (
       <div className="w-full">
-        <div className="relative">{children}</div>
+        <div className="relative">
+          {children}
+          {corner == null ? null : (
+            <div className="pointer-events-none absolute bottom-f5 right-f8">{corner}</div>
+          )}
+        </div>
       </div>
     );
   }
@@ -161,7 +169,8 @@ export function AiFieldAssist({
     <div className="w-full">
       <div className="relative">
         {children}
-        <div className="absolute bottom-f5 right-f8">
+        <div className="absolute bottom-f5 right-f8 flex items-center gap-f5">
+          {corner == null ? null : <span className="pointer-events-none">{corner}</span>}
           {phase.kind === "working" ? (
             <Loader2
               className="h-f13 w-f13 animate-spin text-muted-foreground motion-reduce:animate-none"

@@ -142,11 +142,11 @@ export const AI_ANSWERS: Answers = {
     await new Promise((r) => setTimeout(r, 600));
     const text = request.text.trim();
     if (request.mode === "complete") {
-      const marker = request.language === "fr" ? "à préciser : " : "to be specified: ";
-      return {
-        status: "proposed",
-        proposal: `${text}\n[${marker}cause de la fuite]\n[${marker}essai après intervention]`,
-      };
+      const markers =
+        request.language === "fr"
+          ? ["[à préciser : cause]", "[à préciser : durée d'arrêt]"]
+          : ["[to be specified: cause]", "[to be specified: downtime]"];
+      return { status: "proposed", proposal: [text, ...markers].join("\n") };
     }
     const sentence = text.charAt(0).toUpperCase() + text.slice(1);
     return { status: "proposed", proposal: /[.!?]$/.test(sentence) ? sentence : `${sentence}.` };
