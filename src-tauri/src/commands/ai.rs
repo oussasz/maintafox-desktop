@@ -148,7 +148,7 @@ async fn audit(state: &AppState, user_id: i64, action: &str, details: serde_json
 #[tauri::command]
 pub async fn ai_status(app: AppHandle, state: State<'_, AppState>, rt: State<'_, AiRuntime>) -> AppResult<AiStatus> {
     let _user = require_session!(state);
-    let running = rt.transfer.lock().await.is_some();
+    let running = transfer_running(&rt).await;
     status_of(&app, &rt, running)
 }
 
@@ -159,10 +159,18 @@ fn model(model_id: &str) -> AppResult<&'static ModelSpec> {
     })
 }
 
-/// Takes the single transfer slot, or refuses when one is running.
+/// A download or import holds the transfer slot (a removal holding it is not shown as one).
+async fn transfer_running(rt: &AiRuntime) -> bool {
+    rt.transfer.lock().await.is_some() && !rt.removing.load(std::sync::atomic::Ordering::SeqCst)
+}
+
+/// Takes the single transfer slot, or refuses when a download, import or removal holds it.
 async fn begin_transfer(rt: &AiRuntime) -> AppResult<CancellationToken> {
     let mut slot = rt.transfer.lock().await;
     if slot.is_some() {
+        if rt.removing.load(std::sync::atomic::Ordering::SeqCst) {
+            return Err(coded("AI_MODEL_REMOVING", "The AI model is being removed"));
+        }
         return Err(coded("AI_TRANSFER_RUNNING", "A model download is already running"));
     }
     let token = CancellationToken::new();
@@ -173,17 +181,21 @@ async fn begin_transfer(rt: &AiRuntime) -> AppResult<CancellationToken> {
 /// Stops the engine before the model is removed, replaced or switched off. Running answers are
 /// stopped, and no chat can start the engine again until the returned guard is dropped.
 async fn exclusive_stop(rt: &AiRuntime) -> tokio::sync::RwLockWriteGuard<'_, ()> {
+    // One queued request for the write lock (fair: no new chat takes the read lock after it).
+    let write = rt.model_use.write();
+    tokio::pin!(write);
+    let mut tick = tokio::time::interval(std::time::Duration::from_millis(50));
     let guard = loop {
-        // Again on each try: a chat that registered meanwhile is stopped too, and a start in
+        // Again on each tick: a chat that registered meanwhile is stopped too, and a start in
         // progress (which holds no answer yet) gives up instead of loading the model.
         for token in rt.chats.lock().await.values() {
             token.cancel();
         }
         rt.engine.abort_start();
-        if let Ok(guard) = rt.model_use.try_write() {
-            break guard;
+        tokio::select! {
+            guard = &mut write => break guard,
+            _ = tick.tick() => {}
         }
-        tokio::time::sleep(std::time::Duration::from_millis(50)).await;
     };
     rt.engine.stop().await;
     guard
@@ -193,8 +205,9 @@ async fn exclusive_stop(rt: &AiRuntime) -> tokio::sync::RwLockWriteGuard<'_, ()>
 /// the previous model.
 async fn adopt(app: &AppHandle, rt: &AiRuntime, spec: &ModelSpec) -> AppResult<()> {
     let paths = ai::paths(app).map_err(io)?;
-    let previous = paths.read_config();
     let _exclusive = exclusive_stop(rt).await;
+    // Read under the lock: a switch-off that ran meanwhile is kept.
+    let previous = paths.read_config();
     paths
         .write_config(&AiConfig {
             installed_model_id: Some(spec.id.to_string()),
@@ -248,12 +261,13 @@ pub async fn ai_download_model(
             |e| send_progress(&on_progress, e),
         )
         .await
-        .map_err(transfer_error)
+        .map_err(transfer_error)?;
+        // Still holding the slot: no removal can delete the file between the check and this.
+        adopt(&app, &rt, spec).await
     }
     .await;
     *rt.transfer.lock().await = None;
     result?;
-    adopt(&app, &rt, spec).await?;
     audit(
         &state,
         user.user_id.into(),
@@ -284,20 +298,24 @@ pub async fn ai_import_model(
     let spec = model(&model_id)?;
     let paths = ai::paths(&app).map_err(io)?;
     let token = begin_transfer(&rt).await?;
-    let result = download::import_verified(
-        std::path::Path::new(&file_path),
-        spec.size_bytes,
-        spec.sha256,
-        &paths.partial_file(spec),
-        &paths.model_file(spec),
-        &token,
-        |e| send_progress(&on_progress, e),
-    )
-    .await
-    .map_err(transfer_error);
+    let result = async {
+        download::import_verified(
+            std::path::Path::new(&file_path),
+            spec.size_bytes,
+            spec.sha256,
+            &paths.partial_file(spec),
+            &paths.model_file(spec),
+            &token,
+            |e| send_progress(&on_progress, e),
+        )
+        .await
+        .map_err(transfer_error)?;
+        // Still holding the slot: no removal can delete the file between the check and this.
+        adopt(&app, &rt, spec).await
+    }
+    .await;
     *rt.transfer.lock().await = None;
     result?;
-    adopt(&app, &rt, spec).await?;
     audit(
         &state,
         user.user_id.into(),
@@ -342,8 +360,13 @@ pub async fn ai_remove_model(
     // Holds the transfer slot for the whole removal: no download can start and write a
     // partial file while the files are deleted.
     begin_transfer(&rt).await?;
+    rt.removing.store(true, std::sync::atomic::Ordering::SeqCst);
     let removed = remove_model_files(&app, &rt).await;
-    *rt.transfer.lock().await = None;
+    {
+        let mut slot = rt.transfer.lock().await;
+        rt.removing.store(false, std::sync::atomic::Ordering::SeqCst);
+        *slot = None;
+    }
     let config = removed?;
     audit(
         &state,
@@ -411,7 +434,7 @@ pub async fn ai_set_enabled(
         serde_json::json!({"modelId": config.installed_model_id}),
     )
     .await?;
-    status_of(&app, &rt, rt.transfer.lock().await.is_some())
+    status_of(&app, &rt, transfer_running(&rt).await)
 }
 
 /// The installed, switched-on model and how to start it; refuses otherwise.

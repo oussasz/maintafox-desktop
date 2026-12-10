@@ -38,6 +38,8 @@ pub struct AiRuntime {
     /// Read while a chat or a warm-up uses the engine; written while the model is removed,
     /// replaced or switched off, so no chat restarts the engine between the stop and the change.
     pub model_use: RwLock<()>,
+    /// The transfer slot is held by a removal, not a download (the window shows no download).
+    pub removing: std::sync::atomic::AtomicBool,
 }
 
 impl AiRuntime {
@@ -52,6 +54,7 @@ impl AiRuntime {
             transfer: Mutex::new(None),
             chats: Mutex::new(HashMap::new()),
             model_use: RwLock::new(()),
+            removing: std::sync::atomic::AtomicBool::new(false),
         }
     }
 }

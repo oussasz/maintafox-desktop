@@ -451,12 +451,15 @@ async fn start(
                 log_tail(&launch.log_file)
             )));
         }
-        let health = client
+        let request = client
             .get(format!("{base_url}/health"))
             .bearer_auth(&api_key)
             .timeout(Duration::from_secs(2))
-            .send()
-            .await;
+            .send();
+        let health = tokio::select! {
+            r = request => r,
+            _ = abort.cancelled() => return Err(called_off(child, &launch.pid_file).await),
+        };
         if let Ok(resp) = health {
             if resp.status().is_success() {
                 tracing::info!("ai: engine ready on {base_url} with {}", launch.model_id);
@@ -478,14 +481,17 @@ async fn start(
         }
         tokio::select! {
             _ = tokio::time::sleep(Duration::from_millis(500)) => {}
-            _ = abort.cancelled() => {
-                // Waits for the exit, so the model file is free to be removed.
-                let _ = child.kill().await;
-                let _ = std::fs::remove_file(&launch.pid_file);
-                return Err(EngineError::Stopped);
-            }
+            _ = abort.cancelled() => return Err(called_off(child, &launch.pid_file).await),
         }
     }
+}
+
+/// A start called off: the process is killed and waited for, so the model file is free to be
+/// removed.
+async fn called_off(mut child: Child, pid_file: &Path) -> EngineError {
+    let _ = child.kill().await;
+    let _ = std::fs::remove_file(pid_file);
+    EngineError::Stopped
 }
 
 #[cfg(test)]
