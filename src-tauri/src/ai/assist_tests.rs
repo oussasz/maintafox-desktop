@@ -20,7 +20,7 @@ fn the_text_cannot_close_its_block() {
 
 #[test]
 fn a_correction_that_keeps_the_facts_is_accepted() {
-    let answer = "Pompe P-101 : fuite au niveau du joint, joint 45x60 changé, essai à 2,5 bar OK.";
+    let answer = "Pompe P-101 fuit au niveau du joint, changé le joint 45x60, essai à 2,5 bar OK.";
     assert_eq!(
         check_rewrite(AssistMode::Correct, NOTE, answer).as_deref(),
         Some(answer)
@@ -45,7 +45,7 @@ fn a_new_number_or_code_is_refused() {
 
 #[test]
 fn the_same_figure_with_another_decimal_mark_is_kept() {
-    let answer = "Pompe P-101 : fuite au joint, joint 45x60 changé, essai 2.5 bar OK.";
+    let answer = "Pompe P-101 fuit au niveau du joint, changé le joint 45x60, essai 2.5 bar OK.";
     assert!(check_rewrite(AssistMode::Correct, NOTE, answer).is_some());
 }
 
@@ -229,4 +229,72 @@ fn complete_with_nothing_missing_or_unreadable_proposes_nothing() {
     for code in MISSING_CODES {
         assert!(missing_label(code, MarkerLanguage::Fr).is_some() && missing_label(code, MarkerLanguage::En).is_some());
     }
+}
+
+#[test]
+fn a_correction_cannot_turn_a_word_around_or_move_it() {
+    let c = AssistMode::Correct;
+    assert!(check_rewrite(
+        c,
+        "vibration normale sur le palier",
+        "Vibration anormale sur le palier."
+    )
+    .is_none());
+    assert!(check_rewrite(c, "moteur stable apres essai", "Moteur instable après essai.").is_none());
+    assert!(check_rewrite(c, "accouplement monte", "Accouplement démonté.").is_none());
+    assert!(check_rewrite(c, "alignement a verifier", "Alignement vérifié.").is_none());
+    assert!(check_rewrite(c, "pompe A ok, pompe B hs", "Pompe B ok, pompe A hs.").is_none());
+    // Respelling, joining "nest" and adding an article stay allowed.
+    assert!(check_rewrite(c, "le roulment nest pas changé", "Le roulement n'est pas changé.").is_some());
+    assert!(check_rewrite(c, "essai 2,5 bar conforme", "Essai à 2,5 bar conforme.").is_some());
+}
+
+#[test]
+fn a_rewording_adds_at_most_two_words() {
+    let r = AssistMode::Rephrase;
+    assert!(check_rewrite(r, "pompe off apres fuite", "La pompe est on après la fuite.").is_none());
+    assert!(check_rewrite(
+        r,
+        "roulement changé, vibration ok",
+        "Roulement usé changé par SKF, la vibration est ok."
+    )
+    .is_none());
+    assert!(check_rewrite(
+        r,
+        "roulement changé, vibration ok",
+        "Le roulement a été changé, la vibration est ok."
+    )
+    .is_some());
+}
+
+#[test]
+fn each_figure_stays_with_its_word() {
+    let c = AssistMode::Correct;
+    assert!(check_rewrite(c, "2 pompes et 3 moteurs controles", "3 pompes et 2 moteurs contrôlés.").is_none());
+    assert!(check_rewrite(c, "2 pompes et 3 moteurs controles", "2 pompes et 3 moteurs contrôlés.").is_some());
+    // The same figure written apart or together.
+    assert!(check_rewrite(
+        c,
+        "vibration 4,5mm/s sur pompe N°3",
+        "Vibration 4,5 mm/s sur pompe n° 3."
+    )
+    .is_some());
+}
+
+#[test]
+fn a_line_or_bullet_starts_a_sentence() {
+    let c = AssistMode::Correct;
+    assert!(check_rewrite(
+        c,
+        "- fuite joint\n- remplacment joint",
+        "- Fuite joint\n- Remplacement joint"
+    )
+    .is_some());
+    assert!(check_rewrite(
+        c,
+        "fuite joint\nremplacé par grundfos",
+        "Fuite joint\nRemplacé par Grundfos"
+    )
+    .is_some());
+    assert!(check_rewrite(c, "fuite joint. remplacé", "Fuite joint. Grundfos remplacé.").is_none());
 }
