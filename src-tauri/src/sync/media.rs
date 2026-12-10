@@ -271,6 +271,15 @@ pub fn media_storage_path(relative_path: &str) -> Option<&std::path::Path> {
     (plain && components.len() >= 2 && first.is_some_and(|d| MEDIA_STORAGE_DIRECTORIES.contains(&d))).then_some(path)
 }
 
+/// `relative_path` is a file inside `directory`, one of [`MEDIA_STORAGE_DIRECTORIES`], by the rule of
+/// [`media_storage_path`]: the reader of one kind of record never opens, shows or removes the file
+/// of another (a received row naming a message file, for example).
+pub fn path_in_storage_directory(relative_path: &str, directory: &str) -> bool {
+    media_storage_path(relative_path)
+        .and_then(|path| path.components().next())
+        .is_some_and(|first| first.as_os_str() == std::ffi::OsStr::new(directory))
+}
+
 /// Queue the download of a received `media_attachments` row (inbound apply, same transaction).
 /// A row already queued keeps its state.
 pub async fn queue_media_download(
