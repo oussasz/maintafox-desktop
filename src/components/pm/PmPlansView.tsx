@@ -25,13 +25,17 @@ export function PmPlansView({ plans, loading, onOpenPlan }: PmPlansViewProps) {
       {
         accessorKey: "code",
         header: t("table.code"),
-        cell: ({ row }) => <span className="font-mono text-xs">{row.original.code}</span>,
+        cell: ({ row }) => (
+          <span className="whitespace-nowrap font-mono text-xs">{row.original.code}</span>
+        ),
       },
       {
         accessorKey: "title",
         header: t("table.title"),
         cell: ({ row }) => (
-          <span className="block max-w-[240px] truncate text-sm">{row.original.title}</span>
+          <span className="block max-w-[120px] truncate text-sm" title={row.original.title}>
+            {row.original.title}
+          </span>
         ),
       },
       {
@@ -78,8 +82,15 @@ export function PmPlansView({ plans, loading, onOpenPlan }: PmPlansViewProps) {
         id: "crew",
         accessorFn: (p) => p.assigned_team_label || p.assigned_team_name || "",
         header: t("table.crew"),
-        cell: ({ row }) =>
-          row.original.assigned_team_label || row.original.assigned_team_name || t("labels.none"),
+        cell: ({ row }) => {
+          const crew =
+            row.original.assigned_team_label || row.original.assigned_team_name || t("labels.none");
+          return (
+            <span className="block max-w-[80px] truncate" title={crew}>
+              {crew}
+            </span>
+          );
+        },
       },
       {
         id: "criticality",

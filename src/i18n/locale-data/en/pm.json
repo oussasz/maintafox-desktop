@@ -457,7 +457,8 @@
   },
   "archive": {
     "title": "Retired plans",
-    "count": "{{count}} retired",
+    "count_one": "{{count}} retired",
+    "count_other": "{{count}} retired",
     "loadError": "Failed to load retired plans."
   },
   "autopilot": {

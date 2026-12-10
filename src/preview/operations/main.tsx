@@ -18,6 +18,8 @@ import { defaultNavItems } from "@/navigation/nav-registry";
 import { AdminPage } from "@/pages/AdminPage";
 import { ArchivePage } from "@/pages/ArchivePage";
 import { AssistantPage } from "@/pages/AssistantPage";
+import { BudgetPage } from "@/pages/BudgetPage";
+import { DashboardPage } from "@/pages/DashboardPage";
 import { EquipmentPage } from "@/pages/EquipmentPage";
 import { HelpPage } from "@/pages/HelpPage";
 import { InspectionsPage } from "@/pages/InspectionsPage";
@@ -28,6 +30,7 @@ import { OrgPage } from "@/pages/OrgPage";
 import { PermitsPage } from "@/pages/PermitsPage";
 import { PersonnelPage } from "@/pages/PersonnelPage";
 import { PlanningPage } from "@/pages/PlanningPage";
+import { PmPage } from "@/pages/PmPage";
 import { RequestsPage } from "@/pages/RequestsPage";
 import { SettingsPage } from "@/pages/SettingsPage";
 import { TrainingPage } from "@/pages/TrainingPage";
@@ -42,6 +45,7 @@ import { AI_ANSWERS } from "./ai-data";
 import { COMPLIANCE_ANSWERS } from "./compliance-data";
 import { EQUIPMENT_ANSWERS } from "./equipment-data";
 import { MESSAGING_ANSWERS } from "./messaging-data";
+import { OVERVIEW_ANSWERS } from "./overview-data";
 import { PLANNING_ANSWERS } from "./planning-data";
 import { OPERATIONS_ANSWERS } from "./sample-data";
 import { STOCK_ANSWERS } from "./stock-data";
@@ -56,6 +60,7 @@ installFakeEngine(
     ...ADMIN_ANSWERS,
     ...MESSAGING_ANSWERS,
     ...AI_ANSWERS,
+    ...OVERVIEW_ANSWERS,
   }),
 );
 initI18n();
@@ -110,6 +115,9 @@ function PreviewMain() {
       <Suspense fallback={null}>
         <Routes>
           <Route path="/" element={<Navigate to="/requests" replace />} />
+          <Route path="/home" element={<DashboardPage />} />
+          <Route path="/pm" element={<PmPage />} />
+          <Route path="/budget" element={<BudgetPage />} />
           <Route path="/requests" element={<RequestsPage />} />
           <Route path="/work-orders" element={<WorkOrdersPage />} />
           <Route path="/personnel" element={<PersonnelPage />} />
