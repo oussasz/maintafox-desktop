@@ -245,7 +245,12 @@ fn figures(text: &str) -> Vec<(String, HashSet<String>)> {
         let token = raw[i];
         i += 1;
         let Some(start) = token.find(|c: char| c.is_alphanumeric()) else {
-            pending_sign = sign_of(token.trim());
+            // A sign on its own ("jeu + 0,2 mm", "T = - 5 °C") still belongs to the number after it.
+            pending_sign = match token.trim() {
+                "-" | "−" => Some('-'),
+                "+" => Some('+'),
+                t => sign_of(t),
+            };
             continue;
         };
         let sign = sign_of(&token[..start]).or(pending_sign.take());
@@ -402,6 +407,8 @@ const ELISIONS: &[(&str, &str)] = &[
 const LOOKALIKES: &[(&str, &str)] = &[
     ("coupe", "couple"),
     ("faible", "fiable"),
+    ("interieur", "inferieur"),
+    ("left", "lift"),
     ("coupee", "couplee"),
     ("coupes", "couples"),
     ("sale", "sable"),
@@ -409,6 +416,9 @@ const LOOKALIKES: &[(&str, &str)] = &[
 ];
 
 /// Prefixes that turn a word around ("normale" / "anormale", "monté" / "démonté").
+/// Pieces that, joined to the next word, negate it ("in correct" → "incorrect").
+const NEGATION_PIECES: &[&str] = &["in", "im", "ir", "il", "dis", "mal", "non", "un", "mis"];
+
 const NEGATING_PREFIXES: &[&str] = &[
     "a", "in", "im", "ir", "il", "de", "des", "dis", "mal", "non", "un", "mis",
 ];
@@ -481,10 +491,6 @@ const NUMERALS_PLURAL: &[&str] = &[
     "deux", "trois", "quatre", "cinq", "six", "sept", "huit", "dix", "two", "three", "four", "five",
 ];
 const NUMERALS_SINGLE: &[&str] = &["one", "1"];
-
-/// Words that tie a noun to the one before ("roulement des moteurs"): a participle after it may
-/// belong to either, so its number may not change.
-const LINKING_PREPOSITIONS: &[&str] = &["de", "des", "du", "d", "of", "au", "aux"];
 
 /// Words after which a noun is singular ("le roulement", "un joint").
 const SINGULAR_BEFORE: &[&str] = &[
@@ -698,21 +704,26 @@ fn only_respelled(original: &str, proposed: &str) -> bool {
         if caps.contains(t) {
             return false;
         }
+        // A participle keeps its ending ("changé", "changée", "changés" say which part was done),
+        // unless it follows the one noun of its clause ("vanne bloqué" → "vanne bloquée",
+        // "roulements changé" → "changés"). Never "Graisseur sur roulements changé" → "changés".
+        let ending = |w: &str| w.len() - w.trim_end_matches(['e', 's', 'x']).len();
+        if (tw.done || pw.done) && t[t.len() - ending(t)..] != p[p.len() - ending(p)..] {
+            let own_noun = i.checked_sub(1).is_some_and(|k| theirs[k].opens && !theirs[k].done)
+                && prev.is_some_and(|w| plural(w) == plural(p));
+            let stem = |w: &str| w[..w.len() - ending(w)].to_string();
+            return own_noun && (stem(t) == stem(p) || same_word(&stem(t), &stem(p)));
+        }
         // Agreement only, never a new quantity: a noun after "les", "des", "2"… ("les roulement" →
-        // "les roulements"), after "le", "un"… the other way, and a participle with the word
-        // before it ("roulements changé" → "changés").
+        // "les roulements"), after "le", "un"… the other way.
         if plural(t) != plural(p) {
             let to_plural = plural(p);
             // A number is a count only when it opens its clause ("2 roulements changés"); "Pompe 2
             // roulement" is one bearing of pump 2.
-            let counted = i.checked_sub(1).is_some_and(|k| theirs[k].opens);
-            let two_back = i.checked_sub(2).map(|k| theirs[k].plain.as_str());
+            // Not a list number either ("2. roulement").
+            let counted = i.checked_sub(1).is_some_and(|k| theirs[k].opens && !theirs[k].ends);
             let agrees = prev.is_some_and(|w| {
-                if tw.done || pw.done {
-                    // "Roulement des moteurs remplacé": the bearing or the motors? Leave it.
-                    !two_back.is_some_and(|b| LINKING_PREPOSITIONS.contains(&b))
-                        && (plural(w) == to_plural || (to_plural && PLURAL_BEFORE.contains(&w)))
-                } else if to_plural {
+                if to_plural {
                     PLURAL_BEFORE.contains(&w) || (counted && (two_or_more(w) || NUMERALS_PLURAL.contains(&w)))
                 } else {
                     SINGULAR_BEFORE.contains(&w) || (counted && NUMERALS_SINGLE.contains(&w))
@@ -730,6 +741,7 @@ fn only_respelled(original: &str, proposed: &str) -> bool {
             i += 1;
             j += 1;
         } else if !DETERMINERS.contains(&p.as_str())
+            && !NEGATION_PIECES.contains(&p.as_str())
             && ours
                 .get(j + 1)
                 .is_some_and(|q| format!("{p}{}", q.plain) == theirs[i].plain)
@@ -737,6 +749,7 @@ fn only_respelled(original: &str, proposed: &str) -> bool {
             i += 1;
             j += 2;
         } else if !DETERMINERS.contains(&theirs[i].plain.as_str())
+            && !NEGATION_PIECES.contains(&theirs[i].plain.as_str())
             && theirs
                 .get(i + 1)
                 .is_some_and(|t| format!("{}{}", theirs[i].plain, t.plain) == *p)

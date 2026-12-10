@@ -274,6 +274,14 @@ fn a_correction_keeps_the_number_the_tense_and_the_tags() {
         ("Roulement des moteurs remplacé", "Roulement des moteurs remplacés."),
         ("Roulements du moteur changés", "Roulements du moteur changé."),
         ("outil de montage", "Outil démontage."),
+        ("Graisseur sur roulements changé", "Graisseur sur roulements changés."),
+        ("Roulements pompe changés", "Roulements pompe changé."),
+        ("Courroie du moteur changée", "Courroie du moteur changé."),
+        ("jeu + 0,2 mm", "Jeu 0,2 mm."),
+        ("T = - 5 °C", "T = 5 °C."),
+        ("2. roulement à changer", "2. Roulements à changer."),
+        ("Reassembled in correct order", "Reassembled incorrect order."),
+        ("joint interieur fuyard", "Joint inférieur fuyard."),
     ] {
         assert_eq!(check_rewrite(note, answer), None, "{note} → {answer}");
     }
@@ -284,9 +292,9 @@ fn everyday_french_mistakes_are_corrected() {
     for (note, answer) in [
         ("j'ai changer le joint", "J'ai changé le joint."),
         ("le joint a été remplacer", "Le joint a été remplacé."),
-        ("roulements changé", "Roulements changés."),
         ("le moteur na pas démarré", "Le moteur n'a pas démarré."),
         ("vanne bloqué", "Vanne bloquée."),
+        ("roulements changé", "Roulements changés."),
         ("la pmope du moteru", "La pompe du moteur."),
         ("joint change, essai ok", "Joint changé, essai OK."),
         ("vanne fermee", "Vanne fermée."),
