@@ -12,6 +12,7 @@ import { useNavigate } from "react-router-dom";
 
 import { PERMIT_QUERY_SELECT } from "@/components/permits/permit-rules";
 import { Badge } from "@/components/ui/badge";
+import { assetRecordPath } from "@/lib/asset-record-path";
 import { formatEntityCode } from "@/lib/display";
 import { cn } from "@/lib/utils";
 import { formatDate } from "@/utils/format-date";
@@ -60,7 +61,7 @@ function deepLinkPath(entity: LinkedEntityKind, entityId: number): string {
   if (entity === "work_order") return `/work-orders?openWo=${entityId}`;
   if (entity === "permit") return `/permits?${PERMIT_QUERY_SELECT}=${entityId}`;
   if (entity === "pm_plan") return `/pm?planId=${entityId}`;
-  if (entity === "asset") return `/equipment?assetId=${entityId}`;
+  if (entity === "asset") return assetRecordPath(entityId);
   if (entity === "inspection_round") return `/inspections?openRound=${entityId}`;
   return `/requests?openDi=${entityId}`;
 }

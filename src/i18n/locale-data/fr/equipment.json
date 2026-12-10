@@ -1116,5 +1116,18 @@
         "cancelled": "Annulée"
       }
     }
+  },
+  "record": {
+    "back": "Équipements",
+    "newDi": "Nouvelle DI",
+    "newWo": "Nouvel OT",
+    "qr": "Code QR",
+    "retired": "Équipement réformé",
+    "components": "{{count}} composant(s)",
+    "sections": "Sections de l’équipement",
+    "invalidId": "Équipement introuvable",
+    "help": {
+      "criticality": "Classe de criticité de l’équipement (A à D), issue de son évaluation. « À revoir » : la classe vient d’une ancienne liste, un planificateur doit la confirmer."
+    }
   }
 }

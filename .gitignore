@@ -62,3 +62,7 @@ target-agent-*/
 # Local agent recovery backups
 .tmp-phase47-backup/
 .recovery/
+
+# Bundled llama.cpp server: fetched at build time by `pnpm fetch:llama` (ADR-006)
+src-tauri/llama/*
+!src-tauri/llama/README.md

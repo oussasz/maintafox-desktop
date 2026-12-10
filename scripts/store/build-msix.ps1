@@ -56,6 +56,13 @@ New-Item -ItemType Directory -Force -Path $layout | Out-Null
 $exeName = "Maintafox.exe"
 Copy-Item -LiteralPath $Executable -Destination (Join-Path $layout $exeName)
 Copy-Item -Recurse -Path (Join-Path $msixDir "Assets") -Destination (Join-Path $layout "Assets")
+# Bundled AI engine (ADR-006): the app finds it next to the executable, in ai-engine\.
+$llamaDir = Join-Path $root "src-tauri\llama"
+if (Test-Path -LiteralPath (Join-Path $llamaDir "maintafox-ai-engine.exe")) {
+  Copy-Item -Recurse -Path $llamaDir -Destination (Join-Path $layout "ai-engine")
+} else {
+  Write-Host "::warning::src-tauri/llama has no maintafox-ai-engine.exe (run pnpm fetch:llama): the AI assistant will show its engine as missing."
+}
 
 function Escape-Xml([string]$value) { return [System.Security.SecurityElement]::Escape($value) }
 $manifest = Get-Content -Raw -Encoding UTF8 (Join-Path $msixDir "AppxManifest.template.xml")

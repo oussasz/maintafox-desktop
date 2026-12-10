@@ -30,6 +30,7 @@ import {
   Lock,
 } from "lucide-react";
 
+import { AiMark } from "@/components/ai/AiMark";
 import type { NavItem } from "@/components/layout/Sidebar";
 import { P } from "@shared/rbac/permissions.generated";
 
@@ -47,6 +48,15 @@ export const defaultNavItems: NavItem[] = [
     labelKey: "nav.dashboard",
     path: "/",
     icon: <LayoutDashboard className="h-4 w-4" />,
+  },
+  // Local AI assistants Dalil and Marko (ADR-006): shown only once a model is installed.
+  {
+    key: "assistant",
+    labelKey: "nav.assistant",
+    path: "/assistant",
+    icon: <AiMark />,
+    requiredPermission: P.IA_USE,
+    aiAssistant: true,
   },
   {
     key: "equipment",

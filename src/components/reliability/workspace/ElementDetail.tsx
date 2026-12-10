@@ -16,6 +16,7 @@ import { DecimalField } from "@/components/ui/decimal-field";
 import { HelpHint } from "@/components/ui/help-hint";
 import { Input } from "@/components/ui/input";
 import { StatusChip } from "@/components/ui/status-chip";
+import { assetRecordPath } from "@/lib/asset-record-path";
 import { cn } from "@/lib/utils";
 
 import type { DocKey } from "./StudyWorkspace";
@@ -220,7 +221,7 @@ export function ElementDetail({
             <Button
               variant="outline"
               className="h-f34 gap-f8 rounded-full"
-              onClick={() => navigate(`/equipment?assetId=${eq.equipment_id}`)}
+              onClick={() => navigate(assetRecordPath(eq.equipment_id))}
             >
               <ExternalLink aria-hidden />
               {t("rams.workspace.detail.openEquipment")}

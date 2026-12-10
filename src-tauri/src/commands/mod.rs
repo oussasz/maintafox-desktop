@@ -6,6 +6,7 @@ pub mod admin_permissions;
 pub mod admin_stats;
 pub mod admin_users;
 pub mod advanced_rams;
+pub mod ai;
 pub mod analytics_contract;
 pub mod analytics_dashboard;
 pub mod app;

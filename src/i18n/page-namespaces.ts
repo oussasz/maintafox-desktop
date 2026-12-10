@@ -11,6 +11,8 @@ import { i18n } from "./config";
 
 export const PAGE_NAMESPACES: Record<string, readonly string[]> = {
   EquipmentPage: ["equipment", "pm", "ot", "di", "documentation", "reference"],
+  // The equipment record: its sections borrow the same panels (OT/DI forms, PM, documents, history).
+  AssetRecordPage: ["equipment", "pm", "ot", "di", "documentation", "reference"],
   AssetImportPage: ["equipment", "imports"],
   DataImportPage: ["imports", "reference", "org", "inventory"],
   RequestsPage: ["di", "equipment", "reference"],
@@ -38,6 +40,7 @@ export const PAGE_NAMESPACES: Record<string, readonly string[]> = {
   AnalyticsSchedulesPage: ["reports"],
   AnalyticsHistoryPage: ["reports"],
   RamsHomePage: ["reliability"],
+  AssistantPage: ["assistant"],
   RamsBadActorsPage: ["reliability"],
   RamsDecisionsPage: ["reliability"],
   RamsStudiesPage: ["reliability", "equipment"],
@@ -54,7 +57,15 @@ export const PAGE_NAMESPACES: Record<string, readonly string[]> = {
   DocumentationCategoryPage: ["documentation", "equipment"],
   ArchivePage: ["archive"],
   NotificationsPage: ["notifications"],
-  SettingsPage: ["settings", "admin", "activity", "notifications", "diagnostics", "reference"],
+  SettingsPage: [
+    "settings",
+    "admin",
+    "activity",
+    "notifications",
+    "diagnostics",
+    "reference",
+    "assistant",
+  ],
   HelpPage: ["help"],
   LoginPage: ["auth"],
   SetupInitialAdminPage: ["auth"],

@@ -257,6 +257,10 @@ pub const AUDIT_VIEW: &str = "audit.view";
 pub const MSG_USE: &str = "msg.use";
 /// Manage messaging groups and how long conversations are kept
 pub const MSG_MANAGE: &str = "msg.manage";
+/// Ask the local AI maintenance assistants (Dalil, Marko); suggestions only
+pub const IA_USE: &str = "ia.use";
+/// Install, remove and enable the local AI model on this PC
+pub const IA_MANAGE: &str = "ia.manage";
 
 /// Full canonical catalog (system permissions).
 pub const CATALOG: &[PermissionMeta] = &[
@@ -1305,6 +1309,24 @@ pub const CATALOG: &[PermissionMeta] = &[
         usage: "both",
         aliases: &[],
     },
+    PermissionMeta {
+        name: IA_USE,
+        description: "Ask the local AI maintenance assistants (Dalil, Marko); suggestions only",
+        category: "ia",
+        is_dangerous: false,
+        requires_step_up: false,
+        usage: "both",
+        aliases: &[],
+    },
+    PermissionMeta {
+        name: IA_MANAGE,
+        description: "Install, remove and enable the local AI model on this PC",
+        category: "ia",
+        is_dangerous: true,
+        requires_step_up: true,
+        usage: "both",
+        aliases: &[],
+    },
 ];
 
 /// Canonical permission dependencies.
@@ -1579,6 +1601,11 @@ pub const DEPENDENCIES: &[PermissionDep] = &[
         requires: MSG_USE,
         dep_type: "hard",
     },
+    PermissionDep {
+        permission: IA_MANAGE,
+        requires: IA_USE,
+        dep_type: "hard",
+    },
 ];
 
 /// Alias → canonical name pairs for grant migration.
@@ -1637,6 +1664,7 @@ pub const SUPERVISOR_EXCLUSIONS: &[&str] = &[
     ACT_MANAGE,
     FIN_APPROVE,
     MSG_MANAGE,
+    IA_MANAGE,
 ];
 
 /// Default Operator / Maintenance Technician permission set.
@@ -1772,6 +1800,7 @@ pub const ROLE_TEMPLATES: &[(&str, &[&str])] = &[
             DOC_VIEW,
             REP_VIEW,
             MSG_USE,
+            IA_USE,
         ],
     ),
     (
@@ -1791,6 +1820,7 @@ pub const ROLE_TEMPLATES: &[(&str, &[&str])] = &[
             DOC_VIEW,
             TRN_VIEW,
             MSG_USE,
+            IA_USE,
         ],
     ),
     (
@@ -1810,6 +1840,7 @@ pub const ROLE_TEMPLATES: &[(&str, &[&str])] = &[
             PM_EDIT,
             INV_VIEW,
             MSG_USE,
+            IA_USE,
         ],
     ),
     ("Observer Template", &[OT_VIEW, DI_VIEW, PM_VIEW, EQ_VIEW, MSG_USE]),
@@ -1883,6 +1914,7 @@ pub const ROLE_TEMPLATES: &[(&str, &[&str])] = &[
             DOC_VIEW,
             REP_VIEW,
             MSG_USE,
+            IA_USE,
         ],
     ),
     (
@@ -1932,6 +1964,7 @@ pub const ROLE_TEMPLATES: &[(&str, &[&str])] = &[
             LOG_VIEW,
             MSG_USE,
             MSG_MANAGE,
+            IA_USE,
         ],
     ),
     (

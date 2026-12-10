@@ -15,6 +15,7 @@ import type { LucideIcon } from "lucide-react";
 import { useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
 
+import { AiMarkIcon } from "@/components/ai/AiMark";
 import { Input } from "@/components/ui/input";
 import { cn } from "@/lib/utils";
 import { P, type PermissionName } from "@shared/rbac/permissions.generated";
@@ -27,11 +28,12 @@ export type SettingsTabId =
   | "backup"
   | "integrations"
   | "messaging"
+  | "assistant"
   | "activity";
 
 export interface SettingsNavItem {
   id: SettingsTabId;
-  icon: LucideIcon;
+  icon: LucideIcon | typeof AiMarkIcon;
   /** When true, tab requires `adm.settings` (admin/tenant configuration). */
   requiresAdmSettings?: boolean;
   /** Right the tab needs on its own (the server's read right for what it shows). */
@@ -47,6 +49,8 @@ export const SETTINGS_TABS: SettingsNavItem[] = [
   { id: "integrations", icon: Link2, requiresAdmSettings: true },
   // Messaging retention: `msg.manage`.
   { id: "messaging", icon: Mail, permission: P.MSG_MANAGE },
+  // Local AI assistants (ADR-006): install the model on this PC, switch them on or off.
+  { id: "assistant", icon: AiMarkIcon, permission: P.IA_MANAGE },
   // Activity journal and audit log: `log.view` (activity_feed), not the settings right.
   { id: "activity", icon: History, permission: P.LOG_VIEW },
 ];
