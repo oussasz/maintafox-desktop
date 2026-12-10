@@ -117,9 +117,12 @@
 //!   arrives (`inventory::count_four_eyes`, CMMS Advisor Q8);
 //! - `qualification_overrides`: reason, subject, context, no self-override and the approver's
 //!   certification right (`qualification::sync_check`);
-//! - `msg_threads` / `msg_messages` / `msg_thread_participants` / `msg_groups` / `msg_group_members`:
-//!   the author holds `msg.use` (conversations) or `msg.manage` (groups) here, or lost it after
-//!   writing; refused as a `MSG_AUTHOR_NOT_ALLOWED` conflict otherwise (`messaging::sync_check`);
+//! - `msg_threads` / `msg_messages` / `msg_thread_participants` / `msg_message_links` /
+//!   `msg_groups` / `msg_group_members` / `msg_settings`: the author holds `msg.use`
+//!   (conversations) or `msg.manage` (groups, retention period) here, or lost it after writing;
+//!   refused as a `MSG_AUTHOR_NOT_ALLOWED` conflict otherwise; a message's file stays under its
+//!   message's folder; no messaging row, nor a message's file, is deleted by sync
+//!   (`messaging::sync_check`);
 //! - `media_attachments`: the file is queued for download from object storage
 //!   (`sync_media_downloads`, worked by the sync worker); a deleted row drops a pending download.
 //! - `inspection_anomalies`: an anomaly is decided here only by routing or deferring it; a received
@@ -400,11 +403,21 @@ pub(crate) async fn before_upsert_checked(
         crate::auth::recovery_code::ACK_ENTITY => {
             Some(crate::auth::recovery_code::inbound_acknowledgement_check(conn, entity_sync_id, payload).await?)
         }
-        // Messaging: the author of a conversation, message, participant or group change holds
-        // `msg.use` / `msg.manage` here (`messaging::sync_check`).
-        "msg_threads" | "msg_messages" | "msg_thread_participants" | "msg_groups" | "msg_group_members" => Some(
+        // Messaging: the author of a conversation, message, participant, link, group change or
+        // retention period holds `msg.use` / `msg.manage` here (`messaging::sync_check`).
+        "msg_threads"
+        | "msg_messages"
+        | "msg_thread_participants"
+        | "msg_message_links"
+        | "msg_groups"
+        | "msg_group_members"
+        | "msg_settings" => Some(
             crate::messaging::sync_check::inbound_check(conn, layout.def.entity_type, entity_sync_id, payload).await?,
         ),
+        // A message's file stays under its message's folder and is never changed by sync.
+        "media_attachments" => {
+            Some(crate::messaging::sync_check::inbound_media_check(conn, entity_sync_id, payload).await?)
+        }
         _ => None,
     };
     if let Some(verdict) = safety_check {
@@ -675,6 +688,10 @@ pub(crate) async fn before_delete_checked(
         | "work_order_verifications" => {
             crate::wo::closeout_sync::inbound_closeout_child_delete_check(conn, layout.def.entity_type, entity_sync_id)
                 .await?
+        }
+        // Messaging rows and a message's files are never deleted by sync (`messaging::sync_check`).
+        t if t == "media_attachments" || crate::messaging::sync_check::MESSAGING_TYPES.contains(&t) => {
+            crate::messaging::sync_check::inbound_delete_check(conn, t, entity_sync_id).await?
         }
         _ => None,
     };

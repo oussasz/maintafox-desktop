@@ -214,9 +214,6 @@ pub(crate) const NOT_A_ROW: &str = "";
 /// reference is sent empty.
 pub(crate) const LOCAL_ROW: &str = "-";
 
-/// RBAC scope references: the org node (or team) a role assignment is limited to, stored as the
-/// local id in text form. A tenant-wide assignment stores the licence tenant id (or nothing),
-/// which is the same on every device of the plant: it is sent unchanged.
 /// Records a message may point to (`messaging::links::LINK_KINDS`): the kind is the entity type.
 const MSG_LINK_TARGETS: &[(&str, &str)] = &[
     ("work_orders", "work_orders"),
@@ -226,6 +223,9 @@ const MSG_LINK_TARGETS: &[(&str, &str)] = &[
     ("pm_plans", "pm_plans"),
 ];
 
+/// RBAC scope references: the org node (or team) a role assignment is limited to, stored as the
+/// local id in text form. A tenant-wide assignment stores the licence tenant id (or nothing),
+/// which is the same on every device of the plant: it is sent unchanged.
 const SCOPE_TARGETS: &[(&str, &str)] = &[
     ("tenant", NOT_A_ROW),
     ("entity", "org_nodes"),
@@ -523,9 +523,12 @@ pub const ROW_SPECS: &[RowSpec] = &[
         "msg_message_links",
         &[
             r("message_id", "msg_messages"),
+            r("author_id", USER),
             poly_hist("record_id", "record_kind", MSG_LINK_TARGETS),
         ],
     ),
+    // One row (`messaging::retention`): who set the period signs it.
+    spec("msg_settings", &[r("updated_by_id", USER)]),
     spec(
         "msg_user_marks",
         &[

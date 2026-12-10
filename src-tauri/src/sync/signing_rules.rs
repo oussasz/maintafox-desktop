@@ -471,10 +471,22 @@ pub static SIGNING_RULES: &[SigningRule] = &[
         authority: Some(permissions::MSG_MANAGE),
     },
     SigningRule {
+        entity_type: "msg_message_links",
+        author_fields: &[author("author_id", &[])],
+        not_attribution: &[],
+        authority: None,
+    },
+    SigningRule {
         entity_type: "msg_messages",
         author_fields: &[author("author_id", &["body", "sent_at"])],
         not_attribution: &[],
         authority: None,
+    },
+    SigningRule {
+        entity_type: "msg_settings",
+        author_fields: &[author("updated_by_id", &["retention_years"])],
+        not_attribution: &[],
+        authority: Some(permissions::MSG_MANAGE),
     },
     SigningRule {
         entity_type: "msg_thread_participants",

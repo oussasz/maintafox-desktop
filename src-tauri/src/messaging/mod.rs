@@ -17,8 +17,8 @@
 //! card only to a reader who may view it.
 //!
 //! **Retention.** Conversations whose last message is older than the period
-//! (`retention_policies` `msg` / `conversation`, 3 years by default, 1 to 10) are removed whole on
-//! every PC by [`retention::purge_expired`].
+//! (`msg_settings`, 3 years by default, 1 to 10) are removed whole on
+//! every PC by [`retention::purge_if_due`].
 
 pub mod access;
 pub mod attachments;
@@ -38,10 +38,6 @@ use crate::errors::{AppError, AppResult};
 /// The plant's list of conversation categories (COMPANY, operational dictionary).
 pub const CATEGORY_DOMAIN: &str = "MSG.CATEGORY";
 
-/// `retention_policies.module_code` of conversations.
-pub const RETENTION_MODULE: &str = "msg";
-/// `retention_policies.archive_class` of conversations.
-pub const RETENTION_CLASS: &str = "conversation";
 /// Retention period when nothing else is set (owner decision, 2026-12-09).
 pub const DEFAULT_RETENTION_YEARS: i64 = 3;
 /// Shortest and longest retention period a holder of `msg.manage` may set.
@@ -199,7 +195,12 @@ pub async fn checked_category(db: &impl ConnectionTrait, code: Option<&str>) -> 
         .or_else(|| codes.iter().find(|c| c.eq_ignore_ascii_case(wanted)))
         .cloned()
         .map(Some)
-        .ok_or_else(|| refuse(ERR_CATEGORY_NOT_IN_LIST, format!("'{wanted}' is not an active value of {CATEGORY_DOMAIN}")))
+        .ok_or_else(|| {
+            refuse(
+                ERR_CATEGORY_NOT_IN_LIST,
+                format!("'{wanted}' is not an active value of {CATEGORY_DOMAIN}"),
+            )
+        })
 }
 
 /// SQL expression: the label of category code `code_expr` in the list (any published set, active

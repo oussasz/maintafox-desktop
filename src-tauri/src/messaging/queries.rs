@@ -12,11 +12,11 @@ use uuid::Uuid;
 use super::access::{self, READER_CTE};
 use super::links::{self, LinkInput, RecordCard};
 use super::{
-    category_label_en_sql, category_label_sql, checked_category, checked_text, now_utc, refuse, ERR_BODY_REQUIRED, ERR_BODY_TOO_LONG,
-    ERR_MARK_UNKNOWN, ERR_NO_RECIPIENT, ERR_RECIPIENT_NOT_ALLOWED, ERR_RECIPIENT_UNKNOWN, ERR_REPLY_NOT_IN_THREAD,
-    ERR_SUBJECT_REQUIRED, ERR_SUBJECT_TOO_LONG, ERR_TOO_MANY_RECIPIENTS, MARK_ARCHIVE, MARK_KINDS, MARK_MUTE,
-    MARK_READ, MARK_STAR, MARK_UNARCHIVE, MARK_UNMUTE, MARK_UNSTAR, MAX_BODY_CHARS, MAX_RECIPIENTS,
-    MAX_SUBJECT_CHARS, PARTICIPANT_GROUP, PARTICIPANT_TEAM, PARTICIPANT_USER,
+    category_label_en_sql, category_label_sql, checked_category, checked_text, now_utc, refuse, ERR_BODY_REQUIRED,
+    ERR_BODY_TOO_LONG, ERR_MARK_UNKNOWN, ERR_NO_RECIPIENT, ERR_RECIPIENT_NOT_ALLOWED, ERR_RECIPIENT_UNKNOWN,
+    ERR_REPLY_NOT_IN_THREAD, ERR_SUBJECT_REQUIRED, ERR_SUBJECT_TOO_LONG, ERR_TOO_MANY_RECIPIENTS, MARK_ARCHIVE,
+    MARK_KINDS, MARK_MUTE, MARK_READ, MARK_STAR, MARK_UNARCHIVE, MARK_UNMUTE, MARK_UNSTAR, MAX_BODY_CHARS,
+    MAX_RECIPIENTS, MAX_SUBJECT_CHARS, PARTICIPANT_GROUP, PARTICIPANT_TEAM, PARTICIPANT_USER,
 };
 use crate::auth::scope::AccessMap;
 use crate::errors::AppResult;
@@ -188,11 +188,7 @@ fn summary_select() -> String {
            lm.sent_at AS last_at, lm.body AS last_body, lm.author_id AS last_author_id, \
            COALESCE(lu.display_name, lu.username) AS last_author, \
            {archive}, {star}, {mute}, \
-           (SELECT mk.marked_at FROM msg_user_marks mk WHERE mk.user_id = (SELECT user_id FROM me) \
-              AND mk.thread_id = t.id AND mk.mark_kind IN ('archive', 'unarchive') \
-              ORDER BY mk.marked_at DESC, mk.id DESC LIMIT 1) AS archive_at, \
-           (SELECT MAX(m.sent_at) FROM msg_messages m WHERE m.thread_id = t.id \
-              AND m.author_id <> (SELECT user_id FROM me)) AS last_other_at, \
+           {archived} AS archived, \
            (SELECT COUNT(*) FROM msg_messages m WHERE m.thread_id = t.id \
               AND m.author_id <> (SELECT user_id FROM me) AND m.id > {read}) AS unread, \
            EXISTS (SELECT 1 FROM msg_message_links l JOIN msg_messages m ON m.id = l.message_id \
@@ -214,11 +210,22 @@ fn summary_select() -> String {
         star = latest_mark_sql((MARK_STAR, MARK_UNSTAR), "star_mark"),
         mute = latest_mark_sql((MARK_MUTE, MARK_UNMUTE), "mute_mark"),
         read = READ_UP_TO_SQL,
+        archived = ARCHIVED_FLAG_SQL,
     )
 }
 
-/// Archived: the latest archive mark is "archive" and nobody else wrote after it.
-const ARCHIVED_SQL: &str = "(q.archive_mark = 'archive' AND (q.last_other_at IS NULL OR q.last_other_at <= q.archive_at))";
+/// 1 when the reader's latest archive mark on `t.id` is "archive" and nobody else wrote after it:
+/// no message of someone else above the last message the mark recorded (local ids, as unread; a
+/// time comparison would miss an answer written in the same second or on a PC whose clock is
+/// behind). 0 otherwise, never NULL.
+const ARCHIVED_FLAG_SQL: &str = "COALESCE((SELECT CASE WHEN mk.mark_kind = 'archive' AND NOT EXISTS ( \
+         SELECT 1 FROM msg_messages m WHERE m.thread_id = t.id AND m.author_id <> (SELECT user_id FROM me) \
+            AND m.id > COALESCE(mk.read_up_to_message_id, 0)) THEN 1 ELSE 0 END \
+       FROM msg_user_marks mk WHERE mk.user_id = (SELECT user_id FROM me) AND mk.thread_id = t.id \
+        AND mk.mark_kind IN ('archive', 'unarchive') ORDER BY mk.marked_at DESC, mk.id DESC LIMIT 1), 0)";
+
+/// Archived conversations in the folder query (`q` is the summary row).
+const ARCHIVED_SQL: &str = "(q.archived = 1)";
 
 fn snippet(body: &str) -> String {
     let line: String = body.split_whitespace().collect::<Vec<_>>().join(" ");
@@ -250,7 +257,10 @@ pub async fn list_threads(
         Folder::Sent => "q.wrote = 1".to_string(),
     }];
     if let Some(text) = search.map(str::trim).filter(|s| !s.is_empty()) {
-        let needle = format!("%{}%", text.replace('%', "\\%").replace('_', "\\_"));
+        let needle = format!(
+            "%{}%",
+            text.replace('\\', "\\\\").replace('%', "\\%").replace('_', "\\_")
+        );
         conditions.push(
             "(q.subject LIKE ? ESCAPE '\\' OR EXISTS (SELECT 1 FROM msg_messages m WHERE m.thread_id = q.id \
                AND m.body LIKE ? ESCAPE '\\'))"
@@ -278,9 +288,6 @@ pub async fn list_threads(
         let id: i64 = r.try_get("", "id")?;
         let last_body: Option<String> = r.try_get("", "last_body")?;
         let last_author_id: Option<i64> = r.try_get("", "last_author_id")?;
-        let archive_mark: Option<String> = r.try_get("", "archive_mark")?;
-        let archive_at: Option<String> = r.try_get("", "archive_at")?;
-        let last_other_at: Option<String> = r.try_get("", "last_other_at")?;
         let star: Option<String> = r.try_get("", "star_mark")?;
         let mute: Option<String> = r.try_get("", "mute_mark")?;
         out.push(ThreadSummary {
@@ -297,11 +304,7 @@ pub async fn list_threads(
             snippet: last_body.as_deref().map(snippet),
             unread_count: r.try_get::<Option<i64>>("", "unread")?.unwrap_or(0),
             is_starred: star.as_deref() == Some(MARK_STAR),
-            is_archived: archive_mark.as_deref() == Some(MARK_ARCHIVE)
-                && match (&last_other_at, &archive_at) {
-                    (Some(other), Some(at)) => other <= at,
-                    _ => true,
-                },
+            is_archived: flag(r, "archived")?,
             is_muted: mute.as_deref() == Some(MARK_MUTE),
             has_links: flag(r, "has_links")?,
             has_attachments: flag(r, "has_attachments")?,
@@ -312,7 +315,10 @@ pub async fn list_threads(
 }
 
 /// Participants of these threads with their labels, each person, team or group once.
-async fn participants_of(conn: &impl ConnectionTrait, thread_ids: &[i64]) -> AppResult<BTreeMap<i64, Vec<Participant>>> {
+async fn participants_of(
+    conn: &impl ConnectionTrait,
+    thread_ids: &[i64],
+) -> AppResult<BTreeMap<i64, Vec<Participant>>> {
     let mut out: BTreeMap<i64, Vec<Participant>> = BTreeMap::new();
     if thread_ids.is_empty() {
         return Ok(out);
@@ -361,7 +367,12 @@ async fn participants_of(conn: &impl ConnectionTrait, thread_ids: &[i64]) -> App
             continue;
         };
         if seen.insert((thread, kind.clone(), ref_id)) {
-            out.entry(thread).or_default().push(Participant { kind, ref_id, label, code });
+            out.entry(thread).or_default().push(Participant {
+                kind,
+                ref_id,
+                label,
+                code,
+            });
         }
     }
     Ok(out)
@@ -445,9 +456,6 @@ pub async fn get_thread(
             attachments: files.remove(&id).unwrap_or_default(),
         });
     }
-    let archive_mark: Option<String> = head.try_get("", "archive_mark")?;
-    let archive_at: Option<String> = head.try_get("", "archive_at")?;
-    let last_other_at: Option<String> = head.try_get("", "last_other_at")?;
     let star: Option<String> = head.try_get("", "star_mark")?;
     let mute: Option<String> = head.try_get("", "mute_mark")?;
     Ok(ThreadDetail {
@@ -468,11 +476,7 @@ pub async fn get_thread(
         messages,
         first_unread_message_id: first_unread,
         is_starred: star.as_deref() == Some(MARK_STAR),
-        is_archived: archive_mark.as_deref() == Some(MARK_ARCHIVE)
-            && match (&last_other_at, &archive_at) {
-                (Some(other), Some(at)) => other <= at,
-                _ => true,
-            },
+        is_archived: flag(&head, "archived")?,
         is_muted: mute.as_deref() == Some(MARK_MUTE),
     })
 }
@@ -515,7 +519,11 @@ pub async fn unread_count(conn: &impl ConnectionTrait, reader_id: i64) -> AppRes
         summary_select()
     );
     Ok(conn
-        .query_one(Statement::from_sql_and_values(DbBackend::Sqlite, sql, [reader_id.into()]))
+        .query_one(Statement::from_sql_and_values(
+            DbBackend::Sqlite,
+            sql,
+            [reader_id.into()],
+        ))
         .await?
         .map(|r| r.try_get::<i64>("", "n"))
         .transpose()?
@@ -605,7 +613,10 @@ async fn checked_recipients(
     allow_empty: bool,
 ) -> AppResult<Vec<RecipientInput>> {
     if recipients.len() > MAX_RECIPIENTS {
-        return Err(refuse(ERR_TOO_MANY_RECIPIENTS, format!("at most {MAX_RECIPIENTS} recipients")));
+        return Err(refuse(
+            ERR_TOO_MANY_RECIPIENTS,
+            format!("at most {MAX_RECIPIENTS} recipients"),
+        ));
     }
     let mut seen = BTreeSet::new();
     let mut out = Vec::new();
@@ -626,8 +637,22 @@ async fn checked_recipients(
                 }
                 exists
             }
-            PARTICIPANT_TEAM => exists(conn, "SELECT 1 AS ok FROM teams WHERE id = ? AND deleted_at IS NULL", r.id).await?,
-            PARTICIPANT_GROUP => exists(conn, "SELECT 1 AS ok FROM msg_groups WHERE id = ? AND is_active = 1", r.id).await?,
+            PARTICIPANT_TEAM => {
+                exists(
+                    conn,
+                    "SELECT 1 AS ok FROM teams WHERE id = ? AND deleted_at IS NULL",
+                    r.id,
+                )
+                .await?
+            }
+            PARTICIPANT_GROUP => {
+                exists(
+                    conn,
+                    "SELECT 1 AS ok FROM msg_groups WHERE id = ? AND is_active = 1",
+                    r.id,
+                )
+                .await?
+            }
             _ => false,
         };
         if !ok {
@@ -712,11 +737,12 @@ async fn insert_message(
     for link in links {
         conn.execute(Statement::from_sql_and_values(
             DbBackend::Sqlite,
-            "INSERT INTO msg_message_links (entity_sync_id, message_id, record_kind, record_id, created_at, \
-                updated_at, row_version) VALUES (?, ?, ?, ?, ?, ?, 1)",
+            "INSERT INTO msg_message_links (entity_sync_id, message_id, author_id, record_kind, record_id, created_at, \
+                updated_at, row_version) VALUES (?, ?, ?, ?, ?, ?, ?, 1)",
             [
                 Uuid::new_v4().to_string().into(),
                 message_id.into(),
+                author_id.into(),
                 link.record_kind.clone().into(),
                 link.record_id.into(),
                 now.into(),
@@ -765,7 +791,12 @@ pub async fn create_thread<C: ConnectionTrait + TransactionTrait>(
     author_id: i64,
     input: &NewThreadInput,
 ) -> AppResult<Sent> {
-    let subject = checked_text(&input.subject, MAX_SUBJECT_CHARS, ERR_SUBJECT_REQUIRED, ERR_SUBJECT_TOO_LONG)?;
+    let subject = checked_text(
+        &input.subject,
+        MAX_SUBJECT_CHARS,
+        ERR_SUBJECT_REQUIRED,
+        ERR_SUBJECT_TOO_LONG,
+    )?;
     let body = checked_text(&input.body, MAX_BODY_CHARS, ERR_BODY_REQUIRED, ERR_BODY_TOO_LONG)?;
     let category = checked_category(db, input.category_code.as_deref()).await?;
     let recipients = checked_recipients(db, author_id, &input.recipients, false).await?;
@@ -821,7 +852,10 @@ pub async fn send_message<C: ConnectionTrait + TransactionTrait>(
             .await?
             .is_some();
         if !same {
-            return Err(refuse(ERR_REPLY_NOT_IN_THREAD, "the answered message is not in this conversation"));
+            return Err(refuse(
+                ERR_REPLY_NOT_IN_THREAD,
+                "the answered message is not in this conversation",
+            ));
         }
     }
     let links = links::checked_links(db, map, &input.links).await?;
@@ -896,7 +930,10 @@ pub async fn mark_thread(conn: &impl ConnectionTrait, user_id: i64, thread_id: i
             ))
             .await?;
         let (last, read) = match row {
-            Some(r) => (r.try_get::<Option<i64>>("", "last_id")?, r.try_get::<Option<i64>>("", "read_id")?),
+            Some(r) => (
+                r.try_get::<Option<i64>>("", "last_id")?,
+                r.try_get::<Option<i64>>("", "read_id")?,
+            ),
             None => (None, None),
         };
         let Some(last) = last else { return Ok(()) };
@@ -929,5 +966,20 @@ pub async fn mark_thread(conn: &impl ConnectionTrait, user_id: i64, thread_id: i
     if unchanged && kind != MARK_ARCHIVE {
         return Ok(());
     }
-    insert_mark(conn, user_id, thread_id, kind, None, &now).await
+    // An archive mark records the last message it covers: a later message of someone else brings
+    // the conversation back (`ARCHIVED_FLAG_SQL`).
+    let up_to = if kind == MARK_ARCHIVE {
+        conn.query_one(Statement::from_sql_and_values(
+            DbBackend::Sqlite,
+            "SELECT MAX(id) AS last_id FROM msg_messages WHERE thread_id = ?",
+            [thread_id.into()],
+        ))
+        .await?
+        .map(|r| r.try_get::<Option<i64>>("", "last_id"))
+        .transpose()?
+        .flatten()
+    } else {
+        None
+    };
+    insert_mark(conn, user_id, thread_id, kind, up_to, &now).await
 }

@@ -1563,13 +1563,20 @@
       "apply_priority": 13,
       "parents": [
         "msg_messages",
+        "user_accounts",
         "work_orders",
         "intervention_requests",
         "equipment",
         "work_permits",
         "pm_plans"
       ],
-      "sync_status": "synced"
+      "sync_status": "synced",
+      "author_fields": [
+        {
+          "field": "author_sync_id",
+          "guards": []
+        }
+      ]
     },
     {
       "entity_type": "msg_messages",
@@ -1587,6 +1594,25 @@
           "guards": [
             "body",
             "sent_at"
+          ]
+        }
+      ]
+    },
+    {
+      "entity_type": "msg_settings",
+      "scope": "tenant",
+      "conflict_policy": "operator_review",
+      "apply_priority": 1,
+      "parents": [
+        "user_accounts"
+      ],
+      "sync_status": "synced",
+      "authority": "msg.manage",
+      "author_fields": [
+        {
+          "field": "updated_by_sync_id",
+          "guards": [
+            "retention_years"
           ]
         }
       ]

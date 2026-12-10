@@ -1135,7 +1135,8 @@
       "lic.manage",
       "ent.manage",
       "act.manage",
-      "fin.approve"
+      "fin.approve",
+      "msg.manage"
     ],
     "operator": [
       "eq.view",

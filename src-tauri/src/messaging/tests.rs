@@ -45,7 +45,12 @@ async fn user(db: &DatabaseConnection, username: &str, role: Option<&str>) -> i6
         vec![format!("msg-user-{username}").into(), username.into(), username.into()],
     )
     .await;
-    let id = scalar(db, "SELECT id FROM user_accounts WHERE username = ?", vec![username.into()]).await;
+    let id = scalar(
+        db,
+        "SELECT id FROM user_accounts WHERE username = ?",
+        vec![username.into()],
+    )
+    .await;
     if let Some(role) = role {
         exec(
             db,
@@ -61,7 +66,9 @@ async fn user(db: &DatabaseConnection, username: &str, role: Option<&str>) -> i6
 }
 
 async fn map(db: &DatabaseConnection, user_id: i64) -> AccessMap {
-    access_map_now(db, i32::try_from(user_id).expect("id")).await.expect("map")
+    access_map_now(db, i32::try_from(user_id).expect("id"))
+        .await
+        .expect("map")
 }
 
 fn to_user(id: i64) -> RecipientInput {
@@ -133,16 +140,23 @@ async fn only_participants_see_a_conversation() {
         .await
         .expect("sent");
 
-    let karim_inbox = queries::list_threads(&db, p.karim, Folder::Inbox, None, 50).await.unwrap();
+    let karim_inbox = queries::list_threads(&db, p.karim, Folder::Inbox, None, 50)
+        .await
+        .unwrap();
     assert_eq!(karim_inbox.len(), 1);
     assert_eq!(karim_inbox[0].unread_count, 1);
     assert_eq!(queries::unread_count(&db, p.karim).await.unwrap(), 1);
 
-    let amina_sent = queries::list_threads(&db, p.amina, Folder::Sent, None, 50).await.unwrap();
+    let amina_sent = queries::list_threads(&db, p.amina, Folder::Sent, None, 50)
+        .await
+        .unwrap();
     assert_eq!(amina_sent.len(), 1);
     assert_eq!(amina_sent[0].unread_count, 0, "the author has read their own message");
 
-    assert!(queries::list_threads(&db, p.sara, Folder::Inbox, None, 50).await.unwrap().is_empty());
+    assert!(queries::list_threads(&db, p.sara, Folder::Inbox, None, 50)
+        .await
+        .unwrap()
+        .is_empty());
     let err = queries::get_thread(&db, &map(&db, p.sara).await, p.sara, sent.thread_id)
         .await
         .unwrap_err();
@@ -178,13 +192,23 @@ async fn reading_clears_unread_and_an_answer_brings_an_archived_thread_back() {
         .await
         .unwrap();
     assert_eq!(detail.first_unread_message_id, Some(sent.message_id));
-    queries::mark_thread(&db, p.karim, sent.thread_id, MARK_READ).await.unwrap();
+    queries::mark_thread(&db, p.karim, sent.thread_id, MARK_READ)
+        .await
+        .unwrap();
     assert_eq!(queries::unread_count(&db, p.karim).await.unwrap(), 0);
 
-    queries::mark_thread(&db, p.karim, sent.thread_id, MARK_ARCHIVE).await.unwrap();
-    assert!(queries::list_threads(&db, p.karim, Folder::Inbox, None, 50).await.unwrap().is_empty());
+    queries::mark_thread(&db, p.karim, sent.thread_id, MARK_ARCHIVE)
+        .await
+        .unwrap();
+    assert!(queries::list_threads(&db, p.karim, Folder::Inbox, None, 50)
+        .await
+        .unwrap()
+        .is_empty());
     assert_eq!(
-        queries::list_threads(&db, p.karim, Folder::Archived, None, 50).await.unwrap().len(),
+        queries::list_threads(&db, p.karim, Folder::Archived, None, 50)
+            .await
+            .unwrap()
+            .len(),
         1
     );
 
@@ -202,15 +226,21 @@ async fn reading_clears_unread_and_an_answer_brings_an_archived_thread_back() {
     )
     .await
     .unwrap();
-    let inbox = queries::list_threads(&db, p.karim, Folder::Inbox, None, 50).await.unwrap();
+    let inbox = queries::list_threads(&db, p.karim, Folder::Inbox, None, 50)
+        .await
+        .unwrap();
     assert_eq!(inbox.len(), 1);
     assert_eq!(inbox[0].unread_count, 1);
 
     // A muted conversation is not counted in the badge.
-    queries::mark_thread(&db, p.karim, sent.thread_id, MARK_MUTE).await.unwrap();
+    queries::mark_thread(&db, p.karim, sent.thread_id, MARK_MUTE)
+        .await
+        .unwrap();
     assert_eq!(queries::unread_count(&db, p.karim).await.unwrap(), 0);
 
-    let err = queries::mark_thread(&db, p.karim, sent.thread_id, "explode").await.unwrap_err();
+    let err = queries::mark_thread(&db, p.karim, sent.thread_id, "explode")
+        .await
+        .unwrap_err();
     assert!(code_of(err).contains(ERR_MARK_UNKNOWN));
 }
 
@@ -222,7 +252,9 @@ async fn recipients_must_hold_msg_use_and_texts_are_checked() {
         .await
         .unwrap_err();
     assert!(code_of(err).contains(ERR_RECIPIENT_NOT_ALLOWED));
-    let err = queries::create_thread(&db, &m, p.amina, &new_thread("x", vec![])).await.unwrap_err();
+    let err = queries::create_thread(&db, &m, p.amina, &new_thread("x", vec![]))
+        .await
+        .unwrap_err();
     assert!(code_of(err).contains(ERR_NO_RECIPIENT));
     let err = queries::create_thread(&db, &m, p.amina, &new_thread("  ", vec![to_user(p.karim)]))
         .await
@@ -242,8 +274,14 @@ async fn recipients_must_hold_msg_use_and_texts_are_checked() {
 
     let found = queries::search_recipients(&db, p.amina, "", 50).await.unwrap();
     assert!(found.iter().any(|r| r.kind == PARTICIPANT_USER && r.id == p.karim));
-    assert!(!found.iter().any(|r| r.kind == PARTICIPANT_USER && r.id == p.nadia), "no right, not offered");
-    assert!(!found.iter().any(|r| r.kind == PARTICIPANT_USER && r.id == p.amina), "not oneself");
+    assert!(
+        !found.iter().any(|r| r.kind == PARTICIPANT_USER && r.id == p.nadia),
+        "no right, not offered"
+    );
+    assert!(
+        !found.iter().any(|r| r.kind == PARTICIPANT_USER && r.id == p.amina),
+        "not oneself"
+    );
 }
 
 #[tokio::test]
@@ -331,8 +369,14 @@ async fn group_and_team_members_see_their_conversations_while_they_belong() {
     )
     .await
     .unwrap();
-    assert!(access::takes_part(&db, p.sara, sent.thread_id).await.unwrap(), "group member");
-    assert!(access::takes_part(&db, p.karim, sent.thread_id).await.unwrap(), "team member");
+    assert!(
+        access::takes_part(&db, p.sara, sent.thread_id).await.unwrap(),
+        "group member"
+    );
+    assert!(
+        access::takes_part(&db, p.karim, sent.thread_id).await.unwrap(),
+        "team member"
+    );
     assert!(!access::takes_part(&db, p.nadia, sent.thread_id).await.unwrap());
 
     // Sara leaves the group: the conversation is no longer hers.
@@ -352,12 +396,16 @@ async fn group_and_team_members_see_their_conversations_while_they_belong() {
     .unwrap();
     assert!(!access::takes_part(&db, p.sara, sent.thread_id).await.unwrap());
     // A stale version is refused.
-    let err = groups::set_group_active(&db, admin, group_id, rv, false).await.unwrap_err();
+    let err = groups::set_group_active(&db, admin, group_id, rv, false)
+        .await
+        .unwrap_err();
     assert!(code_of(err).contains(ERR_GROUP_STALE));
 }
 
 async fn age_thread(db: &DatabaseConnection, thread_id: i64, days: i64) {
-    let at = (Utc::now() - Duration::days(days)).format("%Y-%m-%dT%H:%M:%SZ").to_string();
+    let at = (Utc::now() - Duration::days(days))
+        .format("%Y-%m-%dT%H:%M:%SZ")
+        .to_string();
     exec(
         db,
         "UPDATE msg_messages SET sent_at = ? WHERE thread_id = ?",
@@ -382,7 +430,9 @@ async fn retention_removes_whole_old_conversations_once_a_day() {
     let recent = queries::create_thread(&db, &m, p.amina, &new_thread("Récent", vec![to_user(p.karim)]))
         .await
         .unwrap();
-    queries::mark_thread(&db, p.karim, old.thread_id, MARK_STAR).await.unwrap();
+    queries::mark_thread(&db, p.karim, old.thread_id, MARK_STAR)
+        .await
+        .unwrap();
     age_thread(&db, old.thread_id, 4 * 366).await;
 
     let preview = retention::preview(&db, 3, Utc::now()).await.unwrap();
@@ -391,11 +441,34 @@ async fn retention_removes_whole_old_conversations_once_a_day() {
     assert!(code_of(retention::preview(&db, 0, Utc::now()).await.unwrap_err()).contains(ERR_RETENTION_OUT_OF_RANGE));
     assert!(code_of(retention::set_years(&db, p.amina, 11).await.unwrap_err()).contains(ERR_RETENTION_OUT_OF_RANGE));
 
+    // An answer in the recent conversation to a message of the old one (a stray reference) does
+    // not stop the purge.
+    let old_message = scalar(
+        &db,
+        "SELECT id FROM msg_messages WHERE thread_id = ?",
+        vec![old.thread_id.into()],
+    )
+    .await;
+    exec(
+        &db,
+        "UPDATE msg_messages SET reply_to_message_id = ? WHERE thread_id = ?",
+        vec![old_message.into(), recent.thread_id.into()],
+    )
+    .await;
+    let journal_before = scalar(&db, "SELECT COUNT(*) FROM sync_capture_journal", vec![]).await;
     let outbox_before = scalar(&db, "SELECT COUNT(*) FROM sync_outbox", vec![]).await;
-    let report = retention::purge_if_due(&db, None, Utc::now()).await.unwrap().expect("due");
+    let report = retention::purge_if_due(&db, None, Utc::now())
+        .await
+        .unwrap()
+        .expect("due");
     assert_eq!(report.conversations_removed, 1);
     assert_eq!(report.messages_removed, 1);
-    for table in ["msg_threads", "msg_messages", "msg_thread_participants", "msg_user_marks"] {
+    for table in [
+        "msg_threads",
+        "msg_messages",
+        "msg_thread_participants",
+        "msg_user_marks",
+    ] {
         let left = scalar(
             &db,
             &format!(
@@ -407,11 +480,29 @@ async fn retention_removes_whole_old_conversations_once_a_day() {
         .await;
         assert_eq!(left, 0, "{table} of the old conversation removed");
     }
-    assert!(access::takes_part(&db, p.karim, recent.thread_id).await.unwrap(), "recent kept");
+    assert!(
+        access::takes_part(&db, p.karim, recent.thread_id).await.unwrap(),
+        "recent kept"
+    );
     assert_eq!(
         scalar(&db, "SELECT COUNT(*) FROM sync_outbox", vec![]).await,
         outbox_before,
         "the purge is local: nothing sent"
+    );
+    assert_eq!(
+        scalar(&db, "SELECT COUNT(*) FROM sync_capture_journal", vec![]).await,
+        journal_before,
+        "the purge is local: nothing captured"
+    );
+    assert_eq!(
+        scalar(
+            &db,
+            "SELECT COUNT(*) FROM msg_messages WHERE thread_id = ? AND reply_to_message_id IS NULL",
+            vec![recent.thread_id.into()]
+        )
+        .await,
+        1,
+        "the stray reference is cut"
     );
     assert_eq!(
         scalar(
@@ -423,11 +514,19 @@ async fn retention_removes_whole_old_conversations_once_a_day() {
         1
     );
     // Not again within the day.
-    assert!(retention::purge_if_due(&db, None, Utc::now() + Duration::hours(2)).await.unwrap().is_none());
+    assert!(retention::purge_if_due(&db, None, Utc::now() + Duration::hours(2))
+        .await
+        .unwrap()
+        .is_none());
 
     // A longer period keeps more; the change is audited.
     let setting = retention::set_years(&db, p.amina, 10).await.unwrap();
     assert_eq!(setting.retention_years, 10);
+    assert_eq!(
+        scalar(&db, "SELECT updated_by_id FROM msg_settings WHERE id = 1", vec![]).await,
+        p.amina,
+        "the period names who set it (the signer)"
+    );
     assert_eq!(
         scalar(
             &db,
@@ -467,21 +566,39 @@ async fn a_received_row_needs_an_author_who_holds_the_right_here() {
     }
     // An author not applied here yet: waits.
     assert!(matches!(
-        sync_check::inbound_check(&db, "msg_threads", "t-3", &thread("unknown-user")).await.unwrap(),
+        sync_check::inbound_check(&db, "msg_threads", "t-3", &thread("unknown-user"))
+            .await
+            .unwrap(),
         Some(InboundVerdict::Defer(_))
     ));
     // A group made by an operator (no msg.manage): refused.
-    let group = payload(&[("created_by_sync_id", "msg-user-amina"), ("created_at", &now), ("name", "G")]);
+    let group = payload(&[
+        ("created_by_sync_id", "msg-user-amina"),
+        ("created_at", &now),
+        ("name", "G"),
+    ]);
     assert!(matches!(
-        sync_check::inbound_check(&db, "msg_groups", "g-1", &group).await.unwrap(),
+        sync_check::inbound_check(&db, "msg_groups", "g-1", &group)
+            .await
+            .unwrap(),
         Some(InboundVerdict::Conflict { .. })
     ));
     // A message must come from someone in the conversation: Karim is, Sara is not (she waits for
     // the next complete pull, her team or group rows may still be on their way).
-    let sent = queries::create_thread(&db, &map(&db, p.amina).await, p.amina, &new_thread("x", vec![to_user(p.karim)]))
-        .await
-        .unwrap();
-    let thread_sync = scalar_text(&db, "SELECT entity_sync_id FROM msg_threads WHERE id = ?", sent.thread_id).await;
+    let sent = queries::create_thread(
+        &db,
+        &map(&db, p.amina).await,
+        p.amina,
+        &new_thread("x", vec![to_user(p.karim)]),
+    )
+    .await
+    .unwrap();
+    let thread_sync = scalar_text(
+        &db,
+        "SELECT entity_sync_id FROM msg_threads WHERE id = ?",
+        sent.thread_id,
+    )
+    .await;
     let message = |author: &str| {
         payload(&[
             ("author_sync_id", author),
@@ -490,12 +607,16 @@ async fn a_received_row_needs_an_author_who_holds_the_right_here() {
             ("body", "ok"),
         ])
     };
-    assert!(sync_check::inbound_check(&db, "msg_messages", "m-k", &message("msg-user-karim"))
-        .await
-        .unwrap()
-        .is_none());
+    assert!(
+        sync_check::inbound_check(&db, "msg_messages", "m-k", &message("msg-user-karim"))
+            .await
+            .unwrap()
+            .is_none()
+    );
     assert!(matches!(
-        sync_check::inbound_check(&db, "msg_messages", "m-s", &message("msg-user-sara")).await.unwrap(),
+        sync_check::inbound_check(&db, "msg_messages", "m-s", &message("msg-user-sara"))
+            .await
+            .unwrap(),
         Some(InboundVerdict::Defer(_))
     ));
     // The creator adds participants before their own row is here.
@@ -504,13 +625,207 @@ async fn a_received_row_needs_an_author_who_holds_the_right_here() {
         ("thread_sync_id", thread_sync.as_str()),
         ("created_at", now.as_str()),
     ]);
-    assert!(sync_check::inbound_check(&db, "msg_thread_participants", "tp-x", &added)
-        .await
-        .unwrap()
-        .is_none());
+    assert!(
+        sync_check::inbound_check(&db, "msg_thread_participants", "tp-x", &added)
+            .await
+            .unwrap()
+            .is_none()
+    );
 
     // Marks are not judged.
     assert!(sync_check::inbound_check(&db, "msg_user_marks", "m-1", &payload(&[]))
+        .await
+        .unwrap()
+        .is_none());
+}
+
+fn conflict_code(verdict: Option<InboundVerdict>) -> &'static str {
+    match verdict {
+        Some(InboundVerdict::Conflict { code, .. }) => code,
+        other => panic!("expected a conflict, got {other:?}"),
+    }
+}
+
+#[tokio::test]
+async fn received_links_settings_answers_and_times_are_checked() {
+    let (db, p) = setup().await;
+    let now = Utc::now().format("%Y-%m-%dT%H:%M:%SZ").to_string();
+    let sent = queries::create_thread(
+        &db,
+        &map(&db, p.amina).await,
+        p.amina,
+        &new_thread("x", vec![to_user(p.karim)]),
+    )
+    .await
+    .unwrap();
+    let thread_sync = scalar_text(
+        &db,
+        "SELECT entity_sync_id FROM msg_threads WHERE id = ?",
+        sent.thread_id,
+    )
+    .await;
+    let message_sync = scalar_text(
+        &db,
+        "SELECT entity_sync_id FROM msg_messages WHERE id = ?",
+        sent.message_id,
+    )
+    .await;
+
+    // A link is written by its message's author: Amina wrote it, Karim did not.
+    let link = |author: &str| {
+        payload(&[
+            ("author_sync_id", author),
+            ("message_sync_id", message_sync.as_str()),
+            ("created_at", now.as_str()),
+            ("record_kind", "work_orders"),
+        ])
+    };
+    assert!(
+        sync_check::inbound_check(&db, "msg_message_links", "l-a", &link("msg-user-amina"))
+            .await
+            .unwrap()
+            .is_none()
+    );
+    assert_eq!(
+        conflict_code(
+            sync_check::inbound_check(&db, "msg_message_links", "l-k", &link("msg-user-karim"))
+                .await
+                .unwrap()
+        ),
+        sync_check::MSG_LINK_NOT_AUTHOR
+    );
+
+    // The retention period is set by a holder of msg.manage only.
+    let admin = scalar(&db, "SELECT id FROM user_accounts WHERE username = 'admin'", vec![]).await;
+    let admin_sync = scalar_text(&db, "SELECT entity_sync_id FROM user_accounts WHERE id = ?", admin).await;
+    let settings = |author: &str| {
+        payload(&[
+            ("updated_by_sync_id", author),
+            ("updated_at", now.as_str()),
+            ("retention_years", "1"),
+        ])
+    };
+    let settings_sync = crate::sync::identity::seeded_entity_sync_id("msg_settings", retention::SETTINGS_KEY);
+    assert_eq!(
+        conflict_code(
+            sync_check::inbound_check(&db, "msg_settings", &settings_sync, &settings("msg-user-amina"))
+                .await
+                .unwrap()
+        ),
+        sync_check::MSG_AUTHOR_NOT_ALLOWED
+    );
+    assert!(
+        sync_check::inbound_check(&db, "msg_settings", &settings_sync, &settings(&admin_sync))
+            .await
+            .unwrap()
+            .is_none()
+    );
+
+    // An answer stays in its conversation.
+    let other = queries::create_thread(
+        &db,
+        &map(&db, p.amina).await,
+        p.amina,
+        &new_thread("y", vec![to_user(p.karim)]),
+    )
+    .await
+    .unwrap();
+    let other_message = scalar_text(
+        &db,
+        "SELECT entity_sync_id FROM msg_messages WHERE id = ?",
+        other.message_id,
+    )
+    .await;
+    let answer = |reply_to: &str, at: &str| {
+        payload(&[
+            ("author_sync_id", "msg-user-karim"),
+            ("thread_sync_id", thread_sync.as_str()),
+            ("reply_to_message_sync_id", reply_to),
+            ("sent_at", at),
+            ("body", "ok"),
+        ])
+    };
+    assert!(
+        sync_check::inbound_check(&db, "msg_messages", "m-1", &answer(&message_sync, &now))
+            .await
+            .unwrap()
+            .is_none()
+    );
+    assert_eq!(
+        conflict_code(
+            sync_check::inbound_check(&db, "msg_messages", "m-2", &answer(&other_message, &now))
+                .await
+                .unwrap()
+        ),
+        sync_check::MSG_REPLY_OUTSIDE
+    );
+    // A message dated in the future would never expire: refused.
+    let later = (Utc::now() + Duration::days(400))
+        .format("%Y-%m-%dT%H:%M:%SZ")
+        .to_string();
+    assert_eq!(
+        conflict_code(
+            sync_check::inbound_check(&db, "msg_messages", "m-3", &answer(&message_sync, &later))
+                .await
+                .unwrap()
+        ),
+        sync_check::MSG_TIME_IN_FUTURE
+    );
+}
+
+#[tokio::test]
+async fn message_files_stay_in_their_folder_and_nothing_is_deleted_by_sync() {
+    let (db, p) = setup().await;
+    let sent = queries::create_thread(
+        &db,
+        &map(&db, p.amina).await,
+        p.amina,
+        &new_thread("x", vec![to_user(p.karim)]),
+    )
+    .await
+    .unwrap();
+    let message_sync = scalar_text(
+        &db,
+        "SELECT entity_sync_id FROM msg_messages WHERE id = ?",
+        sent.message_id,
+    )
+    .await;
+    let file = |path: &str| {
+        payload(&[
+            ("parent_entity_type", attachments::PARENT_TYPE),
+            ("parent_entity_sync_id", message_sync.as_str()),
+            ("relative_path", path),
+            ("content_sha256", "abc"),
+        ])
+    };
+    let own = format!("msg_attachments/{message_sync}/f-plan.pdf");
+    assert!(sync_check::inbound_media_check(&db, "f-1", &file(&own))
+        .await
+        .unwrap()
+        .is_none());
+    for bad in [
+        "msg_attachments/another-message/f-plan.pdf".to_string(),
+        format!("msg_attachments/{message_sync}/../x/f.pdf"),
+        format!("wo_attachments/{message_sync}/f.pdf"),
+    ] {
+        assert_eq!(
+            conflict_code(sync_check::inbound_media_check(&db, "f-2", &file(&bad)).await.unwrap()),
+            sync_check::MSG_CHANGE_REFUSED,
+            "{bad}"
+        );
+    }
+    assert!(attachments::path_belongs_to(&own, &message_sync));
+    assert!(!attachments::path_belongs_to(&own, "another-message"));
+
+    for entity_type in ["msg_groups", "msg_group_members", "msg_messages", "msg_settings"] {
+        assert_eq!(
+            conflict_code(sync_check::inbound_delete_check(&db, entity_type, "x").await.unwrap()),
+            sync_check::MSG_CHANGE_REFUSED,
+            "{entity_type}"
+        );
+    }
+    // Other types are not judged here.
+    assert!(sync_check::inbound_delete_check(&db, "work_orders", "x")
         .await
         .unwrap()
         .is_none());

@@ -8,7 +8,7 @@
 use std::collections::BTreeMap;
 use std::path::Path;
 
-use sea_orm::{ConnectionTrait, DbBackend, Statement, TransactionTrait};
+use sea_orm::{ConnectionTrait, DatabaseConnection, DbBackend, Statement, TransactionTrait};
 use uuid::Uuid;
 
 use super::queries::AttachmentView;
@@ -64,6 +64,21 @@ pub async fn of_messages(
     Ok(out)
 }
 
+/// The file of a message is kept under that message's own folder,
+/// `msg_attachments/<message sync id>/<file>` (one level, no `..`): a row received for one message
+/// cannot point at the file of another (`messaging::sync_check`, [`read_attachment`]).
+pub fn path_belongs_to(relative_path: &str, message_sync_id: &str) -> bool {
+    let Some(rest) = relative_path.strip_prefix(&format!("{STORAGE_DIRECTORY}/{message_sync_id}/")) else {
+        return false;
+    };
+    !message_sync_id.is_empty()
+        && !rest.is_empty()
+        && !rest.contains('/')
+        && !rest.contains('\\')
+        && !rest.contains("..")
+        && crate::sync::media::media_storage_path(relative_path).is_some()
+}
+
 /// A file name kept as is, without folders; refused when empty or unusable.
 fn sanitized_name(raw: &str) -> AppResult<String> {
     let name = Path::new(raw.trim())
@@ -79,8 +94,8 @@ fn sanitized_name(raw: &str) -> AppResult<String> {
 }
 
 /// Attaches a file to a message of the author's (the screens send the message, then its files).
-pub async fn add_attachment<C: ConnectionTrait + TransactionTrait>(
-    db: &C,
+pub async fn add_attachment(
+    db: &DatabaseConnection,
     app_data_dir: &Path,
     author_id: i64,
     message_id: i64,
@@ -105,7 +120,10 @@ pub async fn add_attachment<C: ConnectionTrait + TransactionTrait>(
         .ok_or_else(|| refuse(ERR_ATTACHMENT_NOT_AUTHOR, "message not found"))?;
     let author: i64 = row.try_get("", "author_id")?;
     if author != author_id {
-        return Err(refuse(ERR_ATTACHMENT_NOT_AUTHOR, "only the author of a message attaches files to it"));
+        return Err(refuse(
+            ERR_ATTACHMENT_NOT_AUTHOR,
+            "only the author of a message attaches files to it",
+        ));
     }
     let message_sync_id: String = row.try_get("", "entity_sync_id")?;
     let mime = if mime_type.trim().is_empty() {
@@ -115,10 +133,6 @@ pub async fn add_attachment<C: ConnectionTrait + TransactionTrait>(
     };
     let relative_path = format!("{STORAGE_DIRECTORY}/{message_sync_id}/{}-{name}", Uuid::new_v4());
     let absolute = app_data_dir.join(&relative_path);
-    if let Some(parent) = absolute.parent() {
-        std::fs::create_dir_all(parent)?;
-    }
-    std::fs::write(&absolute, bytes)?;
     let env = crate::sync::media::resolve_media_deployment_env();
     let tenant_id = crate::sync::media::resolve_media_tenant_id(db).await;
     let media = crate::sync::media::build_media_attachment(
@@ -132,18 +146,33 @@ pub async fn add_attachment<C: ConnectionTrait + TransactionTrait>(
         Some(relative_path.clone()),
         None,
     )?;
-    let txn = db.begin().await?;
-    crate::sync::media::upsert_media_attachment_row(&txn, &media).await?;
-    let stored = txn
-        .query_one(Statement::from_sql_and_values(
-            DbBackend::Sqlite,
-            "SELECT id, file_name, mime_type, byte_size, relative_path FROM media_attachments WHERE entity_sync_id = ?",
-            [media.entity_sync_id.clone().into()],
-        ))
-        .await?
-        .ok_or_else(|| refuse(ERR_ATTACHMENT_NOT_FOUND, "attachment not stored"))?;
-    txn.commit().await?;
-    view(&stored)
+    if let Some(parent) = absolute.parent() {
+        std::fs::create_dir_all(parent)?;
+    }
+    std::fs::write(&absolute, bytes)?;
+    // The file is removed again when its row cannot be written (no orphan file).
+    let stored = async {
+        let txn = db.begin().await?;
+        crate::sync::media::upsert_media_attachment_row(&txn, &media).await?;
+        let stored = txn
+            .query_one(Statement::from_sql_and_values(
+                DbBackend::Sqlite,
+                "SELECT id, file_name, mime_type, byte_size, relative_path FROM media_attachments WHERE entity_sync_id = ?",
+                [media.entity_sync_id.clone().into()],
+            ))
+            .await?
+            .ok_or_else(|| refuse(ERR_ATTACHMENT_NOT_FOUND, "attachment not stored"))?;
+        txn.commit().await?;
+        AppResult::Ok(stored)
+    }
+    .await;
+    match stored {
+        Ok(stored) => view(&stored),
+        Err(err) => {
+            let _ = std::fs::remove_file(&absolute);
+            Err(err)
+        }
+    }
 }
 
 /// The bytes of an attached file, for a reader who takes part in its conversation.
@@ -157,7 +186,7 @@ pub async fn read_attachment(
         .query_one(Statement::from_sql_and_values(
             DbBackend::Sqlite,
             format!(
-                "SELECT m.thread_id, a.file_name, a.mime_type, a.relative_path FROM media_attachments a \
+                "SELECT m.thread_id, m.entity_sync_id AS message_sync_id, a.file_name, a.mime_type, a.relative_path FROM media_attachments a \
                    JOIN msg_messages m ON a.parent_entity_type = '{PARENT_TYPE}' \
                     AND a.parent_entity_sync_id = m.entity_sync_id \
                   WHERE a.id = ?"
@@ -171,9 +200,10 @@ pub async fn read_attachment(
         return Err(refuse(ERR_ATTACHMENT_NOT_FOUND, "attachment not found"));
     }
     let relative: Option<String> = row.try_get("", "relative_path")?;
+    let message_sync_id: String = row.try_get("", "message_sync_id")?;
     let path = relative
         .as_deref()
-        .filter(|p| p.starts_with(&format!("{STORAGE_DIRECTORY}/")))
+        .filter(|p| path_belongs_to(p, &message_sync_id))
         .and_then(crate::sync::media::media_storage_path)
         .ok_or_else(|| refuse(ERR_ATTACHMENT_NOT_FOUND, "attachment has no usable path"))?;
     let bytes = std::fs::read(app_data_dir.join(path))

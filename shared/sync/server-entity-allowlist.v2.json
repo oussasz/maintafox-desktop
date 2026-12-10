@@ -2355,7 +2355,13 @@
     {
       "entity_type": "msg_message_links",
       "scope": "tenant",
-      "append_only": true
+      "append_only": true,
+      "author_fields": [
+        {
+          "field": "author_sync_id",
+          "guards": []
+        }
+      ]
     },
     {
       "entity_type": "msg_messages",
@@ -2367,6 +2373,20 @@
           "guards": [
             "body",
             "sent_at"
+          ]
+        }
+      ]
+    },
+    {
+      "entity_type": "msg_settings",
+      "scope": "tenant",
+      "append_only": false,
+      "authority": "msg.manage",
+      "author_fields": [
+        {
+          "field": "updated_by_sync_id",
+          "guards": [
+            "retention_years"
           ]
         }
       ]

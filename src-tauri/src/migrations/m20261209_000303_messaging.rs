@@ -12,7 +12,8 @@
 //! - `msg_messages` (append-only): a message: author, plain-text body, the message it answers. A
 //!   message is never edited nor deleted (a written record of the plant's exchanges).
 //! - `msg_message_links` (append-only): a record a message points to (`record_kind` names the
-//!   entity type, `record_id` its row): work order, request, equipment, permit, PM plan.
+//!   entity type, `record_id` its row): work order, request, equipment, permit, PM plan. Signed by
+//!   the message's author (`author_id`), so nobody else adds a link to a message.
 //! - `msg_groups`, `msg_group_members` (operator review): the plant's own groups of people, teams
 //!   and organisation units, kept by the holders of `msg.manage`. A member is removed by setting
 //!   `removed_at`, never deleted, so the group's history stays readable.
@@ -23,11 +24,16 @@
 //! The values of the `*_kind` columns are checked by the program, not by CHECK constraints, so a row
 //! sent by a later version is never refused by this one.
 //!
-//! Also seeded: the `MSG.CATEGORY` list (COMPANY, four starter values) and the retention policy of
-//! conversations (`retention_policies` `msg` / `conversation`: 3 years, purged automatically,
-//! settable from 1 to 10 years by a holder of `msg.manage`).
+//! - `msg_settings` (operator review, one row): how long conversations are kept (3 years, settable
+//!   from 1 to 10 by a holder of `msg.manage`), signed by who set it (`updated_by_id`) and checked
+//!   again on every PC before it is written (`messaging::sync_check`): the period drives an
+//!   automatic removal on every PC. Kept apart from the generic `retention_policies`, which have no
+//!   synchronised author and are edited with another right.
+//!
+//! Also seeded: the `MSG.CATEGORY` list (COMPANY, four starter values) and the `msg_settings` row
+//! (identity `seeded_entity_sync_id("msg_settings", "default")`, the same on every PC).
 
-use sea_orm::{ConnectionTrait, DbBackend, Statement, TransactionTrait};
+use sea_orm::{ConnectionTrait, TransactionTrait};
 use sea_orm_migration::prelude::*;
 
 pub struct Migration;
@@ -106,8 +112,18 @@ const TABLES: &[&str] = &[
         id INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL,
         entity_sync_id TEXT NOT NULL UNIQUE,
         message_id INTEGER NOT NULL REFERENCES msg_messages(id),
+        author_id INTEGER NOT NULL REFERENCES user_accounts(id),
         record_kind TEXT NOT NULL,
         record_id INTEGER NULL,
+        created_at TEXT NOT NULL,
+        updated_at TEXT NOT NULL,
+        row_version INTEGER NOT NULL DEFAULT 1
+    )",
+    "CREATE TABLE IF NOT EXISTS msg_settings (
+        id INTEGER PRIMARY KEY NOT NULL CHECK (id = 1),
+        entity_sync_id TEXT NOT NULL UNIQUE,
+        retention_years INTEGER NOT NULL DEFAULT 3,
+        updated_by_id INTEGER NULL REFERENCES user_accounts(id),
         created_at TEXT NOT NULL,
         updated_at TEXT NOT NULL,
         row_version INTEGER NOT NULL DEFAULT 1
@@ -148,28 +164,9 @@ impl MigrationTrait for Migration {
         crate::messaging::ensure_message_categories(&txn)
             .await
             .map_err(|e| DbErr::Custom(e.to_string()))?;
-        let policy_sync_id = crate::sync::identity::seeded_entity_sync_id(
-            "retention_policies",
-            &format!(
-                "{}:{}",
-                crate::messaging::RETENTION_MODULE,
-                crate::messaging::RETENTION_CLASS
-            ),
-        );
-        txn.execute(Statement::from_sql_and_values(
-            DbBackend::Sqlite,
-            "INSERT OR IGNORE INTO retention_policies
-                (entity_sync_id, module_code, archive_class, retention_years, purge_mode, allow_restore,
-                 allow_purge, requires_legal_hold_check)
-             VALUES (?, ?, ?, ?, 'scheduled', 0, 1, 0)",
-            [
-                policy_sync_id.into(),
-                crate::messaging::RETENTION_MODULE.into(),
-                crate::messaging::RETENTION_CLASS.into(),
-                crate::messaging::DEFAULT_RETENTION_YEARS.into(),
-            ],
-        ))
-        .await?;
+        crate::messaging::retention::ensure_settings_row(&txn)
+            .await
+            .map_err(|e| DbErr::Custom(e.to_string()))?;
         txn.commit().await
     }
 
@@ -177,6 +174,7 @@ impl MigrationTrait for Migration {
         let db = manager.get_connection();
         for table in [
             "msg_user_marks",
+            "msg_settings",
             "msg_message_links",
             "msg_messages",
             "msg_thread_participants",

@@ -84,10 +84,12 @@ pub const LINK_KINDS: &[LinkKind] = &[
 
 /// The link kind named `kind`; refused when unknown.
 pub fn link_kind(kind: &str) -> AppResult<&'static LinkKind> {
-    LINK_KINDS
-        .iter()
-        .find(|k| k.kind == kind)
-        .ok_or_else(|| refuse(ERR_LINK_KIND_UNKNOWN, format!("records of kind '{kind}' cannot be linked")))
+    LINK_KINDS.iter().find(|k| k.kind == kind).ok_or_else(|| {
+        refuse(
+            ERR_LINK_KIND_UNKNOWN,
+            format!("records of kind '{kind}' cannot be linked"),
+        )
+    })
 }
 
 /// A record to link, as the screens send it.
@@ -184,7 +186,10 @@ pub async fn checked_links(
             return Err(refuse(ERR_LINK_NOT_FOUND, format!("{} record not found", kind.kind)));
         };
         if !may_view(conn, map, kind, &row).await? {
-            return Err(refuse(ERR_LINK_NOT_ALLOWED, format!("you may not view this {} record", kind.kind)));
+            return Err(refuse(
+                ERR_LINK_NOT_ALLOWED,
+                format!("you may not view this {} record", kind.kind),
+            ));
         }
         out.push(link.clone());
     }
@@ -242,7 +247,14 @@ pub async fn search_targets(
     kinds: Option<&[String]>,
     per_kind: u64,
 ) -> AppResult<Vec<RecordCard>> {
-    let needle = format!("%{}%", query.trim().replace('%', "\\%").replace('_', "\\_"));
+    let needle = format!(
+        "%{}%",
+        query
+            .trim()
+            .replace('\\', "\\\\")
+            .replace('%', "\\%")
+            .replace('_', "\\_")
+    );
     let mut out = Vec::new();
     for kind in LINK_KINDS {
         if kinds.is_some_and(|wanted| !wanted.iter().any(|w| w == kind.kind)) {

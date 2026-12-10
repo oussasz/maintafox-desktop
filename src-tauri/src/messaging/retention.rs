@@ -1,7 +1,9 @@
-//! How long conversations are kept (`retention_policies` `msg` / `conversation`).
+//! How long conversations are kept (`msg_settings`, one row, synchronised).
 //!
 //! 3 years unless a holder of `msg.manage` sets 1 to 10 (Paramètres → Messagerie, step-up, an
-//! audit line with the old and new period). Once a day each PC removes, on its own copy, the whole
+//! audit line with the old and new period). The row names who set it (`updated_by_id`, the signer)
+//! and every PC checks again that this person holds `msg.manage` before writing it
+//! (`messaging::sync_check`): the period drives the removal below on every PC. Once a day each PC removes, on its own copy, the whole
 //! conversations whose last message is older than the period: their marks, links, files,
 //! participants, messages and the conversation itself, with capture suppressed (every PC applies
 //! the same rule to the same data, nothing is sent). One audit line per run that removed something.
@@ -17,10 +19,7 @@ use chrono::{DateTime, Months, Utc};
 use sea_orm::{ConnectionTrait, DbBackend, Statement, TransactionTrait};
 use serde::{Deserialize, Serialize};
 
-use super::{
-    refuse, DEFAULT_RETENTION_YEARS, ERR_RETENTION_OUT_OF_RANGE, MAX_RETENTION_YEARS, MIN_RETENTION_YEARS,
-    RETENTION_CLASS, RETENTION_MODULE,
-};
+use super::{refuse, DEFAULT_RETENTION_YEARS, ERR_RETENTION_OUT_OF_RANGE, MAX_RETENTION_YEARS, MIN_RETENTION_YEARS};
 use crate::errors::AppResult;
 
 /// `system_config` key (this PC only) of the last purge run.
@@ -54,13 +53,34 @@ pub struct PurgeReport {
     pub files_removed: i64,
 }
 
+/// Natural key of the one `msg_settings` row (`sync::seeded_identity`).
+pub const SETTINGS_KEY: &str = "default";
+
+/// Seeds the `msg_settings` row with the identity every PC gives it (migration 303; again when it
+/// is missing). An existing row is kept.
+pub async fn ensure_settings_row(conn: &impl ConnectionTrait) -> AppResult<()> {
+    let now = stamp(crate::clock::now());
+    conn.execute(Statement::from_sql_and_values(
+        DbBackend::Sqlite,
+        "INSERT OR IGNORE INTO msg_settings (id, entity_sync_id, retention_years, updated_by_id, created_at, updated_at, row_version) \
+         VALUES (1, ?, ?, NULL, ?, ?, 1)",
+        [
+            crate::sync::identity::seeded_entity_sync_id("msg_settings", SETTINGS_KEY).into(),
+            DEFAULT_RETENTION_YEARS.into(),
+            now.clone().into(),
+            now.into(),
+        ],
+    ))
+    .await?;
+    Ok(())
+}
+
 /// The period set for conversations (the default when the row is missing).
 pub async fn retention_years(conn: &impl ConnectionTrait) -> AppResult<i64> {
     let years = conn
-        .query_one(Statement::from_sql_and_values(
+        .query_one(Statement::from_string(
             DbBackend::Sqlite,
-            "SELECT retention_years FROM retention_policies WHERE module_code = ? AND archive_class = ?",
-            [RETENTION_MODULE.into(), RETENTION_CLASS.into()],
+            "SELECT retention_years FROM msg_settings WHERE id = 1".to_string(),
         ))
         .await?
         .map(|r| r.try_get::<i64>("", "retention_years"))
@@ -93,7 +113,8 @@ fn checked_years(years: i64) -> AppResult<i64> {
 /// The last activity before which a conversation is removed with this period.
 pub fn cutoff(now: DateTime<Utc>, years: i64) -> DateTime<Utc> {
     let months = u32::try_from(years.max(0) * 12).unwrap_or(u32::MAX);
-    now.checked_sub_months(Months::new(months)).unwrap_or(DateTime::<Utc>::MIN_UTC)
+    now.checked_sub_months(Months::new(months))
+        .unwrap_or(DateTime::<Utc>::MIN_UTC)
 }
 
 fn stamp(t: DateTime<Utc>) -> String {
@@ -131,43 +152,29 @@ pub async fn preview(conn: &impl ConnectionTrait, years: i64, now: DateTime<Utc>
 }
 
 /// Sets the period (the command checked `msg.manage` and the step-up); one audit line.
-pub async fn set_years<C: ConnectionTrait + TransactionTrait>(db: &C, actor_id: i64, years: i64) -> AppResult<RetentionSetting> {
+pub async fn set_years<C: ConnectionTrait + TransactionTrait>(
+    db: &C,
+    actor_id: i64,
+    years: i64,
+) -> AppResult<RetentionSetting> {
     let years = checked_years(years)?;
     let before = retention_years(db).await?;
     let txn = db.begin().await?;
-    let changed = txn
-        .execute(Statement::from_sql_and_values(
-            DbBackend::Sqlite,
-            "UPDATE retention_policies SET retention_years = ? WHERE module_code = ? AND archive_class = ?",
-            [years.into(), RETENTION_MODULE.into(), RETENTION_CLASS.into()],
-        ))
-        .await?
-        .rows_affected();
-    if changed == 0 {
-        // The row every PC seeds (migration 303) is missing here: seeded again with its identity.
-        let sync_id = crate::sync::identity::seeded_entity_sync_id(
-            "retention_policies",
-            &format!("{RETENTION_MODULE}:{RETENTION_CLASS}"),
-        );
-        txn.execute(Statement::from_sql_and_values(
-            DbBackend::Sqlite,
-            "INSERT INTO retention_policies (entity_sync_id, module_code, archive_class, retention_years, purge_mode, \
-                allow_restore, allow_purge, requires_legal_hold_check) VALUES (?, ?, ?, ?, 'scheduled', 0, 1, 0)",
-            [
-                sync_id.into(),
-                RETENTION_MODULE.into(),
-                RETENTION_CLASS.into(),
-                years.into(),
-            ],
-        ))
-        .await?;
-    }
+    // The row every PC seeds (migration 303) is seeded again here if it is missing.
+    ensure_settings_row(&txn).await?;
+    txn.execute(Statement::from_sql_and_values(
+        DbBackend::Sqlite,
+        "UPDATE msg_settings SET retention_years = ?, updated_by_id = ?, updated_at = ?, row_version = row_version + 1 \
+          WHERE id = 1",
+        [years.into(), actor_id.into(), stamp(crate::clock::now()).into()],
+    ))
+    .await?;
     crate::audit::writer::write_audit_event_in(
         &txn,
         crate::audit::writer::AuditEventInput {
             action_code: "msg.retention.changed".to_string(),
-            target_type: Some("retention_policy".to_string()),
-            target_id: Some(format!("{RETENTION_MODULE}:{RETENTION_CLASS}")),
+            target_type: Some("msg_settings".to_string()),
+            target_id: Some(SETTINGS_KEY.to_string()),
             actor_id: Some(actor_id),
             auth_context: "step_up".to_string(),
             result: "success".to_string(),
@@ -246,13 +253,19 @@ pub async fn purge_in(conn: &impl ConnectionTrait, now: DateTime<Utc>) -> AppRes
             conn.execute(Statement::from_sql_and_values(DbBackend::Sqlite, sql, ids.clone()))
                 .await?;
         }
-        // Answers point to earlier messages of the same conversation: cut those links first.
-        conn.execute(Statement::from_sql_and_values(
-            DbBackend::Sqlite,
-            format!("UPDATE msg_messages SET reply_to_message_id = NULL WHERE thread_id IN ({marks})"),
-            ids.clone(),
-        ))
-        .await?;
+        // References to the removed messages are cut first, wherever they are (an answer or a read
+        // mark is checked to stay in its conversation on arrival, but a row held from before is
+        // not trusted to): otherwise one stray reference would fail every daily run.
+        let removed_messages = format!("SELECT id FROM msg_messages WHERE thread_id IN ({marks})");
+        for sql in [
+            format!("UPDATE msg_messages SET reply_to_message_id = NULL WHERE reply_to_message_id IN ({removed_messages})"),
+            format!(
+                "UPDATE msg_user_marks SET read_up_to_message_id = NULL WHERE read_up_to_message_id IN ({removed_messages})"
+            ),
+        ] {
+            conn.execute(Statement::from_sql_and_values(DbBackend::Sqlite, sql, ids.clone()))
+                .await?;
+        }
         let removed = conn
             .execute(Statement::from_sql_and_values(
                 DbBackend::Sqlite,
@@ -277,8 +290,8 @@ pub async fn purge_in(conn: &impl ConnectionTrait, now: DateTime<Utc>) -> AppRes
             conn,
             crate::audit::writer::AuditEventInput {
                 action_code: "msg.retention.purged".to_string(),
-                target_type: Some("retention_policy".to_string()),
-                target_id: Some(format!("{RETENTION_MODULE}:{RETENTION_CLASS}")),
+                target_type: Some("msg_settings".to_string()),
+                target_id: Some(SETTINGS_KEY.to_string()),
                 actor_id: None,
                 auth_context: "system".to_string(),
                 result: "success".to_string(),
@@ -339,7 +352,9 @@ pub async fn purge_if_due<C: ConnectionTrait + TransactionTrait>(
     txn.commit().await?;
     if let Some(root) = media_root {
         for path in files {
-            let Some(relative) = crate::sync::media::media_storage_path(&path) else { continue };
+            let Some(relative) = crate::sync::media::media_storage_path(&path) else {
+                continue;
+            };
             if !path.starts_with(&format!("{}/", super::attachments::STORAGE_DIRECTORY)) {
                 continue;
             }

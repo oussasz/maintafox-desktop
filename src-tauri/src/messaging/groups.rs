@@ -113,7 +113,11 @@ async fn members_of(conn: &impl ConnectionTrait, group_id: i64) -> AppResult<Vec
     for r in &rows {
         let kind: String = r.try_get("", "member_kind")?;
         let (id, label, code) = match kind.as_str() {
-            MEMBER_USER => (r.try_get::<Option<i64>>("", "user_id")?, r.try_get::<Option<String>>("", "user_name")?, None),
+            MEMBER_USER => (
+                r.try_get::<Option<i64>>("", "user_id")?,
+                r.try_get::<Option<String>>("", "user_name")?,
+                None,
+            ),
             MEMBER_TEAM => (
                 r.try_get::<Option<i64>>("", "team_id")?,
                 r.try_get::<Option<String>>("", "team_name")?,
@@ -126,9 +130,16 @@ async fn members_of(conn: &impl ConnectionTrait, group_id: i64) -> AppResult<Vec
             ),
             _ => continue,
         };
-        let (Some(ref_id), Some(label)) = (id, label) else { continue };
+        let (Some(ref_id), Some(label)) = (id, label) else {
+            continue;
+        };
         if seen.insert((kind.clone(), ref_id)) {
-            out.push(GroupMember { kind, ref_id, label, code });
+            out.push(GroupMember {
+                kind,
+                ref_id,
+                label,
+                code,
+            });
         }
     }
     Ok(out)
@@ -182,7 +193,12 @@ async fn member_exists(conn: &impl ConnectionTrait, m: &GroupMemberInput) -> App
         .is_some())
 }
 
-fn audit(action: &str, group_id: i64, actor_id: i64, details: serde_json::Value) -> crate::audit::writer::AuditEventInput {
+fn audit(
+    action: &str,
+    group_id: i64,
+    actor_id: i64,
+    details: serde_json::Value,
+) -> crate::audit::writer::AuditEventInput {
     crate::audit::writer::AuditEventInput {
         action_code: action.to_string(),
         target_type: Some("msg_group".to_string()),
@@ -209,7 +225,10 @@ pub async fn save_group<C: ConnectionTrait + TransactionTrait>(
         return Err(refuse(ERR_GROUP_NAME_REQUIRED, "a group needs a name"));
     }
     if name.chars().count() > MAX_NAME_CHARS {
-        return Err(refuse(ERR_GROUP_NAME_REQUIRED, format!("at most {MAX_NAME_CHARS} characters")));
+        return Err(refuse(
+            ERR_GROUP_NAME_REQUIRED,
+            format!("at most {MAX_NAME_CHARS} characters"),
+        ));
     }
     let description: String = input.description.trim().chars().take(MAX_DESCRIPTION_CHARS).collect();
     let mut wanted: Vec<GroupMemberInput> = Vec::new();
@@ -353,7 +372,11 @@ pub async fn save_group<C: ConnectionTrait + TransactionTrait>(
     crate::audit::writer::write_audit_event_in(
         &txn,
         audit(
-            if created { "msg.group.created" } else { "msg.group.changed" },
+            if created {
+                "msg.group.created"
+            } else {
+                "msg.group.changed"
+            },
             group_id,
             actor_id,
             serde_json::json!({ "name": name, "members_added": added, "members_removed": removed }),
@@ -395,7 +418,11 @@ pub async fn set_group_active<C: ConnectionTrait + TransactionTrait>(
     crate::audit::writer::write_audit_event_in(
         &txn,
         audit(
-            if active { "msg.group.reactivated" } else { "msg.group.deactivated" },
+            if active {
+                "msg.group.reactivated"
+            } else {
+                "msg.group.deactivated"
+            },
             group_id,
             actor_id,
             serde_json::json!({}),

@@ -1636,6 +1636,7 @@ pub const SUPERVISOR_EXCLUSIONS: &[&str] = &[
     ENT_MANAGE,
     ACT_MANAGE,
     FIN_APPROVE,
+    MSG_MANAGE,
 ];
 
 /// Default Operator / Maintenance Technician permission set.
