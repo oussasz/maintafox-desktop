@@ -170,6 +170,9 @@
     "nothingFound": "The text does not say enough to code the failure.",
     "noCatalogue": "No failure codes are published in Reference data.",
     "suggestion": "AI suggestion",
-    "suggestionHint": "Suggested by the AI: keep, change or clear the value before saving."
+    "suggestionHint": "Suggested by the AI: keep, change or clear the value before saving.",
+    "confirm": "AI · to confirm",
+    "confirmHint": "Proposed by the AI from the cause written: click to confirm, or change the value.",
+    "confirmFirst": "Confirm or change the cause and mechanism proposed by the AI (“AI · to confirm”) before saving."
   }
 }

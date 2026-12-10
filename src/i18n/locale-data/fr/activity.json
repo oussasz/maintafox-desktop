@@ -276,7 +276,7 @@
       "permit__personal_lock_placed": "Cadenas personnel posé sur la boîte de consignation",
       "permit__personal_lock_removed": "Cadenas personnel retiré",
       "permit__personal_lock_forced_removal": "Cadenas personnel retiré de force (propriétaire absent)",
-      "ai__coding_accepted": "Codage IA accepté"
+      "ai__coding_accepted": "Codage IA conservé"
     },
     "module": {
       "none": "Sans module",

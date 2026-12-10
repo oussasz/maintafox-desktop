@@ -276,7 +276,7 @@
       "permit__personal_lock_placed": "Personal padlock placed on the group lock box",
       "permit__personal_lock_removed": "Personal padlock removed",
       "permit__personal_lock_forced_removal": "Personal padlock removed by force (owner absent)",
-      "ai__coding_accepted": "AI coding accepted"
+      "ai__coding_accepted": "AI coding kept"
     },
     "module": {
       "none": "No module",

@@ -170,6 +170,9 @@
     "nothingFound": "Le texte ne permet pas de coder la défaillance.",
     "noCatalogue": "Aucun code de défaillance publié dans les Données de référence.",
     "suggestion": "Suggestion IA",
-    "suggestionHint": "Proposé par l'IA : gardez, changez ou effacez la valeur avant d'enregistrer."
+    "suggestionHint": "Proposé par l'IA : gardez, changez ou effacez la valeur avant d'enregistrer.",
+    "confirm": "IA · à confirmer",
+    "confirmHint": "Proposé par l'IA d'après la cause notée : cliquez pour confirmer, ou changez la valeur.",
+    "confirmFirst": "Confirmez ou changez la cause et le mécanisme proposés par l'IA (« IA · à confirmer ») avant d'enregistrer."
   }
 }

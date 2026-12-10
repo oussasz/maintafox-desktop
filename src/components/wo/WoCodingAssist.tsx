@@ -57,6 +57,15 @@ export function WoCodingAssist({
     [],
   );
 
+  // Another work order opened in the same window: the question asked for the previous one stops.
+  useEffect(() => {
+    setPhase({ kind: "idle" });
+    return () => {
+      if (working.current) void cancelAnswer(working.current).catch(() => undefined);
+      working.current = null;
+    };
+  }, [woId]);
+
   if (state === "hidden") return null;
 
   const run = async () => {
@@ -84,7 +93,7 @@ export function WoCodingAssist({
         });
       }
     } catch (err) {
-      setPhase({ kind: "notice", text: appErrorReason(err) });
+      if (latest.current.woId === askedFor) setPhase({ kind: "notice", text: appErrorReason(err) });
     } finally {
       working.current = null;
     }

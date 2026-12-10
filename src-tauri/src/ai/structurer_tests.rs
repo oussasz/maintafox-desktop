@@ -50,7 +50,7 @@ fn an_unreadable_answer_proposes_nothing() {
 #[test]
 fn the_schema_holds_only_the_allowed_codes() {
     let schema = answer_schema(&catalogue(), BOTH);
-    assert_eq!(schema["properties"]["mode"]["enum"], json!(["ELP", "VIB", "inconnu"]));
+    assert_eq!(schema["properties"]["mode"]["enum"], json!(["inconnu", "ELP", "VIB"]));
     assert_eq!(
         schema["properties"]["vraie_panne"]["enum"],
         json!(["oui", "non", "inconnu"])

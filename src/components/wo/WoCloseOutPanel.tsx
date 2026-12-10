@@ -22,7 +22,16 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 
 import { AiSuggestionChip } from "@/components/ai/AiSuggestionChip";
-import { codingText, suggestionsFor } from "@/components/ai/coding-suggestions";
+import {
+  CONFIRM_FIELDS,
+  LOCKED_BY_CAUSE_ND,
+  type SaveCodingState,
+  acceptedFields,
+  codingText,
+  proposableFields,
+  suggestionsFor,
+  toConfirm,
+} from "@/components/ai/coding-suggestions";
 import { LinkedEntityBadge } from "@/components/common/LinkedEntityBadge";
 import { ReferenceCombobox } from "@/components/reference/ReferenceCombobox";
 import { Button } from "@/components/ui/button";
@@ -86,9 +95,6 @@ import {
 } from "./closeout-form";
 import { mergeWoPersonOptions, useWoPeopleOptions } from "./use-wo-people";
 
-/** "Cause non déterminée" empties and locks these: they are never saved as an AI value. */
-const LOCKED_BY_CAUSE_ND: readonly CodingField[] = ["mode", "cause", "mechanism", "effect"];
-
 // ── Props ─────────────────────────────────────────────────────────────────────
 
 interface WoCloseOutPanelProps {
@@ -123,14 +129,27 @@ function SectionHeader({
   );
 }
 
-/** A close-out field label, with "Suggestion IA" while the AI's value is untouched. */
-function CodingLabel({ htmlFor, text, ai }: { htmlFor: string; text: string; ai: boolean }) {
+/**
+ * A close-out field label, with "Suggestion IA" while the AI's value is untouched, or
+ * "IA · à confirmer" while it waits for the person's click.
+ */
+function CodingLabel({
+  htmlFor,
+  text,
+  ai,
+  onConfirm,
+}: {
+  htmlFor: string;
+  text: string;
+  ai: boolean;
+  onConfirm?: (() => void) | undefined;
+}) {
   return (
     <div className="flex min-w-0 items-center gap-f5">
       <Label htmlFor={htmlFor} className="truncate">
         {text}
       </Label>
-      {ai ? <AiSuggestionChip /> : null}
+      {ai ? <AiSuggestionChip onConfirm={onConfirm} /> : null}
     </div>
   );
 }
@@ -157,6 +176,7 @@ function SuccessBanner({ message }: { message: string }) {
 
 export function WoCloseOutPanel({ wo, canEdit, onClosed }: WoCloseOutPanelProps) {
   const { t } = useTranslation("ot");
+  const { t: tAi } = useTranslation("assistant");
   const { currencyLabel } = useFormatters();
   const { t: tPermits } = useTranslation("permits");
   const { info } = useSession();
@@ -200,14 +220,19 @@ export function WoCloseOutPanel({ wo, canEdit, onClosed }: WoCloseOutPanelProps)
   const [serviceCost, setServiceCost] = useState("");
   // Values the AI filled and the person has not changed since ("Suggestion IA").
   const [aiFields, setAiFields] = useState<ReadonlySet<CodingField>>(new Set());
+  // AI values of the cause and mechanism the person has not confirmed yet.
+  const [unconfirmed, setUnconfirmed] = useState<ReadonlySet<CodingField>>(new Set());
+  const without = (field: CodingField) => (s: ReadonlySet<CodingField>) => {
+    if (!s.has(field)) return s;
+    const next = new Set(s);
+    next.delete(field);
+    return next;
+  };
   const keepOwn = useCallback((field: CodingField) => {
-    setAiFields((s) => {
-      if (!s.has(field)) return s;
-      const next = new Set(s);
-      next.delete(field);
-      return next;
-    });
+    setAiFields(without(field));
+    setUnconfirmed(without(field));
   }, []);
+  const confirmAi = useCallback((field: CodingField) => setUnconfirmed(without(field)), []);
 
   // Version of the work order the S1-S3 form was loaded at: sent with each save so a change
   // made meanwhile (another person, another PC) is refused instead of silently overwritten.
@@ -362,6 +387,23 @@ export function WoCloseOutPanel({ wo, canEdit, onClosed }: WoCloseOutPanelProps)
   const handleSaveDetails = useCallback(async () => {
     const base = loadedCloseOut.current;
     if (!canEdit || loadedVersion == null || base == null) return;
+    const aiAtSave: SaveCodingState = {
+      ai: aiFields,
+      unconfirmed,
+      causeNotDetermined,
+      saved: {
+        symptom: symptomId,
+        mode: failureModeId,
+        cause: failureCauseId,
+        mechanism: failureMechanismId,
+        detection: detectionMethodId,
+        effect: failureEffectId,
+      },
+    };
+    if (toConfirm(aiAtSave).length > 0) {
+      setDetailError(tAi("coding.confirmFirst"));
+      return;
+    }
     setSavingDetails(true);
     setDetailError(null);
     setDetailSuccess(false);
@@ -429,22 +471,16 @@ export function WoCloseOutPanel({ wo, canEdit, onClosed }: WoCloseOutPanelProps)
       }
       setDetailSuccess(true);
       // "Suggéré par IA, validé par <personne>": the values are in the save's own audit.
-      const savedValue: Record<CodingField, unknown> = {
-        symptom: symptomId,
-        mode: failureModeId,
-        cause: failureCauseId,
-        mechanism: failureMechanismId,
-        detection: detectionMethodId,
-        effect: failureEffectId,
-        isFailure: null,
-      };
-      const accepted = [...aiFields].filter(
-        (f) => savedValue[f] != null && !(causeNotDetermined && LOCKED_BY_CAUSE_ND.includes(f)),
-      );
+      // "Suggéré par IA, conservé par <personne>": the values are in the save's own audit.
+      const accepted = acceptedFields(aiAtSave);
       if (accepted.length > 0) {
         void noteAcceptedCoding(currentWo.id, accepted).catch(() => undefined);
       }
-      setAiFields(new Set());
+      // Marks a proposal added during the save stay: those values are not saved yet.
+      const done = (s: ReadonlySet<CodingField>) =>
+        new Set([...s].filter((f) => !aiAtSave.ai.has(f)));
+      setAiFields(done);
+      setUnconfirmed(done);
       await refreshActiveWo();
       try {
         setCompletionGates(await evaluateWoCompletionGates(currentWo.id));
@@ -478,6 +514,8 @@ export function WoCloseOutPanel({ wo, canEdit, onClosed }: WoCloseOutPanelProps)
     refreshActiveWo,
     applyForm,
     aiFields,
+    unconfirmed,
+    tAi,
   ]);
 
   // ── AI coding proposal (OT structurer) ─────────────────────────────────
@@ -491,6 +529,7 @@ export function WoCloseOutPanel({ wo, canEdit, onClosed }: WoCloseOutPanelProps)
     detection: detectionMethodId,
     effect: failureEffectId,
     causeNotDetermined,
+    causeWritten: rootCauseSummary.trim() !== "",
   });
   codingNow.current = {
     symptom: symptomId,
@@ -500,13 +539,14 @@ export function WoCloseOutPanel({ wo, canEdit, onClosed }: WoCloseOutPanelProps)
     detection: detectionMethodId,
     effect: failureEffectId,
     causeNotDetermined,
+    causeWritten: rootCauseSummary.trim() !== "",
   };
 
   const applyCodingProposal = useCallback((proposal: CodingProposal): number => {
-    const { causeNotDetermined: locked, ...current } = codingNow.current;
+    const { causeNotDetermined, causeWritten, ...current } = codingNow.current;
     const { values, filled } = suggestionsFor(current, proposal);
-    // "Cause non déterminée" locks the analysis fields: only the symptom and the detection remain.
-    const kept = locked ? filled.filter((f) => !LOCKED_BY_CAUSE_ND.includes(f)) : filled;
+    // "Cause non déterminée" locks the analysis fields; the cause and mechanism need a written cause.
+    const kept = proposableFields(filled, { causeNotDetermined, causeWritten });
     // Each setter keeps a value chosen in the same instant.
     if (kept.includes("symptom")) setSymptomId((v) => v ?? values.symptom ?? null);
     if (kept.includes("mode")) setFailureModeId((v) => v ?? values.mode ?? null);
@@ -515,8 +555,13 @@ export function WoCloseOutPanel({ wo, canEdit, onClosed }: WoCloseOutPanelProps)
     if (kept.includes("detection")) setDetectionMethodId((v) => v ?? values.detection ?? null);
     if (kept.includes("effect")) setFailureEffectId((v) => v ?? values.effect ?? null);
     setAiFields((s) => new Set([...s, ...kept]));
+    setUnconfirmed((s) => new Set([...s, ...kept.filter((f) => CONFIRM_FIELDS.includes(f))]));
     return kept.length;
   }, []);
+
+  // Locked fields keep their AI mark hidden; un-ticking the box shows it again.
+  const aiShown = (field: CodingField) =>
+    aiFields.has(field) && !(causeNotDetermined && LOCKED_BY_CAUSE_ND.includes(field));
 
   // ── Submit verification ────────────────────────────────────────────────
 
@@ -779,7 +824,7 @@ export function WoCloseOutPanel({ wo, canEdit, onClosed }: WoCloseOutPanelProps)
           <CodingLabel
             htmlFor="wo-symptom"
             text={t("closeout.observedSymptom")}
-            ai={aiFields.has("symptom")}
+            ai={aiShown("symptom")}
           />
           <ReferenceCombobox
             id="wo-symptom"
@@ -819,14 +864,15 @@ export function WoCloseOutPanel({ wo, canEdit, onClosed }: WoCloseOutPanelProps)
           action={
             <WoCodingAssist
               woId={currentWo.id}
-              disabled={!isDetailEditable}
+              disabled={!isDetailEditable || savingDetails}
               text={() =>
+                // Line labels for the model (its instruction is in French), never shown.
                 codingText([
-                  currentWo.title,
-                  currentWo.description,
-                  narrative,
-                  rootCauseSummary,
-                  correctiveAction,
+                  ["Demande", currentWo.title],
+                  ["Description", currentWo.description],
+                  ["Constat", narrative],
+                  ["Cause notée", rootCauseSummary],
+                  ["Action", correctiveAction],
                 ])
               }
               onProposal={applyCodingProposal}
@@ -839,12 +885,7 @@ export function WoCloseOutPanel({ wo, canEdit, onClosed }: WoCloseOutPanelProps)
           <Checkbox
             id="wo-cause-nd"
             checked={causeNotDetermined}
-            onCheckedChange={(v) => {
-              setCauseNotDetermined(Boolean(v));
-              if (v) {
-                setAiFields((s) => new Set([...s].filter((f) => !LOCKED_BY_CAUSE_ND.includes(f))));
-              }
-            }}
+            onCheckedChange={(v) => setCauseNotDetermined(Boolean(v))}
             disabled={!isDetailEditable}
           />
           <Label htmlFor="wo-cause-nd" className="cursor-pointer">
@@ -857,7 +898,7 @@ export function WoCloseOutPanel({ wo, canEdit, onClosed }: WoCloseOutPanelProps)
             <CodingLabel
               htmlFor="wo-failure-mode"
               text={t("closeout.failureMode")}
-              ai={aiFields.has("mode")}
+              ai={aiShown("mode")}
             />
             <ReferenceCombobox
               id="wo-failure-mode"
@@ -879,7 +920,8 @@ export function WoCloseOutPanel({ wo, canEdit, onClosed }: WoCloseOutPanelProps)
             <CodingLabel
               htmlFor="wo-failure-cause"
               text={t("closeout.failureCause")}
-              ai={aiFields.has("cause")}
+              ai={aiShown("cause")}
+              onConfirm={unconfirmed.has("cause") ? () => confirmAi("cause") : undefined}
             />
             <ReferenceCombobox
               id="wo-failure-cause"
@@ -901,7 +943,7 @@ export function WoCloseOutPanel({ wo, canEdit, onClosed }: WoCloseOutPanelProps)
             <CodingLabel
               htmlFor="wo-failure-effect"
               text={t("closeout.failureEffect")}
-              ai={aiFields.has("effect")}
+              ai={aiShown("effect")}
             />
             <ReferenceCombobox
               id="wo-failure-effect"
@@ -923,7 +965,8 @@ export function WoCloseOutPanel({ wo, canEdit, onClosed }: WoCloseOutPanelProps)
             <CodingLabel
               htmlFor="wo-failure-mechanism"
               text={t("closeout.iso.mechanism")}
-              ai={aiFields.has("mechanism")}
+              ai={aiShown("mechanism")}
+              onConfirm={unconfirmed.has("mechanism") ? () => confirmAi("mechanism") : undefined}
             />
             <ReferenceCombobox
               id="wo-failure-mechanism"
@@ -945,7 +988,7 @@ export function WoCloseOutPanel({ wo, canEdit, onClosed }: WoCloseOutPanelProps)
             <CodingLabel
               htmlFor="wo-detection-method"
               text={t("closeout.iso.detection")}
-              ai={aiFields.has("detection")}
+              ai={aiShown("detection")}
             />
             <ReferenceCombobox
               id="wo-detection-method"

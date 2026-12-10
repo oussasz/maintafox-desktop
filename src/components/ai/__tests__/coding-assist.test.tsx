@@ -5,7 +5,14 @@
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-import { codingText, suggestionsFor } from "@/components/ai/coding-suggestions";
+import {
+  type SaveCodingState,
+  acceptedFields,
+  codingText,
+  proposableFields,
+  suggestionsFor,
+  toConfirm,
+} from "@/components/ai/coding-suggestions";
 import { WoCodingAssist } from "@/components/wo/WoCodingAssist";
 import { PermissionContext, type PermissionContextValue } from "@/contexts/PermissionContext";
 import type { AiStatus, CodingProposal } from "@/services/ai-service";
@@ -64,14 +71,69 @@ describe("suggestionsFor", () => {
     expect(filled).toEqual(["mode", "cause"]);
   });
 
-  it("joins the written parts, skipping the empty ones", () => {
-    expect(codingText(["Fuite", null, "  ", "joint changé"])).toBe("Fuite\njoint changé");
+  it("labels each written part, skipping the empty ones", () => {
+    expect(
+      codingText([
+        ["Demande", "Fuite"],
+        ["Description", null],
+        ["Constat", "  "],
+        ["Action", "joint changé"],
+      ]),
+    ).toBe("Demande : Fuite\nAction : joint changé");
+  });
+});
+
+describe("close-out rules for AI values", () => {
+  const ALL = ["symptom", "mode", "cause", "mechanism", "detection", "effect"] as const;
+
+  it("proposes the cause and mechanism only from a written cause", () => {
+    expect(proposableFields(ALL, { causeNotDetermined: false, causeWritten: false })).toEqual([
+      "symptom",
+      "mode",
+      "detection",
+      "effect",
+    ]);
+    expect(proposableFields(ALL, { causeNotDetermined: false, causeWritten: true })).toEqual([
+      ...ALL,
+    ]);
+  });
+
+  it("proposes only the symptom and detection under cause non déterminée", () => {
+    expect(proposableFields(ALL, { causeNotDetermined: true, causeWritten: true })).toEqual([
+      "symptom",
+      "detection",
+    ]);
+  });
+
+  const state = (over: Partial<SaveCodingState> = {}): SaveCodingState => ({
+    ai: new Set(["symptom", "cause", "mode"]),
+    unconfirmed: new Set(["cause"]),
+    causeNotDetermined: false,
+    saved: { symptom: 1, mode: 11, cause: 21 },
+    ...over,
+  });
+
+  it("asks to confirm an AI cause before saving, and notes only kept values", () => {
+    expect(toConfirm(state())).toEqual(["cause"]);
+    expect(acceptedFields(state({ unconfirmed: new Set() }))).toEqual(["symptom", "cause", "mode"]);
+  });
+
+  it("never notes a value saved empty or locked by cause non déterminée", () => {
+    const locked = state({ causeNotDetermined: true, unconfirmed: new Set() });
+    expect(toConfirm({ ...locked, unconfirmed: new Set(["cause"]) })).toEqual([]);
+    expect(acceptedFields(locked)).toEqual(["symptom"]);
+    expect(
+      acceptedFields(
+        state({ unconfirmed: new Set(), saved: { symptom: null, mode: 11, cause: 21 } }),
+      ),
+    ).toEqual(["cause", "mode"]);
   });
 });
 
 describe("WoCodingAssist", () => {
   beforeEach(() => {
     svc.structureWorkOrder.mockReset();
+    svc.cancelAnswer.mockReset().mockResolvedValue(undefined);
     useAiStore.setState({ status: STATUS });
   });
 
@@ -137,6 +199,8 @@ describe("WoCodingAssist", () => {
     answer({ status: "proposed", proposal: PROPOSAL });
     await waitFor(() => expect(screen.queryByRole("status")).toBeNull());
     expect(other).not.toHaveBeenCalled();
+    // The question asked for the previous work order was stopped.
+    expect(svc.cancelAnswer).toHaveBeenCalledTimes(1);
   });
 
   it("cannot be used when the close-out is locked", () => {
