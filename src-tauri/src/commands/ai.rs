@@ -912,9 +912,45 @@ pub async fn ai_note_accepted_coding(wo_id: i64, fields: Vec<String>, state: Sta
         wo_id,
     )
     .await?;
+    // Only a work order at close-out, and only fields that hold a saved value: the event never
+    // says "AI, confirmed" for a field that is empty.
+    use sea_orm::{ConnectionTrait, DbBackend, Statement};
+    let row = state
+        .db
+        .query_one(Statement::from_sql_and_values(
+            DbBackend::Sqlite,
+            format!(
+                "SELECT wos.code AS status_code, fd.symptom_id, fd.failure_mode_id, fd.failure_cause_id, \
+                        fd.failure_mechanism_id, fd.detection_method_id, fd.failure_effect_id \
+                 FROM work_orders wo \
+                 JOIN work_order_statuses wos ON wos.id = wo.status_id \
+                 LEFT JOIN work_order_failure_details fd ON fd.id = {} \
+                 WHERE wo.id = ?",
+                crate::wo::closeout::failure_detail_of_wo_sql("wo.id")
+            ),
+            [wo_id.into()],
+        ))
+        .await?;
+    let Some(row) = row else { return Ok(()) };
+    let status: String = row.try_get("", "status_code").unwrap_or_default();
+    if !matches!(status.as_str(), "in_progress" | "on_hold" | "completed") {
+        return Ok(());
+    }
+    let saved = |f: &str| {
+        let column = match f {
+            "symptom" => "symptom_id",
+            "mode" => "failure_mode_id",
+            "cause" => "failure_cause_id",
+            "mechanism" => "failure_mechanism_id",
+            "detection" => "detection_method_id",
+            "effect" => "failure_effect_id",
+            _ => return false,
+        };
+        row.try_get::<Option<i64>>("", column).ok().flatten().is_some()
+    };
     let kept: Vec<&str> = CODING_FIELDS
         .into_iter()
-        .filter(|f| fields.iter().any(|g| g == f))
+        .filter(|f| fields.iter().any(|g| g == f) && saved(f))
         .collect();
     if kept.is_empty() {
         return Ok(());

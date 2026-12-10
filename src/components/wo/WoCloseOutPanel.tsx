@@ -86,6 +86,9 @@ import {
 } from "./closeout-form";
 import { mergeWoPersonOptions, useWoPeopleOptions } from "./use-wo-people";
 
+/** "Cause non déterminée" empties and locks these: they are never saved as an AI value. */
+const LOCKED_BY_CAUSE_ND: readonly CodingField[] = ["mode", "cause", "mechanism", "effect"];
+
 // ── Props ─────────────────────────────────────────────────────────────────────
 
 interface WoCloseOutPanelProps {
@@ -426,7 +429,21 @@ export function WoCloseOutPanel({ wo, canEdit, onClosed }: WoCloseOutPanelProps)
       }
       setDetailSuccess(true);
       // "Suggéré par IA, validé par <personne>": the values are in the save's own audit.
-      void noteAcceptedCoding(currentWo.id, [...aiFields]).catch(() => undefined);
+      const savedValue: Record<CodingField, unknown> = {
+        symptom: symptomId,
+        mode: failureModeId,
+        cause: failureCauseId,
+        mechanism: failureMechanismId,
+        detection: detectionMethodId,
+        effect: failureEffectId,
+        isFailure: null,
+      };
+      const accepted = [...aiFields].filter(
+        (f) => savedValue[f] != null && !(causeNotDetermined && LOCKED_BY_CAUSE_ND.includes(f)),
+      );
+      if (accepted.length > 0) {
+        void noteAcceptedCoding(currentWo.id, accepted).catch(() => undefined);
+      }
       setAiFields(new Set());
       await refreshActiveWo();
       try {
@@ -465,40 +482,41 @@ export function WoCloseOutPanel({ wo, canEdit, onClosed }: WoCloseOutPanelProps)
 
   // ── AI coding proposal (OT structurer) ─────────────────────────────────
 
-  const applyCodingProposal = useCallback(
-    (proposal: CodingProposal): number => {
-      const { values, filled } = suggestionsFor(
-        {
-          symptom: symptomId,
-          mode: failureModeId,
-          cause: failureCauseId,
-          mechanism: failureMechanismId,
-          detection: detectionMethodId,
-          effect: failureEffectId,
-        },
-        proposal,
-      );
-      // "Cause non déterminée" locks the analysis fields: only the symptom may be proposed.
-      const kept = causeNotDetermined ? filled.filter((f) => f === "symptom") : filled;
-      if (kept.includes("symptom")) setSymptomId(values.symptom ?? null);
-      if (kept.includes("mode")) setFailureModeId(values.mode ?? null);
-      if (kept.includes("cause")) setFailureCauseId(values.cause ?? null);
-      if (kept.includes("mechanism")) setFailureMechanismId(values.mechanism ?? null);
-      if (kept.includes("detection")) setDetectionMethodId(values.detection ?? null);
-      if (kept.includes("effect")) setFailureEffectId(values.effect ?? null);
-      setAiFields((s) => new Set([...s, ...kept]));
-      return kept.length;
-    },
-    [
-      symptomId,
-      failureModeId,
-      failureCauseId,
-      failureMechanismId,
-      detectionMethodId,
-      failureEffectId,
-      causeNotDetermined,
-    ],
-  );
+  // Read when the answer comes (it may take a minute): the values on screen then, not at the click.
+  const codingNow = useRef({
+    symptom: symptomId,
+    mode: failureModeId,
+    cause: failureCauseId,
+    mechanism: failureMechanismId,
+    detection: detectionMethodId,
+    effect: failureEffectId,
+    causeNotDetermined,
+  });
+  codingNow.current = {
+    symptom: symptomId,
+    mode: failureModeId,
+    cause: failureCauseId,
+    mechanism: failureMechanismId,
+    detection: detectionMethodId,
+    effect: failureEffectId,
+    causeNotDetermined,
+  };
+
+  const applyCodingProposal = useCallback((proposal: CodingProposal): number => {
+    const { causeNotDetermined: locked, ...current } = codingNow.current;
+    const { values, filled } = suggestionsFor(current, proposal);
+    // "Cause non déterminée" locks the analysis fields: only the symptom and the detection remain.
+    const kept = locked ? filled.filter((f) => !LOCKED_BY_CAUSE_ND.includes(f)) : filled;
+    // Each setter keeps a value chosen in the same instant.
+    if (kept.includes("symptom")) setSymptomId((v) => v ?? values.symptom ?? null);
+    if (kept.includes("mode")) setFailureModeId((v) => v ?? values.mode ?? null);
+    if (kept.includes("cause")) setFailureCauseId((v) => v ?? values.cause ?? null);
+    if (kept.includes("mechanism")) setFailureMechanismId((v) => v ?? values.mechanism ?? null);
+    if (kept.includes("detection")) setDetectionMethodId((v) => v ?? values.detection ?? null);
+    if (kept.includes("effect")) setFailureEffectId((v) => v ?? values.effect ?? null);
+    setAiFields((s) => new Set([...s, ...kept]));
+    return kept.length;
+  }, []);
 
   // ── Submit verification ────────────────────────────────────────────────
 
@@ -821,7 +839,12 @@ export function WoCloseOutPanel({ wo, canEdit, onClosed }: WoCloseOutPanelProps)
           <Checkbox
             id="wo-cause-nd"
             checked={causeNotDetermined}
-            onCheckedChange={(v) => setCauseNotDetermined(Boolean(v))}
+            onCheckedChange={(v) => {
+              setCauseNotDetermined(Boolean(v));
+              if (v) {
+                setAiFields((s) => new Set([...s].filter((f) => !LOCKED_BY_CAUSE_ND.includes(f))));
+              }
+            }}
             disabled={!isDetailEditable}
           />
           <Label htmlFor="wo-cause-nd" className="cursor-pointer">

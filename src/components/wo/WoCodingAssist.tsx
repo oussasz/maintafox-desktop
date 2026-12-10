@@ -43,6 +43,10 @@ export function WoCodingAssist({
     permissions?.can(P.IA_MANAGE) ?? false,
   );
   const [phase, setPhase] = useState<Phase>({ kind: "idle" });
+  // The answer may come a minute later: it is applied with the window as it is then (the fields
+  // the person filled meanwhile stay theirs), and dropped if another work order is open.
+  const latest = useRef({ woId, onProposal });
+  latest.current = { woId, onProposal };
 
   // A proposal still being prepared is stopped when the window goes away.
   const working = useRef<string | null>(null);
@@ -57,14 +61,17 @@ export function WoCodingAssist({
 
   const run = async () => {
     const requestId = crypto.randomUUID();
+    const askedFor = woId;
     working.current = requestId;
     setPhase({ kind: "working", requestId });
     try {
       const outcome = await structureWorkOrder({ requestId, woId, text: text() });
-      if (outcome.status === "cancelled") {
+      if (latest.current.woId !== askedFor) {
+        setPhase({ kind: "idle" });
+      } else if (outcome.status === "cancelled") {
         setPhase({ kind: "idle" });
       } else if (outcome.status === "proposed" && outcome.proposal) {
-        const filled = onProposal(outcome.proposal);
+        const filled = latest.current.onProposal(outcome.proposal);
         setPhase(
           filled > 0
             ? { kind: "notice", text: t("coding.filled", { count: filled }) }

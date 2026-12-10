@@ -113,6 +113,32 @@ describe("WoCodingAssist", () => {
     expect(onProposal).not.toHaveBeenCalled();
   });
 
+  it("applies a late answer with the latest form, and drops it for another work order", async () => {
+    let answer: (v: unknown) => void = () => undefined;
+    svc.structureWorkOrder.mockImplementation(() => new Promise((r) => (answer = r)));
+    const first = vi.fn(() => 1);
+    const latest = vi.fn(() => 1);
+    const view = (woId: number, onProposal: () => number) => (
+      <PermissionContext.Provider value={permissions([P.IA_USE])}>
+        <WoCodingAssist woId={woId} text={() => "fuite au joint"} onProposal={onProposal} />
+      </PermissionContext.Provider>
+    );
+    const { rerender } = render(view(7, first));
+    fireEvent.click(screen.getByTestId("wo-coding-assist"));
+    // The person picks a value while the answer is prepared: the form hands a new callback.
+    rerender(view(7, latest));
+    answer({ status: "proposed", proposal: PROPOSAL });
+    await waitFor(() => expect(latest).toHaveBeenCalledWith(PROPOSAL));
+    expect(first).not.toHaveBeenCalled();
+
+    const other = vi.fn(() => 1);
+    fireEvent.click(await screen.findByTestId("wo-coding-assist"));
+    rerender(view(8, other));
+    answer({ status: "proposed", proposal: PROPOSAL });
+    await waitFor(() => expect(screen.queryByRole("status")).toBeNull());
+    expect(other).not.toHaveBeenCalled();
+  });
+
   it("cannot be used when the close-out is locked", () => {
     render(
       <PermissionContext.Provider value={permissions([P.IA_USE])}>
