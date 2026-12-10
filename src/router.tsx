@@ -16,6 +16,9 @@ import { P } from "@shared/rbac/permissions.generated";
 const EquipmentPage = lazyPage("EquipmentPage", () =>
   import("@/pages/EquipmentPage").then((m) => ({ default: m.EquipmentPage })),
 );
+const AssetRecordPage = lazyPage("AssetRecordPage", () =>
+  import("@/pages/assets/AssetRecordPage").then((m) => ({ default: m.AssetRecordPage })),
+);
 const AssetImportPage = lazyPage("AssetImportPage", () =>
   import("@/pages/assets/AssetImportPage").then((m) => ({
     default: m.AssetImportPage,
@@ -161,6 +164,9 @@ const NotificationsPage = lazyPage("NotificationsPage", () =>
 const SettingsPage = lazyPage("SettingsPage", () =>
   import("@/pages/SettingsPage").then((m) => ({ default: m.SettingsPage })),
 );
+const AssistantPage = lazyPage("AssistantPage", () =>
+  import("@/pages/AssistantPage").then((m) => ({ default: m.AssistantPage })),
+);
 const HelpPage = lazyPage("HelpPage", () =>
   import("@/pages/HelpPage").then((m) => ({ default: m.HelpPage })),
 );
@@ -232,6 +238,8 @@ const routes: RouteObject[] = [
                     element: <PermissionRoute permission={P.EQ_VIEW} />,
                     children: [
                       { path: "equipment", element: <EquipmentPage /> },
+                      // One asset's record; the static `equipment/import` segment wins over `:assetId`.
+                      { path: "equipment/:assetId", element: <AssetRecordPage /> },
                       // The import screen needs the import right (the backend commands do too).
                       {
                         element: <PermissionRoute permission={P.EQ_IMPORT} />,
@@ -417,6 +425,11 @@ const routes: RouteObject[] = [
                   {
                     path: "activity",
                     element: <Navigate to="/settings?tab=activity" replace />,
+                  },
+                  {
+                    // Local AI assistants (ADR-006): the page says so when no model is installed.
+                    element: <PermissionRoute permission={P.IA_USE} />,
+                    children: [{ path: "assistant", element: <AssistantPage /> }],
                   },
                   { path: "settings", element: <SettingsPage /> },
                   { path: "help", element: <HelpPage /> },

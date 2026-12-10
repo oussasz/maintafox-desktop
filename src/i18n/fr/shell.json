@@ -603,6 +603,8 @@
       "rams": "Fiabilité (RAMS)"
     },
     "dashboard": "Vue d'ensemble",
+    "assistant": "Assistant IA",
+    "assistantNotInstalled": "Assistant IA : à installer dans Paramètres",
     "vendorConsole": "Console fournisseur",
     "equipment": "Équipements",
     "requests": "Demandes d'intervention",
@@ -639,7 +641,8 @@
     "ramsBadActors": "Mauvais acteurs",
     "ramsStudies": "Études de fiabilité",
     "ramsDecisions": "Décisions de fiabilité",
-    "ramsQuality": "Qualité des données"
+    "ramsQuality": "Qualité des données",
+    "assistantWorking": "L'assistant travaille"
   },
   "notFound": {
     "title": "Cette page n'existe pas",

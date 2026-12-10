@@ -1058,6 +1058,24 @@
       "requires_step_up": false,
       "usage": "both",
       "aliases": []
+    },
+    {
+      "name": "ia.use",
+      "description": "Ask the local AI maintenance assistants (Dalil, Marko); suggestions only",
+      "category": "ia",
+      "is_dangerous": false,
+      "requires_step_up": false,
+      "usage": "both",
+      "aliases": []
+    },
+    {
+      "name": "ia.manage",
+      "description": "Install, remove and enable the local AI model on this PC",
+      "category": "ia",
+      "is_dangerous": true,
+      "requires_step_up": true,
+      "usage": "both",
+      "aliases": []
     }
   ],
   "dependencies": [
@@ -1114,7 +1132,8 @@
     { "permission": "arc.export", "requires": "arc.view", "dep_type": "hard" },
     { "permission": "arc.purge", "requires": "arc.restore", "dep_type": "hard" },
     { "permission": "adm.audit", "requires": "log.view", "dep_type": "warn" },
-    { "permission": "msg.manage", "requires": "msg.use", "dep_type": "hard" }
+    { "permission": "msg.manage", "requires": "msg.use", "dep_type": "hard" },
+    { "permission": "ia.manage", "requires": "ia.use", "dep_type": "hard" }
   ],
   "role_defaults": {
     "supervisor_exclusions": [
@@ -1136,7 +1155,8 @@
       "ent.manage",
       "act.manage",
       "fin.approve",
-      "msg.manage"
+      "msg.manage",
+      "ia.manage"
     ],
     "operator": [
       "eq.view",
@@ -1254,7 +1274,8 @@
       "org.view",
       "doc.view",
       "rep.view",
-      "msg.use"
+      "msg.use",
+      "ia.use"
     ],
     "Technician Template": [
       "ot.view",
@@ -1270,7 +1291,8 @@
       "ptw.lock_own",
       "doc.view",
       "trn.view",
-      "msg.use"
+      "msg.use",
+      "ia.use"
     ],
     "Planner Template": [
       "plan.view",
@@ -1286,7 +1308,8 @@
       "pm.create",
       "pm.edit",
       "inv.view",
-      "msg.use"
+      "msg.use",
+      "ia.use"
     ],
     "Observer Template": ["ot.view", "di.view", "pm.view", "eq.view", "msg.use"],
     "Finance Manager Template": [
@@ -1347,7 +1370,8 @@
       "log.view",
       "doc.view",
       "rep.view",
-      "msg.use"
+      "msg.use",
+      "ia.use"
     ],
     "Maintenance Manager Template": [
       "di.view",
@@ -1393,7 +1417,8 @@
       "doc.view",
       "log.view",
       "msg.use",
-      "msg.manage"
+      "msg.manage",
+      "ia.use"
     ],
     "Cost Controller Template": [
       "fin.view",
