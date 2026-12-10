@@ -15,6 +15,8 @@ pub mod context;
 pub mod download;
 pub mod engine;
 pub mod store;
+pub mod structurer;
+pub mod structurer_db;
 
 use std::collections::HashMap;
 use std::path::PathBuf;
