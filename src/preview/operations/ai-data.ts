@@ -151,6 +151,24 @@ export const AI_ANSWERS: Answers = {
     const sentence = text.charAt(0).toUpperCase() + text.slice(1);
     return { status: "proposed", proposal: /[.!?]$/.test(sentence) ? sentence : `${sentence}.` };
   },
+  // Demo only (synthetic): the structurer proposes the reference values of the preview's catalogue
+  // (symptom "Fuite", mode "Fuite externe"); the real one reads the plant's published values.
+  ai_structure_wo: async () => {
+    await new Promise((r) => setTimeout(r, 700));
+    return {
+      status: "proposed",
+      proposal: {
+        symptomId: 4101,
+        failureModeId: 5206,
+        failureCauseId: null,
+        failureMechanismId: null,
+        detectionMethodId: null,
+        failureEffectId: null,
+        isFailure: null,
+      },
+    };
+  },
+  ai_note_accepted_coding: async () => null,
   ai_chat: async (args) => {
     const channel = args?.["onEvent"] as Emit | undefined;
     channel?.onmessage({ kind: "cards", cards: CARDS });

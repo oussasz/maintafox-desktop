@@ -12,7 +12,7 @@ export function AiSuggestionChip({ className }: { className?: string }) {
   return (
     <span
       className={cn(
-        "inline-flex shrink-0 items-center gap-f2 whitespace-nowrap rounded-sm border border-primary/30 bg-primary/5 px-f3 text-[10px] font-medium leading-none py-f2 text-primary",
+        "inline-flex shrink-0 items-center gap-f2 whitespace-nowrap rounded-sm border border-primary/40 bg-primary/10 px-f3 py-f2 text-[10px] font-medium leading-none text-text-primary",
         className,
       )}
       title={t("coding.suggestionHint")}
