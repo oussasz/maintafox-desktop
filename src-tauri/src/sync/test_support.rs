@@ -516,6 +516,35 @@ const VALUE_OVERRIDES: &[(&str, &str, &str)] = &[
     // author, submitter and approver are three generic accounts (one parent row per reference), so
     // a four-eyes approval, not flagged a self-approval, approved after it was submitted.
     ("work_permits", "self_approved", "0"),
+    // A received participant or message comes from someone taking part (`messaging::sync_check`):
+    // the generic participant is the conversation's creator, added by them, and the generic
+    // message is theirs (the conversation is created just before as its parent). An answer stays
+    // in its conversation: the generic message answers none. A link is written by its message's
+    // author (the message is created just before as its parent).
+    ("msg_thread_participants", "participant_kind", "'user'"),
+    (
+        "msg_thread_participants",
+        "user_id",
+        "(SELECT created_by_id FROM msg_threads ORDER BY id DESC LIMIT 1)",
+    ),
+    (
+        "msg_thread_participants",
+        "added_by_id",
+        "(SELECT created_by_id FROM msg_threads ORDER BY id DESC LIMIT 1)",
+    ),
+    ("msg_thread_participants", "team_id", "NULL"),
+    ("msg_thread_participants", "msg_group_id", "NULL"),
+    (
+        "msg_messages",
+        "author_id",
+        "(SELECT created_by_id FROM msg_threads ORDER BY id DESC LIMIT 1)",
+    ),
+    ("msg_messages", "reply_to_message_id", "NULL"),
+    (
+        "msg_message_links",
+        "author_id",
+        "(SELECT author_id FROM msg_messages ORDER BY id DESC LIMIT 1)",
+    ),
     ("work_permits", "submitted_at", "'2026-01-01T08:00:00Z'"),
     ("work_permits", "approved_at", "'2026-01-01T09:00:00Z'"),
     // The generic isolation is fitted and verified under that active permit, its lock still on: a

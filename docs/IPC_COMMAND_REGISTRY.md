@@ -557,6 +557,70 @@ Each entry must include:
 
 ---
 
+### `get_role_dashboard_kpis`
+| Field | Value |
+|---|---|
+| **Location** | `src-tauri/src/commands/role_dashboard.rs` (engine `src-tauri/src/analytics/role_dashboard.rs`) |
+| **Input** | `filter: { period_days: 30 \| 90 \| 365, org_node_id: number \| null }` (other periods refused `GATE_ROLE_DASHBOARD_PERIOD_INVALID`) |
+| **Output** | `AppResult<RoleDashboardKpis>` → `{ period_days, org_node_id, period_start, period_end, previous_start, reliability_window_days, work_mix_monthly, bad_actors, cost_split_monthly, wo_ageing, hse: { permits, safety_pm_overdue }, repeat_failures, inventory }`; every figure carries its current and previous value; a figure is `null` when the reader lacks its permission there |
+| **TS Type** | `RoleDashboardKpis` (`shared/ipc-types.ts`) |
+| **Auth required** | Yes + rep.view somewhere; a given `org_node_id` must be inside the reader's rep.view scope (`SCOPE_OUTSIDE_SITE`). Per figure: ot.view (work mix, ageing), ram.view (bad actors; cost needs fin.view at the equipment's site), fin.view (cost split), ptw.view (permits), pm.view (overdue safety PM), eq.view (repeat failures), inv.view plant-wide and all sites only (stock counts) — each read on the reader's own sites, never plant-wide for a site user |
+| **AppState fields** | `db` (read), `session` (read), `permission_cache` (read) |
+| **TS Service** | `src/services/role-dashboard-service.ts::getRoleDashboardKpis` |
+| **Phase** | F4 PR 4 (Tableaux de bord) |
+| **Description** | Read-only figures of the "Tableaux de bord" role tabs, KPI-068 to KPI-080 (`docs/engineering/KPI_CATALOG.md`): monthly work mix by nature, bad actors top 10, monthly cost split, open-OT ageing, HSE row, repeat-failure share, stock-count accuracy and self-approvals. Rates are pooled over the scope. |
+
+---
+
+
+### Local AI assistants (ADR-006)
+
+Module `src-tauri/src/commands/ai.rs`; TS service `src/services/ai-service.ts`. State: `AiRuntime`
+(managed next to `AppState`: engine, transfer slot, chats in progress) and `db` for the audit and the
+reused read commands. Files under `<app data>/ai`. Optional feature: with no model installed nothing
+changes. The window never calls the local engine (127.0.0.1, random key); everything goes through
+these commands.
+
+| Command | Input | Output | Auth | Description |
+|---|---|---|---|---|
+| `ai_status` | None | `AiStatus { supported, totalRamGb, availableRamGb, engineBundled, recommendedModelId, installedModelId, enabled, ready, engine, transferRunning, models[] }` | Session | Hardware check, installed model, engine state (`off\|starting\|ready\|busy`) |
+| `ai_download_model` | `modelId`, `onProgress: Channel<TransferEvent>` | `AiStatus` | `ia.manage` + step-up | Pinned URL, resumable (`Range`), size + SHA-256 check, audit `ai.model_installed`. Errors `AI_DOWNLOAD_*`, `AI_MODEL_CHECKSUM_MISMATCH`, `AI_TRANSFER_RUNNING` |
+| `ai_import_model` | `modelId`, `filePath`, `onProgress` | `AiStatus` | `ia.manage` + step-up | Same checks from a file (USB key, offline site) |
+| `ai_cancel_transfer` | None | `()` | `ia.manage` | Pauses a download (part kept) or stops an import |
+| `ai_remove_model` | None | `AiStatus` | `ia.manage` + step-up | Stops the engine, deletes model and partial files, audit `ai.model_removed` |
+| `ai_set_enabled` | `enabled` | `AiStatus` | `ia.manage` + step-up | Switches the assistants on or off on this PC, audit `ai.enabled`/`ai.disabled` |
+| `ai_warm_up` | None | `()` | `ia.use` | Starts the engine ahead of the first question. Errors `AI_DISABLED`, `AI_NOT_INSTALLED`, `AI_ENGINE_MISSING`, `AI_LOW_MEMORY`, `AI_ENGINE_FAILED` |
+| `ai_chat` | `request { requestId, persona: dalil\|marko, messages[], context: {kind: workOrder\|equipment, id} \| null }`, `onEvent: Channel<AiChatEvent>` | `AiChatOutcome { gate, answer, items[], cards[], cancelled }`; events `cards`, `item`, `partial`, `starting` | `ia.use` | Cards read through `get_wo` / `list_wo` / `list_assets` / `get_asset_by_id` / `get_asset_history_summary` with the caller's rights (attached record and codes typed in the question), topic check (fail closed), then typed lines (summary, finding, step, check, safety) forced by a grammar. Writes nothing |
+| `ai_cancel_chat` | `requestId` | `()` | `ia.use` | Stops an answer being written |
+
+---
+
+### Internal messaging (migration 303)
+
+Module `src-tauri/src/commands/messaging.rs`; TS service `src/services/messaging-service.ts`. State: `db`
+and `session`. Every command needs a session; a person reads only the conversations they take part in
+(`messaging::access`). Attachments are limited to 25 MB (`MSG_ATTACHMENT_TOO_LARGE`).
+
+| Command | Input | Output | Auth | Description |
+|---|---|---|---|---|
+| `msg_list_threads` | `folder: inbox\|starred\|archived\|sent`, `search?`, `limit?` | `ThreadSummary[]` | `msg.use` | The caller's conversations in a folder |
+| `msg_get_thread` | `threadId` | `ThreadDetail` | `msg.use` | Messages, participants and attachments of one conversation |
+| `msg_create_thread` | `input: NewThreadInput` | `Sent` | `msg.use` | New conversation to people or groups, with optional record links |
+| `msg_send_message` | `input: NewMessageInput` | `Sent` | `msg.use` | Reply in a conversation the caller takes part in |
+| `msg_add_participants` | `threadId`, `recipients` | `number` (people added) | `msg.use` | Adds people or groups to a conversation |
+| `msg_mark_thread` | `threadId`, `mark` | `()` | `msg.use` | Per-person marks: read, archive, unarchive, star, unstar, mute, unmute |
+| `msg_unread_count` | None | `number` | `msg.use` | Unread conversations of the caller |
+| `msg_search_recipients` | `query` | `RecipientOption[]` | `msg.use` | People and groups, by label |
+| `msg_search_link_targets` | `query`, `kinds?` | `RecordCard[]` | `msg.use` | Records a message can link to, limited to what the caller may see |
+| `msg_list_categories` | None | `MessageCategoryOption[]` | `msg.use` | Message categories from the reference data |
+| `msg_add_attachment` | `messageId`, `fileName`, `mimeType`, `fileBytes` | `AttachmentView` | `msg.use` | Author only; stored in the attachment folder, synced |
+| `msg_read_attachment` | `attachmentId` | `AttachmentFile` | `msg.use` | Only for a conversation the caller takes part in |
+| `msg_list_groups` | None | `MessagingGroup[]` | `msg.manage` | Messaging groups, active and inactive |
+| `msg_save_group` | `input: SaveGroupInput` | `number` (group id) | `msg.manage` | Create or edit; name unique in any letter case; members audited by label |
+| `msg_set_group_active` | `groupId`, `expectedRowVersion`, `active` | `()` | `msg.manage` | Activate or deactivate (optimistic row version) |
+| `msg_get_retention` | None | `RetentionSetting` | `msg.manage` | Retention period in years |
+| `msg_preview_retention` | `years` | `RetentionPreview` | `msg.manage` | What a new period would erase, nothing changed |
+| `msg_set_retention` | `years` | `RetentionSetting` | `msg.manage` + step-up | Changes the period; audited |
 
 ## Command Summary
 
@@ -615,6 +679,8 @@ Each entry must include:
 | `update_sla_rule` | `commands::di::update_sla_rule` | Yes + di.admin | `db` (read + write), `session` (read) | `di-conversion-service.ts::updateSlaRule` |
 | `list_di_change_events` | `commands::di::list_di_change_events` | Yes + di.view | `db` (read), `session` (read) | `di-audit-service.ts::listDiChangeEvents` |
 | `list_all_di_change_events` | `commands::di::list_all_di_change_events` | Yes + di.admin | `db` (read), `session` (read) | `di-audit-service.ts::listAllDiChangeEvents` |
+| `set_work_order_failure_flag` | `commands::wo::set_work_order_failure_flag` | Yes + ot.edit (at the work order's site) | `db` (read + write), `session` (read) | `wo-service.ts::setWorkOrderFailureFlag` — "vraie panne" of an open corrective work order (`{ wo_id, is_failure, expected_row_version }` → `WorkOrder`); refused once closed/cancelled or when not corrective; audited `failure_flag_changed` (F4, migration 304) |
+| `get_role_dashboard_kpis` | `commands::role_dashboard::get_role_dashboard_kpis` | Yes + rep.view (each figure on its own permission's sites) | `db` (read), `session` (read), `permission_cache` (read) | `role-dashboard-service.ts::getRoleDashboardKpis` |
 
 ## Rules
 

@@ -366,6 +366,7 @@ export function WoDepannageForm({ onClose, onOpenWo, onCreated }: FormProps) {
 
       <FormField name="depannage-description" label={t("form.description.label")}>
         <Textarea
+          aiAssist
           id="depannage-description"
           value={description}
           rows={2}

@@ -4,6 +4,8 @@ import { useTranslation } from "react-i18next";
 import { useNavigate } from "react-router-dom";
 
 import { Button } from "@/components/ui";
+import { StatusChip } from "@/components/ui/status-chip";
+import { PERMIT_STATUS_TONE, toneOf } from "@/design-system/tone";
 import { useAccessAt } from "@/hooks/use-access-at";
 import { describeAppError } from "@/lib/app-error";
 import {
@@ -88,37 +90,69 @@ export function WoPermitGateCard({
 
   const live = permit != null && !TERMINAL_PERMIT_STATUSES.has(permit.status) ? permit : null;
   const ready = live?.status === "active";
+  // A permit that no longer covers the work (suspended, revalidation required, expired, cancelled)
+  // means the work must stop: danger tone, and the sentence says so — never the amber "required".
+  const stopKey =
+    permit?.status === "suspended"
+      ? "woGate.stopSuspended"
+      : permit?.status === "revalidation_required"
+        ? "woGate.stopRevalidation"
+        : permit?.status === "expired"
+          ? "woGate.stopExpired"
+          : permit?.status === "cancelled"
+            ? "woGate.stopCancelled"
+            : null;
+  const stop = stopKey != null && permit != null ? permit : null;
+  const shown = stop ?? live;
 
   return (
     <section
       aria-label={t("woGate.title")}
       data-testid="wo-permit-gate"
+      role={stop ? "alert" : undefined}
       className={`flex flex-wrap items-center gap-3 rounded-tile border px-3 py-2 text-sm ${
-        ready
-          ? "border-tone-success-border bg-tone-success-bg"
-          : "border-tone-warning-border bg-tone-warning-bg"
+        stop
+          ? "border-tone-danger-border bg-tone-danger-bg"
+          : ready
+            ? "border-tone-success-border bg-tone-success-bg"
+            : "border-tone-warning-border bg-tone-warning-bg"
       }`}
     >
-      <HardHat className="h-4 w-4 shrink-0 text-text-muted" aria-hidden />
+      <HardHat
+        className={`h-4 w-4 shrink-0 ${stop ? "text-tone-danger-fg" : "text-text-muted"}`}
+        aria-hidden
+      />
       <div className="min-w-0 flex-1">
         <p className="font-medium text-text-primary">
-          {ready ? t("woGate.ready") : t("woGate.required")}
+          {stopKey != null ? t(stopKey) : ready ? t("woGate.ready") : t("woGate.required")}
         </p>
-        <p className="text-xs text-text-muted">
-          {live
-            ? t("woGate.linked", { code: live.code, status: t(`status.${live.status}`) })
-            : t("woGate.none")}
+        <p className="flex flex-wrap items-center gap-2 text-xs text-text-muted">
+          {shown ? (
+            <>
+              <span>{t("woGate.linked", { code: shown.code })}</span>
+              <StatusChip
+                label={t(`status.${shown.status}`, { defaultValue: t("status.unknown") })}
+                tone={toneOf(PERMIT_STATUS_TONE, shown.status)}
+                flow="permit"
+                code={shown.status}
+              />
+            </>
+          ) : (
+            t("woGate.none")
+          )}
         </p>
       </div>
-      {live ? (
+      {shown ? (
         <Button
           size="sm"
           variant="outline"
-          onClick={() => navigate(`/permits?${PERMIT_QUERY_SELECT}=${live.id}`)}
+          onClick={() => navigate(`/permits?${PERMIT_QUERY_SELECT}=${shown.id}`)}
         >
           {t("woGate.open")}
         </Button>
-      ) : can(P.PTW_ISSUE) ? (
+      ) : null}
+      {/* No live permit (none yet, or the last one expired / was cancelled): a new one can be asked. */}
+      {!live && can(P.PTW_ISSUE) ? (
         <Button
           size="sm"
           onClick={() => navigate(`/permits?${PERMIT_QUERY_CREATE_FOR_WO}=${workOrderId}`)}

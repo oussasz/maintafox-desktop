@@ -146,4 +146,15 @@ describe("event and action names", () => {
     );
     expect(lines.map((l) => l.key)).toEqual(["Motif"]);
   });
+
+  it("labels the local AI audit details, model name included (no raw code)", () => {
+    const fr = tFor(frActivity);
+    const lines = payloadLines({ modelId: "standard", source: "download", verified: true }, fr);
+    expect(lines).toEqual([
+      { key: "Modèle IA", value: "Maintafox IA Standard" },
+      { key: "Fichier vérifié", value: "Oui" },
+    ]);
+    // A free-text value is never looked up as a label.
+    expect(payloadLines({ reason: "fuite: joint" }, fr)[0]?.value).toBe("fuite: joint");
+  });
 });

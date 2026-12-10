@@ -219,6 +219,11 @@ pub struct WorkOrder {
     pub closeout_validation_passed: bool,
     pub no_downtime_attestation: bool,
     pub no_downtime_attestation_reason: Option<String>,
+    /// "Vraie panne" (migration 304): the equipment really failed (`Some(true)`, always once the
+    /// failure record exists: `wo::types::stored_failure_sql`), did not (`Some(false)`), or not
+    /// decided / not corrective (`None`). Read through `wo::types::effective_is_failure`, never alone.
+    #[serde(default)]
+    pub is_failure: Option<bool>,
     pub row_version: i64,
     pub created_at: String,
     pub updated_at: String,
@@ -658,6 +663,10 @@ pub fn map_work_order(row: &QueryResult) -> AppResult<WorkOrder> {
         no_downtime_attestation_reason: row
             .try_get::<Option<String>>("", "no_downtime_attestation_reason")
             .map_err(|e| decode_err("no_downtime_attestation_reason", e))?,
+        is_failure: row
+            .try_get::<Option<i64>>("", "is_failure")
+            .map_err(|e| decode_err("is_failure", e))?
+            .map(|v| v != 0),
         row_version: row
             .try_get::<i64>("", "row_version")
             .map_err(|e| decode_err("row_version", e))?,

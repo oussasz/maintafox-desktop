@@ -603,6 +603,8 @@
       "rams": "Reliability (RAMS)"
     },
     "dashboard": "Overview",
+    "assistant": "AI assistant",
+    "assistantNotInstalled": "AI assistant: install it in Settings",
     "vendorConsole": "Vendor console",
     "equipment": "Equipment",
     "requests": "Intervention Requests",
@@ -614,7 +616,7 @@
     "inventory": "Stock & Purchasing",
     "personnel": "Personnel",
     "training": "Qualifications",
-    "analytics": "Analytics",
+    "analytics": "Dashboards",
     "reliability": "Reliability (RAMS)",
     "ramsWeibull": "Life analysis (Weibull)",
     "ramsFmeca": "FMECA (failures, causes, severity)",
@@ -639,7 +641,8 @@
     "ramsBadActors": "Bad actors",
     "ramsStudies": "Reliability studies",
     "ramsDecisions": "Reliability decisions",
-    "ramsQuality": "Data quality"
+    "ramsQuality": "Data quality",
+    "assistantWorking": "The assistant is working"
   },
   "notFound": {
     "title": "This page does not exist",
@@ -749,5 +752,9 @@
       "check": "Check for the required update",
       "adminHint": "An administrator of this computer installs the update: sign in as an administrator, then install it here. After the restart, check the licence again."
     }
+  },
+  "messages": {
+    "open": "Messages",
+    "aria": "Messages, {{count}} unread"
   }
 }

@@ -1,0 +1,163 @@
+{
+  "page": {
+    "title": "Assistant IA",
+    "notReady": "L'assistant IA n'est pas installé sur ce poste. Un administrateur l'installe dans Paramètres › Assistant IA."
+  },
+  "persona": {
+    "dalil": {
+      "name": "Dalil",
+      "role": "Technicien : étapes courtes et concrètes",
+      "hello": "Décrivez la panne ou la tâche, je propose les étapes.",
+      "placeholder": "Ex. la pompe P3 vibre au démarrage"
+    },
+    "marko": {
+      "name": "Marko",
+      "role": "Ingénieur : analyse, fiabilité, rapports",
+      "hello": "Posez une question d'analyse : causes, historique, préventif.",
+      "placeholder": "Ex. pourquoi ce compresseur tombe-t-il en panne ?"
+    }
+  },
+  "chat": {
+    "label": "Conversation",
+    "inputLabel": "Votre question",
+    "send": "Envoyer",
+    "stop": "Arrêter la réponse",
+    "stopped": "Réponse arrêtée.",
+    "thinking": "Réflexion…",
+    "helpLabel": "À propos des assistants",
+    "help": "Dalil et Marko fonctionnent sur ce poste, sans internet. Ils répondent avec les fiches de la GMAO, ne parlent que de maintenance, proposent sans rien modifier, et ne voient que les données auxquelles vous avez accès. Vérifiez toujours leurs propositions."
+  },
+  "context": {
+    "label": "Contexte",
+    "title": "Contexte joint",
+    "helpLabel": "À propos du contexte",
+    "help": "Joignez un OT ou un équipement, ou tapez son code dans la question (ex. CHD-01) : ses fiches s'affichent dans la réponse, lues avec vos droits.",
+    "searchWo": "Rechercher un OT (code ou titre)",
+    "kind": {
+      "workOrder": "OT",
+      "equipment": "Équipement"
+    },
+    "detach": "Retirer le contexte",
+    "suggestOnly": "Propositions seulement : rien n'est modifié."
+  },
+  "engine": {
+    "starting": "Démarrage de l'assistant…"
+  },
+  "refusal": {
+    "offTopic": "Je ne réponds qu'aux questions de maintenance.",
+    "forbiddenData": "Je ne traite pas ces données (personnes, paie, accès)."
+  },
+  "settings": {
+    "title": "Assistant IA",
+    "helpLabel": "À propos de l'assistant IA",
+    "help": "Le modèle Maintafox IA est téléchargé une fois, vérifié, puis fonctionne sur ce poste sans internet. Il démarre à la première question et s'arrête après 10 minutes sans usage.",
+    "pcOk": "Poste compatible · {{ram}} Go",
+    "pcTooSmall": "Mémoire insuffisante · {{ram}} Go",
+    "engineMissing": "Moteur absent de cette installation",
+    "needsRam": "{{ram}} Go de mémoire min.",
+    "recommended": "Recommandé",
+    "installed": "Installé",
+    "partial": "Téléchargé à {{percent}} %",
+    "download": "Télécharger",
+    "resume": "Reprendre",
+    "pause": "Pause",
+    "importFile": "Installer depuis un fichier",
+    "verifying": "Vérification…",
+    "progressLabel": "Téléchargement du modèle",
+    "enabled": "Assistants actifs sur ce poste",
+    "remove": "Supprimer le modèle",
+    "removeTitle": "Supprimer le modèle IA ?",
+    "removeConfirm": "Le modèle ({{size}}) est retiré de ce poste. Les assistants ne seront plus disponibles jusqu'à une nouvelle installation.",
+    "replace": "Installer à la place",
+    "model": {
+      "standard": "Maintafox IA Standard",
+      "light": "Maintafox IA Léger"
+    },
+    "modelFile": "Fichier de modèle"
+  },
+  "errors": {
+    "AI_LOW_MEMORY": "Mémoire libre insuffisante : {{free}} Go libres, {{need}} Go nécessaires. Fermez des applications puis réessayez.",
+    "AI_ENGINE_MISSING": "Le moteur IA ne fait pas partie de cette installation.",
+    "AI_ENGINE_FAILED": "L'assistant n'a pas pu démarrer ou répondre. Réessayez.",
+    "AI_ENGINE_STOPPED": "L'assistant a été arrêté pendant son démarrage (modèle retiré ou désactivé).",
+    "AI_NOT_INSTALLED": "Aucun modèle IA n'est installé sur ce poste.",
+    "AI_DISABLED": "Les assistants sont désactivés sur ce poste.",
+    "AI_TRANSFER_RUNNING": "Un téléchargement est déjà en cours.",
+    "AI_MODEL_REMOVING": "Le modèle IA est en cours de suppression.",
+    "AI_DOWNLOAD_NETWORK": "Le téléchargement a été interrompu. Il reprendra où il s'est arrêté.",
+    "AI_MODEL_CHECKSUM_MISMATCH": "Le fichier ne correspond pas au modèle attendu ; il a été supprimé.",
+    "AI_DOWNLOAD_CANCELLED": "Téléchargement en pause.",
+    "AI_DOWNLOAD_DISK": "Écriture impossible sur le disque (espace libre ?)."
+  },
+  "card": {
+    "kind": {
+      "workOrder": "Ordre de travail",
+      "equipment": "Équipement"
+    },
+    "history": "Derniers OT de l'équipement",
+    "hours": "{{value}} h",
+    "percent": "{{value}} %",
+    "field": {
+      "type": "Type",
+      "status": "Statut",
+      "urgency": "Urgence",
+      "equipment": "Équipement",
+      "description": "Description",
+      "actualStart": "Début réel",
+      "actualEnd": "Fin réelle",
+      "closedAt": "Clôture",
+      "date": "Date",
+      "downtimeHours": "Arrêt de production",
+      "durationHours": "Durée réelle",
+      "rootCause": "Cause racine",
+      "correctiveAction": "Action corrective",
+      "failureMode": "Mode de défaillance",
+      "failureMechanism": "Mécanisme",
+      "failureCause": "Cause",
+      "failureEffect": "Effet",
+      "class": "Classe",
+      "family": "Famille",
+      "criticality": "Criticité",
+      "manufacturer": "Fabricant",
+      "model": "Modèle",
+      "site": "Site",
+      "commissionedAt": "Mise en service",
+      "workOrders": "OT",
+      "preventive": "Préventifs",
+      "failures": "Défaillances",
+      "availabilityPercent": "Disponibilité",
+      "notes": "Notes",
+      "failureNotes": "Notes de défaillance",
+      "assetStatus": "Statut de l'équipement"
+    }
+  },
+  "answer": {
+    "section": {
+      "finding": "Constats",
+      "step": "Étapes",
+      "check": "À vérifier",
+      "safety": "Sécurité"
+    },
+    "general": "Connaissances générales : aucune fiche de l'usine jointe. Joignez un OT ou un équipement, ou tapez son code."
+  },
+  "field": {
+    "trigger": "Assistant IA",
+    "install": "À installer dans Paramètres › Assistant IA",
+    "unavailable": "Assistant IA non disponible sur ce poste",
+    "correct": "Corriger",
+    "complete": "Compléter",
+    "correctHint": "Orthographe et grammaire, sans rien changer d'autre",
+    "completeHint": "Signale ce qui manque, sans rien inventer",
+    "writeFirst": "Écrivez d'abord le texte",
+    "working": "Proposition en cours…",
+    "stop": "Arrêter",
+    "accept": "Accepter",
+    "refuse": "Refuser",
+    "close": "Fermer",
+    "nothingToChange": "Rien à changer.",
+    "nothingMissing": "Rien ne manque.",
+    "rejected": "Proposition écartée : elle changeait les faits. Le texte reste tel quel.",
+    "changed": "Le texte a changé entre-temps : relancez l'assistant.",
+    "tooLong": "Proposition trop longue pour ce champ ({{max}} caractères au maximum)."
+  }
+}

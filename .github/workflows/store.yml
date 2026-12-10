@@ -132,6 +132,10 @@ jobs:
       - name: Install dependencies
         run: pnpm install --frozen-lockfile
 
+      # Bundled AI engine (ADR-006): the pinned official llama.cpp server, checked by SHA-256.
+      - name: Fetch the bundled llama.cpp server
+        run: pnpm fetch:llama
+
       # The Store flavour: build.rs sees MAINTAFOX_DISTRIBUTION=store and builds without the
       # updater (no key embedded, no plugin). No installer is bundled: the MSIX is made below.
       - name: Build the app (Store flavour, no installer)

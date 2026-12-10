@@ -408,8 +408,9 @@ fn every_stored_file_folder_is_backed_up() {
     assert!(FILE_DIRECTORIES.contains(&crate::reports::artifacts::ARTIFACTS_SUBDIR));
     assert!(FILE_DIRECTORIES.contains(&crate::settings::branding::BRANDING_DIR));
 
-    // `relative_path = format!("<folder>/{...` in the application's code.
-    let pattern = regex::Regex::new(r#"format!\(\s*"([a-z_]+)/\{"#).unwrap();
+    // `relative_path = format!("<folder>/{...` in the application's code, or the folder named by a
+    // `STORAGE_DIRECTORY` constant (`format!("{STORAGE_DIRECTORY}/{...`).
+    let pattern = regex::Regex::new(r#"format!\(\s*"([a-z_]+)/\{|STORAGE_DIRECTORY: &str = "([a-z_]+)";"#).unwrap();
     let src = Path::new(env!("CARGO_MANIFEST_DIR")).join("src");
     let mut stack = vec![src];
     let mut found = Vec::new();
@@ -425,7 +426,8 @@ fn every_stored_file_folder_is_backed_up() {
                 let text = fs::read_to_string(&path).unwrap();
                 let code = text.split("#[cfg(test)]").next().unwrap_or("");
                 for cap in pattern.captures_iter(code) {
-                    found.push((cap[1].to_string(), path.display().to_string()));
+                    let folder = cap.get(1).or_else(|| cap.get(2)).expect("a folder");
+                    found.push((folder.as_str().to_string(), path.display().to_string()));
                 }
             }
         }

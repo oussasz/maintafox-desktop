@@ -251,9 +251,16 @@ export function payloadLines(
       .filter(([k, v]) => !(k === "detail" && isOnlyChanges(v)))
       .map(([k, v]) => ({
         key: t ? translated(t, `labels.detailKey.${k}`, k) : humanizeCode(k),
-        value: formatValue(v),
+        value: t ? detailValue(t, k, v) : formatValue(v),
       }))
   );
+}
+
+/** A code or flag value with its own label (`labels.detailValue.<key>.<value>`), else as stored. */
+function detailValue(t: TFunction, key: string, v: unknown): string {
+  const code = typeof v === "boolean" ? String(v) : typeof v === "string" ? v : null;
+  if (code === null || !/^[A-Za-z0-9_-]+$/.test(code)) return formatValue(v);
+  return String(t(`labels.detailValue.${key}.${code}`, { defaultValue: formatValue(v) }));
 }
 
 function isOnlyChanges(v: unknown): boolean {

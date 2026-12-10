@@ -253,6 +253,14 @@ pub const ROLLOUT_MANAGE: &str = "rollout.manage";
 pub const PLATFORM_OBSERVE: &str = "platform.observe";
 /// Read vendor-scoped audit and evidence trails
 pub const AUDIT_VIEW: &str = "audit.view";
+/// Send and read internal messages with colleagues and teams
+pub const MSG_USE: &str = "msg.use";
+/// Manage messaging groups and how long conversations are kept
+pub const MSG_MANAGE: &str = "msg.manage";
+/// Ask the local AI maintenance assistants (Dalil, Marko); suggestions only
+pub const IA_USE: &str = "ia.use";
+/// Install, remove and enable the local AI model on this PC
+pub const IA_MANAGE: &str = "ia.manage";
 
 /// Full canonical catalog (system permissions).
 pub const CATALOG: &[PermissionMeta] = &[
@@ -1283,6 +1291,42 @@ pub const CATALOG: &[PermissionMeta] = &[
         usage: "both",
         aliases: &[],
     },
+    PermissionMeta {
+        name: MSG_USE,
+        description: "Send and read internal messages with colleagues and teams",
+        category: "msg",
+        is_dangerous: false,
+        requires_step_up: false,
+        usage: "both",
+        aliases: &[],
+    },
+    PermissionMeta {
+        name: MSG_MANAGE,
+        description: "Manage messaging groups and how long conversations are kept",
+        category: "msg",
+        is_dangerous: false,
+        requires_step_up: false,
+        usage: "both",
+        aliases: &[],
+    },
+    PermissionMeta {
+        name: IA_USE,
+        description: "Ask the local AI maintenance assistants (Dalil, Marko); suggestions only",
+        category: "ia",
+        is_dangerous: false,
+        requires_step_up: false,
+        usage: "both",
+        aliases: &[],
+    },
+    PermissionMeta {
+        name: IA_MANAGE,
+        description: "Install, remove and enable the local AI model on this PC",
+        category: "ia",
+        is_dangerous: true,
+        requires_step_up: true,
+        usage: "both",
+        aliases: &[],
+    },
 ];
 
 /// Canonical permission dependencies.
@@ -1552,6 +1596,16 @@ pub const DEPENDENCIES: &[PermissionDep] = &[
         requires: LOG_VIEW,
         dep_type: "warn",
     },
+    PermissionDep {
+        permission: MSG_MANAGE,
+        requires: MSG_USE,
+        dep_type: "hard",
+    },
+    PermissionDep {
+        permission: IA_MANAGE,
+        requires: IA_USE,
+        dep_type: "hard",
+    },
 ];
 
 /// Alias → canonical name pairs for grant migration.
@@ -1609,6 +1663,8 @@ pub const SUPERVISOR_EXCLUSIONS: &[&str] = &[
     ENT_MANAGE,
     ACT_MANAGE,
     FIN_APPROVE,
+    MSG_MANAGE,
+    IA_MANAGE,
 ];
 
 /// Default Operator / Maintenance Technician permission set.
@@ -1645,6 +1701,7 @@ pub const OPERATOR_PERMISSIONS: &[&str] = &[
     INS_VIEW,
     INS_EXECUTE,
     CFG_VIEW,
+    MSG_USE,
 ];
 
 /// Default Planner/Scheduler permission set.
@@ -1682,6 +1739,7 @@ pub const PLANNER_PERMISSIONS: &[&str] = &[
     RAM_VIEW,
     SYNC_VIEW,
     CFG_VIEW,
+    MSG_USE,
 ];
 
 /// Default Finance Manager permission set (budget preparation and approval).
@@ -1701,6 +1759,7 @@ pub const FINANCE_MANAGER_PERMISSIONS: &[&str] = &[
     REP_VIEW,
     REP_EXPORT,
     DOC_VIEW,
+    MSG_USE,
 ];
 
 /// Permissions kept in the catalog and on the roles that hold them, but not shown on the
@@ -1740,6 +1799,8 @@ pub const ROLE_TEMPLATES: &[(&str, &[&str])] = &[
             ORG_VIEW,
             DOC_VIEW,
             REP_VIEW,
+            MSG_USE,
+            IA_USE,
         ],
     ),
     (
@@ -1758,6 +1819,8 @@ pub const ROLE_TEMPLATES: &[(&str, &[&str])] = &[
             PTW_LOCK_OWN,
             DOC_VIEW,
             TRN_VIEW,
+            MSG_USE,
+            IA_USE,
         ],
     ),
     (
@@ -1776,9 +1839,11 @@ pub const ROLE_TEMPLATES: &[(&str, &[&str])] = &[
             PM_CREATE,
             PM_EDIT,
             INV_VIEW,
+            MSG_USE,
+            IA_USE,
         ],
     ),
-    ("Observer Template", &[OT_VIEW, DI_VIEW, PM_VIEW, EQ_VIEW]),
+    ("Observer Template", &[OT_VIEW, DI_VIEW, PM_VIEW, EQ_VIEW, MSG_USE]),
     (
         "Finance Manager Template",
         &[
@@ -1797,6 +1862,7 @@ pub const ROLE_TEMPLATES: &[(&str, &[&str])] = &[
             REP_VIEW,
             REP_EXPORT,
             DOC_VIEW,
+            MSG_USE,
         ],
     ),
     (
@@ -1810,6 +1876,7 @@ pub const ROLE_TEMPLATES: &[(&str, &[&str])] = &[
             EQ_VIEW,
             REF_VIEW,
             DOC_VIEW,
+            MSG_USE,
         ],
     ),
     (
@@ -1824,6 +1891,7 @@ pub const ROLE_TEMPLATES: &[(&str, &[&str])] = &[
             REP_VIEW,
             REP_EXPORT,
             DOC_VIEW,
+            MSG_USE,
         ],
     ),
     (
@@ -1845,6 +1913,8 @@ pub const ROLE_TEMPLATES: &[(&str, &[&str])] = &[
             LOG_VIEW,
             DOC_VIEW,
             REP_VIEW,
+            MSG_USE,
+            IA_USE,
         ],
     ),
     (
@@ -1892,16 +1962,22 @@ pub const ROLE_TEMPLATES: &[(&str, &[&str])] = &[
             REF_VIEW,
             DOC_VIEW,
             LOG_VIEW,
+            MSG_USE,
+            MSG_MANAGE,
+            IA_USE,
         ],
     ),
     (
         "Cost Controller Template",
         &[
             FIN_VIEW, FIN_REPORT, REP_VIEW, REP_EXPORT, OT_VIEW, PM_VIEW, PLAN_VIEW, INV_VIEW, EQ_VIEW, ORG_VIEW,
-            REF_VIEW, DOC_VIEW,
+            REF_VIEW, DOC_VIEW, MSG_USE,
         ],
     ),
-    ("Production Operator Template", &[DI_VIEW, DI_CREATE_OWN, EQ_VIEW]),
+    (
+        "Production Operator Template",
+        &[DI_VIEW, DI_CREATE_OWN, EQ_VIEW, MSG_USE],
+    ),
 ];
 
 /// Resolve a permission or alias to its canonical name.

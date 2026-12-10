@@ -1565,15 +1565,16 @@ pub async fn get_pm_governance_kpi_report(
     let first_pass_numerator: i64 = first_pass_row.try_get("", "numerator")?;
     let first_pass_denominator: i64 = first_pass_row.try_get("", "denominator")?;
 
-    // Failures found by PM: follow-up work orders of a corrective nature (EN 13306) raised from the
-    // findings of the period, through the PM finding → OT link (`pm_findings.follow_up_work_order_id`).
+    // Failures found by PM: follow-up work orders that are real failures (corrective nature, EN 13306,
+    // not declared "pas une vraie panne", migration 304) raised from the findings of the period,
+    // through the PM finding → OT link (`pm_findings.follow_up_work_order_id`).
     let mut follow_up_sql = format!(
         "SELECT
             COALESCE(SUM(CASE WHEN pf.follow_up_di_id IS NOT NULL OR pf.follow_up_work_order_id IS NOT NULL THEN 1 ELSE 0 END), 0) AS numerator,
             COALESCE(COUNT(*), 0) AS denominator,
             COALESCE(SUM(CASE WHEN EXISTS (
                 SELECT 1 FROM work_orders fw JOIN reference_values ft ON ft.id = fw.type_id
-                 WHERE fw.id = pf.follow_up_work_order_id AND {corrective}
+                 WHERE fw.id = pf.follow_up_work_order_id AND {failure}
             ) THEN 1 ELSE 0 END), 0) AS failures_found
          FROM pm_findings pf
          JOIN pm_executions pe ON pe.id = pf.pm_execution_id
@@ -1582,8 +1583,7 @@ pub async fn get_pm_governance_kpi_report(
          LEFT JOIN lookup_values lv ON lv.id = pp.criticality_value_id
          WHERE pe.executed_at >= ?
            AND pe.executed_at <= ?",
-        corrective =
-            crate::wo::types::tag_is_nature_sql("ft.semantic_tag", &crate::wo::types::MaintenanceNature::CORRECTIVE)
+        failure = crate::wo::types::effective_failure_sql("fw", "ft.semantic_tag")
     );
     let mut follow_up_binds: Vec<sea_orm::Value> = vec![from.clone().into(), to.clone().into()];
     if let Some(pm_plan_id) = input.pm_plan_id {

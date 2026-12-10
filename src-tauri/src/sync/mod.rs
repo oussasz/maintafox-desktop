@@ -29,6 +29,8 @@ pub mod username_clash;
 pub mod waiting;
 
 #[cfg(test)]
+mod attachment_folder_tests;
+#[cfg(test)]
 mod audit_targets_tests;
 #[cfg(test)]
 mod convergence_tests;
