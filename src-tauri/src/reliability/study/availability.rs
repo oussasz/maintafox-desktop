@@ -795,9 +795,6 @@ pub async fn save_availability_models(
 ) -> AppResult<SystemModel> {
     let study = get_study(db, input.study_id).await?;
     ensure_editable(&study)?;
-    let (markov_id, mc_id) = study_availability_links(db, study.id).await?;
-    let mut new_markov = if input.clear_markov { None } else { markov_id };
-    let mut new_mc = if input.clear_petri { None } else { mc_id };
 
     // 1. Everything is computed and checked first: an invalid model writes nothing.
     let mut markov: Option<PreparedModel<MarkovModelSpec>> = None;
@@ -856,6 +853,10 @@ pub async fn save_availability_models(
     let txn = db.begin().await?;
     let study = get_study(&txn, study.id).await?;
     ensure_editable(&study)?;
+    // The links as they are now, inside the transaction (sync or another save may have changed them).
+    let (markov_id, mc_id) = study_availability_links(&txn, study.id).await?;
+    let mut new_markov = if input.clear_markov { None } else { markov_id };
+    let mut new_mc = if input.clear_petri { None } else { mc_id };
     let title_of = |what: &str| format!("{what} · {}", study.title);
 
     if let Some(m) = markov {
