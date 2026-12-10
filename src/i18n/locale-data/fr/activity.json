@@ -143,6 +143,8 @@
       "pm__plan_site_changed": "Plan préventif changé de site",
       "pm__missed": "Préventif manqué",
       "pm__follow_up_created": "Suite créée depuis le préventif",
+      "msg__retention__changed": "Durée de conservation des messages modifiée",
+      "msg__retention__purged": "Anciennes conversations supprimées (conservation)",
       "pm__finding__follow_up_created": "Suite créée depuis un constat préventif",
       "pm__due": "Préventif à faire",
       "pm__deferred": "Préventif reporté",
