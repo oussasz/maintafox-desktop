@@ -152,7 +152,8 @@ export const AI_ANSWERS: Answers = {
     return { status: "proposed", proposal: /[.!?]$/.test(sentence) ? sentence : `${sentence}.` };
   },
   // Demo only (synthetic): the structurer proposes the reference values of the preview's catalogue
-  // (symptom "Fuite", mode "Fuite externe"); the real one reads the plant's published values.
+  // (symptom "Fuite", mode "Fuite externe", and with a written cause: "Défaut de montage", "Usure");
+  // the real one reads the plant's published values.
   ai_structure_wo: async () => {
     await new Promise((r) => setTimeout(r, 700));
     return {
@@ -160,8 +161,8 @@ export const AI_ANSWERS: Answers = {
       proposal: {
         symptomId: 4101,
         failureModeId: 5206,
-        failureCauseId: null,
-        failureMechanismId: null,
+        failureCauseId: 14202,
+        failureMechanismId: 15201,
         detectionMethodId: null,
         failureEffectId: null,
         isFailure: null,

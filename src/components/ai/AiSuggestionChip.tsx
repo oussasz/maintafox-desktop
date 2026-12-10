@@ -14,9 +14,12 @@ const CHIP =
 export function AiSuggestionChip({
   className,
   onConfirm,
+  field,
 }: {
   className?: string;
   onConfirm?: (() => void) | undefined;
+  /** The field's label, so each confirm button says which value it confirms. */
+  field?: string | undefined;
 }) {
   const { t } = useTranslation("assistant");
   if (onConfirm) {
@@ -29,7 +32,7 @@ export function AiSuggestionChip({
           className,
         )}
         title={t("coding.confirmHint")}
-        aria-label={t("coding.confirmHint")}
+        aria-label={field ? `${t("coding.confirm")} : ${field}` : t("coding.confirm")}
         onClick={onConfirm}
         data-testid="ai-suggestion-confirm"
       >

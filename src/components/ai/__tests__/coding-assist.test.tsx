@@ -197,7 +197,7 @@ describe("WoCodingAssist", () => {
     fireEvent.click(await screen.findByTestId("wo-coding-assist"));
     rerender(view(8, other));
     answer({ status: "proposed", proposal: PROPOSAL });
-    await waitFor(() => expect(screen.queryByRole("status")).toBeNull());
+    await waitFor(() => expect(screen.getByRole("status").textContent).toBe(""));
     expect(other).not.toHaveBeenCalled();
     // The question asked for the previous work order was stopped.
     expect(svc.cancelAnswer).toHaveBeenCalledTimes(1);

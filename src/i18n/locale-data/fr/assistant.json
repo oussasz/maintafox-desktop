@@ -164,15 +164,15 @@
     "propose": "Proposer le codage",
     "hint": "L'IA lit ce qui est écrit et remplit seulement les champs vides, avec les valeurs des Données de référence. Rien n'est enregistré sans vous.",
     "working": "Lecture du compte rendu…",
-    "filled_one": "{{count}} champ proposé : vérifiez-le avant d'enregistrer.",
-    "filled_other": "{{count}} champs proposés : vérifiez-les avant d'enregistrer.",
-    "nothingEmpty": "Les champs sont déjà remplis : rien à proposer.",
-    "nothingFound": "Le texte ne permet pas de coder la défaillance.",
-    "noCatalogue": "Aucun code de défaillance publié dans les Données de référence.",
+    "filled_one": "{{count}} champ proposé, à vérifier",
+    "filled_other": "{{count}} champs proposés, à vérifier",
+    "nothingEmpty": "Champs déjà remplis",
+    "nothingFound": "Rien à coder dans le texte",
+    "noCatalogue": "Aucun code de défaillance publié",
     "suggestion": "Suggestion IA",
     "suggestionHint": "Proposé par l'IA : gardez, changez ou effacez la valeur avant d'enregistrer.",
     "confirm": "IA · à confirmer",
     "confirmHint": "Proposé par l'IA d'après la cause notée : cliquez pour confirmer, ou changez la valeur.",
-    "confirmFirst": "Confirmez ou changez la cause et le mécanisme proposés par l'IA (« IA · à confirmer ») avant d'enregistrer."
+    "confirmFirst": "Confirmez ou changez les valeurs « IA · à confirmer » avant d'enregistrer."
   }
 }

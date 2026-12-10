@@ -164,15 +164,15 @@
     "propose": "Suggest coding",
     "hint": "The AI reads what is written and fills only the empty fields, with values from Reference data. Nothing is saved without you.",
     "working": "Reading the report…",
-    "filled_one": "{{count}} field suggested: check it before saving.",
-    "filled_other": "{{count}} fields suggested: check them before saving.",
-    "nothingEmpty": "The fields are already filled: nothing to suggest.",
-    "nothingFound": "The text does not say enough to code the failure.",
-    "noCatalogue": "No failure codes are published in Reference data.",
+    "filled_one": "{{count}} field proposed, to check",
+    "filled_other": "{{count}} fields proposed, to check",
+    "nothingEmpty": "Fields already filled",
+    "nothingFound": "Nothing to code in the text",
+    "noCatalogue": "No failure codes published",
     "suggestion": "AI suggestion",
     "suggestionHint": "Suggested by the AI: keep, change or clear the value before saving.",
     "confirm": "AI · to confirm",
     "confirmHint": "Proposed by the AI from the cause written: click to confirm, or change the value.",
-    "confirmFirst": "Confirm or change the cause and mechanism proposed by the AI (“AI · to confirm”) before saving."
+    "confirmFirst": "Confirm or change the “AI · to confirm” values before saving."
   }
 }

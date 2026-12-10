@@ -1209,6 +1209,30 @@ const DOMAINS: DomainSeed[] = [
       ["PHOTO", "Photographie"],
     ],
   },
+  {
+    id: 14,
+    code: "WORK.FAILURE_CAUSES",
+    name: "Causes de défaillance",
+    category: "controlled_catalog",
+    values: [
+      ["WEAR", "Usure normale"],
+      ["ASSEMBLY", "Défaut de montage"],
+      ["LUBRICATION", "Lubrification insuffisante"],
+      ["OPERATION", "Erreur d'exploitation"],
+    ],
+  },
+  {
+    id: 15,
+    code: "WORK.FAILURE_MECHANISMS",
+    name: "Mécanismes de défaillance",
+    category: "controlled_catalog",
+    values: [
+      ["WEAR", "Usure"],
+      ["CORROSION", "Corrosion"],
+      ["FATIGUE", "Fatigue"],
+      ["DEFORMATION", "Déformation"],
+    ],
+  },
 ];
 
 /** Versions of a domain: a published set, an older superseded one, a draft when asked. */

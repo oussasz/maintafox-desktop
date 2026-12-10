@@ -109,11 +109,14 @@ export function WoCodingAssist({
 
   return (
     <div className="flex min-w-0 items-center gap-f8">
-      {phase.kind === "notice" ? (
-        <span className="truncate text-xs text-muted-foreground" role="status">
-          {phase.text}
-        </span>
-      ) : null}
+      {/* Always mounted, so a screen reader announces the notice when its text arrives. */}
+      <span
+        className="min-w-0 truncate text-xs text-muted-foreground empty:hidden"
+        role="status"
+        title={phase.kind === "notice" ? phase.text : undefined}
+      >
+        {phase.kind === "notice" ? phase.text : ""}
+      </span>
       {phase.kind === "working" ? (
         <>
           <Loader2

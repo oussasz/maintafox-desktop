@@ -145,18 +145,20 @@ function CodingLabel({
   onConfirm?: (() => void) | undefined;
 }) {
   return (
-    <div className="flex min-w-0 items-center gap-f5">
-      <Label htmlFor={htmlFor} className="truncate">
-        {text}
-      </Label>
-      {ai ? <AiSuggestionChip onConfirm={onConfirm} /> : null}
+    // The chip goes under the label when the column is narrow: the label is never cut.
+    <div className="flex min-w-0 flex-wrap items-center gap-x-f5 gap-y-f2">
+      <Label htmlFor={htmlFor}>{text}</Label>
+      {ai ? <AiSuggestionChip onConfirm={onConfirm} field={text} /> : null}
     </div>
   );
 }
 
 function ErrorBanner({ message }: { message: string }) {
   return (
-    <div className="flex items-start gap-2 rounded-tile border border-destructive/50 bg-destructive/10 p-3 text-sm text-destructive">
+    <div
+      role="alert"
+      className="flex items-start gap-2 rounded-tile border border-destructive/50 bg-destructive/10 p-3 text-sm text-destructive"
+    >
       <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" />
       <span>{message}</span>
     </div>
@@ -402,6 +404,8 @@ export function WoCloseOutPanel({ wo, canEdit, onClosed }: WoCloseOutPanelProps)
     };
     if (toConfirm(aiAtSave).length > 0) {
       setDetailError(tAi("coding.confirmFirst"));
+      // Straight to the first value waiting for the person's click.
+      document.querySelector<HTMLButtonElement>('[data-testid="ai-suggestion-confirm"]')?.focus();
       return;
     }
     setSavingDetails(true);
@@ -470,7 +474,6 @@ export function WoCloseOutPanel({ wo, canEdit, onClosed }: WoCloseOutPanelProps)
         await persist();
       }
       setDetailSuccess(true);
-      // "Suggéré par IA, validé par <personne>": the values are in the save's own audit.
       // "Suggéré par IA, conservé par <personne>": the values are in the save's own audit.
       const accepted = acceptedFields(aiAtSave);
       if (accepted.length > 0) {
@@ -893,7 +896,8 @@ export function WoCloseOutPanel({ wo, canEdit, onClosed }: WoCloseOutPanelProps)
           </Label>
         </div>
 
-        <div className="grid gap-4 sm:grid-cols-3">
+        {/* Fields bottom-aligned: a chip under a long label never shifts its field. */}
+        <div className="grid items-end gap-4 sm:grid-cols-3">
           <div className="space-y-2">
             <CodingLabel
               htmlFor="wo-failure-mode"
