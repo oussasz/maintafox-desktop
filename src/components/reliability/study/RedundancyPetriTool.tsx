@@ -35,6 +35,7 @@ import { SavedSourceLine } from "./AvailabilitySaved";
 import {
   PETRI_DEFAULT_SEED,
   PETRI_DEFAULT_TRIALS,
+  PETRI_MAX_MISSION_HOURS,
   PETRI_MAX_TRIALS,
   PETRI_MIN_TRIALS,
   inputsKey,
@@ -269,8 +270,8 @@ export function RedundancyPetriTool({
           ) : null
         }
       >
-        <div className="grid items-start gap-4 lg:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]">
-          <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
+        <div className="grid gap-4">
+          <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
             <Field label={t("rams.availability.petri.mode")}>
               <Choice
                 label={t("rams.availability.petri.mode")}
@@ -427,6 +428,7 @@ export function RedundancyPetriTool({
             <Field label={t("rams.availability.petri.mission")}>
               <DecimalField
                 min={0}
+                max={PETRI_MAX_MISSION_HOURS}
                 value={mission}
                 disabled={!editable}
                 onValueChange={setMission}
@@ -455,6 +457,7 @@ export function RedundancyPetriTool({
             >
               <DecimalField
                 min={0}
+                max={Number.MAX_SAFE_INTEGER}
                 decimals={0}
                 value={seed}
                 disabled={!editable}
@@ -462,7 +465,9 @@ export function RedundancyPetriTool({
               />
             </Field>
           </div>
-          <PetriNetDiagram arch={arch} />
+          <div className="flex justify-center rounded-tile border border-surface-border bg-surface-1 p-3">
+            <PetriNetDiagram arch={arch} />
+          </div>
         </div>
         <div className="mt-3 grid gap-2">
           {saved ? <SavedSourceLine saved={saved} changed={editable && changed} /> : null}
@@ -494,7 +499,7 @@ export function RedundancyPetriTool({
               {t("rams.availability.petri.stale")}
             </p>
           ) : null}
-          <div className="grid grid-cols-[repeat(auto-fit,minmax(150px,1fr))] gap-3">
+          <div className="grid grid-cols-[repeat(auto-fit,minmax(190px,1fr))] gap-3">
             <KpiTile
               label={t("rams.availability.inherent")}
               value={formatDecimal(result.availability.mean * 100, 3)}

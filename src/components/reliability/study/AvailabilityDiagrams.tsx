@@ -81,7 +81,7 @@ export function MarkovStateDiagram({ chain, units }: { chain: MarkovChain; units
               x={mx}
               y={forward ? (y0 + yc) / 2 - 2 : (y0 + yc) / 2 + 10}
               textAnchor="middle"
-              className="fill-text-secondary text-[10px]"
+              className="fill-text-secondary text-[12px]"
             >
               {rate(tr.rate_per_hour)}
             </text>
@@ -117,7 +117,20 @@ export function MarkovStateDiagram({ chain, units }: { chain: MarkovChain; units
 }
 
 /** One place of the net: a circle with its tokens (dots up to 4, a number above). */
-function Place({ x, y, tokens, label }: { x: number; y: number; tokens: number; label: string }) {
+function Place({
+  x,
+  y,
+  tokens,
+  label,
+  labelAt = "below",
+}: {
+  x: number;
+  y: number;
+  tokens: number;
+  label: string;
+  /** Where the label goes: under the circle, or over / left of it where an arc passes below. */
+  labelAt?: "below" | "above" | "left";
+}) {
   const dots = tokens <= 4 ? tokens : 0;
   const offsets: [number, number][] = [
     [-6, -6],
@@ -147,7 +160,12 @@ function Place({ x, y, tokens, label }: { x: number; y: number; tokens: number; 
           {tokens}
         </text>
       ) : null}
-      <text x={x} y={y + 38} textAnchor="middle" className="fill-text-secondary text-[11px]">
+      <text
+        x={labelAt === "left" ? x - 28 : x}
+        y={labelAt === "above" ? y - 30 : labelAt === "left" ? y + 4 : y + 38}
+        textAnchor={labelAt === "left" ? "end" : "middle"}
+        className="fill-text-secondary text-[12px]"
+      >
         {label}
       </text>
     </g>
@@ -161,12 +179,18 @@ function Transition({
   label,
   timed,
   vertical = true,
+  labelRight = false,
+  labelBelow = false,
 }: {
   x: number;
   y: number;
   label: string;
   timed: boolean;
   vertical?: boolean;
+  /** Label beside the bar instead of above it (where an arc leaves the bar's top). */
+  labelRight?: boolean;
+  /** Label under the bar (where an arc leaves the bar's top). */
+  labelBelow?: boolean;
 }) {
   const w = vertical ? (timed ? 10 : 4) : 34;
   const h = vertical ? 34 : timed ? 10 : 4;
@@ -183,10 +207,10 @@ function Transition({
         }
       />
       <text
-        x={x}
-        y={vertical ? y - 24 : y - 12}
-        textAnchor="middle"
-        className="fill-text-secondary text-[10px]"
+        x={labelRight ? x + 12 : x}
+        y={labelRight ? y + 4 : labelBelow ? y + 32 : vertical ? y - 24 : y - 12}
+        textAnchor={labelRight ? "start" : "middle"}
+        className="fill-text-secondary text-[12px]"
       >
         {label}
       </text>
@@ -231,8 +255,8 @@ export function PetriNetDiagram({ arch }: { arch: Architecture }) {
     <svg
       role="img"
       aria-label={t("rams.availability.petri.net.title")}
-      viewBox="0 0 620 300"
-      className="h-auto w-full max-w-[620px]"
+      viewBox="0 0 680 300"
+      className="h-auto w-full max-w-[680px]"
     >
       <defs>
         <marker
@@ -264,7 +288,7 @@ export function PetriNetDiagram({ arch }: { arch: Architecture }) {
       <Arc d={`M${P.crews[0]},${P.crews[1] - 22} L400,${P.wait[1] + 20}`} marker={marker} />
       <Arc d={`M404,${P.wait[1]} L${P.rep[0] - 24},${P.rep[1]}`} marker={marker} />
       {/* end of repair: in repair → running / standby, + crew */}
-      <Transition x={570} y={P.rep[1]} label={k("endRepair")} timed />
+      <Transition x={570} y={P.rep[1]} label={k("endRepair")} timed labelRight />
       <Arc d={`M${P.rep[0] + 22},${P.rep[1]} L564,${P.rep[1]}`} marker={marker} />
       <Arc
         d={`M570,${P.rep[1] + 18} Q560,${P.crews[1]} ${P.crews[0] + 24},${P.crews[1]}`}
@@ -273,18 +297,18 @@ export function PetriNetDiagram({ arch }: { arch: Architecture }) {
       {standby ? (
         <>
           <Arc
-            d={`M570,${P.rep[1] + 18} Q570,280 ${P.sb[0] + 20},${P.sb[1] + 10}`}
+            d={`M570,${P.rep[1] + 18} Q575,300 ${P.sb[0] + 14},${P.sb[1] + 18}`}
             marker={marker}
           />
           <Arc d={`M${P.sb[0] - 22},${P.sb[1]} L156,${P.sb[1]}`} marker={marker} />
-          <Transition x={150} y={P.sb[1]} label={k("start")} timed={false} />
+          <Transition x={150} y={P.sb[1]} label={k("start")} timed={false} labelBelow />
           <Arc d={`M150,${P.sb[1] - 18} L${P.run[0] + 12},${P.run[1] + 22}`} marker={marker} />
           {arch.start_failure > 0 ? (
             <>
-              <Transition x={225} y={P.sb[1] - 50} label={k("failedStart")} timed={false} />
-              <Arc d={`M${P.sb[0] - 14},${P.sb[1] - 18} L229,${P.sb[1] - 50}`} marker={marker} />
+              <Transition x={215} y={P.sb[1] - 50} label={k("failedStart")} timed={false} />
+              <Arc d={`M${P.sb[0] - 14},${P.sb[1] - 18} L219,${P.sb[1] - 50}`} marker={marker} />
               <Arc
-                d={`M228,${P.sb[1] - 68} L${P.wait[0] - 16},${P.wait[1] + 18}`}
+                d={`M218,${P.sb[1] - 68} L${P.wait[0] - 16},${P.wait[1] + 18}`}
                 marker={marker}
               />
             </>
@@ -297,10 +321,22 @@ export function PetriNetDiagram({ arch }: { arch: Architecture }) {
           marker={marker}
         />
       )}
-      <Place x={P.run[0]} y={P.run[1]} tokens={running} label={k("running")} />
+      <Place
+        x={P.run[0]}
+        y={P.run[1]}
+        tokens={running}
+        label={k("running")}
+        labelAt={standby ? "above" : "below"}
+      />
       <Place x={P.wait[0]} y={P.wait[1]} tokens={0} label={k("waiting")} />
       <Place x={P.rep[0]} y={P.rep[1]} tokens={0} label={k("inRepair")} />
-      <Place x={P.crews[0]} y={P.crews[1]} tokens={arch.crews} label={k("crews")} />
+      <Place
+        x={P.crews[0]}
+        y={P.crews[1]}
+        tokens={arch.crews}
+        label={k("crews")}
+        labelAt={standby ? "left" : "below"}
+      />
     </svg>
   );
 }

@@ -485,7 +485,7 @@ export function AvailabilityMarkovTool({
 
       {result && sol ? (
         <RamsCard title={t("rams.availability.results")} help={t("rams.availability.inherentHelp")}>
-          <div className="grid grid-cols-[repeat(auto-fit,minmax(150px,1fr))] gap-3">
+          <div className="grid grid-cols-[repeat(auto-fit,minmax(190px,1fr))] gap-3">
             <KpiTile
               label={t("rams.availability.inherent")}
               value={formatDecimal(sol.availability * 100, 3)}
