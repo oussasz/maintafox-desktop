@@ -7,7 +7,14 @@
 import { useCallback, useEffect } from "react";
 import { useTranslation } from "react-i18next";
 
-import { type Tone, URGENCY_TONE, toneOf } from "@/design-system/tone";
+import {
+  type Level,
+  type Tone,
+  URGENCY_LEVEL,
+  URGENCY_TONE,
+  levelOf,
+  toneOf,
+} from "@/design-system/tone";
 import { useUrgencyScaleStore } from "@/stores/urgency-scale-store";
 import type { UrgencyCode, UrgencyLevel } from "@shared/ipc-types";
 
@@ -18,6 +25,11 @@ export function urgencyLevelLabel(level: UrgencyLevel, language: string): string
 
 export function urgencyTone(code: string | null | undefined): Tone {
   return toneOf(URGENCY_TONE, code ?? null);
+}
+
+/** Rising level bars of an urgency code; unknown (tenant-added) codes read as the lowest level. */
+export function urgencyLevel(code: string | null | undefined): Level {
+  return levelOf(URGENCY_LEVEL, code) ?? 1;
 }
 
 export function useUrgencyScale() {

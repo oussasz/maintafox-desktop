@@ -1,4 +1,4 @@
-import { History, Lock, RotateCcw, ShieldCheck } from "lucide-react";
+import { History, Lock, Pencil, RotateCcw, ShieldCheck } from "lucide-react";
 import { type ReactElement, useCallback, useState } from "react";
 import { useTranslation } from "react-i18next";
 
@@ -301,7 +301,7 @@ function SettingRow({ def, currencies, canEdit, onSaved, onToast }: RowProps) {
               <strong>{formatSettingValue(def, def.shipped_value_json, t)}</strong>
             </span>
             {def.differs_from_shipped ? (
-              <StatusChip label={t("catalog.changed")} tone="info" />
+              <StatusChip label={t("catalog.changed")} tone="info" icon={Pencil} />
             ) : null}
             {def.last_modified_by ? (
               <span>

@@ -241,7 +241,8 @@ function CostCentersSection({
                   </td>
                   <td className="px-3 py-2">
                     <StatusChip
-                      tone={c.is_active === 1 ? "success" : "neutral"}
+                      kind="plain"
+                      muted={c.is_active !== 1}
                       label={c.is_active === 1 ? t("planning.active") : t("planning.inactive")}
                     />
                   </td>
@@ -582,6 +583,8 @@ function VersionsSection({
               </button>
               <StatusChip
                 tone={toneOf(VERSION_STATUS_TONE, v.status)}
+                flow="budgetVersion"
+                code={v.status}
                 label={t(`versionStatus.${v.status}`)}
               />
               <div className="flex flex-wrap gap-1">

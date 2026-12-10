@@ -18,10 +18,12 @@ export {
 } from "./tokens";
 export {
   DI_STATUS_TONE,
+  levelOf,
   mfTone,
   toneOf,
   TONES,
   URGENCY_TONE,
   WO_STATUS_TONE,
+  type Level,
   type Tone,
 } from "./tone";

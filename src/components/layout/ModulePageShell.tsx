@@ -5,6 +5,9 @@ import { Badge } from "@/components/ui/badge";
 import { mfLayout } from "@/design-system/tokens";
 import { cn } from "@/lib/utils";
 
+/** Least room the list area keeps under the header, filters and tiles. */
+const MIN_WORKSPACE_HEIGHT = "min-h-[23.5rem]";
+
 export interface ModulePageShellProps {
   /** If set, replaces the default icon + title + description block */
   headerLeft?: ReactNode;
@@ -79,7 +82,7 @@ export function ModulePageShell({
     );
 
   return (
-    <div className={cn(mfLayout.moduleRoot, className)}>
+    <div className={cn(mfLayout.moduleRoot, "overflow-y-auto", className)}>
       <header className={mfLayout.moduleHeader}>
         {/* flex-1 without min-w-0: never narrower than the one-line title, so the
             actions wrap to a second row first; the description still wraps. */}
@@ -90,7 +93,9 @@ export function ModulePageShell({
         ) : null}
       </header>
       {filterBar}
-      <div className={mfLayout.moduleWorkspace}>
+      {/* The list keeps a floor of room (about six rows and the pager): when tiles and filters leave
+          less, the page scrolls instead of squeezing the table to nothing. */}
+      <div className={cn(mfLayout.moduleWorkspace, MIN_WORKSPACE_HEIGHT)}>
         <div className={mfLayout.moduleWorkspaceInner}>{inner}</div>
       </div>
     </div>

@@ -42,6 +42,7 @@ const COMMON_TOP_KEYS = [
   "resourceTimeline",
   "timeline",
   "smartFilter",
+  "split",
   // Design-system states, toolbar and confirmation labels (docs/DESIGN_SYSTEM.md).
   "ds",
   // Shared DI / OT urgency scale (select, badge tooltips).

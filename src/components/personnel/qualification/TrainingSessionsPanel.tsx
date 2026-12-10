@@ -637,6 +637,8 @@ function AttendanceRow({
             defaultValue: attendance.attendance_status,
           })}
           tone={ATTENDANCE_TONE[attendance.attendance_status] ?? "neutral"}
+          flow="training"
+          code={attendance.attendance_status}
         />
       </td>
       <td className="py-1.5 pr-2">

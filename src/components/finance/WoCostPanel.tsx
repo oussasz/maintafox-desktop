@@ -177,6 +177,8 @@ export function WoCostPanel({ woId, status }: WoCostPanelProps) {
             {settlement ? (
               <StatusChip
                 tone={toneOf(SETTLEMENT_STATUS_TONE, settlement.status)}
+                flow="settlement"
+                code={settlement.status}
                 label={t(`settlement.status.${settlement.status}`)}
                 {...(settlement.pending_reason
                   ? { title: t(`settlement.reason.${settlement.pending_reason}`) }

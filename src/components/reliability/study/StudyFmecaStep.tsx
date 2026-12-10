@@ -314,6 +314,8 @@ export function StudyFmecaStep({
                               {r.decision_status ? (
                                 <StatusChip
                                   tone={toneOf(RELIABILITY_DECISION_STATUS_TONE, r.decision_status)}
+                                  flow="decision"
+                                  code={r.decision_status}
                                   label={t(`rams.decisions.status.${r.decision_status}`)}
                                 />
                               ) : r.rcm_tactic ? (

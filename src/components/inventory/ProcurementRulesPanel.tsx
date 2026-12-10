@@ -230,9 +230,9 @@ export function ProcurementRulesPanel({ reloadToken = 0 }: { reloadToken?: numbe
         header: t("rules.fx.columns.status"),
         cell: ({ row }) =>
           row.original.is_active === 1 ? (
-            <StatusChip label={t("rules.fx.active")} tone="success" />
+            <StatusChip label={t("rules.fx.active")} kind="plain" />
           ) : (
-            <StatusChip label={t("rules.fx.retired")} tone="neutral" />
+            <StatusChip label={t("rules.fx.retired")} kind="plain" muted />
           ),
       },
       {

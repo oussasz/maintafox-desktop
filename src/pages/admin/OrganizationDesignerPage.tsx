@@ -246,27 +246,30 @@ export function OrganizationDesignerPage() {
             </div>
           </aside>
 
-          <section
-            id="org-tree-container"
-            aria-label={t("designer.treeLabel")}
-            className="flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden"
-          >
-            <OrganizationTreePanel
-              readOnly={!isDesign}
-              canAddDraftNodes={canAddDraftNodes}
-              showNoActiveModelHint={false}
-              onAddRoot={() => {
-                setCreateNodeMode("root");
-                setCreateNodeOpen(true);
-              }}
-              onAddChild={() => {
-                setCreateNodeMode("child");
-                setCreateNodeOpen(true);
-              }}
-            />
-          </section>
-
-          <OrgDesignerPropertyPanel readOnly={!isDesign} />
+          <OrgDesignerPropertyPanel
+            readOnly={!isDesign}
+            tree={
+              <section
+                id="org-tree-container"
+                aria-label={t("designer.treeLabel")}
+                className="flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden"
+              >
+                <OrganizationTreePanel
+                  readOnly={!isDesign}
+                  canAddDraftNodes={canAddDraftNodes}
+                  showNoActiveModelHint={false}
+                  onAddRoot={() => {
+                    setCreateNodeMode("root");
+                    setCreateNodeOpen(true);
+                  }}
+                  onAddChild={() => {
+                    setCreateNodeMode("child");
+                    setCreateNodeOpen(true);
+                  }}
+                />
+              </section>
+            }
+          />
         </div>
       )}
 

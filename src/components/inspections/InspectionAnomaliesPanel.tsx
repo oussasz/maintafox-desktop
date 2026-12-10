@@ -180,13 +180,16 @@ export function InspectionAnomaliesPanel({
         cell: ({ row }) => (
           <Button
             variant="link"
-            className="h-auto max-w-[22rem] whitespace-normal px-0 py-0 text-left text-xs"
+            className="h-auto max-w-[22rem] justify-start px-0 py-0 text-left text-xs"
+            title={`${row.original.template_name} · ${formatDateTime(row.original.round_scheduled_at)}`}
             onClick={(e) => {
               e.stopPropagation();
               onOpenRound(row.original.anomaly.round_id);
             }}
           >
-            {row.original.template_name} · {formatDateTime(row.original.round_scheduled_at)}
+            <span className="truncate">
+              {row.original.template_name} · {formatDateTime(row.original.round_scheduled_at)}
+            </span>
           </Button>
         ),
       },
@@ -198,6 +201,8 @@ export function InspectionAnomaliesPanel({
           <StatusChip
             label={t(`anomalyStatus.${row.original.anomaly.resolution_status}`)}
             tone={toneOf(ANOMALY_STATUS_TONE, row.original.anomaly.resolution_status)}
+            flow="anomaly"
+            code={row.original.anomaly.resolution_status}
           />
         ),
       },

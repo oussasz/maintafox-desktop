@@ -172,8 +172,9 @@ export function AdminPage() {
       icon={Shield}
       title={t("admin:page.title")}
       description={t("admin:page.subtitle")}
+      bodyClassName="flex min-h-0 flex-1 flex-col p-f13"
     >
-      <div className="flex min-h-0 flex-col gap-4">
+      <div className="flex min-h-0 flex-1 flex-col gap-4">
         {/* `get_admin_stats` (polled every minute) asks for adm.users. */}
         {can(P.ADM_USERS) ? (
           <AdminMetricCards
@@ -192,7 +193,7 @@ export function AdminPage() {
           </TabsList>
         </Tabs>
 
-        <div className="min-h-0 flex-1">
+        <div className="flex min-h-0 flex-1 flex-col">
           {PanelComponent && (
             <Suspense fallback={<PanelFallback />}>
               <PanelComponent />

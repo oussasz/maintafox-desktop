@@ -399,7 +399,12 @@ export function InspectionRunner({
             {runner.summary.template_name}
           </h2>
           <div className="flex flex-wrap items-center gap-2 text-sm text-text-muted">
-            <StatusChip label={t(`status.${status}`)} tone={toneOf(ROUND_STATUS_TONE, status)} />
+            <StatusChip
+              label={t(`status.${status}`)}
+              tone={toneOf(ROUND_STATUS_TONE, status)}
+              flow="round"
+              code={status}
+            />
             {runner.summary.is_overdue ? (
               <StatusChip label={t("rounds.overdue")} tone="danger" />
             ) : null}

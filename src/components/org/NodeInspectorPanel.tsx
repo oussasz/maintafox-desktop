@@ -54,6 +54,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { ORG_NODE_STATUS_TONE, toneOf } from "@/design-system/tone";
 import { useFormatters } from "@/hooks/use-formatters";
 import { describeAppError } from "@/lib/app-error";
+import { assetRecordPath } from "@/lib/asset-record-path";
 import { createLatestRequestGuard } from "@/lib/latest-request";
 import {
   VersionConflictError,
@@ -640,7 +641,7 @@ export function NodeInspectorPanel({ readOnly = false }: NodeInspectorPanelProps
                   >
                     <div className="min-w-0">
                       <Link
-                        to={`/equipment?assetId=${eq.id}`}
+                        to={assetRecordPath(eq.id)}
                         className="inline-flex max-w-full items-center gap-1.5 rounded-control text-primary underline-offset-2 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                         title={t("designer.inspector.openEquipment", { code: eq.asset_id_code })}
                       >
