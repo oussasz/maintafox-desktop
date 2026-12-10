@@ -849,3 +849,217 @@ async fn message_files_stay_in_their_folder_and_nothing_is_deleted_by_sync() {
         .unwrap()
         .is_none());
 }
+
+// ── After a complete pull (`sync::grant_check::release_after_complete_pull`) ─────────────────────
+
+/// A received row waiting in the inbox, as the transport stores it.
+async fn inbox(
+    db: &DatabaseConnection,
+    entity_type: &str,
+    sync_id: &str,
+    row: &serde_json::Map<String, serde_json::Value>,
+) {
+    exec(
+        db,
+        "INSERT INTO sync_inbox (server_batch_id, checkpoint_token, entity_type, entity_sync_id, operation, \
+         row_version, payload_json, payload_hash, apply_status) VALUES (?, 'c1', ?, ?, 'upsert', 1, ?, ?, 'pending')",
+        vec![
+            format!("b-{sync_id}").into(),
+            entity_type.into(),
+            sync_id.into(),
+            serde_json::Value::Object(row.clone()).to_string().into(),
+            format!("h-{sync_id}").into(),
+        ],
+    )
+    .await;
+}
+
+async fn inbox_status(db: &DatabaseConnection, sync_id: &str) -> String {
+    db.query_one(Statement::from_sql_and_values(
+        DbBackend::Sqlite,
+        "SELECT apply_status FROM sync_inbox WHERE entity_sync_id = ?",
+        [sync_id.into()],
+    ))
+    .await
+    .expect("query")
+    .expect("inbox row")
+    .try_get::<String>("", "apply_status")
+    .expect("status")
+}
+
+async fn wire(db: &DatabaseConnection, entity_type: &str, sync_id: &str) -> serde_json::Map<String, serde_json::Value> {
+    crate::sync::test_support::current_payload(db, entity_type, sync_id, &serde_json::Map::default())
+        .await
+        .expect("payload")
+        .expect("row")
+}
+
+/// A role of this test with `permissions`; returns its id.
+async fn role(db: &DatabaseConnection, name: &str, permissions: &[&str]) -> i64 {
+    exec(
+        db,
+        "INSERT INTO roles (entity_sync_id, name, role_type, status, is_system, created_at, updated_at, row_version) \
+         VALUES (?, ?, 'custom', 'active', 0, strftime('%Y-%m-%dT%H:%M:%SZ','now'), \
+                 strftime('%Y-%m-%dT%H:%M:%SZ','now'), 1)",
+        vec![format!("{name}-sync").into(), name.into()],
+    )
+    .await;
+    let id = scalar(db, "SELECT id FROM roles WHERE name = ?", vec![name.into()]).await;
+    for permission in permissions {
+        exec(
+            db,
+            "INSERT INTO role_permissions (role_id, permission_id, granted_at) \
+             SELECT ?, id, strftime('%Y-%m-%dT%H:%M:%SZ','now') FROM permissions WHERE name = ?",
+            vec![id.into(), (*permission).into()],
+        )
+        .await;
+    }
+    id
+}
+
+/// A plant-wide assignment of `role` to `user` by `by`, written here.
+async fn assign(db: &DatabaseConnection, sync_id: &str, user: i64, role: i64, by: i64) {
+    exec(
+        db,
+        "INSERT INTO user_scope_assignments (entity_sync_id, user_id, role_id, scope_type, scope_reference, \
+             valid_from, valid_to, assigned_by_id, notes, created_at, updated_at) \
+         VALUES (?, ?, ?, 'tenant', NULL, NULL, NULL, ?, NULL, strftime('%Y-%m-%dT%H:%M:%SZ','now'), \
+                 strftime('%Y-%m-%dT%H:%M:%SZ','now'))",
+        vec![sync_id.into(), user.into(), role.into(), by.into()],
+    )
+    .await;
+}
+
+/// A row as another PC sends it: read on the wire, removed here, put in the inbox.
+async fn arrives(db: &DatabaseConnection, table: &str, sync_id: &str) -> serde_json::Map<String, serde_json::Value> {
+    let row = wire(db, table, sync_id).await;
+    exec(
+        db,
+        &format!("DELETE FROM {table} WHERE entity_sync_id = ?"),
+        vec![sync_id.into()],
+    )
+    .await;
+    inbox(db, table, sync_id, &row).await;
+    row
+}
+
+/// After a complete pull, a participant row can apply only in the second pass (its author's
+/// rights are final there); the message of the person it adds, judged before it in that pass,
+/// waits for it and is applied, it is not refused. A message whose conversation never arrives does
+/// not wait for ever: the last pass refuses it.
+#[tokio::test]
+async fn after_a_complete_pull_a_message_waits_for_a_participant_row_of_the_second_pass() {
+    let (db, p) = setup().await;
+    let sent = queries::create_thread(
+        &db,
+        &map(&db, p.amina).await,
+        p.amina,
+        &new_thread("x", vec![to_user(p.karim)]),
+    )
+    .await
+    .unwrap();
+    // Karim adds Sara, who answers.
+    queries::add_participants(&db, p.karim, sent.thread_id, &[to_user(p.sara)])
+        .await
+        .unwrap();
+    let answer = queries::send_message(
+        &db,
+        &map(&db, p.sara).await,
+        p.sara,
+        &NewMessageInput {
+            thread_id: sent.thread_id,
+            body: "Vu, je passe à 14 h.".into(),
+            reply_to_message_id: None,
+            links: vec![],
+        },
+    )
+    .await
+    .unwrap();
+    let joined_sync = scalar_text(
+        &db,
+        "SELECT entity_sync_id FROM msg_thread_participants WHERE thread_id = ? AND user_id = \
+           (SELECT id FROM user_accounts WHERE username = 'sara')",
+        sent.thread_id,
+    )
+    .await;
+    let answer_sync = scalar_text(
+        &db,
+        "SELECT entity_sync_id FROM msg_messages WHERE id = ?",
+        answer.message_id,
+    )
+    .await;
+
+    // Since, Karim holds a role without msg.use (when he lost it is not known here), and an
+    // assignment giving it back is in the inbox, made by X, whose own right to grant waits for Y,
+    // and Y's for X: the rights of Karim may still arrive until the second pass, which refuses
+    // that assignment and applies his participant row for review.
+    let readers = role(&db, "msg-readers", &[]).await;
+    let managers = role(&db, "msg-user-managers", &[crate::rbac::permissions::ADM_USERS]).await;
+    exec(
+        &db,
+        "DELETE FROM user_scope_assignments WHERE entity_sync_id = 'msg-usa-karim'",
+        vec![],
+    )
+    .await;
+    assign(&db, "msg-usa-karim-readers", p.karim, readers, p.amina).await;
+    let x = user(&db, "msg-x", None).await;
+    let y = user(&db, "msg-y", None).await;
+    let operator = scalar(&db, "SELECT id FROM roles WHERE name = 'Operator'", vec![]).await;
+    assign(&db, "karim-operator-by-x", p.karim, operator, x).await;
+    assign(&db, "x-manager-by-y", x, managers, y).await;
+    assign(&db, "y-manager-by-x", y, managers, x).await;
+    for sync_id in ["karim-operator-by-x", "x-manager-by-y", "y-manager-by-x"] {
+        arrives(&db, "user_scope_assignments", sync_id).await;
+    }
+    exec(
+        &db,
+        "UPDATE msg_user_marks SET read_up_to_message_id = NULL WHERE read_up_to_message_id = ?",
+        vec![answer.message_id.into()],
+    )
+    .await;
+    arrives(&db, "msg_messages", &answer_sync).await;
+    arrives(&db, "msg_thread_participants", &joined_sync).await;
+    // A message of a conversation that never arrives.
+    let mut lost = wire(&db, "msg_messages", &sent_message_sync(&db, sent.message_id).await).await;
+    lost.insert("thread_sync_id".into(), "conversation-never-sent".into());
+    inbox(&db, "msg_messages", "lost-message", &lost).await;
+
+    // Before the pull is complete, everything waits.
+    crate::sync::materialize::materialize_inbox(&db, 200, true)
+        .await
+        .expect("materialize");
+    for sync_id in [
+        answer_sync.as_str(),
+        joined_sync.as_str(),
+        "lost-message",
+        "karim-operator-by-x",
+    ] {
+        assert_eq!(inbox_status(&db, sync_id).await, "deferred", "{sync_id} waits");
+    }
+
+    crate::sync::grant_check::release_after_complete_pull(&db)
+        .await
+        .expect("release");
+
+    assert_eq!(inbox_status(&db, "karim-operator-by-x").await, "conflict");
+    assert_eq!(inbox_status(&db, &joined_sync).await, "applied", "applied for review");
+    assert_eq!(
+        inbox_status(&db, &answer_sync).await,
+        "applied",
+        "not refused in the second pass"
+    );
+    assert_eq!(
+        scalar(
+            &db,
+            "SELECT COUNT(*) FROM msg_messages WHERE entity_sync_id = ?",
+            vec![answer_sync.as_str().into()]
+        )
+        .await,
+        1
+    );
+    assert_eq!(inbox_status(&db, "lost-message").await, "conflict");
+}
+
+async fn sent_message_sync(db: &DatabaseConnection, message_id: i64) -> String {
+    scalar_text(db, "SELECT entity_sync_id FROM msg_messages WHERE id = ?", message_id).await
+}
