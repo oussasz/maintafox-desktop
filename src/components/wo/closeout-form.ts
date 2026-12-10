@@ -27,6 +27,28 @@ export interface CloseOutForm {
   rootCauseSummary: string;
   correctiveAction: string;
   serviceCost: string;
+  /**
+   * "Vraie panne" of a corrective work order: true it failed, false it did not, null not decided
+   * yet (read as a failure). Saved by its own command (`set_work_order_failure_flag`), not by a
+   * save of the form, and sent with the close.
+   */
+  isFailure: boolean | null;
+}
+
+/** Corrective natures (EN 13306): the only work orders that can be a real failure. */
+const CORRECTIVE_NATURES: ReadonlySet<string> = new Set([
+  "corrective_immediate",
+  "corrective_deferred",
+]);
+
+/** Whether the work order is corrective, so its "vraie panne" is asked. */
+export function isCorrectiveWo(wo: Pick<WorkOrder, "nature_code">): boolean {
+  return wo.nature_code != null && CORRECTIVE_NATURES.has(wo.nature_code);
+}
+
+/** "Vraie panne" as the switch shows it: an undecided corrective work order is a failure. */
+export function realFailureShown(isFailure: boolean | null): boolean {
+  return isFailure ?? true;
 }
 
 /** The failure coding as it is stored (one row per work order). */
@@ -79,6 +101,7 @@ export function formFromStored(wo: WorkOrder, fd: WoFailureDetail | null): Close
     rootCauseSummary: wo.root_cause_summary ?? "",
     correctiveAction: wo.corrective_action_summary ?? "",
     serviceCost: cost != null && cost > 0 ? String(cost) : "",
+    isFailure: wo.is_failure ?? null,
   };
 }
 

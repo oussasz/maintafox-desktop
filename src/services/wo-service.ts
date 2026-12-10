@@ -17,6 +17,7 @@ import type {
   WoBacklogHeatmapInput,
   WoBreakdownAtInput,
   WoDepannageValidateInput,
+  WoFailureFlagInput,
   DepannageTimes,
   WoCancelInput,
   WoCompletionGate,
@@ -144,6 +145,7 @@ export const WorkOrderSchema = z.object({
   closeout_validation_passed: z.boolean().optional(),
   no_downtime_attestation: z.boolean().optional(),
   no_downtime_attestation_reason: z.string().nullable().optional(),
+  is_failure: z.boolean().nullable().optional(),
   row_version: z.number(),
   created_at: z.string(),
   updated_at: z.string(),
@@ -672,6 +674,19 @@ export async function setWoBreakdownAt(input: WoBreakdownAtInput): Promise<WoDep
   try {
     const raw = await invoke<unknown>("set_wo_breakdown_at", { input });
     return WoDepannageResultSchema.parse(raw) as WoDepannageResult;
+  } catch (err) {
+    rethrowIfVersionConflict(err);
+  }
+}
+
+/**
+ * "Vraie panne": records whether the equipment of an open corrective work order really failed
+ * (ot.edit at its site; refused once closed or cancelled, and when not corrective; audited).
+ */
+export async function setWorkOrderFailureFlag(input: WoFailureFlagInput): Promise<WorkOrder> {
+  try {
+    const raw = await invoke<unknown>("set_work_order_failure_flag", { input });
+    return WorkOrderSchema.parse(raw) as WorkOrder;
   } catch (err) {
     rethrowIfVersionConflict(err);
   }

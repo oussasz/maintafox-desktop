@@ -174,11 +174,11 @@
     "zeroEnergyNotRecorded": "Test d'énergie zéro : test non enregistré",
     "state": {
       "pending": "Non posée",
-      "applied": "Posée",
+      "applied": "Cadenas posé — énergie zéro à vérifier",
       "verified": "Vérifiée",
-      "removed": "Retirée",
+      "removed": "Retrait vérifié",
       "cancelled": "Annulée",
-      "takenOff": "Cadenas retiré — à vérifier"
+      "takenOff": "Cadenas retiré — retrait à vérifier"
     },
     "editLocked": "Les isolations ne peuvent être ajoutées que si le permis n'est pas actif.",
     "loadError": "Les isolations de ce permis n’ont pas pu être chargées",
@@ -344,8 +344,12 @@
     "title": "Permis de travail",
     "required": "Cet ordre de travail exige un permis de travail actif avant de démarrer.",
     "none": "Aucun permis lié pour le moment.",
-    "linked": "Permis {{code}} — {{status}}",
+    "linked": "Permis {{code}}",
     "ready": "Le permis est actif : l'intervention peut démarrer.",
+    "stopSuspended": "Permis suspendu : arrêtez l'intervention jusqu'à la levée de la suspension.",
+    "stopRevalidation": "Revalidation du permis requise : arrêtez l'intervention jusqu'à la revalidation.",
+    "stopExpired": "Permis expiré : le travail n'est plus couvert : arrêtez l'intervention.",
+    "stopCancelled": "Permis annulé : le travail n'est plus couvert : arrêtez l'intervention.",
     "create": "Créer le permis",
     "open": "Ouvrir le permis",
     "loadError": "Impossible de charger le permis de cet ordre de travail : {{message}}"
