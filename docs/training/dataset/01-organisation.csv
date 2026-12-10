@@ -1,5 +1,5 @@
 code;libellé;type de nœud;code parent
-LH;Laiterie du Hodna (site de formation);Site;
+LH;Laiterie des Hauts Plateaux (site de formation);Site;
 LH-RECEP;Réception du lait;Zone;LH
 LH-TRANS;Transformation et pasteurisation;Zone;LH
 LH-COND;Conditionnement;Zone;LH

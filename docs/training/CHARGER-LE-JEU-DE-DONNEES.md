@@ -1,4 +1,4 @@
-# Jeu de données de formation : la Laiterie du Hodna
+# Jeu de données de formation : la Laiterie des Hauts Plateaux
 
 Une petite usine fictive (aucune entreprise réelle) à charger **avec les imports de Maintafox** sur
 un poste neuf, avant la formation. Elle contient : 1 site, 4 zones, 30 équipements, 12 articles en
@@ -11,8 +11,8 @@ Les fichiers sont dans `docs/training/dataset/` (CSV, séparateur `;`, sauf pers
 
 ## Avant de commencer (une fois, 3 minutes)
 
-1. **Organisation > Modèle** : créer les types de nœud **Site** (type racine) et **Zone**, la règle
-   « Site contient Zone », puis **publier** le modèle.
+1. **Organisation > Modèle** : créer les types de nœud **Site** (type racine) et **Zone** (cochez « porte des équipements » et
+   « porte des ordres de travail »), la règle « Site contient Zone », puis **publier** le modèle.
 2. Se connecter avec un compte administrateur. Le magasin **MAIN** et son emplacement **MAIN-BIN**,
    les classes d'équipement (pompe, moteur, vanne…), les criticités A à D, les modes de défaillance
    et les causes sont déjà fournis par l'application : rien à saisir.
@@ -20,7 +20,8 @@ Les fichiers sont dans `docs/training/dataset/` (CSV, séparateur `;`, sauf pers
 ## Charger les fichiers, dans cet ordre
 
 Pour chaque fichier : choisir le type, déposer le fichier, lire la vérification (aucune ligne en
-rouge), puis **Appliquer**.
+rouge), puis **Appliquer**. Une seule ligne orange est normale : le plan au compteur d'heures
+(`PM-COM-UTIL-101`) n'a pas de date de dernière réalisation, il part du jour de l'import.
 
 | # | Fichier | Où l'importer | Type |
 |---|---------|---------------|------|

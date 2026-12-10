@@ -94,6 +94,10 @@ mod tests {
         // The organisation model the trainer sets up first: Site (root) > Zone, published.
         let db = crate::bulk_import::org_tree_tests::tests::setup().await;
         trust_this_device(&db, 1).await;
+        // The failure modes, causes and other close-out lists every PC fills at start-up.
+        crate::reference::system_catalog_integrity::ensure_system_reference_catalog_integrity(&db)
+            .await
+            .expect("catalogues de référence");
 
         load_checked(&db, "org_tree", ORG).await;
 
