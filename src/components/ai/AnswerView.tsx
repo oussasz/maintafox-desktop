@@ -72,14 +72,12 @@ function RecordCard({ card }: { card: AiSource }): ReactElement {
         <div className="flex flex-wrap gap-x-f13 gap-y-f3">
           {chips.map((f) =>
             f.key === "assetStatus" ? (
-              <span key={f.key} title={t(`card.field.${f.key}`)}>
-                <AssetStatusBadge code={f.value} />
-              </span>
+              <AssetStatusBadge key={f.key} code={f.value} title={t(`card.field.${f.key}`)} />
             ) : f.key === "criticality" ? (
               // A lone "A" says nothing: the shared badge shows the level, its name and bars.
               <CriticalityBadge key={f.key} criticality={f.value} />
             ) : (
-              // Only equipment state gets a voyant: the other fields (words) are plain text.
+              // Status and type are words: plain text, the field name in the tooltip.
               <span
                 key={f.key}
                 className="whitespace-nowrap text-xs text-text-primary"

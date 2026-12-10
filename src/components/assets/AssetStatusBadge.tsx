@@ -14,14 +14,24 @@ interface AssetStatusBadgeProps {
   code: string;
   /** Larger chip for the detail header. */
   size?: "sm" | "md";
+  /** Tooltip, e.g. the field name where the chip stands without a label. */
+  title?: string;
 }
 
-export function AssetStatusBadge({ code, size = "sm" }: AssetStatusBadgeProps) {
+export function AssetStatusBadge({ code, size = "sm", title }: AssetStatusBadgeProps) {
   const { t } = useTranslation("equipment");
   const { catalog } = useEquipmentTaxonomy();
   const key = statusLabelKey(code);
   const option = findStatus(catalog, code);
   // Until the list arrives (or if it cannot be read) the code stays readable as entered.
   const label = key ? t(key as never) : (option?.label ?? code);
-  return <StatusChip label={label} tone={statusTone(catalog, code)} kind="equipment" size={size} />;
+  return (
+    <StatusChip
+      label={label}
+      tone={statusTone(catalog, code)}
+      kind="equipment"
+      size={size}
+      title={title}
+    />
+  );
 }

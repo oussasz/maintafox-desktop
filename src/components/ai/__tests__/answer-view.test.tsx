@@ -22,7 +22,9 @@ vi.mock("@/components/assets/CriticalityBadge", () => ({
   ),
 }));
 vi.mock("@/components/assets/AssetStatusBadge", () => ({
-  AssetStatusBadge: ({ code }: { code: string }) => <span>{`badge:${code}`}</span>,
+  AssetStatusBadge: ({ code, title }: { code: string; title?: string }) => (
+    <span title={title}>{`badge:${code}`}</span>
+  ),
 }));
 
 const EQUIPMENT: AiSource = {

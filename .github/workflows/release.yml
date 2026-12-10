@@ -117,7 +117,7 @@ jobs:
         env:
           CODESIGNTOOL_DOWNLOAD_URL: ${{ vars.CODESIGNTOOL_DOWNLOAD_URL }}
           CODESIGNTOOL_SHA256: ${{ vars.CODESIGNTOOL_SHA256 }}
-          # Presence only: the credentials themselves reach the build step alone.
+          # Presence only: the credentials themselves reach the AI engine signing and build steps.
           HAS_ES_USERNAME: ${{ secrets.ES_USERNAME != '' }}
           HAS_ES_PASSWORD: ${{ secrets.ES_PASSWORD != '' }}
           HAS_ES_CREDENTIAL_ID: ${{ secrets.ES_CREDENTIAL_ID != '' }}

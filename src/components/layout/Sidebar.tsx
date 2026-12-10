@@ -366,7 +366,11 @@ export function Sidebar({ items }: SidebarProps) {
     const label = t(item.labelKey as never);
     const greyed = item.aiAssistant === true && ai.greyed;
     const path = greyed ? AI_SETTINGS_PATH : item.path;
-    const hint = greyed ? t("nav.assistantNotInstalled") : label;
+    const hint = greyed
+      ? t("nav.assistantNotInstalled")
+      : item.aiAssistant && ai.working
+        ? `${label} — ${t("nav.assistantWorking")}`
+        : label;
     return (
       <Link
         key={item.key}
@@ -406,7 +410,7 @@ export function Sidebar({ items }: SidebarProps) {
             // Folded rail: the label and its spinner are hidden, so the icon carries it.
             <Loader2
               className={cn(
-                "absolute -bottom-f3 -right-f3 !size-f8 animate-spin",
+                "absolute -bottom-f3 -right-f3 !size-f8 animate-spin motion-reduce:animate-none",
                 mfTone.progress.text,
               )}
               aria-hidden
