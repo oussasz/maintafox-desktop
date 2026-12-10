@@ -342,8 +342,22 @@ pub async fn save_group<C: ConnectionTrait + TransactionTrait>(
             ],
         ))
         .await?;
-        added.push(serde_json::json!({ "kind": m.kind, "id": m.id }));
+        added.push((m.kind.clone(), m.id));
     }
+    // Members named by their label, as the removed ones: the audit travels, and a local id means
+    // nothing on another PC.
+    let labelled = members_of(&txn, group_id).await?;
+    let added: Vec<serde_json::Value> = added
+        .iter()
+        .map(|(kind, id)| {
+            let label = labelled
+                .iter()
+                .find(|m| &m.kind == kind && m.ref_id == *id)
+                .map(|m| m.label.clone())
+                .unwrap_or_default();
+            serde_json::json!({ "kind": kind, "label": label })
+        })
+        .collect();
     let mut removed = Vec::new();
     for m in &current {
         if wanted_keys.contains(&(m.kind.clone(), m.ref_id)) {
