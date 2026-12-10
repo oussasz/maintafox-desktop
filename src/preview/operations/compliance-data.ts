@@ -1931,6 +1931,11 @@ export const COMPLIANCE_ANSWERS: Record<string, Answer> = {
     );
     return { items, total: items.length };
   },
+  get_personnel: (args) => {
+    const id = Number(args?.["id"]);
+    const personnel = PEOPLE.find((p) => p.id === id) ?? PEOPLE[0];
+    return { personnel, rate_cards: [], authorizations: [] };
+  },
   list_personnel_skill_reference_values: () => SKILLS,
   list_asset_meters: () => [],
 

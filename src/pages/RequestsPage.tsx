@@ -671,6 +671,8 @@ export function RequestsPage() {
           <StatusChip
             label={t(`status.${diStatusToI18nKey(row.original.status)}` as const)}
             tone={toneOf(DI_STATUS_TONE, row.original.status)}
+            flow="di"
+            code={row.original.status}
           />
         ),
       },

@@ -142,7 +142,7 @@ export function RamsStudiesPage() {
           <span className="flex items-center gap-2">
             <span className="block max-w-[320px] truncate font-medium">{row.original.title}</span>
             {row.original.status === "archived" ? (
-              <StatusChip tone="neutral" label={t("rams.study.archived")} />
+              <StatusChip kind="plain" muted label={t("rams.study.archived")} />
             ) : null}
           </span>
         ),

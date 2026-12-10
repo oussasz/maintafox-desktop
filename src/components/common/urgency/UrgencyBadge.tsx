@@ -5,7 +5,11 @@
 
 import { useTranslation } from "react-i18next";
 
-import { urgencyTone, useUrgencyScale } from "@/components/common/urgency/use-urgency-scale";
+import {
+  urgencyLevel,
+  urgencyTone,
+  useUrgencyScale,
+} from "@/components/common/urgency/use-urgency-scale";
 import { StatusChip } from "@/components/ui/status-chip";
 
 export interface UrgencyBadgeProps {
@@ -31,6 +35,7 @@ export function UrgencyBadge({ code, size = "sm", className }: UrgencyBadgeProps
       // L1-29: the rank says the order of the scale ("P1 Urgence" before "P2 Urgent").
       label={level?.rank != null ? `P${level.rank} · ${labelOf(code)}` : labelOf(code)}
       tone={urgencyTone(code)}
+      level={urgencyLevel(code)}
       size={size}
       {...(title ? { title } : {})}
       {...(className ? { className } : {})}

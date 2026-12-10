@@ -321,7 +321,7 @@ export function InventoryArticleFamilyHost() {
                   )}
                 </ReferenceValueTableCell>
                 <ReferenceValueTableCell>
-                  <Badge tone={family.is_active === 1 ? "success" : "neutral"}>
+                  <Badge tone="neutral" kind="plain" muted={family.is_active !== 1}>
                     {family.is_active === 1 ? t("editor.statusActive") : t("editor.statusInactive")}
                   </Badge>
                 </ReferenceValueTableCell>

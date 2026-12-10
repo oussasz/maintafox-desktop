@@ -16,7 +16,11 @@ import { AlertTriangle, Calendar as CalendarIcon, Clock } from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef } from "react";
 import { useTranslation } from "react-i18next";
 
-import { urgencyTone, useUrgencyScale } from "@/components/common/urgency/use-urgency-scale";
+import {
+  urgencyLevel,
+  urgencyTone,
+  useUrgencyScale,
+} from "@/components/common/urgency/use-urgency-scale";
 import { useDiReferenceLabels } from "@/components/di/di-reference-labels";
 import { KanbanBoard, type ServerLaneDef, useServerColumns } from "@/components/kanban";
 import type { KanbanBadge, KanbanCard, KanbanColumn } from "@/components/kanban";
@@ -156,7 +160,11 @@ export function DiKanbanBoard({ filter, reloadSignal, onCardClick }: DiKanbanBoa
         });
       }
       if (urgency) {
-        badges.push({ label: urgencyLabel(urgencyCode), tone: urgency });
+        badges.push({
+          label: urgencyLabel(urgencyCode),
+          tone: urgency,
+          level: urgencyLevel(urgencyCode),
+        });
       }
       badges.push({ label: originLabel(di.origin_type) });
       if (di.safety_flag) {

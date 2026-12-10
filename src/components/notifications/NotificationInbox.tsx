@@ -29,7 +29,11 @@ import { type UIEvent, useCallback, useEffect, useMemo, useRef, useState } from 
 import { useTranslation } from "react-i18next";
 import { useNavigate } from "react-router-dom";
 
-import { urgencyTone, useUrgencyScale } from "@/components/common/urgency/use-urgency-scale";
+import {
+  urgencyLevel,
+  urgencyTone,
+  useUrgencyScale,
+} from "@/components/common/urgency/use-urgency-scale";
 import {
   SAFETY_NOTICE_ACKNOWLEDGED_EVENT,
   SAFETY_NOTICE_CATEGORIES,
@@ -387,6 +391,7 @@ export function NotificationInbox({
               <StatusChip
                 label={urgency.labelOf(row.urgency_code)}
                 tone={urgencyTone(row.urgency_code)}
+                level={urgencyLevel(row.urgency_code)}
                 title={t("inbox.urgencyTitle")}
               />
             ) : (

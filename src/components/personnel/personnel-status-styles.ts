@@ -13,3 +13,15 @@ const TONE: Record<string, Tone> = {
 export function personnelAvailabilityTone(status: string): Tone {
   return TONE[status] ?? "neutral";
 }
+
+/** `personnel.employment_status` (reference list) → tone for the header voyant. Unknown or legacy codes stay neutral. */
+const EMPLOYMENT_TONE: Record<string, Tone> = {
+  active: "success",
+  suspended: "warning",
+  inactive: "neutral",
+  terminated: "neutral",
+};
+
+export function personnelEmploymentTone(status: string | null | undefined): Tone {
+  return (status ? EMPLOYMENT_TONE[status] : undefined) ?? "neutral";
+}

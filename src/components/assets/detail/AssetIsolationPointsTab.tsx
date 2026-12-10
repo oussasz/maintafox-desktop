@@ -286,7 +286,7 @@ export function AssetIsolationPointsTab({ asset }: { asset: Asset }) {
                     : ""}
                 </span>
                 {!p.is_active ? (
-                  <StatusChip tone="neutral" label={t("isolationPoints.inactive")} />
+                  <StatusChip kind="plain" muted label={t("isolationPoints.inactive")} />
                 ) : null}
                 <PermissionGate permission={P.EQ_MANAGE}>
                   <div className="ml-auto flex gap-2">

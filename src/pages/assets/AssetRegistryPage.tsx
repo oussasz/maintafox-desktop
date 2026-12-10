@@ -169,13 +169,14 @@ export function AssetRegistryPage() {
     () => [
       {
         accessorKey: "asset_code",
+        meta: { frozen: true },
         header: t("list.columns.code"),
         cell: ({ row }) => <span className="font-mono text-xs">{row.original.asset_code}</span>,
       },
       {
         accessorKey: "asset_name",
         header: t("list.columns.name"),
-        meta: { grow: true, growMinClass: "min-w-[11rem]" },
+        meta: { grow: true, frozen: true, growMinClass: "min-w-[11rem]" },
         cell: ({ row }) => (
           <span className="block truncate" title={row.original.asset_name}>
             {row.original.asset_name}
@@ -388,6 +389,7 @@ export function AssetRegistryPage() {
                   data={results}
                   pageSize={20}
                   density="compact"
+                  fillHeight
                   scrollLabel={t("registry.title")}
                   isLoading={loading}
                   skeletonRows={8}

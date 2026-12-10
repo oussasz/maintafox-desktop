@@ -199,7 +199,9 @@ export function WorkCalendarPanel({ entities }: WorkCalendarPanelProps) {
                 ) : null}
               </span>
               <span className="text-text-muted">{h.entity_name ?? t("holidays.allSites")}</span>
-              {!h.is_active ? <StatusChip label={t("holidays.cancelled")} tone="neutral" /> : null}
+              {!h.is_active ? (
+                <StatusChip label={t("holidays.cancelled")} kind="plain" muted />
+              ) : null}
               {canManage ? (
                 <Button
                   size="sm"

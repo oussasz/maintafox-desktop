@@ -148,6 +148,8 @@ export function AnalyticsHistoryPage() {
                               defaultValue: t("runs.statusValues.unknown"),
                             })}
                             tone={toneOf(REPORT_RUN_STATUS_TONE, r.status)}
+                            flow="report"
+                            code={r.status}
                             {...(saved ? { title: t("runs.saved") } : {})}
                           />
                           {saved ? <span className="sr-only">{t("runs.saved")}</span> : null}

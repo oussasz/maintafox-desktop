@@ -23,6 +23,7 @@ vi.mock("react-i18next", () => ({
 vi.mock("@/components/common/urgency/use-urgency-scale", () => ({
   useUrgencyScale: () => ({ labelOf: (code: string) => `urgency:${code}` }),
   urgencyTone: () => "danger",
+  urgencyLevel: () => 3,
 }));
 
 const svc = vi.hoisted(() => ({

@@ -1,7 +1,7 @@
 import { cva, type VariantProps } from "class-variance-authority";
 import * as React from "react";
 
-import { Voyant } from "@/components/ui/status-chip";
+import { type StatusChipProps, StatusChip } from "@/components/ui/status-chip";
 import type { Tone } from "@/design-system/tone";
 import { cn } from "@/lib/utils";
 
@@ -27,25 +27,45 @@ const badgeVariants = cva(
 export interface BadgeProps
   extends React.HTMLAttributes<HTMLDivElement>, VariantProps<typeof badgeVariants> {
   /**
-   * Marks the badge as a STATE (expired, to review, active…): it then renders as a voyant (machine
-   * light) in this tone followed by the label, exactly like `StatusChip`. Count and tag badges
-   * keep the default look and do not pass a tone.
+   * Marks the badge as a STATE (expired, to review, active…): it then renders exactly like
+   * `StatusChip` — the mark that fits the meaning (`kind`, `flow` + `code`, `level`, `icon`)
+   * followed by the label. Count and tag badges keep the default look and do not pass a tone.
    */
   tone?: Tone | undefined;
+  kind?: StatusChipProps["kind"];
+  flow?: StatusChipProps["flow"];
+  code?: StatusChipProps["code"];
+  level?: StatusChipProps["level"];
+  icon?: StatusChipProps["icon"];
+  muted?: StatusChipProps["muted"];
 }
 
-function Badge({ className, variant, tone, children, ...props }: BadgeProps) {
+function Badge({
+  className,
+  variant,
+  tone,
+  kind,
+  flow,
+  code,
+  level,
+  icon,
+  muted,
+  children,
+  ...props
+}: BadgeProps) {
   if (tone) {
     return (
-      <div
-        className={cn(
-          "inline-flex h-f21 max-w-full items-center gap-f8 whitespace-nowrap text-xs font-normal text-foreground",
-          className,
-        )}
-        {...props}
-      >
-        <Voyant tone={tone} />
-        <span className="min-w-0 truncate">{children}</span>
+      <div className={cn("inline-flex max-w-full", className)} {...props}>
+        <StatusChip
+          tone={tone}
+          label={children}
+          kind={kind}
+          flow={flow}
+          code={code}
+          level={level}
+          icon={icon}
+          muted={muted}
+        />
       </div>
     );
   }

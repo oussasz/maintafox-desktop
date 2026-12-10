@@ -285,7 +285,7 @@ export function DiCalendarView({ items, onChipClick, onChipContextMenu }: DiCale
                   >
                     <div className="flex items-center gap-2">
                       <span className="font-mono text-xs text-text-muted">{di.code}</span>
-                      <Badge tone={toneOf(DI_STATUS_TONE, di.status)}>
+                      <Badge tone={toneOf(DI_STATUS_TONE, di.status)} flow="di" code={di.status}>
                         {t(`status.${diStatusToI18nKey(di.status)}`)}
                       </Badge>
                     </div>
