@@ -247,11 +247,6 @@ pub async fn complete_coding(
     })
 }
 
-/// R7 exception of the sync re-check (`wo::closeout_sync`): a received coding row of a CLOSED work
-/// order is a post-close completion when, compared with the row held here (`local`; none: a row
-/// this path created), it differs only in the five coding columns. A new row must carry nothing
-/// but coding (no symptom, repair kind, "cause non déterminée" or notes). `ignored` are keys that
-/// change with every save.
 /// A coding row received from another PC under the sync exception applies only where this PC's own
 /// save would ([`complete_coding`]): the work order here is a real failure and, for a row new here,
 /// has no coding row yet (a second row would make readers switch rows, losing the close-out's
@@ -282,6 +277,11 @@ pub(crate) async fn received_completion_allowed<C: ConnectionTrait>(
     Ok(wo.try_get::<i64>("", "real_failure")? == 1 && (!new_row || wo.try_get::<i64>("", "details")? == 0))
 }
 
+/// R7 exception of the sync re-check (`wo::closeout_sync`): a received coding row of a CLOSED work
+/// order is a post-close completion when, compared with the row held here (`local`; none: a row
+/// this path created), it differs only in the five coding columns. A new row must carry nothing
+/// but coding (no symptom, repair kind, "cause non déterminée" or notes). `ignored` are keys that
+/// change with every save.
 pub(crate) fn is_coding_completion(
     local: Option<&serde_json::Map<String, serde_json::Value>>,
     row: &serde_json::Map<String, serde_json::Value>,

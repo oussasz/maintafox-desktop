@@ -384,14 +384,17 @@ mod tests {
             .await
             .expect("check"));
 
-        // Not a real failure, or not here: refused.
+        // Not a real failure (a closed work order without a failure record), or not here: refused.
+        let (other, _) = create_wo_in_progress(&db).await;
         exec(
             &db,
-            "UPDATE work_orders SET is_failure = 0 WHERE id = ?",
-            vec![wo_id.into()],
+            "UPDATE work_orders SET is_failure = 0, entity_sync_id = 'wo-sync-2', \
+                    status_id = (SELECT id FROM work_order_statuses WHERE code = 'closed'), \
+                    closed_at = '2026-11-02T00:00:00Z' WHERE id = ?",
+            vec![other.into()],
         )
         .await;
-        assert!(!received_completion_allowed(&db, "wo-sync-1", false)
+        assert!(!received_completion_allowed(&db, "wo-sync-2", true)
             .await
             .expect("check"));
         assert!(!received_completion_allowed(&db, "wo-unknown", false)
