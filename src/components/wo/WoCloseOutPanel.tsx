@@ -243,6 +243,7 @@ export function WoCloseOutPanel({ wo, canEdit, onClosed }: WoCloseOutPanelProps)
   // refused save compares it with the database to tell a close-out change made elsewhere from
   // another change of the work order (a header transition, an execution entry).
   const loadedCloseOut = useRef<StoredCloseOut | null>(null);
+  const panelRef = useRef<HTMLDivElement>(null);
   const [savingDetails, setSavingDetails] = useState(false);
   const [detailError, setDetailError] = useState<string | null>(null);
   const [detailSuccess, setDetailSuccess] = useState(false);
@@ -405,7 +406,9 @@ export function WoCloseOutPanel({ wo, canEdit, onClosed }: WoCloseOutPanelProps)
     if (toConfirm(aiAtSave).length > 0) {
       setDetailError(tAi("coding.confirmFirst"));
       // Straight to the first value waiting for the person's click.
-      document.querySelector<HTMLButtonElement>('[data-testid="ai-suggestion-confirm"]')?.focus();
+      panelRef.current
+        ?.querySelector<HTMLButtonElement>('[data-testid="ai-suggestion-confirm"]')
+        ?.focus();
       return;
     }
     setSavingDetails(true);
@@ -548,7 +551,7 @@ export function WoCloseOutPanel({ wo, canEdit, onClosed }: WoCloseOutPanelProps)
   const applyCodingProposal = useCallback((proposal: CodingProposal): number => {
     const { causeNotDetermined, causeWritten, ...current } = codingNow.current;
     const { values, filled } = suggestionsFor(current, proposal);
-    // "Cause non déterminée" locks the analysis fields; the cause and mechanism need a written cause.
+    // "Cause non déterminée" locks the cause and mechanism, which also need a written cause.
     const kept = proposableFields(filled, { causeNotDetermined, causeWritten });
     // Each setter keeps a value chosen in the same instant.
     if (kept.includes("symptom")) setSymptomId((v) => v ?? values.symptom ?? null);
@@ -760,7 +763,7 @@ export function WoCloseOutPanel({ wo, canEdit, onClosed }: WoCloseOutPanelProps)
   const closeoutProgress = completionGatesProgress(completionGates);
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-6" ref={panelRef}>
       {StepUpDialogElement}
       <ConfirmDialog
         open={confirmAction !== null}
@@ -916,7 +919,7 @@ export function WoCloseOutPanel({ wo, canEdit, onClosed }: WoCloseOutPanelProps)
               allowClear
               allowCreate={false}
               placeholder={t("closeout.failureModePlaceholder")}
-              disabled={!isDetailEditable || causeNotDetermined}
+              disabled={!isDetailEditable}
             />
           </div>
 
@@ -961,7 +964,7 @@ export function WoCloseOutPanel({ wo, canEdit, onClosed }: WoCloseOutPanelProps)
               allowClear
               allowCreate={false}
               placeholder={t("closeout.failureEffectPlaceholder")}
-              disabled={!isDetailEditable || causeNotDetermined}
+              disabled={!isDetailEditable}
             />
           </div>
 

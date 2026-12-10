@@ -98,10 +98,12 @@ describe("close-out rules for AI values", () => {
     ]);
   });
 
-  it("proposes only the symptom and detection under cause non déterminée", () => {
+  it("proposes no cause nor mechanism under cause non déterminée, and keeps the observed mode", () => {
     expect(proposableFields(ALL, { causeNotDetermined: true, causeWritten: true })).toEqual([
       "symptom",
+      "mode",
       "detection",
+      "effect",
     ]);
   });
 
@@ -121,7 +123,7 @@ describe("close-out rules for AI values", () => {
   it("never notes a value saved empty or locked by cause non déterminée", () => {
     const locked = state({ causeNotDetermined: true, unconfirmed: new Set() });
     expect(toConfirm({ ...locked, unconfirmed: new Set(["cause"]) })).toEqual([]);
-    expect(acceptedFields(locked)).toEqual(["symptom"]);
+    expect(acceptedFields(locked)).toEqual(["symptom", "mode"]);
     expect(
       acceptedFields(
         state({ unconfirmed: new Set(), saved: { symptom: null, mode: 11, cause: 21 } }),
