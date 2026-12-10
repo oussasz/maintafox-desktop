@@ -223,7 +223,7 @@ fn figures(text: &str) -> Vec<(String, HashSet<String>)> {
         .lines()
         .map(|l| {
             let l = l.trim_start();
-            ["- ", "– ", "• ", "* "]
+            ["- ", "– ", "— ", "• ", "* "]
                 .iter()
                 .find_map(|b| l.strip_prefix(b))
                 .unwrap_or(l)
@@ -536,11 +536,24 @@ fn two_or_more(w: &str) -> bool {
             .is_ok_and(|n| n.is_finite() && n >= 2.0)
 }
 
-/// Words right without an accent that mean something else with it ("vide" empty, "vidé"
-/// emptied): they take a final "é" only after "a", "est"…
-const WORDS_IN_E: &[&str] = &[
-    "vide", "ferme", "casse", "purge", "regle", "serre", "controle", "marche",
-];
+/// Words right without an accent that mean something else with it ("purge" / "purgé"): they
+/// take a final "é" only after "a", "est"… Compared by stem, so plurals count ("purges").
+const WORDS_IN_E: &[&str] = &["ferm", "cass", "purg", "regl", "serr"];
+
+/// Adjectives that never take a final "é", even after "est" ("cuve vide" is empty, "vidée"
+/// emptied; "palier fixe" is a part, "fixé" an action).
+const ADJECTIVES_IN_E: &[&str] = &["vid", "fix", "liss"];
+
+/// A word without its final e, s or x ("vides" → "vid").
+fn stem_of(w: &str) -> &str {
+    w.strip_suffix(['s', 'x']).unwrap_or(w).trim_end_matches('e')
+}
+
+/// The word may be the adjective or noun as well as the participle ("vide", "purges"); a word
+/// written "-ee" ("fermee") can only be the participle.
+fn ambiguous_in_e(w: &str, list: &[&str]) -> bool {
+    !w.ends_with("ee") && !w.ends_with("ees") && list.contains(&stem_of(w))
+}
 
 /// Nouns written with a final "é" ("côté accouplement", "qualité de l'huile").
 const NOUNS_IN_E: &[&str] = &[
@@ -728,9 +741,12 @@ fn only_respelled(original: &str, proposed: &str) -> bool {
             return false;
         }
         if !tw.done && pw.done {
+            if ambiguous_in_e(t, ADJECTIVES_IN_E) {
+                return false;
+            }
             let after_auxiliary = prev.is_some_and(|w| PARTICIPLE_AFTER.contains(&w));
             let participle = after_auxiliary
-                || (!WORDS_IN_E.contains(&t)
+                || (!ambiguous_in_e(t, WORDS_IN_E)
                     && (prev.is_some_and(|w| DETERMINERS.contains(&w))
                         || NOUNS_IN_E.contains(&t)
                         || (!tw.starts && tw.ends)));
@@ -749,6 +765,10 @@ fn only_respelled(original: &str, proposed: &str) -> bool {
         // "roulements changé" → "changés"). Never "Graisseur sur roulements changé" → "changés".
         let ending = |w: &str| w.len() - w.trim_end_matches(['e', 's', 'x']).len();
         if (tw.done || pw.done) && t[t.len() - ending(t)..] != p[p.len() - ending(p)..] {
+            // "Cuves vides" is not "Cuves vidées".
+            if ambiguous_in_e(t, ADJECTIVES_IN_E) || ambiguous_in_e(t, WORDS_IN_E) {
+                return false;
+            }
             // The noun right before, alone in its clause or after its article ("vanne bloqué",
             // "la vanne bloqué"), not one in brackets ("Roulements (moteur) changés").
             let noun = |k: usize| !theirs[k].ends && !theirs[k].done;
