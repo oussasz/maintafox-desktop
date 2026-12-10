@@ -242,14 +242,18 @@ pub async fn save_group<C: ConnectionTrait + TransactionTrait>(
         }
         wanted.push(m.clone());
     }
+    // Compared here, not in SQL: SQLite's LOWER folds only ASCII ("Équipe" and "équipe" are one name).
+    let wanted_name = name.to_lowercase();
     let taken = db
-        .query_one(Statement::from_sql_and_values(
+        .query_all(Statement::from_sql_and_values(
             DbBackend::Sqlite,
-            "SELECT 1 AS ok FROM msg_groups WHERE LOWER(TRIM(name)) = LOWER(?) AND id <> ?",
-            [name.into(), input.id.unwrap_or(0).into()],
+            "SELECT name FROM msg_groups WHERE id <> ?",
+            [input.id.unwrap_or(0).into()],
         ))
         .await?
-        .is_some();
+        .iter()
+        .filter_map(|row| row.try_get::<String>("", "name").ok())
+        .any(|other| other.trim().to_lowercase() == wanted_name);
     if taken {
         return Err(refuse(ERR_GROUP_NAME_TAKEN, "another group has this name"));
     }
@@ -338,8 +342,22 @@ pub async fn save_group<C: ConnectionTrait + TransactionTrait>(
             ],
         ))
         .await?;
-        added.push(serde_json::json!({ "kind": m.kind, "id": m.id }));
+        added.push((m.kind.clone(), m.id));
     }
+    // Members named by their label, as the removed ones: the audit travels, and a local id means
+    // nothing on another PC.
+    let labelled = members_of(&txn, group_id).await?;
+    let added: Vec<serde_json::Value> = added
+        .iter()
+        .map(|(kind, id)| {
+            let label = labelled
+                .iter()
+                .find(|m| &m.kind == kind && m.ref_id == *id)
+                .map(|m| m.label.clone())
+                .unwrap_or_default();
+            serde_json::json!({ "kind": kind, "label": label })
+        })
+        .collect();
     let mut removed = Vec::new();
     for m in &current {
         if wanted_keys.contains(&(m.kind.clone(), m.ref_id)) {

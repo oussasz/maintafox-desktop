@@ -455,7 +455,13 @@ async fn retention_removes_whole_old_conversations_once_a_day() {
         vec![old_message.into(), recent.thread_id.into()],
     )
     .await;
-    let journal_before = scalar(&db, "SELECT COUNT(*) FROM sync_capture_journal", vec![]).await;
+    // Only the purge's own audit event travels; no removed row is captured.
+    let journal_before = scalar(
+        &db,
+        "SELECT COUNT(*) FROM sync_capture_journal WHERE entity_type <> 'audit_events'",
+        vec![],
+    )
+    .await;
     let outbox_before = scalar(&db, "SELECT COUNT(*) FROM sync_outbox", vec![]).await;
     let report = retention::purge_if_due(&db, None, Utc::now())
         .await
@@ -490,7 +496,12 @@ async fn retention_removes_whole_old_conversations_once_a_day() {
         "the purge is local: nothing sent"
     );
     assert_eq!(
-        scalar(&db, "SELECT COUNT(*) FROM sync_capture_journal", vec![]).await,
+        scalar(
+            &db,
+            "SELECT COUNT(*) FROM sync_capture_journal WHERE entity_type <> 'audit_events'",
+            vec![],
+        )
+        .await,
         journal_before,
         "the purge is local: nothing captured"
     );
