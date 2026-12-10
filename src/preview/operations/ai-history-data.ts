@@ -3,6 +3,8 @@
 // line with the preview's reference values (failure modes 52xx, detection 162xx, effects 172xx);
 // the real one reads the plant's published values.
 
+import { EQUIPMENT_ANSWERS } from "./equipment-data";
+
 type Answer = (args?: Record<string, unknown>) => unknown;
 
 const DAY = 24 * 60 * 60 * 1000;
@@ -119,6 +121,8 @@ function historyEvent(r: DemoRecord, assetId: number) {
 }
 
 export const AI_HISTORY_ANSWERS: Record<string, Answer> = {
+  // The equipment record page needs the demo equipment (the compliance demo answers "not found").
+  get_asset_by_id: (args) => EQUIPMENT_ANSWERS["get_asset_by_id"]?.(args),
   get_asset_history_summary: (args) => ({
     asset_id: Number(args?.["assetId"] ?? 1),
     created_at: at(-900),
