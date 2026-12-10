@@ -414,10 +414,14 @@ pub(crate) async fn before_upsert_checked(
         | "msg_settings" => Some(
             crate::messaging::sync_check::inbound_check(conn, layout.def.entity_type, entity_sync_id, payload).await?,
         ),
-        // A message's file stays under its message's folder and is never changed by sync.
-        "media_attachments" => {
-            Some(crate::messaging::sync_check::inbound_media_check(conn, entity_sync_id, payload).await?)
-        }
+        // A message's file stays under its message's folder and is never changed by sync; every
+        // file stays in the folder of its parent type (`sync::media::inbound_media_folder_check`).
+        "media_attachments" => Some(
+            match crate::messaging::sync_check::inbound_media_check(conn, entity_sync_id, payload).await? {
+                Some(verdict) => Some(verdict),
+                None => crate::sync::media::inbound_media_folder_check(conn, entity_sync_id, payload).await?,
+            },
+        ),
         _ => None,
     };
     if let Some(verdict) = safety_check {
