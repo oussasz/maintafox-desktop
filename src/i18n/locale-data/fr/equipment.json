@@ -318,6 +318,31 @@
       "close": "Fermer",
       "save": "Enregistrer la codification",
       "saving": "Enregistrement…"
+    },
+    "structure": {
+      "title": "À structurer",
+      "count_one": "{{count}} défaillance sans codage",
+      "count_other": "{{count}} défaillances sans codage",
+      "help": "Les défaillances reprises de l’ancien système qui n’ont pas de mode de défaillance. « Proposer » demande à l’IA le mode, la méthode de détection et l’effet d’après la description et les travaux réalisés ; chaque valeur proposée est marquée « Suggestion IA » : gardez-la, changez-la ou effacez-la. La cause et le mécanisme ne sont jamais proposés, car aucune cause n’est écrite. Ensuite, la ligne suivante est préparée pendant que vous vérifiez celle-ci. Rien n’est enregistré sans vous.",
+      "open": "Structurer",
+      "hide": "Masquer",
+      "position": "Ligne {{index}} sur {{count}}",
+      "downtime": "Arrêt {{hours}} h",
+      "propose": "Proposer",
+      "proposeHint": "L’IA lit la description et les travaux réalisés et remplit seulement les champs vides, avec les valeurs des Données de référence.",
+      "working": "Lecture de l’intervention…",
+      "stop": "Arrêter",
+      "filled_one": "{{count}} champ proposé, à vérifier",
+      "filled_other": "{{count}} champs proposés, à vérifier",
+      "nothingEmpty": "Champs déjà remplis",
+      "nothingFound": "Rien à coder dans le texte",
+      "noCatalogue": "Aucun code de défaillance publié",
+      "needMode": "Choisissez le mode de défaillance",
+      "skip": "Passer",
+      "save": "Enregistrer",
+      "saving": "Enregistrement…",
+      "loadError": "La liste « À structurer » n’a pas pu être chargée.",
+      "retry": "Réessayer"
     }
   },
   "empty": {

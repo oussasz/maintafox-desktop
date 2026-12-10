@@ -1,0 +1,333 @@
+/**
+ * "À structurer" queue (OT structurer, part 2): the AI proposes the coding of an imported failure
+ * line by line; the person keeps, changes or clears each value and saves through the existing
+ * history coding command; the next proposal is prepared ahead; leaving stops it.
+ */
+import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { beforeEach, describe, expect, it, vi } from "vitest";
+
+import { HistoryStructureQueue } from "@/components/assets/history/HistoryStructureQueue";
+import { PermissionContext, type PermissionContextValue } from "@/contexts/PermissionContext";
+import type { HistoryLine, HistoryQueue } from "@/services/ai-history-service";
+import type { AiStatus, AiStructureOutcome } from "@/services/ai-service";
+import { useAiStore } from "@/store/ai-store";
+import { P, type PermissionName } from "@shared/rbac/permissions.generated";
+
+vi.mock("react-i18next", () => ({
+  useTranslation: () => ({
+    t: (key: string, opts?: { count?: number }) =>
+      opts?.count == null ? key : `${key}:${opts.count}`,
+    i18n: { language: "fr", resolvedLanguage: "fr" },
+  }),
+}));
+
+vi.mock("@/hooks/use-formatters", () => ({
+  useFormatters: () => ({
+    formatDate: (v: string) => v.slice(0, 10),
+    formatNumber: (v: number) => String(v),
+  }),
+}));
+
+// The reference field as a plain input: its value is the reference value id.
+vi.mock("@/components/reference/ReferenceCombobox", () => ({
+  ReferenceCombobox: ({
+    id,
+    value,
+    onChange,
+  }: {
+    id: string;
+    value: string | null;
+    onChange: (v: string | null) => void;
+  }) => (
+    <input
+      data-testid={id}
+      value={value ?? ""}
+      onChange={(e) => onChange(e.target.value === "" ? null : e.target.value)}
+    />
+  ),
+}));
+
+const svc = vi.hoisted(() => ({
+  listHistoryToStructure: vi.fn(),
+  proposeHistoryCoding: vi.fn(),
+  cancelAnswer: vi.fn(),
+  saveWoHistoryCoding: vi.fn(),
+}));
+vi.mock("@/services/ai-history-service", async (importOriginal) => ({
+  ...(await importOriginal<object>()),
+  listHistoryToStructure: svc.listHistoryToStructure,
+  proposeHistoryCoding: svc.proposeHistoryCoding,
+}));
+vi.mock("@/services/ai-service", async (importOriginal) => ({
+  ...(await importOriginal<object>()),
+  cancelAnswer: svc.cancelAnswer,
+}));
+vi.mock("@/services/asset-history-service", () => ({
+  saveWoHistoryCoding: svc.saveWoHistoryCoding,
+}));
+
+const STATUS: AiStatus = {
+  supported: true,
+  totalRamGb: 16,
+  availableRamGb: 8,
+  engineBundled: true,
+  recommendedModelId: "standard",
+  installedModelId: "standard",
+  enabled: true,
+  ready: true,
+  engine: "off",
+  transferRunning: false,
+  models: [],
+};
+
+function line(recordId: number, over: Partial<HistoryLine> = {}): HistoryLine {
+  return {
+    kind: "historyRecord",
+    recordId,
+    reference: `OT-${recordId}`,
+    rowVersion: 3,
+    startedAt: "2025-03-10T08:00:00Z",
+    endedAt: "2025-03-10T12:00:00Z",
+    natureLabel: "Corrective",
+    description: "Bruit palier côté accouplement",
+    workDone: "Remplacement roulement",
+    downtimeHours: 6,
+    failureCauseId: null,
+    failureMechanismId: null,
+    detectionMethodId: null,
+    failureEffectId: null,
+    ...over,
+  };
+}
+
+const proposed = (
+  over: Partial<NonNullable<AiStructureOutcome["proposal"]>> = {},
+): AiStructureOutcome => ({
+  status: "proposed",
+  proposal: {
+    symptomId: null,
+    failureModeId: 11,
+    failureCauseId: 21,
+    failureMechanismId: 31,
+    detectionMethodId: 41,
+    failureEffectId: null,
+    isFailure: null,
+    ...over,
+  },
+});
+
+function permissions(granted: PermissionName[]): PermissionContextValue {
+  return { can: (p: PermissionName) => granted.includes(p) } as unknown as PermissionContextValue;
+}
+
+function deferred<T>() {
+  let resolve!: (v: T) => void;
+  let reject!: (e: unknown) => void;
+  const promise = new Promise<T>((res, rej) => {
+    resolve = res;
+    reject = rej;
+  });
+  return { promise, resolve, reject };
+}
+
+function show(
+  queue: HistoryQueue,
+  granted: PermissionName[] = [P.IA_USE, P.OT_EDIT],
+  onSaved = vi.fn(),
+) {
+  svc.listHistoryToStructure.mockResolvedValue(queue);
+  return render(
+    <PermissionContext.Provider value={permissions(granted)}>
+      <HistoryStructureQueue assetId={7} onSaved={onSaved} />
+    </PermissionContext.Provider>,
+  );
+}
+
+async function openQueue() {
+  fireEvent.click(await screen.findByText("history.structure.open"));
+}
+
+const field = (name: string) => screen.getByTestId(`structure-${name}`) as HTMLInputElement;
+
+describe("HistoryStructureQueue", () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    svc.cancelAnswer.mockResolvedValue(undefined);
+    useAiStore.setState({ status: STATUS });
+  });
+
+  it("shows the count and is hidden without lines, without the AI or without the rights", async () => {
+    show({ total: 2, lines: [line(1), line(2)] });
+    expect(await screen.findByText("history.structure.count:2")).toBeInTheDocument();
+
+    const empty = show({ total: 0, lines: [] });
+    await waitFor(() => expect(svc.listHistoryToStructure).toHaveBeenCalledTimes(2));
+    expect(empty.container.querySelector("[data-testid=history-structure-queue]")).toBeNull();
+    empty.unmount();
+
+    useAiStore.setState({ status: { ...STATUS, ready: false } });
+    const notReady = show({ total: 2, lines: [line(1)] });
+    expect(notReady.container).toBeEmptyDOMElement();
+    notReady.unmount();
+
+    useAiStore.setState({ status: STATUS });
+    const noEdit = show({ total: 2, lines: [line(1)] }, [P.IA_USE]);
+    expect(noEdit.container).toBeEmptyDOMElement();
+  });
+
+  it("fills the empty fields with the proposal, never the cause or mechanism, and saves through the history command", async () => {
+    svc.proposeHistoryCoding.mockResolvedValue(proposed());
+    svc.saveWoHistoryCoding.mockResolvedValue({ record_id: 1, row_version: 4 });
+    const onSaved = vi.fn();
+    show({ total: 1, lines: [line(1, { failureEffectId: 51 })] }, [P.IA_USE, P.OT_EDIT], onSaved);
+    await openQueue();
+    expect(screen.getByTestId("history-structure-save")).toBeDisabled();
+
+    fireEvent.click(screen.getByTestId("history-structure-propose"));
+    await waitFor(() => expect(field("mode").value).toBe("11"));
+    expect(svc.proposeHistoryCoding).toHaveBeenCalledWith(expect.objectContaining({ recordId: 1 }));
+    expect(field("detection").value).toBe("41");
+    // No written cause: the AI's cause and mechanism are never filled; the stored effect stays.
+    expect(field("cause").value).toBe("");
+    expect(field("mechanism").value).toBe("");
+    expect(field("effect").value).toBe("51");
+    expect(screen.getAllByTestId("ai-suggestion-chip")).toHaveLength(2);
+    expect(screen.getByText("history.structure.filled:2")).toBeInTheDocument();
+
+    fireEvent.click(screen.getByTestId("history-structure-save"));
+    await waitFor(() => expect(svc.saveWoHistoryCoding).toHaveBeenCalledTimes(1));
+    expect(svc.saveWoHistoryCoding).toHaveBeenCalledWith({
+      record_id: 1,
+      expected_row_version: 3,
+      failure_mode_id: 11,
+      failure_cause_id: null,
+      failure_mechanism_id: null,
+      detection_method_id: 41,
+      failure_effect_id: 51,
+    });
+    // The line leaves the queue; with none left, the queue goes away.
+    await waitFor(() => expect(onSaved).toHaveBeenCalledTimes(1));
+    await waitFor(() =>
+      expect(screen.queryByTestId("history-structure-queue")).not.toBeInTheDocument(),
+    );
+  });
+
+  it("lets the person change or clear a suggested value, which then loses its mark", async () => {
+    svc.proposeHistoryCoding.mockResolvedValue(proposed());
+    svc.saveWoHistoryCoding.mockResolvedValue({ record_id: 1, row_version: 4 });
+    show({ total: 1, lines: [line(1)] });
+    await openQueue();
+    fireEvent.click(screen.getByTestId("history-structure-propose"));
+    await waitFor(() => expect(field("mode").value).toBe("11"));
+
+    fireEvent.change(field("mode"), { target: { value: "12" } });
+    fireEvent.change(field("detection"), { target: { value: "" } });
+    expect(screen.queryByTestId("ai-suggestion-chip")).not.toBeInTheDocument();
+
+    fireEvent.click(screen.getByTestId("history-structure-save"));
+    await waitFor(() =>
+      expect(svc.saveWoHistoryCoding).toHaveBeenCalledWith(
+        expect.objectContaining({ failure_mode_id: 12, detection_method_id: null }),
+      ),
+    );
+  });
+
+  it("keeps a value the person chose while the proposal was being prepared", async () => {
+    const answer = deferred<AiStructureOutcome>();
+    svc.proposeHistoryCoding.mockReturnValue(answer.promise);
+    show({ total: 1, lines: [line(1)] });
+    await openQueue();
+    fireEvent.click(screen.getByTestId("history-structure-propose"));
+    expect(await screen.findByText("history.structure.working")).toBeInTheDocument();
+    fireEvent.change(field("mode"), { target: { value: "15" } });
+
+    await act(async () => answer.resolve(proposed()));
+    await waitFor(() => expect(field("detection").value).toBe("41"));
+    expect(field("mode").value).toBe("15");
+    expect(screen.getAllByTestId("ai-suggestion-chip")).toHaveLength(1);
+  });
+
+  it("prepares the next line's proposal in the background, and applies it when the person gets there", async () => {
+    svc.proposeHistoryCoding.mockImplementation(({ recordId }: { recordId: number }) =>
+      Promise.resolve(proposed({ failureModeId: recordId * 100 })),
+    );
+    svc.saveWoHistoryCoding.mockResolvedValue({ record_id: 1, row_version: 4 });
+    show({ total: 2, lines: [line(1), line(2)] });
+    await openQueue();
+    fireEvent.click(screen.getByTestId("history-structure-propose"));
+    await waitFor(() => expect(field("mode").value).toBe("100"));
+    // The next one is asked without a click.
+    await waitFor(() => expect(svc.proposeHistoryCoding).toHaveBeenCalledTimes(2));
+    expect(svc.proposeHistoryCoding.mock.calls[1]?.[0]).toEqual(
+      expect.objectContaining({ recordId: 2 }),
+    );
+
+    fireEvent.click(screen.getByTestId("history-structure-save"));
+    await waitFor(() => expect(screen.getByText("OT-2")).toBeInTheDocument());
+    expect(field("mode").value).toBe("200");
+    expect(screen.getByText("history.structure.position:1")).toBeInTheDocument();
+    expect(svc.proposeHistoryCoding).toHaveBeenCalledTimes(2);
+  });
+
+  it("shows a refusal and keeps the line when the save is refused", async () => {
+    svc.proposeHistoryCoding.mockResolvedValue(proposed());
+    svc.saveWoHistoryCoding.mockRejectedValue({
+      code: "PERMISSION_DENIED",
+      message: "Permission requise : ot.edit",
+    });
+    const onSaved = vi.fn();
+    show({ total: 1, lines: [line(1)] }, [P.IA_USE, P.OT_EDIT], onSaved);
+    await openQueue();
+    fireEvent.click(screen.getByTestId("history-structure-propose"));
+    await waitFor(() => expect(field("mode").value).toBe("11"));
+    fireEvent.click(screen.getByTestId("history-structure-save"));
+
+    expect(await screen.findByRole("alert")).toBeInTheDocument();
+    expect(onSaved).not.toHaveBeenCalled();
+    expect(screen.getByText("OT-1")).toBeInTheDocument();
+    expect(field("mode").value).toBe("11");
+  });
+
+  it("says when the AI found nothing, and when a proposal fails", async () => {
+    svc.proposeHistoryCoding
+      .mockResolvedValueOnce({ status: "nothingFound", proposal: null })
+      .mockRejectedValueOnce({ code: "AI_ENGINE_FAILED", message: "The AI engine did not answer" });
+    show({ total: 2, lines: [line(1), line(2)] });
+    await openQueue();
+    fireEvent.click(screen.getByTestId("history-structure-propose"));
+    expect(await screen.findByText("history.structure.nothingFound")).toBeInTheDocument();
+    expect(field("mode").value).toBe("");
+
+    fireEvent.click(screen.getByText("history.structure.skip"));
+    await waitFor(() => expect(screen.getByText("OT-2")).toBeInTheDocument());
+    await waitFor(() => expect(screen.getByRole("status").textContent).not.toBe(""));
+    expect(field("mode").value).toBe("");
+  });
+
+  it("stops the proposal with Arrêter and when the person leaves the page", async () => {
+    const first = deferred<AiStructureOutcome>();
+    svc.proposeHistoryCoding.mockReturnValueOnce(first.promise);
+    const view = show({ total: 2, lines: [line(1), line(2)] });
+    await openQueue();
+    fireEvent.click(screen.getByTestId("history-structure-propose"));
+    fireEvent.click(await screen.findByText("history.structure.stop"));
+    const requestId = (svc.proposeHistoryCoding.mock.calls[0]?.[0] as { requestId: string })
+      .requestId;
+    expect(svc.cancelAnswer).toHaveBeenCalledWith(requestId);
+
+    // The engine answers "cancelled": nothing is filled and no next question starts.
+    await act(async () => first.resolve({ status: "cancelled", proposal: null }));
+    expect(await screen.findByTestId("history-structure-propose")).toBeEnabled();
+    expect(field("mode").value).toBe("");
+    expect(svc.proposeHistoryCoding).toHaveBeenCalledTimes(1);
+
+    // Asked again, then the page is left while it is being prepared.
+    const second = deferred<AiStructureOutcome>();
+    svc.proposeHistoryCoding.mockReturnValueOnce(second.promise);
+    fireEvent.click(screen.getByTestId("history-structure-propose"));
+    await waitFor(() => expect(svc.proposeHistoryCoding).toHaveBeenCalledTimes(2));
+    const again = (svc.proposeHistoryCoding.mock.calls[1]?.[0] as { requestId: string }).requestId;
+    view.unmount();
+    expect(svc.cancelAnswer).toHaveBeenCalledWith(again);
+  });
+});
