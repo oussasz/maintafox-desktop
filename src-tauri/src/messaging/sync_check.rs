@@ -197,6 +197,12 @@ async fn participation(
         ))
         .await?
     else {
+        if grant_check::messaging_final_pass() {
+            return conflict(
+                MSG_AUTHOR_NOT_PARTICIPANT,
+                format!("{what}: its conversation {thread_sync} never arrived here; not applied"),
+            );
+        }
         return wait(format!("{what}: its conversation {thread_sync} is not applied yet"));
     };
     let thread_id: i64 = thread.try_get("", "id")?;
@@ -220,9 +226,10 @@ async fn participation(
     if super::access::took_part_at(conn, author_id, thread_id, at).await? {
         return Ok(None);
     }
-    // Participant rows may still be deferred in the earlier passes after a complete pull (their
-    // author's rights still arriving): only the last pass settles that someone did not take part.
-    if grant_check::final_pass() {
+    // Participant and member rows may still apply in the earlier passes after a complete pull
+    // (their author's rights still arriving, and they apply after messages): only the last
+    // messaging pass settles that someone did not take part.
+    if grant_check::messaging_final_pass() {
         return conflict(
             MSG_AUTHOR_NOT_PARTICIPANT,
             format!("{what}: its author {author_sync} did not take part in the conversation; not applied"),
@@ -255,8 +262,8 @@ async fn link_author(
         .map(|r| r.try_get::<Option<String>>("", "author"))
         .transpose()?;
     match author {
-        // The message may still be deferred until the last pass after a complete pull.
-        None if grant_check::final_pass() => conflict(
+        // The message may still apply until the last messaging pass after a complete pull.
+        None if grant_check::messaging_final_pass() => conflict(
             MSG_LINK_NOT_AUTHOR,
             format!("{what}: its message {message_sync} never arrived here; not applied"),
         ),
@@ -295,8 +302,8 @@ async fn reply_in_thread(
             MSG_REPLY_OUTSIDE,
             format!("{what}: answers message {reply_sync} of another conversation; not applied"),
         ),
-        // The message answered may still be deferred until the last pass after a complete pull.
-        None if grant_check::final_pass() => conflict(
+        // The message answered may still apply until the last messaging pass after a complete pull.
+        None if grant_check::messaging_final_pass() => conflict(
             MSG_REPLY_OUTSIDE,
             format!("{what}: answers message {reply_sync}, which never arrived here; not applied"),
         ),
