@@ -1,0 +1,589 @@
+//! IPC commands of the local AI assistants (ADR-006).
+//!
+//! - `ia.use`: ask Dalil or Marko (`ai_chat`, `ai_cancel_chat`, `ai_warm_up`).
+//! - `ia.manage` + step-up: install, import, remove, switch on or off (audited).
+//! - `ai_status`: any signed-in person (the rail decides whether to show the assistant).
+//!
+//! The assistants write nothing: they read with the person's rights (`ai::context`) and answer.
+
+use std::collections::HashMap;
+
+use serde::{Deserialize, Serialize};
+use tauri::ipc::Channel;
+use tauri::{AppHandle, State};
+use tokio_util::sync::CancellationToken;
+
+use crate::ai::catalog::{self, ModelSpec};
+use crate::ai::chat::{self, ChatMessage, Gate, Persona};
+use crate::ai::context::{self, ContextRef, Source};
+use crate::ai::download::{self, TransferError, TransferEvent};
+use crate::ai::engine::{self, EngineError, EngineState, LaunchSpec};
+use crate::ai::store::AiConfig;
+use crate::ai::{self as ai, AiRuntime};
+use crate::audit::writer::{write_audit_event, AuditEventInput};
+use crate::auth::rbac::PermissionScope;
+use crate::errors::{issue_params, org_validation_failed, AppError, AppResult};
+use crate::state::AppState;
+use crate::{require_permission, require_session, require_step_up};
+
+#[derive(Debug, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct AiModelInfo {
+    #[serde(flatten)]
+    pub spec: ModelSpec,
+    pub installed: bool,
+    /// Bytes already downloaded and kept for a resume.
+    pub partial_bytes: u64,
+}
+
+#[derive(Debug, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct AiStatus {
+    /// The PC has enough memory for at least the light model.
+    pub supported: bool,
+    pub total_ram_gb: f64,
+    pub available_ram_gb: f64,
+    /// The llama.cpp server is part of this installation.
+    pub engine_bundled: bool,
+    pub recommended_model_id: Option<String>,
+    pub installed_model_id: Option<String>,
+    pub enabled: bool,
+    /// Installed, switched on and bundled: the assistants can answer.
+    pub ready: bool,
+    pub engine: EngineState,
+    pub transfer_running: bool,
+    pub models: Vec<AiModelInfo>,
+}
+
+fn io(e: std::io::Error) -> AppError {
+    AppError::Io(e)
+}
+
+fn coded(code: &str, message: impl Into<String>) -> AppError {
+    org_validation_failed(code, message, HashMap::new())
+}
+
+fn engine_error(e: EngineError) -> AppError {
+    match &e {
+        EngineError::LowMemory(free, need) => org_validation_failed(
+            e.code(),
+            format!("Not enough free memory for the AI: {free:.1} GB free, {need:.1} GB needed"),
+            issue_params(&[("free", format!("{free:.1}")), ("need", format!("{need:.1}"))]),
+        ),
+        EngineError::Missing => coded(e.code(), "The AI engine is not part of this installation"),
+        EngineError::Failed(detail) => {
+            tracing::warn!("ai: engine failed: {}", chat::log_safe(detail));
+            coded(e.code(), "The AI engine did not start")
+        }
+    }
+}
+
+/// The window gets only the code and a plain message, and the log a cleaned detail (no address,
+/// no upstream name), so no upstream name reaches the customer (white label, ADR-006 §7).
+fn transfer_error(e: TransferError) -> AppError {
+    tracing::warn!(
+        "ai: model transfer failed ({}): {}",
+        e.code(),
+        chat::log_safe(&e.detail())
+    );
+    let message = match &e {
+        TransferError::Network(_) => "The download was interrupted",
+        TransferError::Mismatch(_) => "The file is not the expected model",
+        TransferError::Cancelled => "The download was paused",
+        TransferError::Disk(_) => "The model file could not be written",
+    };
+    coded(e.code(), message)
+}
+
+fn status_of(app: &AppHandle, rt: &AiRuntime, transfer_running: bool) -> AppResult<AiStatus> {
+    let paths = ai::paths(app).map_err(io)?;
+    let config = paths.read_config();
+    let installed = paths.installed_model();
+    let total = engine::total_ram_gb();
+    let engine_bundled = ai::server_path(app).is_some();
+    let models = catalog::MODELS
+        .iter()
+        .map(|m| AiModelInfo {
+            spec: *m,
+            installed: installed.is_some_and(|i| i.id == m.id),
+            partial_bytes: std::fs::metadata(paths.partial_file(m)).map(|md| md.len()).unwrap_or(0),
+        })
+        .collect();
+    Ok(AiStatus {
+        supported: total >= catalog::MIN_SUPPORTED_RAM_GB,
+        total_ram_gb: (total * 10.0).round() / 10.0,
+        available_ram_gb: (engine::available_ram_gb() * 10.0).round() / 10.0,
+        engine_bundled,
+        recommended_model_id: catalog::recommended(total).map(|m| m.id.to_string()),
+        installed_model_id: installed.map(|m| m.id.to_string()),
+        enabled: config.enabled,
+        ready: installed.is_some() && config.enabled && engine_bundled,
+        engine: rt.engine.state_now(),
+        transfer_running,
+        models,
+    })
+}
+
+async fn audit(state: &AppState, user_id: i64, action: &str, details: serde_json::Value) -> AppResult<()> {
+    write_audit_event(
+        &state.db,
+        AuditEventInput {
+            action_code: action.to_string(),
+            target_type: Some("ai_model".to_string()),
+            target_id: details["modelId"].as_str().map(str::to_string),
+            actor_id: Some(user_id),
+            auth_context: "step_up".to_string(),
+            result: "success".to_string(),
+            before_hash: None,
+            after_hash: None,
+            retention_class: "security".to_string(),
+            details_json: Some(details),
+        },
+    )
+    .await
+    .map(|_| ())
+}
+
+#[tauri::command]
+pub async fn ai_status(app: AppHandle, state: State<'_, AppState>, rt: State<'_, AiRuntime>) -> AppResult<AiStatus> {
+    let _user = require_session!(state);
+    let running = rt.transfer.lock().await.is_some();
+    status_of(&app, &rt, running)
+}
+
+fn model(model_id: &str) -> AppResult<&'static ModelSpec> {
+    catalog::find(model_id).ok_or_else(|| AppError::NotFound {
+        entity: "AiModel".into(),
+        id: model_id.into(),
+    })
+}
+
+/// Takes the single transfer slot, or refuses when one is running.
+async fn begin_transfer(rt: &AiRuntime) -> AppResult<CancellationToken> {
+    let mut slot = rt.transfer.lock().await;
+    if slot.is_some() {
+        return Err(coded("AI_TRANSFER_RUNNING", "A model download is already running"));
+    }
+    let token = CancellationToken::new();
+    *slot = Some(token.clone());
+    Ok(token)
+}
+
+/// After a verified transfer: records the model as installed and stops an engine still running
+/// the previous model.
+async fn adopt(app: &AppHandle, rt: &AiRuntime, spec: &ModelSpec) -> AppResult<()> {
+    let paths = ai::paths(app).map_err(io)?;
+    let previous = paths.read_config();
+    rt.engine.stop().await;
+    paths
+        .write_config(&AiConfig {
+            installed_model_id: Some(spec.id.to_string()),
+            enabled: previous.enabled,
+        })
+        .map_err(io)?;
+    // Only one model on disk: remove the other one.
+    if let Some(old) = previous.installed_model_id.as_deref().and_then(catalog::find) {
+        if old.id != spec.id {
+            let _ = std::fs::remove_file(paths.model_file(old));
+        }
+    }
+    Ok(())
+}
+
+fn send_progress(channel: &Channel<TransferEvent>, event: TransferEvent) {
+    if let Err(e) = channel.send(event) {
+        tracing::warn!("ai: progress could not reach the window: {e}");
+    }
+}
+
+#[tauri::command]
+pub async fn ai_download_model(
+    app: AppHandle,
+    state: State<'_, AppState>,
+    rt: State<'_, AiRuntime>,
+    model_id: String,
+    on_progress: Channel<TransferEvent>,
+) -> AppResult<AiStatus> {
+    let user = require_session!(state);
+    require_permission!(
+        state,
+        &user,
+        crate::rbac::permissions::IA_MANAGE,
+        PermissionScope::Global
+    );
+    require_step_up!(state);
+    let spec = model(&model_id)?;
+    let paths = ai::paths(&app).map_err(io)?;
+    let token = begin_transfer(&rt).await?;
+    let result = async {
+        let client = download::http_client().map_err(|e| coded("AI_DOWNLOAD_NETWORK", e))?;
+        download::download_verified(
+            &client,
+            spec.url,
+            spec.size_bytes,
+            spec.sha256,
+            &paths.partial_file(spec),
+            &paths.model_file(spec),
+            &token,
+            |e| send_progress(&on_progress, e),
+        )
+        .await
+        .map_err(transfer_error)
+    }
+    .await;
+    *rt.transfer.lock().await = None;
+    result?;
+    adopt(&app, &rt, spec).await?;
+    audit(
+        &state,
+        user.user_id.into(),
+        "ai.model_installed",
+        serde_json::json!({"modelId": spec.id, "source": "download", "verified": true}),
+    )
+    .await?;
+    status_of(&app, &rt, false)
+}
+
+#[tauri::command]
+pub async fn ai_import_model(
+    app: AppHandle,
+    state: State<'_, AppState>,
+    rt: State<'_, AiRuntime>,
+    model_id: String,
+    file_path: String,
+    on_progress: Channel<TransferEvent>,
+) -> AppResult<AiStatus> {
+    let user = require_session!(state);
+    require_permission!(
+        state,
+        &user,
+        crate::rbac::permissions::IA_MANAGE,
+        PermissionScope::Global
+    );
+    require_step_up!(state);
+    let spec = model(&model_id)?;
+    let paths = ai::paths(&app).map_err(io)?;
+    let token = begin_transfer(&rt).await?;
+    let result = download::import_verified(
+        std::path::Path::new(&file_path),
+        spec.size_bytes,
+        spec.sha256,
+        &paths.partial_file(spec),
+        &paths.model_file(spec),
+        &token,
+        |e| send_progress(&on_progress, e),
+    )
+    .await
+    .map_err(transfer_error);
+    *rt.transfer.lock().await = None;
+    result?;
+    adopt(&app, &rt, spec).await?;
+    audit(
+        &state,
+        user.user_id.into(),
+        "ai.model_installed",
+        serde_json::json!({"modelId": spec.id, "source": "file", "verified": true}),
+    )
+    .await?;
+    status_of(&app, &rt, false)
+}
+
+/// Stops the running download or import (a download keeps its part for a resume).
+#[tauri::command]
+pub async fn ai_cancel_transfer(state: State<'_, AppState>, rt: State<'_, AiRuntime>) -> AppResult<()> {
+    let user = require_session!(state);
+    require_permission!(
+        state,
+        &user,
+        crate::rbac::permissions::IA_MANAGE,
+        PermissionScope::Global
+    );
+    if let Some(token) = rt.transfer.lock().await.as_ref() {
+        token.cancel();
+    }
+    Ok(())
+}
+
+/// Removes the model (and any partial download) from this PC and stops the engine.
+#[tauri::command]
+pub async fn ai_remove_model(
+    app: AppHandle,
+    state: State<'_, AppState>,
+    rt: State<'_, AiRuntime>,
+) -> AppResult<AiStatus> {
+    let user = require_session!(state);
+    require_permission!(
+        state,
+        &user,
+        crate::rbac::permissions::IA_MANAGE,
+        PermissionScope::Global
+    );
+    require_step_up!(state);
+    if rt.transfer.lock().await.is_some() {
+        return Err(coded("AI_TRANSFER_RUNNING", "A model download is running"));
+    }
+    rt.engine.stop().await;
+    let paths = ai::paths(&app).map_err(io)?;
+    let config = paths.read_config();
+    for m in catalog::MODELS {
+        for f in [paths.model_file(m), paths.partial_file(m)] {
+            match std::fs::remove_file(&f) {
+                Ok(()) => {}
+                Err(e) if e.kind() == std::io::ErrorKind::NotFound => {}
+                Err(e) => return Err(io(e)),
+            }
+        }
+    }
+    paths
+        .write_config(&AiConfig {
+            installed_model_id: None,
+            enabled: config.enabled,
+        })
+        .map_err(io)?;
+    audit(
+        &state,
+        user.user_id.into(),
+        "ai.model_removed",
+        serde_json::json!({"modelId": config.installed_model_id}),
+    )
+    .await?;
+    status_of(&app, &rt, false)
+}
+
+/// Switches the assistants on or off on this PC without removing the model.
+#[tauri::command]
+pub async fn ai_set_enabled(
+    app: AppHandle,
+    state: State<'_, AppState>,
+    rt: State<'_, AiRuntime>,
+    enabled: bool,
+) -> AppResult<AiStatus> {
+    let user = require_session!(state);
+    require_permission!(
+        state,
+        &user,
+        crate::rbac::permissions::IA_MANAGE,
+        PermissionScope::Global
+    );
+    require_step_up!(state);
+    let paths = ai::paths(&app).map_err(io)?;
+    let config = paths.read_config();
+    paths
+        .write_config(&AiConfig {
+            installed_model_id: config.installed_model_id.clone(),
+            enabled,
+        })
+        .map_err(io)?;
+    if !enabled {
+        rt.engine.stop().await;
+    }
+    audit(
+        &state,
+        user.user_id.into(),
+        if enabled { "ai.enabled" } else { "ai.disabled" },
+        serde_json::json!({"modelId": config.installed_model_id}),
+    )
+    .await?;
+    status_of(&app, &rt, rt.transfer.lock().await.is_some())
+}
+
+/// The installed, switched-on model and how to start it; refuses otherwise.
+fn launch_spec(app: &AppHandle) -> AppResult<LaunchSpec> {
+    let paths = ai::paths(app).map_err(io)?;
+    let config = paths.read_config();
+    if !config.enabled {
+        return Err(coded("AI_DISABLED", "The AI assistants are switched off on this PC"));
+    }
+    let spec = paths
+        .installed_model()
+        .ok_or_else(|| coded("AI_NOT_INSTALLED", "No AI model is installed on this PC"))?;
+    let server = ai::server_path(app).ok_or_else(|| engine_error(EngineError::Missing))?;
+    Ok(LaunchSpec::new(
+        server,
+        paths.model_file(spec),
+        spec,
+        paths.log_file(),
+        paths.pid_file(),
+    ))
+}
+
+/// Starts the engine ahead of the first question (the assistant page opened).
+#[tauri::command]
+pub async fn ai_warm_up(app: AppHandle, state: State<'_, AppState>, rt: State<'_, AiRuntime>) -> AppResult<()> {
+    let user = require_session!(state);
+    require_permission!(state, &user, crate::rbac::permissions::IA_USE, PermissionScope::Global);
+    let launch = launch_spec(&app)?;
+    rt.engine.ensure(&launch).await.map(|_| ()).map_err(engine_error)
+}
+
+#[derive(Debug, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct AiChatRequest {
+    /// Chosen by the window, to stop this answer with `ai_cancel_chat`.
+    pub request_id: String,
+    pub persona: Persona,
+    /// The conversation so far, ending with the new question.
+    pub messages: Vec<ChatMessage>,
+    pub context: Option<ContextRef>,
+}
+
+/// Streamed to the window while the answer is written.
+#[derive(Debug, Clone, Serialize)]
+#[serde(tag = "kind", rename_all = "camelCase")]
+pub enum AiChatEvent {
+    /// The engine is being started (first question after a pause).
+    Starting,
+    /// The plant's own records for this question, shown as cards before the model answers.
+    Cards { cards: Vec<Source> },
+    /// A finished line of the answer (summary, finding, step, check, safety).
+    Item { item: chat::Item },
+    /// The line being written.
+    Partial { text: String },
+}
+
+#[derive(Debug, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct AiChatOutcome {
+    /// `maintenance`, or why the question was refused (the window shows a fixed text).
+    pub gate: Gate,
+    /// The raw typed lines, sent back as the assistant's turn with the next question.
+    pub answer: String,
+    pub items: Vec<chat::Item>,
+    /// Empty when the question was refused.
+    pub cards: Vec<Source>,
+    pub cancelled: bool,
+}
+
+fn send_chat(channel: &Channel<AiChatEvent>, event: AiChatEvent) {
+    if let Err(e) = channel.send(event) {
+        tracing::debug!("ai: chat event could not reach the window: {e}");
+    }
+}
+
+#[tauri::command]
+pub async fn ai_chat(
+    app: AppHandle,
+    state: State<'_, AppState>,
+    rt: State<'_, AiRuntime>,
+    request: AiChatRequest,
+    on_event: Channel<AiChatEvent>,
+) -> AppResult<AiChatOutcome> {
+    let user = require_session!(state);
+    require_permission!(state, &user, crate::rbac::permissions::IA_USE, PermissionScope::Global);
+    let history = chat::trim_history(&request.messages);
+    let question = match history.last() {
+        Some(m) if m.role == "user" => m.content.clone(),
+        _ => {
+            return Err(AppError::ValidationFailed(vec![
+                "GATE_AI_NO_QUESTION: The conversation must end with a question".into(),
+            ]))
+        }
+    };
+    let launch = launch_spec(&app)?;
+
+    let refused = |gate: Gate, cancelled: bool| AiChatOutcome {
+        gate,
+        answer: String::new(),
+        items: vec![],
+        cards: vec![],
+        cancelled,
+    };
+
+    let cancel = CancellationToken::new();
+    rt.chats.lock().await.insert(request.request_id.clone(), cancel.clone());
+    let result = async {
+        // Plant data, read with this person's rights, before the model sees anything: the
+        // attached record, then the records whose code is typed in the question. Shown at once.
+        let mut refs: Vec<ContextRef> = request.context.clone().into_iter().collect();
+        for r in context::detect(&state, &question).await {
+            if !refs.contains(&r) {
+                refs.push(r);
+            }
+        }
+        let sheet = context::build(&state, &refs).await?;
+        if !sheet.sources.is_empty() {
+            send_chat(
+                &on_event,
+                AiChatEvent::Cards {
+                    cards: sheet.sources.clone(),
+                },
+            );
+        }
+        if cancel.is_cancelled() {
+            return Ok(refused(Gate::Maintenance, true));
+        }
+        if rt.engine.state_now() == EngineState::Off {
+            send_chat(&on_event, AiChatEvent::Starting);
+        }
+        let endpoint = rt.engine.ensure(&launch).await.map_err(engine_error)?;
+        let _busy = rt.engine.busy_guard();
+        let client = rt.engine.client();
+        let engine_failed = |e: chat::ChatError| match e {
+            chat::ChatError::Cancelled => None,
+            chat::ChatError::Engine(d) => {
+                tracing::warn!("ai: chat failed: {}", chat::log_safe(&d));
+                Some(coded("AI_ENGINE_FAILED", "The AI engine did not answer"))
+            }
+        };
+        let gate = match chat::gate(client, &endpoint, &chat::gate_input(&history), &cancel).await {
+            Ok(g) => g,
+            Err(e) => {
+                return match engine_failed(e) {
+                    Some(err) => Err(err),
+                    None => Ok(refused(Gate::Maintenance, true)),
+                }
+            }
+        };
+        if gate != Gate::Maintenance {
+            return Ok(refused(gate, false));
+        }
+        let facts = (!sheet.text.is_empty()).then_some(sheet.text.as_str());
+        let system = chat::system_prompt(request.persona, facts);
+        let mut written = chat::Answer::default();
+        let streamed = chat::stream_answer(
+            client,
+            &endpoint,
+            request.persona,
+            &system,
+            &history,
+            &cancel,
+            |e| match e {
+                chat::Streamed::Item(item) => {
+                    written.text.push_str(&format!("{}\n", item.line()));
+                    written.items.push(item.clone());
+                    send_chat(&on_event, AiChatEvent::Item { item });
+                }
+                chat::Streamed::Partial(text) => send_chat(&on_event, AiChatEvent::Partial { text }),
+            },
+        )
+        .await;
+        let (answer, cancelled) = match streamed {
+            Ok(a) => (a, false),
+            Err(e) => match engine_failed(e) {
+                Some(err) => return Err(err),
+                None => (written, true),
+            },
+        };
+        Ok(AiChatOutcome {
+            gate,
+            answer: answer.text,
+            items: answer.items,
+            cards: sheet.sources.clone(),
+            cancelled,
+        })
+    }
+    .await;
+    rt.chats.lock().await.remove(&request.request_id);
+    result
+}
+
+/// Stops an answer being written.
+#[tauri::command]
+pub async fn ai_cancel_chat(request_id: String, state: State<'_, AppState>, rt: State<'_, AiRuntime>) -> AppResult<()> {
+    let user = require_session!(state);
+    require_permission!(state, &user, crate::rbac::permissions::IA_USE, PermissionScope::Global);
+    if let Some(token) = rt.chats.lock().await.get(&request_id) {
+        token.cancel();
+    }
+    Ok(())
+}

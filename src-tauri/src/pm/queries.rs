@@ -1566,7 +1566,7 @@ pub async fn get_pm_governance_kpi_report(
     let first_pass_denominator: i64 = first_pass_row.try_get("", "denominator")?;
 
     // Failures found by PM: follow-up work orders that are real failures (corrective nature, EN 13306,
-    // not declared "pas une vraie panne", migration 303) raised from the findings of the period,
+    // not declared "pas une vraie panne", migration 304) raised from the findings of the period,
     // through the PM finding → OT link (`pm_findings.follow_up_work_order_id`).
     let mut follow_up_sql = format!(
         "SELECT

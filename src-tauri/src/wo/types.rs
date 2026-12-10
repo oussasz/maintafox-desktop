@@ -867,7 +867,7 @@ pub async fn work_order_nature(conn: &impl ConnectionTrait, wo_id: i64) -> AppRe
     Ok(raw.as_deref().and_then(MaintenanceNature::parse))
 }
 
-/// "Vraie panne" (migration 303): whether a work order of `nature` with the stored
+/// "Vraie panne" (migration 304): whether a work order of `nature` with the stored
 /// "vraie panne" value `stored` ([`stored_failure_sql`]) counts as a failure of its equipment
 /// (EN 13306 §3.1). Only corrective work can be a failure; an undecided corrective work order
 /// (`None`: open, or written by a PC without the column) is one. The one Rust reading of the flag; SQL readers use

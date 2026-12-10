@@ -1,4 +1,4 @@
-//! "Vraie panne" (migration 303, `wo::failure_flag`): the back-fill of closed work orders, the
+//! "Vraie panne" (migration 304, `wo::failure_flag`): the back-fill of closed work orders, the
 //! decision at the close and before it, and what it changes (failure record, coding gates).
 
 #[cfg(test)]
@@ -6,7 +6,7 @@ mod tests {
     use sea_orm::{ConnectionTrait, DbBackend, Statement};
 
     use crate::errors::AppError;
-    use crate::migrations::m20261209_000303_work_order_real_failure::BACKFILL_SQL;
+    use crate::migrations::m20261210_000304_work_order_real_failure::BACKFILL_SQL;
     use crate::wo::closeout::{self, WoCloseInput};
     use crate::wo::closeout_tests::tests::{
         admin_id, advance_to_completed_verified, clear_rams_for_close_gate, create_wo_in_progress, setup,

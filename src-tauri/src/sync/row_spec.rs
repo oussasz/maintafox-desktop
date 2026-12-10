@@ -214,6 +214,15 @@ pub(crate) const NOT_A_ROW: &str = "";
 /// reference is sent empty.
 pub(crate) const LOCAL_ROW: &str = "-";
 
+/// Records a message may point to (`messaging::links::LINK_KINDS`): the kind is the entity type.
+const MSG_LINK_TARGETS: &[(&str, &str)] = &[
+    ("work_orders", "work_orders"),
+    ("intervention_requests", "intervention_requests"),
+    ("equipment", "equipment"),
+    ("work_permits", "work_permits"),
+    ("pm_plans", "pm_plans"),
+];
+
 /// RBAC scope references: the org node (or team) a role assignment is limited to, stored as the
 /// local id in text form. A tenant-wide assignment stores the licence tenant id (or nothing),
 /// which is the same on every device of the plant: it is sent unchanged.
@@ -473,6 +482,61 @@ pub const ROW_SPECS: &[RowSpec] = &[
     // UUID) on every device, the same value the attachment row carries; the bytes travel through
     // object storage (upload by the sync worker, download queued by the apply hook).
     spec("media_attachments", &[]),
+    // ── Messaging (migration 303) ────────────────────────────────────────────────────────────
+    // Conversations, participants, messages and links are append-only; the plant's groups are
+    // edited (operator review); marks travel to their owner only (user scope). The author of each
+    // row is checked again on arrival (`messaging::sync_check`).
+    spec("msg_threads", &[r("created_by_id", USER)]),
+    spec("msg_groups", &[r("created_by_id", USER), r("updated_by_id", USER)]),
+    spec(
+        "msg_group_members",
+        &[
+            r("msg_group_id", "msg_groups"),
+            r("user_id", USER),
+            r("team_id", "teams"),
+            r("org_node_id", "org_nodes"),
+            r("added_by_id", USER),
+            r("removed_by_id", USER),
+        ],
+    ),
+    spec(
+        "msg_thread_participants",
+        &[
+            r("thread_id", "msg_threads"),
+            r("user_id", USER),
+            r("team_id", "teams"),
+            r("msg_group_id", "msg_groups"),
+            r("added_by_id", USER),
+        ],
+    ),
+    spec(
+        "msg_messages",
+        &[
+            r("thread_id", "msg_threads"),
+            r("author_id", USER),
+            r("reply_to_message_id", "msg_messages"),
+        ],
+    ),
+    // The linked record may be gone on the receiving PC: the link is kept, its record NULL (shown
+    // as unavailable).
+    spec(
+        "msg_message_links",
+        &[
+            r("message_id", "msg_messages"),
+            r("author_id", USER),
+            poly_hist("record_id", "record_kind", MSG_LINK_TARGETS),
+        ],
+    ),
+    // One row (`messaging::retention`): who set the period signs it.
+    spec("msg_settings", &[r("updated_by_id", USER)]),
+    spec(
+        "msg_user_marks",
+        &[
+            r("user_id", USER),
+            r("thread_id", "msg_threads"),
+            r("read_up_to_message_id", "msg_messages"),
+        ],
+    ),
     // ── Reference catalogs ──────────────────────────────────────────────────────────────────
     spec("lookup_domains", &[r("published_by_id", USER)]),
     spec(
@@ -1184,6 +1248,12 @@ pub const ROW_SPECS: &[RowSpec] = &[
                         // deletes `work_permits` rows): its sync id is in the sealed hash, and a
                         // deleted target would be encoded empty, breaking that PC's chain.
                         ("permit_role", "work_permits"),
+                        // A messaging group created, changed, deactivated or reactivated
+                        // (`messaging::groups`): groups are never hard-deleted.
+                        ("msg_group", "msg_groups"),
+                        // Message retention changed or applied (`messaging::retention`): the target
+                        // is the settings key, the same on every PC, sent as it is.
+                        ("msg_settings", NOT_A_ROW),
                         // A block's critical flag changed (`personnel::availability`): the target
                         // is already the block's sync id, the same on every PC, sent as it is, so
                         // the audit is unchanged when the block is deleted later.
@@ -1218,6 +1288,10 @@ pub const ROW_SPECS: &[RowSpec] = &[
                         // A refused vendor recovery code: the target is the vendor's code id
                         // (`auth::recovery_code`), sent as it is.
                         ("admin_recovery_code", NOT_A_ROW),
+                        // Local AI model installed, imported, removed, switched on or off
+                        // (`commands::ai`, ADR-006): the target is the catalogue model id
+                        // ("standard", "light"), the same on every PC, sent as it is.
+                        ("ai_model", NOT_A_ROW),
                         // A stock count posted on two PCs (`inventory::count_sync`): the target is
                         // already the row's sync id, the same on every PC, sent as it is.
                         ("inventory_transactions", NOT_A_ROW),

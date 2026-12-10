@@ -141,7 +141,7 @@ pub struct WoCloseInput {
     pub fmeca_parts_override_signed_by_id: Option<i64>,
     #[serde(default)]
     pub fmeca_parts_override_signer_password: Option<String>,
-    /// "Vraie panne" (migration 303): whether the equipment really failed. `None` keeps the value
+    /// "Vraie panne" (migration 304): whether the equipment really failed. `None` keeps the value
     /// already stored on the work order (`set_work_order_failure_flag`), else a corrective work
     /// order is a failure. `Some(true)` is refused on a work order that is not corrective.
     #[serde(default)]
@@ -1624,7 +1624,7 @@ impl PreflightResult {
     }
 }
 
-/// Store on the work order being closed whether the equipment really failed (migration 303): the
+/// Store on the work order being closed whether the equipment really failed (migration 304): the
 /// close's decision `decided`, else the value readers already see (a recorded failure stays one),
 /// else a corrective work order is a failure ([`crate::wo::types::effective_is_failure`]). A closed
 /// corrective work order always carries the value its failure record, its gates and the reliability

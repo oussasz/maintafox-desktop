@@ -15,6 +15,7 @@
 
 pub mod activation;
 pub mod activity;
+pub mod ai;
 pub mod analytics;
 pub mod analytics_contract;
 pub mod archive;
@@ -44,6 +45,7 @@ pub mod kpi_definitions;
 pub mod library_documents;
 pub mod license;
 pub mod locale;
+pub mod messaging;
 pub mod migrations;
 pub mod models;
 pub mod notifications;
@@ -137,6 +139,9 @@ pub fn run() {
         // Window state (restore previous size/position)
         window::restore_window_state(app)?;
 
+        // Local AI assistants (ADR-006): the engine is started on first use only.
+        app.manage(ai::AiRuntime::new(app.handle()));
+
         // Graceful shutdown on main window destruction
         let shutdown_handle = app.handle().clone();
         app.get_webview_window("main")
@@ -150,6 +155,9 @@ pub fn run() {
                 }
                 if matches!(event, tauri::WindowEvent::Destroyed) {
                     let h = shutdown_handle.clone();
+                    if let Some(ai) = h.try_state::<crate::ai::AiRuntime>() {
+                        ai.engine.stop_blocking();
+                    }
                     tauri::async_runtime::block_on(async move {
                         if let Some(state) = h.try_state::<crate::state::AppState>() {
                             state.tasks.shutdown(5).await;
@@ -169,6 +177,16 @@ pub fn run() {
         Ok(())
     })
     .invoke_handler(tauri::generate_handler![
+        // Local AI assistants (ADR-006)
+        commands::ai::ai_status,
+        commands::ai::ai_download_model,
+        commands::ai::ai_import_model,
+        commands::ai::ai_cancel_transfer,
+        commands::ai::ai_remove_model,
+        commands::ai::ai_set_enabled,
+        commands::ai::ai_warm_up,
+        commands::ai::ai_chat,
+        commands::ai::ai_cancel_chat,
         // Ã¢â€â‚¬Ã¢â€â‚¬ Core Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬
         commands::health_check,
         commands::app::get_app_info,
@@ -296,6 +314,25 @@ pub fn run() {
         commands::settings::list_site_settings,
         commands::settings::set_site_setting,
         commands::settings::list_site_setting_events,
+        // ── Internal messaging (migration 303) ──
+        commands::messaging::msg_list_threads,
+        commands::messaging::msg_get_thread,
+        commands::messaging::msg_create_thread,
+        commands::messaging::msg_send_message,
+        commands::messaging::msg_add_participants,
+        commands::messaging::msg_mark_thread,
+        commands::messaging::msg_unread_count,
+        commands::messaging::msg_search_recipients,
+        commands::messaging::msg_search_link_targets,
+        commands::messaging::msg_list_categories,
+        commands::messaging::msg_add_attachment,
+        commands::messaging::msg_read_attachment,
+        commands::messaging::msg_list_groups,
+        commands::messaging::msg_save_group,
+        commands::messaging::msg_set_group_active,
+        commands::messaging::msg_get_retention,
+        commands::messaging::msg_preview_retention,
+        commands::messaging::msg_set_retention,
         // ── Document library (PRD §6.15) ──
         commands::library_documents::list_library_documents,
         commands::library_documents::list_document_categories,
@@ -1040,6 +1077,7 @@ pub fn run() {
         commands::analytics_dashboard::get_analytics_executive_dashboard,
         commands::analytics_dashboard::get_analytics_dashboard_layout,
         commands::analytics_dashboard::save_analytics_dashboard_layout,
+        commands::role_dashboard::get_role_dashboard_kpis,
         commands::permit::list_permit_types,
         commands::permit::upsert_permit_type,
         commands::permit::list_work_permits,

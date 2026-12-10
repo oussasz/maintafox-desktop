@@ -1,4 +1,4 @@
-//! Migration 303 — "vraie panne": a corrective work order says whether the equipment really failed
+//! Migration 304 — "vraie panne": a corrective work order says whether the equipment really failed
 //! (F4, EN 13306 §3.1 failure, ISO 14224 §9.2).
 //!
 //! MTBF, MTTR, availability and the Weibull studies read the failure records (`failure_events`).
@@ -28,7 +28,7 @@ pub struct Migration;
 
 impl MigrationName for Migration {
     fn name(&self) -> &str {
-        "m20261209_000303_work_order_real_failure"
+        "m20261210_000304_work_order_real_failure"
     }
 }
 

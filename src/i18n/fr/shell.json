@@ -603,6 +603,8 @@
       "rams": "Fiabilité (RAMS)"
     },
     "dashboard": "Vue d'ensemble",
+    "assistant": "Assistant IA",
+    "assistantNotInstalled": "Assistant IA : à installer dans Paramètres",
     "vendorConsole": "Console fournisseur",
     "equipment": "Équipements",
     "requests": "Demandes d'intervention",
@@ -614,7 +616,7 @@
     "inventory": "Magasin & achats",
     "personnel": "Personnel",
     "training": "Habilitations",
-    "analytics": "Analytique",
+    "analytics": "Tableaux de bord",
     "reliability": "Fiabilité (RAMS)",
     "ramsWeibull": "Analyse de durée de vie (Weibull)",
     "ramsFmeca": "AMDEC (défaillances, causes, gravité)",
@@ -639,7 +641,8 @@
     "ramsBadActors": "Mauvais acteurs",
     "ramsStudies": "Études de fiabilité",
     "ramsDecisions": "Décisions de fiabilité",
-    "ramsQuality": "Qualité des données"
+    "ramsQuality": "Qualité des données",
+    "assistantWorking": "L'assistant travaille"
   },
   "notFound": {
     "title": "Cette page n'existe pas",
@@ -749,5 +752,9 @@
       "check": "Rechercher la mise à jour requise",
       "adminHint": "Un administrateur de cet ordinateur installe la mise à jour : connectez-vous en tant qu’administrateur, puis installez-la ici. Après le redémarrage, vérifiez de nouveau la licence."
     }
+  },
+  "messages": {
+    "open": "Messages",
+    "aria": "Messages, {{count}} non lus"
   }
 }

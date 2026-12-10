@@ -210,7 +210,7 @@ pub async fn get_asset_maintenance_profile(
         if not_closed == 1 {
             profile.open_work_order_count += 1;
         }
-        // A real failure ("vraie panne", migration 303); corrective work that was not one counts
+        // A real failure ("vraie panne", migration 304); corrective work that was not one counts
         // as neither failure nor planned work.
         if crate::wo::types::effective_is_failure(nature, stored_failure.map(|v| v != 0)) {
             profile.failure_work_order_count += 1;

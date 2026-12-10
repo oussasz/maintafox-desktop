@@ -1233,7 +1233,7 @@ pub(crate) async fn collect_completion_gates(
     });
 
     // ── RAMS (real failures only: corrective nature, EN 13306, not declared "pas une vraie
-    // panne", migration 303) ──
+    // panne", migration 304) ──
     let wo_type_row = conn
         .query_one(Statement::from_sql_and_values(
             DbBackend::Sqlite,

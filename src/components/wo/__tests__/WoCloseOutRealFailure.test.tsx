@@ -1,5 +1,5 @@
 /**
- * WoCloseOutPanel — "Vraie panne" (F4, migration 303): a corrective work order says whether the
+ * WoCloseOutPanel — "Vraie panne" (F4, migration 304): a corrective work order says whether the
  * equipment really failed; the switch saves at once (`set_work_order_failure_flag`) and the close
  * sends it. Only real failures count in the MTBF, the MTTR and the reliability studies.
  */

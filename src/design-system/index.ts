@@ -13,6 +13,7 @@ export {
   mfLayout,
   mfModal,
   mfPermissionDomainChip,
+  mfSideDrawer,
   mfTable,
   mfTimeline,
 } from "./tokens";

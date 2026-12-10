@@ -1379,7 +1379,7 @@ pub async fn ingest_failure_event_from_closed_wo<C: ConnectionTrait>(
         })?;
 
     // Only a real failure is a failure event: corrective work (EN 13306 nature of the OT type) not
-    // declared "pas une vraie panne" (migration 303). MTBF, MTTR, availability and the Weibull
+    // declared "pas une vraie panne" (migration 304). MTBF, MTTR, availability and the Weibull
     // studies read these events, so they count real failures only.
     let nature_code: Option<String> = wo_row
         .try_get("", "nature_code")
@@ -2460,7 +2460,7 @@ pub async fn list_wos_missing_failure_mode(
            AND wfd.failure_mode_id IS NULL
            AND {}",
         crate::wo::closeout::failure_detail_of_wo_sql("wo.id"),
-        // Real failures only ("vraie panne", migration 303): other work needs no failure mode.
+        // Real failures only ("vraie panne", migration 304): other work needs no failure mode.
         crate::wo::types::effective_failure_sql("wo", "wot.semantic_tag")
     );
     let mut vals: Vec<sea_orm::Value> = Vec::new();

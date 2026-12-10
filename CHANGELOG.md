@@ -32,6 +32,15 @@ artifacts are retained, and CI/changelog alignment is restored from `origin/main
 ## [Unreleased]
 
 ### Added
+
+- Local AI assistants Dalil (technicians) and Marko (engineers), optional and offline (ADR-006):
+  Settings › Assistant IA installs a verified model on the PC (`ia.manage`, step-up, audited),
+  the rail item appears once it is installed, and the assistant page answers maintenance
+  questions with the plant's own cards (the attached work order or equipment, or any code typed
+  in the question, with its figures and latest work orders) followed by short steps, checks and
+  safety points linked to those records, reading only what the person may see (`ia.use`). Models
+  carry our own names (Maintafox IA Standard / Léger); the engine is bundled (`pnpm fetch:llama`,
+  pinned SHA-256).
 - UI: motion system — the animated Maintafox loader for app start, page loading and long actions;
   smooth button hover / press / loading → success, sliding tab pill, menu / select / dialog open
   animations; all off under reduced motion (`docs/DESIGN_SYSTEM.md` §6b)

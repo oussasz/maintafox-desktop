@@ -88,6 +88,7 @@ const CriticalityMethodSchema = z.object({
   class_b_min_risk: z.number(),
   class_c_min_risk: z.number(),
   hse_override_score: z.number(),
+  safety_critical_min_score: z.number(),
 });
 
 const CriticalityResultSchema = z.object({

@@ -1,4 +1,4 @@
-//! "Vraie panne" (migration 303): whether the equipment of a corrective work order really failed
+//! "Vraie panne" (migration 304): whether the equipment of a corrective work order really failed
 //! (EN 13306 §3.1, ISO 14224 §9.2).
 //!
 //! Only a real failure raises a failure record at the close

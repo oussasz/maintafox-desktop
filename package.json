@@ -36,6 +36,7 @@
     "audit:tauri-conf": "pnpm tsx scripts/audit-tauri-conf.ts",
     "guard:phase4:fixtures": "pnpm tsx scripts/check-control-plane-fixture-imports.ts",
     "rbac:generate": "tsx scripts/generate-permissions.ts",
+    "fetch:llama": "tsx scripts/fetch-llama.ts",
     "rbac:check": "tsx scripts/check-rbac-parity.ts",
     "rbac:rewrite": "tsx scripts/rewrite-permission-literals.ts"
   },
