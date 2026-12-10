@@ -51,7 +51,6 @@ import {
   uploadAssetPhoto,
 } from "@/services/asset-lifecycle-service";
 import { getEquipmentTaxonomyCatalog } from "@/services/asset-service";
-import { useAssetSearchStore } from "@/stores/asset-search-store";
 import { useAssetStore } from "@/stores/asset-store";
 import { useEquipmentTaxonomy } from "@/stores/equipment-taxonomy-store";
 import type { UpdateAssetIdentityPayload } from "@shared/ipc-types";
@@ -76,7 +75,6 @@ export function AssetEditForm() {
   const asset = useAssetStore((s) => s.editingAsset);
   const closeForm = useAssetStore((s) => s.closeEditForm);
   const requestTransfer = useAssetStore((s) => s.requestTransfer);
-  const openAssetDetail = useAssetSearchStore((s) => s.selectAsset);
   const submitUpdate = useAssetStore((s) => s.updateAsset);
   const saving = useAssetStore((s) => s.saving);
   const { formatDate, formatDateTime } = useFormatters();
@@ -502,7 +500,6 @@ export function AssetEditForm() {
                   onClick={() => {
                     closeForm();
                     requestTransfer(asset.id);
-                    openAssetDetail(asset.id);
                   }}
                 >
                   <ArrowRightLeft aria-hidden />

@@ -4,6 +4,9 @@
  * what the layout puts under it (the pager, the padding, the sideways track). The rows then scroll
  * inside it and the header stays put, so the sideways scroll bar is always in view.
  *
+ * With `fill` (and a real bounded scroll area above it) the element takes that whole height instead
+ * of only its natural height up to it.
+ *
  * Two safeguards against a second scroll bar:
  * - A scrolling ancestor whose own height follows its content (a wrapper that is not itself bounded)
  *   is skipped: it would only measure the table against itself. The first ancestor that keeps its
@@ -103,12 +106,14 @@ export function useViewportBoundedHeight<T extends HTMLElement>(
   ref: RefObject<T>,
   enabled = true,
   min = MIN_FRAME_HEIGHT,
+  fill = false,
 ): void {
   const measure = useCallback(() => {
     const el = ref.current;
     if (el == null) return;
     if (!enabled) {
       el.style.maxHeight = "";
+      el.style.height = "";
       return;
     }
     // Probing shrinks content for a moment: the browser may clamp scroll positions then, so the
@@ -126,9 +131,17 @@ export function useViewportBoundedHeight<T extends HTMLElement>(
     // Less than `min` is left (tiles and filters fill the screen): the frame keeps a floor of about
     // six rows, and the page scrolls to it. Never a frame with no rows.
     const next = `${Math.max(free, min)}px`;
-    if (el.style.maxHeight !== next) el.style.maxHeight = next;
+    if (fill && limit != null) {
+      // A real bounded area: the frame fills it, so the sideways bar under the rows sits at the
+      // bottom of the visible area even when the list is short (like a data grid).
+      if (el.style.height !== next) el.style.height = next;
+      if (el.style.maxHeight !== "") el.style.maxHeight = "";
+    } else {
+      if (el.style.maxHeight !== next) el.style.maxHeight = next;
+      if (el.style.height !== "") el.style.height = "";
+    }
     restoreScroll(saved);
-  }, [ref, enabled, min]);
+  }, [ref, enabled, min, fill]);
 
   // After every render: what sits above the table can change height (tiles, filters, banners).
   useLayoutEffect(() => {

@@ -192,7 +192,9 @@
     "sortDescending": "Sort descending",
     "clearSort": "Clear sort",
     "searchPlaceholder": "Search...",
-    "loading": "Loading data..."
+    "loading": "Loading data...",
+    "resizeColumn": "Resize the column",
+    "resizeColumnHint": "Drag to resize, double-click to reset"
   },
   "smartFilter": {
     "reset": "Reset filters",

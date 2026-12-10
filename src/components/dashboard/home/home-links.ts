@@ -7,10 +7,11 @@
  * - `/pm?occurrence=` — PmPage (opens the plan of the occurrence)
  * - `/inventory?articleId=` — InventoryPage (selects the article)
  * - `/permits?permit=` — PermitsPage `PERMIT_QUERY_SELECT`
- * - `/equipment?assetId=` — AssetRegistryPage (selects the asset)
+ * - `/equipment/<id>` — AssetRecordPage (the asset's record)
  * - `/planning?view=week` — PlanningPage (opens the weekly schedule: freeze, approval)
  */
 import { PERMIT_QUERY_SELECT } from "@/components/permits/permit-rules";
+import { assetRecordPath } from "@/lib/asset-record-path";
 import type { DiQueue } from "@shared/ipc-types";
 
 export const homeLinks = {
@@ -30,7 +31,7 @@ export const homeLinks = {
   permits: "/permits",
   permit: (id: number) => `/permits?${PERMIT_QUERY_SELECT}=${id}`,
   equipment: "/equipment",
-  asset: (id: number) => `/equipment?assetId=${id}`,
+  asset: (id: number) => assetRecordPath(id),
 } as const;
 
 /** Every address a home figure can open (with a sample id), for the route check. */
