@@ -80,12 +80,16 @@ jobs:
           fi
 
   # ─────────────────────────────────────────────────────────────────────────────
-  # Job 2: Rust lint, format, and tests
+  # Job 2: Rust. The test suite (~3,600 library tests, ~50 min of test time) is split over parallel
+  # jobs; `rust-quality` ("Rust Quality", the check name that has always been required) is the gate
+  # that is green only when the lint, every test shard and the integration job are green AND the
+  # shards together ran every library test exactly once (scripts/ci/rust-shard.sh).
   # ─────────────────────────────────────────────────────────────────────────────
-  rust-quality:
-    name: Rust Quality
+  rust-lint:
+    name: Rust lint (fmt, clippy)
     # Pinned: `ubuntu-latest` is moving to Ubuntu 26, and this job was losing its runner (exit 143).
     runs-on: ubuntu-24.04
+    timeout-minutes: 60
     env:
       # One ~400,000-line crate: linking its test executables with full debug info (several at once) exhausted
       # the 16 GB runner. Line tables keep file:line in backtraces; incremental compilation is useless in CI.
@@ -126,6 +130,7 @@ jobs:
         uses: Swatinem/rust-cache@v2
         with:
           workspaces: src-tauri
+          key: lint
 
       - name: Install system dependencies
         run: |
@@ -146,20 +151,186 @@ jobs:
         working-directory: src-tauri
         run: cargo clippy -- -D warnings
 
-      # The whole suite, once: unit tests, integration tests (rams_golden, ...) and doc tests.
-      # The schema integration tests and RAMS golden benchmarks are part of it.
-      - name: Rust tests
+  # The library tests, in RUST_TEST_SHARDS parallel shards. Each shard builds the test executable,
+  # lists every test, runs the tests at its positions of the sorted list (shard K of N: K, K+N, ...) and
+  # uploads a proof; `rust-quality` checks that together the shards ran each listed test exactly once.
+  # Changing the number of shards: edit RUST_TEST_SHARDS and the matrix together (the gate fails if
+  # they disagree).
+  rust-tests:
+    name: Rust tests (shard ${{ matrix.shard }}/3)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 100
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2, 3]
+    env:
+      RUST_TEST_SHARDS: "3"
+      # One ~400,000-line crate: linking its test executables with full debug info (several at once) exhausted
+      # the 16 GB runner. Line tables keep file:line in backtraces; incremental compilation is useless in CI.
+      CARGO_INCREMENTAL: "0"
+      CARGO_PROFILE_DEV_DEBUG: line-tables-only
+      CARGO_PROFILE_TEST_DEBUG: line-tables-only
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      # The debug test build of the one large crate nearly fills the runner's root disk (it ran out
+      # at 37 MB free on 2026-12-01). Removes preinstalled toolchains this job never uses.
+      - name: Free disk space
+        run: |
+          sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc /usr/local/.ghcup /opt/hostedtoolcache/CodeQL
+          df -h /
+
+      # Safety net against an out-of-memory kill during the test build. On the runner's temporary disk.
+      - name: Add swap
+        run: |
+          sudo swapoff -a || true
+          sudo fallocate -l 8G /mnt/swapfile
+          sudo chmod 600 /mnt/swapfile
+          sudo mkswap /mnt/swapfile
+          sudo swapon /mnt/swapfile
+          # No second swap file: on the public repository's 16 GB runner, 18 GB of swap let the test
+          # build thrash until the runner stopped answering (lost on 2026-12-02); 8 GB is the known-good set-up.
+          free -m
+          df -h / /mnt
+
+      - name: Install Rust stable
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          components: rustfmt, clippy
+
+      # Keyed on the toolchain, Cargo.lock and the job; keeps dependency builds, drops our own crate.
+      - name: Cache Cargo build
+        uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: src-tauri
+          key: tests
+
+      - name: Install system dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y \
+            libwebkit2gtk-4.1-dev \
+            libgtk-3-dev \
+            libayatana-appindicator3-dev \
+            librsvg2-dev \
+            libsqlite3-dev \
+            libssl-dev
+
+      - name: Library tests, shard ${{ matrix.shard }}/3
         working-directory: src-tauri
         env:
-          # At most two of the big test-executable links at a time (the library test, the integration tests, the
-          # binary and the cdylib are all links of the same crate).
+          # At most two of the big test-executable links at a time.
           CARGO_BUILD_JOBS: "2"
+          SHARD: ${{ matrix.shard }}
+          SHARD_ALL_FILE: ${{ runner.temp }}/all-tests.txt
+          SHARD_SELECTED_FILE: ${{ runner.temp }}/shard-tests.txt
+          SHARD_TEST_LOG: ${{ runner.temp }}/shard-test.log
+          SHARD_PROOF_FILE: ${{ runner.temp }}/shard-${{ matrix.shard }}.txt
         run: |
+          set -euo pipefail
           # Memory and disk every 30 s, so a lost runner leaves its last readings in the log.
           ( while true; do echo "[mon] $(date +%H:%M:%S) mem_used_mb=$(free -m | awk 'NR==2{print $3}') swap_used_mb=$(free -m | awk 'NR==3{print $3}') disk_free=$(df -h / | awk 'NR==2{print $4}')"; sleep 30; done ) &
           MON=$!
           trap 'kill "$MON" 2>/dev/null || true' EXIT
-          cargo test
+          # Build once, list every test, then run only this shard's tests (exact names).
+          cargo test --lib --no-run
+          cargo test --lib -- --list --format terse | bash ../scripts/ci/rust-shard.sh select "$SHARD" "$RUST_TEST_SHARDS" > "$SHARD_SELECTED_FILE"
+          echo "Shard $SHARD/$RUST_TEST_SHARDS runs $(wc -l < "$SHARD_SELECTED_FILE") of $(wc -l < "$SHARD_ALL_FILE") library tests."
+          mapfile -t names < "$SHARD_SELECTED_FILE"
+          cargo test --lib -- --exact "${names[@]}" 2>&1 | tee "$SHARD_TEST_LOG"
+          bash ../scripts/ci/rust-shard.sh proof "$SHARD"
+
+      - name: Upload the shard proof
+        uses: actions/upload-artifact@v4
+        with:
+          name: rust-shard-proof-${{ matrix.shard }}
+          path: ${{ runner.temp }}/shard-${{ matrix.shard }}.txt
+          if-no-files-found: error
+          retention-days: 1
+
+  # Everything of the former single job that is not a library test: the binary, the integration tests
+  # (every `tests/*.rs` target, found with cargo metadata so a new one is never missed), the doc tests
+  # and the developer-only demo-company generator.
+  rust-integration:
+    name: Rust integration, doc and demo-company tests
+    runs-on: ubuntu-24.04
+    timeout-minutes: 100
+    env:
+      # One ~400,000-line crate: linking its test executables with full debug info (several at once) exhausted
+      # the 16 GB runner. Line tables keep file:line in backtraces; incremental compilation is useless in CI.
+      CARGO_INCREMENTAL: "0"
+      CARGO_PROFILE_DEV_DEBUG: line-tables-only
+      CARGO_PROFILE_TEST_DEBUG: line-tables-only
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      # The debug test build of the one large crate nearly fills the runner's root disk (it ran out
+      # at 37 MB free on 2026-12-01). Removes preinstalled toolchains this job never uses.
+      - name: Free disk space
+        run: |
+          sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc /usr/local/.ghcup /opt/hostedtoolcache/CodeQL
+          df -h /
+
+      # Safety net against an out-of-memory kill during the test build. On the runner's temporary disk.
+      - name: Add swap
+        run: |
+          sudo swapoff -a || true
+          sudo fallocate -l 8G /mnt/swapfile
+          sudo chmod 600 /mnt/swapfile
+          sudo mkswap /mnt/swapfile
+          sudo swapon /mnt/swapfile
+          # No second swap file: on the public repository's 16 GB runner, 18 GB of swap let the test
+          # build thrash until the runner stopped answering (lost on 2026-12-02); 8 GB is the known-good set-up.
+          free -m
+          df -h / /mnt
+
+      - name: Install Rust stable
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          components: rustfmt, clippy
+
+      # Keyed on the toolchain, Cargo.lock and the job; keeps dependency builds, drops our own crate.
+      - name: Cache Cargo build
+        uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: src-tauri
+          key: integration
+
+      - name: Install system dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y \
+            libwebkit2gtk-4.1-dev \
+            libgtk-3-dev \
+            libayatana-appindicator3-dev \
+            librsvg2-dev \
+            libsqlite3-dev \
+            libssl-dev
+
+      - name: Binary, integration and doc tests
+        working-directory: src-tauri
+        env:
+          CARGO_BUILD_JOBS: "2"
+        run: |
+          set -euo pipefail
+          # Memory and disk every 30 s, so a lost runner leaves its last readings in the log.
+          ( while true; do echo "[mon] $(date +%H:%M:%S) mem_used_mb=$(free -m | awk 'NR==2{print $3}') swap_used_mb=$(free -m | awk 'NR==3{print $3}') disk_free=$(df -h / | awk 'NR==2{print $4}')"; sleep 30; done ) &
+          MON=$!
+          trap 'kill "$MON" 2>/dev/null || true' EXIT
+          cargo test --bins
+          # `cargo test` also compiled the examples (not run them): keep that check.
+          cargo test --examples --no-run
+          targets=$(cargo metadata --no-deps --format-version 1 | jq -r '.packages[].targets[] | select(.kind | index("test")) | .name')
+          if [ -z "$targets" ]; then echo "::error::cargo metadata found no integration test target."; exit 1; fi
+          for t in $targets; do
+            echo "::group::integration test $t"
+            cargo test --test "$t"
+            echo "::endgroup::"
+          done
+          cargo test --doc
 
       - name: Demo-company generator (developer-only feature)
         working-directory: src-tauri
@@ -168,6 +339,42 @@ jobs:
         run: |
           cargo clippy --features demo-company --example demo-company -- -D warnings
           cargo test --features demo-company --lib demo_company::
+
+  # The required check "Rust Quality" (job id rust-quality, see .github/branch-protection.md): green only
+  # when the lint, all test shards and the integration job passed and the shards covered every library test.
+  rust-quality:
+    name: Rust Quality
+    needs: [rust-lint, rust-tests, rust-integration]
+    if: ${{ always() }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: All Rust jobs passed
+        env:
+          LINT: ${{ needs.rust-lint.result }}
+          TESTS: ${{ needs.rust-tests.result }}
+          INTEGRATION: ${{ needs.rust-integration.result }}
+        run: |
+          echo "lint=$LINT tests=$TESTS integration=$INTEGRATION"
+          if [ "$LINT" != "success" ] || [ "$TESTS" != "success" ] || [ "$INTEGRATION" != "success" ]; then
+            echo "::error::A Rust job did not succeed (lint=$LINT, tests=$TESTS, integration=$INTEGRATION)."; exit 1
+          fi
+
+      - name: Download the shard proofs
+        uses: actions/download-artifact@v4
+        with:
+          pattern: rust-shard-proof-*
+          path: ${{ runner.temp }}/proofs
+          merge-multiple: true
+
+      - name: Every library test ran exactly once
+        env:
+          RUST_TEST_SHARDS: "3"
+          PROOF_DIR: ${{ runner.temp }}/proofs
+        run: bash scripts/ci/rust-shard.sh check "$RUST_TEST_SHARDS" "$PROOF_DIR"
 
   # ─────────────────────────────────────────────────────────────────────────────
   # Job 3: Frontend tests with coverage
