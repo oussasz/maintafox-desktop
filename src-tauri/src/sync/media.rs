@@ -287,8 +287,8 @@ pub fn storage_directory_of(parent_entity_type: &str) -> Option<&'static str> {
 }
 
 /// Where a file of `parent_entity_type` stored at `relative_path` may be written: `Err` with the
-/// reason when its path names a media folder that is not the folder of its parent type (a row of
-/// one record taking the place of another record's file), or names a parent type this version does
+/// reason when its path names a media folder that is not the folder of its parent type (a file of
+/// one kind of record taking the place of a file of another kind), or names a parent type this version does
 /// not know. A path outside every media folder is left to [`media_storage_path`], which refuses
 /// to write it.
 pub fn parent_folder_check(parent_entity_type: &str, relative_path: &str) -> Result<(), String> {
@@ -343,7 +343,8 @@ pub(crate) async fn inbound_media_folder_check(
     let parent = parent.unwrap_or_default();
     Ok(match parent_folder_check(&parent, &path) {
         Ok(()) => None,
-        Err(why) if storage_directory_of(&parent).is_none() => {
+        // A row that names no parent type is refused: every version sends it.
+        Err(why) if !parent.is_empty() && storage_directory_of(&parent).is_none() => {
             Some(InboundVerdict::Defer(format!("received file: {why}")))
         }
         Err(why) => Some(InboundVerdict::Conflict {
@@ -482,6 +483,41 @@ pub async fn media_file_states(
         });
     }
     Ok(states)
+}
+
+/// Downloads refused for good because their path was in no media folder, whose path is in one now
+/// (a folder added since, as `inspection_evidence`): queued again from the first attempt, once at
+/// start-up. Returns how many were queued.
+pub async fn requeue_downloads_now_in_a_media_folder(db: &impl ConnectionTrait) -> AppResult<u64> {
+    let rows = db
+        .query_all(Statement::from_string(
+            DatabaseBackend::Sqlite,
+            "SELECT entity_sync_id, relative_path FROM sync_media_downloads \
+              WHERE status = 'failed' AND relative_path IS NOT NULL \
+                AND last_error LIKE '%is not inside a media directory%'"
+                .to_string(),
+        ))
+        .await?;
+    let mut queued = 0;
+    for row in rows {
+        let path: String = row.try_get("", "relative_path")?;
+        if media_storage_path(&path).is_none() {
+            continue;
+        }
+        let entity_sync_id: String = row.try_get("", "entity_sync_id")?;
+        queued += db
+            .execute(Statement::from_sql_and_values(
+                DatabaseBackend::Sqlite,
+                "UPDATE sync_media_downloads
+                 SET status = 'pending', attempt_count = 0, next_attempt_at = NULL, last_error = NULL,
+                     updated_at = strftime('%Y-%m-%dT%H:%M:%SZ','now')
+                 WHERE entity_sync_id = ? AND status = 'failed'",
+                [entity_sync_id.into()],
+            ))
+            .await?
+            .rows_affected();
+    }
+    Ok(queued)
 }
 
 /// Queue a failed (or not yet attempted) download of the file stored at `relative_path` again,

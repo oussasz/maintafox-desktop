@@ -199,7 +199,7 @@ async fn received_file(
 }
 
 /// A forged file row of one record that names the folder of another record is refused when it
-/// arrives (it would take the place of that record's file, `download_one`); a row in its own
+/// arrives (its file would take that record's file's place, `download_one`); a row in its own
 /// folder is applied; a parent type this version does not know waits.
 #[tokio::test]
 async fn a_received_file_row_names_only_the_folder_of_its_parent_type() {
@@ -251,4 +251,56 @@ async fn a_queued_download_knows_the_parent_type_of_its_file() {
         .find(|d| d.relative_path.as_deref() == Some("wo_attachments/7/b-report.pdf"))
         .expect("queued");
     assert_eq!(queued.parent_entity_type.as_deref(), Some("work_orders"));
+}
+
+/// A row with no parent type is refused, not left waiting.
+#[tokio::test]
+async fn a_received_file_row_without_a_parent_type_is_refused() {
+    let db = started_db().await;
+    let mut factory = RowFactory::new();
+    match received_file(&db, &mut factory, "", "asset_photos/1/p.jpg").await {
+        ApplyOutcome::Conflict { code, .. } => assert_eq!(code, MEDIA_PATH_OUTSIDE_PARENT_FOLDER),
+        other => panic!("expected a conflict, got {other:?}"),
+    }
+}
+
+/// Inspection files refused at download because their folder was not a media folder yet are
+/// queued again; a path still outside every media folder stays refused.
+#[tokio::test]
+async fn downloads_refused_before_their_folder_was_a_media_folder_are_queued_again() {
+    let db = started_db().await;
+    for (id, path) in [
+        ("d-insp", "inspection_evidence/4/a-photo.jpg"),
+        ("d-db", "maintafox.db"),
+    ] {
+        exec(
+            &db,
+            "INSERT INTO sync_media_downloads (entity_sync_id, object_key, content_sha256, byte_size, \
+                 relative_path, status, attempt_count, last_error) \
+             VALUES (?, 'k', 'h', 3, ?, 'failed', 1, ?)",
+            vec![
+                id.into(),
+                path.into(),
+                format!("media path '{path}' is not inside a media directory").into(),
+            ],
+        )
+        .await;
+    }
+    let queued = crate::sync::media::requeue_downloads_now_in_a_media_folder(&db)
+        .await
+        .expect("requeue");
+    assert_eq!(queued, 1);
+    let status = |id: &'static str| {
+        let db = db.clone();
+        async move {
+            crate::sync::test_support::scalar_opt_text(
+                &db,
+                "SELECT status FROM sync_media_downloads WHERE entity_sync_id = ?",
+                vec![id.into()],
+            )
+            .await
+        }
+    };
+    assert_eq!(status("d-insp").await.as_deref(), Some("pending"));
+    assert_eq!(status("d-db").await.as_deref(), Some("failed"));
 }

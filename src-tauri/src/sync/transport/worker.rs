@@ -1798,9 +1798,10 @@ impl SyncWorker {
                 "media path '{relative_path}' is not inside a media directory"
             )));
         };
-        // Only inside the folder of its record's type: a row of one record never takes the place of
-        // another record's file (`sync::media::parent_folder_check`; the row was checked the same way
-        // when it arrived, `sync::media::inbound_media_folder_check`, and queued this download).
+        // Only inside the folder of its record's type: a file of one kind of record never takes the
+        // place of a file of another kind (`sync::media::parent_folder_check`; the row was checked the
+        // same way when it arrived, `sync::media::inbound_media_folder_check`, and queued this
+        // download). Within one folder the path is not tied to its record (docs/KNOWN_LIMITS.md).
         if let Some(parent) = download.parent_entity_type.as_deref() {
             crate::sync::media::parent_folder_check(parent, relative_path).map_err(MediaFailure::Permanent)?;
         }
