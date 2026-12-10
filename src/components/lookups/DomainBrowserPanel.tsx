@@ -62,7 +62,10 @@ import {
   visibleSetsForDomain,
 } from "@/lib/reference-governance-ui";
 import { cn } from "@/lib/utils";
-import { useReferenceManagerStore } from "@/stores/reference-manager-store";
+import {
+  MESSAGING_GROUPS_CATALOG_CODE,
+  useReferenceManagerStore,
+} from "@/stores/reference-manager-store";
 import type { ReferenceDomain, ReferenceSet } from "@shared/ipc-types";
 import { P } from "@shared/rbac/permissions.generated";
 
@@ -144,7 +147,11 @@ export function DomainBrowserPanel({ onCreateDraftSet }: DomainBrowserPanelProps
   const filteredDomains = useMemo(() => {
     // Grouped by domain (module), alphabetical inside each group: the same order as on screen.
     const groupRank = (code: string) => REFERENCE_DOMAIN_GROUPS.indexOf(referenceDomainGroup(code));
-    const ordered = [...domains].sort(
+    // The messaging groups entry is for who manages messaging.
+    const visible = can(P.MSG_MANAGE)
+      ? domains
+      : domains.filter((d) => d.code !== MESSAGING_GROUPS_CATALOG_CODE);
+    const ordered = [...visible].sort(
       (a, b) =>
         groupRank(a.code) - groupRank(b.code) ||
         referenceDomainLabel(a, label).localeCompare(referenceDomainLabel(b, label)),
@@ -164,7 +171,7 @@ export function DomainBrowserPanel({ onCreateDraftSet }: DomainBrowserPanelProps
       }
       return false;
     });
-  }, [domains, setsMap, searchFilter, label]);
+  }, [domains, setsMap, searchFilter, label, can]);
 
   // ── Flat list for keyboard nav ──────────────────────────────────────────
 

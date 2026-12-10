@@ -3,6 +3,7 @@ import {
   Globe,
   History,
   Link2,
+  Mail,
   Monitor,
   Palette,
   Search,
@@ -26,6 +27,7 @@ export type SettingsTabId =
   | "security"
   | "backup"
   | "integrations"
+  | "messaging"
   | "assistant"
   | "activity";
 
@@ -45,6 +47,8 @@ export const SETTINGS_TABS: SettingsNavItem[] = [
   { id: "security", icon: Shield, requiresAdmSettings: true },
   { id: "backup", icon: Wrench, requiresAdmSettings: true },
   { id: "integrations", icon: Link2, requiresAdmSettings: true },
+  // Messaging retention: `msg.manage`.
+  { id: "messaging", icon: Mail, permission: P.MSG_MANAGE },
   // Local AI assistants (ADR-006): install the model on this PC, switch them on or off.
   { id: "assistant", icon: AiMarkIcon, permission: P.IA_MANAGE },
   // Activity journal and audit log: `log.view` (activity_feed), not the settings right.

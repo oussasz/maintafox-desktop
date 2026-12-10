@@ -16,6 +16,7 @@ pub mod execution_actor;
 pub(crate) mod execution_actor_sync;
 pub mod execution_log;
 pub mod failure_catalogue;
+pub mod failure_flag;
 pub mod join;
 pub mod labor;
 pub mod lifecycle;
@@ -58,6 +59,8 @@ mod execution_actor_sync_tests;
 mod execution_actor_tests;
 #[cfg(test)]
 mod execution_tests;
+#[cfg(test)]
+mod failure_flag_tests;
 #[cfg(test)]
 mod gap06_regression_tests;
 #[cfg(test)]

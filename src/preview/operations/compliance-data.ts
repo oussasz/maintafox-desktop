@@ -191,11 +191,12 @@ function permit(id: number, f: Record<string, unknown>) {
   delete rest["type"];
   delete rest["asset"];
   delete rest["wo"];
+  delete rest["woId"];
   return {
     id,
     entity_sync_id: `permit-${id}`,
     code: `PTW-2026-${String(40 + id).padStart(4, "0")}`,
-    linked_work_order_id: wo ? 1000 + id : null,
+    linked_work_order_id: typeof f["woId"] === "number" ? f["woId"] : wo ? 1000 + id : null,
     permit_type_id: ty?.id ?? 1,
     asset_id: a.id,
     entity_id: 3,
@@ -286,7 +287,9 @@ const PERMITS = [
     status: "suspended",
     type: 1,
     asset: "PMP-102",
-    wo: "OT-2026-0112",
+    wo: "OT-2026-0401",
+    // Work order 5 of the sample list (OT-2026-0401, in progress), so its permit gate shows the suspension.
+    woId: 5,
     ...APPROVED,
     issued_at: at(-2, 7),
     activated_at: at(-2, 8),
@@ -1954,6 +1957,7 @@ export const COMPLIANCE_ANSWERS: Record<string, Answer> = {
       (p) =>
         (!f.status || p.status === f.status) &&
         (!f.permit_type_id || p.permit_type_id === f.permit_type_id) &&
+        (f.linked_work_order_id == null || p.linked_work_order_id === f.linked_work_order_id) &&
         (!q ||
           `${p.code} ${p.asset_code} ${p.asset_label} ${p.linked_work_order_code ?? ""}`
             .toLowerCase()

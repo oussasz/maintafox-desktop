@@ -141,6 +141,11 @@ pub struct WoCloseInput {
     pub fmeca_parts_override_signed_by_id: Option<i64>,
     #[serde(default)]
     pub fmeca_parts_override_signer_password: Option<String>,
+    /// "Vraie panne" (migration 304): whether the equipment really failed. `None` keeps the value
+    /// already stored on the work order (`set_work_order_failure_flag`), else a corrective work
+    /// order is a failure. `Some(true)` is refused on a work order that is not corrective.
+    #[serde(default)]
+    pub is_failure: Option<bool>,
 }
 
 /// Tenant setting (`app_settings`, seeded): days after closure during which a closed WO may
@@ -1187,10 +1192,9 @@ pub(crate) async fn close_preflight(
 ) -> AppResult<(Vec<String>, i64, Option<bool>)> {
     // Some(true/false) once the signer's password was actually checked.
     let mut signer_password_checked: Option<bool> = None;
-    // ── Corrective work (EN 13306 nature) requires failure coding and root cause ──
-    let is_failure_required = crate::wo::types::work_order_nature(conn, wo_id)
-        .await?
-        .is_some_and(|n| n.is_corrective());
+    // ── A real failure ("vraie panne": corrective nature, not declared otherwise) requires failure
+    // coding and root cause ──
+    let is_failure_required = crate::wo::types::work_order_is_failure(conn, wo_id).await?;
 
     let wo_scope = conn
         .query_one(Statement::from_sql_and_values(
@@ -1620,6 +1624,38 @@ impl PreflightResult {
     }
 }
 
+/// Store on the work order being closed whether the equipment really failed (migration 304): the
+/// close's decision `decided`, else the value readers already see (a recorded failure stays one),
+/// else a corrective work order is a failure ([`crate::wo::types::effective_is_failure`]). A closed
+/// corrective work order always carries the value its failure record, its gates and the reliability
+/// figures were judged with. Only corrective work can be a failure: `Some(true)` on another nature
+/// is refused, and such a work order is stored NULL, so a stored `0` always means "declared not a
+/// failure". Written in the close's transaction without a row-version bump (the close's own update
+/// makes the one bump; `close_wo` checks the version first).
+pub(crate) async fn store_close_failure_flag(
+    txn: &impl ConnectionTrait,
+    wo_id: i64,
+    decided: Option<bool>,
+) -> AppResult<bool> {
+    let (nature, stored) = crate::wo::types::work_order_failure_inputs(txn, wo_id).await?;
+    let corrective = nature.is_some_and(|n| n.is_corrective());
+    if decided == Some(true) && !corrective {
+        return Err(crate::wo::failure_flag::not_corrective_refusal());
+    }
+    let is_failure = crate::wo::types::effective_is_failure(nature, decided.or(stored));
+    if corrective {
+        crate::wo::failure_flag::refuse_unrecording(txn, wo_id, is_failure).await?;
+    }
+    let value: Option<i64> = corrective.then_some(i64::from(is_failure));
+    txn.execute(Statement::from_sql_and_values(
+        DbBackend::Sqlite,
+        "UPDATE work_orders SET is_failure = ? WHERE id = ?",
+        [value.into(), wo_id.into()],
+    ))
+    .await?;
+    Ok(is_failure)
+}
+
 /// Close a WO after passing the mandatory quality gate.
 ///
 /// All blocking conditions are collected and returned together so the
@@ -1644,10 +1680,21 @@ pub async fn close_wo(db: &DatabaseConnection, input: WoCloseInput) -> AppResult
     let before_close = queries::get_work_order(&txn, input.wo_id).await?;
 
     // ── Guard: completed → closed ─────────────────────────────────────────
-    let (from_code, current_status, _rv) = load_wo_status(&txn, input.wo_id).await?;
+    let (from_code, current_status, current_rv) = load_wo_status(&txn, input.wo_id).await?;
     use crate::wo::workflow::state_machine::{assert_action_allowed, WoAction};
     assert_action_allowed(&current_status, WoAction::Close).map_err(|e| AppError::ValidationFailed(vec![e]))?;
     guard_wo_transition(&current_status, &WoStatus::Closed).map_err(|e| AppError::ValidationFailed(vec![e]))?;
+
+    // ── "Vraie panne": the decision is stored before the gates, which read it — on the version
+    // the screen loaded only (a stale close writes nothing; the close's update checks it again) ──
+    if let Err(e) = check_concurrency(u64::from(current_rv == input.expected_row_version)) {
+        txn.rollback().await?;
+        return Err(e);
+    }
+    if let Err(e) = store_close_failure_flag(&txn, input.wo_id, input.is_failure).await {
+        txn.rollback().await?;
+        return Err(e);
+    }
 
     // ── Quality gate — collect ALL blocking errors (`close_preflight`) ────
     let (preflight_errors, profile_id, signer_password_checked) = close_preflight(

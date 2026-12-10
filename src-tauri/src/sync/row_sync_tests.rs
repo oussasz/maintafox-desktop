@@ -271,6 +271,18 @@ pub(crate) const CONFIG_NOTIFICATION_TYPES: &[&str] = &[
     "report_schedules",
 ];
 
+/// Internal messaging (migration 303): groups, conversations, messages, links and marks.
+pub(crate) const MESSAGING_TYPES: &[&str] = &[
+    "msg_groups",
+    "msg_group_members",
+    "msg_threads",
+    "msg_thread_participants",
+    "msg_messages",
+    "msg_message_links",
+    "msg_settings",
+    "msg_user_marks",
+];
+
 /// Personal items of a user.
 pub(crate) const PERSONAL_TYPES: &[&str] = &[
     "notification_preferences",
@@ -380,7 +392,7 @@ async fn stage_errors(db: &DatabaseConnection) -> Vec<String> {
 /// hold the same rows.
 /// Tables that hold exactly one row (`CHECK (id = 1)`), seeded on every device with the same
 /// identity: the round trip edits the seeded row instead of creating and deleting one.
-pub(crate) const SINGLETON_TYPES: &[&str] = &["ram_advanced_guardrails"];
+pub(crate) const SINGLETON_TYPES: &[&str] = &["ram_advanced_guardrails", "msg_settings"];
 
 pub(crate) async fn round_trip(entity_types: &[&str]) {
     let a = started_device_db().await;
@@ -531,7 +543,14 @@ pub(crate) async fn round_trip(entity_types: &[&str]) {
     // are not deleted either (`permit::sync_check::inbound_delete_check`; the generic rows carry no
     // real permit status). The workers and personal padlocks of permits are withdrawn and taken
     // off, never deleted: their deletes are sent and must be refused on B, the rows kept there.
-    const REFUSED_DELETE_TYPES: &[&str] = &["permit_workers", "permit_personal_locks"];
+    // So are the messaging groups and their members (deactivated and removed, never deleted:
+    // `messaging::sync_check::inbound_delete_check`).
+    const REFUSED_DELETE_TYPES: &[&str] = &[
+        "permit_workers",
+        "permit_personal_locks",
+        "msg_groups",
+        "msg_group_members",
+    ];
     let refused: Vec<_> = created
         .iter()
         .filter(|row| REFUSED_DELETE_TYPES.contains(&row.entity_type))
@@ -586,15 +605,23 @@ pub(crate) async fn round_trip(entity_types: &[&str]) {
                 received.conflicts
             ));
         }
-        let refusals = super::queries::list_sync_conflicts(
-            &b,
-            super::domain::SyncConflictFilter {
-                conflict_type: Some("PERMIT_DELETE_REFUSED".into()),
-                ..Default::default()
-            },
-        )
-        .await
-        .expect("conflicts");
+        let mut refusals = Vec::new();
+        for code in [
+            "PERMIT_DELETE_REFUSED",
+            crate::messaging::sync_check::MSG_CHANGE_REFUSED,
+        ] {
+            refusals.extend(
+                super::queries::list_sync_conflicts(
+                    &b,
+                    super::domain::SyncConflictFilter {
+                        conflict_type: Some(code.into()),
+                        ..Default::default()
+                    },
+                )
+                .await
+                .expect("conflicts"),
+            );
+        }
         for row in &refused {
             if !refusals.iter().any(|c| c.entity_sync_id == row.entity_sync_id) {
                 problems.push(format!("{} delete not refused on B", row.entity_type));
@@ -1222,6 +1249,7 @@ const DOMAIN_TYPES: &[&[&str]] = &[
     INSPECTION_PERMIT_TYPES,
     RELIABILITY_TYPES,
     CONFIG_NOTIFICATION_TYPES,
+    MESSAGING_TYPES,
     PERSONAL_TYPES,
 ];
 

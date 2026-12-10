@@ -153,7 +153,7 @@ pub async fn get_asset_maintenance_profile(
         .query_all(Statement::from_sql_and_values(
             DbBackend::Sqlite,
             format!(
-                "SELECT wo.id, t.semantic_tag AS nature_code, s.code AS status_code, \
+                "SELECT wo.id, t.semantic_tag AS nature_code, {failure} AS is_failure, s.code AS status_code, \
                     CASE WHEN {not_closed} THEN 1 ELSE 0 END AS not_closed, \
                     COALESCE(wo.downtime_hours, 0.0) AS downtime_hours, \
                     COALESCE(wo.actual_start, wo.created_at) AS failure_at, \
@@ -162,7 +162,8 @@ pub async fn get_asset_maintenance_profile(
                  LEFT JOIN reference_values t ON t.id = wo.type_id \
                  JOIN work_order_statuses s ON s.id = wo.status_id \
                  WHERE wo.equipment_id IN ({placeholders}) AND s.code <> 'cancelled'",
-                not_closed = crate::wo::backlog::NOT_CLOSED_SQL
+                not_closed = crate::wo::backlog::NOT_CLOSED_SQL,
+                failure = crate::wo::types::stored_failure_sql("wo")
             ),
             binds,
         ))
@@ -201,6 +202,7 @@ pub async fn get_asset_maintenance_profile(
         let nature = nature_code
             .as_deref()
             .and_then(crate::wo::types::MaintenanceNature::parse);
+        let stored_failure: Option<i64> = get(row, "is_failure")?;
         let not_closed: i64 = get(row, "not_closed")?;
         let cost_at: String = get(row, "cost_at")?;
         note_cost_since(&mut profile.cost_since, &cost_at);
@@ -208,7 +210,9 @@ pub async fn get_asset_maintenance_profile(
         if not_closed == 1 {
             profile.open_work_order_count += 1;
         }
-        if nature.is_some_and(|n| n.is_corrective()) {
+        // A real failure ("vraie panne", migration 304); corrective work that was not one counts
+        // as neither failure nor planned work.
+        if crate::wo::types::effective_is_failure(nature, stored_failure.map(|v| v != 0)) {
             profile.failure_work_order_count += 1;
             let failure_at: String = get(row, "failure_at")?;
             if profile
@@ -271,7 +275,9 @@ pub async fn get_asset_maintenance_profile(
         let cost_at: String = get(row, "cost_at")?;
         note_cost_since(&mut profile.cost_since, &cost_at);
         profile.work_order_count += 1;
-        if is_failure == 1 || nature.is_some_and(|n| n.is_corrective()) {
+        // The import's own "défaillance" answer, as for its failure record (bulk_import::wo_history):
+        // a corrective history row marked "non" is no failure here either.
+        if is_failure == 1 {
             profile.failure_work_order_count += 1;
             let failure_at: String = get(row, "failure_at")?;
             if profile

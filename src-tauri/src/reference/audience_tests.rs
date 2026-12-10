@@ -620,7 +620,7 @@ fn module_catalog_audiences() {
         module_catalog_audience("RELIABILITY.FMECA_SCALES"),
         Some(DomainAudience::Company)
     );
-    assert_eq!(MODULE_CATALOGS.len(), 8);
+    assert_eq!(MODULE_CATALOGS.len(), 9);
 
     assert_gate(assert_module_catalog_editable("WO.WORK_ORDER_STATUSES"), "OT statuses");
     assert!(assert_module_catalog_editable("INVENTORY.ARTICLE_FAMILY").is_ok());

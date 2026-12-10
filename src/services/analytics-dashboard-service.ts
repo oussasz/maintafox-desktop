@@ -128,6 +128,7 @@ const AnalyticsExecutiveDashboardSchema = z.object({
   avg_mttr_hours: AnalyticsKpiValueSchema,
   avg_availability: AnalyticsKpiValueSchema,
   avg_data_quality: AnalyticsKpiValueSchema,
+  reliability_window_days: z.number(),
   sample_size_score: AnalyticsKpiValueSchema,
   reliability: FleetKpisSchema.nullable(),
   maintenance_cost: AnalyticsKpiValueSchema,

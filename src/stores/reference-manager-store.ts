@@ -48,6 +48,9 @@ export const PERMIT_TYPES_DOMAIN_ID = -108;
 export const PERMIT_TYPES_CATALOG_CODE = "PERMIT.TYPES";
 /** FMECA rating grids (`RELIABILITY.FMECA_*`, edited with `ram.manage`). */
 export const FMECA_RATING_SCALES_DOMAIN_ID = -109;
+/** Messaging groups (`msg_groups`, edited with `msg.manage`). */
+export const MESSAGING_GROUPS_DOMAIN_ID = -110;
+export const MESSAGING_GROUPS_CATALOG_CODE = "MSG.GROUPS";
 
 /**
  * Module tables shown in the tree next to the reference domains (no versions: one live set).
@@ -165,6 +168,16 @@ const SYNTHETIC_CATALOGS: readonly SyntheticCatalog[] = [
       is_extendable: false,
     },
     "fmecaScales",
+  ),
+  syntheticCatalog(
+    MESSAGING_GROUPS_DOMAIN_ID,
+    MESSAGING_GROUPS_CATALOG_CODE,
+    "Groupes de messagerie",
+    {
+      governance_level: "tenant_managed",
+      governance_category: "operational_dictionary",
+      is_extendable: true,
+    },
   ),
   syntheticCatalog(
     NOTIFICATION_CATEGORIES_DOMAIN_ID,

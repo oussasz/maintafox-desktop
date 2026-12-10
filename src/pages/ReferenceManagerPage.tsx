@@ -21,6 +21,7 @@ import { WorkOrderTypeNatureReview } from "@/components/lookups/WorkOrderTypeNat
 import { FmecaRatingScalesHost } from "@/components/lookups/adapters/FmecaRatingScalesHost";
 import { InventoryArticleFamilyHost } from "@/components/lookups/adapters/InventoryArticleFamilyHost";
 import { InventoryTaxCategoryHost } from "@/components/lookups/adapters/InventoryTaxCategoryHost";
+import { MessagingGroupsHost } from "@/components/lookups/adapters/MessagingGroupsHost";
 import { NotificationRulesHost } from "@/components/lookups/adapters/NotificationRulesHost";
 import { PermitTypesHost } from "@/components/lookups/adapters/PermitTypesHost";
 import { UrgencyScaleHost } from "@/components/lookups/adapters/UrgencyScaleHost";
@@ -48,6 +49,7 @@ import {
   FMECA_RATING_SCALES_DOMAIN_ID,
   INVENTORY_ARTICLE_FAMILY_DOMAIN_ID,
   INVENTORY_TAX_CATEGORY_DOMAIN_ID,
+  MESSAGING_GROUPS_DOMAIN_ID,
   NOTIFICATION_RULES_DOMAIN_ID,
   PERMIT_TYPES_DOMAIN_ID,
   URGENCY_SCALE_DOMAIN_ID,
@@ -89,6 +91,8 @@ function syntheticHost(domainId: number): ReactNode {
       return <NotificationRulesHost />;
     case FMECA_RATING_SCALES_DOMAIN_ID:
       return <FmecaRatingScalesHost />;
+    case MESSAGING_GROUPS_DOMAIN_ID:
+      return <MessagingGroupsHost />;
     case PERMIT_TYPES_DOMAIN_ID:
       return <PermitTypesHost />;
     default:
