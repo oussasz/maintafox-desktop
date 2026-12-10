@@ -1,0 +1,8 @@
+code équipement;code compteur;libellé;type de compteur;unité;relevé initial;date du relevé initial;principal
+POM-REC-101;HRS;Heures de marche;Heures;h;14200;01/12/2026;oui
+POM-TRA-101;HRS;Heures de marche;Heures;h;11800;01/12/2026;oui
+HOM-TRA-101;HRS;Heures de marche;Heures;h;9650;01/12/2026;oui
+POM-UTIL-101;HRS;Heures de marche;Heures;h;21300;01/12/2026;oui
+COM-UTIL-101;HRS;Heures de marche;Heures;h;18450;01/12/2026;oui
+GRP-UTIL-101;HRS;Heures de marche;Heures;h;16020;01/12/2026;oui
+COM-UTIL-102;HRS;Heures de marche;Heures;h;4300;01/12/2026;oui
