@@ -255,7 +255,9 @@ export function DelegationManagerPanel() {
         header: t("delegation.columns.stepUp", "Step-up"),
         cell: ({ row }) =>
           row.original.requires_step_up_for_publish ? (
-            <Badge tone="attention">{t("delegation.columns.stepUp", "Step-up")}</Badge>
+            <Badge tone="attention" className="whitespace-nowrap">
+              {t("delegation.columns.stepUp", "Step-up")}
+            </Badge>
           ) : (
             <span className="text-text-muted text-xs">—</span>
           ),
