@@ -282,6 +282,12 @@ fn a_correction_keeps_the_number_the_tense_and_the_tags() {
         ("2. roulement à changer", "2. Roulements à changer."),
         ("Reassembled in correct order", "Reassembled incorrect order."),
         ("joint interieur fuyard", "Joint inférieur fuyard."),
+        ("Roulements (moteur) changés", "Roulements (moteur) changé."),
+        ("Courroie (ventilateur) changée", "Courroie (ventilateur) changé."),
+        ("T = – 5 °C", "T = 5 °C."),
+        ("T = –5 °C", "T = 5 °C."),
+        ("Bruit anormal au palier", "Bruit a normal au palier."),
+        ("bruit a normal au palier", "Bruit anormal au palier."),
     ] {
         assert_eq!(check_rewrite(note, answer), None, "{note} → {answer}");
     }
@@ -294,6 +300,12 @@ fn everyday_french_mistakes_are_corrected() {
         ("le joint a été remplacer", "Le joint a été remplacé."),
         ("le moteur na pas démarré", "Le moteur n'a pas démarré."),
         ("vanne bloqué", "Vanne bloquée."),
+        ("La vanne bloqué", "La vanne bloquée."),
+        ("Les roulements changé", "Les roulements changés."),
+        (
+            "- 2 roulements changés\n- joint ok",
+            "- 2 roulements changés\n• joint OK",
+        ),
         ("roulements changé", "Roulements changés."),
         ("la pmope du moteru", "La pompe du moteur."),
         ("joint change, essai ok", "Joint changé, essai OK."),
