@@ -3,7 +3,8 @@
 use sea_orm::{ConnectionTrait, DatabaseConnection, DbBackend, Statement};
 
 use super::{
-    check_read_at_equipment, for_records, list_uncoded, record_coding_text, record_text, HistoryLineKind, MAX_QUEUE_LINES,
+    check_read_at_equipment, for_records, list_uncoded, propose_preflight, record_coding_text, record_text,
+    worth_asking, HistoryLineKind, MAX_PART_CHARS, MAX_QUEUE_LINES,
 };
 use crate::ai::structurer::{self, CatalogueValue, CodingAsk, CodingCatalogue, CodingField};
 use crate::auth::scope_tests::{assign, role, tree, user};
@@ -79,7 +80,9 @@ async fn record(
     .await;
     id_of(
         db,
-        &format!("SELECT id FROM wo_history_records WHERE import_ref = '{reference}' AND equipment_id = {equipment_id}"),
+        &format!(
+            "SELECT id FROM wo_history_records WHERE import_ref = '{reference}' AND equipment_id = {equipment_id}"
+        ),
     )
     .await
 }
@@ -107,7 +110,17 @@ async fn the_queue_lists_only_the_uncoded_failures_of_the_equipment_most_recent_
     )
     .await;
 
-    let old = record(&db, "OT-1", pump, true, "2024-01-10T10:00:00Z", None, Some("Fuite"), None).await;
+    let old = record(
+        &db,
+        "OT-1",
+        pump,
+        true,
+        "2024-01-10T10:00:00Z",
+        None,
+        Some("Fuite"),
+        None,
+    )
+    .await;
     let recent = record(
         &db,
         "OT-2",
@@ -120,9 +133,39 @@ async fn the_queue_lists_only_the_uncoded_failures_of_the_equipment_most_recent_
     )
     .await;
     // Already coded, not a failure, or on another equipment: not in the queue.
-    record(&db, "OT-3", pump, true, "2025-07-01T10:00:00Z", Some(brg), Some("Casse"), None).await;
-    record(&db, "OT-4", pump, false, "2025-08-01T10:00:00Z", None, Some("Graissage"), None).await;
-    record(&db, "OT-5", other, true, "2025-09-01T10:00:00Z", None, Some("Fuite"), None).await;
+    record(
+        &db,
+        "OT-3",
+        pump,
+        true,
+        "2025-07-01T10:00:00Z",
+        Some(brg),
+        Some("Casse"),
+        None,
+    )
+    .await;
+    record(
+        &db,
+        "OT-4",
+        pump,
+        false,
+        "2025-08-01T10:00:00Z",
+        None,
+        Some("Graissage"),
+        None,
+    )
+    .await;
+    record(
+        &db,
+        "OT-5",
+        other,
+        true,
+        "2025-09-01T10:00:00Z",
+        None,
+        Some("Fuite"),
+        None,
+    )
+    .await;
 
     let queue = list_uncoded(&db, pump).await.expect("queue");
     assert_eq!(queue.total, 2);
@@ -135,7 +178,10 @@ async fn the_queue_lists_only_the_uncoded_failures_of_the_equipment_most_recent_
     assert_eq!(line.description.as_deref(), Some("Bruit palier"));
     assert_eq!(line.work_done.as_deref(), Some("Remplacement roulement"));
     assert_eq!(line.downtime_hours, Some(2.5));
-    assert!(line.nature_label.is_some(), "the nature is read from the reference data");
+    assert!(
+        line.nature_label.is_some(),
+        "the nature is read from the reference data"
+    );
     assert_eq!(line.failure_cause_id, None);
 
     // A line keeps the coding it already has, so the save sends it back unchanged.
@@ -171,7 +217,17 @@ async fn the_queue_sends_at_most_its_page_and_counts_them_all() {
     let pump = equipment(&db, "P-10", Some(t.site_a)).await;
     let n = MAX_QUEUE_LINES + 3;
     for i in 0..n {
-        record(&db, &format!("OT-{i}"), pump, true, "2025-01-01T00:00:00Z", None, Some("Fuite"), None).await;
+        record(
+            &db,
+            &format!("OT-{i}"),
+            pump,
+            true,
+            "2025-01-01T00:00:00Z",
+            None,
+            Some("Fuite"),
+            None,
+        )
+        .await;
     }
     let queue = list_uncoded(&db, pump).await.expect("queue");
     assert_eq!(queue.total, i64::try_from(n).expect("count"));
@@ -222,6 +278,11 @@ async fn the_queue_is_read_with_the_equipment_right_at_its_site() {
     check_read_at_equipment(&db, &access(&db, site_a).await, on_a)
         .await
         .expect("site A reads");
+    // A role on site A covers equipment installed below it (a line of site A).
+    let on_line = equipment(&db, "P-A1", Some(t.line_a1)).await;
+    check_read_at_equipment(&db, &access(&db, site_a).await, on_line)
+        .await
+        .expect("site A reads its lines");
     let plant = user(&db, "aih_reader_plant").await;
     assign(&db, plant, reader, "tenant", None).await;
     check_read_at_equipment(&db, &access(&db, plant).await, nowhere)
@@ -248,15 +309,102 @@ async fn the_model_reads_the_record_words_and_its_equipment() {
     let r = record_text(&db, id).await.expect("record");
     assert_eq!(r.equipment_id, pump);
     assert!(r.is_failure);
+    // Its own words only: the labels are not counted.
+    assert_eq!(
+        r.own_chars,
+        "Bruit palier côté accouplement".chars().count() + "Remplacement roulement".chars().count()
+    );
     assert_eq!(r.text.equipment, "P-20 — Pompe P-20");
     assert_eq!(
         r.text.text,
         "Constat : Bruit palier côté accouplement\nAction : Remplacement roulement"
     );
-    assert!(matches!(record_text(&db, id + 1000).await, Err(AppError::NotFound { .. })));
+    assert!(matches!(
+        record_text(&db, id + 1000).await,
+        Err(AppError::NotFound { .. })
+    ));
 
     assert_eq!(record_coding_text(None, Some("  ")), "");
     assert_eq!(record_coding_text(None, Some("Serrage")), "Action : Serrage");
+    // A long description never pushes the work done out: each part is cut on its own.
+    let long = "é".repeat(MAX_PART_CHARS + 500);
+    let text = record_coding_text(Some(&long), Some("Serrage"));
+    assert!(text.ends_with("\nAction : Serrage"), "{text}");
+    assert_eq!(
+        text.chars().count(),
+        "Constat : ".len() + MAX_PART_CHARS + "\nAction : Serrage".len()
+    );
+}
+
+#[tokio::test]
+async fn a_proposal_checks_the_equipment_right_before_telling_a_record_exists() {
+    let db = crate::db::test_db::seeded().await;
+    let t = tree(&db).await;
+    let pump = equipment(&db, "P-30", Some(t.site_a)).await;
+    let failure = record(
+        &db,
+        "OT-30",
+        pump,
+        true,
+        "2025-01-01T00:00:00Z",
+        None,
+        Some("Fuite garniture"),
+        Some("Joint remplacé"),
+    )
+    .await;
+    let missing = failure + 1000;
+
+    // No equipment right anywhere: refused, the same for an existing and a missing record.
+    let wo_only = user(&db, "aih_pf_wo").await;
+    let wo_role = role(&db, "WO reader pf", &[OT_VIEW]).await;
+    assign(&db, wo_only, wo_role, "org_node", Some(t.site_a)).await;
+    let a = access(&db, wo_only).await;
+    assert!(matches!(
+        propose_preflight(&db, &a, failure).await,
+        Err(AppError::PermissionDenied(_))
+    ));
+    assert!(matches!(
+        propose_preflight(&db, &a, missing).await,
+        Err(AppError::PermissionDenied(_))
+    ));
+
+    // An equipment reader of site B: a missing record is not found, a record of site A is refused.
+    let reader = role(&db, "Equipment reader pf", &[EQ_VIEW]).await;
+    let site_b = user(&db, "aih_pf_b").await;
+    assign(&db, site_b, reader, "org_node", Some(t.site_b)).await;
+    let b = access(&db, site_b).await;
+    assert!(matches!(
+        propose_preflight(&db, &b, missing).await,
+        Err(AppError::NotFound { .. })
+    ));
+    assert!(matches!(
+        propose_preflight(&db, &b, failure).await,
+        Err(AppError::OrgValidationFailed(_))
+    ));
+
+    // A reader of site A gets the record, worth asking.
+    let site_a = user(&db, "aih_pf_a").await;
+    assign(&db, site_a, reader, "org_node", Some(t.site_a)).await;
+    let r = propose_preflight(&db, &access(&db, site_a).await, failure)
+        .await
+        .expect("site A");
+    assert!(worth_asking(&r));
+}
+
+#[tokio::test]
+async fn only_a_failure_with_enough_own_words_is_sent_to_the_model() {
+    let db = crate::db::test_db::seeded().await;
+    let t = tree(&db).await;
+    let pump = equipment(&db, "P-40", Some(t.site_a)).await;
+    let at = "2025-01-01T00:00:00Z";
+    let not_failure = record(&db, "OT-40", pump, false, at, None, Some("Graissage complet"), None).await;
+    // "x" is 1 character of its own, 11 with its label: still too short.
+    let short = record(&db, "OT-41", pump, true, at, None, Some("x"), Some("  ")).await;
+    let enough = record(&db, "OT-42", pump, true, at, None, Some("Fuite"), Some("Joint")).await;
+    let read = |id| record_text(&db, id);
+    assert!(!worth_asking(&read(not_failure).await.expect("record")));
+    assert!(!worth_asking(&read(short).await.expect("record")));
+    assert!(worth_asking(&read(enough).await.expect("record")));
 }
 
 #[test]

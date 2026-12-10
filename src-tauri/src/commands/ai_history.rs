@@ -30,8 +30,13 @@ use crate::{require_permission, require_session};
 /// At most this many lines are sent to the window (the count says how many there are in all).
 pub const MAX_QUEUE_LINES: u64 = 200;
 
-/// Shortest text worth sending to the model (characters), as at close-out.
+/// Shortest text worth sending to the model (the record's own characters, labels not counted),
+/// as at close-out.
 const MIN_TEXT_CHARS: usize = 8;
+
+/// At most this many characters of each part (description, work done) reach the model, so a long
+/// description never pushes the work done out of the shared text limit.
+pub const MAX_PART_CHARS: usize = 2_000;
 
 /// Not asked for an imported record: it has no symptom column, and no written cause.
 pub const UNASKED_FOR_RECORDS: [CodingField; 3] = [CodingField::Symptom, CodingField::Cause, CodingField::Mechanism];
@@ -81,12 +86,29 @@ pub struct HistoryQueue {
 /// An imported record that still needs its failure coding (alias `h`).
 const UNCODED_RECORD_SQL: &str = "h.is_failure = 1 AND h.failure_mode_id IS NULL";
 
-/// `eq.view` at the site the equipment is installed at (refused when held nowhere; equipment
-/// installed nowhere: plant-wide readers only).
-pub async fn check_read_at_equipment(db: &impl ConnectionTrait, access: &AccessMap, equipment_id: i64) -> AppResult<()> {
+/// The site anchor of an equipment: the org node it is installed at (installed nowhere: plant-wide
+/// readers only).
+async fn equipment_anchor(db: &impl ConnectionTrait, equipment_id: i64) -> AppResult<Anchor> {
+    Ok(Anchor::of(crate::wo::access::equipment_node(db, equipment_id).await?))
+}
+
+/// `eq.view` at the site the equipment is installed at: refused when held nowhere (checked first),
+/// then outside the reader's sites. The commands also run [`require_read_at`] (the same scope,
+/// then the entitlement and licence checks).
+pub async fn check_read_at_equipment(
+    db: &impl ConnectionTrait,
+    access: &AccessMap,
+    equipment_id: i64,
+) -> AppResult<()> {
     let scope = crate::wo::access::check_anywhere(access, EQ_VIEW)?;
-    let node = crate::wo::access::equipment_node(db, equipment_id).await?;
-    crate::auth::scope::check_anchor(db, &scope, EQ_VIEW, Anchor::of(node)).await
+    crate::auth::scope::check_anchor(db, &scope, EQ_VIEW, equipment_anchor(db, equipment_id).await?).await
+}
+
+/// The command form: `eq.view` at the equipment's site, then the entitlement and licence checks of
+/// the equipment right (the shared `require_at`).
+async fn require_read_at(state: &AppState, user_id: i32, equipment_id: i64) -> AppResult<()> {
+    let anchor = equipment_anchor(&state.db, equipment_id).await?;
+    crate::auth::scope::require_at(&state.db, &state.permission_cache, user_id, EQ_VIEW, anchor).await
 }
 
 /// The uncoded failure lines of one piece of equipment, most recent first.
@@ -140,20 +162,23 @@ pub async fn list_uncoded(db: &impl ConnectionTrait, equipment_id: i64) -> AppRe
 }
 
 /// What the model reads of one imported record, and the equipment it is on.
-#[derive(Debug, Clone, PartialEq)]
+#[derive(Debug, Clone)]
 pub struct RecordText {
     pub equipment_id: i64,
     pub is_failure: bool,
+    /// The record's own characters (description and work done, trimmed, without the labels).
+    pub own_chars: usize,
     pub text: CodingText,
 }
 
 /// The record's own words on labelled lines, as the close-out text: its description ("Constat":
-/// the former system's report of what was found) and the work done ("Action").
+/// the import defines it as what was found) and the work done ("Action"), each cut at
+/// [`MAX_PART_CHARS`].
 pub fn record_coding_text(description: Option<&str>, work_done: Option<&str>) -> String {
     [("Constat", description), ("Action", work_done)]
         .into_iter()
         .filter_map(|(label, value)| {
-            let value = value.unwrap_or("").trim();
+            let value: String = value.unwrap_or("").trim().chars().take(MAX_PART_CHARS).collect();
             (!value.is_empty()).then(|| format!("{label} : {value}"))
         })
         .collect::<Vec<_>>()
@@ -188,9 +213,11 @@ pub async fn record_text(db: &impl ConnectionTrait, record_id: i64) -> AppResult
     let work_done: Option<String> = row.try_get("", "work_done")?;
     let code: String = row.try_get("", "code")?;
     let name: String = row.try_get("", "name")?;
+    let own = |v: &Option<String>| v.as_deref().map_or(0, |s| s.trim().chars().count());
     Ok(RecordText {
         equipment_id: row.try_get("", "equipment_id")?,
         is_failure: row.try_get::<i64>("", "is_failure")? == 1,
+        own_chars: own(&description) + own(&work_done),
         text: CodingText {
             text: record_coding_text(description.as_deref(), work_done.as_deref()),
             equipment: [code, name]
@@ -202,13 +229,26 @@ pub async fn record_text(db: &impl ConnectionTrait, record_id: i64) -> AppResult
     })
 }
 
+/// The checks before a proposal, in order: `eq.view` held somewhere (so a record's existence is
+/// told only to an equipment reader), the record (not found), `eq.view` at its equipment's site.
+pub async fn propose_preflight(db: &impl ConnectionTrait, access: &AccessMap, record_id: i64) -> AppResult<RecordText> {
+    crate::wo::access::check_anywhere(access, EQ_VIEW)?;
+    let record = record_text(db, record_id).await?;
+    check_read_at_equipment(db, access, record.equipment_id).await?;
+    Ok(record)
+}
+
+/// Only a failure is coded, and only from at least [`MIN_TEXT_CHARS`] of the record's own words.
+pub fn worth_asking(record: &RecordText) -> bool {
+    record.is_failure && record.own_chars >= MIN_TEXT_CHARS
+}
+
 /// The uncoded failure lines of a piece of equipment, for the "À structurer" queue.
 #[tauri::command]
 pub async fn ai_list_history_to_structure(equipment_id: i64, state: State<'_, AppState>) -> AppResult<HistoryQueue> {
     let user = require_session!(state);
     require_permission!(state, &user, IA_USE, PermissionScope::Global);
-    let access = crate::auth::scope::access_map_cached(&state.db, &state.permission_cache, user.user_id).await?;
-    check_read_at_equipment(&state.db, &access, equipment_id).await?;
+    require_read_at(&state, user.user_id, equipment_id).await?;
     list_uncoded(&state.db, equipment_id).await
 }
 
@@ -231,13 +271,14 @@ pub async fn ai_propose_history_coding(
 ) -> AppResult<AiStructureOutcome> {
     let user = require_session!(state);
     require_permission!(state, &user, IA_USE, PermissionScope::Global);
-    let record = record_text(&state.db, request.record_id).await?;
     let access = crate::auth::scope::access_map_cached(&state.db, &state.permission_cache, user.user_id).await?;
-    check_read_at_equipment(&state.db, &access, record.equipment_id).await?;
-    let outcome = |status: StructureStatus| AiStructureOutcome { status, proposal: None };
-    // Only a failure is coded; a record without words has nothing for the model to read.
-    if !record.is_failure || record.text.text.chars().count() < MIN_TEXT_CHARS {
-        return Ok(outcome(StructureStatus::NothingFound));
+    let record = propose_preflight(&state.db, &access, request.record_id).await?;
+    require_read_at(&state, user.user_id, record.equipment_id).await?;
+    if !worth_asking(&record) {
+        return Ok(AiStructureOutcome {
+            status: StructureStatus::NothingFound,
+            proposal: None,
+        });
     }
     let catalogue = for_records(structurer_db::load_catalogue(&state.db).await?);
     let ask = CodingAsk {
