@@ -31,6 +31,8 @@ export function ScrollFrame({
   labelledBy,
   label,
   boundHeight = false,
+  fillHeight = false,
+  fadeStart = true,
 }: {
   children: ReactNode;
   /** Id of the element naming the table, for the focusable scroll region. */
@@ -42,9 +44,20 @@ export function ScrollFrame({
    * put with `sticky top-0`), so the sideways track under it is always in view.
    */
   boundHeight?: boolean;
+  /**
+   * With `boundHeight` and a bounded area above the table: the frame takes all of the room instead
+   * of its natural height, so the sideways track stays at the bottom of the visible area even for a
+   * short list (the way data grids do), never right under the last row.
+   */
+  fillHeight?: boolean;
+  /**
+   * Fade the start edge once scrolled. Off when columns are frozen on that edge (a mask would fade
+   * them too); the end edge keeps its fade as the cue that more columns are hidden.
+   */
+  fadeStart?: boolean;
 }) {
   const ref = useRef<HTMLDivElement>(null);
-  useViewportBoundedHeight(ref, boundHeight);
+  useViewportBoundedHeight(ref, boundHeight, undefined, fillHeight);
   const [view, setView] = useState({ start: false, end: false, size: 1, pos: 0 });
   const measure = useCallback(() => {
     const el = ref.current;
@@ -100,8 +113,8 @@ export function ScrollFrame({
 
   const overflow = view.size < 0.999;
   const mask = overflow
-    ? `linear-gradient(to right, ${view.start ? "transparent" : "#000"} 0, #000 ${
-        view.start ? SCROLL_FADE : 0
+    ? `linear-gradient(to right, ${fadeStart && view.start ? "transparent" : "#000"} 0, #000 ${
+        fadeStart && view.start ? SCROLL_FADE : 0
       }px, #000 calc(100% - ${view.end ? SCROLL_FADE : 0}px), ${view.end ? "transparent" : "#000"} 100%)`
     : undefined;
 
@@ -137,6 +150,7 @@ export function ScrollFrame({
     <div>
       <div
         ref={ref}
+        data-scroll-frame=""
         onScroll={measure}
         role={overflow ? "region" : undefined}
         aria-labelledby={overflow ? labelledBy : undefined}

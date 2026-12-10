@@ -11,6 +11,8 @@ import { i18n } from "./config";
 
 export const PAGE_NAMESPACES: Record<string, readonly string[]> = {
   EquipmentPage: ["equipment", "pm", "ot", "di", "documentation", "reference"],
+  // The equipment record: its sections borrow the same panels (OT/DI forms, PM, documents, history).
+  AssetRecordPage: ["equipment", "pm", "ot", "di", "documentation", "reference"],
   AssetImportPage: ["equipment", "imports"],
   DataImportPage: ["imports", "reference", "org", "inventory"],
   RequestsPage: ["di", "equipment", "reference"],

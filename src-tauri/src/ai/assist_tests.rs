@@ -21,32 +21,26 @@ fn the_text_cannot_close_its_block() {
 #[test]
 fn a_correction_that_keeps_the_facts_is_accepted() {
     let answer = "Pompe P-101 fuit au niveau du joint, changé le joint 45x60, essai 2,5 bar OK.";
-    assert_eq!(
-        check_rewrite(AssistMode::Correct, NOTE, answer).as_deref(),
-        Some(answer)
-    );
+    assert_eq!(check_rewrite(NOTE, answer).as_deref(), Some(answer));
     // Quotes or the block around the answer are removed.
     let quoted = format!("\"{answer}\"");
-    assert_eq!(
-        check_rewrite(AssistMode::Correct, NOTE, &quoted).as_deref(),
-        Some(answer)
-    );
+    assert_eq!(check_rewrite(NOTE, &quoted).as_deref(), Some(answer));
 }
 
 #[test]
 fn a_new_number_or_code_is_refused() {
     // A pressure the person never wrote.
     let answer = "Pompe P-101 : fuite au joint, joint 45x60 changé, essai à 3 bar OK.";
-    assert_eq!(check_rewrite(AssistMode::Correct, NOTE, answer), None);
+    assert_eq!(check_rewrite(NOTE, answer), None);
     // A part reference the person never wrote.
     let answer = "Pompe P-101 : fuite au joint, joint 45x60 réf. SKF-6204 changé, essai 2,5 bar OK.";
-    assert_eq!(check_rewrite(AssistMode::Correct, NOTE, answer), None);
+    assert_eq!(check_rewrite(NOTE, answer), None);
 }
 
 #[test]
 fn the_same_figure_with_another_decimal_mark_is_kept() {
     let answer = "Pompe P-101 fuit au niveau du joint, changé le joint 45x60, essai 2.5 bar OK.";
-    assert!(check_rewrite(AssistMode::Correct, NOTE, answer).is_some());
+    assert!(check_rewrite(NOTE, answer).is_some());
 }
 
 #[test]
@@ -55,79 +49,48 @@ fn a_much_longer_or_different_text_is_refused() {
         "{NOTE}. Il est recommandé de vérifier également l'alignement, les roulements, le niveau d'huile, \
          l'état de l'accouplement et la propreté générale de la zone avant toute remise en service."
     );
-    assert_eq!(check_rewrite(AssistMode::Correct, NOTE, &padded), None);
-    assert_eq!(
-        check_rewrite(AssistMode::Correct, NOTE, "Tout va bien, rien à signaler aujourd'hui."),
-        None
-    );
-    assert_eq!(check_rewrite(AssistMode::Correct, NOTE, "   "), None);
+    assert_eq!(check_rewrite(NOTE, &padded), None);
+    assert_eq!(check_rewrite(NOTE, "Tout va bien, rien à signaler aujourd'hui."), None);
+    assert_eq!(check_rewrite(NOTE, "   "), None);
 }
 
 #[test]
 fn an_upstream_model_name_never_reaches_the_field() {
     let answer = "Pompe P-101 : fuite au joint (Qwen), joint 45x60 changé, essai 2,5 bar OK.";
-    let out = check_rewrite(AssistMode::Correct, NOTE, answer).unwrap_or_default();
+    let out = check_rewrite(NOTE, answer).unwrap_or_default();
     assert!(!out.to_lowercase().contains("qwen"));
 }
 
 #[test]
 fn a_dropped_or_spelled_out_number_is_refused() {
     let note = "2 roulements changés, vibration 4,5 mm/s";
+    assert_eq!(check_rewrite(note, "Roulements changés, vibration 4,5 mm/s."), None);
     assert_eq!(
-        check_rewrite(AssistMode::Correct, note, "Roulements changés, vibration 4,5 mm/s."),
-        None
-    );
-    assert_eq!(
-        check_rewrite(
-            AssistMode::Correct,
-            note,
-            "Trois roulements changés, vibration 4,5 mm/s."
-        ),
+        check_rewrite(note, "Trois roulements changés, vibration 4,5 mm/s."),
         None
     );
     // Arabic-Indic digits count as numbers.
-    assert_eq!(
-        check_rewrite(AssistMode::Correct, note, "٣ roulements changés, vibration 4,5 mm/s"),
-        None
-    );
+    assert_eq!(check_rewrite(note, "٣ roulements changés, vibration 4,5 mm/s"), None);
 }
 
 #[test]
 fn a_changed_unit_or_sign_is_refused() {
     let note = "essai 2,5 bar ok, temperature -5 °C";
-    assert_eq!(
-        check_rewrite(AssistMode::Correct, note, "Essai 2,5 mbar OK, température -5 °C."),
-        None
-    );
-    assert_eq!(
-        check_rewrite(AssistMode::Correct, note, "Essai 2,5 bar OK, température 5 °C."),
-        None
-    );
-    assert!(check_rewrite(AssistMode::Correct, note, "Essai 2,5 bar OK, température -5 °C.").is_some());
+    assert_eq!(check_rewrite(note, "Essai 2,5 mbar OK, température -5 °C."), None);
+    assert_eq!(check_rewrite(note, "Essai 2,5 bar OK, température 5 °C."), None);
+    assert!(check_rewrite(note, "Essai 2,5 bar OK, température -5 °C.").is_some());
 }
 
 #[test]
 fn a_flipped_meaning_is_refused() {
     let note = "le moteur demarre apres changement du relais";
     assert_eq!(
-        check_rewrite(
-            AssistMode::Correct,
-            note,
-            "Le moteur ne démarre pas après changement du relais."
-        ),
+        check_rewrite(note, "Le moteur ne démarre pas après changement du relais."),
         None
     );
-    assert_eq!(check_rewrite(AssistMode::Correct, "essai ok", "Essai NOK."), None);
-    assert_eq!(
-        check_rewrite(AssistMode::Correct, "lmotor khdam", "Lmotor machi khdam."),
-        None
-    );
-    assert!(check_rewrite(
-        AssistMode::Correct,
-        note,
-        "Le moteur démarre après changement du relais."
-    )
-    .is_some());
+    assert_eq!(check_rewrite("essai ok", "Essai NOK."), None);
+    assert_eq!(check_rewrite("lmotor khdam", "Lmotor machi khdam."), None);
+    assert!(check_rewrite(note, "Le moteur démarre après changement du relais.").is_some());
 }
 
 #[test]
@@ -135,43 +98,25 @@ fn a_correction_only_respells_the_persons_words() {
     let note = "fuite au joint de la pompe, joint changé";
     // A new cause, a new part.
     assert_eq!(
-        check_rewrite(
-            AssistMode::Correct,
-            note,
-            "Fuite au joint de la pompe, cause usure, joint changé."
-        ),
+        check_rewrite(note, "Fuite au joint de la pompe, cause usure, joint changé."),
         None
     );
     assert_eq!(
-        check_rewrite(
-            AssistMode::Correct,
-            note,
-            "Fuite au joint de la pompe, roulement changé."
-        ),
+        check_rewrite(note, "Fuite au joint de la pompe, roulement changé."),
         None
     );
-    assert!(check_rewrite(
-        AssistMode::Correct,
-        "fuitte au jont de la pompe",
-        "Fuite au joint de la pompe."
-    )
-    .is_some());
+    assert!(check_rewrite("fuitte au jont de la pompe", "Fuite au joint de la pompe.").is_some());
 }
 
 #[test]
 fn a_new_name_or_acronym_is_refused() {
     let note = "roulement change cote accouplement, alignement verifie";
     assert_eq!(
-        check_rewrite(
-            AssistMode::Correct,
-            note,
-            "Roulement SKF changé côté accouplement ; alignement vérifié."
-        ),
+        check_rewrite(note, "Roulement SKF changé côté accouplement ; alignement vérifié."),
         None
     );
     assert_eq!(
         check_rewrite(
-            AssistMode::Correct,
             note,
             "Roulement changé côté accouplement Grundfos ; alignement vérifié."
         ),
@@ -208,57 +153,41 @@ fn complete_with_nothing_missing_or_unreadable_proposes_nothing() {
 
 #[test]
 fn a_correction_cannot_turn_a_word_around_or_move_it() {
-    let c = AssistMode::Correct;
-    assert!(check_rewrite(
-        c,
-        "vibration normale sur le palier",
-        "Vibration anormale sur le palier."
-    )
-    .is_none());
-    assert!(check_rewrite(c, "moteur stable apres essai", "Moteur instable après essai.").is_none());
-    assert!(check_rewrite(c, "accouplement monte", "Accouplement démonté.").is_none());
-    assert!(check_rewrite(c, "alignement a verifier", "Alignement vérifié.").is_none());
-    assert!(check_rewrite(c, "pompe A ok, pompe B hs", "Pompe B ok, pompe A hs.").is_none());
+    assert!(check_rewrite("vibration normale sur le palier", "Vibration anormale sur le palier.").is_none());
+    assert!(check_rewrite("moteur stable apres essai", "Moteur instable après essai.").is_none());
+    assert!(check_rewrite("accouplement monte", "Accouplement démonté.").is_none());
+    assert!(check_rewrite("alignement a verifier", "Alignement vérifié.").is_none());
+    assert!(check_rewrite("pompe A ok, pompe B hs", "Pompe B ok, pompe A hs.").is_none());
     // Respelling, joining "nest" and adding an article stay allowed.
-    assert!(check_rewrite(c, "le roulment nest pas changé", "Le roulement n'est pas changé.").is_some());
-    assert!(check_rewrite(c, "essai 2,5 bar conforme", "Essai 2,5 bar conforme.").is_some());
+    assert!(check_rewrite("le roulment nest pas changé", "Le roulement n'est pas changé.").is_some());
+    assert!(check_rewrite("essai 2,5 bar conforme", "Essai 2,5 bar conforme.").is_some());
 }
 
 #[test]
 fn each_figure_stays_with_its_word() {
-    let c = AssistMode::Correct;
-    assert!(check_rewrite(c, "2 pompes et 3 moteurs controles", "3 pompes et 2 moteurs contrôlés.").is_none());
-    assert!(check_rewrite(c, "2 pompes et 3 moteurs controles", "2 pompes et 3 moteurs contrôlés.").is_some());
+    assert!(check_rewrite("2 pompes et 3 moteurs controles", "3 pompes et 2 moteurs contrôlés.").is_none());
+    assert!(check_rewrite("2 pompes et 3 moteurs controles", "2 pompes et 3 moteurs contrôlés.").is_some());
     // The same figure written apart or together.
-    assert!(check_rewrite(
-        c,
-        "vibration 4,5mm/s sur pompe N°3",
-        "Vibration 4,5 mm/s sur pompe n° 3."
-    )
-    .is_some());
+    assert!(check_rewrite("vibration 4,5mm/s sur pompe N°3", "Vibration 4,5 mm/s sur pompe n° 3.").is_some());
 }
 
 #[test]
 fn a_line_or_bullet_starts_a_sentence() {
-    let c = AssistMode::Correct;
     assert!(check_rewrite(
-        c,
         "- fuite joint\n- remplacment joint",
         "- Fuite joint\n- Remplacement joint"
     )
     .is_some());
     assert!(check_rewrite(
-        c,
         "fuite joint\nremplacé par grundfos",
         "Fuite joint\nRemplacé par Grundfos"
     )
     .is_some());
-    assert!(check_rewrite(c, "fuite joint. remplacé", "Fuite joint. Grundfos remplacé.").is_none());
+    assert!(check_rewrite("fuite joint. remplacé", "Fuite joint. Grundfos remplacé.").is_none());
 }
 
 #[test]
 fn a_correction_cannot_change_a_fact_by_respelling() {
-    let c = AssistMode::Correct;
     for (note, answer) in [
         (
             "alignement verifie, joint change",
@@ -280,13 +209,12 @@ fn a_correction_cannot_change_a_fact_by_respelling() {
         ("pompe fuit, joint changé", "Grundfos : pompe fuit, joint changé."),
         ("arret 5 heures", "Arrêt 5 jours."),
     ] {
-        assert_eq!(check_rewrite(c, note, answer), None, "{note} → {answer}");
+        assert_eq!(check_rewrite(note, answer), None, "{note} → {answer}");
     }
 }
 
 #[test]
 fn usual_corrections_pass() {
-    let c = AssistMode::Correct;
     for (note, answer) in [
         ("le alignement est bon", "L'alignement est bon."),
         ("niveau de huile complété", "Niveau d'huile complété."),
@@ -298,6 +226,38 @@ fn usual_corrections_pass() {
         ),
         ("le roulment nest pas changé", "Le roulement n'est pas changé."),
     ] {
-        assert!(check_rewrite(c, note, answer).is_some(), "{note} → {answer}");
+        assert!(check_rewrite(note, answer).is_some(), "{note} → {answer}");
+    }
+}
+
+#[test]
+fn a_correction_keeps_the_number_the_tense_and_the_tags() {
+    for (note, answer) in [
+        (
+            "roulement changé côté accouplement",
+            "Roulements changés côté accouplement.",
+        ),
+        ("seal replaced", "Seals replaced."),
+        ("changez le joint de la pompe", "Changé le joint de la pompe."),
+        ("travail a finir", "Travail a fini."),
+        ("groupe GE-A en defaut", "Groupe GE-B en défaut."),
+        ("pompe PRS en defaut", "Pompe PRT en défaut."),
+        ("jeu +0,2 mm", "Jeu 0,2 mm."),
+    ] {
+        assert_eq!(check_rewrite(note, answer), None, "{note} → {answer}");
+    }
+}
+
+#[test]
+fn everyday_french_mistakes_are_corrected() {
+    for (note, answer) in [
+        ("j'ai changer le joint", "J'ai changé le joint."),
+        ("le joint a été remplacer", "Le joint a été remplacé."),
+        ("roulements changé", "Roulements changés."),
+        ("le moteur na pas démarré", "Le moteur n'a pas démarré."),
+        ("vanne bloqué", "Vanne bloquée."),
+        ("la pmope du moteru", "La pompe du moteur."),
+    ] {
+        assert!(check_rewrite(note, answer).is_some(), "{note} → {answer}");
     }
 }
