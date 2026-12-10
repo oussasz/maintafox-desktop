@@ -597,6 +597,7 @@ export function InspectionRunner({
             <div className="space-y-1">
               <Label htmlFor="inspection-observation">{t("runner.observation")}</Label>
               <Textarea
+                aiAssist
                 id="inspection-observation"
                 rows={3}
                 className="text-base"
@@ -647,6 +648,7 @@ export function InspectionRunner({
                   : t("runner.comment")}
             </Label>
             <Textarea
+              aiAssist
               id="inspection-comment"
               rows={2}
               className="text-base"

@@ -153,6 +153,7 @@ export function PmOccurrenceTransitionDialog({
             <div className="grid gap-1">
               <Label htmlFor="pm-transition-note">{t("fields.note")}</Label>
               <Textarea
+                aiAssist
                 id="pm-transition-note"
                 rows={3}
                 value={note}

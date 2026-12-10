@@ -1,7 +1,8 @@
 // Local AI assistants Dalil and Marko (ADR-006). Every call goes through Rust: the window never
 // talks to the local engine directly (it listens on 127.0.0.1 with a key only Rust knows).
 //
-// - `ia.use`: ask (`askAssistant`, `cancelAnswer`, `warmUpAssistant`).
+// - `ia.use`: ask (`askAssistant`, `cancelAnswer`, `warmUpAssistant`), and the "IA" assist in long
+//   text fields (`assistText`, stopped with `cancelAnswer`).
 // - `ia.manage` + step-up: install, import, remove, switch on or off.
 // - `getAiStatus`: any signed-in person (the rail item shows only when the AI is installed).
 
@@ -195,4 +196,37 @@ export async function askAssistant(
 
 export async function cancelAnswer(requestId: string): Promise<void> {
   await invoke<void>("ai_cancel_chat", { requestId }, { notifyOnError: false });
+}
+
+export const AssistModeSchema = z.enum(["correct", "complete"]);
+export type AssistMode = z.infer<typeof AssistModeSchema>;
+
+export const AssistStatusSchema = z.enum([
+  "proposed",
+  "nothingMissing",
+  "rejected",
+  "offTopic",
+  "forbiddenData",
+  "cancelled",
+]);
+export type AssistStatus = z.infer<typeof AssistStatusSchema>;
+
+export const AiAssistOutcomeSchema = z.object({
+  status: AssistStatusSchema,
+  proposal: z.string().nullable(),
+});
+export type AiAssistOutcome = z.infer<typeof AiAssistOutcomeSchema>;
+
+/**
+ * Corriger or Compléter what the person wrote in a field. Only a proposal comes back
+ * (checked in Rust: no new fact; Compléter only adds "[à préciser : …]" markers); nothing is saved.
+ */
+export async function assistText(request: {
+  requestId: string;
+  mode: AssistMode;
+  text: string;
+  language: "fr" | "en";
+}): Promise<AiAssistOutcome> {
+  const raw = await invoke<unknown>("ai_assist", { request }, { notifyOnError: false });
+  return AiAssistOutcomeSchema.parse(raw);
 }

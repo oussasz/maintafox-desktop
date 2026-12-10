@@ -311,6 +311,7 @@ export function WoCompletionDialog({ wo }: WoCompletionDialogProps) {
             <div className="space-y-1">
               <Label htmlFor="wo-complete-report">{t("completion.report")}</Label>
               <Textarea
+                aiAssist
                 id="wo-complete-report"
                 rows={3}
                 value={conclusion}
