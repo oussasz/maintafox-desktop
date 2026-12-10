@@ -218,6 +218,14 @@ fn figures(text: &str) -> Vec<(String, HashSet<String>)> {
         Fig(String),
         Word(String),
     }
+    // "<=", ">=", "+/-" written in ASCII are the same signs as "≤", "≥", "±".
+    let text = text
+        .replace("+/-", "±")
+        .replace("+-", "±")
+        .replace("<=", "≤")
+        .replace("=<", "≤")
+        .replace(">=", "≥")
+        .replace("=>", "≥");
     let raw: Vec<&str> = text.split(is_separator).filter(|t| !t.is_empty()).collect();
     let mut toks: Vec<Tok> = vec![];
     // A comparison sign belongs to its number ("< 4,5 mm/s" is not "4,5 mm/s").
@@ -320,7 +328,9 @@ fn same_figures(original: &str, proposed: &str) -> bool {
             f == g
                 && (near.is_empty()
                     || our_near.is_empty()
-                    || near.iter().any(|w| our_near.iter().any(|o| same_word(singular(w), singular(o)))))
+                    || near
+                        .iter()
+                        .any(|w| our_near.iter().any(|o| same_word(singular(w), singular(o)))))
         })
 }
 
@@ -487,8 +497,40 @@ fn singular(w: &str) -> &str {
 
 /// A figure of two or more ("2", "4,5").
 fn two_or_more(w: &str) -> bool {
-    w.replace(',', ".").parse::<f64>().is_ok_and(|n| n >= 2.0)
+    w.starts_with(|c: char| c.is_ascii_digit())
+        && w.replace(',', ".")
+            .parse::<f64>()
+            .is_ok_and(|n| n.is_finite() && n >= 2.0)
 }
+
+/// Nouns written with a final "é" ("côté accouplement", "qualité de l'huile").
+const NOUNS_IN_E: &[&str] = &[
+    "cote",
+    "qualite",
+    "securite",
+    "etancheite",
+    "humidite",
+    "quantite",
+    "capacite",
+    "propriete",
+    "priorite",
+    "disponibilite",
+    "fiabilite",
+    "conformite",
+    "unite",
+    "extremite",
+    "densite",
+    "viscosite",
+    "intensite",
+    "electricite",
+    "activite",
+    "entite",
+    "duree",
+    "arrivee",
+    "entree",
+    "montee",
+    "levee",
+];
 
 /// `p` is `o` respelled: the same first letter, a few letters off, never a word turned around by a
 /// prefix or the Darija "-ch".
@@ -549,18 +591,28 @@ struct Word {
     done: bool,
     /// The first word of a line, a bullet or a sentence.
     starts: bool,
+    /// The first word of a clause (a sentence, or after a comma, ";" or a bracket).
+    opens: bool,
+    /// The last word of a clause (a comma, a full stop, ";", ")" or the end of the line follows).
+    ends: bool,
 }
 
 /// The words of a text, split at apostrophes ("l'alignement" → "l", "alignement").
 fn word_list(text: &str) -> Vec<Word> {
-    let mut out = vec![];
+    let mut out: Vec<Word> = vec![];
     for line in text.lines() {
-        let mut starts = true;
-        for piece in line.split(is_separator) {
-            let trimmed = piece.trim_matches(|c: char| !c.is_alphanumeric());
-            if !trimmed.is_empty() {
+        let (mut starts, mut opens) = (true, true);
+        for token in line.split_whitespace() {
+            if token.starts_with('(') {
+                opens = true;
+            }
+            let before = out.len();
+            for piece in token.split(is_separator) {
+                let trimmed = piece.trim_matches(|c: char| !c.is_alphanumeric());
+                if trimmed.is_empty() {
+                    continue;
+                }
                 let lower: String = trimmed.chars().flat_map(char::to_lowercase).collect();
-                let mut first = true;
                 for part in lower.split(['\'', '’']) {
                     let raw = part.replace(['°', 'º'], "");
                     let plain = words(&raw).concat();
@@ -571,15 +623,28 @@ fn word_list(text: &str) -> Vec<Word> {
                     out.push(Word {
                         plain,
                         done,
-                        starts: starts && first,
+                        starts,
+                        opens,
+                        ends: false,
                     });
-                    first = false;
+                    (starts, opens) = (false, false);
                 }
-                starts = false;
             }
-            if piece.ends_with(['.', '!', '?', ':']) {
+            let closes = token.ends_with([',', '.', ';', ':', '!', '?', ')']);
+            if closes && out.len() > before {
+                if let Some(last) = out.last_mut() {
+                    last.ends = true;
+                }
+            }
+            if closes {
+                opens = true;
+            }
+            if token.ends_with(['.', '!', '?', ':']) {
                 starts = true;
             }
+        }
+        if let Some(last) = out.last_mut() {
+            last.ends = true;
         }
     }
     out
@@ -597,7 +662,6 @@ fn only_respelled(original: &str, proposed: &str) -> bool {
         let (tw, pw) = (&theirs[i], &ours[j]);
         let (t, p) = (tw.plain.as_str(), pw.plain.as_str());
         let prev = i.checked_sub(1).map(|k| theirs[k].plain.as_str());
-        let next = theirs.get(i + 1).map(|w| w.plain.as_str());
         // "j'ai changer" → "j'ai changé".
         if prev.is_some_and(|w| AUXILIARIES.contains(&w))
             && t.strip_suffix("er").is_some_and(|stem| p == format!("{stem}e"))
@@ -605,14 +669,15 @@ fn only_respelled(original: &str, proposed: &str) -> bool {
             return true;
         }
         // "changé" stays done. "change" becomes "changé" only as a participle: after "a", "est"…,
-        // or after a noun ("joint change"), never at the start of a sentence or before a
-        // complement ("Change le joint", an order).
+        // as a noun ("côté", "la qualité"), or ending its clause after another word ("joint
+        // change," → "joint changé,"). Never "Change le joint" or "change joint et…" (an order).
         if tw.done && !pw.done {
             return false;
         }
         if !tw.done && pw.done {
-            let participle = prev.is_some_and(|w| PARTICIPLE_AFTER.contains(&w))
-                || (!tw.starts && !next.is_some_and(|w| DETERMINERS.contains(&w) || w.starts_with(char::is_numeric)));
+            let participle = prev.is_some_and(|w| PARTICIPLE_AFTER.contains(&w) || DETERMINERS.contains(&w))
+                || NOUNS_IN_E.contains(&t)
+                || (!tw.starts && tw.ends);
             if !participle {
                 return false;
             }
@@ -628,13 +693,16 @@ fn only_respelled(original: &str, proposed: &str) -> bool {
         // before it ("roulements changé" → "changés").
         if plural(t) != plural(p) {
             let to_plural = plural(p);
+            // A number is a count only when it opens its clause ("2 roulements changés"); "Pompe 2
+            // roulement" is one bearing of pump 2.
+            let counted = i.checked_sub(1).is_some_and(|k| theirs[k].opens);
             let agrees = prev.is_some_and(|w| {
                 if tw.done || pw.done {
                     plural(w) == to_plural || (to_plural && PLURAL_BEFORE.contains(&w))
                 } else if to_plural {
-                    PLURAL_BEFORE.contains(&w) || two_or_more(w)
+                    PLURAL_BEFORE.contains(&w) || (counted && two_or_more(w))
                 } else {
-                    SINGULAR_BEFORE.contains(&w) || w == "1"
+                    SINGULAR_BEFORE.contains(&w) || (counted && w == "1")
                 }
             });
             return agrees && same_word(singular(t), singular(p));
