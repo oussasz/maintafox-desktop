@@ -146,7 +146,7 @@ function CodingLabel({
 }) {
   return (
     // The chip goes under the label when the column is narrow: the label is never cut.
-    <div className="flex min-w-0 flex-wrap items-center gap-x-f5 gap-y-f2">
+    <div className="flex min-w-0 flex-wrap items-center gap-x-f5">
       <Label htmlFor={htmlFor}>{text}</Label>
       {ai ? <AiSuggestionChip onConfirm={onConfirm} field={text} /> : null}
     </div>

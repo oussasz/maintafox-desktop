@@ -183,7 +183,7 @@ export function AiFieldAssist({
               <DropdownMenuTrigger asChild>
                 <button
                   type="button"
-                  className="group flex items-center rounded-sm p-f2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                  className="group flex items-center rounded-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                   aria-label={markTitle}
                   title={markTitle}
                   data-testid="ai-field-assist"
@@ -209,7 +209,7 @@ export function AiFieldAssist({
               </DropdownMenuContent>
             </DropdownMenu>
           ) : (
-            <span className="flex p-f2" title={markTitle} data-testid="ai-field-assist">
+            <span className="flex" title={markTitle} data-testid="ai-field-assist">
               {mark}
             </span>
           )}
