@@ -425,7 +425,19 @@
       "from": "De",
       "to": "Vers",
       "old_value": "Ancienne valeur",
-      "new_value": "Nouvelle valeur"
+      "new_value": "Nouvelle valeur",
+      "modelId": "Modèle IA",
+      "verified": "Fichier vérifié"
+    },
+    "detailValue": {
+      "modelId": {
+        "standard": "Maintafox IA Standard",
+        "light": "Maintafox IA Léger"
+      },
+      "verified": {
+        "true": "Oui",
+        "false": "Non"
+      }
     }
   },
   "page": {

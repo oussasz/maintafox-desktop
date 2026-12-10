@@ -334,4 +334,19 @@ describe("Sidebar — local AI assistant (ADR-006)", () => {
     renderSidebar();
     expect(await screen.findByTestId("ai-rail-working")).toBeInTheDocument();
   });
+
+  it("keeps the working mark on the icon when the menu is folded", async () => {
+    const { useAppStore } = await import("@/store/app-store");
+    useAiStore.setState({
+      status: { ...status, installedModelId: "standard", ready: true },
+      engine: "busy",
+    });
+    useAppStore.setState({ sidebarCollapsed: true });
+    try {
+      renderSidebar();
+      expect(await screen.findByTestId("ai-rail-working-folded")).toBeInTheDocument();
+    } finally {
+      useAppStore.setState({ sidebarCollapsed: false });
+    }
+  });
 });
