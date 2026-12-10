@@ -17,7 +17,7 @@ This document is the human-readable companion to migrations/mod.rs.
 | 279 | m20261104_000279_wo_required_permit_types | work_orders (permit_required_types_json: every permit type the plant's rules require, backfilled from the rule each work order carries) | ux-fix | L4-10b |
 | 282 | m20261106_000282_di_safety_alert | notification_categories, notification_rules (locked safety notice `di_safety_alert`: a request flagged "sécurité" told to di.review and ptw.issue holders of its site; local to each PC) | ux-fix | L4-11 |
 | 283 | m20261106_000283_permit_isolation_zero_energy | permit_isolations (zero_energy_note: the zero-energy test recorded when an isolation is verified) | ux-fix | L4-13 |
-| 303 | m20261209_000303_messaging | msg_threads, msg_groups, msg_group_members, msg_thread_participants, msg_messages, msg_message_links, msg_settings, msg_user_marks (internal messaging: conversations, groups, links to records, per-person marks, retention setting; synced; permissions `msg.use`, `msg.manage`) | 2 | Messaging |
+| 303 | m20261209_000303_messaging | msg_threads, msg_groups, msg_group_members, msg_thread_participants, msg_messages, msg_message_links, msg_settings, msg_user_marks (internal messaging: conversations, groups, links to records, per-person marks, retention setting; synced; permissions `msg.use`, `msg.manage`) | feature | Messaging |
 | 304 | m20261210_000304_work_order_real_failure | work_orders (is_failure: "vraie panne", the equipment really failed; NULL until decided and on non-corrective work; undecided closed corrective work orders back-filled 1, capture suppressed; v_ram_data_quality_issues recreated: real failures only) | feature | F4 |
 
 ## Upcoming (reserved for Phase 2)
