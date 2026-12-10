@@ -102,7 +102,10 @@ export function InspectionSchedulesPanel({
         header: t("schedules.columns.schedule"),
         cell: ({ row }) => (
           <div className="min-w-0">
-            <p className="font-medium text-text-primary" title={row.original.schedule.name}>
+            <p
+              className="truncate font-medium text-text-primary"
+              title={row.original.schedule.name}
+            >
               {row.original.schedule.name}
             </p>
             <p className="font-mono text-xs text-text-muted">{row.original.schedule.code}</p>
@@ -115,7 +118,7 @@ export function InspectionSchedulesPanel({
         header: t("schedules.columns.route"),
         cell: ({ row }) => (
           <span
-            className="block text-sm"
+            className="block max-w-[18rem] truncate text-sm"
             title={`${row.original.template_name} (${row.original.template_code})`}
           >
             {row.original.template_name}{" "}

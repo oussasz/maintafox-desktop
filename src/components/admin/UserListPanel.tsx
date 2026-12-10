@@ -118,10 +118,10 @@ export function UserListPanel() {
           <div className="flex items-center gap-2">
             <OnlinePresenceIndicator userId={row.original.id} />
             <div className="min-w-0">
-              <div className="font-medium text-text-primary">
+              <div className="truncate font-medium text-text-primary">
                 {row.original.display_name ?? row.original.username}
               </div>
-              <div className="font-mono text-[11px] text-text-secondary">
+              <div className="truncate font-mono text-[11px] text-text-secondary">
                 {row.original.username}
               </div>
             </div>
@@ -160,7 +160,7 @@ export function UserListPanel() {
             return <span className="text-xs text-text-muted">{t("console.noRole")}</span>;
           }
           return (
-            <ul className="flex flex-col gap-0.5 text-xs">
+            <ul className="flex max-w-[22rem] flex-col gap-0.5 text-xs">
               {roleRows.map((r) => (
                 <li key={r.assignment_id} className="flex items-center gap-1 whitespace-nowrap">
                   {r.is_emergency ? <Zap className="h-3 w-3 text-accent" aria-hidden /> : null}

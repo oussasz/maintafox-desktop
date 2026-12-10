@@ -643,7 +643,10 @@ export function RequestsPage() {
         cell: ({ row }) => {
           const label = row.original.asset_label ?? row.original.asset_code;
           return (
-            <span className="block text-xs text-text-muted" title={label ?? undefined}>
+            <span
+              className="block max-w-[13rem] truncate text-xs text-text-muted"
+              title={label ?? undefined}
+            >
               {label ?? "—"}
             </span>
           );

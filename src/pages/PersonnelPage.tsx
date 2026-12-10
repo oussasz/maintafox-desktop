@@ -371,7 +371,9 @@ export function PersonnelPage() {
         accessorKey: "full_name",
         meta: { frozen: true },
         header: t("list.columns.fullName"),
-        cell: ({ row }) => <span className="font-medium">{row.original.full_name}</span>,
+        cell: ({ row }) => (
+          <span className="max-w-[200px] truncate font-medium">{row.original.full_name}</span>
+        ),
       },
       {
         accessorKey: "position_name",

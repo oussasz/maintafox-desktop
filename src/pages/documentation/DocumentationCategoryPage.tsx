@@ -716,7 +716,7 @@ export function DocumentationCategoryPage() {
               </div>
             ) : null}
             {row.original.notes ? (
-              <div className="text-xs text-text-muted">{row.original.notes}</div>
+              <div className="truncate text-xs text-text-muted">{row.original.notes}</div>
             ) : null}
           </div>
         ),

@@ -31,9 +31,8 @@ declare module "@tanstack/react-table" {
   // eslint-disable-next-line @typescript-eslint/no-unused-vars
   interface ColumnMeta<TData extends RowData, TValue> {
     /**
-     * Compact tables: the column that takes the width left over when the table is narrower than
-     * its frame. Its text is never cut: the table scrolls sideways instead. Every other column
-     * keeps the width of its content.
+     * Compact tables: the column that takes the width left over, its text cut with "…" (give the
+     * cell a `title` with the full text). Every other column keeps the width of its content.
      */
     grow?: boolean;
     /** Width the growing column keeps when the table is wider than its frame (default 13rem). */
@@ -375,10 +374,20 @@ export function DataTable<TData, TValue>({
                             // Frozen: opaque, so scrolled cells pass under it; follows the row state.
                             frozen >= 0 &&
                               "sticky z-[3] bg-background group-hover/row:bg-[color-mix(in_srgb,var(--muted)_50%,var(--background))] group-data-[state=selected]/row:bg-muted data-[frozen-last]:shadow-[inset_-1px_0_0_var(--surface-border)] rtl:data-[frozen-last]:shadow-[inset_1px_0_0_var(--surface-border)]",
-                            grow && (cell.column.columnDef.meta?.growMinClass ?? "min-w-[13rem]"),
+                            grow &&
+                              cn(
+                                cell.column.columnDef.meta?.growMinClass ?? "min-w-[13rem]",
+                                "max-w-0",
+                              ),
                           )}
                         >
-                          {renderPart(cell.column.columnDef.cell, cell.getContext())}
+                          {grow ? (
+                            <div className="truncate">
+                              {renderPart(cell.column.columnDef.cell, cell.getContext())}
+                            </div>
+                          ) : (
+                            renderPart(cell.column.columnDef.cell, cell.getContext())
+                          )}
                         </TableCell>
                       );
                     })}

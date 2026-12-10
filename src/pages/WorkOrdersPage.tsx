@@ -680,7 +680,9 @@ export function WorkOrdersPage() {
         meta: { grow: true, frozen: true },
         cell: ({ row }) => (
           <div className="flex min-w-0 items-center gap-f8">
-            <span title={row.original.title}>{row.original.title}</span>
+            <span className="truncate" title={row.original.title}>
+              {row.original.title}
+            </span>
             {row.original.requires_shutdown ? <WoShutdownBadge compact /> : null}
             <WoNoSiteBadge wo={row.original} />
           </div>
@@ -692,7 +694,7 @@ export function WorkOrdersPage() {
         header: t("list.columns.equipment"),
         cell: ({ row }) => (
           <span
-            className="block text-xs text-text-muted"
+            className="block max-w-[8rem] truncate text-xs text-text-muted"
             title={row.original.asset_label ?? undefined}
           >
             {row.original.asset_label ?? "—"}
