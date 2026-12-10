@@ -38,9 +38,13 @@ import {
   PETRI_MAX_MISSION_HOURS,
   PETRI_MAX_TRIALS,
   PETRI_MIN_TRIALS,
+  MAX_TIME_HOURS,
+  MIN_TIME_HOURS,
   inputsKey,
   studyPeriodHours,
+  timeOk,
   unitTimesFrom,
+  usableFit,
 } from "./availability-defaults";
 import {
   RAMS_SELECT_CLASS,
@@ -73,7 +77,9 @@ export function RedundancyPetriTool({
   const saved = model.petri ?? null;
   const ss = saved?.spec ?? null;
   const canSave = editable && can(P.RAM_ANALYZE);
-  const fit = model.fit;
+  // A fit the engine cannot use as a life (shape outside 0.1–20) is not offered.
+  const fit = usableFit(model.fit);
+  const fitRefused = model.fit != null && fit == null;
 
   const firstEq =
     model.equipment.find((e) => e.equipment_id === ss?.source_equipment_id) ??
@@ -81,7 +87,9 @@ export function RedundancyPetriTool({
   const firstTimes = firstEq ? unitTimesFrom(firstEq) : { up: null, down: null };
   const initialSource: LifeSource = ss
     ? ss.life_from_study_fit
-      ? "fit"
+      ? fit
+        ? "fit"
+        : "typed"
       : ss.source_equipment_id != null
         ? "equipment"
         : "typed"
@@ -144,12 +152,12 @@ export function RedundancyPetriTool({
       ? fit
         ? { kind: "weibull", beta: fit[0], eta: fit[1] }
         : null
-      : mut != null && mut > 0
+      : timeOk(mut)
         ? { kind: "exponential", mean_up_hours: mut }
         : null;
   const trialsOk = trials != null && trials >= PETRI_MIN_TRIALS && trials <= PETRI_MAX_TRIALS;
   const spec: PetriModelSpec | null =
-    life && mdt != null && mdt > 0 && mission != null && mission > 0 && trialsOk && seed != null
+    life && timeOk(mdt) && mission != null && mission > 0 && trialsOk && seed != null
       ? {
           architecture: arch,
           life,
@@ -350,7 +358,10 @@ export function RedundancyPetriTool({
                 />
               </Field>
             )}
-            <Field label={t("rams.availability.petri.life")}>
+            <Field
+              label={t("rams.availability.petri.life")}
+              hint={fitRefused ? t("rams.availability.petri.fitRefused") : undefined}
+            >
               <select
                 className={RAMS_SELECT_CLASS}
                 disabled={!editable}
@@ -397,7 +408,8 @@ export function RedundancyPetriTool({
                 }
               >
                 <DecimalField
-                  min={0}
+                  min={MIN_TIME_HOURS}
+                  max={MAX_TIME_HOURS}
                   value={mut}
                   disabled={!editable}
                   onValueChange={(v) => {
@@ -416,7 +428,8 @@ export function RedundancyPetriTool({
               }
             >
               <DecimalField
-                min={0}
+                min={MIN_TIME_HOURS}
+                max={MAX_TIME_HOURS}
                 value={mdt}
                 disabled={!editable}
                 onValueChange={(v) => {

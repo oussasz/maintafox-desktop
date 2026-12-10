@@ -2504,7 +2504,8 @@
           "endRepair": "Fin réparation",
           "start": "Démarrage",
           "failedStart": "Échec démarrage"
-        }
+        },
+        "fitRefused": "L'ajustement de l'étude (β hors de 0,1–20) ne peut pas servir de loi de vie."
       }
     }
   },

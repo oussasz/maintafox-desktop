@@ -36,9 +36,13 @@ import { MarkovStateDiagram, useStateLabel } from "./AvailabilityDiagrams";
 import { SavedSourceLine } from "./AvailabilitySaved";
 import { newNodeId } from "./SystemRbdEditor";
 import {
+  MAX_STATE_LABEL_CHARS,
+  MAX_TIME_HOURS,
+  MIN_TIME_HOURS,
   constantRateWarning,
   inputsKey,
   templateArchitecture,
+  timeOk,
   unitTimesFrom,
 } from "./availability-defaults";
 import {
@@ -199,7 +203,7 @@ export function AvailabilityMarkovTool({
         transitions: transitions.map((x) => ({
           from: x.from,
           to: x.to,
-          rate_per_hour: x.hours != null && x.hours > 0 ? 1 / x.hours : Number.NaN,
+          rate_per_hour: timeOk(x.hours) ? 1 / x.hours : Number.NaN,
         })),
       };
       const valid =
@@ -208,7 +212,7 @@ export function AvailabilityMarkovTool({
         chain.transitions.every((x) => Number.isFinite(x.rate_per_hour) && x.from !== x.to);
       return valid ? { template, custom: chain, source_equipment_id: null } : null;
     }
-    if (!arch || mut == null || mdt == null || !(mut > 0) || !(mdt > 0)) return null;
+    if (!arch || !timeOk(mut) || !timeOk(mdt)) return null;
     return {
       template,
       architecture: arch,
@@ -241,18 +245,25 @@ export function AvailabilityMarkovTool({
       setError(null);
       return;
     }
+    // A slower earlier answer must not overwrite the answer for newer inputs.
+    let live = true;
     const h = setTimeout(() => {
       evaluateAvailabilityMarkov(spec)
         .then((r) => {
+          if (!live) return;
           setResult(r);
           setError(null);
         })
         .catch((e: unknown) => {
+          if (!live) return;
           setResult(null);
           setError(e);
         });
     }, 250);
-    return () => clearTimeout(h);
+    return () => {
+      live = false;
+      clearTimeout(h);
+    };
     // specKey carries the spec's content.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [specKey, editable]);
@@ -386,7 +397,8 @@ export function AvailabilityMarkovTool({
                 }
               >
                 <DecimalField
-                  min={0}
+                  min={MIN_TIME_HOURS}
+                  max={MAX_TIME_HOURS}
                   value={mut}
                   disabled={!editable}
                   onValueChange={(v) => {
@@ -404,7 +416,8 @@ export function AvailabilityMarkovTool({
                 }
               >
                 <DecimalField
-                  min={0}
+                  min={MIN_TIME_HOURS}
+                  max={MAX_TIME_HOURS}
                   value={mdt}
                   disabled={!editable}
                   onValueChange={(v) => {
@@ -583,6 +596,7 @@ function ChainEditor({
                   <td className="px-2 py-1">
                     <Input
                       aria-label={t("rams.advanced.markov.state")}
+                      maxLength={MAX_STATE_LABEL_CHARS}
                       value={s.label}
                       disabled={!editable}
                       onChange={(e) =>
@@ -689,7 +703,8 @@ function ChainEditor({
                   <td className="px-2 py-1">
                     <DecimalField
                       className="w-28"
-                      min={0}
+                      min={MIN_TIME_HOURS}
+                      max={MAX_TIME_HOURS}
                       aria-label={t("rams.availability.meanTime")}
                       value={x.hours}
                       disabled={!editable}

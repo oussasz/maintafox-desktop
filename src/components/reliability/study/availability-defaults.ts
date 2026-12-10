@@ -15,6 +15,32 @@ export const PETRI_MIN_TRIALS = 500;
 export const PETRI_MAX_TRIALS = 10000;
 /** Longest simulated time the engine accepts, hours. */
 export const PETRI_MAX_MISSION_HOURS = 1_000_000;
+/** Mean time bounds the engine accepts (up, down, Weibull η, chain transition), hours. */
+export const MIN_TIME_HOURS = 0.1;
+export const MAX_TIME_HOURS = 10_000_000;
+/** Longest state name of a typed chain the engine accepts. */
+export const MAX_STATE_LABEL_CHARS = 80;
+/** Weibull shape bounds the engine accepts. */
+export const MIN_WEIBULL_SHAPE = 0.1;
+export const MAX_WEIBULL_SHAPE = 20;
+
+/** A mean time the engine accepts. */
+export function timeOk(v: number | null | undefined): v is number {
+  return v != null && Number.isFinite(v) && v >= MIN_TIME_HOURS && v <= MAX_TIME_HOURS;
+}
+
+/** A study Weibull fit the simulation accepts as a unit life, else `null`. */
+export function usableFit(fit: [number, number] | null | undefined): [number, number] | null {
+  if (!fit) return null;
+  const [beta, eta] = fit;
+  return Number.isFinite(beta) &&
+    beta >= MIN_WEIBULL_SHAPE &&
+    beta <= MAX_WEIBULL_SHAPE &&
+    timeOk(eta)
+    ? fit
+    : null;
+}
+
 /** Fixed default seed: the same inputs give the same result (saved with the model). */
 export const PETRI_DEFAULT_SEED = 20261210;
 export const HOURS_PER_YEAR = 8760;
