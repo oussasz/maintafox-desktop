@@ -13,7 +13,8 @@
  *   study decision …) — grey, full.
  *
  * Fill colours: blue while in progress, green when done, amber when waiting, red when suspended or
- * stopped (red is only for out of service, failed, expired, cancelled, suspended), grey when retired.
+ * stopped (red is only for out of service, failed, expired, cancelled, suspended, revalidation
+ * required — every state where the work must stop), grey when retired.
  */
 
 export const CYCLE_SEGMENTS = 5;
@@ -72,8 +73,8 @@ export const CYCLE_FLOWS = {
   /** Work permit (PTW / LOTO) — the backend transition table, `src-tauri/src/permit/queries.rs` (`WP_STATUSES`, `assert_transition_set_status`). */
   permit: {
     main: ["draft", "pending_review", "approved", "issued", "active", "closed"],
-    held: { revalidation_required: "active" },
-    blocked: { suspended: "active" },
+    // Both mean "the work must stop": the permit no longer covers it until it is lifted / revalidated.
+    blocked: { suspended: "active", revalidation_required: "active" },
     ended: ["cancelled", "expired"],
     alias: { handed_back: "closed" },
   },
