@@ -3,6 +3,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import {
   MissingKeyOverlay,
+  OVERLAY_ATTR,
+  scanForMissingKeys,
   mountMissingKeyWatcher,
   reportedMissingKeys,
   resetMissingKeys,
@@ -16,7 +18,14 @@ beforeEach(() => {
   resetMissingKeys();
   warn.mockClear();
 });
+const stops: (() => void)[] = [];
+const watch = () => {
+  const stop = startMissingKeyWatcher();
+  stops.push(stop);
+  return stop;
+};
 afterEach(() => {
+  for (const stop of stops.splice(0)) stop();
   vi.useRealTimers();
   vi.unstubAllEnvs();
   document.body.innerHTML = "";
@@ -25,7 +34,7 @@ afterEach(() => {
 describe("missing translation watcher (dev)", () => {
   it("warns once per rendered [ns.key], including keys that appear later", async () => {
     document.body.innerHTML = "<p>Titre [permits.status.foo]</p>";
-    const stop = startMissingKeyWatcher();
+    const stop = watch();
     expect(reportedMissingKeys()).toEqual(["[permits.status.foo]"]);
     expect(warn).toHaveBeenCalledTimes(1);
     expect(warn.mock.calls[0]?.[0]).toContain("[permits.status.foo]");
@@ -43,7 +52,7 @@ describe("missing translation watcher (dev)", () => {
 
   it("ignores ordinary bracketed text", () => {
     document.body.innerHTML = "<p>[1] [note] [a b.c] OT [2026]</p>";
-    const stop = startMissingKeyWatcher();
+    const stop = watch();
     expect(reportedMissingKeys()).toEqual([]);
     expect(warn).not.toHaveBeenCalled();
     stop();
@@ -55,7 +64,7 @@ describe("missing translation watcher (dev)", () => {
     expect(screen.queryByTestId("missing-key-overlay")).toBeNull();
     let stop: () => void = () => undefined;
     act(() => {
-      stop = startMissingKeyWatcher();
+      stop = watch();
     });
     expect(screen.getByTestId("missing-key-overlay")).toHaveTextContent("1 missing translation");
     expect(screen.getByText("[org.title]", { selector: "li" })).toBeInTheDocument();
@@ -65,6 +74,25 @@ describe("missing translation watcher (dev)", () => {
     expect(warn).toHaveBeenCalledTimes(1);
     expect(reportedMissingKeys()).toEqual(["[org.title]"]);
     stop();
+  });
+
+  it("never reads the overlay's own DOM, even when it is the only place a key shows", () => {
+    document.body.innerHTML = `<div ${OVERLAY_ATTR}=""><ul><li>[org.title]</li></ul></div>`;
+    scanForMissingKeys();
+    expect(reportedMissingKeys()).toEqual([]);
+    expect(warn).not.toHaveBeenCalled();
+  });
+
+  it("rescans only edited text, and sees a key typed into an existing node", async () => {
+    document.body.innerHTML = "<p id='a'>ok</p>";
+    watch();
+    const text = document.getElementById("a")?.firstChild;
+    if (!text) throw new Error("fixture missing");
+    text.nodeValue = "now [wo.detail.title]";
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(300);
+    });
+    expect(reportedMissingKeys()).toEqual(["[wo.detail.title]"]);
   });
 
   it("does nothing outside a dev build", () => {

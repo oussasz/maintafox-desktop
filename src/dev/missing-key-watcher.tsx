@@ -22,17 +22,25 @@ function report(key: string): void {
   for (const l of listeners) l();
 }
 
-/** Scan the text nodes under `root` (outside the overlay) and report every new `[ns.key]`. */
+const SKIPPED = `script,style,[${OVERLAY_ATTR}]`;
+
+function scanText(node: Node): void {
+  if (node.parentElement?.closest(SKIPPED)) return;
+  for (const key of findKeysInText(node.nodeValue ?? "")) report(key);
+}
+
+/** Scan `root` (a text node, or every text node under an element) outside the overlay. */
 export function scanForMissingKeys(root: Node = document.body): void {
+  if (root.nodeType === Node.TEXT_NODE) {
+    scanText(root);
+    return;
+  }
+  if (root instanceof Element && root.closest(SKIPPED)) return;
   const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT, {
     acceptNode: (n) =>
-      n.parentElement?.closest(`${"script,style"},[${OVERLAY_ATTR}]`)
-        ? NodeFilter.FILTER_REJECT
-        : NodeFilter.FILTER_ACCEPT,
+      n.parentElement?.closest(SKIPPED) ? NodeFilter.FILTER_REJECT : NodeFilter.FILTER_ACCEPT,
   });
-  for (let n = walker.nextNode(); n; n = walker.nextNode()) {
-    for (const key of findKeysInText(n.nodeValue ?? "")) report(key);
-  }
+  for (let n = walker.nextNode(); n; n = walker.nextNode()) scanText(n);
 }
 
 /** Keys reported so far (a stable array between reports). */
@@ -49,15 +57,22 @@ export function resetMissingKeys(): void {
 
 /** Watch `root` for rendered missing keys; returns a function that stops watching. */
 export function startMissingKeyWatcher(root: HTMLElement = document.body): () => void {
+  // Only what changed is rescanned (added nodes, edited text), never the whole page again.
+  const pending = new Set<Node>();
   let timer: ReturnType<typeof setTimeout> | undefined;
-  const schedule = () => {
+  const observer = new MutationObserver((records) => {
+    for (const r of records) {
+      if (r.type === "characterData") pending.add(r.target);
+      else for (const n of r.addedNodes) pending.add(n);
+    }
     if (timer !== undefined) return;
     timer = setTimeout(() => {
       timer = undefined;
-      scanForMissingKeys(root);
+      const nodes = [...pending];
+      pending.clear();
+      for (const n of nodes) if (n.isConnected) scanForMissingKeys(n);
     }, 150);
-  };
-  const observer = new MutationObserver(schedule);
+  });
   observer.observe(root, { childList: true, characterData: true, subtree: true });
   scanForMissingKeys(root);
   return () => {
