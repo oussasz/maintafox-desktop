@@ -32,7 +32,7 @@ export function AiSuggestionChip({
           className,
         )}
         title={t("coding.confirmHint")}
-        aria-label={field ? `${t("coding.confirm")} : ${field}` : t("coding.confirm")}
+        aria-label={field ? t("coding.confirmField", { field }) : t("coding.confirm")}
         onClick={onConfirm}
         data-testid="ai-suggestion-confirm"
       >

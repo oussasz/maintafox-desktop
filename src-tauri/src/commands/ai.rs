@@ -21,7 +21,7 @@ use crate::ai::context::{self, ContextRef, Source};
 use crate::ai::download::{self, TransferError, TransferEvent};
 use crate::ai::engine::{self, EngineError, EngineState, LaunchSpec};
 use crate::ai::store::AiConfig;
-use crate::ai::structurer::{self, CodingAsk, CodingProposal, CodingText};
+use crate::ai::structurer::{self, CodingAsk, CodingCatalogue, CodingProposal, CodingText};
 use crate::ai::structurer_db;
 use crate::ai::{self as ai, AiRuntime};
 use crate::audit::writer::{write_audit_event, AuditEventInput};
@@ -842,37 +842,51 @@ pub async fn ai_structure_wo(
             "GATE_AI_STRUCTURE_EMPTY: Describe the work first; the assistant codes only what is written".into(),
         ]));
     }
-    let outcome = |status: StructureStatus, proposal: Option<CodingProposal>| AiStructureOutcome { status, proposal };
     let catalogue = structurer_db::load_catalogue(&state.db).await?;
-    if catalogue.values.is_empty() {
-        return Ok(outcome(StructureStatus::NoCatalogue, None));
-    }
     let text = CodingText {
         text: request.text.clone(),
         equipment: wo_equipment_label(&state.db, request.wo_id).await?,
     };
-    launch_spec(&app)?;
+    let ask = CodingAsk {
+        coding: true,
+        real_failure: false,
+    };
+    run_structurer(&app, &rt, &request.request_id, text, &catalogue, ask).await
+}
+
+/// The structurer run shared by every caller (close-out, history queue), after its own rights
+/// check: no catalogue → NoCatalogue; one answer at a time with the engine; stoppable by
+/// `ai_cancel_chat` with the same request id; only catalogue codes come back.
+pub(crate) async fn run_structurer(
+    app: &AppHandle,
+    rt: &AiRuntime,
+    request_id: &str,
+    text: CodingText,
+    catalogue: &CodingCatalogue,
+    ask: CodingAsk,
+) -> AppResult<AiStructureOutcome> {
+    let outcome = |status: StructureStatus, proposal: Option<CodingProposal>| AiStructureOutcome { status, proposal };
+    if catalogue.values.values().all(|v| v.is_empty()) {
+        return Ok(outcome(StructureStatus::NoCatalogue, None));
+    }
+    launch_spec(app)?;
 
     let cancel = CancellationToken::new();
-    rt.chats.lock().await.insert(request.request_id.clone(), cancel.clone());
+    rt.chats.lock().await.insert(request_id.to_string(), cancel.clone());
     let result = async {
         // Held until the proposal is ready: a removal waits for it (and stops it) first.
         let _model = rt.model_use.read().await;
         if cancel.is_cancelled() {
             return Ok(outcome(StructureStatus::Cancelled, None));
         }
-        let launch = launch_spec(&app)?;
+        let launch = launch_spec(app)?;
         let endpoint = match rt.engine.ensure(&launch).await {
             Ok(endpoint) => endpoint,
             Err(_) if cancel.is_cancelled() => return Ok(outcome(StructureStatus::Cancelled, None)),
             Err(e) => return Err(engine_error(e)),
         };
         let _busy = rt.engine.busy_guard();
-        let ask = CodingAsk {
-            coding: true,
-            real_failure: false,
-        };
-        match structurer::propose(rt.engine.client(), &endpoint, &text, &catalogue, ask, &cancel).await {
+        match structurer::propose(rt.engine.client(), &endpoint, &text, catalogue, ask, &cancel).await {
             Ok(p) if p.is_empty() => Ok(outcome(StructureStatus::NothingFound, None)),
             Ok(p) => Ok(outcome(StructureStatus::Proposed, Some(p))),
             Err(chat::ChatError::Cancelled) => Ok(outcome(StructureStatus::Cancelled, None)),
@@ -883,7 +897,7 @@ pub async fn ai_structure_wo(
         }
     }
     .await;
-    rt.chats.lock().await.remove(&request.request_id);
+    rt.chats.lock().await.remove(request_id);
     result
 }
 

@@ -1340,6 +1340,76 @@ pub(crate) mod tests {
         assert_eq!(cost.try_get::<i64>("", "row_version").expect("rv"), rv + 1);
     }
 
+    /// "Cause non déterminée" keeps the observed failure mode (ISO 14224): the close gate checks it
+    /// like any mode, so a value that is not a published, active failure mode is refused; without
+    /// a mode, nothing about the mode is asked.
+    #[tokio::test]
+    async fn cause_not_determined_mode_is_checked_like_any_mode() {
+        for with_mode in [true, false] {
+            let db = setup().await;
+            let (wo_id, _) = create_wo_in_progress(&db).await;
+            clear_rams_for_close_gate(&db, wo_id).await;
+            // A symptom value: a reference value, but not a failure mode.
+            let not_a_mode = crate::di::reference_catalog::resolve_di_symptom_id_by_code(&db, "vibration")
+                .await
+                .expect("lookup symptom")
+                .expect("seeded symptom");
+            if with_mode {
+                // Published failure modes exist, so the refusal is about this value.
+                crate::wo::gap06_regression_tests::tests::ensure_failure_mode_and_cause_ids(&db).await;
+            }
+            let mode = if with_mode { Some(not_a_mode) } else { None };
+            db.execute(Statement::from_sql_and_values(
+                DbBackend::Sqlite,
+                "INSERT INTO work_order_failure_details (work_order_id, failure_mode_id, cause_not_determined, \
+                 notes, entity_sync_id) VALUES (?, ?, 1, ?, ?)",
+                [
+                    wo_id.into(),
+                    mode.into(),
+                    "Fuite constatée, cause à confirmer après démontage du palier.".into(),
+                    "fd-cnd-mode".into(),
+                ],
+            ))
+            .await
+            .expect("coding row");
+
+            let evidence = crate::wo::closeout::CloseEvidence {
+                closer_user_id: Some(admin_id(&db).await),
+                no_downtime_attestation: None,
+                no_downtime_attestation_reason: None,
+                fmeca_override_reason: None,
+                fmeca_override_signer_id: None,
+                fmeca_override_signer_password: crate::wo::closeout::SignerPassword::Given(None),
+            };
+            let rpn = crate::reliability::advanced_rams::queries::fmeca_rpn_critical_threshold_i64_in(&db)
+                .await
+                .expect("rpn");
+            let refusals = closeout::close_preflight(&db, wo_id, &evidence, rpn)
+                .await
+                .expect("preflight")
+                .0;
+            let not_governed = refusals
+                .iter()
+                .any(|m| m.starts_with("GATE_CLOSEOUT_FAILURE_MODE_NOT_GOVERNED"));
+            assert_eq!(not_governed, with_mode, "with_mode: {with_mode}: {refusals:?}");
+            assert!(
+                !refusals
+                    .iter()
+                    .any(|m| m.starts_with("GATE_CLOSEOUT_FAILURE_MODE_REQUIRED")),
+                "with_mode: {with_mode}: {refusals:?}"
+            );
+            if !with_mode {
+                // The seeded base has no published failure mode: without a mode, none is asked.
+                assert!(
+                    !refusals
+                        .iter()
+                        .any(|m| m.starts_with("GATE_CLOSEOUT_REFERENCE_MODES_NOT_PUBLISHED")),
+                    "{refusals:?}"
+                );
+            }
+        }
+    }
+
     /// #185 N-R2-2 interim (CMMS Advisor 2026-10-27): a work order coded on two PCs before they
     /// synced holds two failure-coding rows. Whatever order they were inserted in, every reader
     /// uses the same one (`closeout::failure_detail_of_wo_sql`): the close-out form and gate, the

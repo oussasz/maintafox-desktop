@@ -109,11 +109,12 @@ export function WoCodingAssist({
 
   return (
     <div className="flex min-w-0 items-center gap-f8">
-      {/* Always mounted, so a screen reader announces the notice when its text arrives. */}
+      {/* Always in the accessibility tree (sr-only while empty), so a screen reader announces the
+          notice when its text arrives; a long error wraps rather than being cut. */}
       <span
-        className="min-w-0 truncate text-xs text-muted-foreground empty:hidden"
+        className="min-w-0 text-right text-xs text-muted-foreground empty:sr-only"
         role="status"
-        title={phase.kind === "notice" ? phase.text : undefined}
+        aria-live="polite"
       >
         {phase.kind === "notice" ? phase.text : ""}
       </span>

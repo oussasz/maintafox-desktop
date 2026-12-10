@@ -33,7 +33,7 @@ export function suggestionsFor(
 }
 
 /** "Cause non déterminée" empties and locks these at save: never proposed, never noted as AI. */
-export const LOCKED_BY_CAUSE_ND: readonly CodingField[] = ["mode", "cause", "mechanism", "effect"];
+export const LOCKED_BY_CAUSE_ND: readonly CodingField[] = ["cause", "mechanism"];
 
 /**
  * The root cause and its mechanism: proposed only from the cause the person wrote, and each one
