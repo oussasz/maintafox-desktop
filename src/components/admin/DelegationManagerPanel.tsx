@@ -394,7 +394,10 @@ export function DelegationManagerPanel() {
                 <Input
                   value={createScopeRef}
                   onChange={(e) => setCreateScopeRef(e.target.value)}
-                  placeholder="org_unit ID"
+                  placeholder={t(
+                    "delegation.fields.scopeReferencePlaceholder",
+                    "Leave empty: the whole scope of the chosen type",
+                  )}
                 />
               </div>
             )}

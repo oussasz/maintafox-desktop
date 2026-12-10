@@ -7,6 +7,7 @@
 
 import { z } from "zod";
 
+import { i18n } from "@/i18n/config";
 import { invoke } from "@/lib/ipc-invoke";
 import type {
   SetWorkOrderTypeNatureInput,
@@ -363,7 +364,7 @@ function extractPreflightErrors(err: unknown): WoPreflightError[] {
     return [{ code: normalizePreflightCode(err.message), message: err.message }];
   }
 
-  return [{ code: "BLOCKING_ERROR", message: "Mechanical completion blocked." }];
+  return [{ code: "BLOCKING_ERROR", message: String(i18n.t("ot:closeout.mechCompleteBlocked")) }];
 }
 
 function rethrowIfVersionConflict(err: unknown): never {

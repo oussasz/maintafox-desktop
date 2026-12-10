@@ -963,6 +963,7 @@
     "pinLabel": "Code PIN (authentification renforcée)",
     "pinPlaceholder": "Saisir le PIN…",
     "blockingConditions": "Conditions bloquantes :",
+    "mechCompleteBlocked": "La fin des travaux est bloquée.",
     "noDowntimeProductionHint": "Impact production enregistré. Ajoutez un segment d'arrêt ou atteste l'absence d'arrêt production avec une justification (minimum 8 caractères).",
     "noDowntimeAttestation": "Aucun arrêt production (attestation)",
     "noDowntimeReason": "Justification (obligatoire si attestation)",
