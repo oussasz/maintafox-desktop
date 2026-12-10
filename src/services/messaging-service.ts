@@ -280,7 +280,14 @@ export async function addMessageAttachment(input: {
   mimeType: string;
   fileBytes: number[];
 }): Promise<AttachmentView> {
-  return AttachmentViewSchema.parse(await invoke<unknown>("msg_add_attachment", input));
+  return AttachmentViewSchema.parse(
+    await invoke<unknown>("msg_add_attachment", {
+      messageId: input.messageId,
+      fileName: input.fileName,
+      mimeType: input.mimeType,
+      fileBytes: input.fileBytes,
+    }),
+  );
 }
 
 export async function readMessageAttachment(attachmentId: number): Promise<AttachmentFile> {
