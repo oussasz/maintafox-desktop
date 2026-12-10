@@ -133,7 +133,9 @@ const RoleDashboardKpisSchema: z.ZodType<RoleDashboardKpis> = z.object({
     .nullable(),
 });
 
-export async function getRoleDashboardKpis(filter: RoleDashboardFilter): Promise<RoleDashboardKpis> {
+export async function getRoleDashboardKpis(
+  filter: RoleDashboardFilter,
+): Promise<RoleDashboardKpis> {
   const raw = await invoke<unknown>("get_role_dashboard_kpis", { filter });
   return RoleDashboardKpisSchema.parse(raw);
 }
