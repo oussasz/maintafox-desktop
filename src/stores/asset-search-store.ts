@@ -62,7 +62,6 @@ interface AssetSearchStoreState {
   results: AssetSearchResult[];
   /** Assets matching the filters (results holds the pages loaded so far). */
   total: number;
-  selectedResultId: number | null;
   loading: boolean;
   loadingMore: boolean;
   /** Raw failure of the last load (rendered through ErrorState / describeAppError). */
@@ -78,8 +77,6 @@ interface AssetSearchStoreState {
   updateFilters: (partial: Partial<AssetSearchFilters>) => Promise<void>;
   /** Reset all filters to defaults and re-execute search. */
   clearFilters: () => Promise<void>;
-  /** Set the selected result by asset id (or null to deselect). */
-  selectAsset: (assetId: number | null) => void;
   toggleExpanded: (assetId: number) => void;
   expandAll: () => void;
   collapseAll: () => void;
@@ -117,7 +114,6 @@ export const useAssetSearchStore = create<AssetSearchStoreState>()((set, get) =>
     filters: { ...DEFAULT_FILTERS },
     results: [],
     total: 0,
-    selectedResultId: null,
     loading: false,
     loadingMore: false,
     error: null,
@@ -160,12 +156,8 @@ export const useAssetSearchStore = create<AssetSearchStoreState>()((set, get) =>
 
     clearFilters: async () => {
       const fresh = { ...DEFAULT_FILTERS };
-      set({ filters: fresh, selectedResultId: null });
+      set({ filters: fresh });
       await loadFirstPage(fresh);
-    },
-
-    selectAsset: (assetId) => {
-      set({ selectedResultId: assetId });
     },
 
     toggleExpanded: (assetId) => {

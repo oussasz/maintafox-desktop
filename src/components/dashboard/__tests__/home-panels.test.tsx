@@ -237,7 +237,7 @@ describe("HomeSupervisionPanel", () => {
     svc.getHomeSupervision.mockResolvedValue(supervision);
     renderAt(<HomeSupervisionPanel />);
     fireEvent.click(await screen.findByText("CMP-02 — Compressor"));
-    expect(screen.getByTestId("where").textContent).toBe("/equipment?assetId=12");
+    expect(screen.getByTestId("where").textContent).toBe("/equipment/12");
   });
 
   it("says the repeat failures could not be read, never zero", async () => {
@@ -261,7 +261,7 @@ describe("HomeSupervisionPanel", () => {
     svc.getHomeSupervision.mockResolvedValue(supervision);
     renderAt(<HomeSupervisionPanel />);
     fireEvent.click(await screen.findByText("P-101 — Pump"));
-    expect(screen.getByTestId("where").textContent).toBe("/equipment?assetId=9");
+    expect(screen.getByTestId("where").textContent).toBe("/equipment/9");
   });
 
   it("says so when no module of the panel is open to the user", async () => {
@@ -350,7 +350,7 @@ describe("HomeAttentionPanel", () => {
     expect(detail.textContent).toContain("Pump");
     expect(detail.textContent).toContain("Out of service");
     fireEvent.click(screen.getByRole("button", { name: "home.supervision.assets.openRecord" }));
-    expect(screen.getByTestId("where").textContent).toBe("/equipment?assetId=9");
+    expect(screen.getByTestId("where").textContent).toBe("/equipment/9");
   });
 
   it("offers Créer un OT on the asset only with the right to create work orders", async () => {

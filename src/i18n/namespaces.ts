@@ -46,6 +46,7 @@ export const MODULE_NAMESPACES = {
   users: "users", // §6.7 Users & Roles Admin UI
   admin: "admin", // §6.7 Administration panels, metrics, and role management
   settings: "settings", // §6.18 Application Settings
+  assistant: "assistant", // Local AI assistants Dalil and Marko (ADR-006)
   diagnostics: "diagnostics", // §6.20 Diagnostics & Support Bundle
   messaging: "messaging", // Internal team messaging drawer (top bar)
   vendorConsole: "vendorConsole", // Phase 4 vendor control-plane console
@@ -66,6 +67,7 @@ export const ISSUE_NAMESPACES = [
   "training",
   "reliability",
   "settings",
+  "assistant",
   "inventory",
   "inspections",
   "pm",

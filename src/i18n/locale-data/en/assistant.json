@@ -1,0 +1,141 @@
+{
+  "page": {
+    "title": "AI assistant",
+    "notReady": "The AI assistant is not installed on this PC. An administrator installs it in Settings › AI assistant."
+  },
+  "persona": {
+    "dalil": {
+      "name": "Dalil",
+      "role": "Technician: short, concrete steps",
+      "hello": "Describe the fault or the task, I suggest the steps.",
+      "placeholder": "E.g. pump P3 vibrates at start-up"
+    },
+    "marko": {
+      "name": "Marko",
+      "role": "Engineer: analysis, reliability, reports",
+      "hello": "Ask an analysis question: causes, history, preventive plan.",
+      "placeholder": "E.g. why does this compressor keep failing?"
+    }
+  },
+  "chat": {
+    "label": "Conversation",
+    "inputLabel": "Your question",
+    "send": "Send",
+    "stop": "Stop the answer",
+    "stopped": "Answer stopped.",
+    "thinking": "Thinking…",
+    "helpLabel": "About the assistants",
+    "help": "Dalil and Marko run on this PC, without internet. They answer with the CMMS records, only talk about maintenance, suggest without changing anything, and only see data you have access to. Always check their suggestions."
+  },
+  "context": {
+    "label": "Context",
+    "title": "Attached context",
+    "helpLabel": "About the context",
+    "help": "Attach a work order or equipment, or type its code in the question (e.g. CHD-01): its records appear in the answer, read with your rights.",
+    "searchWo": "Search a work order (code or title)",
+    "kind": {
+      "workOrder": "Work order",
+      "equipment": "Equipment"
+    },
+    "detach": "Remove the context",
+    "suggestOnly": "Suggestions only: nothing is changed."
+  },
+  "engine": {
+    "starting": "Starting the assistant…"
+  },
+  "refusal": {
+    "offTopic": "I only answer maintenance questions.",
+    "forbiddenData": "I do not handle this data (people, pay, access)."
+  },
+  "settings": {
+    "title": "AI assistant",
+    "helpLabel": "About the AI assistant",
+    "help": "The Maintafox AI model is downloaded once, checked, then runs on this PC without internet. It starts with the first question and stops after 10 minutes without use.",
+    "pcOk": "PC compatible · {{ram}} GB",
+    "pcTooSmall": "Not enough memory · {{ram}} GB",
+    "engineMissing": "Engine missing from this installation",
+    "needsRam": "{{ram}} GB memory min.",
+    "recommended": "Recommended",
+    "installed": "Installed",
+    "partial": "{{percent}} % downloaded",
+    "download": "Download",
+    "resume": "Resume",
+    "pause": "Pause",
+    "importFile": "Install from a file",
+    "verifying": "Checking…",
+    "progressLabel": "Model download",
+    "enabled": "Assistants on for this PC",
+    "remove": "Remove the model",
+    "removeTitle": "Remove the AI model?",
+    "removeConfirm": "The model ({{size}}) is removed from this PC. The assistants stay unavailable until it is installed again.",
+    "replace": "Install instead",
+    "model": {
+      "standard": "Maintafox AI Standard",
+      "light": "Maintafox AI Light"
+    },
+    "modelFile": "Model file"
+  },
+  "errors": {
+    "AI_LOW_MEMORY": "Not enough free memory: {{free}} GB free, {{need}} GB needed. Close some applications and try again.",
+    "AI_ENGINE_MISSING": "The AI engine is not part of this installation.",
+    "AI_ENGINE_FAILED": "The assistant could not start or answer. Try again.",
+    "AI_NOT_INSTALLED": "No AI model is installed on this PC.",
+    "AI_DISABLED": "The assistants are switched off on this PC.",
+    "AI_TRANSFER_RUNNING": "A download is already running.",
+    "AI_DOWNLOAD_NETWORK": "The download was interrupted. It will resume where it stopped.",
+    "AI_MODEL_CHECKSUM_MISMATCH": "The file does not match the expected model; it was deleted.",
+    "AI_DOWNLOAD_CANCELLED": "Download paused.",
+    "AI_DOWNLOAD_DISK": "Cannot write to the disk (free space?)."
+  },
+  "card": {
+    "kind": {
+      "workOrder": "Work order",
+      "equipment": "Equipment"
+    },
+    "history": "Latest work orders on this equipment",
+    "hours": "{{value}} h",
+    "percent": "{{value}} %",
+    "field": {
+      "type": "Type",
+      "status": "Status",
+      "urgency": "Urgency",
+      "equipment": "Equipment",
+      "description": "Description",
+      "actualStart": "Actual start",
+      "actualEnd": "Actual end",
+      "closedAt": "Closed",
+      "date": "Date",
+      "downtimeHours": "Production downtime",
+      "durationHours": "Actual duration",
+      "rootCause": "Root cause",
+      "correctiveAction": "Corrective action",
+      "failureMode": "Failure mode",
+      "failureMechanism": "Mechanism",
+      "failureCause": "Cause",
+      "failureEffect": "Effect",
+      "class": "Class",
+      "family": "Family",
+      "criticality": "Criticality",
+      "manufacturer": "Manufacturer",
+      "model": "Model",
+      "site": "Site",
+      "commissionedAt": "Commissioned",
+      "workOrders": "WOs",
+      "preventive": "Preventive",
+      "failures": "Failures",
+      "availabilityPercent": "Availability",
+      "notes": "Notes",
+      "failureNotes": "Failure notes",
+      "assetStatus": "Equipment status"
+    }
+  },
+  "answer": {
+    "section": {
+      "finding": "Findings",
+      "step": "Steps",
+      "check": "To check",
+      "safety": "Safety"
+    },
+    "general": "General knowledge: no plant record attached. Attach a work order or equipment, or type its code."
+  }
+}

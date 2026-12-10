@@ -87,7 +87,6 @@ function resetStore() {
     },
     results: [],
     total: 0,
-    selectedResultId: null,
     loading: false,
     loadingMore: false,
     error: null,
@@ -223,7 +222,6 @@ describe("V2 — Multi-filter search", () => {
     expect(state.filters.status_codes).toBeNull();
     expect(state.filters.query).toBeNull();
     expect(state.results).toHaveLength(3);
-    expect(state.selectedResultId).toBeNull();
     expect(state.error).toBeNull();
   });
 });
@@ -272,14 +270,6 @@ describe("V3 — Empty-state behavior", () => {
     expect(state.error).toBeInstanceOf(Error);
     expect(state.total).toBe(0);
     expect(state.loading).toBe(false);
-  });
-
-  it("selectAsset works independently from search results", () => {
-    useAssetSearchStore.getState().selectAsset(42);
-    expect(useAssetSearchStore.getState().selectedResultId).toBe(42);
-
-    useAssetSearchStore.getState().selectAsset(null);
-    expect(useAssetSearchStore.getState().selectedResultId).toBeNull();
   });
 });
 

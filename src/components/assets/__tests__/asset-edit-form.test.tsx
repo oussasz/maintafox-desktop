@@ -4,7 +4,6 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { AssetEditForm } from "@/components/assets/AssetEditForm";
 import type * as EntityForm from "@/components/entity-form";
 import { PermissionContext, type PermissionContextValue } from "@/contexts/PermissionContext";
-import { useAssetSearchStore } from "@/stores/asset-search-store";
 import { useAssetStore } from "@/stores/asset-store";
 import { useEquipmentTaxonomyStore } from "@/stores/equipment-taxonomy-store";
 import type { Asset, EquipmentTaxonomyCatalog } from "@shared/ipc-types";
@@ -106,7 +105,6 @@ beforeEach(() => {
 
 describe("AssetEditForm", () => {
   it("shows the unit read-only: it changes only through Transférer", async () => {
-    useAssetSearchStore.setState({ selectedResultId: null });
     useAssetStore.setState({ transferRequestAssetId: null });
     open(ASSET);
     const unit = await screen.findByDisplayValue("Ligne 1");
@@ -116,7 +114,6 @@ describe("AssetEditForm", () => {
 
     expect(useAssetStore.getState().showEditForm).toBe(false);
     expect(useAssetStore.getState().transferRequestAssetId).toBe(5);
-    expect(useAssetSearchStore.getState().selectedResultId).toBe(5);
   });
 
   it("never offers a retired status: retirement goes through Decommission", async () => {

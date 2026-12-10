@@ -4,6 +4,8 @@ import { describe, it, expect, vi, beforeEach } from "vitest";
 
 import { Sidebar } from "@/components/layout/Sidebar";
 import { defaultNavItems, appRoutes } from "@/navigation/nav-registry";
+import type { AiStatus } from "@/services/ai-service";
+import { useAiStore } from "@/store/ai-store";
 import { P, type PermissionName } from "@shared/rbac/permissions.generated";
 
 const webviewWindowCtor = vi.hoisted(() => vi.fn());
@@ -61,12 +63,14 @@ describe("Sidebar ΓÇö permission-based filtering", () => {
     );
     renderSidebar();
 
+    // The AI assistant stays hidden until a model is installed on the PC (ADR-006).
+    const withoutAi = appRoutes.filter((r) => !r.aiAssistant).length;
     await waitFor(() => {
       const links = screen.getAllByRole("link");
-      expect(links).toHaveLength(appRoutes.length);
+      expect(links).toHaveLength(withoutAi);
     });
 
-    expect(screen.getAllByRole("link")).toHaveLength(appRoutes.length);
+    expect(screen.getAllByRole("link")).toHaveLength(withoutAi);
   });
 
   it("V2 ΓÇö Non-admin sees only permitted modules (unauthorized hidden, not greyed)", async () => {
@@ -271,5 +275,63 @@ describe("Sidebar - menu rail (2026-12 redesign)", () => {
     expect(useAppStore.getState().sidebarCollapsed).toBe(true);
     fireEvent.click(screen.getByRole("button", { name: "sidebar.expand" }));
     expect(useAppStore.getState().sidebarCollapsed).toBe(false);
+  });
+});
+
+describe("Sidebar — local AI assistant (ADR-006)", () => {
+  const status: AiStatus = {
+    supported: true,
+    totalRamGb: 16,
+    availableRamGb: 8,
+    engineBundled: true,
+    recommendedModelId: "standard",
+    installedModelId: null,
+    enabled: true,
+    ready: false,
+    engine: "off",
+    transferRunning: false,
+    models: [],
+  };
+
+  beforeEach(() => {
+    mockCan.mockReset();
+    mockCan.mockImplementation(() => true);
+    useAiStore.setState({ status: null, engine: "off" });
+  });
+
+  it("is hidden while no model is installed, for a user", async () => {
+    mockCan.mockImplementation((p: PermissionName) => p !== P.IA_MANAGE);
+    useAiStore.setState({ status });
+    renderSidebar();
+    await waitFor(() => expect(screen.getAllByRole("link").length).toBeGreaterThan(0));
+    expect(screen.queryByText("nav.assistant")).not.toBeInTheDocument();
+  });
+
+  it("is greyed and leads to Settings for a person who may install it", async () => {
+    useAiStore.setState({ status });
+    renderSidebar();
+    const link = (await screen.findByText("nav.assistant")).closest("a");
+    expect(link).toHaveAttribute("href", "/settings?tab=assistant");
+    expect(link?.className).toContain("opacity-50");
+  });
+
+  it("opens the assistant once installed, with no light (the voyant is for equipment)", async () => {
+    useAiStore.setState({
+      status: { ...status, installedModelId: "standard", ready: true },
+      engine: "ready",
+    });
+    renderSidebar();
+    const link = (await screen.findByText("nav.assistant")).closest("a");
+    expect(link).toHaveAttribute("href", "/assistant");
+    expect(screen.queryByTestId("ai-rail-working")).not.toBeInTheDocument();
+  });
+
+  it("marks the assistant while it works", async () => {
+    useAiStore.setState({
+      status: { ...status, installedModelId: "standard", ready: true },
+      engine: "busy",
+    });
+    renderSidebar();
+    expect(await screen.findByTestId("ai-rail-working")).toBeInTheDocument();
   });
 });

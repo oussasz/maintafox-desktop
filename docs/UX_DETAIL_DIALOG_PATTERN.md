@@ -58,7 +58,7 @@ the underlying workspace remains fully visible behind it and is not resized.
 |--------|-----------|------------|--------|
 | DI | `DiDetailDialog.tsx` | `closeDi()` | ✅ Done |
 | WO | `WoDetailDialog.tsx` | `closeWo()` | ⬜ Planned |
-| Equipment | `AssetDetailDialog.tsx` | `closeAsset()` | ⬜ Planned |
+| Equipment | `AssetRecord.tsx` (full page `/equipment/:assetId`) | back button | ✅ Page, no dialog |
 | Archive | `ArchiveDetailDialog.tsx` | — | ⬜ Planned |
 
 ## File References
