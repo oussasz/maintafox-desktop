@@ -147,7 +147,7 @@ function ThreadRow({
           selected && "bg-surface-1",
         )}
       >
-        <span className="mt-f5 flex size-f34 shrink-0 items-center justify-center rounded-full bg-primary/15 text-xs font-semibold text-primary">
+        <span className="mt-f5 flex size-f34 shrink-0 items-center justify-center rounded-full bg-primary-bg text-xs font-semibold text-text-primary">
           {initials(who)}
         </span>
         <span className="min-w-0 flex-1">

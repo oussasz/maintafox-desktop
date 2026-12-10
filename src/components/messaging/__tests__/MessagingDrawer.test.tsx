@@ -2,7 +2,7 @@ import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { MemoryRouter } from "react-router-dom";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-import { EMPTY_DRAFT, useMessagingUiStore } from "@/stores/messaging-ui-store";
+import { EMPTY_DRAFT, MESSAGES_BUTTON_ID, useMessagingUiStore } from "@/stores/messaging-ui-store";
 import { P } from "@shared/rbac/permissions.generated";
 
 import { MessagingDrawer } from "../MessagingDrawer";
@@ -172,6 +172,34 @@ describe("MessagingDrawer", () => {
     expect(screen.getByText("compose.validation.subject")).toBeInTheDocument();
     expect(screen.getByText("compose.validation.body")).toBeInTheDocument();
     expect(svc.createThread).not.toHaveBeenCalled();
+  });
+
+  it("closes on Escape and gives the focus back to the Messages button", async () => {
+    const button = document.createElement("button");
+    button.id = MESSAGES_BUTTON_ID;
+    document.body.appendChild(button);
+    const { rerender } = mount();
+    const drawer = await screen.findByTestId("messaging-drawer");
+    // Escape already handled by an open list inside (a select, a menu): the drawer stays.
+    const handled = new KeyboardEvent("keydown", {
+      key: "Escape",
+      bubbles: true,
+      cancelable: true,
+    });
+    handled.preventDefault();
+    drawer.dispatchEvent(handled);
+    expect(useMessagingUiStore.getState().open).toBe(true);
+
+    fireEvent.keyDown(drawer, { key: "Escape" });
+    expect(useMessagingUiStore.getState().open).toBe(false);
+    rerender(
+      <MemoryRouter>
+        <MessagingDrawer />
+      </MemoryRouter>,
+    );
+    expect(screen.queryByTestId("messaging-drawer")).not.toBeInTheDocument();
+    expect(document.activeElement).toBe(button);
+    button.remove();
   });
 
   it("shows nothing without the messaging right", () => {

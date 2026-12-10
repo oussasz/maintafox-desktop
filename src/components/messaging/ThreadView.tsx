@@ -295,7 +295,7 @@ function MessageCard({ message: m, onReply }: { message: MessageView; onReply: (
       data-testid="message-card"
     >
       <header className="flex items-start gap-f8">
-        <span className="flex size-f34 shrink-0 items-center justify-center rounded-full bg-primary/15 text-xs font-semibold text-primary">
+        <span className="flex size-f34 shrink-0 items-center justify-center rounded-full bg-primary-bg text-xs font-semibold text-text-primary">
           {initials(m.author_name)}
         </span>
         <span className="min-w-0 flex-1 truncate text-sm font-semibold">{m.author_name}</span>
@@ -407,7 +407,6 @@ function ReplyBox({
         aria-label={t("thread.replyPlaceholder")}
         onChange={(e) => setBody(e.target.value)}
       />
-      <AttachmentPicker files={files} onChange={setFiles} compact />
       {error ? (
         <p className="text-xs text-status-danger" role="alert">
           {error}
@@ -421,7 +420,7 @@ function ReplyBox({
           </button>
         </p>
       ) : null}
-      <div className="flex items-center justify-between gap-f8">
+      <div className="flex items-start gap-f5">
         <Button
           type="button"
           variant="outline"
@@ -432,7 +431,13 @@ function ReplyBox({
         >
           <Link2 aria-hidden />
         </Button>
-        <Button type="button" onClick={() => void submit()} disabled={sending}>
+        <AttachmentPicker files={files} onChange={setFiles} compact />
+        <Button
+          type="button"
+          className="ms-auto shrink-0"
+          onClick={() => void submit()}
+          disabled={sending}
+        >
           <Send aria-hidden />
           {sending
             ? t("compose.sending")

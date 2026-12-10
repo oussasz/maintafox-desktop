@@ -82,7 +82,8 @@ function MessagingDrawerPanel() {
       ref={asideRef}
       tabIndex={-1}
       onKeyDown={(e) => {
-        if (e.key === "Escape") closeDrawer();
+        // An open list inside (category select, menus) handles its own Escape first.
+        if (e.key === "Escape" && !e.defaultPrevented) closeDrawer();
       }}
       aria-label={t("title")}
       data-testid="messaging-drawer"

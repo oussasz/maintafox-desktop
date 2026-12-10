@@ -20,7 +20,7 @@ export function AttachmentPicker({
   const { t } = useTranslation("messaging");
   const input = useRef<HTMLInputElement>(null);
   return (
-    <div className="space-y-f5">
+    <div className={compact ? "flex min-w-0 flex-1 flex-wrap items-center gap-f5" : "space-y-f5"}>
       <input
         ref={input}
         type="file"

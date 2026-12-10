@@ -62,7 +62,8 @@ export const mfSideDrawer = {
   widthPx: 420,
   pageMinPx: 900,
   /** Classes of the drawer while it lies over the page (its parent is the positioned room). */
-  overlay: "absolute inset-y-0 end-0 z-30 shadow-floating",
+  /** z-20: under the top bar (z-30, its menus hang over the page), the menu rail and dialogs. */
+  overlay: "absolute inset-y-0 end-0 z-20 shadow-floating",
 } as const;
 
 /** Elevated panels — matches DI/OT cards and Settings sections (`border-surface-border`, `shadow-panel`). */

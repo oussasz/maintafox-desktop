@@ -113,6 +113,8 @@ export function RecipientPicker({ selected, onChange, exclude = [], kinds }: Pro
       />
       {open ? (
         <ul
+          // Keeps the focus in the field, so the list is not closed by the blur before the click.
+          onMouseDown={(e) => e.preventDefault()}
           className="absolute left-0 right-0 z-20 mt-f3 max-h-60 overflow-auto rounded-card border border-surface-border bg-surface-1 py-f3 shadow-panel"
           role="listbox"
         >
