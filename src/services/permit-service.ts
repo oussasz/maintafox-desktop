@@ -345,7 +345,7 @@ export const TERMINAL_PERMIT_STATUSES: ReadonlySet<string> = new Set([
   "expired",
 ]);
 
-/** Returns the permit the WO gate evaluates (active first, then newest open). */
+/** Returns the permit the WO gate evaluates (active first, then one that stops the work, then the newest open). */
 export async function getPermitForWorkOrder(workOrderId: number): Promise<WorkPermitRecord | null> {
   const { items: rows } = await listWorkPermits({ linked_work_order_id: workOrderId, limit: 50 });
   const rank = (p: WorkPermitRecord): number =>
