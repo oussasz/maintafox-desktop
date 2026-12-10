@@ -1354,6 +1354,10 @@ pub(crate) mod tests {
                 .await
                 .expect("lookup symptom")
                 .expect("seeded symptom");
+            if with_mode {
+                // Published failure modes exist, so the refusal is about this value.
+                crate::wo::gap06_regression_tests::tests::ensure_failure_mode_and_cause_ids(&db).await;
+            }
             let mode = if with_mode { Some(not_a_mode) } else { None };
             db.execute(Statement::from_sql_and_values(
                 DbBackend::Sqlite,
@@ -1394,6 +1398,15 @@ pub(crate) mod tests {
                     .any(|m| m.starts_with("GATE_CLOSEOUT_FAILURE_MODE_REQUIRED")),
                 "with_mode: {with_mode}: {refusals:?}"
             );
+            if !with_mode {
+                // The seeded base has no published failure mode: without a mode, none is asked.
+                assert!(
+                    !refusals
+                        .iter()
+                        .any(|m| m.starts_with("GATE_CLOSEOUT_REFERENCE_MODES_NOT_PUBLISHED")),
+                    "{refusals:?}"
+                );
+            }
         }
     }
 
