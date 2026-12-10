@@ -258,7 +258,100 @@ pub const MEDIA_STORAGE_DIRECTORIES: &[&str] = &[
     "asset_photos",
     "library_documents",
     "msg_attachments",
+    "inspection_evidence",
 ];
+
+/// The folder of the files of each parent type of a `media_attachments` row (the first component
+/// of their `relative_path`, as the attachment commands write it).
+pub const PARENT_STORAGE_DIRECTORIES: &[(&str, &str)] = &[
+    ("work_orders", "wo_attachments"),
+    ("intervention_requests", crate::di::attachments::STORAGE_DIRECTORY),
+    ("equipment", crate::assets::photos::STORAGE_DIRECTORY),
+    ("library_documents", "library_documents"),
+    (
+        crate::messaging::attachments::PARENT_TYPE,
+        crate::messaging::attachments::STORAGE_DIRECTORY,
+    ),
+    ("inspection_evidence", "inspection_evidence"),
+];
+
+/// Code of a received file refused because its path is outside the folder of its parent type.
+pub const MEDIA_PATH_OUTSIDE_PARENT_FOLDER: &str = "MEDIA_PATH_OUTSIDE_PARENT_FOLDER";
+
+/// The folder of the files of `parent_entity_type` ([`PARENT_STORAGE_DIRECTORIES`]).
+pub fn storage_directory_of(parent_entity_type: &str) -> Option<&'static str> {
+    PARENT_STORAGE_DIRECTORIES
+        .iter()
+        .find(|(parent, _)| *parent == parent_entity_type)
+        .map(|(_, directory)| *directory)
+}
+
+/// Where a file of `parent_entity_type` stored at `relative_path` may be written: `Err` with the
+/// reason when its path names a media folder that is not the folder of its parent type (a row of
+/// one record taking the place of another record's file), or names a parent type this version does
+/// not know. A path outside every media folder is left to [`media_storage_path`], which refuses
+/// to write it.
+pub fn parent_folder_check(parent_entity_type: &str, relative_path: &str) -> Result<(), String> {
+    if media_storage_path(relative_path).is_none() {
+        return Ok(());
+    }
+    match storage_directory_of(parent_entity_type) {
+        Some(directory) if path_in_storage_directory(relative_path, directory) => Ok(()),
+        Some(directory) => Err(format!(
+            "a file of {parent_entity_type} must be stored under {directory}/, not at {relative_path}"
+        )),
+        None => Err(format!("files of {parent_entity_type} are not known by this version")),
+    }
+}
+
+/// Re-check of a received `media_attachments` row (`sync::apply_hooks`): its path stays in the
+/// folder of its parent type ([`parent_folder_check`]). A key the row does not carry is read from
+/// the row held here. A parent type not known here waits (a newer version sent it).
+pub(crate) async fn inbound_media_folder_check(
+    conn: &impl ConnectionTrait,
+    entity_sync_id: &str,
+    received: &serde_json::Map<String, serde_json::Value>,
+) -> AppResult<Option<crate::settings::site::InboundVerdict>> {
+    use crate::settings::site::InboundVerdict;
+    let text = |key: &str| {
+        received
+            .get(key)
+            .and_then(serde_json::Value::as_str)
+            .map(str::to_string)
+    };
+    let (mut parent, mut path) = (text("parent_entity_type"), text("relative_path"));
+    if parent.is_none() || (path.is_none() && !received.contains_key("relative_path")) {
+        if let Some(held) = conn
+            .query_one(Statement::from_sql_and_values(
+                DatabaseBackend::Sqlite,
+                "SELECT parent_entity_type, relative_path FROM media_attachments WHERE entity_sync_id = ?",
+                [entity_sync_id.into()],
+            ))
+            .await?
+        {
+            if parent.is_none() {
+                parent = held.try_get::<Option<String>>("", "parent_entity_type")?;
+            }
+            if path.is_none() && !received.contains_key("relative_path") {
+                path = held.try_get::<Option<String>>("", "relative_path")?;
+            }
+        }
+    }
+    let Some(path) = path else {
+        return Ok(None);
+    };
+    let parent = parent.unwrap_or_default();
+    Ok(match parent_folder_check(&parent, &path) {
+        Ok(()) => None,
+        Err(why) if storage_directory_of(&parent).is_none() => {
+            Some(InboundVerdict::Defer(format!("received file: {why}")))
+        }
+        Err(why) => Some(InboundVerdict::Conflict {
+            code: MEDIA_PATH_OUTSIDE_PARENT_FOLDER,
+            message: format!("received file: {why}; not applied"),
+        }),
+    })
+}
 
 /// `relative_path` as a path inside one of [`MEDIA_STORAGE_DIRECTORIES`] (plain components only,
 /// at least a directory and a file name); `None` otherwise.

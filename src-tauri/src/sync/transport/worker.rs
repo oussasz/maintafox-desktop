@@ -1798,6 +1798,12 @@ impl SyncWorker {
                 "media path '{relative_path}' is not inside a media directory"
             )));
         };
+        // Only inside the folder of its record's type: a row of one record never takes the place of
+        // another record's file (`sync::media::parent_folder_check`; the row was checked the same way
+        // when it arrived, `sync::media::inbound_media_folder_check`, and queued this download).
+        if let Some(parent) = download.parent_entity_type.as_deref() {
+            crate::sync::media::parent_folder_check(parent, relative_path).map_err(MediaFailure::Permanent)?;
+        }
         let expected_size = u64::try_from(download.byte_size)
             .map_err(|_| MediaFailure::Permanent(format!("invalid byte size {}", download.byte_size)))?;
         let target = self.media_root.join(relative);

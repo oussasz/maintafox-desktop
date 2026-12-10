@@ -139,3 +139,116 @@ async fn a_di_attachment_naming_a_message_file_is_never_read() {
         .expect("preview");
     assert_eq!(preview.mime_type, "image/png");
 }
+
+// ── Received files stay in the folder of their parent type ─────────────────────────────────────
+
+use crate::sync::materialize::{apply_inbound_payload, ApplyOutcome};
+use crate::sync::media::{parent_folder_check, storage_directory_of, MEDIA_PATH_OUTSIDE_PARENT_FOLDER};
+
+#[test]
+fn each_parent_type_has_one_folder() {
+    assert_eq!(storage_directory_of("work_orders"), Some("wo_attachments"));
+    assert_eq!(storage_directory_of("intervention_requests"), Some("di_attachments"));
+    assert_eq!(storage_directory_of("equipment"), Some("asset_photos"));
+    assert_eq!(storage_directory_of("library_documents"), Some("library_documents"));
+    assert_eq!(storage_directory_of("msg_messages"), Some("msg_attachments"));
+    assert_eq!(storage_directory_of("inspection_evidence"), Some("inspection_evidence"));
+    for (_, directory) in crate::sync::media::PARENT_STORAGE_DIRECTORIES {
+        assert!(
+            crate::sync::media::MEDIA_STORAGE_DIRECTORIES.contains(directory),
+            "{directory} is a media folder"
+        );
+    }
+
+    assert!(parent_folder_check("work_orders", "wo_attachments/7/a-report.pdf").is_ok());
+    assert!(parent_folder_check("equipment", "wo_attachments/7/a-report.pdf").is_err());
+    assert!(parent_folder_check("equipment", MESSAGE_FILE).is_err());
+    assert!(parent_folder_check("intervention_requests", "asset_photos/1/p.jpg").is_err());
+    assert!(parent_folder_check("a_new_type", "asset_photos/1/p.jpg").is_err());
+    // A path outside every media folder is never written anyway (`media_storage_path`).
+    assert!(parent_folder_check("a_new_type", "relative_path-9").is_ok());
+}
+
+/// A file row as another device sends it, for `parent` at `path`.
+async fn received_file(
+    db: &sea_orm::DatabaseConnection,
+    factory: &mut RowFactory,
+    parent: &str,
+    path: &str,
+) -> ApplyOutcome {
+    let created = factory.create(db, "media_attachments").await.expect("file row");
+    let mut row = created.payload.clone();
+    exec(
+        db,
+        "DELETE FROM media_attachments WHERE rowid = ?",
+        vec![created.rowid.into()],
+    )
+    .await;
+    row.insert("parent_entity_type".into(), parent.into());
+    row.insert("relative_path".into(), path.into());
+    apply_inbound_payload(
+        db,
+        "media_attachments",
+        &created.entity_sync_id,
+        "upsert",
+        2,
+        &serde_json::Value::Object(row).to_string(),
+    )
+    .await
+    .expect("apply")
+}
+
+/// A forged file row of one record that names the folder of another record is refused when it
+/// arrives (it would take the place of that record's file, `download_one`); a row in its own
+/// folder is applied; a parent type this version does not know waits.
+#[tokio::test]
+async fn a_received_file_row_names_only_the_folder_of_its_parent_type() {
+    let db = started_db().await;
+    let mut factory = RowFactory::new();
+
+    match received_file(&db, &mut factory, "equipment", "wo_attachments/7/a-report.pdf").await {
+        ApplyOutcome::Conflict { code, .. } => assert_eq!(code, MEDIA_PATH_OUTSIDE_PARENT_FOLDER),
+        other => panic!("expected a conflict, got {other:?}"),
+    }
+    match received_file(&db, &mut factory, "work_orders", "di_attachments/3/a-photo.png").await {
+        ApplyOutcome::Conflict { code, .. } => assert_eq!(code, MEDIA_PATH_OUTSIDE_PARENT_FOLDER),
+        other => panic!("expected a conflict, got {other:?}"),
+    }
+    // In the message folder: refused too (by the messaging check, `messaging::sync_check`).
+    assert!(matches!(
+        received_file(&db, &mut factory, "equipment", MESSAGE_FILE).await,
+        ApplyOutcome::Conflict { .. }
+    ));
+    assert!(matches!(
+        received_file(&db, &mut factory, "a_new_type", "asset_photos/1/p.jpg").await,
+        ApplyOutcome::Deferred { .. }
+    ));
+    assert!(matches!(
+        received_file(&db, &mut factory, "work_orders", "wo_attachments/7/a-report.pdf").await,
+        ApplyOutcome::Applied
+    ));
+    assert!(matches!(
+        received_file(&db, &mut factory, "equipment", "asset_photos/1/p.jpg").await,
+        ApplyOutcome::Applied
+    ));
+}
+
+/// The download of a file reads the parent type of its row, to write the file only in that
+/// type's folder.
+#[tokio::test]
+async fn a_queued_download_knows_the_parent_type_of_its_file() {
+    let db = started_db().await;
+    let mut factory = RowFactory::new();
+    let ApplyOutcome::Applied = received_file(&db, &mut factory, "work_orders", "wo_attachments/7/b-report.pdf").await
+    else {
+        panic!("applied");
+    };
+    let due = crate::sync::transport::store::list_due_media_downloads(&db, 50)
+        .await
+        .expect("due");
+    let queued = due
+        .iter()
+        .find(|d| d.relative_path.as_deref() == Some("wo_attachments/7/b-report.pdf"))
+        .expect("queued");
+    assert_eq!(queued.parent_entity_type.as_deref(), Some("work_orders"));
+}
