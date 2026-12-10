@@ -474,6 +474,11 @@ export function HistoryStructureQueue({
                         onConfirm={unconfirmed.has(field) ? () => confirm(field) : undefined}
                       />
                     ) : null}
+                    {lockedOn(current, field) ? (
+                      <span className="text-xs text-muted-foreground">
+                        {t("history.structure.lockedByCauseNd")}
+                      </span>
+                    ) : null}
                   </div>
                   <ReferenceCombobox
                     id={`structure-${field}`}
@@ -530,11 +535,14 @@ export function HistoryStructureQueue({
             </span>
             <div className="ml-auto flex items-center gap-f8">
               {coding.mode == null ? (
-                <span className="whitespace-nowrap text-xs text-muted-foreground">
+                <span
+                  id="history-structure-save-hint"
+                  className="whitespace-nowrap text-xs text-muted-foreground"
+                >
                   {t("history.structure.needMode")}
                 </span>
               ) : toConfirm.length > 0 ? (
-                <span className="text-xs text-muted-foreground">
+                <span id="history-structure-save-hint" className="text-xs text-muted-foreground">
                   {t("history.structure.confirmFirst")}
                 </span>
               ) : null}
@@ -551,6 +559,11 @@ export function HistoryStructureQueue({
                 type="button"
                 size="compact"
                 disabled={saving || coding.mode == null || toConfirm.length > 0}
+                aria-describedby={
+                  coding.mode == null || toConfirm.length > 0
+                    ? "history-structure-save-hint"
+                    : undefined
+                }
                 onClick={() => void save()}
                 data-testid="history-structure-save"
               >

@@ -347,6 +347,7 @@
       "kindWorkOrder": "Closed WO",
       "writtenCause": "Written cause",
       "closedNote": "The work order stays closed: only its failure coding is completed, and this is logged.",
+      "lockedByCauseNd": "Cause marked not determined at close-out",
       "confirmFirst": "Confirm or change the proposed cause and mechanism"
     }
   },

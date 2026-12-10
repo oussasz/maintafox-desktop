@@ -35,13 +35,16 @@ vi.mock("@/components/reference/ReferenceCombobox", () => ({
     id,
     value,
     onChange,
+    disabled,
   }: {
     id: string;
     value: string | null;
     onChange: (v: string | null) => void;
+    disabled?: boolean;
   }) => (
     <input
       data-testid={id}
+      disabled={disabled}
       value={value ?? ""}
       onChange={(e) => onChange(e.target.value === "" ? null : e.target.value)}
     />
@@ -481,6 +484,10 @@ describe("HistoryStructureQueue", () => {
     await waitFor(() => expect(field("mode").value).toBe("11"));
     expect(field("cause").value).toBe("");
     expect(field("mechanism").value).toBe("");
+    expect(field("cause")).toBeDisabled();
+    expect(field("mechanism")).toBeDisabled();
+    expect(field("mode")).toBeEnabled();
+    expect(screen.getAllByText("history.structure.lockedByCauseNd")).toHaveLength(2);
     expect(screen.queryByTestId("ai-suggestion-confirm")).not.toBeInTheDocument();
     expect(screen.getByTestId("history-structure-save")).toBeEnabled();
   });

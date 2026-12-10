@@ -347,6 +347,7 @@
       "kindWorkOrder": "OT clôturé",
       "writtenCause": "Cause écrite",
       "closedNote": "L’OT reste clôturé : seul son codage de défaillance est complété, et c’est tracé.",
+      "lockedByCauseNd": "Cause non déterminée à la clôture",
       "confirmFirst": "Confirmez ou changez la cause et le mécanisme proposés"
     }
   },
