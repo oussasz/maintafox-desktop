@@ -77,22 +77,146 @@ fn an_upstream_model_name_never_reaches_the_field() {
 }
 
 #[test]
-fn complete_keeps_the_text_and_only_adds_markers() {
-    let answer =
-        r#"{"manque": ["cause de la fuite", "durée d'arrêt", "pression 3 bar", "[x]", "cause de la fuite", "a"]}"#;
-    let missing = missing_points(answer);
+fn a_dropped_or_spelled_out_number_is_refused() {
+    let note = "2 roulements changés, vibration 4,5 mm/s";
     assert_eq!(
-        missing,
-        vec!["cause de la fuite".to_string(), "durée d'arrêt".to_string()]
+        check_rewrite(AssistMode::Rephrase, note, "Roulements changés, vibration 4,5 mm/s."),
+        None
     );
+    assert_eq!(
+        check_rewrite(
+            AssistMode::Rephrase,
+            note,
+            "Trois roulements changés, vibration 4,5 mm/s."
+        ),
+        None
+    );
+    // Arabic-Indic digits count as numbers.
+    assert_eq!(
+        check_rewrite(AssistMode::Correct, note, "٣ roulements changés, vibration 4,5 mm/s"),
+        None
+    );
+}
+
+#[test]
+fn a_changed_unit_or_sign_is_refused() {
+    let note = "essai 2,5 bar ok, temperature -5 °C";
+    assert_eq!(
+        check_rewrite(AssistMode::Correct, note, "Essai 2,5 mbar OK, température -5 °C."),
+        None
+    );
+    assert_eq!(
+        check_rewrite(AssistMode::Correct, note, "Essai 2,5 bar OK, température 5 °C."),
+        None
+    );
+    assert!(check_rewrite(AssistMode::Correct, note, "Essai 2,5 bar OK, température -5 °C.").is_some());
+}
+
+#[test]
+fn a_flipped_meaning_is_refused() {
+    let note = "le moteur demarre apres changement du relais";
+    assert_eq!(
+        check_rewrite(
+            AssistMode::Correct,
+            note,
+            "Le moteur ne démarre pas après changement du relais."
+        ),
+        None
+    );
+    assert_eq!(check_rewrite(AssistMode::Correct, "essai ok", "Essai NOK."), None);
+    assert_eq!(
+        check_rewrite(AssistMode::Correct, "lmotor khdam", "Lmotor machi khdam."),
+        None
+    );
+    assert!(check_rewrite(
+        AssistMode::Correct,
+        note,
+        "Le moteur démarre après changement du relais."
+    )
+    .is_some());
+}
+
+#[test]
+fn a_correction_only_respells_the_persons_words() {
+    let note = "fuite au joint de la pompe, joint changé";
+    // A new cause, a new part.
+    assert_eq!(
+        check_rewrite(
+            AssistMode::Correct,
+            note,
+            "Fuite au joint de la pompe, cause usure, joint changé."
+        ),
+        None
+    );
+    assert_eq!(
+        check_rewrite(
+            AssistMode::Correct,
+            note,
+            "Fuite au joint de la pompe, roulement changé."
+        ),
+        None
+    );
+    assert!(check_rewrite(
+        AssistMode::Correct,
+        "fuitte au jont de la pompe",
+        "Fuite au joint de la pompe."
+    )
+    .is_some());
+}
+
+#[test]
+fn a_new_name_or_acronym_is_refused() {
+    let note = "roulement change cote accouplement, alignement verifie";
+    assert_eq!(
+        check_rewrite(
+            AssistMode::Rephrase,
+            note,
+            "Roulement SKF changé côté accouplement ; alignement vérifié."
+        ),
+        None
+    );
+    assert_eq!(
+        check_rewrite(
+            AssistMode::Rephrase,
+            note,
+            "Roulement changé côté accouplement Grundfos ; alignement vérifié."
+        ),
+        None
+    );
+}
+
+#[test]
+fn a_rewording_may_add_linking_words_but_no_content() {
+    let note = "roulement change cote accouplement, alignement verifie, vibration normale";
+    assert!(check_rewrite(
+        AssistMode::Rephrase,
+        note,
+        "Le roulement a été changé côté accouplement, puis l'alignement a été vérifié. Vibration normale."
+    )
+    .is_some());
+    assert_eq!(
+        check_rewrite(
+            AssistMode::Rephrase,
+            note,
+            "Roulement changé côté accouplement suite à une usure prématurée, alignement vérifié, vibration normale."
+        ),
+        None
+    );
+}
+
+#[test]
+fn complete_keeps_the_text_and_only_adds_markers() {
+    let answer = r#"{"manque": ["cause", "arret", "remplacer le roulement SKF", "cause", "zzz"]}"#;
+    let missing = missing_points(answer);
+    assert_eq!(missing, vec!["cause", "arret"]);
     let out = with_markers(NOTE, &missing, MarkerLanguage::Fr).unwrap();
     assert!(out.starts_with(NOTE));
     assert_eq!(
         out.strip_prefix(NOTE).unwrap(),
-        "\n[à préciser : cause de la fuite]\n[à préciser : durée d'arrêt]"
+        "\n[à préciser : cause]\n[à préciser : durée d'arrêt]"
     );
-    let en = with_markers("pump leak", &["root cause".to_string()], MarkerLanguage::En).unwrap();
-    assert_eq!(en, "pump leak\n[to be specified: root cause]");
+    let en = with_markers("pump leak", &["piece"], MarkerLanguage::En).unwrap();
+    assert_eq!(en, "pump leak\n[to be specified: part replaced]");
 }
 
 #[test]
@@ -100,6 +224,9 @@ fn complete_with_nothing_missing_or_unreadable_proposes_nothing() {
     assert!(missing_points(r#"{"manque": []}"#).is_empty());
     assert!(missing_points("cause, durée").is_empty());
     assert_eq!(with_markers(NOTE, &[], MarkerLanguage::Fr), None);
-    let many = r#"{"manque": ["a1b", "cause", "durée", "pièce", "mesure", "essai", "arrêt", "outil"]}"#;
+    let many = r#"{"manque": ["symptome", "cause", "action", "piece", "mesure", "essai", "arret"]}"#;
     assert_eq!(missing_points(many).len(), MAX_MISSING);
+    for code in MISSING_CODES {
+        assert!(missing_label(code, MarkerLanguage::Fr).is_some() && missing_label(code, MarkerLanguage::En).is_some());
+    }
 }

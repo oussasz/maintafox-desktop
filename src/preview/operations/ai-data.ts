@@ -136,6 +136,21 @@ export const AI_ANSWERS: Answers = {
   ai_status: () => STATUS,
   ai_warm_up: () => null,
   ai_cancel_chat: () => null,
+  // "IA" in a text field: fixed demonstration transforms of the typed text, not a model.
+  ai_assist: async (args) => {
+    const request = args?.["request"] as { mode: string; text: string; language: string };
+    await new Promise((r) => setTimeout(r, 600));
+    const text = request.text.trim();
+    if (request.mode === "complete") {
+      const marker = request.language === "fr" ? "à préciser : " : "to be specified: ";
+      return {
+        status: "proposed",
+        proposal: `${text}\n[${marker}cause de la fuite]\n[${marker}essai après intervention]`,
+      };
+    }
+    const sentence = text.charAt(0).toUpperCase() + text.slice(1);
+    return { status: "proposed", proposal: /[.!?]$/.test(sentence) ? sentence : `${sentence}.` };
+  },
   ai_chat: async (args) => {
     const channel = args?.["onEvent"] as Emit | undefined;
     channel?.onmessage({ kind: "cards", cards: CARDS });

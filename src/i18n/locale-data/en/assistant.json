@@ -159,6 +159,7 @@
     "nothingToChange": "Nothing to change.",
     "nothingMissing": "Nothing is missing.",
     "rejected": "Proposal dropped: it changed the facts. The text stays as it is.",
-    "changed": "The text changed meanwhile: run the assistant again."
+    "changed": "The text changed meanwhile: run the assistant again.",
+    "tooLong": "Proposal too long for this field ({{max}} characters at most)."
   }
 }

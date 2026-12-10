@@ -159,6 +159,7 @@
     "nothingToChange": "Rien à changer.",
     "nothingMissing": "Rien ne manque.",
     "rejected": "Proposition écartée : elle changeait les faits. Le texte reste tel quel.",
-    "changed": "Le texte a changé entre-temps : relancez l'assistant."
+    "changed": "Le texte a changé entre-temps : relancez l'assistant.",
+    "tooLong": "Proposition trop longue pour ce champ ({{max}} caractères au maximum)."
   }
 }

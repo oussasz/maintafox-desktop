@@ -48,7 +48,12 @@ function Field({ initial, onSaved }: { initial: string; onSaved?: (v: string) =>
   const [value, setValue] = useState(initial);
   return (
     <>
-      <Textarea aiAssist aria-label="note" value={value} onChange={(e) => setValue(e.target.value)} />
+      <Textarea
+        aiAssist
+        aria-label="note"
+        value={value}
+        onChange={(e) => setValue(e.target.value)}
+      />
       <button type="button" onClick={() => onSaved?.(value)}>
         save
       </button>
@@ -162,6 +167,30 @@ describe("Textarea aiAssist", () => {
     fireEvent.click(await screen.findByTestId("ai-field-assist-rephrase"));
     await waitFor(() => expect(screen.getByRole("status")).toHaveTextContent("field.rejected"));
     expect(screen.getByLabelText("note")).toHaveValue("fuite au jont");
+  });
+
+  it("does not push a proposal past the field's length limit", async () => {
+    svc.assistText.mockResolvedValue({ status: "proposed", proposal: "x".repeat(30) });
+    render(
+      <PermissionContext.Provider value={permissions([P.IA_USE])}>
+        <Textarea aiAssist aria-label="note" maxLength={20} defaultValue="fuite au jont" />
+      </PermissionContext.Provider>,
+    );
+    openMenu();
+    fireEvent.click(await screen.findByTestId("ai-field-assist-rephrase"));
+    await screen.findByTestId("ai-field-proposal");
+    fireEvent.click(screen.getByText("field.accept"));
+    expect(screen.getByLabelText("note")).toHaveValue("fuite au jont");
+    expect(screen.getByRole("status")).toHaveTextContent("field.tooLong");
+  });
+
+  it("keeps the same field when the AI becomes ready (no remount)", () => {
+    useAiStore.setState({ status: null, engine: "off" });
+    renderField("fuite au jont");
+    const before = screen.getByLabelText("note");
+    act(() => useAiStore.setState({ status: STATUS }));
+    expect(screen.getByLabelText("note")).toBe(before);
+    expect(screen.getByTestId("ai-field-assist")).toBeInTheDocument();
   });
 
   it("is greyed, not usable, while the model is not installed", () => {

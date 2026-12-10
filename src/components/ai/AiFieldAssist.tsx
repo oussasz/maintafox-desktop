@@ -65,7 +65,14 @@ export function AiFieldAssist({
     [],
   );
 
-  if (state === "hidden") return <>{children}</>;
+  // The same wrapper in every state: the field is never remounted when the AI becomes ready.
+  if (state === "hidden") {
+    return (
+      <div className="w-full">
+        <div className="relative">{children}</div>
+      </div>
+    );
+  }
 
   const currentText = (): string => fieldRef.current?.value ?? "";
 
@@ -113,14 +120,24 @@ export function AiFieldAssist({
   };
 
   const accept = () => {
-    if (phase.kind !== "proposal" || !fieldRef.current) return;
+    const field = fieldRef.current;
+    if (phase.kind !== "proposal" || !field) return;
+    if (field.disabled || field.readOnly) {
+      setPhase({ kind: "idle" });
+      return;
+    }
     // Typed meanwhile: the proposal no longer matches the field.
     if (currentText() !== phase.original) {
       setPhase({ kind: "notice", text: t("field.changed") });
       return;
     }
-    replaceFieldText(fieldRef.current, phase.text);
-    fieldRef.current.focus();
+    // Setting the value from code skips the field's own length limit: checked here.
+    if (field.maxLength > 0 && phase.text.length > field.maxLength) {
+      setPhase({ kind: "notice", text: t("field.tooLong", { max: field.maxLength }) });
+      return;
+    }
+    replaceFieldText(field, phase.text);
+    field.focus();
     setPhase({ kind: "idle" });
   };
 
