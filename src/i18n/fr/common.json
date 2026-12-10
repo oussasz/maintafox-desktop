@@ -192,7 +192,9 @@
     "sortDescending": "Trier par ordre décroissant",
     "clearSort": "Effacer le tri",
     "searchPlaceholder": "Rechercher...",
-    "loading": "Chargement des données..."
+    "loading": "Chargement des données...",
+    "resizeColumn": "Redimensionner la colonne",
+    "resizeColumnHint": "Glisser pour redimensionner, double-clic pour rétablir"
   },
   "smartFilter": {
     "reset": "Réinitialiser les filtres",

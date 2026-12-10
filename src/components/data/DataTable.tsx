@@ -23,7 +23,9 @@ import { Input } from "../ui/input";
 import { ScrollFrame } from "../ui/scroll-frame";
 import { TableBody, TableCell, TableHead, TableHeader, TableRow } from "../ui/table";
 
+import { ColumnResizeHandle } from "./ColumnResizeHandle";
 import { DataTablePagination } from "./DataTablePagination";
+import { MIN_COLUMN_WIDTH, useColumnWidths } from "./use-column-widths";
 
 // ─── Types ────────────────────────────────────────────────────────
 
@@ -42,6 +44,8 @@ declare module "@tanstack/react-table" {
      * (the identifying columns: code and name). Give it to the first columns, in order.
      */
     frozen?: boolean;
+    /** Narrowest the user may drag this column (px, default 64). */
+    minWidth?: number;
   }
 }
 
@@ -49,6 +53,11 @@ declare module "@tanstack/react-table" {
 function columnId<TData, TValue>(def: ColumnDef<TData, TValue>): string | undefined {
   if (def.id != null) return def.id;
   return "accessorKey" in def && def.accessorKey != null ? String(def.accessorKey) : undefined;
+}
+
+/** A column the user has sized: exactly this wide, whatever the content (cut with "…"). */
+function widthStyle(px: number) {
+  return { width: px, minWidth: px, maxWidth: px } as const;
 }
 
 /** Frozen columns stay frozen while they take at most this share of the frame's width. */
@@ -103,6 +112,13 @@ export interface DataTableProps<TData, TValue> {
   fillHeight?: boolean;
   /** Sort applied when the table mounts (the user can change it from the headers). */
   initialSorting?: SortingState | undefined;
+  /**
+   * Names the table: the column widths a user drags are kept under this key on this computer.
+   * Default: the column ids, so every table keeps its own widths without any extra prop.
+   */
+  storageKey?: string;
+  /** The user can drag the end edge of a column header to resize it (default true). */
+  resizableColumns?: boolean;
 }
 
 // ─── Sort indicator ───────────────────────────────────────────────
@@ -206,9 +222,16 @@ export function DataTable<TData, TValue>({
   scrollLabel,
   fillHeight = false,
   initialSorting,
+  storageKey,
+  resizableColumns = true,
 }: DataTableProps<TData, TValue>) {
   const compact = density === "compact";
   const { t } = useTranslation("common");
+  const widthsKey = useMemo(
+    () => storageKey ?? columns.map((c) => columnId(c) ?? "").join("|"),
+    [storageKey, columns],
+  );
+  const { widths, setWidth, commit, reset } = useColumnWidths(widthsKey, resizableColumns);
 
   const [sorting, setSorting] = useState<SortingState>(initialSorting ?? []);
   const [columnFilters, setColumnFilters] = useState<ColumnFiltersState>([]);
@@ -299,6 +322,12 @@ export function DataTable<TData, TValue>({
               <TableRow key={headerGroup.id}>
                 {headerGroup.headers.map((header) => {
                   const canSort = header.column.getCanSort();
+                  const sized = widths[header.column.id];
+                  const canResize =
+                    resizableColumns &&
+                    !header.isPlaceholder &&
+                    header.column.columnDef.enableResizing !== false;
+                  const frozenAt = compact ? frozenIndex(header.column.id) : -1;
                   return (
                     <TableHead
                       key={header.id}
@@ -313,11 +342,16 @@ export function DataTable<TData, TValue>({
                           frozenIndex(header.column.id) >= 0 &&
                           "z-[4] data-[frozen-last]:shadow-[inset_-1px_0_0_var(--surface-border)] rtl:data-[frozen-last]:shadow-[inset_1px_0_0_var(--surface-border)]",
                       )}
-                      {...(compact && frozenIndex(header.column.id) >= 0
-                        ? frozenProps(
-                            frozenIndex(header.column.id),
-                            frozenIndex(header.column.id) === frozenIds.length - 1,
-                          )
+                      {...(frozenAt >= 0
+                        ? frozenProps(frozenAt, frozenAt === frozenIds.length - 1)
+                        : {})}
+                      {...(sized != null
+                        ? {
+                            style: {
+                              ...(frozenAt >= 0 ? frozenProps(frozenAt, false).style : undefined),
+                              ...widthStyle(sized),
+                            },
+                          }
                         : {})}
                       onClick={canSort ? header.column.getToggleSortingHandler() : undefined}
                       aria-sort={
@@ -334,6 +368,15 @@ export function DataTable<TData, TValue>({
                           {canSort && <SortIndicator direction={header.column.getIsSorted()} />}
                         </span>
                       )}
+                      {canResize ? (
+                        <ColumnResizeHandle
+                          minWidth={header.column.columnDef.meta?.minWidth ?? MIN_COLUMN_WIDTH}
+                          width={sized ?? null}
+                          onResize={(px, persist) => setWidth(header.column.id, px, persist)}
+                          onCommit={commit}
+                          onReset={() => reset(header.column.id)}
+                        />
+                      ) : null}
                     </TableHead>
                   );
                 })}
@@ -363,11 +406,20 @@ export function DataTable<TData, TValue>({
                     {row.getVisibleCells().map((cell) => {
                       const grow = compact && cell.column.columnDef.meta?.grow;
                       const frozen = compact ? frozenIndex(cell.column.id) : -1;
+                      const sized = widths[cell.column.id];
                       return (
                         <TableCell
                           key={cell.id}
                           {...(frozen >= 0
                             ? frozenProps(frozen, frozen === frozenIds.length - 1)
+                            : {})}
+                          {...(sized != null
+                            ? {
+                                style: {
+                                  ...(frozen >= 0 ? frozenProps(frozen, false).style : undefined),
+                                  ...widthStyle(sized),
+                                },
+                              }
                             : {})}
                           className={cn(
                             compact && "whitespace-nowrap px-f8 py-f5",
@@ -379,6 +431,9 @@ export function DataTable<TData, TValue>({
                                 cell.column.columnDef.meta?.growMinClass ?? "min-w-[13rem]",
                                 "max-w-0",
                               ),
+                            // A column the user sized: the text is cut at that width with "…", and
+                            // the caps a screen put on its cell content no longer apply.
+                            sized != null && "overflow-hidden text-ellipsis [&>*]:!max-w-none",
                           )}
                         >
                           {grow ? (
