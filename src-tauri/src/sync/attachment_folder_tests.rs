@@ -38,7 +38,9 @@ fn a_path_is_inside_a_folder_only_with_plain_components() {
 async fn an_equipment_photo_naming_a_message_file_is_never_read_or_removed() {
     let db = started_db().await;
     let dir = tempfile::tempdir().expect("dir");
-    let created = RowFactory::new().create(&db, "asset_photos").await.expect("photo");
+    // One factory: a second one would repeat the generated codes of the parent rows.
+    let mut factory = RowFactory::new();
+    let created = factory.create(&db, "asset_photos").await.expect("photo");
     let photo = scalar_i64(
         &db,
         "SELECT id FROM asset_photos WHERE rowid = ?",
@@ -73,7 +75,7 @@ async fn an_equipment_photo_naming_a_message_file_is_never_read_or_removed() {
     assert!(dir.path().join(MESSAGE_FILE).is_file(), "the message file is kept");
 
     // A photo in its own folder is read as before.
-    let created = RowFactory::new().create(&db, "asset_photos").await.expect("photo");
+    let created = factory.create(&db, "asset_photos").await.expect("photo");
     let own = scalar_i64(
         &db,
         "SELECT id FROM asset_photos WHERE rowid = ?",
