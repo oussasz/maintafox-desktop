@@ -11,8 +11,8 @@ Les fichiers sont dans `docs/training/dataset/` (CSV, séparateur `;`, sauf pers
 
 ## Avant de commencer (une fois, 3 minutes)
 
-1. **Organisation > Modèle** : créer les types de nœud **Site** (type racine) et **Zone** (sous « Peut porter », cochez **Équipements**
-   et **Travaux**), la règle « Site contient Zone », puis **publier** le modèle.
+1. **Organisation > Modèle** : créer les types de nœud **Site** (type racine) et **Zone** (dans « Ce que les unités de ce niveau peuvent
+   porter », cochez **Équipements** et **Travaux**), la règle « Site contient Zone », puis **publier** le modèle.
 2. Se connecter avec un compte administrateur. Le magasin **MAIN** et son emplacement **MAIN-BIN**,
    les classes d'équipement (pompe, moteur, vanne…), les criticités A à D, les modes de défaillance
    et les causes sont déjà fournis par l'application : rien à saisir.
