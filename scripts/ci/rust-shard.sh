@@ -23,13 +23,17 @@ case "$mode" in
     { grep -E ': test$' || true; } | sed 's/: test$//' | LC_ALL=C sort -u > "$all"
     total=$(wc -l < "$all")
     if [ "$total" -eq 0 ]; then echo "::error::cargo listed no library tests." >&2; exit 1; fi
-    awk -v k="$k" -v n="$n" '(NR - 1) % n == k - 1' "$all"
+    if [ "$k" -lt 1 ] || [ "$k" -gt "$n" ]; then echo "::error::Shard $k is not between 1 and $n." >&2; exit 1; fi
+    picked=$(awk -v k="$k" -v n="$n" '(NR - 1) % n == k - 1' "$all")
+    # An empty selection would make `cargo test -- --exact` (no names) run EVERY test.
+    if [ -z "$picked" ]; then echo "::error::Shard $k of $n selected no test." >&2; exit 1; fi
+    printf '%s\n' "$picked"
     ;;
   proof)
     k="${2:?shard number}"
     all="${SHARD_ALL_FILE:?SHARD_ALL_FILE}"; sel="${SHARD_SELECTED_FILE:?SHARD_SELECTED_FILE}"
     log="${SHARD_TEST_LOG:?SHARD_TEST_LOG}"; proof="${SHARD_PROOF_FILE:?SHARD_PROOF_FILE}"
-    result=$(grep -E '^test result: ' "$log" | tail -n 1 || true)
+    result=$(sed 's/\x1b\[[0-9;]*m//g' "$log" | grep -E '^test result: ' | tail -n 1 || true)
     if [ -z "$result" ]; then echo "::error::No 'test result:' line in the shard's test log." >&2; exit 1; fi
     num() { printf '%s' "$result" | sed -n "s/.* \([0-9][0-9]*\) $1.*/\1/p" | head -n 1; }
     {
@@ -50,7 +54,11 @@ case "$mode" in
     err() { echo "::error::$*" >&2; fail=1; }
     for i in $(seq 1 "$n"); do
       [ -f "$dir/shard-$i.txt" ] || { err "shard $i has no proof file."; continue; }
+      [ "$(sed -n 's/^shard=//p' "$dir/shard-$i.txt" | head -n 1)" = "$i" ] || err "proof file shard-$i.txt is for another shard."
     done
+    # A matrix with more shards than N would leave the extra ones running every test unchecked.
+    found=$(find "$dir" -maxdepth 1 -name 'shard-*.txt' | wc -l | tr -d ' ')
+    [ "$found" -eq "$n" ] || err "found $found shard proofs, expected exactly $n (the matrix and RUST_TEST_SHARDS disagree)."
     [ "$fail" -eq 0 ] || exit 1
     total=$(get 1 total); sha=$(get 1 sha)
     sum_selected=0; sum_done=0

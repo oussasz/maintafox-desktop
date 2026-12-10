@@ -249,6 +249,7 @@ jobs:
           path: ${{ runner.temp }}/shard-${{ matrix.shard }}.txt
           if-no-files-found: error
           retention-days: 1
+          overwrite: true
 
   # Everything of the former single job that is not a library test: the binary, the integration tests
   # (every `tests/*.rs` target, found with cargo metadata so a new one is never missed), the doc tests
