@@ -164,7 +164,7 @@ describe("Textarea aiAssist", () => {
     svc.assistText.mockResolvedValue({ status: "rejected", proposal: null });
     renderField("fuite au jont");
     openMenu();
-    fireEvent.click(await screen.findByTestId("ai-field-assist-rephrase"));
+    fireEvent.click(await screen.findByTestId("ai-field-assist-correct"));
     await waitFor(() => expect(screen.getByRole("status")).toHaveTextContent("field.rejected"));
     expect(screen.getByLabelText("note")).toHaveValue("fuite au jont");
   });
@@ -177,7 +177,7 @@ describe("Textarea aiAssist", () => {
       </PermissionContext.Provider>,
     );
     openMenu();
-    fireEvent.click(await screen.findByTestId("ai-field-assist-rephrase"));
+    fireEvent.click(await screen.findByTestId("ai-field-assist-correct"));
     await screen.findByTestId("ai-field-proposal");
     fireEvent.click(screen.getByText("field.accept"));
     expect(screen.getByLabelText("note")).toHaveValue("fuite au jont");

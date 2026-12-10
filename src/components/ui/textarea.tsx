@@ -5,7 +5,7 @@ import { cn } from "@/lib/utils";
 
 export interface TextareaProps extends React.TextareaHTMLAttributes<HTMLTextAreaElement> {
   /**
-   * The "IA" assist (Corriger / Reformuler / Compléter) at the bottom right: only on maintenance
+   * The "IA" assist (Corriger / Compléter) at the bottom right: only on maintenance
    * fields where people write a narrative (work order, request, preventive, round notes).
    */
   aiAssist?: boolean;

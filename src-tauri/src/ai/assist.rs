@@ -1,12 +1,13 @@
-//! "IA" assist in long text fields (owner decision, 9 December 2026): Corriger, Reformuler,
-//! Compléter, on text the person wrote. The model proposes; the window shows the proposal under
+//! "IA" assist in long text fields (owner decision, 9 December 2026): Corriger and Compléter, on
+//! text the person wrote. The model proposes; the window shows the proposal under
 //! the field with Accepter / Refuser, and nothing is written to the database.
 //!
 //! The model never adds a fact:
-//! - Corriger and Reformuler: the proposal is checked here. The same numbers and codes (with their
-//!   units and signs), the same negations and OK/NOK words, no new name or acronym, the length
-//!   stays close and most of the person's words stay. Corriger may only respell words; Reformuler
-//!   may add only a few linking words. Otherwise the proposal is dropped and the field stays as is.
+//! - Corriger: the proposal is checked here. The same numbers and codes (with their units and
+//!   signs, in their place), the same negations and OK/NOK words, no new name or acronym, and every
+//!   word of the person, in order, at most respelled (an article may be added). Otherwise the
+//!   proposal is dropped and the field stays as is. (A free rewording cannot be checked this way:
+//!   "Reformuler" was removed after review, 10 December 2026.)
 //! - Compléter: the model only picks what is missing from a fixed list of categories (never free
 //!   text, which could carry a fact). The person's text is kept exactly; Rust adds one
 //!   "[à préciser : …]" marker per category after it.
@@ -27,8 +28,6 @@ use super::engine::Endpoint;
 pub enum AssistMode {
     /// Spelling and grammar only.
     Correct,
-    /// Same content, clearer.
-    Rephrase,
     /// Name what is missing, as markers after the text.
     Complete,
 }
@@ -74,11 +73,6 @@ fn system(mode: AssistMode) -> String {
 sens, ni l'ordre, ni le vocabulaire technique, ni les abréviations du métier. Réponds avec le texte corrigé \
 seul, sans guillemets ni commentaire."
         }
-        AssistMode::Rephrase => {
-            "Reformule le texte pour qu'il soit clair et professionnel, en phrases courtes, avec exactement \
-les mêmes informations : rien en plus, rien en moins. Réponds avec le texte reformulé seul, sans guillemets \
-ni commentaire."
-        }
         AssistMode::Complete => {
             "Pour un compte rendu de maintenance, dis seulement quelles informations utiles manquent dans le \
 texte. Choisis au plus 5 codes dans cette liste : symptome (symptôme observé), cause, action (action \
@@ -123,7 +117,7 @@ pub enum InputError {
     TooLong,
 }
 
-/// Asks the model. Corriger / Reformuler return the proposed text; Compléter returns the raw
+/// Asks the model. Corriger returns the proposed text; Compléter returns the raw
 /// JSON with the missing points (read by [`missing_points`]).
 pub async fn ask(
     client: &reqwest::Client,
@@ -138,7 +132,7 @@ pub async fn ask(
             {"role": "system", "content": system(mode)},
             {"role": "user", "content": assist_input(text)}
         ],
-        "temperature": match mode { AssistMode::Correct => 0.1, AssistMode::Rephrase => 0.3, AssistMode::Complete => 0.2 },
+        "temperature": match mode { AssistMode::Correct => 0.1, AssistMode::Complete => 0.2 },
         // About 3.5 characters per token, with room for accents and a longer rewording.
         "max_tokens": match mode {
             AssistMode::Complete => 200,
@@ -186,6 +180,8 @@ fn words(text: &str) -> Vec<String> {
                 .flat_map(char::to_lowercase)
                 .map(fold_accent)
                 .collect::<String>()
+                .replace('œ', "oe")
+                .replace('æ', "ae")
         })
         .filter(|w| !w.is_empty())
         .collect()
@@ -209,56 +205,129 @@ fn fold_accent(c: char) -> char {
 
 /// Units that belong to the number before them ("2,5 bar" and "2.5bar" are the same figure).
 /// No "a" (ampere): in French it is mostly the verb ("45x60 a été changé").
-const UNITS: [&str; 43] = [
+const UNITS: &[&str] = &[
     "bar", "mbar", "pa", "kpa", "mpa", "psi", "v", "mv", "kv", "ma", "ka", "w", "kw", "mw", "kwh", "hz", "khz", "rpm",
     "mm", "cm", "m", "km", "um", "µm", "g", "kg", "t", "l", "ml", "c", "°c", "k", "s", "min", "h", "j", "%", "nm", "n",
     "kn", "ohm", "db", "lux",
 ];
 
 /// Numbers and codes (any word with a digit, in any script), with their sign and unit, written the
-/// same way whatever the decimal mark.
-fn figures(text: &str) -> HashSet<String> {
+/// same way whatever the decimal mark; in order, each with the nearest telling word before and after it.
+fn figures(text: &str) -> Vec<(String, HashSet<String>)> {
+    enum Tok {
+        Fig(String),
+        Word(String),
+    }
     let raw: Vec<&str> = text.split(is_separator).filter(|t| !t.is_empty()).collect();
-    let mut out = HashSet::new();
-    for (i, token) in raw.iter().enumerate() {
+    let mut toks: Vec<Tok> = vec![];
+    let mut i = 0;
+    while i < raw.len() {
+        let token = raw[i];
+        i += 1;
         let Some(start) = token.find(|c: char| c.is_alphanumeric()) else {
             continue;
         };
         let body = token[start..].trim_end_matches(|c: char| !c.is_alphanumeric() && c != '%');
+        let lower = body.to_lowercase();
+        // "n° 3" is "N°3".
+        if lower == "n" && token.contains(['°', 'º']) {
+            if let Some(next) = raw.get(i).filter(|t| t.starts_with(char::is_numeric)) {
+                let num = next.trim_end_matches(|c: char| !c.is_alphanumeric());
+                toks.push(Tok::Fig(format!("n{}", num.to_lowercase())));
+                i += 1;
+                continue;
+            }
+        }
         if !body.chars().any(char::is_numeric) {
+            let w: String = lower.chars().map(fold_accent).collect();
+            toks.push(Tok::Word(w.trim_matches(|c: char| !c.is_alphanumeric()).to_string()));
             continue;
         }
         let mut figure = String::new();
         if token[..start].ends_with(['-', '−']) && body.starts_with(char::is_numeric) {
             figure.push('-');
         }
-        figure.extend(body.chars().flat_map(char::to_lowercase));
+        figure.push_str(&lower);
         // The unit written apart, when nothing (a comma, a full stop) separates it from the number.
         let ends_clean = token.ends_with(|c: char| c.is_alphanumeric() || c == '%');
-        if let Some(next) = raw.get(i + 1).filter(|_| ends_clean) {
+        // "4,5 mm/s": the unit may itself be split at "/".
+        let mut clean = ends_clean;
+        while let Some(next) = raw.get(i).filter(|_| clean) {
             let unit = next
                 .trim_end_matches(|c: char| !c.is_alphanumeric() && c != '%')
                 .to_lowercase();
-            if UNITS.contains(&unit.as_str()) {
-                figure.push_str(&unit);
+            if !UNITS.contains(&unit.as_str()) {
+                break;
+            }
+            figure.push_str(&unit);
+            clean = next.ends_with(|c: char| c.is_alphanumeric() || c == '%');
+            i += 1;
+        }
+        toks.push(Tok::Fig(
+            figure.replace(',', ".").replace(['°', 'º'], "").replace("n.", "n"),
+        ));
+    }
+    let mut out: Vec<(String, HashSet<String>)> = vec![];
+    for (k, tok) in toks.iter().enumerate() {
+        let Tok::Fig(f) = tok else { continue };
+        let mut near = HashSet::new();
+        // The nearest word on each side that says something (not "à", "le", "ok").
+        let telling = |t: &Tok| matches!(t, Tok::Word(w) if w.chars().count() >= 3 && !LINKING.contains(&w.as_str()));
+        let before = toks[..k]
+            .iter()
+            .rev()
+            .take_while(|t| matches!(t, Tok::Word(_)))
+            .find(|t| telling(t));
+        let after = toks[k + 1..]
+            .iter()
+            .take_while(|t| matches!(t, Tok::Word(_)))
+            .find(|t| telling(t));
+        for t in [before, after].into_iter().flatten() {
+            if let Tok::Word(w) = t {
+                near.insert(w.clone());
             }
         }
-        out.insert(figure.replace(',', ".").replace('°', ""));
+        out.push((f.clone(), near));
     }
     out
 }
 
+/// The same numbers and codes, in the same order, each still next to one of its words:
+/// "2 pompes, 3 moteurs" can become neither "3 pompes, 2 moteurs" nor "2 moteurs, 3 pompes".
+fn same_figures(original: &str, proposed: &str) -> bool {
+    let (theirs, ours) = (figures(original), figures(proposed));
+    theirs.len() == ours.len()
+        && theirs.iter().zip(&ours).all(|((f, near), (g, our_near))| {
+            f == g
+                && (near.is_empty()
+                    || our_near.is_empty()
+                    || near.iter().any(|w| our_near.iter().any(|o| same_word(w, o))))
+        })
+}
+
 /// Words that turn a fact around or state a result: they must stay the same, the same number of times.
-const POLARITY: [&str; 23] = [
-    "pas", "non", "aucun", "aucune", "sans", "jamais", "rien", "ni", "not", "no", "never", "none", "nothing",
-    "without", "ma", "mach", "machi", "mashi", "walou", "walo", "ok", "nok", "hs",
+const POLARITY: &[&str] = &[
+    "pas", "non", "aucun", "aucune", "sans", "jamais", "rien", "ras", "ni", "ne", "plus", "guere", "not", "no",
+    "never", "none", "nothing", "without", "cannot", "unable", "ma", "mach", "machi", "mashi", "walou", "walo", "ok",
+    "nok", "hs", "off",
+];
+
+/// "ne" written joined to its verb ("nest", "n'est", "nont"), and English "isnt", "don't"…
+const JOINED_NE: &[&str] = &["nest", "nont", "nai", "netait", "navait", "navons", "nemp"];
+const JOINED_NOT: &[&str] = &[
+    "dont", "doesnt", "didnt", "isnt", "wasnt", "arent", "werent", "cant", "wont", "couldnt",
 ];
 
 fn polarity(text: &str) -> HashMap<String, usize> {
     let mut counts = HashMap::new();
     for w in words(text) {
-        let key = if w.ends_with("n't") || w.ends_with("n’t") {
+        let key = if w.ends_with("n't") || w.ends_with("n’t") || JOINED_NOT.contains(&w.as_str()) {
             "n't".to_string()
+        } else if w.starts_with("n'") || w.starts_with("n’") || JOINED_NE.contains(&w.as_str()) {
+            "ne".to_string()
+        } else if w.chars().count() >= 5 && w.starts_with("ma") && (w.ends_with("ch") || w.ends_with("sh")) {
+            // Darija "ma…ch" around the verb ("makhdamch").
+            "ma-ch".to_string()
         } else if POLARITY.contains(&w.as_str()) {
             w
         } else {
@@ -269,60 +338,47 @@ fn polarity(text: &str) -> HashMap<String, usize> {
     counts
 }
 
-/// Linking words a rewording may add without adding a fact (accents folded).
-const LINKING: [&str; 52] = [
-    "avec",
-    "dans",
-    "pour",
-    "sont",
-    "etait",
-    "etaient",
-    "etre",
-    "avoir",
-    "fait",
-    "faite",
-    "effectue",
-    "effectuee",
-    "realise",
-    "realisee",
-    "apres",
-    "avant",
-    "puis",
-    "alors",
-    "lors",
-    "cette",
-    "celui",
-    "celle",
-    "leur",
-    "leurs",
-    "tous",
-    "toutes",
-    "tout",
-    "toute",
-    "mais",
-    "donc",
-    "comme",
-    "aussi",
-    "ainsi",
-    "suite",
-    "with",
-    "that",
-    "this",
-    "there",
-    "were",
-    "been",
-    "have",
-    "after",
-    "before",
-    "then",
-    "from",
-    "into",
-    "also",
-    "which",
-    "their",
-    "when",
-    "while",
-    "done",
+/// Words a rewording may add without adding a fact (articles, prepositions, auxiliaries; accents
+/// folded). Anything else it adds counts as new content.
+const LINKING: &[&str] = &[
+    "le", "la", "les", "un", "une", "des", "du", "de", "au", "aux", "et", "en", "est", "sont", "ete", "etait",
+    "etaient", "avec", "dans", "pour", "sur", "par", "il", "elle", "qui", "que", "the", "an", "of", "to", "and", "was",
+    "were", "is", "are", "been", "has", "have", "had", "with", "at", "in", "by", "it", "its", "for",
+];
+
+/// Words a correction may add: articles and "de" (never "un", which counts, nor "à", which turns
+/// "vérifié" into "à vérifier").
+const INSERTABLE: &[&str] = &[
+    "le", "la", "les", "l", "de", "du", "des", "d", "au", "aux", "the", "an", "of",
+];
+
+/// A word and its elided form ("le alignement" → "l'alignement", "que il" → "qu'il").
+const ELISIONS: &[(&str, &str)] = &[
+    ("le", "l"),
+    ("la", "l"),
+    ("de", "d"),
+    ("que", "qu"),
+    ("ne", "n"),
+    ("je", "j"),
+    ("se", "s"),
+    ("me", "m"),
+    ("te", "t"),
+];
+
+/// Words one letter apart that mean different things (accents folded).
+const LOOKALIKES: &[(&str, &str)] = &[
+    ("coupe", "couple"),
+    ("coupee", "couplee"),
+    ("coupes", "couples"),
+    ("sale", "sable"),
+    ("serre", "serie"),
+    ("pose", "posee"),
+    ("bloque", "bloquee"),
+];
+
+/// Prefixes that turn a word around ("normale" / "anormale", "monté" / "démonté").
+const NEGATING_PREFIXES: &[&str] = &[
+    "a", "in", "im", "ir", "il", "de", "des", "dis", "mal", "non", "un", "mis",
 ];
 
 fn edit_distance(a: &[char], b: &[char]) -> usize {
@@ -348,20 +404,117 @@ fn is_respelling(word: &str, theirs: &[Vec<char>]) -> bool {
         .any(|o| o.len().abs_diff(w.len()) <= tolerance && edit_distance(&w, o) <= tolerance)
 }
 
-/// A name or an acronym the person never wrote: two capitals or more ("SKF"), or a capital
-/// inside a sentence ("Grundfos").
-fn new_name(original: &str, proposed: &str) -> bool {
-    let known: HashSet<String> = words(original).into_iter().collect();
-    let mut sentence_start = true;
-    for token in proposed.split(is_separator).filter(|t| !t.is_empty()) {
-        let word: String = token.trim_matches(|c: char| !c.is_alphanumeric()).to_string();
-        let capitals = word.chars().filter(|c| c.is_uppercase()).count();
-        let first_capital = word.chars().next().is_some_and(char::is_uppercase);
-        let folded: String = word.chars().flat_map(char::to_lowercase).map(fold_accent).collect();
-        if (capitals >= 2 || (first_capital && !sentence_start)) && !known.contains(&folded) {
-            return true;
+/// `p` is `o` respelled: the same first letter, a few letters off, never a word turned around by a
+/// prefix or the Darija "-ch".
+fn same_word(o: &str, p: &str) -> bool {
+    if o == p {
+        return true;
+    }
+    // A figure is never "respelled": only its decimal mark may change.
+    if o.chars().any(char::is_numeric) || p.chars().any(char::is_numeric) {
+        return o.replace(',', ".") == p.replace(',', ".");
+    }
+    let (oc, pc): (Vec<char>, Vec<char>) = (o.chars().collect(), p.chars().collect());
+    // Short words and Roman numerals ("II", "III") are never respelled.
+    let roman = |w: &[char]| w.iter().all(|c| "ivxlcdm".contains(*c));
+    if oc.len() <= 3 || pc.len() <= 3 || (roman(&oc) && roman(&pc)) || oc[0] != pc[0] {
+        return false;
+    }
+    if LOOKALIKES
+        .iter()
+        .any(|&(a, b)| (o == a && p == b) || (o == b && p == a))
+    {
+        return false;
+    }
+    // "vérifié" and "à vérifier" are not the same fact (done / to do); nor "checked" and "check".
+    let tense = |w: &str| {
+        if w.ends_with("er") || w.ends_with("ers") {
+            1
+        } else if w.ends_with("ing") {
+            2
+        } else if w.ends_with("ed") {
+            3
+        } else {
+            0
         }
-        sentence_start = token.ends_with(['.', '!', '?', ':']);
+    };
+    if tense(o) != tense(p) {
+        return false;
+    }
+    let turned = |a: &str, b: &str| {
+        NEGATING_PREFIXES.iter().any(|pre| a.strip_prefix(pre) == Some(b)) || a.strip_suffix("ch") == Some(b)
+    };
+    if turned(o, p) || turned(p, o) {
+        return false;
+    }
+    // One letter off, two for a long word ("defaillence" → "défaillance", "roulment" → "roulement").
+    let tolerance = if oc.len().max(pc.len()) <= 8 { 1 } else { 2 };
+    oc.len().abs_diff(pc.len()) <= tolerance && edit_distance(&oc, &pc) <= tolerance
+}
+
+/// Words split at apostrophes too ("l'alignement" → "l", "alignement"), "n°3" read as "n3".
+fn plain_words(text: &str) -> Vec<String> {
+    words(text)
+        .iter()
+        .flat_map(|w| {
+            w.split(['\'', '’'])
+                .map(|p| p.replace(['°', 'º'], ""))
+                .collect::<Vec<_>>()
+        })
+        .filter(|w| !w.is_empty())
+        .collect()
+}
+
+/// A correction keeps every word of the person, in order, each at most respelled; it may only add
+/// an article, elide a word ("le alignement" → "l'alignement"), split a joined one ("nest" →
+/// "n'est") or join a split one ("a pres" → "après").
+fn only_respelled(original: &str, proposed: &str) -> bool {
+    let (theirs, ours) = (plain_words(original), plain_words(proposed));
+    let elided = |t: &str, p: &str| ELISIONS.iter().any(|&(full, short)| t == full && p == short);
+    let (mut i, mut j) = (0, 0);
+    while i < theirs.len() {
+        let Some(p) = ours.get(j) else { return false };
+        if same_word(&theirs[i], p) || elided(&theirs[i], p) {
+            i += 1;
+            j += 1;
+        } else if ours.get(j + 1).is_some_and(|q| format!("{p}{q}") == theirs[i]) {
+            i += 1;
+            j += 2;
+        } else if theirs
+            .get(i + 1)
+            .is_some_and(|t| same_word(&format!("{}{t}", theirs[i]), p))
+        {
+            i += 2;
+            j += 1;
+        } else if INSERTABLE.contains(&p.as_str()) {
+            j += 1;
+        } else {
+            return false;
+        }
+    }
+    ours[j..].iter().all(|p| INSERTABLE.contains(&p.as_str()))
+}
+
+/// A name or an acronym the person never wrote: two capitals or more ("SKF"), or a capital
+/// inside a sentence ("Grundfos"). A line or a bullet starts a sentence.
+fn new_name(original: &str, proposed: &str) -> bool {
+    let known = words(original);
+    for line in proposed.lines() {
+        let mut sentence_start = true;
+        for token in line.split(is_separator).filter(|t| !t.is_empty()) {
+            let word: String = token.trim_matches(|c: char| !c.is_alphanumeric()).to_string();
+            if word.is_empty() {
+                continue;
+            }
+            let capitals = word.chars().filter(|c| c.is_uppercase()).count();
+            let first_capital = word.chars().next().is_some_and(char::is_uppercase);
+            let folded: String = word.chars().flat_map(char::to_lowercase).map(fold_accent).collect();
+            let known_word = known.iter().any(|k| same_word(k, &folded));
+            if (capitals >= 2 || (first_capital && !sentence_start)) && !known_word {
+                return true;
+            }
+            sentence_start = token.ends_with(['.', '!', '?', ':']);
+        }
     }
     false
 }
@@ -377,7 +530,7 @@ fn unwrap_answer(answer: &str) -> String {
     s.to_string()
 }
 
-/// Checks a Corriger / Reformuler proposal against the person's text. `None`: dropped (the field
+/// Checks a Corriger proposal against the person's text. `None`: dropped (the field
 /// is left as it is). The text returned carries no upstream name.
 pub fn check_rewrite(mode: AssistMode, original: &str, answer: &str) -> Option<String> {
     let proposed = white_label(&unwrap_answer(answer));
@@ -385,7 +538,7 @@ pub fn check_rewrite(mode: AssistMode, original: &str, answer: &str) -> Option<S
         return None;
     }
     // The same numbers and codes, units and signs included: none added, none dropped.
-    if figures(&proposed) != figures(original) {
+    if !same_figures(original, &proposed) {
         return None;
     }
     // The same negations and results ("pas", "not", "machi", "OK", "NOK", "HS").
@@ -399,7 +552,6 @@ pub fn check_rewrite(mode: AssistMode, original: &str, answer: &str) -> Option<S
     let ratio = after / before.max(1.0);
     let (min_ratio, max_ratio, min_kept) = match mode {
         AssistMode::Correct => (0.75, 1.3, 0.5),
-        AssistMode::Rephrase => (0.45, 1.7, 0.3),
         AssistMode::Complete => return None,
     };
     if !(min_ratio..=max_ratio).contains(&ratio) {
@@ -417,27 +569,9 @@ pub fn check_rewrite(mode: AssistMode, original: &str, answer: &str) -> Option<S
             return None;
         }
     }
-    // Words the person never wrote, even respelled.
-    let theirs_chars: Vec<Vec<char>> = theirs_all.iter().map(|w| w.chars().collect()).collect();
-    let new_words: Vec<&String> = ours
-        .iter()
-        .filter(|w| w.chars().count() >= 3 && !is_respelling(w, &theirs_chars))
-        .collect();
-    match mode {
-        // A correction only respells.
-        AssistMode::Correct if !new_words.is_empty() => return None,
-        // A rewording may add a few linking words, never content.
-        AssistMode::Rephrase => {
-            let content = ours.iter().filter(|w| w.chars().count() >= 4).count();
-            let added = new_words
-                .iter()
-                .filter(|w| w.chars().count() >= 4 && !LINKING.contains(&w.as_str()))
-                .count();
-            if added > content * 15 / 100 {
-                return None;
-            }
-        }
-        _ => {}
+    // A correction only respells the person's words, in their order.
+    if !only_respelled(original, &proposed) {
+        return None;
     }
     Some(proposed)
 }
