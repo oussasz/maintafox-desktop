@@ -349,7 +349,13 @@ export const TERMINAL_PERMIT_STATUSES: ReadonlySet<string> = new Set([
 export async function getPermitForWorkOrder(workOrderId: number): Promise<WorkPermitRecord | null> {
   const { items: rows } = await listWorkPermits({ linked_work_order_id: workOrderId, limit: 50 });
   const rank = (p: WorkPermitRecord): number =>
-    p.status === "active" ? 0 : TERMINAL_PERMIT_STATUSES.has(p.status) ? 2 : 1;
+    p.status === "active"
+      ? 0
+      : p.status === "suspended" || p.status === "revalidation_required"
+        ? 1 // a permit that stops the work must not hide behind a newer draft
+        : TERMINAL_PERMIT_STATUSES.has(p.status)
+          ? 3
+          : 2;
   return [...rows].sort((a, b) => rank(a) - rank(b) || b.id - a.id)[0] ?? null;
 }
 

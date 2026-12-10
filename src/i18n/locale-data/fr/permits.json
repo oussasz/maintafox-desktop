@@ -174,8 +174,8 @@
     "zeroEnergyNotRecorded": "Test d'énergie zéro : test non enregistré",
     "state": {
       "pending": "Non posée",
-      "applied": "Cadenas posé — à vérifier",
-      "verified": "Vérifiée — énergie zéro",
+      "applied": "Cadenas posé — énergie zéro à vérifier",
+      "verified": "Vérifiée",
       "removed": "Retrait vérifié",
       "cancelled": "Annulée",
       "takenOff": "Cadenas retiré — retrait à vérifier"
@@ -348,8 +348,8 @@
     "ready": "Le permis est actif : l'intervention peut démarrer.",
     "stopSuspended": "Permis suspendu : arrêtez l'intervention jusqu'à la levée de la suspension.",
     "stopRevalidation": "Revalidation du permis requise : arrêtez l'intervention jusqu'à la revalidation.",
-    "stopExpired": "Permis expiré : l'intervention n'est plus couverte, arrêtez le travail.",
-    "stopCancelled": "Permis annulé : l'intervention n'est plus couverte, arrêtez le travail.",
+    "stopExpired": "Permis expiré : l'intervention n'est plus couverte, arrêtez l'intervention.",
+    "stopCancelled": "Permis annulé : l'intervention n'est plus couverte, arrêtez l'intervention.",
     "create": "Créer le permis",
     "open": "Ouvrir le permis",
     "loadError": "Impossible de charger le permis de cet ordre de travail : {{message}}"

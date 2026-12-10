@@ -287,7 +287,7 @@ const PERMITS = [
     status: "suspended",
     type: 1,
     asset: "PMP-102",
-    wo: "OT-2026-0112",
+    wo: "OT-2026-0401",
     // Work order 5 of the sample list (OT-2026-0401, in progress), so its permit gate shows the suspension.
     woId: 5,
     ...APPROVED,

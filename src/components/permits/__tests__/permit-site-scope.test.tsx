@@ -90,7 +90,6 @@ vi.mock("@/hooks/use-session", () => ({
 
 const gate = vi.hoisted(() => ({ permit: null as unknown }));
 const svc = vi.hoisted(() => ({
-  TERMINAL_PERMIT_STATUSES: new Set(["closed", "handed_back", "cancelled", "expired"]),
   getPermitForWorkOrder: vi.fn(),
   listPermitIsolations: vi.fn(),
   listPermitIsolationOptions: vi.fn(),
@@ -101,7 +100,10 @@ const svc = vi.hoisted(() => ({
   appendPermitHandoverLog: vi.fn(),
   createWorkPermit: vi.fn(),
 }));
-vi.mock("@/services/permit-service", () => svc);
+vi.mock("@/services/permit-service", async (importActual) => ({
+  ...(await importActual<Record<string, unknown>>()),
+  ...svc,
+}));
 
 vi.mock("@/components/assets/AssetPicker", () => ({
   AssetPicker: ({ onChange }: { onChange: (a: unknown) => void }) => (
@@ -413,7 +415,7 @@ describe("create dialog", () => {
       ["expired", enPermits.woGate.stopExpired],
       ["cancelled", enPermits.woGate.stopCancelled],
     ])("says to stop the work, in the danger tone, for a %s permit", async (status, sentence) => {
-      rightsAt.byNode.set(0, [P.PTW_VIEW]);
+      rightsAt.byNode.set(0, [P.PTW_VIEW, P.PTW_ISSUE]);
       svc.getPermitForWorkOrder.mockResolvedValue(permit({ status, linked_work_order_id: 9 }));
       render(
         <MemoryRouter>
@@ -426,6 +428,10 @@ describe("create dialog", () => {
       expect(card).toHaveTextContent(sentence);
       // The permit's own status reads next to it, with its cycle mark.
       expect(card).toHaveTextContent(enPermits.status[status as keyof typeof enPermits.status]);
+      expect(screen.getByRole("button", { name: enPermits.woGate.open })).toBeTruthy();
+      // A stop permit still in force cannot be replaced; an ended one can be asked again.
+      const ended = status === "expired" || status === "cancelled";
+      expect(screen.queryByRole("button", { name: enPermits.woGate.create }) !== null).toBe(ended);
     });
 
     it("stays green only for an active permit", async () => {

@@ -150,7 +150,9 @@ export function WoPermitGateCard({
         >
           {t("woGate.open")}
         </Button>
-      ) : can(P.PTW_ISSUE) ? (
+      ) : null}
+      {/* No live permit (none yet, or the last one expired / was cancelled): a new one can be asked. */}
+      {!live && can(P.PTW_ISSUE) ? (
         <Button
           size="sm"
           onClick={() => navigate(`/permits?${PERMIT_QUERY_CREATE_FOR_WO}=${workOrderId}`)}
