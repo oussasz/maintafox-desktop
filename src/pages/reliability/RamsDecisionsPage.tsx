@@ -20,6 +20,7 @@ import { ErrorState } from "@/components/ui/data-state";
 import { StatusChip } from "@/components/ui/status-chip";
 import { RELIABILITY_DECISION_STATUS_TONE, toneOf } from "@/design-system/tone";
 import { useFormatters } from "@/hooks/use-formatters";
+import { useMediaQuery } from "@/hooks/useMediaQuery";
 import {
   type ReliabilityStudy,
   type StudyDecision,
@@ -109,20 +110,28 @@ export function RamsDecisionsPage() {
     },
   ];
 
+  // Narrower than a 1536 px window the "who" column goes (the study opens on the same people).
+  const wide = useMediaQuery("(min-width: 1536px)");
   const columns: ColumnDef<DecisionRow>[] = useMemo(
     () => [
       {
         accessorKey: "title",
         header: t("rams.decisionsPage.colDecision"),
+        meta: { grow: true, growMinClass: "min-w-[8rem]" },
         cell: ({ row }) => (
-          <span className="block max-w-[300px] truncate font-medium">{row.original.title}</span>
+          <span className="block truncate font-medium" title={row.original.title}>
+            {row.original.title}
+          </span>
         ),
       },
       {
         accessorKey: "study_title",
         header: t("rams.decisionsPage.colStudy"),
         cell: ({ row }) => (
-          <span className="block max-w-[220px] truncate text-text-secondary">
+          <span
+            className="block max-w-[7rem] truncate text-text-secondary"
+            title={row.original.study_title}
+          >
             {row.original.study_title}
           </span>
         ),
@@ -177,12 +186,19 @@ export function RamsDecisionsPage() {
         id: "people",
         accessorFn: (d) => d.proposed_by_name ?? "",
         header: t("rams.decisionsPage.colPeople"),
-        cell: ({ row }) => (
-          <span className="text-xs text-text-secondary">
-            {row.original.proposed_by_name ?? "—"}
-            {row.original.decided_by_name ? ` → ${row.original.decided_by_name}` : ""}
-          </span>
-        ),
+        cell: ({ row }) => {
+          const people = `${row.original.proposed_by_name ?? "—"}${
+            row.original.decided_by_name ? ` → ${row.original.decided_by_name}` : ""
+          }`;
+          return (
+            <span
+              className="block max-w-[7rem] truncate text-xs text-text-secondary"
+              title={people}
+            >
+              {people}
+            </span>
+          );
+        },
       },
       {
         accessorKey: "proposed_at",
@@ -191,6 +207,10 @@ export function RamsDecisionsPage() {
       },
     ],
     [t, formatDate, formatNumber],
+  );
+  const shownColumns = useMemo(
+    () => (wide ? columns : columns.filter((c) => !("id" in c && c.id === "people"))),
+    [columns, wide],
   );
 
   return (
@@ -221,10 +241,11 @@ export function RamsDecisionsPage() {
         <ErrorState error={error} onRetry={() => void load()} retrying={loading} />
       ) : (
         <DataTable
-          columns={columns}
+          columns={shownColumns}
           data={shown}
           isLoading={rows == null}
           pageSize={20}
+          density="compact"
           onRowClick={(d) => navigate(RAMS_PATH.study(d.study_id, "decisions"))}
           emptyMessage={t("rams.decisionsPage.empty")}
         />

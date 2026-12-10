@@ -347,9 +347,11 @@ export function PermitsPage() {
         id: "asset",
         accessorFn: (row) => formatAssetLabel(row) ?? "",
         header: t("columns.asset"),
+        // Takes the room left by the other columns and is cut with "…" (full label in the tooltip).
+        meta: { grow: true, growMinClass: "min-w-[7rem]" },
         cell: ({ row }) => (
           <span
-            className="block max-w-[15rem] truncate whitespace-nowrap text-xs text-text-muted"
+            className="block truncate whitespace-nowrap text-xs text-text-muted"
             title={formatAssetLabel(row.original) ?? undefined}
           >
             {formatAssetLabel(row.original) ?? t("detail.none")}

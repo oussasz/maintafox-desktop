@@ -160,7 +160,7 @@ function ThreadRow({
             <span
               className={cn(
                 "shrink-0 font-mono text-xs",
-                unread ? "font-semibold text-primary" : "text-text-muted",
+                unread ? "font-semibold text-primary dark:text-primary-light" : "text-text-muted",
               )}
             >
               {formatMessageTime(th.last_message_at)}
