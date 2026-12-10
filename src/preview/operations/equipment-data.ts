@@ -162,6 +162,9 @@ const ASSETS = ROWS.map(([code, name, cls, crit, status, site, parentId, parentC
   row_version: 1,
 }));
 
+/** The registry rows, shared with the equipment picker answer (overview-data.ts). */
+export { ASSETS };
+
 function orgRow(id: number, code: string, name: string, parent: number | null, owns: boolean) {
   return {
     node: {

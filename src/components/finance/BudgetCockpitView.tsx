@@ -151,7 +151,7 @@ export function BudgetCockpitView({
         id: "bucket",
         header: t("cockpit.col.category"),
         accessorFn: (r) => r.bucket_label,
-        cell: ({ row }) => row.original.bucket_label,
+        cell: ({ row }) => <span className="whitespace-nowrap">{row.original.bucket_label}</span>,
       },
       ...(["budget", "committed", "actual", "forecast"] as const).map(
         (key): ColumnDef<CockpitTableRow> => ({
