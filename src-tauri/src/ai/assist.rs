@@ -220,13 +220,25 @@ fn figures(text: &str) -> Vec<(String, HashSet<String>)> {
     }
     let raw: Vec<&str> = text.split(is_separator).filter(|t| !t.is_empty()).collect();
     let mut toks: Vec<Tok> = vec![];
+    // A comparison sign belongs to its number ("< 4,5 mm/s" is not "4,5 mm/s").
+    let sign_of = |s: &str| {
+        s.chars().last().and_then(|c| match c {
+            '<' | '＜' => Some('<'),
+            '>' | '＞' => Some('>'),
+            '≤' | '≥' | '±' | '~' | '≈' => Some(c),
+            _ => None,
+        })
+    };
+    let mut pending_sign: Option<char> = None;
     let mut i = 0;
     while i < raw.len() {
         let token = raw[i];
         i += 1;
         let Some(start) = token.find(|c: char| c.is_alphanumeric()) else {
+            pending_sign = sign_of(token.trim());
             continue;
         };
+        let sign = sign_of(&token[..start]).or(pending_sign.take());
         let body = token[start..].trim_end_matches(|c: char| !c.is_alphanumeric() && c != '%');
         let lower = body.to_lowercase();
         // "n° 3" is "N°3".
@@ -249,6 +261,9 @@ fn figures(text: &str) -> Vec<(String, HashSet<String>)> {
                 figure.push('-');
             } else if token[..start].ends_with('+') {
                 figure.push('+');
+            }
+            if let Some(c) = sign {
+                figure.insert(0, c);
             }
         }
         figure.push_str(&lower);
@@ -305,7 +320,7 @@ fn same_figures(original: &str, proposed: &str) -> bool {
             f == g
                 && (near.is_empty()
                     || our_near.is_empty()
-                    || near.iter().any(|w| our_near.iter().any(|o| same_word(w, o))))
+                    || near.iter().any(|w| our_near.iter().any(|o| same_word(singular(w), singular(o)))))
         })
 }
 
@@ -417,6 +432,64 @@ fn plural(w: &str) -> bool {
 /// which may stand for "à" ("travail a finir").
 const AUXILIARIES: &[&str] = &["ai", "avons", "avez", "ont", "ete"];
 
+/// Words after which a final "é" is a participle ("a changé", "est fermée").
+const PARTICIPLE_AFTER: &[&str] = &[
+    "a", "ai", "as", "avons", "avez", "ont", "est", "sont", "ete", "etait", "etaient", "suis", "sommes", "etes",
+];
+
+/// Words that open a complement: a verb before them is an order or a to-do ("change le joint"),
+/// so its final "é" may not be added.
+const DETERMINERS: &[&str] = &[
+    "le", "la", "les", "l", "un", "une", "des", "du", "d", "de", "ce", "cet", "cette", "ces", "mon", "ma", "mes",
+    "son", "sa", "ses", "notre", "nos", "votre", "vos", "leur", "leurs", "au", "aux", "tout", "tous", "toute",
+    "toutes",
+];
+
+/// Words after which a noun is plural ("les roulements", "deux joints").
+const PLURAL_BEFORE: &[&str] = &[
+    "les",
+    "des",
+    "ces",
+    "aux",
+    "mes",
+    "ses",
+    "nos",
+    "vos",
+    "leurs",
+    "plusieurs",
+    "quelques",
+    "deux",
+    "trois",
+    "quatre",
+    "cinq",
+    "six",
+    "sept",
+    "huit",
+    "neuf",
+    "dix",
+    "these",
+    "those",
+    "two",
+    "three",
+    "several",
+];
+
+/// Words after which a noun is singular ("le roulement", "un joint").
+const SINGULAR_BEFORE: &[&str] = &[
+    "le", "la", "l", "un", "une", "du", "au", "ce", "cet", "cette", "mon", "ma", "son", "sa", "an", "one", "this",
+    "that", "each", "chaque",
+];
+
+/// The word without a final s or x (the word-by-word check guards the number of a noun).
+fn singular(w: &str) -> &str {
+    w.trim_end_matches(['s', 'x'])
+}
+
+/// A figure of two or more ("2", "4,5").
+fn two_or_more(w: &str) -> bool {
+    w.replace(',', ".").parse::<f64>().is_ok_and(|n| n >= 2.0)
+}
+
 /// `p` is `o` respelled: the same first letter, a few letters off, never a word turned around by a
 /// prefix or the Darija "-ch".
 fn same_word(o: &str, p: &str) -> bool {
@@ -468,61 +541,122 @@ fn same_word(o: &str, p: &str) -> bool {
     oc.len().abs_diff(pc.len()) <= tolerance && edit_distance(&oc, &pc) <= tolerance
 }
 
-/// Words split at apostrophes too ("l'alignement" → "l", "alignement"), "n°3" read as "n3".
-fn plain_words(text: &str) -> Vec<String> {
-    words(text)
-        .iter()
-        .flat_map(|w| {
-            w.split(['\'', '’'])
-                .map(|p| p.replace(['°', 'º'], ""))
-                .collect::<Vec<_>>()
-        })
-        .filter(|w| !w.is_empty())
-        .collect()
+/// A word as the word-by-word check reads it.
+struct Word {
+    /// Lower case, accents folded, without "°" ("n°3" → "n3").
+    plain: String,
+    /// Written with a final "é" ("changé", "fermées"): a thing done, not an order or a to-do.
+    done: bool,
+    /// The first word of a line, a bullet or a sentence.
+    starts: bool,
+}
+
+/// The words of a text, split at apostrophes ("l'alignement" → "l", "alignement").
+fn word_list(text: &str) -> Vec<Word> {
+    let mut out = vec![];
+    for line in text.lines() {
+        let mut starts = true;
+        for piece in line.split(is_separator) {
+            let trimmed = piece.trim_matches(|c: char| !c.is_alphanumeric());
+            if !trimmed.is_empty() {
+                let lower: String = trimmed.chars().flat_map(char::to_lowercase).collect();
+                let mut first = true;
+                for part in lower.split(['\'', '’']) {
+                    let raw = part.replace(['°', 'º'], "");
+                    let plain = words(&raw).concat();
+                    if plain.is_empty() {
+                        continue;
+                    }
+                    let done = ["é", "ée", "és", "ées"].iter().any(|e| raw.ends_with(e));
+                    out.push(Word {
+                        plain,
+                        done,
+                        starts: starts && first,
+                    });
+                    first = false;
+                }
+                starts = false;
+            }
+            if piece.ends_with(['.', '!', '?', ':']) {
+                starts = true;
+            }
+        }
+    }
+    out
 }
 
 /// A correction keeps every word of the person, in order, each at most respelled; it may only add
 /// an article, elide a word ("le alignement" → "l'alignement"), split a joined one ("nest" →
 /// "n'est") or join a split one ("a pres" → "après").
 fn only_respelled(original: &str, proposed: &str) -> bool {
-    let (theirs, ours) = (plain_words(original), plain_words(proposed));
+    let (theirs, ours) = (word_list(original), word_list(proposed));
     let elided = |t: &str, p: &str| ELISIONS.iter().any(|&(full, short)| t == full && p == short);
     // Codes the person wrote in capitals ("GE", "PRS") stay exactly as they are.
     let caps = capitalised(original);
-    let respelled = |i: usize, p: &str| {
-        let t = theirs[i].as_str();
-        if t == p {
-            return true;
-        }
-        if caps.contains(t) {
-            return false;
-        }
-        let prev = i.checked_sub(1).map(|k| theirs[k].as_str());
+    let respelled = |i: usize, j: usize| {
+        let (tw, pw) = (&theirs[i], &ours[j]);
+        let (t, p) = (tw.plain.as_str(), pw.plain.as_str());
+        let prev = i.checked_sub(1).map(|k| theirs[k].plain.as_str());
+        let next = theirs.get(i + 1).map(|w| w.plain.as_str());
         // "j'ai changer" → "j'ai changé".
         if prev.is_some_and(|w| AUXILIARIES.contains(&w))
             && t.strip_suffix("er").is_some_and(|stem| p == format!("{stem}e"))
         {
             return true;
         }
-        // Agreement with the word before ("roulements changé" → "changés"), never a new plural.
+        // "changé" stays done. "change" becomes "changé" only as a participle: after "a", "est"…,
+        // or after a noun ("joint change"), never at the start of a sentence or before a
+        // complement ("Change le joint", an order).
+        if tw.done && !pw.done {
+            return false;
+        }
+        if !tw.done && pw.done {
+            let participle = prev.is_some_and(|w| PARTICIPLE_AFTER.contains(&w))
+                || (!tw.starts && !next.is_some_and(|w| DETERMINERS.contains(&w) || w.starts_with(char::is_numeric)));
+            if !participle {
+                return false;
+            }
+        }
+        if t == p {
+            return true;
+        }
+        if caps.contains(t) {
+            return false;
+        }
+        // Agreement only, never a new quantity: a noun after "les", "des", "2"… ("les roulement" →
+        // "les roulements"), after "le", "un"… the other way, and a participle with the word
+        // before it ("roulements changé" → "changés").
         if plural(t) != plural(p) {
-            let strip = |w: &str| w.trim_end_matches(['s', 'x']).to_string();
-            return prev.is_some_and(|w| plural(w) == plural(p)) && same_word(&strip(t), &strip(p));
+            let to_plural = plural(p);
+            let agrees = prev.is_some_and(|w| {
+                if tw.done || pw.done {
+                    plural(w) == to_plural || (to_plural && PLURAL_BEFORE.contains(&w))
+                } else if to_plural {
+                    PLURAL_BEFORE.contains(&w) || two_or_more(w)
+                } else {
+                    SINGULAR_BEFORE.contains(&w) || w == "1"
+                }
+            });
+            return agrees && same_word(singular(t), singular(p));
         }
         same_word(t, p)
     };
     let (mut i, mut j) = (0, 0);
     while i < theirs.len() {
-        let Some(p) = ours.get(j) else { return false };
-        if respelled(i, p) || elided(&theirs[i], p) {
+        let Some(pw) = ours.get(j) else { return false };
+        let p = &pw.plain;
+        if respelled(i, j) || elided(&theirs[i].plain, p) {
             i += 1;
             j += 1;
-        } else if ours.get(j + 1).is_some_and(|q| format!("{p}{q}") == theirs[i]) {
+        } else if ours
+            .get(j + 1)
+            .is_some_and(|q| format!("{p}{}", q.plain) == theirs[i].plain)
+        {
             i += 1;
             j += 2;
         } else if theirs
             .get(i + 1)
-            .is_some_and(|t| same_word(&format!("{}{t}", theirs[i]), p))
+            .is_some_and(|t| format!("{}{}", theirs[i].plain, t.plain) == *p)
         {
             i += 2;
             j += 1;
@@ -532,7 +666,7 @@ fn only_respelled(original: &str, proposed: &str) -> bool {
             return false;
         }
     }
-    ours[j..].iter().all(|p| INSERTABLE.contains(&p.as_str()))
+    ours[j..].iter().all(|p| INSERTABLE.contains(&p.plain.as_str()))
 }
 
 /// The words the person wrote with two capitals or more (folded), never respelled.
