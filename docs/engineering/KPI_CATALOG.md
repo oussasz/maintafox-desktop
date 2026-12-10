@@ -1331,6 +1331,7 @@ Inputs:
 - `failure_events` (unplanned, dated by COALESCE(failed_at, detected_at, created_at))
 - `equipment` (class, org node incl. descendants, commissioning / decommissioning dates)
 - Run-hour data (`study::clock`: meter, runtime log, operating schedule)
+- Real failures only ("vraie panne", F4, migration 304): a closed work order raises its failure record only when `work_orders.is_failure` makes it one (`wo::types::effective_is_failure`: corrective nature, not declared "pas une vraie panne" at the close or by `set_work_order_failure_flag`; undecided = failure; a work order whose failure record exists stays a failure, `wo::types::stored_failure_sql`). Back-filled closed work orders keep their records, so past figures do not move.
 
 Required fields:
 - `failure_events.is_planned`, `failed_at` / `detected_at` / `created_at`, `equipment_id`
@@ -1367,6 +1368,7 @@ KPI snapshots keep their own MTTR (Σ active repair hours / repairs) for the rep
 
 Inputs:
 - `failure_events.failed_at`, `restored_at`
+- Real failures only ("vraie panne", F4, migration 304): a closed work order raises its failure record only when `work_orders.is_failure` makes it one (`wo::types::effective_is_failure`: corrective nature, not declared "pas une vraie panne" at the close or by `set_work_order_failure_flag`; undecided = failure; a work order whose failure record exists stays a failure, `wo::types::stored_failure_sql`). Back-filled closed work orders keep their records, so past figures do not move.
 
 Required fields:
 - failure and back-in-service times
@@ -1406,6 +1408,7 @@ Inputs:
 - Exposure hours and downtime hours used by `reliability/compute.rs` (`algorithm_version = reliability_kpi_v3`; v3 counts every unplanned failure)
 - `reliability_kpi_snapshots.availability_operational` (also written to `availability` for existing consumers)
 - `reliability_kpi_snapshots.availability_inherent`
+- Real failures only ("vraie panne", F4, migration 304): a closed work order raises its failure record only when `work_orders.is_failure` makes it one (`wo::types::effective_is_failure`: corrective nature, not declared "pas une vraie panne" at the close or by `set_work_order_failure_flag`; undecided = failure; a work order whose failure record exists stays a failure, `wo::types::stored_failure_sql`). Back-filled closed work orders keep their records, so past figures do not move.
 
 Required fields:
 - `t_exp_hours`, downtime hours, active repair hours
@@ -1843,6 +1846,7 @@ complete records / records over the window (live `study::fleet_kpis`)
 
 Inputs:
 - `failure_events` and `work_order_failure_details` coding
+- Real failures only ("vraie panne", F4, migration 304): a closed work order raises its failure record only when `work_orders.is_failure` makes it one (`wo::types::effective_is_failure`: corrective nature, not declared "pas une vraie panne" at the close or by `set_work_order_failure_flag`; undecided = failure; a work order whose failure record exists stays a failure, `wo::types::stored_failure_sql`). Back-filled closed work orders keep their records, so past figures do not move.
 
 Required fields:
 - failure mode, cause / cause not determined, mechanism
@@ -2782,4 +2786,534 @@ Partial (engine and workspace; common-cause and SIL pie pending)
 
 ---
 
+# KPI-068
+
+Nom:
+Work mix by maintenance nature, per month (5 natures)
+
+Module:
+RAMS & Analytics — "Tableaux de bord" (Responsable, Technicien)
+
+Description:
+Hours of completed work per month split into the five bars Préventif, Conditionnel, Amélioration, Correctif and Urgence, plus a grey "Non classé" segment for work orders whose type carries no maintenance nature (never folded into another bar; the count links to `list_work_order_types_to_review`). Shows how the work balance moves month by month. EN 13306: predictive maintenance is condition-based maintenance done after a forecast, so it belongs to Conditionnel (CMMS Advisor F4 Q6).
+
+Formula:
+Per month m of the period (months overlapping `[now − P, now)`, the first and last clipped to the period), for each bar b:
+hours(m, b) = Σ over work orders not cancelled, completed at `COALESCE(mechanically_completed_at, closed_at)` in m ∩ period, whose type nature maps to b, of `SUM(work_order_interveners.hours_worked)`, else `actual_duration_hours`
+share(m, b) = hours(m, b) / Σ_b hours(m, b) × 100
+Mapping of the type nature (`reference_values.semantic_tag`, `MaintenanceNature::parse`): Préventif = `preventive_predetermined`; Conditionnel = `preventive_condition_based` + `preventive_predictive`; Amélioration = `improvement`; Correctif = `corrective_deferred`; Urgence = `corrective_immediate`; Non classé = no nature.
+Basis: the `SmrpWorkMix.basis` rule — when the period has no recorded hours the whole chart is in work-order counts ("en nombre d'OT").
+Check: over the period, Préventif + Conditionnel + Amélioration = KPI-053 planned numerator, Correctif + Urgence = KPI-054 reactive numerator, Urgence = KPI-055 numerator (same window, same hours, same completion date).
+Computed in Rust (`analytics::role_dashboard::work_mix_monthly`, hours and completion date shared with `analytics::smrp`); IPC `get_role_dashboard_kpis` (`work_mix_monthly`, with the totals of the period and of the period before).
+
+Inputs:
+- Work orders: type, status, completion date, site (`entity_id`)
+- Labour lines `work_order_interveners.hours_worked`, else `work_orders.actual_duration_hours`
+
+Required fields:
+- `work_orders.type_id`, `status_id`, `mechanically_completed_at`, `closed_at`, `actual_duration_hours`, `entity_id`
+- `reference_values.semantic_tag` of the work-order types
+- `work_order_interveners.hours_worked`
+
+Permission:
+`ot.view` (rows of the reader's sites only)
+
+Displayed:
+- "Tableaux de bord" — Responsable chart; Technicien chart (filtered to the user, next PR)
+
+Status:
+Partial (engine and IPC; screen pending)
+
+---
+
+# KPI-069
+
+Nom:
+Bad actors — top 10 equipment by downtime, cost or failure count
+
+Module:
+RAMS & Analytics — "Tableaux de bord" (Responsable, Fiabiliste)
+
+Description:
+The equipment that hurt the period most, rankable by unplanned downtime, by the corrective cost of their failures or by their number of failures, each with the same figures over the period before. Real failures only.
+
+Formula:
+Per equipment over the period (the failure records of `study::fleet_kpis` scope: `failure_events.is_planned = 0`, equipment not deleted, dated `COALESCE(failed_at, detected_at, created_at)` in the window and inside the equipment's service period):
+- downtime_hours = Σ `failure_events.downtime_duration_hours` (the KPI-062 measure)
+- failure_count = number of those records
+- cost = Σ of each record's corrective cost as `v_cost_of_failure.total_corrective_cost` counts it (imported history record: labour + parts + services; else its work order's `total_cost`)
+Rows = the union of the top 10 by each of the three measures (top 10 by cost only with the finance view), ordered by downtime; sorting on any measure and keeping the first 10 gives that measure's true top 10.
+Computed in Rust (`analytics::role_dashboard::bad_actors`); IPC `get_role_dashboard_kpis` (`bad_actors`).
+
+Inputs:
+- Failure records, equipment, their source work orders or history records
+
+Required fields:
+- `failure_events.is_planned`, `downtime_duration_hours`, `failed_at` / `detected_at` / `created_at`, `source_type`, `source_id`
+- `work_orders.total_cost`; `wo_history_records.labor_cost`, `parts_cost`, `service_cost`
+- `equipment.installed_at_node_id`, `commissioning_date`, `decommissioned_at`
+
+Permission:
+`ram.view` (equipment of the reader's sites); cost needs `fin.view` at the equipment's site (else `null`)
+
+Displayed:
+- "Tableaux de bord" — Responsable and Fiabiliste chart (next PR)
+
+Status:
+Partial (engine and IPC; screen pending)
+
+---
+
+# KPI-070
+
+Nom:
+Maintenance cost per month by nature of cost (labour, parts, contractors)
+
+Module:
+Finance / RAMS & Analytics — "Tableaux de bord" (Responsable, Magasinier)
+
+Description:
+Work-order cost settled into the budget, per month, split into Main-d'œuvre, Pièces and Sous-traitance (plus "Autre" so the months add up to the total). The parts column is the Magasinier chart "Coût pièces par mois".
+
+Formula:
+Per month m (months overlapping the period, clipped to it) and budget bucket k:
+cost(m, k) = Σ `budget_actuals.amount_base` of the OT settlement flow (`source_type` `wo_settlement` or `wo_late_cost`, `posting_status` posted or reversed, reversals netted), dated `COALESCE(event_at, posted_at)` in m ∩ period, with `budget_bucket` = k (`labor`, `parts`, `services` = sous-traitance, `other`)
+Σ over months and buckets = the KPI-037 `maintenance_cost` of the same window (`finance::settlement::settled_wo_cost_between`): same rows, only split. Tenant base currency.
+Computed in Rust (`analytics::role_dashboard::cost_split_monthly`); IPC `get_role_dashboard_kpis` (`cost_split_monthly`, with the totals of the period and of the period before).
+
+Inputs:
+- Budget actuals posted by the OT settlement, their work order's site
+
+Required fields:
+- `budget_actuals.amount_base`, `budget_bucket`, `source_type`, `posting_status`, `event_at`, `posted_at`, `work_order_id`
+- `work_orders.entity_id`
+
+Permission:
+`fin.view` (work orders of the reader's sites); `null` without it
+
+Displayed:
+- "Tableaux de bord" — Responsable chart; Magasinier chart (parts column) (next PR)
+
+Status:
+Partial (engine and IPC; screen pending)
+
+---
+
+# KPI-071
+
+Nom:
+Open work-order ageing (0–7 / 8–30 / 31–90 / > 90 days)
+
+Module:
+Work orders / RAMS & Analytics — "Tableaux de bord" (Responsable, Planificateur, Technicien)
+
+Description:
+How long the work still ahead has been waiting: open work orders counted by age since their creation, in four fixed buckets, "à ce jour". The period selector does not change it. Drafts waiting for approval are backlog too, so the age runs from the work order's creation, not from its release; the wait before a request becomes a work order is in the DI SLA figures (CMMS Advisor F4 Q3).
+
+Formula:
+Open = `wo::backlog::OPEN_STATUS_SQL` (draft to on hold, rule `open_work_to_do`).
+age = floor(julianday(now) − julianday(work_orders.created_at)) in whole days; bucket = the first of 7, 30, 90 that age does not exceed, else "> 90" (0–7 includes day 7). The bucket bounds are one constant, `wo::backlog::WO_AGE_BUCKET_MAX_DAYS`, used by every ageing chart.
+Computed in Rust (`analytics::role_dashboard::wo_ageing`); IPC `get_role_dashboard_kpis` (`wo_ageing`).
+
+Inputs:
+- Open work orders, their creation date and site
+
+Required fields:
+- `work_orders.created_at`, `status_id`, `entity_id`
+
+Permission:
+`ot.view` (work orders of the reader's sites)
+
+Displayed:
+- "Tableaux de bord" — Responsable and Planificateur chart; Technicien chart filtered to the assignee (next PR)
+
+Status:
+Partial (engine and IPC; screen pending)
+
+---
+
+# KPI-072
+
+Nom:
+Permits issued (Permis délivrés)
+
+Module:
+Permits to work (HSE) — "Tableaux de bord", HSE row
+
+Description:
+Work permits issued in the period: the permit-to-work activity the HSE row is read against.
+
+Formula:
+COUNT work_permits WHERE issued_at in [now − P, now); previous = the same over [now − 2P, now − P)
+Computed in Rust (`analytics::role_dashboard`, `hse.permits.issued`); IPC `get_role_dashboard_kpis`.
+
+Inputs:
+- Permits, their issue time and site
+
+Required fields:
+- `work_permits.issued_at`, `entity_id`
+
+Semantic key:
+`PERMITS_ISSUED` (role dashboard registry in `shared/overview-kpi-registry.ts`)
+
+Permission:
+`ptw.view` (permits of the reader's sites)
+
+Trend sense:
+neutral (activity, neither good nor bad)
+
+Stable band:
+±0.5 % of the previous value — `stableBelow` in `shared/overview-kpi-registry.ts` (the only place it is written)
+
+Displayed:
+- "Tableaux de bord" — HSE tile (next PR)
+
+Status:
+Partial (engine and IPC; screen pending)
+
+---
+
+# KPI-073
+
+Nom:
+Permit suspensions (Suspensions)
+
+Module:
+Permits to work (HSE) — "Tableaux de bord", HSE row
+
+Description:
+Suspension events of work permits in the period. Each suspension counts (a permit suspended twice counts twice).
+
+Formula:
+COUNT permit_suspensions WHERE suspended_at in the period (permit at the reader's sites); previous = the period before
+Computed in Rust (`analytics::role_dashboard`, `hse.permits.suspensions`); IPC `get_role_dashboard_kpis`.
+
+Inputs:
+- Permit suspension records and their permit's site
+
+Required fields:
+- `permit_suspensions.suspended_at`, `permit_id`; `work_permits.entity_id`
+
+Semantic key:
+`PERMIT_SUSPENSIONS` (role dashboard registry in `shared/overview-kpi-registry.ts`)
+
+Permission:
+`ptw.view`
+
+Trend sense:
+neutral (a suspension is a safety stop: more is not by itself worse)
+
+Stable band:
+±0.5 % of the previous value — `stableBelow` in `shared/overview-kpi-registry.ts` (the only place it is written)
+
+Displayed:
+- "Tableaux de bord" — HSE tile (next PR)
+
+Status:
+Partial (engine and IPC; screen pending)
+
+---
+
+# KPI-074
+
+Nom:
+Permits not handed back by their expiry (Permis hors délai)
+
+Module:
+Permits to work (HSE) — "Tableaux de bord", HSE row
+
+Description:
+Permits that expired in the period without being handed back or closed by their expiry — the classic permit-to-work audit finding (HSE HSG250). Replaces the dropped "Conflits de permis" tile: the data has no permit-conflict concept (CMMS Advisor F4 Q4).
+
+Formula:
+COUNT work_permits WHERE expires_at in the period AND status <> 'cancelled'
+AND (COALESCE(handed_back_at, closed_at) IS NULL OR COALESCE(handed_back_at, closed_at) > expires_at)
+A permit still open counts. Previous = the same rule over the period before. The open ones match `list_overdue_permits_report`.
+Computed in Rust (`analytics::role_dashboard`, `hse.permits.overdue_handback`); IPC `get_role_dashboard_kpis`.
+
+Inputs:
+- Permits: expiry, hand-back, close, status, site
+
+Required fields:
+- `work_permits.expires_at`, `handed_back_at`, `closed_at`, `status`, `entity_id`
+
+Semantic key:
+`PERMITS_OVERDUE_HANDBACK` (role dashboard registry in `shared/overview-kpi-registry.ts`)
+
+Permission:
+`ptw.view`
+
+Trend sense:
+up-bad
+
+Stable band:
+±0.5 % of the previous value — `stableBelow` in `shared/overview-kpi-registry.ts` (the only place it is written)
+
+Displayed:
+- "Tableaux de bord" — HSE tile (next PR)
+
+Status:
+Partial (engine and IPC; screen pending)
+
+---
+
+# KPI-075
+
+Nom:
+Forced lock removals (Retraits forcés)
+
+Module:
+Permits to work / LOTO (HSE) — "Tableaux de bord", HSE row
+
+Description:
+Isolation locks and personal padlocks taken off by force (owner absent) in the period. Each forced removal counts.
+
+Formula:
+COUNT permit_isolations WHERE forced_removal = 1 AND removed_at in the period
++ COUNT permit_personal_locks WHERE forced_removal = 1 AND removed_at in the period
+(permit at the reader's sites); previous = the period before
+Computed in Rust (`analytics::role_dashboard`, `hse.permits.forced_removals`); IPC `get_role_dashboard_kpis`.
+
+Inputs:
+- Isolation lines and personal padlocks of the permits, their removal record
+
+Required fields:
+- `permit_isolations.forced_removal`, `removed_at`, `permit_id` (migration 249)
+- `permit_personal_locks.forced_removal`, `removed_at`, `permit_id` (migration 294)
+- `work_permits.entity_id`
+
+Semantic key:
+`FORCED_LOCK_REMOVALS` (role dashboard registry in `shared/overview-kpi-registry.ts`)
+
+Permission:
+`ptw.view`
+
+Trend sense:
+up-bad
+
+Stable band:
+±0.5 % of the previous value — `stableBelow` in `shared/overview-kpi-registry.ts` (the only place it is written)
+
+Displayed:
+- "Tableaux de bord" — HSE tile (next PR)
+
+Status:
+Partial (engine and IPC; screen pending)
+
+---
+
+# KPI-076
+
+Nom:
+Permit self-approvals (Auto-approbations)
+
+Module:
+Permits to work (HSE) — "Tableaux de bord", HSE row
+
+Description:
+Permits approved without a verified second person in the period: the approval flagged "auto-approbation" (migration 244) or the HSE approval recorded by the permit's author or submitter (migration 294). Allowed only on sites without four-eyes; 0 is expected elsewhere. Permits only: self-approved stock counts are KPI-080 (CMMS Advisor F4 Q5).
+
+Formula:
+COUNT DISTINCT work_permits WHERE (self_approved = 1 AND approved_at in the period) OR (hse_self_approved = 1 AND hse_approved_at in the period)
+NULL (not recorded, permits from before migration 244 / 294) is not counted. Previous = the period before.
+Computed in Rust (`analytics::role_dashboard`, `hse.permits.self_approvals`); IPC `get_role_dashboard_kpis`.
+
+Inputs:
+- Permit approval records
+
+Required fields:
+- `work_permits.self_approved`, `approved_at`, `hse_self_approved`, `hse_approved_at`, `entity_id`
+
+Semantic key:
+`PERMIT_SELF_APPROVALS` (role dashboard registry in `shared/overview-kpi-registry.ts`)
+
+Permission:
+`ptw.view`
+
+Trend sense:
+up-bad
+
+Stable band:
+±0.5 % of the previous value — `stableBelow` in `shared/overview-kpi-registry.ts` (the only place it is written)
+
+Displayed:
+- "Tableaux de bord" — HSE tile (next PR)
+
+Status:
+Partial (engine and IPC; screen pending)
+
+---
+
+# KPI-077
+
+Nom:
+Overdue safety-critical PM (MP sécurité en retard)
+
+Module:
+Preventive maintenance (HSE) — "Tableaux de bord", HSE row
+
+Description:
+PM occurrences overdue (KPI-060 rule) on safety-critical equipment, "à ce jour". Safety-critical is derived from the criticality assessment, not from class A (class A also holds assets critical only for production or cost) (CMMS Advisor F4 Q1).
+
+Formula:
+Safety-critical equipment = its latest assessment (max `assessed_at`, then max id) has safety_score ≥ 4 OR environment_score ≥ 4 (threshold `safety_critical_min_score` of the method constant `RISK_5X5_V1`, `assets::criticality`; not a setting). Equipment never assessed is not counted.
+COUNT pm_occurrences overdue at the instant (`analytics::as_of::pm_overdue_where_at`, the KPI-060 rule: pending and past `COALESCE(window_end_at, due_at)`) whose equipment `COALESCE(po.equipment_id, plan equipment)` is safety-critical. Previous = the same count at the end of the period before, with the current assessments.
+Also returned: active equipment of the reader's sites without any criticality assessment (`equipment_without_assessment`), shown in the "?" so the coverage gap is visible.
+Computed in Rust (`analytics::role_dashboard`, `hse.safety_pm_overdue`); IPC `get_role_dashboard_kpis`.
+
+Inputs:
+- PM occurrences and plans; equipment criticality assessments
+
+Required fields:
+- `pm_occurrences.due_at`, `window_end_at`, `status`, `equipment_id`, `created_at`; `pm_plans.asset_scope_type`, `asset_scope_id`
+- `equipment_criticality_assessments.safety_score`, `environment_score`, `assessed_at` (migration 185)
+
+Semantic key:
+`SAFETY_PM_OVERDUE` (role dashboard registry in `shared/overview-kpi-registry.ts`)
+
+Permission:
+`pm.view` (occurrences of the reader's sites)
+
+Trend sense:
+up-bad
+
+Stable band:
+±0.5 % of the previous value — `stableBelow` in `shared/overview-kpi-registry.ts` (the only place it is written)
+
+Displayed:
+- "Tableaux de bord" — HSE tile (next PR)
+
+Status:
+Partial (engine and IPC; screen pending)
+
+---
+
+# KPI-078
+
+Nom:
+Repeat-failure share of failing equipment (Pannes répétitives %)
+
+Module:
+Reliability (RAMS) — "Tableaux de bord", Fiabiliste
+
+Description:
+Of the equipment that failed recently, the share flagged "pannes répétitives" by the L2-09 rule: the same rule as the equipment flag and the 5-pourquoi follow-up. The tile also shows the number flagged, because a percentage of small numbers is noisy (CMMS Advisor F4 Q2).
+
+Formula:
+At instant t, with N = `reliability.repeat_failure_count` and D = `reliability.repeat_failure_window_days` (tenant settings, Paramètres > Fiabilité):
+flagged(t) = equipment (not deleted, at the reader's sites) with ≥ N unplanned failures (`is_planned = 0`, dated `COALESCE(failed_at, detected_at, created_at)`) in [t − D, t]
+with_failure(t) = equipment with ≥ 1 such failure in [t − D, t]
+value = flagged / with_failure × 100 (pooled counts), at the period end; previous at the end of the period before. D comes from the setting, not from the dashboard period.
+Same counting function as the module (`assets::repeat_failures`). Not `reliability_kpi_snapshots.repeat_failure_rate` (same mode within a look-back: another measure).
+Computed in Rust (`assets::repeat_failures::repeat_failure_share_at`); IPC `get_role_dashboard_kpis` (`repeat_failures`).
+
+Inputs:
+- Failure records, equipment, the two settings
+
+Required fields:
+- `failure_events.is_planned`, failure dates, `equipment_id`; `equipment.installed_at_node_id`, `deleted_at`
+- `app_settings` `reliability.repeat_failure_count`, `reliability.repeat_failure_window_days`
+
+Semantic key:
+`REPEAT_FAILURE_SHARE` (role dashboard registry in `shared/overview-kpi-registry.ts`)
+
+Permission:
+`eq.view` (equipment of the reader's sites)
+
+Trend sense:
+up-bad
+
+Stable band:
+±0.5 pt (percentage points) — `stableBelow` in `shared/overview-kpi-registry.ts` (the only place it is written)
+
+Displayed:
+- "Tableaux de bord" — Fiabiliste tile (next PR)
+
+Status:
+Partial (engine and IPC; screen pending)
+
+---
+
+# KPI-079
+
+Nom:
+Stock count accuracy (Exactitude des comptages)
+
+Module:
+Inventory — "Tableaux de bord", Magasinier
+
+Description:
+Share of the stock count lines entered in the period whose variance is within the plant's tolerance (not "critique", `inventory::count_four_eyes`).
+
+Formula:
+accuracy = COUNT inventory_count_lines entered in the period (`created_at`) with is_critical = 0 / COUNT inventory_count_lines entered in the period × 100
+Previous = the period before. Warehouses have no site yet (SITE_SCOPED_ROLES O2): the figure is plant-wide, given only to plant-wide `inv.view` holders and only for "Tous mes sites".
+Computed in Rust (`analytics::role_dashboard`, `inventory.accuracy`); IPC `get_role_dashboard_kpis`.
+
+Inputs:
+- Stock count lines and their tolerance flag
+
+Required fields:
+- `inventory_count_lines.is_critical`, `created_at`
+
+Semantic key:
+`COUNT_ACCURACY` (role dashboard registry in `shared/overview-kpi-registry.ts`)
+
+Permission:
+`inv.view` (plant-wide)
+
+Trend sense:
+up-good
+
+Stable band:
+±0.5 pt (percentage points) — `stableBelow` in `shared/overview-kpi-registry.ts` (the only place it is written)
+
+Displayed:
+- "Tableaux de bord" — Magasinier tile (next PR)
+
+Status:
+Partial (engine and IPC; screen pending)
+
+---
+
+# KPI-080
+
+Nom:
+Self-approved stock counts (Comptages auto-approuvés)
+
+Module:
+Inventory — "Tableaux de bord", Magasinier
+
+Description:
+Stock count lines whose above-tolerance variance was approved by the counter themself (four-eyes opt-out, migration 259) in the period.
+
+Formula:
+COUNT inventory_count_lines WHERE self_approved = 1 AND approved_at in the period; previous = the period before. Plant-wide, as KPI-079.
+Computed in Rust (`analytics::role_dashboard`, `inventory.self_approved`); IPC `get_role_dashboard_kpis`.
+
+Inputs:
+- Stock count line approvals
+
+Required fields:
+- `inventory_count_lines.self_approved`, `approved_at`
+
+Semantic key:
+`COUNT_SELF_APPROVALS` (role dashboard registry in `shared/overview-kpi-registry.ts`)
+
+Permission:
+`inv.view` (plant-wide)
+
+Trend sense:
+up-bad
+
+Stable band:
+±0.5 % of the previous value — `stableBelow` in `shared/overview-kpi-registry.ts` (the only place it is written)
+
+Displayed:
+- "Tableaux de bord" — Magasinier tile (next PR)
+
+Status:
+Partial (engine and IPC; screen pending)
+
+---
 

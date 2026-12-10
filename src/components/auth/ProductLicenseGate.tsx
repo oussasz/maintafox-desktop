@@ -822,10 +822,12 @@ export function ProductLicenseGate({ children }: ProductLicenseGateProps) {
     error != null ? (
       <AuthAlert
         tone={error.referenceCode === "network_unreachable" ? "warning" : "danger"}
-        title={t(`activation.errors.${error.referenceCode}.title`, { defaultValue: error.title })}
+        title={t(`activation.errors.${error.catalogKey ?? error.referenceCode}.title`, {
+          defaultValue: error.title,
+        })}
       >
         <p>
-          {t(`activation.errors.${error.referenceCode}.message`, {
+          {t(`activation.errors.${error.catalogKey ?? error.referenceCode}.message`, {
             defaultValue: error.message,
           })}
         </p>

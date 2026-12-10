@@ -1351,6 +1351,7 @@ const MODULE_CATALOGS: Array<[string, "system" | "company"]> = [
   ["INVENTORY.ARTICLE_FAMILY", "company"],
   ["INVENTORY.TAX_CATEGORY", "company"],
   ["PERMIT.TYPES", "company"],
+  ["MSG.GROUPS", "company"],
   ["NOTIFICATION.RULES", "company"],
   ["NOTIFICATION.CATEGORIES", "system"],
 ];

@@ -174,11 +174,11 @@
     "zeroEnergyNotRecorded": "Zero-energy test: not recorded",
     "state": {
       "pending": "Not applied",
-      "applied": "Applied",
+      "applied": "Lock on — zero-energy test pending",
       "verified": "Verified",
-      "removed": "Removed",
+      "removed": "Removal verified",
       "cancelled": "Cancelled",
-      "takenOff": "Lock off — to verify"
+      "takenOff": "Lock off — removal to verify"
     },
     "editLocked": "Isolations can only be added while the permit is not active.",
     "loadError": "The isolations of this permit could not be loaded",
@@ -344,7 +344,11 @@
     "title": "Work permit",
     "required": "This work order requires an active work permit before it can start.",
     "none": "No permit linked yet.",
-    "linked": "Permit {{code}} — {{status}}",
+    "linked": "Permit {{code}}",
+    "stopSuspended": "Permit suspended: stop the work until the suspension is lifted.",
+    "stopRevalidation": "Permit revalidation required: stop the work until it is revalidated.",
+    "stopExpired": "Permit expired: the work is no longer covered: stop the work.",
+    "stopCancelled": "Permit cancelled: the work is no longer covered: stop the work.",
     "ready": "Permit is active: work can start.",
     "create": "Create permit",
     "open": "Open permit",

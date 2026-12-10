@@ -1,9 +1,9 @@
 {
   "hub": {
-    "title": "Analytics & reports",
+    "title": "Dashboards",
     "navAria": "Analytics module sections",
     "tabs": {
-      "dashboards": "Executive Dashboards",
+      "dashboards": "Indicators",
       "templates": "Report Builder",
       "schedules": "Schedules",
       "history": "Report history"
@@ -115,6 +115,209 @@
     "customize": {
       "moveUp": "Move {{widget}} up",
       "moveDown": "Move {{widget}} down"
+    },
+    "roleDash": {
+      "rolesAria": "Role",
+      "periodAria": "Period",
+      "siteAria": "Site",
+      "roles": {
+        "technician": "Technician",
+        "planner": "Planner",
+        "manager": "Manager",
+        "reliability": "Reliability engineer",
+        "storekeeper": "Storekeeper",
+        "hse": "HSE"
+      },
+      "allSites": "All my sites",
+      "periods": {
+        "d30": "30 d",
+        "d90": "90 d",
+        "m12": "12 months"
+      },
+      "periodText": {
+        "d30": "last 30 days",
+        "d90": "last 90 days",
+        "m12": "last 12 months"
+      },
+      "noTab": "No dashboard is open to your profile.",
+      "window": "{{days}} d",
+      "windowHelp": "Computed over at least {{days}} days: over a shorter period there are too few failures to be reliable.",
+      "snapshot": "As of today: the chosen period does not change this figure.",
+      "section": {
+        "safety": "Safety",
+        "safetyHelp": "Work permits and preventive maintenance on safety-critical equipment, over the chosen period."
+      },
+      "tiles": {
+        "schedule": {
+          "label": "Schedule adherence",
+          "full": "Schedule compliance (SMRP)"
+        },
+        "backlog": {
+          "label": "Backlog",
+          "unit": "wk",
+          "help": "Planned hours of work orders not yet done ÷ the team's weekly hours. As of today."
+        },
+        "readyBacklog": {
+          "label": "Ready backlog",
+          "unit": "wk",
+          "help": "Share of the backlog whose work orders are ready to plan (nothing blocks them), in team weeks."
+        },
+        "costRav": {
+          "label": "Cost / RAV",
+          "full": "Maintenance cost / replacement asset value"
+        },
+        "pmCompliance": {
+          "label": "PM compliance",
+          "full": "PM compliance"
+        },
+        "pmOverdue": {
+          "label": "Overdue PM"
+        },
+        "openWos": {
+          "label": "Open WOs"
+        },
+        "repeat": {
+          "label": "Repeat failures",
+          "help": "Equipment with repeat failures ÷ equipment with at least one failure, over the same window. Rule: at least {{min}} failures in {{days}} days (Settings > Reliability).",
+          "flagged_one": "{{count}} equipment",
+          "flagged_other": "{{count}} equipment"
+        },
+        "concentration": {
+          "label": "Downtime concentration",
+          "full": "Downtime concentration (top 5)",
+          "help": "Share of unplanned downtime hours caused by the 5 most-stopped equipment, over the reliability period."
+        },
+        "failures": {
+          "label": "Failures"
+        },
+        "reorder": {
+          "label": "Below threshold",
+          "full": "Articles below the reorder threshold"
+        },
+        "stockOut": {
+          "label": "Stock-outs",
+          "full": "Articles out of stock"
+        },
+        "dormant": {
+          "label": "Dormant stock",
+          "help": "Value of stock with no issue for {{months}} months. As of today."
+        },
+        "countAccuracy": {
+          "label": "Count accuracy",
+          "full": "Stock count accuracy",
+          "help": "Count lines within tolerance ÷ counted lines over the period."
+        },
+        "countSelf": {
+          "label": "Self-approved counts",
+          "full": "Self-approved counts",
+          "help": "Count lines approved by the person who counted them, over the period."
+        },
+        "permitsIssued": {
+          "label": "Permits issued",
+          "help": "Work permits issued over the period."
+        },
+        "suspensions": {
+          "label": "Suspensions",
+          "help": "Permit suspensions over the period: each event counts, not each permit."
+        },
+        "permitsOverdue": {
+          "label": "Overdue permits",
+          "help": "Permits not cancelled whose expiry falls in the period and that were not handed back or closed before expiry. A permit still open counts."
+        },
+        "forcedRemovals": {
+          "label": "Forced removals",
+          "help": "Locks and isolations removed by force over the period."
+        },
+        "selfApprovals": {
+          "label": "Self-approvals",
+          "help": "Permits approved without a verified second person. Allowed only on sites without four-eyes control; expected 0 elsewhere."
+        },
+        "safetyPm": {
+          "label": "Safety PM overdue",
+          "help": "Overdue PM on safety-critical equipment (safety or environment score ≥ {{score}} in the latest assessment). As of today. {{missing}} active equipment without a criticality assessment are not counted."
+        },
+        "myWos": {
+          "label": "My open WOs"
+        },
+        "myWosOverdue": {
+          "label": "My overdue WOs"
+        },
+        "myPm": {
+          "label": "My PM in 7 d",
+          "full": "My PM due within 7 days"
+        },
+        "myDis": {
+          "label": "My pending requests",
+          "help": "Intervention requests you submitted that are not yet closed. As of today."
+        },
+        "my": "Your own work orders and maintenance. As of today: the chosen period and site do not change this figure."
+      },
+      "charts": {
+        "empty": "No data over this period.",
+        "workMix": {
+          "title": "Work mix",
+          "unitHours": "% of hours",
+          "unitCount": "% of WOs",
+          "help": "Nature of work orders (EN 13306) by month of closing. \"Unclassified\": work order types without a nature, never folded into another bar. Without recorded hours the chart switches to work order counts.",
+          "preventive": "Preventive",
+          "condition_based": "Condition-based",
+          "improvement": "Improvement",
+          "corrective": "Corrective",
+          "emergency": "Emergency",
+          "unclassified": "Unclassified"
+        },
+        "badActors": {
+          "title": "Bad actors",
+          "unit": "top 10",
+          "help": "The 10 most penalising equipment over the period: downtime hours, cost or failure count, as chosen.",
+          "downtime": "Downtime",
+          "cost": "Cost",
+          "count": "Failures",
+          "unitHours": "h",
+          "unitFailures": "failures",
+          "unitFailure": "failure"
+        },
+        "cost": {
+          "title": "Maintenance cost",
+          "help": "Work order cost by month of closing, in thousands of the customer's currency.",
+          "labor": "Labour",
+          "parts": "Parts",
+          "services": "Contractors",
+          "other": "Other",
+          "unit": "k {{currency}}"
+        },
+        "parts": {
+          "title": "Parts cost",
+          "help": "Parts consumed by work orders, by month of closing, in thousands of the customer's currency."
+        },
+        "ageing": {
+          "title": "Open WO age",
+          "unit": "number of WOs",
+          "help": "Work orders open today, by age since creation. Fixed buckets: 0–7, 8–30, 31–90 and over 90 days.",
+          "bucket": "{{min}}–{{max}} d",
+          "bucketOpen": "> {{min}} d"
+        },
+        "backlogTeams": {
+          "title": "Backlog by team",
+          "unit": "h",
+          "help": "Planned hours of work orders not yet done, by team, as of today."
+        },
+        "pareto": {
+          "title": "Failure modes",
+          "unit": "failures",
+          "help": "Unplanned failures of the period, by failure mode. All your sites: this chart does not follow the site choice.",
+          "noMode": "No mode"
+        },
+        "monthAxis": "month"
+      },
+      "export": {
+        "file": "dashboard",
+        "tile": "Indicator",
+        "value": "Value",
+        "unit": "Unit",
+        "previous": "Previous period",
+        "role": "Role"
+      }
     }
   },
   "page": {

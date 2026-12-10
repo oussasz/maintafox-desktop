@@ -5675,6 +5675,8 @@ export interface WorkOrder {
   closeout_validation_passed?: boolean;
   no_downtime_attestation?: boolean;
   no_downtime_attestation_reason?: string | null;
+  /** "Vraie panne" (migration 304): true the equipment failed (always once its failure record exists), false it did not, null not decided yet or not corrective work. */
+  is_failure?: boolean | null;
   row_version: number;
   created_at: string;
   updated_at: string;
@@ -6084,6 +6086,13 @@ export interface WoBreakdownAtInput {
   breakdown_at: string;
 }
 
+/** "Vraie panne" of an open corrective work order (`set_work_order_failure_flag`, ot.edit; audited). */
+export interface WoFailureFlagInput {
+  wo_id: number;
+  is_failure: boolean;
+  expected_row_version: number;
+}
+
 /** After-the-fact validation of a dépannage (`validate_depannage_wo`, ot.approve, never its starter). */
 export interface WoDepannageValidateInput {
   wo_id: number;
@@ -6211,6 +6220,8 @@ export interface WoCloseInput {
   fmeca_parts_override_reason?: string | null;
   fmeca_parts_override_signed_by_id?: number | null;
   fmeca_parts_override_signer_password?: string | null;
+  /** "Vraie panne": null/absent keeps the stored decision, else a corrective work order is a failure. */
+  is_failure?: boolean | null;
 }
 
 export interface WoLaborEntry {
@@ -10216,6 +10227,11 @@ export interface AnalyticsExecutiveDashboard {
   /** Coding completeness (complete records / records) of the live calculation (`study::fleet_kpis`). */
   avg_data_quality: AnalyticsKpiValue;
   /**
+   * Days of the window MTBF, MTTR and A_o are computed over: the horizon, or 90 when the horizon is
+   * shorter (a rate on fewer days is noise). Every other figure keeps the horizon.
+   */
+  reliability_window_days: number;
+  /**
    * "Taille d'échantillon": mean sample-size score of the latest stored KPI snapshot per equipment
    * refreshed in the horizon. A sample-size measure, never data quality.
    */
@@ -10242,6 +10258,169 @@ export interface AnalyticsDashboardLayoutPayload {
 
 export interface SaveAnalyticsDashboardLayoutInput {
   layout_json: string;
+}
+
+/** "Tableaux de bord" role tabs (F4): `get_role_dashboard_kpis` (`analytics::role_dashboard`). */
+export interface RoleDashboardFilter {
+  /** 30, 90 or 365. */
+  period_days: number;
+  /** A site inside the reader's scope; null: all the reader's sites. */
+  org_node_id: number | null;
+}
+
+/** A count over the period and over the period before it (or at now and at the period start). */
+export interface RoleDashboardCountPair {
+  current: number;
+  previous: number;
+}
+
+export interface RoleDashboardAmountPair {
+  current: number;
+  previous: number;
+}
+
+/** numerator ÷ denominator × 100 (pooled); `value_pct` null when nothing was measured. */
+export interface RoleDashboardRatio {
+  numerator: number;
+  denominator: number;
+  value_pct: number | null;
+}
+
+export interface RoleDashboardRatioPair {
+  current: RoleDashboardRatio;
+  previous: RoleDashboardRatio;
+}
+
+/** The five bars of the work-mix chart plus "Non classé" (type without a nature). */
+export interface RoleDashboardNatureSplit {
+  preventive: number;
+  condition_based: number;
+  improvement: number;
+  corrective: number;
+  emergency: number;
+  unclassified: number;
+}
+
+export interface RoleDashboardWorkMixAmounts {
+  hours: RoleDashboardNatureSplit;
+  work_orders: RoleDashboardNatureSplit;
+}
+
+export interface RoleDashboardWorkMixMonth extends RoleDashboardWorkMixAmounts {
+  /** `YYYY-MM` (UTC). */
+  month: string;
+  /** The part of the month inside the period. */
+  from: string;
+  to: string;
+}
+
+/** KPI-068. */
+export interface RoleDashboardWorkMixMonthly {
+  basis: "hours" | "count";
+  months: RoleDashboardWorkMixMonth[];
+  current: RoleDashboardWorkMixAmounts;
+  previous: RoleDashboardWorkMixAmounts;
+}
+
+/** KPI-069. */
+export interface RoleDashboardBadActor {
+  equipment_id: number;
+  asset_code: string;
+  asset_label: string;
+  downtime_hours: RoleDashboardAmountPair;
+  failure_count: RoleDashboardCountPair;
+  /** null without the finance view at the equipment's site. */
+  cost: RoleDashboardAmountPair | null;
+}
+
+/** Tenant base currency. `services` = sous-traitance. */
+export interface RoleDashboardCostSplit {
+  labor: number;
+  parts: number;
+  services: number;
+  other: number;
+  total: number;
+}
+
+export interface RoleDashboardCostMonth {
+  month: string;
+  from: string;
+  to: string;
+  cost: RoleDashboardCostSplit;
+}
+
+/** KPI-070. */
+export interface RoleDashboardCostSplitMonthly {
+  months: RoleDashboardCostMonth[];
+  current: RoleDashboardCostSplit;
+  previous: RoleDashboardCostSplit;
+}
+
+export interface RoleDashboardWoAgeBucket {
+  min_days: number;
+  /** null: the open-ended last bucket. */
+  max_days: number | null;
+  work_orders: number;
+}
+
+/** KPI-071, at `at`. */
+export interface RoleDashboardWoAgeing {
+  at: string;
+  buckets: RoleDashboardWoAgeBucket[];
+}
+
+/** KPI-072 to KPI-076. */
+export interface RoleDashboardPermitKpis {
+  issued: RoleDashboardCountPair;
+  suspensions: RoleDashboardCountPair;
+  overdue_handback: RoleDashboardCountPair;
+  forced_removals: RoleDashboardCountPair;
+  self_approvals: RoleDashboardCountPair;
+}
+
+/** KPI-077: at now and at the period start. */
+export interface RoleDashboardSafetyPmOverdue {
+  current: number;
+  previous: number;
+  safety_critical_min_score: number;
+  equipment_without_assessment: number;
+}
+
+export interface RoleDashboardHseKpis {
+  permits: RoleDashboardPermitKpis | null;
+  safety_pm_overdue: RoleDashboardSafetyPmOverdue | null;
+}
+
+/** KPI-078. */
+export interface RoleDashboardRepeatFailures {
+  share: RoleDashboardRatioPair;
+  flagged: RoleDashboardCountPair;
+  min_failures: number;
+  window_days: number;
+}
+
+/** KPI-079, KPI-080 (plant-wide). */
+export interface RoleDashboardInventoryKpis {
+  accuracy: RoleDashboardRatioPair;
+  self_approved: RoleDashboardCountPair;
+}
+
+/** A figure is null when the reader lacks its permission on the chosen sites. */
+export interface RoleDashboardKpis {
+  period_days: number;
+  org_node_id: number | null;
+  period_start: string;
+  period_end: string;
+  previous_start: string;
+  /** Window of MTBF / MTTR / A_o shown with this period (90 when the period is shorter). */
+  reliability_window_days: number;
+  work_mix_monthly: RoleDashboardWorkMixMonthly | null;
+  bad_actors: RoleDashboardBadActor[] | null;
+  cost_split_monthly: RoleDashboardCostSplitMonthly | null;
+  wo_ageing: RoleDashboardWoAgeing | null;
+  hse: RoleDashboardHseKpis;
+  repeat_failures: RoleDashboardRepeatFailures | null;
+  inventory: RoleDashboardInventoryKpis | null;
 }
 
 export interface UpsertReportScheduleInput {
@@ -11887,6 +12066,7 @@ export interface CriticalityMethod {
   class_b_min_risk: number;
   class_c_min_risk: number;
   hse_override_score: number;
+  safety_critical_min_score: number;
 }
 
 export interface CriticalityScores {

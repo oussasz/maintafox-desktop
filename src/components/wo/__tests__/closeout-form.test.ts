@@ -20,6 +20,7 @@ const FORM: CloseOutForm = {
   rootCauseSummary: "",
   correctiveAction: "",
   serviceCost: "",
+  isFailure: true,
 };
 
 describe("toSave", () => {

@@ -1,13 +1,15 @@
 // DESIGN PREVIEW ONLY (operations-preview.html, `vite --config vite.mobile-preview.config.ts`;
 // never built into the app): the real Operations screens (intervention requests, work orders) on
 // stand-in answers, to look at them in a browser. Pick a screen with the hash:
-// /operations-preview.html#/requests or #/work-orders
+// /operations-preview.html#/requests or #/work-orders. The top bar and the messaging drawer are
+// mounted (button Messages); #/lookups has Messagerie > Groupes, #/settings?tab=messaging the retention.
 import React, { Suspense, lazy } from "react";
 import ReactDOM from "react-dom/client";
 import { HashRouter, Navigate, Route, Routes } from "react-router-dom";
 
 import { Sidebar } from "@/components/layout/Sidebar";
 import { TopBar } from "@/components/layout/TopBar";
+import { MessagingDrawer } from "@/components/messaging/MessagingDrawer";
 import { ThemeProvider } from "@/components/ui/ThemeProvider";
 import { PermissionContext, type PermissionContextValue } from "@/contexts/PermissionContext";
 import { ALL_NAMESPACES, i18n, initI18n } from "@/i18n";
@@ -33,6 +35,7 @@ import { WorkOrdersPage } from "@/pages/WorkOrdersPage";
 import { AssetRecordPage } from "@/pages/assets/AssetRecordPage";
 import { DataImportPage } from "@/pages/import/DataImportPage";
 import { useSessionStore } from "@/store/session-store";
+import { useMessagingUiStore } from "@/stores/messaging-ui-store";
 import "@/styles/globals.css";
 
 import { ADMIN_ANSWERS, withListFallback } from "./admin-data";
@@ -40,6 +43,7 @@ import { AI_ANSWERS } from "./ai-data";
 import { AI_HISTORY_ANSWERS } from "./ai-history-data";
 import { COMPLIANCE_ANSWERS } from "./compliance-data";
 import { EQUIPMENT_ANSWERS } from "./equipment-data";
+import { MESSAGING_ANSWERS } from "./messaging-data";
 import { PLANNING_ANSWERS } from "./planning-data";
 import { OPERATIONS_ANSWERS } from "./sample-data";
 import { STOCK_ANSWERS } from "./stock-data";
@@ -52,6 +56,7 @@ installFakeEngine(
     ...STOCK_ANSWERS,
     ...COMPLIANCE_ANSWERS,
     ...ADMIN_ANSWERS,
+    ...MESSAGING_ANSWERS,
     ...AI_ANSWERS,
     ...AI_HISTORY_ANSWERS,
   }),
@@ -101,6 +106,42 @@ const DocumentationCategoryPage = lazy(() =>
   })),
 );
 
+function PreviewMain() {
+  const fullScreen = useMessagingUiStore((s) => s.open && s.fullScreen);
+  return (
+    <main className={fullScreen ? "hidden" : "min-h-0 min-w-0 flex-1 overflow-hidden"}>
+      <Suspense fallback={null}>
+        <Routes>
+          <Route path="/" element={<Navigate to="/requests" replace />} />
+          <Route path="/requests" element={<RequestsPage />} />
+          <Route path="/work-orders" element={<WorkOrdersPage />} />
+          <Route path="/personnel" element={<PersonnelPage />} />
+          <Route path="/planning" element={<PlanningPage />} />
+          <Route path="/equipment" element={<EquipmentPage />} />
+          <Route path="/equipment/:assetId" element={<AssetRecordPage />} />
+          <Route path="/permits" element={<PermitsPage />} />
+          <Route path="/my-padlocks" element={<MyPadlocksPage />} />
+          <Route path="/inspections" element={<InspectionsPage />} />
+          <Route path="/training" element={<TrainingPage />} />
+          <Route path="/inventory" element={<InventoryPage />} />
+          <Route path="/admin" element={<AdminPage />} />
+          <Route path="/org" element={<OrgPage />} />
+          <Route path="/lookups" element={<LookupsPage />} />
+          <Route path="/imports" element={<DataImportPage />} />
+          <Route path="/archive" element={<ArchivePage />} />
+          <Route path="/settings" element={<SettingsPage />} />
+          <Route path="/assistant" element={<AssistantPage />} />
+          <Route path="/help" element={<HelpPage />} />
+          <Route path="/documentation" element={<DocumentationModuleLayout />}>
+            <Route index element={<DocumentationIndexRedirect />} />
+            <Route path=":categorySlug" element={<DocumentationCategoryPage />} />
+          </Route>
+        </Routes>
+      </Suspense>
+    </main>
+  );
+}
+
 function Preview() {
   return (
     <PermissionContext.Provider value={allRights}>
@@ -111,36 +152,10 @@ function Preview() {
           <div className="flex min-w-0 flex-1 flex-col py-f13 pr-f13">
             <div className="relative flex min-h-0 flex-1 flex-col overflow-hidden rounded-frame bg-surface-0">
               <TopBar />
-              <main className="min-h-0 flex-1 overflow-auto">
-                <Suspense fallback={null}>
-                  <Routes>
-                    <Route path="/" element={<Navigate to="/requests" replace />} />
-                    <Route path="/requests" element={<RequestsPage />} />
-                    <Route path="/work-orders" element={<WorkOrdersPage />} />
-                    <Route path="/personnel" element={<PersonnelPage />} />
-                    <Route path="/planning" element={<PlanningPage />} />
-                    <Route path="/equipment" element={<EquipmentPage />} />
-                    <Route path="/equipment/:assetId" element={<AssetRecordPage />} />
-                    <Route path="/permits" element={<PermitsPage />} />
-                    <Route path="/my-padlocks" element={<MyPadlocksPage />} />
-                    <Route path="/inspections" element={<InspectionsPage />} />
-                    <Route path="/training" element={<TrainingPage />} />
-                    <Route path="/inventory" element={<InventoryPage />} />
-                    <Route path="/admin" element={<AdminPage />} />
-                    <Route path="/org" element={<OrgPage />} />
-                    <Route path="/lookups" element={<LookupsPage />} />
-                    <Route path="/imports" element={<DataImportPage />} />
-                    <Route path="/archive" element={<ArchivePage />} />
-                    <Route path="/settings" element={<SettingsPage />} />
-                    <Route path="/assistant" element={<AssistantPage />} />
-                    <Route path="/help" element={<HelpPage />} />
-                    <Route path="/documentation" element={<DocumentationModuleLayout />}>
-                      <Route index element={<DocumentationIndexRedirect />} />
-                      <Route path=":categorySlug" element={<DocumentationCategoryPage />} />
-                    </Route>
-                  </Routes>
-                </Suspense>
-              </main>
+              <div className="relative flex min-h-0 flex-1">
+                <PreviewMain />
+                <MessagingDrawer />
+              </div>
             </div>
           </div>
         </div>

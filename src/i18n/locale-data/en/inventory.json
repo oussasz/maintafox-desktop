@@ -306,6 +306,7 @@
       "scanHint": "Scan to open this article"
     },
     "activity": {
+      "title": "Activity",
       "empty": "No activity yet.",
       "today": "Today",
       "search": "Search activity",

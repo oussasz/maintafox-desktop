@@ -558,6 +558,7 @@ export function ArticleDetailWorkspace({
               <EntityActivityTimeline
                 items={activityItems}
                 emptyLabel={t("detail.activity.empty")}
+                ariaLabel={t("detail.activity.title")}
                 todayLabel={t("detail.activity.today")}
                 searchPlaceholder={t("detail.activity.search")}
                 kindAllLabel={t("detail.activity.kindAll")}
