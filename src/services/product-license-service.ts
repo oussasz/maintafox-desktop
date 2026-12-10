@@ -226,6 +226,8 @@ export type UserFacingActivationError = {
   title: string;
   message: string;
   referenceCode: string;
+  /** `activation.errors.<catalogKey>` of the auth catalog; defaults to the reference code. */
+  catalogKey?: string;
   technicalDetails: string;
   status?: number;
   code?: string;
@@ -377,6 +379,7 @@ export function toUserFacingActivationError(err: unknown): UserFacingActivationE
       title: "License not found",
       message: "We could not find a valid license for this key. Check the key and try again.",
       referenceCode,
+      catalogKey: "license_not_found",
       technicalDetails,
       ...(status != null ? { status } : {}),
       ...(code ? { code } : {}),
@@ -452,6 +455,7 @@ export function toUserFacingActivationError(err: unknown): UserFacingActivationE
       title: "Activation could not be completed",
       message: String(i18n.t(`errors:gateError.${gateCode}`)),
       referenceCode: gateCode,
+      catalogKey: "gate",
       technicalDetails,
       ...(status != null ? { status } : {}),
       ...(code ? { code } : {}),
@@ -467,6 +471,7 @@ export function toUserFacingActivationError(err: unknown): UserFacingActivationE
       message:
         "The activation response could not be saved on this device. Please try again. If it continues, contact support with the reference code.",
       referenceCode: code ?? "VALIDATION_FAILED",
+      catalogKey: "save_failed",
       technicalDetails,
       ...(status != null ? { status } : {}),
       ...(code ? { code } : {}),
@@ -477,6 +482,7 @@ export function toUserFacingActivationError(err: unknown): UserFacingActivationE
       title: "Activation server unavailable",
       message: "We could not reach the activation service. Check your connection and try again.",
       referenceCode,
+      catalogKey: "server_unavailable",
       technicalDetails,
       status,
       ...(code ? { code } : {}),
@@ -495,6 +501,7 @@ export function toUserFacingActivationError(err: unknown): UserFacingActivationE
     title: "Activation could not be completed",
     message: "Something went wrong while activating this device. Please try again.",
     referenceCode,
+    catalogKey: "activation_error",
     technicalDetails,
     ...(status != null ? { status } : {}),
     ...(code ? { code } : {}),
