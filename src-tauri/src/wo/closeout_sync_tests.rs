@@ -2642,6 +2642,13 @@ async fn failure_coding_made_on_two_pcs_marks_the_same_duplicate_on_both() {
     let sent_by_1 = wire(&pc1, "work_order_failure_details", "fd-dup-b").await;
     let sent_by_2 = wire(&pc2, "work_order_failure_details", "fd-dup-a").await;
 
+    // Both PCs capture their changes from now on, as the app does: what follows must send nothing
+    // (the marks and the review item are derived on each PC).
+    for db in [&pc1, &pc2] {
+        crate::sync::capture::install_capture(db).await.expect("capture");
+        exec(db, "DELETE FROM sync_capture_journal", vec![]).await;
+    }
+
     // The exchange: no conflict, no index violation.
     let on_2 = apply(&pc2, "work_order_failure_details", "fd-dup-b", &sent_by_1).await;
     assert!(matches!(on_2, ApplyOutcome::Applied), "{on_2:?}");
@@ -2671,7 +2678,7 @@ async fn failure_coding_made_on_two_pcs_marks_the_same_duplicate_on_both() {
     // Every reader uses the active row on both PCs.
     for (db, wo) in [(&pc1, wo1), (&pc2, wo2)] {
         let details = crate::wo::closeout::get_failure_details(db, wo).await.expect("details");
-        assert_eq!(details.len(), 2, "both rows kept");
+        assert_eq!(details.len(), 1, "only the active row is read (both are kept, above)");
         assert_eq!(details[0].notes.as_deref(), Some("Coded on PC2"));
     }
 
@@ -2725,6 +2732,18 @@ async fn failure_coding_made_on_two_pcs_marks_the_same_duplicate_on_both() {
     let after_run = duplicate_findings(&pc1).await;
     assert_eq!(after_run.len(), 1, "{after_run:?}");
     assert_eq!(after_run[0].0, expected_id);
+
+    // Nothing of the above is sent from either PC: not the marks, not the review item.
+    for db in [&pc1, &pc2] {
+        let journaled = crate::sync::test_support::scalar_i64(
+            db,
+            "SELECT COUNT(*) FROM sync_capture_journal \
+             WHERE entity_type IN ('work_order_failure_details', 'data_integrity_findings')",
+            vec![],
+        )
+        .await;
+        assert_eq!(journaled, 0, "derived marks and findings are not captured");
+    }
 
     // A local save edits the active row only: no second active row.
     code_here(&pc1, wo1, "unused", "Edited on PC1").await;

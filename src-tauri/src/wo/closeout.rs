@@ -2154,15 +2154,15 @@ async fn ensure_within_reopen_window(txn: &impl ConnectionTrait, wo_id: i64) -> 
 // E) get_failure_details — list failure detail rows
 // ═══════════════════════════════════════════════════════════════════════════════
 
-/// List all failure detail records for a WO, the one every reader uses
-/// ([`failure_detail_of_wo_sql`]) first, then its duplicates (migration 306).
+/// The failure coding of a WO: its active row only, the one every reader uses
+/// ([`failure_detail_of_wo_sql`]). A duplicate received from another PC (migration 306) is kept in
+/// the table and raised for review in the data-integrity list, never shown or counted as a second
+/// coding (the WO snapshot, the printed sheet, the PM finding of a closed WO).
 pub async fn get_failure_details(db: &impl ConnectionTrait, wo_id: i64) -> AppResult<Vec<WoFailureDetail>> {
     let rows = db
         .query_all(Statement::from_sql_and_values(
             DbBackend::Sqlite,
-            format!(
-                "{FAILURE_DETAIL_SELECT} WHERE fd.work_order_id = ? ORDER BY fd.is_duplicate, fd.entity_sync_id, fd.id"
-            ),
+            format!("{FAILURE_DETAIL_SELECT} WHERE fd.work_order_id = ? AND fd.is_duplicate = 0"),
             [wo_id.into()],
         ))
         .await?;

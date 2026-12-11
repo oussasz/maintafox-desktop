@@ -193,7 +193,6 @@ impl MigrationTrait for Migration {
             )
             .await?;
         }
-        txn.execute_unprepared(MARK_SQL).await?;
         let capture = txn
             .query_one(Statement::from_string(
                 DatabaseBackend::Sqlite,
@@ -207,6 +206,9 @@ impl MigrationTrait for Migration {
                 .await
                 .map_err(|e| DbErr::Custom(e.to_string()))?;
         }
+        // The marks and the findings are derived on every PC: neither is sent, whatever capture
+        // triggers this database already holds.
+        txn.execute_unprepared(MARK_SQL).await?;
         raise_findings(&txn).await?;
         if capture {
             crate::sync::capture::end_suppression(&txn)
