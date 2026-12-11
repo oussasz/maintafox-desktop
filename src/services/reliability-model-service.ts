@@ -346,7 +346,7 @@ export interface FtNode {
   inputs: string[];
   source: LifeSource | null;
   /** Vote gate (k-out-of-n): number of failed inputs that fail the gate. */
-  k?: number | null;
+  k?: number | null | undefined;
 }
 
 export const FT_CCF_MODELS = ["beta_factor", "mgl"] as const;
@@ -368,7 +368,7 @@ export interface FtCcfGroup {
 export interface FtSpec {
   top_id: string;
   nodes: FtNode[];
-  ccf_groups?: FtCcfGroup[];
+  ccf_groups?: FtCcfGroup[] | undefined;
 }
 
 const RbdNodeSchema: z.ZodType<RbdNode> = z.object({
