@@ -88,15 +88,16 @@ describe("AuditLogViewer labels and detail errors", () => {
       expect(auditMocks.listAuditEvents).toHaveBeenCalled();
     });
 
-    expect(screen.getByLabelText(/audit\.filters\.action|^Action$/)).toBeInTheDocument();
-    expect(screen.getByLabelText(/audit\.filters\.result|^Result$/)).toBeInTheDocument();
-    expect(screen.getByLabelText(/audit\.filters\.user$|^User$/)).toBeInTheDocument();
+    // The filter bar captions its selects (a span above each).
+    expect(screen.getByText(/audit\.filters\.action|^Action$/)).toBeInTheDocument();
+    expect(screen.getByText(/audit\.filters\.result|^Result$/)).toBeInTheDocument();
+    expect(screen.getByText(/audit\.filters\.user$|^User$/)).toBeInTheDocument();
     expect(
       screen.getByLabelText(/audit\.filters\.objectSearch|Work order, equipment or permit number/),
     ).toBeInTheDocument();
     // No box to type an internal user number or a raw action code any more.
     expect(screen.queryByLabelText(/userNumber|User number/)).not.toBeInTheDocument();
-    expect(screen.getByLabelText(/audit\.filters\.retention|^Retention$/)).toBeInTheDocument();
+    expect(screen.getByText(/audit\.filters\.retention|^Retention$/)).toBeInTheDocument();
     expect(screen.getByLabelText(/filters\.dateFrom|From/)).toBeInTheDocument();
     expect(screen.getByLabelText(/filters\.dateTo|To/)).toBeInTheDocument();
 
@@ -182,7 +183,6 @@ describe("AuditLogViewer labels and detail errors", () => {
       screen.getByLabelText(/audit\.filters\.objectSearch|Work order, equipment or permit number/),
       { target: { value: "OT-2026-0042" } },
     );
-    fireEvent.click(screen.getByRole("button", { name: /filters\.apply|Apply/ }));
     await waitFor(() =>
       expect(auditMocks.listAuditEvents).toHaveBeenLastCalledWith(
         expect.objectContaining({ object_search: "OT-2026-0042", offset: 0 }),

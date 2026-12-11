@@ -44,6 +44,7 @@ import { useSessionStore } from "@/store/session-store";
 import { useMessagingUiStore } from "@/stores/messaging-ui-store";
 import "@/styles/globals.css";
 
+import { ACTIVITY_ANSWERS } from "./activity-data";
 import { ADMIN_ANSWERS, withListFallback } from "./admin-data";
 import { AI_ANSWERS } from "./ai-data";
 import { AI_HISTORY_ANSWERS } from "./ai-history-data";
@@ -64,6 +65,7 @@ installFakeEngine(
     ...STOCK_ANSWERS,
     ...COMPLIANCE_ANSWERS,
     ...ADMIN_ANSWERS,
+    ...ACTIVITY_ANSWERS,
     ...MESSAGING_ANSWERS,
     ...AI_ANSWERS,
     ...AI_HISTORY_ANSWERS,

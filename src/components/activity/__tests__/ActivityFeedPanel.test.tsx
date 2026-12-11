@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { ActivityFeedPanel } from "@/components/activity/ActivityFeedPanel";
@@ -62,6 +62,13 @@ function renderPanel() {
   );
 }
 
+/** The select of the filter bar whose caption matches (the bar captions its selects with a span). */
+function filterSelect(caption: RegExp) {
+  // The caption comes before any chip of an active filter.
+  const label = screen.getAllByText(caption)[0] as HTMLElement;
+  return within(label.parentElement as HTMLElement).getByRole("combobox");
+}
+
 function permission(name: string) {
   return {
     name,
@@ -89,10 +96,9 @@ describe("ActivityFeedPanel accessibility and saved views", () => {
     mockGetMyPermissions.mockResolvedValue([permission(P.LOG_VIEW), permission(P.ORG_VIEW)]);
     renderPanel();
     await waitFor(() => expect(org.listOrgTree).toHaveBeenCalled());
-    const unit = await screen.findByLabelText(/filters\.orgUnit$|^Organisation unit$/);
-    fireEvent.keyDown(unit, { key: "Enter" });
+    await screen.findByText(/filters\.orgUnit$|^Organisation unit$/);
+    fireEvent.keyDown(filterSelect(/filters\.orgUnit$|^Organisation unit$/), { key: "Enter" });
     fireEvent.click(await screen.findByRole("option", { name: /UT — Utilities/ }));
-    fireEvent.click(screen.getByRole("button", { name: /filters\.apply|Apply/ }));
     await waitFor(() =>
       expect(activityMocks.listActivityEvents).toHaveBeenLastCalledWith(
         expect.objectContaining({ entity_scope_id: 7 }),
@@ -110,12 +116,12 @@ describe("ActivityFeedPanel accessibility and saved views", () => {
     renderPanel();
 
     await waitFor(() => {
-      expect(screen.getByLabelText(/filters\.module|^Module$/)).toBeInTheDocument();
+      expect(screen.getByText(/filters\.module|^Module$/)).toBeInTheDocument();
     });
     expect(screen.queryByPlaceholderText("event_class")).not.toBeInTheDocument();
     expect(screen.queryByPlaceholderText("source_module")).not.toBeInTheDocument();
-    expect(screen.getByLabelText(/filters\.severity|Severity/)).toBeInTheDocument();
-    expect(screen.getByLabelText(/filters\.eventClass|Event type/)).toBeInTheDocument();
+    expect(screen.getByText(/filters\.severity|Severity/)).toBeInTheDocument();
+    expect(screen.getByText(/filters\.eventClass|Event type/)).toBeInTheDocument();
     expect(screen.getByLabelText(/filters\.dateFrom|From/)).toBeInTheDocument();
     expect(screen.getByLabelText(/filters\.dateTo|To/)).toBeInTheDocument();
     expect(screen.getByLabelText(/feed\.autoRefresh|Refresh every/)).toBeInTheDocument();
@@ -127,7 +133,7 @@ describe("ActivityFeedPanel accessibility and saved views", () => {
 
     // The saved filter fills the module filter with its translated label.
     await waitFor(() =>
-      expect(screen.getByLabelText(/filters\.module|^Module$/)).toHaveTextContent(/archive/i),
+      expect(filterSelect(/filters\.module|^Module$/)).toHaveTextContent(/archive/i),
     );
   });
 

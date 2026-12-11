@@ -9,17 +9,18 @@ import { Save } from "lucide-react";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
 
+import { SmartFilterBar } from "@/components/filters/SmartFilterBar";
+import type { SmartFilterDef } from "@/components/filters/SmartFilterBar";
 import { RefreshButton } from "@/components/layout/ModuleHeaderControls";
 import { Timeline } from "@/components/timeline";
 import type { TimelineEntry, TimelineTone } from "@/components/timeline";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Checkbox } from "@/components/ui/checkbox";
 import { ErrorState, LoadingState } from "@/components/ui/data-state";
 import { DateField } from "@/components/ui/date-field";
 import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
 import { ListAccessNote } from "@/components/ui/list-access-note";
+import { PanelHeader } from "@/components/ui/panel-header";
 import {
   Select,
   SelectContent,
@@ -27,10 +28,12 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
+import { mfCard } from "@/design-system/tokens";
 import { useFormatters } from "@/hooks/use-formatters";
 import { usePermissions } from "@/hooks/use-permissions";
 import { describeAppError } from "@/lib/app-error";
 import { useCanReadList } from "@/lib/list-access";
+import { cn } from "@/lib/utils";
 import {
   type ActivityEventSummary,
   type ActivityFilter,
@@ -123,11 +126,8 @@ export function ActivityFeedPanel({ className }: ActivityFeedPanelProps) {
   const [correlationId, setCorrelationId] = useState<string>("");
   const [dateFrom, setDateFrom] = useState<string>("");
   const [dateTo, setDateTo] = useState<string>("");
-  const [appliedFilter, setAppliedFilter] = useState<ActivityFilter>({
-    limit: PAGE_SIZE,
-    offset: 0,
-  });
-  const offset = appliedFilter.offset ?? 0;
+  // A filter change applies at once (back to the first page); the pager moves the offset.
+  const [offset, setOffset] = useState(0);
 
   const currentFilter = useMemo<ActivityFilter>(() => {
     const out: ActivityFilter = { limit: PAGE_SIZE, offset: 0 };
@@ -143,6 +143,10 @@ export function ActivityFeedPanel({ className }: ActivityFeedPanelProps) {
     }
     return out;
   }, [correlationId, dateFrom, dateTo, entityScopeId, eventClass, severity, sourceModule]);
+  const appliedFilter = useMemo<ActivityFilter>(
+    () => ({ ...currentFilter, offset }),
+    [currentFilter, offset],
+  );
 
   const loadSavedViews = useCallback(async () => {
     try {
@@ -239,7 +243,7 @@ export function ActivityFeedPanel({ className }: ActivityFeedPanelProps) {
         description: (
           <>
             {lines.length > 0 ? (
-              <dl className="grid grid-cols-[auto_1fr] gap-x-3 gap-y-0.5 text-xs">
+              <dl className="grid grid-cols-[auto_1fr] gap-x-f13 gap-y-f3 text-xs">
                 {lines.map((l, i) => (
                   <div key={`${l.key}-${i}`} className="contents">
                     <dt className="text-text-muted">{l.key}</dt>
@@ -251,16 +255,16 @@ export function ActivityFeedPanel({ className }: ActivityFeedPanelProps) {
               <span className="text-xs text-text-muted">{t("feed.noSummary")}</span>
             )}
             {row.from_other_device ? (
-              <p className="mt-1 text-xs text-text-muted">
+              <p className="mt-f5 text-xs text-text-muted">
                 {tShell("sync.history.fromOtherDevice")}
               </p>
             ) : null}
           </>
         ),
         details: expanded[row.id] ? (
-          <ul className="space-y-1 text-xs">
+          <ul className="space-y-f5 text-xs">
             {expanded[row.id]?.map((line) => (
-              <li key={line.key} className="flex flex-wrap gap-x-2">
+              <li key={line.key} className="flex flex-wrap gap-x-f8">
                 <span className="text-text-muted">
                   {line.link
                     ? t(`feed.link.${line.link}`, { defaultValue: humanizeCode(line.link) })
@@ -284,9 +288,13 @@ export function ActivityFeedPanel({ className }: ActivityFeedPanelProps) {
     });
   }, [items, expanded, chainLoading, handleExpand, t, tShell, formatDateTime]);
 
-  const applyFilters = useCallback(() => {
-    setAppliedFilter({ ...currentFilter, offset: 0, limit: PAGE_SIZE });
-  }, [currentFilter]);
+  /** A filter setter that also goes back to the first page. */
+  const firstPage =
+    <V,>(set: (value: V) => void) =>
+    (value: V) => {
+      set(value);
+      setOffset(0);
+    };
 
   const resetFilters = () => {
     setEventClass("");
@@ -297,7 +305,7 @@ export function ActivityFeedPanel({ className }: ActivityFeedPanelProps) {
     setDateFrom("");
     setDateTo("");
     setSelectedSavedViewId("");
-    setAppliedFilter({ limit: PAGE_SIZE, offset: 0 });
+    setOffset(0);
   };
 
   const applySavedView = (id: string) => {
@@ -317,6 +325,7 @@ export function ActivityFeedPanel({ className }: ActivityFeedPanelProps) {
     );
     setDateFrom(text("date_from").slice(0, 10));
     setDateTo(text("date_to").slice(0, 10));
+    setOffset(0);
   };
 
   const saveView = async () => {
@@ -336,256 +345,207 @@ export function ActivityFeedPanel({ className }: ActivityFeedPanelProps) {
 
   const pageStart = offset + 1;
   const pageEnd = offset + items.length;
+  const panelClass = cn(mfCard.panel, className);
 
   if (permissionsLoading) {
     return (
-      <Card className={className}>
-        <CardContent className="pt-6">
-          <LoadingState />
-        </CardContent>
-      </Card>
+      <div className={panelClass}>
+        <LoadingState />
+      </div>
     );
   }
 
   if (!can(P.LOG_VIEW)) {
     return (
-      <Card className={className}>
-        <CardHeader className="pb-3">
-          <CardTitle className="text-base">{t("tabs.activity")}</CardTitle>
-        </CardHeader>
-        <CardContent className="text-sm text-text-muted">{t("feed.noPermission")}</CardContent>
-      </Card>
+      <div className={cn(panelClass, "space-y-f13")}>
+        <PanelHeader title={t("tabs.activity")} />
+        <p className="text-sm text-text-muted">{t("feed.noPermission")}</p>
+      </div>
     );
   }
 
-  const selectFilter = (
-    id: string,
-    label: string,
-    value: string,
-    onChange: (v: string) => void,
-    options: readonly string[],
-    optionLabel: (code: string) => string,
-  ) => (
-    <div className="space-y-1">
-      <Label htmlFor={id} className="text-xs text-text-muted">
-        {label}
-      </Label>
-      <Select value={value || ANY} onValueChange={(v) => onChange(v === ANY ? "" : v)}>
-        <SelectTrigger id={id} aria-label={label}>
-          <SelectValue />
-        </SelectTrigger>
-        <SelectContent>
-          <SelectItem value={ANY}>{t("filters.any")}</SelectItem>
-          {options.map((o) => (
-            <SelectItem key={o} value={o}>
-              {optionLabel(o)}
-            </SelectItem>
-          ))}
-          {value && !options.includes(value) ? (
-            <SelectItem value={value}>{optionLabel(value)}</SelectItem>
-          ) : null}
-        </SelectContent>
-      </Select>
-    </div>
-  );
+  /** The options of a filter; a value a saved view set outside the list stays selectable. */
+  const optionsOf = (
+    codes: readonly string[],
+    current: string,
+    labelOf: (code: string) => string,
+  ) =>
+    (current && !codes.includes(current) ? [...codes, current] : [...codes]).map((c) => ({
+      value: c,
+      label: labelOf(c),
+    }));
+
+  const filterDefs: SmartFilterDef[] = [
+    {
+      id: "module",
+      kind: "select",
+      label: t("filters.module"),
+      options: optionsOf(ACTIVITY_MODULE_OPTIONS, sourceModule, (c) => moduleLabel(t, c)),
+      value: sourceModule || null,
+      onChange: (v) => firstPage(setSourceModule)(v ?? ""),
+    },
+    {
+      id: "severity",
+      kind: "select",
+      label: t("filters.severity"),
+      options: optionsOf(ACTIVITY_SEVERITY_OPTIONS, severity, (c) => severityLabel(t, c)),
+      value: severity || null,
+      onChange: (v) => firstPage(setSeverity)(v ?? ""),
+    },
+    {
+      id: "class",
+      kind: "select",
+      label: t("filters.eventClass"),
+      options: optionsOf(ACTIVITY_CLASS_OPTIONS, eventClass, (c) => eventClassLabel(t, c)),
+      value: eventClass || null,
+      onChange: (v) => firstPage(setEventClass)(v ?? ""),
+    },
+  ];
+  if (canReadOrg || entityScopeId) {
+    filterDefs.push({
+      id: "org-unit",
+      kind: "select",
+      label: t("filters.orgUnit"),
+      options: optionsOf(
+        orgNodes.map((n) => n.id),
+        entityScopeId,
+        (id) => orgNodes.find((n) => n.id === id)?.label ?? t("filters.orgUnitUnlisted", { id }),
+      ),
+      value: entityScopeId || null,
+      onChange: (v) => firstPage(setEntityScopeId)(v ?? ""),
+    });
+  }
 
   return (
-    <Card className={className}>
-      <CardHeader className="flex flex-row items-center justify-between gap-2 pb-3">
-        <CardTitle className="text-base">{t("tabs.activity")}</CardTitle>
-        <RefreshButton onRefresh={() => void loadData()} loading={loading} />
-      </CardHeader>
-      <CardContent className="space-y-3">
-        <div className="grid grid-cols-1 gap-3 md:grid-cols-3">
-          {selectFilter(
-            "activity-filter-module",
-            t("filters.module"),
-            sourceModule,
-            setSourceModule,
-            ACTIVITY_MODULE_OPTIONS,
-            (c) => moduleLabel(t, c),
-          )}
-          {selectFilter(
-            "activity-filter-severity",
-            t("filters.severity"),
-            severity,
-            setSeverity,
-            ACTIVITY_SEVERITY_OPTIONS,
-            (c) => severityLabel(t, c),
-          )}
-          {selectFilter(
-            "activity-filter-class",
-            t("filters.eventClass"),
-            eventClass,
-            setEventClass,
-            ACTIVITY_CLASS_OPTIONS,
-            (c) => eventClassLabel(t, c),
-          )}
-          <div className="space-y-1">
-            <Label htmlFor="activity-filter-date-from" className="text-xs text-text-muted">
-              {t("filters.dateFrom")}
-            </Label>
-            <DateField
-              id="activity-filter-date-from"
-              value={dateFrom}
-              onChange={(v) => setDateFrom(v)}
-            />
-          </div>
-          <div className="space-y-1">
-            <Label htmlFor="activity-filter-date-to" className="text-xs text-text-muted">
-              {t("filters.dateTo")}
-            </Label>
-            <DateField id="activity-filter-date-to" value={dateTo} onChange={(v) => setDateTo(v)} />
-          </div>
-          <details className="md:col-span-1">
-            <summary className="cursor-pointer select-none py-2 text-xs text-text-muted">
-              {t("filters.advanced")}
-            </summary>
-            <div className="mt-1 space-y-2">
-              {canReadOrg || entityScopeId
-                ? selectFilter(
-                    "activity-filter-entity-scope-id",
-                    t("filters.orgUnit"),
-                    entityScopeId,
-                    setEntityScopeId,
-                    orgNodes.map((n) => n.id),
-                    (id) =>
-                      orgNodes.find((n) => n.id === id)?.label ??
-                      t("filters.orgUnitUnlisted", { id }),
-                  )
-                : null}
-              {!canReadOrg ? <ListAccessNote list="orgNodes" /> : null}
-              {orgNodesError != null ? (
-                <ErrorState
-                  className="py-3"
-                  error={orgNodesError}
-                  onRetry={() => setOrgNodesReload((n) => n + 1)}
-                />
-              ) : null}
-              <div className="space-y-1">
-                <Label htmlFor="activity-filter-correlation-id" className="text-xs text-text-muted">
-                  {t("filters.correlation")}
-                </Label>
-                <Input
-                  id="activity-filter-correlation-id"
-                  value={correlationId}
-                  onChange={(e) => setCorrelationId(e.target.value)}
-                />
-              </div>
+    <div className={cn(panelClass, "space-y-f13")}>
+      <PanelHeader
+        title={t("tabs.activity")}
+        actions={
+          <>
+            <div className="flex h-f34 items-center gap-f8 text-xs">
+              <Checkbox
+                id="activity-auto-refresh"
+                checked={autoRefresh}
+                onCheckedChange={(v) => setAutoRefresh(Boolean(v))}
+              />
+              <label htmlFor="activity-auto-refresh" className="cursor-pointer">
+                {t("feed.autoRefresh")}
+              </label>
             </div>
-          </details>
-        </div>
+            <RefreshButton onRefresh={() => void loadData()} loading={loading} />
+          </>
+        }
+      />
 
-        <div className="flex flex-wrap items-center gap-2">
-          <Button onClick={applyFilters}>{t("filters.apply")}</Button>
-          <Button variant="outline" onClick={resetFilters}>
-            {t("filters.reset")}
-          </Button>
-          <div className="flex min-h-10 items-center gap-2 rounded-tile border border-surface-border px-3 text-xs">
-            <Checkbox
-              id="activity-auto-refresh"
-              checked={autoRefresh}
-              onCheckedChange={(v) => setAutoRefresh(Boolean(v))}
-            />
-            <label htmlFor="activity-auto-refresh" className="cursor-pointer">
-              {t("feed.autoRefresh")}
-            </label>
-          </div>
+      <SmartFilterBar
+        className="border-0 px-0 py-0"
+        searchPlaceholder={t("filters.correlation")}
+        searchValue={correlationId}
+        onSearchChange={firstPage(setCorrelationId)}
+        filters={filterDefs}
+        onReset={resetFilters}
+      />
+      <div className="flex flex-wrap items-center gap-x-f21 gap-y-f8 text-xs text-text-muted">
+        <div className="flex items-center gap-f8">
+          <label htmlFor="activity-filter-date-from">{t("filters.dateFrom")}</label>
+          <DateField
+            id="activity-filter-date-from"
+            className="w-36"
+            value={dateFrom}
+            onChange={firstPage(setDateFrom)}
+          />
         </div>
-
-        <div className="flex flex-wrap items-end gap-2">
-          <div className="space-y-1">
-            <Label htmlFor="activity-saved-views" className="text-xs text-text-muted">
-              {t("feed.savedViews")}
-            </Label>
-            <Select
-              value={selectedSavedViewId || ANY}
-              onValueChange={(v) => applySavedView(v === ANY ? "" : v)}
-            >
-              <SelectTrigger id="activity-saved-views" className="w-56">
-                <SelectValue />
-              </SelectTrigger>
-              <SelectContent>
-                <SelectItem value={ANY}>{t("feed.noSavedView")}</SelectItem>
-                {savedViews.map((view) => (
-                  <SelectItem key={view.id} value={String(view.id)}>
-                    {view.is_default
-                      ? t("feed.defaultView", { name: view.view_name })
-                      : view.view_name}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
-          </div>
-          <div className="space-y-1">
-            <Label htmlFor="activity-save-view-name" className="text-xs text-text-muted">
-              {t("feed.saveViewName")}
-            </Label>
-            <Input
-              id="activity-save-view-name"
-              className="max-w-[220px]"
-              value={saveViewName}
-              onChange={(e) => setSaveViewName(e.target.value)}
-            />
-          </div>
-          <Button
-            variant="outline"
-            className="gap-1.5"
-            disabled={!saveViewName.trim()}
-            onClick={() => void saveView()}
-          >
-            <Save aria-hidden />
-            {t("feed.saveView")}
-          </Button>
+        <div className="flex items-center gap-f8">
+          <label htmlFor="activity-filter-date-to">{t("filters.dateTo")}</label>
+          <DateField
+            id="activity-filter-date-to"
+            className="w-36"
+            value={dateTo}
+            onChange={firstPage(setDateTo)}
+          />
         </div>
-
-        <Timeline
-          items={timelineEntries}
-          loading={loading}
-          error={loadError}
-          onRetry={() => void loadData()}
-          groupBy="day"
-          aria-label={t("tabs.activity")}
-          empty={
-            <div className="rounded-tile border border-surface-border p-4 text-center text-sm text-text-muted">
-              {t("feed.empty")}
-            </div>
-          }
+      </div>
+      {!canReadOrg ? <ListAccessNote list="orgNodes" /> : null}
+      {orgNodesError != null ? (
+        <ErrorState
+          className="py-f8"
+          error={orgNodesError}
+          onRetry={() => setOrgNodesReload((n) => n + 1)}
         />
+      ) : null}
 
-        <div className="flex flex-wrap items-center justify-end gap-2">
-          {items.length > 0 ? (
-            <span className="text-xs text-text-muted" role="status">
-              {t("pager.range", { from: pageStart, to: pageEnd })}
-            </span>
-          ) : null}
-          <Button
-            variant="outline"
-            disabled={offset === 0 || loading}
-            onClick={() =>
-              setAppliedFilter((current) => ({
-                ...current,
-                offset: Math.max(0, (current.offset ?? 0) - PAGE_SIZE),
-              }))
-            }
+      <div className="flex flex-wrap items-center gap-f8">
+        <Select
+          value={selectedSavedViewId || ANY}
+          onValueChange={(v) => applySavedView(v === ANY ? "" : v)}
+        >
+          <SelectTrigger
+            id="activity-saved-views"
+            className="w-48"
+            aria-label={t("feed.savedViews")}
+            title={t("feed.savedViews")}
           >
-            {t("pager.previous")}
-          </Button>
-          <Button
-            variant="outline"
-            disabled={items.length < PAGE_SIZE || loading}
-            onClick={() =>
-              setAppliedFilter((current) => ({
-                ...current,
-                offset: (current.offset ?? 0) + PAGE_SIZE,
-              }))
-            }
-          >
-            {t("pager.next")}
-          </Button>
-        </div>
-      </CardContent>
-    </Card>
+            <SelectValue />
+          </SelectTrigger>
+          <SelectContent>
+            <SelectItem value={ANY}>{t("feed.noSavedView")}</SelectItem>
+            {savedViews.map((view) => (
+              <SelectItem key={view.id} value={String(view.id)}>
+                {view.is_default ? t("feed.defaultView", { name: view.view_name }) : view.view_name}
+              </SelectItem>
+            ))}
+          </SelectContent>
+        </Select>
+        <Input
+          id="activity-save-view-name"
+          className="w-44"
+          aria-label={t("feed.saveViewName")}
+          placeholder={t("feed.saveViewName")}
+          value={saveViewName}
+          onChange={(e) => setSaveViewName(e.target.value)}
+        />
+        <Button variant="outline" disabled={!saveViewName.trim()} onClick={() => void saveView()}>
+          <Save aria-hidden />
+          {t("feed.saveView")}
+        </Button>
+      </div>
+
+      <Timeline
+        items={timelineEntries}
+        loading={loading}
+        error={loadError}
+        onRetry={() => void loadData()}
+        groupBy="day"
+        aria-label={t("tabs.activity")}
+        empty={
+          <div className="rounded-tile border border-surface-border p-f13 text-center text-sm text-text-muted">
+            {t("feed.empty")}
+          </div>
+        }
+      />
+
+      <div className="flex flex-wrap items-center justify-end gap-f8">
+        {items.length > 0 ? (
+          <span className="text-xs text-text-muted" role="status">
+            {t("pager.range", { from: pageStart, to: pageEnd })}
+          </span>
+        ) : null}
+        <Button
+          variant="outline"
+          disabled={offset === 0 || loading}
+          onClick={() => setOffset((current) => Math.max(0, current - PAGE_SIZE))}
+        >
+          {t("pager.previous")}
+        </Button>
+        <Button
+          variant="outline"
+          disabled={items.length < PAGE_SIZE || loading}
+          onClick={() => setOffset((current) => current + PAGE_SIZE)}
+        >
+          {t("pager.next")}
+        </Button>
+      </div>
+    </div>
   );
 }
 
