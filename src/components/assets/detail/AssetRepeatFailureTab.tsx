@@ -4,12 +4,14 @@
  * the tracked corrective actions (action, owner, due date, status).
  */
 
+import type { ColumnDef } from "@tanstack/react-table";
 import { AlertTriangle, ListChecks, Plus, Search, X } from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 
 import { PermissionGate } from "@/components/PermissionGate";
 import { useLoad } from "@/components/assets/detail/use-load";
+import { DataTable } from "@/components/data/DataTable";
 import { DetailSectionCard } from "@/components/detail";
 import { FormField } from "@/components/ui/FormField";
 import { Button } from "@/components/ui/button";
@@ -264,7 +266,7 @@ function FiveWhySection({
           )}
           <PermissionGate permission={P.EQ_MANAGE}>
             <div className="flex justify-end">
-              <Button variant="outline" className="gap-1.5" onClick={() => setDraft(draftOf(null))}>
+              <Button variant="outline" onClick={() => setDraft(draftOf(null))}>
                 <Plus aria-hidden />
                 {t("repeatFailures.fiveWhy.add")}
               </Button>
@@ -331,6 +333,64 @@ function ActionsSection({
   const [draft, setDraft] = useState<ActionDraft | null>(null);
   const [saving, setSaving] = useState(false);
   const complete = draft != null && !!draft.text.trim() && !!draft.owner && !!draft.dueDate;
+  const columns = useMemo<ColumnDef<CorrectiveAction>[]>(
+    () => [
+      {
+        id: "action",
+        header: t("repeatFailures.actions.action"),
+        enableSorting: false,
+        meta: { grow: true, growMinClass: "min-w-[12rem]" },
+        cell: ({ row: { original: a } }) => <span title={a.action_text}>{a.action_text}</span>,
+      },
+      {
+        id: "owner",
+        header: t("repeatFailures.actions.owner"),
+        enableSorting: false,
+        cell: ({ row: { original: a } }) => a.owner_name ?? "—",
+      },
+      {
+        id: "dueDate",
+        header: t("repeatFailures.actions.dueDate"),
+        enableSorting: false,
+        cell: ({ row: { original: a } }) => (
+          <div className="flex items-center gap-f8">
+            <span className="tabular-nums">{a.due_date ? formatDate(a.due_date) : "—"}</span>
+            {a.is_overdue ? (
+              <StatusChip tone="danger" label={t("repeatFailures.actions.overdue")} />
+            ) : null}
+          </div>
+        ),
+      },
+      {
+        id: "status",
+        header: t("repeatFailures.actions.status"),
+        enableSorting: false,
+        cell: ({ row: { original: a } }) => (
+          <StatusChip
+            tone={STATUS_TONE[a.status]}
+            flow="correctiveAction"
+            code={a.status}
+            label={t(`repeatFailures.actions.statuses.${a.status}`)}
+          />
+        ),
+      },
+      {
+        id: "actions",
+        header: "",
+        enableSorting: false,
+        enableResizing: false,
+        meta: { className: "text-end" },
+        cell: ({ row: { original: a } }) => (
+          <PermissionGate permission={P.EQ_MANAGE}>
+            <Button variant="outline" size="compact" onClick={() => setDraft(actionDraftOf(a))}>
+              {t("repeatFailures.actions.edit")}
+            </Button>
+          </PermissionGate>
+        ),
+      },
+    ],
+    [t, formatDate],
+  );
   const save = async () => {
     if (!draft || !complete) return;
     setSaving(true);
@@ -359,48 +419,14 @@ function ActionsSection({
       {actions.length === 0 ? (
         <p className="text-sm text-text-muted">{t("repeatFailures.actions.empty")}</p>
       ) : (
-        <table className="w-full text-sm">
-          <thead>
-            <tr className="text-left text-xs text-text-muted">
-              <th className="py-1 font-medium">{t("repeatFailures.actions.action")}</th>
-              <th className="py-1 font-medium">{t("repeatFailures.actions.owner")}</th>
-              <th className="py-1 font-medium">{t("repeatFailures.actions.dueDate")}</th>
-              <th className="py-1 font-medium">{t("repeatFailures.actions.status")}</th>
-              <th className="py-1" />
-            </tr>
-          </thead>
-          <tbody>
-            {actions.map((a) => (
-              <tr key={a.id} className="border-t border-surface-border align-top">
-                <td className="py-1.5 pr-2">{a.action_text}</td>
-                <td className="py-1.5 pr-2">{a.owner_name ?? "—"}</td>
-                <td className="py-1.5 pr-2">
-                  {a.due_date ? formatDate(a.due_date) : "—"}
-                  {a.is_overdue ? (
-                    <span className="ml-1">
-                      <StatusChip tone="danger" label={t("repeatFailures.actions.overdue")} />
-                    </span>
-                  ) : null}
-                </td>
-                <td className="py-1.5 pr-2">
-                  <StatusChip
-                    tone={STATUS_TONE[a.status]}
-                    flow="correctiveAction"
-                    code={a.status}
-                    label={t(`repeatFailures.actions.statuses.${a.status}`)}
-                  />
-                </td>
-                <td className="py-1.5 text-right">
-                  <PermissionGate permission={P.EQ_MANAGE}>
-                    <Button variant="outline" onClick={() => setDraft(actionDraftOf(a))}>
-                      {t("repeatFailures.actions.edit")}
-                    </Button>
-                  </PermissionGate>
-                </td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
+        <DataTable
+          columns={columns}
+          data={actions}
+          density="compact"
+          paginated={false}
+          scrollLabel={t("repeatFailures.actions.title")}
+          storageKey="asset-corrective-actions"
+        />
       )}
       {draft ? (
         <form
@@ -457,11 +483,7 @@ function ActionsSection({
       ) : (
         <PermissionGate permission={P.EQ_MANAGE}>
           <div className="flex justify-end">
-            <Button
-              variant="outline"
-              className="gap-1.5"
-              onClick={() => setDraft(actionDraftOf(null))}
-            >
+            <Button variant="outline" onClick={() => setDraft(actionDraftOf(null))}>
               <Plus aria-hidden />
               {t("repeatFailures.actions.add")}
             </Button>
@@ -496,7 +518,7 @@ function OwnerPicker({
   if (value) {
     return (
       <FormField name="action-owner" label={label} required>
-        <div className="flex min-h-10 items-center justify-between rounded-tile border border-surface-border px-3">
+        <div className="flex min-h-f34 items-center justify-between rounded-tile border border-surface-border px-f13">
           <span>
             {value.full_name}
             {value.employee_code ? (
@@ -557,9 +579,10 @@ function OwnerPicker({
         <ul className="max-h-48 overflow-y-auto rounded-tile border border-surface-border">
           {results.map((p) => (
             <li key={p.id}>
-              <button
+              <Button
                 type="button"
-                className="flex min-h-f34 w-full items-center gap-2 px-3 text-left text-sm hover:bg-surface-2"
+                variant="ghost"
+                className="w-full justify-start gap-f8 rounded-none text-start"
                 onClick={() => {
                   onChange({ id: p.id, full_name: p.full_name, employee_code: p.employee_code });
                   setResults([]);
@@ -568,7 +591,7 @@ function OwnerPicker({
               >
                 <span className="font-medium">{p.full_name}</span>
                 <span className="text-xs text-text-muted">{p.employee_code}</span>
-              </button>
+              </Button>
             </li>
           ))}
         </ul>
