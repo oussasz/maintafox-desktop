@@ -1236,9 +1236,9 @@ describe("RamsDataQualityPage", () => {
     expect(mockInvoke).toHaveBeenCalledWith("get_reliability_data_quality", {
       filter: expect.objectContaining({ org_node_id: 4, equipment_class_id: 7 }),
     });
-    expect(screen.getByRole("combobox", { name: "Period" })).toHaveValue("6");
-    expect(screen.getByRole("combobox", { name: "Site" })).toHaveValue("4");
-    expect(screen.getByRole("combobox", { name: "Class" })).toHaveValue("7");
+    expect(screen.getAllByRole("combobox")[0]).toHaveTextContent("6 months");
+    expect(screen.getAllByRole("combobox")[1]).toHaveTextContent("Usine");
+    expect(screen.getAllByRole("combobox")[2]).toHaveTextContent("Pump");
     expect(screen.getByText("Mechanism missing")).toBeInTheDocument();
     expect(screen.getByText("9 of 10 with mode, cause and mechanism")).toBeInTheDocument();
     // Incomplete count from all records, by missing field; the one listed is the only one.
