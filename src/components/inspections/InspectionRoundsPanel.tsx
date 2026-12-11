@@ -157,7 +157,7 @@ export function InspectionRoundsPanel({
         id: "template",
         accessorFn: (s) => s.template_name,
         header: t("rounds.columns.checklist"),
-        meta: { grow: true, growMinClass: "min-w-[12rem]" },
+        meta: { grow: true, growMinClass: "min-w-[9rem]" },
         cell: ({ row }) => (
           <div className="min-w-0">
             <p
@@ -199,10 +199,20 @@ export function InspectionRoundsPanel({
           if (!s.assigned_to_name && !s.assigned_team_name)
             return <span className="text-xs text-text-muted">{t("rounds.unassigned")}</span>;
           return (
-            <div className="text-xs">
-              {s.assigned_to_name ? <p>{s.assigned_to_name}</p> : null}
+            <div
+              className="max-w-[7.5rem] text-xs"
+              title={[
+                s.assigned_to_name,
+                s.assigned_team_name
+                  ? teamText(s.assigned_team_name, (name) => t("rounds.team", { name }))
+                  : null,
+              ]
+                .filter(Boolean)
+                .join(" · ")}
+            >
+              {s.assigned_to_name ? <p className="truncate">{s.assigned_to_name}</p> : null}
               {s.assigned_team_name ? (
-                <p className="text-text-muted">
+                <p className="truncate text-text-muted">
                   {teamText(s.assigned_team_name, (name) => t("rounds.team", { name }))}
                 </p>
               ) : null}
@@ -231,7 +241,7 @@ export function InspectionRoundsPanel({
           const s = row.original;
           const pct = s.checkpoint_count > 0 ? (100 * s.recorded_count) / s.checkpoint_count : 0;
           return (
-            <div className="w-24 space-y-1">
+            <div className="w-20 space-y-1">
               <div
                 className="h-1.5 overflow-hidden rounded-full bg-surface-3"
                 role="progressbar"

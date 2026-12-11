@@ -58,6 +58,10 @@ import { pushAppToast } from "@/store/app-toast-store";
 import { P } from "@shared/rbac/permissions.generated";
 
 const PAGE = 50;
+/** Below a 1400 px window the equipment class goes (the class filter and the by-class view carry it). */
+const NARROW_HIDDEN = "max-[1399px]:hidden";
+/** Below a 1536 px window the downtime share bar and the last study go too (hours and study list carry them). */
+const NARROWER_HIDDEN = "max-[1535px]:hidden";
 /** Rows of the default ranking ("10 with the most downtime"). */
 const TOP_N = 10;
 const SORT_KEYS: readonly FleetSortKey[] = ["failures", "downtime", "mtbf", "cost"];
@@ -323,11 +327,13 @@ export function RamsBadActorsPage() {
                   <table className="w-full text-sm" aria-label={t("rams.nav.badActors")}>
                     <thead>
                       <tr className="whitespace-nowrap bg-surface-2 text-[11px] uppercase tracking-wide text-text-secondary">
-                        <th className="w-11 px-3 py-2">
+                        <th className="w-8 px-2 py-2">
                           <span className="sr-only">{t("rams.fleet.colSelect")}</span>
                         </th>
-                        <th className="px-3 py-2 text-start">{t("rams.fleet.colAsset")}</th>
-                        <th className="px-3 py-2 text-start">{t("rams.fleet.colClass")}</th>
+                        <th className="px-2 py-2 text-start">{t("rams.fleet.colAsset")}</th>
+                        <th className={cn("px-2 py-2 text-start", NARROW_HIDDEN)}>
+                          {t("rams.fleet.colClass")}
+                        </th>
                         <SortTh
                           label={t("rams.fleet.colFailures")}
                           sortKey="failures"
@@ -342,7 +348,9 @@ export function RamsBadActorsPage() {
                           desc={sortDesc}
                           onSort={sortBy}
                         />
-                        <th className="px-3 py-2 text-start">{t("rams.fleet.colShare")}</th>
+                        <th className={cn("px-2 py-2 text-start", NARROWER_HIDDEN)}>
+                          {t("rams.fleet.colShare")}
+                        </th>
                         <SortTh
                           label={t("rams.fleet.colCost")}
                           sortKey="cost"
@@ -357,10 +365,12 @@ export function RamsBadActorsPage() {
                           desc={sortDesc}
                           onSort={sortBy}
                         />
-                        <th className="px-3 py-2 text-end">{t("rams.fleet.colMttr")}</th>
-                        <th className="px-3 py-2 text-start">{t("rams.fleet.colLastStudy")}</th>
-                        <th className="px-3 py-2 text-start">{t("rams.fleet.colData")}</th>
-                        <th className="px-3 py-2">
+                        <th className="px-2 py-2 text-end">{t("rams.fleet.colMttr")}</th>
+                        <th className={cn("px-2 py-2 text-start", NARROWER_HIDDEN)}>
+                          {t("rams.fleet.colLastStudy")}
+                        </th>
+                        <th className="px-2 py-2 text-start">{t("rams.fleet.colData")}</th>
+                        <th className="px-2 py-2">
                           <span className="sr-only">{t("rams.badActors.colAction")}</span>
                         </th>
                       </tr>
@@ -462,7 +472,7 @@ function FleetRow({
         picked && "bg-primary-bg/60",
       )}
     >
-      <td className="px-3">
+      <td className="px-2">
         {canAnalyze ? (
           <input
             type="checkbox"
@@ -473,7 +483,7 @@ function FleetRow({
           />
         ) : null}
       </td>
-      <td className="px-3">
+      <td className="px-2">
         <span className="flex min-w-0 items-center gap-f5">
           <button
             type="button"
@@ -483,17 +493,17 @@ function FleetRow({
           >
             {row.asset_code}
           </button>
-          <span className="block max-w-[233px] truncate text-text-secondary" title={row.asset_name}>
+          <span className="block max-w-[140px] truncate text-text-secondary" title={row.asset_name}>
             {row.asset_name}
           </span>
         </span>
       </td>
-      <td className="px-3 text-text-secondary">
-        <span className="block max-w-[144px] truncate" title={row.class_name ?? undefined}>
+      <td className={cn("px-2 text-text-secondary", NARROW_HIDDEN)}>
+        <span className="block max-w-[120px] truncate" title={row.class_name ?? undefined}>
           {row.class_name ?? "—"}
         </span>
       </td>
-      <td className="px-3 text-end font-mono tabular-nums">
+      <td className="px-2 text-end font-mono tabular-nums">
         {onOpenFailures && row.failures > 0 ? (
           <button
             type="button"
@@ -508,13 +518,13 @@ function FleetRow({
           formatNumber(row.failures)
         )}
       </td>
-      <td className="px-3 text-end font-mono tabular-nums">
+      <td className="px-2 text-end font-mono tabular-nums">
         {formatNumber(Math.max(0, Math.round(row.downtime_hours)))}
       </td>
-      <td className="px-3">
+      <td className={cn("px-2", NARROWER_HIDDEN)}>
         <div className="flex items-center gap-2">
           <div
-            className="h-2 min-w-[90px] flex-1 overflow-hidden rounded-full bg-surface-3"
+            className="h-2 min-w-[56px] flex-1 overflow-hidden rounded-full bg-surface-3"
             role="img"
             aria-label={t("rams.fleet.shareLabel", {
               share: formatPercent(row.downtime_share * 100),
@@ -530,16 +540,16 @@ function FleetRow({
           </span>
         </div>
       </td>
-      <td className="px-3 text-end font-mono tabular-nums">
+      <td className="px-2 text-end font-mono tabular-nums">
         {row.failure_cost == null ? "—" : formatCurrency(row.failure_cost)}
       </td>
-      <td className="px-3 text-end font-mono tabular-nums">
+      <td className="px-2 text-end font-mono tabular-nums">
         {row.mtbf_hours == null ? "—" : formatNumber(Math.round(row.mtbf_hours))}
       </td>
-      <td className="px-3 text-end font-mono tabular-nums">
+      <td className="px-2 text-end font-mono tabular-nums">
         {row.mttr_hours == null ? "—" : formatDecimal(row.mttr_hours, 1)}
       </td>
-      <td className="px-3">
+      <td className={cn("px-2", NARROWER_HIDDEN)}>
         {row.last_study_id != null ? (
           <button
             type="button"
@@ -554,13 +564,13 @@ function FleetRow({
           <span className="text-text-muted">{t("rams.fleet.noStudy")}</span>
         )}
       </td>
-      <td className="px-3">
+      <td className="px-2">
         <StatusChip
           tone={toneOf(RELIABILITY_DATA_QUALITY_TONE, row.data_quality)}
           label={t(`rams.dataQuality.${row.data_quality}`, { count: row.records_to_check })}
         />
       </td>
-      <td className="px-3 text-end">
+      <td className="px-2 text-end">
         <Button
           variant="outline"
           disabled={!canAnalyze}
@@ -593,7 +603,7 @@ function SortTh({
   const Icon = !on ? ArrowUpDown : desc ? ArrowDown : ArrowUp;
   return (
     <th
-      className="px-3 py-2 text-end"
+      className="px-2 py-2 text-end"
       aria-sort={on ? (desc ? "descending" : "ascending") : "none"}
     >
       <button

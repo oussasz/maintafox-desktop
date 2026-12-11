@@ -138,9 +138,12 @@ export function RamsStudiesPage() {
       {
         accessorKey: "title",
         header: t("rams.studiesPage.colTitle"),
+        meta: { grow: true, growMinClass: "min-w-[10rem]" },
         cell: ({ row }) => (
           <span className="flex items-center gap-2">
-            <span className="block max-w-[320px] truncate font-medium">{row.original.title}</span>
+            <span className="block min-w-0 truncate font-medium" title={row.original.title}>
+              {row.original.title}
+            </span>
             {row.original.status === "archived" ? (
               <StatusChip kind="plain" muted label={t("rams.study.archived")} />
             ) : null}
@@ -163,7 +166,10 @@ export function RamsStudiesPage() {
         accessorFn: (s) => s.assets.map((a) => a.asset_code).join(", "),
         header: t("rams.studiesPage.colAssets"),
         cell: ({ row }) => (
-          <span className="block max-w-[220px] truncate font-mono text-xs">
+          <span
+            className="block max-w-[9rem] truncate font-mono text-xs"
+            title={row.original.assets.map((a) => a.asset_code).join(", ")}
+          >
             {row.original.assets.map((a) => a.asset_code).join(", ")}
           </span>
         ),
@@ -173,7 +179,12 @@ export function RamsStudiesPage() {
         accessorFn: (s) => [...new Set(s.assets.map((a) => a.class_name ?? ""))].join(", "),
         header: t("rams.fleet.colClass"),
         cell: ({ getValue }) => (
-          <span className="text-text-secondary">{String(getValue() || "—")}</span>
+          <span
+            className="block max-w-[5rem] truncate text-text-secondary"
+            title={String(getValue() || "")}
+          >
+            {String(getValue() || "—")}
+          </span>
         ),
       },
       {
@@ -298,6 +309,7 @@ export function RamsStudiesPage() {
           data={shown}
           isLoading={all == null}
           pageSize={20}
+          density="compact"
           onRowClick={(s) => navigate(studyHref(s))}
           emptyMessage={
             query.trim() !== ""
