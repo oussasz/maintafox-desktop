@@ -36,6 +36,8 @@ export function LifeChecksCard({
 
   useEffect(() => {
     let live = true;
+    // The checks of other records must not stay beside new ones while the bootstrap runs.
+    setData(null);
     setError(null);
     getReliabilityStudyLifeDiagnostics(studyId)
       .then((d) => {

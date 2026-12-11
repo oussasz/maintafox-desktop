@@ -1217,7 +1217,7 @@
           "no_trend": "Pas de tendance significative",
           "insufficient_data": "Trop peu de défaillances pour conclure sur la tendance"
         },
-        "trendBasis": "{{failures}} défaillances sur {{systems}} équipements pendant {{hours}} h de fonctionnement, test à 5 % (bilatéral).",
+        "trendBasis": "{{failures}} défaillances sur {{systems}} équipements sur {{hours}} h, test à 5 % (bilatéral).",
         "renewalTitle": "Les réparations ne remettent peut-être pas les équipements à neuf",
         "renewalBody": "La tendance indique un vieillissement entre réparations : l'analyse de vie Weibull suppose que chaque réparation remet l'équipement à neuf. Lisez son intervalle avec prudence et regardez les chiffres de tendance.",
         "trendCaption": "Tests de tendance",
@@ -2580,7 +2580,7 @@
       "leadTime": "Délai de réapprovisionnement (h)",
       "leadTimeHint": "De la commande à la pièce en rayon",
       "service": "Taux de service visé (%)",
-      "serviceHint": "Probabilité qu'une pièce soit en stock à la défaillance",
+      "serviceHint": "Probabilité de ne pas manquer de pièce pendant un délai de réapprovisionnement",
       "stock": "Stock actuel",
       "stockHint": "Facultatif : pour voir le taux qu'il donne",
       "needInputs": "Saisissez la quantité, le temps moyen entre défaillances, le délai et le taux visé.",
@@ -2629,7 +2629,8 @@
       "digestUnknown": "Rapport non vérifié",
       "matches": "l'étude correspond toujours",
       "changed": "l'étude a changé depuis",
-      "matchUnknown": "comparaison impossible"
+      "matchUnknown": "comparaison impossible",
+      "revisionNo": "Révision {{no}}"
     }
   },
   "errors": {

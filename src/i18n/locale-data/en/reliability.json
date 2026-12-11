@@ -1217,7 +1217,7 @@
           "no_trend": "No significant trend",
           "insufficient_data": "Too few failures for a trend verdict"
         },
-        "trendBasis": "{{failures}} failures on {{systems}} items over {{hours}} h of operation, tested at 5 % (two-sided).",
+        "trendBasis": "{{failures}} failures on {{systems}} items over {{hours}} h, tested at 5 % (two-sided).",
         "renewalTitle": "Repairs may not restore the items to as good as new",
         "renewalBody": "The trend suggests the items age between repairs: the Weibull life analysis assumes each repair renews the item. Read its interval with care and look at the trend figures.",
         "trendCaption": "Trend tests",
@@ -2580,7 +2580,7 @@
       "leadTime": "Replenishment lead time (h)",
       "leadTimeHint": "From order to the part on the shelf",
       "service": "Target service level (%)",
-      "serviceHint": "Chance that a part is in stock when a failure occurs",
+      "serviceHint": "Probability of no stock-out during one lead time",
       "stock": "Current stock",
       "stockHint": "Optional: to see the level it gives",
       "needInputs": "Enter the quantity, the mean time between failures, the lead time and the target level.",
@@ -2629,7 +2629,8 @@
       "digestUnknown": "Report not checked",
       "matches": "the study still matches",
       "changed": "the study has changed since",
-      "matchUnknown": "comparison not possible"
+      "matchUnknown": "comparison not possible",
+      "revisionNo": "Revision {{no}}"
     }
   },
   "errors": {

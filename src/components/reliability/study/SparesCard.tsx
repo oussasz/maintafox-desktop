@@ -70,10 +70,14 @@ export function SparesCard({
   const [leadTime, setLeadTime] = useState<number | null>(null);
   const [servicePct, setServicePct] = useState<number | null>(null);
   const [stock, setStock] = useState<number | null>(null);
-  const [result, setResult] = useState<SparesResult | null>(null);
+  /** The last answer with the input it answers: shown only while that input is on screen. */
+  const [answer, setAnswer] = useState<{ key: string; result: SparesResult } | null>(null);
   const [error, setError] = useState<unknown>(null);
 
-  const mtbf = source === "study" ? studyMeanLife : typedMtbf;
+  // The study's mean life can disappear (records changed, no fit any more): typed then applies.
+  const effectiveSource: MtbfSource =
+    source === "study" && studyMeanLife != null ? "study" : "typed";
+  const mtbf = effectiveSource === "study" ? studyMeanLife : typedMtbf;
   const input = sparesInput({
     quantity,
     mtbfHours: mtbf,
@@ -85,7 +89,6 @@ export function SparesCard({
 
   useEffect(() => {
     if (input == null) {
-      setResult(null);
       setError(null);
       return;
     }
@@ -94,13 +97,13 @@ export function SparesCard({
       computeReliabilitySpares(input)
         .then((r) => {
           if (live) {
-            setResult(r);
+            setAnswer({ key: JSON.stringify(input), result: r });
             setError(null);
           }
         })
         .catch((e: unknown) => {
           if (live) {
-            setResult(null);
+            setAnswer(null);
             setError(e);
           }
         });
@@ -113,6 +116,7 @@ export function SparesCard({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [key]);
 
+  const result = answer != null && answer.key === key ? answer.result : null;
   const pct = (v: number) => `${formatDecimal(v * 100, 2)} %`;
 
   return (
@@ -120,11 +124,17 @@ export function SparesCard({
       <div className="grid gap-4 xl:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
         <div className="grid content-start gap-3">
           <Field label={t("rams.spares.quantity")} hint={t("rams.spares.quantityHint")}>
-            <DecimalField decimals={0} min={1} value={quantity} onValueChange={setQuantity} />
+            <DecimalField
+              decimals={0}
+              min={1}
+              max={1_000_000}
+              value={quantity}
+              onValueChange={setQuantity}
+            />
           </Field>
           <Choice
             label={t("rams.spares.mtbfSource")}
-            value={source}
+            value={effectiveSource}
             options={[
               ...(studyMeanLife != null
                 ? [{ value: "study" as const, label: t("rams.spares.sources.study") }]
@@ -133,7 +143,7 @@ export function SparesCard({
             ]}
             onChange={setSource}
           />
-          {source === "study" && studyMeanLife != null ? (
+          {effectiveSource === "study" && studyMeanLife != null ? (
             <p className="text-sm text-text-secondary">
               {t("rams.spares.studyMtbf", { hours: formatNumber(Math.round(studyMeanLife)) })}
             </p>

@@ -191,6 +191,8 @@ export function RamsStudyPage() {
   const [renameOpen, setRenameOpen] = useState(false);
   /** Validating the draft revision or opening the next one (RAMS G1). */
   const [revisionStep, setRevisionStep] = useState<"validate" | "open" | null>(null);
+  /** Kept while the dialog closes, so its content does not flip during the animation. */
+  const [revisionMode, setRevisionMode] = useState<"validate" | "open">("validate");
   const [revisionsOpen, setRevisionsOpen] = useState(false);
   const [decisionsVersion, setDecisionsVersion] = useState(0);
   const [saving, setSaving] = useState(false);
@@ -431,7 +433,11 @@ export function RamsStudyPage() {
                         <DropdownMenuItem
                           disabled={!canManage}
                           title={reasonFor(P.RAM_MANAGE)}
-                          onSelect={() => setRevisionStep(validated ? "open" : "validate")}
+                          onSelect={() => {
+                            const mode = validated ? "open" : "validate";
+                            setRevisionMode(mode);
+                            setRevisionStep(mode);
+                          }}
                         >
                           {validated ? (
                             <FilePlus2 className="mr-2 h-4 w-4" aria-hidden />
@@ -515,7 +521,7 @@ export function RamsStudyPage() {
             open={revisionStep != null}
             onOpenChange={(o) => !o && setRevisionStep(null)}
             study={study}
-            mode={revisionStep ?? "validate"}
+            mode={revisionMode}
             onDone={() => void load()}
           />
           <StudyRevisionsDialog

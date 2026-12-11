@@ -263,7 +263,7 @@ export function StudyRevisionsDialog({
                   return (
                     <tr key={r.id} className="border-t border-surface-border align-top">
                       <td className="px-3 py-2 font-medium">
-                        {t("rams.workspace.header.version", { no: r.revision_no })}
+                        {t("rams.revisions.revisionNo", { no: r.revision_no })}
                       </td>
                       <td className="px-3 py-2">
                         {t("rams.revisions.validatedBy", {

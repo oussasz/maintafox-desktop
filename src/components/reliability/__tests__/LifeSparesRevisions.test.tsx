@@ -118,6 +118,38 @@ describe("SparesCard", () => {
   });
 });
 
+describe("SparesCard without the study fit", () => {
+  it("uses the typed MTBF once the study's mean life is gone", async () => {
+    mockInvoke.mockImplementation(async (cmd: string) => {
+      if (cmd === "compute_reliability_spares")
+        return {
+          mean_demand: 0.72,
+          recommended_stock: 2,
+          recommended_service_level: 0.963,
+          current_service_level: null,
+          levels: [{ stock: 2, service_level: 0.963 }],
+        };
+      throw new Error(`unexpected ${cmd}`);
+    });
+    const { rerender } = render(<SparesCard assetCount={2} studyMeanLife={2000} />);
+    rerender(<SparesCard assetCount={2} studyMeanLife={null} />);
+    fireEvent.change(screen.getByLabelText(/^Mean time between failures \(h\)/), {
+      target: { value: "4000" },
+    });
+    fireEvent.change(screen.getByLabelText(/^Replenishment lead time \(h\)/), {
+      target: { value: "720" },
+    });
+    fireEvent.change(screen.getByLabelText(/^Target service level \(%\)/), {
+      target: { value: "95" },
+    });
+    await waitFor(() =>
+      expect(mockInvoke).toHaveBeenCalledWith("compute_reliability_spares", {
+        input: expect.objectContaining({ installed_quantity: 2, failure_rate_per_hour: 1 / 4000 }),
+      }),
+    );
+  });
+});
+
 const diagnostics: LifeDiagnostics = {
   goodness_of_fit: {
     anderson_darling: {
