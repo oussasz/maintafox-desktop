@@ -1568,7 +1568,8 @@
         "intervention_requests",
         "equipment",
         "work_permits",
-        "pm_plans"
+        "pm_plans",
+        "library_documents"
       ],
       "sync_status": "synced",
       "author_fields": [

@@ -12,7 +12,7 @@ import type { ColumnDef } from "@tanstack/react-table";
 import { Download, FilePlus2, FileUp, History, Pencil, Trash2 } from "lucide-react";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { Link, Navigate, useParams } from "react-router-dom";
+import { Link, Navigate, useParams, useSearchParams } from "react-router-dom";
 
 import { PermissionGate } from "@/components/PermissionGate";
 import { AssetPicker } from "@/components/assets/AssetPicker";
@@ -554,6 +554,8 @@ export function DocumentationCategoryPage() {
   const { t } = useTranslation("documentation");
   const { formatDate, formatDateTime, formatBytes: formatSize, formatNumber } = useFormatters();
   const { categorySlug } = useParams<{ categorySlug: string }>();
+  // A message card opens a document with `?q=<its reference>`: the search box starts with it.
+  const [searchParams] = useSearchParams();
   const { can } = usePermissions();
   const categories = useDocumentCategories();
 
@@ -576,8 +578,13 @@ export function DocumentationCategoryPage() {
   const [deleteTarget, setDeleteTarget] = useState<LibraryDocument | null>(null);
   const [downloadingId, setDownloadingId] = useState<number | null>(null);
   // One search box, always shown; "toute la bibliothèque" searches every category at once.
-  const [search, setSearch] = useState("");
+  const [search, setSearch] = useState(() => searchParams.get("q") ?? "");
   const [searchAll, setSearchAll] = useState(false);
+  // A second card to the same category, while this page is open, brings its own reference.
+  const queryFromLink = searchParams.get("q");
+  useEffect(() => {
+    if (queryFromLink !== null) setSearch(queryFromLink);
+  }, [queryFromLink]);
 
   const { states: fileStates, refresh: refreshFileStates } = useMediaFileStates(
     docs.map((d) => d.relativePath),

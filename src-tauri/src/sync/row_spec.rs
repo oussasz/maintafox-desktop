@@ -221,6 +221,7 @@ const MSG_LINK_TARGETS: &[(&str, &str)] = &[
     ("equipment", "equipment"),
     ("work_permits", "work_permits"),
     ("pm_plans", "pm_plans"),
+    ("library_documents", "library_documents"),
 ];
 
 /// RBAC scope references: the org node (or team) a role assignment is limited to, stored as the

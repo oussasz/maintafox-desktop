@@ -22,6 +22,7 @@ import { OPEN_SYNC_CENTER_EVENT } from "@/components/notifications/notification-
 import { CommandPalette } from "@/components/shell/CommandPalette";
 import { SyncCenterModal } from "@/components/sync/SyncCenterModal";
 import { useDeviceTrustStatus } from "@/hooks/use-device-trust-status";
+import { useMessageToasts } from "@/hooks/use-message-toasts";
 import { usePermissions } from "@/hooks/use-permissions";
 import { useSession } from "@/hooks/use-session";
 import { isBlockingGateActive } from "@/lib/blocking-gate";
@@ -78,6 +79,8 @@ export function TopBar() {
     const id = window.setInterval(() => void refreshUnread(), MESSAGE_POLL_MS);
     return () => window.clearInterval(id);
   }, [canUseMessages, refreshUnread, resetUnread]);
+  // A desktop toast for each new message of a conversation not muted (author and subject only).
+  useMessageToasts(canUseMessages);
 
   // A synchronisation-conflict notification opens the sync center (`notification-links`).
   useEffect(() => {

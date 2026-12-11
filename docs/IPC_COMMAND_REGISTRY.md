@@ -610,8 +610,10 @@ and `session`. Every command needs a session; a person reads only the conversati
 | `msg_add_participants` | `threadId`, `recipients` | `number` (people added) | `msg.use` | Adds people or groups to a conversation |
 | `msg_mark_thread` | `threadId`, `mark` | `()` | `msg.use` | Per-person marks: read, archive, unarchive, star, unstar, mute, unmute |
 | `msg_unread_count` | None | `number` | `msg.use` | Unread conversations of the caller |
+| `msg_pending_toasts` | `since_id?` | `{ watermark, items: [{ thread_id, subject, author_name, is_important }] }` | `msg.use` | New messages of others on this PC since the watermark (conversations the caller takes part in, not muted nor read, written in the last 7 days; never the text); without `since_id` only the watermark |
+| `msg_show_toast` | `title`, `body` | `boolean` | `msg.use` | One OS toast worded by the window; `false` when the device cannot show it |
 | `msg_search_recipients` | `query` | `RecipientOption[]` | `msg.use` | People and groups, by label |
-| `msg_search_link_targets` | `query`, `kinds?` | `RecordCard[]` | `msg.use` | Records a message can link to, limited to what the caller may see |
+| `msg_search_link_targets` | `query`, `kinds?` | `RecordCard[]` | `msg.use` | Records a message can link to (work orders, requests, equipment, permits, PM plans, library documents), limited to what the caller may see |
 | `msg_list_categories` | None | `MessageCategoryOption[]` | `msg.use` | Message categories from the reference data |
 | `msg_add_attachment` | `messageId`, `fileName`, `mimeType`, `fileBytes` | `AttachmentView` | `msg.use` | Author only; stored in the attachment folder, synced |
 | `msg_read_attachment` | `attachmentId` | `AttachmentFile` | `msg.use` | Only for a conversation the caller takes part in |

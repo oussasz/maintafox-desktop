@@ -27,6 +27,7 @@ pub mod links;
 pub mod queries;
 pub mod retention;
 pub mod sync_check;
+pub mod toast;
 
 #[cfg(test)]
 mod tests;

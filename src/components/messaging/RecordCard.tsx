@@ -1,4 +1,4 @@
-import { CalendarClock, ClipboardList, Cog, ShieldCheck, Wrench } from "lucide-react";
+import { CalendarClock, ClipboardList, Cog, FileText, ShieldCheck, Wrench } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import { useNavigate } from "react-router-dom";
@@ -15,10 +15,15 @@ const KIND_ICON: Record<string, LucideIcon> = {
   equipment: Cog,
   work_permits: ShieldCheck,
   pm_plans: CalendarClock,
+  library_documents: FileText,
 };
 
 /** The page that opens a record (each page reads its own query parameter). The id is never shown. */
-export function recordRoute(kind: string, id: number): string | null {
+export function recordRoute(
+  kind: string,
+  id: number,
+  extra?: { categoryCode?: string | null | undefined; search?: string | null | undefined },
+): string | null {
   switch (kind) {
     case "work_orders":
       return `/work-orders?openWo=${id}`;
@@ -30,6 +35,12 @@ export function recordRoute(kind: string, id: number): string | null {
       return `/permits?permit=${id}`;
     case "pm_plans":
       return `/pm?planId=${id}`;
+    case "library_documents": {
+      // The library opens at the document's category with its reference in the search box.
+      if (!extra?.categoryCode) return null;
+      const q = extra.search ? `?q=${encodeURIComponent(extra.search)}` : "";
+      return `/documentation/${encodeURIComponent(extra.categoryCode)}${q}`;
+    }
     default:
       return null;
   }
@@ -47,7 +58,12 @@ export function RecordCard({ card, onRemove, className }: Props) {
   const navigate = useNavigate();
   const Icon = KIND_ICON[card.record_kind] ?? ClipboardList;
   const route =
-    card.available && card.record_id != null ? recordRoute(card.record_kind, card.record_id) : null;
+    card.available && card.record_id != null
+      ? recordRoute(card.record_kind, card.record_id, {
+          categoryCode: card.category_code,
+          search: card.code,
+        })
+      : null;
 
   const body = card.available ? (
     <>

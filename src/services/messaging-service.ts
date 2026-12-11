@@ -35,6 +35,7 @@ export const LINK_KINDS = [
   "equipment",
   "work_permits",
   "pm_plans",
+  "library_documents",
 ] as const;
 export type LinkKind = (typeof LINK_KINDS)[number];
 
@@ -54,6 +55,8 @@ const RecordCardSchema = z.object({
   title: z.string().nullable(),
   status_code: z.string().nullable(),
   status_label: z.string().nullable(),
+  /** Library category of a library document (opens it in the library); null for other kinds. */
+  category_code: z.string().nullish(),
 });
 
 const ThreadSummarySchema = z.object({
@@ -257,6 +260,31 @@ export async function markThread(threadId: number, mark: MessageMark): Promise<v
 /** Unread messages in conversations not muted (the top-bar badge); silent on failure. */
 export async function getUnreadMessageCount(): Promise<number> {
   return invokeSilent<number>("msg_unread_count");
+}
+
+const MessageToastBatchSchema = z.object({
+  watermark: z.number(),
+  items: z.array(
+    z.object({
+      thread_id: z.number(),
+      subject: z.string(),
+      author_name: z.string(),
+      is_important: z.boolean(),
+    }),
+  ),
+});
+export type MessageToastBatch = z.infer<typeof MessageToastBatchSchema>;
+
+/** Messages that reached this PC since `sinceId` (none: the watermark of the session start). */
+export async function getPendingMessageToasts(sinceId: number | null): Promise<MessageToastBatch> {
+  return MessageToastBatchSchema.parse(
+    await invokeSilent<unknown>("msg_pending_toasts", { sinceId }),
+  );
+}
+
+/** One OS toast (author and subject worded by the window); false when the device cannot show it. */
+export async function showMessageToast(title: string, body: string): Promise<boolean> {
+  return invokeSilent<boolean>("msg_show_toast", { title, body });
 }
 
 export async function searchRecipients(query: string): Promise<RecipientOption[]> {
