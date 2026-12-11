@@ -1,9 +1,15 @@
 import { type FormEvent, useCallback, useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 
+import { Button } from "@/components/ui/button";
+import { Checkbox } from "@/components/ui/checkbox";
 import { ErrorState, LoadingState } from "@/components/ui/data-state";
+import { Input } from "@/components/ui/input";
+import { PanelHeader } from "@/components/ui/panel-header";
+import { mfCard } from "@/design-system/tokens";
 import { useStepUp, isStepUpCancelled } from "@/hooks/use-step-up";
 import { appErrorReason } from "@/lib/app-error";
+import { cn } from "@/lib/utils";
 import {
   getLockoutPolicy,
   getPasswordPolicy,
@@ -80,28 +86,23 @@ export function PasswordPolicyPanel() {
     setPolicy((p) => (p ? { ...p, [key]: val } : p));
 
   return (
-    <div className="rounded-card border border-surface-border bg-surface-1 p-6">
-      <h2 className="text-lg font-semibold text-text-primary">{t("passwordPolicy.title")}</h2>
+    <div className={cn(mfCard.panel, "space-y-f13 p-f21")}>
+      <PanelHeader title={t("passwordPolicy.title")} />
 
       {policy.unreadable_keys.length > 0 ? (
         <div
           role="alert"
-          className="mt-3 max-w-xl space-y-2 rounded-tile border border-tone-danger-border bg-tone-danger-bg p-3 text-sm text-tone-danger-fg"
+          className="max-w-xl space-y-f8 rounded-tile border border-tone-danger-border bg-tone-danger-bg p-f13 text-sm text-tone-danger-fg"
         >
           <p className="font-semibold">{t("passwordPolicy.unreadableTitle")}</p>
           <p>{t("passwordPolicy.unreadableBody", { keys: policy.unreadable_keys.join(", ") })}</p>
-          <button
-            type="button"
-            className="btn-primary text-sm"
-            disabled={saving}
-            onClick={() => void save()}
-          >
+          <Button type="button" disabled={saving} onClick={() => void save()}>
             {t("passwordPolicy.unreadableFix")}
-          </button>
+          </Button>
         </div>
       ) : null}
 
-      <form onSubmit={handleSubmit} className="mt-4 max-w-md space-y-4">
+      <form onSubmit={handleSubmit} className="max-w-md space-y-f13">
         <NumberField
           label={t("passwordPolicy.maxAgeDays")}
           hint={t("passwordPolicy.maxAgeDaysHint")}
@@ -126,7 +127,7 @@ export function PasswordPolicyPanel() {
           max={128}
         />
 
-        <div className="space-y-2">
+        <div className="space-y-f8">
           <p className="text-sm font-medium text-text-primary">{t("passwordPolicy.complexity")}</p>
           <Toggle
             label={t("passwordPolicy.requireUppercase")}
@@ -150,8 +151,8 @@ export function PasswordPolicyPanel() {
           />
         </div>
 
-        <div className="rounded-tile bg-surface-2 p-3">
-          <p className="mb-1 text-xs font-medium text-text-muted">{t("passwordPolicy.preview")}</p>
+        <div className="rounded-tile bg-surface-2 p-f13">
+          <p className="mb-f3 text-xs font-medium text-text-muted">{t("passwordPolicy.preview")}</p>
           <p className="text-sm text-text-secondary">
             {t("passwordPolicy.previewText", { len: policy.min_length })}
             {policy.require_uppercase ? ` + ${t("passwordPolicy.upper")}` : ""}
@@ -164,12 +165,12 @@ export function PasswordPolicyPanel() {
           </p>
         </div>
 
-        {error && <p className="text-sm text-status-danger">{error}</p>}
+        {error && <p className="text-sm text-tone-danger-fg">{error}</p>}
         {success && <p className="text-sm text-tone-success-fg">{t("passwordPolicy.saved")}</p>}
 
-        <button type="submit" disabled={saving} className="btn-primary text-sm">
+        <Button type="submit" disabled={saving}>
           {saving ? t("passwordPolicy.saving") : t("passwordPolicy.save")}
-        </button>
+        </Button>
       </form>
       {StepUpDialogElement}
     </div>
@@ -231,10 +232,9 @@ export function LockoutPolicyPanel() {
   };
 
   return (
-    <div className="rounded-card border border-surface-border bg-surface-1 p-6">
-      <h2 className="text-lg font-semibold text-text-primary">{t("lockoutPolicy.title")}</h2>
-      <p className="mt-1 text-sm text-text-secondary">{t("lockoutPolicy.hint")}</p>
-      <form onSubmit={handleSubmit} className="mt-4 max-w-md space-y-4">
+    <div className={cn(mfCard.panel, "space-y-f13 p-f21")}>
+      <PanelHeader title={t("lockoutPolicy.title")} description={t("lockoutPolicy.hint")} />
+      <form onSubmit={handleSubmit} className="max-w-md space-y-f13">
         <NumberField
           label={t("lockoutPolicy.maxAttempts")}
           value={policy.max_attempts}
@@ -254,11 +254,11 @@ export function LockoutPolicyPanel() {
           checked={policy.progressive}
           onChange={(v) => setPolicy({ ...policy, progressive: v })}
         />
-        {error && <p className="text-sm text-status-danger">{error}</p>}
+        {error && <p className="text-sm text-tone-danger-fg">{error}</p>}
         {success && <p className="text-sm text-tone-success-fg">{t("lockoutPolicy.saved")}</p>}
-        <button type="submit" disabled={saving} className="btn-primary text-sm">
+        <Button type="submit" disabled={saving}>
           {saving ? t("passwordPolicy.saving") : t("lockoutPolicy.save")}
-        </button>
+        </Button>
       </form>
       {StepUpDialogElement}
     </div>
@@ -282,18 +282,18 @@ function NumberField({
 }) {
   return (
     <div>
-      <label className="flex items-center justify-between">
+      <label className="flex items-center justify-between gap-f13">
         <span className="text-sm text-text-primary">{label}</span>
-        <input
+        <Input
           type="number"
           value={value}
           onChange={(e) => onChange(Number(e.target.value))}
           min={min}
           max={max}
-          className="h-f34 w-20 rounded-control border border-surface-border bg-surface-0 px-f8 py-0 text-right text-sm text-text-primary focus:border-primary focus:outline-none focus:ring-1 focus:ring-primary"
+          className="w-f55 px-f8 text-right"
         />
       </label>
-      {hint && <p className="mt-0.5 text-xs text-text-muted">{hint}</p>}
+      {hint && <p className="mt-f3 text-xs text-text-muted">{hint}</p>}
     </div>
   );
 }
@@ -308,14 +308,8 @@ function Toggle({
   onChange: (v: boolean) => void;
 }) {
   return (
-    <label className="flex cursor-pointer items-center gap-2">
-      <input
-        type="checkbox"
-        checked={checked}
-        onChange={(e) => onChange(e.target.checked)}
-        className="h-4 w-4 rounded border-surface-border text-primary
-                   focus:ring-primary focus:ring-offset-0"
-      />
+    <label className="flex cursor-pointer items-center gap-f8">
+      <Checkbox checked={checked} onCheckedChange={onChange} />
       <span className="text-sm text-text-secondary">{label}</span>
     </label>
   );
