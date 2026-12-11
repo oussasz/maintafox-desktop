@@ -358,6 +358,26 @@ interface CompareRow {
   both: number;
 }
 
+/**
+ * "Only in <role>" header on one line: the static words stay whole, only a very long role name is
+ * cut with "…" (its full name is in the title).
+ */
+function OnlyInHeader({ name }: { name: string }) {
+  const { t } = useTranslation("admin");
+  const marker = "\u0000";
+  const pattern: string = t("console.roleEditor.onlyIn", { name: marker });
+  const [before = "", after = ""] = pattern.split(marker);
+  return (
+    <span className="whitespace-nowrap">
+      {before}
+      <span className="inline-block max-w-[16rem] truncate align-bottom" title={name}>
+        {name}
+      </span>
+      {after}
+    </span>
+  );
+}
+
 function CompareRolesDialog({
   base,
   roles,
@@ -410,24 +430,25 @@ function CompareRolesDialog({
         id: "module",
         header: t("console.roleEditor.module"),
         accessorFn: (r) => moduleLabel(r.module),
+        meta: { className: "whitespace-nowrap" },
         cell: ({ getValue }) => (
           <span className="font-medium text-text-primary">{getValue() as string}</span>
         ),
       },
       {
         id: "onlyA",
-        header: t("console.roleEditor.onlyIn", { name: base ? roleName(base.name) : "" }),
+        header: () => <OnlyInHeader name={base ? roleName(base.name) : ""} />,
         enableSorting: false,
         cell: ({ row }) => <span>{row.original.onlyA.map(labelOf).join(", ") || "—"}</span>,
       },
       {
         id: "both",
-        header: t("console.roleEditor.common"),
+        header: () => <span className="whitespace-nowrap">{t("console.roleEditor.common")}</span>,
         accessorFn: (r) => r.both,
       },
       {
         id: "onlyB",
-        header: t("console.roleEditor.onlyIn", { name: other ? roleName(other.name) : "" }),
+        header: () => <OnlyInHeader name={other ? roleName(other.name) : ""} />,
         enableSorting: false,
         meta: { className: "min-w-[12rem]" },
         cell: ({ row }) => <span>{row.original.onlyB.map(labelOf).join(", ") || "—"}</span>,
@@ -438,7 +459,7 @@ function CompareRolesDialog({
 
   return (
     <Dialog open={base !== null} onOpenChange={(v) => !v && onClose()}>
-      <DialogContent className="max-h-[85vh] overflow-y-auto sm:max-w-4xl">
+      <DialogContent className="max-h-[85vh] overflow-y-auto sm:max-w-5xl">
         <DialogHeader>
           <DialogTitle>
             {t("console.roleEditor.compareTitle", { name: base ? roleName(base.name) : "" })}
