@@ -335,17 +335,40 @@ export interface RbdSpec {
   nodes: RbdNode[];
 }
 
+export const FT_GATE_TYPES = ["or", "and", "vote", "inhibit"] as const;
+export type FtGateType = (typeof FT_GATE_TYPES)[number];
+
 export interface FtNode {
   id: string;
   label: string;
-  node_type: "basic" | "and" | "or";
+  node_type: "basic" | FtGateType;
+  /** Inputs of a gate; an inhibit gate has two: the input event, then the condition. */
   inputs: string[];
   source: LifeSource | null;
+  /** Vote gate (k-out-of-n): number of failed inputs that fail the gate. */
+  k?: number | null | undefined;
+}
+
+export const FT_CCF_MODELS = ["beta_factor", "mgl"] as const;
+export type FtCcfModel = (typeof FT_CCF_MODELS)[number];
+
+/** Basic events of identical components failed together by a common cause (β-factor or MGL). */
+export interface FtCcfGroup {
+  id: string;
+  label: string;
+  model: FtCcfModel;
+  members: string[];
+  beta: number | null;
+  /** MGL, groups of 3 or 4 members. */
+  gamma: number | null;
+  /** MGL, groups of 4 members. */
+  delta: number | null;
 }
 
 export interface FtSpec {
   top_id: string;
   nodes: FtNode[];
+  ccf_groups?: FtCcfGroup[] | undefined;
 }
 
 const RbdNodeSchema: z.ZodType<RbdNode> = z.object({
@@ -362,9 +385,20 @@ const RbdNodeSchema: z.ZodType<RbdNode> = z.object({
 const FtNodeSchema: z.ZodType<FtNode> = z.object({
   id: z.string(),
   label: z.string(),
-  node_type: z.enum(["basic", "and", "or"]),
+  node_type: z.enum(["basic", ...FT_GATE_TYPES]),
   inputs: z.array(z.string()),
   source: LifeSourceSchema.nullable(),
+  k: optNum.optional(),
+});
+
+const FtCcfGroupSchema: z.ZodType<FtCcfGroup> = z.object({
+  id: z.string(),
+  label: z.string(),
+  model: z.enum(FT_CCF_MODELS),
+  members: z.array(z.string()),
+  beta: num.nullable(),
+  gamma: num.nullable(),
+  delta: num.nullable(),
 });
 
 const SourceBasisSchema = z.object({
@@ -520,6 +554,93 @@ export type PetriModelSpec = z.infer<typeof PetriModelSpecSchema>;
 export type PetriResult = z.infer<typeof PetriResultSchema>;
 export type CapturedSource = z.infer<typeof CapturedSourceSchema>;
 
+// ── Safety instrumented function (SIL, `src-tauri/src/reliability/sil.rs`) ──────────────────
+
+export const SIF_DEMAND_MODES = ["low", "high"] as const;
+export const SIF_ROUTES = ["route1h", "route2h"] as const;
+export const SIF_ELEMENT_TYPES = ["type_a", "type_b"] as const;
+
+const SifSubsystemInputSchema = z.object({
+  name: z.string(),
+  voting_m: num,
+  channels_n: num,
+  lambda_d_per_hour: num,
+  diagnostic_coverage: num,
+  lambda_s_per_hour: optNum.optional(),
+  beta: num,
+  beta_d: num,
+  proof_test_interval_hours: num,
+  first_test_hours: z.array(num).nullable().optional(),
+  proof_test_coverage: num,
+  test_duration_hours: num,
+  available_during_test: z.boolean(),
+  mrt_hours: num,
+  mttr_hours: num,
+  element_type: z.enum(SIF_ELEMENT_TYPES).nullable().optional(),
+  systematic_capability: optNum.optional(),
+});
+
+const SifInputSchema = z.object({
+  demand_mode: z.enum(SIF_DEMAND_MODES),
+  mission_time_hours: num,
+  route: z.enum(SIF_ROUTES),
+  route_2h_data_confirmed: z.boolean(),
+  target_sil: optNum.optional(),
+  subsystems: z.array(SifSubsystemInputSchema),
+});
+
+const IecSimplifiedSchema = z.object({ pfd_avg: num, pfh: num });
+
+const SifResultSchema = z.object({
+  demand_mode: z.enum(SIF_DEMAND_MODES),
+  mission_time_hours: num,
+  pfd_avg: num,
+  pfd_max: num,
+  pfh: num,
+  risk_reduction_factor: optNum,
+  iec_simplified: IecSimplifiedSchema.nullable(),
+  probability_sil: num,
+  architecture_sil: optNum,
+  systematic_capability: optNum,
+  achieved_sil: optNum,
+  target_sil: optNum,
+  meets_target: z.boolean().nullable(),
+  subsystems: z.array(
+    z.object({
+      name: z.string(),
+      voting_m: num,
+      channels_n: num,
+      hardware_fault_tolerance: num,
+      pfd_avg: num,
+      pfd_max: num,
+      pfh: num,
+      contribution: num,
+      safe_failure_fraction: optNum,
+      architecture_sil: optNum,
+      iec_simplified: IecSimplifiedSchema.nullable(),
+      iec_not_applicable: optStr,
+      notes: z.array(z.string()),
+    }),
+  ),
+  curve: z.array(z.object({ t_hours: num, pfd: num })),
+  notes: z.array(z.string()),
+});
+
+/** The SIF saved with a study: its inputs and the result computed when it was saved. */
+const SavedSifSchema = z.object({
+  input: SifInputSchema,
+  result: SifResultSchema,
+  saved_at: z.string(),
+});
+
+export type SifDemandMode = (typeof SIF_DEMAND_MODES)[number];
+export type SifRoute = (typeof SIF_ROUTES)[number];
+export type SifElementType = (typeof SIF_ELEMENT_TYPES)[number];
+export type SifSubsystemInput = z.infer<typeof SifSubsystemInputSchema>;
+export type SifInput = z.infer<typeof SifInputSchema>;
+export type SifResult = z.infer<typeof SifResultSchema>;
+export type SavedSif = z.infer<typeof SavedSifSchema>;
+
 const SystemModelSchema = z.object({
   study_id: num,
   mission_hours: optNum,
@@ -546,13 +667,19 @@ const SystemModelSchema = z.object({
       model_id: num,
       row_version: num,
       title: z.string(),
-      spec: z.object({ top_id: z.string(), nodes: z.array(FtNodeSchema) }),
+      spec: z.object({
+        top_id: z.string(),
+        nodes: z.array(FtNodeSchema),
+        ccf_groups: z.array(FtCcfGroupSchema).optional(),
+      }),
     })
     .nullable(),
   /** Markov availability model saved with the study, with its stored result. */
   markov: SavedMarkovModelSchema.nullable().optional(),
   /** Redundancy simulation (Petri net) saved with the study, with its stored result. */
   petri: SavedPetriModelSchema.nullable().optional(),
+  /** Safety instrumented function saved with the study (SIL tab), with its stored result. */
+  sif: SavedSifSchema.nullable().optional(),
   editable: z.boolean(),
 });
 
@@ -598,6 +725,10 @@ const FtResultSchema = z.object({
       id: z.string(),
       label: z.string(),
       probability: num,
+      /** Member of a common-cause group: its independent failure, which the measures are about. */
+      independent_probability: optNum.optional(),
+      /** Common-cause event: the group it belongs to. */
+      common_cause_group: optStr.optional(),
       birnbaum: num,
       fussell_vesely: num,
       risk_achievement_worth: num,
@@ -772,6 +903,19 @@ export async function saveStudyAvailabilityModels(input: {
   return SystemModelSchema.parse(
     await invoke<unknown>("save_reliability_study_availability_models", { input }),
   );
+}
+
+/** PFDavg / PFH and SIL of a safety instrumented function; nothing is written. */
+export async function computeSif(input: SifInput): Promise<SifResult> {
+  return SifResultSchema.parse(await invoke<unknown>("compute_reliability_sif", { input }));
+}
+
+/** Computes the SIF and saves it with the study, or takes it off (`sif: null`). */
+export async function saveStudySif(input: {
+  study_id: number;
+  sif: SifInput | null;
+}): Promise<SystemModel> {
+  return SystemModelSchema.parse(await invoke<unknown>("save_reliability_study_sif", { input }));
 }
 
 // ── Data quality ───────────────────────────────────────────────────────────────────────────

@@ -4,14 +4,17 @@
  * hints) and the same figures per equipment class, since a fleet MTBF mixing pumps and conveyors
  * says little on its own.
  */
+import type { ColumnDef } from "@tanstack/react-table";
 import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { useNavigate } from "react-router-dom";
 
+import { DataTable } from "@/components/data/DataTable";
 import { KpiTile } from "@/components/metrics/KpiTile";
 import { RAMS_PATH, type RamsScope } from "@/components/reliability/rams-nav";
-import { RAMS_TABLE_FRAME, RamsCallout, RamsCard } from "@/components/reliability/study/rams-ui";
+import { RamsCallout, RamsCard } from "@/components/reliability/study/rams-ui";
 import { useFleetKpiText } from "@/components/reliability/use-fleet-kpi-text";
+import { Button } from "@/components/ui/button";
 import { LoadingState } from "@/components/ui/data-state";
 import { useFormatters } from "@/hooks/use-formatters";
 import { usePermissions } from "@/hooks/use-permissions";
@@ -243,6 +246,82 @@ export function ClassFiguresTable({ view, scope }: { view: FleetView; scope: Ram
     };
   }, [classes, period, orgNodeId, classId]);
 
+  const numeric = { className: "text-end font-mono tabular-nums" };
+  const columns: ColumnDef<ClassFigures>[] = [
+    {
+      id: "class",
+      header: t("rams.fleet.colClass"),
+      enableSorting: false,
+      meta: { grow: true, growMinClass: "min-w-[10rem]" },
+      cell: ({ row }) => (
+        <Button
+          variant="link"
+          size="compact"
+          className="px-0"
+          title={t("rams.indicators.filterClass", { label: row.original.label })}
+          onClick={() => scope.setClassId(row.original.id)}
+        >
+          {row.original.label}
+        </Button>
+      ),
+    },
+    {
+      id: "assets",
+      header: t("rams.indicators.colAssets"),
+      enableSorting: false,
+      meta: numeric,
+      cell: ({ row }) => formatNumber(row.original.kpis.equipment_count),
+    },
+    {
+      id: "failures",
+      header: t("rams.fleet.colFailures"),
+      enableSorting: false,
+      meta: numeric,
+      cell: ({ row }) => formatNumber(row.original.kpis.failure_count),
+    },
+    {
+      id: "mtbf",
+      header: t("rams.fleet.colMtbf"),
+      enableSorting: false,
+      meta: numeric,
+      cell: ({ row }) =>
+        row.original.kpis.window_too_short ? "—" : hours(row.original.kpis.mtbf_hours),
+    },
+    {
+      id: "mttr",
+      header: t("rams.fleet.colMttr"),
+      enableSorting: false,
+      meta: numeric,
+      cell: ({ row }) =>
+        row.original.kpis.window_too_short || row.original.kpis.mttr_hours == null
+          ? "—"
+          : formatDecimal(row.original.kpis.mttr_hours, 1),
+    },
+    {
+      id: "availability",
+      header: t("rams.indicators.colAvailability"),
+      enableSorting: false,
+      cell: ({ row }) => {
+        const ao = row.original.kpis.availability_operational;
+        return ao == null || row.original.kpis.window_too_short ? (
+          <span className="text-text-muted">—</span>
+        ) : (
+          <div className="flex items-center gap-f8">
+            <div className="h-2 min-w-[90px] flex-1 overflow-hidden rounded-full bg-surface-3">
+              <span
+                className="block h-full bg-primary"
+                style={{ width: `${Math.round(ao * 100)}%` }}
+              />
+            </div>
+            <span className="w-14 shrink-0 text-end font-mono text-xs tabular-nums text-text-secondary">
+              {formatPercent(ao * 100)}
+            </span>
+          </div>
+        );
+      },
+    },
+  ];
+
   return (
     <RamsCard
       title={t("rams.indicators.byClassTitle")}
@@ -261,72 +340,13 @@ export function ClassFiguresTable({ view, scope }: { view: FleetView; scope: Ram
       ) : byClass.length === 0 ? (
         <p className="text-sm text-text-muted">{t("rams.fleet.emptyBody")}</p>
       ) : (
-        <div className={RAMS_TABLE_FRAME}>
-          <div className="overflow-x-auto">
-            <table className="w-full text-sm" aria-labelledby="rams-by-class">
-              <thead>
-                <tr className="bg-surface-2 text-[11px] uppercase tracking-wide text-text-secondary">
-                  <th className="px-3 py-2 text-start">{t("rams.fleet.colClass")}</th>
-                  <th className="px-3 py-2 text-end">{t("rams.indicators.colAssets")}</th>
-                  <th className="px-3 py-2 text-end">{t("rams.fleet.colFailures")}</th>
-                  <th className="px-3 py-2 text-end">{t("rams.fleet.colMtbf")}</th>
-                  <th className="px-3 py-2 text-end">{t("rams.fleet.colMttr")}</th>
-                  <th className="px-3 py-2 text-start">{t("rams.indicators.colAvailability")}</th>
-                </tr>
-              </thead>
-              <tbody>
-                {byClass.map((c) => {
-                  const ao = c.kpis.availability_operational;
-                  return (
-                    <tr key={c.id} className="h-11 border-t border-surface-border">
-                      <td className="px-3">
-                        <button
-                          type="button"
-                          className="min-h-f34 text-start font-medium text-primary underline-offset-2 hover:underline"
-                          title={t("rams.indicators.filterClass", { label: c.label })}
-                          onClick={() => scope.setClassId(c.id)}
-                        >
-                          {c.label}
-                        </button>
-                      </td>
-                      <td className="px-3 text-end font-mono tabular-nums">
-                        {formatNumber(c.kpis.equipment_count)}
-                      </td>
-                      <td className="px-3 text-end font-mono tabular-nums">
-                        {formatNumber(c.kpis.failure_count)}
-                      </td>
-                      <td className="px-3 text-end font-mono tabular-nums">
-                        {c.kpis.window_too_short ? "—" : hours(c.kpis.mtbf_hours)}
-                      </td>
-                      <td className="px-3 text-end font-mono tabular-nums">
-                        {c.kpis.window_too_short || c.kpis.mttr_hours == null
-                          ? "—"
-                          : formatDecimal(c.kpis.mttr_hours, 1)}
-                      </td>
-                      <td className="px-3">
-                        {ao == null || c.kpis.window_too_short ? (
-                          <span className="text-text-muted">—</span>
-                        ) : (
-                          <div className="flex items-center gap-2">
-                            <div className="h-2 min-w-[90px] flex-1 overflow-hidden rounded-full bg-surface-3">
-                              <span
-                                className="block h-full bg-primary"
-                                style={{ width: `${Math.round(ao * 100)}%` }}
-                              />
-                            </div>
-                            <span className="w-14 shrink-0 text-end font-mono text-xs tabular-nums text-text-secondary">
-                              {formatPercent(ao * 100)}
-                            </span>
-                          </div>
-                        )}
-                      </td>
-                    </tr>
-                  );
-                })}
-              </tbody>
-            </table>
-          </div>
-        </div>
+        <DataTable
+          columns={columns}
+          data={byClass}
+          density="compact"
+          paginated={false}
+          scrollLabel={t("rams.indicators.byClassTitle")}
+        />
       )}
     </RamsCard>
   );

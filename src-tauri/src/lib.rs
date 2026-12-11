@@ -1231,6 +1231,7 @@ pub fn run() {
         commands::reliability_study::evaluate_reliability_availability_markov,
         commands::reliability_study::simulate_reliability_redundancy,
         commands::reliability_study::save_reliability_study_availability_models,
+        commands::reliability_study::save_reliability_study_sif,
         commands::reliability_study::get_reliability_data_quality,
         commands::fta_rbd_eta::list_fta_models,
         commands::fta_rbd_eta::create_fta_model,

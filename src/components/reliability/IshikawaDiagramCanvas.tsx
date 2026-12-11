@@ -17,21 +17,27 @@ import {
   useReactFlow,
 } from "@xyflow/react";
 import "@xyflow/react/dist/style.css";
+import { ChevronDown, Plus } from "lucide-react";
 import { type MouseEvent, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { useNavigate } from "react-router-dom";
 
+import { SegmentedChoice } from "@/components/analytics/SegmentedChoice";
 import { AssetPicker } from "@/components/assets/AssetPicker";
+import { EntityFormDialog, EntityFormFooter } from "@/components/entity-form";
 import { RamsReadOnlyNote, useRamsRight } from "@/components/reliability/study/rams-ui";
+import { FormField } from "@/components/ui/FormField";
 import { ActionReason } from "@/components/ui/action-reason";
+import { Button } from "@/components/ui/button";
 import { ErrorState } from "@/components/ui/data-state";
 import {
-  Dialog,
-  DialogContent,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-} from "@/components/ui/dialog";
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
 import {
   Select,
   SelectContent,
@@ -734,80 +740,99 @@ function IshikawaDiagramInner({
   }
 
   return (
-    <div className="flex flex-col gap-2">
+    <div className="flex flex-col gap-f8">
       {ctxMenu ? (
-        <div
-          className="fixed z-[300] min-w-[200px] rounded-card border border-surface-border bg-surface-1 py-1 text-xs shadow-lg"
-          style={{ left: ctxMenu.x, top: ctxMenu.y }}
-          role="menu"
-        >
-          <button
-            type="button"
-            className="block w-full px-3 py-2 text-left text-text-primary hover:bg-surface-2 disabled:opacity-50"
-            disabled={!canManage}
-            title={manageReason}
-            onClick={() => openPromoteFromCtx(ctxMenu.nodeId)}
-          >
-            {t("governance.promoteMenu")}
-          </button>
-          {onPromoteToFmeca ? (
-            <button
-              type="button"
-              className="block w-full px-3 py-2 text-left text-text-primary hover:bg-surface-2 disabled:opacity-50"
-              disabled={!canManage}
-              title={manageReason}
-              onClick={() => openPromoteFromCtx(ctxMenu.nodeId, "fmeca")}
-            >
-              {t("governance.promoteMenuFmeca")}
-            </button>
-          ) : null}
-        </div>
-      ) : null}
-      {err ? <p className="text-xs text-text-danger">{err}</p> : null}
-      <div className="flex flex-wrap gap-2">
-        {(
-          [
-            ["cat_machine", "governance.categories.machine"],
-            ["cat_method", "governance.categories.method"],
-            ["cat_material", "governance.categories.material"],
-            ["cat_manpower", "governance.categories.manpower"],
-            ["cat_measurement", "governance.categories.measurement"],
-            ["cat_nature", "governance.categories.motherNature"],
-          ] as const
-        ).map(([id, key]) => (
-          <button
-            key={id}
-            type="button"
-            className="rounded-control border border-surface-border bg-surface-2 px-2 py-1 text-[11px] text-text-primary hover:bg-surface-3 disabled:opacity-50"
-            disabled={!canManage}
-            title={manageReason}
-            onClick={() => openAddCause(id)}
-          >
-            + {t("governance.addCause")} ({t(key)})
-          </button>
-        ))}
-        <button
-          type="button"
-          disabled={saving || !canManage}
-          title={manageReason}
-          className="rounded-control border border-primary/35 bg-primary/10 px-3 py-1 text-xs font-medium text-text-primary disabled:opacity-50"
-          onClick={() => void onSave()}
-        >
-          {saving ? t("governance.promoteBusy") : t("governance.save")}
-        </button>
-        <button
-          type="button"
-          disabled={!canManage || selectedNodeId == null}
-          title={manageReason}
-          aria-describedby={selectedNodeId == null ? "ishikawa-promote-reason" : undefined}
-          className="rounded-control border border-surface-border bg-surface-2 px-3 py-1 text-xs font-medium text-text-primary hover:bg-surface-3 disabled:opacity-50"
-          onClick={() => {
-            if (selectedNodeId != null) openPromoteFromCtx(selectedNodeId);
+        // One menu per right-click (the key re-anchors it): the shared dropdown, opened at the
+        // pointer through an invisible, zero-size trigger.
+        <DropdownMenu
+          key={`${ctxMenu.nodeId}:${ctxMenu.x}:${ctxMenu.y}`}
+          open
+          modal={false}
+          onOpenChange={(open) => {
+            if (!open) setCtxMenu(null);
           }}
         >
-          {t("governance.promoteMenu")}
-        </button>
-        {dirty ? <StatusChip tone="warning" label={t("governance.unsaved")} /> : null}
+          <DropdownMenuTrigger asChild>
+            <span
+              aria-hidden
+              className="pointer-events-none fixed size-0"
+              style={{ left: ctxMenu.x, top: ctxMenu.y }}
+            />
+          </DropdownMenuTrigger>
+          <DropdownMenuContent align="start" sideOffset={0} className="min-w-[200px]">
+            <DropdownMenuItem
+              disabled={!canManage}
+              onSelect={() => openPromoteFromCtx(ctxMenu.nodeId)}
+            >
+              <ContextMenuLabel
+                label={t("governance.promoteMenu")}
+                reason={canManage ? undefined : manageReason}
+              />
+            </DropdownMenuItem>
+            {onPromoteToFmeca ? (
+              <DropdownMenuItem
+                disabled={!canManage}
+                onSelect={() => openPromoteFromCtx(ctxMenu.nodeId, "fmeca")}
+              >
+                <ContextMenuLabel
+                  label={t("governance.promoteMenuFmeca")}
+                  reason={canManage ? undefined : manageReason}
+                />
+              </DropdownMenuItem>
+            ) : null}
+          </DropdownMenuContent>
+        </DropdownMenu>
+      ) : null}
+      {err ? <p className="text-xs text-text-danger">{err}</p> : null}
+      <div className="flex flex-wrap items-center justify-between gap-x-f13 gap-y-f8">
+        <DropdownMenu>
+          <DropdownMenuTrigger asChild>
+            <Button type="button" variant="outline" disabled={!canManage} title={manageReason}>
+              <Plus aria-hidden />
+              {t("governance.addCause")}
+              <ChevronDown aria-hidden />
+            </Button>
+          </DropdownMenuTrigger>
+          <DropdownMenuContent align="start" className="min-w-[200px]">
+            {(
+              [
+                ["cat_machine", "governance.categories.machine"],
+                ["cat_method", "governance.categories.method"],
+                ["cat_material", "governance.categories.material"],
+                ["cat_manpower", "governance.categories.manpower"],
+                ["cat_measurement", "governance.categories.measurement"],
+                ["cat_nature", "governance.categories.motherNature"],
+              ] as const
+            ).map(([id, key]) => (
+              <DropdownMenuItem key={id} onSelect={() => openAddCause(id)}>
+                {t(key)}
+              </DropdownMenuItem>
+            ))}
+          </DropdownMenuContent>
+        </DropdownMenu>
+        <div className="flex flex-wrap items-center gap-f8">
+          {dirty ? <StatusChip tone="warning" label={t("governance.unsaved")} /> : null}
+          <Button
+            type="button"
+            variant="outline"
+            disabled={!canManage || selectedNodeId == null}
+            title={manageReason}
+            aria-describedby={selectedNodeId == null ? "ishikawa-promote-reason" : undefined}
+            onClick={() => {
+              if (selectedNodeId != null) openPromoteFromCtx(selectedNodeId);
+            }}
+          >
+            {t("governance.promoteMenu")}
+          </Button>
+          <Button
+            type="button"
+            disabled={saving || !canManage}
+            title={manageReason}
+            onClick={() => void onSave()}
+          >
+            {saving ? t("governance.promoteBusy") : t("governance.save")}
+          </Button>
+        </div>
       </div>
       {canManage && selectedNodeId == null ? (
         <ActionReason id="ishikawa-promote-reason">
@@ -874,106 +899,99 @@ function IshikawaDiagramInner({
         </ReactFlow>
       </div>
 
-      <Dialog open={causeOpen} onOpenChange={setCauseOpen}>
-        <DialogContent className="max-w-md">
-          <DialogHeader>
-            <DialogTitle>
-              {editingNodeId != null
-                ? t("governance.causeModalEditTitle")
-                : t("governance.causeModalTitle")}
-            </DialogTitle>
-          </DialogHeader>
-          <label className="grid gap-1.5 text-sm">
-            <span className="text-text-muted">{t("governance.causeModalLabel")}</span>
-            <input
-              className="h-f34 rounded-control border border-surface-border bg-surface-2 px-f13 py-0 text-sm text-text-primary"
-              value={causeDraft}
-              onChange={(e) => setCauseDraft(e.target.value)}
-              onKeyDown={(e) => {
-                if (e.key === "Enter") {
-                  e.preventDefault();
-                  void commitCause();
-                }
-              }}
-              autoFocus
-            />
-          </label>
-          <DialogFooter className="gap-2 sm:gap-0">
-            <button
-              type="button"
-              className="rounded-control border border-surface-border px-3 py-1.5 text-xs text-text-secondary hover:bg-surface-2"
-              onClick={() => setCauseOpen(false)}
-            >
-              {t("governance.causeModalCancel")}
-            </button>
-            <button
-              type="button"
-              className="rounded-control border border-primary/35 bg-primary/10 px-3 py-1.5 text-xs font-medium text-text-primary disabled:opacity-50"
-              disabled={!canManage}
-              title={canManage ? undefined : manageReason}
-              onClick={() => void commitCause()}
-            >
-              {t("governance.causeModalSave")}
-            </button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
+      <EntityFormDialog
+        open={causeOpen}
+        onOpenChange={setCauseOpen}
+        title={
+          editingNodeId != null
+            ? t("governance.causeModalEditTitle")
+            : t("governance.causeModalTitle")
+        }
+        contentClassName="max-w-md"
+        footer={
+          <EntityFormFooter
+            cancelLabel={t("governance.causeModalCancel")}
+            primaryLabel={t("governance.causeModalSave")}
+            onCancel={() => setCauseOpen(false)}
+            primaryType="button"
+            primaryDisabled={!canManage}
+            onPrimary={() => void commitCause()}
+            primaryDisabledReason={canManage ? undefined : manageReason}
+          />
+        }
+      >
+        <FormField name="ishikawa-cause" label={t("governance.causeModalLabel")}>
+          <Input
+            id="ishikawa-cause"
+            value={causeDraft}
+            onChange={(e) => setCauseDraft(e.target.value)}
+            onKeyDown={(e) => {
+              if (e.key === "Enter") {
+                e.preventDefault();
+                void commitCause();
+              }
+            }}
+            autoFocus
+          />
+        </FormField>
+      </EntityFormDialog>
 
-      <Dialog open={promoteOpen} onOpenChange={setPromoteOpen}>
-        <DialogContent className="max-w-md">
-          <DialogHeader>
-            <DialogTitle>{t("governance.promoteTitle")}</DialogTitle>
-          </DialogHeader>
-          <p className="text-xs text-text-muted">
-            {onPromoteToFmeca ? t("governance.promoteBody") : t("governance.promoteBodyWoOnly")}
-          </p>
-          <label className="grid gap-1.5 text-sm">
-            <span className="text-text-muted">{t("governance.causeModalLabel")}</span>
-            <input
-              className="h-f34 rounded-control border border-surface-border bg-surface-2 px-f13 py-0 text-sm text-text-primary"
-              value={promoteCause}
-              onChange={(e) => setPromoteCause(e.target.value)}
-            />
-          </label>
-          <div
-            className="flex flex-wrap gap-2"
-            role="radiogroup"
-            aria-label={t("governance.promoteTarget")}
-          >
-            <button
-              type="button"
-              role="radio"
-              aria-checked={promoteTarget === "wo"}
-              className={cn(
-                "min-h-f34 rounded-control border px-3 py-1.5 text-xs",
-                promoteTarget === "wo"
-                  ? "border-primary/40 bg-primary/10 text-text-primary"
-                  : "border-surface-border bg-surface-2 text-text-secondary",
-              )}
-              onClick={() => setPromoteTarget("wo")}
-            >
-              {t("governance.promoteTargetWo")}
-            </button>
-            {onPromoteToFmeca ? (
-              <button
-                type="button"
-                role="radio"
-                aria-checked={promoteTarget === "fmeca"}
-                className={cn(
-                  "min-h-f34 rounded-control border px-3 py-1.5 text-xs",
-                  promoteTarget === "fmeca"
-                    ? "border-primary/40 bg-primary/10 text-text-primary"
-                    : "border-surface-border bg-surface-2 text-text-secondary",
-                )}
-                onClick={() => setPromoteTarget("fmeca")}
-              >
-                {t("governance.promoteTargetFmeca")}
-              </button>
-            ) : null}
-          </div>
-          {promoteTarget === "wo" ? (
-            <div className="grid gap-1.5 text-sm">
-              <span className="text-text-muted">{t("governance.promoteEquipment")}</span>
+      <EntityFormDialog
+        open={promoteOpen}
+        onOpenChange={setPromoteOpen}
+        title={t("governance.promoteTitle")}
+        description={
+          onPromoteToFmeca ? t("governance.promoteBody") : t("governance.promoteBodyWoOnly")
+        }
+        contentClassName="max-w-md"
+        className="pr-f55"
+        footer={
+          <EntityFormFooter
+            cancelLabel={t("governance.causeModalCancel")}
+            primaryLabel={
+              promoteBusy
+                ? t("governance.promoteBusy")
+                : promoteTarget === "fmeca"
+                  ? t("governance.promoteOpenFmeca")
+                  : t("governance.promoteSubmit")
+            }
+            onCancel={() => setPromoteOpen(false)}
+            primaryType="button"
+            primaryDisabled={
+              promoteBusy ||
+              (promoteTarget === "wo" && !can(P.OT_CREATE)) ||
+              promoteCause.trim() === "" ||
+              (promoteTarget === "wo" &&
+                (promoteWoType === "" || info?.user_id == null || promoteEquipment == null))
+            }
+            onPrimary={() => void onPromoteSubmit()}
+            primaryDisabledReason={promoteTarget === "wo" ? reasonFor(P.OT_CREATE) : undefined}
+          />
+        }
+      >
+        <FormField name="ishikawa-promote-cause" label={t("governance.causeModalLabel")}>
+          <Input
+            id="ishikawa-promote-cause"
+            value={promoteCause}
+            onChange={(e) => setPromoteCause(e.target.value)}
+          />
+        </FormField>
+        <SegmentedChoice
+          ariaLabel={t("governance.promoteTarget")}
+          className="w-fit"
+          value={promoteTarget}
+          onChange={setPromoteTarget}
+          options={[
+            { value: "wo", label: t("governance.promoteTargetWo") },
+            ...(onPromoteToFmeca
+              ? [{ value: "fmeca" as const, label: t("governance.promoteTargetFmeca") }]
+              : []),
+          ]}
+        />
+        {promoteTarget === "wo" ? (
+          <div className="space-y-1.5">
+            <Label id="ishikawa-promote-equipment-label">{t("governance.promoteEquipment")}</Label>
+            <div role="group" aria-labelledby="ishikawa-promote-equipment-label">
               {changingEquipment ? (
                 <AssetPicker
                   value={null}
@@ -986,8 +1004,8 @@ function IshikawaDiagramInner({
                   }}
                 />
               ) : (
-                <div className="flex items-center justify-between gap-2 rounded-tile border border-surface-border bg-surface-2 px-3 py-2">
-                  <span className="min-w-0 truncate text-text-primary">
+                <div className="flex items-center justify-between gap-f8 rounded-tile border border-surface-border bg-surface-2 px-f13 py-f8">
+                  <span className="min-w-0 truncate text-sm text-text-primary">
                     {promoteEquipment ? (
                       <>
                         <span className="font-mono text-xs font-semibold">
@@ -999,67 +1017,54 @@ function IshikawaDiagramInner({
                       "…"
                     )}
                   </span>
-                  <button
+                  <Button
                     type="button"
-                    className="shrink-0 text-xs font-medium text-primary underline underline-offset-2"
+                    variant="link"
+                    size="compact"
+                    className="shrink-0"
                     onClick={() => setChangingEquipment(true)}
                   >
                     {t("governance.promoteEquipmentChange")}
-                  </button>
+                  </Button>
                 </div>
               )}
             </div>
-          ) : null}
-          {promoteTarget === "wo" ? (
-            <label className="grid gap-1.5 text-sm">
-              <span className="text-text-muted">{t("governance.promoteWoType")}</span>
-              <Select value={promoteWoType} onValueChange={setPromoteWoType}>
-                <SelectTrigger aria-label={t("governance.promoteWoType")}>
-                  <SelectValue placeholder={t("governance.promoteWoTypePlaceholder")} />
-                </SelectTrigger>
-                <SelectContent>
-                  {correctiveTypes.map((wt) => (
-                    <SelectItem key={wt.code} value={wt.code}>
-                      {woTypeLabel(wt, i18n.language)}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
-            </label>
-          ) : (
-            <p className="text-xs text-text-muted">{t("governance.promoteFmecaHint")}</p>
-          )}
-          <DialogFooter className="gap-2 sm:gap-0">
-            <button
-              type="button"
-              className="rounded-control border border-surface-border px-3 py-1.5 text-xs text-text-secondary hover:bg-surface-2"
-              onClick={() => setPromoteOpen(false)}
-            >
-              {t("governance.causeModalCancel")}
-            </button>
-            <button
-              type="button"
-              disabled={
-                promoteBusy ||
-                (promoteTarget === "wo" && !can(P.OT_CREATE)) ||
-                promoteCause.trim() === "" ||
-                (promoteTarget === "wo" &&
-                  (promoteWoType === "" || info?.user_id == null || promoteEquipment == null))
-              }
-              title={promoteTarget === "wo" ? reasonFor(P.OT_CREATE) : undefined}
-              className="min-h-f34 rounded-control border border-primary/35 bg-primary/10 px-3 py-1.5 text-xs font-medium text-text-primary disabled:opacity-50"
-              onClick={() => void onPromoteSubmit()}
-            >
-              {promoteBusy
-                ? t("governance.promoteBusy")
-                : promoteTarget === "fmeca"
-                  ? t("governance.promoteOpenFmeca")
-                  : t("governance.promoteSubmit")}
-            </button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
+          </div>
+        ) : null}
+        {promoteTarget === "wo" ? (
+          <FormField name="ishikawa-promote-wo-type" label={t("governance.promoteWoType")}>
+            <Select value={promoteWoType} onValueChange={setPromoteWoType}>
+              <SelectTrigger
+                id="ishikawa-promote-wo-type"
+                aria-label={t("governance.promoteWoType")}
+              >
+                <SelectValue placeholder={t("governance.promoteWoTypePlaceholder")} />
+              </SelectTrigger>
+              <SelectContent>
+                {correctiveTypes.map((wt) => (
+                  <SelectItem key={wt.code} value={wt.code}>
+                    {woTypeLabel(wt, i18n.language)}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          </FormField>
+        ) : (
+          <p className="text-xs text-text-muted">{t("governance.promoteFmecaHint")}</p>
+        )}
+      </EntityFormDialog>
     </div>
+  );
+}
+
+/** Label of a context-menu action; when the action is greyed, the reason is named under it. */
+function ContextMenuLabel({ label, reason }: { label: string; reason?: string | undefined }) {
+  if (!reason) return <>{label}</>;
+  return (
+    <span className="flex flex-col">
+      <span>{label}</span>
+      <span className="text-xs text-text-muted">{reason}</span>
+    </span>
   );
 }
 

@@ -1,13 +1,16 @@
 //! Study step 5 — system model: a reliability block diagram (series / parallel / k-out-of-n)
-//! and a fault tree (AND / OR) whose block and event values come from the study: the fitted
-//! life, an equipment's recorded MTBF, or a value typed by the analyst. Nothing is fixed.
+//! and a fault tree (AND / OR / k-out-of-n / inhibit gates, with common-cause groups) whose block
+//! and event values come from the study: the fitted life, an equipment's recorded MTBF, or a value
+//! typed by the analyst. Nothing is fixed.
 //!
 //! - RBD: system reliability over the mission time, reliability of every sub-structure, and per
 //!   block the Birnbaum importance `I_B = R_s(R_i = 1) − R_s(R_i = 0)` and the criticality
 //!   importance `I_C = I_B · (1 − R_i) / (1 − R_s)` (share of the system unreliability).
 //! - FTA: top-event probability and minimal cut sets from `fta_rbd_eta::fta_eval` (reused), and
 //!   per basic event the Birnbaum importance, Fussell–Vesely `1 − P(top | p_i = 0) / P(top)` and
-//!   the risk achievement worth `P(top | p_i = 1) / P(top)`.
+//!   the risk achievement worth `P(top | p_i = 1) / P(top)`. A common-cause group (β-factor or
+//!   MGL, `fta_eval`) splits each member into its independent failure, whose importance the member
+//!   row gives, and common-cause events failing several members, listed as events of their own.
 //!
 //! Evaluation reads data only; saving writes the model to `rbd_models` / `fta_models` (graph in
 //! the existing format with resolved values, plus the study specification) and links it to the
@@ -22,7 +25,9 @@ use crate::errors::{AppError, AppResult};
 use crate::reliability::fta_rbd_eta::domain::{
     CreateFtaModelInput, CreateRbdModelInput, UpdateFtaModelInput, UpdateRbdModelInput,
 };
-use crate::reliability::fta_rbd_eta::fta_eval::{evaluate_fta, FtaGraph, FtaNodeKind};
+use crate::reliability::fta_rbd_eta::fta_eval::{
+    evaluate_fta, top_probability_of, CcfGroup, CcfModel, FtaGraph, FtaNodeKind, CCF_MAX_MEMBERS, MGL_MAX_MEMBERS,
+};
 use crate::reliability::fta_rbd_eta::queries as model_queries;
 use crate::reliability::life_metrics::reliability;
 use crate::reliability::study::analysis::life_analysis;
@@ -30,6 +35,7 @@ use crate::reliability::study::availability::{load_study_availability, SavedMark
 use crate::reliability::study::clock::{load_clock, parse_instant, StudyClock};
 use crate::reliability::study::domain::{LifeAnalysisRequest, ReliabilityStudy};
 use crate::reliability::study::records::BASIS_OPERATING;
+use crate::reliability::study::sif::{load_study_sif, SavedSif};
 use crate::reliability::study::store::{ensure_editable, get, get_study};
 
 fn invalid(code: &str) -> AppError {
@@ -98,18 +104,46 @@ pub struct RbdSpec {
 pub struct FtNode {
     pub id: String,
     pub label: String,
-    /// `basic` | `and` | `or`.
+    /// `basic` | `and` | `or` | `vote` (k-out-of-n) | `inhibit`.
     pub node_type: String,
+    /// Inputs of a gate. An inhibit gate has two: the input event, then the condition.
     #[serde(default)]
     pub inputs: Vec<String>,
     #[serde(default)]
     pub source: Option<LifeSource>,
+    /// Vote gate: number of failed inputs that fail the gate (1 = OR, n = AND).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub k: Option<i64>,
+}
+
+/// Basic events of identical components failed together by a common cause (IEC 61508-6 Annex D,
+/// NUREG/CR-5485), evaluated by `fta_eval`.
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
+pub struct FtCcfGroup {
+    pub id: String,
+    pub label: String,
+    /// `beta_factor` | `mgl`.
+    pub model: String,
+    /// Basic events of the group; they must have the same probability.
+    pub members: Vec<String>,
+    /// Share of a member's failures that fail all members (β-factor) or at least one other (MGL);
+    /// `None` until the analyst gives it.
+    #[serde(default)]
+    pub beta: Option<f64>,
+    /// MGL, groups of 3 or 4 members.
+    #[serde(default)]
+    pub gamma: Option<f64>,
+    /// MGL, groups of 4 members.
+    #[serde(default)]
+    pub delta: Option<f64>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
 pub struct FtSpec {
     pub top_id: String,
     pub nodes: Vec<FtNode>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub ccf_groups: Vec<FtCcfGroup>,
 }
 
 /// Numbers a resolved value was computed from.
@@ -129,7 +163,9 @@ pub struct ModelIssue {
     pub node_id: String,
     /// `missing_node` | `cycle` | `duplicate_id` | `no_source` | `no_fit` | `no_failures`
     /// | `unknown_equipment` | `invalid_value` | `invalid_k` | `empty_structure` | `wrong_source`
-    /// | `needs_life_distribution` | `needs_mttr`.
+    /// | `needs_life_distribution` | `needs_mttr` | `duplicate_input` | `invalid_inhibit`
+    /// | `invalid_ccf_group` | `invalid_ccf_factor` | `ccf_unequal` | `too_many_cut_sets`.
+    /// A common-cause group's issue carries the group id.
     pub code: String,
 }
 
@@ -198,7 +234,14 @@ pub struct CutSetResult {
 pub struct EventResult {
     pub id: String,
     pub label: String,
+    /// Basic event: its probability over the mission (from its source). Common-cause event: the
+    /// probability of that common failure.
     pub probability: f64,
+    /// Member of a common-cause group: the probability of its independent failure, which its
+    /// importance measures are about.
+    pub independent_probability: Option<f64>,
+    /// Common-cause event: the group it belongs to (`None` for a basic event).
+    pub common_cause_group: Option<String>,
     pub birnbaum: f64,
     pub fussell_vesely: f64,
     pub risk_achievement_worth: f64,
@@ -633,12 +676,28 @@ pub fn check_ft(spec: &FtSpec) -> Vec<ModelIssue> {
                     });
                 }
             }
-            "and" | "or" => {
+            "and" | "or" | "vote" | "inhibit" => {
+                let issue = |code: &str| ModelIssue {
+                    node_id: n.id.clone(),
+                    code: code.into(),
+                };
                 if n.inputs.is_empty() {
-                    issues.push(ModelIssue {
-                        node_id: n.id.clone(),
-                        code: "empty_structure".into(),
-                    });
+                    issues.push(issue("empty_structure"));
+                }
+                let distinct: HashSet<&str> = n.inputs.iter().map(String::as_str).collect();
+                if distinct.len() != n.inputs.len() {
+                    issues.push(issue("duplicate_input"));
+                }
+                match n.node_type.as_str() {
+                    "vote" if !n.inputs.is_empty() => {
+                        if !n.k.is_some_and(|k| (1..=n.inputs.len() as i64).contains(&k)) {
+                            issues.push(issue("invalid_k"));
+                        }
+                    }
+                    "inhibit" if !n.inputs.is_empty() && n.inputs.len() != 2 => {
+                        issues.push(issue("invalid_inhibit"));
+                    }
+                    _ => {}
                 }
                 for c in &n.inputs {
                     if !ids.contains(c.as_str()) {
@@ -655,7 +714,76 @@ pub fn check_ft(spec: &FtSpec) -> Vec<ModelIssue> {
             }),
         }
     }
+    check_ccf_groups(spec, &mut issues);
     issues
+}
+
+/// Common-cause groups: distinct ids, 2 to 16 basic events (4 for MGL) in one group each, factors
+/// between 0 and 1 (the bounds `fta_eval` refuses).
+fn check_ccf_groups(spec: &FtSpec, issues: &mut Vec<ModelIssue>) {
+    let basic: HashSet<&str> = spec
+        .nodes
+        .iter()
+        .filter(|n| n.node_type == "basic")
+        .map(|n| n.id.as_str())
+        .collect();
+    let mut ids: HashSet<&str> = spec.nodes.iter().map(|n| n.id.as_str()).collect();
+    let mut grouped: HashSet<&str> = HashSet::new();
+    // Common-cause events are named `ccf:{group}:{members}`: a node may not take such a name.
+    if !spec.ccf_groups.is_empty() {
+        for n in spec.nodes.iter().filter(|n| n.id.starts_with("ccf:")) {
+            issues.push(ModelIssue {
+                node_id: n.id.clone(),
+                code: "duplicate_id".into(),
+            });
+        }
+    }
+    for g in &spec.ccf_groups {
+        let issue = |code: &str| ModelIssue {
+            node_id: g.id.clone(),
+            code: code.into(),
+        };
+        // The engine trims group ids: a padded id would clash with, or not find, its trimmed form.
+        if g.id.trim().is_empty() || g.id.trim() != g.id || !ids.insert(g.id.as_str()) {
+            issues.push(issue("duplicate_id"));
+        }
+        let m = g.members.len();
+        let max = if g.model == "mgl" {
+            MGL_MAX_MEMBERS
+        } else {
+            CCF_MAX_MEMBERS
+        };
+        let mut members_ok = (2..=max).contains(&m) && matches!(g.model.as_str(), "beta_factor" | "mgl");
+        for mem in &g.members {
+            members_ok &= basic.contains(mem.as_str()) && grouped.insert(mem.as_str());
+        }
+        if !members_ok {
+            issues.push(issue("invalid_ccf_group"));
+        }
+        let fraction = |v: Option<f64>| v.is_some_and(|x| (0.0..=1.0).contains(&x));
+        let factors_ok =
+            fraction(g.beta) && (g.model != "mgl" || ((m < 3 || fraction(g.gamma)) && (m < 4 || fraction(g.delta))));
+        if !factors_ok {
+            issues.push(issue("invalid_ccf_factor"));
+        }
+    }
+}
+
+/// Members of a common-cause group stand for identical components: `fta_eval` needs them to have
+/// the same probability (relative tolerance 1e-9).
+fn check_ccf_probabilities(spec: &FtSpec, p: &HashMap<String, f64>, issues: &mut Vec<ModelIssue>) {
+    for g in &spec.ccf_groups {
+        let values: Vec<f64> = g.members.iter().filter_map(|m| p.get(m).copied()).collect();
+        let unequal = values
+            .iter()
+            .any(|v| (v - values[0]).abs() > 1e-9 * v.abs().max(values[0].abs()));
+        if unequal {
+            issues.push(ModelIssue {
+                node_id: g.id.clone(),
+                code: "ccf_unequal".into(),
+            });
+        }
+    }
 }
 
 fn fta_graph(spec: &FtSpec, p: &HashMap<String, f64>) -> FtaGraph {
@@ -670,6 +798,14 @@ fn fta_graph(spec: &FtSpec, p: &HashMap<String, f64>) -> FtaGraph {
                 "and" => FtaNodeKind::And {
                     inputs: n.inputs.clone(),
                 },
+                "vote" => FtaNodeKind::Vote {
+                    k: usize::try_from(n.k.unwrap_or(0)).unwrap_or(0),
+                    inputs: n.inputs.clone(),
+                },
+                "inhibit" => FtaNodeKind::Inhibit {
+                    input: n.inputs.first().cloned().unwrap_or_default(),
+                    condition: n.inputs.get(1).cloned().unwrap_or_default(),
+                },
                 _ => FtaNodeKind::Or {
                     inputs: n.inputs.clone(),
                 },
@@ -681,7 +817,36 @@ fn fta_graph(spec: &FtSpec, p: &HashMap<String, f64>) -> FtaGraph {
         spec_version: 1,
         top_id: spec.top_id.clone(),
         nodes,
-        ccf_groups: Vec::new(),
+        ccf_groups: spec
+            .ccf_groups
+            .iter()
+            .map(|g| CcfGroup {
+                id: g.id.clone(),
+                model: if g.model == "mgl" {
+                    CcfModel::Mgl
+                } else {
+                    CcfModel::BetaFactor
+                },
+                members: g.members.clone(),
+                beta: g.beta.unwrap_or(f64::NAN),
+                gamma: g.gamma,
+                delta: g.delta,
+            })
+            .collect(),
+    }
+}
+
+/// The stored-graph form of a gate (the `fta_models` format, `fta_eval::FtaNodeKind`).
+fn stored_gate(n: &FtNode) -> serde_json::Value {
+    match n.node_type.as_str() {
+        "vote" => serde_json::json!({ "kind": "vote", "label": n.label, "k": n.k, "inputs": n.inputs }),
+        "inhibit" => serde_json::json!({
+            "kind": "inhibit",
+            "label": n.label,
+            "input": n.inputs.first(),
+            "condition": n.inputs.get(1),
+        }),
+        t => serde_json::json!({ "kind": t, "label": n.label, "inputs": n.inputs }),
     }
 }
 
@@ -728,38 +893,114 @@ pub fn evaluate_ft_spec(spec: &FtSpec, data: &SourceData, mission_hours: f64) ->
         issues,
         interpretation: None,
     };
+    if issues.is_empty() {
+        check_ccf_probabilities(spec, &p, &mut issues);
+    }
     if !issues.is_empty() {
         return empty(issues);
     }
     let base = match evaluate_fta(&fta_graph(spec, &p)) {
         Ok(r) => r,
-        Err(_) => {
+        Err(e) => {
             return empty(vec![ModelIssue {
                 node_id: spec.top_id.clone(),
-                code: "cycle".into(),
+                code: if e.starts_with("GATE_REL_FTA_TOO_MANY_CUT_SETS") {
+                    "too_many_cut_sets"
+                } else if [
+                    "GATE_REL_FTA_VOTE",
+                    "GATE_REL_FTA_INHIBIT",
+                    "GATE_REL_FTA_CCF_GROUP",
+                    "GATE_REL_FTA_CCF_UNEQUAL",
+                    "GATE_REL_FTA_CCF_FACTOR",
+                ]
+                .iter()
+                .any(|code| e.starts_with(code))
+                {
+                    "invalid_value"
+                } else {
+                    "cycle"
+                }
+                .into(),
             }])
         }
     };
     let label: HashMap<&str, &str> = spec.nodes.iter().map(|n| (n.id.as_str(), n.label.as_str())).collect();
+    let group_label: HashMap<&str, &str> = spec
+        .ccf_groups
+        .iter()
+        .map(|g| (g.id.as_str(), g.label.as_str()))
+        .collect();
+    // A common-cause event reads as its group and the members it fails: "Pumps (A, B)".
+    let ccf_label: HashMap<&str, String> = base
+        .ccf_events
+        .iter()
+        .map(|e| {
+            let members: Vec<&str> = e
+                .members
+                .iter()
+                .map(|m| label.get(m.as_str()).copied().unwrap_or(""))
+                .collect();
+            let group = group_label.get(e.group_id.as_str()).copied().unwrap_or("");
+            (e.id.as_str(), format!("{group} ({})", members.join(", ")))
+        })
+        .collect();
+    let label_of = |id: &str| -> String {
+        ccf_label
+            .get(id)
+            .cloned()
+            .or_else(|| label.get(id).map(|l| (*l).to_string()))
+            .unwrap_or_default()
+    };
     let top = base.top_probability;
-    let mut events = Vec::new();
-    for n in spec.nodes.iter().filter(|n| n.node_type == "basic") {
+    let grouped: HashSet<&str> = spec
+        .ccf_groups
+        .iter()
+        .flat_map(|g| g.members.iter().map(String::as_str))
+        .collect();
+    // Importance of an event: the top probability with it failed for sure, then impossible, over
+    // the same minimal cut sets (a member of a common-cause group: its independent failure).
+    let measures = |id: &str| -> (f64, f64, f64) {
         let with = |v: f64| {
-            let mut q = p.clone();
-            q.insert(n.id.clone(), v);
-            evaluate_fta(&fta_graph(spec, &q))
-                .map(|r| r.top_probability)
-                .unwrap_or(f64::NAN)
+            let mut q = base.event_probabilities.clone();
+            q.insert(id.to_string(), v);
+            top_probability_of(&q, &base.minimal_cut_sets)
         };
         let (hi, lo) = (with(1.0), with(0.0));
+        (
+            hi - lo,
+            if top > 0.0 { 1.0 - lo / top } else { 0.0 },
+            if top > 0.0 { hi / top } else { 0.0 },
+        )
+    };
+    let mut events = Vec::new();
+    for n in spec.nodes.iter().filter(|n| n.node_type == "basic") {
+        let (birnbaum, fussell_vesely, risk_achievement_worth) = measures(&n.id);
         events.push(EventResult {
             id: n.id.clone(),
             label: n.label.clone(),
             probability: p[&n.id],
-            birnbaum: hi - lo,
-            fussell_vesely: if top > 0.0 { 1.0 - lo / top } else { 0.0 },
-            risk_achievement_worth: if top > 0.0 { hi / top } else { 0.0 },
+            independent_probability: grouped
+                .contains(n.id.as_str())
+                .then(|| base.event_probabilities.get(&n.id).copied().unwrap_or(0.0)),
+            common_cause_group: None,
+            birnbaum,
+            fussell_vesely,
+            risk_achievement_worth,
             basis: bases.get(&n.id).cloned(),
+        });
+    }
+    for e in &base.ccf_events {
+        let (birnbaum, fussell_vesely, risk_achievement_worth) = measures(&e.id);
+        events.push(EventResult {
+            id: e.id.clone(),
+            label: label_of(&e.id),
+            probability: e.probability,
+            independent_probability: None,
+            common_cause_group: Some(e.group_id.clone()),
+            birnbaum,
+            fussell_vesely,
+            risk_achievement_worth,
+            basis: None,
         });
     }
     events.sort_by(|a, b| {
@@ -772,10 +1013,7 @@ pub fn evaluate_ft_spec(spec: &FtSpec, data: &SourceData, mission_hours: f64) ->
         .iter()
         .zip(base.cut_set_probabilities.iter())
         .map(|(ids, prob)| CutSetResult {
-            labels: ids
-                .iter()
-                .map(|i| label.get(i.as_str()).copied().unwrap_or("").to_string())
-                .collect(),
+            labels: ids.iter().map(|i| label_of(i)).collect(),
             event_ids: ids.clone(),
             probability: *prob,
         })
@@ -911,6 +1149,8 @@ pub struct SystemModel {
     pub markov: Option<SavedMarkovModel>,
     /// Redundancy simulation (Petri net) saved with the study, with its stored result.
     pub petri: Option<SavedPetriModel>,
+    /// Safety instrumented function saved with the study (SIL tab), with its stored result.
+    pub sif: Option<SavedSif>,
     pub editable: bool,
 }
 
@@ -991,6 +1231,7 @@ pub async fn get_system_model(db: &DatabaseConnection, study_id: i64) -> AppResu
         fta: load_saved(db, "fta_models", fta_id).await?,
         markov,
         petri,
+        sif: load_study_sif(db, study_id).await?,
         editable: study.editable,
     })
 }
@@ -1223,15 +1464,31 @@ pub async fn save_system_model(
                         "label": n.label,
                         "p": res.events.iter().find(|x| x.id == n.id).map_or(0.0, |x| x.probability),
                     }),
-                    t => serde_json::json!({ "kind": t, "label": n.label, "inputs": n.inputs }),
+                    _ => stored_gate(n),
                 };
                 (n.id.clone(), v)
+            })
+            .collect();
+        let ccf_groups: Vec<serde_json::Value> = spec
+            .ccf_groups
+            .iter()
+            .map(|g| {
+                serde_json::json!({
+                    "id": g.id,
+                    "label": g.label,
+                    "model": g.model,
+                    "members": g.members,
+                    "beta": g.beta,
+                    "gamma": g.gamma,
+                    "delta": g.delta,
+                })
             })
             .collect();
         let graph = serde_json::json!({
             "spec_version": 1,
             "top_id": spec.top_id,
             "nodes": nodes,
+            "ccf_groups": ccf_groups,
             "mission_hours": input.mission_hours,
             "study_spec": spec,
         });
@@ -1357,6 +1614,8 @@ mod tests {
             fussell_vesely: fv,
             risk_achievement_worth: 1.0,
             basis: None,
+            independent_probability: None,
+            common_cause_group: None,
         };
         let top = 1.0 - (1.0 - 0.02) * (1.0 - 0.05);
         let i = interpret_ft(
@@ -1413,6 +1672,7 @@ mod tests {
             node_type: "basic".into(),
             inputs: vec![],
             source: Some(LifeSource::Probability { value: p }),
+            k: None,
         };
         let spec = FtSpec {
             top_id: "top".into(),
@@ -1423,6 +1683,7 @@ mod tests {
                     node_type: "or".into(),
                     inputs: vec!["g".into(), "c".into()],
                     source: None,
+                    k: None,
                 },
                 FtNode {
                     id: "g".into(),
@@ -1430,11 +1691,13 @@ mod tests {
                     node_type: "and".into(),
                     inputs: vec!["a".into(), "b".into()],
                     source: None,
+                    k: None,
                 },
                 ev("a", 0.1),
                 ev("b", 0.2),
                 ev("c", 0.05),
             ],
+            ccf_groups: vec![],
         };
         let r = evaluate_ft_spec(&spec, &SourceData::default(), 8760.0);
         assert!(r.issues.is_empty());
@@ -1453,5 +1716,168 @@ mod tests {
             .issues
             .iter()
             .any(|i| i.code == "wrong_source"));
+    }
+
+    fn ft_basic(id: &str, p: f64) -> FtNode {
+        FtNode {
+            id: id.into(),
+            label: format!("Event {id}"),
+            node_type: "basic".into(),
+            inputs: vec![],
+            source: Some(LifeSource::Probability { value: p }),
+            k: None,
+        }
+    }
+
+    fn ft_gate(id: &str, node_type: &str, inputs: &[&str], k: Option<i64>) -> FtNode {
+        FtNode {
+            id: id.into(),
+            label: format!("Gate {id}"),
+            node_type: node_type.into(),
+            inputs: inputs.iter().map(|s| (*s).to_string()).collect(),
+            source: None,
+            k,
+        }
+    }
+
+    fn pumps(model: &str, members: &[&str], beta: f64, gamma: Option<f64>) -> FtCcfGroup {
+        FtCcfGroup {
+            id: "ccf1".into(),
+            label: "Pumps".into(),
+            model: model.into(),
+            members: members.iter().map(|s| (*s).to_string()).collect(),
+            beta: Some(beta),
+            gamma,
+            delta: None,
+        }
+    }
+
+    #[test]
+    fn vote_gate_with_a_beta_factor_group() {
+        // 2 out of 3 pumps, each p = 0.1, β = 0.1: independent part 0.09, one common event 0.01.
+        let spec = FtSpec {
+            top_id: "top".into(),
+            nodes: vec![
+                ft_gate("top", "vote", &["a", "b", "c"], Some(2)),
+                ft_basic("a", 0.1),
+                ft_basic("b", 0.1),
+                ft_basic("c", 0.1),
+            ],
+            ccf_groups: vec![pumps("beta_factor", &["a", "b", "c"], 0.1, None)],
+        };
+        let r = evaluate_ft_spec(&spec, &SourceData::default(), 8760.0);
+        assert!(r.issues.is_empty(), "{:?}", r.issues);
+        let q: f64 = 0.09;
+        let two_of_three = 3.0 * q * q - 2.0 * q * q * q;
+        let top = 0.01 + (1.0 - 0.01) * two_of_three;
+        assert!((r.top_probability.unwrap() - top).abs() < 1e-12);
+        assert_eq!(r.cut_sets.len(), 4);
+        assert_eq!(
+            r.cut_sets[0].labels,
+            vec!["Pumps (Event a, Event b, Event c)".to_string()]
+        );
+        let a = r.events.iter().find(|e| e.id == "a").unwrap();
+        assert!((a.probability - 0.1).abs() < 1e-15);
+        assert!((a.independent_probability.unwrap() - q).abs() < 1e-12);
+        assert!(a.common_cause_group.is_none());
+        let ccf = r.events.iter().find(|e| e.common_cause_group.is_some()).unwrap();
+        assert_eq!(ccf.common_cause_group.as_deref(), Some("ccf1"));
+        assert!((ccf.probability - 0.01).abs() < 1e-12);
+        assert!((ccf.fussell_vesely - (1.0 - two_of_three / top)).abs() < 1e-12);
+        assert!((ccf.birnbaum - (1.0 - two_of_three)).abs() < 1e-12);
+        assert_eq!(ccf.label, "Pumps (Event a, Event b, Event c)");
+    }
+
+    #[test]
+    fn inhibit_gate_is_input_and_condition() {
+        let spec = FtSpec {
+            top_id: "top".into(),
+            nodes: vec![
+                ft_gate("top", "inhibit", &["a", "c"], None),
+                ft_basic("a", 0.1),
+                ft_basic("c", 0.05),
+            ],
+            ccf_groups: vec![],
+        };
+        let r = evaluate_ft_spec(&spec, &SourceData::default(), 1.0);
+        assert!(r.issues.is_empty());
+        assert!((r.top_probability.unwrap() - 0.005).abs() < 1e-15);
+    }
+
+    #[test]
+    fn bad_gates_and_groups_are_reported() {
+        let codes = |spec: &FtSpec| -> Vec<String> {
+            evaluate_ft_spec(spec, &SourceData::default(), 1.0)
+                .issues
+                .into_iter()
+                .map(|i| format!("{}:{}", i.node_id, i.code))
+                .collect()
+        };
+        let base = |top: FtNode, groups: Vec<FtCcfGroup>| FtSpec {
+            top_id: "top".into(),
+            nodes: vec![top, ft_basic("a", 0.1), ft_basic("b", 0.1), ft_basic("c", 0.2)],
+            ccf_groups: groups,
+        };
+        assert_eq!(
+            codes(&base(ft_gate("top", "vote", &["a", "b"], Some(3)), vec![])),
+            ["top:invalid_k"]
+        );
+        assert_eq!(
+            codes(&base(ft_gate("top", "vote", &["a", "b"], None), vec![])),
+            ["top:invalid_k"]
+        );
+        assert_eq!(
+            codes(&base(ft_gate("top", "inhibit", &["a", "b", "c"], None), vec![])),
+            ["top:invalid_inhibit"]
+        );
+        assert_eq!(
+            codes(&base(ft_gate("top", "and", &["a", "a"], None), vec![])),
+            ["top:duplicate_input"]
+        );
+        let or = || ft_gate("top", "or", &["a", "b", "c"], None);
+        assert_eq!(
+            codes(&base(or(), vec![pumps("beta_factor", &["a"], 0.1, None)])),
+            ["ccf1:invalid_ccf_group"]
+        );
+        assert_eq!(
+            codes(&base(or(), vec![pumps("beta_factor", &["a", "top"], 0.1, None)])),
+            ["ccf1:invalid_ccf_group"]
+        );
+        assert_eq!(
+            codes(&base(or(), vec![pumps("beta_factor", &["a", "b"], 1.5, None)])),
+            ["ccf1:invalid_ccf_factor"]
+        );
+        assert_eq!(
+            codes(&base(or(), vec![pumps("mgl", &["a", "b", "c"], 0.1, None)])),
+            ["ccf1:invalid_ccf_factor"]
+        );
+        assert_eq!(
+            codes(&base(or(), vec![pumps("beta_factor", &["a", "c"], 0.1, None)])),
+            ["ccf1:ccf_unequal"]
+        );
+        let mut padded = pumps("beta_factor", &["a", "b"], 0.1, None);
+        padded.id = " ccf1".into();
+        assert_eq!(codes(&base(or(), vec![padded])), [" ccf1:duplicate_id"]);
+        let mut reserved = base(
+            ft_gate("top", "or", &["ccf:x", "b"], None),
+            vec![pumps("beta_factor", &["ccf:x", "b"], 0.1, None)],
+        );
+        reserved.nodes[1].id = "ccf:x".into();
+        assert_eq!(codes(&reserved), ["ccf:x:duplicate_id"]);
+        let mut no_beta = pumps("beta_factor", &["a", "b"], 0.1, None);
+        no_beta.beta = None;
+        assert_eq!(codes(&base(or(), vec![no_beta])), ["ccf1:invalid_ccf_factor"]);
+        let mut twice = pumps("beta_factor", &["b", "a"], 0.1, None);
+        twice.id = "ccf2".into();
+        assert_eq!(
+            codes(&base(or(), vec![pumps("beta_factor", &["a", "b"], 0.1, None), twice])),
+            ["ccf2:invalid_ccf_group"]
+        );
+        // MGL on two members needs β only.
+        assert!(codes(&base(
+            ft_gate("top", "vote", &["a", "b"], Some(2)),
+            vec![pumps("mgl", &["a", "b"], 0.1, None)]
+        ))
+        .is_empty());
     }
 }

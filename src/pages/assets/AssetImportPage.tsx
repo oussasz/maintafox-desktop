@@ -6,44 +6,35 @@
  * Steps: upload → validate → preview/inspect → apply → outcome summary.
  */
 
+import type { ColumnDef } from "@tanstack/react-table";
 import {
   AlertTriangle,
   CheckCircle2,
   Download,
   FileUp,
-  Loader2,
   Play,
   RotateCcw,
-  Search,
-  Shield,
   XCircle,
 } from "lucide-react";
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 
+import { DataTable } from "@/components/data/DataTable";
 import { ModulePageShell } from "@/components/layout/ModulePageShell";
 import { Button } from "@/components/ui/button";
-import {
-  Card,
-  CardContent,
-  CardDescription,
-  CardFooter,
-  CardHeader,
-  CardTitle,
-} from "@/components/ui/card";
 import { Checkbox } from "@/components/ui/checkbox";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { Label } from "@/components/ui/label";
 import { BusyPanel } from "@/components/ui/maintafox-loader";
 import { StatusChip } from "@/components/ui/status-chip";
 import {
-  Table,
-  TableBody,
-  TableCell,
-  TableHead,
-  TableHeader,
-  TableRow,
-} from "@/components/ui/table";
+  WizardAlert,
+  WizardFigures,
+  WizardPanel,
+  WizardStepper,
+  type WizardStep,
+} from "@/components/ui/wizard-stepper";
+import { mfEntityForm } from "@/design-system/tokens";
 import type { Tone } from "@/design-system/tone";
 import { saveCsvWithDialog } from "@/export/csv";
 import { isExportCancelled } from "@/export/types";
@@ -51,6 +42,7 @@ import { appErrorReason } from "@/lib/app-error";
 import { cn } from "@/lib/utils";
 import { pushAppToast } from "@/store/app-toast-store";
 import { useAssetImportStore, type ImportStep } from "@/stores/asset-import-store";
+import type { ImportPreviewRow } from "@shared/ipc-types";
 
 // ── Template (French column names; the importer also reads the English ones) ──
 
@@ -70,52 +62,17 @@ const ASSET_TEMPLATE_HEADER = [
   "date_mise_en_service",
 ];
 
-// ── Step indicator ────────────────────────────────────────────────────────────
+// ── Steps ─────────────────────────────────────────────────────────────────────
 
-const STEPS: { key: ImportStep; labelKey: string; icon: typeof FileUp }[] = [
-  { key: "upload", labelKey: "import.steps.upload", icon: FileUp },
-  { key: "validate", labelKey: "import.steps.validate", icon: Shield },
-  { key: "preview", labelKey: "import.steps.preview", icon: Search },
-  { key: "apply", labelKey: "import.steps.apply", icon: Play },
-  { key: "done", labelKey: "import.steps.done", icon: CheckCircle2 },
-];
+const STEP_KEYS: readonly ImportStep[] = ["upload", "validate", "preview", "apply", "done"];
 
-function StepIndicator({ current }: { current: ImportStep }) {
+function ImportStepper({ current }: { current: ImportStep }) {
   const { t } = useTranslation("equipment");
-  const currentIdx = STEPS.findIndex((s) => s.key === current);
-
-  return (
-    <nav aria-label={t("import.steps.label")} className="flex items-center gap-2">
-      {STEPS.map((step, idx) => {
-        const Icon = step.icon;
-        const isActive = idx === currentIdx;
-        const isDone = idx < currentIdx;
-
-        return (
-          <div key={step.key} className="flex items-center gap-2">
-            {idx > 0 && (
-              <div
-                className={cn("h-px w-6", isDone ? "bg-tone-success-fg" : "bg-surface-border")}
-                aria-hidden
-              />
-            )}
-            <div
-              aria-current={isActive ? "step" : undefined}
-              className={cn(
-                "flex items-center gap-1.5 rounded-tile px-2 py-1 text-xs font-medium",
-                isActive && "bg-primary/10 text-primary",
-                isDone && "text-tone-success-fg",
-                !isActive && !isDone && "text-text-muted",
-              )}
-            >
-              <Icon className="h-3.5 w-3.5" />
-              <span>{t(step.labelKey as never)}</span>
-            </div>
-          </div>
-        );
-      })}
-    </nav>
-  );
+  const steps: WizardStep[] = STEP_KEYS.map((key) => ({
+    key,
+    label: t(`import.steps.${key}`),
+  }));
+  return <WizardStepper steps={steps} current={current} label={t("import.steps.label")} />;
 }
 
 // ── Validation status badge ───────────────────────────────────────────────────
@@ -169,50 +126,41 @@ function UploadStep() {
   );
 
   return (
-    <Card>
-      <CardHeader>
-        <CardTitle className="flex items-center gap-2">
-          <FileUp className="h-5 w-5" />
-          {t("import.upload.title")}
-        </CardTitle>
-        <CardDescription>{t("import.upload.description")}</CardDescription>
-      </CardHeader>
-      <CardContent>
-        <div className="flex flex-col items-center gap-4 rounded-tile border-2 border-dashed border-surface-border p-8">
-          <FileUp className="h-10 w-10 text-text-muted" />
-          <p className="text-sm text-text-muted">{t("import.upload.hint")}</p>
-          <input
-            ref={inputRef}
-            type="file"
-            accept=".csv,.txt"
-            className="hidden"
-            onChange={handleFileChange}
-            data-testid="file-input"
-          />
-          <Button onClick={() => inputRef.current?.click()} disabled={loading}>
-            {loading && <Loader2 className="mr-2 animate-spin" />}
+    <WizardPanel
+      stepper={<ImportStepper current="upload" />}
+      title={t("import.upload.title")}
+      description={t("import.upload.description")}
+    >
+      <div className={cn(mfEntityForm.mediaDropzone, "cursor-default hover:border-surface-border")}>
+        <FileUp className="size-f21" aria-hidden />
+        <p>{t("import.upload.hint")}</p>
+        <input
+          ref={inputRef}
+          type="file"
+          accept=".csv,.txt"
+          className="hidden"
+          onChange={handleFileChange}
+          data-testid="file-input"
+        />
+        <div className="flex flex-wrap items-center justify-center gap-f8">
+          <Button onClick={() => inputRef.current?.click()} loading={loading}>
             {t("import.upload.selectFile")}
           </Button>
           <Button
             variant="outline"
-            size="sm"
             onClick={() => void downloadTemplate()}
             data-testid="template-button"
           >
-            <Download className="mr-2" />
+            <Download className="size-f13" />
             {t("import.upload.template")}
           </Button>
-          <p className="max-w-xl text-center text-xs text-text-muted">
-            {t("import.upload.columnsHelp", { columns: ASSET_TEMPLATE_HEADER.join(" ; ") })}
-          </p>
         </div>
-        {error && (
-          <p role="alert" className="mt-3 text-sm text-tone-danger-fg">
-            {error}
-          </p>
-        )}
-      </CardContent>
-    </Card>
+      </div>
+      <p className={mfEntityForm.hintInfo}>
+        {t("import.upload.columnsHelp", { columns: ASSET_TEMPLATE_HEADER.join(" ; ") })}
+      </p>
+      {error ? <WizardAlert>{error}</WizardAlert> : null}
+    </WizardPanel>
   );
 }
 
@@ -226,51 +174,43 @@ function ValidateStep() {
   const validateBatch = useAssetImportStore((s) => s.validateBatch);
 
   return (
-    <Card>
-      <CardHeader>
-        <CardTitle className="flex items-center gap-2">
-          <Shield className="h-5 w-5" />
-          {t("import.validate.title")}
-        </CardTitle>
-        <CardDescription>
-          {t("import.validate.description", {
-            filename: batch?.source_filename,
-            rows: batch?.total_rows ?? 0,
-          })}
-        </CardDescription>
-      </CardHeader>
-      <CardContent className="space-y-3">
-        {batch && (
-          <div className="flex gap-4 text-sm text-text-muted">
-            <span>
-              {t("import.validate.file")}: <strong>{batch.source_filename}</strong>
-            </span>
-            <span>
-              {t("import.validate.rows")}: <strong>{batch.total_rows}</strong>
-            </span>
-          </div>
-        )}
-        {error && (
-          <p role="alert" className="text-sm text-tone-danger-fg">
-            {error}
-          </p>
-        )}
-      </CardContent>
-      <CardFooter>
+    <WizardPanel
+      stepper={<ImportStepper current="validate" />}
+      title={t("import.validate.title")}
+      description={t("import.validate.description", {
+        filename: batch?.source_filename,
+        rows: batch?.total_rows ?? 0,
+      })}
+      footer={
         <Button onClick={() => void validateBatch()} loading={loading}>
           {t("import.validate.run")}
         </Button>
-      </CardFooter>
-      {loading ? (
-        <CardContent>
-          <BusyPanel />
-        </CardContent>
+      }
+    >
+      {batch ? (
+        <div className="flex flex-wrap gap-x-f21 gap-y-f5 text-sm text-text-secondary">
+          <span>
+            {t("import.validate.file")}:{" "}
+            <strong className="text-text-primary">{batch.source_filename}</strong>
+          </span>
+          <span>
+            {t("import.validate.rows")}:{" "}
+            <strong className="text-text-primary">{batch.total_rows}</strong>
+          </span>
+        </div>
       ) : null}
-    </Card>
+      {error ? <WizardAlert>{error}</WizardAlert> : null}
+      {loading ? <BusyPanel /> : null}
+    </WizardPanel>
   );
 }
 
 // ── Preview step (conflict table) ─────────────────────────────────────────────
+
+const ACTION_TONE: Record<string, Tone> = {
+  create: "info",
+  update: "progress",
+};
 
 function PreviewStep() {
   const { t } = useTranslation("equipment");
@@ -286,169 +226,159 @@ function PreviewStep() {
   const canApply = batch?.status === "validated" && importable > 0;
   const [confirmApply, setConfirmApply] = useState(false);
 
-  return (
-    <Card>
-      <CardHeader>
-        <CardTitle className="flex items-center gap-2">
-          <Search className="h-5 w-5" />
-          {t("import.preview.title")}
-        </CardTitle>
-        <CardDescription>{t("import.preview.description")}</CardDescription>
-      </CardHeader>
-      <CardContent className="space-y-4">
-        {/* Summary badges */}
-        {batch && (
-          <div className="flex flex-wrap gap-3" data-testid="summary-badges">
+  const columns = useMemo<ColumnDef<ImportPreviewRow>[]>(
+    () => [
+      {
+        id: "row_no",
+        header: "#",
+        enableResizing: false,
+        cell: ({ row }) => (
+          <span className="text-text-muted" data-testid={`preview-row-${row.original.row_no}`}>
+            {row.original.row_no}
+          </span>
+        ),
+      },
+      {
+        id: "code",
+        header: t("import.preview.columns.code"),
+        cell: ({ row }) => (
+          <span className="font-mono text-xs">{row.original.normalized_asset_code ?? "—"}</span>
+        ),
+      },
+      {
+        id: "external_key",
+        header: t("import.preview.columns.externalKey"),
+        cell: ({ row }) => (
+          <span className="font-code text-xs">{row.original.normalized_external_key ?? "—"}</span>
+        ),
+      },
+      {
+        id: "status",
+        header: t("import.preview.columns.status"),
+        cell: ({ row }) => <StatusBadge status={row.original.validation_status} />,
+      },
+      {
+        id: "action",
+        header: t("import.preview.columns.action"),
+        cell: ({ row }) => {
+          const action = row.original.proposed_action;
+          return action ? (
             <StatusChip
-              size="md"
-              tone="neutral"
-              label={`${t("import.preview.total")}: ${batch.total_rows}`}
+              tone={ACTION_TONE[action] ?? "danger"}
+              label={t(`import.action.${action}`, { defaultValue: t("import.action.unknown") })}
             />
-            <StatusChip
-              size="md"
-              tone="success"
-              label={`${t("import.status.valid")}: ${batch.valid_rows}`}
-            />
-            <StatusChip
-              size="md"
-              tone="warning"
-              label={`${t("import.status.warning")}: ${batch.warning_rows}`}
-            />
-            <StatusChip
-              size="md"
-              tone="danger"
-              label={`${t("import.status.error")}: ${batch.error_rows}`}
-            />
-          </div>
-        )}
-
-        {/* Conflict / preview table */}
-        <div className="max-h-[400px] overflow-auto rounded-tile border">
-          <Table>
-            <TableHeader>
-              <TableRow>
-                <TableHead className="w-12">#</TableHead>
-                <TableHead>{t("import.preview.columns.code")}</TableHead>
-                <TableHead>{t("import.preview.columns.externalKey")}</TableHead>
-                <TableHead>{t("import.preview.columns.status")}</TableHead>
-                <TableHead>{t("import.preview.columns.action")}</TableHead>
-                <TableHead>{t("import.preview.columns.messages")}</TableHead>
-              </TableRow>
-            </TableHeader>
-            <TableBody>
-              {previewRows.map((row) => (
-                <TableRow
-                  key={row.id}
+          ) : (
+            "—"
+          );
+        },
+      },
+      {
+        id: "messages",
+        header: t("import.preview.columns.messages"),
+        cell: ({ row }) =>
+          row.original.validation_messages.length > 0 ? (
+            <ul className="space-y-f3">
+              {row.original.validation_messages.map((msg, idx) => (
+                <li
+                  key={idx}
                   className={cn(
-                    row.validation_status === "error" && "bg-tone-danger-bg/40",
-                    row.validation_status === "warning" && "bg-tone-warning-bg/40",
+                    "text-xs",
+                    msg.severity === "error" && "text-tone-danger-fg",
+                    msg.severity === "warning" && "text-tone-warning-fg",
                   )}
-                  data-testid={`preview-row-${row.row_no}`}
+                  data-testid="conflict-message"
                 >
-                  <TableCell className="text-text-muted">{row.row_no}</TableCell>
-                  <TableCell className="font-mono text-xs">
-                    {row.normalized_asset_code ?? "—"}
-                  </TableCell>
-                  <TableCell className="font-code text-xs">
-                    {row.normalized_external_key ?? "—"}
-                  </TableCell>
-                  <TableCell>
-                    <StatusBadge status={row.validation_status} />
-                  </TableCell>
-                  <TableCell>
-                    {row.proposed_action ? (
-                      <StatusChip
-                        tone={
-                          row.proposed_action === "create"
-                            ? "info"
-                            : row.proposed_action === "update"
-                              ? "progress"
-                              : "danger"
-                        }
-                        label={t(`import.action.${row.proposed_action}`, {
-                          defaultValue: t("import.action.unknown"),
-                        })}
-                      />
-                    ) : (
-                      "—"
-                    )}
-                  </TableCell>
-                  <TableCell>
-                    {row.validation_messages.length > 0 ? (
-                      <ul className="space-y-0.5">
-                        {row.validation_messages.map((msg, idx) => (
-                          <li
-                            key={idx}
-                            className={cn(
-                              "text-xs",
-                              msg.severity === "error" && "text-tone-danger-fg",
-                              msg.severity === "warning" && "text-tone-warning-fg",
-                            )}
-                            data-testid="conflict-message"
-                          >
-                            <span className="font-medium">
-                              {t(`import.category.${msg.category}`, {
-                                defaultValue: t("import.category.other"),
-                              })}
-                            </span>
-                            <span className="block text-text-muted">{msg.message}</span>
-                          </li>
-                        ))}
-                      </ul>
-                    ) : (
-                      <span className="text-xs text-text-muted">—</span>
-                    )}
-                  </TableCell>
-                </TableRow>
+                  <span className="font-medium">
+                    {t(`import.category.${msg.category}`, {
+                      defaultValue: t("import.category.other"),
+                    })}
+                  </span>
+                  <span className="block text-text-muted">{msg.message}</span>
+                </li>
               ))}
-            </TableBody>
-          </Table>
-        </div>
+            </ul>
+          ) : (
+            <span className="text-xs text-text-muted">—</span>
+          ),
+      },
+    ],
+    [t],
+  );
 
-        {/* Policy toggles */}
-        <div className="flex items-center gap-3">
-          <Checkbox
-            id="include-warnings"
-            checked={includeWarnings}
-            onCheckedChange={(v) => setIncludeWarnings(v === true)}
+  return (
+    <WizardPanel
+      stepper={<ImportStepper current="preview" />}
+      title={t("import.preview.title")}
+      description={t("import.preview.description")}
+      footer={
+        <>
+          <Button
+            onClick={() => setConfirmApply(true)}
+            loading={saving}
+            disabled={!canApply}
+            data-testid="apply-button"
+          >
+            <Play className="size-f13" />
+            {t("import.apply.run")}
+          </Button>
+          {!canApply && !saving ? (
+            <p className="text-sm text-text-muted" data-testid="apply-disabled-reason">
+              {t("import.apply.noneImportable")}
+            </p>
+          ) : null}
+        </>
+      }
+    >
+      {batch ? (
+        <div className="flex flex-wrap gap-f8" data-testid="summary-badges">
+          <StatusChip
+            size="md"
+            tone="neutral"
+            label={`${t("import.preview.total")}: ${batch.total_rows}`}
           />
-          <Label htmlFor="include-warnings">{t("import.preview.includeWarnings")}</Label>
+          <StatusChip
+            size="md"
+            tone="success"
+            label={`${t("import.status.valid")}: ${batch.valid_rows}`}
+          />
+          <StatusChip
+            size="md"
+            tone="warning"
+            label={`${t("import.status.warning")}: ${batch.warning_rows}`}
+          />
+          <StatusChip
+            size="md"
+            tone="danger"
+            label={`${t("import.status.error")}: ${batch.error_rows}`}
+          />
         </div>
-
-        {error && (
-          <p role="alert" className="text-sm text-tone-danger-fg">
-            {error}
-          </p>
-        )}
-        {batch?.status === "validated" && importable === 0 && (
-          <p className="text-sm text-tone-warning-fg" data-testid="nothing-to-import">
-            {(batch.warning_rows ?? 0) > 0 && !includeWarnings
-              ? t("import.preview.onlyWarnings")
-              : t("import.preview.nothingToImport")}
-          </p>
-        )}
-      </CardContent>
-      <CardFooter className="flex flex-wrap items-center gap-3">
-        <Button
-          onClick={() => setConfirmApply(true)}
-          loading={saving}
-          disabled={!canApply}
-          data-testid="apply-button"
-        >
-          <Play className="mr-2" />
-          {t("import.apply.run")}
-        </Button>
-        {!canApply && !saving ? (
-          <p className="text-sm text-text-muted" data-testid="apply-disabled-reason">
-            {t("import.apply.noneImportable")}
-          </p>
-        ) : null}
-      </CardFooter>
-      {saving ? (
-        <CardContent>
-          <BusyPanel />
-        </CardContent>
       ) : null}
+
+      <DataTable
+        columns={columns}
+        data={previewRows}
+        pageSize={25}
+        storageKey="asset-import-preview"
+      />
+
+      <div className="flex items-center gap-f8">
+        <Checkbox
+          id="include-warnings"
+          checked={includeWarnings}
+          onCheckedChange={(v) => setIncludeWarnings(v === true)}
+        />
+        <Label htmlFor="include-warnings">{t("import.preview.includeWarnings")}</Label>
+      </div>
+
+      {error ? <WizardAlert>{error}</WizardAlert> : null}
+      {batch?.status === "validated" && importable === 0 ? (
+        <WizardAlert tone="warning" role="status" data-testid="nothing-to-import">
+          {(batch.warning_rows ?? 0) > 0 && !includeWarnings
+            ? t("import.preview.onlyWarnings")
+            : t("import.preview.nothingToImport")}
+        </WizardAlert>
+      ) : null}
+      {saving ? <BusyPanel /> : null}
       <ConfirmDialog
         open={confirmApply}
         onOpenChange={setConfirmApply}
@@ -464,7 +394,7 @@ function PreviewStep() {
           void applyBatch();
         }}
       />
-    </Card>
+    </WizardPanel>
   );
 }
 
@@ -478,62 +408,27 @@ function DoneStep() {
   if (!applyResult) return null;
 
   return (
-    <Card>
-      <CardHeader>
-        <CardTitle className="flex items-center gap-2 text-status-success">
-          <CheckCircle2 className="h-5 w-5" />
-          {t("import.done.title")}
-        </CardTitle>
-        <CardDescription>{t("import.done.description")}</CardDescription>
-      </CardHeader>
-      <CardContent>
-        <div className="grid grid-cols-2 gap-4 sm:grid-cols-4" data-testid="outcome-summary">
-          <SummaryCard
-            label={t("import.done.created")}
-            value={applyResult.created}
-            className="text-status-success"
-          />
-          <SummaryCard
-            label={t("import.done.updated")}
-            value={applyResult.updated}
-            className="text-primary"
-          />
-          <SummaryCard
-            label={t("import.done.skipped")}
-            value={applyResult.skipped}
-            className="text-text-muted"
-          />
-          <SummaryCard
-            label={t("import.done.errored")}
-            value={applyResult.errored}
-            className="text-status-danger"
-          />
-        </div>
-      </CardContent>
-      <CardFooter>
+    <WizardPanel
+      stepper={<ImportStepper current="done" />}
+      title={t("import.done.title")}
+      description={t("import.done.description")}
+      footer={
         <Button variant="outline" onClick={resetFlow}>
-          <RotateCcw className="mr-2" />
+          <RotateCcw className="size-f13" />
           {t("import.done.newImport")}
         </Button>
-      </CardFooter>
-    </Card>
-  );
-}
-
-function SummaryCard({
-  label,
-  value,
-  className,
-}: {
-  label: string;
-  value: number;
-  className?: string;
-}) {
-  return (
-    <div className="flex flex-col items-center rounded-tile border p-3">
-      <span className={cn("text-2xl font-bold", className)}>{value}</span>
-      <span className="text-xs text-text-muted">{label}</span>
-    </div>
+      }
+    >
+      <WizardFigures
+        data-testid="outcome-summary"
+        items={[
+          { label: t("import.done.created"), value: applyResult.created, tone: "success" },
+          { label: t("import.done.updated"), value: applyResult.updated, tone: "info" },
+          { label: t("import.done.skipped"), value: applyResult.skipped, tone: "neutral" },
+          { label: t("import.done.errored"), value: applyResult.errored, tone: "danger" },
+        ]}
+      />
+    </WizardPanel>
   );
 }
 
@@ -549,11 +444,7 @@ export function AssetImportPage() {
   }, [resetFlow]);
 
   return (
-    <ModulePageShell
-      icon={FileUp}
-      title={t("import.page.title")}
-      actions={<StepIndicator current={step} />}
-    >
+    <ModulePageShell icon={FileUp} title={t("import.page.title")}>
       <div className="flex flex-1 flex-col">
         {step === "upload" && <UploadStep />}
         {step === "validate" && <ValidateStep />}

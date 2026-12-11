@@ -73,6 +73,22 @@ export const mfCard = {
   insetCanvas: "rounded-card border border-surface-border bg-surface-0 min-h-[280px] shadow-inner",
 } as const;
 
+/**
+ * Guided flows (imports, new study): one panel holding the numbered steps, the step's title and
+ * body, and its actions. Canonical renderer: `src/components/ui/wizard-stepper.tsx`.
+ */
+export const mfWizard = {
+  panel: "overflow-hidden rounded-card border border-surface-border bg-surface-1 shadow-panel",
+  steps:
+    "flex shrink-0 items-center gap-f8 overflow-x-auto border-b border-surface-border bg-surface-1 px-f21 py-f8",
+  header: "space-y-f5 px-f21 pt-f21",
+  title: "flex items-center gap-f8 text-title font-semibold tracking-tight text-text-primary",
+  description: "text-sm text-text-secondary",
+  body: "space-y-f13 px-f21 py-f13",
+  footer:
+    "flex flex-wrap items-center gap-f8 border-t border-surface-border bg-surface-0 px-f21 py-f13",
+} as const;
+
 /** Standalone auth / activation surfaces (login, lock, license gate, …) */
 export const mfAuth = {
   /**
