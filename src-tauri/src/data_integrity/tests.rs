@@ -285,7 +285,7 @@ async fn failure_mode_outside_the_governed_list_is_flagged() {
     let (fd_dangling, dangling) = dangling_failure_detail(&db, wo_dangling).await;
 
     assert_eq!(run_data_integrity_detectors(&db).await.expect("run"), 2);
-    let mut found: Vec<(i64, i64)> = open_findings(&db)
+    let mut found: Vec<(i64, i64, i64)> = open_findings(&db)
         .await
         .iter()
         .map(|f| {
