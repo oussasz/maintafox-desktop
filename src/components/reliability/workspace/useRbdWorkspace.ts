@@ -23,6 +23,7 @@ import {
   parseDoc,
 } from "./rbd-doc";
 import { type CalcResult, calculateRbd } from "./rbd-results";
+import { enqueueSave } from "./save-queue";
 
 const HISTORY = 100;
 /** The diagram is saved this long after the last change. */
@@ -243,7 +244,7 @@ export function useRbdWorkspace(
         setSaveState(revRef.current === rev ? "error" : "dirty");
       }
     };
-    saveChain.current = saveChain.current.then(run);
+    saveChain.current = enqueueSave(studyId, run);
     return saveChain.current;
   }, [editable, missionOk, mission, studyId, spec.spec, doc]);
 
