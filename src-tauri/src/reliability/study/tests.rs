@@ -4799,7 +4799,11 @@ async fn sif_is_saved_with_the_study_and_frozen_with_validation() {
     .expect("save");
     let sif = saved.sif.expect("saved SIF");
     assert_eq!(sif.input, input);
+    // Compared through the same JSON text the stored copy was read from (a 17-digit float can
+    // parse back one unit in the last place off).
     let expected = crate::reliability::sil::evaluate_sif(&input).expect("evaluate");
+    let expected: crate::reliability::sil::SifResult =
+        serde_json::from_str(&serde_json::to_string(&expected).expect("json")).expect("parse");
     assert_eq!(sif.result.pfd_avg, expected.pfd_avg);
     assert_eq!(sif.result.achieved_sil, expected.achieved_sil);
     // Read back as stored, not recomputed.
@@ -4836,8 +4840,8 @@ async fn sif_is_saved_with_the_study_and_frozen_with_validation() {
                 &f.db,
                 SaveStudySifInput {
                     study_id: id,
-                    sif: None
-                }
+                    sif: None,
+                },
             )
             .await
         ),
