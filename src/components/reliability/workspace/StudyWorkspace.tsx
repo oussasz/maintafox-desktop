@@ -30,6 +30,7 @@ import {
 } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { StatusChip } from "@/components/ui/status-chip";
+import { UnsavedChangesGuard } from "@/components/ui/unsaved-changes-guard";
 import { describeAppError } from "@/lib/app-error";
 import { cn } from "@/lib/utils";
 import type { FtNode, RbdNode } from "@/services/reliability-model-service";
@@ -213,6 +214,8 @@ export function StudyWorkspace({
     if (ftActive) setFtOpened(true);
   }, [ftActive]);
   const ft = useFtWorkspace(study.id, editable, ws.mission, ftOpened);
+  /** An incomplete tree is not saved: leaving the screen would drop what was drawn since. */
+  const ftAtRisk = editable && ft.saveState === "dirty" && !ft.complete;
   const [ftTool, setFtTool] = useState<FtTool>("select");
   const { formatP } = useFtFormat();
   const [tool, setTool] = useState<Tool>("select");
@@ -438,6 +441,8 @@ export function StudyWorkspace({
   };
 
   const placeFt = (kind: FtTool, at: FtPoint) => {
+    // Without a tree the canvas offers to create one first.
+    if (!ft.hasTree) return;
     if (kind === "text") {
       let id = "";
       ft.edit((d) => {
@@ -532,13 +537,15 @@ export function StudyWorkspace({
       chips.push(<StatusChip key="c" tone="danger" label={describeAppError(ft.evalError).title} />);
     } else if (ft.result && ft.result.issues.length > 0) {
       const issue = ft.result.issues[0];
-      const node = ft.doc.spec.nodes.find((n) => n.id === issue?.node_id);
+      const node =
+        ft.doc.spec.nodes.find((n) => n.id === issue?.node_id) ??
+        (ft.doc.spec.ccf_groups ?? []).find((g) => g.id === issue?.node_id);
       chips.push(
         <StatusChip
           key="c"
           tone="warning"
           label={t(`rams.system.issue.${issue?.code ?? "invalid_value"}`, {
-            node: node?.label ?? issue?.node_id ?? "",
+            node: node?.label ?? "",
           })}
         />,
       );
@@ -768,6 +775,12 @@ export function StudyWorkspace({
 
   return (
     <div className="flex min-h-[610px] min-w-0 flex-1 flex-col">
+      <UnsavedChangesGuard
+        when={ftAtRisk}
+        title={t("rams.workspace.ft.leave.title")}
+        description={t("rams.workspace.ft.leave.body")}
+        confirmLabel={t("rams.workspace.ft.leave.confirm")}
+      />
       <WorkspaceMenuBar a={actions} />
       <div className="flex min-h-f55 shrink-0 items-center gap-f21 overflow-x-auto border-b border-surface-border bg-surface-1 px-f13">
         <TabGroup label={t("rams.workspace.tabs.models")}>

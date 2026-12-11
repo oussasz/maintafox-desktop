@@ -437,6 +437,12 @@ export function addText(
   };
 }
 
+/** Changes the text of a note. */
+export function setText(layout: FtLayout, id: string, text: string): FtLayout {
+  if (!layout.texts.some((x) => x.id === id && x.text !== text)) return layout;
+  return { ...layout, texts: layout.texts.map((x) => (x.id === id ? { ...x, text } : x)) };
+}
+
 export function removeLayoutItems(layout: FtLayout, ids: readonly string[]): FtLayout {
   const on = new Set(ids);
   if (!layout.widgets.some((w) => on.has(w.id)) && !layout.texts.some((t) => on.has(t.id)))

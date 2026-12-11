@@ -101,8 +101,12 @@ export function useCanvasView(opts: {
     });
   }, []);
 
+  // A zoom request made before this canvas existed is not replayed when it opens.
+  const handledZoom = useRef(zoomSignal.n);
   useEffect(() => {
-    if (zoomSignal.n > 0) zoomTo(view.z * zoomSignal.step);
+    if (zoomSignal.n === handledZoom.current) return;
+    handledZoom.current = zoomSignal.n;
+    zoomTo(view.z * zoomSignal.step);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [zoomSignal.n]);
 

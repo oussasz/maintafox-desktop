@@ -2544,6 +2544,12 @@
           "cutsets": "Coupes minimales",
           "importance": "Importance des événements"
         },
+        "noteTitle": "Texte de la note",
+        "leave": {
+          "title": "Quitter avec un arbre incomplet ?",
+          "body": "L'arbre a une porte vide, un événement sans valeur ou une porte k parmi n sans k : il ne peut pas être enregistré. Quitter maintenant perd ce qui a été dessiné depuis le dernier état complet.",
+          "confirm": "Quitter sans enregistrer"
+        },
         "close": "Retirer ce bloc de la page",
         "canvas": "Arbre de défaillance",
         "status": {

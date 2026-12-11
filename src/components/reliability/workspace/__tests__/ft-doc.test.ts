@@ -21,6 +21,8 @@ import {
   resizeWidget,
   treeEdges,
   unlinkEdge,
+  addText,
+  setText,
 } from "../ft-doc";
 
 const node = (
@@ -227,5 +229,16 @@ describe("ft-doc placing", () => {
     const lone = addNodeAt({ spec, layout }, node("f", "basic"), { x: 0, y: 0 }, "a");
     expect(lone.spec.nodes.find((n) => n.id === "a")?.inputs).toEqual([]);
     expect(lone.spec.nodes.some((n) => n.id === "f")).toBe(true);
+  });
+});
+
+describe("ft-doc notes", () => {
+  it("changes the text of a note and keeps the layout when nothing changes", () => {
+    const placed = addText(emptyLayout(), 21, 21, "Note");
+    const id = placed.id;
+    const edited = setText(placed.layout, id, "Hypothèse A");
+    expect(edited.texts[0]?.text).toBe("Hypothèse A");
+    expect(setText(edited, id, "Hypothèse A")).toBe(edited);
+    expect(setText(edited, "missing", "x")).toBe(edited);
   });
 });

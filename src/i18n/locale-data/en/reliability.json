@@ -2544,6 +2544,12 @@
           "cutsets": "Minimal cut sets",
           "importance": "Event importance"
         },
+        "noteTitle": "Note text",
+        "leave": {
+          "title": "Leave with an incomplete tree?",
+          "body": "The tree has an empty gate, an event without a value or a k-out-of-n gate without k: it cannot be saved. Leaving now drops what was drawn since the last complete state.",
+          "confirm": "Leave without saving"
+        },
         "close": "Remove this block from the page",
         "canvas": "Fault tree",
         "status": {

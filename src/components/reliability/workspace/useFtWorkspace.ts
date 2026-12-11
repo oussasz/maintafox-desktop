@@ -132,6 +132,15 @@ export function useFtWorkspace(
     setSaveState("dirty");
   }, []);
 
+  // The stored probabilities and result depend on the mission: a new mission saves the tree again.
+  const lastMission = useRef<number | null>(null);
+  useEffect(() => {
+    const was = lastMission.current;
+    lastMission.current = mission;
+    if (loaded !== studyId || was == null || was === mission || !editable || !hasTree) return;
+    touch();
+  }, [mission, loaded, studyId, editable, hasTree, touch]);
+
   const edit = useCallback(
     (change: (d: FtDoc) => FtDoc) => {
       setHist((h) => {

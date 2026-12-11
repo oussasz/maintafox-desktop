@@ -18,11 +18,12 @@ import {
 } from "@/components/reliability/study/ft-parts";
 import { Button } from "@/components/ui/button";
 import { DecimalField } from "@/components/ui/decimal-field";
+import { Input } from "@/components/ui/input";
 import { useFormatters } from "@/hooks/use-formatters";
 import { cn } from "@/lib/utils";
 import type { EquipmentLife, FtNode } from "@/services/reliability-model-service";
 
-import { removeSelection } from "./ft-doc";
+import { removeSelection, setText } from "./ft-doc";
 import type { FtWorkspace } from "./useFtWorkspace";
 import { Grid, Kv } from "./workspace-grid";
 
@@ -78,6 +79,7 @@ export function FtPanel({
   }, [first]);
 
   const node = first ? (doc.spec.nodes.find((n) => n.id === first) ?? null) : null;
+  const note = first ? (doc.layout.texts.find((x) => x.id === first) ?? null) : null;
   const pick = (id: string) => select([id]);
   const eventOf = (id: string) => result?.events.find((e) => e.id === id);
   const missionOk = mission != null && Number.isFinite(mission) && mission > 0;
@@ -280,6 +282,23 @@ export function FtPanel({
             fit={fit}
             editable={editable}
           />
+        </section>
+      ) : null}
+      {note ? (
+        <section
+          aria-label={t("rams.workspace.ft.noteTitle")}
+          className="shrink-0 border-t border-surface-border p-f13"
+        >
+          <label className="grid gap-f5 text-xs font-medium text-text-muted">
+            {t("rams.workspace.ft.noteTitle")}
+            <Input
+              value={note.text}
+              disabled={!editable}
+              onChange={(e) =>
+                edit((d) => ({ ...d, layout: setText(d.layout, note.id, e.target.value) }))
+              }
+            />
+          </label>
         </section>
       ) : null}
     </aside>
