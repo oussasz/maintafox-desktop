@@ -878,7 +878,18 @@ pub async fn save_availability_models(
     let mut new_mc = if input.clear_petri { None } else { mc_id };
     let title_of = |what: &str| format!("{what} · {}", study.title);
 
-    if let Some(m) = markov {
+    if let Some(mut m) = markov {
+        // A save that sends no layout (the classic form) keeps the one already stored.
+        if m.spec.workspace.is_none() {
+            m.spec.workspace = load_saved_availability::<MarkovModelSpec, MarkovModelResult>(
+                &txn,
+                "markov_models",
+                KIND_STUDY_MARKOV,
+                markov_id,
+            )
+            .await?
+            .and_then(|saved| saved.spec.workspace);
+        }
         let graph = graph_json(KIND_STUDY_MARKOV, &m.spec, &m.source);
         let equipment_id = m.spec.source_equipment_id.or(first_asset).unwrap_or_default();
         let id = match current_row_version(&txn, "markov_models", markov_id).await? {
