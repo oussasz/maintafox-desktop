@@ -1,8 +1,9 @@
-import { Copy, KeyRound, Loader2 } from "lucide-react";
+import { Copy, KeyRound } from "lucide-react";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 
 import { Button } from "@/components/ui/button";
+import { SettingsPanel } from "@/components/ui/settings-panel";
 import { useStepUp, isStepUpCancelled } from "@/hooks/use-step-up";
 import { appErrorReason } from "@/lib/app-error";
 import { getDatabaseRecoveryKey } from "@/services/database-security-service";
@@ -57,24 +58,19 @@ export function DatabaseRecoveryKeyPanel({ onToast }: DatabaseRecoveryKeyPanelPr
   };
 
   return (
-    <div className="space-y-4 rounded-card border border-border p-4">
-      <div>
-        <h3 className="text-base font-semibold">{t("dbEncryption.title")}</h3>
-        <p className="text-sm text-text-muted">{t("dbEncryption.description")}</p>
-      </div>
-
+    <SettingsPanel title={t("dbEncryption.title")} description={t("dbEncryption.description")}>
       {recoveryKey ? (
-        <div className="space-y-2">
+        <div className="space-y-f8">
           <p className="text-sm font-medium text-text-danger">{t("dbEncryption.warning")}</p>
           <code
-            className="block break-all rounded-tile bg-surface-2 p-3 font-code text-sm"
+            className="block break-all rounded-tile bg-surface-2 p-f13 font-code text-sm"
             aria-label={t("dbEncryption.keyLabel")}
           >
             {recoveryKey}
           </code>
-          <div className="flex flex-wrap gap-2">
+          <div className="flex flex-wrap gap-f8">
             <Button type="button" variant="outline" onClick={() => void handleCopy()}>
-              <Copy className="mr-2" />
+              <Copy />
               {t("dbEncryption.copy")}
             </Button>
             <Button type="button" variant="ghost" onClick={() => setRecoveryKey(null)}>
@@ -83,13 +79,15 @@ export function DatabaseRecoveryKeyPanel({ onToast }: DatabaseRecoveryKeyPanelPr
           </div>
         </div>
       ) : (
-        <Button type="button" onClick={() => void handleReveal()} disabled={busy}>
-          {busy ? <Loader2 className="mr-2 animate-spin" /> : <KeyRound className="mr-2" />}
-          {t("dbEncryption.reveal")}
-        </Button>
+        <div>
+          <Button type="button" loading={busy} onClick={() => void handleReveal()}>
+            <KeyRound />
+            {t("dbEncryption.reveal")}
+          </Button>
+        </div>
       )}
 
       {StepUpDialogElement}
-    </div>
+    </SettingsPanel>
   );
 }
