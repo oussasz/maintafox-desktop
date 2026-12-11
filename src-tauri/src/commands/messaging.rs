@@ -99,6 +99,44 @@ pub async fn msg_unread_count(state: State<'_, AppState>) -> AppResult<i64> {
     queries::unread_count(&state.db, i64::from(user.user_id)).await
 }
 
+/// New messages to toast on this PC since `since_id` (none: the watermark of the session start).
+#[tauri::command]
+pub async fn msg_pending_toasts(
+    since_id: Option<i64>,
+    state: State<'_, AppState>,
+) -> AppResult<crate::messaging::toast::ToastBatch> {
+    let user = require_session!(state);
+    require_permission!(state, &user, MSG_USE, PermissionScope::Global);
+    crate::messaging::toast::pending_toasts(&state.db, i64::from(user.user_id), since_id).await
+}
+
+/// Shows one OS toast worded by the window (author and subject, never the text of a message).
+#[tauri::command]
+pub async fn msg_show_toast(
+    title: String,
+    body: String,
+    app: tauri::AppHandle,
+    state: State<'_, AppState>,
+) -> AppResult<bool> {
+    use tauri_plugin_notification::NotificationExt;
+
+    let user = require_session!(state);
+    require_permission!(state, &user, MSG_USE, PermissionScope::Global);
+    if title.trim().is_empty() {
+        return Err(AppError::ValidationFailed(vec![
+            "GATE_CMD_MSG_TOAST_TITLE_REQUIRED: title is required.".into(),
+        ]));
+    }
+    // A device without a notification service is not an error: the badge still shows the message.
+    Ok(app
+        .notification()
+        .builder()
+        .title(title.trim())
+        .body(body.trim())
+        .show()
+        .is_ok())
+}
+
 #[tauri::command]
 pub async fn msg_search_recipients(query: String, state: State<'_, AppState>) -> AppResult<Vec<RecipientOption>> {
     let user = require_session!(state);

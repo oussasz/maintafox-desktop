@@ -1,4 +1,4 @@
-//! Records a message points to: work orders, requests, equipment, permits and PM plans.
+//! Records a message points to: work orders, requests, equipment, permits, PM plans and library documents.
 //!
 //! A record is linked only by someone who may view it where it is (its site, `auth::scope`), and
 //! shown as a card only to a reader who may view it there; to any other reader the link shows
@@ -11,9 +11,9 @@ use sea_orm::{ConnectionTrait, DbBackend, Statement};
 use serde::{Deserialize, Serialize};
 
 use super::{refuse, ERR_LINK_KIND_UNKNOWN, ERR_LINK_NOT_ALLOWED, ERR_LINK_NOT_FOUND, ERR_TOO_MANY_LINKS};
-use crate::auth::scope::{self, AccessMap, AccessScope, Anchor};
+use crate::auth::scope::{self, AccessMap, Anchor};
 use crate::errors::AppResult;
-use crate::rbac::permissions::{DI_VIEW, EQ_VIEW, OT_VIEW, PM_VIEW, PTW_VIEW};
+use crate::rbac::permissions::{DI_VIEW, DOC_VIEW, EQ_VIEW, OT_VIEW, PM_VIEW, PTW_VIEW};
 
 /// One kind of record a message may point to.
 pub struct LinkKind {
@@ -21,13 +21,15 @@ pub struct LinkKind {
     pub kind: &'static str,
     /// The right needed to link it and to see its card.
     pub view_permission: &'static str,
-    /// Row of the record (alias `x`) with `code`, `title`, `status_code`, `status_label`, `anchor`:
-    /// `{}` is replaced by the WHERE condition.
+    /// Row of the record (alias `x`) with `code`, `title`, `status_code`, `status_label`, `anchor`,
+    /// `category_code` (NULL except for library documents): `{}` is replaced by the WHERE condition.
     select: &'static str,
     /// Searchable columns (alias `x`).
     search: &'static str,
     /// The anchor expression on alias `x`, or `None` when the anchor is computed (PM plans).
     anchor_sql: Option<&'static str>,
+    /// The record belongs to no site (library documents): the view right held anywhere is enough.
+    tenant_wide: bool,
 }
 
 pub const WORK_ORDERS: &str = "work_orders";
@@ -35,50 +37,70 @@ pub const REQUESTS: &str = "intervention_requests";
 pub const EQUIPMENT: &str = "equipment";
 pub const PERMITS: &str = "work_permits";
 pub const PM_PLANS: &str = "pm_plans";
+pub const LIBRARY_DOCUMENTS: &str = "library_documents";
 
 pub const LINK_KINDS: &[LinkKind] = &[
     LinkKind {
         kind: WORK_ORDERS,
         view_permission: OT_VIEW,
         select: "SELECT x.id, x.code, x.title, s.code AS status_code, s.label AS status_label, \
-                 x.entity_id AS anchor FROM work_orders x LEFT JOIN work_order_statuses s ON s.id = x.status_id \
+                 x.entity_id AS anchor, NULL AS category_code FROM work_orders x LEFT JOIN work_order_statuses s ON s.id = x.status_id \
                  WHERE {}",
         search: "x.code LIKE ? OR x.title LIKE ?",
         anchor_sql: Some("x.entity_id"),
+        tenant_wide: false,
     },
     LinkKind {
         kind: REQUESTS,
         view_permission: DI_VIEW,
         select: "SELECT x.id, x.code, x.title, x.status AS status_code, NULL AS status_label, \
-                 x.org_node_id AS anchor FROM intervention_requests x WHERE {}",
+                 x.org_node_id AS anchor, NULL AS category_code FROM intervention_requests x WHERE {}",
         search: "x.code LIKE ? OR x.title LIKE ?",
         anchor_sql: Some("x.org_node_id"),
+        tenant_wide: false,
     },
     LinkKind {
         kind: EQUIPMENT,
         view_permission: EQ_VIEW,
         select: "SELECT x.id, x.asset_id_code AS code, x.name AS title, x.lifecycle_status AS status_code, \
-                 NULL AS status_label, x.installed_at_node_id AS anchor FROM equipment x \
+                 NULL AS status_label, x.installed_at_node_id AS anchor, NULL AS category_code FROM equipment x \
                  WHERE x.deleted_at IS NULL AND ({})",
         search: "x.asset_id_code LIKE ? OR x.name LIKE ?",
         anchor_sql: Some("x.installed_at_node_id"),
+        tenant_wide: false,
     },
     LinkKind {
         kind: PERMITS,
         view_permission: PTW_VIEW,
         select: "SELECT x.id, x.code, pt.name AS title, x.status AS status_code, NULL AS status_label, \
-                 x.entity_id AS anchor FROM work_permits x LEFT JOIN permit_types pt ON pt.id = x.permit_type_id \
+                 x.entity_id AS anchor, NULL AS category_code FROM work_permits x LEFT JOIN permit_types pt ON pt.id = x.permit_type_id \
                  WHERE {}",
         search: "x.code LIKE ? OR pt.name LIKE ?",
         anchor_sql: Some("x.entity_id"),
+        tenant_wide: false,
     },
     LinkKind {
         kind: PM_PLANS,
         view_permission: PM_VIEW,
         select: "SELECT x.id, x.code, x.title, x.lifecycle_status AS status_code, NULL AS status_label, \
-                 NULL AS anchor FROM pm_plans x WHERE {}",
+                 NULL AS anchor, NULL AS category_code FROM pm_plans x WHERE {}",
         search: "x.code LIKE ? OR x.title LIKE ?",
         anchor_sql: None,
+        tenant_wide: false,
+    },
+    // A library document: the card shows its reference (or file name) and title and opens the library
+    // at its category; only a current version is offered for linking (an older one stays readable).
+    LinkKind {
+        kind: LIBRARY_DOCUMENTS,
+        view_permission: DOC_VIEW,
+        select: "SELECT x.id, COALESCE(NULLIF(TRIM(x.document_number), ''), x.file_name) AS code, \
+                 COALESCE(NULLIF(TRIM(x.title), ''), x.file_name) AS title, NULL AS status_code, \
+                 NULL AS status_label, NULL AS anchor, x.category AS category_code \
+                 FROM library_documents x WHERE {}",
+        search: "(x.title LIKE ? OR x.document_number LIKE ?) AND x.superseded_at IS NULL \
+                 AND NOT EXISTS (SELECT 1 FROM library_documents nv WHERE nv.previous_version_id = x.id)",
+        anchor_sql: None,
+        tenant_wide: true,
     },
 ];
 
@@ -112,6 +134,8 @@ pub struct RecordCard {
     pub title: Option<String>,
     pub status_code: Option<String>,
     pub status_label: Option<String>,
+    /// Library category of a library document (to open it); `None` for every other kind.
+    pub category_code: Option<String>,
 }
 
 struct RecordRow {
@@ -121,6 +145,7 @@ struct RecordRow {
     status_code: Option<String>,
     status_label: Option<String>,
     anchor: Option<i64>,
+    category_code: Option<String>,
 }
 
 fn record_row(r: &sea_orm::QueryResult) -> AppResult<RecordRow> {
@@ -131,6 +156,7 @@ fn record_row(r: &sea_orm::QueryResult) -> AppResult<RecordRow> {
         status_code: r.try_get("", "status_code")?,
         status_label: r.try_get("", "status_label")?,
         anchor: r.try_get("", "anchor")?,
+        category_code: r.try_get("", "category_code")?,
     })
 }
 
@@ -149,6 +175,9 @@ async fn may_view(conn: &impl ConnectionTrait, map: &AccessMap, kind: &LinkKind,
     }
     if !scope.is_anywhere() {
         return Ok(false);
+    }
+    if kind.tenant_wide {
+        return Ok(true);
     }
     match anchor_of(conn, kind, row).await? {
         Anchor::Node(node) => scope::covers(conn, &scope, node).await,
@@ -217,6 +246,7 @@ pub async fn card(
         title: None,
         status_code: None,
         status_label: None,
+        category_code: None,
     };
     let (Ok(kind), Some(id)) = (link_kind(record_kind), record_id) else {
         return Ok(hidden);
@@ -235,6 +265,7 @@ pub async fn card(
         title: row.title,
         status_code: row.status_code,
         status_label: row.status_label,
+        category_code: row.category_code,
     })
 }
 
@@ -266,8 +297,9 @@ pub async fn search_targets(
         }
         let search = kind.search.replace("LIKE ?", "LIKE ? ESCAPE '\\'");
         // A computed anchor (PM plans) is checked row by row: read a few more rows than shown.
+        // A record of no site (library documents) needs the view right held anywhere, nothing more.
         let (scope_sql, scope_binds, fetch) = match (kind.anchor_sql, &scope) {
-            (_, AccessScope::Everywhere) => ("1=1".to_string(), Vec::new(), per_kind),
+            _ if kind.tenant_wide || scope.is_everywhere() => ("1=1".to_string(), Vec::new(), per_kind),
             (Some(anchor), scope) => {
                 let (sql, binds) = scope::scope_filter_sql(scope, anchor);
                 (sql, binds, per_kind)
@@ -302,6 +334,7 @@ pub async fn search_targets(
                 title: row.title,
                 status_code: row.status_code,
                 status_label: row.status_label,
+                category_code: row.category_code,
             });
         }
     }
