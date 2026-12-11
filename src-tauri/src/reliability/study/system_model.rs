@@ -905,7 +905,16 @@ pub fn evaluate_ft_spec(spec: &FtSpec, data: &SourceData, mission_hours: f64) ->
                 node_id: spec.top_id.clone(),
                 code: if e.starts_with("GATE_REL_FTA_TOO_MANY_CUT_SETS") {
                     "too_many_cut_sets"
-                } else if e.starts_with("GATE_REL_FTA") {
+                } else if [
+                    "GATE_REL_FTA_VOTE",
+                    "GATE_REL_FTA_INHIBIT",
+                    "GATE_REL_FTA_CCF_GROUP",
+                    "GATE_REL_FTA_CCF_UNEQUAL",
+                    "GATE_REL_FTA_CCF_FACTOR",
+                ]
+                .iter()
+                .any(|code| e.starts_with(code))
+                {
                     "invalid_value"
                 } else {
                     "cycle"
