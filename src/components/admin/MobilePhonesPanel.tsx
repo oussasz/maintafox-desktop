@@ -26,6 +26,7 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { Label } from "@/components/ui/label";
+import { PanelHeader } from "@/components/ui/panel-header";
 import {
   Select,
   SelectContent,
@@ -279,12 +280,12 @@ function EnrolDialog({
           </DialogHeader>
 
           {issued == null ? (
-            <div className="space-y-4 py-2">
+            <div className="space-y-f13 py-f8">
               {candidatesError != null ? (
                 <ErrorState error={candidatesError} title={t("phones.enrol.candidatesError")} />
               ) : (
                 <>
-                  <div className="space-y-1.5">
+                  <div className="space-y-f5">
                     <Label htmlFor="phones-enrol-person">{t("phones.enrol.person")}</Label>
                     <Select value={personId} onValueChange={setPersonId}>
                       <SelectTrigger id="phones-enrol-person">
@@ -303,7 +304,7 @@ function EnrolDialog({
                       <p className="text-xs text-text-muted">{t("phones.enrol.noPerson")}</p>
                     ) : null}
                   </div>
-                  <div className="space-y-1.5">
+                  <div className="space-y-f5">
                     <Label htmlFor="phones-enrol-site">{t("phones.enrol.site")}</Label>
                     <Select value={siteId} onValueChange={setSiteId}>
                       <SelectTrigger id="phones-enrol-site">
@@ -325,8 +326,8 @@ function EnrolDialog({
               )}
             </div>
           ) : status === "pending" ? (
-            <div className="flex flex-col items-center gap-3 py-2">
-              <div className="rounded-tile bg-white p-2">
+            <div className="flex flex-col items-center gap-f13 py-f8">
+              <div className="rounded-tile bg-white p-f8">
                 {svgHtml ? (
                   <div
                     role="img"
@@ -339,9 +340,9 @@ function EnrolDialog({
                 )}
               </div>
               {qrError ? (
-                <p className="text-xs text-destructive">{t("phones.enrol.qrError")}</p>
+                <p className="text-xs text-tone-danger-fg">{t("phones.enrol.qrError")}</p>
               ) : null}
-              <p className="font-mono text-2xl font-semibold tracking-widest text-text-primary">
+              <p className="font-mono text-figure font-semibold tracking-widest text-text-primary">
                 {t("phones.enrol.code", { code: issued.code })}
               </p>
               <p className="text-sm tabular-nums text-text-secondary">
@@ -359,7 +360,7 @@ function EnrolDialog({
             className={issued != null && status !== "pending" ? "py-6 text-center" : undefined}
           >
             {issued != null && status !== "pending" ? (
-              <p className="text-base font-medium text-text-primary">
+              <p className="text-title font-semibold text-text-primary">
                 {status === "redeemed"
                   ? t("phones.enrol.enrolled", { person: issued.person_label })
                   : status === "cancelled"
@@ -531,7 +532,7 @@ export function MobilePhonesPanel() {
             <Button
               variant="ghost"
               size="sm"
-              className="text-destructive hover:text-destructive"
+              className="text-tone-danger-fg hover:text-tone-danger-fg"
               onClick={() => {
                 setLost(false);
                 setRevokeTarget(row.original);
@@ -546,35 +547,31 @@ export function MobilePhonesPanel() {
   );
 
   return (
-    <div className="space-y-4">
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <div className="space-y-1">
-          <h2 className="text-lg font-semibold text-text-primary">{t("phones.title")}</h2>
-          {view != null ? (
-            <p className="text-sm text-text-secondary">
-              {view.max_mobile_devices === 0
-                ? t("phones.noLicence")
-                : t("phones.slots", {
-                    active: view.active_mobile_devices,
-                    max: view.max_mobile_devices,
-                  })}
-            </p>
-          ) : null}
-        </div>
-        <Button
-          size="sm"
-          disabled={loading || loadError != null}
-          onClick={() => setEnrolOpen(true)}
-        >
-          <Smartphone className="mr-1.5" aria-hidden />
-          {t("phones.enrol.action")}
-        </Button>
-      </div>
+    <div className="space-y-f13">
+      <PanelHeader
+        title={t("phones.title")}
+        description={
+          view != null
+            ? view.max_mobile_devices === 0
+              ? t("phones.noLicence")
+              : t("phones.slots", {
+                  active: view.active_mobile_devices,
+                  max: view.max_mobile_devices,
+                })
+            : undefined
+        }
+        actions={
+          <Button disabled={loading || loadError != null} onClick={() => setEnrolOpen(true)}>
+            <Smartphone aria-hidden />
+            {t("phones.enrol.action")}
+          </Button>
+        }
+      />
 
       {view != null && view.pending_revocations.length > 0 ? (
         <div
           role="status"
-          className="rounded-card border border-tone-attention-border bg-tone-attention-bg px-4 py-3 text-sm text-text-primary"
+          className="rounded-card border border-tone-attention-border bg-tone-attention-bg px-f13 py-f13 text-sm text-text-primary"
         >
           {t("phones.pendingRevocations", { names: view.pending_revocations.join(", ") })}
         </div>
@@ -590,6 +587,7 @@ export function MobilePhonesPanel() {
       ) : (
         <DataTable<MobilePhone, unknown>
           columns={columns}
+          density="compact"
           data={view?.devices ?? []}
           isLoading={loading && view == null}
           skeletonRows={4}
@@ -615,7 +613,7 @@ export function MobilePhonesPanel() {
               {t("phones.revoke.confirm", { person: revokeTarget?.person_label ?? "—" })}
             </DialogDescription>
           </DialogHeader>
-          <div className="flex items-start gap-2">
+          <div className="flex items-start gap-f8">
             <Checkbox
               id="phones-revoke-lost"
               checked={lost}
