@@ -30,6 +30,7 @@ use crate::reliability::study::availability::{load_study_availability, SavedMark
 use crate::reliability::study::clock::{load_clock, parse_instant, StudyClock};
 use crate::reliability::study::domain::{LifeAnalysisRequest, ReliabilityStudy};
 use crate::reliability::study::records::BASIS_OPERATING;
+use crate::reliability::study::sif::{load_study_sif, SavedSif};
 use crate::reliability::study::store::{ensure_editable, get, get_study};
 
 fn invalid(code: &str) -> AppError {
@@ -911,6 +912,8 @@ pub struct SystemModel {
     pub markov: Option<SavedMarkovModel>,
     /// Redundancy simulation (Petri net) saved with the study, with its stored result.
     pub petri: Option<SavedPetriModel>,
+    /// Safety instrumented function saved with the study (SIL tab), with its stored result.
+    pub sif: Option<SavedSif>,
     pub editable: bool,
 }
 
@@ -991,6 +994,7 @@ pub async fn get_system_model(db: &DatabaseConnection, study_id: i64) -> AppResu
         fta: load_saved(db, "fta_models", fta_id).await?,
         markov,
         petri,
+        sif: load_study_sif(db, study_id).await?,
         editable: study.editable,
     })
 }
