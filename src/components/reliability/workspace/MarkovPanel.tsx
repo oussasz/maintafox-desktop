@@ -82,7 +82,7 @@ export function MarkovPanel({
     : draft.transitions.map((x) => ({ id: x.key, from: x.from, to: x.to, hours: x.hours }));
   const nameOf = (id: string) => {
     const s = chain?.states.find((x) => x.id === id);
-    return s ? stateLabel(s.id, s.label) : id;
+    return s ? stateLabel(s.id, s.label) : "—";
   };
   const counts: Record<MarkovPanelTab, number | null> = {
     params: null,
@@ -128,19 +128,19 @@ export function MarkovPanel({
             ))}
           </select>
         </Kv>
+        <Kv wrap label={t("rams.workspace.mk.layout")}>
+          <Button
+            variant="outline"
+            className="h-f34 gap-f8 rounded-full"
+            disabled={!canEdit}
+            onClick={mk.relayout}
+          >
+            <LayoutGrid className="size-f13" aria-hidden />
+            {t("rams.workspace.mk.relayout")}
+          </Button>
+        </Kv>
         {custom ? (
           <>
-            <Kv wrap label={t("rams.workspace.mk.layout")}>
-              <Button
-                variant="outline"
-                className="h-f34 gap-f8 rounded-full"
-                disabled={!canEdit}
-                onClick={mk.relayout}
-              >
-                <LayoutGrid className="size-f13" aria-hidden />
-                {t("rams.workspace.mk.relayout")}
-              </Button>
-            </Kv>
             <p className="m-0 px-f13 py-f8 text-xs text-text-muted">
               {t("rams.workspace.mk.customHelp")}
             </p>

@@ -172,33 +172,39 @@ export function useMarkovWorkspace(
   // ── Editing ───────────────────────────────────────────────────────────────────────────────
   const layoutRef = useRef(layout);
   layoutRef.current = layout;
-  const edit = useCallback(
-    (change: (d: MarkovDraft, layout: MarkovLayout) => MarkovDraft) => {
-      setHist((h) => {
-        // A change starts from the layout with every state placed, so a move keeps them all.
-        const base = { ...h.draft, layout: layoutRef.current };
-        const next = change(base, layoutRef.current);
-        if (next === base) return h;
-        return { draft: next, past: [...h.past.slice(-(HISTORY - 1)), h.draft], future: [] };
-      });
+  // The newest history, kept in step with every change so that a no-op never marks the model dirty.
+  const histRef = useRef(hist);
+  histRef.current = hist;
+  const commit = useCallback(
+    (next: typeof hist) => {
+      if (next === histRef.current) return;
+      histRef.current = next;
+      setHist(next);
       touch();
     },
     [touch],
   );
+  const edit = useCallback(
+    (change: (d: MarkovDraft, layout: MarkovLayout) => MarkovDraft) => {
+      const h = histRef.current;
+      // A change starts from the layout with every state placed, so a move keeps them all.
+      const base = { ...h.draft, layout: layoutRef.current };
+      const next = change(base, layoutRef.current);
+      if (next === base) return;
+      commit({ draft: next, past: [...h.past.slice(-(HISTORY - 1)), h.draft], future: [] });
+    },
+    [commit],
+  );
   const undo = useCallback(() => {
-    setHist((h) => {
-      const prev = h.past[h.past.length - 1];
-      return prev ? { draft: prev, past: h.past.slice(0, -1), future: [h.draft, ...h.future] } : h;
-    });
-    touch();
-  }, [touch]);
+    const h = histRef.current;
+    const prev = h.past[h.past.length - 1];
+    if (prev) commit({ draft: prev, past: h.past.slice(0, -1), future: [h.draft, ...h.future] });
+  }, [commit]);
   const redo = useCallback(() => {
-    setHist((h) => {
-      const next = h.future[0];
-      return next ? { draft: next, past: [...h.past, h.draft], future: h.future.slice(1) } : h;
-    });
-    touch();
-  }, [touch]);
+    const h = histRef.current;
+    const next = h.future[0];
+    if (next) commit({ draft: next, past: [...h.past, h.draft], future: h.future.slice(1) });
+  }, [commit]);
 
   // A selection that no longer exists is dropped.
   useEffect(() => {

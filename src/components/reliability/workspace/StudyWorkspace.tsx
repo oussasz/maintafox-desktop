@@ -58,11 +58,13 @@ import {
 import { freeSpotBelow } from "./graph-layout";
 import {
   MK_NODE_H,
+  MK_WIDGETS,
   MK_NODE_W,
   addLayoutWidget,
   removeItems as removeMarkovItems,
 } from "./markov-doc";
 import {
+  GRID,
   addCcf,
   addChart,
   addNode,
@@ -549,7 +551,10 @@ export function StudyWorkspace({
       const at = freeSpotBelow(mk.layout, size);
       mk.edit((d) => {
         const a = addLayoutWidget(d, "result", at);
-        return addLayoutWidget(a.draft, "states", { x: at.x + 14 * 21, y: at.y }).draft;
+        return addLayoutWidget(a.draft, "states", {
+          x: at.x + MK_WIDGETS.result.size.w + GRID,
+          y: at.y,
+        }).draft;
       });
       setFitSignal((n) => n + 1);
     }
