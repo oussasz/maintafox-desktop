@@ -66,6 +66,7 @@ import { MESSAGING_ANSWERS } from "./messaging-data";
 import { OVERVIEW_ANSWERS } from "./overview-data";
 import { PLANNING_ANSWERS } from "./planning-data";
 import { OPERATIONS_ANSWERS } from "./sample-data";
+import { SETTINGS_TAB_ANSWERS } from "./settings-data";
 import { STOCK_ANSWERS } from "./stock-data";
 import { SYSTEM_ANSWERS } from "./system-data";
 
@@ -83,6 +84,7 @@ installFakeEngine(
     ...OVERVIEW_ANSWERS,
     ...IMPORTS_ANSWERS,
     ...SYSTEM_ANSWERS,
+    ...SETTINGS_TAB_ANSWERS,
   }),
 );
 initI18n();

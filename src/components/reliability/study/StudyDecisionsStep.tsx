@@ -2,11 +2,13 @@
  * Study step 6 — decision log: each decision with its evidence, status (proposed → approved →
  * applied, or rejected), what it created in maintenance and its measured effect.
  */
+import type { ColumnDef } from "@tanstack/react-table";
 import { Check, ClipboardCheck, Pencil, Play, X } from "lucide-react";
 import { useCallback, useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 
 import { LinkedEntityBadge } from "@/components/common/LinkedEntityBadge";
+import { DataTable } from "@/components/data/DataTable";
 import { Button } from "@/components/ui/button";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { ErrorState, LoadingState } from "@/components/ui/data-state";
@@ -35,7 +37,7 @@ import {
 } from "@/services/reliability-study-service";
 import { P } from "@shared/rbac/permissions.generated";
 
-import { RAMS_TABLE_FRAME, RamsCard, RamsReadOnlyNote, useRamsRight } from "./rams-ui";
+import { RamsCard, RamsReadOnlyNote, useRamsRight } from "./rams-ui";
 
 export function StudyDecisionsStep({
   study,
@@ -197,6 +199,217 @@ export function StudyDecisionsStep({
     return <span className="text-text-muted">{t(`rams.decisions.effect.${ef.state}`)}</span>;
   };
 
+  const columns: ColumnDef<StudyDecision>[] = [
+    {
+      id: "decision",
+      header: t("rams.decisions.colDecision"),
+      cell: ({ row }) => {
+        const d = row.original;
+        return (
+          <div className="min-w-[14rem] whitespace-normal py-f5 align-top">
+            <p className="font-medium text-text-primary">{d.title}</p>
+            <p className="text-xs text-text-muted">
+              {t(`rams.decision.kinds.${d.action_kind}`)}
+              {d.action_kind === "pm_interval" && d.proposed_trigger_interval_value != null
+                ? ` · ${intervalText(d)}`
+                : ""}
+              {d.asset_code ? ` · ${d.asset_code}` : ""}
+            </p>
+            <p className="text-xs text-text-muted">
+              {t("rams.decisions.proposedBy", {
+                name: d.proposed_by_name ?? "—",
+                date: formatDate(d.proposed_at),
+              })}
+              {` · ${
+                d.approver_name
+                  ? t("rams.decisions.approver", { name: d.approver_name })
+                  : t("rams.decisions.approverAny")
+              }`}
+            </p>
+            {d.decided_by_name && d.decided_at && d.status !== "proposed" ? (
+              <p className="text-xs text-text-muted">
+                {t(`rams.decisions.decidedBy.${statusKey(d)}`, {
+                  name: d.decided_by_name,
+                  date: formatDate(d.decided_at),
+                })}
+              </p>
+            ) : null}
+            {d.justification ? (
+              <p className="text-xs text-text-secondary">
+                {t("rams.decisions.justificationText", { text: d.justification })}
+              </p>
+            ) : null}
+          </div>
+        );
+      },
+    },
+    {
+      id: "evidence",
+      header: t("rams.decisions.colEvidence"),
+      cell: ({ row }) => (
+        <div className="whitespace-normal py-f5 text-xs text-text-secondary">
+          {evidence(row.original)}
+        </div>
+      ),
+    },
+    {
+      id: "status",
+      header: t("rams.decisions.colStatus"),
+      cell: ({ row }) => {
+        const d = row.original;
+        return (
+          <div className="whitespace-normal py-f5">
+            <StatusChip
+              tone={toneOf(RELIABILITY_DECISION_STATUS_TONE, d.status)}
+              flow="decision"
+              code={d.status}
+              label={t(`rams.decisions.status.${statusKey(d)}`)}
+            />
+            {d.sync_refused_at != null ? (
+              <StatusChip
+                className="ml-1"
+                tone="danger"
+                label={t("rams.decisions.syncRefused")}
+                title={t("rams.decisions.syncRefusedHint")}
+              />
+            ) : null}
+            {d.sync_refused_at != null && d.sync_refused_reason ? (
+              <p className="mt-1 text-xs text-text-muted">{d.sync_refused_reason}</p>
+            ) : null}
+            {d.self_approved ? (
+              <StatusChip
+                className="ml-1"
+                tone="warning"
+                label={t("rams.decisions.selfApproved")}
+                title={t("rams.decisions.selfApprovedHint")}
+              />
+            ) : null}
+            {d.decision_note ? (
+              <p className="mt-1 text-xs text-text-muted">{d.decision_note}</p>
+            ) : null}
+          </div>
+        );
+      },
+    },
+    {
+      id: "created",
+      header: t("rams.decisions.colCreated"),
+      cell: ({ row }) => {
+        const d = row.original;
+        return (
+          <div className="py-f5">
+            <div className="flex flex-wrap gap-1">
+              {d.linked_pm_plan_version_id != null && d.pm_plan_code ? (
+                <LinkedEntityBadge
+                  entity="pm_plan"
+                  code={`${d.pm_plan_code} v${d.linked_pm_version_no ?? ""}`}
+                  entityId={d.linked_pm_plan_id}
+                />
+              ) : null}
+              {d.linked_work_order_code ? (
+                <LinkedEntityBadge
+                  entity="work_order"
+                  code={d.linked_work_order_code}
+                  entityId={d.linked_work_order_id}
+                />
+              ) : null}
+              {d.linked_pm_plan_version_id == null && d.linked_work_order_code == null ? (
+                <span className="text-xs text-text-muted">{t("rams.decisions.nothingYet")}</span>
+              ) : null}
+            </div>
+          </div>
+        );
+      },
+    },
+    {
+      id: "effect",
+      header: t("rams.decisions.colEffect"),
+      cell: ({ row }) => <div className="py-f5">{effect(row.original)}</div>,
+    },
+    {
+      id: "actions",
+      header: () => <span className="sr-only">{t("rams.decisions.colActions")}</span>,
+      cell: ({ row }) => {
+        const d = row.original;
+        return (
+          <div className="min-w-[9rem] whitespace-normal py-f5">
+            {canManage || canWithdraw(d) ? (
+              <div className="flex justify-end gap-1.5">
+                {canEdit(d) ? (
+                  <Button
+                    variant="outline"
+                    disabled={busy}
+                    aria-label={t("rams.decisions.editNamed", { title: d.title })}
+                    onClick={() => onRevise(d)}
+                  >
+                    <Pencil aria-hidden />
+                    {t("rams.decisions.edit")}
+                  </Button>
+                ) : null}
+                {canManage && d.status === "proposed" && designatedElsewhere(d) ? (
+                  <span className="self-center text-xs text-text-muted">
+                    {t("rams.decisions.awaitingApprover", {
+                      name: d.approver_name ?? "—",
+                    })}
+                  </span>
+                ) : null}
+                {canManage &&
+                d.status === "proposed" &&
+                d.sync_refused_at == null &&
+                !designatedElsewhere(d) ? (
+                  ownProposal(d) ? (
+                    <span className="self-center text-xs text-text-muted">
+                      {t("rams.decisions.ownProposal")}
+                    </span>
+                  ) : (
+                    <Button variant="outline" disabled={busy} onClick={() => setApproveTarget(d)}>
+                      <Check aria-hidden />
+                      {t("rams.decisions.approve")}
+                    </Button>
+                  )
+                ) : null}
+                {canReject(d) ? (
+                  <Button
+                    variant="ghost"
+                    disabled={busy}
+                    onClick={() => {
+                      setNote("");
+                      setRejectTarget(d);
+                    }}
+                  >
+                    <X aria-hidden />
+                    {t(isMine(d) ? "rams.decisions.withdraw" : "rams.decisions.reject")}
+                  </Button>
+                ) : null}
+                {canManage &&
+                d.status === "approved" &&
+                d.sync_refused_at == null &&
+                canApply(d) ? (
+                  <Button disabled={busy} onClick={() => setApplyTarget(d)}>
+                    <Play aria-hidden />
+                    {t("rams.decisions.apply")}
+                  </Button>
+                ) : null}
+                {canManage &&
+                d.status === "approved" &&
+                d.sync_refused_at == null &&
+                !canApply(d) ? (
+                  <span className="text-xs text-text-muted" role="note">
+                    {t(
+                      d.action_kind === "pm_interval"
+                        ? "rams.decisions.applyNeedsPmEdit"
+                        : "rams.decisions.applyNeedsWoCreate",
+                    )}
+                  </span>
+                ) : null}
+              </div>
+            ) : null}
+          </div>
+        );
+      },
+    },
+  ];
+
   return (
     <RamsCard
       title={t("rams.decisions.title")}
@@ -227,197 +440,7 @@ export function StudyDecisionsStep({
           description={t("rams.decisions.emptyBody")}
         />
       ) : (
-        <div className={RAMS_TABLE_FRAME}>
-          <div className="overflow-x-auto">
-            <table className="w-full text-sm" aria-labelledby="rams-decisions">
-              <thead>
-                <tr className="bg-surface-2 text-[11px] uppercase tracking-wide text-text-secondary">
-                  <th className="px-3 py-2 text-start">{t("rams.decisions.colDecision")}</th>
-                  <th className="px-3 py-2 text-start">{t("rams.decisions.colEvidence")}</th>
-                  <th className="px-3 py-2 text-start">{t("rams.decisions.colStatus")}</th>
-                  <th className="px-3 py-2 text-start">{t("rams.decisions.colCreated")}</th>
-                  <th className="px-3 py-2 text-start">{t("rams.decisions.colEffect")}</th>
-                  <th className="px-3 py-2 text-end">
-                    <span className="sr-only">{t("rams.decisions.colActions")}</span>
-                  </th>
-                </tr>
-              </thead>
-              <tbody>
-                {rows.map((d) => (
-                  <tr key={d.id} className="border-t border-surface-border align-top">
-                    <td className="px-3 py-2">
-                      <p className="font-medium text-text-primary">{d.title}</p>
-                      <p className="text-xs text-text-muted">
-                        {t(`rams.decision.kinds.${d.action_kind}`)}
-                        {d.action_kind === "pm_interval" &&
-                        d.proposed_trigger_interval_value != null
-                          ? ` · ${intervalText(d)}`
-                          : ""}
-                        {d.asset_code ? ` · ${d.asset_code}` : ""}
-                      </p>
-                      <p className="text-xs text-text-muted">
-                        {t("rams.decisions.proposedBy", {
-                          name: d.proposed_by_name ?? "—",
-                          date: formatDate(d.proposed_at),
-                        })}
-                        {` · ${
-                          d.approver_name
-                            ? t("rams.decisions.approver", { name: d.approver_name })
-                            : t("rams.decisions.approverAny")
-                        }`}
-                      </p>
-                      {d.decided_by_name && d.decided_at && d.status !== "proposed" ? (
-                        <p className="text-xs text-text-muted">
-                          {t(`rams.decisions.decidedBy.${statusKey(d)}`, {
-                            name: d.decided_by_name,
-                            date: formatDate(d.decided_at),
-                          })}
-                        </p>
-                      ) : null}
-                      {d.justification ? (
-                        <p className="text-xs text-text-secondary">
-                          {t("rams.decisions.justificationText", { text: d.justification })}
-                        </p>
-                      ) : null}
-                    </td>
-                    <td className="px-3 py-2 text-xs text-text-secondary">{evidence(d)}</td>
-                    <td className="px-3 py-2">
-                      <StatusChip
-                        tone={toneOf(RELIABILITY_DECISION_STATUS_TONE, d.status)}
-                        flow="decision"
-                        code={d.status}
-                        label={t(`rams.decisions.status.${statusKey(d)}`)}
-                      />
-                      {d.sync_refused_at != null ? (
-                        <StatusChip
-                          className="ml-1"
-                          tone="danger"
-                          label={t("rams.decisions.syncRefused")}
-                          title={t("rams.decisions.syncRefusedHint")}
-                        />
-                      ) : null}
-                      {d.sync_refused_at != null && d.sync_refused_reason ? (
-                        <p className="mt-1 text-xs text-text-muted">{d.sync_refused_reason}</p>
-                      ) : null}
-                      {d.self_approved ? (
-                        <StatusChip
-                          className="ml-1"
-                          tone="warning"
-                          label={t("rams.decisions.selfApproved")}
-                          title={t("rams.decisions.selfApprovedHint")}
-                        />
-                      ) : null}
-                      {d.decision_note ? (
-                        <p className="mt-1 text-xs text-text-muted">{d.decision_note}</p>
-                      ) : null}
-                    </td>
-                    <td className="px-3 py-2">
-                      <div className="flex flex-wrap gap-1">
-                        {d.linked_pm_plan_version_id != null && d.pm_plan_code ? (
-                          <LinkedEntityBadge
-                            entity="pm_plan"
-                            code={`${d.pm_plan_code} v${d.linked_pm_version_no ?? ""}`}
-                            entityId={d.linked_pm_plan_id}
-                          />
-                        ) : null}
-                        {d.linked_work_order_code ? (
-                          <LinkedEntityBadge
-                            entity="work_order"
-                            code={d.linked_work_order_code}
-                            entityId={d.linked_work_order_id}
-                          />
-                        ) : null}
-                        {d.linked_pm_plan_version_id == null && d.linked_work_order_code == null ? (
-                          <span className="text-xs text-text-muted">
-                            {t("rams.decisions.nothingYet")}
-                          </span>
-                        ) : null}
-                      </div>
-                    </td>
-                    <td className="px-3 py-2">{effect(d)}</td>
-                    <td className="px-3 py-2">
-                      {canManage || canWithdraw(d) ? (
-                        <div className="flex justify-end gap-1.5">
-                          {canEdit(d) ? (
-                            <Button
-                              variant="outline"
-                              disabled={busy}
-                              aria-label={t("rams.decisions.editNamed", { title: d.title })}
-                              onClick={() => onRevise(d)}
-                            >
-                              <Pencil aria-hidden />
-                              {t("rams.decisions.edit")}
-                            </Button>
-                          ) : null}
-                          {canManage && d.status === "proposed" && designatedElsewhere(d) ? (
-                            <span className="self-center text-xs text-text-muted">
-                              {t("rams.decisions.awaitingApprover", {
-                                name: d.approver_name ?? "—",
-                              })}
-                            </span>
-                          ) : null}
-                          {canManage &&
-                          d.status === "proposed" &&
-                          d.sync_refused_at == null &&
-                          !designatedElsewhere(d) ? (
-                            ownProposal(d) ? (
-                              <span className="self-center text-xs text-text-muted">
-                                {t("rams.decisions.ownProposal")}
-                              </span>
-                            ) : (
-                              <Button
-                                variant="outline"
-                                disabled={busy}
-                                onClick={() => setApproveTarget(d)}
-                              >
-                                <Check aria-hidden />
-                                {t("rams.decisions.approve")}
-                              </Button>
-                            )
-                          ) : null}
-                          {canReject(d) ? (
-                            <Button
-                              variant="ghost"
-                              disabled={busy}
-                              onClick={() => {
-                                setNote("");
-                                setRejectTarget(d);
-                              }}
-                            >
-                              <X aria-hidden />
-                              {t(isMine(d) ? "rams.decisions.withdraw" : "rams.decisions.reject")}
-                            </Button>
-                          ) : null}
-                          {canManage &&
-                          d.status === "approved" &&
-                          d.sync_refused_at == null &&
-                          canApply(d) ? (
-                            <Button disabled={busy} onClick={() => setApplyTarget(d)}>
-                              <Play aria-hidden />
-                              {t("rams.decisions.apply")}
-                            </Button>
-                          ) : null}
-                          {canManage &&
-                          d.status === "approved" &&
-                          d.sync_refused_at == null &&
-                          !canApply(d) ? (
-                            <span className="text-xs text-text-muted" role="note">
-                              {t(
-                                d.action_kind === "pm_interval"
-                                  ? "rams.decisions.applyNeedsPmEdit"
-                                  : "rams.decisions.applyNeedsWoCreate",
-                              )}
-                            </span>
-                          ) : null}
-                        </div>
-                      ) : null}
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        </div>
+        <DataTable columns={columns} data={rows} paginated={false} />
       )}
       <ConfirmDialog
         open={approveTarget != null}

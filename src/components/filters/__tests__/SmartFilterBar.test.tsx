@@ -214,4 +214,38 @@ describe("SmartFilterBar", () => {
     fireEvent.click(screen.getByLabelText("Remove Status filter"));
     expect(onStatusChange).toHaveBeenCalledWith(null);
   });
+
+  it("keeps a hideAll filter without an All item, never active and out of the chips", () => {
+    vi.useRealTimers();
+    render(
+      <SmartFilterBar
+        showSearch={false}
+        searchPlaceholder=""
+        searchValue=""
+        onSearchChange={() => undefined}
+        filters={[
+          {
+            id: "period",
+            kind: "select",
+            label: "Period",
+            hideAll: true,
+            options: [
+              { value: "6", label: "6 months" },
+              { value: "12", label: "12 months" },
+            ],
+            value: "6",
+            onChange: () => undefined,
+          },
+        ]}
+        onReset={() => undefined}
+      />,
+    );
+    expect(screen.getByRole("combobox")).toHaveTextContent("6 months");
+    expect(screen.queryByText(/active/)).not.toBeInTheDocument();
+    fireEvent.keyDown(screen.getByRole("combobox"), { key: "Enter" });
+    expect(screen.getAllByRole("option").map((o) => o.textContent)).toEqual([
+      "6 months",
+      "12 months",
+    ]);
+  });
 });

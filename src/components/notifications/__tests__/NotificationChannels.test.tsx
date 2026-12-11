@@ -92,7 +92,7 @@ describe("NotificationPreferencesPanel channels", () => {
     expect(
       await screen.findByText("preferences.emailUnavailable.server_endpoint_not_enabled"),
     ).toHaveAttribute("role", "status");
-    expect(isDisabled(screen.getByRole("switch", { name: "preferences.col.email" }))).toBe(true);
+    expect(isDisabled(screen.getByRole("switch", { name: /^preferences.col.email/ }))).toBe(true);
     // No SMS channel exists: no SMS control is offered.
     expect(screen.queryByRole("switch", { name: /sms/i })).toBeNull();
   });
@@ -103,7 +103,7 @@ describe("NotificationPreferencesPanel channels", () => {
       email: { available: true, reason: null },
     });
     render(<NotificationPreferencesPanel />);
-    const email = await screen.findByRole("switch", { name: "preferences.col.email" });
+    const email = await screen.findByRole("switch", { name: /^preferences.col.email/ });
     expect(isDisabled(email)).toBe(false);
     expect(screen.queryByRole("status")).toBeNull();
   });
@@ -136,7 +136,7 @@ describe("NotificationPreferencesPanel channels", () => {
     render(<NotificationPreferencesPanel />);
     expect(await screen.findByText(/^category\.wo_assigned/)).toBeTruthy();
     expect(screen.queryByText("WO Assigned")).toBeNull();
-    expect(isDisabled(screen.getByRole("switch", { name: "preferences.col.email" }))).toBe(true);
+    expect(isDisabled(screen.getByRole("switch", { name: /^preferences.col.email/ }))).toBe(true);
     expect(isDisabled(screen.getByRole("switch", { name: /^preferences\.col\.os / }))).toBe(true);
   });
 });

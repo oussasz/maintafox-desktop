@@ -2626,13 +2626,13 @@ Trend sense:
 `neutral` (β < 1 improving, β > 1 deteriorating)
 
 Displayed:
-- Reliability study, step 2 and its report (front end in the RAMS report PR)
+- Reliability study › Life analysis › « Checks of the life analysis » card: trend verdict, MIL-HDBK-189 and Laplace statistics and p-values, Crow-AMSAA β with its interval and the current MTBF, the renewal warning, the Weibull goodness of fit (Anderson–Darling, β = 1 test, AIC) and the competing-modes sensitivity. Recomputed when the study records change. Not yet in the printed study report.
 
 Audit:
 - Goodness of fit of the Weibull of the same study (Anderson–Darling with bootstrap p-value, likelihood-ratio test of β = 1, AIC) comes from the same call; the bootstrap seed is fixed so a validated report can be reproduced.
 
 Status:
-Partial (engine and IPC; screen and report pending)
+Partial (engine, IPC and study screen; printed report pending)
 
 ---
 
@@ -2663,10 +2663,10 @@ Trend sense:
 `up-good`
 
 Displayed:
-- Reliability study (front end in the RAMS report PR)
+- Reliability study › Life analysis › « Spare parts » card: recommended stock and its service level, expected demand over the lead time, the level of the current stock, and the level of every stock up to the recommendation. The MTBF is the mean life of the study's Weibull fit or a typed value; the installed quantity starts at the study's equipment count. Nothing is saved.
 
 Status:
-Partial (engine and IPC; screen pending)
+Partial (engine, IPC and study screen; lead time and stock on hand are typed, not yet read from the inventory article)
 
 ---
 
@@ -2686,17 +2686,18 @@ Formula:
 - Common cause: β-factor (IEC 61508-6 Annex D), β·λDU and βD·λDD in series with the voting, revealed by any channel's test (with staggered tests this assumes the procedure restores every channel when a common-cause failure is found; noted); not applied without redundancy (M = N).
 - Subsystem MooN: lost when fewer than M channels work. SIF: subsystems in series, PFD(t) = 1 − Π(1 − PFDᵢ(t)).
 - PFDavg = (1/T_mission) ∫ PFD(t) dt (exact time average, Gauss–Legendre between test, repair and test-window instants); PFDmax = peak of PFD(t).
-- PFH = (1/T_mission) ∫ Σⱼ λⱼ(1 − qⱼ(t)) Iⱼ(t) dt over the undetected-failure parts (Birnbaum importance Iⱼ); detected failures are assumed acted on (without fault tolerance: safe state, noted), test windows are not counted (noted).
+- PFH = (1/T_mission) ∫ Σⱼ λⱼ(1 − qⱼ(t)) Iⱼ(t) dt over the undetected-failure parts (Birnbaum importance Iⱼ); detected failures are assumed acted on (a detected failure that alone loses the function — no fault tolerance, or the βD common cause of a redundant subsystem — assumes the safe state, noted), test windows are not counted (noted).
 - Cross-check: IEC 61508-6 Annex B simplified formulas (B.3.2.2, B.3.3.2) for 1oo1, 1oo2, 2oo2, 2oo3, 1oo3 with a full proof test, simultaneous tests and no test window.
-- SIL: IEC 61508-1 Table 2 (PFDavg: SIL 4 < 1e-4, SIL 3 < 1e-3, SIL 2 < 1e-2, SIL 1 < 1e-1) or Table 3 (PFH: < 1e-8, 1e-7, 1e-6, 1e-5), limited by IEC 61508-2 §7.4.4: Route 1H (safe failure fraction (λS + λDD)/(λS + λD), λS without no-part / no-effect failures, and HFT = N − M, Tables 2 and 3 for type A / type B elements) or Route 2H (minimum HFT, §7.4.4.3.1, only once the analyst confirms field-feedback data at 90 % confidence, §7.4.4.3.3); and by the systematic capability given per subsystem (§7.4.2.2). Subsystems in series take the lowest. No SIL is claimed while the architecture or the systematic capability is not established.
-- `src-tauri/src/reliability/sil.rs`; IPC `compute_reliability_sif`.
+- SIL: IEC 61508-1 Table 2 (PFDavg: SIL 4 < 1e-4, SIL 3 < 1e-3, SIL 2 < 1e-2, SIL 1 < 1e-1) or Table 3 (PFH: < 1e-8, 1e-7, 1e-6, 1e-5), limited by IEC 61508-2 §7.4.4: Route 1H (safe failure fraction (λS + λDD)/(λS + λD), λS without no-part / no-effect failures, and HFT = N − M, Tables 2 and 3 for type A / type B elements) or Route 2H (minimum HFT, §7.4.4.3.1, only once the analyst confirms field-feedback data at 90 % confidence, §7.4.4.3.3); and by the systematic capability given per subsystem (§7.4.2.2). Subsystems in series take the lowest. No SIL is claimed while the architecture or the systematic capability is not established; under Route 2H no architecture SIL is shown before the data basis is confirmed.
+- Bounds: proof test interval at least 1 h (counted in floating point), at most 10,000 tests per channel, work bounded so the heaviest accepted input runs in about 1 s.
+- `src-tauri/src/reliability/sil.rs`; IPC `compute_reliability_sif` (live), `save_reliability_study_sif` (saved with the study).
 
 Inputs:
 - Per subsystem: voting M and N, λD, DC, λS (for Route 1H), β, βD, proof test interval, first test per channel (staggering), proof test coverage, test duration, availability during the test, MRT, MTTR, element type A / B, systematic capability
 - Per function: demand mode, mission time (at least one test interval), route 1H / 2H, Route 2H data basis confirmed, target SIL
 
 Required fields:
-- None stored yet (calculation on given values); a stored SIF model and its proof-test plan come with the SIL screen
+- `reliability_studies.sif_json` (migration 306): the inputs above, the result computed at the save and the save time; synchronised with the study row, frozen in a validated revision through the study report (system model)
 
 Permission:
 `ram.view`
@@ -2705,10 +2706,11 @@ Trend sense:
 `down-good` (PFDavg, PFH); `up-good` (SIL, risk reduction factor)
 
 Displayed:
-- SIL screen and study report (front end in a later PR)
+- RAMS › study workspace › SIL tab (`src/components/reliability/study/SilTool.tsx`): PFDavg, risk reduction factor, peak PFD (low demand) or PFH (high demand), SIL reached with its three limits, subsystem table with shares, SFF, architecture SIL and the Annex B cross-check, PFD(t) curve with the SIL bands, notes in FR/EN
+- Study report and validated revisions (system model section)
 
 Status:
-Partial (engine and IPC; screen, stored model and report pending)
+Implemented (engine, screen, stored with the study)
 
 ---
 
@@ -2727,13 +2729,15 @@ Formula:
 - Minimal cut sets by MOCUS: OR = union, AND = cross product, K-out-of-N = union of the cross products of every K inputs, inhibit = input AND condition; absorption keeps only minimal sets.
 - Common cause (NUREG/CR-5485, IEC 61508-6 Annex D) per group of m identical basic events of total probability Qt: MGL (m ≤ 4) Q_k = Π_{i≤k} ρᵢ · (1 − ρ_{k+1}) · Qt / C(m−1, k−1) per subset of k members, ρ₁ = 1, ρ₂ = β, ρ₃ = γ, ρ₄ = δ, ρₘ₊₁ = 0; β-factor Q₁ = (1 − β)·Qt and one event of all members Qₘ = β·Qt. A member fails by its independent part or any common event containing it.
 - Top probability: exact inclusion–exclusion up to 16 minimal cut sets, else the min-cut upper bound 1 − Π(1 − P(Cᵢ)) (stated in the result).
-- `src-tauri/src/reliability/fta_rbd_eta/fta_eval.rs`; IPC `evaluate_fta_model`.
+- Importance in the study fault tree (`system_model::evaluate_ft_spec`): Birnbaum, Fussell–Vesely and RAW per basic event and per common-cause event, recomputed over the same minimal cut sets (`fta_eval::top_probability_of`); for a group member they are about its independent failure.
+- `src-tauri/src/reliability/fta_rbd_eta/fta_eval.rs`; IPC `evaluate_fta_model`, `evaluate_reliability_study_fault_tree`, `save_reliability_study_system_model`.
 
 Inputs:
 - Basic events (probability, manual or from the equipment history), gates (AND, OR, K-out-of-N with K, inhibit), common-cause groups (members, model β-factor / MGL, β, γ, δ)
 
 Required fields:
 - FTA model `graph_json` (`nodes`, optional `ccf_groups`); older graphs without groups load unchanged
+- Study fault tree `FtSpec` (`nodes[].k`, optional `ccf_groups` with `label`; β entered in %, stored as a fraction), kept as `study_spec` in the same `graph_json`
 
 Permission:
 `ram.analyze` (evaluate), `ram.manage` (edit the model), `ram.view` (read the stored result)
@@ -2742,10 +2746,10 @@ Trend sense:
 `down-good`
 
 Displayed:
-- Fault-tree screen and study report (gates and groups editable in a later PR)
+- Fault-tree screen, study fault tree (gate types, k, inhibit condition, common-cause groups card, common-cause rows in the importance table) and study report
 
 Status:
-Partial (engine; screen editing pending)
+Implemented
 
 ---
 

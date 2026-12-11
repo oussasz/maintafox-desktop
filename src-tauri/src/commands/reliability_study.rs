@@ -14,6 +14,7 @@ use crate::reliability::study::domain::{
 };
 use crate::reliability::study::report::StudyReport;
 use crate::reliability::study::revision::{self, StudyRevision, StudyRevisionReport};
+use crate::reliability::study::sif::{self, SaveStudySifInput};
 use crate::reliability::study::{analysis, decisions, fleet_view, records, report, store};
 use crate::state::AppState;
 use crate::{require_permission, require_session};
@@ -527,6 +528,18 @@ pub async fn save_reliability_study_availability_models(
     let user = require_session!(state);
     require_permission!(state, &user, RAM_ANALYZE, PermissionScope::Global);
     availability::save_availability_models(&state.db, input, i64::from(user.user_id)).await
+}
+
+/// Computes the safety instrumented function and saves it with the study (inputs and result), or
+/// takes it off (`sif` absent).
+#[tauri::command]
+pub async fn save_reliability_study_sif(
+    input: SaveStudySifInput,
+    state: State<'_, AppState>,
+) -> AppResult<SystemModel> {
+    let user = require_session!(state);
+    require_permission!(state, &user, RAM_ANALYZE, PermissionScope::Global);
+    sif::save_study_sif(&state.db, input).await
 }
 
 /// Data-quality worklist of the reliability module.

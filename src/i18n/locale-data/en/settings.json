@@ -105,7 +105,6 @@
     "previewLabel": "Print preview",
     "previewEmpty": "No letterhead configured. Printed documents will omit a company header until you save content here.",
     "save": "Save letterhead",
-    "saving": "Saving…",
     "saveSuccess": "Document header saved",
     "saveError": "Failed to save document header",
     "loadError": "Failed to load document header",

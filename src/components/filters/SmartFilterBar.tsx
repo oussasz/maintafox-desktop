@@ -38,6 +38,7 @@ function optionLabel(options: SmartFilterOption[], value: string): string {
 
 function isFilterActive(def: SmartFilterDef): boolean {
   if (def.kind === "select") {
+    if (def.hideAll) return false;
     const all = def.allValue ?? DEFAULT_ALL;
     return def.value != null && def.value !== "" && def.value !== all;
   }
@@ -228,7 +229,9 @@ export function SmartFilterBar({
                       <SelectValue placeholder={def.allLabel ?? t("smartFilter.all")} />
                     </SelectTrigger>
                     <SelectContent>
-                      <SelectItem value={all}>{def.allLabel ?? t("smartFilter.all")}</SelectItem>
+                      {def.hideAll ? null : (
+                        <SelectItem value={all}>{def.allLabel ?? t("smartFilter.all")}</SelectItem>
+                      )}
                       {def.options.map((o) => (
                         <SelectItem key={o.value} value={o.value}>
                           {o.label}

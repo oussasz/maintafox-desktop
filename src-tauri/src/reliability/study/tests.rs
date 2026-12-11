@@ -3064,6 +3064,7 @@ async fn system_model_uses_equipment_history_and_saves_rbd_and_fault_tree() {
                 node_type: "and".into(),
                 inputs: vec!["x".into(), "y".into()],
                 source: None,
+                k: None,
             },
             FtNode {
                 id: "x".into(),
@@ -3071,6 +3072,7 @@ async fn system_model_uses_equipment_history_and_saves_rbd_and_fault_tree() {
                 node_type: "basic".into(),
                 inputs: vec![],
                 source: Some(LifeSource::EquipmentHistory { equipment_id: f.p101 }),
+                k: None,
             },
             FtNode {
                 id: "y".into(),
@@ -3078,8 +3080,10 @@ async fn system_model_uses_equipment_history_and_saves_rbd_and_fault_tree() {
                 node_type: "basic".into(),
                 inputs: vec![],
                 source: Some(LifeSource::Rate { per_hour: 0.0005 }),
+                k: None,
             },
         ],
+        ccf_groups: vec![],
     };
     let saved = save_system_model(
         &f.db,
@@ -3189,6 +3193,82 @@ async fn system_model_uses_equipment_history_and_saves_rbd_and_fault_tree() {
     .await
     .expect("draft again");
     assert_eq!(again.rbd.expect("rbd").workspace, Some(workspace));
+}
+
+#[tokio::test]
+async fn fault_tree_vote_inhibit_and_common_cause_are_saved_and_evaluated_by_the_stored_graph() {
+    use crate::reliability::study::system_model::{
+        get_system_model, save_system_model, FtCcfGroup, FtNode, FtSpec, LifeSource, SaveSystemModelInput,
+    };
+    let f = setup().await;
+    let study_id = scenario(&f).await;
+    let node = |id: &str, node_type: &str, inputs: &[&str], k: Option<i64>, p: Option<f64>| FtNode {
+        id: id.into(),
+        label: id.to_uppercase(),
+        node_type: node_type.into(),
+        inputs: inputs.iter().map(|s| (*s).to_string()).collect(),
+        source: p.map(|value| LifeSource::Probability { value }),
+        k,
+    };
+    // (2 out of 3 pumps, β-factor 0.1) OR (loss of supply while the bypass is open).
+    let fta = FtSpec {
+        top_id: "top".into(),
+        nodes: vec![
+            node("top", "or", &["vote", "inh"], None, None),
+            node("vote", "vote", &["a", "b", "c"], Some(2), None),
+            node("inh", "inhibit", &["supply", "bypass"], None, None),
+            node("a", "basic", &[], None, Some(0.1)),
+            node("b", "basic", &[], None, Some(0.1)),
+            node("c", "basic", &[], None, Some(0.1)),
+            node("supply", "basic", &[], None, Some(0.02)),
+            node("bypass", "basic", &[], None, Some(0.5)),
+        ],
+        ccf_groups: vec![FtCcfGroup {
+            id: "pumps".into(),
+            label: "Pompes".into(),
+            model: "beta_factor".into(),
+            members: vec!["a".into(), "b".into(), "c".into()],
+            beta: Some(0.1),
+            gamma: None,
+            delta: None,
+        }],
+    };
+    let saved = save_system_model(
+        &f.db,
+        SaveSystemModelInput {
+            study_id,
+            mission_hours: 1000.0,
+            rbd: None,
+            fta: Some(fta.clone()),
+            workspace: None,
+            draft: false,
+        },
+        f.admin,
+    )
+    .await
+    .expect("save");
+    assert_eq!(saved.fta.as_ref().map(|m| &m.spec), Some(&fta));
+    let reloaded = get_system_model(&f.db, study_id).await.expect("reload");
+    assert_eq!(reloaded.fta.map(|m| m.spec), Some(fta));
+    // The stored graph (fta_models format) is evaluated by the model evaluator to the same value.
+    let result: String =
+        f.db.query_one(Statement::from_sql_and_values(
+            DbBackend::Sqlite,
+            "SELECT result_json FROM fta_models WHERE id = ?",
+            [saved.fta.as_ref().expect("fta").model_id.into()],
+        ))
+        .await
+        .expect("q")
+        .expect("row")
+        .try_get_by_index(0)
+        .expect("s");
+    let v: serde_json::Value = serde_json::from_str(&result).expect("json");
+    let q: f64 = 0.09;
+    let pumps = 0.01 + 0.99 * (3.0 * q * q - 2.0 * q * q * q);
+    let expected = 1.0 - (1.0 - pumps) * (1.0 - 0.02 * 0.5);
+    let stored = v["evaluation"]["top_probability"].as_f64().expect("top_probability");
+    close(stored, expected, 1e-9);
+    assert_eq!(v["evaluation"]["ccf_events"].as_array().map(Vec::len), Some(1));
 }
 
 /// Applies a received row as the sync worker does (real layout, hooks, codec).
@@ -4752,4 +4832,122 @@ async fn study_report_lists_sections_and_refusals() {
     );
     assert!(report.diagnostics.as_ref().is_some_and(|d| d.goodness_of_fit.is_none()));
     assert!(report.refusals.iter().all(|r| r.section != SECTION_LIFE));
+}
+
+#[tokio::test]
+async fn sif_is_saved_with_the_study_and_frozen_with_validation() {
+    use crate::reliability::sil::{ArchitectureRoute, DemandMode, SifInput, SifSubsystemInput};
+    use crate::reliability::study::sif::{save_study_sif, SaveStudySifInput};
+    use crate::reliability::study::system_model::get_system_model;
+    let f = setup().await;
+    let id = life_fixture(&f).await;
+    assert!(get_system_model(&f.db, id).await.expect("model").sif.is_none());
+    let input = SifInput {
+        demand_mode: DemandMode::Low,
+        mission_time_hours: 87_600.0,
+        route: ArchitectureRoute::Route1h,
+        route_2h_data_confirmed: false,
+        target_sil: Some(2),
+        subsystems: vec![SifSubsystemInput {
+            name: "Transmetteurs de pression".into(),
+            voting_m: 1,
+            channels_n: 2,
+            lambda_d_per_hour: 1e-6,
+            diagnostic_coverage: 0.6,
+            lambda_s_per_hour: Some(1e-6),
+            beta: 0.05,
+            beta_d: 0.02,
+            proof_test_interval_hours: 8_760.0,
+            first_test_hours: None,
+            proof_test_coverage: 0.9,
+            test_duration_hours: 2.0,
+            available_during_test: false,
+            mrt_hours: 8.0,
+            mttr_hours: 8.0,
+            element_type: Some(crate::reliability::sil::ElementType::TypeA),
+            systematic_capability: Some(2),
+        }],
+    };
+    let saved = save_study_sif(
+        &f.db,
+        SaveStudySifInput {
+            study_id: id,
+            sif: Some(input.clone()),
+        },
+    )
+    .await
+    .expect("save");
+    let sif = saved.sif.expect("saved SIF");
+    assert_eq!(sif.input, input);
+    // Compared through the same JSON text the stored copy was read from (a 17-digit float can
+    // parse back one unit in the last place off).
+    let expected = crate::reliability::sil::evaluate_sif(&input).expect("evaluate");
+    let expected: crate::reliability::sil::SifResult =
+        serde_json::from_str(&serde_json::to_string(&expected).expect("json")).expect("parse");
+    assert_eq!(sif.result.pfd_avg, expected.pfd_avg);
+    assert_eq!(sif.result.achieved_sil, expected.achieved_sil);
+    // Read back as stored, not recomputed.
+    let again = get_system_model(&f.db, id).await.expect("model").sif.expect("sif");
+    assert_eq!(again, sif);
+
+    // An invalid function writes nothing.
+    let mut bad = input.clone();
+    bad.subsystems[0].proof_test_interval_hours = 0.5;
+    assert_eq!(
+        refusal_code(
+            save_study_sif(
+                &f.db,
+                SaveStudySifInput {
+                    study_id: id,
+                    sif: Some(bad),
+                },
+            )
+            .await
+        ),
+        "GATE_REL_SIL_TEST_INTERVAL"
+    );
+    assert_eq!(get_system_model(&f.db, id).await.expect("model").sif, Some(sif.clone()));
+
+    // A validated study refuses the change and keeps the saved SIF.
+    exec(
+        &f.db,
+        &format!("UPDATE reliability_studies SET revision_state = 'validated' WHERE id = {id}"),
+    )
+    .await;
+    assert_eq!(
+        refusal_code(
+            save_study_sif(
+                &f.db,
+                SaveStudySifInput {
+                    study_id: id,
+                    sif: None,
+                },
+            )
+            .await
+        ),
+        "STUDY_VALIDATED"
+    );
+    exec(
+        &f.db,
+        &format!("UPDATE reliability_studies SET revision_state = 'draft' WHERE id = {id}"),
+    )
+    .await;
+    // Taking it off the study.
+    let cleared = save_study_sif(
+        &f.db,
+        SaveStudySifInput {
+            study_id: id,
+            sif: None,
+        },
+    )
+    .await
+    .expect("clear");
+    assert!(cleared.sif.is_none());
+    // A stored text this version does not read is shown as no SIF.
+    exec(
+        &f.db,
+        &format!("UPDATE reliability_studies SET sif_json = '{{\"spec_version\":99}}' WHERE id = {id}"),
+    )
+    .await;
+    assert!(get_system_model(&f.db, id).await.expect("model").sif.is_none());
 }

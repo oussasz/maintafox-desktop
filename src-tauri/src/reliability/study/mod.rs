@@ -21,6 +21,7 @@ pub mod records;
 pub mod report;
 pub mod revision;
 pub mod scales;
+pub mod sif;
 pub mod store;
 pub mod system_model;
 

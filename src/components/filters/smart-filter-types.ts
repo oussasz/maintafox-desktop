@@ -24,6 +24,12 @@ export type SmartFilterSelectDef = {
   /** Sentinel for “all” in the Select (default `__all__`). */
   allValue?: string;
   allLabel?: string;
+  /**
+   * A filter that always has a value (a period): no "all" item, and it never counts as an active
+   * filter or shows a chip, whatever its value. It does not enable Reset when it differs from its
+   * default; the page's own reset puts it back.
+   */
+  hideAll?: boolean;
 };
 
 export type SmartFilterMultiSelectDef = {

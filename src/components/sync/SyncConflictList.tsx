@@ -162,7 +162,7 @@ export function SyncConflictList({
     return <LoadingState label={t("sync.inboxLoading")} />;
   }
   if (conflictInbox.length === 0) {
-    return <p className="text-sm text-text-muted">{t("sync.noConflicts")}</p>;
+    return <p className="py-f13 text-center text-sm text-text-muted">{t("sync.noConflicts")}</p>;
   }
 
   const confirmText = (() => {
@@ -174,7 +174,7 @@ export function SyncConflictList({
 
   return (
     <>
-      <ul className="space-y-3" aria-label={t("sync.syncCenterConflicts")}>
+      <ul className="space-y-f13" aria-label={t("sync.syncCenterConflicts")}>
         {conflictInbox.map((c) => {
           const id = conflictRecordIdentity(c);
           const recommended = c.recommended_action;
@@ -188,9 +188,9 @@ export function SyncConflictList({
           return (
             <li
               key={c.id}
-              className="rounded-tile border border-surface-border bg-surface-1 p-3 text-sm text-text-primary"
+              className="rounded-tile border border-surface-border bg-surface-1 p-f13 text-sm text-text-primary"
             >
-              <div className="flex flex-wrap items-start justify-between gap-2">
+              <div className="flex flex-wrap items-start justify-between gap-f8">
                 <p className="font-medium">
                   {kindOf(c)}
                   <span className="ms-2 text-xs font-normal text-text-muted">
@@ -201,7 +201,7 @@ export function SyncConflictList({
                   <StatusChip label={t("sync.status.escalated")} tone="attention" />
                 ) : null}
               </div>
-              <p className="mt-1 text-text-secondary">
+              <p className="mt-f5 text-text-secondary">
                 <span>{entityOf(c)}</span>
                 {id.code ? <span className="ms-1 font-mono text-xs">{id.code}</span> : null}
                 {id.name ? <span className="ms-1">— {id.name}</span> : null}
@@ -209,7 +209,7 @@ export function SyncConflictList({
                   <span className="ms-1 text-text-muted">{t("sync.recordUnidentified")}</span>
                 ) : null}
               </p>
-              <p className="mt-1 text-xs text-text-muted">
+              <p className="mt-f5 text-xs text-text-muted">
                 {c.local_row_version !== null || c.inbound_row_version !== null ? (
                   <>
                     {t("sync.conflictVersions", {
@@ -226,49 +226,47 @@ export function SyncConflictList({
                     const diffs = conflictFieldDifferences(c);
                     const shown = diffs.slice(0, 8);
                     return (
-                      <div className="mt-2">
+                      <div className="mt-f8">
                         <p className="text-xs font-medium text-text-secondary">
                           {t("sync.compare.title")}
                         </p>
                         {diffs.length === 0 ? (
                           <p className="text-xs text-text-muted">{t("sync.compare.none")}</p>
                         ) : (
-                          <table className="mt-1 w-full table-fixed border-collapse text-xs">
-                            <thead>
-                              <tr className="text-start text-text-muted">
-                                <th className="py-0.5 pe-2 text-start font-normal">
-                                  {t("sync.compare.field")}
-                                </th>
-                                <th className="py-0.5 pe-2 text-start font-normal">
-                                  {t("sync.compare.local")}
-                                </th>
-                                <th className="py-0.5 text-start font-normal">
-                                  {t("sync.compare.remote")}
-                                </th>
-                              </tr>
-                            </thead>
-                            <tbody>
-                              {shown.map((d) => (
-                                <tr
-                                  key={d.field}
-                                  className="border-t border-surface-border align-top"
-                                >
-                                  <td className="py-0.5 pe-2 text-text-secondary">
-                                    {humaniseFieldName(d.field)}
-                                  </td>
-                                  <td className="break-words py-0.5 pe-2 text-text-primary">
-                                    {formatValue(d.local)}
-                                  </td>
-                                  <td className="break-words py-0.5 text-text-primary">
-                                    {formatValue(d.remote)}
-                                  </td>
-                                </tr>
-                              ))}
-                            </tbody>
-                          </table>
+                          <div
+                            role="table"
+                            aria-label={t("sync.compare.title")}
+                            className="mt-f5 grid grid-cols-3 gap-x-f13 text-xs"
+                          >
+                            <div
+                              role="row"
+                              className="col-span-3 grid grid-cols-subgrid text-text-muted"
+                            >
+                              <span role="columnheader">{t("sync.compare.field")}</span>
+                              <span role="columnheader">{t("sync.compare.local")}</span>
+                              <span role="columnheader">{t("sync.compare.remote")}</span>
+                            </div>
+                            {shown.map((d) => (
+                              <div
+                                key={d.field}
+                                role="row"
+                                className="col-span-3 grid grid-cols-subgrid items-start border-t border-surface-border py-f3"
+                              >
+                                <span role="cell" className="text-text-secondary">
+                                  {humaniseFieldName(d.field)}
+                                </span>
+                                <span role="cell" className="break-words text-text-primary">
+                                  {formatValue(d.local)}
+                                </span>
+                                <span role="cell" className="break-words text-text-primary">
+                                  {formatValue(d.remote)}
+                                </span>
+                              </div>
+                            ))}
+                          </div>
                         )}
                         {diffs.length > shown.length ? (
-                          <p className="mt-1 text-xs text-text-muted">
+                          <p className="mt-f5 text-xs text-text-muted">
                             {t("sync.compare.more", { count: diffs.length - shown.length })}
                           </p>
                         ) : null}
@@ -277,12 +275,12 @@ export function SyncConflictList({
                   })()
                 : null}
               {c.conflict_type === "CODE_CLASH" ? (
-                <p className="mt-1 text-xs text-text-primary">
+                <p className="mt-f5 text-xs text-text-primary">
                   {t("sync.codeClash", { number: clashingNumber(c) ?? t("sync.versionUnknown") })}
                 </p>
               ) : null}
               {c.reason ? (
-                <p className="mt-1 text-xs text-text-primary">
+                <p className="mt-f5 text-xs text-text-primary">
                   {t(
                     `sync.applyReason.${KNOWN_APPLY_REASONS.has(c.reason.code) ? c.reason.code : "TECHNICAL"}`,
                     { record: entityOf(c), fields: c.reason.columns.join(", ") },
@@ -295,10 +293,10 @@ export function SyncConflictList({
                 </p>
               ) : null}
               {SETTLED_AT_ORIGIN_CONFLICT_KINDS.has(c.conflict_type) ? (
-                <p className="mt-1 text-xs text-text-primary">{t("sync.countSettledAtOrigin")}</p>
+                <p className="mt-f5 text-xs text-text-primary">{t("sync.countSettledAtOrigin")}</p>
               ) : null}
               {c.count_hold ? (
-                <p className="mt-1 text-xs text-text-secondary">
+                <p className="mt-f5 text-xs text-text-secondary">
                   {t("sync.countHeldRecord", {
                     session: c.count_hold.session_code ?? "?",
                     counter: c.count_hold.counter ?? "?",
@@ -309,7 +307,7 @@ export function SyncConflictList({
               {c.planning_times ? (
                 // Work entering a week frozen here (CMMS Advisor decision 4): the other PC's change
                 // time next to the freeze time here, on the card itself.
-                <dl className="mt-1 grid grid-cols-[auto_1fr] gap-x-2 text-xs text-text-secondary">
+                <dl className="mt-f5 grid grid-cols-[auto_1fr] gap-x-f8 text-xs text-text-secondary">
                   <dt>{t("sync.planningTimes.changedAt")}</dt>
                   <dd className="text-text-primary">
                     {c.planning_times.changed_at
@@ -325,38 +323,38 @@ export function SyncConflictList({
                 </dl>
               ) : null}
               {c.conflict_type === "USERNAME_CLASH" ? (
-                <p className="mt-1 text-xs text-text-primary">
+                <p className="mt-f5 text-xs text-text-primary">
                   {t("sync.usernameClash", {
                     username: clashingUsername(c) ?? t("sync.versionUnknown"),
                   })}
                 </p>
               ) : null}
-              <details className="mt-1 text-xs text-text-muted">
+              <details className="mt-f5 text-xs text-text-muted">
                 <summary className="cursor-pointer select-none">
                   {t("sync.technicalDetails")}
                 </summary>
-                <p className="mt-1 break-all font-code">
+                <p className="mt-f5 break-all font-code">
                   {c.entity_type} · {c.entity_sync_id} · {c.conflict_type}
                 </p>
                 {c.detail_message ? (
-                  <p className="mt-1 break-all font-code">
+                  <p className="mt-f5 break-all font-code">
                     {t("sync.applyReason.recordedText", { message: c.detail_message })}
                   </p>
                 ) : null}
               </details>
               {errorById[c.id] ? (
-                <p className="mt-2 text-xs text-tone-danger-fg" role="alert">
+                <p className="mt-f8 text-xs text-tone-danger-fg" role="alert">
                   {t("sync.resolveFailed", { message: errorById[c.id] })}
                 </p>
               ) : null}
               {canResolve ? (
-                <div className="mt-3 grid gap-2 sm:grid-cols-2">
+                <div className="mt-f13 grid gap-f8 sm:grid-cols-2">
                   {actions.map((action) => {
                     const isRecommended = action === recommended;
                     const noRemote = action === "accept_remote" && c.inbound_payload_json === null;
                     const disabled = busyId === c.id || noRemote;
                     return (
-                      <div key={action} className="flex flex-col gap-1">
+                      <div key={action} className="flex flex-col gap-f5">
                         <Button
                           type="button"
                           variant={
@@ -384,7 +382,7 @@ export function SyncConflictList({
                   })}
                 </div>
               ) : (
-                <p className="mt-3 text-xs text-text-muted" role="note">
+                <p className="mt-f13 text-xs text-text-muted" role="note">
                   {t("sync.resolveNeedsRight")}
                 </p>
               )}
@@ -392,7 +390,7 @@ export function SyncConflictList({
               canReplay &&
               c.linked_outbox_id !== null &&
               actions.includes("retry_later") ? (
-                <div className="mt-2 flex flex-wrap gap-2">
+                <div className="mt-f8 flex flex-wrap gap-f8">
                   <SyncReplayButton
                     target={{
                       kind: "conflict",
@@ -405,7 +403,7 @@ export function SyncConflictList({
                 </div>
               ) : null}
               {canResolve && KNOWN_ACTIONS.has(recommended) ? (
-                <p className="mt-1 text-xs text-text-muted">
+                <p className="mt-f5 text-xs text-text-muted">
                   {t("sync.panel.recommended", { action: actionLabel(recommended) })}
                 </p>
               ) : null}
@@ -426,11 +424,11 @@ export function SyncConflictList({
         }}
       >
         {pending?.action === "dismiss" ? (
-          <p className="mb-2 text-sm text-tone-danger-fg" role="alert">
+          <p className="mb-f8 text-sm text-tone-danger-fg" role="alert">
             {t("sync.confirm.dismissWarning")}
           </p>
         ) : null}
-        <label className="grid gap-1.5 text-sm">
+        <label className="grid gap-f5 text-sm">
           <span className="text-text-secondary">{t("sync.reason.label")}</span>
           <Textarea
             rows={3}

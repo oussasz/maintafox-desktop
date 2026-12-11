@@ -105,7 +105,6 @@
     "previewLabel": "Aperçu impression",
     "previewEmpty": "Aucun en-tête configuré. Les documents imprimés n'afficheront pas d'en-tête entreprise tant que vous n'aurez pas enregistré de contenu ici.",
     "save": "Enregistrer l'en-tête",
-    "saving": "Enregistrement…",
     "saveSuccess": "En-tête de document enregistré",
     "saveError": "Échec de l'enregistrement de l'en-tête",
     "loadError": "Échec du chargement de l'en-tête",

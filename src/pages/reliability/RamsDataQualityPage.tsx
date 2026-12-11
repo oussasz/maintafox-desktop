@@ -3,6 +3,7 @@
  * the record to open or the action that fixes it (replaces the former "foundation" screen).
  * Period, site and class come from the RAMS home page (same filters, same completeness figure).
  */
+import type { ColumnDef } from "@tanstack/react-table";
 import { ClipboardCheck, ShieldCheck } from "lucide-react";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
@@ -10,35 +11,28 @@ import { useNavigate, useSearchParams } from "react-router-dom";
 
 import { PermissionGate } from "@/components/PermissionGate";
 import { LinkedEntityBadge } from "@/components/common/LinkedEntityBadge";
+import { DataTable } from "@/components/data/DataTable";
+import { EntityFormDialog, EntityFormFooter } from "@/components/entity-form";
+import { SmartFilterBar } from "@/components/filters/SmartFilterBar";
 import { RefreshButton } from "@/components/layout/ModuleHeaderControls";
 import { ModulePageShell } from "@/components/layout/ModulePageShell";
 import { KpiTile } from "@/components/metrics/KpiTile";
 import {
-  RAMS_FILTER_LABEL,
+  RAMS_DEFAULT_MONTHS,
   RAMS_PERIOD_MONTHS,
-  RAMS_SELECT_CLASS,
-  RAMS_TABLE_FRAME,
   RamsCard,
   useShortList,
   dataQualityParams,
   dataQualitySearch,
   periodFromMonths,
 } from "@/components/reliability/study/rams-ui";
+import { FormField } from "@/components/ui/FormField";
 import { Button } from "@/components/ui/button";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { ErrorState, LoadingState } from "@/components/ui/data-state";
 import { DateField } from "@/components/ui/date-field";
-import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-} from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { StatusChip } from "@/components/ui/status-chip";
-import { mfLayout } from "@/design-system/tokens";
 import { useFormatters } from "@/hooks/use-formatters";
 import { cn } from "@/lib/utils";
 import {
@@ -61,6 +55,7 @@ function localDay(d: Date): string {
 
 /** Rows of a worklist before "Voir tout". */
 const LIST_SHOWN = 10;
+const noop = () => undefined;
 type Section = "coding" | "hours" | "review";
 
 export function RamsDataQualityPage() {
@@ -160,67 +155,159 @@ export function RamsDataQualityPage() {
         : (view?.review_issues.length ?? 0) > 0
           ? "review"
           : "coding");
+  const siteOptions = (view?.org_nodes ?? []).map((n) => ({
+    value: String(n.id),
+    label: `${"\u00a0\u00a0".repeat(Math.max(0, n.depth))}${n.label}`,
+  }));
+  const classOptions = (view?.equipment_classes ?? []).map((c) => ({
+    value: String(c.id),
+    label: c.label,
+  }));
   const gaps = useShortList(view?.coding_gaps ?? [], LIST_SHOWN);
   const noHours = useShortList(view?.no_operating_hours ?? [], LIST_SHOWN);
   const reviews = useShortList(view?.review_issues ?? [], LIST_SHOWN);
+  const gapColumns: ColumnDef<DataQualityView["coding_gaps"][number]>[] = [
+    {
+      id: "source",
+      header: t("rams.data.colSource"),
+      cell: ({ row }) => (
+        <LinkedEntityBadge
+          entity="work_order"
+          code={row.original.work_order_code}
+          entityId={row.original.work_order_id}
+        />
+      ),
+    },
+    {
+      id: "asset",
+      header: t("rams.data.colAsset"),
+      cell: ({ row }) => (
+        <span className="font-mono text-xs">{row.original.asset_code ?? "—"}</span>
+      ),
+    },
+    {
+      id: "closedAt",
+      header: t("rams.quality.closedAt"),
+      cell: ({ row }) => (row.original.closed_at ? formatDate(row.original.closed_at) : "—"),
+    },
+    {
+      id: "gap",
+      header: t("rams.quality.gap"),
+      cell: ({ row }) => (
+        <StatusChip tone="warning" label={t(`rams.quality.gapKind.${row.original.gap}`)} />
+      ),
+    },
+    {
+      id: "action",
+      header: () => <span className="sr-only">{t("rams.checks.openWo")}</span>,
+      meta: { className: "text-end" },
+      cell: ({ row }) => (
+        <Button
+          variant="outline"
+          size="compact"
+          onClick={() => navigate(`/work-orders?openWo=${row.original.work_order_id}`)}
+        >
+          {t("rams.checks.openWo")}
+        </Button>
+      ),
+    },
+  ];
+  const hoursColumns: ColumnDef<DataQualityView["no_operating_hours"][number]>[] = [
+    {
+      id: "asset",
+      header: t("rams.fleet.colAsset"),
+      meta: { grow: true, growMinClass: "min-w-[12rem]" },
+      cell: ({ row }) => (
+        <span title={row.original.asset_name}>
+          <span className="font-mono text-xs font-semibold">{row.original.asset_code}</span>{" "}
+          {row.original.asset_name}
+        </span>
+      ),
+    },
+    {
+      id: "failures",
+      header: t("rams.fleet.colFailures"),
+      meta: { className: "text-end font-mono tabular-nums" },
+      cell: ({ row }) => formatNumber(row.original.failures),
+    },
+    {
+      id: "action",
+      header: () => <span className="sr-only">{t("rams.quality.addHours")}</span>,
+      meta: { className: "text-end" },
+      cell: ({ row }) => (
+        <PermissionGate permission={P.RAM_MANAGE}>
+          <Button
+            variant="outline"
+            size="compact"
+            onClick={() => {
+              // Today in the site's local calendar (not the UTC day).
+              setDay(localDay(new Date()));
+              setHours("");
+              setHoursTarget({ id: row.original.equipment_id, code: row.original.asset_code });
+            }}
+          >
+            {t("rams.quality.addHours")}
+          </Button>
+        </PermissionGate>
+      ),
+    },
+  ];
   return (
     <ModulePageShell
       icon={ShieldCheck}
       title={t("rams.nav.dataQuality")}
       actions={<RefreshButton onRefresh={() => void load()} loading={loading} />}
       filterBar={
-        <>
-          <div className={mfLayout.moduleFilterBar}>
-            <label className="flex items-center gap-2">
-              <span className={RAMS_FILTER_LABEL}>{t("rams.fleet.period")}</span>
-              <select
-                className={RAMS_SELECT_CLASS}
-                value={months}
-                onChange={(e) => setFilters({ months: Number(e.target.value) })}
-              >
-                {RAMS_PERIOD_MONTHS.map((m) => (
-                  <option key={m} value={m}>
-                    {t("rams.fleet.periodMonths", { count: m })}
-                  </option>
-                ))}
-              </select>
-            </label>
-            <label className="flex items-center gap-2">
-              <span className={RAMS_FILTER_LABEL}>{t("rams.fleet.site")}</span>
-              <select
-                className={RAMS_SELECT_CLASS}
-                value={orgNodeId ?? ""}
-                onChange={(e) =>
-                  setFilters({ orgNodeId: e.target.value ? Number(e.target.value) : null })
-                }
-              >
-                <option value="">{t("rams.fleet.allSites")}</option>
-                {(view?.org_nodes ?? []).map((n) => (
-                  <option key={n.id} value={n.id}>
-                    {`${"  ".repeat(Math.max(0, n.depth))}${n.label}`}
-                  </option>
-                ))}
-              </select>
-            </label>
-            <label className="flex items-center gap-2">
-              <span className={RAMS_FILTER_LABEL}>{t("rams.fleet.class")}</span>
-              <select
-                className={RAMS_SELECT_CLASS}
-                value={classId ?? ""}
-                onChange={(e) =>
-                  setFilters({ classId: e.target.value ? Number(e.target.value) : null })
-                }
-              >
-                <option value="">{t("rams.fleet.allClasses")}</option>
-                {(view?.equipment_classes ?? []).map((c) => (
-                  <option key={c.id} value={c.id}>
-                    {c.label}
-                  </option>
-                ))}
-              </select>
-            </label>
-          </div>
-        </>
+        <SmartFilterBar
+          showSearch={false}
+          searchPlaceholder=""
+          searchValue=""
+          onSearchChange={noop}
+          filters={[
+            {
+              id: "period",
+              kind: "select",
+              label: t("rams.fleet.period"),
+              hideAll: true,
+              options: RAMS_PERIOD_MONTHS.map((m) => ({
+                value: String(m),
+                label: t("rams.fleet.periodMonths", { count: m }),
+              })),
+              value: String(months),
+              onChange: (v) => setFilters({ months: Number(v ?? RAMS_DEFAULT_MONTHS) }),
+            },
+            {
+              id: "site",
+              kind: "select",
+              label: t("rams.fleet.site"),
+              allLabel: t("rams.fleet.allSites"),
+              // Indented by depth with non-breaking spaces (plain spaces collapse).
+              options: siteOptions,
+              // Never a raw id: empty until the id is found in the loaded options.
+              value:
+                orgNodeId != null && siteOptions.some((o) => o.value === String(orgNodeId))
+                  ? String(orgNodeId)
+                  : null,
+              onChange: (v) => setFilters({ orgNodeId: v ? Number(v) : null }),
+            },
+            {
+              id: "class",
+              kind: "select",
+              label: t("rams.fleet.class"),
+              allLabel: t("rams.fleet.allClasses"),
+              options: classOptions,
+              // Never a raw id: empty until the id is found in the loaded options.
+              value:
+                classId != null && classOptions.some((o) => o.value === String(classId))
+                  ? String(classId)
+                  : null,
+              onChange: (v) => setFilters({ classId: v ? Number(v) : null }),
+            },
+          ]}
+          onReset={() =>
+            setFilters({ months: RAMS_DEFAULT_MONTHS, orgNodeId: null, classId: null })
+          }
+        />
       }
     >
       {error != null && view == null ? (
@@ -282,53 +369,13 @@ export function RamsDataQualityPage() {
                 <p className="mb-3 text-sm text-text-secondary">{t("rams.quality.truncated")}</p>
               ) : null}
               {view.coding_gaps.length === 0 ? null : (
-                <div className={RAMS_TABLE_FRAME}>
-                  <div className="max-h-[420px] overflow-auto">
-                    <table className="w-full text-sm" aria-labelledby="dq-coding">
-                      <thead>
-                        <tr className="bg-surface-2 text-[11px] uppercase tracking-wide text-text-secondary">
-                          <th className="px-3 py-2 text-start">{t("rams.data.colSource")}</th>
-                          <th className="px-3 py-2 text-start">{t("rams.data.colAsset")}</th>
-                          <th className="px-3 py-2 text-start">{t("rams.quality.closedAt")}</th>
-                          <th className="px-3 py-2 text-start">{t("rams.quality.gap")}</th>
-                          <th className="px-3 py-2" />
-                        </tr>
-                      </thead>
-                      <tbody>
-                        {gaps.shown.map((g) => (
-                          <tr
-                            key={`${g.work_order_id}-${g.gap}`}
-                            className="h-11 border-t border-surface-border"
-                          >
-                            <td className="px-3">
-                              <LinkedEntityBadge
-                                entity="work_order"
-                                code={g.work_order_code}
-                                entityId={g.work_order_id}
-                              />
-                            </td>
-                            <td className="px-3 font-mono text-xs">{g.asset_code ?? "—"}</td>
-                            <td className="px-3">{g.closed_at ? formatDate(g.closed_at) : "—"}</td>
-                            <td className="px-3">
-                              <StatusChip
-                                tone="warning"
-                                label={t(`rams.quality.gapKind.${g.gap}`)}
-                              />
-                            </td>
-                            <td className="px-3 text-end">
-                              <Button
-                                variant="outline"
-                                onClick={() => navigate(`/work-orders?openWo=${g.work_order_id}`)}
-                              >
-                                {t("rams.checks.openWo")}
-                              </Button>
-                            </td>
-                          </tr>
-                        ))}
-                      </tbody>
-                    </table>
-                  </div>
-                </div>
+                <DataTable
+                  columns={gapColumns}
+                  data={[...gaps.shown]}
+                  density="compact"
+                  paginated={false}
+                  scrollLabel={t("rams.quality.codingTitle")}
+                />
               )}
               {gaps.toggle}
             </RamsCard>
@@ -343,43 +390,13 @@ export function RamsDataQualityPage() {
               {view.no_operating_hours.length === 0 ? (
                 <p className="text-sm text-text-muted">{t("rams.quality.noHoursGap")}</p>
               ) : (
-                <div className={RAMS_TABLE_FRAME}>
-                  <table className="w-full text-sm" aria-labelledby="dq-hours">
-                    <thead>
-                      <tr className="bg-surface-2 text-[11px] uppercase tracking-wide text-text-secondary">
-                        <th className="px-3 py-2 text-start">{t("rams.fleet.colAsset")}</th>
-                        <th className="px-3 py-2 text-end">{t("rams.fleet.colFailures")}</th>
-                        <th className="px-3 py-2" />
-                      </tr>
-                    </thead>
-                    <tbody>
-                      {noHours.shown.map((e) => (
-                        <tr key={e.equipment_id} className="h-11 border-t border-surface-border">
-                          <td className="px-3">
-                            <span className="font-mono text-xs font-semibold">{e.asset_code}</span>{" "}
-                            {e.asset_name}
-                          </td>
-                          <td className="px-3 text-end font-mono">{formatNumber(e.failures)}</td>
-                          <td className="px-3 text-end">
-                            <PermissionGate permission={P.RAM_MANAGE}>
-                              <Button
-                                variant="outline"
-                                onClick={() => {
-                                  // Today in the site's local calendar (not the UTC day).
-                                  setDay(localDay(new Date()));
-                                  setHours("");
-                                  setHoursTarget({ id: e.equipment_id, code: e.asset_code });
-                                }}
-                              >
-                                {t("rams.quality.addHours")}
-                              </Button>
-                            </PermissionGate>
-                          </td>
-                        </tr>
-                      ))}
-                    </tbody>
-                  </table>
-                </div>
+                <DataTable
+                  columns={hoursColumns}
+                  data={[...noHours.shown]}
+                  density="compact"
+                  paginated={false}
+                  scrollLabel={t("rams.quality.hoursTitle")}
+                />
               )}
               {noHours.toggle}
             </RamsCard>
@@ -470,54 +487,54 @@ export function RamsDataQualityPage() {
           ) : null}
         </div>
       )}
-      <Dialog open={hoursTarget != null} onOpenChange={(o) => !o && setHoursTarget(null)}>
-        <DialogContent className="max-w-md">
-          <DialogHeader>
-            <DialogTitle>
-              {t("rams.quality.hoursDialogTitle", { code: hoursTarget?.code ?? "" })}
-            </DialogTitle>
-            <DialogDescription>{t("rams.quality.hoursDialogHint")}</DialogDescription>
-          </DialogHeader>
-          <div className="grid gap-3 sm:grid-cols-2">
-            <label className="grid gap-1 text-xs font-medium text-text-secondary">
-              {t("rams.quality.hoursDate")}
-              <DateField value={day} onChange={(v) => setDay(v)} />
-            </label>
-            <label className="grid gap-1 text-xs font-medium text-text-secondary">
-              {t("rams.quality.hoursValue")}
-              <Input inputMode="decimal" value={hours} onChange={(e) => setHours(e.target.value)} />
-            </label>
-          </div>
-          <DialogFooter className="gap-2">
-            <Button variant="outline" onClick={() => setHoursTarget(null)}>
-              {t("rams.common.cancel")}
-            </Button>
-            <Button
-              disabled={!day || !(Number.isFinite(hoursN) && hoursN > 0) || busy != null}
-              onClick={() => {
-                const target = hoursTarget;
-                if (!target) return;
-                void act(`hours:${target.id}`, () =>
-                  upsertRuntimeExposureLog({
-                    id: null,
-                    expected_row_version: null,
-                    equipment_id: target.id,
-                    exposure_type: "hours",
-                    value: hoursN,
-                    // End of that day in local time, stored as an instant.
-                    recorded_at: new Date(`${day}T23:59:59`).toISOString(),
-                    source_type: "manual",
-                  }),
-                ).then((ok) => {
-                  if (ok) setHoursTarget(null);
-                });
-              }}
-            >
-              {t("rams.quality.saveHours")}
-            </Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
+      <EntityFormDialog
+        open={hoursTarget != null}
+        onOpenChange={(o) => !o && setHoursTarget(null)}
+        title={t("rams.quality.hoursDialogTitle", { code: hoursTarget?.code ?? "" })}
+        description={t("rams.quality.hoursDialogHint")}
+        contentClassName="max-w-md"
+        footer={
+          <EntityFormFooter
+            cancelLabel={t("rams.common.cancel")}
+            primaryLabel={t("rams.quality.saveHours")}
+            onCancel={() => setHoursTarget(null)}
+            primaryType="button"
+            primaryDisabled={!day || !(Number.isFinite(hoursN) && hoursN > 0) || busy != null}
+            onPrimary={() => {
+              const target = hoursTarget;
+              if (!target) return;
+              void act(`hours:${target.id}`, () =>
+                upsertRuntimeExposureLog({
+                  id: null,
+                  expected_row_version: null,
+                  equipment_id: target.id,
+                  exposure_type: "hours",
+                  value: hoursN,
+                  // End of that day in local time, stored as an instant.
+                  recorded_at: new Date(`${day}T23:59:59`).toISOString(),
+                  source_type: "manual",
+                }),
+              ).then((ok) => {
+                if (ok) setHoursTarget(null);
+              });
+            }}
+          />
+        }
+      >
+        <div className="grid items-start gap-f13 sm:grid-cols-2">
+          <FormField name="dq-hours-date" label={t("rams.quality.hoursDate")}>
+            <DateField id="dq-hours-date" value={day} onChange={(v) => setDay(v)} />
+          </FormField>
+          <FormField name="dq-hours-value" label={t("rams.quality.hoursValue")}>
+            <Input
+              id="dq-hours-value"
+              inputMode="decimal"
+              value={hours}
+              onChange={(e) => setHours(e.target.value)}
+            />
+          </FormField>
+        </div>
+      </EntityFormDialog>
       <ConfirmDialog
         open={dismissTarget != null}
         onOpenChange={(o) => !o && setDismissTarget(null)}
