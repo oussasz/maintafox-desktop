@@ -220,6 +220,7 @@ export function AssetCostPanel({ reloadToken = 0 }: AssetCostPanelProps) {
       {
         id: "asset",
         header: t("assets.col.asset"),
+        meta: { frozen: true },
         accessorFn: (r) => `${r.equipment_code} ${r.equipment_name}`,
         cell: ({ row }) => (
           <div className="min-w-0">
@@ -428,7 +429,16 @@ export function AssetCostPanel({ reloadToken = 0 }: AssetCostPanelProps) {
       {data && data.rows.length === 0 ? (
         <EmptyState title={t("assets.emptyTitle")} description={t("assets.emptyBody")} />
       ) : null}
-      {data && rows.length > 0 ? <DataTable columns={columns} data={rows} pageSize={50} /> : null}
+      {data && rows.length > 0 ? (
+        <DataTable
+          columns={columns}
+          data={rows}
+          density="compact"
+          pageSize={50}
+          scrollLabel={t("tabs.assets")}
+          storageKey="asset-cost-history"
+        />
+      ) : null}
     </div>
   );
 }
