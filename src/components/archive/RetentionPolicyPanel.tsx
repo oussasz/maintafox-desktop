@@ -1,3 +1,4 @@
+import type { ColumnDef } from "@tanstack/react-table";
 import { Lock } from "lucide-react";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
@@ -8,11 +9,13 @@ import {
   archiveModuleLabel,
   purgeModeLabel,
 } from "@/components/archive/archive-labels";
+import { DataTable } from "@/components/data/DataTable";
 import { Button } from "@/components/ui/button";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { ErrorState, LoadingState } from "@/components/ui/data-state";
 import { EmptyState } from "@/components/ui/empty-state";
 import { Input } from "@/components/ui/input";
+import { PanelHeader } from "@/components/ui/panel-header";
 import {
   Select,
   SelectContent,
@@ -22,17 +25,11 @@ import {
 } from "@/components/ui/select";
 import { StickyActionBar } from "@/components/ui/sticky-action-bar";
 import { Switch } from "@/components/ui/switch";
-import {
-  Table,
-  TableBody,
-  TableCell,
-  TableHead,
-  TableHeader,
-  TableRow,
-} from "@/components/ui/table";
 import { UnsavedChangesGuard } from "@/components/ui/unsaved-changes-guard";
+import { mfCard } from "@/design-system/tokens";
 import { usePermissions } from "@/hooks/use-permissions";
 import { useStepUp } from "@/hooks/use-step-up";
+import { cn } from "@/lib/utils";
 import {
   type RetentionPolicy,
   type UpdateRetentionInput,
@@ -149,15 +146,18 @@ export function RetentionPolicyPanel() {
     return out;
   }, [pending, nameOf, t]);
 
-  const patch = (id: number, change: Partial<Draft>) =>
-    setDrafts((prev) => {
-      const current = prev[id];
-      if (!current) return prev;
-      const next = { ...current, ...change };
-      // "Jamais supprimé" cannot allow a deletion.
-      if (next.purge_mode === "never") next.allow_purge = false;
-      return { ...prev, [id]: next };
-    });
+  const patch = useCallback(
+    (id: number, change: Partial<Draft>) =>
+      setDrafts((prev) => {
+        const current = prev[id];
+        if (!current) return prev;
+        const next = { ...current, ...change };
+        // "Jamais supprimé" cannot allow a deletion.
+        if (next.purge_mode === "never") next.allow_purge = false;
+        return { ...prev, [id]: next };
+      }),
+    [],
+  );
 
   const save = async () => {
     if (!canEdit || pending.length === 0 || invalid.length > 0) return;
@@ -190,6 +190,132 @@ export function RetentionPolicyPanel() {
     else void save();
   };
 
+  const busy = !canEdit || saving;
+
+  const columns = useMemo<ColumnDef<RetentionPolicy>[]>(
+    () => [
+      {
+        id: "module",
+        enableSorting: false,
+        header: t("retention.col.module"),
+        cell: ({ row }) => archiveModuleLabel(t, row.original.module_code),
+      },
+      {
+        id: "class",
+        enableSorting: false,
+        header: t("retention.col.class"),
+        cell: ({ row }) => {
+          const hint = archiveClassHint(t, row.original.archive_class);
+          return (
+            <div className="min-w-[10rem] whitespace-normal">
+              <span className="font-medium">
+                {archiveClassLabel(t, row.original.archive_class)}
+              </span>
+              {hint ? <p className="mt-f3 text-xs text-text-muted">{hint}</p> : null}
+            </div>
+          );
+        },
+      },
+      {
+        id: "years",
+        enableSorting: false,
+        header: t("retention.col.years"),
+        cell: ({ row }) => {
+          const r = row.original;
+          const draft = drafts[r.id] ?? draftOf(r);
+          const yearsInvalid = invalid.includes(r.id);
+          return (
+            <div>
+              <Input
+                type="number"
+                min={0}
+                className="w-24"
+                aria-label={t("retention.yearsAria", { name: nameOf(r) })}
+                aria-invalid={yearsInvalid || undefined}
+                disabled={busy}
+                value={draft.years}
+                onChange={(e) => patch(r.id, { years: e.target.value })}
+              />
+              {yearsInvalid ? (
+                <p className="mt-f5 text-xs text-status-danger">{t("retention.yearsInvalid")}</p>
+              ) : r.archive_class === "operational_history" ? (
+                <p className="mt-f5 text-xs text-text-muted">{t("retention.noShortening")}</p>
+              ) : null}
+            </div>
+          );
+        },
+      },
+      {
+        id: "purgeMode",
+        enableSorting: false,
+        header: t("retention.col.purgeMode"),
+        cell: ({ row }) => {
+          const r = row.original;
+          const draft = drafts[r.id] ?? draftOf(r);
+          return (
+            <Select
+              value={draft.purge_mode}
+              disabled={busy}
+              onValueChange={(value) => patch(r.id, { purge_mode: value })}
+            >
+              <SelectTrigger className="w-60" aria-label={t("retention.col.purgeMode")}>
+                <SelectValue>{purgeModeLabel(t, draft.purge_mode)}</SelectValue>
+              </SelectTrigger>
+              <SelectContent>
+                {PURGE_MODES.map((m) => (
+                  <SelectItem key={m} value={m}>
+                    {purgeModeLabel(t, m)}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          );
+        },
+      },
+      {
+        id: "allowRestore",
+        enableSorting: false,
+        header: t("retention.col.allowRestore"),
+        cell: ({ row }) => {
+          const r = row.original;
+          const draft = drafts[r.id] ?? draftOf(r);
+          return (
+            <Switch
+              checked={draft.allow_restore}
+              disabled={busy}
+              aria-label={t("retention.allowRestoreAria", { name: nameOf(r) })}
+              onCheckedChange={(checked) => patch(r.id, { allow_restore: checked })}
+            />
+          );
+        },
+      },
+      {
+        id: "allowPurge",
+        enableSorting: false,
+        header: t("retention.col.allowPurge"),
+        cell: ({ row }) => {
+          const r = row.original;
+          const draft = drafts[r.id] ?? draftOf(r);
+          const purgeLocked = draft.purge_mode === "never";
+          return (
+            <div>
+              <Switch
+                checked={draft.allow_purge}
+                disabled={busy || purgeLocked}
+                aria-label={t("retention.allowPurgeAria", { name: nameOf(r) })}
+                onCheckedChange={(checked) => patch(r.id, { allow_purge: checked })}
+              />
+              {purgeLocked ? (
+                <p className="mt-f5 text-xs text-text-muted">{t("retention.purgeLocked")}</p>
+              ) : null}
+            </div>
+          );
+        },
+      },
+    ],
+    [busy, drafts, invalid, nameOf, patch, t],
+  );
+
   if (loading && rows.length === 0) return <LoadingState label={t("retention.loading")} />;
   if (loadError) {
     return (
@@ -197,10 +323,8 @@ export function RetentionPolicyPanel() {
     );
   }
 
-  const busy = !canEdit || saving;
-
   return (
-    <div className="space-y-3 rounded-card border border-surface-border p-4">
+    <div className={cn(mfCard.panel, "space-y-f13")}>
       {StepUpDialogElement}
       <UnsavedChangesGuard
         when={dirty}
@@ -208,13 +332,10 @@ export function RetentionPolicyPanel() {
         description={t("retention.unsaved.description")}
         confirmLabel={t("retention.unsaved.confirm")}
       />
-      <div>
-        <h3 className="text-sm font-semibold text-text-primary">{t("retention.title")}</h3>
-        <p className="text-xs text-text-muted">{t("retention.subtitle")}</p>
-      </div>
+      <PanelHeader title={t("retention.title")} description={t("retention.subtitle")} />
       {!permissionsLoading && !canEdit ? (
-        <div className="flex items-center gap-2 text-xs text-text-muted">
-          <Lock className="h-3.5 w-3.5" aria-hidden />
+        <div className="flex items-center gap-f8 text-xs text-text-muted">
+          <Lock className="size-f13" aria-hidden />
           {t("retention.readOnly")}
         </div>
       ) : null}
@@ -222,96 +343,12 @@ export function RetentionPolicyPanel() {
       {rows.length === 0 ? (
         <EmptyState title={t("retention.empty")} />
       ) : (
-        <Table>
-          <TableHeader>
-            <TableRow>
-              <TableHead className="whitespace-normal">{t("retention.col.module")}</TableHead>
-              <TableHead className="whitespace-normal">{t("retention.col.class")}</TableHead>
-              <TableHead className="whitespace-normal">{t("retention.col.years")}</TableHead>
-              <TableHead className="whitespace-normal">{t("retention.col.purgeMode")}</TableHead>
-              <TableHead className="whitespace-normal">{t("retention.col.allowRestore")}</TableHead>
-              <TableHead className="whitespace-normal">{t("retention.col.allowPurge")}</TableHead>
-            </TableRow>
-          </TableHeader>
-          <TableBody>
-            {rows.map((row) => {
-              const draft = drafts[row.id] ?? draftOf(row);
-              const purgeLocked = draft.purge_mode === "never";
-              const name = nameOf(row);
-              const hint = archiveClassHint(t, row.archive_class);
-              const yearsInvalid = invalid.includes(row.id);
-              return (
-                <TableRow key={row.id}>
-                  <TableCell>{archiveModuleLabel(t, row.module_code)}</TableCell>
-                  <TableCell className="whitespace-normal">
-                    <span className="font-medium">{archiveClassLabel(t, row.archive_class)}</span>
-                    {hint ? <p className="mt-1 text-[11px] text-text-muted">{hint}</p> : null}
-                  </TableCell>
-                  <TableCell>
-                    <Input
-                      type="number"
-                      min={0}
-                      className="w-24"
-                      aria-label={t("retention.yearsAria", { name })}
-                      aria-invalid={yearsInvalid || undefined}
-                      disabled={busy}
-                      value={draft.years}
-                      onChange={(e) => patch(row.id, { years: e.target.value })}
-                    />
-                    {yearsInvalid ? (
-                      <p className="mt-1 text-[11px] text-status-danger">
-                        {t("retention.yearsInvalid")}
-                      </p>
-                    ) : row.archive_class === "operational_history" ? (
-                      <p className="mt-1 text-[11px] text-text-muted">
-                        {t("retention.noShortening")}
-                      </p>
-                    ) : null}
-                  </TableCell>
-                  <TableCell>
-                    <Select
-                      value={draft.purge_mode}
-                      disabled={busy}
-                      onValueChange={(value) => patch(row.id, { purge_mode: value })}
-                    >
-                      <SelectTrigger className="w-48" aria-label={t("retention.col.purgeMode")}>
-                        <SelectValue>{purgeModeLabel(t, draft.purge_mode)}</SelectValue>
-                      </SelectTrigger>
-                      <SelectContent>
-                        {PURGE_MODES.map((m) => (
-                          <SelectItem key={m} value={m}>
-                            {purgeModeLabel(t, m)}
-                          </SelectItem>
-                        ))}
-                      </SelectContent>
-                    </Select>
-                  </TableCell>
-                  <TableCell>
-                    <Switch
-                      checked={draft.allow_restore}
-                      disabled={busy}
-                      aria-label={t("retention.allowRestoreAria", { name })}
-                      onCheckedChange={(checked) => patch(row.id, { allow_restore: checked })}
-                    />
-                  </TableCell>
-                  <TableCell>
-                    <Switch
-                      checked={draft.allow_purge}
-                      disabled={busy || purgeLocked}
-                      aria-label={t("retention.allowPurgeAria", { name })}
-                      onCheckedChange={(checked) => patch(row.id, { allow_purge: checked })}
-                    />
-                    {purgeLocked ? (
-                      <p className="mt-1 text-[11px] text-text-muted">
-                        {t("retention.purgeLocked")}
-                      </p>
-                    ) : null}
-                  </TableCell>
-                </TableRow>
-              );
-            })}
-          </TableBody>
-        </Table>
+        <DataTable
+          columns={columns}
+          data={rows}
+          paginated={false}
+          storageKey="archive-retention-policies"
+        />
       )}
 
       {canEdit && rows.length > 0 ? (
@@ -320,7 +357,7 @@ export function RetentionPolicyPanel() {
             dirty ? t("retention.pending", { count: pending.length + invalid.length }) : undefined
           }
         >
-          <div className="flex justify-end gap-2">
+          <div className="flex justify-end gap-f8">
             <Button
               variant="outline"
               disabled={!dirty || saving}
@@ -348,7 +385,7 @@ export function RetentionPolicyPanel() {
         confirmDisabled={saving}
         onConfirm={save}
       >
-        <ul className="list-disc space-y-1 pl-5 text-sm">
+        <ul className="list-disc space-y-f5 pl-f21 text-sm">
           {warnings.map((w) => (
             <li key={w}>{w}</li>
           ))}

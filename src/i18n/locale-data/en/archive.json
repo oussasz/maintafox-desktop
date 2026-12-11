@@ -74,6 +74,7 @@
   },
   "explorer": {
     "filtersTitle": "Browse and filter",
+    "browseTitle": "Browse",
     "tree": "By module, type and year",
     "treeEmpty": "Nothing archived yet.",
     "unknownYear": "Date unknown",

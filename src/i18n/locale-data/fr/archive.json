@@ -74,6 +74,7 @@
   },
   "explorer": {
     "filtersTitle": "Parcourir et filtrer",
+    "browseTitle": "Parcourir",
     "tree": "Par module, type et année",
     "treeEmpty": "Rien n’est encore archivé.",
     "unknownYear": "Date inconnue",
