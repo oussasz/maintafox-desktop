@@ -9,7 +9,6 @@ import { type FormEvent, useCallback, useEffect, useMemo, useState } from "react
 import { useTranslation } from "react-i18next";
 
 import { AssetPicker } from "@/components/assets/AssetPicker";
-import { LinkedEntityBadge } from "@/components/common/LinkedEntityBadge";
 import { DataTable } from "@/components/data/DataTable";
 import {
   Button,
@@ -100,6 +99,7 @@ export function InspectionSchedulesPanel({
         id: "schedule",
         accessorFn: (r) => r.schedule.code,
         header: t("schedules.columns.schedule"),
+        meta: { grow: true, growMinClass: "min-w-[7rem]" },
         cell: ({ row }) => (
           <div className="min-w-0">
             <p
@@ -118,7 +118,7 @@ export function InspectionSchedulesPanel({
         header: t("schedules.columns.route"),
         cell: ({ row }) => (
           <span
-            className="block max-w-[18rem] truncate text-sm"
+            className="block max-w-[7rem] truncate text-sm"
             title={`${row.original.template_name} (${row.original.template_code})`}
           >
             {row.original.template_name}{" "}
@@ -135,43 +135,37 @@ export function InspectionSchedulesPanel({
         cell: ({ row }) => {
           const r = row.original;
           const s = r.schedule;
+          // One line, cut with "…": the whole recurrence (and where it starts) is in the tooltip.
           if (s.trigger_kind === "meter") {
-            return (
-              <div className="flex flex-col gap-1 text-xs">
-                <span className="flex items-center gap-1">
-                  <Gauge className="h-3.5 w-3.5" aria-hidden />
-                  {t("schedules.everyMeter", {
-                    value: formatNumber(s.meter_interval ?? 0),
+            const every = t("schedules.everyMeter", {
+              value: formatNumber(s.meter_interval ?? 0),
+              unit: r.meter_unit ?? "",
+              meter: r.meter_name ?? "",
+            });
+            const now =
+              r.meter_lifetime_reading != null
+                ? t("schedules.meterNow", {
+                    value: formatNumber(r.meter_lifetime_reading),
                     unit: r.meter_unit ?? "",
-                    meter: r.meter_name ?? "",
-                  })}
-                </span>
-                <span className="flex flex-wrap items-center gap-1 text-text-muted">
-                  <LinkedEntityBadge
-                    entity="asset"
-                    code={r.meter_asset_code}
-                    entityId={r.meter_asset_id}
-                  />
-                  {r.meter_lifetime_reading != null
-                    ? t("schedules.meterNow", {
-                        value: formatNumber(r.meter_lifetime_reading),
-                        unit: r.meter_unit ?? "",
-                      })
-                    : null}
-                </span>
-              </div>
+                  })
+                : null;
+            const full = [every, r.meter_asset_code, now].filter(Boolean).join(" · ");
+            return (
+              <span className="flex max-w-[9rem] items-center gap-1 text-xs" title={full}>
+                <Gauge className="h-3.5 w-3.5 shrink-0" aria-hidden />
+                <span className="truncate">{every}</span>
+              </span>
             );
           }
+          const every = t(`schedules.every.${s.interval_unit ?? "day"}`, {
+            count: s.interval_value ?? 0,
+          });
+          const full = `${every} · ${t("schedules.from", { date: formatDateTime(s.anchor_at) })}`;
           return (
-            <div className="flex flex-col gap-0.5 text-xs">
-              <span className="flex items-center gap-1">
-                <CalendarClock className="h-3.5 w-3.5" aria-hidden />
-                {t(`schedules.every.${s.interval_unit ?? "day"}`, { count: s.interval_value ?? 0 })}
-              </span>
-              <span className="text-text-muted">
-                {t("schedules.from", { date: formatDateTime(s.anchor_at) })}
-              </span>
-            </div>
+            <span className="flex max-w-[9rem] items-center gap-1 text-xs" title={full}>
+              <CalendarClock className="h-3.5 w-3.5 shrink-0" aria-hidden />
+              <span className="truncate">{every}</span>
+            </span>
           );
         },
       },
@@ -179,16 +173,18 @@ export function InspectionSchedulesPanel({
         id: "assignee",
         accessorFn: (r) => r.assigned_to_name ?? r.assigned_team_name ?? "",
         header: t("schedules.columns.assignee"),
-        cell: ({ row }) => (
-          <div className="text-xs">
-            {row.original.assigned_to_name ? <p>{row.original.assigned_to_name}</p> : null}
-            {row.original.assigned_team_name ? (
-              <p className="text-text-muted">
-                {teamText(row.original.assigned_team_name, (name) => t("rounds.team", { name }))}
-              </p>
-            ) : null}
-          </div>
-        ),
+        cell: ({ row }) => {
+          const person = row.original.assigned_to_name;
+          const team = row.original.assigned_team_name
+            ? teamText(row.original.assigned_team_name, (name) => t("rounds.team", { name }))
+            : null;
+          const full = [person, team].filter(Boolean).join(" · ");
+          return (
+            <span className="block max-w-[6rem] truncate text-xs" title={full}>
+              {person ?? <span className="text-text-muted">{team}</span>}
+            </span>
+          );
+        },
       },
       {
         id: "next",
@@ -207,7 +203,7 @@ export function InspectionSchedulesPanel({
         cell: ({ row }) => {
           const r = row.original;
           return (
-            <div className="flex flex-wrap gap-1">
+            <div className="flex gap-1">
               <StatusChip label={t("schedules.open", { count: r.open_round_count })} tone="info" />
               {r.overdue_round_count > 0 ? (
                 <StatusChip
@@ -247,16 +243,17 @@ export function InspectionSchedulesPanel({
               header: () => <span className="sr-only">{t("schedules.edit")}</span>,
               cell: ({ row }: { row: { original: InspectionScheduleSummary } }) => (
                 <Button
-                  size="sm"
+                  size="icon"
                   variant="outline"
                   aria-label={t("schedules.editNamed", { name: row.original.schedule.name })}
+                  title={t("schedules.editNamed", { name: row.original.schedule.name })}
                   onClick={(e) => {
                     e.stopPropagation();
                     onEdit(row.original);
                   }}
                 >
-                  <Pencil className="mr-1.5" aria-hidden />
-                  {t("schedules.edit")}
+                  <Pencil aria-hidden />
+                  <span className="sr-only">{t("schedules.edit")}</span>
                 </Button>
               ),
             } satisfies ColumnDef<InspectionScheduleSummary>,
@@ -274,7 +271,14 @@ export function InspectionSchedulesPanel({
   }
   return (
     <div data-testid="inspection-schedule-list">
-      <DataTable columns={columns} data={rows} pageSize={20} isLoading={loading} skeletonRows={4} />
+      <DataTable
+        columns={columns}
+        data={rows}
+        pageSize={20}
+        density="compact"
+        isLoading={loading}
+        skeletonRows={4}
+      />
     </div>
   );
 }

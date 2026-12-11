@@ -173,7 +173,13 @@ export function VisualMetricCard(props: VisualMetricCardProps) {
   }
 
   const inner = (
-    <div className={mfVisualMetric.body}>
+    <div
+      className={cn(
+        mfVisualMetric.body,
+        // An alert badge ("Attention") sits under the figure: beside it, it squeezes the title and the text into a narrow column.
+        showViz && vizKind === "alert" && "flex-col items-stretch",
+      )}
+    >
       <div className={showViz ? mfVisualMetric.dataWithViz : mfVisualMetric.data}>
         <p className={cn(mfVisualMetric.title, accentTone)}>{title}</p>
         {context ? <p className={mfVisualMetric.context}>{context}</p> : null}
@@ -184,6 +190,8 @@ export function VisualMetricCard(props: VisualMetricCardProps) {
           className={cn(
             mfVisualMetric.vizWrap,
             gaugeStyle === "ring" && vizKind === "gauge" && "min-w-0 flex-none basis-auto",
+            vizKind === "alert" &&
+              "h-auto min-h-0 min-w-0 flex-none basis-auto justify-start self-start",
             accentTone,
           )}
         >

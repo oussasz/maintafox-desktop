@@ -82,14 +82,8 @@ export function EntityActivityTimeline({
     [filtered, typeLabel],
   );
 
-  const kindOptions = kindFilterOptions ?? [
-    { value: "all", label: kindAllLabel },
-    { value: "created", label: "Created" },
-    { value: "edited", label: "Edited" },
-    { value: "stock_movement", label: "Stock movement" },
-    { value: "reservation_created", label: "Reservation created" },
-    { value: "reservation_released", label: "Reservation released" },
-  ];
+  // Callers list the kinds their entity records; without them only "all" is offered.
+  const kindOptions = kindFilterOptions ?? [{ value: "all", label: kindAllLabel }];
 
   return (
     <div className="space-y-3">

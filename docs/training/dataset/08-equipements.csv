@@ -1,0 +1,31 @@
+asset_code,asset_name,class_code,criticality_code,status_code,org_node_code,manufacturer,model
+POM-REC-101,Pompe de réception du lait n°1,PUMP,A,ACTIVE_IN_SERVICE,LH-RECEP,Sulzer,CPE 80-250
+POM-REC-102,Pompe de réception du lait n°2 (secours),PUMP,B,ACTIVE_IN_SERVICE,LH-RECEP,Sulzer,CPE 80-250
+MOT-REC-101,Moteur de la pompe de réception n°1,MOTOR,B,ACTIVE_IN_SERVICE,LH-RECEP,Leroy-Somer,LSES 160 L
+CUV-REC-101,Cuve de réception du lait 10 000 L n°1,VESSEL,B,ACTIVE_IN_SERVICE,LH-RECEP,Prodinox,CR-10
+CUV-REC-102,Cuve de réception du lait 10 000 L n°2,VESSEL,B,ACTIVE_IN_SERVICE,LH-RECEP,Prodinox,CR-10
+VAN-REC-101,Vanne papillon d'entrée de réception,VALVE,C,ACTIVE_IN_SERVICE,LH-RECEP,GEA,Varivent 80
+SON-REC-101,Sonde de température de réception,INSTRUMENTATION,C,ACTIVE_IN_SERVICE,LH-RECEP,Endress+Hauser,TST434
+PAS-TRA-101,Pasteurisateur à plaques 5 000 L/h,HEAT_EXCHANGER,A,ACTIVE_IN_SERVICE,LH-TRANS,Alfa Laval,M10-BFG
+ECH-TRA-101,Échangeur de refroidissement du lait pasteurisé,HEAT_EXCHANGER,A,ACTIVE_IN_SERVICE,LH-TRANS,Alfa Laval,M6-FG
+HOM-TRA-101,Homogénéisateur haute pression,PUMP,A,ACTIVE_IN_SERVICE,LH-TRANS,GEA,Ariete 5400
+POM-TRA-101,Pompe d'alimentation du pasteurisateur n°1,PUMP,B,ACTIVE_IN_SERVICE,LH-TRANS,Sulzer,CPE 65-200
+POM-TRA-102,Pompe d'alimentation du pasteurisateur n°2,PUMP,B,ACTIVE_IN_SERVICE,LH-TRANS,Sulzer,CPE 65-200
+MOT-TRA-101,Moteur de la pompe d'alimentation n°1,MOTOR,B,ACTIVE_IN_SERVICE,LH-TRANS,Leroy-Somer,LSES 132 M
+CUV-TRA-101,Cuve tampon de lait pasteurisé 5 000 L,VESSEL,B,ACTIVE_IN_SERVICE,LH-TRANS,Prodinox,CT-5
+VAN-TRA-101,Vanne de déviation 3 voies du pasteurisateur,VALVE,A,ACTIVE_IN_SERVICE,LH-TRANS,GEA,Varivent 3V
+SON-TRA-101,Enregistreur de température de pasteurisation,INSTRUMENTATION,A,ACTIVE_IN_SERVICE,LH-TRANS,Endress+Hauser,TR10
+CNV-COND-101,Convoyeur d'entrée de la ligne de conditionnement,CONVEYOR,B,ACTIVE_IN_SERVICE,LH-COND,Interroll,CT-400
+CNV-COND-102,Convoyeur de sortie vers palettisation,CONVEYOR,C,ACTIVE_IN_SERVICE,LH-COND,Interroll,CT-400
+MOT-COND-101,Moteur du convoyeur d'entrée,MOTOR,C,ACTIVE_IN_SERVICE,LH-COND,Leroy-Somer,LSES 90 S
+MOT-COND-102,Moteur du convoyeur de sortie,MOTOR,C,ACTIVE_IN_SERVICE,LH-COND,Leroy-Somer,LSES 90 S
+BAL-COND-101,Contrôleuse pondérale de la ligne,INSTRUMENTATION,C,ACTIVE_IN_SERVICE,LH-COND,Mettler-Toledo,XS4000
+CHD-UTIL-101,Chaudière à vapeur 3 t/h,VESSEL,A,ACTIVE_IN_SERVICE,LH-UTIL,Cerney,CV-3000
+POM-UTIL-101,Pompe d'alimentation de la chaudière,PUMP,A,ACTIVE_IN_SERVICE,LH-UTIL,Grundfos,CR 10-12
+MOT-UTIL-101,Moteur de la pompe d'alimentation chaudière,MOTOR,B,ACTIVE_IN_SERVICE,LH-UTIL,Leroy-Somer,LSES 112 M
+VAN-UTIL-101,Vanne de régulation vapeur,VALVE,B,ACTIVE_IN_SERVICE,LH-UTIL,Spirax Sarco,25 LE
+COM-UTIL-101,Compresseur d'air à vis n°1 (55 kW),COMPRESSOR,A,ACTIVE_IN_SERVICE,LH-UTIL,Atlas Copco,GA 55
+COM-UTIL-102,Compresseur d'air à vis n°2 (secours),COMPRESSOR,B,ACTIVE_IN_SERVICE,LH-UTIL,Atlas Copco,GA 37
+CUV-UTIL-101,Réservoir d'air comprimé 1 000 L,VESSEL,B,ACTIVE_IN_SERVICE,LH-UTIL,Prodinox,RA-1000
+GRP-UTIL-101,Groupe froid eau glacée 150 kW,COMPRESSOR,A,ACTIVE_IN_SERVICE,LH-UTIL,Carrier,30RB-150
+ECH-UTIL-101,Échangeur eau glacée / eau de process,HEAT_EXCHANGER,B,ACTIVE_IN_SERVICE,LH-UTIL,Alfa Laval,M10-MFG

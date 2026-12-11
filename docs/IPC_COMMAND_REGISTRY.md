@@ -595,6 +595,33 @@ these commands.
 
 ---
 
+### Internal messaging (migration 303)
+
+Module `src-tauri/src/commands/messaging.rs`; TS service `src/services/messaging-service.ts`. State: `db`
+and `session`. Every command needs a session; a person reads only the conversations they take part in
+(`messaging::access`). Attachments are limited to 25 MB (`MSG_ATTACHMENT_TOO_LARGE`).
+
+| Command | Input | Output | Auth | Description |
+|---|---|---|---|---|
+| `msg_list_threads` | `folder: inbox\|starred\|archived\|sent`, `search?`, `limit?` | `ThreadSummary[]` | `msg.use` | The caller's conversations in a folder |
+| `msg_get_thread` | `threadId` | `ThreadDetail` | `msg.use` | Messages, participants and attachments of one conversation |
+| `msg_create_thread` | `input: NewThreadInput` | `Sent` | `msg.use` | New conversation to people or groups, with optional record links |
+| `msg_send_message` | `input: NewMessageInput` | `Sent` | `msg.use` | Reply in a conversation the caller takes part in |
+| `msg_add_participants` | `threadId`, `recipients` | `number` (people added) | `msg.use` | Adds people or groups to a conversation |
+| `msg_mark_thread` | `threadId`, `mark` | `()` | `msg.use` | Per-person marks: read, archive, unarchive, star, unstar, mute, unmute |
+| `msg_unread_count` | None | `number` | `msg.use` | Unread conversations of the caller |
+| `msg_search_recipients` | `query` | `RecipientOption[]` | `msg.use` | People and groups, by label |
+| `msg_search_link_targets` | `query`, `kinds?` | `RecordCard[]` | `msg.use` | Records a message can link to, limited to what the caller may see |
+| `msg_list_categories` | None | `MessageCategoryOption[]` | `msg.use` | Message categories from the reference data |
+| `msg_add_attachment` | `messageId`, `fileName`, `mimeType`, `fileBytes` | `AttachmentView` | `msg.use` | Author only; stored in the attachment folder, synced |
+| `msg_read_attachment` | `attachmentId` | `AttachmentFile` | `msg.use` | Only for a conversation the caller takes part in |
+| `msg_list_groups` | None | `MessagingGroup[]` | `msg.manage` | Messaging groups, active and inactive |
+| `msg_save_group` | `input: SaveGroupInput` | `number` (group id) | `msg.manage` | Create or edit; name unique in any letter case; members audited by label |
+| `msg_set_group_active` | `groupId`, `expectedRowVersion`, `active` | `()` | `msg.manage` | Activate or deactivate (optimistic row version) |
+| `msg_get_retention` | None | `RetentionSetting` | `msg.manage` | Retention period in years |
+| `msg_preview_retention` | `years` | `RetentionPreview` | `msg.manage` | What a new period would erase, nothing changed |
+| `msg_set_retention` | `years` | `RetentionSetting` | `msg.manage` + step-up | Changes the period; audited |
+
 ## Command Summary
 
 | Command | Rust handler | Auth required | AppState fields used | TypeScript service |

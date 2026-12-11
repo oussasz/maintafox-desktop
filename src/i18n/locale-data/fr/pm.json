@@ -457,7 +457,8 @@
   },
   "archive": {
     "title": "Plans retirés",
-    "count": "{{count}} retirés",
+    "count_one": "{{count}} retiré",
+    "count_other": "{{count}} retirés",
     "loadError": "Échec du chargement des plans retirés."
   },
   "autopilot": {

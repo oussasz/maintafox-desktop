@@ -898,36 +898,45 @@ export function RoleEditorPanel() {
   /** A shipped role is described by the application (translated), not by its stored text. */
   const shipped = selected ? isShippedRole(selected.name) : false;
 
-  const renderRole = (role: RoleWithPermissions) => (
-    <li key={role.id}>
-      <button
-        type="button"
-        onClick={() => requestSelect(role.id)}
-        aria-current={selectedId === role.id ? "true" : undefined}
-        className={cn(
-          "flex w-full items-center gap-2 rounded-tile px-3 py-2 text-left text-sm transition-colors",
-          selectedId === role.id
-            ? "bg-primary/10 text-primary"
-            : "text-text-primary hover:bg-surface-2",
-        )}
-      >
-        {role.is_system ? (
-          <Lock className="h-3.5 w-3.5 shrink-0 text-text-secondary" aria-hidden />
-        ) : null}
-        <span className="min-w-0 flex-1 truncate" title={roleName(role.name)}>
-          {roleName(role.name)}
-        </span>
-        <span
-          className="flex items-center gap-0.5 text-[11px] text-text-secondary"
-          title={t("console.roleEditor.holders")}
+  const renderRole = (role: RoleWithPermissions) => {
+    const holderTotal = holders.get(role.id) ?? 0;
+    // "1 compte actif · 111 permissions": the bare numbers on the row carry no label.
+    const countsLabel = `${t("console.roleEditor.holdersCount", { count: holderTotal })} · ${t(
+      "console.roleEditor.permissionsCount",
+      { count: role.permissions.length },
+    )}`;
+    return (
+      <li key={role.id}>
+        <button
+          type="button"
+          onClick={() => requestSelect(role.id)}
+          aria-current={selectedId === role.id ? "true" : undefined}
+          className={cn(
+            "flex w-full items-center gap-2 rounded-tile px-3 py-2 text-left text-sm transition-colors",
+            selectedId === role.id
+              ? "bg-primary/10 text-primary dark:bg-primary-light/20 dark:text-text-primary"
+              : "text-text-primary hover:bg-surface-2",
+          )}
         >
-          <Users className="h-3 w-3" aria-hidden />
-          {holders.get(role.id) ?? 0}
-        </span>
-        <span className="text-[11px] text-text-secondary">· {role.permissions.length}</span>
-      </button>
-    </li>
-  );
+          {role.is_system ? (
+            <Lock className="h-3.5 w-3.5 shrink-0 text-text-secondary" aria-hidden />
+          ) : null}
+          <span className="min-w-0 flex-1 truncate" title={roleName(role.name)}>
+            {roleName(role.name)}
+          </span>
+          <span
+            className="flex shrink-0 items-center gap-0.5 whitespace-nowrap text-[11px] text-text-secondary"
+            title={countsLabel}
+            aria-label={countsLabel}
+          >
+            <Users className="h-3 w-3" aria-hidden />
+            {holderTotal}
+            <span aria-hidden="true"> · {role.permissions.length}</span>
+          </span>
+        </button>
+      </li>
+    );
+  };
 
   return (
     <div className="flex min-h-[28rem] flex-1 flex-col gap-4">

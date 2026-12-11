@@ -23,7 +23,11 @@ export function PmAssetCell({
   return (
     <div className="min-w-0">
       {code ? <div className="font-mono text-xs">{code}</div> : null}
-      {name ? <div className="max-w-[200px] truncate text-xs text-text-muted">{name}</div> : null}
+      {name ? (
+        <div className="max-w-[150px] truncate text-xs text-text-muted" title={name}>
+          {name}
+        </div>
+      ) : null}
     </div>
   );
 }

@@ -1,0 +1,13 @@
+code article;désignation;unité;famille;réf. fabricant;fabricant;code fournisseur principal;réf. fournisseur;stock mini;point de commande;stock maxi;quantité économique;criticité;type de stockage;catégorie fiscale;actif
+ROUL-6205;Roulement à billes 6205-2RS;U;;6205-2RS;SKF;FRN-001;SKF-6205;4;8;20;10;;stocké;TVA_20;
+ROUL-6309;Roulement à billes 6309-2Z;U;;6309-2Z;SKF;FRN-001;SKF-6309;2;4;10;4;;stocké;TVA_20;
+COURR-B50;Courroie trapézoïdale B50;U;;B50;Optibelt;FRN-001;OPT-B50;2;4;10;4;;stocké;TVA_20;
+GARN-MEC-35;Garniture mécanique 35 mm pompe lait;U;;GM-35;Sulzer;FRN-002;HP-GM35;1;2;4;2;;stocké;TVA_20;
+JOINT-PLAQ-PAS;Jeu de joints de plaques pasteurisateur;U;;JP-PAS-01;Alfa Laval;FRN-002;HP-JPP;1;1;3;1;;stocké;TVA_20;
+FILT-HUILE-COMP;Filtre à huile compresseur à vis;U;;FH-55;Atlas Copco;FRN-004;LN-FH55;2;3;6;3;;stocké;TVA_20;
+HUILE-ISO68;Huile hydraulique ISO VG 68 (fût 20 L);L;;VG68;Total;FRN-004;LN-VG68;40;60;200;100;;stocké;TVA_20;
+GRAISSE-EP2;Graisse EP2 au lithium (cartouche);U;;EP2-400;Total;FRN-004;LN-EP2;10;20;60;24;;stocké;TVA_20;
+CONT-25A;Contacteur tripolaire 25 A;U;;LC1D25;Schneider;FRN-003;EP-LC1D25;2;3;8;4;;stocké;TVA_20;
+REL-THERM;Relais thermique 9-13 A;U;;LRD14;Schneider;FRN-003;EP-LRD14;2;3;6;3;;stocké;TVA_20;
+SONDE-PT100;Sonde de température PT100;U;;PT100-A;Endress+Hauser;FRN-003;EP-PT100;1;2;5;2;;stocké;TVA_20;
+FUS-16A;Fusible cartouche 16 A (boîte de 10);U;;gG16;Legrand;FRN-003;EP-FUS16;3;5;12;5;;stocké;TVA_20;

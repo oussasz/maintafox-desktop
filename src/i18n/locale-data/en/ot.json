@@ -963,6 +963,7 @@
     "pinLabel": "PIN code (step-up auth)",
     "pinPlaceholder": "Enter PIN…",
     "blockingConditions": "Blocking conditions:",
+    "mechCompleteBlocked": "Mechanical completion blocked.",
     "noDowntimeProductionHint": "Production impact is recorded. Add a downtime segment or attest no production downtime with a justification (minimum 8 characters).",
     "noDowntimeAttestation": "No production downtime (attestation)",
     "noDowntimeReason": "Justification (required when attesting)",

@@ -18,6 +18,9 @@ use serde::{Deserialize, Serialize};
 use std::path::Path;
 use uuid::Uuid;
 
+/// Folder of DI files under the app data directory: `di_attachments/<DI id>/<file>`.
+pub const STORAGE_DIRECTORY: &str = "di_attachments";
+
 // ═══════════════════════════════════════════════════════════════════════════════
 // Types
 // ═══════════════════════════════════════════════════════════════════════════════
@@ -176,7 +179,7 @@ pub async fn save_di_attachment(
 
     // ── Generate unique relative path ─────────────────────────────────────
     let uuid = Uuid::new_v4();
-    let relative_path = format!("di_attachments/{}/{}-{}", input.di_id, uuid, sanitized_name);
+    let relative_path = format!("{STORAGE_DIRECTORY}/{}/{}-{}", input.di_id, uuid, sanitized_name);
 
     // ── Write to disk ─────────────────────────────────────────────────────
     let absolute_path = app_data_dir.join(&relative_path);
@@ -365,6 +368,18 @@ pub async fn read_di_attachment_preview(
         ]));
     }
 
+    // A row naming a file outside the DI folder (received from another device) is never read.
+    if !crate::sync::media::path_in_storage_directory(&relative_path, STORAGE_DIRECTORY) {
+        tracing::warn!(
+            attachment_id,
+            relative_path,
+            "DI attachment outside its folder: not read"
+        );
+        return Err(AppError::NotFound {
+            entity: "DiAttachmentFile".into(),
+            id: attachment_id.to_string(),
+        });
+    }
     let abs = app_data_dir.join(&relative_path);
     if !abs.is_file() {
         return Err(AppError::NotFound {

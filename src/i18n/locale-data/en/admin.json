@@ -984,6 +984,7 @@
       "selectRole": "Choose a role",
       "scopeType": "Scope Type",
       "scopeReference": "Scope Reference",
+      "scopeReferencePlaceholder": "Leave empty: the whole scope of the chosen type",
       "allowedDomains": "Allowed Domains",
       "selectDomains": "Select domains",
       "requiresStepUp": "Require step-up for publishing"

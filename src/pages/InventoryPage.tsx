@@ -327,7 +327,7 @@ export function InventoryPage() {
             </span>
           );
         },
-        meta: { grow: true, frozen: true, growMinClass: "min-w-[12rem]" },
+        meta: { grow: true, frozen: true, growMinClass: "min-w-[9rem]" },
         sortingFn: (a, b) => {
           const byName = a.original.article_name.localeCompare(b.original.article_name);
           if (articleSortKey === "name") return byName;
@@ -468,6 +468,22 @@ export function InventoryPage() {
       },
     ],
     [articleSortKey, formatCurrency, formatQty, t],
+  );
+
+  // With the detail panel open the list pane is narrow: keep the columns that identify the article
+  // and say whether it can be issued; the figures are in the panel. No sideways scroll.
+  const listColumns = useMemo(
+    () =>
+      selectedArticle == null
+        ? articleColumns
+        : articleColumns.filter(
+            (c) =>
+              "accessorKey" in c &&
+              ["article_code", "article_name", "available_qty", "is_active"].includes(
+                String(c.accessorKey),
+              ),
+          ),
+    [articleColumns, selectedArticle],
   );
 
   /**
@@ -1024,7 +1040,7 @@ export function InventoryPage() {
                       // A new key re-sorts: the table caches its sorted rows by sort state, not by sort function.
                       key={articleSortKey}
                       initialSorting={[{ id: "article_name", desc: false }]}
-                      columns={articleColumns}
+                      columns={listColumns}
                       data={filteredArticles}
                       isLoading={loading}
                       searchable={false}

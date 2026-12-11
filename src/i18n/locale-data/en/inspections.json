@@ -413,7 +413,7 @@
       "route": "Round template / route",
       "trigger": "Recurrence",
       "assignee": "Assigned to",
-      "next": "Next round",
+      "next": "Next",
       "rounds": "Rounds",
       "active": "State"
     },

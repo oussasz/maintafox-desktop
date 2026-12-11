@@ -111,19 +111,22 @@ export function InspectionAnomaliesPanel({
         id: "finding",
         accessorFn: (r) => r.checkpoint_code ?? "",
         header: t("anomalies.columns.finding"),
-        meta: { grow: true, growMinClass: "min-w-[14rem]" },
+        meta: { grow: true, growMinClass: "min-w-[10rem]" },
         cell: ({ row }) => {
           const r = row.original;
+          const anomalyTypeLabel = t(`review.anomalyType.${r.anomaly.anomaly_type}`, {
+            defaultValue: t("anomalies.otherType"),
+          });
           return (
             <div className="min-w-0 space-y-0.5">
-              <p className="flex items-center gap-1.5 font-medium text-text-primary">
+              <p className="flex min-w-0 items-center gap-1.5 font-medium text-text-primary">
                 <FileWarning className="h-4 w-4 shrink-0 text-tone-attention-fg" aria-hidden />
-                {t(`review.anomalyType.${r.anomaly.anomaly_type}`, {
-                  defaultValue: t("anomalies.otherType"),
-                })}
+                <span className="truncate" title={anomalyTypeLabel}>
+                  {anomalyTypeLabel}
+                </span>
               </p>
               <p
-                className="text-xs text-text-muted"
+                className="truncate text-xs text-text-muted"
                 title={`${r.checkpoint_code ?? ""}${r.checkpoint_description ? ` — ${r.checkpoint_description}` : ""}`}
               >
                 <span className="font-mono">{r.checkpoint_code}</span>
@@ -180,7 +183,7 @@ export function InspectionAnomaliesPanel({
         cell: ({ row }) => (
           <Button
             variant="link"
-            className="h-auto max-w-[22rem] justify-start px-0 py-0 text-left text-xs"
+            className="h-auto max-w-[11rem] justify-start px-0 py-0 text-left text-xs"
             title={`${row.original.template_name} · ${formatDateTime(row.original.round_scheduled_at)}`}
             onClick={(e) => {
               e.stopPropagation();
@@ -234,7 +237,7 @@ export function InspectionAnomaliesPanel({
             return <span className="text-xs text-text-muted">—</span>;
           }
           return (
-            <div className="flex max-w-[16rem] flex-wrap gap-1.5">
+            <div className="flex max-w-[14rem] flex-wrap gap-1.5">
               {canDi ? (
                 <Button
                   size="sm"

@@ -44,6 +44,8 @@ pub mod team;
 pub mod team_member;
 #[cfg(test)]
 mod team_tests;
+#[cfg(test)]
+mod training_dataset_tests;
 pub mod wo_history;
 #[cfg(test)]
 mod wo_history_tests;

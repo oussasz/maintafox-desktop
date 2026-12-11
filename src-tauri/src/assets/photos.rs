@@ -11,6 +11,15 @@ use crate::errors::{AppError, AppResult};
 
 const MAX_FILE_BYTES: u64 = 5 * 1024 * 1024;
 
+/// Folder of equipment photos under the app data directory: `asset_photos/<asset id>/<file>`.
+pub const STORAGE_DIRECTORY: &str = "asset_photos";
+
+/// A row naming a file outside the photo folder (received from another device) is never opened,
+/// shown or removed.
+fn inside_folder(relative_path: &str) -> bool {
+    crate::sync::media::path_in_storage_directory(relative_path, STORAGE_DIRECTORY)
+}
+
 #[derive(Debug, Deserialize)]
 pub struct UploadAssetPhotoPayload {
     pub asset_id: i64,
@@ -52,14 +61,21 @@ fn map_row(row: &QueryResult, app_data_dir: &Path) -> AppResult<AssetPhoto> {
         .try_get("", "relative_path")
         .map_err(|e| decode_err("relative_path", e))?;
     let abs: PathBuf = app_data_dir.join(&relative_path);
-    if !abs.exists() {
+    let inside = inside_folder(&relative_path);
+    if !inside {
+        tracing::warn!(relative_path, "asset photo outside its folder: no file path given");
+    } else if !abs.exists() {
         tracing::warn!(
             relative_path,
             absolute_path = %abs.display(),
             "asset photo file missing on disk"
         );
     }
-    let mut file_path = abs.to_string_lossy().to_string();
+    let mut file_path = if inside {
+        abs.to_string_lossy().to_string()
+    } else {
+        String::new()
+    };
     if cfg!(windows) {
         if let Some(stripped) = file_path.strip_prefix(r"\\?\") {
             file_path = stripped.to_string();
@@ -148,6 +164,13 @@ pub async fn read_asset_photo_preview(
         .try_get("", "relative_path")
         .map_err(|e| decode_err("relative_path", e))?;
     let mime_type: String = row.try_get("", "mime_type").map_err(|e| decode_err("mime_type", e))?;
+    if !inside_folder(&relative_path) {
+        tracing::warn!(photo_id, relative_path, "asset photo outside its folder: not read");
+        return Err(AppError::NotFound {
+            entity: "asset_photo_file".into(),
+            id: photo_id.to_string(),
+        });
+    }
     let abs: PathBuf = app_data_dir.join(&relative_path);
 
     if !abs.exists() {
@@ -254,7 +277,7 @@ pub async fn upload_asset_photo(
 
     let uuid = Uuid::new_v4();
     let photo_entity_sync_id = crate::sync::identity::new_entity_sync_id();
-    let relative_path = format!("asset_photos/{}/{}.{}", payload.asset_id, uuid, safe_ext);
+    let relative_path = format!("{STORAGE_DIRECTORY}/{}/{}.{}", payload.asset_id, uuid, safe_ext);
 
     let absolute_path = app_data_dir.join(&relative_path);
     if let Some(parent) = absolute_path.parent() {
@@ -369,9 +392,13 @@ pub async fn delete_asset_photo(db: &DatabaseConnection, app_data_dir: &Path, ph
     .await?;
     txn.commit().await?;
 
-    // Remove the file only once the row is gone, so a failed delete keeps the photo intact.
-    let abs = app_data_dir.join(&relative_path);
-    let _ = std::fs::remove_file(&abs);
+    // Remove the file only once the row is gone, so a failed delete keeps the photo intact; never a
+    // file outside the photo folder.
+    if inside_folder(&relative_path) {
+        let _ = std::fs::remove_file(app_data_dir.join(&relative_path));
+    } else {
+        tracing::warn!(photo_id, relative_path, "asset photo outside its folder: file kept");
+    }
 
     Ok(())
 }
