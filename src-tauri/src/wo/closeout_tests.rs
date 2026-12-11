@@ -1491,9 +1491,21 @@ pub(crate) mod tests {
                 );
             }
 
-            // The close-out form shows the chosen row first.
+            // The close-out form shows the chosen row only; both rows are kept.
             let details = closeout::get_failure_details(&db, wo_id).await.expect("details");
-            assert_eq!(details.len(), 2, "nothing merged or deleted");
+            assert_eq!(details.len(), 1, "only the active row is read");
+            let kept: i64 = db
+                .query_one(Statement::from_sql_and_values(
+                    DbBackend::Sqlite,
+                    "SELECT COUNT(*) AS n FROM work_order_failure_details WHERE work_order_id = ?",
+                    [wo_id.into()],
+                ))
+                .await
+                .expect("count")
+                .expect("row")
+                .try_get("", "n")
+                .expect("n");
+            assert_eq!(kept, 2, "nothing merged or deleted");
             assert_eq!(details[0].notes.as_deref(), Some("A"), "a_first: {a_first}");
 
             // The close-out gate reads the coded row: no "failure mode required".

@@ -54,13 +54,14 @@ async fn apply_op(
     operation: &str,
     payload: &Payload,
 ) -> ApplyOutcome {
-    let layout = crate::sync::row_layout::layout(db, entity_type).await.expect("layout");
     let tx = db.begin().await.expect("begin");
-    let outcome = crate::sync::row_codec::apply_row(
+    // The inbox pass's own apply: capture suppressed around the row's write and its hooks.
+    let outcome = crate::sync::materialize::apply_inbound_payload(
         &tx,
-        &layout,
+        entity_type,
         sync_id,
         operation,
+        0,
         &serde_json::to_string(payload).expect("json"),
     )
     .await
