@@ -95,4 +95,80 @@ describe("useModalLock", () => {
     });
     expect(app.hasAttribute("inert")).toBe(false);
   });
+
+  it("puts back inert / aria-hidden someone else removes while open, and clears them on close", async () => {
+    const app = document.createElement("div");
+    app.setAttribute("data-extra", "");
+    // Already inert from another screen (like the update lock) when the overlay opens.
+    app.setAttribute("inert", "");
+    document.body.append(app);
+    const { rerender } = render(<Overlay open label="a" />);
+    expect(app).toHaveAttribute("aria-hidden", "true");
+
+    // The other screen closes and clears what it set: the overlay is still open.
+    await act(async () => {
+      app.removeAttribute("inert");
+      app.removeAttribute("aria-hidden");
+    });
+    expect(app).toHaveAttribute("inert");
+    expect(app).toHaveAttribute("aria-hidden", "true");
+
+    // Both released: nothing left behind, and no fight over the attributes.
+    rerender(<Overlay open={false} label="a" />);
+    await act(async () => {});
+    expect(app.hasAttribute("inert")).toBe(false);
+    expect(app.hasAttribute("aria-hidden")).toBe(false);
+  });
+
+  it("keeps a node inert another holder set while that holder is still open", async () => {
+    const app = document.createElement("div");
+    app.setAttribute("data-extra", "");
+    app.setAttribute("inert", "");
+    document.body.append(app);
+    const { rerender } = render(<Overlay open label="a" />);
+    rerender(<Overlay open={false} label="a" />);
+    await act(async () => {});
+    // The other holder (still open) set it, so it stays.
+    expect(app).toHaveAttribute("inert");
+    app.removeAttribute("inert");
+  });
+
+  it("makes a modal screen already on the page when it opens inert, and restores it", () => {
+    const screenBelow = document.createElement("div");
+    screenBelow.setAttribute("data-extra", "");
+    screenBelow.setAttribute("aria-modal", "true");
+    document.body.append(screenBelow);
+    const { rerender } = render(<Overlay open label="a" />);
+    expect(screenBelow).toHaveAttribute("inert");
+    expect(screenBelow).toHaveAttribute("aria-hidden", "true");
+    rerender(<Overlay open={false} label="a" />);
+    expect(screenBelow.hasAttribute("inert")).toBe(false);
+    expect(screenBelow.hasAttribute("aria-hidden")).toBe(false);
+  });
+
+  it("keeps keys typed in the overlay from every listener of the app behind it", () => {
+    const seen: string[] = [];
+    // Registered before the overlay opens, like Radix's Escape handler (document capture).
+    const onDocCapture = (e: KeyboardEvent) => seen.push(`doc-capture:${e.key}`);
+    const onWindow = (e: KeyboardEvent) => seen.push(`window:${e.key}`);
+    document.addEventListener("keydown", onDocCapture, true);
+    window.addEventListener("keydown", onWindow);
+    try {
+      const { getByText, rerender } = render(<Overlay open label="a" />);
+      const first = getByText("a first");
+      first.focus();
+      const escapeNotPrevented = fireEvent.keyDown(first, { key: "Escape" });
+      expect(escapeNotPrevented).toBe(true); // propagation stops, the default action does not
+      const letter = fireEvent.keyDown(first, { key: "a" });
+      expect(letter).toBe(true);
+      expect(seen).toEqual([]);
+
+      rerender(<Overlay open={false} label="a" />);
+      fireEvent.keyDown(document.body, { key: "Escape" });
+      expect(seen).toEqual(["doc-capture:Escape", "window:Escape"]);
+    } finally {
+      document.removeEventListener("keydown", onDocCapture, true);
+      window.removeEventListener("keydown", onWindow);
+    }
+  });
 });

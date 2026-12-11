@@ -128,6 +128,22 @@ describe("session-lost overlay: modal focus and inert", () => {
     expect(surface().contains(document.activeElement)).toBe(true);
   });
 
+  it("keeps Escape typed in the overlay from a document listener registered before it opened", async () => {
+    const seen: string[] = [];
+    const onDocCapture = (e: KeyboardEvent) => seen.push(e.key);
+    document.addEventListener("keydown", onDocCapture, true);
+    try {
+      renderApp();
+      openLock();
+      const password = document.getElementById("auth-lock-password") as HTMLInputElement;
+      await waitFor(() => expect(document.activeElement).toBe(password));
+      expect(fireEvent.keyDown(password, { key: "Escape" })).toBe(true);
+      expect(seen).toEqual([]);
+    } finally {
+      document.removeEventListener("keydown", onDocCapture, true);
+    }
+  });
+
   it("on close removes only its own attributes and gives focus back", async () => {
     const { container } = renderApp();
     const appButton = screen.getByText("app button");

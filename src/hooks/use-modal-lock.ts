@@ -1,6 +1,6 @@
-import { type RefObject, useEffect } from "react";
+import { type RefObject, useLayoutEffect } from "react";
 
-import { isBlockingGateActive, setBlockingGateActive } from "@/lib/blocking-gate";
+import { acquireBlockingGate } from "@/lib/blocking-gate";
 
 /**
  * Makes a full-screen overlay truly modal while `active` is true: everything else on the page is
@@ -22,17 +22,20 @@ import { isBlockingGateActive, setBlockingGateActive } from "@/lib/blocking-gate
  * a reference count. When the overlay closes while another full-screen modal screen is still on
  * top of the page (a direct `<body>` child with `aria-modal="true"`, e.g. the update lock, which
  * leaves nodes that were already inert to their holder), the release waits until that screen is
- * gone, so closing this overlay never makes the app reachable under the other one.
+ * gone, so closing this overlay never makes the app reachable under the other one. While a node
+ * is claimed, an `inert` / `aria-hidden` someone else removes from it is put back (see `guard`).
  *
  * Focus: on open the previously focused element is remembered and focus moves into the overlay
  * (onto the overlay itself, which needs `tabIndex={-1}`, unless something inside already has it).
  * Tab / Shift+Tab cycle among the visible, enabled focusable elements inside the overlay
  * (recomputed on every key press; nothing reaches the app or the window chrome), and focus that
  * lands outside is pulled back in. On close focus returns to the remembered element if it is
- * still in the document. Document-level shortcuts are held off meanwhile (`blocking-gate`).
+ * still in the document. Keys typed in the overlay reach no window/document listener of the app,
+ * and document-level shortcuts are held off meanwhile (`blocking-gate`).
  */
 export function useModalLock(rootRef: RefObject<HTMLElement | null>, active: boolean): void {
-  useEffect(() => {
+  // Layout effect: the page is inert in the same frame the overlay appears (no late-inert frame).
+  useLayoutEffect(() => {
     const root = rootRef.current;
     if (!active || !root) return;
 
@@ -57,11 +60,9 @@ export function useModalLock(rootRef: RefObject<HTMLElement | null>, active: boo
     });
     observer.observe(document.body, { childList: true });
 
-    const gateWasActive = isBlockingGateActive();
-    setBlockingGateActive(true);
+    const releaseGate = acquireBlockingGate();
 
-    const onKeyDown = (e: KeyboardEvent) => {
-      if (e.key !== "Tab" || !isTop(root)) return;
+    const trapTab = (e: KeyboardEvent) => {
       e.preventDefault();
       const items = focusableIn(root);
       if (items.length === 0) {
@@ -75,22 +76,32 @@ export function useModalLock(rootRef: RefObject<HTMLElement | null>, active: boo
       else next = (index + (e.shiftKey ? -1 : 1) + items.length) % items.length;
       items[next]?.focus();
     };
+    // Window capture runs before any document listener (Radix registers its Escape handler on
+    // document capture) and before the target: keys typed in the overlay reach no listener of
+    // the app behind it. Only propagation stops; the default action (typing, Enter submitting the
+    // form) still happens, except Tab, which the trap handles. React key handlers inside the
+    // overlay therefore do not run either (it has none).
+    const onKey = (e: KeyboardEvent) => {
+      if (!isTop(root)) return;
+      if (e.type === "keydown" && e.key === "Tab") trapTab(e);
+      if (e.target instanceof Node && root.contains(e.target)) e.stopPropagation();
+    };
     const onFocusIn = (e: FocusEvent) => {
       if (!isTop(root) || (e.target instanceof Node && root.contains(e.target))) return;
       (focusableIn(root)[0] ?? root).focus();
     };
     openRoots.push(root);
-    document.addEventListener("keydown", onKeyDown, true);
+    for (const type of KEY_EVENTS) window.addEventListener(type, onKey, true);
     document.addEventListener("focusin", onFocusIn, true);
 
     if (!root.contains(document.activeElement)) root.focus();
 
     return () => {
-      document.removeEventListener("keydown", onKeyDown, true);
+      for (const type of KEY_EVENTS) window.removeEventListener(type, onKey, true);
       document.removeEventListener("focusin", onFocusIn, true);
       openRoots.splice(openRoots.indexOf(root), 1);
       observer.disconnect();
-      setBlockingGateActive(gateWasActive);
+      releaseGate();
       releaseWhenUncovered(Array.from(claimed), root);
       if (previous?.isConnected && !previous.closest("[inert]")) previous.focus();
     };
@@ -104,6 +115,8 @@ function isTop(root: HTMLElement): boolean {
   return openRoots[openRoots.length - 1] === root;
 }
 
+const KEY_EVENTS = ["keydown", "keyup", "keypress"] as const;
+
 const SKIPPED_TAGS = new Set(["SCRIPT", "STYLE", "TEMPLATE", "LINK", "NOSCRIPT"]);
 
 interface Claim {
@@ -114,6 +127,42 @@ interface Claim {
 
 /** Nodes this hook marked, shared by every holder (reference count). */
 const claims = new Map<HTMLElement, Claim>();
+
+const GUARDED = ["inert", "aria-hidden"];
+
+/**
+ * While a node is claimed, nobody else may make it reachable: if another screen removes `inert` or
+ * `aria-hidden` (e.g. the update lock clearing what it set when it closes), it is put back and from
+ * then on belongs to this hook, so the last release here clears it. Only `releaseNode` removes
+ * the claim first, so its own removals are never put back.
+ */
+const guard = typeof MutationObserver === "undefined" ? null : new MutationObserver(reprotect);
+
+function reprotect(records: MutationRecord[]): void {
+  for (const record of records) {
+    const el = record.target as HTMLElement;
+    const claim = claims.get(el);
+    if (!claim) continue;
+    if (!el.hasAttribute("inert")) {
+      el.setAttribute("inert", "");
+      claim.setInert = true;
+    }
+    if (el.getAttribute("aria-hidden") !== "true") {
+      el.setAttribute("aria-hidden", "true");
+      claim.setHidden = true;
+    }
+  }
+}
+
+/** Watches exactly the claimed nodes (an observer cannot stop watching a single node). */
+function rewatch(): void {
+  if (!guard) return;
+  reprotect(guard.takeRecords());
+  guard.disconnect();
+  for (const el of claims.keys()) {
+    guard.observe(el, { attributes: true, attributeFilter: GUARDED });
+  }
+}
 
 function claimNode(el: HTMLElement): void {
   const existing = claims.get(el);
@@ -126,6 +175,7 @@ function claimNode(el: HTMLElement): void {
   if (setInert) el.setAttribute("inert", "");
   if (setHidden) el.setAttribute("aria-hidden", "true");
   claims.set(el, { count: 1, setInert, setHidden });
+  rewatch();
 }
 
 function releaseNode(el: HTMLElement): void {
@@ -134,6 +184,7 @@ function releaseNode(el: HTMLElement): void {
   claim.count -= 1;
   if (claim.count > 0) return;
   claims.delete(el);
+  rewatch();
   if (claim.setInert) el.removeAttribute("inert");
   if (claim.setHidden) el.removeAttribute("aria-hidden");
 }
