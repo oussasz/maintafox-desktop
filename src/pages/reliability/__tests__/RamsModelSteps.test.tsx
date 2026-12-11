@@ -1678,6 +1678,12 @@ describe("StudyDecisionsStep", () => {
   });
 });
 
+/** Opens a shared Select (Radix) and picks one option by its name. */
+async function chooseOption(trigger: HTMLElement, name: string | RegExp) {
+  fireEvent.keyDown(trigger, { key: "Enter" });
+  fireEvent.click(await screen.findByRole("option", { name }));
+}
+
 describe("DecisionDialog", () => {
   const emptyAnalysis = {
     effective_time_basis: "operating",
@@ -1736,18 +1742,13 @@ describe("DecisionDialog", () => {
       />,
     );
     const type = await screen.findByRole("combobox", { name: "Work order type" });
-    await waitFor(() =>
-      expect(screen.getByRole("option", { name: "Emergency repair" })).toBeInTheDocument(),
-    );
-    expect(type).toHaveValue("");
-    expect(screen.getByRole("option", { name: "Choose the work-order type…" })).toBeInTheDocument();
+    // Nothing is preset: the field shows its prompt until the analyst chooses.
+    expect(type).toHaveTextContent("Choose the work-order type…");
     fireEvent.change(screen.getByRole("textbox", { name: "Decision" }), {
       target: { value: "Alignment check" },
     });
-    fireEvent.change(screen.getByRole("combobox", { name: "Equipment" }), {
-      target: { value: "10" },
-    });
-    fireEvent.change(type, { target: { value: "emergency" } });
+    await chooseOption(screen.getByRole("combobox", { name: "Equipment" }), /P-101/);
+    await chooseOption(type, "Emergency repair");
     const submit = screen.getByRole("button", { name: "Send for approval" });
     expect(submit).toBeDisabled();
     fireEvent.change(screen.getByRole("textbox", { name: "Justification (required)" }), {
@@ -1794,7 +1795,9 @@ describe("DecisionDialog", () => {
     expect(await screen.findByText("Edit the decision")).toBeInTheDocument();
     expect(screen.getByRole("textbox", { name: "Decision" })).toHaveValue("Alignment check");
     await waitFor(() =>
-      expect(screen.getByRole("combobox", { name: "Work order type" })).toHaveValue("emergency"),
+      expect(screen.getByRole("combobox", { name: "Work order type" })).toHaveTextContent(
+        "Emergency repair",
+      ),
     );
     const submit = screen.getByRole("button", { name: "Save the change" });
     expect(submit).toBeDisabled();
@@ -1914,7 +1917,7 @@ describe("RatingScalesDialog", () => {
       />,
     );
     expect(screen.getByRole("note")).toHaveTextContent(/shared by every FMECA study/);
-    fireEvent.click(screen.getByRole("tab", { name: "Occurrence" }));
+    fireEvent.mouseDown(screen.getByRole("tab", { name: "Occurrence" }));
     const threshold = screen.getByRole("textbox", {
       name: "Threshold of rating 3 (failures per year)",
     });

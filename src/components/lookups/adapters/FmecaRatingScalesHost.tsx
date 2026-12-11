@@ -12,7 +12,10 @@ import { useTranslation } from "react-i18next";
 import { RatingScalesDialog } from "@/components/reliability/study/RatingScalesDialog";
 import { Button } from "@/components/ui/button";
 import { ErrorState, LoadingState } from "@/components/ui/data-state";
+import { PanelHeader } from "@/components/ui/panel-header";
+import { mfEntityForm } from "@/design-system/tokens";
 import { usePermissions } from "@/hooks/use-permissions";
+import { cn } from "@/lib/utils";
 import {
   type RatingScales,
   getReliabilityRatingScales,
@@ -59,38 +62,42 @@ export function FmecaRatingScalesHost() {
   if (scales == null) return <LoadingState />;
 
   return (
-    <div className="space-y-4 p-4">
-      <div className="flex flex-wrap items-start justify-between gap-3">
-        <div className="min-w-0 flex-1 space-y-1">
-          <h2 className="text-base font-semibold text-text-primary">{t("rams.scales.title")}</h2>
-          <p className="text-sm text-text-secondary">{t("rams.scales.hostHint")}</p>
-          <p className="text-xs text-text-muted">
-            {canEdit ? t("rams.scales.whoEdits") : t("rams.scales.readOnly")}
-          </p>
-        </div>
-        <Button variant="outline" onClick={() => setOpen(true)}>
-          <Pencil aria-hidden />
-          {canEdit ? t("rams.scales.edit") : t("rams.scales.view")}
-        </Button>
-      </div>
+    <div className="space-y-f13 p-f13">
+      <PanelHeader
+        title={t("rams.scales.title")}
+        description={
+          <>
+            {t("rams.scales.hostHint")}
+            <span className="mt-f5 block text-xs text-text-muted">
+              {canEdit ? t("rams.scales.whoEdits") : t("rams.scales.readOnly")}
+            </span>
+          </>
+        }
+        actions={
+          <Button variant="outline" onClick={() => setOpen(true)}>
+            <Pencil aria-hidden />
+            {canEdit ? t("rams.scales.edit") : t("rams.scales.view")}
+          </Button>
+        }
+      />
       {scales.review ? (
         <p
           role="alert"
-          className="rounded-tile border border-tone-attention-border bg-tone-attention-bg px-3 py-2 text-sm text-tone-attention-fg"
+          className="rounded-tile border border-tone-attention-border bg-tone-attention-bg px-f13 py-f8 text-sm text-tone-attention-fg"
         >
           {t("rams.scales.reviewFormerUnreadable")}
         </p>
       ) : null}
-      <div className="grid gap-3 md:grid-cols-3">
+      <div className="grid gap-f13 md:grid-cols-3">
         {KINDS.map((k) => (
-          <section key={k} className="rounded-tile border border-surface-border p-3">
-            <h3 className="mb-2 text-sm font-medium text-text-primary">{t(`rams.fmeca.${k}`)}</h3>
-            <ol className="space-y-1 text-xs text-text-secondary">
+          <section key={k} className="rounded-tile border border-surface-border p-f13">
+            <h3 className={cn(mfEntityForm.sectionTitle, "mb-f8")}>{t(`rams.fmeca.${k}`)}</h3>
+            <ol className="space-y-f5 text-xs text-text-secondary">
               {[...scales[k]]
                 .sort((a, b) => b.score - a.score)
                 .map((l) => (
-                  <li key={l.score} className="flex gap-2">
-                    <span className="w-5 shrink-0 font-mono text-text-primary">{l.score}</span>
+                  <li key={l.score} className="flex gap-f8">
+                    <span className="w-f21 shrink-0 font-mono text-text-primary">{l.score}</span>
                     <span>{fr ? l.label_fr : l.label_en}</span>
                   </li>
                 ))}

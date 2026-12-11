@@ -10,18 +10,18 @@
 import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 
-import { Button } from "@/components/ui/button";
+import { EntityFormDialog, EntityFormFooter } from "@/components/entity-form";
+import { FormField } from "@/components/ui/FormField";
 import { ErrorState } from "@/components/ui/data-state";
 import { DecimalField } from "@/components/ui/decimal-field";
-import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-} from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
 import { woTypeLabel } from "@/components/wo/use-wo-type-labels";
 import { useFormatters } from "@/hooks/use-formatters";
@@ -40,7 +40,8 @@ import {
 import { listWorkOrderTypes } from "@/services/wo-service";
 import type { WorkOrderTypeOption } from "@shared/ipc-types";
 
-import { RAMS_SELECT_CLASS } from "./rams-ui";
+/** Select value of "no approver designated" (a Select item cannot have an empty value). */
+const ANY_APPROVER = "__any__";
 
 export interface DecisionPrefill {
   kind: DecisionKind;
@@ -195,167 +196,173 @@ export function DecisionDialog({
 
   const unit = basis === "operating" ? t("rams.units.opHours") : t("rams.units.calHours");
   const plan = plans.find((p) => p.pm_plan_id === planId) ?? null;
-  const field = "grid gap-1 text-xs font-medium text-text-secondary";
   return (
-    <Dialog open={open} onOpenChange={(o) => !saving && onOpenChange(o)}>
-      <DialogContent className="max-w-xl">
-        <DialogHeader>
-          <DialogTitle>
-            {revising ? t("rams.decision.reviseTitle") : t("rams.decision.dialogTitle")}
-          </DialogTitle>
-          <DialogDescription>
-            {revising ? t("rams.decision.reviseHint") : t("rams.decision.dialogHint")}
-          </DialogDescription>
-        </DialogHeader>
-        {loadError != null ? (
-          <ErrorState
-            error={loadError}
-            title={t("rams.decision.loadError")}
-            onRetry={() => setLoadRun((n) => n + 1)}
-            className="py-4"
-          />
-        ) : null}
-        <div className="grid gap-3">
-          <label className={field}>
-            {t("rams.decision.title")}
-            <Input value={title} onChange={(e) => setTitle(e.target.value)} />
-          </label>
-          <label className={field}>
-            {t("rams.decision.kind")}
-            <select
-              className={RAMS_SELECT_CLASS}
-              value={kind}
-              onChange={(e) => setKind(e.target.value as DecisionKind)}
+    <EntityFormDialog
+      open={open}
+      onOpenChange={(o) => !saving && onOpenChange(o)}
+      title={revising ? t("rams.decision.reviseTitle") : t("rams.decision.dialogTitle")}
+      description={revising ? t("rams.decision.reviseHint") : t("rams.decision.dialogHint")}
+      footer={
+        <EntityFormFooter
+          cancelLabel={t("rams.common.cancel")}
+          primaryLabel={revising ? t("rams.decision.reviseSubmit") : t("rams.decision.submit")}
+          onCancel={() => onOpenChange(false)}
+          cancelDisabled={saving}
+          primaryType="button"
+          primaryDisabled={!valid}
+          primaryLoading={saving}
+          onPrimary={() => void submit()}
+        />
+      }
+    >
+      {loadError != null ? (
+        <ErrorState
+          error={loadError}
+          title={t("rams.decision.loadError")}
+          onRetry={() => setLoadRun((n) => n + 1)}
+          className="py-f13"
+        />
+      ) : null}
+      <FormField name="decision-title" label={t("rams.decision.title")}>
+        <Input id="decision-title" value={title} onChange={(e) => setTitle(e.target.value)} />
+      </FormField>
+      <FormField name="decision-kind" label={t("rams.decision.kind")}>
+        <Select value={kind} onValueChange={(v) => setKind(v as DecisionKind)}>
+          <SelectTrigger id="decision-kind">
+            <SelectValue />
+          </SelectTrigger>
+          <SelectContent>
+            {KINDS.map((k) => (
+              <SelectItem key={k} value={k} disabled={k === "pm_interval" && plans.length === 0}>
+                {t(`rams.decision.kinds.${k}`)}
+              </SelectItem>
+            ))}
+          </SelectContent>
+        </Select>
+      </FormField>
+      {kind === "pm_interval" && plans.length === 0 ? (
+        <p className="text-xs text-text-muted">{t("rams.decision.noPlans")}</p>
+      ) : null}
+      {kind === "pm_interval" ? (
+        <div className="grid items-start gap-f13 sm:grid-cols-2">
+          <FormField name="decision-plan" label={t("rams.decision.plan")}>
+            <Select
+              value={planId == null ? "" : String(planId)}
+              onValueChange={(v) => setPlanId(v ? Number(v) : null)}
             >
-              {KINDS.map((k) => (
-                <option key={k} value={k} disabled={k === "pm_interval" && plans.length === 0}>
-                  {t(`rams.decision.kinds.${k}`)}
-                </option>
-              ))}
-            </select>
-          </label>
-          {kind === "pm_interval" && plans.length === 0 ? (
-            <p className="text-xs text-text-muted">{t("rams.decision.noPlans")}</p>
-          ) : null}
-          {kind === "pm_interval" ? (
-            <div className="grid gap-3 sm:grid-cols-2">
-              <label className={field}>
-                {t("rams.decision.plan")}
-                <select
-                  className={RAMS_SELECT_CLASS}
-                  value={planId ?? ""}
-                  onChange={(e) => setPlanId(e.target.value ? Number(e.target.value) : null)}
-                >
-                  <option value="">{t("rams.decision.choosePlan")}</option>
-                  {plans.map((p) => (
-                    <option key={p.pm_plan_id} value={p.pm_plan_id}>
-                      {t("rams.decision.planOption", {
-                        code: p.code,
-                        title: p.title,
-                        hours: formatNumber(Math.round(p.interval_hours ?? 0)),
-                      })}
-                    </option>
-                  ))}
-                </select>
-              </label>
-              <label className={field}>
-                {t("rams.decision.interval", { unit })}
-                <DecimalField min={0} value={interval} onValueChange={setInterval} />
-              </label>
-              {plan?.interval_unit ? (
-                <p className="text-xs text-text-muted sm:col-span-2">
-                  {t("rams.decision.intervalHint", {
-                    planUnit: t(`rams.units.interval.${plan.interval_unit}`),
-                  })}
-                </p>
-              ) : null}
-            </div>
-          ) : (
-            <div className="grid gap-3 sm:grid-cols-2">
-              <label className={field}>
-                {t("rams.decision.equipment")}
-                <select
-                  className={RAMS_SELECT_CLASS}
-                  value={equipmentId ?? ""}
-                  onChange={(e) => setEquipmentId(e.target.value ? Number(e.target.value) : null)}
-                >
-                  <option value="">{t("rams.decision.chooseEquipment")}</option>
-                  {study.assets.map((a) => (
-                    <option key={a.equipment_id} value={a.equipment_id}>
-                      {`${a.asset_code} · ${a.asset_name}`}
-                    </option>
-                  ))}
-                </select>
-              </label>
-              <label className={field}>
-                {t("rams.decision.woType")}
-                <select
-                  className={RAMS_SELECT_CLASS}
-                  value={woType}
-                  onChange={(e) => setWoType(e.target.value)}
-                >
-                  <option value="">{t("rams.decision.chooseWoType")}</option>
-                  {woTypes.map((w) => (
-                    <option key={w.code} value={w.code}>
-                      {woTypeLabel(w, i18n.language)}
-                    </option>
-                  ))}
-                </select>
-              </label>
-            </div>
-          )}
-          <label className={field}>
-            {t("rams.decision.approver")}
-            <select
-              className={RAMS_SELECT_CLASS}
-              value={approver ?? ""}
-              onChange={(e) => setApprover(e.target.value ? Number(e.target.value) : null)}
-            >
-              <option value="">{t("rams.decision.anyApprover")}</option>
-              {/* The proposer cannot approve their own decision: they are not offered. */}
-              {approvers
-                .filter((a) => a.user_id !== me)
-                .map((a) => (
-                  <option key={a.user_id} value={a.user_id}>
-                    {a.display_name}
-                  </option>
+              <SelectTrigger id="decision-plan">
+                <SelectValue placeholder={t("rams.decision.choosePlan")} />
+              </SelectTrigger>
+              <SelectContent>
+                {plans.map((p) => (
+                  <SelectItem key={p.pm_plan_id} value={String(p.pm_plan_id)}>
+                    {t("rams.decision.planOption", {
+                      code: p.code,
+                      title: p.title,
+                      hours: formatNumber(Math.round(p.interval_hours ?? 0)),
+                    })}
+                  </SelectItem>
                 ))}
-            </select>
-            {approver == null ? (
-              <span className="font-normal text-text-muted">{t("rams.decision.approverHint")}</span>
-            ) : null}
-          </label>
-          <label className={field}>
-            {t("rams.decision.justification")}
-            <Textarea
-              rows={3}
-              value={justification}
-              placeholder={t("rams.decision.justificationHint")}
-              aria-required
-              onChange={(e) => setJustification(e.target.value)}
+              </SelectContent>
+            </Select>
+          </FormField>
+          <FormField name="decision-interval" label={t("rams.decision.interval", { unit })}>
+            <DecimalField
+              id="decision-interval"
+              min={0}
+              value={interval}
+              onValueChange={setInterval}
             />
-          </label>
-          {revising ? (
-            <label className={field}>
-              {t("rams.decision.reviseReason")}
-              <Textarea
-                rows={2}
-                value={reason}
-                aria-required
-                onChange={(e) => setReason(e.target.value)}
-              />
-            </label>
+          </FormField>
+          {plan?.interval_unit ? (
+            <p className="text-xs text-text-muted sm:col-span-2">
+              {t("rams.decision.intervalHint", {
+                planUnit: t(`rams.units.interval.${plan.interval_unit}`),
+              })}
+            </p>
           ) : null}
         </div>
-        <DialogFooter className="gap-2">
-          <Button variant="outline" onClick={() => onOpenChange(false)} disabled={saving}>
-            {t("rams.common.cancel")}
-          </Button>
-          <Button disabled={!valid || saving} onClick={() => void submit()}>
-            {revising ? t("rams.decision.reviseSubmit") : t("rams.decision.submit")}
-          </Button>
-        </DialogFooter>
-      </DialogContent>
-    </Dialog>
+      ) : (
+        <div className="grid items-start gap-f13 sm:grid-cols-2">
+          <FormField name="decision-equipment" label={t("rams.decision.equipment")}>
+            <Select
+              value={equipmentId == null ? "" : String(equipmentId)}
+              onValueChange={(v) => setEquipmentId(v ? Number(v) : null)}
+            >
+              <SelectTrigger id="decision-equipment">
+                <SelectValue placeholder={t("rams.decision.chooseEquipment")} />
+              </SelectTrigger>
+              <SelectContent>
+                {study.assets.map((a) => (
+                  <SelectItem key={a.equipment_id} value={String(a.equipment_id)}>
+                    {`${a.asset_code} · ${a.asset_name}`}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          </FormField>
+          <FormField name="decision-wo-type" label={t("rams.decision.woType")}>
+            <Select value={woType} onValueChange={setWoType}>
+              <SelectTrigger id="decision-wo-type">
+                <SelectValue placeholder={t("rams.decision.chooseWoType")} />
+              </SelectTrigger>
+              <SelectContent>
+                {woTypes.map((w) => (
+                  <SelectItem key={w.code} value={w.code}>
+                    {woTypeLabel(w, i18n.language)}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          </FormField>
+        </div>
+      )}
+      <FormField
+        name="decision-approver"
+        label={t("rams.decision.approver")}
+        description={approver == null ? t("rams.decision.approverHint") : undefined}
+      >
+        <Select
+          value={approver == null ? ANY_APPROVER : String(approver)}
+          onValueChange={(v) => setApprover(v === ANY_APPROVER ? null : Number(v))}
+        >
+          <SelectTrigger id="decision-approver">
+            <SelectValue />
+          </SelectTrigger>
+          <SelectContent>
+            <SelectItem value={ANY_APPROVER}>{t("rams.decision.anyApprover")}</SelectItem>
+            {/* The proposer cannot approve their own decision: they are not offered. */}
+            {approvers
+              .filter((a) => a.user_id !== me)
+              .map((a) => (
+                <SelectItem key={a.user_id} value={String(a.user_id)}>
+                  {a.display_name}
+                </SelectItem>
+              ))}
+          </SelectContent>
+        </Select>
+      </FormField>
+      <FormField name="decision-justification" label={t("rams.decision.justification")}>
+        <Textarea
+          id="decision-justification"
+          rows={3}
+          value={justification}
+          placeholder={t("rams.decision.justificationHint")}
+          aria-required
+          onChange={(e) => setJustification(e.target.value)}
+        />
+      </FormField>
+      {revising ? (
+        <FormField name="decision-reason" label={t("rams.decision.reviseReason")}>
+          <Textarea
+            id="decision-reason"
+            rows={2}
+            value={reason}
+            aria-required
+            onChange={(e) => setReason(e.target.value)}
+          />
+        </FormField>
+      ) : null}
+    </EntityFormDialog>
   );
 }
