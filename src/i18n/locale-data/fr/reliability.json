@@ -12,7 +12,6 @@
     "assetsEmpty": "Aucun équipement ne correspond."
   },
   "nav": {
-    "dashboard": "Tableau de bord",
     "foundation": "Socle données",
     "lab": "Labo visuel",
     "advanced": "Méthodes avancées",
