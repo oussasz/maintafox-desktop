@@ -1,7 +1,9 @@
+import type { ColumnDef } from "@tanstack/react-table";
 import { Lock } from "lucide-react";
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 
+import { DataTable } from "@/components/data/DataTable";
 import { categoryLabel } from "@/components/notifications/notification-text";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -14,15 +16,9 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
+import { SettingsPanel } from "@/components/ui/settings-panel";
 import { Switch } from "@/components/ui/switch";
-import {
-  Table,
-  TableBody,
-  TableCell,
-  TableHead,
-  TableHeader,
-  TableRow,
-} from "@/components/ui/table";
+import { mfEntityForm } from "@/design-system/tokens";
 import {
   getNotificationChannelStatus,
   getNotificationPreferences,
@@ -35,6 +31,20 @@ const EMAIL_REASONS = ["server_endpoint_not_enabled", "licence_blocked", "device
 
 /** Pause after the last keystroke in a "mute until" field before it is saved. */
 const MUTE_SAVE_DELAY_MS = 700;
+
+/**
+ * One width per column, the same in every module group: the groups are separate tables, and this
+ * keeps their switches, selects and date fields on the same vertical lines.
+ */
+const COL_CATEGORY =
+  "w-[8.75rem] min-w-[8.75rem] max-w-[8.75rem] px-f5 min-[1400px]:w-[11rem] min-[1400px]:min-w-[11rem] min-[1400px]:max-w-[11rem]";
+const COL_IN_APP = "w-[4.25rem] min-w-[4.25rem] max-w-[4.25rem] whitespace-nowrap px-f5";
+const COL_OS = "w-[6rem] min-w-[6rem] max-w-[6rem] whitespace-nowrap px-f5";
+const COL_EMAIL = "w-[3.75rem] min-w-[3.75rem] max-w-[3.75rem] whitespace-nowrap px-f5";
+const COL_DIGEST = "w-[9.75rem] min-w-[9.75rem] max-w-[9.75rem] whitespace-nowrap px-f5";
+/** Narrow windows stack the time under the date; wide ones keep them on one line. */
+const COL_MUTE =
+  "w-[8.75rem] min-w-[8.75rem] max-w-[8.75rem] whitespace-nowrap px-f5 min-[1400px]:w-[14.75rem] min-[1400px]:min-w-[14.75rem] min-[1400px]:max-w-[14.75rem]";
 
 /** Category of the daily digest notification itself: always delivered instantly. */
 const DIGEST_CATEGORY = "daily_digest";
@@ -109,20 +119,161 @@ export function NotificationPreferencesPanel() {
     };
   }, []);
 
-  const typeMuteUntil = (row: UserPreferenceRow, value: string) => {
-    setMuteDrafts((prev) => ({ ...prev, [row.category_code]: value }));
-    const timers = muteTimers.current;
-    if (timers[row.category_code]) clearTimeout(timers[row.category_code]);
-    timers[row.category_code] = setTimeout(() => {
-      delete timers[row.category_code];
-      setMuteDrafts((prev) => {
-        const next = { ...prev };
-        delete next[row.category_code];
-        return next;
-      });
-      void patchRow(row, { muted_until: value ? new Date(value).toISOString() : "" });
-    }, MUTE_SAVE_DELAY_MS);
-  };
+  const typeMuteUntil = useCallback(
+    (row: UserPreferenceRow, value: string) => {
+      setMuteDrafts((prev) => ({ ...prev, [row.category_code]: value }));
+      const timers = muteTimers.current;
+      if (timers[row.category_code]) clearTimeout(timers[row.category_code]);
+      timers[row.category_code] = setTimeout(() => {
+        delete timers[row.category_code];
+        setMuteDrafts((prev) => {
+          const next = { ...prev };
+          delete next[row.category_code];
+          return next;
+        });
+        void patchRow(row, { muted_until: value ? new Date(value).toISOString() : "" });
+      }, MUTE_SAVE_DELAY_MS);
+    },
+    [patchRow],
+  );
+
+  const emailAvailable = channels?.email.available === true;
+  const emailReason = channels?.email.reason ?? null;
+  const emailUnavailableText =
+    channels == null || emailAvailable
+      ? null
+      : emailReason != null && EMAIL_REASONS.includes(emailReason)
+        ? t(`preferences.emailUnavailable.${emailReason}`)
+        : t("preferences.emailUnavailable.unknown", { message: emailReason ?? "" });
+
+  const columns = useMemo<ColumnDef<UserPreferenceRow>[]>(
+    () => [
+      {
+        id: "category",
+        header: t("preferences.col.category"),
+        enableSorting: false,
+        meta: { className: COL_CATEGORY },
+        cell: ({ row }) => {
+          const r = row.original;
+          const label = categoryLabel(r.category_code, t);
+          return (
+            <div className="flex min-w-0 items-center gap-f8">
+              <span className="truncate" title={label}>
+                {label}
+              </span>
+              {!r.is_user_configurable && (
+                <span className="shrink-0" title={t("preferences.systemManaged")}>
+                  <Lock className="size-f13" aria-hidden />
+                  <span className="sr-only">{t("preferences.systemManaged")}</span>
+                </span>
+              )}
+            </div>
+          );
+        },
+      },
+      {
+        id: "in_app",
+        header: t("preferences.col.inApp"),
+        enableSorting: false,
+        meta: { className: COL_IN_APP },
+        cell: ({ row }) => {
+          const r = row.original;
+          return (
+            <Switch
+              checked={r.in_app_enabled}
+              disabled={!r.is_user_configurable}
+              aria-label={`${t("preferences.col.inApp")} ${categoryLabel(r.category_code, t)}`}
+              onCheckedChange={(v) => void patchRow(r, { in_app_enabled: v })}
+            />
+          );
+        },
+      },
+      {
+        id: "os",
+        header: t("preferences.col.os"),
+        enableSorting: false,
+        meta: { className: COL_OS },
+        cell: ({ row }) => {
+          const r = row.original;
+          return (
+            <Switch
+              checked={r.os_enabled}
+              disabled={!r.is_user_configurable || !r.in_app_enabled}
+              aria-label={`${t("preferences.col.os")} ${categoryLabel(r.category_code, t)}`}
+              onCheckedChange={(v) => void patchRow(r, { os_enabled: v })}
+            />
+          );
+        },
+      },
+      {
+        id: "email",
+        header: t("preferences.col.email"),
+        enableSorting: false,
+        meta: { className: COL_EMAIL },
+        cell: ({ row }) => {
+          const r = row.original;
+          return (
+            <Switch
+              checked={r.email_enabled}
+              disabled={!r.is_user_configurable || !emailAvailable || !r.in_app_enabled}
+              aria-label={`${t("preferences.col.email")} ${categoryLabel(r.category_code, t)}`}
+              title={emailUnavailableText ?? undefined}
+              onCheckedChange={(v) => void patchRow(r, { email_enabled: v })}
+            />
+          );
+        },
+      },
+      {
+        id: "digest",
+        header: t("preferences.col.digest"),
+        enableSorting: false,
+        meta: { className: COL_DIGEST },
+        cell: ({ row }) => {
+          const r = row.original;
+          return (
+            <Select
+              value={r.digest_mode}
+              disabled={
+                !r.is_user_configurable || !r.in_app_enabled || r.category_code === DIGEST_CATEGORY
+              }
+              onValueChange={(v) => void patchRow(r, { digest_mode: v })}
+            >
+              <SelectTrigger
+                className="w-36 px-f8"
+                aria-label={`${t("preferences.col.digest")} ${categoryLabel(r.category_code, t)}`}
+              >
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="instant">{t("preferences.digest.instant")}</SelectItem>
+                <SelectItem value="daily_digest">{t("preferences.digest.daily_digest")}</SelectItem>
+                <SelectItem value="off">{t("preferences.digest.off")}</SelectItem>
+              </SelectContent>
+            </Select>
+          );
+        },
+      },
+      {
+        id: "mute_until",
+        header: t("preferences.col.muteUntil"),
+        enableSorting: false,
+        meta: { className: COL_MUTE },
+        cell: ({ row }) => {
+          const r = row.original;
+          return (
+            <DateTimeField
+              className="w-[7.75rem] max-[1399px]:flex-col min-[1400px]:w-[13.75rem]"
+              disabled={!r.is_user_configurable}
+              aria-label={`${t("preferences.col.muteUntil")} ${categoryLabel(r.category_code, t)}`}
+              value={muteDrafts[r.category_code] ?? toDatetimeLocalValue(r.muted_until)}
+              onChange={(v) => typeMuteUntil(r, v)}
+            />
+          );
+        },
+      },
+    ],
+    [t, emailAvailable, emailUnavailableText, muteDrafts, patchRow, typeMuteUntil],
+  );
 
   if (loading && rows.length === 0) {
     return <LoadingState label={t("preferences.loading")} />;
@@ -138,159 +289,67 @@ export function NotificationPreferencesPanel() {
     );
   }
 
-  const emailAvailable = channels?.email.available === true;
-  const emailReason = channels?.email.reason ?? null;
-  const emailUnavailableText =
-    channels == null || emailAvailable
-      ? null
-      : emailReason != null && EMAIL_REASONS.includes(emailReason)
-        ? t(`preferences.emailUnavailable.${emailReason}`)
-        : t("preferences.emailUnavailable.unknown", { message: emailReason ?? "" });
-
   return (
-    <div className="space-y-3 rounded-card border p-4">
-      <div className="flex items-center justify-between">
-        <h3 className="text-sm font-semibold">{t("preferences.title")}</h3>
+    <SettingsPanel
+      title={t("preferences.title")}
+      actions={
         <Badge variant="outline">{t("preferences.categories", { count: rows.length })}</Badge>
-      </div>
-
+      }
+    >
       {emailUnavailableText && (
-        <div role="status" className="text-xs text-muted-foreground">
+        <div role="status" className="text-xs text-text-muted">
           {emailUnavailableText}
         </div>
       )}
-      <div className="text-xs text-muted-foreground">{t("preferences.receiveHelp")}</div>
+      <div className="text-xs text-text-muted">{t("preferences.receiveHelp")}</div>
       {/* The long explanation stays one click away: the table comes first (L5-28). */}
-      <details className="text-xs text-muted-foreground">
+      <details className="text-xs text-text-muted">
         <summary className="cursor-pointer select-none">
           {t("preferences.digestHelpToggle")}
         </summary>
-        <p className="mt-1">{t("preferences.digestHelp")}</p>
+        <p className="mt-f5">{t("preferences.digestHelp")}</p>
       </details>
 
-      <Table>
-        <TableHeader>
-          <TableRow>
-            <TableHead>{t("preferences.col.category")}</TableHead>
-            <TableHead>{t("preferences.col.inApp")}</TableHead>
-            <TableHead>{t("preferences.col.os")}</TableHead>
-            <TableHead>{t("preferences.col.email")}</TableHead>
-            <TableHead>{t("preferences.col.digest")}</TableHead>
-            <TableHead>{t("preferences.col.muteUntil")}</TableHead>
-          </TableRow>
-        </TableHeader>
-        <TableBody>
-          {groupByModule(rows).flatMap(([moduleCode, groupRows]) => {
-            const configurable = groupRows.filter((r) => r.is_user_configurable);
-            const allOn = configurable.every((r) => r.in_app_enabled);
-            const header = (
-              <TableRow key={`module-${moduleCode}`} className="bg-surface-1 hover:bg-surface-1">
-                <TableCell colSpan={6} className="py-1.5">
-                  <div className="flex items-center justify-between gap-2">
-                    <span className="text-sm font-semibold text-text-primary">
-                      {t(`module.${moduleCode}`)}{" "}
-                      <span className="font-normal text-text-muted">({groupRows.length})</span>
-                    </span>
-                    {configurable.length > 0 ? (
-                      <Button
-                        type="button"
-                        size="sm"
-                        variant="ghost"
-                        onClick={() => {
-                          for (const r of configurable) {
-                            if (r.in_app_enabled === allOn) {
-                              void patchRow(r, { in_app_enabled: !allOn });
-                            }
-                          }
-                        }}
-                      >
-                        {allOn ? t("preferences.groupAllOff") : t("preferences.groupAllOn")}
-                      </Button>
-                    ) : null}
-                  </div>
-                </TableCell>
-              </TableRow>
-            );
-            return [header, ...groupRows.map((row) => renderRow(row))];
-          })}
-        </TableBody>
-      </Table>
-    </div>
-  );
-
-  function renderRow(row: UserPreferenceRow) {
-    const disabled = !row.is_user_configurable;
-    return (
-      <TableRow
-        key={row.category_code}
-        className={disabled ? "bg-muted/40 text-muted-foreground" : undefined}
-      >
-        <TableCell>
-          <div className="flex items-center gap-2">
-            <span>{categoryLabel(row.category_code, t)}</span>
-            {disabled && (
-              <span title={t("preferences.systemManaged")}>
-                <Lock className="h-3.5 w-3.5" aria-hidden />
-              </span>
-            )}
+      {groupByModule(rows).map(([moduleCode, groupRows], groupIndex) => {
+        const configurable = groupRows.filter((r) => r.is_user_configurable);
+        const allOn = configurable.every((r) => r.in_app_enabled);
+        return (
+          <div key={moduleCode} className="space-y-f8">
+            <div className="flex items-center justify-between gap-f8">
+              <h4 className={mfEntityForm.sectionTitle}>
+                {t(`module.${moduleCode}`)}{" "}
+                <span className="font-normal text-text-muted">({groupRows.length})</span>
+              </h4>
+              {configurable.length > 0 ? (
+                <Button
+                  type="button"
+                  variant="ghost"
+                  onClick={() => {
+                    for (const r of configurable) {
+                      if (r.in_app_enabled === allOn) {
+                        void patchRow(r, { in_app_enabled: !allOn });
+                      }
+                    }
+                  }}
+                >
+                  {allOn ? t("preferences.groupAllOff") : t("preferences.groupAllOn")}
+                </Button>
+              ) : null}
+            </div>
+            <DataTable
+              columns={columns}
+              // Only the first group shows the column titles; the others keep them for screen readers.
+              {...(groupIndex > 0 ? { className: "[&_thead]:sr-only" } : {})}
+              data={groupRows}
+              pageSize={Math.max(groupRows.length, 10)}
+              resizableColumns={false}
+              storageKey={`notification-preferences-${moduleCode}`}
+            />
           </div>
-        </TableCell>
-        <TableCell>
-          <Switch
-            checked={row.in_app_enabled}
-            disabled={disabled}
-            aria-label={`${t("preferences.col.inApp")} ${categoryLabel(row.category_code, t)}`}
-            onCheckedChange={(v) => void patchRow(row, { in_app_enabled: v })}
-          />
-        </TableCell>
-        <TableCell>
-          <Switch
-            checked={row.os_enabled}
-            disabled={disabled || !row.in_app_enabled}
-            aria-label={`${t("preferences.col.os")} ${categoryLabel(row.category_code, t)}`}
-            onCheckedChange={(v) => void patchRow(row, { os_enabled: v })}
-          />
-        </TableCell>
-        <TableCell>
-          <Switch
-            checked={row.email_enabled}
-            disabled={disabled || !emailAvailable || !row.in_app_enabled}
-            aria-label={t("preferences.col.email")}
-            title={emailUnavailableText ?? undefined}
-            onCheckedChange={(v) => void patchRow(row, { email_enabled: v })}
-          />
-        </TableCell>
-        <TableCell>
-          <Select
-            value={row.digest_mode}
-            disabled={disabled || !row.in_app_enabled || row.category_code === DIGEST_CATEGORY}
-            onValueChange={(v) => void patchRow(row, { digest_mode: v })}
-          >
-            <SelectTrigger
-              className="w-36"
-              aria-label={`${t("preferences.col.digest")} ${categoryLabel(row.category_code, t)}`}
-            >
-              <SelectValue />
-            </SelectTrigger>
-            <SelectContent>
-              <SelectItem value="instant">{t("preferences.digest.instant")}</SelectItem>
-              <SelectItem value="daily_digest">{t("preferences.digest.daily_digest")}</SelectItem>
-              <SelectItem value="off">{t("preferences.digest.off")}</SelectItem>
-            </SelectContent>
-          </Select>
-        </TableCell>
-        <TableCell>
-          <DateTimeField
-            disabled={disabled}
-            aria-label={`${t("preferences.col.muteUntil")} ${categoryLabel(row.category_code, t)}`}
-            className="rounded-tile border border-surface-border bg-surface-0 px-2 text-sm"
-            value={muteDrafts[row.category_code] ?? toDatetimeLocalValue(row.muted_until)}
-            onChange={(v) => typeMuteUntil(row, v)}
-          />
-        </TableCell>
-      </TableRow>
-    );
-  }
+        );
+      })}
+    </SettingsPanel>
+  );
 }
 
 /** The module order of the menu; a module not listed comes last, in its code order. */

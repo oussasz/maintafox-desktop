@@ -11,7 +11,7 @@ import { NotificationPreferencesPanel } from "@/components/notifications/Notific
 export function NotificationsSettingsPanel() {
   const { t } = useTranslation("notifications");
   return (
-    <div className="space-y-3">
+    <div className="space-y-f13">
       <p className="text-sm text-text-muted">
         {t("preferences.intro")}{" "}
         <Link

@@ -364,6 +364,11 @@
     "duration": "Durée",
     "status": "Statut",
     "noSessions": "Aucun historique de session.",
+    "sessionStatus": {
+      "active": "Active",
+      "expired": "Expirée",
+      "revoked": "Révoquée"
+    },
     "personnelSelfService": "Libre-service personnel",
     "linkedPersonnelId": "ID personnel lie",
     "declareOwnSkill": "Declarer ma competence",
