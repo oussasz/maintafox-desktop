@@ -570,6 +570,36 @@ describe("BudgetPeriodsPanel", () => {
     expect(screen.queryByRole("button", { name: "Close the month" })).not.toBeInTheDocument();
   });
 
+  it("lists the months in one table row each, the close note on the same line as who closed", async () => {
+    perms.granted = new Set([P.FIN_VIEW]);
+    svc.listBudgetPeriods.mockResolvedValue([
+      {
+        fiscal_year: 2025,
+        period_month: 1,
+        status: "closed",
+        closed_at: "2025-02-03T10:00:00Z",
+        closed_by_name: "Nadia B.",
+        reopened_at: null,
+        notes: "All OTs\nsettled",
+        actual_amount: 1200,
+        pending_settlements: 0,
+        is_future: false,
+        calendar_year: 2025,
+        calendar_month: 1,
+        row_version: 1,
+      },
+    ]);
+    render(<BudgetPeriodsPanel fiscalYear={2025} currency="DZD" />);
+    const month = await screen.findByText("January 2025");
+    const cells = month.closest("tr")?.querySelectorAll("td") ?? [];
+    expect(cells).toHaveLength(6);
+    expect(cells[2]?.textContent).toBe(money(1200, "DZD"));
+    expect(cells[2]?.className).toContain("text-end");
+    const closedBy = cells[4]?.querySelector("[title]");
+    expect(closedBy?.getAttribute("title")).toContain("Nadia B.");
+    expect(closedBy?.getAttribute("title")).toContain("All OTs settled");
+  });
+
   it("closes an ended month and keeps a month with pending OTs locked", async () => {
     perms.granted = new Set([P.FIN_APPROVE]);
     const months: BudgetPeriod[] = Array.from({ length: 12 }, (_, i) => ({
