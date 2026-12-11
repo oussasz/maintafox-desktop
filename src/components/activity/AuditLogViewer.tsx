@@ -308,6 +308,7 @@ export function AuditLogViewer({ className }: AuditLogViewerProps) {
             <Button
               variant={mySecurityOnly ? "default" : "outline"}
               aria-pressed={mySecurityOnly}
+              disabled={currentUserId === null && !mySecurityOnly}
               onClick={() => firstPage(setMySecurityOnly)(!mySecurityOnly)}
             >
               <ShieldCheck aria-hidden />
