@@ -155,6 +155,14 @@ export function RamsDataQualityPage() {
         : (view?.review_issues.length ?? 0) > 0
           ? "review"
           : "coding");
+  const siteOptions = (view?.org_nodes ?? []).map((n) => ({
+    value: String(n.id),
+    label: `${"\u00a0\u00a0".repeat(Math.max(0, n.depth))}${n.label}`,
+  }));
+  const classOptions = (view?.equipment_classes ?? []).map((c) => ({
+    value: String(c.id),
+    label: c.label,
+  }));
   const gaps = useShortList(view?.coding_gaps ?? [], LIST_SHOWN);
   const noHours = useShortList(view?.no_operating_hours ?? [], LIST_SHOWN);
   const reviews = useShortList(view?.review_issues ?? [], LIST_SHOWN);
@@ -272,22 +280,27 @@ export function RamsDataQualityPage() {
               id: "site",
               kind: "select",
               label: t("rams.fleet.site"),
-              options: (view?.org_nodes ?? []).map((n) => ({
-                value: String(n.id),
-                label: n.label,
-              })),
-              value: orgNodeId == null ? null : String(orgNodeId),
+              allLabel: t("rams.fleet.allSites"),
+              // Indented by depth with non-breaking spaces (plain spaces collapse).
+              options: siteOptions,
+              // Never a raw id: empty until the id is found in the loaded options.
+              value:
+                orgNodeId != null && siteOptions.some((o) => o.value === String(orgNodeId))
+                  ? String(orgNodeId)
+                  : null,
               onChange: (v) => setFilters({ orgNodeId: v ? Number(v) : null }),
             },
             {
               id: "class",
               kind: "select",
               label: t("rams.fleet.class"),
-              options: (view?.equipment_classes ?? []).map((c) => ({
-                value: String(c.id),
-                label: c.label,
-              })),
-              value: classId == null ? null : String(classId),
+              allLabel: t("rams.fleet.allClasses"),
+              options: classOptions,
+              // Never a raw id: empty until the id is found in the loaded options.
+              value:
+                classId != null && classOptions.some((o) => o.value === String(classId))
+                  ? String(classId)
+                  : null,
               onChange: (v) => setFilters({ classId: v ? Number(v) : null }),
             },
           ]}

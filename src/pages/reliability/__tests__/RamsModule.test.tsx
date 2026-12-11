@@ -443,7 +443,11 @@ describe("RamsBadActorsPage (L2-17 / L2-23)", () => {
       if (!header) throw new Error("failures column header not found");
       return header;
     };
-    fireEvent.click(failuresSort());
+    // The header is focusable and operated from the keyboard.
+    expect(failuresSort()).toHaveAttribute("tabindex", "0");
+    failuresSort().focus();
+    expect(failuresSort()).toHaveFocus();
+    fireEvent.keyDown(failuresSort(), { key: "Enter" });
     await waitFor(() =>
       expect(mockInvoke).toHaveBeenCalledWith("get_reliability_fleet_view", {
         filter: expect.objectContaining({ sort_by: "failures", sort_desc: true }),

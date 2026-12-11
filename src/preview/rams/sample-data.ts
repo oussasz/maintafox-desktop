@@ -644,11 +644,11 @@ const SCALES = {
   version: 1,
   review: null,
   severity: [
-    lvl(1, "Négligeable", "Negligible", { consequence: "Aucun effet sur la production" }),
-    lvl(3, "Mineure", "Minor", { consequence: "Dégradation sans arrêt" }),
-    lvl(5, "Modérée", "Moderate", { consequence: "Arrêt court, sans impact sécurité" }),
-    lvl(7, "Majeure", "Major", { consequence: "Arrêt de ligne prolongé" }),
-    lvl(9, "Critique", "Critical", { consequence: "Risque sécurité ou environnement" }),
+    lvl(1, "Négligeable", "Negligible", { consequence: "non_operational" }),
+    lvl(3, "Mineure", "Minor", { consequence: "non_operational" }),
+    lvl(5, "Modérée", "Moderate", { consequence: "operational" }),
+    lvl(7, "Majeure", "Major", { consequence: "operational" }),
+    lvl(9, "Critique", "Critical", { consequence: "safety" }),
   ],
   occurrence: [
     lvl(1, "Très rare", "Very rare", { min_per_year: 0 }),

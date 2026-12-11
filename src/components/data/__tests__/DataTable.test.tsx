@@ -112,6 +112,23 @@ describe("DataTable — V2 Supervisor Verification", () => {
     expect(within(firstSortedRow).getByText("Item 005")).toBeInTheDocument();
   });
 
+  it("makes a sortable header focusable and sorts it with Enter and Space", () => {
+    render(<DataTable columns={columns} data={generateRows(5)} />);
+    const header = screen.getByRole("columnheader", { name: /Name/ });
+    expect(header).toHaveAttribute("tabindex", "0");
+    header.focus();
+    expect(header).toHaveFocus();
+    expect(header).toHaveAttribute("aria-sort", "none");
+    fireEvent.keyDown(header, { key: "Enter" });
+    expect(header).toHaveAttribute("aria-sort", "ascending");
+    fireEvent.keyDown(header, { key: " " });
+    expect(header).toHaveAttribute("aria-sort", "descending");
+    // A key from a child of the header does not sort.
+    const inner = within(header).getByText("Name");
+    fireEvent.keyDown(inner, { key: "Enter" });
+    expect(header).toHaveAttribute("aria-sort", "descending");
+  });
+
   it("hides the page-size choice and pager when every row fits on one page (L7-24, L7-29)", () => {
     render(<DataTable columns={columns} data={generateRows(8)} pageSize={50} />);
     expect(screen.queryByText("Results per page")).not.toBeInTheDocument();

@@ -37,6 +37,7 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
 import {
   Select,
   SelectContent,
@@ -988,44 +989,47 @@ function IshikawaDiagramInner({
           ]}
         />
         {promoteTarget === "wo" ? (
-          <FormField name="ishikawa-promote-equipment" label={t("governance.promoteEquipment")}>
-            {changingEquipment ? (
-              <AssetPicker
-                value={null}
-                size="sm"
-                onChange={(a) => {
-                  if (a) {
-                    setPromoteEquipment({ id: a.id, code: a.asset_code, name: a.asset_name });
-                    setChangingEquipment(false);
-                  }
-                }}
-              />
-            ) : (
-              <div className="flex items-center justify-between gap-f8 rounded-tile border border-surface-border bg-surface-2 px-f13 py-f8">
-                <span className="min-w-0 truncate text-sm text-text-primary">
-                  {promoteEquipment ? (
-                    <>
-                      <span className="font-mono text-xs font-semibold">
-                        {promoteEquipment.code}
-                      </span>{" "}
-                      {promoteEquipment.name}
-                    </>
-                  ) : (
-                    "…"
-                  )}
-                </span>
-                <Button
-                  type="button"
-                  variant="link"
-                  size="compact"
-                  className="shrink-0"
-                  onClick={() => setChangingEquipment(true)}
-                >
-                  {t("governance.promoteEquipmentChange")}
-                </Button>
-              </div>
-            )}
-          </FormField>
+          <div className="space-y-1.5">
+            <Label id="ishikawa-promote-equipment-label">{t("governance.promoteEquipment")}</Label>
+            <div role="group" aria-labelledby="ishikawa-promote-equipment-label">
+              {changingEquipment ? (
+                <AssetPicker
+                  value={null}
+                  size="sm"
+                  onChange={(a) => {
+                    if (a) {
+                      setPromoteEquipment({ id: a.id, code: a.asset_code, name: a.asset_name });
+                      setChangingEquipment(false);
+                    }
+                  }}
+                />
+              ) : (
+                <div className="flex items-center justify-between gap-f8 rounded-tile border border-surface-border bg-surface-2 px-f13 py-f8">
+                  <span className="min-w-0 truncate text-sm text-text-primary">
+                    {promoteEquipment ? (
+                      <>
+                        <span className="font-mono text-xs font-semibold">
+                          {promoteEquipment.code}
+                        </span>{" "}
+                        {promoteEquipment.name}
+                      </>
+                    ) : (
+                      "…"
+                    )}
+                  </span>
+                  <Button
+                    type="button"
+                    variant="link"
+                    size="compact"
+                    className="shrink-0"
+                    onClick={() => setChangingEquipment(true)}
+                  >
+                    {t("governance.promoteEquipmentChange")}
+                  </Button>
+                </div>
+              )}
+            </div>
+          </div>
         ) : null}
         {promoteTarget === "wo" ? (
           <FormField name="ishikawa-promote-wo-type" label={t("governance.promoteWoType")}>

@@ -414,7 +414,8 @@ export function DataTable<TData, TValue>({
                       className={cn(
                         // The header stays in view while the rows scroll under it.
                         "sticky top-0 z-[2] bg-surface-1",
-                        canSort && "cursor-pointer select-none",
+                        canSort &&
+                          "cursor-pointer select-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring",
                         compact && cn(mfTable.header, "h-f34 whitespace-nowrap px-f8"),
                         compact && header.column.columnDef.meta?.grow && "w-full",
                         header.column.columnDef.meta?.className,
@@ -437,6 +438,20 @@ export function DataTable<TData, TValue>({
                           }
                         : {})}
                       onClick={canSort ? header.column.getToggleSortingHandler() : undefined}
+                      tabIndex={canSort ? 0 : undefined}
+                      onKeyDown={
+                        canSort
+                          ? (event) => {
+                              // Only the header itself: keys from inside it (the resize handle)
+                              // keep their own meaning.
+                              if (event.target !== event.currentTarget) return;
+                              if (event.key === "Enter" || event.key === " ") {
+                                event.preventDefault();
+                                header.column.getToggleSortingHandler()?.(event);
+                              }
+                            }
+                          : undefined
+                      }
                       aria-sort={
                         header.column.getIsSorted() === "asc"
                           ? "ascending"
