@@ -6,13 +6,11 @@
  * (one undo step per gesture); the canvas holds only the view (zoom, position) and the gesture
  * in progress.
  */
-import { Maximize2, Minus, Plus } from "lucide-react";
+import { Plus } from "lucide-react";
 import {
   type PointerEvent as ReactPointerEvent,
   type ReactNode,
   useCallback,
-  useEffect,
-  useLayoutEffect,
   useMemo,
   useRef,
   useState,
@@ -24,6 +22,7 @@ import { cn } from "@/lib/utils";
 
 import { UChart } from "./UChart";
 import type { Tool } from "./WorkspacePalette";
+import { CLICK_SLOP, ZoomBar, stop, useCanvasView } from "./canvas-view";
 import {
   BLOCK_H,
   CHART_H,
@@ -48,19 +47,6 @@ import {
   voteSize,
 } from "./rbd-doc";
 import type { CalcResult } from "./rbd-results";
-
-const MIN_ZOOM = 0.25;
-/** The fit never goes below this zoom. */
-const FIT_FLOOR = 0.5;
-const MAX_ZOOM = 2;
-/** A press that moves less than this (screen pixels) is a click. */
-const CLICK_SLOP = 4;
-
-interface View {
-  z: number;
-  px: number;
-  py: number;
-}
 
 type Drag =
   | { k: "move"; ids: string[]; sx: number; sy: number; dx: number; dy: number }
@@ -139,74 +125,13 @@ export function RbdCanvas(props: RbdCanvasProps) {
   } = props;
   const { t } = useTranslation("reliability");
   const { formatDecimal } = useFormatters();
-  const wrap = useRef<HTMLDivElement>(null);
-  const [view, setView] = useState<View>({ z: 1, px: 40, py: 40 });
+  const getBounds = useCallback(() => pageBounds(doc, page), [doc, page]);
+  const cv = useCanvasView({ getBounds, resetKey: page, fitSignal, zoomSignal });
+  const { wrap, view, setView, toWorld, onWheel } = cv;
   const [drag, setDrag] = useState<Drag | null>(null);
   const space = useRef(false);
 
   const pageNodes = useMemo(() => doc.nodes.filter((n) => n.page === page), [doc.nodes, page]);
-
-  // ── View ──────────────────────────────────────────────────────────────────────────────────
-
-  const fit = useCallback(() => {
-    const el = wrap.current;
-    if (!el) return;
-    const b = pageBounds(doc, page);
-    const w = el.clientWidth;
-    const h = el.clientHeight;
-    if (!b || w === 0 || h === 0) return;
-    const padX = 34;
-    const padTop = 63;
-    const padBottom = 63;
-    const cw = b.x1 - b.x0;
-    const ch = b.y1 - b.y0;
-    // Fit everything; never smaller than FIT_FLOOR, so the text stays readable (the rest of a
-    // large page is reached by panning), never larger than 100 %.
-    const z = Math.min(
-      1,
-      Math.max(FIT_FLOOR, Math.min((w - 2 * padX) / cw, (h - padTop - padBottom) / ch)),
-    );
-    setView({
-      z,
-      px: Math.round(Math.max(padX, (w - cw * z) / 2) - b.x0 * z),
-      py: Math.round(Math.max(padTop, (h - ch * z) / 2) - b.y0 * z),
-    });
-  }, [doc, page]);
-
-  // Fit when the page changes, when asked, and once the size is known.
-  useLayoutEffect(() => {
-    fit();
-    // Refit on these signals only, not on every edit.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [page, fitSignal]);
-
-  const zoomTo = useCallback((next: number, cx?: number, cy?: number) => {
-    const el = wrap.current;
-    setView((v) => {
-      const z = Math.min(MAX_ZOOM, Math.max(MIN_ZOOM, next));
-      const ox = cx ?? (el ? el.clientWidth / 2 : 0);
-      const oy = cy ?? (el ? el.clientHeight / 2 : 0);
-      const k = z / v.z;
-      return { z, px: ox - (ox - v.px) * k, py: oy - (oy - v.py) * k };
-    });
-  }, []);
-
-  useEffect(() => {
-    if (zoomSignal.n > 0) zoomTo(view.z * zoomSignal.step);
-    // One step per signal.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [zoomSignal.n]);
-
-  const toWorld = useCallback(
-    (clientX: number, clientY: number) => {
-      const r = wrap.current?.getBoundingClientRect();
-      return {
-        x: (clientX - (r?.left ?? 0) - view.px) / view.z,
-        y: (clientY - (r?.top ?? 0) - view.py) / view.z,
-      };
-    },
-    [view],
-  );
 
   // ── What is drawn (the diagram with the gesture in progress applied) ──────────────────────
 
@@ -421,19 +346,6 @@ export function RbdCanvas(props: RbdCanvasProps) {
         queueMicrotask(() => id && onSelect([id]));
       }
       onTool("select");
-    }
-  };
-
-  const onWheel = (e: React.WheelEvent<HTMLDivElement>) => {
-    const r = wrap.current?.getBoundingClientRect();
-    if (e.ctrlKey || e.metaKey) {
-      zoomTo(
-        view.z * (e.deltaY < 0 ? 1.1 : 1 / 1.1),
-        e.clientX - (r?.left ?? 0),
-        e.clientY - (r?.top ?? 0),
-      );
-    } else {
-      setView((v) => ({ ...v, px: v.px - e.deltaX, py: v.py - e.deltaY }));
     }
   };
 
@@ -715,41 +627,7 @@ export function RbdCanvas(props: RbdCanvasProps) {
         </div>
       </div>
 
-      {/* Zoom. */}
-      <div className="absolute bottom-f13 right-f21 z-10" onPointerDown={stop}>
-        <div className="inline-flex h-f34 items-center gap-f3 rounded-full border border-surface-border bg-surface-1 p-f3 shadow-card">
-          <button
-            type="button"
-            onClick={() => zoomTo(view.z / 1.25)}
-            title={t("rams.workspace.canvas.zoomOut")}
-            aria-label={t("rams.workspace.canvas.zoomOut")}
-            className="inline-flex size-[26px] items-center justify-center rounded-full text-text-secondary hover:bg-surface-2"
-          >
-            <Minus className="size-f13" aria-hidden />
-          </button>
-          <b className="min-w-[47px] text-center text-sm font-semibold tabular-nums">
-            {Math.round(view.z * 100)} %
-          </b>
-          <button
-            type="button"
-            onClick={() => zoomTo(view.z * 1.25)}
-            title={t("rams.workspace.canvas.zoomIn")}
-            aria-label={t("rams.workspace.canvas.zoomIn")}
-            className="inline-flex size-[26px] items-center justify-center rounded-full text-text-secondary hover:bg-surface-2"
-          >
-            <Plus className="size-f13" aria-hidden />
-          </button>
-          <button
-            type="button"
-            onClick={fit}
-            title={t("rams.workspace.canvas.fit")}
-            aria-label={t("rams.workspace.canvas.fit")}
-            className="inline-flex size-[26px] items-center justify-center rounded-full text-text-secondary hover:bg-surface-2"
-          >
-            <Maximize2 className="size-f13" aria-hidden />
-          </button>
-        </div>
-      </div>
+      <ZoomBar cv={cv} />
 
       <div
         className="absolute bottom-f13 left-f21 z-10 flex h-f34 items-center gap-f8 text-sm text-text-muted"
@@ -774,10 +652,6 @@ export function RbdCanvas(props: RbdCanvasProps) {
       ) : null}
     </div>
   );
-}
-
-function stop(e: ReactPointerEvent<HTMLElement>) {
-  e.stopPropagation();
 }
 
 function nodeLike(doc: RbdDoc, id: string): boolean {
