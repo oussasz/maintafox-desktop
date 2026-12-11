@@ -177,7 +177,8 @@
       "WO_DOWNTIME_UNCLOSED": "Downtime not closed",
       "WO_DOWNTIME_SUM_EXCEEDS_WINDOW": "Downtime longer than the work order",
       "WO_DOWNTIME_OVERLAP": "Overlapping downtime",
-      "PERMIT_SITE_NOT_EQUIPMENT_SITE": "Permit site differs from the equipment site"
+      "PERMIT_SITE_NOT_EQUIPMENT_SITE": "Permit site differs from the equipment site",
+      "WO_FAILURE_CODING_DUPLICATE": "Failure coding entered on two PCs (duplicate kept)"
     },
     "domain": {
       "failure_coding": "Failure coding",
@@ -202,7 +203,9 @@
       "permit_code": "Permit",
       "status": "Permit status",
       "equipment_code": "Equipment",
-      "linked_work_order_id": "Linked WO no."
+      "linked_work_order_id": "Linked WO no.",
+      "wo_code": "WO",
+      "duplicate_count": "Duplicate codings"
     },
     "approverPick": "Approver (someone other than you)",
     "approverNoneAvailable": "No approver available: active staff with an account, other than you.",

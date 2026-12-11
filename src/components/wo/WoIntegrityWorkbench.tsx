@@ -45,6 +45,7 @@ function repairOptionsForCode(code: string): { value: string; labelKey: string }
 }
 
 const DETAIL_KEYS = [
+  "wo_code",
   "work_order_id",
   "linked_work_order_id",
   "permit_code",
@@ -56,6 +57,7 @@ const DETAIL_KEYS = [
   "segment_id_b",
   "segment_sum_hours",
   "window_hours",
+  "duplicate_count",
 ] as const;
 
 /** The finding's JSON details as readable "label : value" pairs (known fields only). */

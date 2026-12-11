@@ -2540,3 +2540,209 @@ async fn failure_coding_is_refused_after_a_received_reopening() {
     let outcome = apply(&db, "work_order_failure_details", &fd_sync, &fd).await;
     assert_eq!(code(&outcome), Some(codes::FAILURE_DETAIL_AFTER_CLOSE), "{outcome:?}");
 }
+
+// ── Duplicate failure coding (migration 306, `wo::failure_coding_duplicates`) ──────────────────
+
+/// Records this PC's own failure coding of work order `wo_id` through the close-out save, then
+/// gives the row the sync identity `sync_id` (capture, which would give it one, is not installed in
+/// these test databases).
+async fn code_here(db: &DatabaseConnection, wo_id: i64, sync_id: &str, notes: &str) {
+    let rv = crate::wo::closeout::wo_row_version(db, wo_id).await.expect("rv");
+    crate::wo::closeout::save_failure_detail(
+        db,
+        crate::wo::closeout::SaveFailureDetailInput {
+            wo_id,
+            expected_row_version: rv,
+            symptom_id: None,
+            failure_mode_id: None,
+            failure_cause_id: None,
+            failure_effect_id: None,
+            is_temporary_repair: false,
+            is_permanent_repair: true,
+            cause_not_determined: false,
+            notes: Some(notes.into()),
+        },
+    )
+    .await
+    .expect("coding saved here");
+    exec(
+        db,
+        "UPDATE work_order_failure_details SET entity_sync_id = ? WHERE work_order_id = ? AND entity_sync_id IS NULL",
+        vec![sync_id.into(), wo_id.into()],
+    )
+    .await;
+}
+
+/// The work order's coding rows as (sync id, duplicate mark), in sync-id order.
+async fn coding_marks(db: &DatabaseConnection, wo_id: i64) -> Vec<(String, i64)> {
+    db.query_all(Statement::from_sql_and_values(
+        DbBackend::Sqlite,
+        "SELECT entity_sync_id, is_duplicate FROM work_order_failure_details WHERE work_order_id = ? \
+         ORDER BY entity_sync_id",
+        [wo_id.into()],
+    ))
+    .await
+    .expect("rows")
+    .iter()
+    .map(|r| {
+        (
+            r.try_get_by_index(0).expect("sync"),
+            r.try_get_by_index(1).expect("mark"),
+        )
+    })
+    .collect()
+}
+
+/// The duplicate-coding review items: (sync id, record, status, domain, severity).
+async fn duplicate_findings(db: &DatabaseConnection) -> Vec<(String, i64, String, String, String)> {
+    db.query_all(Statement::from_sql_and_values(
+        DbBackend::Sqlite,
+        "SELECT entity_sync_id, record_id, status, domain, severity FROM data_integrity_findings \
+         WHERE finding_code = ? AND record_class = 'work_orders' ORDER BY id",
+        [crate::wo::failure_coding_duplicates::FINDING_CODE.into()],
+    ))
+    .await
+    .expect("findings")
+    .iter()
+    .map(|r| {
+        (
+            r.try_get_by_index(0).expect("sync"),
+            r.try_get_by_index(1).expect("record"),
+            r.try_get_by_index(2).expect("status"),
+            r.try_get_by_index(3).expect("domain"),
+            r.try_get_by_index(4).expect("severity"),
+        )
+    })
+    .collect()
+}
+
+/// A work order coded on two PCs before they synced: each PC receives the other's coding row. Both
+/// PCs keep both rows, mark the same one duplicate (the larger sync id: on one PC the received row,
+/// on the other its own row), raise the same single review item and read the same active row; the
+/// rows themselves are not rewritten. A received delete of the active row makes the other active.
+#[tokio::test]
+async fn failure_coding_made_on_two_pcs_marks_the_same_duplicate_on_both() {
+    let pc1 = setup().await;
+    let (wo1, _) = create_wo_in_progress(&pc1).await;
+    let sync = wo_sync(&pc1, wo1).await;
+    let pc2 = target_pc().await;
+    let rows = rows_of(&pc1, wo1, CHILD_TABLES).await;
+    assert!(
+        rows.iter().all(|(table, _, _)| table != "work_order_failure_details"),
+        "not coded yet"
+    );
+    let wo_row = wire(&pc1, "work_orders", &sync).await;
+    let first = receive(&pc2, "b-1", (&sync, &wo_row), &rows, 10).await;
+    assert_eq!(first.conflicts, 0, "{:?}", conflict_codes(&pc2).await);
+    let wo2 = scalar(&pc2, &sync).await;
+
+    // Each PC codes the work order before they sync again.
+    code_here(&pc1, wo1, "fd-dup-b", "Coded on PC1").await;
+    code_here(&pc2, wo2, "fd-dup-a", "Coded on PC2").await;
+    let sent_by_1 = wire(&pc1, "work_order_failure_details", "fd-dup-b").await;
+    let sent_by_2 = wire(&pc2, "work_order_failure_details", "fd-dup-a").await;
+
+    // The exchange: no conflict, no index violation.
+    let on_2 = apply(&pc2, "work_order_failure_details", "fd-dup-b", &sent_by_1).await;
+    assert!(matches!(on_2, ApplyOutcome::Applied), "{on_2:?}");
+    let on_1 = apply(&pc1, "work_order_failure_details", "fd-dup-a", &sent_by_2).await;
+    assert!(matches!(on_1, ApplyOutcome::Applied), "{on_1:?}");
+
+    let expected = vec![("fd-dup-a".to_string(), 0), ("fd-dup-b".to_string(), 1)];
+    assert_eq!(
+        coding_marks(&pc1, wo1).await,
+        expected,
+        "PC1: its own row is the duplicate"
+    );
+    assert_eq!(
+        coding_marks(&pc2, wo2).await,
+        expected,
+        "PC2: the received row is the duplicate"
+    );
+
+    // Same rows on both PCs: nothing rewritten, nothing merged.
+    for sid in ["fd-dup-a", "fd-dup-b"] {
+        assert_eq!(
+            wire(&pc1, "work_order_failure_details", sid).await,
+            wire(&pc2, "work_order_failure_details", sid).await,
+            "{sid}"
+        );
+    }
+    // Every reader uses the active row on both PCs.
+    for (db, wo) in [(&pc1, wo1), (&pc2, wo2)] {
+        let details = crate::wo::closeout::get_failure_details(db, wo).await.expect("details");
+        assert_eq!(details.len(), 2, "both rows kept");
+        assert_eq!(details[0].notes.as_deref(), Some("Coded on PC2"));
+    }
+
+    // One review item per work order, the same identity on both PCs, raised here (not sent).
+    let f1 = duplicate_findings(&pc1).await;
+    let f2 = duplicate_findings(&pc2).await;
+    assert_eq!(f1.len(), 1, "{f1:?}");
+    assert_eq!(f2.len(), 1, "{f2:?}");
+    assert_eq!(f1[0].0, f2[0].0, "same finding identity on both PCs");
+    assert_eq!(f1[0].1, wo1);
+    assert_eq!(f2[0].1, wo2);
+    assert_eq!(
+        (f1[0].2.as_str(), f1[0].3.as_str(), f1[0].4.as_str()),
+        ("open", "failure_coding", "warning")
+    );
+    let expected_id = crate::data_integrity::detectors::finding_sync_id(
+        &pc1,
+        crate::wo::failure_coding_duplicates::FINDING_CODE,
+        "work_orders",
+        wo1,
+        None,
+    )
+    .await
+    .expect("finding id");
+    assert_eq!(f1[0].0, expected_id);
+    let details = text(
+        &pc1,
+        "SELECT details_json FROM data_integrity_findings WHERE entity_sync_id = ?",
+        vec![expected_id.clone().into()],
+    )
+    .await
+    .expect("details");
+    let details: Value = serde_json::from_str(&details).expect("json");
+    assert_eq!(details["active_sync_id"], json!("fd-dup-a"));
+    assert_eq!(details["duplicate_sync_ids"], json!(["fd-dup-b"]));
+    assert!(details["wo_code"].is_string(), "{details}");
+
+    // The same row received again changes nothing and raises nothing more.
+    let replay = apply(&pc2, "work_order_failure_details", "fd-dup-b", &sent_by_1).await;
+    assert!(
+        matches!(replay, ApplyOutcome::Applied | ApplyOutcome::Unchanged),
+        "{replay:?}"
+    );
+    assert_eq!(coding_marks(&pc2, wo2).await, expected);
+    assert_eq!(duplicate_findings(&pc2).await.len(), 1);
+
+    // The detector run raises the same item again, still one.
+    crate::data_integrity::detectors::run_data_integrity_detectors(&pc1)
+        .await
+        .expect("detectors");
+    let after_run = duplicate_findings(&pc1).await;
+    assert_eq!(after_run.len(), 1, "{after_run:?}");
+    assert_eq!(after_run[0].0, expected_id);
+
+    // A local save edits the active row only: no second active row.
+    code_here(&pc1, wo1, "unused", "Edited on PC1").await;
+    assert_eq!(coding_marks(&pc1, wo1).await, expected);
+    assert_eq!(
+        text(
+            &pc1,
+            "SELECT notes FROM work_order_failure_details WHERE entity_sync_id = 'fd-dup-b'",
+            vec![]
+        )
+        .await
+        .as_deref(),
+        Some("Coded on PC1"),
+        "the duplicate is not rewritten"
+    );
+
+    // The active row deleted by sync: the other row becomes active.
+    let deleted = delete(&pc2, "work_order_failure_details", "fd-dup-a").await;
+    assert!(matches!(deleted, ApplyOutcome::Applied), "{deleted:?}");
+    assert_eq!(coding_marks(&pc2, wo2).await, vec![("fd-dup-b".to_string(), 0)]);
+}
