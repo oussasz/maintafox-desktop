@@ -1,8 +1,11 @@
-import { KeyRound, Loader2 } from "lucide-react";
+import { KeyRound } from "lucide-react";
 import { type FormEvent, useState } from "react";
 import { useTranslation } from "react-i18next";
 
-import { mfAuth } from "@/design-system/tokens";
+import { Button } from "@/components/ui/button";
+import { Label } from "@/components/ui/label";
+import { Textarea } from "@/components/ui/textarea";
+import { mfAlert, mfAuth } from "@/design-system/tokens";
 import { describeAppError } from "@/lib/app-error";
 import { recoverDatabaseKey } from "@/services/database-security-service";
 
@@ -38,17 +41,20 @@ export function DatabaseRecoveryScreen({ reason }: DatabaseRecoveryScreenProps) 
 
   return (
     <div className={mfAuth.startupShell}>
-      <KeyRound className="h-10 w-10 text-primary" aria-hidden />
-      <p className="text-lg font-semibold">{t("startup.dbRecovery.title")}</p>
+      <KeyRound className="size-f34 text-primary" aria-hidden />
+      <p className="text-title font-semibold text-text-primary">{t("startup.dbRecovery.title")}</p>
       <p className="max-w-md text-sm text-text-secondary">{t("startup.dbRecovery.body")}</p>
       <p className="max-w-md text-xs text-text-muted">{reason}</p>
-      <form className="flex w-full max-w-md flex-col gap-3" onSubmit={(e) => void handleSubmit(e)}>
-        <label htmlFor="db-recovery-key" className="text-left text-sm font-medium">
+      <form
+        className="flex w-full max-w-md flex-col gap-f13"
+        onSubmit={(e) => void handleSubmit(e)}
+      >
+        <Label htmlFor="db-recovery-key" className="text-left">
           {t("startup.dbRecovery.label")}
-        </label>
-        <textarea
+        </Label>
+        <Textarea
           id="db-recovery-key"
-          className="min-h-20 rounded-tile border border-border bg-surface-1 p-2 font-code text-sm"
+          className="font-code"
           value={recoveryKey}
           onChange={(e) => setRecoveryKey(e.target.value)}
           placeholder="XXXX-XXXX-XXXX-…"
@@ -59,14 +65,13 @@ export function DatabaseRecoveryScreen({ reason }: DatabaseRecoveryScreenProps) 
           aria-describedby={error ? "db-recovery-error" : undefined}
         />
         {error ? (
-          <p id="db-recovery-error" role="alert" className="text-left text-sm text-text-danger">
+          <p id="db-recovery-error" role="alert" className={`${mfAlert.danger} text-left`}>
             {error}
           </p>
         ) : null}
-        <button type="submit" className="btn-primary" disabled={busy || !recoveryKey.trim()}>
-          {busy ? <Loader2 className="mr-2 inline h-4 w-4 animate-spin" /> : null}
+        <Button type="submit" loading={busy} disabled={!recoveryKey.trim()}>
           {t("startup.dbRecovery.submit")}
-        </button>
+        </Button>
       </form>
       <p className="max-w-md text-xs text-text-muted">{t("startup.dbRecovery.help")}</p>
     </div>
