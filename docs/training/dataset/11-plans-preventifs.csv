@@ -1,0 +1,11 @@
+code plan;libellé;code équipement;déclenchement;intervalle;unité;code compteur;tolérance (jours);date de dernière réalisation;code équipe;compétences requises;durée estimée (h);nb intervenants;permis requis;arrêt requis
+PM-POM-REC-101;Graissage et contrôle de la pompe de réception n°1;POM-REC-101;calendrier;1;mois;;3;12/11/2026;EQ-MECA;;1,5;1;non;non
+PM-POM-TRA-101;Graissage et contrôle de la pompe d'alimentation n°1;POM-TRA-101;calendrier;1;mois;;3;20/11/2026;EQ-MECA;;1,5;1;non;non
+PM-PAS-TRA-101;Inspection et nettoyage des plaques du pasteurisateur;PAS-TRA-101;calendrier;3;mois;;7;15/09/2026;EQ-MECA;;6;2;non;oui
+PM-HOM-TRA-101;Révision de l'homogénéisateur;HOM-TRA-101;calendrier;3;mois;;7;05/10/2026;EQ-MECA;;4;2;non;oui
+PM-VAN-TRA-101;Essai de la vanne de déviation du pasteurisateur;VAN-TRA-101;calendrier;1;semaines;;1;01/12/2026;EQ-ELEC;;0,5;1;non;non
+PM-CHD-UTIL-101;Inspection mensuelle de la chaudière;CHD-UTIL-101;calendrier;1;mois;;3;25/11/2026;EQ-MECA;;3;2;oui;non
+PM-COM-UTIL-101;Vidange et filtres du compresseur à vis;COM-UTIL-101;compteur;2000;;HRS;;;EQ-MECA;;3;1;non;oui
+PM-GRP-UTIL-101;Contrôle trimestriel du groupe froid;GRP-UTIL-101;calendrier;3;mois;;7;10/09/2026;EQ-ELEC;;4;2;non;non
+PM-CNV-COND-101;Contrôle des courroies et du convoyeur d'entrée;CNV-COND-101;calendrier;1;mois;;3;18/11/2026;EQ-MECA;;1;1;non;non
+PM-MOT-REC-101;Contrôle thermographique et vibratoire du moteur;MOT-REC-101;calendrier;6;mois;;14;20/06/2026;EQ-ELEC;;2;1;non;non

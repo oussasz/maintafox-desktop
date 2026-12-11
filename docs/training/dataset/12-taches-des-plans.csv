@@ -1,0 +1,30 @@
+code plan;n° d'ordre;description
+PM-POM-REC-101;1;Contrôler l'absence de fuite à la garniture
+PM-POM-REC-101;2;Graisser les paliers (graisse EP2)
+PM-POM-REC-101;3;Relever les vibrations et la température des paliers
+PM-POM-TRA-101;1;Contrôler l'absence de fuite à la garniture
+PM-POM-TRA-101;2;Graisser les paliers (graisse EP2)
+PM-POM-TRA-101;3;Contrôler l'alignement pompe/moteur
+PM-PAS-TRA-101;1;Ouvrir le pasteurisateur et inspecter les plaques
+PM-PAS-TRA-101;2;Remplacer les joints de plaques usés
+PM-PAS-TRA-101;3;Remonter, serrer au couple et faire un essai d'étanchéité
+PM-PAS-TRA-101;4;Vérifier le calibrage de l'enregistreur de température
+PM-HOM-TRA-101;1;Contrôler le niveau et l'état de l'huile du carter
+PM-HOM-TRA-101;2;Contrôler les clapets et les joints de piston
+PM-HOM-TRA-101;3;Contrôler la pression de service
+PM-VAN-TRA-101;1;Simuler une température basse et vérifier la déviation de la vanne
+PM-VAN-TRA-101;2;Contrôler le temps de réponse de la vanne
+PM-CHD-UTIL-101;1;Contrôler le niveau d'eau et les soupapes de sécurité
+PM-CHD-UTIL-101;2;Contrôler le brûleur et la combustion
+PM-CHD-UTIL-101;3;Purger la chaudière et noter les mesures
+PM-COM-UTIL-101;1;Vidanger l'huile du compresseur
+PM-COM-UTIL-101;2;Remplacer le filtre à huile et le filtre à air
+PM-COM-UTIL-101;3;Contrôler les courroies et les raccords
+PM-GRP-UTIL-101;1;Relever les pressions et les températures du circuit froid
+PM-GRP-UTIL-101;2;Contrôler l'état des condenseurs
+PM-GRP-UTIL-101;3;Contrôler le serrage des bornes électriques
+PM-CNV-COND-101;1;Contrôler la tension et l'usure des courroies
+PM-CNV-COND-101;2;Graisser les rouleaux
+PM-CNV-COND-101;3;Contrôler les protections et l'arrêt d'urgence
+PM-MOT-REC-101;1;Faire la thermographie des bornes et des paliers
+PM-MOT-REC-101;2;Relever les vibrations aux deux paliers

@@ -1,0 +1,13 @@
+code équipement;code article;quantité;position;pièce critique;remarques
+POM-REC-101;GARN-MEC-35;1;côté pompe;oui;
+POM-REC-101;ROUL-6309;2;côté accouplement;non;
+POM-REC-102;GARN-MEC-35;1;côté pompe;oui;
+MOT-REC-101;ROUL-6309;2;paliers avant et arrière;non;
+PAS-TRA-101;JOINT-PLAQ-PAS;1;jeu complet de plaques;oui;
+HOM-TRA-101;ROUL-6309;2;vilebrequin;oui;
+POM-TRA-101;GARN-MEC-35;1;côté pompe;oui;
+CNV-COND-101;COURR-B50;2;entraînement du convoyeur;non;
+COM-UTIL-101;FILT-HUILE-COMP;1;circuit d'huile;oui;
+COM-UTIL-101;HUILE-ISO68;20;carter;non;
+SON-TRA-101;SONDE-PT100;1;sonde de pasteurisation;oui;
+MOT-COND-101;ROUL-6205;2;paliers;non;
