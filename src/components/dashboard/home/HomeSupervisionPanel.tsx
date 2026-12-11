@@ -3,11 +3,13 @@
  * backlog by nature and urgency, PM, stock to reorder, permits and lockouts, critical assets
  * down and equipment with repeat failures. Each section is the module's own figure; a module the user may not open has none.
  */
+import type { ColumnDef } from "@tanstack/react-table";
 import { ShieldCheck } from "lucide-react";
 import { useCallback, useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
 
 import { useUrgencyScale } from "@/components/common/urgency/use-urgency-scale";
+import { DataTable } from "@/components/data/DataTable";
 import { useVisibleDiQueues } from "@/components/di/DiQueueBar";
 import { useWoTypeLabels, woNatureLabel } from "@/components/wo/use-wo-type-labels";
 import { useFormatters } from "@/hooks/use-formatters";
@@ -407,8 +409,39 @@ function WoBacklogSection({ wo }: { wo: HomeSupervisionWorkOrders }) {
     for (const c of wo.cells) if (!codes.includes(c.urgency_code)) codes.push(c.urgency_code);
     return codes;
   }, [levels, wo.cells]);
-  const count = (nature: string | null, urgency: string | null) =>
-    wo.cells.find((c) => c.nature_code === nature && c.urgency_code === urgency)?.count ?? 0;
+
+  // One column per urgency level, one line per maintenance nature.
+  const matrixColumns = useMemo<ColumnDef<string | null>[]>(
+    () => [
+      {
+        id: "nature",
+        header: t("home.supervision.wo.nature"),
+        enableSorting: false,
+        meta: { frozen: true },
+        cell: ({ row: { original: nat } }) => (
+          <span className="text-text-primary">{natureLabel(nat)}</span>
+        ),
+      },
+      ...urgencies.map(
+        (u): ColumnDef<string | null> => ({
+          id: `urgency-${u ?? "none"}`,
+          header: u ? urgencyLabel(u) : t("home.noUrgency"),
+          enableSorting: false,
+          meta: { className: "text-end" },
+          cell: ({ row: { original: nat } }) => {
+            const c =
+              wo.cells.find((x) => x.nature_code === nat && x.urgency_code === u)?.count ?? 0;
+            return (
+              <span className="font-mono tabular-nums text-text-primary">
+                {c > 0 ? formatNumber(c) : <span className="text-text-muted">·</span>}
+              </span>
+            );
+          },
+        }),
+      ),
+    ],
+    [t, natureLabel, urgencies, wo.cells, urgencyLabel, formatNumber],
+  );
 
   return (
     <HomeSection
@@ -466,43 +499,14 @@ function WoBacklogSection({ wo }: { wo: HomeSupervisionWorkOrders }) {
       {wo.cells.length === 0 ? (
         <HomeNote>{t("home.supervision.wo.empty")}</HomeNote>
       ) : (
-        <div className="overflow-x-auto rounded-tile border border-surface-border">
-          <table className="w-full text-xs">
-            <caption className="sr-only">{t("home.supervision.wo.matrixCaption")}</caption>
-            <thead className="bg-surface-2 text-text-secondary">
-              <tr>
-                <th scope="col" className="px-f8 py-f5 text-start font-medium">
-                  {t("home.supervision.wo.nature")}
-                </th>
-                {urgencies.map((u) => (
-                  <th key={u ?? "none"} scope="col" className="px-f8 py-f5 text-end font-medium">
-                    {u ? urgencyLabel(u) : t("home.noUrgency")}
-                  </th>
-                ))}
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-surface-border">
-              {natures.map((nat) => (
-                <tr key={nat ?? "none"}>
-                  <th scope="row" className="px-f8 py-f5 text-start font-normal text-text-primary">
-                    {natureLabel(nat)}
-                  </th>
-                  {urgencies.map((u) => {
-                    const c = count(nat, u);
-                    return (
-                      <td
-                        key={u ?? "none"}
-                        className="px-f8 py-f5 text-end font-mono tabular-nums text-text-primary"
-                      >
-                        {c > 0 ? formatNumber(c) : <span className="text-text-muted">·</span>}
-                      </td>
-                    );
-                  })}
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
+        <DataTable
+          columns={matrixColumns}
+          data={natures}
+          density="compact"
+          paginated={false}
+          scrollLabel={t("home.supervision.wo.matrixCaption")}
+          storageKey="home-supervision-wo-matrix"
+        />
       )}
     </HomeSection>
   );

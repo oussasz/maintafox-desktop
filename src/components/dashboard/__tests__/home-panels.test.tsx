@@ -240,6 +240,26 @@ describe("HomeSupervisionPanel", () => {
     expect(screen.getByTestId("where").textContent).toBe("/equipment/12");
   });
 
+  it("shows the OT backlog by nature and urgency as a table with one column per level", async () => {
+    svc.getHomeSupervision.mockResolvedValue({
+      ...supervision,
+      work_orders: {
+        open: 5,
+        open_rule: "all_open",
+        overdue: 1,
+        planned: 2,
+        reactive: 3,
+        emergency: 5,
+        without_nature: 0,
+        cells: [{ nature_code: "corrective", urgency_code: "emergency", count: 5 }],
+      },
+    });
+    renderAt(<HomeSupervisionPanel />);
+    expect(await screen.findByRole("columnheader", { name: /U:emergency/ })).toBeTruthy();
+    expect(screen.getByRole("columnheader", { name: /home.supervision.wo.nature/ })).toBeTruthy();
+    expect(screen.getByText("corrective")).toBeTruthy();
+  });
+
   it("says the repeat failures could not be read, never zero", async () => {
     svc.getHomeSupervision.mockResolvedValue(supervision);
     followUp.listRepeatFailureAssets.mockReset();
