@@ -248,4 +248,39 @@ describe("SmartFilterBar", () => {
       "12 months",
     ]);
   });
+
+  describe("extraActiveCount (filters kept outside the bar)", () => {
+    const renderBar = (extra?: number, onReset: () => void = vi.fn()) =>
+      render(
+        <SmartFilterBar
+          searchPlaceholder="Search items"
+          searchValue=""
+          onSearchChange={() => undefined}
+          filters={[]}
+          onReset={onReset}
+          {...(extra === undefined ? {} : { extraActiveCount: extra })}
+        />,
+      );
+
+    it("enables Reset, shows the badge and calls onReset when only an outside filter is active", () => {
+      vi.useRealTimers();
+      const onReset = vi.fn();
+      renderBar(1, onReset);
+      const reset = screen.getByRole("button", { name: "Reset filters" });
+      expect(reset).toBeEnabled();
+      expect(screen.getByText("1 active")).toBeInTheDocument();
+      fireEvent.click(reset);
+      expect(onReset).toHaveBeenCalledTimes(1);
+    });
+
+    it("keeps Reset disabled when the count is 0, omitted or not a usable number", () => {
+      vi.useRealTimers();
+      for (const extra of [0, undefined, -2, Number.NaN]) {
+        const { unmount } = renderBar(extra);
+        expect(screen.getByRole("button", { name: "Reset filters" })).toBeDisabled();
+        expect(screen.queryByText(/active/)).not.toBeInTheDocument();
+        unmount();
+      }
+    });
+  });
 });

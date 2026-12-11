@@ -21,6 +21,7 @@ Assets, Org Designer tree, Admin Users, Work Orders, DI/Requests, Personnel, Inv
 3. Search: debounce is **inside** the bar (300ms via `useDebouncedValue`). Use `onSearchChange` for settled query → store/load. Optionally `onSearchInputChange` to keep parent `searchValue` in sync.
 4. Filters: `kind: "select" | "multi-select"` — apply **immediately** in each def’s `onChange`.
 5. Reset clears search + filters in the **page adapter** (`onReset`); bar shows chips / active count.
+   Filters kept outside the bar (date range, toggle): pass `extraActiveCount`; `onReset` must clear them.
 6. **No new URL query sync** in the bar. Preserve existing DI `review`/`triage` presets in the page adapter only. Future `syncToUrl` belongs in the page, not SmartFilterBar props.
 7. **“All” option label:** use the shared short label only — `common.smartFilter.all` (`Tous` / `All`). Omit `allLabel` so SmartFilterBar’s default applies, or pass `t("smartFilter.all", { ns: "common" })`. Never use long phrases such as “Toutes les familles”, “All warehouses”, “Tous les magasins”.
 

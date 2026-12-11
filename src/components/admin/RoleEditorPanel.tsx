@@ -1,3 +1,4 @@
+import type { ColumnDef } from "@tanstack/react-table";
 import {
   AlertTriangle,
   ArrowLeftRight,
@@ -19,6 +20,7 @@ import {
   hardRequirements,
   planToggle,
 } from "@/components/admin/role-permission-rules";
+import { DataTable } from "@/components/data/DataTable";
 import { ResizableSplit } from "@/components/layout/ResizableSplit";
 import { Button } from "@/components/ui/button";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
@@ -33,6 +35,7 @@ import {
 } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { PanelHeader } from "@/components/ui/panel-header";
 import {
   Select,
   SelectContent,
@@ -192,7 +195,7 @@ function CreateRoleDialog({
         </DialogHeader>
         <div className="space-y-4 py-2">
           {templates.length > 0 ? (
-            <div className="space-y-1.5">
+            <div className="space-y-f5">
               <Label htmlFor="new-role-template">{t("roles.create.template")}</Label>
               <Select value={templateId} onValueChange={chooseTemplate}>
                 <SelectTrigger id="new-role-template">
@@ -208,7 +211,7 @@ function CreateRoleDialog({
                 </SelectContent>
               </Select>
               {chosen ? (
-                <div className="space-y-1 rounded-tile border border-surface-border bg-surface-1 px-3 py-2 text-xs text-text-secondary">
+                <div className="space-y-f3 rounded-tile border border-surface-border bg-surface-1 px-f13 py-f8 text-xs text-text-secondary">
                   <p>{roleText.templateDescription(chosen.name, chosen.description)}</p>
                   {chosenRights ? (
                     <p>{t("roles.create.templateRights", { count: chosenRights.length })}</p>
@@ -217,7 +220,7 @@ function CreateRoleDialog({
               ) : null}
             </div>
           ) : null}
-          <div className="space-y-1.5">
+          <div className="space-y-f5">
             <Label htmlFor="new-role-name">{t("roles.fields.name")}</Label>
             <Input
               id="new-role-name"
@@ -226,7 +229,7 @@ function CreateRoleDialog({
               placeholder={t("roles.create.namePlaceholder")}
             />
           </div>
-          <div className="space-y-1.5">
+          <div className="space-y-f5">
             <Label htmlFor="new-role-description">{t("roles.fields.description")}</Label>
             <Input
               id="new-role-description"
@@ -237,7 +240,7 @@ function CreateRoleDialog({
           {templateUnreadable ? (
             <p
               role="alert"
-              className="rounded-tile border border-tone-danger-border bg-tone-danger-bg px-3 py-2 text-sm text-tone-danger-fg"
+              className="rounded-tile border border-tone-danger-border bg-tone-danger-bg px-f13 py-f8 text-sm text-tone-danger-fg"
             >
               {t("console.roleEditor.templateUnreadable")}
             </p>
@@ -320,11 +323,11 @@ function CloneRoleDialog({
           </DialogDescription>
         </DialogHeader>
         <div className="space-y-4 py-2">
-          <div className="space-y-1.5">
+          <div className="space-y-f5">
             <Label htmlFor="clone-role-name">{t("roles.fields.name")}</Label>
             <Input id="clone-role-name" value={name} onChange={(e) => setName(e.target.value)} />
           </div>
-          <div className="space-y-1.5">
+          <div className="space-y-f5">
             <Label htmlFor="clone-role-description">{t("roles.fields.description")}</Label>
             <Input
               id="clone-role-description"
@@ -348,6 +351,33 @@ function CloneRoleDialog({
 
 // ── Compare ─────────────────────────────────────────────────────────────────
 
+interface CompareRow {
+  module: string;
+  onlyA: string[];
+  onlyB: string[];
+  both: number;
+}
+
+/**
+ * "Only in <role>" header on one line: the static words stay whole, only a very long role name is
+ * cut with "…" (its full name is in the title).
+ */
+function OnlyInHeader({ name }: { name: string }) {
+  const { t } = useTranslation("admin");
+  const marker = "\u0000";
+  const pattern: string = t("console.roleEditor.onlyIn", { name: marker });
+  const [before = "", after = ""] = pattern.split(marker);
+  return (
+    <span className="whitespace-nowrap">
+      {before}
+      <span className="inline-block max-w-[16rem] truncate align-bottom" title={name}>
+        {name}
+      </span>
+      {after}
+    </span>
+  );
+}
+
 function CompareRolesDialog({
   base,
   roles,
@@ -365,12 +395,15 @@ function CompareRolesDialog({
   const text = usePermissionText();
   const roleText = useRoleText();
   const matches = useMemo(() => formerRoleMatches(roles), [roles]);
-  const roleName = (name: string) => roleText.label(name, matches.get(name));
+  const roleName = useCallback(
+    (name: string) => roleText.label(name, matches.get(name)),
+    [roleText, matches],
+  );
   const shown = useMemo(
     () => new Map((catalog?.permissions ?? []).map((p) => [p.name, p.description] as const)),
     [catalog],
   );
-  const labelOf = (p: string) => text.label(p, shown.get(p));
+  const labelOf = useCallback((p: string) => text.label(p, shown.get(p)), [text, shown]);
   const [otherId, setOtherId] = useState("");
 
   useEffect(() => {
@@ -378,7 +411,7 @@ function CompareRolesDialog({
   }, [base]);
 
   const other = roles.find((r) => String(r.id) === otherId) ?? null;
-  const rows = useMemo(() => {
+  const rows = useMemo<CompareRow[]>(() => {
     if (!base || !other) return [];
     const a = new Set(base.permissions.filter((p) => shown.has(p)));
     const b = new Set(other.permissions.filter((p) => shown.has(p)));
@@ -391,16 +424,49 @@ function CompareRolesDialog({
     });
   }, [base, other, shown]);
 
+  const compareColumns = useMemo<ColumnDef<CompareRow>[]>(
+    () => [
+      {
+        id: "module",
+        header: t("console.roleEditor.module"),
+        accessorFn: (r) => moduleLabel(r.module),
+        meta: { className: "whitespace-nowrap" },
+        cell: ({ getValue }) => (
+          <span className="font-medium text-text-primary">{getValue() as string}</span>
+        ),
+      },
+      {
+        id: "onlyA",
+        header: () => <OnlyInHeader name={base ? roleName(base.name) : ""} />,
+        enableSorting: false,
+        cell: ({ row }) => <span>{row.original.onlyA.map(labelOf).join(", ") || "—"}</span>,
+      },
+      {
+        id: "both",
+        header: () => <span className="whitespace-nowrap">{t("console.roleEditor.common")}</span>,
+        accessorFn: (r) => r.both,
+      },
+      {
+        id: "onlyB",
+        header: () => <OnlyInHeader name={other ? roleName(other.name) : ""} />,
+        enableSorting: false,
+        meta: { className: "min-w-[12rem]" },
+        cell: ({ row }) => <span>{row.original.onlyB.map(labelOf).join(", ") || "—"}</span>,
+      },
+    ],
+    [t, base, other, moduleLabel, roleName, labelOf],
+  );
+
   return (
     <Dialog open={base !== null} onOpenChange={(v) => !v && onClose()}>
-      <DialogContent className="max-h-[85vh] overflow-y-auto sm:max-w-3xl">
+      <DialogContent className="max-h-[85vh] overflow-y-auto sm:max-w-5xl">
         <DialogHeader>
           <DialogTitle>
             {t("console.roleEditor.compareTitle", { name: base ? roleName(base.name) : "" })}
           </DialogTitle>
           <DialogDescription>{t("console.roleEditor.compareBody")}</DialogDescription>
         </DialogHeader>
-        <div className="space-y-1.5">
+        <div className="space-y-f5">
           <Label htmlFor="compare-with">{t("console.roleEditor.compareWith")}</Label>
           <Select value={otherId} onValueChange={setOtherId}>
             <SelectTrigger id="compare-with">
@@ -418,32 +484,13 @@ function CompareRolesDialog({
           </Select>
         </div>
         {other && base ? (
-          <table className="mt-3 w-full text-left text-xs">
-            <thead className="border-b border-surface-border text-text-secondary">
-              <tr>
-                <th className="py-1.5 pr-2 font-medium">{t("console.roleEditor.module")}</th>
-                <th className="py-1.5 pr-2 font-medium">
-                  {t("console.roleEditor.onlyIn", { name: roleName(base.name) })}
-                </th>
-                <th className="py-1.5 pr-2 font-medium">{t("console.roleEditor.common")}</th>
-                <th className="py-1.5 font-medium">
-                  {t("console.roleEditor.onlyIn", { name: roleName(other.name) })}
-                </th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-surface-border">
-              {rows.map((r) => (
-                <tr key={r.module} className="align-top">
-                  <td className="py-1.5 pr-2 font-medium text-text-primary">
-                    {moduleLabel(r.module)}
-                  </td>
-                  <td className="py-1.5 pr-2">{r.onlyA.map(labelOf).join(", ") || "—"}</td>
-                  <td className="py-1.5 pr-2">{r.both}</td>
-                  <td className="py-1.5">{r.onlyB.map(labelOf).join(", ") || "—"}</td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
+          <DataTable
+            columns={compareColumns}
+            data={rows}
+            paginated={false}
+            storageKey="admin-role-compare"
+            className="mt-f13"
+          />
         ) : null}
         <DialogFooter>
           <Button variant="outline" onClick={onClose}>
@@ -528,7 +575,7 @@ function PermissionMatrix({
   }
 
   return (
-    <div className="space-y-3">
+    <div className="space-y-f13">
       {groups.map(([module, perms]) => {
         const granted = perms.filter((p) => active.has(p.name)).length;
         const allGranted = granted === perms.length;
@@ -539,7 +586,7 @@ function PermissionMatrix({
             className="rounded-tile border border-surface-border bg-surface-0"
             open={filter.trim() !== "" || granted > 0}
           >
-            <summary className="flex cursor-pointer items-center justify-between gap-2 px-3 py-2 text-sm font-medium text-text-primary">
+            <summary className="flex cursor-pointer items-center justify-between gap-2 px-f13 py-f8 text-sm font-medium text-text-primary">
               <span>{groupLabel}</span>
               <span className="text-xs font-normal text-text-secondary">
                 {t("console.roleEditor.grantedOf", { granted, total: perms.length })}
@@ -549,7 +596,7 @@ function PermissionMatrix({
               {readOnly ? null : (
                 // The whole group at once (only the rights the filter shows); each right still goes
                 // through the same rules as a single tick.
-                <li className="flex items-center justify-between gap-3 bg-surface-1 px-3 py-2">
+                <li className="flex items-center justify-between gap-3 bg-surface-1 px-f13 py-f8">
                   <span className="text-xs font-medium text-text-secondary">
                     {t("console.roleEditor.wholeGroup")}
                   </span>
@@ -587,9 +634,9 @@ function PermissionMatrix({
                 const label = labelOf(p.name);
                 const description = text.description(p.name, p.description);
                 return (
-                  <li key={p.name} className="flex items-start justify-between gap-3 px-3 py-2">
-                    <div className="min-w-0 space-y-0.5">
-                      <div className="flex flex-wrap items-center gap-1.5">
+                  <li key={p.name} className="flex items-start justify-between gap-3 px-f13 py-f8">
+                    <div className="min-w-0 space-y-f3">
+                      <div className="flex flex-wrap items-center gap-f5">
                         <span className="text-sm text-text-primary" title={p.name}>
                           {label}
                         </span>
@@ -612,15 +659,15 @@ function PermissionMatrix({
                         <p className="text-xs text-text-secondary">{description}</p>
                       ) : null}
                       {enabled && autoAdded.has(p.name) ? (
-                        <p className="text-[11px] font-medium text-tone-info-fg">
+                        <p className="text-xs font-medium text-tone-info-fg">
                           {t("console.roleEditor.autoAdded", {
                             perms: (autoAdded.get(p.name) ?? []).map(labelOf).join(", "),
                           })}
                         </p>
                       ) : null}
                       {deps.length > 0 ? (
-                        <p className="flex flex-wrap items-center gap-1 text-[11px] text-text-secondary">
-                          <Link2 className="h-3 w-3" aria-hidden />
+                        <p className="flex flex-wrap items-center gap-1 text-xs text-text-secondary">
+                          <Link2 className="size-f13" aria-hidden />
                           {deps.map((d) => (
                             <span
                               key={d.id}
@@ -907,39 +954,38 @@ export function RoleEditorPanel() {
     )}`;
     return (
       <li key={role.id}>
-        <button
+        <Button
           type="button"
+          variant="ghost"
           onClick={() => requestSelect(role.id)}
           aria-current={selectedId === role.id ? "true" : undefined}
           className={cn(
-            "flex w-full items-center gap-2 rounded-tile px-3 py-2 text-left text-sm transition-colors",
+            "w-full justify-start gap-f5 rounded-tile px-f8 font-normal",
             selectedId === role.id
-              ? "bg-primary/10 text-primary dark:bg-primary-light/20 dark:text-text-primary"
-              : "text-text-primary hover:bg-surface-2",
+              ? "bg-primary/10 text-primary hover:bg-primary/10 hover:text-primary dark:bg-primary-light/20 dark:text-text-primary"
+              : "text-text-primary hover:bg-surface-2 hover:text-text-primary",
           )}
         >
-          {role.is_system ? (
-            <Lock className="h-3.5 w-3.5 shrink-0 text-text-secondary" aria-hidden />
-          ) : null}
-          <span className="min-w-0 flex-1 truncate" title={roleName(role.name)}>
+          {role.is_system ? <Lock className="shrink-0 text-text-secondary" aria-hidden /> : null}
+          <span className="min-w-0 flex-1 truncate text-left" title={roleName(role.name)}>
             {roleName(role.name)}
           </span>
           <span
-            className="flex shrink-0 items-center gap-0.5 whitespace-nowrap text-[11px] text-text-secondary"
+            className="flex shrink-0 items-center gap-f3 whitespace-nowrap text-xs text-text-secondary"
             title={countsLabel}
             aria-label={countsLabel}
           >
-            <Users className="h-3 w-3" aria-hidden />
+            <Users aria-hidden />
             {holderTotal}
             <span aria-hidden="true"> · {role.permissions.length}</span>
           </span>
-        </button>
+        </Button>
       </li>
     );
   };
 
   return (
-    <div className="flex min-h-[28rem] flex-1 flex-col gap-4">
+    <div className="flex min-h-[28rem] flex-1 flex-col gap-f13">
       {/* Bounded to the window: the role list and the editor each scroll inside their own pane, and
           the save bar sticks to the bottom of the editor pane. */}
       <ResizableSplit
@@ -950,7 +996,7 @@ export function RoleEditorPanel() {
         startClassName="overflow-y-auto"
         endClassName="overflow-y-auto"
         start={
-          <aside className="space-y-3 pr-3" aria-label={t("roles.list")}>
+          <aside className="space-y-3 pr-f13" aria-label={t("roles.list")}>
             <div className="flex items-center justify-between">
               <h3 className="text-sm font-semibold text-text-primary">{t("roles.list")}</h3>
               {canEdit ? (
@@ -959,7 +1005,7 @@ export function RoleEditorPanel() {
                   size="sm"
                   onClick={() => requestLeave({ kind: "create" })}
                 >
-                  <Plus className="mr-1" aria-hidden />
+                  <Plus aria-hidden />
                   {t("console.roleEditor.new")}
                 </Button>
               ) : null}
@@ -973,34 +1019,34 @@ export function RoleEditorPanel() {
                 retrying={loading}
               />
             ) : null}
-            <ul className="space-y-1">{listedRoles.map(renderRole)}</ul>
+            <ul className="space-y-f3">{listedRoles.map(renderRole)}</ul>
             {formerRoles.length > 0 ? (
               <details
                 className="rounded-tile border border-surface-border"
                 open={selectedIsFormer || undefined}
               >
-                <summary className="cursor-pointer px-3 py-2 text-xs font-medium text-text-secondary">
+                <summary className="cursor-pointer px-f13 py-f8 text-xs font-medium text-text-secondary">
                   {t("console.roleEditor.formerRoles", { count: formerRoles.length })}
                 </summary>
-                <p className="px-3 pb-2 text-[11px] text-text-secondary">
+                <p className="px-f13 pb-f8 text-xs text-text-secondary">
                   {t("console.roleEditor.formerRolesHint")}
                 </p>
-                <ul className="space-y-1 px-1 pb-1">{formerRoles.map(renderRole)}</ul>
+                <ul className="space-y-f3 px-1 pb-1">{formerRoles.map(renderRole)}</ul>
               </details>
             ) : null}
           </aside>
         }
         end={
-          <div className="min-w-0 flex-1 pl-3">
-            <section className="min-w-0 flex-1 rounded-card border border-surface-border bg-surface-0 p-4">
+          <div className="min-w-0 flex-1 pl-f13">
+            <section className="min-w-0 flex-1 rounded-card border border-surface-border bg-surface-0 p-f13">
               {!selected ? (
                 <p className="text-sm text-text-secondary">{t("roles.selectRole")}</p>
               ) : catalog ? (
-                <div className="space-y-4">
-                  <div className="flex flex-wrap items-start justify-between gap-3">
-                    <div className="min-w-0 space-y-1">
-                      <h3 className="text-lg font-semibold text-text-primary">{selectedLabel}</h3>
-                      <div className="flex flex-wrap items-center gap-2">
+                <div className="space-y-f13">
+                  <PanelHeader
+                    title={selectedLabel}
+                    description={
+                      <span className="flex flex-wrap items-center gap-f8">
                         <StatusChip
                           label={selected.is_system ? t("roles.system") : t("roles.custom")}
                           tone={selected.is_system ? "neutral" : "info"}
@@ -1009,39 +1055,39 @@ export function RoleEditorPanel() {
                           {t("console.roleEditor.holdersCount", { count: holderCount })} ·{" "}
                           {t("console.roleEditor.permissionsCount", { count: active.size })}
                         </span>
-                      </div>
-                    </div>
-                    <div className="flex flex-wrap gap-2">
-                      <Button variant="outline" size="sm" onClick={() => setCompareBase(selected)}>
-                        <ArrowLeftRight className="mr-1.5" aria-hidden />
-                        {t("console.roleEditor.compare")}
-                      </Button>
-                      {canEdit ? (
-                        <Button
-                          variant="outline"
-                          size="sm"
-                          onClick={() => requestLeave({ kind: "clone", source: selected })}
-                        >
-                          <Copy className="mr-1.5" aria-hidden />
-                          {t("console.roleEditor.clone")}
+                      </span>
+                    }
+                    actions={
+                      <>
+                        <Button variant="outline" onClick={() => setCompareBase(selected)}>
+                          <ArrowLeftRight aria-hidden />
+                          {t("console.roleEditor.compare")}
                         </Button>
-                      ) : null}
-                      {canEdit && !selected.is_system ? (
-                        <Button
-                          variant="outline"
-                          size="sm"
-                          disabled={holderCount > 0}
-                          title={
-                            holderCount > 0 ? t("console.roleEditor.retireBlocked") : undefined
-                          }
-                          onClick={() => setRetireTarget(selected)}
-                        >
-                          <Trash2 className="mr-1.5" aria-hidden />
-                          {t("console.roleEditor.retire")}
-                        </Button>
-                      ) : null}
-                    </div>
-                  </div>
+                        {canEdit ? (
+                          <Button
+                            variant="outline"
+                            onClick={() => requestLeave({ kind: "clone", source: selected })}
+                          >
+                            <Copy aria-hidden />
+                            {t("console.roleEditor.clone")}
+                          </Button>
+                        ) : null}
+                        {canEdit && !selected.is_system ? (
+                          <Button
+                            variant="outline"
+                            disabled={holderCount > 0}
+                            title={
+                              holderCount > 0 ? t("console.roleEditor.retireBlocked") : undefined
+                            }
+                            onClick={() => setRetireTarget(selected)}
+                          >
+                            <Trash2 aria-hidden />
+                            {t("console.roleEditor.retire")}
+                          </Button>
+                        ) : null}
+                      </>
+                    }
+                  />
 
                   {shipped ? (
                     <p className="text-sm text-text-secondary">
@@ -1052,7 +1098,7 @@ export function RoleEditorPanel() {
                       )}
                     </p>
                   ) : (
-                    <div className="space-y-1.5">
+                    <div className="space-y-f5">
                       <Label htmlFor="role-description">{t("roles.fields.description")}</Label>
                       <Textarea
                         id="role-description"
@@ -1065,7 +1111,7 @@ export function RoleEditorPanel() {
                   )}
 
                   {selected.is_system ? (
-                    <p className="rounded-tile border border-surface-border bg-surface-1 p-3 text-xs text-text-secondary">
+                    <p className="rounded-tile border border-surface-border bg-surface-1 p-f13 text-xs text-text-secondary">
                       {t("console.roleEditor.systemReadOnly")}
                     </p>
                   ) : null}
@@ -1081,16 +1127,16 @@ export function RoleEditorPanel() {
 
                   {ruleNotice ? (
                     <div
-                      className="rounded-tile border border-tone-attention-border bg-tone-attention-bg p-3 text-sm text-tone-attention-fg"
+                      className="rounded-tile border border-tone-attention-border bg-tone-attention-bg p-f13 text-sm text-tone-attention-fg"
                       role="status"
                     >
                       {ruleNotice.notAdded.length > 0 ? (
                         <>
-                          <p className="flex items-center gap-1.5 font-medium">
-                            <AlertTriangle className="h-4 w-4" aria-hidden />
+                          <p className="flex items-center gap-f5 font-medium">
+                            <AlertTriangle className="size-f13" aria-hidden />
                             {t("console.roleEditor.notAddedTitle")}
                           </p>
-                          <ul className="mt-1 list-inside list-disc text-xs">
+                          <ul className="mt-f5 list-inside list-disc text-xs">
                             {ruleNotice.notAdded.map((l) => (
                               <li key={`${l.perm}-${l.required}`}>
                                 {t("console.roleEditor.needs", {
@@ -1103,16 +1149,16 @@ export function RoleEditorPanel() {
                               </li>
                             ))}
                           </ul>
-                          <p className="mt-1 text-xs">{t("console.roleEditor.notAddedHint")}</p>
+                          <p className="mt-f5 text-xs">{t("console.roleEditor.notAddedHint")}</p>
                         </>
                       ) : null}
                       {ruleNotice.dependents.length > 0 ? (
                         <>
-                          <p className="flex items-center gap-1.5 font-medium">
-                            <AlertTriangle className="h-4 w-4" aria-hidden />
+                          <p className="flex items-center gap-f5 font-medium">
+                            <AlertTriangle className="size-f13" aria-hidden />
                             {t("console.roleEditor.dependentsTitle")}
                           </p>
-                          <ul className="mt-1 list-inside list-disc text-xs">
+                          <ul className="mt-f5 list-inside list-disc text-xs">
                             {ruleNotice.dependents.map((l) => (
                               <li key={`${l.perm}-${l.required}`}>
                                 {t("console.roleEditor.needs", {
@@ -1125,13 +1171,13 @@ export function RoleEditorPanel() {
                               </li>
                             ))}
                           </ul>
-                          <p className="mt-1 text-xs">{t("console.roleEditor.dependentsHint")}</p>
+                          <p className="mt-f5 text-xs">{t("console.roleEditor.dependentsHint")}</p>
                         </>
                       ) : null}
                       <Button
                         variant="ghost"
                         size="compact"
-                        className="mt-1 px-2 text-xs"
+                        className="mt-f5 px-2 text-xs"
                         onClick={() => setRuleNotice(null)}
                       >
                         {t("console.roleEditor.noticeDismiss")}
@@ -1141,14 +1187,14 @@ export function RoleEditorPanel() {
 
                   {hardMissing.length > 0 ? (
                     <div
-                      className="rounded-tile border border-tone-danger-border bg-tone-danger-bg p-3 text-sm text-tone-danger-fg"
+                      className="rounded-tile border border-tone-danger-border bg-tone-danger-bg p-f13 text-sm text-tone-danger-fg"
                       role="alert"
                     >
-                      <p className="flex items-center gap-1.5 font-medium">
-                        <AlertTriangle className="h-4 w-4" aria-hidden />
+                      <p className="flex items-center gap-f5 font-medium">
+                        <AlertTriangle className="size-f13" aria-hidden />
                         {t("roles.hardDepErrors")}
                       </p>
-                      <ul className="mt-1 list-inside list-disc text-xs">
+                      <ul className="mt-f5 list-inside list-disc text-xs">
                         {hardMissing.map((d) => (
                           <li key={`${d.permission_name}-${d.required_permission_name}`}>
                             {t("console.roleEditor.missingDependency", {
@@ -1167,10 +1213,10 @@ export function RoleEditorPanel() {
                     </div>
                   ) : null}
 
-                  <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div className="flex flex-wrap items-center justify-between gap-f8">
                     <div className="relative w-full max-w-xs">
                       <Search
-                        className="pointer-events-none absolute left-2.5 top-2.5 h-4 w-4 text-text-muted"
+                        className="pointer-events-none absolute left-2.5 top-2.5 size-f13 text-text-muted"
                         aria-hidden
                       />
                       <Input
@@ -1206,7 +1252,7 @@ export function RoleEditorPanel() {
                     <div
                       role="region"
                       aria-label={t("console.roleEditor.saveBar")}
-                      className="sticky bottom-0 z-10 -mx-4 -mb-4 flex flex-wrap items-center justify-between gap-2 rounded-b-lg border-t border-surface-border bg-surface-0 px-4 py-3 shadow-[0_-4px_12px_rgba(0,0,0,0.06)]"
+                      className="sticky bottom-0 z-10 -mx-f13 -mb-f13 flex flex-wrap items-center justify-between gap-f8 rounded-b-card border-t border-surface-border bg-surface-0 px-f13 py-f13"
                     >
                       <span className="text-sm text-text-secondary">
                         {t("console.roleEditor.unsavedSummary", {
@@ -1214,7 +1260,7 @@ export function RoleEditorPanel() {
                           removed: pendingRemove.size,
                         })}
                       </span>
-                      <div className="flex gap-2">
+                      <div className="flex gap-f8">
                         <Button
                           variant="ghost"
                           size="sm"
