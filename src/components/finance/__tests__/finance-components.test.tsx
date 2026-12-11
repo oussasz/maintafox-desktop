@@ -9,6 +9,7 @@ import { initReactI18next } from "react-i18next";
 import { MemoryRouter } from "react-router-dom";
 import { beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 
+import { AssetCostPanel } from "@/components/finance/AssetCostPanel";
 import { BudgetCockpitView, cockpitCsv } from "@/components/finance/BudgetCockpitView";
 import { BudgetPeriodsPanel, closeBlocker } from "@/components/finance/BudgetPeriodsPanel";
 import { groupBudgetLines } from "@/components/finance/BudgetPlanningPanel";
@@ -410,6 +411,55 @@ describe("WoCostPanel", () => {
     expect(text).toContain("more than one active settlement");
     fireEvent.click(screen.getByRole("button", { name: /Details/ }));
     expect(document.body.textContent).toContain("reserved for Finance");
+  });
+});
+
+describe("AssetCostPanel", () => {
+  it("states the cost per production line with a total row and flags an asset past its value", async () => {
+    svc.listAssetCostHistory.mockResolvedValue({
+      currency_code: "DZD",
+      fleet_replacement_value: 1000,
+      fleet_cost_12m: 300,
+      fleet_cost_to_rav_pct: 30,
+      assets_without_rav: 0,
+      rows: [
+        {
+          equipment_id: 1,
+          equipment_code: "PMP-001",
+          equipment_name: "Pompe",
+          cost_center_code: "LINE-A",
+          replacement_value: 1000,
+          lifetime_cost: 1200,
+          lifetime_labor: 200,
+          lifetime_parts: 500,
+          lifetime_services: 500,
+          cost_12m: 300,
+          closed_work_orders: 4,
+          corrective_work_orders: 2,
+          corrective_cost: 800,
+          preventive_cost: 300,
+          avg_corrective_cost: 400,
+          avg_preventive_cost: 150,
+          cost_12m_to_rav_pct: 30,
+          lifetime_to_rav_pct: 120,
+          last_closed_at: "2026-09-01T10:00:00Z",
+          by_year: [{ year: 2026, amount: 300 }],
+        },
+      ],
+    });
+    render(
+      <MemoryRouter>
+        <AssetCostPanel />
+      </MemoryRouter>,
+    );
+    expect(await screen.findByText("Repair or replace?")).toBeInTheDocument();
+    // The per-line table: the line, then a closing total row with the same figures.
+    const line = screen.getByText("LINE-A").closest("tr");
+    expect(line).not.toBeNull();
+    const total = screen.getByText("Total").closest("tr");
+    expect(total?.querySelectorAll("td")).toHaveLength(6);
+    expect(total?.querySelectorAll("td")[1]?.textContent).toBe(money(1200, "DZD"));
+    expect(line?.querySelectorAll("td")[1]?.className).toContain("text-end");
   });
 });
 

@@ -6,23 +6,22 @@
  * review. Figures are the settled costs of closed OTs (`finance::asset_costs`).
  */
 import type { ColumnDef } from "@tanstack/react-table";
-import { Search } from "lucide-react";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
 
 import { LinkedEntityBadge } from "@/components/common/LinkedEntityBadge";
 import { DataTable } from "@/components/data/DataTable";
+import { SmartFilterBar } from "@/components/filters/SmartFilterBar";
 import { useFinanceCatalogs } from "@/components/finance/use-finance-catalogs";
 import { KpiTile } from "@/components/metrics/KpiTile";
 import { ExportCsvButton } from "@/components/ui/ExportCsvButton";
 import { ErrorState, LoadingState } from "@/components/ui/data-state";
 import { EmptyState } from "@/components/ui/empty-state";
-import { Input } from "@/components/ui/input";
+import { HelpHint } from "@/components/ui/help-hint";
 import { StatusChip } from "@/components/ui/status-chip";
-import { mfInput } from "@/design-system/tokens";
+import { mfEntityForm, mfLayout } from "@/design-system/tokens";
 import { mfTone } from "@/design-system/tone";
 import { useFormatters } from "@/hooks/use-formatters";
-import { useDebouncedValue } from "@/hooks/useDebouncedValue";
 import { cn } from "@/lib/utils";
 import {
   type AssetCostHistory,
@@ -30,6 +29,17 @@ import {
   listAssetCostHistory,
 } from "@/services/finance-cost-service";
 import { P } from "@shared/rbac/permissions.generated";
+
+/** One line of the per-line table: a cost centre, or the closing total. */
+interface BreakdownRow {
+  key: string;
+  total: boolean;
+  line: string;
+  life: number;
+  m12: number;
+  corr: number;
+  prev: number;
+}
 
 export interface AssetCostPanelProps {
   reloadToken?: number;
@@ -44,8 +54,8 @@ export function AssetCostPanel({ reloadToken = 0 }: AssetCostPanelProps) {
     [percent],
   );
   const { categoryLabel } = useFinanceCatalogs();
+  // The settled search text (the filter bar waits for typing to pause before it reports).
   const [search, setSearch] = useState("");
-  const debounced = useDebouncedValue(search, 300);
   const [centre, setCentre] = useState("");
   const [data, setData] = useState<AssetCostHistory | null>(null);
   const [error, setError] = useState<unknown>(null);
@@ -55,13 +65,13 @@ export function AssetCostPanel({ reloadToken = 0 }: AssetCostPanelProps) {
     setLoading(true);
     setError(null);
     try {
-      setData(await listAssetCostHistory({ search: debounced.trim() || null, limit: 500 }));
+      setData(await listAssetCostHistory({ search: search.trim() || null, limit: 500 }));
     } catch (err) {
       setError(err);
     } finally {
       setLoading(false);
     }
-  }, [debounced]);
+  }, [search]);
 
   // biome-ignore lint/correctness/useExhaustiveDependencies: reloadToken forces a refresh
   useEffect(() => {
@@ -148,6 +158,63 @@ export function AssetCostPanel({ reloadToken = 0 }: AssetCostPanelProps) {
     [rows, formatDate],
   );
 
+  const breakdownRows = useMemo<BreakdownRow[]>(
+    () => [
+      ...byCentre.map(([code, v]) => ({
+        key: code || "none",
+        total: false,
+        line: code || t("assets.breakdown.noLine"),
+        life: v.life,
+        m12: v.m12,
+        corr: v.corr,
+        prev: v.prev,
+      })),
+      {
+        key: "total",
+        total: true,
+        line: t("assets.breakdown.total"),
+        life: totals.life,
+        m12: totals.m12,
+        corr: totals.corr,
+        prev: totals.prev,
+      },
+    ],
+    [byCentre, totals, t],
+  );
+  const breakdownColumns = useMemo<ColumnDef<BreakdownRow>[]>(() => {
+    const amount = (get: (r: BreakdownRow) => number) => ({
+      enableSorting: false,
+      meta: { className: "text-end" },
+      cell: ({ row }: { row: { original: BreakdownRow } }) => (
+        <span className={cn("font-mono tabular-nums", row.original.total && "font-semibold")}>
+          {money(get(row.original))}
+        </span>
+      ),
+    });
+    return [
+      {
+        id: "line",
+        header: t("assets.breakdown.line"),
+        enableSorting: false,
+        meta: { grow: true, growMinClass: "min-w-[9rem]" },
+        cell: ({ row }) => (
+          <span className={cn(row.original.total && "font-semibold")} title={row.original.line}>
+            {row.original.line}
+          </span>
+        ),
+      },
+      { id: "life", header: t("assets.col.lifetime"), ...amount((r) => r.life) },
+      { id: "m12", header: t("assets.col.cost12m"), ...amount((r) => r.m12) },
+      { id: "corr", header: t("assets.col.corrective"), ...amount((r) => r.corr) },
+      { id: "prev", header: t("assets.export.preventive"), ...amount((r) => r.prev) },
+      {
+        id: "other",
+        header: t("assets.export.other"),
+        ...amount((r) => Math.max(0, r.life - r.corr - r.prev)),
+      },
+    ];
+  }, [t, money]);
+
   const columns = useMemo<ColumnDef<AssetCostRow>[]>(
     () => [
       {
@@ -168,24 +235,24 @@ export function AssetCostPanel({ reloadToken = 0 }: AssetCostPanelProps) {
       },
       {
         id: "rav",
-        header: () => <span className="block text-end">{t("assets.col.rav")}</span>,
+        header: t("assets.col.rav"),
+        meta: { className: "text-end" },
         accessorFn: (r) => r.replacement_value ?? -1,
         cell: ({ row }) => (
-          <span className="block text-end font-mono tabular-nums">
-            {money(row.original.replacement_value)}
-          </span>
+          <span className="font-mono tabular-nums">{money(row.original.replacement_value)}</span>
         ),
       },
       {
         id: "lifetime",
-        header: () => <span className="block text-end">{t("assets.col.lifetime")}</span>,
+        header: t("assets.col.lifetime"),
+        meta: { className: "text-end" },
         accessorFn: (r) => r.lifetime_cost,
         cell: ({ row }) => {
           const r = row.original;
           return (
-            <div className="text-end">
+            <div>
               <div className="font-mono tabular-nums">{money(r.lifetime_cost)}</div>
-              <div className="text-[11px] text-text-muted">
+              <div className="text-xs text-text-muted">
                 {(
                   [
                     ["labor", r.lifetime_labor],
@@ -202,29 +269,31 @@ export function AssetCostPanel({ reloadToken = 0 }: AssetCostPanelProps) {
       },
       {
         id: "lifetimeRav",
-        header: () => <span className="block text-end">{t("assets.col.lifetimeRav")}</span>,
+        header: t("assets.col.lifetimeRav"),
+        meta: { className: "text-end" },
         accessorFn: (r) => r.lifetime_to_rav_pct ?? -1,
         cell: ({ row }) => {
           const v = row.original.lifetime_to_rav_pct;
-          if (v == null) return <span className="block text-end text-text-muted">—</span>;
+          if (v == null) return <span className="text-text-muted">—</span>;
           return (
-            <div className="flex flex-col items-end gap-0.5">
+            <div className="flex items-center justify-end gap-f8">
+              {v >= 100 ? <StatusChip tone="danger" label={t("assets.replaceReview")} /> : null}
               <span className={cn("font-mono tabular-nums", v >= 100 && mfTone.danger.text)}>
                 {formatPercent(v)}
               </span>
-              {v >= 100 ? <StatusChip tone="danger" label={t("assets.replaceReview")} /> : null}
             </div>
           );
         },
       },
       {
         id: "cost12m",
-        header: () => <span className="block text-end">{t("assets.col.cost12m")}</span>,
+        header: t("assets.col.cost12m"),
+        meta: { className: "text-end" },
         accessorFn: (r) => r.cost_12m,
         cell: ({ row }) => (
-          <div className="text-end">
+          <div>
             <div className="font-mono tabular-nums">{money(row.original.cost_12m)}</div>
-            <div className="text-[11px] text-text-muted">
+            <div className="text-xs text-text-muted">
               {row.original.cost_12m_to_rav_pct == null
                 ? t("assets.noRav")
                 : t("assets.ofRav", { pct: formatPercent(row.original.cost_12m_to_rav_pct) })}
@@ -234,14 +303,15 @@ export function AssetCostPanel({ reloadToken = 0 }: AssetCostPanelProps) {
       },
       {
         id: "corrective",
-        header: () => <span className="block text-end">{t("assets.col.corrective")}</span>,
+        header: t("assets.col.corrective"),
+        meta: { className: "text-end" },
         accessorFn: (r) => r.corrective_cost,
         cell: ({ row }) => {
           const r = row.original;
           return (
-            <div className="text-end">
+            <div>
               <div className="font-mono tabular-nums">{money(r.corrective_cost)}</div>
-              <div className="text-[11px] text-text-muted">
+              <div className="text-xs text-text-muted">
                 {t("assets.correctiveCount", {
                   count: r.corrective_work_orders,
                   avg: money(r.avg_corrective_cost),
@@ -268,10 +338,9 @@ export function AssetCostPanel({ reloadToken = 0 }: AssetCostPanelProps) {
   );
 
   return (
-    <div className="space-y-4">
-      <p className="max-w-3xl text-sm text-text-secondary">{t("assets.intro")}</p>
+    <div className="space-y-f13">
       {data ? (
-        <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
+        <div className={mfLayout.tileRow}>
           <KpiTile label={t("assets.kpi.rav")} value={money(data.fleet_replacement_value)} />
           <KpiTile
             label={t("assets.kpi.cost12m")}
@@ -293,93 +362,63 @@ export function AssetCostPanel({ reloadToken = 0 }: AssetCostPanelProps) {
           />
         </div>
       ) : null}
-      <div className="relative max-w-sm">
-        <Search className="absolute left-2 top-2.5 h-4 w-4 text-text-muted" aria-hidden />
-        <Input
-          aria-label={t("assets.search")}
-          placeholder={t("assets.search")}
-          className="pl-8"
-          value={search}
-          onChange={(e) => setSearch(e.target.value)}
-        />
-      </div>
-      {data && data.rows.length > 0 ? (
-        <div className="flex flex-wrap items-center gap-3">
-          <label className="flex items-center gap-2 text-sm text-text-secondary">
-            {t("assets.lineFilter")}
-            <select
-              className={cn(mfInput.nativeSelect, "w-auto")}
-              value={activeCentre}
-              onChange={(e) => setCentre(e.target.value)}
-            >
-              <option value="">{t("assets.allLines")}</option>
-              {centres.map((c) => (
-                <option key={c} value={c}>
-                  {c}
-                </option>
-              ))}
-            </select>
-          </label>
-          <ExportCsvButton
-            fileName="cout-par-equipement.csv"
-            header={exportHeader}
-            getRows={getExportRows}
-            permission={P.FIN_VIEW}
-          />
-        </div>
-      ) : null}
+      <SmartFilterBar
+        className="border-0 px-0 py-0"
+        searchPlaceholder={t("assets.search")}
+        searchValue={search}
+        onSearchChange={setSearch}
+        filters={
+          centres.length > 0
+            ? [
+                {
+                  id: "line",
+                  kind: "select",
+                  label: t("assets.lineFilter"),
+                  options: centres.map((c) => ({ value: c, label: c })),
+                  value: activeCentre || null,
+                  onChange: (v) => setCentre(v ?? ""),
+                  allLabel: t("assets.allLines"),
+                },
+              ]
+            : []
+        }
+        onReset={() => {
+          setSearch("");
+          setCentre("");
+        }}
+        actions={
+          <>
+            <HelpHint label={t("tabs.assets")} align="end">
+              <p>{t("assets.intro")}</p>
+            </HelpHint>
+            {data && data.rows.length > 0 ? (
+              <ExportCsvButton
+                fileName="cout-par-equipement.csv"
+                header={exportHeader}
+                getRows={getExportRows}
+                permission={P.FIN_VIEW}
+              />
+            ) : null}
+          </>
+        }
+      />
       {data && rows.length > 0 ? (
-        <section className="space-y-2" aria-label={t("assets.breakdown.title")}>
-          <h3 className="text-sm font-medium text-text-primary">{t("assets.breakdown.title")}</h3>
-          <p className="text-xs text-text-muted">{t("assets.breakdown.hint")}</p>
-          <div className="overflow-x-auto rounded-tile border border-surface-border">
-            <table className="w-full text-sm">
-              <thead className="bg-surface-2 text-xs text-text-muted">
-                <tr>
-                  <th className="px-3 py-1.5 text-start">{t("assets.breakdown.line")}</th>
-                  <th className="px-3 py-1.5 text-end">{t("assets.col.lifetime")}</th>
-                  <th className="px-3 py-1.5 text-end">{t("assets.col.cost12m")}</th>
-                  <th className="px-3 py-1.5 text-end">{t("assets.col.corrective")}</th>
-                  <th className="px-3 py-1.5 text-end">{t("assets.export.preventive")}</th>
-                  <th className="px-3 py-1.5 text-end">{t("assets.export.other")}</th>
-                </tr>
-              </thead>
-              <tbody>
-                {byCentre.map(([code, v]) => (
-                  <tr key={code || "none"} className="border-t border-surface-border">
-                    <td className="px-3 py-1.5">{code || t("assets.breakdown.noLine")}</td>
-                    <td className="px-3 py-1.5 text-end font-mono tabular-nums">{money(v.life)}</td>
-                    <td className="px-3 py-1.5 text-end font-mono tabular-nums">{money(v.m12)}</td>
-                    <td className="px-3 py-1.5 text-end font-mono tabular-nums">{money(v.corr)}</td>
-                    <td className="px-3 py-1.5 text-end font-mono tabular-nums">{money(v.prev)}</td>
-                    <td className="px-3 py-1.5 text-end font-mono tabular-nums">
-                      {money(Math.max(0, v.life - v.corr - v.prev))}
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-              <tfoot className="border-t border-surface-border bg-surface-2 text-xs font-medium">
-                <tr>
-                  <td className="px-3 py-1.5">{t("assets.breakdown.total")}</td>
-                  <td className="px-3 py-1.5 text-end font-mono tabular-nums">
-                    {money(totals.life)}
-                  </td>
-                  <td className="px-3 py-1.5 text-end font-mono tabular-nums">
-                    {money(totals.m12)}
-                  </td>
-                  <td className="px-3 py-1.5 text-end font-mono tabular-nums">
-                    {money(totals.corr)}
-                  </td>
-                  <td className="px-3 py-1.5 text-end font-mono tabular-nums">
-                    {money(totals.prev)}
-                  </td>
-                  <td className="px-3 py-1.5 text-end font-mono tabular-nums">
-                    {money(Math.max(0, totals.life - totals.corr - totals.prev))}
-                  </td>
-                </tr>
-              </tfoot>
-            </table>
+        <section className="space-y-f8" aria-labelledby="asset-cost-breakdown">
+          <div className="flex items-center gap-f5">
+            <h3 id="asset-cost-breakdown" className={mfEntityForm.sectionTitle}>
+              {t("assets.breakdown.title")}
+            </h3>
+            <HelpHint label={t("assets.breakdown.title")}>
+              <p>{t("assets.breakdown.hint")}</p>
+            </HelpHint>
           </div>
+          <DataTable
+            columns={breakdownColumns}
+            data={breakdownRows}
+            density="compact"
+            paginated={false}
+            storageKey="asset-cost-breakdown"
+          />
         </section>
       ) : null}
       {loading && !data ? <LoadingState /> : null}
@@ -403,16 +442,16 @@ function YearBars({
 }) {
   const max = Math.max(1, ...years.map((y) => y.amount));
   return (
-    <ol className="flex h-8 items-end gap-0.5">
+    <ol className="flex h-f34 items-end gap-f3">
       {years.map((y) => (
         <li
           key={y.year}
-          className="flex h-full w-3 items-end"
+          className="flex h-full w-f13 items-end"
           title={`${y.year} : ${money(y.amount)}`}
           aria-label={`${y.year} : ${money(y.amount)}`}
         >
           <span
-            className={cn("block w-full rounded-t", mfTone.progress.bar)}
+            className={cn("block w-full rounded-t-chip", mfTone.progress.bar)}
             style={{ height: `${Math.max((y.amount / max) * 100, y.amount > 0 ? 6 : 0)}%` }}
           />
         </li>
