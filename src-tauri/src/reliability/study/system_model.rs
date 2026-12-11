@@ -728,12 +728,22 @@ fn check_ccf_groups(spec: &FtSpec, issues: &mut Vec<ModelIssue>) {
         .collect();
     let mut ids: HashSet<&str> = spec.nodes.iter().map(|n| n.id.as_str()).collect();
     let mut grouped: HashSet<&str> = HashSet::new();
+    // Common-cause events are named `ccf:{group}:{members}`: a node may not take such a name.
+    if !spec.ccf_groups.is_empty() {
+        for n in spec.nodes.iter().filter(|n| n.id.starts_with("ccf:")) {
+            issues.push(ModelIssue {
+                node_id: n.id.clone(),
+                code: "duplicate_id".into(),
+            });
+        }
+    }
     for g in &spec.ccf_groups {
         let issue = |code: &str| ModelIssue {
             node_id: g.id.clone(),
             code: code.into(),
         };
-        if g.id.trim().is_empty() || !ids.insert(g.id.as_str()) {
+        // The engine trims group ids: a padded id would clash with, or not find, its trimmed form.
+        if g.id.trim().is_empty() || g.id.trim() != g.id || !ids.insert(g.id.as_str()) {
             issues.push(issue("duplicate_id"));
         }
         let m = g.members.len();
@@ -1832,6 +1842,15 @@ mod tests {
             codes(&base(or(), vec![pumps("beta_factor", &["a", "c"], 0.1, None)])),
             ["ccf1:ccf_unequal"]
         );
+        let mut padded = pumps("beta_factor", &["a", "b"], 0.1, None);
+        padded.id = " ccf1".into();
+        assert_eq!(codes(&base(or(), vec![padded])), [" ccf1:duplicate_id"]);
+        let mut reserved = base(
+            ft_gate("top", "or", &["ccf:x", "b"], None),
+            vec![pumps("beta_factor", &["ccf:x", "b"], 0.1, None)],
+        );
+        reserved.nodes[1].id = "ccf:x".into();
+        assert_eq!(codes(&reserved), ["ccf:x:duplicate_id"]);
         let mut no_beta = pumps("beta_factor", &["a", "b"], 0.1, None);
         no_beta.beta = None;
         assert_eq!(codes(&base(or(), vec![no_beta])), ["ccf1:invalid_ccf_factor"]);
