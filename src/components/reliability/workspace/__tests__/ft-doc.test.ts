@@ -7,6 +7,7 @@ import {
   FT_NODE_W,
   FT_WIDGET_MIN,
   addWidget,
+  addNodeAt,
   autoLayout,
   canLink,
   emptyLayout,
@@ -212,5 +213,19 @@ describe("ft-doc blocks and storage", () => {
     expect(Object.keys(dirty?.positions ?? {})).toEqual(["a"]);
     expect(dirty?.widgets).toHaveLength(0);
     expect(dirty?.texts).toHaveLength(1);
+  });
+});
+
+describe("ft-doc placing", () => {
+  it("adds an element where asked and links it to the gate that was selected", () => {
+    const spec = tree();
+    const layout = ensureLayout(spec, emptyLayout());
+    const next = addNodeAt({ spec, layout }, node("e", "basic"), { x: 500, y: 300 }, "g1");
+    expect(next.spec.nodes.find((n) => n.id === "g1")?.inputs).toEqual(["a", "b", "e"]);
+    expect(next.layout.positions["e"]).toEqual({ x: 504, y: 294 });
+    // A basic event cannot take inputs: the element is placed, not linked.
+    const lone = addNodeAt({ spec, layout }, node("f", "basic"), { x: 0, y: 0 }, "a");
+    expect(lone.spec.nodes.find((n) => n.id === "a")?.inputs).toEqual([]);
+    expect(lone.spec.nodes.some((n) => n.id === "f")).toBe(true);
   });
 });

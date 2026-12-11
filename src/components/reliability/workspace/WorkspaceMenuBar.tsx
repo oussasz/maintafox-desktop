@@ -53,6 +53,8 @@ export interface MenuActions {
   documents: readonly DocKey[];
   /** Counts shown next to a document (points to check, decisions recorded). */
   badges: Partial<Record<DocKey, number>>;
+  /** Set on the fault-tree workspace: no pages, groups or simulation; the tree can be laid out again. */
+  fta?: { relayout: () => void };
 }
 
 function Menu({
@@ -152,23 +154,31 @@ export function WorkspaceMenuBar({ a }: { a: MenuActions }) {
         ))}
       </Menu>
       <Menu label={m("diagram")}>
-        <Item label={m("addPage")} onSelect={a.addPage} disabled={!a.editable} />
-        <Item label={m("renamePage")} onSelect={a.renamePage} disabled={!a.editable} />
-        <Item
-          label={m("removePage")}
-          onSelect={a.removePage}
-          disabled={!a.editable || !a.canRemovePage}
-        />
-        <DropdownMenuSeparator />
+        {a.fta ? null : (
+          <>
+            <Item label={m("addPage")} onSelect={a.addPage} disabled={!a.editable} />
+            <Item label={m("renamePage")} onSelect={a.renamePage} disabled={!a.editable} />
+            <Item
+              label={m("removePage")}
+              onSelect={a.removePage}
+              disabled={!a.editable || !a.canRemovePage}
+            />
+            <DropdownMenuSeparator />
+          </>
+        )}
         <Item label={m("fit")} onSelect={a.fit} />
         <Item label={m("zoomIn")} onSelect={() => a.zoom(1.25)} />
         <Item label={m("zoomOut")} onSelect={() => a.zoom(0.8)} />
         <DropdownMenuSeparator />
-        <Item
-          label={m("fromEquipment")}
-          onSelect={a.fromEquipment}
-          disabled={!a.editable || !a.canFromEquipment}
-        />
+        {a.fta ? (
+          <Item label={m("relayout")} onSelect={a.fta.relayout} disabled={!a.editable} />
+        ) : (
+          <Item
+            label={m("fromEquipment")}
+            onSelect={a.fromEquipment}
+            disabled={!a.editable || !a.canFromEquipment}
+          />
+        )}
       </Menu>
       <Menu label={m("data")}>
         <Item label={t("rams.workspace.doc.life")} onSelect={() => a.openDocument("life")} />
@@ -176,20 +186,28 @@ export function WorkspaceMenuBar({ a }: { a: MenuActions }) {
         <DropdownMenuSeparator />
         <Item label={m("calculate")} onSelect={a.calculate} disabled={a.calculateDisabled} />
       </Menu>
-      <Menu label={m("simulation")}>
-        <Item label={m("simulate")} onSelect={a.calculate} disabled={a.calculateDisabled} />
-      </Menu>
-      <Menu label={m("group")}>
-        <Item
-          label={m("groupSelection")}
-          onSelect={a.groupSelection}
-          disabled={!a.editable || !a.canGroup}
-        />
-        <Item label={m("ungroup")} onSelect={a.ungroup} disabled={!a.editable || !a.canUngroup} />
-        <DropdownMenuSeparator />
-        <Item label={m("addVote")} onSelect={a.addVote} disabled={!a.editable} />
-        <Item label={m("addSubsystem")} onSelect={a.addSubsystem} disabled={!a.editable} />
-      </Menu>
+      {a.fta ? null : (
+        <>
+          <Menu label={m("simulation")}>
+            <Item label={m("simulate")} onSelect={a.calculate} disabled={a.calculateDisabled} />
+          </Menu>
+          <Menu label={m("group")}>
+            <Item
+              label={m("groupSelection")}
+              onSelect={a.groupSelection}
+              disabled={!a.editable || !a.canGroup}
+            />
+            <Item
+              label={m("ungroup")}
+              onSelect={a.ungroup}
+              disabled={!a.editable || !a.canUngroup}
+            />
+            <DropdownMenuSeparator />
+            <Item label={m("addVote")} onSelect={a.addVote} disabled={!a.editable} />
+            <Item label={m("addSubsystem")} onSelect={a.addSubsystem} disabled={!a.editable} />
+          </Menu>
+        </>
+      )}
       <span className="flex-1" />
       <Button
         variant="ghost"

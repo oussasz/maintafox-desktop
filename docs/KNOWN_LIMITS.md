@@ -394,6 +394,7 @@ Each figure says which one it shows, and its list link applies the same rule.
 | Fault tree: NOT gates (non-coherent trees) are not offered; they need prime implicants and a BDD evaluation instead of minimal cut sets. | Reliability | Fault-tree BDD PR (phase C) |
 | Fault-tree common cause: β-factor and MGL (up to 4 members) only; the shock (binomial failure rate) and alpha-factor models are not offered, and group members must have the same probability. | Reliability | CCF follow-up PR (phase C) |
 | Fault-tree CCF review notes: the CCF events are treated as independent, so a member's failure probability is slightly below its Qt (negligible at small Qt, about 12 % low at Qt 0.5, β 0.5); γ / δ given where the model does not use them are ignored without a note; probability values are now checked on unreachable nodes too, with an uncoded message; joining member ids with `+` can make two CCF event ids clash (refused, not miscomputed); members bound to equipment history get different probabilities and are refused as unequal (1e-9 tolerance). | Reliability | CCF follow-up PR (phase C) |
+| Fault-tree workspace: a tree the engine finds incomplete (an empty gate, an event without a value, a vote without k) is not saved, unlike the RBD diagram which is kept as a draft; the status bar says so, and the layout is saved with the tree once it is complete. Result blocks and the layout are per study, not per user. | Reliability | Fault-tree draft follow-up |
 
 ## Assets
 

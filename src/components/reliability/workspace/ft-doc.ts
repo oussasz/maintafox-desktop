@@ -500,3 +500,16 @@ export function edgePath(from: FtPoint, to: FtPoint): string {
   const mid = y1 > y0 ? (y0 + y1) / 2 : y0 + GRID;
   return `M${from.x} ${y0}V${mid}H${to.x}V${y1}`;
 }
+
+/** Adds an element at a point; given a gate that can take it, it becomes that gate's input. */
+export function addNodeAt(doc: FtDoc, node: FtNode, at: FtPoint, parentId?: string): FtDoc {
+  const spec: FtSpec = { ...doc.spec, nodes: [...doc.spec.nodes, node] };
+  const linked = parentId ? linkNodes(spec, parentId, node.id) : spec;
+  return normalize({
+    spec: linked,
+    layout: {
+      ...doc.layout,
+      positions: { ...doc.layout.positions, [node.id]: { x: snap(at.x), y: snap(at.y) } },
+    },
+  });
+}
