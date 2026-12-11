@@ -4,17 +4,21 @@
  * and once every OT closed in it is settled. Closing and reopening both change reported figures:
  * they need `fin.approve` and a step-up.
  */
+import type { ColumnDef } from "@tanstack/react-table";
 import { Lock, LockOpen } from "lucide-react";
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
 
+import { DataTable } from "@/components/data/DataTable";
 import { PERIOD_STATUS_TONE } from "@/components/finance/finance-tone";
 import { Button } from "@/components/ui/button";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { ErrorState, LoadingState } from "@/components/ui/data-state";
+import { HelpHint } from "@/components/ui/help-hint";
 import { Label } from "@/components/ui/label";
 import { StatusChip } from "@/components/ui/status-chip";
 import { Textarea } from "@/components/ui/textarea";
+import { mfEntityForm } from "@/design-system/tokens";
 import { mfTone, toneOf } from "@/design-system/tone";
 import { useFormatters } from "@/hooks/use-formatters";
 import { usePermissions } from "@/hooks/use-permissions";
@@ -77,7 +81,10 @@ export function BudgetPeriodsPanel({
     void load();
   }, [load, reloadToken]);
 
-  const monthLabel = (p: BudgetPeriod) => `${t(`month.${p.calendar_month}`)} ${p.calendar_year}`;
+  const monthLabel = useCallback(
+    (p: BudgetPeriod) => `${t(`month.${p.calendar_month}`)} ${p.calendar_year}`,
+    [t],
+  );
 
   const confirmClose = async () => {
     if (!closing) return;
@@ -115,6 +122,125 @@ export function BudgetPeriodsPanel({
     onChanged?.();
   };
 
+  const canApprove = can(P.FIN_APPROVE);
+  const columns = useMemo<ColumnDef<BudgetPeriod>[]>(
+    () => [
+      {
+        id: "month",
+        header: t("periods.col.month"),
+        enableSorting: false,
+        cell: ({ row }) => <span className="font-medium">{monthLabel(row.original)}</span>,
+      },
+      {
+        id: "status",
+        header: t("periods.col.status"),
+        enableSorting: false,
+        cell: ({ row }) => (
+          <StatusChip
+            tone={toneOf(PERIOD_STATUS_TONE, row.original.status)}
+            label={t(`periodStatus.${row.original.status}`)}
+          />
+        ),
+      },
+      {
+        id: "actual",
+        header: t("periods.col.actual"),
+        accessorFn: (p) => p.actual_amount,
+        meta: { className: "text-end" },
+        cell: ({ row }) => (
+          <span className="font-mono tabular-nums">
+            {formatCurrency(row.original.actual_amount, currency ?? undefined)}
+          </span>
+        ),
+      },
+      {
+        id: "pending",
+        header: t("periods.col.pending"),
+        accessorFn: (p) => p.pending_settlements,
+        meta: { className: "text-end" },
+        cell: ({ row }) => (
+          <span className="tabular-nums">
+            {row.original.pending_settlements > 0 ? row.original.pending_settlements : "—"}
+          </span>
+        ),
+      },
+      {
+        id: "closedBy",
+        header: t("periods.col.closedBy"),
+        enableSorting: false,
+        meta: { grow: true, growMinClass: "min-w-[13rem]" },
+        cell: ({ row }) => {
+          const p = row.original;
+          const what =
+            p.status === "closed" && p.closed_at
+              ? t("periods.closedBy", {
+                  who: p.closed_by_name ?? "—",
+                  at: formatDateTime(p.closed_at),
+                })
+              : p.reopened_at
+                ? t("periods.reopenedAt", { at: formatDateTime(p.reopened_at) })
+                : "—";
+          const full = p.notes ? `${what} · ${p.notes.replace(/\s+/g, " ")}` : what;
+          return (
+            <span className="text-text-secondary" title={full}>
+              {full}
+            </span>
+          );
+        },
+      },
+      {
+        id: "actions",
+        header: () => <span className="sr-only">{t("periods.col.actions")}</span>,
+        enableSorting: false,
+        enableResizing: false,
+        meta: { className: "text-end" },
+        cell: ({ row }) => {
+          const p = row.original;
+          const blocker = closeBlocker(p);
+          if (!canApprove) return null;
+          if (p.status === "open") {
+            return (
+              <Button
+                size="compact"
+                variant="outline"
+                disabled={blocker != null}
+                title={
+                  blocker
+                    ? t(`periods.blocker.${blocker}`, { count: p.pending_settlements })
+                    : undefined
+                }
+                onClick={() => {
+                  setText("");
+                  setClosing(p);
+                }}
+              >
+                <Lock aria-hidden />
+                {t("periods.close")}
+              </Button>
+            );
+          }
+          if (p.status === "closed") {
+            return (
+              <Button
+                size="compact"
+                variant="outline"
+                onClick={() => {
+                  setText("");
+                  setReopening(p);
+                }}
+              >
+                <LockOpen aria-hidden />
+                {t("periods.reopen")}
+              </Button>
+            );
+          }
+          return null;
+        },
+      },
+    ],
+    [t, monthLabel, formatCurrency, formatDateTime, currency, canApprove],
+  );
+
   if (loading && periods.length === 0) return <LoadingState />;
   if (error && periods.length === 0) {
     return <ErrorState error={error} title={t("periods.loadError")} onRetry={() => void load()} />;
@@ -124,114 +250,28 @@ export function BudgetPeriodsPanel({
   const endedOpen = periods.filter((p) => p.status !== "closed" && !p.is_future).length;
 
   return (
-    <div className="space-y-3">
-      <p className="max-w-3xl text-sm text-text-secondary">{t("periods.intro")}</p>
+    <div className="space-y-f13">
+      <div className="flex items-center gap-f5">
+        <h3 className={mfEntityForm.sectionTitle}>{t("periods.caption", { year: fiscalYear })}</h3>
+        <HelpHint label={t("periods.caption", { year: fiscalYear })}>
+          <p>{t("periods.intro")}</p>
+        </HelpHint>
+      </div>
       {endedOpen > 0 ? (
         <p
           role="status"
-          className={`max-w-3xl rounded-tile border px-3 py-2 text-sm ${mfTone.attention.panel}`}
+          className={`rounded-tile border px-f13 py-f8 text-sm ${mfTone.attention.panel}`}
         >
           {t("periods.endedOpen", { count: endedOpen })}
         </p>
       ) : null}
-      <div className="overflow-x-auto rounded-tile border border-surface-border">
-        <table className="w-full text-sm">
-          <caption className="sr-only">{t("periods.caption", { year: fiscalYear })}</caption>
-          <thead className="bg-surface-2 text-xs uppercase tracking-wide text-text-secondary">
-            <tr>
-              <th scope="col" className="px-3 py-2 text-start font-semibold">
-                {t("periods.col.month")}
-              </th>
-              <th scope="col" className="px-3 py-2 text-start font-semibold">
-                {t("periods.col.status")}
-              </th>
-              <th scope="col" className="px-3 py-2 text-end font-semibold">
-                {t("periods.col.actual")}
-              </th>
-              <th scope="col" className="px-3 py-2 text-end font-semibold">
-                {t("periods.col.pending")}
-              </th>
-              <th scope="col" className="px-3 py-2 text-start font-semibold">
-                {t("periods.col.closedBy")}
-              </th>
-              <th scope="col" className="px-3 py-2 text-end font-semibold">
-                <span className="sr-only">{t("periods.col.actions")}</span>
-              </th>
-            </tr>
-          </thead>
-          <tbody>
-            {periods.map((p) => {
-              const blocker = closeBlocker(p);
-              return (
-                <tr key={p.period_month} className="border-t border-surface-border">
-                  <th scope="row" className="px-3 py-2 text-start font-medium">
-                    {monthLabel(p)}
-                  </th>
-                  <td className="px-3 py-2">
-                    <StatusChip
-                      tone={toneOf(PERIOD_STATUS_TONE, p.status)}
-                      label={t(`periodStatus.${p.status}`)}
-                    />
-                  </td>
-                  <td className="px-3 py-2 text-end font-mono tabular-nums">
-                    {formatCurrency(p.actual_amount, currency ?? undefined)}
-                  </td>
-                  <td className="px-3 py-2 text-end">
-                    {p.pending_settlements > 0 ? p.pending_settlements : "—"}
-                  </td>
-                  <td className="px-3 py-2 text-xs text-text-muted">
-                    {p.status === "closed" && p.closed_at
-                      ? t("periods.closedBy", {
-                          who: p.closed_by_name ?? "—",
-                          at: formatDateTime(p.closed_at),
-                        })
-                      : p.reopened_at
-                        ? t("periods.reopenedAt", { at: formatDateTime(p.reopened_at) })
-                        : "—"}
-                    {p.notes ? <div className="whitespace-pre-line">{p.notes}</div> : null}
-                  </td>
-                  <td className="px-3 py-2 text-end">
-                    {p.status === "open" && can(P.FIN_APPROVE) ? (
-                      <Button
-                        size="sm"
-                        variant="outline"
-                        className="gap-1 text-xs"
-                        disabled={blocker != null}
-                        title={
-                          blocker
-                            ? t(`periods.blocker.${blocker}`, { count: p.pending_settlements })
-                            : undefined
-                        }
-                        onClick={() => {
-                          setText("");
-                          setClosing(p);
-                        }}
-                      >
-                        <Lock aria-hidden />
-                        {t("periods.close")}
-                      </Button>
-                    ) : null}
-                    {p.status === "closed" && can(P.FIN_APPROVE) ? (
-                      <Button
-                        size="sm"
-                        variant="outline"
-                        className="gap-1 text-xs"
-                        onClick={() => {
-                          setText("");
-                          setReopening(p);
-                        }}
-                      >
-                        <LockOpen aria-hidden />
-                        {t("periods.reopen")}
-                      </Button>
-                    ) : null}
-                  </td>
-                </tr>
-              );
-            })}
-          </tbody>
-        </table>
-      </div>
+      <DataTable
+        columns={columns}
+        data={periods}
+        density="compact"
+        paginated={false}
+        storageKey="budget-periods"
+      />
 
       <ConfirmDialog
         open={closing != null}
