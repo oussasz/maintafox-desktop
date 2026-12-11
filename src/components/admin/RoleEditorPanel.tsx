@@ -939,7 +939,7 @@ export function RoleEditorPanel() {
           onClick={() => requestSelect(role.id)}
           aria-current={selectedId === role.id ? "true" : undefined}
           className={cn(
-            "w-full justify-start rounded-tile font-normal",
+            "w-full justify-start gap-f5 rounded-tile px-f8 font-normal",
             selectedId === role.id
               ? "bg-primary/10 text-primary hover:bg-primary/10 hover:text-primary dark:bg-primary-light/20 dark:text-text-primary"
               : "text-text-primary hover:bg-surface-2 hover:text-text-primary",

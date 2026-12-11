@@ -531,7 +531,7 @@ export function MobilePhonesPanel() {
           row.original.status === "active" ? (
             <Button
               variant="ghost"
-              size="sm"
+              size="compact"
               className="text-tone-danger-fg hover:text-tone-danger-fg"
               onClick={() => {
                 setLost(false);

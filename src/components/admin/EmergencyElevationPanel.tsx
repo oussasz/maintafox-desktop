@@ -287,11 +287,7 @@ export function EmergencyElevationPanel() {
         cell: ({ row }) => {
           if (row.original.scope_type === "tenant") return <span>{t("console.scope.plant")}</span>;
           const node = nodes.find((n) => String(n.id) === row.original.scope_reference);
-          return (
-            <span>
-              {node?.name ?? `${row.original.scope_type} #${row.original.scope_reference ?? "?"}`}
-            </span>
-          );
+          return <span>{node?.name ?? t("console.scope.unknown")}</span>;
         },
       },
       {

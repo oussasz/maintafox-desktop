@@ -246,7 +246,7 @@ function DependencyViewer({
   const warnDeps = deps.filter((d) => d.dependency_type !== "hard");
 
   return (
-    <div className="w-72 shrink-0 rounded-card border border-surface-border bg-surface-1 p-f13">
+    <div className="w-60 shrink-0 rounded-card border border-surface-border bg-surface-1 p-f13">
       <div className="flex items-center justify-between">
         <h4 className="text-sm font-semibold text-text-primary">
           {t("permissions.dependencies.title")}
@@ -450,17 +450,21 @@ export function PermissionCatalogPanel() {
     );
   }, [permissionsByDomain, selectedDomain, searchQuery, text]);
 
+  // With the dependency panel open the table is narrow: the description column steps aside and the
+  // cells tighten, so the sensitivity and type flags stay in view without scrolling sideways.
+  const depOpen = depViewerPerm != null;
   const columns = useMemo<ColumnDef<PermissionWithSystem>[]>(
     () => [
       {
         id: "name",
         header: t("permissions.table.name"),
+        meta: { className: depOpen ? "px-f8" : "" },
         accessorFn: (perm) => text.label(perm.name, perm.description),
         cell: ({ row }) => {
           const perm = row.original;
           const label = text.label(perm.name, perm.description);
           return (
-            <div className="min-w-[9rem]">
+            <div className={depOpen ? "min-w-[7rem]" : "min-w-[9rem]"}>
               {/* The row action is a real button: reachable with Tab, opened with Enter. */}
               <Button
                 type="button"
@@ -479,6 +483,7 @@ export function PermissionCatalogPanel() {
       {
         id: "description",
         header: t("permissions.table.description"),
+        meta: { className: depOpen ? "hidden" : "" },
         accessorFn: (perm) => text.description(perm.name, perm.description) || "",
         cell: ({ getValue }) => (
           <span className="block min-w-[9rem] text-text-secondary">
@@ -489,6 +494,7 @@ export function PermissionCatalogPanel() {
       {
         id: "sensitivity",
         header: t("permissions.table.sensitivity"),
+        meta: { className: depOpen ? "px-f8" : "" },
         enableSorting: false,
         cell: ({ row }) => (
           <div className="flex flex-col items-start gap-f5">
@@ -514,6 +520,7 @@ export function PermissionCatalogPanel() {
       {
         id: "type",
         header: t("permissions.table.type"),
+        meta: { className: depOpen ? "px-f8" : "" },
         enableSorting: false,
         cell: ({ row }) => (
           <StatusChip
@@ -528,13 +535,13 @@ export function PermissionCatalogPanel() {
         ),
       },
     ],
-    [t, text],
+    [t, text, depOpen],
   );
 
   return (
     <div className="flex gap-f13">
       {/* Left sidebar: domain groups */}
-      <div className="w-64 shrink-0 space-y-f5">
+      <div className="w-60 shrink-0 space-y-f5">
         <div className="mb-f13 flex items-center justify-between">
           <h3 className="text-sm font-semibold text-text-primary">{t("permissions.domains")}</h3>
           {can(P.ADM_PERMISSIONS) && (
@@ -564,7 +571,7 @@ export function PermissionCatalogPanel() {
                 setSearchQuery("");
               }}
               className={cn(
-                "w-full justify-between rounded-tile font-normal",
+                "w-full justify-between gap-f5 rounded-tile px-f8 font-normal",
                 selectedDomain === domain
                   ? "bg-primary/10 text-primary hover:bg-primary/10 hover:text-primary"
                   : "text-text-primary hover:bg-surface-2 hover:text-text-primary",
