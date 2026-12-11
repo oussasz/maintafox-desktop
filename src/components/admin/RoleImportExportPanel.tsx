@@ -233,7 +233,7 @@ export function RoleImportExportPanel() {
     () => [
       {
         id: "select",
-        header: "",
+        header: () => <span className="sr-only">{t("common:action.select")}</span>,
         enableResizing: false,
         cell: ({ row }) => (
           <Checkbox
@@ -246,11 +246,14 @@ export function RoleImportExportPanel() {
       {
         id: "name",
         header: t("roles.fields.name", "Name"),
-        cell: ({ row }) => (
-          <span className="whitespace-nowrap font-medium">
-            {roleLabel(t, row.original.name, matches.get(row.original.name))}
-          </span>
-        ),
+        cell: ({ row }) => {
+          const label = roleLabel(t, row.original.name, matches.get(row.original.name));
+          return (
+            <span className="whitespace-nowrap font-medium" title={label}>
+              {label}
+            </span>
+          );
+        },
       },
       {
         id: "description",

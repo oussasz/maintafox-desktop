@@ -304,6 +304,9 @@
     }
   },
   "ds": {
+    "wizard": {
+      "stepDone": "done"
+    },
     "state": {
       "loading": "Loading…",
       "loadErrorTitle": "This content could not be loaded",

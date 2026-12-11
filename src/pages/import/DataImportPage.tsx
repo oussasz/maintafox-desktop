@@ -204,7 +204,11 @@ export function DataImportPage() {
       {
         id: "required",
         header: t("columns.required"),
-        cell: ({ row }) => (row.original.required ? t("columns.yes") : t("columns.no")),
+        cell: ({ row }) => (
+          <span className="text-text-muted">
+            {row.original.required ? t("columns.yes") : t("columns.no")}
+          </span>
+        ),
       },
       {
         id: "hint",
@@ -288,12 +292,45 @@ export function DataImportPage() {
       {loadError ? <WizardAlert className="mb-f13">{loadError}</WizardAlert> : null}
 
       {preview == null ? (
-        <WizardPanel
-          stepper={stepper}
-          title={t("choose.title")}
-          footer={
-            entity ? (
-              <>
+        <WizardPanel stepper={stepper} title={t("choose.title")}>
+          <details className={mfEntityForm.hintInfo} data-testid="bulk-import-guide">
+            <summary className="cursor-pointer select-none rounded-control font-semibold focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
+              {t("guide.title")}
+            </summary>
+            <div className="mt-f8 space-y-f8">
+              <p>{t("guide.intro")}</p>
+              <ol className="list-none space-y-f3">
+                {GUIDE_STEPS.map((s) => (
+                  <li key={s}>{t(`guide.${s}`)}</li>
+                ))}
+              </ol>
+              <p className="text-xs text-text-secondary">{t("guide.rules")}</p>
+            </div>
+          </details>
+
+          <div className="flex flex-wrap gap-f8">
+            {entities.map((e) => (
+              <Button
+                key={e.code}
+                variant={e.code === selected ? "default" : "outline"}
+                disabled={busy}
+                aria-pressed={e.code === selected}
+                onClick={() => {
+                  setSelected(e.code);
+                  reset();
+                }}
+              >
+                {e.label}
+              </Button>
+            ))}
+          </div>
+
+          {entity ? (
+            <>
+              <p className="text-sm text-text-secondary">
+                {t("choose.needs")} {entity.needs}
+              </p>
+              <div className="flex flex-wrap gap-f8">
                 <Button
                   variant="outline"
                   disabled={busy}
@@ -318,43 +355,7 @@ export function DataImportPage() {
                   <FileUp />
                   {t("file.choose")}
                 </Button>
-              </>
-            ) : null
-          }
-        >
-          <div className={cn(mfEntityForm.hintInfo, "space-y-f8")}>
-            <p className="font-semibold">{t("guide.title")}</p>
-            <p>{t("guide.intro")}</p>
-            <ol className="list-none space-y-f3">
-              {GUIDE_STEPS.map((s) => (
-                <li key={s}>{t(`guide.${s}`)}</li>
-              ))}
-            </ol>
-            <p className="text-xs text-text-secondary">{t("guide.rules")}</p>
-          </div>
-
-          <div className="flex flex-wrap gap-f8">
-            {entities.map((e) => (
-              <Button
-                key={e.code}
-                variant={e.code === selected ? "default" : "outline"}
-                disabled={busy}
-                aria-pressed={e.code === selected}
-                onClick={() => {
-                  setSelected(e.code);
-                  reset();
-                }}
-              >
-                {e.label}
-              </Button>
-            ))}
-          </div>
-
-          {entity ? (
-            <>
-              <p className="text-sm text-text-secondary">
-                {t("choose.needs")} {entity.needs}
-              </p>
+              </div>
               <DataTable
                 columns={guideColumns}
                 data={entity.columns}

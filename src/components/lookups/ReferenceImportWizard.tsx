@@ -355,7 +355,14 @@ export function ReferenceImportWizard({
           </div>
 
           {fileName && (
-            <div className="flex justify-end">
+            <div className="flex items-center justify-between gap-f8">
+              <span
+                className="min-w-0 truncate text-sm text-text-secondary"
+                title={fileName}
+                data-testid="import-file-name"
+              >
+                {fileName}
+              </span>
               <StatusChip
                 tone="neutral"
                 label={t("import.rowCount", { count: parsedRows.length })}

@@ -6,6 +6,7 @@
  */
 import { Check } from "lucide-react";
 import { Fragment, type ReactNode } from "react";
+import { useTranslation } from "react-i18next";
 
 import { mfWizard } from "@/design-system/tokens";
 import { type Tone, mfTone } from "@/design-system/tone";
@@ -40,6 +41,7 @@ export function WizardStepper({
   idPrefix,
   className,
 }: WizardStepperProps) {
+  const { t } = useTranslation("common");
   const index = steps.findIndex((s) => s.key === current);
   return (
     <div
@@ -68,6 +70,9 @@ export function WizardStepper({
             <span className={cn("whitespace-nowrap", active ? "font-semibold" : null)}>
               {s.label}
             </span>
+            {finished && !active ? (
+              <span className="sr-only">({t("ds.wizard.stepDone")})</span>
+            ) : null}
           </>
         );
         return (
