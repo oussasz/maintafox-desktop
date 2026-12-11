@@ -47,14 +47,28 @@ const GROUPS: readonly { tool: Tool; icon: ReactNode }[][] = [
   ],
 ];
 
-export function WorkspacePalette({
+export interface PaletteEntry<T extends string> {
+  tool: T;
+  icon: ReactNode;
+}
+
+/** The tool bar of a workspace canvas: groups of tools, the one in hand pressed. */
+export function ToolPalette<T extends string>({
+  groups,
   tool,
   onTool,
   editable,
+  labelOf,
+  hint,
 }: {
-  tool: Tool;
-  onTool: (t: Tool) => void;
+  groups: readonly (readonly PaletteEntry<T>[])[];
+  tool: T;
+  onTool: (t: T) => void;
   editable: boolean;
+  /** Name of a tool (tooltip and accessible name). */
+  labelOf: (tool: T) => string;
+  /** Tool that stays usable when the workspace is read-only. */
+  hint?: T;
 }) {
   const { t } = useTranslation("reliability");
   return (
@@ -62,20 +76,20 @@ export function WorkspacePalette({
       aria-label={t("rams.workspace.palette.label")}
       className="flex w-f55 shrink-0 flex-col items-center gap-f3 border-r border-surface-border bg-surface-1 py-f13"
     >
-      {GROUPS.map((group, gi) => (
+      {groups.map((group, gi) => (
         <div key={group[0]?.tool} className="flex flex-col items-center gap-f3">
           {gi > 0 ? <span aria-hidden className="my-f5 h-px w-f21 bg-surface-border" /> : null}
           {group.map(({ tool: k, icon }) => {
             const on = tool === k;
-            const disabled = !editable && k !== "select";
+            const disabled = !editable && k !== hint;
             return (
               <button
                 key={k}
                 type="button"
                 aria-pressed={on}
                 disabled={disabled}
-                title={t(`rams.workspace.palette.${k}`)}
-                aria-label={t(`rams.workspace.palette.${k}`)}
+                title={labelOf(k)}
+                aria-label={labelOf(k)}
                 onClick={() => onTool(k)}
                 className={cn(
                   "inline-flex size-f34 items-center justify-center rounded-full text-text-secondary transition-colors [&_svg]:size-f21 [&_svg]:stroke-[1.6]",
@@ -93,5 +107,27 @@ export function WorkspacePalette({
         </div>
       ))}
     </nav>
+  );
+}
+
+export function WorkspacePalette({
+  tool,
+  onTool,
+  editable,
+}: {
+  tool: Tool;
+  onTool: (t: Tool) => void;
+  editable: boolean;
+}) {
+  const { t } = useTranslation("reliability");
+  return (
+    <ToolPalette
+      groups={GROUPS}
+      tool={tool}
+      onTool={onTool}
+      editable={editable}
+      labelOf={(k) => t(`rams.workspace.palette.${k}`)}
+      hint="select"
+    />
   );
 }

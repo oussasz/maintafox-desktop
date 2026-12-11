@@ -10,7 +10,15 @@ import { useTranslation } from "react-i18next";
 import { useNavigate } from "react-router-dom";
 
 import { RAMS_PATH } from "@/components/reliability/rams-nav";
+import { defaultSource } from "@/components/reliability/study/SourceFields";
 import { StudySystemStep } from "@/components/reliability/study/StudySystemStep";
+import {
+  FtCutSetsTable,
+  FtImportanceTable,
+  FtResultState,
+  FtTopTile,
+  useFtFormat,
+} from "@/components/reliability/study/ft-parts";
 import { Button } from "@/components/ui/button";
 import { ErrorState, LoadingState } from "@/components/ui/data-state";
 import {
@@ -22,15 +30,28 @@ import {
 } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { StatusChip } from "@/components/ui/status-chip";
+import { UnsavedChangesGuard } from "@/components/ui/unsaved-changes-guard";
 import { describeAppError } from "@/lib/app-error";
 import { cn } from "@/lib/utils";
-import type { RbdNode } from "@/services/reliability-model-service";
+import type { FtNode, RbdNode } from "@/services/reliability-model-service";
 import type { ReliabilityStudy } from "@/services/reliability-study-service";
 
+import { FtCanvas, type FtTool } from "./FtCanvas";
+import { FtPalette } from "./FtPalette";
+import { FtPanel } from "./FtPanel";
 import { RbdCanvas } from "./RbdCanvas";
 import { type MenuActions, WorkspaceMenuBar } from "./WorkspaceMenuBar";
 import { WorkspacePalette, type Tool } from "./WorkspacePalette";
 import { WorkspacePanel } from "./WorkspacePanel";
+import {
+  type FtPoint,
+  addNodeAt,
+  addText as addFtText,
+  addWidget,
+  freeSpotRight,
+  newFtId,
+  removeSelection,
+} from "./ft-doc";
 import {
   addCcf,
   addChart,
@@ -45,6 +66,7 @@ import {
   renamePage,
 } from "./rbd-doc";
 import { lawLabel } from "./rbd-labels";
+import { useFtWorkspace } from "./useFtWorkspace";
 import { useRbdWorkspace } from "./useRbdWorkspace";
 
 export type DocKey = "life" | "fmeca" | "rcm" | "data" | "ishikawa" | "decisions";
@@ -185,6 +207,17 @@ export function StudyWorkspace({
   );
   const ws = useRbdWorkspace(study.id, editable, labels);
   const { doc, page, selection, calc } = ws;
+  const ftActive = active.kind === "model" && active.key === "fta";
+  // The fault tree loads when its tab is first opened and stays loaded after.
+  const [ftOpened, setFtOpened] = useState(ftActive);
+  useEffect(() => {
+    if (ftActive) setFtOpened(true);
+  }, [ftActive]);
+  const ft = useFtWorkspace(study.id, editable, ws.mission, ftOpened);
+  /** An incomplete tree is not saved: leaving the screen would drop what was drawn since. */
+  const ftAtRisk = editable && ft.saveState === "dirty" && !ft.complete;
+  const [ftTool, setFtTool] = useState<FtTool>("select");
+  const { formatP } = useFtFormat();
   const [tool, setTool] = useState<Tool>("select");
   const [fitSignal, setFitSignal] = useState(0);
   const [zoomSignal, setZoomSignal] = useState({ step: 1, n: 0 });
@@ -216,6 +249,7 @@ export function StudyWorkspace({
   /** Leaving the diagram saves what is not yet saved, so the other tabs read the last state. */
   const onActive = (next: WsTab) => {
     if (ws.saveState === "dirty") void ws.save();
+    if (ft.saveState === "dirty") void ft.save();
     setActive(next);
   };
   const goDoc = (d: DocKey) => onActive({ kind: "doc", key: d });
@@ -330,7 +364,7 @@ export function StudyWorkspace({
 
   const calculateDisabled = ws.calcStatus === "running" || !missionOk || ws.issues.length > 0;
 
-  const actions: MenuActions = {
+  const rbdActions: MenuActions = {
     editable,
     save: () => void ws.save(),
     saveDisabled: ws.saveState === "saved" || ws.saveState === "saving" || !missionOk,
@@ -381,6 +415,232 @@ export function StudyWorkspace({
     documents: ALL_DOCS,
     badges,
   };
+
+  // ── Fault tree ─────────────────────────────────────────────────────────────────────────────
+  const gateText = (n: FtNode) =>
+    n.node_type === "and"
+      ? t("rams.system.and")
+      : n.node_type === "vote"
+        ? t("rams.system.kOfN", { k: n.k != null ? String(n.k) : "?", n: n.inputs.length })
+        : n.node_type === "inhibit"
+          ? t("rams.system.inhibit")
+          : t("rams.system.or");
+
+  /** Puts the result blocks on the canvas the first time, as the result view. */
+  const runFtCalculation = async () => {
+    if (editable && ft.hasTree && ft.doc.layout.widgets.length === 0) {
+      ft.edit((d) => {
+        const at = freeSpotRight(d.layout);
+        const a = addWidget(d.layout, "result", at.x, at.y);
+        const b = addWidget(a.layout, "cutsets", at.x, at.y + 6 * 21);
+        return { ...d, layout: b.layout };
+      });
+      setFitSignal((n) => n + 1);
+    }
+    await ft.calculate();
+  };
+
+  const placeFt = (kind: FtTool, at: FtPoint) => {
+    // Without a tree the canvas offers to create one first.
+    if (!ft.hasTree) return;
+    if (kind === "text") {
+      let id = "";
+      ft.edit((d) => {
+        const r = addFtText(d.layout, at.x, at.y, t("rams.workspace.ft.defaults.text"));
+        id = r.id;
+        return { ...d, layout: r.layout };
+      });
+      queueMicrotask(() => id && ft.select([id]));
+    } else if (kind === "result" || kind === "cutsets" || kind === "importance") {
+      let id = "";
+      ft.edit((d) => {
+        const r = addWidget(d.layout, kind, at.x, at.y);
+        id = r.id;
+        return { ...d, layout: r.layout };
+      });
+      queueMicrotask(() => id && ft.select([id]));
+    } else if (kind !== "select" && kind !== "link") {
+      const id = newFtId(kind === "basic" ? "e" : "g", ft.doc.spec);
+      const fit = (ft.model ?? ws.model)?.fit ?? null;
+      const node: FtNode =
+        kind === "basic"
+          ? {
+              id,
+              label: t("rams.system.newEvent"),
+              node_type: "basic",
+              inputs: [],
+              source: defaultSource(
+                fit ? "study_fit" : "probability",
+                (ft.model ?? ws.model)?.equipment ?? [],
+              ),
+            }
+          : {
+              id,
+              label: t("rams.system.newGate"),
+              node_type: kind,
+              inputs: [],
+              source: null,
+              ...(kind === "vote" ? { k: null } : {}),
+            };
+      // A gate that is selected takes the new element as its input.
+      const only = ft.selection.length === 1 ? ft.selection[0] : undefined;
+      const parent =
+        only && ft.doc.spec.nodes.some((n) => n.id === only && n.node_type !== "basic")
+          ? only
+          : undefined;
+      ft.edit((d) => addNodeAt(d, node, at, parent));
+      queueMicrotask(() => ft.select([id]));
+    }
+  };
+
+  const ftActions: MenuActions = {
+    ...rbdActions,
+    save: () => void ft.save(),
+    saveDisabled:
+      ft.saveState === "saved" || ft.saveState === "saving" || !missionOk || !ft.complete,
+    undo: ft.undo,
+    redo: ft.redo,
+    canUndo: ft.canUndo,
+    canRedo: ft.canRedo,
+    selectAll: () =>
+      ft.select([
+        ...ft.doc.spec.nodes.map((n) => n.id),
+        ...ft.doc.layout.widgets.map((w) => w.id),
+        ...ft.doc.layout.texts.map((x) => x.id),
+      ]),
+    deleteSelection: () => {
+      ft.edit((d) => removeSelection(d, ft.selection));
+      ft.select([]);
+    },
+    hasSelection: ft.selection.length > 0,
+    calculate: () => void runFtCalculation(),
+    calculateDisabled: ft.calcStatus === "running" || !missionOk || !ft.hasTree,
+    calculating: ft.calcStatus === "running",
+    fta: { relayout: ft.relayout },
+  };
+  const actions = ftActive ? ftActions : rbdActions;
+
+  const ftProblemIds = useMemo(
+    () => new Set((ft.result?.issues ?? []).map((i) => i.node_id)),
+    [ft.result],
+  );
+
+  const ftStatus = (() => {
+    const chips: ReactNode[] = [];
+    if (!missionOk) {
+      chips.push(
+        <StatusChip key="m" tone="warning" label={t("rams.workspace.status.needMission")} />,
+      );
+    } else if (ft.calcStatus === "running") {
+      chips.push(<StatusChip key="c" tone="info" label={t("rams.workspace.status.calculating")} />);
+    } else if (ft.evalError != null) {
+      chips.push(<StatusChip key="c" tone="danger" label={describeAppError(ft.evalError).title} />);
+    } else if (ft.result && ft.result.issues.length > 0) {
+      const issue = ft.result.issues[0];
+      const node =
+        ft.doc.spec.nodes.find((n) => n.id === issue?.node_id) ??
+        (ft.doc.spec.ccf_groups ?? []).find((g) => g.id === issue?.node_id);
+      chips.push(
+        <StatusChip
+          key="c"
+          tone="warning"
+          label={t(`rams.system.issue.${issue?.code ?? "invalid_value"}`, {
+            node: node?.label ?? "",
+          })}
+        />,
+      );
+    } else if (ft.result && !ft.stale) {
+      chips.push(<StatusChip key="c" tone="success" label={t("rams.workspace.status.done")} />);
+    }
+    if (ft.saveState === "saving") {
+      chips.push(<StatusChip key="s" tone="neutral" label={t("rams.workspace.status.saving")} />);
+    } else if (ft.saveState === "error") {
+      chips.push(<StatusChip key="s" tone="danger" label={t("rams.workspace.status.saveError")} />);
+    } else if (ft.hasTree && ft.saveState === "dirty" && !ft.complete && ft.evalError == null) {
+      chips.push(
+        <StatusChip key="s" tone="neutral" label={t("rams.workspace.ft.status.notSaved")} />,
+      );
+    }
+    return <>{chips}</>;
+  })();
+
+  const renderFtWidget = (w: { kind: "result" | "cutsets" | "importance" }) => ({
+    title: t(`rams.workspace.ft.widget.${w.kind}`),
+    body: (
+      <FtResultState spec={ft.doc.spec} result={ft.result} evalError={ft.evalError}>
+        {(r) =>
+          w.kind === "result" ? (
+            <FtTopTile result={r} />
+          ) : w.kind === "cutsets" ? (
+            <FtCutSetsTable result={r} />
+          ) : (
+            <FtImportanceTable result={r} hasGroups={(ft.doc.spec.ccf_groups ?? []).length > 0} />
+          )
+        }
+      </FtResultState>
+    ),
+  });
+
+  const ftEmpty = !ft.hasTree ? (
+    <div className="pointer-events-auto grid max-w-[377px] justify-items-center gap-f13 rounded-card border border-surface-border bg-surface-1 p-f21 text-center shadow-card">
+      <p className="m-0 text-sm font-semibold text-text-primary">{t("rams.system.noFtaTitle")}</p>
+      <p className="m-0 text-sm text-text-secondary">{t("rams.system.noFtaBody")}</p>
+      {editable ? (
+        <Button
+          className="h-f34 rounded-full px-f21"
+          onClick={() => ft.createTree(t("rams.system.newTop"))}
+        >
+          {t("rams.system.startFta")}
+        </Button>
+      ) : null}
+    </div>
+  ) : null;
+
+  const ftPane =
+    ft.loading || (ftOpened && ft.model == null && ft.error == null) ? (
+      <LoadingState />
+    ) : ft.error != null && ft.model == null ? (
+      <ErrorState error={ft.error} />
+    ) : (
+      <div className="grid min-h-0 flex-1 grid-cols-[55px_minmax(0,1fr)_minmax(377px,30%)]">
+        <FtPalette tool={ftTool} onTool={setFtTool} editable={editable} />
+        <FtCanvas
+          doc={ft.doc}
+          selection={ft.selection}
+          tool={ftTool}
+          editable={editable}
+          result={ft.result}
+          stale={ft.stale}
+          problemIds={ftProblemIds}
+          gateText={gateText}
+          topLabel={t("rams.system.topEvent")}
+          nodeAria={(label, p) => t("rams.system.selectEvent", { label, p })}
+          formatP={formatP}
+          onSelect={ft.select}
+          onEdit={ft.edit}
+          onTool={setFtTool}
+          onPlace={placeFt}
+          onUndo={ft.undo}
+          onRedo={ft.redo}
+          status={ftStatus}
+          empty={ftEmpty}
+          fitSignal={fitSignal}
+          zoomSignal={zoomSignal}
+          renderWidget={renderFtWidget}
+          closeLabel={t("rams.workspace.ft.close")}
+          canvasLabel={t("rams.workspace.ft.canvas")}
+        />
+        <FtPanel
+          ft={ft}
+          mission={ws.mission}
+          onMission={ws.setMission}
+          editable={editable}
+          equipment={(ft.model ?? ws.model)?.equipment ?? []}
+          fit={(ft.model ?? ws.model)?.fit ?? null}
+          gateText={gateText}
+        />
+      </div>
+    );
 
   // ── Canvas overlays ────────────────────────────────────────────────────────────────────────
   const problemIds = useMemo(() => {
@@ -499,6 +759,8 @@ export function StudyWorkspace({
     pane = <div className="min-h-0 flex-1 overflow-auto p-4">{renderDocument(active.key)}</div>;
   } else if (active.key === "rbd") {
     pane = rbdPane;
+  } else if (active.key === "fta") {
+    pane = ftPane;
   } else {
     pane = (
       <div className="min-h-0 flex-1 overflow-auto p-4">
@@ -513,6 +775,12 @@ export function StudyWorkspace({
 
   return (
     <div className="flex min-h-[610px] min-w-0 flex-1 flex-col">
+      <UnsavedChangesGuard
+        when={ftAtRisk}
+        title={t("rams.workspace.ft.leave.title")}
+        description={t("rams.workspace.ft.leave.body")}
+        confirmLabel={t("rams.workspace.ft.leave.confirm")}
+      />
       <WorkspaceMenuBar a={actions} />
       <div className="flex min-h-f55 shrink-0 items-center gap-f21 overflow-x-auto border-b border-surface-border bg-surface-1 px-f13">
         <TabGroup label={t("rams.workspace.tabs.models")}>

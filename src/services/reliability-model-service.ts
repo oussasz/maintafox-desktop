@@ -672,6 +672,8 @@ const SystemModelSchema = z.object({
         nodes: z.array(FtNodeSchema),
         ccf_groups: z.array(FtCcfGroupSchema).optional(),
       }),
+      /** Layout of the fault-tree workspace (opaque here; `workspace/ft-doc.ts` reads it). */
+      workspace: z.unknown().nullable().optional(),
     })
     .nullable(),
   /** Markov availability model saved with the study, with its stored result. */
@@ -786,6 +788,8 @@ export async function saveReliabilityStudySystemModel(input: {
   fta?: FtSpec | null;
   /** Diagram of the modelling workspace, stored with the RBD. */
   workspace?: unknown;
+  /** Layout of the fault-tree workspace, stored with the fault tree; kept when not sent. */
+  fta_workspace?: unknown;
   /** Keep an incomplete RBD (blocks without a value yet) as a draft. */
   draft?: boolean;
 }): Promise<SystemModel> {
