@@ -18,7 +18,7 @@ import { useTranslation } from "react-i18next";
 import { Button } from "@/components/ui/button";
 import { mfAlert } from "@/design-system/tokens";
 import { appErrorReason } from "@/lib/app-error";
-import { setBlockingGateActive } from "@/lib/blocking-gate";
+import { acquireBlockingGate } from "@/lib/blocking-gate";
 import {
   type ForcedRemovalItem,
   acknowledgeForcedLockRemoval,
@@ -87,10 +87,12 @@ export function ForcedRemovalAcknowledgementGate({
   const active = sessionUserId !== null && (items.length > 0 || loadFailed);
 
   useEffect(() => {
-    setBlockingGateActive(active);
+    if (!active) return;
+    return acquireBlockingGate();
+  }, [active]);
+  useEffect(() => {
     onActiveChange?.(active);
   }, [active, onActiveChange]);
-  useEffect(() => () => setBlockingGateActive(false), []);
   useEffect(() => () => onActiveChange?.(false), [onActiveChange]);
 
   // Focus moves into the screen when it shows (and back into it if it was lost).

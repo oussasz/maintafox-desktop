@@ -15,7 +15,7 @@ import { useTranslation } from "react-i18next";
 
 import { MaintafoxLoader } from "@/components/ui/maintafox-loader";
 import { mfAuth } from "@/design-system/tokens";
-import { isBlockingGateActive, setBlockingGateActive } from "@/lib/blocking-gate";
+import { acquireBlockingGate } from "@/lib/blocking-gate";
 import { cn } from "@/lib/utils";
 import type { UpdateInstallPhase } from "@/types";
 
@@ -59,15 +59,14 @@ function LockScreen({ phase }: { phase: Exclude<UpdateInstallPhase, "idle"> }) {
       el.setAttribute("inert", "");
       el.setAttribute("aria-hidden", "true");
     }
-    const gateWasActive = isBlockingGateActive();
-    setBlockingGateActive(true);
+    const releaseGate = acquireBlockingGate();
     screen.focus();
     return () => {
       for (const el of others) {
         el.removeAttribute("inert");
         el.removeAttribute("aria-hidden");
       }
-      setBlockingGateActive(gateWasActive);
+      releaseGate();
     };
   }, []);
 
