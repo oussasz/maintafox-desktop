@@ -12,11 +12,93 @@ record can be wrong, incomplete or need review) · **UX** (slower or less conven
 plant owner · **Release** = must be done when the version is released · **Accepted** = accepted by
 design, documented.
 
-Last updated: 2026-10-25 (planning four-eyes: break-ins signed by a second planner at the crew's site, unfreeze decided at the site, both re-checked on arrival; permit requirement from a safety-flagged request; close-out gates re-checked on received completions and closes; negative stock flagged on the stock screens; four-eyes on permit approval; notice to the settings administrators when a safety rule changed on another PC).
+Last updated: 2026-11-14 (0.9.3 release action list with per-user signed sync: what it proves and what stays open; server first, rights to grant, label reprint, what migrations 266–296 change; earlier: planning four-eyes: break-ins signed by a second planner at the crew's site, unfreeze decided at the site, both re-checked on arrival; permit requirement from a safety-flagged request; close-out gates re-checked on received completions and closes; negative stock flagged on the stock screens; four-eyes on permit approval; notice to the settings administrators when a safety rule changed on another PC).
 
 ---
 
 ## Release actions (must be done at release)
+
+### 0.9.3 release action list (in this order)
+
+0. **Before the server deploy:** the owner confirms, for each plant, the plant-wide administrators
+   and the holders of `adm.users` / `adm.roles` as the server holds them (vendor console
+   `deploy/SYNC_OPERATIONS.md`, "Deploy checklist (022)"). Per-user signed sync trusts them as they
+   are from that point.
+1. **Sync server first.** Deploy the vendor-console release with per-user signed sync (server
+   migration 022, the server-only `user_signing_keys` type) and the 7 new synced record types
+   (server registry 229 → 237 with `user_signing_keys`; the desktop registry gained the same 7, 222 → 229:
+   `asset_corrective_actions`, `asset_five_why_analyses`, `equipment_isolation_points`,
+   `permit_gas_tests`, `permit_personal_locks`, `permit_workers`, `wo_history_records`), regenerated
+   from the desktop registry. Do this before any PC installs 0.9.3. Otherwise the server refuses
+   those rows as `unknown_entity_type`.
+2. **All PCs of a plant upgrade the same day**, after the server. A PC still on 0.9.2 cannot apply
+   the new records (it refuses received history failure events as conflicts, for example), and a
+   permit issued on a PC still on 0.9.2 is applied without being judged again (ruling 4 row below).
+   Do the first sync only once every PC is on 0.9.3. From the server deploy on, a PC still on 0.9.2
+   has refused ("mettre à jour ce PC") every change to a record that names who did, decided or
+   approved something (work orders, requests, permits, stock movements, analyses…) and every change
+   to accounts, rights, organisation and settings; only records that name nobody keep syncing.
+   **Each user signs in once on each upgraded PC**: that enrols their signing key (desktop migration
+   297), and their changes made on that PC wait there until they sign in (rows "Per-user signed
+   sync" under Administration).
+3. **Grant the new rights after the upgrade** (Administration → Rôles):
+   - `ptw.hse_approve` to the HSE approvers. Without it, permit issuers (`ptw.issue`) can no longer
+     give the HSE approval.
+   - `ptw.lock_own` to the workers who place their own padlock on a permit's group lock box.
+   - Purchase approval (`inv.approve`, migration 269): only Administrator, Superadmin and the
+     supervisor system roles keep approval. Every other role that held `inv.procure` (buyers,
+     planners, custom roles) keeps creating requests and orders but **no longer approves**. Grant
+     `inv.approve` and an approval limit where the plant wants it. Roles that held `inv.procure`
+     receive `inv.receive`, so goods receipts continue.
+   - Stock from work orders (`inv.manage`, migration 275): only a user with the stock right moves
+     stock when recording a part on a work order. For anyone else the line is recorded "à sortir"
+     and the storekeeper issues it. Grant `inv.manage` to roles that must still issue directly.
+4. **Reprint the equipment QR labels** printed before the asset-code labels. Scanning an old label is
+   refused with "Étiquette à réimprimer". Reprint from each equipment record; there is no bulk
+   reprint yet.
+5. **What the upgrade itself changes (migrations 266 to 296, run on each PC, nothing is sent):**
+   - Work on equipment of criticality A now needs a consignation permit (rule `CRITICITE_A`,
+     migration 278). Open work orders on such equipment are flagged at the first launch of 0.9.3, so starting
+     or resuming them needs a live LOTO permit, or a person with the permit-issue right clears the
+     flag with a reason. To change or remove the rule: Données de référence → permit rules.
+   - Every permit type that the plant's rules give a work order is now required to start it
+     (migration 279). Existing orders get the set of their one rule type.
+   - The top organisation level labelled "Root Organization" becomes "Entreprise", unless the plant
+     renamed it (migration 268).
+   - A new permit type "Travail en hauteur" is shipped (migration 274). Review it under Permis →
+     Types de permis.
+   - A permit cancelled from now on needs a reason. Verifying an isolation needs the zero-energy
+     confirmation and a comment (migrations 272 and 283).
+   - Everything else is new columns or tables with no change to existing values: meter reading
+     cancellation, parts to issue, the dépannage path, history import, document control and
+     versions, characteristics and thresholds, permit content and gas tests, non-stock purchase,
+     nested PM plans, contractors and returns, permit workers, warranty claims.
+6. **Review the "à revoir" values** listed in the rows below (units, symptoms, LOTO texts,
+   personnel/document lists, permit hand-over roles) if not done at 0.9.2.
+7. **What per-user signed changes prove, and what stays open** (desktop migration 297, server
+   migration 022). A change that names who did, decided or approved something must be signed by that
+   person, and the sync server checks it. A site's four-eyes opt-out and the three-person
+   lock-removal setting of a permit type can no longer be changed in someone else's name: the server
+   refuses a change of these rules unless the person it names signed it. A reliability decision's
+   approval counts only with the approver's own signed approval record (the server refuses that
+   record unsigned; the decision's status itself is not signed, row on the approval seal). History
+   records (audit events, rule change records) can no longer be rewritten, whether they name someone
+   or nobody (refusal `history_rewrite_refused`). A permit type keeps its code once the server holds
+   it (refusal `permit_type_code_locked`), and any change, archive or delete of a permit type must be
+   signed by a holder of the permit-issue right (`ptw.issue`) plant-wide. A site rule moves to another
+   site in its author's name only when a new organisation structure is published. A PC applies a
+   received decision approval only once the approver's own signed approval record is there.
+   - **Deploy the server (step 1) before any plant data is synchronised:** changes the server accepted
+     before it checked signatures reach new PCs unchecked (there is no production data yet).
+   - **Every PC of a plant is on 0.9.3 before the first sync (step 2):** approvals made on 0.9.1 or
+     earlier have no approval record and wait indefinitely on PCs that did not already hold them
+     approved.
+   - **Still open:** the sync server does not check who may delete a photo or attachment (next
+     version; every delete is archived with the PC that sent it and can be restored from the vendor
+     console); PCs trust the server's signature check (no second check on arrival); a person's own
+     signed-in session can be misused in their name; the desktop does not name the PC that sent a
+     change. Details: the "Per-user signed sync" rows under Administration and the rows on site rules,
+     the three-person setting, the decision approval seal and attachment deletes below.
 
 | Limit | Impact | Handled in |
 |---|---|---|
