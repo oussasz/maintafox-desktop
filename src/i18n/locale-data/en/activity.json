@@ -278,7 +278,8 @@
       "permit__worker_withdrawn": "Worker withdrawn from the permit",
       "permit__personal_lock_placed": "Personal padlock placed on the group lock box",
       "permit__personal_lock_removed": "Personal padlock removed",
-      "permit__personal_lock_forced_removal": "Personal padlock removed by force (owner absent)"
+      "permit__personal_lock_forced_removal": "Personal padlock removed by force (owner absent)",
+      "ai__coding_accepted": "AI coding kept"
     },
     "module": {
       "none": "No module",
@@ -427,7 +428,14 @@
       "old_value": "Old value",
       "new_value": "New value",
       "modelId": "AI model",
-      "verified": "File verified"
+      "verified": "File verified",
+      "aiSymptom": "Symptom suggested by AI",
+      "aiMode": "Mode suggested by AI",
+      "aiCause": "Cause suggested by AI",
+      "aiMechanism": "Mechanism suggested by AI",
+      "aiDetection": "Detection suggested by AI",
+      "aiEffect": "Effect suggested by AI",
+      "aiIsFailure": "“Real failure” suggested by AI"
     },
     "detailValue": {
       "modelId": {
@@ -436,6 +444,34 @@
       },
       "verified": {
         "true": "Yes",
+        "false": "No"
+      },
+      "aiSymptom": {
+        "true": "Yes, confirmed",
+        "false": "No"
+      },
+      "aiMode": {
+        "true": "Yes, confirmed",
+        "false": "No"
+      },
+      "aiCause": {
+        "true": "Yes, confirmed",
+        "false": "No"
+      },
+      "aiMechanism": {
+        "true": "Yes, confirmed",
+        "false": "No"
+      },
+      "aiDetection": {
+        "true": "Yes, confirmed",
+        "false": "No"
+      },
+      "aiEffect": {
+        "true": "Yes, confirmed",
+        "false": "No"
+      },
+      "aiIsFailure": {
+        "true": "Yes, confirmed",
         "false": "No"
       }
     }

@@ -1342,6 +1342,15 @@ pub(crate) async fn close_preflight(
                          (Notes required when cause not determined.)"
                     ));
                 }
+                // The observed mode is kept with an undetermined cause: it is checked like any mode
+                // (published, active, a failure mode), since it feeds the analyses by failure mode.
+                let gov_err = match failure_mode_id {
+                    Some(_) => validate_failure_mode_governance(conn, failure_mode_id).await?,
+                    None => None,
+                };
+                if let Some(gov_err) = gov_err {
+                    preflight.add(gov_err);
+                }
             } else {
                 if failure_mode_id.is_none() {
                     preflight.add(

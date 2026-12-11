@@ -309,6 +309,33 @@ export async function saveFailureDetail(
   return invoke<WoFailureDetailSaved>("save_failure_detail", { input });
 }
 
+/** The failure coding of a closed work order, completed after the close (`complete_closed_wo_coding`). */
+export interface ClosedWoCodingInput {
+  wo_id: number;
+  expected_row_version: number;
+  failure_mode_id: number | null;
+  failure_cause_id: number | null;
+  failure_mechanism_id: number | null;
+  detection_method_id: number | null;
+  failure_effect_id: number | null;
+}
+
+export interface ClosedWoCodingSaved {
+  wo_id: number;
+  wo_row_version: number;
+}
+
+/**
+ * Completes or corrects the failure coding of a CLOSED work order that is a real failure: the
+ * work order stays closed (status, dates, labour, costs untouched); `ot.edit` at its site; the
+ * change is audited (before → after) and refused when the work order changed since it was read.
+ */
+export async function completeClosedWoCoding(
+  input: ClosedWoCodingInput,
+): Promise<ClosedWoCodingSaved> {
+  return invoke<ClosedWoCodingSaved>("complete_closed_wo_coding", { input });
+}
+
 // -- Verification --
 
 export async function saveVerification(

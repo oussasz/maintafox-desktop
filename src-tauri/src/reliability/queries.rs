@@ -909,6 +909,44 @@ async fn is_failure_mode_active_mode<C: ConnectionTrait>(db: &C, mode_id: Option
     Ok(row.is_some())
 }
 
+/// The failure coding of the failure record raised from work order `wo_id`, when its coding was
+/// completed after the close (`wo::post_close_coding`): mode, cause, effect and mechanism follow the
+/// work order's coding row, and the MTBF eligibility is worked out again as at the close (an active
+/// failure mode, unplanned, cause determined). Times, downtime and labour are not touched. Returns
+/// whether a record was there. The caller owns the transaction (the capture triggers stage it).
+pub(crate) async fn recode_wo_failure_event<C: ConnectionTrait>(
+    db: &C,
+    wo_id: i64,
+    coding: [Option<i64>; 4],
+) -> AppResult<bool> {
+    let [mode, cause, effect, mechanism] = coding;
+    let mode_ok = is_failure_mode_active_mode(db, mode).await?;
+    let updated = db
+        .execute(Statement::from_sql_and_values(
+            DbBackend::Sqlite,
+            "UPDATE failure_events SET failure_mode_id = ?, failure_cause_id = ?, failure_effect_id = ?, \
+                    failure_mechanism_id = ?, \
+                    eligible_flags_json = json_set(COALESCE(eligible_flags_json, '{}'), \
+                        '$.eligible_unplanned_mtbf', json(CASE WHEN ? = 1 AND is_planned = 0 AND cause_not_determined = 0 THEN 'true' ELSE 'false' END), \
+                        '$.eligible_for_strict_mtbf', json(CASE WHEN ? = 1 AND is_planned = 0 AND cause_not_determined = 0 THEN 'true' ELSE 'false' END)), \
+                    row_version = row_version + 1, updated_at = ? \
+              WHERE source_type = ? AND source_id = ?",
+            [
+                opt_i64(mode),
+                opt_i64(cause),
+                opt_i64(effect),
+                opt_i64(mechanism),
+                bool_to_i64(mode_ok).into(),
+                bool_to_i64(mode_ok).into(),
+                utc_now_rfc3339().into(),
+                WO_FAILURE_SOURCE.into(),
+                wo_id.into(),
+            ],
+        ))
+        .await?;
+    Ok(updated.rows_affected() > 0)
+}
+
 /// `failure_events.restored_at_source` values (RAMS G5).
 pub const RESTORED_FROM_VERIFICATION: &str = "verification";
 pub const RESTORED_FROM_DOWNTIME_SEGMENT: &str = "downtime_segment";

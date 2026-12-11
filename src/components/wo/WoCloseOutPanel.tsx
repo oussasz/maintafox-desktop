@@ -21,6 +21,17 @@ import {
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 
+import { AiSuggestionChip } from "@/components/ai/AiSuggestionChip";
+import {
+  CONFIRM_FIELDS,
+  LOCKED_BY_CAUSE_ND,
+  type SaveCodingState,
+  acceptedFields,
+  codingText,
+  proposableFields,
+  suggestionsFor,
+  toConfirm,
+} from "@/components/ai/coding-suggestions";
 import { LinkedEntityBadge } from "@/components/common/LinkedEntityBadge";
 import { ReferenceCombobox } from "@/components/reference/ReferenceCombobox";
 import { Button } from "@/components/ui/button";
@@ -40,6 +51,7 @@ import {
 import { StatusChip } from "@/components/ui/status-chip";
 import { Switch } from "@/components/ui/switch";
 import { Textarea } from "@/components/ui/textarea";
+import { WoCodingAssist } from "@/components/wo/WoCodingAssist";
 import {
   WoCompletionGatesChecklist,
   completionGatesProgress,
@@ -54,6 +66,7 @@ import { useStepUp } from "@/hooks/use-step-up";
 import { describeAppError } from "@/lib/app-error";
 import { formatPersonLabel } from "@/lib/display";
 import { usePermissionText } from "@/lib/permission-labels";
+import { type CodingField, type CodingProposal, noteAcceptedCoding } from "@/services/ai-service";
 import { getSetting } from "@/services/settings-service";
 import {
   CloseoutBlockingError,
@@ -102,18 +115,54 @@ const CLOSEABLE_STATUSES = new Set(["completed"]);
 /** Tenant setting holding the reopen window after closure (days), PRD §6.5. */
 const REOPEN_WINDOW_SETTING = "wo.reopen_window_days";
 
-function SectionHeader({ icon, title }: { icon: React.ReactNode; title: string }) {
+function SectionHeader({
+  icon,
+  title,
+  action,
+}: {
+  icon: React.ReactNode;
+  title: string;
+  action?: React.ReactNode;
+}) {
   return (
     <div className="flex items-center gap-2 border-b border-surface-border pb-2">
       <span className="text-primary">{icon}</span>
       <h3 className="text-sm font-semibold text-text-primary">{title}</h3>
+      {action == null ? null : <div className="ml-auto flex min-w-0 justify-end">{action}</div>}
+    </div>
+  );
+}
+
+/**
+ * A close-out field label, with "Suggestion IA" while the AI's value is untouched, or
+ * "IA · à confirmer" while it waits for the person's click.
+ */
+function CodingLabel({
+  htmlFor,
+  text,
+  ai,
+  onConfirm,
+}: {
+  htmlFor: string;
+  text: string;
+  ai: boolean;
+  onConfirm?: (() => void) | undefined;
+}) {
+  return (
+    // The chip goes under the label when the column is narrow: the label is never cut.
+    <div className="flex min-w-0 flex-wrap items-center gap-x-f5">
+      <Label htmlFor={htmlFor}>{text}</Label>
+      {ai ? <AiSuggestionChip onConfirm={onConfirm} field={text} /> : null}
     </div>
   );
 }
 
 function ErrorBanner({ message }: { message: string }) {
   return (
-    <div className="flex items-start gap-2 rounded-tile border border-destructive/50 bg-destructive/10 p-3 text-sm text-destructive">
+    <div
+      role="alert"
+      className="flex items-start gap-2 rounded-tile border border-destructive/50 bg-destructive/10 p-3 text-sm text-destructive"
+    >
       <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" />
       <span>{message}</span>
     </div>
@@ -133,6 +182,7 @@ function SuccessBanner({ message }: { message: string }) {
 
 export function WoCloseOutPanel({ wo, canEdit, onClosed }: WoCloseOutPanelProps) {
   const { t } = useTranslation("ot");
+  const { t: tAi } = useTranslation("assistant");
   const { currencyLabel } = useFormatters();
   const { t: tPermits } = useTranslation("permits");
   const { info } = useSession();
@@ -174,6 +224,21 @@ export function WoCloseOutPanel({ wo, canEdit, onClosed }: WoCloseOutPanelProps)
   const [correctiveAction, setCorrectiveAction] = useState("");
   const [rootCauseSummary, setRootCauseSummary] = useState("");
   const [serviceCost, setServiceCost] = useState("");
+  // Values the AI filled and the person has not changed since ("Suggestion IA").
+  const [aiFields, setAiFields] = useState<ReadonlySet<CodingField>>(new Set());
+  // AI values of the cause and mechanism the person has not confirmed yet.
+  const [unconfirmed, setUnconfirmed] = useState<ReadonlySet<CodingField>>(new Set());
+  const without = (field: CodingField) => (s: ReadonlySet<CodingField>) => {
+    if (!s.has(field)) return s;
+    const next = new Set(s);
+    next.delete(field);
+    return next;
+  };
+  const keepOwn = useCallback((field: CodingField) => {
+    setAiFields(without(field));
+    setUnconfirmed(without(field));
+  }, []);
+  const confirmAi = useCallback((field: CodingField) => setUnconfirmed(without(field)), []);
   // "Vraie panne" (corrective work orders): saved at once by its own command, so the completion
   // and close gates read it; sent again with the close.
   const [isFailure, setIsFailure] = useState<boolean | null>(null);
@@ -187,6 +252,7 @@ export function WoCloseOutPanel({ wo, canEdit, onClosed }: WoCloseOutPanelProps)
   // refused save compares it with the database to tell a close-out change made elsewhere from
   // another change of the work order (a header transition, an execution entry).
   const loadedCloseOut = useRef<StoredCloseOut | null>(null);
+  const panelRef = useRef<HTMLDivElement>(null);
   const [savingDetails, setSavingDetails] = useState(false);
   const [detailError, setDetailError] = useState<string | null>(null);
   const [detailSuccess, setDetailSuccess] = useState(false);
@@ -244,6 +310,7 @@ export function WoCloseOutPanel({ wo, canEdit, onClosed }: WoCloseOutPanelProps)
   );
 
   const applyForm = useCallback((form: CloseOutForm) => {
+    setAiFields(new Set());
     setSymptomId(form.symptomId);
     setFailureModeId(form.failureModeId);
     setFailureCauseId(form.failureCauseId);
@@ -333,6 +400,27 @@ export function WoCloseOutPanel({ wo, canEdit, onClosed }: WoCloseOutPanelProps)
   const handleSaveDetails = useCallback(async () => {
     const base = loadedCloseOut.current;
     if (!canEdit || loadedVersion == null || base == null) return;
+    const aiAtSave: SaveCodingState = {
+      ai: aiFields,
+      unconfirmed,
+      causeNotDetermined,
+      saved: {
+        symptom: symptomId,
+        mode: failureModeId,
+        cause: failureCauseId,
+        mechanism: failureMechanismId,
+        detection: detectionMethodId,
+        effect: failureEffectId,
+      },
+    };
+    if (toConfirm(aiAtSave).length > 0) {
+      setDetailError(tAi("coding.confirmFirst"));
+      // Straight to the first value waiting for the person's click.
+      panelRef.current
+        ?.querySelector<HTMLButtonElement>('[data-testid="ai-suggestion-confirm"]')
+        ?.focus();
+      return;
+    }
     setSavingDetails(true);
     setDetailError(null);
     setDetailSuccess(false);
@@ -400,6 +488,16 @@ export function WoCloseOutPanel({ wo, canEdit, onClosed }: WoCloseOutPanelProps)
         await persist();
       }
       setDetailSuccess(true);
+      // "Suggéré par IA, conservé par <personne>": the values are in the save's own audit.
+      const accepted = acceptedFields(aiAtSave);
+      if (accepted.length > 0) {
+        void noteAcceptedCoding(currentWo.id, accepted).catch(() => undefined);
+      }
+      // Marks a proposal added during the save stay: those values are not saved yet.
+      const done = (s: ReadonlySet<CodingField>) =>
+        new Set([...s].filter((f) => !aiAtSave.ai.has(f)));
+      setAiFields(done);
+      setUnconfirmed(done);
       await refreshActiveWo();
       try {
         setCompletionGates(await evaluateWoCompletionGates(currentWo.id));
@@ -433,8 +531,55 @@ export function WoCloseOutPanel({ wo, canEdit, onClosed }: WoCloseOutPanelProps)
     isFailure,
     refreshActiveWo,
     applyForm,
+    aiFields,
+    unconfirmed,
+    tAi,
   ]);
 
+  // ── AI coding proposal (OT structurer) ─────────────────────────────────
+
+  // Read when the answer comes (it may take a minute): the values on screen then, not at the click.
+  const codingNow = useRef({
+    symptom: symptomId,
+    mode: failureModeId,
+    cause: failureCauseId,
+    mechanism: failureMechanismId,
+    detection: detectionMethodId,
+    effect: failureEffectId,
+    causeNotDetermined,
+    causeWritten: rootCauseSummary.trim() !== "",
+  });
+  codingNow.current = {
+    symptom: symptomId,
+    mode: failureModeId,
+    cause: failureCauseId,
+    mechanism: failureMechanismId,
+    detection: detectionMethodId,
+    effect: failureEffectId,
+    causeNotDetermined,
+    causeWritten: rootCauseSummary.trim() !== "",
+  };
+
+  const applyCodingProposal = useCallback((proposal: CodingProposal): number => {
+    const { causeNotDetermined, causeWritten, ...current } = codingNow.current;
+    const { values, filled } = suggestionsFor(current, proposal);
+    // "Cause non déterminée" locks the cause and mechanism, which also need a written cause.
+    const kept = proposableFields(filled, { causeNotDetermined, causeWritten });
+    // Each setter keeps a value chosen in the same instant.
+    if (kept.includes("symptom")) setSymptomId((v) => v ?? values.symptom ?? null);
+    if (kept.includes("mode")) setFailureModeId((v) => v ?? values.mode ?? null);
+    if (kept.includes("cause")) setFailureCauseId((v) => v ?? values.cause ?? null);
+    if (kept.includes("mechanism")) setFailureMechanismId((v) => v ?? values.mechanism ?? null);
+    if (kept.includes("detection")) setDetectionMethodId((v) => v ?? values.detection ?? null);
+    if (kept.includes("effect")) setFailureEffectId((v) => v ?? values.effect ?? null);
+    setAiFields((s) => new Set([...s, ...kept]));
+    setUnconfirmed((s) => new Set([...s, ...kept.filter((f) => CONFIRM_FIELDS.includes(f))]));
+    return kept.length;
+  }, []);
+
+  // Locked fields keep their AI mark hidden; un-ticking the box shows it again.
+  const aiShown = (field: CodingField) =>
+    aiFields.has(field) && !(causeNotDetermined && LOCKED_BY_CAUSE_ND.includes(field));
   // ── "Vraie panne" ──────────────────────────────────────────────────────
 
   const handleFailureFlag = useCallback(
@@ -655,7 +800,7 @@ export function WoCloseOutPanel({ wo, canEdit, onClosed }: WoCloseOutPanelProps)
   const closeoutProgress = completionGatesProgress(completionGates);
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-6" ref={panelRef}>
       {StepUpDialogElement}
       <ConfirmDialog
         open={confirmAction !== null}
@@ -719,13 +864,20 @@ export function WoCloseOutPanel({ wo, canEdit, onClosed }: WoCloseOutPanelProps)
         />
 
         <div className="space-y-2">
-          <Label htmlFor="wo-symptom">{t("closeout.observedSymptom")}</Label>
+          <CodingLabel
+            htmlFor="wo-symptom"
+            text={t("closeout.observedSymptom")}
+            ai={aiShown("symptom")}
+          />
           <ReferenceCombobox
             id="wo-symptom"
             referenceType="work.symptom"
             valueMode="id"
             value={symptomId != null ? String(symptomId) : null}
-            onChange={(idStr) => setSymptomId(idStr ? Number(idStr) : null)}
+            onChange={(idStr) => {
+              setSymptomId(idStr ? Number(idStr) : null);
+              keepOwn("symptom");
+            }}
             allowClear
             allowCreate={false}
             placeholder={t("closeout.selectSymptom")}
@@ -752,6 +904,23 @@ export function WoCloseOutPanel({ wo, canEdit, onClosed }: WoCloseOutPanelProps)
         <SectionHeader
           icon={<WrenchIcon className="h-4 w-4" />}
           title={t("closeout.sectionFailure")}
+          action={
+            <WoCodingAssist
+              woId={currentWo.id}
+              disabled={!isDetailEditable || savingDetails}
+              text={() =>
+                // Line labels for the model (its instruction is in French), never shown.
+                codingText([
+                  ["Demande", currentWo.title],
+                  ["Description", currentWo.description],
+                  ["Constat", narrative],
+                  ["Cause notée", rootCauseSummary],
+                  ["Action", correctiveAction],
+                ])
+              }
+              onProposal={applyCodingProposal}
+            />
+          }
         />
         {isCorrectiveWo(currentWo) && (
           <div className="space-y-2">
@@ -785,30 +954,46 @@ export function WoCloseOutPanel({ wo, canEdit, onClosed }: WoCloseOutPanelProps)
           </Label>
         </div>
 
-        <div className="grid gap-4 sm:grid-cols-3">
+        {/* Fields bottom-aligned: a chip under a long label never shifts its field. */}
+        <div className="grid items-end gap-4 sm:grid-cols-3">
           <div className="space-y-2">
-            <Label htmlFor="wo-failure-mode">{t("closeout.failureMode")}</Label>
+            <CodingLabel
+              htmlFor="wo-failure-mode"
+              text={t("closeout.failureMode")}
+              ai={aiShown("mode")}
+            />
             <ReferenceCombobox
               id="wo-failure-mode"
               referenceType="work.failure_mode"
               valueMode="id"
               value={failureModeId != null ? String(failureModeId) : null}
-              onChange={(idStr) => setFailureModeId(idStr ? Number(idStr) : null)}
+              onChange={(idStr) => {
+                setFailureModeId(idStr ? Number(idStr) : null);
+                keepOwn("mode");
+              }}
               allowClear
               allowCreate={false}
               placeholder={t("closeout.failureModePlaceholder")}
-              disabled={!isDetailEditable || causeNotDetermined}
+              disabled={!isDetailEditable}
             />
           </div>
 
           <div className="space-y-2">
-            <Label htmlFor="wo-failure-cause">{t("closeout.failureCause")}</Label>
+            <CodingLabel
+              htmlFor="wo-failure-cause"
+              text={t("closeout.failureCause")}
+              ai={aiShown("cause")}
+              onConfirm={unconfirmed.has("cause") ? () => confirmAi("cause") : undefined}
+            />
             <ReferenceCombobox
               id="wo-failure-cause"
               referenceType="work.failure_cause"
               valueMode="id"
               value={failureCauseId != null ? String(failureCauseId) : null}
-              onChange={(idStr) => setFailureCauseId(idStr ? Number(idStr) : null)}
+              onChange={(idStr) => {
+                setFailureCauseId(idStr ? Number(idStr) : null);
+                keepOwn("cause");
+              }}
               allowClear
               allowCreate={false}
               placeholder={t("closeout.failureCausePlaceholder")}
@@ -817,28 +1002,43 @@ export function WoCloseOutPanel({ wo, canEdit, onClosed }: WoCloseOutPanelProps)
           </div>
 
           <div className="space-y-2">
-            <Label htmlFor="wo-failure-effect">{t("closeout.failureEffect")}</Label>
+            <CodingLabel
+              htmlFor="wo-failure-effect"
+              text={t("closeout.failureEffect")}
+              ai={aiShown("effect")}
+            />
             <ReferenceCombobox
               id="wo-failure-effect"
               referenceType="work.failure_effect"
               valueMode="id"
               value={failureEffectId != null ? String(failureEffectId) : null}
-              onChange={(idStr) => setFailureEffectId(idStr ? Number(idStr) : null)}
+              onChange={(idStr) => {
+                setFailureEffectId(idStr ? Number(idStr) : null);
+                keepOwn("effect");
+              }}
               allowClear
               allowCreate={false}
               placeholder={t("closeout.failureEffectPlaceholder")}
-              disabled={!isDetailEditable || causeNotDetermined}
+              disabled={!isDetailEditable}
             />
           </div>
 
           <div className="space-y-2">
-            <Label htmlFor="wo-failure-mechanism">{t("closeout.iso.mechanism")}</Label>
+            <CodingLabel
+              htmlFor="wo-failure-mechanism"
+              text={t("closeout.iso.mechanism")}
+              ai={aiShown("mechanism")}
+              onConfirm={unconfirmed.has("mechanism") ? () => confirmAi("mechanism") : undefined}
+            />
             <ReferenceCombobox
               id="wo-failure-mechanism"
               referenceType="work.failure_mechanism"
               valueMode="id"
               value={failureMechanismId != null ? String(failureMechanismId) : null}
-              onChange={(idStr) => setFailureMechanismId(idStr ? Number(idStr) : null)}
+              onChange={(idStr) => {
+                setFailureMechanismId(idStr ? Number(idStr) : null);
+                keepOwn("mechanism");
+              }}
               allowClear
               allowCreate={false}
               placeholder={t("closeout.iso.mechanismPlaceholder")}
@@ -847,13 +1047,20 @@ export function WoCloseOutPanel({ wo, canEdit, onClosed }: WoCloseOutPanelProps)
           </div>
 
           <div className="space-y-2">
-            <Label htmlFor="wo-detection-method">{t("closeout.iso.detection")}</Label>
+            <CodingLabel
+              htmlFor="wo-detection-method"
+              text={t("closeout.iso.detection")}
+              ai={aiShown("detection")}
+            />
             <ReferenceCombobox
               id="wo-detection-method"
               referenceType="work.detection_method"
               valueMode="id"
               value={detectionMethodId != null ? String(detectionMethodId) : null}
-              onChange={(idStr) => setDetectionMethodId(idStr ? Number(idStr) : null)}
+              onChange={(idStr) => {
+                setDetectionMethodId(idStr ? Number(idStr) : null);
+                keepOwn("detection");
+              }}
               allowClear
               allowCreate={false}
               placeholder={t("closeout.iso.detectionPlaceholder")}

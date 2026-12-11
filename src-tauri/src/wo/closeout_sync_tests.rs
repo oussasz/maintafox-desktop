@@ -1445,7 +1445,9 @@ async fn a_received_close_checks_the_stored_fmeca_override_signer() {
     let (wo_id, rv) = create_wo_in_progress(&db).await;
     advance_to_completed_verified(&db, wo_id, rv).await;
     let verifier = super::closeout_tests::tests::create_second_user(&db).await;
-    // A critical FMECA line with a suggested part for the WO's equipment and failure mode.
+    // A critical FMECA line with a suggested part for the WO's equipment and failure mode (a
+    // published mode: the close checks it).
+    let (mode, _) = crate::wo::gap06_regression_tests::tests::ensure_failure_mode_and_cause_ids(&db).await;
     exec(&db, "PRAGMA foreign_keys = OFF", vec![]).await;
     exec(
         &db,
@@ -1458,9 +1460,9 @@ async fn a_received_close_checks_the_stored_fmeca_override_signer() {
         &db,
         "INSERT INTO fmeca_items (entity_sync_id, analysis_id, failure_mode_id, severity, occurrence, detectability, \
          rpn, review_required, updated_at) \
-         VALUES ('fmeca-item-s3', (SELECT id FROM fmeca_analyses WHERE entity_sync_id = 'fmeca-s3'), 7777, 10, 10, 10, \
+         VALUES ('fmeca-item-s3', (SELECT id FROM fmeca_analyses WHERE entity_sync_id = 'fmeca-s3'), ?, 10, 10, 10, \
          1000, 0, '2026-01-01T00:00:00Z')",
-        vec![],
+        vec![mode.into()],
     )
     .await;
     exec(
@@ -1472,8 +1474,8 @@ async fn a_received_close_checks_the_stored_fmeca_override_signer() {
     .await;
     exec(
         &db,
-        "UPDATE work_order_failure_details SET failure_mode_id = 7777 WHERE work_order_id = ?",
-        vec![wo_id.into()],
+        "UPDATE work_order_failure_details SET failure_mode_id = ? WHERE work_order_id = ?",
+        vec![mode.into(), wo_id.into()],
     )
     .await;
     exec(&db, "PRAGMA foreign_keys = ON", vec![]).await;

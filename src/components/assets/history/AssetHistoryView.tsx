@@ -7,6 +7,7 @@ import { AssetLifeSummaryStrip } from "@/components/assets/history/AssetLifeSumm
 import { AssetTimelineFilters } from "@/components/assets/history/AssetTimelineFilters";
 import { AssetTimelineList } from "@/components/assets/history/AssetTimelineList";
 import { HistoryRecordDialog } from "@/components/assets/history/HistoryRecordDialog";
+import { HistoryStructureQueue } from "@/components/assets/history/HistoryStructureQueue";
 import { historyLinkTarget } from "@/components/assets/history/history-links";
 import { Button } from "@/components/ui/button";
 import { ErrorState, LoadingState } from "@/components/ui/data-state";
@@ -64,6 +65,8 @@ export function AssetHistoryView({ assetId }: { assetId: number }) {
   const [search, setSearch] = useState("");
   const debouncedSearch = useDebouncedValue(search, 300);
   const [historyRecord, setHistoryRecord] = useState<AssetHistoryEvent | null>(null);
+  /** A record was coded in its window: the "À structurer" queue reads its lines again. */
+  const [codedInDialog, setCodedInDialog] = useState(0);
 
   const eventTypes = useMemo(() => mapTypeFilterToEventTypes(typeFilter), [typeFilter]);
 
@@ -151,6 +154,13 @@ export function AssetHistoryView({ assetId }: { assetId: number }) {
         summary={summary}
         failures={ram.allowed ? { count: ram.data?.failures ?? null, months: ram.months } : null}
       />
+      {/* Keyed by equipment: another equipment starts a fresh queue (and stops the old questions). */}
+      <HistoryStructureQueue
+        key={assetId}
+        assetId={assetId}
+        refresh={codedInDialog}
+        onSaved={retry}
+      />
       <AssetTimelineFilters
         typeFilter={typeFilter}
         period={period}
@@ -163,7 +173,10 @@ export function AssetHistoryView({ assetId }: { assetId: number }) {
       <HistoryRecordDialog
         event={historyRecord}
         onClose={() => setHistoryRecord(null)}
-        onSaved={retry}
+        onSaved={() => {
+          retry();
+          setCodedInDialog((n) => n + 1);
+        }}
       />
       {mayHaveMore ? (
         <div

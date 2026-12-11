@@ -159,5 +159,21 @@
     "rejected": "Proposal dropped: it changed the facts. The text stays as it is.",
     "changed": "The text changed meanwhile: run the assistant again.",
     "tooLong": "Proposal too long for this field ({{max}} characters at most)."
+  },
+  "coding": {
+    "propose": "Suggest coding",
+    "hint": "The AI reads what is written and fills only the empty fields, with values from Reference data. Nothing is saved without you.",
+    "working": "Reading the report…",
+    "filled_one": "{{count}} field proposed, to check",
+    "filled_other": "{{count}} fields proposed, to check",
+    "nothingEmpty": "Fields already filled",
+    "nothingFound": "Nothing to code in the text",
+    "noCatalogue": "No failure codes published",
+    "suggestion": "AI suggestion",
+    "suggestionHint": "Suggested by the AI: keep, change or clear the value before saving.",
+    "confirm": "AI · to confirm",
+    "confirmHint": "Proposed by the AI from the cause written: click to confirm, or change the value.",
+    "confirmFirst": "Confirm or change the “AI · to confirm” values before saving.",
+    "confirmField": "AI · to confirm: {{field}}"
   }
 }

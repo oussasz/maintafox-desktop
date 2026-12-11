@@ -1209,6 +1209,53 @@ const DOMAINS: DomainSeed[] = [
       ["PHOTO", "Photographie"],
     ],
   },
+  {
+    id: 14,
+    code: "WORK.FAILURE_CAUSES",
+    name: "Causes de défaillance",
+    category: "controlled_catalog",
+    values: [
+      ["WEAR", "Usure normale"],
+      ["ASSEMBLY", "Défaut de montage"],
+      ["LUBRICATION", "Lubrification insuffisante"],
+      ["OPERATION", "Erreur d'exploitation"],
+    ],
+  },
+  {
+    id: 15,
+    code: "WORK.FAILURE_MECHANISMS",
+    name: "Mécanismes de défaillance",
+    category: "controlled_catalog",
+    values: [
+      ["WEAR", "Usure"],
+      ["CORROSION", "Corrosion"],
+      ["FATIGUE", "Fatigue"],
+      ["DEFORMATION", "Déformation"],
+    ],
+  },
+  {
+    id: 16,
+    code: "WORK.DETECTION_METHODS",
+    name: "Méthodes de détection",
+    category: "controlled_catalog",
+    values: [
+      ["OPERATOR", "Constat de l'opérateur"],
+      ["ROUND", "Ronde d'inspection"],
+      ["VIBRATION", "Analyse vibratoire"],
+      ["ALARM", "Alarme du système de conduite"],
+    ],
+  },
+  {
+    id: 17,
+    code: "WORK.FAILURE_EFFECTS",
+    name: "Effets de la défaillance",
+    category: "controlled_catalog",
+    values: [
+      ["STOP", "Arrêt de l'équipement"],
+      ["DEGRADED", "Fonctionnement dégradé"],
+      ["NONE", "Sans effet sur la fonction"],
+    ],
+  },
 ];
 
 /** Versions of a domain: a published set, an older superseded one, a draft when asked. */

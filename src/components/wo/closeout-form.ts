@@ -126,15 +126,19 @@ export function storedOf(wo: WorkOrder, fd: WoFailureDetail | null): StoredClose
   };
 }
 
-/** What a save of the form sends (the coding of an undetermined cause carries no mode / cause). */
+/**
+ * What a save of the form sends. An undetermined cause carries no cause nor mechanism; the mode
+ * and the effect are what was observed and are kept (ISO 14224), so the failure still counts in
+ * the analyses by failure mode.
+ */
 export function toSave(form: CloseOutForm): StoredCloseOut {
   const undetermined = form.causeNotDetermined;
   return {
     coding: {
       symptom_id: form.symptomId,
-      failure_mode_id: undetermined ? null : form.failureModeId,
+      failure_mode_id: form.failureModeId,
       failure_cause_id: undetermined ? null : form.failureCauseId,
-      failure_effect_id: undetermined ? null : form.failureEffectId,
+      failure_effect_id: form.failureEffectId,
       failure_mechanism_id: undetermined ? null : form.failureMechanismId,
       detection_method_id: form.detectionMethodId,
       is_temporary_repair: form.repairType === "temporary",

@@ -159,5 +159,21 @@
     "rejected": "Proposition écartée : elle changeait les faits. Le texte reste tel quel.",
     "changed": "Le texte a changé entre-temps : relancez l'assistant.",
     "tooLong": "Proposition trop longue pour ce champ ({{max}} caractères au maximum)."
+  },
+  "coding": {
+    "propose": "Proposer le codage",
+    "hint": "L'IA lit ce qui est écrit et remplit seulement les champs vides, avec les valeurs des Données de référence. Rien n'est enregistré sans vous.",
+    "working": "Lecture du compte rendu…",
+    "filled_one": "{{count}} champ proposé, à vérifier",
+    "filled_other": "{{count}} champs proposés, à vérifier",
+    "nothingEmpty": "Champs déjà remplis",
+    "nothingFound": "Rien à coder dans le texte",
+    "noCatalogue": "Aucun code de défaillance publié",
+    "suggestion": "Suggestion IA",
+    "suggestionHint": "Proposé par l'IA : gardez, changez ou effacez la valeur avant d'enregistrer.",
+    "confirm": "IA · à confirmer",
+    "confirmHint": "Proposé par l'IA d'après la cause notée : cliquez pour confirmer, ou changez la valeur.",
+    "confirmFirst": "Confirmez ou changez les valeurs « IA · à confirmer » avant d'enregistrer.",
+    "confirmField": "IA · à confirmer : {{field}}"
   }
 }

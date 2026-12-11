@@ -2232,6 +2232,21 @@ pub async fn save_failure_detail(
     Ok(detail)
 }
 
+/// Completes or corrects the failure coding of a CLOSED work order that is a real failure
+/// (`wo::post_close_coding`, decision 2026-12-10): the failure coding right (`ot.edit`) at the work
+/// order's site, without the execution-actor rule of the close-out (the work order is no longer
+/// executed). The work order stays closed; the change and its audit entry (before → after) are
+/// written together.
+#[tauri::command]
+pub async fn complete_closed_wo_coding(
+    input: crate::wo::post_close_coding::PostCloseCodingInput,
+    state: State<'_, AppState>,
+) -> AppResult<crate::wo::post_close_coding::PostCloseCodingSaved> {
+    let user = require_session!(state);
+    require_on_wo(&state, user.user_id, crate::rbac::permissions::OT_EDIT, input.wo_id).await?;
+    crate::wo::post_close_coding::complete_coding(&state.db, input, i64::from(user.user_id)).await
+}
+
 // ═══════════════════════════════════════════════════════════════════════════════
 // AA) save_verification — ot.edit (confirmed in a dialog; no step-up)
 // ═══════════════════════════════════════════════════════════════════════════════

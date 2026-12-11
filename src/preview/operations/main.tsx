@@ -35,6 +35,7 @@ import { RequestsPage } from "@/pages/RequestsPage";
 import { SettingsPage } from "@/pages/SettingsPage";
 import { TrainingPage } from "@/pages/TrainingPage";
 import { WorkOrdersPage } from "@/pages/WorkOrdersPage";
+import { AssetRecordPage } from "@/pages/assets/AssetRecordPage";
 import { DataImportPage } from "@/pages/import/DataImportPage";
 import { useSessionStore } from "@/store/session-store";
 import { useMessagingUiStore } from "@/stores/messaging-ui-store";
@@ -42,6 +43,7 @@ import "@/styles/globals.css";
 
 import { ADMIN_ANSWERS, withListFallback } from "./admin-data";
 import { AI_ANSWERS } from "./ai-data";
+import { AI_HISTORY_ANSWERS } from "./ai-history-data";
 import { COMPLIANCE_ANSWERS } from "./compliance-data";
 import { EQUIPMENT_ANSWERS } from "./equipment-data";
 import { MESSAGING_ANSWERS } from "./messaging-data";
@@ -60,6 +62,7 @@ installFakeEngine(
     ...ADMIN_ANSWERS,
     ...MESSAGING_ANSWERS,
     ...AI_ANSWERS,
+    ...AI_HISTORY_ANSWERS,
     ...OVERVIEW_ANSWERS,
   }),
 );
@@ -123,6 +126,7 @@ function PreviewMain() {
           <Route path="/personnel" element={<PersonnelPage />} />
           <Route path="/planning" element={<PlanningPage />} />
           <Route path="/equipment" element={<EquipmentPage />} />
+          <Route path="/equipment/:assetId" element={<AssetRecordPage />} />
           <Route path="/permits" element={<PermitsPage />} />
           <Route path="/my-padlocks" element={<MyPadlocksPage />} />
           <Route path="/inspections" element={<InspectionsPage />} />
