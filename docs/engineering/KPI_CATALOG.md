@@ -2626,13 +2626,13 @@ Trend sense:
 `neutral` (β < 1 improving, β > 1 deteriorating)
 
 Displayed:
-- Reliability study, step 2 and its report (front end in the RAMS report PR)
+- Reliability study › Life analysis › « Checks of the life analysis » card: trend verdict, MIL-HDBK-189 and Laplace statistics and p-values, Crow-AMSAA β with its interval and the current MTBF, the renewal warning, the Weibull goodness of fit (Anderson–Darling, β = 1 test, AIC) and the competing-modes sensitivity. Recomputed when the study records change. Not yet in the printed study report.
 
 Audit:
 - Goodness of fit of the Weibull of the same study (Anderson–Darling with bootstrap p-value, likelihood-ratio test of β = 1, AIC) comes from the same call; the bootstrap seed is fixed so a validated report can be reproduced.
 
 Status:
-Partial (engine and IPC; screen and report pending)
+Partial (engine, IPC and study screen; printed report pending)
 
 ---
 
@@ -2663,10 +2663,10 @@ Trend sense:
 `up-good`
 
 Displayed:
-- Reliability study (front end in the RAMS report PR)
+- Reliability study › Life analysis › « Spare parts » card: recommended stock and its service level, expected demand over the lead time, the level of the current stock, and the level of every stock up to the recommendation. The MTBF is the mean life of the study's Weibull fit or a typed value; the installed quantity starts at the study's equipment count. Nothing is saved.
 
 Status:
-Partial (engine and IPC; screen pending)
+Partial (engine, IPC and study screen; lead time and stock on hand are typed, not yet read from the inventory article)
 
 ---
 

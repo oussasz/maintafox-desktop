@@ -1174,7 +1174,64 @@
       "currentLegend": "Pratique actuelle",
       "recomputeError": "L'analyse n'a pas pu être recalculée : les chiffres affichés sont ceux du dernier calcul réussi",
       "recomputeRetry": "Recalculer",
-      "goToData": "Aller à l'étape 1 (données)"
+      "goToData": "Aller à l'étape 1 (données)",
+      "checks": {
+        "title": "Contrôles de l'analyse de vie",
+        "hint": "La loi de Weibull convient-elle à ces relevés, diffère-t-elle vraiment d'un taux de défaillance constant, et les défaillances deviennent-elles plus ou moins fréquentes ? Recalculé quand les relevés changent.",
+        "loading": "Contrôles en cours…",
+        "error": "Les contrôles n'ont pas pu être faits",
+        "fitTitle": "Ajustement de la loi de Weibull",
+        "noFit": "Pas assez de défaillances pour tester l'ajustement.",
+        "ad": {
+          "adequate": "La loi de Weibull convient aux relevés",
+          "rejected": "La loi de Weibull convient mal aux relevés",
+          "unknown": "Ajustement non testé à 5 %",
+          "pLine": "Anderson–Darling A² = {{a2}}, p = {{p}} ({{n}} échantillons simulés).",
+          "criticalLine": "Anderson–Darling A²* = {{a2}}, seuil à 5 % : {{c}}.",
+          "statLine": "Anderson–Darling A² = {{a2}}."
+        },
+        "exp": {
+          "differs": "Le taux de défaillance varie avec l'âge (β ≠ 1)",
+          "same": "Un taux de défaillance constant explique aussi bien les relevés (β ≈ 1)",
+          "line": "Test du rapport de vraisemblance contre la loi exponentielle : p = {{p}}. MTBF à taux constant : {{mean}} h."
+        },
+        "aicCaption": "Comparaison des lois de Weibull et exponentielle",
+        "model": "Loi",
+        "logLik": "Log-vraisemblance",
+        "preferred": "préférée (AIC le plus bas)",
+        "models": {
+          "weibull": "Weibull",
+          "exponential": "Exponentielle (taux constant)"
+        },
+        "competing": "Si les autres modes de défaillance étaient {{alternative}} : β = {{beta}}, η = {{eta}} h ({{failures}} défaillances).",
+        "competingNoFit": "Si les autres modes de défaillance étaient {{alternative}}, il n'y aurait pas assez de défaillances pour un ajustement.",
+        "competingMode": {
+          "ignore": "ignorés",
+          "suspend": "comptés comme suspensions"
+        },
+        "trendTitle": "Tendance des défaillances",
+        "noTrend": "Pas assez de défaillances pour tester une tendance.",
+        "trend": {
+          "deteriorating": "Les défaillances deviennent plus fréquentes",
+          "improving": "Les défaillances deviennent moins fréquentes",
+          "no_trend": "Pas de tendance significative",
+          "insufficient_data": "Trop peu de défaillances pour conclure sur la tendance"
+        },
+        "trendBasis": "{{failures}} défaillances sur {{systems}} équipements sur {{hours}} h, test à 5 % (bilatéral).",
+        "renewalTitle": "Les réparations ne remettent peut-être pas les équipements à neuf",
+        "renewalBody": "La tendance indique un vieillissement entre réparations : l'analyse de vie Weibull suppose que chaque réparation remet l'équipement à neuf. Lisez son intervalle avec prudence et regardez les chiffres de tendance.",
+        "trendCaption": "Tests de tendance",
+        "test": "Test",
+        "statistic": "Statistique",
+        "tests": {
+          "mil": "MIL-HDBK-189",
+          "laplace": "Laplace"
+        },
+        "crowBeta": "β de Crow-AMSAA",
+        "crowBetaHint": "β < 1 : amélioration, β > 1 : dégradation. Intervalle à {{confidence}} % : {{lo}} – {{hi}}",
+        "crowMtbf": "MTBF actuel",
+        "crowMtbfHint": "Intervalle : {{lo}} – {{hi}} h"
+      }
     },
     "cost": {
       "title": "Intervalle de remplacement optimal",
@@ -2544,6 +2601,73 @@
         },
         "fitRefused": "L'ajustement de l'étude (β hors de 0,1–20) ne peut pas servir de loi de vie."
       }
+    },
+    "spares": {
+      "title": "Pièces de rechange",
+      "hint": "Plus petit stock de cette pièce qui couvre les défaillances attendues pendant le délai de réapprovisionnement au taux de service visé (demande de Poisson). Rien n'est enregistré.",
+      "quantity": "Quantité installée",
+      "quantityHint": "Exemplaires de cette pièce en service",
+      "mtbfSource": "Temps moyen entre défaillances",
+      "sources": {
+        "study": "Issu de cette étude",
+        "typed": "Saisi"
+      },
+      "studyMtbf": "Durée de vie moyenne de l'ajustement Weibull de l'étude : {{hours}} h",
+      "mtbf": "Temps moyen entre défaillances (h)",
+      "leadTime": "Délai de réapprovisionnement (h)",
+      "leadTimeHint": "De la commande à la pièce en rayon",
+      "service": "Taux de service visé (%)",
+      "serviceHint": "Probabilité de ne pas manquer de pièce pendant un délai de réapprovisionnement",
+      "stock": "Stock actuel",
+      "stockHint": "Facultatif : pour voir le taux qu'il donne",
+      "needInputs": "Saisissez la quantité, le temps moyen entre défaillances, le délai et le taux visé.",
+      "error": "Le stock n'a pas pu être calculé",
+      "recommended": "Stock recommandé",
+      "recommendedHint": "Taux de service atteint : {{level}}",
+      "demand": "Défaillances attendues pendant le délai",
+      "demandHint": "Moyenne de la demande de Poisson",
+      "current": "Stock actuel {{stock}} : taux de service {{level}}",
+      "currentOk": "Le stock actuel atteint l'objectif.",
+      "currentShort": "Sous l'objectif : il en manque {{missing}}.",
+      "levelsCaption": "Taux de service par niveau de stock",
+      "colStock": "Stock",
+      "colService": "Taux de service"
+    },
+    "revisions": {
+      "menu": "Révisions…",
+      "validateMenu": "Valider la révision {{no}}…",
+      "openMenu": "Ouvrir la révision {{no}}",
+      "validateTitle": "Valider la révision {{no}}",
+      "validateBody": "Le rapport de l'étude est figé et signé par une empreinte ; l'étude passe en lecture seule jusqu'à l'ouverture de la révision suivante.",
+      "openTitle": "Ouvrir la révision {{no}}",
+      "openBody": "La révision validée reste telle quelle dans l'historique. L'étude redevient modifiable comme nouvelle révision en brouillon.",
+      "note": "Note de validation (facultative)",
+      "noteCount": "{{n}} / {{max}} caractères",
+      "refused": "Non effectué",
+      "cancel": "Annuler",
+      "validate": "Valider",
+      "open": "Ouvrir la révision",
+      "title": "Révisions de l'étude",
+      "hint": "Chaque révision validée avec son rapport figé. Vérifier confirme que le rapport enregistré est intact et indique si l'étude contient toujours ce qui a été validé.",
+      "loading": "Chargement des révisions…",
+      "loadError": "Les révisions n'ont pas pu être chargées",
+      "none": "Aucune révision validée pour l'instant.",
+      "colRevision": "Révision",
+      "colValidated": "Validée",
+      "colNote": "Note",
+      "colActions": "Actions",
+      "validatedBy": "{{name}}, {{at}}",
+      "unknownUser": "Utilisateur inconnu",
+      "check": "Vérifier",
+      "save": "Enregistrer le rapport",
+      "saved": "Rapport enregistré",
+      "digestOk": "Rapport intact",
+      "digestBad": "Rapport modifié depuis la validation",
+      "digestUnknown": "Rapport non vérifié",
+      "matches": "l'étude correspond toujours",
+      "changed": "l'étude a changé depuis",
+      "matchUnknown": "comparaison impossible",
+      "revisionNo": "Révision {{no}}"
     },
     "sil": {
       "title": "Fonction instrumentée de sécurité",
