@@ -83,13 +83,13 @@ describe("HelpPage", () => {
     renderPage();
     expect(screen.getByTestId("help-guide-workOrders")).toBeInTheDocument();
 
-    fireEvent.change(screen.getByLabelText("page.searchLabel"), {
+    fireEvent.change(screen.getByLabelText("page.searchPlaceholder"), {
       target: { value: "modules.requests.title" },
     });
     expect(screen.getByTestId("help-guide-requests")).toBeInTheDocument();
     expect(screen.queryByTestId("help-guide-workOrders")).not.toBeInTheDocument();
 
-    fireEvent.change(screen.getByLabelText("page.searchLabel"), { target: { value: "zzz" } });
+    fireEvent.change(screen.getByLabelText("page.searchPlaceholder"), { target: { value: "zzz" } });
     expect(screen.getByText("page.noResults")).toBeInTheDocument();
   });
 });

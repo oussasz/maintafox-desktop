@@ -83,19 +83,20 @@ function WoSearch({ onPick }: { onPick: (wo: WorkOrder) => void }) {
         aria-label={t("context.searchWo")}
       />
       {items.length > 0 ? (
-        <ul className="max-h-60 overflow-y-auto rounded-lg border border-border">
+        <ul className="max-h-60 divide-y divide-surface-border overflow-y-auto rounded-tile border border-surface-border">
           {items.map((wo) => (
             <li key={wo.id}>
-              <button
+              <Button
                 type="button"
-                className="line-clamp-2 w-full break-words px-f13 py-f8 text-left text-sm hover:bg-surface-2 focus-visible:bg-surface-2 focus-visible:outline-none"
+                variant="ghost"
+                className="h-auto w-full justify-start whitespace-normal rounded-none px-f13 py-f8 text-left font-normal"
                 onClick={() => {
                   onPick(wo);
                   setQuery("");
                 }}
               >
-                {woLabel(wo)}
-              </button>
+                <span className="line-clamp-2 min-w-0 break-words">{woLabel(wo)}</span>
+              </Button>
             </li>
           ))}
         </ul>
@@ -242,10 +243,10 @@ export function AssistantPage() {
       <div className="grid h-full min-h-0 grid-cols-[minmax(0,1fr)_minmax(16rem,21rem)] gap-f13">
         {/* Chat */}
         <section
-          className="flex min-h-0 flex-col rounded-frame border border-border bg-surface-1"
+          className="flex min-h-0 flex-col rounded-card border border-surface-border bg-surface-1"
           aria-label={t("chat.label")}
         >
-          <div className="flex items-center gap-f13 border-b border-border px-f13 py-f8">
+          <div className="flex items-center gap-f13 border-b border-surface-border px-f13 py-f8">
             <Tabs value={persona} onValueChange={choosePersona}>
               <TabsList>
                 {(["dalil", "marko"] as const).map((p) => (
@@ -287,7 +288,10 @@ export function AssistantPage() {
             {lastLine(turns, t)}
           </p>
 
-          <form onSubmit={onSubmit} className="flex items-end gap-f8 border-t border-border p-f8">
+          <form
+            onSubmit={onSubmit}
+            className="flex items-end gap-f8 border-t border-surface-border p-f8"
+          >
             <Textarea
               value={draft}
               onChange={(e) => setDraft(e.target.value)}
@@ -330,7 +334,7 @@ export function AssistantPage() {
 
         {/* Context */}
         <aside
-          className="flex min-h-0 flex-col gap-f13 overflow-y-auto rounded-frame border border-border bg-surface-1 p-f13"
+          className="flex min-h-0 flex-col gap-f13 overflow-y-auto rounded-card border border-surface-border bg-surface-1 p-f13"
           aria-label={t("context.label")}
         >
           <div className="flex items-center gap-f8">
@@ -341,7 +345,7 @@ export function AssistantPage() {
           </div>
 
           {attached ? (
-            <div className="flex items-center gap-f8 rounded-lg border border-border px-f13 py-f8">
+            <div className="flex items-center gap-f8 rounded-tile border border-surface-border px-f13 py-f8">
               <span className="line-clamp-2 min-w-0 flex-1 break-words text-sm text-text-primary">
                 {attached.label || t(`context.kind.${attached.ref.kind}`)}
               </span>
@@ -406,7 +410,7 @@ function PageTitle() {
   return (
     <div className="flex items-center gap-f8">
       <AiMark />
-      <h1 className="text-lg font-semibold text-text-primary">{t("page.title")}</h1>
+      <h1 className="text-title font-semibold text-text-primary">{t("page.title")}</h1>
     </div>
   );
 }
@@ -424,7 +428,7 @@ function TurnBubble({
   if (turn.role === "user") {
     return (
       <div className="flex justify-end">
-        <p className="max-w-[80%] whitespace-pre-wrap rounded-frame bg-primary px-f13 py-f8 text-sm text-primary-foreground">
+        <p className="max-w-[80%] whitespace-pre-wrap rounded-card bg-primary px-f13 py-f8 text-sm text-primary-foreground">
           {turn.content}
         </p>
       </div>
@@ -447,7 +451,7 @@ function TurnBubble({
             {starting ? t("engine.starting") : t("chat.thinking")}
           </p>
         ) : (
-          <div className="rounded-frame border border-border bg-surface-2 px-f13 py-f13">
+          <div className="rounded-card border border-surface-border bg-surface-2 px-f13 py-f13">
             <AnswerItems items={items} cards={cards} partial={turn.partial} />
             {!pending && cards.length === 0 && items.length > 0 ? (
               <p className="mt-f8 text-xs text-text-muted">{t("answer.general")}</p>

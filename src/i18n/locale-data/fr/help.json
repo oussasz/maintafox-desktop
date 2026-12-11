@@ -2,7 +2,6 @@
   "page": {
     "title": "Aide",
     "subtitle": "Guides courts pour bien démarrer, module par module.",
-    "searchLabel": "Rechercher dans l'aide",
     "searchPlaceholder": "Rechercher un module ou une étape…",
     "noResults": "Aucun guide ne correspond à votre recherche.",
     "purposeLabel": "À quoi ça sert :",
