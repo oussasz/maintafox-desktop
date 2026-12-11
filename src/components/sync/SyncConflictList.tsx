@@ -307,7 +307,7 @@ export function SyncConflictList({
               {c.planning_times ? (
                 // Work entering a week frozen here (CMMS Advisor decision 4): the other PC's change
                 // time next to the freeze time here, on the card itself.
-                <dl className="mt-f5 grid grid-cols-[auto_1fr] gap-x-2 text-xs text-text-secondary">
+                <dl className="mt-f5 grid grid-cols-[auto_1fr] gap-x-f8 text-xs text-text-secondary">
                   <dt>{t("sync.planningTimes.changedAt")}</dt>
                   <dd className="text-text-primary">
                     {c.planning_times.changed_at

@@ -151,6 +151,17 @@ function errorText(described: AppErrorDescription): string {
   return described.description ? `${described.title} — ${described.description}` : described.title;
 }
 
+/**
+ * A stored schedule that is no preset is listed as its own choice so it stays visible. An empty
+ * value is a legal stored state but cannot be a Select item (Radix refuses an empty item value):
+ * the trigger then shows no choice.
+ */
+export function showsCustomSchedule(val: unknown): boolean {
+  return (
+    val !== undefined && String(val).trim() !== "" && backupSchedulePreset(String(val)) === null
+  );
+}
+
 /** Values of a stored policy snapshot; null when the stored JSON is not a readable object. */
 export function parseSnapshotValues(
   json: string | null | undefined,
@@ -554,7 +565,7 @@ export function PolicyEditorPanel({
                                 {tr(`policy.schedule.${preset.key}`)}
                               </SelectItem>
                             ))}
-                            {val !== undefined && backupSchedulePreset(String(val)) === null ? (
+                            {showsCustomSchedule(val) ? (
                               <SelectItem value={String(val)}>
                                 {shownValue(field.key, val, tr)}
                               </SelectItem>
