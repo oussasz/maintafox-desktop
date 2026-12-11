@@ -147,7 +147,7 @@
     "viewList": "List",
     "viewKanban": "Kanban",
     "viewCalendar": "Calendar",
-    "viewDashboard": "Dashboard",
+    "viewDashboard": "Overview",
     "viewIntegrity": "Data integrity",
     "filterSettings": "Filter settings"
   },
@@ -1146,7 +1146,7 @@
   },
   "dashboard": {
     "loading": "Loading statistics…",
-    "loadError": "Failed to load dashboard data.",
+    "loadError": "Failed to load overview data.",
     "retry": "Retry",
     "total": "Total WOs",
     "inProgress": "In Progress",

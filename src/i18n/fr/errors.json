@@ -989,7 +989,7 @@
     "GATE_SETTING_SCOPE_MISMATCH": "Réglage refusé : ce paramètre ne se règle pas à ce niveau (usine, poste ou utilisateur).",
     "GATE_CMD_SYNC_MEDIA_BATCH_LARGE": "Vérification refusée : au plus {{max}} fichiers peuvent être vérifiés à la fois.",
     "GATE_CMD_DASH_PERIOD_INVALID": "Période refusée : choisissez 7 ou 30 jours.",
-    "GATE_CMD_DASH_LAYOUT_INVALID": "Disposition refusée : la configuration du tableau de bord n'est pas valide. Rétablissez la disposition par défaut.",
+    "GATE_CMD_DASH_LAYOUT_INVALID": "Disposition refusée : la configuration de la vue d'ensemble n'est pas valide. Rétablissez la disposition par défaut.",
     "GATE_REPO_TEAM_TYPE_INVALID": "Équipe refusée : le type d'équipe n'est pas dans la liste autorisée. Choisissez un type proposé.",
     "GATE_REPO_TEAM_STATUS_INVALID": "Équipe refusée : le statut n'est pas dans la liste autorisée. Choisissez un statut proposé.",
     "GATE_REPO_TEAM_ICON_INVALID": "Équipe refusée : l'icône choisie n'est pas dans la liste autorisée. Choisissez une icône proposée.",

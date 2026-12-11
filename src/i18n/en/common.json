@@ -321,7 +321,7 @@
       "list": "List",
       "kanban": "Board",
       "calendar": "Calendar",
-      "dashboard": "Dashboard"
+      "dashboard": "Overview"
     },
     "toolbar": {
       "showFilters": "Show filters",

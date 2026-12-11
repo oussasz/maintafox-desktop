@@ -990,7 +990,7 @@
     "GATE_SETTING_SCOPE_MISMATCH": "Setting refused: this setting is not stored at that level (plant, workstation or user).",
     "GATE_CMD_SYNC_MEDIA_BATCH_LARGE": "Check refused: at most {{max}} files can be checked at once.",
     "GATE_CMD_DASH_PERIOD_INVALID": "Period refused: choose 7 or 30 days.",
-    "GATE_CMD_DASH_LAYOUT_INVALID": "Layout refused: the dashboard configuration is not valid. Reset to the default layout.",
+    "GATE_CMD_DASH_LAYOUT_INVALID": "Layout refused: the overview configuration is not valid. Reset to the default layout.",
     "GATE_REPO_TEAM_TYPE_INVALID": "Team refused: the team type is not in the allowed list. Pick a listed type.",
     "GATE_REPO_TEAM_STATUS_INVALID": "Team refused: the status is not in the allowed list. Pick a listed status.",
     "GATE_REPO_TEAM_ICON_INVALID": "Team refused: the chosen icon is not in the allowed list. Pick a listed icon.",

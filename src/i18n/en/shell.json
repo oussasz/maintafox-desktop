@@ -647,9 +647,9 @@
   "notFound": {
     "title": "This page does not exist",
     "body": "The link you followed points to a screen that is not part of Maintafox. It may have moved or been removed.",
-    "home": "Back to the dashboard",
+    "home": "Back to the overview",
     "errorTitle": "Something went wrong on this screen",
-    "errorBody": "The screen stopped because of an unexpected error. Your data is safe. Go back to the dashboard and try again; if it happens again, send a support bundle from Settings.",
+    "errorBody": "The screen stopped because of an unexpected error. Your data is safe. Go back to the overview and try again; if it happens again, send a support bundle from Settings.",
     "technicalDetails": "Technical details"
   },
   "updates": {
