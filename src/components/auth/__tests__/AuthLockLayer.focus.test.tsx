@@ -144,6 +144,26 @@ describe("session-lost overlay: modal focus and inert", () => {
     }
   });
 
+  it("keeps Escape from the app when focus fell to <body> (field disabled) and refocuses", async () => {
+    const seen: string[] = [];
+    const onDocCapture = (e: KeyboardEvent) => seen.push(e.key);
+    document.addEventListener("keydown", onDocCapture, true);
+    try {
+      renderApp();
+      openLock();
+      const password = document.getElementById("auth-lock-password") as HTMLInputElement;
+      await waitFor(() => expect(document.activeElement).toBe(password));
+      // A disabled field loses focus to <body> without any focusin.
+      password.blur();
+      expect(document.activeElement).toBe(document.body);
+      expect(fireEvent.keyDown(document.body, { key: "Escape" })).toBe(true);
+      expect(seen).toEqual([]);
+      expect(document.activeElement).toBe(surface());
+    } finally {
+      document.removeEventListener("keydown", onDocCapture, true);
+    }
+  });
+
   it("on close removes only its own attributes and gives focus back", async () => {
     const { container } = renderApp();
     const appButton = screen.getByText("app button");

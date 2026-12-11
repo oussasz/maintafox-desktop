@@ -84,7 +84,14 @@ export function useModalLock(rootRef: RefObject<HTMLElement | null>, active: boo
     const onKey = (e: KeyboardEvent) => {
       if (!isTop(root)) return;
       if (e.type === "keydown" && e.key === "Tab") trapTab(e);
-      if (e.target instanceof Node && root.contains(e.target)) e.stopPropagation();
+      const orphan = e.target === document.body || e.target === document.documentElement;
+      if (orphan || (e.target instanceof Node && root.contains(e.target))) e.stopPropagation();
+      // Focus fell to <body> without a focusin (the focused field became disabled while the form
+      // submits): the key stays here too, and focus goes back into the overlay.
+      const active = document.activeElement;
+      if (orphan && (active === document.body || active === document.documentElement)) {
+        root.focus();
+      }
     };
     const onFocusIn = (e: FocusEvent) => {
       if (!isTop(root) || (e.target instanceof Node && root.contains(e.target))) return;
