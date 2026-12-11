@@ -1,34 +1,22 @@
+import type { ColumnDef } from "@tanstack/react-table";
 import { AlertTriangle, CheckCircle, Download, Upload, XCircle } from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 
-import { Badge } from "@/components/ui/badge";
+import { DataTable } from "@/components/data/DataTable";
+import { EntityFormDialog } from "@/components/entity-form/EntityFormDialog";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
-import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-} from "@/components/ui/dialog";
-import { MaintafoxLoader } from "@/components/ui/maintafox-loader";
-import { Separator } from "@/components/ui/separator";
+import { PanelHeader } from "@/components/ui/panel-header";
 import { StatusChip } from "@/components/ui/status-chip";
-import {
-  Table,
-  TableBody,
-  TableCell,
-  TableHead,
-  TableHeader,
-  TableRow,
-} from "@/components/ui/table";
+import { WizardAlert, WizardStepper, type WizardStep } from "@/components/ui/wizard-stepper";
+import { mfCard, mfEntityForm } from "@/design-system/tokens";
 import { usePermissions } from "@/hooks/use-permissions";
 import { isStepUpCancelled, useStepUp } from "@/hooks/use-step-up";
 import { appErrorReason, gateSentenceText } from "@/lib/app-error";
 import { usePermissionText } from "@/lib/permission-labels";
 import { formerRoleMatches, roleDescription, roleLabel } from "@/lib/role-labels";
+import { cn } from "@/lib/utils";
 import {
   exportRoleModel,
   importRoleModel,
@@ -50,6 +38,17 @@ interface ImportPreviewRow {
   entry: RoleImportEntry;
   validation: RoleValidationResult | null;
   validating: boolean;
+}
+
+// ── Preview status helper ───────────────────────────────────────────────
+
+function getPreviewStatus(row: ImportPreviewRow) {
+  if (row.validating) return "validating";
+  if (!row.validation) return "unknown";
+  if (row.validation.missing_hard_deps.length > 0 || row.validation.unknown_permissions.length > 0)
+    return "blocked";
+  if (row.validation.warn_deps.length > 0) return "warnings";
+  return "valid";
 }
 
 export function RoleImportExportPanel() {
@@ -215,106 +214,232 @@ export function RoleImportExportPanel() {
     }
   }, [importPreview, fetchRoles, t, toast, withStepUp]);
 
-  // ── Preview status helpers ──────────────────────────────────────────────
-
-  const getPreviewStatus = (row: ImportPreviewRow) => {
-    if (row.validating) return "validating";
-    if (!row.validation) return "unknown";
-    if (
-      row.validation.missing_hard_deps.length > 0 ||
-      row.validation.unknown_permissions.length > 0
-    )
-      return "blocked";
-    if (row.validation.warn_deps.length > 0) return "warnings";
-    return "valid";
-  };
-
   const hasBlockedRoles = useMemo(
     () => importPreview?.some((r) => getPreviewStatus(r) === "blocked") ?? false,
     [importPreview],
   );
 
+  const stepKey = importResult ? "result" : importPreview ? "check" : "file";
+  const steps = useMemo<WizardStep[]>(
+    () => [
+      { key: "file", label: t("importExport.import.steps.file", "File") },
+      { key: "check", label: t("importExport.import.steps.check", "Check") },
+      { key: "result", label: t("importExport.import.steps.result", "Result") },
+    ],
+    [t],
+  );
+
+  const exportColumns = useMemo<ColumnDef<RoleWithPermissions>[]>(
+    () => [
+      {
+        id: "select",
+        header: "",
+        enableResizing: false,
+        cell: ({ row }) => (
+          <Checkbox
+            checked={selectedExport.has(row.original.id)}
+            onCheckedChange={() => toggleExportRole(row.original.id)}
+            aria-label={roleLabel(t, row.original.name, matches.get(row.original.name))}
+          />
+        ),
+      },
+      {
+        id: "name",
+        header: t("roles.fields.name", "Name"),
+        cell: ({ row }) => (
+          <span className="whitespace-nowrap font-medium">
+            {roleLabel(t, row.original.name, matches.get(row.original.name))}
+          </span>
+        ),
+      },
+      {
+        id: "description",
+        header: t("roles.fields.description", "Description"),
+        cell: ({ row }) => (
+          <span className="text-xs text-text-muted">
+            {roleDescription(
+              t,
+              row.original.name,
+              row.original.description,
+              matches.get(row.original.name),
+            ) ?? "—"}
+          </span>
+        ),
+      },
+      {
+        id: "permissions",
+        header: t("importExport.import.columns.permissions", "Permissions"),
+        cell: ({ row }) => <span className="tabular-nums">{row.original.permissions.length}</span>,
+      },
+    ],
+    [matches, selectedExport, t, toggleExportRole],
+  );
+
+  const previewColumns = useMemo<ColumnDef<ImportPreviewRow>[]>(
+    () => [
+      {
+        id: "name",
+        header: t("importExport.import.columns.name", "Role Name"),
+        cell: ({ row }) => <span className="font-medium">{row.original.entry.name}</span>,
+      },
+      {
+        id: "permissions",
+        header: t("importExport.import.columns.permissions", "Permissions"),
+        cell: ({ row }) => (
+          <span className="tabular-nums">{row.original.entry.permissions.length}</span>
+        ),
+      },
+      {
+        id: "warnings",
+        header: t("importExport.import.columns.warnings", "Warnings"),
+        cell: ({ row }) => {
+          const r = row.original;
+          const status = getPreviewStatus(r);
+          if (r.validating) return <span className="text-xs text-text-muted">…</span>;
+          if (status === "blocked") {
+            return (
+              <div className="space-y-f3">
+                {r.validation?.missing_hard_deps.map((d) => (
+                  <div
+                    key={`${d.permission_name}-${d.required_permission_name}`}
+                    className="flex items-center gap-f5 text-xs text-tone-danger-fg"
+                  >
+                    <AlertTriangle className="size-f13 shrink-0" />
+                    <span>
+                      <strong title={d.permission_name}>
+                        {permissionText.label(d.permission_name)}
+                      </strong>{" "}
+                      →{" "}
+                      <span title={d.required_permission_name}>
+                        {permissionText.label(d.required_permission_name)}
+                      </span>
+                    </span>
+                  </div>
+                ))}
+                {r.validation?.unknown_permissions.map((p) => (
+                  <div key={p} className="flex items-center gap-f5 text-xs text-tone-danger-fg">
+                    <XCircle className="size-f13 shrink-0" />
+                    {p}
+                  </div>
+                ))}
+              </div>
+            );
+          }
+          if (status === "warnings") {
+            return (
+              <div className="space-y-f3">
+                {r.validation?.warn_deps.map((d) => (
+                  <div
+                    key={`${d.permission_name}-${d.required_permission_name}`}
+                    className="flex items-center gap-f5 text-xs text-tone-attention-fg"
+                  >
+                    <AlertTriangle className="size-f13 shrink-0" />
+                    <span>
+                      <strong title={d.permission_name}>
+                        {permissionText.label(d.permission_name)}
+                      </strong>{" "}
+                      →{" "}
+                      <span title={d.required_permission_name}>
+                        {permissionText.label(d.required_permission_name)}
+                      </span>
+                    </span>
+                  </div>
+                ))}
+              </div>
+            );
+          }
+          return <span className="text-xs text-text-muted">—</span>;
+        },
+      },
+      {
+        id: "status",
+        header: t("importExport.import.columns.status", "Status"),
+        cell: ({ row }) => {
+          const r = row.original;
+          const status = getPreviewStatus(r);
+          if (r.validating) {
+            return <div className="h-f13 w-f55 animate-pulse rounded-chip bg-muted" />;
+          }
+          if (status === "valid") {
+            return (
+              <StatusChip
+                tone="success"
+                icon={CheckCircle}
+                label={t("importExport.import.badges.valid", "Valid")}
+              />
+            );
+          }
+          if (status === "warnings") {
+            return (
+              <StatusChip
+                tone="attention"
+                icon={AlertTriangle}
+                label={t("importExport.import.badges.hasWarnings", "Warnings")}
+              />
+            );
+          }
+          if (status === "blocked") {
+            return (
+              <StatusChip
+                tone="danger"
+                icon={XCircle}
+                label={t("importExport.import.badges.blocked", "Blocked")}
+              />
+            );
+          }
+          return null;
+        },
+      },
+    ],
+    [permissionText, t],
+  );
+
   return (
-    <div className="space-y-6">
-      <h2 className="text-lg font-semibold text-text-primary">
-        {t("importExport.title", "Role import / export")}
-      </h2>
-      <p className="text-sm text-text-muted">{t("importExport.description")}</p>
+    <div className="space-y-f21">
+      <PanelHeader
+        title={t("importExport.title", "Role import / export")}
+        description={t("importExport.description")}
+      />
 
       {/* ═══════════ Export Section ═══════════ */}
-      <div className="rounded-card border border-surface-border bg-surface-1 p-4 space-y-3">
-        <h3 className="text-sm font-semibold text-text-primary">
-          {t("importExport.export.title", "Export Roles")}
-        </h3>
-        <p className="text-xs text-text-muted">
-          {t("importExport.export.selectRoles", "Select roles to export")}
-        </p>
-
-        {loading ? (
-          <div className="h-20 flex items-center justify-center">
-            <MaintafoxLoader size={34} />
-          </div>
-        ) : (
-          <>
-            <div className="max-h-60 overflow-y-auto rounded-tile border">
-              <Table>
-                <TableHeader>
-                  <TableRow>
-                    <TableHead className="w-10" />
-                    <TableHead>{t("roles.fields.name", "Name")}</TableHead>
-                    <TableHead>{t("roles.fields.description", "Description")}</TableHead>
-                    <TableHead className="text-center">
-                      {t("users.columns.roles", "Permissions")}
-                    </TableHead>
-                  </TableRow>
-                </TableHeader>
-                <TableBody>
-                  {roles.map((role) => (
-                    <TableRow key={role.id}>
-                      <TableCell>
-                        <Checkbox
-                          checked={selectedExport.has(role.id)}
-                          onCheckedChange={() => toggleExportRole(role.id)}
-                        />
-                      </TableCell>
-                      <TableCell className="font-medium">
-                        {roleLabel(t, role.name, matches.get(role.name))}
-                      </TableCell>
-                      <TableCell className="text-xs text-text-muted">
-                        {roleDescription(t, role.name, role.description, matches.get(role.name)) ??
-                          "—"}
-                      </TableCell>
-                      <TableCell className="text-center">
-                        <Badge variant="secondary" className="text-[10px]">
-                          {role.permissions.length}
-                        </Badge>
-                      </TableCell>
-                    </TableRow>
-                  ))}
-                </TableBody>
-              </Table>
-            </div>
-            <Button
-              size="sm"
-              disabled={selectedExport.size === 0}
-              onClick={() => void handleExport()}
-            >
-              <Download className="mr-1.5" />
-              {t("importExport.export.button", "Export JSON")}
-            </Button>
-          </>
-        )}
-      </div>
-
-      <Separator />
+      <section className={cn(mfCard.panel, "space-y-f13")}>
+        <div className="space-y-f3">
+          <h3 className={mfEntityForm.sectionTitle}>
+            {t("importExport.export.title", "Export Roles")}
+          </h3>
+          <p className={mfEntityForm.sectionDescription}>
+            {t("importExport.export.selectRoles", "Select roles to export")}
+          </p>
+        </div>
+        <DataTable
+          columns={exportColumns}
+          data={roles}
+          isLoading={loading}
+          pageSize={25}
+          storageKey="role-export-roles"
+        />
+        <div>
+          <Button disabled={selectedExport.size === 0} onClick={() => void handleExport()}>
+            <Download />
+            {t("importExport.export.button", "Export JSON")}
+          </Button>
+        </div>
+      </section>
 
       {/* ═══════════ Import Section ═══════════ */}
-      <div className="rounded-card border border-surface-border bg-surface-1 p-4 space-y-3">
-        <h3 className="text-sm font-semibold text-text-primary">
+      <section className={cn(mfCard.panel, "space-y-f13")}>
+        <h3 className={mfEntityForm.sectionTitle}>
           {t("importExport.import.title", "Import Roles")}
         </h3>
 
-        <div className="flex items-center gap-3">
+        <WizardStepper
+          steps={steps}
+          current={stepKey}
+          label={t("importExport.import.steps.label", "Import steps")}
+          className="border-b-0 bg-transparent px-0 py-0"
+        />
+
+        <div className="flex items-center gap-f13">
           <input
             ref={fileInputRef}
             type="file"
@@ -322,139 +447,38 @@ export function RoleImportExportPanel() {
             className="hidden"
             onChange={(e) => void handleFileSelect(e)}
           />
-          <Button variant="outline" size="sm" onClick={() => fileInputRef.current?.click()}>
-            <Upload className="mr-1.5" />
+          <Button variant="outline" onClick={() => fileInputRef.current?.click()}>
+            <Upload />
             {t("importExport.import.selectFile", "Choose a JSON file")}
           </Button>
         </div>
 
         {/* Preview table */}
         {importPreview && importPreview.length > 0 && !importResult && (
-          <div className="space-y-3">
-            <h4 className="text-sm font-medium text-text-primary">
+          <div className="space-y-f13">
+            <h4 className={mfEntityForm.sectionTitle}>
               {t("importExport.import.preview", "Import Preview")}
             </h4>
-            <div className="max-h-72 overflow-y-auto rounded-tile border">
-              <Table>
-                <TableHeader>
-                  <TableRow>
-                    <TableHead>{t("importExport.import.columns.name", "Role Name")}</TableHead>
-                    <TableHead>
-                      {t("importExport.import.columns.permissions", "Permissions")}
-                    </TableHead>
-                    <TableHead>{t("importExport.import.columns.warnings", "Warnings")}</TableHead>
-                    <TableHead>{t("importExport.import.columns.status", "Status")}</TableHead>
-                  </TableRow>
-                </TableHeader>
-                <TableBody>
-                  {importPreview.map((row, idx) => {
-                    const status = getPreviewStatus(row);
-                    return (
-                      <TableRow
-                        key={idx}
-                        className={status === "blocked" ? "bg-tone-danger-bg" : ""}
-                      >
-                        <TableCell className="font-medium">{row.entry.name}</TableCell>
-                        <TableCell>
-                          <Badge variant="secondary" className="text-[10px]">
-                            {row.entry.permissions.length}
-                          </Badge>
-                        </TableCell>
-                        <TableCell>
-                          {row.validating ? (
-                            <span className="text-xs text-text-muted">…</span>
-                          ) : status === "blocked" ? (
-                            <div className="space-y-0.5">
-                              {row.validation?.missing_hard_deps.map((d) => (
-                                <div
-                                  key={`${d.permission_name}-${d.required_permission_name}`}
-                                  className="flex items-center gap-1 text-xs text-destructive"
-                                >
-                                  <AlertTriangle className="h-3 w-3" />
-                                  <strong title={d.permission_name}>
-                                    {permissionText.label(d.permission_name)}
-                                  </strong>{" "}
-                                  →{" "}
-                                  <span title={d.required_permission_name}>
-                                    {permissionText.label(d.required_permission_name)}
-                                  </span>
-                                </div>
-                              ))}
-                              {row.validation?.unknown_permissions.map((p) => (
-                                <div
-                                  key={p}
-                                  className="flex items-center gap-1 text-xs text-destructive"
-                                >
-                                  <XCircle className="h-3 w-3" />
-                                  {p}
-                                </div>
-                              ))}
-                            </div>
-                          ) : status === "warnings" ? (
-                            <div className="space-y-0.5">
-                              {row.validation?.warn_deps.map((d) => (
-                                <div
-                                  key={`${d.permission_name}-${d.required_permission_name}`}
-                                  className="flex items-center gap-1 text-xs text-tone-attention-fg"
-                                >
-                                  <AlertTriangle className="h-3 w-3" />
-                                  <strong title={d.permission_name}>
-                                    {permissionText.label(d.permission_name)}
-                                  </strong>{" "}
-                                  →{" "}
-                                  <span title={d.required_permission_name}>
-                                    {permissionText.label(d.required_permission_name)}
-                                  </span>
-                                </div>
-                              ))}
-                            </div>
-                          ) : (
-                            <span className="text-xs text-text-muted">—</span>
-                          )}
-                        </TableCell>
-                        <TableCell>
-                          {row.validating ? (
-                            <div className="h-4 w-16 animate-pulse rounded-full bg-muted" />
-                          ) : status === "valid" ? (
-                            <StatusChip
-                              tone="success"
-                              icon={CheckCircle}
-                              label={t("importExport.import.badges.valid", "Valid")}
-                            />
-                          ) : status === "warnings" ? (
-                            <StatusChip
-                              tone="attention"
-                              icon={AlertTriangle}
-                              label={t("importExport.import.badges.hasWarnings", "Warnings")}
-                            />
-                          ) : status === "blocked" ? (
-                            <StatusChip
-                              tone="danger"
-                              icon={XCircle}
-                              label={t("importExport.import.badges.blocked", "Blocked")}
-                            />
-                          ) : null}
-                        </TableCell>
-                      </TableRow>
-                    );
-                  })}
-                </TableBody>
-              </Table>
-            </div>
+            <DataTable
+              columns={previewColumns}
+              data={importPreview}
+              pageSize={25}
+              storageKey="role-import-preview"
+            />
 
             {hasBlockedRoles && (
-              <div className="rounded-tile border border-tone-attention-border bg-tone-attention-bg p-3 text-xs text-tone-attention-fg">
-                <AlertTriangle className="mr-1.5 inline h-3.5 w-3.5" />
+              <WizardAlert tone="attention" role="status">
+                <AlertTriangle className="me-f5 inline size-f13" />
                 {t("importExport.import.skipped", "{{count}} role(s) skipped", {
                   count: importPreview.filter((r) => getPreviewStatus(r) === "blocked").length,
                 })}
-              </div>
+              </WizardAlert>
             )}
 
             {can(P.ADM_ROLES) && (
               <Button
-                size="sm"
-                disabled={importing || importPreview.some((r) => r.validating)}
+                disabled={importPreview.some((r) => r.validating)}
+                loading={importing}
                 onClick={() => void handleImport()}
               >
                 {t("importExport.import.button", "Confirm Import")}
@@ -465,51 +489,53 @@ export function RoleImportExportPanel() {
 
         {/* Import result */}
         {importResult && (
-          <Dialog open={!!importResult} onOpenChange={(v) => !v && setImportResult(null)}>
-            <DialogContent>
-              <DialogHeader>
-                <DialogTitle>{t("importExport.import.result", "Import Result")}</DialogTitle>
-                <DialogDescription>
-                  {t("importExport.import.success", "Import complete: {{count}} role(s) imported", {
-                    count: importResult.imported_count,
+          <EntityFormDialog
+            open={!!importResult}
+            onOpenChange={(v) => !v && setImportResult(null)}
+            title={t("importExport.import.result", "Import Result")}
+            description={t(
+              "importExport.import.success",
+              "Import complete: {{count}} role(s) imported",
+              { count: importResult.imported_count },
+            )}
+            footer={
+              <Button
+                onClick={() => {
+                  setImportResult(null);
+                  setImportPreview(null);
+                }}
+              >
+                {t("common.close", "Close")}
+              </Button>
+            }
+          >
+            {importResult.skipped.length > 0 && (
+              <div className="space-y-f8">
+                <p className="text-sm font-medium text-tone-danger-fg">
+                  {t("importExport.import.skipped", "{{count}} role(s) skipped", {
+                    count: importResult.skipped.length,
                   })}
-                </DialogDescription>
-              </DialogHeader>
-              {importResult.skipped.length > 0 && (
-                <div className="space-y-2">
-                  <p className="text-sm font-medium text-destructive">
-                    {t("importExport.import.skipped", "{{count}} role(s) skipped", {
-                      count: importResult.skipped.length,
-                    })}
-                  </p>
-                  <div className="max-h-40 overflow-y-auto space-y-1">
-                    {importResult.skipped.map((s) => (
-                      <div key={s.name} className="rounded-tile border p-2 text-xs">
-                        <strong>{s.name}</strong>
-                        <ul className="mt-0.5 list-inside list-disc text-destructive">
-                          {s.errors.map((e, i) => (
-                            <li key={i}>{gateSentenceText(e)}</li>
-                          ))}
-                        </ul>
-                      </div>
-                    ))}
-                  </div>
+                </p>
+                <div className="max-h-48 space-y-f5 overflow-y-auto">
+                  {importResult.skipped.map((s) => (
+                    <div
+                      key={s.name}
+                      className="rounded-tile border border-surface-border p-f8 text-xs"
+                    >
+                      <strong>{s.name}</strong>
+                      <ul className="mt-f3 list-inside list-disc text-tone-danger-fg">
+                        {s.errors.map((e, i) => (
+                          <li key={i}>{gateSentenceText(e)}</li>
+                        ))}
+                      </ul>
+                    </div>
+                  ))}
                 </div>
-              )}
-              <DialogFooter>
-                <Button
-                  onClick={() => {
-                    setImportResult(null);
-                    setImportPreview(null);
-                  }}
-                >
-                  {t("common.close", "Close")}
-                </Button>
-              </DialogFooter>
-            </DialogContent>
-          </Dialog>
+              </div>
+            )}
+          </EntityFormDialog>
         )}
-      </div>
+      </section>
 
       {StepUpDialogElement}
     </div>
