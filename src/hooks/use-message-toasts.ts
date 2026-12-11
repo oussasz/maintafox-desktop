@@ -32,8 +32,8 @@ export function composeMessageToast(
   return {
     title: t("toast.summaryTitle", { count: items.length }),
     body: t("toast.summaryBody", {
+      count: rest.length,
       first: `${first.author_name} — ${first.subject}`,
-      rest: rest.length,
     }),
   };
 }
@@ -61,11 +61,11 @@ export function useMessageToasts(active: boolean): void {
       watermark.current = null;
       return;
     }
-    let cancelled = false;
     const tick = async () => {
       try {
         const next = await pollMessageToasts(watermark.current, t);
-        if (!cancelled) watermark.current = next;
+        // Always kept: a toast already shown must not be shown again by the next effect run.
+        watermark.current = next;
       } catch (err) {
         // The badge still counts the message; the toast is tried again at the next poll.
         console.warn("message toast poll failed", err);
@@ -73,9 +73,6 @@ export function useMessageToasts(active: boolean): void {
     };
     void tick();
     const id = window.setInterval(() => void tick(), MESSAGE_TOAST_POLL_MS);
-    return () => {
-      cancelled = true;
-      window.clearInterval(id);
-    };
+    return () => window.clearInterval(id);
   }, [active, t]);
 }

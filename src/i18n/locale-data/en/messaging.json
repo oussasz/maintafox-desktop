@@ -108,8 +108,8 @@
     "important": "Important",
     "summaryTitle_one": "{{count}} new message",
     "summaryTitle_other": "{{count}} new messages",
-    "summaryBody_one": "{{first}}",
-    "summaryBody_other": "{{first}} and {{rest}} more"
+    "summaryBody_one": "{{first}} and 1 more",
+    "summaryBody_other": "{{first}} and {{count}} more"
   },
   "recordKinds": {
     "work_orders": "Work order",

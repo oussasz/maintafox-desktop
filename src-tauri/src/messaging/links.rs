@@ -97,7 +97,7 @@ pub const LINK_KINDS: &[LinkKind] = &[
                  COALESCE(NULLIF(TRIM(x.title), ''), x.file_name) AS title, NULL AS status_code, \
                  NULL AS status_label, NULL AS anchor, x.category AS category_code \
                  FROM library_documents x WHERE {}",
-        search: "(x.title LIKE ? OR x.document_number LIKE ?) AND x.superseded_at IS NULL \
+        search: "(x.title LIKE ? OR x.document_number LIKE ? OR x.file_name LIKE ?) AND x.superseded_at IS NULL \
                  AND NOT EXISTS (SELECT 1 FROM library_documents nv WHERE nv.previous_version_id = x.id)",
         anchor_sql: None,
         tenant_wide: true,
@@ -306,7 +306,10 @@ pub async fn search_targets(
             }
             (None, _) => ("1=1".to_string(), Vec::new(), per_kind * 4),
         };
-        let mut values: Vec<sea_orm::Value> = vec![needle.clone().into(), needle.clone().into()];
+        // One needle for each `LIKE ?` of the kind's search condition.
+        let mut values: Vec<sea_orm::Value> = (0..kind.search.matches("LIKE ?").count())
+            .map(|_| needle.clone().into())
+            .collect();
         values.extend(scope_binds);
         values.push(i64::try_from(fetch).unwrap_or(i64::MAX).into());
         let sql = format!(

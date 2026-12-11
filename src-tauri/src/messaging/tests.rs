@@ -1202,6 +1202,13 @@ async fn a_library_document_is_linked_as_a_card_for_readers_of_the_library_only(
     .unwrap();
     assert_eq!(found.len(), 1);
     assert_eq!(found[0].record_id, Some(current));
+    let by_file = links::search_targets(&db, &reader_map, "graissage.pdf", None, 6)
+        .await
+        .unwrap();
+    assert!(
+        by_file.iter().any(|c| c.record_id == Some(unnumbered)),
+        "a document is found by its file name too"
+    );
     let by_number = links::search_targets(&db, &reader_map, "PR-ELEC", None, 6)
         .await
         .unwrap();

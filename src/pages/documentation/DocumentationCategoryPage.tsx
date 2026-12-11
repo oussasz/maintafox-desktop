@@ -580,6 +580,11 @@ export function DocumentationCategoryPage() {
   // One search box, always shown; "toute la bibliothèque" searches every category at once.
   const [search, setSearch] = useState(() => searchParams.get("q") ?? "");
   const [searchAll, setSearchAll] = useState(false);
+  // A second card to the same category, while this page is open, brings its own reference.
+  const queryFromLink = searchParams.get("q");
+  useEffect(() => {
+    if (queryFromLink !== null) setSearch(queryFromLink);
+  }, [queryFromLink]);
 
   const { states: fileStates, refresh: refreshFileStates } = useMediaFileStates(
     docs.map((d) => d.relativePath),

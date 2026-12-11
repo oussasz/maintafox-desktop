@@ -40,7 +40,7 @@ describe("composeMessageToast", () => {
   it("summarises several messages in one toast", () => {
     const toast = composeMessageToast([item("Amina", "Relève"), item("Karim", "Pompe")], t);
     expect(toast?.title).toBe('toast.summaryTitle:{"count":2}');
-    expect(toast?.body).toContain("Amina — Relève");
+    expect(toast?.body).toBe('toast.summaryBody:{"count":1,"first":"Amina — Relève"}');
   });
 });
 
