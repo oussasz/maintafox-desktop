@@ -279,6 +279,7 @@ mod m20261205_000301_failure_restore_source;
 mod m20261205_000302_reliability_study_revision;
 mod m20261209_000303_messaging;
 pub(crate) mod m20261210_000304_work_order_real_failure;
+mod m20261210_000305_reliability_study_availability_models;
 mod m_test;
 
 pub struct Migrator;
@@ -562,6 +563,7 @@ impl MigratorTrait for Migrator {
             Box::new(m20261205_000302_reliability_study_revision::Migration),
             Box::new(m20261209_000303_messaging::Migration),
             Box::new(m20261210_000304_work_order_real_failure::Migration),
+            Box::new(m20261210_000305_reliability_study_availability_models::Migration),
         ]
     }
 }

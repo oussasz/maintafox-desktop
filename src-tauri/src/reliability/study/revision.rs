@@ -40,7 +40,7 @@ pub const MAX_REPORT_BYTES: usize = 8 * 1024 * 1024;
 pub const CONTENT_VERSION: u32 = 1;
 
 /// Rows a study owns: entity type, and the SQL selecting their `entity_sync_id` from the study id.
-const OWNED_ROWS: [(&str, &str); 9] = [
+const OWNED_ROWS: [(&str, &str); 11] = [
     (
         "reliability_studies",
         "SELECT entity_sync_id AS s FROM reliability_studies WHERE id = ?",
@@ -82,6 +82,16 @@ const OWNED_ROWS: [(&str, &str); 9] = [
         "fta_models",
         "SELECT m.entity_sync_id AS s FROM fta_models m
          JOIN reliability_studies st ON st.fta_model_id = m.id WHERE st.id = ?",
+    ),
+    (
+        "markov_models",
+        "SELECT m.entity_sync_id AS s FROM markov_models m
+         JOIN reliability_studies st ON st.markov_model_id = m.id WHERE st.id = ?",
+    ),
+    (
+        "mc_models",
+        "SELECT m.entity_sync_id AS s FROM mc_models m
+         JOIN reliability_studies st ON st.mc_model_id = m.id WHERE st.id = ?",
     ),
 ];
 

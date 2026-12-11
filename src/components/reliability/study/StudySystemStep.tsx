@@ -29,11 +29,13 @@ import type { ReliabilityStudy } from "@/services/reliability-study-service";
 import { P } from "@shared/rbac/permissions.generated";
 
 import { AdvancedTools } from "./AdvancedTools";
+import { AvailabilityMarkovTool } from "./AvailabilityMarkovTool";
+import { RedundancyPetriTool } from "./RedundancyPetriTool";
 import { serializeSource } from "./SourceFields";
 import { SystemFtaEditor } from "./SystemFtaEditor";
 import { SystemRbdEditor, newNodeId } from "./SystemRbdEditor";
 import { RamsReadOnlyNote, useRamsRight } from "./rams-ui";
-type Tab = "rbd" | "fta" | "advanced";
+type Tab = "rbd" | "fta" | "markov" | "petri" | "advanced";
 
 const HOURS_PER_YEAR = 8760;
 
@@ -55,7 +57,7 @@ export function StudySystemStep({
    * Shows one tool only (the study workspace hosts the diagram itself, and saves it): the
    * switch between tools is hidden and the diagram is neither evaluated nor saved here.
    */
-  only?: "fta" | "advanced";
+  only?: "fta" | "markov" | "petri" | "advanced";
 }) {
   const { t } = useTranslation("reliability");
   const { formatNumber } = useFormatters();
@@ -152,6 +154,14 @@ export function StudySystemStep({
   if (error != null && model == null)
     return <ErrorState error={error} onRetry={() => void load()} retrying={loading} />;
   if (model == null) return <LoadingState />;
+
+  // Availability models save on their own, apart from the mission and the diagrams.
+  if (only === "markov" || only === "petri") {
+    const Tool = only === "markov" ? AvailabilityMarkovTool : RedundancyPetriTool;
+    return (
+      <Tool study={study} model={model} editable={editable && model.editable} onSaved={setModel} />
+    );
+  }
 
   const canEdit = editable && model.editable && can(P.RAM_ANALYZE);
   /** The save button stays visible on an open model; without the right it says what is missing. */

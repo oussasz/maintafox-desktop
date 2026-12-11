@@ -3317,3 +3317,77 @@ Partial (engine and IPC; screen pending)
 
 ---
 
+
+# KPI-081
+
+Nom:
+Inherent availability of a redundancy (Markov model of a study)
+
+Module:
+Reliability (RAMS) — reliability study, Markov tab
+
+Description:
+Long-run share of time a system of identical repairable units is in service (IEC 61165), with the outages per year, the mean outage duration and the unavailability in hours per year. Architectures: one unit, 1-out-of-2 active, 1 + 1 cold standby (start failure), 2-out-of-3, or a typed chain. Inherent: planned preventive maintenance is not in it. Saved with the study; a validated study keeps the stored figures.
+
+Formula:
+- Continuous-time Markov chain, state j = number of failed units; λ = 1 / mean up time, μ = 1 / mean down time; repairs min(j, crews)·μ; active units fail at (1 − β)·λ each, common cause β·λ takes all running units down; a standby start fails with probability p (`study::availability::redundancy_chain`).
+- Steady state π·Q = 0, Σπ = 1 (`advanced::evaluate_markov`). A = Σ π(up states); outages per year = Σ π_i·q_ij (up i → down j) × 8,766; MUT = A / frequency, MDT = (1 − A) / frequency; unavailability = (1 − A) × 8,766 h/yr.
+- Unit times from a study equipment (IEC 61703): mean down time = mean of failure → return to service (waiting included); mean up time = MTBF, or MTBF − mean down time when the MTBF is on calendar hours.
+
+Inputs:
+- Architecture, crews (1–2), start failure (standby), common cause β (active), unit mean up and down times (study equipment or typed); or the typed states and transitions (mean time in hours)
+
+Required fields:
+- `markov_models.graph_json` (`study_spec`, captured `source`), `markov_models.result_json`, `reliability_studies.markov_model_id`; `failure_events` failed_at / restored_at of the study equipment
+
+Permission:
+`ram.view` (calculate), `ram.analyze` (save with the study)
+
+Trend sense:
+`up-good` for availability; `down-good` for unavailability and outages per year
+
+Displayed:
+- Reliability study — Markov tab (KPI tiles, state diagram, state probabilities)
+
+Status:
+Implemented (0.9.4)
+
+---
+
+# KPI-082
+
+Nom:
+Simulated availability of a redundancy (Petri net of a study)
+
+Module:
+Reliability (RAMS) — reliability study, Redundancy (Petri) tab
+
+Description:
+Monte Carlo play of a generated stochastic Petri net (IEC 62551) of n identical units (2–4), k needed, active or cold standby, shared repair crews, start failures and common cause, over a mission: mean availability with its P5 – P95 range, outages per year, mean outage duration, share of trials with no outage, crew occupancy and the share of time a failed unit waits for a crew. With an exponential life the Markov figure of the same architecture is shown as the reference. Inherent (planned maintenance excluded). Saved with the inputs, the seed and the result.
+
+Formula:
+- Event-driven simulation, all units new at t = 0; unit life exponential (mean up time) or the study Weibull fit (β, η); repair exponential of mean MDT, as good as new; no ageing in standby; a failed start goes to the repair queue (`study::availability::simulate_petri`).
+- Availability = up time / mission per trial (mean, P5, P50, P95); outages per year = mean outages × 8,766 / mission; MDT = total down time / outages; mission reliability = share of trials with no outage; crew occupancy = busy crew hours / (crews × mission); waiting share = share of the mission with at least one failed unit waiting for a crew.
+- Trials 500–10,000 (default 2,000), fixed seed (default 20261210); mission = study period hours, else 8,760.
+- Common cause with a Weibull life: the independent part keeps the shape β with η / (1 − β_ccf) and the common cause is exponential of mean (mean life / β_ccf), so the long-run failure rate per unit is unchanged (the hazard at a given age is not split exactly).
+- Bounds: mean times 0.1 h to 10,000,000 h, mission ≤ 1,000,000 h, seed ≤ 2^53 − 1, at most 5·10^7 expected events per simulation.
+
+Inputs:
+- Architecture, crews, start failure, common cause β, unit life (study fit, study equipment or typed), mean down time, mission, trials, seed
+
+Required fields:
+- `mc_models.graph_json` (`study_spec`, captured `source`), `mc_models.result_json`, `mc_models.trials`, `mc_models.seed`, `reliability_studies.mc_model_id`; study fit (β, η) and `failure_events` of the study equipment
+
+Permission:
+`ram.view` (simulate), `ram.analyze` (save with the study)
+
+Trend sense:
+`up-good` for availability and mission reliability; `down-good` for outages, down time and waiting share
+
+Displayed:
+- Reliability study — Redundancy (Petri) tab (KPI tiles, net drawing, Markov reference line)
+
+Status:
+Implemented (0.9.4)
+
+---

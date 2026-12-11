@@ -33,7 +33,7 @@ fn invalid(code: &str) -> AppError {
 
 // ── Markov ──────────────────────────────────────────────────────────────────────────────────
 
-#[derive(Debug, Clone, Serialize, Deserialize)]
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
 pub struct MarkovState {
     pub id: String,
     pub label: String,
@@ -41,20 +41,20 @@ pub struct MarkovState {
     pub up: bool,
 }
 
-#[derive(Debug, Clone, Serialize, Deserialize)]
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
 pub struct MarkovTransition {
     pub from: String,
     pub to: String,
     pub rate_per_hour: f64,
 }
 
-#[derive(Debug, Clone, Serialize, Deserialize)]
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
 pub struct MarkovInput {
     pub states: Vec<MarkovState>,
     pub transitions: Vec<MarkovTransition>,
 }
 
-#[derive(Debug, Clone, Serialize)]
+#[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct MarkovStateResult {
     pub id: String,
     pub label: String,
@@ -62,7 +62,7 @@ pub struct MarkovStateResult {
     pub probability: f64,
 }
 
-#[derive(Debug, Clone, Serialize)]
+#[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct MarkovResult {
     pub states: Vec<MarkovStateResult>,
     pub availability: f64,
@@ -315,7 +315,7 @@ pub struct SimulationInput {
     pub repair_cost: Option<f64>,
 }
 
-#[derive(Debug, Clone, Copy, Serialize, PartialEq)]
+#[derive(Debug, Clone, Copy, Serialize, Deserialize, PartialEq)]
 pub struct Spread {
     pub mean: f64,
     pub p05: f64,
@@ -350,7 +350,7 @@ pub struct SimulationResult {
     pub issues: Vec<crate::reliability::study::system_model::ModelIssue>,
 }
 
-fn spread(mut v: Vec<f64>) -> Spread {
+pub(crate) fn spread(mut v: Vec<f64>) -> Spread {
     if v.is_empty() {
         return Spread {
             mean: 0.0,
