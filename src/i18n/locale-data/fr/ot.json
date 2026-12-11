@@ -147,7 +147,7 @@
     "viewList": "Liste",
     "viewKanban": "Kanban",
     "viewCalendar": "Calendrier",
-    "viewDashboard": "Tableau de bord",
+    "viewDashboard": "Vue d'ensemble",
     "viewIntegrity": "Intégrité des données",
     "filterSettings": "Paramètres des filtres"
   },
@@ -1146,7 +1146,7 @@
   },
   "dashboard": {
     "loading": "Chargement des statistiques…",
-    "loadError": "Échec du chargement des données du tableau de bord.",
+    "loadError": "Échec du chargement des données de la vue d'ensemble.",
     "retry": "Réessayer",
     "total": "Total OT",
     "inProgress": "En cours",
