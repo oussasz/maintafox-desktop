@@ -2938,6 +2938,7 @@
     "AVAILABILITY_NO_STUDY_FIT": "L'étude n'a pas encore d'ajustement de Weibull.",
     "AVAILABILITY_SEED_INVALID": "La graine est trop grande.",
     "AVAILABILITY_CHAIN_TOO_LARGE": "La chaîne saisie est trop grande (transitions ou noms d'état trop longs).",
+    "AVAILABILITY_WORKSPACE_INVALID": "La disposition du diagramme n'est pas valide ou est trop grande.",
     "AVAILABILITY_MODEL_OF_STUDY": "Ce modèle appartient à une étude de fiabilité : modifiez-le depuis l'étude.",
     "SIMULATION_TOO_LONG": "La simulation serait trop longue : réduisez la durée simulée ou le nombre de tirages.",
     "AVAILABILITY_WEIBULL_SHAPE_INVALID": "La forme β de la loi de Weibull doit être comprise entre 0,1 et 20.",

@@ -2938,6 +2938,7 @@
     "AVAILABILITY_NO_STUDY_FIT": "The study has no Weibull fit yet.",
     "AVAILABILITY_SEED_INVALID": "The seed is too large.",
     "AVAILABILITY_CHAIN_TOO_LARGE": "The typed chain is too large (too many transitions or state names too long).",
+    "AVAILABILITY_WORKSPACE_INVALID": "The layout of the diagram is not valid or too large.",
     "AVAILABILITY_MODEL_OF_STUDY": "This model belongs to a reliability study: change it from the study.",
     "SIMULATION_TOO_LONG": "The simulation would take too long: shorten the simulated time or use fewer trials.",
     "AVAILABILITY_WEIBULL_SHAPE_INVALID": "The Weibull shape β must be between 0.1 and 20.",

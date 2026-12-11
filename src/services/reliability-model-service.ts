@@ -470,6 +470,8 @@ const MarkovModelSpecSchema = z.object({
   times: z.object({ mean_up_hours: num, mean_down_hours: num }).nullable().optional(),
   custom: MarkovChainSchema.nullable().optional(),
   source_equipment_id: optNum.optional(),
+  /** Layout of the Markov workspace (opaque here; `workspace/markov-doc.ts` reads it). */
+  workspace: z.unknown().nullable().optional(),
 });
 
 const MarkovModelResultSchema = z.object({
