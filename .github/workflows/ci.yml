@@ -252,10 +252,11 @@ jobs:
           overwrite: true
 
   # Everything of the former single job that is not a library test: the binary, the integration tests
-  # (every `tests/*.rs` target, found with cargo metadata so a new one is never missed), the doc tests
-  # and the developer-only demo-company generator.
+  # (every `tests/*.rs` target, found with cargo metadata so a new one is never missed) and the doc tests.
+  # The developer-only demo-company generator runs in its own job (rust-demo-company): recompiling the whole
+  # crate with that feature after this job's test builds lost the runner (4 times, at about 68 min).
   rust-integration:
-    name: Rust integration, doc and demo-company tests
+    name: Rust integration and doc tests
     runs-on: ubuntu-24.04
     timeout-minutes: 100
     env:
@@ -333,19 +334,75 @@ jobs:
           done
           cargo test --doc
 
-      - name: Demo-company generator (developer-only feature)
-        working-directory: src-tauri
-        env:
-          CARGO_BUILD_JOBS: "2"
+  # The developer-only demo-company generator (feature `demo-company`): a fresh runner of its own, because
+  # on the integration job's runner (after the full test build) it lost communication at about 68 min.
+  rust-demo-company:
+    name: Rust demo-company generator
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    env:
+      CARGO_INCREMENTAL: "0"
+      CARGO_PROFILE_DEV_DEBUG: line-tables-only
+      CARGO_PROFILE_TEST_DEBUG: line-tables-only
+      CARGO_BUILD_JOBS: "2"
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Free disk space
         run: |
+          sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc /usr/local/.ghcup /opt/hostedtoolcache/CodeQL
+          df -h /
+
+      - name: Add swap
+        run: |
+          sudo swapoff -a || true
+          sudo fallocate -l 8G /mnt/swapfile
+          sudo chmod 600 /mnt/swapfile
+          sudo mkswap /mnt/swapfile
+          sudo swapon /mnt/swapfile
+          free -m
+          df -h / /mnt
+
+      - name: Install Rust stable
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          components: clippy
+
+      - name: Cache Cargo build
+        uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: src-tauri
+          key: demo-company
+
+      - name: Install system dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y \
+            libwebkit2gtk-4.1-dev \
+            libgtk-3-dev \
+            libayatana-appindicator3-dev \
+            librsvg2-dev \
+            libsqlite3-dev \
+            libssl-dev
+
+      - name: Demo-company generator (clippy and tests)
+        working-directory: src-tauri
+        run: |
+          set -euo pipefail
+          # Memory and disk every 30 s, so a lost runner leaves its last readings in the log.
+          ( while true; do echo "[mon] $(date +%H:%M:%S) mem_used_mb=$(free -m | awk 'NR==2{print $3}') swap_used_mb=$(free -m | awk 'NR==3{print $3}') disk_free=$(df -h / | awk 'NR==2{print $4}')"; sleep 30; done ) &
+          MON=$!
+          trap 'kill "$MON" 2>/dev/null || true' EXIT
           cargo clippy --features demo-company --example demo-company -- -D warnings
           cargo test --features demo-company --lib demo_company::
 
   # The required check "Rust Quality" (job id rust-quality, see .github/branch-protection.md): green only
-  # when the lint, all test shards and the integration job passed and the shards covered every library test.
+  # when the lint, all test shards, the integration job and the demo-company job passed and the shards covered
+  # every library test.
   rust-quality:
     name: Rust Quality
-    needs: [rust-lint, rust-tests, rust-integration]
+    needs: [rust-lint, rust-tests, rust-integration, rust-demo-company]
     if: ${{ always() }}
     runs-on: ubuntu-latest
     timeout-minutes: 10
@@ -358,10 +415,11 @@ jobs:
           LINT: ${{ needs.rust-lint.result }}
           TESTS: ${{ needs.rust-tests.result }}
           INTEGRATION: ${{ needs.rust-integration.result }}
+          DEMO: ${{ needs.rust-demo-company.result }}
         run: |
-          echo "lint=$LINT tests=$TESTS integration=$INTEGRATION"
-          if [ "$LINT" != "success" ] || [ "$TESTS" != "success" ] || [ "$INTEGRATION" != "success" ]; then
-            echo "::error::A Rust job did not succeed (lint=$LINT, tests=$TESTS, integration=$INTEGRATION)."; exit 1
+          echo "lint=$LINT tests=$TESTS integration=$INTEGRATION demo-company=$DEMO"
+          if [ "$LINT" != "success" ] || [ "$TESTS" != "success" ] || [ "$INTEGRATION" != "success" ] || [ "$DEMO" != "success" ]; then
+            echo "::error::A Rust job did not succeed (lint=$LINT, tests=$TESTS, integration=$INTEGRATION, demo-company=$DEMO)."; exit 1
           fi
 
       - name: Download the shard proofs
