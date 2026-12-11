@@ -452,3 +452,135 @@ export function CostRateChart({
     </figure>
   );
 }
+
+export interface PfdChartLabels {
+  title: string;
+  xAxis: string;
+  yAxis: string;
+  pfd: string;
+  average: string;
+  /** Name of the SIL band under a limit line ("SIL 2"). */
+  band: (sil: number) => string;
+}
+
+/**
+ * Instantaneous PFD of a safety instrumented function over the mission (the saw-tooth of the
+ * proof tests) on a log scale, with its average and the SIL band limits in view.
+ */
+export function PfdCurveChart({
+  curve,
+  average,
+  bands,
+  formatTime,
+  formatSci,
+  labels,
+}: {
+  curve: { t_hours: number; pfd: number }[];
+  average: number;
+  /** SIL band limits, SIL 4 first (IEC 61508-1 Table 2). */
+  bands: number[];
+  formatTime: (hours: number) => string;
+  formatSci: (v: number) => string;
+  labels: PfdChartLabels;
+}) {
+  const H = 300;
+  const L = 64;
+  const R = W - 16;
+  const T = 18;
+  const B = H - 44;
+  const positive = curve.filter((c) => c.pfd > 0 && Number.isFinite(c.pfd));
+  const tMax = curve.at(-1)?.t_hours ?? 1;
+  const hi = Math.max(...positive.map((c) => c.pfd), average, 1e-12);
+  const lo = Math.min(...positive.map((c) => c.pfd), average > 0 ? average : hi);
+  const eHi = Math.ceil(Math.log10(hi));
+  // At least two decades in view; never more than eight.
+  const eLo = Math.max(Math.min(Math.floor(Math.log10(lo)), eHi - 2), eHi - 8);
+  const x = (t: number) => L + (t / tMax) * (R - L);
+  const y = (p: number) => {
+    const e = Math.log10(Math.max(p, 10 ** eLo));
+    return B - ((e - eLo) / (eHi - eLo)) * (B - T);
+  };
+  const path = positive
+    .map((c, i) => `${i ? "L" : "M"}${x(c.t_hours).toFixed(1)} ${y(c.pfd).toFixed(1)}`)
+    .join(" ");
+  const ticks = linearTicks(tMax);
+  const decades = Array.from({ length: eHi - eLo + 1 }, (_, i) => 10 ** (eLo + i));
+  // Each limit is the top of a band: "SIL n" is written just under it (the lowest limit, the
+  // bottom of SIL 4, has no band under it).
+  const shownBands = bands
+    .slice(1)
+    .map((b, i) => ({ b, sil: 4 - i }))
+    .filter(({ b }) => b >= 10 ** eLo && b <= 10 ** eHi);
+  return (
+    <figure className="m-0">
+      <svg
+        viewBox={`0 0 ${W} ${H}`}
+        role="img"
+        aria-label={labels.title}
+        className="block h-auto w-full"
+      >
+        <g className="stroke-surface-border">
+          {ticks.map((t) => (
+            <line key={t} x1={x(t)} x2={x(t)} y1={T} y2={B} />
+          ))}
+          {decades.map((d) => (
+            <line key={d} x1={L} x2={R} y1={y(d)} y2={y(d)} />
+          ))}
+        </g>
+        <g className="fill-text-secondary text-[11px]">
+          {ticks.map((t) => (
+            <text key={t} x={x(t)} y={B + 16} textAnchor="middle">
+              {formatTime(t)}
+            </text>
+          ))}
+          {decades.map((d) => (
+            <text key={d} x={L - 6} y={y(d) + 4} textAnchor="end">
+              {formatSci(d)}
+            </text>
+          ))}
+          <text x={(L + R) / 2} y={H - 6} textAnchor="middle" className="text-xs">
+            {labels.xAxis}
+          </text>
+        </g>
+        {shownBands.map(({ b, sil }) => (
+          <g key={b}>
+            <line
+              x1={L}
+              x2={R}
+              y1={y(b)}
+              y2={y(b)}
+              className="stroke-tone-warning-fg"
+              strokeDasharray="2 4"
+            />
+            <text x={R - 4} y={y(b) + 12} textAnchor="end" className="fill-text-muted text-[10px]">
+              {labels.band(sil)}
+            </text>
+          </g>
+        ))}
+        <path d={path} className="stroke-primary" strokeWidth={2} fill="none" />
+        {average > 0 ? (
+          <line
+            x1={L}
+            x2={R}
+            y1={y(average)}
+            y2={y(average)}
+            className="stroke-accent"
+            strokeWidth={2}
+            strokeDasharray="6 4"
+          />
+        ) : null}
+      </svg>
+      <figcaption className="mt-1.5 flex flex-wrap gap-4 text-xs text-text-secondary">
+        <LegendSwatch className="bg-primary">{labels.pfd}</LegendSwatch>
+        <LegendSwatch className="bg-accent">{labels.average}</LegendSwatch>
+      </figcaption>
+      <ChartDataTable
+        caption={labels.title}
+        headers={[labels.xAxis, labels.yAxis]}
+        rows={curve
+          .filter((_, i) => i % Math.max(1, Math.floor(curve.length / 40)) === 0)
+          .map((c) => [formatTime(c.t_hours), formatSci(c.pfd)])}
+      />
+    </figure>
+  );
+}
