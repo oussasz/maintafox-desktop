@@ -59,6 +59,18 @@ describe("DiSlaRulesPanel", () => {
     expect(svc.updateSlaRule).not.toHaveBeenCalled();
   });
 
+  it("keeps the same field (and its focus) while hours are typed", async () => {
+    svc.listSlaRules.mockResolvedValue([rule]);
+    render(<DiSlaRulesPanel open onClose={() => undefined} />);
+    const [response] = (await screen.findAllByRole("spinbutton")) as HTMLInputElement[];
+    (response as HTMLInputElement).focus();
+    fireEvent.change(response as HTMLInputElement, { target: { value: "7" } });
+    const [after] = screen.getAllByRole("spinbutton") as HTMLInputElement[];
+    expect(after).toBe(response);
+    expect(after?.value).toBe("7");
+    expect(document.activeElement).toBe(response);
+  });
+
   it("saves whole hours", async () => {
     svc.listSlaRules.mockResolvedValue([rule]);
     svc.updateSlaRule.mockResolvedValue(undefined);
@@ -80,6 +92,10 @@ describe("DiSlaRulesPanel", () => {
     render(<DiSlaRulesPanel open onClose={() => undefined} />);
     expect(await screen.findByText("origin:operator · sla.scopeCriticality")).toBeInTheDocument();
     expect(screen.getByText("sla.inactiveHint")).toBeInTheDocument();
-    expect(screen.getByText("sla.escalationHint")).toBeInTheDocument();
+    // The scale and escalation explanations sit behind the "?" next to the title.
+    expect(screen.queryByText("sla.escalationHint")).not.toBeInTheDocument();
+    fireEvent.focus(screen.getByRole("button", { name: "ds.help.open" }));
+    expect(await screen.findByText("sla.escalationHint")).toBeInTheDocument();
+    expect(screen.getByText("sla.scaleHint")).toBeInTheDocument();
   });
 });
