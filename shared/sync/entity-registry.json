@@ -2684,7 +2684,9 @@
         "fmeca_analyses",
         "rcm_studies",
         "rbd_models",
-        "fta_models"
+        "fta_models",
+        "markov_models",
+        "mc_models"
       ],
       "sync_status": "synced",
       "author_fields": [
