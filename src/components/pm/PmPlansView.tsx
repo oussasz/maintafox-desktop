@@ -10,6 +10,9 @@ import type { PmPlanRow } from "@/services/pm-service";
 
 import { PmAssetCell } from "./pm-cells";
 
+/** Below a 1400 px window the active flag and the update date go (the lifecycle chip and the plan detail carry them). */
+const NARROW_HIDDEN = "max-[1399px]:hidden";
+
 interface PmPlansViewProps {
   plans: PmPlanRow[];
   loading: boolean;
@@ -102,12 +105,14 @@ export function PmPlansView({ plans, loading, onOpenPlan }: PmPlansViewProps) {
         id: "active",
         accessorFn: (p) => p.is_active,
         header: t("fields.isActive"),
+        meta: { className: NARROW_HIDDEN },
         cell: ({ row }) =>
           row.original.is_active === 1 ? t("labels.active") : t("labels.inactive"),
       },
       {
         accessorKey: "updated_at",
         header: t("table.updated"),
+        meta: { className: NARROW_HIDDEN },
         cell: ({ row }) => formatDate(row.original.updated_at),
       },
     ],

@@ -81,9 +81,9 @@ export function DiQueueBar({ value, counts, onChange }: DiQueueBarProps) {
       aria-label={t("queues.label")}
       className="border-b border-surface-border bg-surface-1 px-6 py-2"
     >
-      {/* One line of queues; it scrolls sideways when the window is too narrow for all of them. */}
+      {/* Queues run on to a second line when the window is too narrow for all of them (no sideways scroll). */}
       <ScrollFrame label={t("queues.label")}>
-        <div className="flex w-max items-center gap-1 p-f3">
+        <div className="flex w-full flex-wrap items-center gap-1 p-f3">
           {visible.map((q) => {
             const selected = q.id === value;
             const count = counts ? q.count(counts) : null;

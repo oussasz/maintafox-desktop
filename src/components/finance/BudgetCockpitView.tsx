@@ -137,10 +137,14 @@ export function BudgetCockpitView({
       {
         id: "cc",
         header: t("cockpit.col.costCenter"),
+        meta: { grow: true, growMinClass: "min-w-[6rem]" },
         accessorFn: (r) => `${r.cost_center_code} ${r.cost_center_name}`,
         cell: ({ row }) => (
           <div className="min-w-0">
-            <div className="truncate font-medium text-text-primary">
+            <div
+              className="truncate font-medium text-text-primary"
+              title={row.original.cost_center_name}
+            >
               {row.original.cost_center_name}
             </div>
             <div className="text-xs text-text-muted">{row.original.cost_center_code}</div>
@@ -157,6 +161,8 @@ export function BudgetCockpitView({
         (key): ColumnDef<CockpitTableRow> => ({
           id: key,
           header: () => <span className="block text-end">{t(`cockpit.col.${key}`)}</span>,
+          // Below a 1400 px window the committed column goes (the Engagé card above totals it).
+          ...(key === "committed" ? { meta: { className: "max-[1399px]:hidden" } } : {}),
           accessorFn: (r) => r[key],
           cell: ({ row }) => {
             const tone =
@@ -194,6 +200,8 @@ export function BudgetCockpitView({
       {
         id: "consumed",
         header: () => <span className="block text-end">{t("cockpit.col.consumed")}</span>,
+        // Below a 1400 px window the consumption bar goes (budget, actual and variance carry it).
+        meta: { className: "max-[1399px]:hidden" },
         accessorFn: (r) => r.consumed_pct ?? -1,
         cell: ({ row }) => (
           <ConsumptionBar
@@ -429,6 +437,8 @@ export function BudgetCockpitView({
           columns={columns}
           data={tableRows}
           pageSize={50}
+          density="compact"
+          scrollLabel={t("page.title")}
           onRowClick={(r) => setDrillRow(r)}
         />
       )}
