@@ -5,7 +5,9 @@ import { useTranslation } from "react-i18next";
 import { AiMark } from "@/components/ai/AiMark";
 import { AiSuggestionChip } from "@/components/ai/AiSuggestionChip";
 import {
+  CONFIRM_FIELDS,
   type CodingValues,
+  LOCKED_BY_CAUSE_ND,
   proposableFields,
   suggestionsFor,
 } from "@/components/ai/coding-suggestions";
@@ -27,6 +29,7 @@ import {
 } from "@/services/ai-history-service";
 import { type AiStructureOutcome, type CodingField, cancelAnswer } from "@/services/ai-service";
 import { saveWoHistoryCoding } from "@/services/asset-history-service";
+import { completeClosedWoCoding } from "@/services/wo-closeout-service";
 import { useAiStore } from "@/store/ai-store";
 import { P } from "@shared/rbac/permissions.generated";
 
@@ -40,6 +43,16 @@ const FIELDS: { field: Field; referenceType: ReferenceTypeId; labelKey: string }
   { field: "effect", referenceType: "work.failure_effect", labelKey: "failureEffect" },
 ];
 type Coding = Record<Field, number | null>;
+
+/** A line's key: imported records and work orders have ids of their own, which may be equal. */
+function keyOf(line: HistoryLine): string {
+  return `${line.kind}:${line.recordId}`;
+}
+
+/** The fields the person may not fill on this line ("cause non déterminée" at the close). */
+function lockedOn(line: HistoryLine, field: Field): boolean {
+  return line.causeNotDetermined && LOCKED_BY_CAUSE_ND.includes(field);
+}
 
 function codingOf(line: HistoryLine): Coding {
   return {
@@ -59,12 +72,15 @@ type Proposal =
   | { kind: "failed"; reason: string };
 
 /**
- * "À structurer" on the equipment's Historique tab (OT structurer, part 2): the failure lines
- * imported from the former system that have no failure mode, one at a time. "Proposer" asks the AI
- * for the failure mode, detection method and effect; each value it fills is marked "Suggestion
- * IA" until the person changes it. Once asked, the next line's proposal is prepared while the
- * person reviews the current one. "Enregistrer" saves the line through the existing history
- * coding command, with the person's own right (`ot.edit` at the equipment's site).
+ * "À structurer" on the equipment's Historique tab (OT structurer, part 2): the failure lines that
+ * have no failure mode, one at a time — imported from the former system, and closed work orders
+ * that are a real failure. "Proposer" asks the AI for the failure mode, detection method and
+ * effect (and, for a work order with a written root cause, the cause and mechanism, each to be
+ * confirmed by a click); each value it fills is marked "Suggestion IA" until the person changes
+ * it. Once asked, the next line's proposal is prepared while the person reviews the current one.
+ * "Enregistrer" saves the line with the person's own right (`ot.edit` at the site): an imported
+ * record through the history coding command, a closed work order through the post-close coding
+ * command (the work order stays closed; audited).
  *
  * Shown only when the AI is ready, the person has `ia.use` and the work order edit right, and the
  * equipment has lines to structure.
@@ -101,12 +117,14 @@ export function HistoryStructureQueue({
     effect: null,
   });
   const [aiFields, setAiFields] = useState<ReadonlySet<Field>>(new Set());
+  /** AI values of the cause and mechanism not confirmed yet (a work order's written cause). */
+  const [unconfirmed, setUnconfirmed] = useState<ReadonlySet<Field>>(new Set());
   const [notice, setNotice] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
   const [saveError, setSaveError] = useState<string | null>(null);
   /** The person asked for proposals: each line gets one, the next one prepared ahead. */
   const [auto, setAuto] = useState(false);
-  const [proposals, setProposals] = useState<Record<number, Proposal>>({});
+  const [proposals, setProposals] = useState<Record<string, Proposal>>({});
 
   useEffect(() => {
     if (!visible) return;
@@ -132,16 +150,17 @@ export function HistoryStructureQueue({
 
   // A new line: its own coding, no AI mark, no notice. Reset while rendering, so no render (and no
   // answer arriving then) ever sees the new line with the previous line's values.
-  const applied = useRef(new Set<number>());
-  const currentId = current?.recordId ?? null;
-  const [codingLine, setCodingLine] = useState<number | null>(null);
-  if (current && currentId !== codingLine) {
-    setCodingLine(currentId);
+  const applied = useRef(new Set<string>());
+  const currentKey = current ? keyOf(current) : null;
+  const [codingLine, setCodingLine] = useState<string | null>(null);
+  if (current && currentKey !== codingLine) {
+    setCodingLine(currentKey);
     setCoding(codingOf(current));
     setAiFields(new Set());
+    setUnconfirmed(new Set());
     setNotice(null);
     setSaveError(null);
-    applied.current.delete(current.recordId);
+    applied.current.delete(keyOf(current));
   }
 
   // Read when the answer comes (it may take a minute): the values on screen then, not at the click.
@@ -161,24 +180,24 @@ export function HistoryStructureQueue({
     };
   }, []);
 
-  const start = useCallback((recordId: number) => {
+  const start = useCallback((line: HistoryLine) => {
     const requestId = crypto.randomUUID();
+    const key = keyOf(line);
     inFlight.current.add(requestId);
-    setProposals((p) => ({ ...p, [recordId]: { kind: "working", requestId } }));
-    proposeHistoryCoding({ requestId, recordId })
+    setProposals((p) => ({ ...p, [key]: { kind: "working", requestId } }));
+    proposeHistoryCoding({ requestId, kind: line.kind, recordId: line.recordId })
       .then((outcome) => {
         if (!mounted.current) return;
         setProposals((p) => ({
           ...p,
-          [recordId]:
-            outcome.status === "cancelled" ? { kind: "stopped" } : { kind: "done", outcome },
+          [key]: outcome.status === "cancelled" ? { kind: "stopped" } : { kind: "done", outcome },
         }));
       })
       .catch((err: unknown) => {
         if (!mounted.current) return;
         setProposals((p) => ({
           ...p,
-          [recordId]: { kind: "failed", reason: appErrorReason(err) },
+          [key]: { kind: "failed", reason: appErrorReason(err) },
         }));
       })
       .finally(() => inFlight.current.delete(requestId));
@@ -188,8 +207,8 @@ export function HistoryStructureQueue({
   useEffect(() => {
     if (!visible || !auto || !open || !current) return;
     if (Object.values(proposals).some((p) => p.kind === "working")) return;
-    if (!proposals[current.recordId]) start(current.recordId);
-    else if (next && !proposals[next.recordId]) start(next.recordId);
+    if (!proposals[keyOf(current)]) start(current);
+    else if (next && !proposals[keyOf(next)]) start(next);
   }, [visible, auto, open, current, next, proposals, start]);
 
   // The last loaded lines were all saved but more remain: read the next ones, once per save (an
@@ -203,16 +222,16 @@ export function HistoryStructureQueue({
   }, [visible, queue]);
 
   // The answer may come while the person is choosing values: it fills only what is still empty.
-  const currentProposal = current ? proposals[current.recordId] : undefined;
+  const currentProposal = current ? proposals[keyOf(current)] : undefined;
   useEffect(() => {
-    if (!current || !currentProposal || applied.current.has(current.recordId)) return;
+    if (!current || !currentProposal || applied.current.has(keyOf(current))) return;
     if (currentProposal.kind === "failed") {
       setNotice(currentProposal.reason);
-      applied.current.add(current.recordId);
+      applied.current.add(keyOf(current));
       return;
     }
     if (currentProposal.kind !== "done") return;
-    applied.current.add(current.recordId);
+    applied.current.add(keyOf(current));
     const { outcome } = currentProposal;
     if (outcome.status !== "proposed" || !outcome.proposal) {
       setNotice(
@@ -226,10 +245,11 @@ export function HistoryStructureQueue({
     }
     const values: CodingValues = { symptom: null, ...codingNow.current };
     const { values: filled, filled: fields } = suggestionsFor(values, outcome.proposal);
-    // No written cause on an imported record: the AI never fills the cause or its mechanism.
+    // The cause and its mechanism only from a cause written on the work order (an imported record
+    // has none), never after "cause non déterminée"; each one confirmed by a click.
     const kept = proposableFields(fields, {
-      causeNotDetermined: false,
-      causeWritten: false,
+      causeNotDetermined: current.causeNotDetermined,
+      causeWritten: current.writtenCause != null,
     }).filter((f): f is Field => FIELDS.some((d) => d.field === f));
     setCoding((c) => {
       const out = { ...c };
@@ -237,6 +257,7 @@ export function HistoryStructureQueue({
       return out;
     });
     setAiFields(new Set(kept));
+    setUnconfirmed(new Set(kept.filter((f) => CONFIRM_FIELDS.includes(f))));
     setNotice(
       kept.length > 0
         ? t("history.structure.filled", { count: kept.length })
@@ -262,12 +283,13 @@ export function HistoryStructureQueue({
 
   const propose = () => {
     if (!current) return;
-    const p = proposals[current.recordId];
+    const key = keyOf(current);
+    const p = proposals[key];
     if (p && (p.kind === "stopped" || p.kind === "failed")) {
-      applied.current.delete(current.recordId);
+      applied.current.delete(key);
       setProposals((all) => {
         const rest = { ...all };
-        delete rest[current.recordId];
+        delete rest[key];
         return rest;
       });
     }
@@ -291,27 +313,55 @@ export function HistoryStructureQueue({
       out.delete(field);
       return out;
     });
+    setUnconfirmed((s) => {
+      if (!s.has(field)) return s;
+      const out = new Set(s);
+      out.delete(field);
+      return out;
+    });
   };
+
+  const confirm = (field: Field) =>
+    setUnconfirmed((s) => {
+      const out = new Set(s);
+      out.delete(field);
+      return out;
+    });
+
+  // AI values of the cause or mechanism still to confirm (an emptied field needs none).
+  const toConfirm = [...unconfirmed].filter((f) => coding[f] != null);
 
   const skip = () => {
     if (lines.length > 1) setIndex((at + 1) % lines.length);
   };
 
   const save = async () => {
-    if (!current || coding.mode == null) return;
-    const saved = current.recordId;
+    if (!current || coding.mode == null || toConfirm.length > 0) return;
+    const saved = keyOf(current);
     setSaving(true);
     setSaveError(null);
     try {
-      await saveWoHistoryCoding({
-        record_id: saved,
-        expected_row_version: current.rowVersion,
-        failure_mode_id: coding.mode,
-        failure_cause_id: coding.cause,
-        failure_mechanism_id: coding.mechanism,
-        detection_method_id: coding.detection,
-        failure_effect_id: coding.effect,
-      });
+      if (current.kind === "workOrder") {
+        await completeClosedWoCoding({
+          wo_id: current.recordId,
+          expected_row_version: current.rowVersion,
+          failure_mode_id: coding.mode,
+          failure_cause_id: coding.cause,
+          failure_mechanism_id: coding.mechanism,
+          detection_method_id: coding.detection,
+          failure_effect_id: coding.effect,
+        });
+      } else {
+        await saveWoHistoryCoding({
+          record_id: current.recordId,
+          expected_row_version: current.rowVersion,
+          failure_mode_id: coding.mode,
+          failure_cause_id: coding.cause,
+          failure_mechanism_id: coding.mechanism,
+          detection_method_id: coding.detection,
+          failure_effect_id: coding.effect,
+        });
+      }
       // A proposal still being prepared for the saved line is no longer needed.
       const pending = proposals[saved];
       if (pending?.kind === "working") void cancelAnswer(pending.requestId).catch(() => undefined);
@@ -322,7 +372,7 @@ export function HistoryStructureQueue({
       });
       savedSinceLoad.current = true;
       setQueue((q) =>
-        q ? { total: q.total - 1, lines: q.lines.filter((l) => l.recordId !== saved) } : q,
+        q ? { total: q.total - 1, lines: q.lines.filter((l) => keyOf(l) !== saved) } : q,
       );
       onSaved();
     } catch (err) {
@@ -369,6 +419,15 @@ export function HistoryStructureQueue({
       {open && current ? (
         <div className="space-y-f13 border-t border-border px-f13 py-f13">
           <div className="flex flex-wrap items-baseline gap-x-f8 gap-y-f3 text-sm">
+            <StatusChip
+              tone={current.kind === "workOrder" ? "info" : "neutral"}
+              label={t(
+                current.kind === "workOrder"
+                  ? "history.structure.kindWorkOrder"
+                  : "history.structure.kindRecord",
+              )}
+              className="whitespace-nowrap"
+            />
             <span className="font-semibold">{current.reference}</span>
             <span className="text-muted-foreground">{formatDate(current.endedAt)}</span>
             {current.natureLabel ? <span>{current.natureLabel}</span> : null}
@@ -387,6 +446,7 @@ export function HistoryStructureQueue({
               [
                 [t("history.record.description"), current.description],
                 [t("history.record.workDone"), current.workDone],
+                [t("history.structure.writtenCause"), current.writtenCause],
               ] as const
             )
               .filter(([, value]) => value != null && value.trim() !== "")
@@ -397,6 +457,9 @@ export function HistoryStructureQueue({
                 </div>
               ))}
           </dl>
+          {current.kind === "workOrder" ? (
+            <p className="text-xs text-muted-foreground">{t("history.structure.closedNote")}</p>
+          ) : null}
 
           <div className="grid gap-f13 sm:grid-cols-2 xl:grid-cols-3">
             {FIELDS.map(({ field, referenceType, labelKey }) => {
@@ -405,7 +468,17 @@ export function HistoryStructureQueue({
                 <div key={field} className="min-w-0 space-y-f3">
                   <div className="flex min-w-0 flex-wrap items-center gap-x-f5 gap-y-f3">
                     <Label htmlFor={`structure-${field}`}>{label}</Label>
-                    {aiFields.has(field) ? <AiSuggestionChip field={label} /> : null}
+                    {aiFields.has(field) ? (
+                      <AiSuggestionChip
+                        field={label}
+                        onConfirm={unconfirmed.has(field) ? () => confirm(field) : undefined}
+                      />
+                    ) : null}
+                    {lockedOn(current, field) ? (
+                      <span className="text-xs text-muted-foreground">
+                        {t("history.structure.lockedByCauseNd")}
+                      </span>
+                    ) : null}
                   </div>
                   <ReferenceCombobox
                     id={`structure-${field}`}
@@ -415,7 +488,7 @@ export function HistoryStructureQueue({
                     onChange={(id) => change(field, id ? Number(id) : null)}
                     allowClear
                     allowCreate={false}
-                    disabled={saving}
+                    disabled={saving || lockedOn(current, field)}
                   />
                 </div>
               );
@@ -462,8 +535,15 @@ export function HistoryStructureQueue({
             </span>
             <div className="ml-auto flex items-center gap-f8">
               {coding.mode == null ? (
-                <span className="whitespace-nowrap text-xs text-muted-foreground">
+                <span
+                  id="history-structure-save-hint"
+                  className="whitespace-nowrap text-xs text-muted-foreground"
+                >
                   {t("history.structure.needMode")}
+                </span>
+              ) : toConfirm.length > 0 ? (
+                <span id="history-structure-save-hint" className="text-xs text-muted-foreground">
+                  {t("history.structure.confirmFirst")}
                 </span>
               ) : null}
               <Button
@@ -478,7 +558,12 @@ export function HistoryStructureQueue({
               <Button
                 type="button"
                 size="compact"
-                disabled={saving || coding.mode == null}
+                disabled={saving || coding.mode == null || toConfirm.length > 0}
+                aria-describedby={
+                  coding.mode == null || toConfirm.length > 0
+                    ? "history-structure-save-hint"
+                    : undefined
+                }
                 onClick={() => void save()}
                 data-testid="history-structure-save"
               >

@@ -1,7 +1,8 @@
 // Demo only (synthetic): the equipment's Historique tab with failures taken over from a former
-// system, and the "À structurer" queue (OT structurer, part 2). The proposal is a fixed answer per
-// line with the preview's reference values (failure modes 52xx, detection 162xx, effects 172xx);
-// the real one reads the plant's published values.
+// system, and the "À structurer" queue (OT structurer, part 2) with those records and closed work
+// orders that are a real failure. The proposal is a fixed answer per line with the preview's
+// reference values (failure modes 52xx, causes 142xx, mechanisms 152xx, detection 162xx, effects
+// 172xx); the real one reads the plant's published values.
 
 import { EQUIPMENT_ANSWERS } from "./equipment-data";
 
@@ -65,7 +66,44 @@ const RECORDS: DemoRecord[] = [
   },
 ];
 
+/** Closed corrective work orders without a failure mode (kind 2). */
+interface DemoWorkOrder {
+  id: number;
+  code: string;
+  ageDays: number;
+  downtime: number | null;
+  description: string;
+  workDone: string;
+  writtenCause: string | null;
+  /** mode, cause, mechanism, detection, effect (cause and mechanism only from a written cause). */
+  proposal: [number | null, number | null, number | null, number | null, number | null];
+}
+
+const WORK_ORDERS: DemoWorkOrder[] = [
+  {
+    id: 9001,
+    code: "OT-2026-0318",
+    ageDays: -21,
+    downtime: 4,
+    description: "Bruit métallique et échauffement du palier côté moteur, arrêt par le rondier.",
+    workDone: "Remplacement du roulement 6310, graissage, contrôle vibratoire après redémarrage.",
+    writtenCause: "Graissage du palier non fait depuis plusieurs mois.",
+    proposal: [5203, 14203, 15201, 16202, 17201],
+  },
+  {
+    id: 9102,
+    code: "OT-2026-0247",
+    ageDays: -40,
+    downtime: 2,
+    description: "Pompe en défaut thermique au démarrage.",
+    workDone: "Réarmement du relais thermique, contrôle de l'intensité absorbée.",
+    writtenCause: null,
+    proposal: [5201, null, null, 16204, 17202],
+  },
+];
+
 const coded = new Set<number>();
+const codedWos = new Set<number>();
 
 function line(r: DemoRecord) {
   return {
@@ -78,7 +116,30 @@ function line(r: DemoRecord) {
     natureLabel: "Corrective",
     description: r.description,
     workDone: r.workDone,
+    writtenCause: null,
+    causeNotDetermined: false,
     downtimeHours: r.downtime,
+    failureCauseId: null,
+    failureMechanismId: null,
+    detectionMethodId: null,
+    failureEffectId: null,
+  };
+}
+
+function woLine(w: DemoWorkOrder) {
+  return {
+    kind: "workOrder",
+    recordId: w.id,
+    reference: w.code,
+    rowVersion: 7,
+    startedAt: at(w.ageDays, 6),
+    endedAt: at(w.ageDays, 15),
+    natureLabel: "Corrective",
+    description: w.description,
+    workDone: w.workDone,
+    writtenCause: w.writtenCause,
+    causeNotDetermined: false,
+    downtimeHours: w.downtime,
     failureCauseId: null,
     failureMechanismId: null,
     detectionMethodId: null,
@@ -141,12 +202,32 @@ export const AI_HISTORY_ANSWERS: Record<string, Answer> = {
     return RECORDS.map((r) => historyEvent(r, assetId));
   },
   ai_list_history_to_structure: () => {
-    const open = RECORDS.filter((r) => !coded.has(r.id));
-    return { total: open.length, lines: open.map(line) };
+    const lines = [
+      ...WORK_ORDERS.filter((w) => !codedWos.has(w.id)).map(woLine),
+      ...RECORDS.filter((r) => !coded.has(r.id)).map(line),
+    ].sort((a, b) => b.endedAt.localeCompare(a.endedAt));
+    return { total: lines.length, lines };
   },
   ai_propose_history_coding: async (args) => {
-    const request = args?.["request"] as { recordId: number };
+    const request = args?.["request"] as { recordId: number; kind?: string };
     await new Promise((r) => setTimeout(r, 900));
+    if (request.kind === "workOrder") {
+      const w = WORK_ORDERS.find((x) => x.id === request.recordId);
+      if (!w) return { status: "nothingFound", proposal: null };
+      const [mode, cause, mechanism, detection, effect] = w.proposal;
+      return {
+        status: "proposed",
+        proposal: {
+          symptomId: null,
+          failureModeId: mode,
+          failureCauseId: cause,
+          failureMechanismId: mechanism,
+          detectionMethodId: detection,
+          failureEffectId: effect,
+          isFailure: null,
+        },
+      };
+    }
     const r = RECORDS.find((x) => x.id === request.recordId);
     if (!r) return { status: "nothingFound", proposal: null };
     const [mode, detection, effect] = r.proposal;
@@ -167,5 +248,10 @@ export const AI_HISTORY_ANSWERS: Record<string, Answer> = {
     const input = args?.["input"] as { record_id: number; expected_row_version: number };
     coded.add(input.record_id);
     return { record_id: input.record_id, row_version: input.expected_row_version + 1 };
+  },
+  complete_closed_wo_coding: (args) => {
+    const input = args?.["input"] as { wo_id: number; expected_row_version: number };
+    codedWos.add(input.wo_id);
+    return { wo_id: input.wo_id, wo_row_version: input.expected_row_version + 1 };
   },
 };

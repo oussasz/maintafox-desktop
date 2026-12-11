@@ -41,6 +41,9 @@
 //! - R7 a failure coding, a labour line or a tool new, changed or deleted while its work order is
 //!   closed or cancelled here (in its group: before and after the change) ->
 //!   `WO_FAILURE_DETAIL_AFTER_CLOSE` / `WO_LABOUR_AFTER_CLOSE` / `WO_TOOL_AFTER_CLOSE`.
+//!   Except a failure coding of a work order closed here that changes only the failure mode,
+//!   cause, mechanism, detection method and effect: the coding completed after the close
+//!   (`wo::post_close_coding`), accepted.
 //!
 //! Rows recorded after a status change this PC has not received yet wait (deferred, with the reason
 //! shown in the sync centre), never conflict: a task result while the work order is a draft, in
@@ -683,6 +686,23 @@ pub(crate) async fn inbound_closeout_child_check(
             Parent::Held { status, .. } => refused_in.contains(&status.as_str()),
             Parent::Missing => false,
         };
+        // A coding completed after the close (`wo::post_close_coding`, decision 2026-12-10): on a
+        // work order closed here that is a real failure, a failure coding row that changes only the
+        // five coding columns is accepted (the work order stays closed; its audit entry comes with
+        // it). A new row is accepted only when the work order has none here yet.
+        let closed_here = match &parent {
+            Parent::InGroup { before, after, .. } => before.as_deref() == Some("closed") && after == "closed",
+            Parent::Held { status, .. } => status == "closed",
+            Parent::Missing => false,
+        };
+        if refused
+            && closed_here
+            && table == "work_order_failure_details"
+            && crate::wo::post_close_coding::is_coding_completion(local.as_ref(), &row, IGNORED_KEYS)
+            && crate::wo::post_close_coding::received_completion_allowed(conn, &wo_sync, local.is_none()).await?
+        {
+            return Ok(None);
+        }
         if refused {
             let status = match &parent {
                 Parent::InGroup { after, .. } => after.clone(),

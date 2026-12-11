@@ -1,7 +1,8 @@
 /**
  * "À structurer" queue (OT structurer, part 2): the AI proposes the coding of an imported failure
- * line by line; the person keeps, changes or clears each value and saves through the existing
- * history coding command; the next proposal is prepared ahead; leaving stops it.
+ * or a closed work order line by line; the person keeps, changes or clears each value and saves
+ * through the history coding command or the post-close work order coding command; the next
+ * proposal is prepared ahead; leaving stops it.
  */
 import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
@@ -34,13 +35,16 @@ vi.mock("@/components/reference/ReferenceCombobox", () => ({
     id,
     value,
     onChange,
+    disabled,
   }: {
     id: string;
     value: string | null;
     onChange: (v: string | null) => void;
+    disabled?: boolean;
   }) => (
     <input
       data-testid={id}
+      disabled={disabled}
       value={value ?? ""}
       onChange={(e) => onChange(e.target.value === "" ? null : e.target.value)}
     />
@@ -52,6 +56,7 @@ const svc = vi.hoisted(() => ({
   proposeHistoryCoding: vi.fn(),
   cancelAnswer: vi.fn(),
   saveWoHistoryCoding: vi.fn(),
+  completeClosedWoCoding: vi.fn(),
 }));
 vi.mock("@/services/ai-history-service", async (importOriginal) => ({
   ...(await importOriginal<object>()),
@@ -64,6 +69,9 @@ vi.mock("@/services/ai-service", async (importOriginal) => ({
 }));
 vi.mock("@/services/asset-history-service", () => ({
   saveWoHistoryCoding: svc.saveWoHistoryCoding,
+}));
+vi.mock("@/services/wo-closeout-service", () => ({
+  completeClosedWoCoding: svc.completeClosedWoCoding,
 }));
 
 const STATUS: AiStatus = {
@@ -91,6 +99,8 @@ function line(recordId: number, over: Partial<HistoryLine> = {}): HistoryLine {
     natureLabel: "Corrective",
     description: "Bruit palier côté accouplement",
     workDone: "Remplacement roulement",
+    writtenCause: null,
+    causeNotDetermined: false,
     downtimeHours: 6,
     failureCauseId: null,
     failureMechanismId: null,
@@ -412,5 +422,73 @@ describe("HistoryStructureQueue", () => {
     await waitFor(() => expect(svc.listHistoryToStructure).toHaveBeenCalledTimes(2));
     await act(async () => new Promise((r) => setTimeout(r, 50)));
     expect(svc.listHistoryToStructure).toHaveBeenCalledTimes(2);
+  });
+
+  it("codes a closed work order: the cause only from its written cause, confirmed, saved after the close", async () => {
+    svc.proposeHistoryCoding.mockResolvedValue(proposed({ failureEffectId: 51 }));
+    svc.completeClosedWoCoding.mockResolvedValue({ wo_id: 1, wo_row_version: 8 });
+    const wo = line(1, {
+      kind: "workOrder",
+      reference: "OT-2026-0318",
+      rowVersion: 7,
+      writtenCause: "Graissage non fait",
+    });
+    // An imported record with the same id stays a line of its own.
+    show({ total: 2, lines: [wo, line(1)] });
+    await openQueue();
+    expect(screen.getByText("history.structure.kindWorkOrder")).toBeInTheDocument();
+    expect(screen.getByText("Graissage non fait")).toBeInTheDocument();
+    expect(screen.getByText("history.structure.closedNote")).toBeInTheDocument();
+
+    fireEvent.click(screen.getByTestId("history-structure-propose"));
+    await waitFor(() => expect(field("mode").value).toBe("11"));
+    expect(svc.proposeHistoryCoding).toHaveBeenCalledWith(
+      expect.objectContaining({ kind: "workOrder", recordId: 1 }),
+    );
+    // A written cause: the cause and mechanism are filled, each to confirm before saving.
+    expect(field("cause").value).toBe("21");
+    expect(field("mechanism").value).toBe("31");
+    expect(screen.getAllByTestId("ai-suggestion-confirm")).toHaveLength(2);
+    expect(screen.getByTestId("history-structure-save")).toBeDisabled();
+    expect(screen.getByText("history.structure.confirmFirst")).toBeInTheDocument();
+    for (const button of screen.getAllByTestId("ai-suggestion-confirm")) fireEvent.click(button);
+    expect(screen.getByTestId("history-structure-save")).toBeEnabled();
+
+    fireEvent.click(screen.getByTestId("history-structure-save"));
+    await waitFor(() => expect(svc.completeClosedWoCoding).toHaveBeenCalledTimes(1));
+    expect(svc.completeClosedWoCoding).toHaveBeenCalledWith({
+      wo_id: 1,
+      expected_row_version: 7,
+      failure_mode_id: 11,
+      failure_cause_id: 21,
+      failure_mechanism_id: 31,
+      detection_method_id: 41,
+      failure_effect_id: 51,
+    });
+    expect(svc.saveWoHistoryCoding).not.toHaveBeenCalled();
+    // Only the work order leaves: the imported record with the same id is now shown.
+    await waitFor(() =>
+      expect(screen.getByText("history.structure.kindRecord")).toBeInTheDocument(),
+    );
+    expect(screen.getByText("history.structure.count:1")).toBeInTheDocument();
+  });
+
+  it("keeps the cause and mechanism empty and locked after cause non déterminée", async () => {
+    svc.proposeHistoryCoding.mockResolvedValue(proposed());
+    show({
+      total: 1,
+      lines: [line(2, { kind: "workOrder", writtenCause: "Inconnue", causeNotDetermined: true })],
+    });
+    await openQueue();
+    fireEvent.click(screen.getByTestId("history-structure-propose"));
+    await waitFor(() => expect(field("mode").value).toBe("11"));
+    expect(field("cause").value).toBe("");
+    expect(field("mechanism").value).toBe("");
+    expect(field("cause")).toBeDisabled();
+    expect(field("mechanism")).toBeDisabled();
+    expect(field("mode")).toBeEnabled();
+    expect(screen.getAllByText("history.structure.lockedByCauseNd")).toHaveLength(2);
+    expect(screen.queryByTestId("ai-suggestion-confirm")).not.toBeInTheDocument();
+    expect(screen.getByTestId("history-structure-save")).toBeEnabled();
   });
 });
