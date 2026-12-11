@@ -16,6 +16,11 @@ use crate::reliability::sil::{evaluate_sif, SifInput, SifResult};
 use crate::reliability::study::store::{ensure_editable, get, get_study, REVISION_DRAFT, STUDY_ACTIVE};
 use crate::reliability::study::system_model::{get_system_model, SystemModel};
 
+/// A study refusal by its `STUDY_*` code (texts under `errors` in reliability.json, as in the other study files).
+fn invalid(code: &str) -> AppError {
+    AppError::ValidationFailed(vec![code.to_string()])
+}
+
 /// Bump when the stored shape changes; a row of another version is not read as a SIF.
 const SIF_SPEC_VERSION: u32 = 1;
 
@@ -118,7 +123,7 @@ pub async fn save_study_sif(db: &DatabaseConnection, input: SaveStudySifInput) -
     if written.rows_affected() == 0 {
         let now = get_study(&txn, study.id).await?;
         ensure_editable(&now)?;
-        return Err(AppError::ValidationFailed(vec!["STUDY_VALIDATED".into()]));
+        return Err(invalid("STUDY_VALIDATED"));
     }
     txn.commit().await?;
     get_system_model(db, study.id).await
