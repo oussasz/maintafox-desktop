@@ -15,8 +15,7 @@ import { useFormatters } from "@/hooks/use-formatters";
 import { describeAppError } from "@/lib/app-error";
 import { type SparesResult, computeReliabilitySpares } from "@/services/reliability-study-service";
 
-import { Choice, Field } from "./AvailabilityMarkovTool";
-import { RAMS_TABLE_FRAME, RamsCallout, RamsCard } from "./rams-ui";
+import { Choice, Field, RAMS_TABLE_FRAME, RamsCallout, RamsCard } from "./rams-ui";
 
 type MtbfSource = "study" | "typed";
 

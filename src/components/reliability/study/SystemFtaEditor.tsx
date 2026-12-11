@@ -21,7 +21,6 @@ import {
   type FtSpec,
 } from "@/services/reliability-model-service";
 
-import { Choice, Field } from "./AvailabilityMarkovTool";
 import { newNodeId } from "./SystemRbdEditor";
 import {
   FtCutSetsTable,
@@ -31,7 +30,7 @@ import {
   FtTopTile,
   useFtFormat,
 } from "./ft-parts";
-import { ChartDataTable, RAMS_SELECT_CLASS, RamsCard } from "./rams-ui";
+import { ChartDataTable, Choice, Field, RAMS_SELECT_CLASS, RamsCard } from "./rams-ui";
 
 const NW = 132;
 const NH = 46;
