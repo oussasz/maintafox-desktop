@@ -10,6 +10,7 @@ import { DiagnosticsPanel } from "@/components/diagnostics/DiagnosticsPanel";
 import { ModulePageShell } from "@/components/layout/ModulePageShell";
 import { ResizableSplit } from "@/components/layout/ResizableSplit";
 import { LicenseEnforcementPanel } from "@/components/license/LicenseEnforcementPanel";
+import { MessagingGroupsHost } from "@/components/lookups/adapters/MessagingGroupsHost";
 import { ActivityLogSettingsSection } from "@/components/settings/ActivityLogSettingsSection";
 import { AppearanceSettingsPanel } from "@/components/settings/AppearanceSettingsPanel";
 import { BackupOperationsPanel } from "@/components/settings/BackupOperationsPanel";
@@ -440,6 +441,9 @@ export function SettingsPage() {
                           {t("tabs.messagingHint")}
                         </p>
                         <MessagingSettingsPanel />
+                        {/* The groups also live in Données de référence, which needs ref.view: here
+                            the right to manage messaging is enough. */}
+                        <MessagingGroupsHost />
                       </section>
                     ) : null}
                     {activeTab === "assistant" && can(P.IA_MANAGE) ? <AiSettingsPanel /> : null}

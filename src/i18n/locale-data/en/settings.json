@@ -291,7 +291,7 @@
     "integrationsHint": "Sync status, license, connections, and diagnostics.",
     "activityHint": "What was done in the application, by whom and when, and the audit log.",
     "messaging": "Messaging",
-    "messagingHint": "How long conversations of the internal messaging are kept."
+    "messagingHint": "How long conversations of the internal messaging are kept, and the groups people can write to."
   },
   "backupOps": {
     "title": "Backup operations",
