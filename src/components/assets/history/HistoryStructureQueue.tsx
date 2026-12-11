@@ -488,6 +488,7 @@ export function HistoryStructureQueue({
                     onChange={(id) => change(field, id ? Number(id) : null)}
                     allowClear
                     allowCreate={false}
+                    placeholder={t("history.record.choose")}
                     disabled={saving || lockedOn(current, field)}
                   />
                 </div>

@@ -988,7 +988,7 @@
     "confirmCloseDescription": "{{code}} sera fermé et passera en lecture seule. Seul un utilisateur autorisé à rouvrir les OT pourra le modifier ensuite. La fermeture est enregistrée à votre nom dans le journal d'audit.",
     "confirmCloseAction": "Fermer l'OT",
     "reopenTitle": "Rouvrir l'ordre de travail",
-    "reopenHint": "Rouvrir un OT completed pour poursuite d'exécution ou reprise de planification. Un motif est obligatoire.",
+    "reopenHint": "Rouvrir un OT terminé pour poursuite d'exécution ou reprise de planification. Un motif est obligatoire.",
     "reopenTarget": "Revenir à",
     "reopenTargetInProgress": "En cours",
     "reopenTargetPlanning": "Planification",

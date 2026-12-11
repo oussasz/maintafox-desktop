@@ -481,5 +481,5 @@ export function isoToLocalInput(iso: string | null): string {
  * shown as is, not "Équipe Équipe mécanique".
  */
 export function teamText(name: string, withPrefix: (name: string) => string): string {
-  return /^(équipe|equipe|team)/i.test(name.trim()) ? name : withPrefix(name);
+  return /^(équipe|equipe|team)\b/i.test(name.trim()) ? name : withPrefix(name);
 }

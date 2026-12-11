@@ -57,7 +57,7 @@ export function HistoryRecordDialog({
 }) {
   const { t } = useTranslation("equipment");
   const { can } = usePermissions();
-  const { formatDateTime, formatCurrency } = useFormatters();
+  const { formatDateTime, formatCurrency, formatNumber } = useFormatters();
   const [coding, setCoding] = useState<Record<CodingKey, number | null>>({
     failure_mode_id: null,
     failure_cause_id: null,
@@ -116,7 +116,7 @@ export function HistoryRecordDialog({
     ],
     [
       t("history.record.downtime"),
-      event.duration_minutes != null ? `${(event.duration_minutes / 60).toFixed(1)} h` : null,
+      event.duration_minutes != null ? `${formatNumber(event.duration_minutes / 60)} h` : null,
     ],
     [t("history.record.cost"), totalCost != null ? formatCurrency(totalCost) : null],
     [t("history.record.description"), event.description],
@@ -161,6 +161,7 @@ export function HistoryRecordDialog({
                   }
                   allowClear
                   allowCreate={false}
+                  placeholder={t("history.record.choose")}
                   disabled={!canEdit || saving}
                 />
               </div>

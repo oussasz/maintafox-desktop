@@ -4,7 +4,7 @@ import { AiMark } from "@/components/ai/AiMark";
 import { cn } from "@/lib/utils";
 
 const CHIP =
-  "inline-flex shrink-0 items-center whitespace-nowrap rounded-sm border border-primary/40 bg-primary/10 px-f3 text-[10px] font-medium leading-none text-text-primary";
+  "inline-flex shrink-0 items-center gap-f3 whitespace-nowrap rounded-sm border border-primary/40 bg-primary/10 px-f3 text-[10px] font-medium leading-none text-text-primary";
 
 /**
  * "Suggestion IA" beside a field the AI filled: shown until the person changes the value. The
