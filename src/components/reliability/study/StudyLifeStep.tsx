@@ -24,7 +24,9 @@ import {
 import { P } from "@shared/rbac/permissions.generated";
 
 import type { DecisionPrefill } from "./DecisionDialog";
+import { LifeChecksCard } from "./LifeChecksCard";
 import { CostRateChart, ReliabilityHazardChart, WeibullProbabilityPlot } from "./RamsCharts";
+import { SparesCard } from "./SparesCard";
 import { StudyExportMenu } from "./StudyExportMenu";
 import {
   RAMS_SELECT_CLASS,
@@ -608,6 +610,11 @@ export function StudyLifeStep({
           ) : null}
         </section>
       ) : null}
+
+      {analysis.n_failures > 0 ? (
+        <LifeChecksCard studyId={study.id} datasetVersion={datasetVersion} />
+      ) : null}
+      <SparesCard assetCount={analysis.asset_count} studyMeanLife={fit?.mean_life ?? null} />
     </div>
   );
 }

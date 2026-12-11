@@ -7,11 +7,14 @@
  */
 import {
   ArrowLeft,
+  BadgeCheck,
   CalendarDays,
   ClipboardCheck,
   Cog,
   Database,
   Ellipsis,
+  FilePlus2,
+  History,
   Pencil,
   UserRound,
 } from "lucide-react";
@@ -32,6 +35,10 @@ import { StudyFmecaStep } from "@/components/reliability/study/StudyFmecaStep";
 import { StudyLifeStep } from "@/components/reliability/study/StudyLifeStep";
 import { StudyNameDialog } from "@/components/reliability/study/StudyNameDialog";
 import { StudyRcmStep } from "@/components/reliability/study/StudyRcmStep";
+import {
+  StudyRevisionStepDialog,
+  StudyRevisionsDialog,
+} from "@/components/reliability/study/StudyRevisionDialogs";
 import {
   RamsReadOnlyNote,
   dayToIso,
@@ -173,6 +180,7 @@ export function RamsStudyPage() {
   const modelParam = params.get("model");
   const { can, reasonFor } = useRamsRight();
   const canAnalyze = can(P.RAM_ANALYZE);
+  const canManage = can(P.RAM_MANAGE);
   const [dataset, setDataset] = useState<StudyDataset | null>(null);
   const [error, setError] = useState<unknown>(null);
   const [loading, setLoading] = useState(true);
@@ -181,6 +189,9 @@ export function RamsStudyPage() {
   /** A proposed decision its proposer edits in the decision dialog. */
   const [revising, setRevising] = useState<StudyDecision | null>(null);
   const [renameOpen, setRenameOpen] = useState(false);
+  /** Validating the draft revision or opening the next one (RAMS G1). */
+  const [revisionStep, setRevisionStep] = useState<"validate" | "open" | null>(null);
+  const [revisionsOpen, setRevisionsOpen] = useState(false);
   const [decisionsVersion, setDecisionsVersion] = useState(0);
   const [saving, setSaving] = useState(false);
   const [dateError, setDateError] = useState<string | null>(null);
@@ -275,7 +286,9 @@ export function RamsStudyPage() {
 
   const toCheck = dataset?.checks.filter((c) => c.severity === "warning").length ?? 0;
   const archived = study?.status === "archived";
-  const editable = canAnalyze && !archived;
+  const validated = study?.revision_state === "validated";
+  // A validated revision is frozen until the next one is opened (the backend refuses changes).
+  const editable = canAnalyze && !archived && (study?.editable ?? true);
 
   /** A document of the study, with its scope card above it, as the steps always were. */
   const renderDocument = (doc: DocKey) =>
@@ -414,6 +427,26 @@ export function RamsStudyPage() {
                         <Pencil className="mr-2 h-4 w-4" aria-hidden />
                         {t("rams.studies.rename")}
                       </DropdownMenuItem>
+                      {study.revision_state != null ? (
+                        <DropdownMenuItem
+                          disabled={!canManage}
+                          title={reasonFor(P.RAM_MANAGE)}
+                          onSelect={() => setRevisionStep(validated ? "open" : "validate")}
+                        >
+                          {validated ? (
+                            <FilePlus2 className="mr-2 h-4 w-4" aria-hidden />
+                          ) : (
+                            <BadgeCheck className="mr-2 h-4 w-4" aria-hidden />
+                          )}
+                          {validated
+                            ? t("rams.revisions.openMenu", { no: (study.revision_no ?? 0) + 1 })
+                            : t("rams.revisions.validateMenu", { no: study.revision_no ?? 1 })}
+                        </DropdownMenuItem>
+                      ) : null}
+                      <DropdownMenuItem onSelect={() => setRevisionsOpen(true)}>
+                        <History className="mr-2 h-4 w-4" aria-hidden />
+                        {t("rams.revisions.menu")}
+                      </DropdownMenuItem>
                     </DropdownMenuContent>
                   </DropdownMenu>
                 ) : null}
@@ -475,6 +508,22 @@ export function RamsStudyPage() {
             await load();
           }}
         />
+      ) : null}
+      {study ? (
+        <>
+          <StudyRevisionStepDialog
+            open={revisionStep != null}
+            onOpenChange={(o) => !o && setRevisionStep(null)}
+            study={study}
+            mode={revisionStep ?? "validate"}
+            onDone={() => void load()}
+          />
+          <StudyRevisionsDialog
+            open={revisionsOpen}
+            onOpenChange={setRevisionsOpen}
+            study={study}
+          />
+        </>
       ) : null}
     </ModulePageShell>
   );

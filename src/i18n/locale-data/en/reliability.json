@@ -1174,7 +1174,64 @@
       "currentLegend": "Current practice",
       "recomputeError": "The analysis could not be recomputed: the figures shown are from the last successful calculation",
       "recomputeRetry": "Recompute",
-      "goToData": "Go to step 1 (data)"
+      "goToData": "Go to step 1 (data)",
+      "checks": {
+        "title": "Checks of the life analysis",
+        "hint": "Is the Weibull law a good fit for these records, is it really different from a constant failure rate, and are failures becoming more or less frequent over time? Recomputed when the records change.",
+        "loading": "Running the checks…",
+        "error": "The checks could not be run",
+        "fitTitle": "Fit of the Weibull law",
+        "noFit": "Not enough failures to test the fit.",
+        "ad": {
+          "adequate": "The Weibull law fits the records",
+          "rejected": "The Weibull law does not fit the records well",
+          "unknown": "Fit not tested at 5 %",
+          "pLine": "Anderson–Darling A² = {{a2}}, p = {{p}} ({{n}} simulated samples).",
+          "criticalLine": "Anderson–Darling A²* = {{a2}}, limit at 5 %: {{c}}.",
+          "statLine": "Anderson–Darling A² = {{a2}}."
+        },
+        "exp": {
+          "differs": "The failure rate changes with age (β ≠ 1)",
+          "same": "A constant failure rate explains the records as well (β ≈ 1)",
+          "line": "Likelihood-ratio test against the exponential law: p = {{p}}. Constant-rate mean time between failures: {{mean}} h."
+        },
+        "aicCaption": "Comparison of the Weibull and exponential laws",
+        "model": "Law",
+        "logLik": "Log-likelihood",
+        "preferred": "preferred (lower AIC)",
+        "models": {
+          "weibull": "Weibull",
+          "exponential": "Exponential (constant rate)"
+        },
+        "competing": "If the other failure modes were {{alternative}}: β = {{beta}}, η = {{eta}} h ({{failures}} failures).",
+        "competingNoFit": "If the other failure modes were {{alternative}}, there would not be enough failures for a fit.",
+        "competingMode": {
+          "ignore": "ignored",
+          "suspend": "counted as suspensions"
+        },
+        "trendTitle": "Trend of the failures",
+        "noTrend": "Not enough failures to test a trend.",
+        "trend": {
+          "deteriorating": "Failures are becoming more frequent",
+          "improving": "Failures are becoming less frequent",
+          "no_trend": "No significant trend",
+          "insufficient_data": "Too few failures for a trend verdict"
+        },
+        "trendBasis": "{{failures}} failures on {{systems}} items over {{hours}} h of operation, tested at 5 % (two-sided).",
+        "renewalTitle": "Repairs may not restore the items to as good as new",
+        "renewalBody": "The trend suggests the items age between repairs: the Weibull life analysis assumes each repair renews the item. Read its interval with care and look at the trend figures.",
+        "trendCaption": "Trend tests",
+        "test": "Test",
+        "statistic": "Statistic",
+        "tests": {
+          "mil": "MIL-HDBK-189",
+          "laplace": "Laplace"
+        },
+        "crowBeta": "Crow-AMSAA β",
+        "crowBetaHint": "β < 1: improving, β > 1: deteriorating. {{confidence}} % interval: {{lo}} – {{hi}}",
+        "crowMtbf": "Current MTBF",
+        "crowMtbfHint": "Interval: {{lo}} – {{hi}} h"
+      }
     },
     "cost": {
       "title": "Optimal replacement interval",
@@ -2507,6 +2564,72 @@
         },
         "fitRefused": "The study fit (β outside 0.1–20) cannot be used as a unit life."
       }
+    },
+    "spares": {
+      "title": "Spare parts",
+      "hint": "Smallest stock of this part that covers the failures expected during the replenishment lead time at the target service level (Poisson demand). Nothing is saved.",
+      "quantity": "Installed quantity",
+      "quantityHint": "Items of this part in service",
+      "mtbfSource": "Mean time between failures",
+      "sources": {
+        "study": "From this study",
+        "typed": "Typed"
+      },
+      "studyMtbf": "Mean life of the study's Weibull fit: {{hours}} h",
+      "mtbf": "Mean time between failures (h)",
+      "leadTime": "Replenishment lead time (h)",
+      "leadTimeHint": "From order to the part on the shelf",
+      "service": "Target service level (%)",
+      "serviceHint": "Chance that a part is in stock when a failure occurs",
+      "stock": "Current stock",
+      "stockHint": "Optional: to see the level it gives",
+      "needInputs": "Enter the quantity, the mean time between failures, the lead time and the target level.",
+      "error": "The stock could not be calculated",
+      "recommended": "Recommended stock",
+      "recommendedHint": "Service level reached: {{level}}",
+      "demand": "Expected failures over the lead time",
+      "demandHint": "Mean of the Poisson demand",
+      "current": "Current stock {{stock}}: service level {{level}}",
+      "currentOk": "The current stock meets the target.",
+      "currentShort": "Below the target: {{missing}} more needed.",
+      "levelsCaption": "Service level by stock",
+      "colStock": "Stock",
+      "colService": "Service level"
+    },
+    "revisions": {
+      "menu": "Revisions…",
+      "validateMenu": "Validate revision {{no}}…",
+      "openMenu": "Open revision {{no}}",
+      "validateTitle": "Validate revision {{no}}",
+      "validateBody": "The study report is frozen and signed with a digest; the study becomes read-only until the next revision is opened.",
+      "openTitle": "Open revision {{no}}",
+      "openBody": "The validated revision stays as it is in the history. The study becomes editable again as a new draft revision.",
+      "note": "Validation note (optional)",
+      "noteCount": "{{n}} / {{max}} characters",
+      "refused": "Not done",
+      "cancel": "Cancel",
+      "validate": "Validate",
+      "open": "Open the revision",
+      "title": "Revisions of the study",
+      "hint": "Every validated revision with its frozen report. Check confirms the stored report is unchanged and says whether the study still holds what was validated.",
+      "loading": "Loading the revisions…",
+      "loadError": "The revisions could not be loaded",
+      "none": "No revision validated yet.",
+      "colRevision": "Revision",
+      "colValidated": "Validated",
+      "colNote": "Note",
+      "colActions": "Actions",
+      "validatedBy": "{{name}}, {{at}}",
+      "unknownUser": "Unknown user",
+      "check": "Check",
+      "save": "Save the report",
+      "saved": "Report saved",
+      "digestOk": "Report intact",
+      "digestBad": "Report altered since validation",
+      "digestUnknown": "Report not checked",
+      "matches": "the study still matches",
+      "changed": "the study has changed since",
+      "matchUnknown": "comparison not possible"
     }
   },
   "errors": {
