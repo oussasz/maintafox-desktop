@@ -220,10 +220,10 @@ describe("SilTool", () => {
     expect(screen.getByText("Complete the marked fields to get the result.")).toBeInTheDocument();
 
     fireEvent.click(screen.getByRole("button", { name: "10 years" }));
-    for (const input of screen.getAllByLabelText("Dangerous λD per channel (FIT)")) {
+    for (const input of screen.getAllByLabelText(/^Dangerous λD per channel \(FIT\)/)) {
       fireEvent.change(input, { target: { value: "500" } });
     }
-    for (const input of screen.getAllByLabelText("Diagnostic coverage (%)")) {
+    for (const input of screen.getAllByLabelText(/^Diagnostic coverage \(%\)/)) {
       fireEvent.change(input, { target: { value: "60" } });
     }
 
