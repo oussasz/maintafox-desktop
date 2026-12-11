@@ -33,6 +33,18 @@ export function riskTone(value: string | null | undefined): Tone {
   }
 }
 
+/** Level bars of a supplier risk (a graded severity, so it reads as a level): 3 high, 2 medium, 1 low. */
+export function riskLevelBars(value: string | null | undefined): 1 | 2 | 3 {
+  switch (normalizeRiskLevel(value)) {
+    case "HIGH":
+      return 3;
+    case "MEDIUM":
+      return 2;
+    default:
+      return 1;
+  }
+}
+
 /** Effective unit price used for comparison: actual last price, else the negotiated hint. */
 export function effectiveUnitPrice(source: SupplierArticleSource): number | null {
   return source.last_price ?? source.unit_price_hint;

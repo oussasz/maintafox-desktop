@@ -23,9 +23,7 @@ import {
 } from "@/components/detail";
 import { ArticleConsumptionChart } from "@/components/inventory/ArticleConsumptionChart";
 import { InventoryAdjustmentDialog } from "@/components/inventory/InventoryAdjustmentDialog";
-import { NegativeStockBadge } from "@/components/inventory/NegativeStockBadge";
 import { ReservationInsightsPanel } from "@/components/inventory/ReservationInsightsPanel";
-import { StockTransferAction } from "@/components/inventory/StockTransferAction";
 import {
   type SourceSupplierOption,
   SupplierArticleSourcesSection,
@@ -36,14 +34,16 @@ import {
   computeArticleKpis,
 } from "@/components/inventory/article-activity";
 import {
-  type PricedPurchase,
-  summarizeSupplierPrices,
-} from "@/components/inventory/supplier-price-history";
+  DocumentLinksTable,
+  EquivalentsTable,
+  PurchaseHistoryTable,
+  RepairableHistoryTable,
+  StockPositionsTable,
+  UsedOnTable,
+} from "@/components/inventory/article-detail-tables";
 import { useLookupOptions } from "@/components/inventory/use-lookup-options";
 import { BackToOriginButton } from "@/components/ui/back-to-origin-button";
-import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent } from "@/components/ui/card";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { ErrorState, LoadingState } from "@/components/ui/data-state";
 import {
@@ -60,8 +60,11 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
+import { EmptyState } from "@/components/ui/empty-state";
+import { HelpHint } from "@/components/ui/help-hint";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { PanelHeader } from "@/components/ui/panel-header";
 import {
   Select,
   SelectContent,
@@ -70,7 +73,7 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { StatusChip } from "@/components/ui/status-chip";
-import { PROCUREMENT_STATUS_TONE, REPAIRABLE_STATUS_TONE, toneOf } from "@/design-system/tone";
+import { mfCard, mfEntityForm } from "@/design-system/tokens";
 import { useFormatters } from "@/hooks/use-formatters";
 import { formatOrDash, formatSiteLabel } from "@/lib/display";
 import { cn } from "@/lib/utils";
@@ -94,6 +97,9 @@ import {
 import { useInventoryStore } from "@/stores/inventory-store";
 import type { ArticleEquivalent } from "@shared/ipc-types";
 import { P } from "@shared/rbac/permissions.generated";
+
+/** Panel of one detail view (the shared panel recipe, its content spaced on the 13 step). */
+const panelClass = cn(mfCard.panel, "space-y-f13");
 
 export type ArticleDetailView =
   | "details"
@@ -188,7 +194,7 @@ export function ArticleDetailWorkspace({
 }: ArticleDetailWorkspaceProps) {
   const { t } = useTranslation("inventory");
   const { t: tc } = useTranslation("common");
-  const { formatDate, formatDateTime, formatNumber, formatCurrency } = useFormatters();
+  const { formatDateTime, formatNumber, formatCurrency } = useFormatters();
   const storeArticles = useInventoryStore((s) => s.articles);
   const equivalenceTypes = useLookupOptions("inventory.equivalence_type");
   const documentPurposes = useLookupOptions("inventory.document_link_purpose");
@@ -271,10 +277,6 @@ export function ArticleDetailWorkspace({
   const formatQty = useCallback(
     (n: number) => formatNumber(n, { maximumFractionDigits: 3 }),
     [formatNumber],
-  );
-  const dateLabel = useCallback(
-    (v: string | null | undefined) => (v ? formatDate(v) : "—"),
-    [formatDate],
   );
 
   const handleStockAdjusted = useCallback(() => {
@@ -396,13 +398,13 @@ export function ArticleDetailWorkspace({
   const lowStock = isBelowReorderPoint(article);
 
   return (
-    <div className="flex h-full flex-col space-y-4 overflow-auto p-4">
+    <div className="flex h-full flex-col space-y-f13 overflow-auto p-f13">
       {onBackToOrigin ? <BackToOriginButton onClick={onBackToOrigin} /> : null}
       <EntityDetailHeader
         code={article.article_code}
         designation={article.article_name}
         statusSlot={
-          <div className="flex flex-wrap items-center gap-1.5">
+          <div className="flex flex-wrap items-center gap-f5">
             <StatusChip
               label={article.is_active === 1 ? tc("status.active") : tc("status.inactive")}
               kind="plain"
@@ -475,18 +477,18 @@ export function ArticleDetailWorkspace({
                 </Button>
               </DropdownMenuTrigger>
               <DropdownMenuContent align="start" className="w-52">
-                <DropdownMenuItem className="gap-2" onClick={onEdit}>
-                  <Pencil className="h-3.5 w-3.5" aria-hidden />
+                <DropdownMenuItem className="gap-f8" onClick={onEdit}>
+                  <Pencil className="size-f13" aria-hidden />
                   {tc("action.edit")}
                 </DropdownMenuItem>
                 {article.is_active === 1 ? (
                   <>
                     <DropdownMenuSeparator />
                     <DropdownMenuItem
-                      className="gap-2 text-status-danger focus:text-status-danger"
+                      className="gap-f8 text-tone-danger-fg focus:text-tone-danger-fg"
                       onClick={onDeactivate}
                     >
-                      <AlertTriangle className="h-3.5 w-3.5" aria-hidden />
+                      <AlertTriangle className="size-f13" aria-hidden />
                       {t("detail.actions.deactivate")}
                     </DropdownMenuItem>
                   </>
@@ -552,218 +554,111 @@ export function ArticleDetailWorkspace({
 
       {/* ── ACTIVITY ── */}
       {activeView === "activity" ? (
-        <Card>
-          <CardContent className="pt-4">
-            <SectionBody section={activitySection}>
-              <EntityActivityTimeline
-                items={activityItems}
-                emptyLabel={t("detail.activity.empty")}
-                ariaLabel={t("detail.activity.title")}
-                todayLabel={t("detail.activity.today")}
-                searchPlaceholder={t("detail.activity.search")}
-                kindAllLabel={t("detail.activity.kindAll")}
-                periodAllLabel={t("detail.activity.periodAll")}
-                period30dLabel={t("detail.activity.period30d")}
-                period90dLabel={t("detail.activity.period90d")}
-                typeLabel={(key) =>
-                  t(`detail.activity.types.${key}`, {
-                    defaultValue: t("detail.activity.types.other"),
-                  })
-                }
-                kindFilterOptions={[
-                  { value: "all", label: t("detail.activity.kindAll") },
-                  { value: "created", label: t("detail.activity.kinds.created") },
-                  { value: "edited", label: t("detail.activity.kinds.edited") },
-                  { value: "stock_movement", label: t("detail.activity.kinds.stock_movement") },
-                  {
-                    value: "reservation_created",
-                    label: t("detail.activity.kinds.reservation_created"),
-                  },
-                  {
-                    value: "reservation_released",
-                    label: t("detail.activity.kinds.reservation_released"),
-                  },
-                ]}
-              />
-            </SectionBody>
-          </CardContent>
-        </Card>
+        <section className={panelClass}>
+          <SectionBody section={activitySection}>
+            <EntityActivityTimeline
+              items={activityItems}
+              emptyLabel={t("detail.activity.empty")}
+              ariaLabel={t("detail.activity.title")}
+              todayLabel={t("detail.activity.today")}
+              searchPlaceholder={t("detail.activity.search")}
+              kindAllLabel={t("detail.activity.kindAll")}
+              periodAllLabel={t("detail.activity.periodAll")}
+              period30dLabel={t("detail.activity.period30d")}
+              period90dLabel={t("detail.activity.period90d")}
+              typeLabel={(key) =>
+                t(`detail.activity.types.${key}`, {
+                  defaultValue: t("detail.activity.types.other"),
+                })
+              }
+              kindFilterOptions={[
+                { value: "all", label: t("detail.activity.kindAll") },
+                { value: "created", label: t("detail.activity.kinds.created") },
+                { value: "edited", label: t("detail.activity.kinds.edited") },
+                { value: "stock_movement", label: t("detail.activity.kinds.stock_movement") },
+                {
+                  value: "reservation_created",
+                  label: t("detail.activity.kinds.reservation_created"),
+                },
+                {
+                  value: "reservation_released",
+                  label: t("detail.activity.kinds.reservation_released"),
+                },
+              ]}
+            />
+          </SectionBody>
+        </section>
       ) : null}
 
       {/* ── STOCK POSITIONS ── */}
       {activeView === "stock_positions" ? (
-        <Card>
-          <CardContent className="space-y-2 pt-4">
-            <SectionBody section={balances}>
-              {balances.data.length === 0 ? (
-                <p className="text-sm text-text-muted">{t("detail.stockPositions.empty")}</p>
-              ) : (
-                balances.data.map((b) => (
-                  <div
-                    key={b.id}
-                    className="rounded-tile border border-surface-border p-2.5 text-sm"
-                  >
-                    <div className="flex items-start justify-between gap-2">
-                      <div className="font-medium">
-                        {formatSiteLabel(b.warehouse_code, b.warehouse_name)}
-                        <span className="text-text-muted"> / </span>
-                        {formatSiteLabel(b.location_code, b.location_name)}
-                      </div>
-                      <StockTransferAction
-                        article={article}
-                        balance={b}
-                        onTransferred={handleStockAdjusted}
-                      />
-                    </div>
-                    <div className="mt-1 flex flex-wrap items-center gap-x-1 text-xs text-text-muted">
-                      <NegativeStockBadge onHand={b.on_hand_qty} available={b.available_qty} />
-                      {t("detail.kpis.onHand")}: {formatQty(b.on_hand_qty)} ·{" "}
-                      {t("detail.kpis.reserved")}: {formatQty(b.reserved_qty)} ·{" "}
-                      {t("detail.kpis.available")}: {formatQty(b.available_qty)} ·{" "}
-                      {t("detail.kpis.avgCost")}:{" "}
-                      {b.moving_avg_unit_cost != null
-                        ? formatCurrency(b.moving_avg_unit_cost)
-                        : t("detail.stockPositions.notValued")}
-                    </div>
-                  </div>
-                ))
-              )}
-            </SectionBody>
-          </CardContent>
-        </Card>
+        <section className={panelClass}>
+          <SectionBody section={balances}>
+            {balances.data.length === 0 ? (
+              <EmptyState title={t("detail.stockPositions.empty")} />
+            ) : (
+              <StockPositionsTable
+                rows={balances.data}
+                article={article}
+                onTransferred={handleStockAdjusted}
+              />
+            )}
+          </SectionBody>
+        </section>
       ) : null}
 
       {/* ── RESERVATIONS ── */}
       {activeView === "reservations" ? (
-        <Card>
-          <CardContent className="space-y-4 pt-4">
-            <SectionBody section={reservations}>
-              <ReservationInsightsPanel reservations={reservations.data} />
-            </SectionBody>
-            <ArticleConsumptionChart articleId={article.id} />
-          </CardContent>
-        </Card>
+        <section className={panelClass}>
+          <SectionBody section={reservations}>
+            <ReservationInsightsPanel reservations={reservations.data} />
+          </SectionBody>
+          <ArticleConsumptionChart articleId={article.id} />
+        </section>
       ) : null}
 
       {/* ── PURCHASE HISTORY ── */}
       {activeView === "purchase_history" ? (
-        <Card>
-          <CardContent className="pt-4">
-            <SectionBody section={purchaseHistory}>
-              {purchaseHistory.data.length === 0 ? (
-                <p className="text-sm text-text-muted">{t("article.purchaseHistory.empty")}</p>
-              ) : (
-                <div className="space-y-2">
-                  <SupplierPriceTable rows={purchaseHistory.data} />
-                  {purchaseHistory.data.map((row) => (
-                    <div
-                      key={row.purchase_order_id}
-                      className="rounded-tile border border-surface-border p-2.5 text-sm"
-                    >
-                      <div className="flex flex-wrap items-center gap-2">
-                        {onOpenPurchaseOrder ? (
-                          <button
-                            type="button"
-                            className="min-h-f21 font-mono font-medium text-primary hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-                            onClick={() => onOpenPurchaseOrder(row.purchase_order_id)}
-                          >
-                            {row.po_number}
-                          </button>
-                        ) : (
-                          <span className="font-mono font-medium">{row.po_number}</span>
-                        )}
-                        <StatusChip
-                          label={t(`procurement.statuses.${row.status}`, {
-                            defaultValue: row.status,
-                          })}
-                          tone={toneOf(PROCUREMENT_STATUS_TONE, row.status)}
-                          flow="procurement"
-                          code={row.status}
-                        />
-                        {row.supplier_name ? (
-                          <span className="text-xs text-text-muted">{row.supplier_name}</span>
-                        ) : null}
-                      </div>
-                      <div className="mt-1 flex flex-wrap gap-4 text-xs text-text-muted">
-                        <span>
-                          {t("article.purchaseHistory.columns.orderedQty")}:{" "}
-                          {formatQty(row.ordered_qty)}
-                        </span>
-                        <span>
-                          {t("article.purchaseHistory.columns.receivedQty")}:{" "}
-                          {formatQty(row.received_qty)}
-                        </span>
-                        {row.unit_price != null ? (
-                          <span>
-                            {t("article.purchaseHistory.columns.unitPrice")}:{" "}
-                            {formatCurrency(row.unit_price)}
-                          </span>
-                        ) : null}
-                        {row.ordered_at ? <span>{dateLabel(row.ordered_at)}</span> : null}
-                      </div>
-                    </div>
-                  ))}
-                </div>
-              )}
-            </SectionBody>
-          </CardContent>
-        </Card>
+        <section className={panelClass}>
+          <SectionBody section={purchaseHistory}>
+            {purchaseHistory.data.length === 0 ? (
+              <EmptyState title={t("article.purchaseHistory.empty")} />
+            ) : (
+              <PurchaseHistoryTable
+                rows={purchaseHistory.data}
+                onOpenPurchaseOrder={onOpenPurchaseOrder}
+              />
+            )}
+          </SectionBody>
+        </section>
       ) : null}
 
       {/* ── USED ON (where-used list from the equipment parts lists) ── */}
       {activeView === "used_on" ? (
-        <Card>
-          <CardContent className="space-y-3 pt-4">
-            <p className="text-sm text-text-muted">{t("article.usedOn.hint")}</p>
-            <SectionBody section={usedOn}>
-              {usedOn.data.length === 0 ? (
-                <p className="text-sm text-text-muted">{t("article.usedOn.empty")}</p>
-              ) : (
-                <table className="w-full text-sm">
-                  <thead>
-                    <tr className="border-b border-surface-border text-left text-text-muted">
-                      <th className="py-2 pr-3 font-medium">
-                        {t("article.usedOn.columns.equipment")}
-                      </th>
-                      <th className="py-2 pr-3 text-right font-medium">
-                        {t("article.usedOn.columns.quantity")}
-                      </th>
-                      <th className="py-2 font-medium">{t("article.usedOn.columns.critical")}</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {usedOn.data.map((u) => (
-                      <tr key={u.asset_id} className="border-b border-surface-border last:border-0">
-                        <td className="py-2 pr-3">
-                          <span className="font-medium">{u.asset_code}</span>{" "}
-                          <span className="text-text-secondary">{u.asset_name}</span>
-                        </td>
-                        <td className="py-2 pr-3 text-right tabular-nums">
-                          {formatNumber(u.quantity)}
-                        </td>
-                        <td className="py-2">
-                          {u.is_critical_spare ? (
-                            <Badge tone="danger">{t("article.usedOn.critical")}</Badge>
-                          ) : (
-                            "—"
-                          )}
-                        </td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              )}
-            </SectionBody>
-          </CardContent>
-        </Card>
+        <section className={panelClass}>
+          <div className="flex items-center gap-f5">
+            <h3 className={mfEntityForm.sectionTitle}>{t("article.sections.usedOn")}</h3>
+            <HelpHint label={t("article.sections.usedOn")}>
+              <p>{t("article.usedOn.hint")}</p>
+            </HelpHint>
+          </div>
+          <SectionBody section={usedOn}>
+            {usedOn.data.length === 0 ? (
+              <EmptyState title={t("article.usedOn.empty")} />
+            ) : (
+              <UsedOnTable rows={usedOn.data} />
+            )}
+          </SectionBody>
+        </section>
       ) : null}
 
       {/* ── EQUIVALENTS ── */}
       {activeView === "equivalents" ? (
-        <Card>
-          <CardContent className="pt-4">
-            <div className="mb-3 flex items-center justify-between">
-              <p className="text-sm font-medium">{t("article.sections.equivalents")}</p>
+        <section className={panelClass}>
+          <PanelHeader
+            level={3}
+            title={t("article.sections.equivalents")}
+            actions={
               <PermissionGate permission={P.INV_MANAGE}>
                 <Button
                   variant="outline"
@@ -778,100 +673,42 @@ export function ArticleDetailWorkspace({
                   {t("article.actions.addEquivalent")}
                 </Button>
               </PermissionGate>
-            </div>
-            <SectionBody section={equivalents}>
-              {equivalents.data.length === 0 ? (
-                <p className="text-sm text-text-muted">{t("article.equivalents.empty")}</p>
-              ) : (
-                <div className="space-y-2">
-                  {equivalents.data.map((eq) => (
-                    <div
-                      key={eq.id}
-                      className="flex flex-wrap items-center gap-2 rounded-tile border border-surface-border p-2.5 text-sm"
-                    >
-                      <span className="font-medium">
-                        {eq.equivalent_code} — {eq.equivalent_name}
-                      </span>
-                      <Badge variant="outline" className="text-[10px]">
-                        {equivalenceTypes.labelOf(eq.equivalence_type)}
-                      </Badge>
-                      {eq.is_bidirectional === 1 ? (
-                        <span className="text-xs text-text-muted">
-                          {t("article.equivalents.fields.bidirectional")}
-                        </span>
-                      ) : null}
-                      {eq.notes ? (
-                        <span className="text-xs text-text-muted">{eq.notes}</span>
-                      ) : null}
-                      <PermissionGate permission={P.INV_MANAGE}>
-                        <Button
-                          variant="ghost"
-                          className="ml-auto px-2 text-xs text-status-danger hover:text-status-danger"
-                          onClick={() => setEquivToRemove(eq)}
-                        >
-                          {t("article.equivalents.remove")}
-                        </Button>
-                      </PermissionGate>
-                    </div>
-                  ))}
-                </div>
-              )}
-            </SectionBody>
-          </CardContent>
-        </Card>
+            }
+          />
+          <SectionBody section={equivalents}>
+            {equivalents.data.length === 0 ? (
+              <EmptyState title={t("article.equivalents.empty")} />
+            ) : (
+              <EquivalentsTable
+                rows={equivalents.data}
+                typeLabel={equivalenceTypes.labelOf}
+                onRemove={setEquivToRemove}
+              />
+            )}
+          </SectionBody>
+        </section>
       ) : null}
 
       {/* ── REPAIRABLE HISTORY ── */}
       {activeView === "repairable_history" ? (
-        <Card>
-          <CardContent className="pt-4">
-            <SectionBody section={repairableHistory}>
-              {repairableHistory.data.length === 0 ? (
-                <p className="text-sm text-text-muted">{t("article.repairableHistory.empty")}</p>
-              ) : (
-                <div className="space-y-2">
-                  {repairableHistory.data.map((row) => (
-                    <div
-                      key={row.order_id}
-                      className="rounded-tile border border-surface-border p-2.5 text-sm"
-                    >
-                      <div className="flex flex-wrap items-center gap-2">
-                        <span className="font-mono font-medium">{row.order_code}</span>
-                        <StatusChip
-                          label={t(`procurement.repairableStatuses.${row.status}`, {
-                            defaultValue: row.status,
-                          })}
-                          tone={toneOf(REPAIRABLE_STATUS_TONE, row.status)}
-                          flow="repairable"
-                          code={row.status}
-                        />
-                        <span className="tabular-nums">×{formatQty(row.quantity)}</span>
-                      </div>
-                      <div className="mt-1 flex flex-wrap gap-4 text-xs text-text-muted">
-                        {row.reason ? <span>{row.reason}</span> : null}
-                        {row.repair_cost != null ? (
-                          <span>
-                            {t("article.repairableHistory.columns.cost")}:{" "}
-                            {formatCurrency(row.repair_cost)}
-                          </span>
-                        ) : null}
-                        <span>{dateLabel(row.created_at)}</span>
-                      </div>
-                    </div>
-                  ))}
-                </div>
-              )}
-            </SectionBody>
-          </CardContent>
-        </Card>
+        <section className={panelClass}>
+          <SectionBody section={repairableHistory}>
+            {repairableHistory.data.length === 0 ? (
+              <EmptyState title={t("article.repairableHistory.empty")} />
+            ) : (
+              <RepairableHistoryTable rows={repairableHistory.data} />
+            )}
+          </SectionBody>
+        </section>
       ) : null}
 
       {/* ── DOCUMENTS ── */}
       {activeView === "documents" ? (
-        <Card>
-          <CardContent className="pt-4">
-            <div className="mb-3 flex items-center justify-between">
-              <p className="text-sm font-medium">{t("article.sections.documents")}</p>
+        <section className={panelClass}>
+          <PanelHeader
+            level={3}
+            title={t("article.sections.documents")}
+            actions={
               <PermissionGate permission={P.INV_MANAGE}>
                 <Button
                   variant="outline"
@@ -885,34 +722,19 @@ export function ArticleDetailWorkspace({
                   {t("article.actions.addDocumentLink")}
                 </Button>
               </PermissionGate>
-            </div>
-            <SectionBody section={documentLinks}>
-              {documentLinks.data.length === 0 ? (
-                <p className="text-sm text-text-muted">{t("article.documents.empty")}</p>
-              ) : (
-                <div className="space-y-2">
-                  {documentLinks.data.map((doc) => (
-                    <div
-                      key={doc.id}
-                      className="flex flex-wrap items-center gap-2 rounded-tile border border-surface-border p-2.5 text-sm"
-                    >
-                      <span className="break-all font-medium">{doc.document_ref}</span>
-                      <Badge variant="outline" className="text-[10px]">
-                        {documentPurposes.labelOf(doc.link_purpose)}
-                      </Badge>
-                      {doc.is_primary === 1 ? (
-                        <Badge variant="secondary" className="text-[10px]">
-                          {t("article.documents.columns.primary")}
-                        </Badge>
-                      ) : null}
-                      <span className="text-xs text-text-muted">{dateLabel(doc.valid_from)}</span>
-                    </div>
-                  ))}
-                </div>
-              )}
-            </SectionBody>
-          </CardContent>
-        </Card>
+            }
+          />
+          <SectionBody section={documentLinks}>
+            {documentLinks.data.length === 0 ? (
+              <EmptyState title={t("article.documents.empty")} />
+            ) : (
+              <DocumentLinksTable
+                rows={documentLinks.data}
+                purposeLabel={documentPurposes.labelOf}
+              />
+            )}
+          </SectionBody>
+        </section>
       ) : null}
 
       {/* ── DETAILS ── */}
@@ -1111,7 +933,7 @@ export function ArticleDetailWorkspace({
                 </p>
               ) : null}
             </div>
-            <div className="flex items-center gap-2">
+            <div className="flex items-center gap-f8">
               <input
                 id="equiv-bidirectional"
                 type="checkbox"
@@ -1132,7 +954,7 @@ export function ArticleDetailWorkspace({
               />
             </div>
           </div>
-          <DialogFooter className="gap-2">
+          <DialogFooter className="gap-f8">
             <Button variant="outline" onClick={() => setEquivFormOpen(false)}>
               {tc("action.cancel")}
             </Button>
@@ -1198,7 +1020,7 @@ export function ArticleDetailWorkspace({
                 </p>
               ) : null}
             </div>
-            <div className="flex items-center gap-2">
+            <div className="flex items-center gap-f8">
               <input
                 id="doc-primary"
                 type="checkbox"
@@ -1211,7 +1033,7 @@ export function ArticleDetailWorkspace({
               </Label>
             </div>
           </div>
-          <DialogFooter className="gap-2">
+          <DialogFooter className="gap-f8">
             <Button variant="outline" onClick={() => setDocFormOpen(false)}>
               {tc("action.cancel")}
             </Button>
@@ -1224,78 +1046,6 @@ export function ArticleDetailWorkspace({
           </DialogFooter>
         </DialogContent>
       </Dialog>
-    </div>
-  );
-}
-
-/** Price history per supplier (UX L3-13): last and previous price, change, lowest and highest. */
-function SupplierPriceTable({ rows }: { rows: readonly PricedPurchase[] }) {
-  const { t } = useTranslation("inventory");
-  const { formatCurrency, formatNumber, formatDate } = useFormatters();
-  const summaries = summarizeSupplierPrices(rows);
-  if (summaries.length === 0) return null;
-  return (
-    <div className="overflow-x-auto rounded-tile border border-surface-border">
-      <table className="w-full text-xs">
-        <caption className="px-2.5 pt-2 text-left text-sm font-medium">
-          {t("article.priceHistory.title")}
-        </caption>
-        <thead className="text-text-muted">
-          <tr>
-            <th className="px-2.5 py-1.5 text-left font-medium">
-              {t("article.priceHistory.supplier")}
-            </th>
-            <th className="px-2.5 py-1.5 text-right font-medium">
-              {t("article.priceHistory.last")}
-            </th>
-            <th className="px-2.5 py-1.5 text-right font-medium">
-              {t("article.priceHistory.previous")}
-            </th>
-            <th className="px-2.5 py-1.5 text-right font-medium">
-              {t("article.priceHistory.change")}
-            </th>
-            <th className="px-2.5 py-1.5 text-right font-medium">
-              {t("article.priceHistory.range")}
-            </th>
-            <th className="px-2.5 py-1.5 text-right font-medium">
-              {t("article.priceHistory.purchases")}
-            </th>
-          </tr>
-        </thead>
-        <tbody>
-          {summaries.map((s) => (
-            <tr key={s.supplierId ?? "none"} className="border-t border-surface-border">
-              <td className="px-2.5 py-1.5">
-                {s.supplierName ?? t("article.priceHistory.noSupplier")}
-                {s.lastOrderedAt ? (
-                  <span className="ml-1 text-text-muted">({formatDate(s.lastOrderedAt)})</span>
-                ) : null}
-              </td>
-              <td className="px-2.5 py-1.5 text-right tabular-nums">
-                {formatCurrency(s.lastPrice)}
-              </td>
-              <td className="px-2.5 py-1.5 text-right tabular-nums">
-                {s.previousPrice != null ? formatCurrency(s.previousPrice) : "—"}
-              </td>
-              <td
-                className={cn(
-                  "px-2.5 py-1.5 text-right tabular-nums",
-                  s.changePct != null && s.changePct > 0 && "text-status-danger",
-                  s.changePct != null && s.changePct < 0 && "text-status-success",
-                )}
-              >
-                {s.changePct != null
-                  ? `${s.changePct > 0 ? "+" : ""}${formatNumber(s.changePct, { maximumFractionDigits: 1 })} %`
-                  : "—"}
-              </td>
-              <td className="px-2.5 py-1.5 text-right tabular-nums">
-                {formatCurrency(s.minPrice)} – {formatCurrency(s.maxPrice)}
-              </td>
-              <td className="px-2.5 py-1.5 text-right tabular-nums">{formatNumber(s.purchases)}</td>
-            </tr>
-          ))}
-        </tbody>
-      </table>
     </div>
   );
 }

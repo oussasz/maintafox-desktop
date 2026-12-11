@@ -1,6 +1,7 @@
 import type { ColumnDef } from "@tanstack/react-table";
 import { Columns3, List, MoreHorizontal } from "lucide-react";
 import {
+  type ReactNode,
   forwardRef,
   useCallback,
   useEffect,
@@ -79,14 +80,6 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { StatusChip } from "@/components/ui/status-chip";
-import {
-  Table,
-  TableBody,
-  TableCell,
-  TableHead,
-  TableHeader,
-  TableRow,
-} from "@/components/ui/table";
 import { Textarea } from "@/components/ui/textarea";
 import {
   POSTING_STATE_TONE,
@@ -103,7 +96,6 @@ import { useFormatters } from "@/hooks/use-formatters";
 import { usePermissions } from "@/hooks/use-permissions";
 import { appErrorReason } from "@/lib/app-error";
 import { formatAssetLabel, formatEntityCode, formatOrDash } from "@/lib/display";
-import { cn } from "@/lib/utils";
 import {
   type InventoryArticleRow,
   type InventorySupplierRow,
@@ -2207,20 +2199,16 @@ export const ProcurementRepairablePanel = forwardRef<
             <nav className="rounded-tile border p-2" aria-label={t("procurement.sectionsLabel")}>
               <div className="space-y-1">
                 {subTabs.map((tab) => (
-                  <button
+                  <Button
                     key={tab.id}
                     type="button"
+                    variant={activeTab === tab.id ? "default" : "ghost"}
                     aria-current={activeTab === tab.id ? "page" : undefined}
                     onClick={() => setActiveTab(tab.id)}
-                    className={cn(
-                      "min-h-f34 w-full rounded-tile px-3 py-2 text-left text-sm transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
-                      activeTab === tab.id
-                        ? "bg-primary text-primary-foreground"
-                        : "hover:bg-muted",
-                    )}
+                    className="w-full justify-start"
                   >
                     {tab.label}
-                  </button>
+                  </Button>
                 ))}
               </div>
             </nav>
@@ -2505,75 +2493,11 @@ export const ProcurementRepairablePanel = forwardRef<
                           {t("procurement.goodsReceipts.lines.empty")}
                         </p>
                       ) : (
-                        <Table>
-                          <TableHeader>
-                            <TableRow>
-                              <TableHead>
-                                {t("procurement.goodsReceipts.lines.columns.article")}
-                              </TableHead>
-                              <TableHead>
-                                {t("procurement.goodsReceipts.lines.columns.location")}
-                              </TableHead>
-                              <TableHead className="text-right">
-                                {t("procurement.goodsReceipts.lines.columns.received")}
-                              </TableHead>
-                              <TableHead className="text-right">
-                                {t("procurement.goodsReceipts.lines.columns.accepted")}
-                              </TableHead>
-                              <TableHead className="text-right">
-                                {t("procurement.goodsReceipts.lines.columns.rejected")}
-                              </TableHead>
-                              <TableHead>
-                                {t("procurement.goodsReceipts.lines.columns.reason")}
-                              </TableHead>
-                              <TableHead className="text-right">
-                                {t("procurement.goodsReceipts.lines.columns.returned")}
-                              </TableHead>
-                              <TableHead>
-                                <span className="sr-only">
-                                  {t("procurement.goodsReceipts.lines.columns.actions")}
-                                </span>
-                              </TableHead>
-                            </TableRow>
-                          </TableHeader>
-                          <TableBody>
-                            {grLines.map((line) => (
-                              <TableRow key={line.id}>
-                                <TableCell>
-                                  {formatAssetLabel(line.article_code, line.article_name)}
-                                </TableCell>
-                                <TableCell>{line.location_code}</TableCell>
-                                <TableCell className="text-right tabular-nums">
-                                  {qtyLabel(line.received_qty)}
-                                </TableCell>
-                                <TableCell className="text-right tabular-nums">
-                                  {qtyLabel(line.accepted_qty)}
-                                </TableCell>
-                                <TableCell className="text-right tabular-nums">
-                                  {qtyLabel(line.rejected_qty)}
-                                </TableCell>
-                                <TableCell>{formatOrDash(line.rejection_reason)}</TableCell>
-                                <TableCell
-                                  className="text-right tabular-nums"
-                                  title={line.return_reason ?? undefined}
-                                >
-                                  {qtyLabel(line.returned_qty)}
-                                </TableCell>
-                                <TableCell>
-                                  <PermissionGate permission={P.INV_RECEIVE}>
-                                    <Button
-                                      variant="outline"
-                                      disabled={line.accepted_qty - line.returned_qty <= 0}
-                                      onClick={() => setReturnLine(line)}
-                                    >
-                                      {t("procurement.goodsReceipts.return.action")}
-                                    </Button>
-                                  </PermissionGate>
-                                </TableCell>
-                              </TableRow>
-                            ))}
-                          </TableBody>
-                        </Table>
+                        <GoodsReceiptLinesTable
+                          lines={grLines}
+                          qtyLabel={qtyLabel}
+                          onReturn={setReturnLine}
+                        />
                       )}
                     </div>
                   ) : null}
@@ -2770,91 +2694,13 @@ export const ProcurementRepairablePanel = forwardRef<
                                   {t("procurement.suppliers.scorecard.lastDeliveriesEmpty")}
                                 </p>
                               ) : (
-                                <Table>
-                                  <TableHeader>
-                                    <TableRow>
-                                      <TableHead className="h-7 px-2 text-xs">
-                                        {t(
-                                          "procurement.suppliers.scorecard.deliveryColumns.receivedAt",
-                                        )}
-                                      </TableHead>
-                                      <TableHead className="h-7 px-2 text-xs">
-                                        {t("procurement.suppliers.scorecard.deliveryColumns.po")}
-                                      </TableHead>
-                                      <TableHead className="h-7 px-2 text-xs">
-                                        {t(
-                                          "procurement.suppliers.scorecard.deliveryColumns.article",
-                                        )}
-                                      </TableHead>
-                                      <TableHead className="h-7 px-2 text-right text-xs">
-                                        {t(
-                                          "procurement.suppliers.scorecard.deliveryColumns.orderedQty",
-                                        )}
-                                      </TableHead>
-                                      <TableHead className="h-7 px-2 text-right text-xs">
-                                        {t(
-                                          "procurement.suppliers.scorecard.deliveryColumns.acceptedQty",
-                                        )}
-                                      </TableHead>
-                                      <TableHead className="h-7 px-2 text-right text-xs">
-                                        {t(
-                                          "procurement.suppliers.scorecard.deliveryColumns.rejectedQty",
-                                        )}
-                                      </TableHead>
-                                      <TableHead className="h-7 px-2 text-right text-xs">
-                                        {t(
-                                          "procurement.suppliers.scorecard.deliveryColumns.leadTime",
-                                        )}
-                                      </TableHead>
-                                    </TableRow>
-                                  </TableHeader>
-                                  <TableBody>
-                                    {supplierScorecard.last_deliveries.map((delivery, index) => (
-                                      <TableRow
-                                        key={`${delivery.po_number}-${delivery.article_code}-${index}`}
-                                      >
-                                        <TableCell className="px-2 py-1.5 text-xs">
-                                          {dateLabel(delivery.received_at)}
-                                        </TableCell>
-                                        <TableCell className="px-2 py-1.5 font-mono text-xs">
-                                          {(() => {
-                                            const poId = purchaseOrderIdByNumber.get(
-                                              delivery.po_number,
-                                            );
-                                            if (!poId) return formatEntityCode(delivery.po_number);
-                                            return (
-                                              <button
-                                                type="button"
-                                                className="font-mono font-medium text-primary hover:underline"
-                                                onClick={() => openPoDetails(poId)}
-                                              >
-                                                {formatEntityCode(delivery.po_number)}
-                                              </button>
-                                            );
-                                          })()}
-                                        </TableCell>
-                                        <TableCell className="px-2 py-1.5 text-xs">
-                                          {formatAssetLabel(
-                                            delivery.article_code,
-                                            delivery.article_name,
-                                          )}
-                                        </TableCell>
-                                        <TableCell className="px-2 py-1.5 text-right text-xs tabular-nums">
-                                          {qtyLabel(delivery.ordered_qty)}
-                                        </TableCell>
-                                        <TableCell className="px-2 py-1.5 text-right text-xs tabular-nums">
-                                          {qtyLabel(delivery.accepted_qty)}
-                                        </TableCell>
-                                        <TableCell className="px-2 py-1.5 text-right text-xs tabular-nums">
-                                          {qtyLabel(delivery.rejected_qty)}
-                                        </TableCell>
-                                        <TableCell className="px-2 py-1.5 text-right text-xs tabular-nums">
-                                          {qtyLabel(delivery.actual_lead_time_days)}
-                                        </TableCell>
-                                      </TableRow>
-                                    ))}
-                                  </TableBody>
-                                </Table>
+                                <SupplierDeliveriesTable
+                                  deliveries={supplierScorecard.last_deliveries}
+                                  qtyLabel={qtyLabel}
+                                  dateLabel={dateLabel}
+                                  poIdByNumber={purchaseOrderIdByNumber}
+                                  onOpenPo={openPoDetails}
+                                />
                               )}
                             </div>
                           </div>
@@ -2878,60 +2724,14 @@ export const ProcurementRepairablePanel = forwardRef<
                               {t("procurement.suppliers.purchaseHistory.empty")}
                             </p>
                           ) : (
-                            <Table>
-                              <TableHeader>
-                                <TableRow>
-                                  <TableHead className="h-7 px-2 text-xs">
-                                    {t("procurement.suppliers.purchaseHistory.columns.orderedAt")}
-                                  </TableHead>
-                                  <TableHead className="h-7 px-2 text-xs">
-                                    {t("procurement.suppliers.purchaseHistory.columns.po")}
-                                  </TableHead>
-                                  <TableHead className="h-7 px-2 text-xs">
-                                    {t("procurement.suppliers.purchaseHistory.columns.article")}
-                                  </TableHead>
-                                  <TableHead className="h-7 px-2 text-right text-xs">
-                                    {t("procurement.suppliers.purchaseHistory.columns.orderedQty")}
-                                  </TableHead>
-                                  <TableHead className="h-7 px-2 text-right text-xs">
-                                    {t("procurement.suppliers.purchaseHistory.columns.unitPrice")}
-                                  </TableHead>
-                                  <TableHead className="h-7 px-2 text-xs">
-                                    {t("procurement.suppliers.purchaseHistory.columns.status")}
-                                  </TableHead>
-                                </TableRow>
-                              </TableHeader>
-                              <TableBody>
-                                {supplierPurchaseHistory.map((row) => (
-                                  <TableRow key={`${row.purchase_order_id}-${row.article_id}`}>
-                                    <TableCell className="px-2 py-1.5 text-xs">
-                                      {dateLabel(row.ordered_at)}
-                                    </TableCell>
-                                    <TableCell className="px-2 py-1.5 text-xs">
-                                      <button
-                                        type="button"
-                                        className="font-mono font-medium text-primary hover:underline"
-                                        onClick={() => openPoDetails(row.purchase_order_id)}
-                                      >
-                                        {formatEntityCode(row.po_number)}
-                                      </button>
-                                    </TableCell>
-                                    <TableCell className="px-2 py-1.5 text-xs">
-                                      {formatAssetLabel(row.article_code, row.article_name)}
-                                    </TableCell>
-                                    <TableCell className="px-2 py-1.5 text-right text-xs tabular-nums">
-                                      {qtyLabel(row.ordered_qty)}
-                                    </TableCell>
-                                    <TableCell className="px-2 py-1.5 text-right text-xs tabular-nums">
-                                      {moneyLabel(row.unit_price)}
-                                    </TableCell>
-                                    <TableCell className="px-2 py-1.5 text-xs">
-                                      {procurementStatusChip(row.status)}
-                                    </TableCell>
-                                  </TableRow>
-                                ))}
-                              </TableBody>
-                            </Table>
+                            <SupplierPurchaseHistoryTable
+                              rows={supplierPurchaseHistory}
+                              qtyLabel={qtyLabel}
+                              moneyLabel={moneyLabel}
+                              dateLabel={dateLabel}
+                              statusChip={procurementStatusChip}
+                              onOpenPo={openPoDetails}
+                            />
                           )}
                         </div>
 
@@ -3756,16 +3556,18 @@ export const ProcurementRepairablePanel = forwardRef<
             </div>
           </div>
           {repairArticleId > 0 ? (
-            <div className="mt-3 rounded-tile border border-dashed p-2 text-xs">
-              <div className="mb-1 font-semibold">
-                {t("procurement.repairables.form.balancesTitle")}
-              </div>
-              {repairBalances.length === 0 ? (
-                <div className="text-text-muted">
-                  {t("procurement.repairables.form.balancesEmpty")}
+            repairBalances.length === 0 ? (
+              <EmptyState
+                className="mt-f13"
+                title={t("procurement.repairables.form.balancesTitle")}
+                description={t("procurement.repairables.form.balancesEmpty")}
+              />
+            ) : (
+              <div className="mt-f13 rounded-tile border border-surface-border p-f8 text-xs">
+                <div className="mb-f5 font-semibold">
+                  {t("procurement.repairables.form.balancesTitle")}
                 </div>
-              ) : (
-                <ul className="space-y-1">
+                <ul className="space-y-f5">
                   {repairBalances.map((b) => (
                     <li key={`${b.id}-${b.location_id}`}>
                       {b.warehouse_code}/{b.location_code}:{" "}
@@ -3777,8 +3579,8 @@ export const ProcurementRepairablePanel = forwardRef<
                     </li>
                   ))}
                 </ul>
-              )}
-            </div>
+              </div>
+            )
           ) : null}
           <ActionReason className="text-right" data-testid="inv-repair-blocker">
             {disabledText(repairBlockerKey)}
@@ -4119,3 +3921,278 @@ export const ProcurementRepairablePanel = forwardRef<
     </div>
   );
 });
+
+// ─── Compact tables of the procurement sections ────────────────────────────────
+
+/** A purchase order number that opens the order (plain text when the order is not known). */
+function PoLink({ code, onOpen }: { code: string; onOpen: (() => void) | null }) {
+  if (!onOpen) return <span className="font-medium">{formatEntityCode(code)}</span>;
+  return (
+    <Button
+      type="button"
+      variant="link"
+      size="compact"
+      className="px-0 font-medium"
+      onClick={onOpen}
+    >
+      {formatEntityCode(code)}
+    </Button>
+  );
+}
+
+const NUM_END = { className: "text-end" } as const;
+
+/** Lines of the selected goods receipt, with the return action of each line. */
+function GoodsReceiptLinesTable({
+  lines,
+  qtyLabel,
+  onReturn,
+}: {
+  lines: GoodsReceiptLine[];
+  qtyLabel: (v: number | null | undefined) => string;
+  onReturn: (line: GoodsReceiptLine) => void;
+}) {
+  const { t } = useTranslation("inventory");
+  const columns = useMemo<ColumnDef<GoodsReceiptLine>[]>(() => {
+    const qty = (id: string, header: string, get: (l: GoodsReceiptLine) => number) => ({
+      id,
+      header,
+      enableSorting: false,
+      meta: NUM_END,
+      cell: ({ row }: { row: { original: GoodsReceiptLine } }) => (
+        <span className="tabular-nums">{qtyLabel(get(row.original))}</span>
+      ),
+    });
+    return [
+      {
+        id: "article",
+        header: t("procurement.goodsReceipts.lines.columns.article"),
+        enableSorting: false,
+        meta: { frozen: true },
+        cell: ({ row }) => formatAssetLabel(row.original.article_code, row.original.article_name),
+      },
+      {
+        id: "location",
+        header: t("procurement.goodsReceipts.lines.columns.location"),
+        enableSorting: false,
+        cell: ({ row }) => row.original.location_code,
+      },
+      qty("received", t("procurement.goodsReceipts.lines.columns.received"), (l) => l.received_qty),
+      qty("accepted", t("procurement.goodsReceipts.lines.columns.accepted"), (l) => l.accepted_qty),
+      qty("rejected", t("procurement.goodsReceipts.lines.columns.rejected"), (l) => l.rejected_qty),
+      {
+        id: "reason",
+        header: t("procurement.goodsReceipts.lines.columns.reason"),
+        enableSorting: false,
+        meta: { grow: true, growMinClass: "min-w-[9rem]" },
+        cell: ({ row }) => (
+          <span title={row.original.rejection_reason ?? undefined}>
+            {formatOrDash(row.original.rejection_reason)}
+          </span>
+        ),
+      },
+      {
+        id: "returned",
+        header: t("procurement.goodsReceipts.lines.columns.returned"),
+        enableSorting: false,
+        meta: NUM_END,
+        cell: ({ row }) => (
+          <span className="tabular-nums" title={row.original.return_reason ?? undefined}>
+            {qtyLabel(row.original.returned_qty)}
+          </span>
+        ),
+      },
+      {
+        id: "actions",
+        header: () => (
+          <span className="sr-only">{t("procurement.goodsReceipts.lines.columns.actions")}</span>
+        ),
+        enableSorting: false,
+        enableResizing: false,
+        meta: NUM_END,
+        cell: ({ row }) => (
+          <PermissionGate permission={P.INV_RECEIVE}>
+            <Button
+              size="compact"
+              variant="outline"
+              disabled={row.original.accepted_qty - row.original.returned_qty <= 0}
+              onClick={() => onReturn(row.original)}
+            >
+              {t("procurement.goodsReceipts.return.action")}
+            </Button>
+          </PermissionGate>
+        ),
+      },
+    ];
+  }, [t, qtyLabel, onReturn]);
+  return (
+    <DataTable
+      columns={columns}
+      data={lines}
+      density="compact"
+      paginated={false}
+      scrollLabel={t("procurement.goodsReceipts.lines.columns.article")}
+      storageKey="procurement-goods-receipt-lines"
+    />
+  );
+}
+
+/** Last deliveries of the supplier scorecard. */
+function SupplierDeliveriesTable({
+  deliveries,
+  qtyLabel,
+  dateLabel,
+  poIdByNumber,
+  onOpenPo,
+}: {
+  deliveries: SupplierScorecard["last_deliveries"];
+  qtyLabel: (v: number | null | undefined) => string;
+  dateLabel: (v: string | null | undefined) => string;
+  poIdByNumber: ReadonlyMap<string, number>;
+  onOpenPo: (poId: number) => void;
+}) {
+  const { t } = useTranslation("inventory");
+  type Delivery = SupplierScorecard["last_deliveries"][number];
+  const columns = useMemo<ColumnDef<Delivery>[]>(() => {
+    const qty = (id: string, header: string, get: (d: Delivery) => number | null) => ({
+      id,
+      header,
+      enableSorting: false,
+      meta: NUM_END,
+      cell: ({ row }: { row: { original: Delivery } }) => (
+        <span className="tabular-nums">{qtyLabel(get(row.original))}</span>
+      ),
+    });
+    const base = "procurement.suppliers.scorecard.deliveryColumns";
+    return [
+      {
+        id: "receivedAt",
+        header: t(`${base}.receivedAt`),
+        enableSorting: false,
+        meta: { frozen: true },
+        cell: ({ row }) => dateLabel(row.original.received_at),
+      },
+      {
+        id: "po",
+        header: t(`${base}.po`),
+        enableSorting: false,
+        cell: ({ row }) => {
+          const poId = poIdByNumber.get(row.original.po_number);
+          return (
+            <PoLink code={row.original.po_number} onOpen={poId ? () => onOpenPo(poId) : null} />
+          );
+        },
+      },
+      {
+        id: "article",
+        header: t(`${base}.article`),
+        enableSorting: false,
+        meta: { grow: true, growMinClass: "min-w-[9rem]" },
+        cell: ({ row }) => {
+          const label = formatAssetLabel(row.original.article_code, row.original.article_name);
+          return <span title={label}>{label}</span>;
+        },
+      },
+      qty("orderedQty", t(`${base}.orderedQty`), (d) => d.ordered_qty),
+      qty("acceptedQty", t(`${base}.acceptedQty`), (d) => d.accepted_qty),
+      qty("rejectedQty", t(`${base}.rejectedQty`), (d) => d.rejected_qty),
+      qty("leadTime", t(`${base}.leadTime`), (d) => d.actual_lead_time_days),
+    ];
+  }, [t, qtyLabel, dateLabel, poIdByNumber, onOpenPo]);
+  return (
+    <DataTable
+      columns={columns}
+      data={deliveries}
+      density="compact"
+      paginated={false}
+      scrollLabel={t("procurement.suppliers.scorecard.lastDeliveries")}
+      storageKey="procurement-supplier-deliveries"
+    />
+  );
+}
+
+/** Purchase history of the selected supplier. */
+function SupplierPurchaseHistoryTable({
+  rows,
+  qtyLabel,
+  moneyLabel,
+  dateLabel,
+  statusChip,
+  onOpenPo,
+}: {
+  rows: SupplierPurchaseHistoryRow[];
+  qtyLabel: (v: number | null | undefined) => string;
+  moneyLabel: (v: number | null | undefined) => string;
+  dateLabel: (v: string | null | undefined) => string;
+  statusChip: (status: string) => ReactNode;
+  onOpenPo: (poId: number) => void;
+}) {
+  const { t } = useTranslation("inventory");
+  const columns = useMemo<ColumnDef<SupplierPurchaseHistoryRow>[]>(() => {
+    const base = "procurement.suppliers.purchaseHistory.columns";
+    return [
+      {
+        id: "orderedAt",
+        header: t(`${base}.orderedAt`),
+        enableSorting: false,
+        meta: { frozen: true },
+        cell: ({ row }) => dateLabel(row.original.ordered_at),
+      },
+      {
+        id: "po",
+        header: t(`${base}.po`),
+        enableSorting: false,
+        cell: ({ row }) => (
+          <PoLink
+            code={row.original.po_number}
+            onOpen={() => onOpenPo(row.original.purchase_order_id)}
+          />
+        ),
+      },
+      {
+        id: "article",
+        header: t(`${base}.article`),
+        enableSorting: false,
+        meta: { grow: true, growMinClass: "min-w-[9rem]" },
+        cell: ({ row }) => {
+          const label = formatAssetLabel(row.original.article_code, row.original.article_name);
+          return <span title={label}>{label}</span>;
+        },
+      },
+      {
+        id: "orderedQty",
+        header: t(`${base}.orderedQty`),
+        enableSorting: false,
+        meta: NUM_END,
+        cell: ({ row }) => (
+          <span className="tabular-nums">{qtyLabel(row.original.ordered_qty)}</span>
+        ),
+      },
+      {
+        id: "unitPrice",
+        header: t(`${base}.unitPrice`),
+        enableSorting: false,
+        meta: NUM_END,
+        cell: ({ row }) => (
+          <span className="tabular-nums">{moneyLabel(row.original.unit_price)}</span>
+        ),
+      },
+      {
+        id: "status",
+        header: t(`${base}.status`),
+        enableSorting: false,
+        cell: ({ row }) => statusChip(row.original.status),
+      },
+    ];
+  }, [t, qtyLabel, moneyLabel, dateLabel, statusChip, onOpenPo]);
+  return (
+    <DataTable
+      columns={columns}
+      data={rows}
+      density="compact"
+      paginated={false}
+      scrollLabel={t("procurement.suppliers.purchaseHistory.title")}
+      storageKey="procurement-supplier-purchase-history"
+    />
+  );
+}
