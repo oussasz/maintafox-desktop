@@ -3093,6 +3093,7 @@ async fn system_model_uses_equipment_history_and_saves_rbd_and_fault_tree() {
             rbd: Some(rbd.clone()),
             fta: Some(fta.clone()),
             workspace: None,
+            fta_workspace: None,
             draft: false,
         },
         f.admin,
@@ -3138,6 +3139,7 @@ async fn system_model_uses_equipment_history_and_saves_rbd_and_fault_tree() {
             }),
             fta: None,
             workspace: None,
+            fta_workspace: None,
             draft: false,
         },
         f.admin,
@@ -3167,6 +3169,7 @@ async fn system_model_uses_equipment_history_and_saves_rbd_and_fault_tree() {
             rbd: Some(draft_spec.clone()),
             fta: None,
             workspace: Some(workspace.clone()),
+            fta_workspace: None,
             draft: true,
         },
         f.admin,
@@ -3186,6 +3189,7 @@ async fn system_model_uses_equipment_history_and_saves_rbd_and_fault_tree() {
             rbd: Some(draft_spec.clone()),
             fta: None,
             workspace: None,
+            fta_workspace: None,
             draft: true,
         },
         f.admin,
@@ -3241,6 +3245,7 @@ async fn fault_tree_vote_inhibit_and_common_cause_are_saved_and_evaluated_by_the
             rbd: None,
             fta: Some(fta.clone()),
             workspace: None,
+            fta_workspace: None,
             draft: false,
         },
         f.admin,
@@ -3269,6 +3274,58 @@ async fn fault_tree_vote_inhibit_and_common_cause_are_saved_and_evaluated_by_the
     let stored = v["evaluation"]["top_probability"].as_f64().expect("top_probability");
     close(stored, expected, 1e-9);
     assert_eq!(v["evaluation"]["ccf_events"].as_array().map(Vec::len), Some(1));
+    // The layout of the workspace is stored beside the fault tree; a save that sends none keeps it,
+    // and the stored graph still evaluates to the same value.
+    let layout = serde_json::json!({ "version": 1, "positions": { "top": { "x": 0, "y": 0 } } });
+    let with_layout = save_system_model(
+        &f.db,
+        SaveSystemModelInput {
+            study_id,
+            mission_hours: 1000.0,
+            rbd: None,
+            fta: Some(fta.clone()),
+            workspace: None,
+            fta_workspace: Some(layout.clone()),
+            draft: false,
+        },
+        f.admin,
+    )
+    .await
+    .expect("save with layout");
+    assert_eq!(
+        with_layout.fta.as_ref().and_then(|m| m.workspace.clone()),
+        Some(layout.clone())
+    );
+    let kept = save_system_model(
+        &f.db,
+        SaveSystemModelInput {
+            study_id,
+            mission_hours: 1000.0,
+            rbd: None,
+            fta: Some(fta.clone()),
+            workspace: None,
+            fta_workspace: None,
+            draft: false,
+        },
+        f.admin,
+    )
+    .await
+    .expect("save without layout");
+    assert_eq!(kept.fta.as_ref().and_then(|m| m.workspace.clone()), Some(layout));
+    assert_eq!(kept.fta.as_ref().map(|m| &m.spec), Some(&fta));
+    let again: String =
+        f.db.query_one(Statement::from_sql_and_values(
+            DbBackend::Sqlite,
+            "SELECT result_json FROM fta_models WHERE id = ?",
+            [kept.fta.as_ref().expect("fta").model_id.into()],
+        ))
+        .await
+        .expect("q")
+        .expect("row")
+        .try_get_by_index(0)
+        .expect("s");
+    let v2: serde_json::Value = serde_json::from_str(&again).expect("json");
+    close(v2["evaluation"]["top_probability"].as_f64().expect("p"), expected, 1e-9);
 }
 
 /// Applies a received row as the sync worker does (real layout, hooks, codec).
