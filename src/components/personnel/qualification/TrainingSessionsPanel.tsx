@@ -269,10 +269,15 @@ export function TrainingSessionsPanel({
   /** Scores typed in the roster: kept here so a re-render of the table never loses them. */
   const scoresRef = useRef(new Map<number, string>());
 
-  const selectSession = useCallback((id: number) => {
-    scoresRef.current.clear();
-    setSelectedId(id);
-  }, []);
+  const selectSession = useCallback(
+    (id: number) => {
+      // Re-clicking the open session keeps the scores typed and not yet saved.
+      if (id === selectedId) return;
+      scoresRef.current.clear();
+      setSelectedId(id);
+    },
+    [selectedId],
+  );
 
   const chooseResult = (line: AttendanceLine, status: string) => {
     const a = line.attendance;
@@ -577,12 +582,13 @@ export function TrainingSessionsPanel({
             ) : null}
 
             <DataTable
+              key={selectedId}
               columns={rosterColumns}
               data={rosterLines}
               density="compact"
               paginated={false}
               emptyMessage={t("sessions.noAttendees")}
-              scrollLabel={t("sessions.title")}
+              scrollLabel={t("col.person")}
               storageKey="training-attendance"
             />
           </>

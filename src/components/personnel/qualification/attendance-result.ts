@@ -10,7 +10,7 @@ export type AttendanceDecision =
   /** Wait for the user's confirmation, then record `status` (a "passed" turned into "failed" when `demoted`). */
   | { action: "confirm"; status: string; demoted: boolean; score: number | null };
 
-/** The score typed in the field: empty is "no score", anything else a number (comma or dot). */
+/** The score typed in the field: empty is "no score", anything else a number (dot decimal; a comma is refused). */
 export function parseAttendanceScore(raw: string): number | null {
   return raw.trim() === "" ? null : Number(raw);
 }
