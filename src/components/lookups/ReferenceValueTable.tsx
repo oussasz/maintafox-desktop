@@ -14,8 +14,11 @@ import {
   REF_TABLE_SCROLL_CLASS,
 } from "@/components/lookups/reference-table-ui";
 import type { ReferenceTableConfirmState } from "@/components/lookups/reference-value-table-types";
+import { Button } from "@/components/ui/button";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { ErrorState, LoadingState } from "@/components/ui/data-state";
+import { EmptyState } from "@/components/ui/empty-state";
+import { mfTable } from "@/design-system/tokens";
 import { mfTone } from "@/design-system/tone";
 import { cn } from "@/lib/utils";
 
@@ -73,9 +76,9 @@ export function ReferenceValueTable({
     <div className={cn(REF_TABLE_ROOT_CLASS, className)}>
       {aboveHeader}
 
-      <div className="flex flex-wrap items-center justify-between gap-3 border-b border-surface-border px-4 py-3">
-        <div className="flex min-w-0 flex-wrap items-center gap-2">{title}</div>
-        {toolbar ? <div className="flex shrink-0 items-center gap-2">{toolbar}</div> : null}
+      <div className="flex flex-wrap items-center justify-between gap-f13 border-b border-surface-border px-f13 py-f13">
+        <div className="flex min-w-0 flex-wrap items-center gap-f8">{title}</div>
+        {toolbar ? <div className="flex shrink-0 items-center gap-f8">{toolbar}</div> : null}
       </div>
 
       {banner}
@@ -84,19 +87,19 @@ export function ReferenceValueTable({
         <div
           role="alert"
           className={cn(
-            "flex items-center gap-2 border-b px-4 py-2 text-sm",
+            "flex items-center gap-f8 border-b px-f13 py-f8 text-sm",
             mfTone.danger.panel,
             mfTone.danger.text,
           )}
         >
-          <AlertTriangle className="h-4 w-4 shrink-0" aria-hidden />
+          <AlertTriangle className="size-f13 shrink-0" aria-hidden />
           {error}
         </div>
       ) : null}
 
       <div className={REF_TABLE_SCROLL_CLASS}>
         {loadError ? (
-          <div className="p-4">
+          <div className="p-f13">
             {onRetry ? (
               <ErrorState error={loadError} onRetry={onRetry} />
             ) : (
@@ -104,8 +107,8 @@ export function ReferenceValueTable({
             )}
           </div>
         ) : showEmpty ? (
-          <div className="flex h-full items-center justify-center p-6">
-            <p className="text-center text-sm text-text-muted">{emptyLabel}</p>
+          <div className="flex h-full items-center justify-center p-f21">
+            <EmptyState title={emptyLabel} className="w-full" />
           </div>
         ) : (
           children
@@ -144,7 +147,7 @@ export function ReferenceValueTableGrid({
 
 export function ReferenceValueTableHead({ children }: { children: ReactNode }) {
   return (
-    <thead className="sticky top-0 z-10 border-b border-surface-border bg-surface-0">
+    <thead className={cn("sticky top-0 z-10 border-b border-surface-border", mfTable.header)}>
       {children}
     </thead>
   );
@@ -175,10 +178,12 @@ export function ReferenceValueTableHeadCell({
       className={cn(REF_TABLE_HEADER_CELL_CLASS, alignClass, className)}
     >
       {sortable ? (
-        <button
+        <Button
           type="button"
+          variant="ghost"
+          size="compact"
           onClick={onSort}
-          className="inline-flex min-h-f34 items-center gap-1 rounded-control font-medium text-text-muted hover:text-text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+          className="-mx-f8 font-semibold uppercase tracking-wide text-text-secondary"
         >
           {children}
           {sortDirection === "ascending" ? (
@@ -186,7 +191,7 @@ export function ReferenceValueTableHeadCell({
           ) : sortDirection === "descending" ? (
             <span aria-hidden>↓</span>
           ) : null}
-        </button>
+        </Button>
       ) : (
         children
       )}

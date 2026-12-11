@@ -171,7 +171,7 @@ export function DiCalendarView({ items, onChipClick, onChipContextMenu }: DiCale
       {/* ── Month View ────────────────────────────────────────────── */}
       {mode === "month" && (
         <div className="flex-1 overflow-auto p-2">
-          <div className="grid grid-cols-7 text-center text-[10px] font-medium text-text-muted mb-1">
+          <div className="mb-f5 grid grid-cols-7 text-center text-xs font-medium text-text-muted">
             {dayNames.map((d) => (
               <div key={d} className="py-1">
                 {d}
@@ -190,27 +190,28 @@ export function DiCalendarView({ items, onChipClick, onChipContextMenu }: DiCale
                   className={`bg-surface-0 min-h-[80px] p-1 ${!isCurrentMonth ? "opacity-40" : ""}`}
                 >
                   <span
-                    className={`text-[10px] font-medium ${isToday ? "bg-brand-primary text-white rounded-full px-1.5 py-0.5" : "text-text-muted"}`}
+                    className={`text-xs font-medium ${isToday ? "bg-brand-primary text-white rounded-full px-f8 py-f3" : "text-text-muted"}`}
                   >
                     {day.getDate()}
                   </span>
-                  <div className="mt-1 space-y-0.5">
+                  <div className="mt-f5 space-y-f3">
                     {dis.slice(0, MAX_CHIPS).map((di) => (
                       <button
                         key={di.id}
                         type="button"
-                        className={`w-full text-left text-[9px] rounded px-1 py-0.5 truncate border-l-2 bg-surface-1 hover:bg-surface-2 cursor-pointer ${urgencyBorderClass(di.validated_urgency ?? di.reported_urgency)}`}
+                        title={`${di.code} – ${di.title}`}
+                        className={`flex h-f21 w-full cursor-pointer items-center rounded-chip border-l-2 bg-surface-1 px-f8 text-start text-xs hover:bg-surface-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${urgencyBorderClass(di.validated_urgency ?? di.reported_urgency)}`}
                         onClick={() => onChipClick(di)}
                         onContextMenu={(e) => {
                           e.preventDefault();
                           onChipContextMenu?.(e, di);
                         }}
                       >
-                        {di.code}
+                        <span className="min-w-0 truncate">{di.code}</span>
                       </button>
                     ))}
                     {dis.length > MAX_CHIPS && (
-                      <span className="text-[9px] text-text-muted">+{dis.length - MAX_CHIPS}</span>
+                      <span className="text-xs text-text-muted">+{dis.length - MAX_CHIPS}</span>
                     )}
                   </div>
                 </div>
@@ -243,15 +244,16 @@ export function DiCalendarView({ items, onChipClick, onChipContextMenu }: DiCale
                       <button
                         key={di.id}
                         type="button"
-                        className={`w-full text-left text-[10px] rounded px-1.5 py-1 border-l-2 bg-surface-1 hover:bg-surface-2 cursor-pointer ${urgencyBorderClass(di.validated_urgency ?? di.reported_urgency)}`}
+                        title={`${di.code} – ${di.title}`}
+                        className={`flex min-h-f21 w-full cursor-pointer items-center gap-f5 rounded-chip border-l-2 bg-surface-1 px-f8 py-f3 text-start text-xs hover:bg-surface-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${urgencyBorderClass(di.validated_urgency ?? di.reported_urgency)}`}
                         onClick={() => onChipClick(di)}
                         onContextMenu={(e) => {
                           e.preventDefault();
                           onChipContextMenu?.(e, di);
                         }}
                       >
-                        <span className="font-mono">{di.code}</span>
-                        <span className="ml-1 truncate">{di.title}</span>
+                        <span className="shrink-0 font-mono">{di.code}</span>
+                        <span className="min-w-0 truncate">{di.title}</span>
                       </button>
                     ))}
                   </div>

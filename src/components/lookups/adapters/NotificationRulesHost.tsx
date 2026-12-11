@@ -17,6 +17,7 @@ import { useTranslation } from "react-i18next";
 import { categoryLabel, looseT } from "@/components/notifications/notification-text";
 import { Button } from "@/components/ui/button";
 import { ErrorState, LoadingState } from "@/components/ui/data-state";
+import { HelpHint } from "@/components/ui/help-hint";
 import { Input } from "@/components/ui/input";
 import {
   Select,
@@ -27,7 +28,9 @@ import {
 } from "@/components/ui/select";
 import { StatusChip } from "@/components/ui/status-chip";
 import { Switch } from "@/components/ui/switch";
+import { mfTable } from "@/design-system/tokens";
 import { usePermissions } from "@/hooks/use-permissions";
+import { cn } from "@/lib/utils";
 import {
   type EscalationStepInput,
   type NotificationConfig,
@@ -107,13 +110,15 @@ export function NotificationRulesHost() {
 
   return (
     <div className="flex h-full flex-col overflow-auto bg-surface-1">
-      <div className="border-b border-surface-border px-4 py-3">
-        <div className="flex flex-wrap items-center gap-2">
+      <div className="border-b border-surface-border px-f13 py-f13">
+        <div className="flex flex-wrap items-center gap-f8">
           <h2 className="text-sm font-semibold text-text-primary">{t("rules.title")}</h2>
           <StatusChip label={t("rules.companyList")} tone="info" title={t("rules.companyHint")} />
+          <HelpHint label={t("rules.title")}>
+            <p>{t("rules.hint")}</p>
+          </HelpHint>
         </div>
-        <p className="mt-1 text-xs text-text-muted">{t("rules.hint")}</p>
-        {!canManage ? <p className="mt-1 text-xs text-text-muted">{t("rules.readOnly")}</p> : null}
+        {!canManage ? <p className="mt-f5 text-xs text-text-muted">{t("rules.readOnly")}</p> : null}
         {error ? (
           <p role="alert" className="mt-2 text-sm text-destructive">
             {error}
@@ -121,20 +126,24 @@ export function NotificationRulesHost() {
         ) : null}
       </div>
 
-      <section className="border-b border-surface-border px-4 py-3" aria-labelledby="nr-rules">
-        <h3 id="nr-rules" className="mb-2 text-sm font-semibold text-text-primary">
+      <section className="border-b border-surface-border px-f13 py-f13" aria-labelledby="nr-rules">
+        <h3 id="nr-rules" className="mb-f8 text-sm font-semibold text-text-primary">
           {t("rules.recipientsTitle")}
         </h3>
-        <div className="overflow-x-auto">
+        <div className="overflow-x-auto rounded-tile border border-surface-border">
           <table className="w-full min-w-[56rem] text-sm">
-            <thead>
-              <tr className="border-b border-surface-border text-left text-xs text-text-muted">
-                <th className="px-2 py-2 font-medium">{t("rules.col.category")}</th>
-                <th className="px-2 py-2 font-medium">{t("rules.col.active")}</th>
-                <th className="px-2 py-2 font-medium">{t("rules.col.recipients")}</th>
-                <th className="px-2 py-2 font-medium">{t("rules.col.ack")}</th>
-                <th className="px-2 py-2 font-medium">{t("rules.col.escalation")}</th>
-                <th className="px-2 py-2 font-medium">{t("rules.col.leadTime")}</th>
+            <thead className={mfTable.header}>
+              <tr className="border-b border-surface-border text-start">
+                <th className="px-f8 py-f8 text-start font-semibold">{t("rules.col.category")}</th>
+                <th className="px-f8 py-f8 text-start font-semibold">{t("rules.col.active")}</th>
+                <th className="px-f8 py-f8 text-start font-semibold">
+                  {t("rules.col.recipients")}
+                </th>
+                <th className="px-f8 py-f8 text-start font-semibold">{t("rules.col.ack")}</th>
+                <th className="px-f8 py-f8 text-start font-semibold">
+                  {t("rules.col.escalation")}
+                </th>
+                <th className="px-f8 py-f8 text-start font-semibold">{t("rules.col.leadTime")}</th>
               </tr>
             </thead>
             <tbody>
@@ -155,53 +164,61 @@ export function NotificationRulesHost() {
       {config.policies.map((policy) => (
         <section
           key={policy.id}
-          className="border-b border-surface-border px-4 py-3"
+          className="border-b border-surface-border px-f13 py-f13"
           aria-labelledby={`nr-policy-${policy.id}`}
         >
-          <h3 id={`nr-policy-${policy.id}`} className="text-sm font-semibold text-text-primary">
-            {t("rules.escalationTitle", { name: policy.name })}
-          </h3>
-          <p className="mb-2 text-xs text-text-muted">{t("rules.escalationHint")}</p>
-          <table className="w-full text-sm">
-            <thead>
-              <tr className="border-b border-surface-border text-left text-xs text-text-muted">
-                <th className="px-2 py-2 font-medium">{t("rules.col.level")}</th>
-                <th className="px-2 py-2 font-medium">{t("rules.col.delay")}</th>
-                <th className="px-2 py-2 font-medium">{t("rules.col.target")}</th>
-                <th className="px-2 py-2 font-medium">{t("rules.col.reference")}</th>
-                <th className="px-2 py-2" />
-              </tr>
-            </thead>
-            <tbody>
-              {policy.steps.map((step, index) => (
-                <StepRow
-                  key={step.id}
-                  step={step}
-                  targets={config.escalation_targets}
-                  disabled={!canManage || saving}
-                  isLast={index === policy.steps.length - 1}
-                  onSave={(input) =>
-                    void save(() => updateNotificationEscalationStep(step.id, input))
-                  }
-                  onRemove={() => void save(() => removeNotificationEscalationStep(step.id))}
-                />
-              ))}
-              {canManage ? (
-                <StepRow
-                  key={`new-${policy.id}-${policy.steps.length}`}
-                  step={null}
-                  level={policy.steps.length + 1}
-                  targets={config.escalation_targets}
-                  disabled={saving}
-                  isLast={false}
-                  onSave={(input) =>
-                    void save(() => addNotificationEscalationStep(policy.id, input))
-                  }
-                  onRemove={() => undefined}
-                />
-              ) : null}
-            </tbody>
-          </table>
+          <div className="mb-f8 flex items-center gap-f8">
+            <h3 id={`nr-policy-${policy.id}`} className="text-sm font-semibold text-text-primary">
+              {t("rules.escalationTitle", { name: policy.name })}
+            </h3>
+            <HelpHint label={t("rules.escalationTitle", { name: policy.name })}>
+              <p>{t("rules.escalationHint")}</p>
+            </HelpHint>
+          </div>
+          <div className="overflow-x-auto rounded-tile border border-surface-border">
+            <table className="w-full text-sm">
+              <thead className={mfTable.header}>
+                <tr className="border-b border-surface-border text-start">
+                  <th className="px-f8 py-f8 text-start font-semibold">{t("rules.col.level")}</th>
+                  <th className="px-f8 py-f8 text-start font-semibold">{t("rules.col.delay")}</th>
+                  <th className="px-f8 py-f8 text-start font-semibold">{t("rules.col.target")}</th>
+                  <th className="px-f8 py-f8 text-start font-semibold">
+                    {t("rules.col.reference")}
+                  </th>
+                  <th className="px-f8 py-f8" />
+                </tr>
+              </thead>
+              <tbody>
+                {policy.steps.map((step, index) => (
+                  <StepRow
+                    key={step.id}
+                    step={step}
+                    targets={config.escalation_targets}
+                    disabled={!canManage || saving}
+                    isLast={index === policy.steps.length - 1}
+                    onSave={(input) =>
+                      void save(() => updateNotificationEscalationStep(step.id, input))
+                    }
+                    onRemove={() => void save(() => removeNotificationEscalationStep(step.id))}
+                  />
+                ))}
+                {canManage ? (
+                  <StepRow
+                    key={`new-${policy.id}-${policy.steps.length}`}
+                    step={null}
+                    level={policy.steps.length + 1}
+                    targets={config.escalation_targets}
+                    disabled={saving}
+                    isLast={false}
+                    onSave={(input) =>
+                      void save(() => addNotificationEscalationStep(policy.id, input))
+                    }
+                    onRemove={() => undefined}
+                  />
+                ) : null}
+              </tbody>
+            </table>
+          </div>
         </section>
       ))}
 
@@ -238,15 +255,15 @@ function RuleRow({
   const locked = disabled || rule.locked;
 
   return (
-    <tr className="border-b border-surface-border align-top">
-      <td className="px-2 py-2">
+    <tr className={cn("border-b border-surface-border align-top", mfTable.rowHover)}>
+      <td className="px-f8 py-f8">
         <div className="font-medium text-text-primary">{label}</div>
         <div className="text-xs text-text-muted">
           {t(`module.${rule.module_code}`)} · {t(`severity.${rule.default_severity}`)}
         </div>
         {rule.locked ? <p className="text-xs text-text-muted">{t("rules.locked")}</p> : null}
       </td>
-      <td className="px-2 py-2">
+      <td className="px-f8 py-f8">
         <Switch
           checked={rule.is_active}
           disabled={locked}
@@ -254,29 +271,33 @@ function RuleRow({
           onCheckedChange={(v) => onUpdate({ rule_id: rule.rule_id, is_active: v })}
         />
       </td>
-      <td className="px-2 py-2">
+      <td className="px-f8 py-f8">
         {rule.fixed_routing ? (
           <p className="text-xs text-text-muted">{t(`rules.fixedRouting.${rule.category_code}`)}</p>
         ) : (
-          <div className="flex flex-wrap items-center gap-1.5">
+          <div className="flex flex-wrap items-center gap-f8">
             {rule.audiences.length === 0 ? (
               <StatusChip label={t("rules.noRecipient")} tone="warning" />
             ) : null}
             {rule.audiences.map((a) => (
               <span
                 key={a}
-                className="inline-flex items-center gap-1 rounded-full border border-surface-border bg-surface-1 px-2 py-0.5 text-xs"
+                className={cn(
+                  "inline-flex items-center gap-f5 rounded-chip border border-surface-border bg-surface-1 ps-f8 text-xs",
+                  disabled ? "pe-f8" : "pe-f3",
+                )}
               >
                 {audienceLabel(a, t)}
                 {!disabled ? (
-                  <button
+                  <Button
                     type="button"
-                    className="rounded-full p-0.5 hover:bg-surface-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                    variant="ghost"
+                    size="iconCompact"
                     aria-label={t("rules.removeAudience", { audience: audienceLabel(a, t) })}
                     onClick={() => setAudiences(rule.audiences.filter((x) => x !== a))}
                   >
-                    <X className="h-3 w-3" aria-hidden />
-                  </button>
+                    <X aria-hidden />
+                  </Button>
                 ) : null}
               </span>
             ))}
@@ -328,7 +349,7 @@ function RuleRow({
           </div>
         )}
       </td>
-      <td className="px-2 py-2">
+      <td className="px-f8 py-f8">
         <Switch
           checked={rule.requires_ack}
           disabled={locked}
@@ -336,7 +357,7 @@ function RuleRow({
           onCheckedChange={(v) => onUpdate({ rule_id: rule.rule_id, requires_ack: v })}
         />
       </td>
-      <td className="px-2 py-2">
+      <td className="px-f8 py-f8">
         <Select
           value={rule.escalation_policy_id?.toString() ?? NONE}
           disabled={locked}
@@ -360,12 +381,12 @@ function RuleRow({
           </SelectContent>
         </Select>
         {rule.escalation_policy_id != null && !rule.requires_ack ? (
-          <p className="mt-1 text-xs text-text-muted">{t("rules.escalationNeedsAck")}</p>
+          <p className="mt-f5 text-xs text-text-muted">{t("rules.escalationNeedsAck")}</p>
         ) : null}
       </td>
-      <td className="px-2 py-2">
+      <td className="px-f8 py-f8">
         {rule.uses_lead_time ? (
-          <div className="flex items-center gap-1.5">
+          <div className="flex items-center gap-f8">
             <Input
               type="number"
               inputMode="numeric"
@@ -448,12 +469,12 @@ function StepRow({
   );
 
   return (
-    <tr className="border-b border-surface-border">
-      <td className="px-2 py-2 text-text-primary">
+    <tr className={cn("border-b border-surface-border", mfTable.rowHover)}>
+      <td className="px-f8 py-f8 text-text-primary">
         {step ? t("rules.level", { level: levelNo }) : t("rules.newLevel", { level: levelNo })}
       </td>
-      <td className="px-2 py-2">
-        <div className="flex items-center gap-1.5">
+      <td className="px-f8 py-f8">
+        <div className="flex items-center gap-f8">
           <Input
             type="number"
             inputMode="numeric"
@@ -469,7 +490,7 @@ function StepRow({
           <span className="text-xs text-text-muted">{t("rules.minutesAfterAlert")}</span>
         </div>
       </td>
-      <td className="px-2 py-2">
+      <td className="px-f8 py-f8">
         <Select value={target} disabled={disabled} onValueChange={setTarget}>
           <SelectTrigger className="w-56 text-xs" aria-label={t("rules.col.target")}>
             <SelectValue placeholder={t("rules.pickTarget")} />
@@ -483,7 +504,7 @@ function StepRow({
           </SelectContent>
         </Select>
       </td>
-      <td className="px-2 py-2">
+      <td className="px-f8 py-f8">
         {target === "permission" ? (
           <Select value={reference} disabled={disabled} onValueChange={setReference}>
             <SelectTrigger className="w-48 text-xs" aria-label={t("rules.col.reference")}>
@@ -510,8 +531,8 @@ function StepRow({
           <span className="text-xs text-text-muted">—</span>
         )}
       </td>
-      <td className="px-2 py-2">
-        <div className="flex items-center justify-end gap-1.5">
+      <td className="px-f8 py-f8">
+        <div className="flex items-center justify-end gap-f8">
           {!disabled && dirty ? (
             <Button
               size="sm"
@@ -530,7 +551,7 @@ function StepRow({
                 t("rules.save")
               ) : (
                 <>
-                  <Plus className="me-1" aria-hidden />
+                  <Plus aria-hidden />
                   {t("rules.addLevel")}
                 </>
               )}
@@ -567,15 +588,22 @@ function RetentionSection({
   useEffect(() => setDays(r.expiry_days.toString()), [r.expiry_days]);
   const n = Number(days);
   const valid = Number.isInteger(n) && n >= r.min_days && n <= r.max_days;
+  const rangeHint = t("rules.retentionHint", {
+    min: r.min_days,
+    max: r.max_days,
+    default: r.default_days,
+  });
   return (
-    <section className="px-4 py-3" aria-labelledby="nr-retention">
-      <h3 id="nr-retention" className="text-sm font-semibold text-text-primary">
-        {t("rules.retentionTitle")}
-      </h3>
-      <p className="mb-2 text-xs text-text-muted">
-        {t("rules.retentionHint", { min: r.min_days, max: r.max_days, default: r.default_days })}
-      </p>
-      <div className="flex items-center gap-2">
+    <section className="px-f13 py-f13" aria-labelledby="nr-retention">
+      <div className="mb-f8 flex items-center gap-f8">
+        <h3 id="nr-retention" className="text-sm font-semibold text-text-primary">
+          {t("rules.retentionTitle")}
+        </h3>
+        <HelpHint label={t("rules.retentionTitle")}>
+          <p>{rangeHint}</p>
+        </HelpHint>
+      </div>
+      <div className="flex items-center gap-f8">
         <Input
           type="number"
           inputMode="numeric"
@@ -596,6 +624,11 @@ function RetentionSection({
           </Button>
         ) : null}
       </div>
+      {valid ? null : (
+        <p role="alert" className="mt-f8 text-xs text-tone-danger-fg">
+          {rangeHint}
+        </p>
+      )}
     </section>
   );
 }

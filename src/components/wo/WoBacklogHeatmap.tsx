@@ -6,6 +6,8 @@ import { AlertTriangle, CalendarRange } from "lucide-react";
 import { useCallback, useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 
+import { Button } from "@/components/ui/button";
+import { mfCard } from "@/design-system/tokens";
 import { useFormatters } from "@/hooks/use-formatters";
 import { describeAppError } from "@/lib/app-error";
 import { cn } from "@/lib/utils";
@@ -62,30 +64,28 @@ export function WoBacklogHeatmap() {
 
   return (
     <section
-      className="rounded-card border border-surface-border p-4"
+      className={cn(mfCard.panel, "p-f21")}
       aria-label={t("dashboard.backlogHeatmap.title")}
       data-testid="wo-backlog-heatmap"
     >
-      <div className="mb-3 flex flex-wrap items-center gap-2">
-        <CalendarRange className="h-4 w-4 text-text-muted" aria-hidden />
+      <div className="mb-f13 flex flex-wrap items-center gap-f8">
+        <CalendarRange className="size-f13 text-text-muted" aria-hidden />
         <h3 className="text-sm font-semibold text-text-primary">
           {t("dashboard.backlogHeatmap.title")}
         </h3>
-        <div className="ml-auto flex items-center gap-1 text-xs">
+        <div className="ms-auto flex items-center gap-f5 text-xs">
           <span className="text-text-muted">{t("dashboard.backlogHeatmap.weeks")}</span>
           {WEEK_OPTIONS.map((w) => (
-            <button
+            <Button
               key={w}
               type="button"
+              size="compact"
+              variant={weeks === w ? "default" : "outline"}
               aria-pressed={weeks === w}
               onClick={() => setWeeks(w)}
-              className={cn(
-                "rounded-control border px-2 py-1",
-                weeks === w ? "border-primary text-primary" : "border-surface-border",
-              )}
             >
               {w}
-            </button>
+            </Button>
           ))}
         </div>
       </div>
@@ -104,9 +104,9 @@ export function WoBacklogHeatmap() {
       ) : null}
       {data ? (
         <>
-          <div className="space-y-1" role="grid">
+          <div className="space-y-f5" role="grid">
             {rows.map((week) => (
-              <div key={week[0]?.date} className="grid grid-cols-7 gap-1" role="row">
+              <div key={week[0]?.date} className="grid grid-cols-7 gap-f5" role="row">
                 {week.map((d) => {
                   const title = [
                     formatDate(d.date),
@@ -130,7 +130,7 @@ export function WoBacklogHeatmap() {
                       aria-label={title}
                       data-level={loadLevel(d, maxHours)}
                       className={cn(
-                        "flex h-10 flex-col items-center justify-center rounded text-[10px] leading-tight",
+                        "flex h-f34 flex-col items-center justify-center rounded-tile text-xs leading-tight",
                         LEVEL_CLASS[loadLevel(d, maxHours)],
                         d.overloaded && "ring-2 ring-tone-danger-fg",
                       )}
@@ -145,8 +145,8 @@ export function WoBacklogHeatmap() {
               </div>
             ))}
           </div>
-          <div className="mt-4 grid gap-3 md:grid-cols-3">
-            <div className="rounded-tile border border-surface-border p-2 text-xs">
+          <div className="mt-f21 grid gap-f13 md:grid-cols-3">
+            <div className="rounded-tile border border-surface-border p-f8 text-xs">
               <p className="font-medium">{t("dashboard.backlogHeatmap.unscheduled")}</p>
               <p>
                 {t("dashboard.backlogHeatmap.orders", { count: data.unscheduled.wo_count })} ·{" "}
@@ -155,9 +155,9 @@ export function WoBacklogHeatmap() {
                 })}
               </p>
             </div>
-            <div className="rounded-tile border border-surface-border p-2 text-xs">
-              <p className="flex items-center gap-1 font-medium">
-                <AlertTriangle className="h-3.5 w-3.5 text-tone-warning-fg" aria-hidden />
+            <div className="rounded-tile border border-surface-border p-f8 text-xs">
+              <p className="flex items-center gap-f5 font-medium">
+                <AlertTriangle className="size-f13 text-tone-warning-fg" aria-hidden />
                 {t("dashboard.backlogHeatmap.overdue")}
               </p>
               <p>
@@ -165,7 +165,7 @@ export function WoBacklogHeatmap() {
                 {t("dashboard.backlogHeatmap.hours", { hours: h(data.overdue.estimated_hours) })}
               </p>
             </div>
-            <div className="rounded-tile border border-surface-border p-2 text-xs">
+            <div className="rounded-tile border border-surface-border p-f8 text-xs">
               <p className="mb-1 font-medium">{t("dashboard.backlogHeatmap.blocked")}</p>
               {data.blocked.length === 0 ? (
                 <p className="text-text-muted">{t("dashboard.backlogHeatmap.noBlocked")}</p>

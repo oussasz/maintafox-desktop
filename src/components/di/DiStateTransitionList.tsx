@@ -2,9 +2,13 @@
  * Read-only list of rows from `di_state_transition_log` (formal state machine audit).
  */
 
+import type { ColumnDef } from "@tanstack/react-table";
+import { useMemo } from "react";
 import { useTranslation } from "react-i18next";
 
+import { DataTable } from "@/components/data/DataTable";
 import { diStatusToI18nKey } from "@/components/di/status-meta";
+import { EmptyState } from "@/components/ui/empty-state";
 import { formatPersonLabel } from "@/lib/display";
 import { intlLocaleForLanguage } from "@/utils/format-date";
 import { formatDateTime as formatLocalDateTime } from "@/utils/formatters";
@@ -18,54 +22,73 @@ export function DiStateTransitionList({ transitions }: DiStateTransitionListProp
   const { t, i18n } = useTranslation("di");
   const locale = intlLocaleForLanguage(i18n.language);
 
-  if (transitions.length === 0) {
-    return <p className="py-6 text-center text-sm text-muted-foreground">{t("stateLog.empty")}</p>;
-  }
+  const columns = useMemo<ColumnDef<DiTransitionRow>[]>(
+    () => [
+      {
+        id: "at",
+        header: t("stateLog.at"),
+        enableSorting: false,
+        meta: { frozen: true },
+        cell: ({ row: { original: row } }) => (
+          <span className="tabular-nums">{formatLocalDateTime(row.acted_at, locale)}</span>
+        ),
+      },
+      {
+        id: "from",
+        header: t("stateLog.from"),
+        enableSorting: false,
+        cell: ({ row: { original: row } }) =>
+          row.from_status === "none"
+            ? t("stateLog.actionLabel.none")
+            : t(`status.${diStatusToI18nKey(row.from_status)}` as "status.new"),
+      },
+      {
+        id: "to",
+        header: t("stateLog.to"),
+        enableSorting: false,
+        cell: ({ row: { original: row } }) =>
+          t(`status.${diStatusToI18nKey(row.to_status)}` as "status.new"),
+      },
+      {
+        id: "action",
+        header: t("stateLog.action"),
+        enableSorting: false,
+        cell: ({ row: { original: row } }) =>
+          t(`stateLog.actionLabel.${row.action}` as "stateLog.actionLabel.convert", {
+            defaultValue: t("stateLog.unknownAction", { action: row.action }),
+          }),
+      },
+      {
+        id: "actor",
+        header: t("stateLog.actor"),
+        enableSorting: false,
+        meta: { grow: true, growMinClass: "min-w-[8rem]" },
+        cell: ({ row: { original: row } }) => {
+          const actor =
+            row.actor_id != null
+              ? formatPersonLabel(row.actor_display_name)
+              : t("auditTimeline.actorSystem");
+          return (
+            <span className="text-text-secondary" title={actor}>
+              {actor}
+            </span>
+          );
+        },
+      },
+    ],
+    [t, locale],
+  );
+
+  if (transitions.length === 0) return <EmptyState title={t("stateLog.empty")} />;
 
   return (
-    <div className="overflow-x-auto rounded-tile border border-surface-border">
-      <table className="w-full text-left text-xs">
-        <thead className="bg-muted/50 text-muted-foreground">
-          <tr>
-            <th className="px-3 py-2 font-medium">{t("stateLog.at")}</th>
-            <th className="px-3 py-2 font-medium">{t("stateLog.from")}</th>
-            <th className="px-3 py-2 font-medium">{t("stateLog.to")}</th>
-            <th className="px-3 py-2 font-medium">{t("stateLog.action")}</th>
-            <th className="px-3 py-2 font-medium">{t("stateLog.actor")}</th>
-          </tr>
-        </thead>
-        <tbody className="divide-y divide-surface-border">
-          {transitions.map((row) => {
-            const eventLabel = t(
-              `stateLog.actionLabel.${row.action}` as "stateLog.actionLabel.convert",
-              {
-                defaultValue: t("stateLog.unknownAction", { action: row.action }),
-              },
-            );
-            return (
-              <tr key={row.id} className="hover:bg-muted/30">
-                <td className="px-3 py-2 whitespace-nowrap font-mono text-[11px]">
-                  {formatLocalDateTime(row.acted_at, locale)}
-                </td>
-                <td className="px-3 py-2">
-                  {row.from_status === "none"
-                    ? t("stateLog.actionLabel.none")
-                    : t(`status.${diStatusToI18nKey(row.from_status)}` as "status.new")}
-                </td>
-                <td className="px-3 py-2">
-                  {t(`status.${diStatusToI18nKey(row.to_status)}` as "status.new")}
-                </td>
-                <td className="px-3 py-2 text-text-primary">{eventLabel}</td>
-                <td className="px-3 py-2 text-muted-foreground">
-                  {row.actor_id != null
-                    ? formatPersonLabel(row.actor_display_name)
-                    : t("auditTimeline.actorSystem")}
-                </td>
-              </tr>
-            );
-          })}
-        </tbody>
-      </table>
-    </div>
+    <DataTable
+      columns={columns}
+      data={transitions}
+      density="compact"
+      paginated={false}
+      scrollLabel={t("detail.tabs.stateLog")}
+      storageKey="di-state-transition-log"
+    />
   );
 }
