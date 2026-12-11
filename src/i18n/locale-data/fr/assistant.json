@@ -173,7 +173,7 @@
     "suggestionHint": "Proposé par l'IA : gardez, changez ou effacez la valeur avant d'enregistrer.",
     "confirm": "À confirmer",
     "confirmHint": "Proposé par l'IA d'après la cause notée : cliquez pour confirmer, ou changez la valeur.",
-    "confirmFirst": "Confirmez ou changez les valeurs « IA · à confirmer » avant d'enregistrer.",
+    "confirmFirst": "Confirmez ou changez les valeurs « À confirmer » avant d'enregistrer.",
     "confirmField": "IA · à confirmer : {{field}}"
   }
 }
