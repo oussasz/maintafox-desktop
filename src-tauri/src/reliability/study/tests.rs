@@ -3254,7 +3254,7 @@ async fn fault_tree_vote_inhibit_and_common_cause_are_saved_and_evaluated_by_the
     .expect("save");
     assert_eq!(saved.fta.as_ref().map(|m| &m.spec), Some(&fta));
     let reloaded = get_system_model(&f.db, study_id).await.expect("reload");
-    assert_eq!(reloaded.fta.map(|m| m.spec), Some(fta));
+    assert_eq!(reloaded.fta.map(|m| m.spec), Some(fta.clone()));
     // The stored graph (fta_models format) is evaluated by the model evaluator to the same value.
     let result: String =
         f.db.query_one(Statement::from_sql_and_values(
