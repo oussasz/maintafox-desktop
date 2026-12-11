@@ -245,7 +245,7 @@ describe("SilTool", () => {
         }),
       }),
     );
-    expect(await screen.findByText("SIL reached: SIL 1")).toBeInTheDocument();
+    expect(await screen.findByText("SIL 1 reached, below the target SIL 2")).toBeInTheDocument();
     expect(
       screen.getByText("Architecture not checked for at least one subsystem: no SIL is claimed."),
     ).toBeInTheDocument();
@@ -272,7 +272,12 @@ describe("SilTool", () => {
         study={study}
         model={model({
           editable: false,
-          sif: { input, result: answer, saved_at: "2026-12-11T09:00:00Z" },
+          // No target: the verdict is the SIL reached.
+          sif: {
+            input,
+            result: { ...answer, target_sil: null, meets_target: null },
+            saved_at: "2026-12-11T09:00:00Z",
+          },
         })}
         editable={false}
         onSaved={vi.fn()}

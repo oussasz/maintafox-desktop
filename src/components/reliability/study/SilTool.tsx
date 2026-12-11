@@ -700,8 +700,9 @@ export function SilResults({ result }: { result: SifResult }) {
             title: t("rams.sil.verdict.achieved", { sil: silText(result.achieved_sil) }),
           };
 
-  const subNotes = result.subsystems.flatMap((s) =>
-    s.notes.map((n) => ({ key: `${s.name}-${n}`, text: `${s.name} — ${note(n)}` })),
+  // Keyed by position: two subsystems may carry the same name.
+  const subNotes = result.subsystems.flatMap((s, i) =>
+    s.notes.map((n) => ({ key: `${i}-${n}`, text: `${s.name} — ${note(n)}` })),
   );
 
   return (
@@ -763,8 +764,8 @@ export function SilResults({ result }: { result: SifResult }) {
               </tr>
             </thead>
             <tbody>
-              {result.subsystems.map((s) => (
-                <tr key={s.name} className="h-9 border-t border-surface-border">
+              {result.subsystems.map((s, i) => (
+                <tr key={`${i}-${s.name}`} className="h-9 border-t border-surface-border">
                   <td className="px-3">{s.name}</td>
                   <td className="px-3">
                     {t("rams.sil.voting", { m: s.voting_m, n: s.channels_n })} ·{" "}
