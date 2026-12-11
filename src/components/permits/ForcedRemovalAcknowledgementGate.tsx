@@ -16,6 +16,7 @@ import { type KeyboardEvent, useCallback, useEffect, useRef, useState } from "re
 import { useTranslation } from "react-i18next";
 
 import { Button } from "@/components/ui/button";
+import { mfAlert } from "@/design-system/tokens";
 import { appErrorReason } from "@/lib/app-error";
 import { setBlockingGateActive } from "@/lib/blocking-gate";
 import {
@@ -153,26 +154,29 @@ export function ForcedRemovalAcknowledgementGate({
       aria-labelledby="forced-removal-gate-title"
       data-testid="forced-removal-gate"
       // Above every popover (z-200) and dialog layer of the app.
-      className="fixed inset-0 z-[300] flex items-center justify-center bg-surface-0/95 p-4"
+      className="fixed inset-0 z-[300] flex items-center justify-center bg-surface-0/95 p-f13"
       onKeyDown={trapFocus}
     >
       <div
         ref={panelRef}
         tabIndex={-1}
-        className="max-h-full w-full max-w-2xl space-y-4 overflow-auto rounded-card border border-tone-danger-border bg-surface-1 p-5 shadow-lg outline-none"
+        className="max-h-full w-full max-w-2xl space-y-f13 overflow-auto rounded-card border border-tone-danger-border bg-surface-1 p-f21 shadow-panel outline-none"
       >
-        <div className="flex items-start gap-3">
-          <ShieldAlert className="mt-0.5 h-6 w-6 shrink-0 text-tone-danger-fg" aria-hidden />
-          <div className="space-y-1">
-            <h2 id="forced-removal-gate-title" className="text-lg font-semibold text-text-primary">
+        <div className="flex items-start gap-f13">
+          <ShieldAlert className="mt-f3 size-f21 shrink-0 text-tone-danger-fg" aria-hidden />
+          <div className="space-y-f5">
+            <h2
+              id="forced-removal-gate-title"
+              className="text-title font-semibold text-text-primary"
+            >
               {t("permits:gateAck.title")}
             </h2>
             <p className="text-sm text-text-secondary">{t("permits:gateAck.intro")}</p>
           </div>
         </div>
         {loadFailed ? (
-          <div className="space-y-2" data-testid="forced-removal-gate-error">
-            <p role="alert" className="text-sm text-tone-danger-fg">
+          <div className="space-y-f8" data-testid="forced-removal-gate-error">
+            <p role="alert" className={mfAlert.danger}>
               {t("permits:gateAck.loadError")}
             </p>
             <Button type="button" disabled={loading} onClick={() => void load(() => false)}>
@@ -180,14 +184,14 @@ export function ForcedRemovalAcknowledgementGate({
             </Button>
           </div>
         ) : null}
-        <ul className="space-y-3">
+        <ul className="space-y-f13">
           {items.map((item) => {
             const iso = item.isolation;
             return (
               <li
                 key={iso.id}
                 data-testid="forced-removal-gate-item"
-                className="space-y-2 rounded-tile border border-surface-border p-3 text-sm"
+                className="space-y-f8 rounded-tile border border-surface-border p-f13 text-sm"
               >
                 <p className="font-medium text-text-primary">
                   {t("permits:gateAck.lock", {
@@ -196,7 +200,7 @@ export function ForcedRemovalAcknowledgementGate({
                     equipment: item.equipment_label ?? t("permits:detail.none"),
                   })}
                 </p>
-                <dl className="grid grid-cols-[auto_1fr] gap-x-3 gap-y-0.5">
+                <dl className="grid grid-cols-[auto_1fr] gap-x-f13 gap-y-f3">
                   <dt className="text-text-muted">{t("permits:forced.removedAt")}</dt>
                   <dd>{fmt(iso.removed_at)}</dd>
                   <dt className="text-text-muted">{t("permits:forced.removedBy")}</dt>
@@ -218,7 +222,7 @@ export function ForcedRemovalAcknowledgementGate({
           })}
         </ul>
         {error ? (
-          <p role="alert" className="text-sm text-tone-danger-fg">
+          <p role="alert" className={mfAlert.danger}>
             {error}
           </p>
         ) : null}
