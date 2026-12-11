@@ -299,7 +299,8 @@
       "warning": "Avertissement",
       "error": "Erreur",
       "other": "Inconnu"
-    }
+    },
+    "stepsLabel": "Étapes de l'import"
   },
   "urgencyScale": {
     "panelTitle": "Échelle d'urgence (DI / OT)",

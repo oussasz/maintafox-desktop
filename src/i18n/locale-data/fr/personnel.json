@@ -716,7 +716,7 @@
       "body": "{{valid}} ligne(s) valide(s) et {{warning}} avec avertissement seront créées ou mises à jour dans le personnel ; {{error}} ligne(s) en erreur seront ignorées. Les fiches modifiées ne reviennent pas automatiquement à leur état précédent."
     },
     "title": "Assistant d'import du personnel",
-    "description": "Chargez un CSV/XLSX, verifiez les validations de lignes, puis appliquez le lot de facon controlee.",
+    "description": "Chargez un CSV/XLSX, vérifiez les contrôles de chaque ligne, puis appliquez le lot.",
     "action": {
       "openWizard": "Importer",
       "close": "Fermer",
@@ -725,8 +725,8 @@
     },
     "mode": {
       "label": "Mode d'import",
-      "createAndUpdate": "Creer et mettre a jour",
-      "createOnly": "Creer uniquement"
+      "createAndUpdate": "Créer et mettre à jour",
+      "createOnly": "Créer uniquement"
     },
     "badges": {
       "total": "Total : {{count}}",
@@ -738,12 +738,21 @@
       "employeeCode": "Matricule",
       "externalId": "ID externe",
       "status": "Statut de validation",
-      "action": "Action proposee",
+      "action": "Action proposée",
       "messages": "Messages"
     },
     "applyResult": {
-      "title": "Lot applique",
-      "values": "Crees : {{created}} · Maj : {{updated}} · Ignores : {{skipped}} · Champs proteges ignores : {{protected}}"
+      "title": "Lot appliqué",
+      "created": "Créés",
+      "updated": "Mis à jour",
+      "skipped": "Ignorés",
+      "protected": "Champs protégés ignorés"
+    },
+    "steps": {
+      "label": "Étapes de l'import",
+      "file": "Fichier",
+      "check": "Vérification",
+      "result": "Résultat"
     }
   },
   "reports": {
