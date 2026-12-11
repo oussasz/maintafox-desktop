@@ -22,7 +22,7 @@ const KIND_ICON: Record<string, LucideIcon> = {
 export function recordRoute(
   kind: string,
   id: number,
-  extra?: { categoryCode?: string | null; search?: string | null },
+  extra?: { categoryCode?: string | null | undefined; search?: string | null | undefined },
 ): string | null {
   switch (kind) {
     case "work_orders":
