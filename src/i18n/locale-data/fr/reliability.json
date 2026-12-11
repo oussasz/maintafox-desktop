@@ -2508,6 +2508,58 @@
         "subsystem_cycle": "{{node}} : le sous-système se contient lui-même.",
         "cycle": "Le schéma contient une boucle."
       },
+      "mk": {
+        "palette": {
+          "select": "Sélection",
+          "link": "Relier un état à un autre (transition)",
+          "up": "État en service",
+          "down": "État en panne",
+          "text": "Note",
+          "result": "Bloc chiffres de disponibilité",
+          "states": "Bloc probabilités des états"
+        },
+        "panel": {
+          "params": "Paramètres",
+          "results": "Résultats",
+          "states": "États",
+          "transitions": "Transitions"
+        },
+        "layout": "Disposition",
+        "relayout": "Réorganiser la chaîne",
+        "model": "Modèle",
+        "customHelp": "Dessinez les états et les transitions sur le canevas : choisissez un outil d’état, puis l’outil de liaison d’un état à l’autre.",
+        "noResult": "Pas encore de résultat : renseignez les durées.",
+        "needCustom": "Les états de cette architecture sont calculés. Choisissez Personnalisée pour les dessiner vous-même.",
+        "stateTitle": "État : {{label}}",
+        "transitionTitle": "Transition : {{label}}",
+        "rate": "Taux",
+        "inService": "En service",
+        "failed": "En panne",
+        "widget": {
+          "result": "Disponibilité",
+          "states": "Probabilités des états"
+        },
+        "canvas": "Chaîne de Markov",
+        "canvasHelp": "Glissez les états pour les placer, tracez une transition avec l’outil de liaison, redimensionnez un bloc par son coin inférieur droit.",
+        "empty": {
+          "states": "Aucun état pour l’instant.",
+          "transitions": "Aucune transition pour l’instant.",
+          "times": "Renseignez les durées moyennes de marche et de panne dans l’onglet Paramètres pour voir la chaîne.",
+          "chain": "Posez des états avec la palette, puis reliez-les."
+        },
+        "status": {
+          "needTimes": "Durées à renseigner",
+          "needStates": "2 états au moins",
+          "needTransitions": "Transitions à compléter",
+          "notSaved": "Modèle incomplet : non enregistré",
+          "notAllowed": "Non enregistré : droit d’enregistrer manquant"
+        },
+        "leave": {
+          "title": "Quitter avec un modèle incomplet ?",
+          "body": "Le modèle de Markov ne peut pas encore être enregistré (durée manquante ou hors limites, moins de deux états, ou transition sans durée moyenne). Quitter maintenant perd ce qui a été modifié depuis le dernier enregistrement.",
+          "confirm": "Quitter sans enregistrer"
+        }
+      },
       "ft": {
         "palette": {
           "select": "Sélection",

@@ -2508,6 +2508,58 @@
         "subsystem_cycle": "{{node}}: the subsystem contains itself.",
         "cycle": "The diagram contains a loop."
       },
+      "mk": {
+        "palette": {
+          "select": "Select",
+          "link": "Link a state to another (a transition)",
+          "up": "State in service",
+          "down": "State failed",
+          "text": "Note",
+          "result": "Availability figures block",
+          "states": "State probabilities block"
+        },
+        "panel": {
+          "params": "Parameters",
+          "results": "Results",
+          "states": "States",
+          "transitions": "Transitions"
+        },
+        "layout": "Layout",
+        "relayout": "Lay the chain out again",
+        "model": "Model",
+        "customHelp": "Draw the states and the transitions on the canvas: pick a state tool, then the link tool from one state to another.",
+        "noResult": "No result yet: enter the times.",
+        "needCustom": "The states of this architecture are computed. Choose Custom to draw them yourself.",
+        "stateTitle": "State: {{label}}",
+        "transitionTitle": "Transition: {{label}}",
+        "rate": "Rate",
+        "inService": "In service",
+        "failed": "Failed",
+        "widget": {
+          "result": "Availability",
+          "states": "State probabilities"
+        },
+        "canvas": "Markov chain",
+        "canvasHelp": "Drag the states to place them, draw a transition with the link tool, resize a block by its bottom-right corner.",
+        "empty": {
+          "states": "No state yet.",
+          "transitions": "No transition yet.",
+          "times": "Enter the mean up and down times in the Parameters tab to see the chain.",
+          "chain": "Place states with the palette, then link them."
+        },
+        "status": {
+          "needTimes": "Times to enter",
+          "needStates": "At least 2 states",
+          "needTransitions": "Transitions to complete",
+          "notSaved": "Incomplete model: not saved",
+          "notAllowed": "Not saved: no right to save"
+        },
+        "leave": {
+          "title": "Leave with an incomplete model?",
+          "body": "The Markov model cannot be saved yet (a time missing or out of range, fewer than two states, or a transition without a mean time). Leaving now drops what was changed since the last saved state.",
+          "confirm": "Leave without saving"
+        }
+      },
       "ft": {
         "palette": {
           "select": "Select",
