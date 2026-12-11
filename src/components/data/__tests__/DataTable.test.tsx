@@ -222,3 +222,31 @@ describe("DataTable — columns rebuilt while labels load", () => {
     expect(screen.queryByRole("button", { name: "C:0" })).toBeNull();
   });
 });
+
+describe("DataTable with a server-kept order and no pager", () => {
+  const rows = generateRows(25);
+  const sortable: ColumnDef<SampleRow, unknown>[] = [
+    { id: "name", accessorFn: (r) => r.name, header: "Name", sortDescFirst: true },
+  ];
+
+  it("shows every row without a pager and reports a header click instead of sorting", () => {
+    const onSortingChange = vi.fn();
+    render(
+      <DataTable
+        columns={sortable}
+        data={rows}
+        paginated={false}
+        serverSorting={{ sorting: [{ id: "name", desc: false }], onSortingChange }}
+      />,
+    );
+    expect(screen.getAllByRole("row")).toHaveLength(26);
+    expect(screen.queryByText("Page 1 of 3")).not.toBeInTheDocument();
+    const header = screen.getByRole("columnheader", { name: /Name/ });
+    expect(header).toHaveAttribute("aria-sort", "ascending");
+    // The rows stay in the order given: the screen's backend sorts them.
+    expect(screen.getAllByRole("row")[1]).toHaveTextContent("Item 001");
+    fireEvent.click(header);
+    expect(onSortingChange).toHaveBeenCalledWith([{ id: "name", desc: true }]);
+    expect(screen.getAllByRole("row")[1]).toHaveTextContent("Item 001");
+  });
+});

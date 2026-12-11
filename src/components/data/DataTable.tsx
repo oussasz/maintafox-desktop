@@ -113,6 +113,11 @@ export interface DataTableProps<TData, TValue> {
   searchPlaceholder?: string;
   /** Initial page size (default: 10) */
   pageSize?: number;
+  /**
+   * `false`: every row is shown, with no pager (a short, fixed list, or one the screen loads in
+   * batches itself). Default true.
+   */
+  paginated?: boolean;
   /** Callback when a row is clicked */
   onRowClick?: (row: TData) => void;
   /** Highlight selected row (e.g. registry two-pane selection) */
@@ -139,6 +144,12 @@ export interface DataTableProps<TData, TValue> {
   fillHeight?: boolean;
   /** Sort applied when the table mounts (the user can change it from the headers). */
   initialSorting?: SortingState | undefined;
+  /**
+   * The order is kept by the screen (a ranking the backend sorts): the rows are shown as given,
+   * the headers of the sortable columns report the click here, and the arrow follows `sorting`.
+   * Without it the table sorts the rows it holds itself.
+   */
+  serverSorting?: { sorting: SortingState; onSortingChange: (next: SortingState) => void };
   /**
    * Names the table: the column widths a user drags are kept under this key on this computer.
    * Default: the column ids, so every table keeps its own widths without any extra prop.
@@ -247,6 +258,7 @@ export function DataTable<TData, TValue>({
   searchable = false,
   searchPlaceholder,
   pageSize = 10,
+  paginated = true,
   onRowClick,
   isRowSelected,
   isLoading = false,
@@ -257,6 +269,7 @@ export function DataTable<TData, TValue>({
   scrollLabel,
   fillHeight = false,
   initialSorting,
+  serverSorting,
   storageKey,
   resizableColumns = true,
 }: DataTableProps<TData, TValue>) {
@@ -288,7 +301,13 @@ export function DataTable<TData, TValue>({
     return sum;
   }, [resizableColumns, columns, widths]);
 
-  const [sorting, setSorting] = useState<SortingState>(initialSorting ?? []);
+  const [ownSorting, setOwnSorting] = useState<SortingState>(initialSorting ?? []);
+  const sorting = serverSorting?.sorting ?? ownSorting;
+  const setSorting = (updater: SortingState | ((old: SortingState) => SortingState)) => {
+    const next = typeof updater === "function" ? updater(sorting) : updater;
+    if (serverSorting) serverSorting.onSortingChange(next);
+    else setOwnSorting(next);
+  };
   const [columnFilters, setColumnFilters] = useState<ColumnFiltersState>([]);
   const [globalFilter, setGlobalFilter] = useState("");
 
@@ -339,12 +358,16 @@ export function DataTable<TData, TValue>({
     columns,
     state: { sorting, columnFilters, globalFilter },
     onSortingChange: setSorting,
+    // A server-sorted ranking flips between the two directions and sorts one column at a time.
+    manualSorting: serverSorting != null,
+    enableSortingRemoval: serverSorting == null,
+    enableMultiSort: serverSorting == null,
     onColumnFiltersChange: setColumnFilters,
     onGlobalFilterChange: setGlobalFilter,
     getCoreRowModel: getCoreRowModel(),
     getSortedRowModel: getSortedRowModel(),
     getFilteredRowModel: getFilteredRowModel(),
-    getPaginationRowModel: getPaginationRowModel(),
+    ...(paginated ? { getPaginationRowModel: getPaginationRowModel() } : {}),
     initialState: {
       pagination: { pageSize },
     },
@@ -534,7 +557,7 @@ export function DataTable<TData, TValue>({
       </div>
 
       {/* Pagination */}
-      {!isLoading && <DataTablePagination table={table} />}
+      {!isLoading && paginated && <DataTablePagination table={table} />}
     </div>
   );
 }

@@ -441,7 +441,7 @@ describe("RamsBadActorsPage (L2-17 / L2-23)", () => {
         .getAllByRole("columnheader")
         .find((h) => /Failures|Failur/.test(h.textContent ?? ""));
       if (!header) throw new Error("failures column header not found");
-      return within(header).getByRole("button");
+      return header;
     };
     fireEvent.click(failuresSort());
     await waitFor(() =>
