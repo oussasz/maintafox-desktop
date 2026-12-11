@@ -4,10 +4,12 @@
  * budget lines of a version (cost centre × category × month or whole year). Only a draft version
  * can be edited; a reforecast is created as a successor that copies the lines.
  */
+import type { ColumnDef } from "@tanstack/react-table";
 import { ChevronDown, ChevronRight, Pencil, Plus } from "lucide-react";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
 
+import { DataTable } from "@/components/data/DataTable";
 import { BudgetVersionCompare } from "@/components/finance/BudgetVersionCompare";
 import { parseAmount } from "@/components/finance/WoCostEstimateDialog";
 import { VERSION_STATUS_TONE } from "@/components/finance/finance-tone";
@@ -24,6 +26,7 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { EmptyState } from "@/components/ui/empty-state";
+import { HelpHint } from "@/components/ui/help-hint";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { ListAccessNote } from "@/components/ui/list-access-note";
@@ -37,7 +40,8 @@ import {
 import { StatusChip } from "@/components/ui/status-chip";
 import { Switch } from "@/components/ui/switch";
 import { Textarea } from "@/components/ui/textarea";
-import { toneOf } from "@/design-system/tone";
+import { mfAlert, mfEntityForm, mfTable } from "@/design-system/tokens";
+import { mfTone, toneOf } from "@/design-system/tone";
 import { useFormatters } from "@/hooks/use-formatters";
 import { usePermissions } from "@/hooks/use-permissions";
 import { useStepUp } from "@/hooks/use-step-up";
@@ -72,7 +76,9 @@ export const NEXT_VERSION_STATUS: Record<string, string[]> = {
   frozen: ["closed"],
 };
 
-const TH = "px-3 py-2 text-start font-semibold";
+/** Header cell of the budget-line grid: the shared table header recipe, one 34 px line. */
+const GRID_TH = cn(mfTable.header, "h-f34 whitespace-nowrap px-f8 text-start");
+const GRID_TD = "whitespace-nowrap px-f8 py-f5";
 
 export interface BudgetPlanningPanelProps {
   fiscalYear: number;
@@ -137,7 +143,7 @@ export function BudgetPlanningPanel({
   const version = versions.find((v) => v.id === selectedVersionId) ?? null;
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-f21">
       <CostCentersSection centers={centers} canEdit={canBudget} onChanged={refresh} />
       <VersionsSection
         fiscalYear={fiscalYear}
@@ -151,10 +157,7 @@ export function BudgetPlanningPanel({
         <BudgetVersionCompare versions={versions} referenceVersionId={referenceVersionId} />
       ) : null}
       {version && version.id !== referenceVersionId ? (
-        <p
-          role="status"
-          className="rounded-tile border border-surface-border bg-surface-2 px-3 py-2 text-sm text-text-secondary"
-        >
+        <p role="status" className={mfAlert.info}>
           {t("planning.notReference", { title: version.title ?? `v${version.version_no}` })}
         </p>
       ) : null}
@@ -183,18 +186,84 @@ function CostCentersSection({
 }) {
   const { t } = useTranslation("budget");
   const [editing, setEditing] = useState<CostCenter | "new" | null>(null);
+  const columns = useMemo<ColumnDef<CostCenter>[]>(
+    () => [
+      {
+        id: "code",
+        header: t("planning.col.code"),
+        enableSorting: false,
+        cell: ({ row }) => <span className="font-mono">{row.original.code}</span>,
+      },
+      {
+        id: "name",
+        header: t("planning.col.name"),
+        enableSorting: false,
+        meta: { grow: true, growMinClass: "min-w-[11rem]" },
+        cell: ({ row }) => <span title={row.original.name}>{row.original.name}</span>,
+      },
+      {
+        id: "orgNode",
+        header: t("planning.col.orgNode"),
+        enableSorting: false,
+        cell: ({ row }) => (
+          <span className="text-text-secondary">{row.original.entity_name ?? "—"}</span>
+        ),
+      },
+      {
+        id: "parent",
+        header: t("planning.col.parent"),
+        enableSorting: false,
+        cell: ({ row }) => (
+          <span className="text-text-secondary">{row.original.parent_cost_center_code ?? "—"}</span>
+        ),
+      },
+      {
+        id: "state",
+        header: t("planning.col.state"),
+        enableSorting: false,
+        cell: ({ row }) => (
+          <StatusChip
+            kind="plain"
+            muted={row.original.is_active !== 1}
+            label={row.original.is_active === 1 ? t("planning.active") : t("planning.inactive")}
+          />
+        ),
+      },
+      {
+        id: "actions",
+        header: () => <span className="sr-only">{t("planning.col.actions")}</span>,
+        enableSorting: false,
+        enableResizing: false,
+        meta: { className: "text-end" },
+        cell: ({ row }) =>
+          canEdit ? (
+            <Button
+              size="iconCompact"
+              variant="ghost"
+              aria-label={t("planning.editCostCenter", { code: row.original.code })}
+              onClick={() => setEditing(row.original)}
+            >
+              <Pencil aria-hidden />
+            </Button>
+          ) : null,
+      },
+    ],
+    [t, canEdit],
+  );
 
   return (
-    <section aria-labelledby="cc-title" className="space-y-2">
-      <div className="flex items-center justify-between gap-2">
-        <div>
-          <h3 id="cc-title" className="text-sm font-semibold text-text-primary">
+    <section aria-labelledby="cc-title" className="space-y-f8">
+      <div className="flex items-center justify-between gap-f8">
+        <div className="flex items-center gap-f5">
+          <h3 id="cc-title" className={mfEntityForm.sectionTitle}>
             {t("planning.costCenters")}
           </h3>
-          <p className="text-xs text-text-muted">{t("planning.costCentersHint")}</p>
+          <HelpHint label={t("planning.costCenters")}>
+            <p>{t("planning.costCentersHint")}</p>
+          </HelpHint>
         </div>
         {canEdit ? (
-          <Button size="sm" className="gap-1.5" onClick={() => setEditing("new")}>
+          <Button size="sm" onClick={() => setEditing("new")}>
             <Plus aria-hidden />
             {t("planning.newCostCenter")}
           </Button>
@@ -206,63 +275,13 @@ function CostCentersSection({
           description={t("planning.noCostCentersBody")}
         />
       ) : (
-        <div className="overflow-x-auto rounded-tile border border-surface-border">
-          <table className="w-full text-sm">
-            <thead className="bg-surface-2 text-xs uppercase tracking-wide text-text-secondary">
-              <tr>
-                <th scope="col" className={TH}>
-                  {t("planning.col.code")}
-                </th>
-                <th scope="col" className={TH}>
-                  {t("planning.col.name")}
-                </th>
-                <th scope="col" className={TH}>
-                  {t("planning.col.orgNode")}
-                </th>
-                <th scope="col" className={TH}>
-                  {t("planning.col.parent")}
-                </th>
-                <th scope="col" className={TH}>
-                  {t("planning.col.state")}
-                </th>
-                <th scope="col" className="px-3 py-2">
-                  <span className="sr-only">{t("planning.col.actions")}</span>
-                </th>
-              </tr>
-            </thead>
-            <tbody>
-              {centers.map((c) => (
-                <tr key={c.id} className="border-t border-surface-border">
-                  <td className="px-3 py-2 font-mono">{c.code}</td>
-                  <td className="px-3 py-2">{c.name}</td>
-                  <td className="px-3 py-2 text-text-secondary">{c.entity_name ?? "—"}</td>
-                  <td className="px-3 py-2 text-text-secondary">
-                    {c.parent_cost_center_code ?? "—"}
-                  </td>
-                  <td className="px-3 py-2">
-                    <StatusChip
-                      kind="plain"
-                      muted={c.is_active !== 1}
-                      label={c.is_active === 1 ? t("planning.active") : t("planning.inactive")}
-                    />
-                  </td>
-                  <td className="px-3 py-2 text-end">
-                    {canEdit ? (
-                      <Button
-                        size="iconCompact"
-                        variant="ghost"
-                        aria-label={t("planning.editCostCenter", { code: c.code })}
-                        onClick={() => setEditing(c)}
-                      >
-                        <Pencil aria-hidden />
-                      </Button>
-                    ) : null}
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
+        <DataTable
+          columns={columns}
+          data={centers}
+          density="compact"
+          paginated={false}
+          storageKey="budget-cost-centers"
+        />
       )}
       {editing ? (
         <CostCenterDialog
@@ -360,23 +379,23 @@ export function CostCenterDialog({
           <DialogDescription>{t("planning.costCenterDialogHint")}</DialogDescription>
         </DialogHeader>
         <form
-          className="space-y-3"
+          className="space-y-f13"
           onSubmit={(e) => {
             e.preventDefault();
             void submit();
           }}
         >
-          <div className="grid grid-cols-3 gap-3">
-            <div className="space-y-1">
+          <div className="grid grid-cols-3 gap-f13">
+            <div className="space-y-f5">
               <Label htmlFor="cc-code">{t("planning.col.code")}</Label>
               <Input id="cc-code" value={code} onChange={(e) => setCode(e.target.value)} required />
             </div>
-            <div className="col-span-2 space-y-1">
+            <div className="col-span-2 space-y-f5">
               <Label htmlFor="cc-name">{t("planning.col.name")}</Label>
               <Input id="cc-name" value={name} onChange={(e) => setName(e.target.value)} required />
             </div>
           </div>
-          <div className="space-y-1">
+          <div className="space-y-f5">
             <Label htmlFor="cc-node">{t("planning.col.orgNode")}</Label>
             <Select value={entity} onValueChange={setEntity} disabled={!canReadOrg}>
               <SelectTrigger id="cc-node">
@@ -397,7 +416,7 @@ export function CostCenterDialog({
               <ListAccessNote list="orgNodes" />
             )}
           </div>
-          <div className="space-y-1">
+          <div className="space-y-f5">
             <Label htmlFor="cc-parent">{t("planning.col.parent")}</Label>
             <Select value={parent} onValueChange={setParent}>
               <SelectTrigger id="cc-parent">
@@ -415,7 +434,7 @@ export function CostCenterDialog({
               </SelectContent>
             </Select>
           </div>
-          <div className="flex items-center gap-2">
+          <div className="flex items-center gap-f8">
             <Switch id="cc-active" checked={active} onCheckedChange={setActive} />
             <Label htmlFor="cc-active">{t("planning.active")}</Label>
           </div>
@@ -535,16 +554,18 @@ function VersionsSection({
   );
 
   return (
-    <section aria-labelledby="versions-title" className="space-y-2">
-      <div className="flex items-center justify-between gap-2">
-        <div>
-          <h3 id="versions-title" className="text-sm font-semibold text-text-primary">
+    <section aria-labelledby="versions-title" className="space-y-f8">
+      <div className="flex items-center justify-between gap-f8">
+        <div className="flex items-center gap-f5">
+          <h3 id="versions-title" className={mfEntityForm.sectionTitle}>
             {t("planning.versions", { year: fiscalYear })}
           </h3>
-          <p className="text-xs text-text-muted">{t("planning.versionsHint")}</p>
+          <HelpHint label={t("planning.versions", { year: fiscalYear })}>
+            <p>{t("planning.versionsHint")}</p>
+          </HelpHint>
         </div>
         {canEdit ? (
-          <Button size="sm" className="gap-1.5" onClick={() => setCreating(true)}>
+          <Button size="sm" onClick={() => setCreating(true)}>
             <Plus aria-hidden />
             {t("planning.newVersion")}
           </Button>
@@ -562,32 +583,33 @@ function VersionsSection({
             <li
               key={v.id}
               className={cn(
-                "flex flex-wrap items-center gap-3 px-3 py-2",
+                "flex flex-wrap items-center gap-f13 px-f13 py-f8",
                 v.id === selectedVersionId && "bg-surface-2",
               )}
             >
-              <button
+              <Button
                 type="button"
-                className="min-w-0 flex-1 text-start"
+                variant="ghost"
+                className="h-auto min-w-0 flex-1 flex-col items-start justify-start gap-f3 px-f8 py-f5 text-start"
                 aria-pressed={v.id === selectedVersionId}
                 onClick={() => onSelect(v.id)}
               >
-                <div className="font-medium text-text-primary">
+                <span className="max-w-full truncate font-medium text-text-primary">
                   {v.title ?? t("planning.untitled")} · v{v.version_no}
-                </div>
-                <div className="text-xs text-text-muted">
+                </span>
+                <span className="max-w-full truncate text-xs font-normal text-text-muted">
                   {t(`scenario.${v.scenario_type}`, { defaultValue: v.scenario_type })} ·{" "}
                   {/* The plant's own symbol ("DA") rather than the ISO code (L6-16). */}
                   {v.currency_code === currencyCode ? currencyLabel : v.currency_code}
-                </div>
-              </button>
+                </span>
+              </Button>
               <StatusChip
                 tone={toneOf(VERSION_STATUS_TONE, v.status)}
                 flow="budgetVersion"
                 code={v.status}
                 label={t(`versionStatus.${v.status}`)}
               />
-              <div className="flex flex-wrap gap-1">
+              <div className="flex flex-wrap gap-f5">
                 {(NEXT_VERSION_STATUS[v.status] ?? []).map((next) => {
                   const allowed = next === "approved" ? can(P.FIN_APPROVE) : canEdit;
                   if (!allowed) return null;
@@ -596,7 +618,6 @@ function VersionsSection({
                       key={next}
                       size="sm"
                       variant="outline"
-                      className="text-xs"
                       disabled={busy === v.id}
                       onClick={() => setPendingMove({ version: v, next })}
                     >
@@ -608,7 +629,6 @@ function VersionsSection({
                   <Button
                     size="sm"
                     variant="outline"
-                    className="text-xs"
                     disabled={busy === v.id}
                     onClick={() => void successor(v)}
                   >
@@ -628,8 +648,8 @@ function VersionsSection({
               {t("planning.newVersionHint", { year: fiscalYear, currency: currencyCode })}
             </DialogDescription>
           </DialogHeader>
-          <div className="space-y-3">
-            <div className="space-y-1">
+          <div className="space-y-f13">
+            <div className="space-y-f5">
               <Label htmlFor="v-scenario">{t("planning.scenario")}</Label>
               <Select value={scenario} onValueChange={setScenario}>
                 <SelectTrigger id="v-scenario">
@@ -644,13 +664,17 @@ function VersionsSection({
                 </SelectContent>
               </Select>
             </div>
-            <div className="space-y-1">
+            <div className="space-y-f5">
               <Label htmlFor="v-title">{t("planning.versionTitle")}</Label>
               <Input id="v-title" value={title} onChange={(e) => setTitle(e.target.value)} />
             </div>
             {sameScenarioOpen.length > 0 ? (
               <p
-                className="rounded-tile border border-tone-warning-border bg-tone-warning-bg px-3 py-2 text-xs text-tone-warning-fg"
+                className={cn(
+                  "rounded-tile border px-f13 py-f8 text-sm",
+                  mfTone.warning.panel,
+                  mfTone.warning.text,
+                )}
                 role="status"
               >
                 {t("planning.sameScenarioExists", {
@@ -784,25 +808,29 @@ function LinesSection({
   };
 
   return (
-    <section aria-labelledby="lines-title" className="space-y-2">
-      <div className="flex items-center justify-between gap-2">
-        <div>
-          <h3 id="lines-title" className="text-sm font-semibold text-text-primary">
-            {t("planning.lines", { title: version.title ?? `v${version.version_no}` })}
-          </h3>
-          <p className="text-xs text-text-muted">
-            {canEdit
-              ? t("planning.linesHint")
-              : t("planning.linesLocked", { status: t(`versionStatus.${version.status}`) })}
-          </p>
+    <section aria-labelledby="lines-title" className="space-y-f8">
+      <div className="flex items-center justify-between gap-f8">
+        <div className="min-w-0">
+          <div className="flex items-center gap-f5">
+            <h3 id="lines-title" className={mfEntityForm.sectionTitle}>
+              {t("planning.lines", { title: version.title ?? `v${version.version_no}` })}
+            </h3>
+            {canEdit ? (
+              <HelpHint
+                label={t("planning.lines", { title: version.title ?? `v${version.version_no}` })}
+              >
+                <p>{t("planning.linesHint")}</p>
+              </HelpHint>
+            ) : null}
+          </div>
+          {canEdit ? null : (
+            <p className="text-xs text-text-muted">
+              {t("planning.linesLocked", { status: t(`versionStatus.${version.status}`) })}
+            </p>
+          )}
         </div>
         {canEdit ? (
-          <Button
-            size="sm"
-            className="gap-1.5"
-            onClick={() => setEditing("new")}
-            disabled={centers.length === 0}
-          >
+          <Button size="sm" onClick={() => setEditing("new")} disabled={centers.length === 0}>
             <Plus aria-hidden />
             {t("planning.newLine")}
           </Button>
@@ -816,21 +844,21 @@ function LinesSection({
       ) : (
         <div className="overflow-x-auto rounded-tile border border-surface-border">
           <table className="w-full text-sm">
-            <thead className="bg-surface-2 text-xs uppercase tracking-wide text-text-secondary">
+            <thead>
               <tr>
-                <th scope="col" className={TH}>
+                <th scope="col" className={GRID_TH}>
                   {t("planning.col.category")}
                 </th>
-                <th scope="col" className={TH}>
+                <th scope="col" className={GRID_TH}>
                   {t("planning.col.period")}
                 </th>
-                <th scope="col" className="px-3 py-2 text-end font-semibold">
+                <th scope="col" className={cn(GRID_TH, "text-end")}>
                   {t("planning.col.amount")}
                 </th>
-                <th scope="col" className={TH}>
+                <th scope="col" className={GRID_TH}>
                   {t("planning.col.justification")}
                 </th>
-                <th scope="col" className="px-3 py-2">
+                <th scope="col" className={GRID_TH}>
                   <span className="sr-only">{t("planning.col.actions")}</span>
                 </th>
               </tr>
@@ -840,18 +868,15 @@ function LinesSection({
               return (
                 <tbody key={g.id} data-testid="budget-line-group">
                   <tr className="border-t border-surface-border bg-surface-1">
-                    <th scope="rowgroup" colSpan={5} className="p-0 text-start">
-                      <button
+                    <th scope="rowgroup" colSpan={5} className="p-f3 text-start">
+                      <Button
                         type="button"
-                        className="flex w-full items-center gap-2 px-3 py-2 text-sm font-semibold text-text-primary hover:bg-surface-2"
+                        variant="ghost"
+                        className="w-full justify-start px-f8 font-semibold text-text-primary"
                         aria-expanded={open}
                         onClick={() => toggle(g.id)}
                       >
-                        {open ? (
-                          <ChevronDown className="h-3.5 w-3.5" aria-hidden />
-                        ) : (
-                          <ChevronRight className="h-3.5 w-3.5" aria-hidden />
-                        )}
+                        {open ? <ChevronDown aria-hidden /> : <ChevronRight aria-hidden />}
                         <span title={g.code}>{g.name}</span>
                         <span className="ms-auto font-mono text-xs font-normal tabular-nums text-text-secondary">
                           {t("planning.groupTotal", {
@@ -859,23 +884,31 @@ function LinesSection({
                             amount: formatCurrency(g.subtotal, version.currency_code),
                           })}
                         </span>
-                      </button>
+                      </Button>
                     </th>
                   </tr>
                   {open
                     ? g.lines.map((l) => (
-                        <tr key={l.id} className="border-t border-surface-border">
-                          <td className="px-3 py-2 ps-8">{categoryLabel(l.budget_bucket)}</td>
-                          <td className="px-3 py-2">
+                        <tr
+                          key={l.id}
+                          className={cn("border-t border-surface-border", mfTable.rowHover)}
+                        >
+                          <td className={cn(GRID_TD, "ps-f21")}>
+                            {categoryLabel(l.budget_bucket)}
+                          </td>
+                          <td className={GRID_TD}>
                             {l.period_month ? periodLabel(l.period_month) : t("planning.annual")}
                           </td>
-                          <td className="px-3 py-2 text-end font-mono tabular-nums">
+                          <td className={cn(GRID_TD, "text-end font-mono tabular-nums")}>
                             {formatCurrency(l.planned_amount, version.currency_code)}
                           </td>
-                          <td className="max-w-xs truncate px-3 py-2 text-text-secondary">
+                          <td
+                            className={cn(GRID_TD, "max-w-xs truncate text-text-secondary")}
+                            title={l.justification_note ?? undefined}
+                          >
                             {l.justification_note ?? "—"}
                           </td>
-                          <td className="px-3 py-2 text-end">
+                          <td className={cn(GRID_TD, "text-end")}>
                             {canEdit ? (
                               <Button
                                 size="iconCompact"
@@ -894,11 +927,11 @@ function LinesSection({
               );
             })}
             <tfoot>
-              <tr className="border-t border-surface-border font-semibold">
-                <td className="px-3 py-2" colSpan={2}>
+              <tr className="border-t border-surface-border bg-surface-2 font-semibold">
+                <td className={GRID_TD} colSpan={2}>
                   {t("planning.total")}
                 </td>
-                <td className="px-3 py-2 text-end font-mono tabular-nums">
+                <td className={cn(GRID_TD, "text-end font-mono tabular-nums")}>
                   {formatCurrency(total, version.currency_code)}
                 </td>
                 <td colSpan={2} />
@@ -1004,13 +1037,13 @@ function LineDialog({
           </DialogDescription>
         </DialogHeader>
         <form
-          className="space-y-3"
+          className="space-y-f13"
           onSubmit={(e) => {
             e.preventDefault();
             void submit();
           }}
         >
-          <div className="space-y-1">
+          <div className="space-y-f5">
             <Label htmlFor="line-cc">{t("planning.col.costCenter")}</Label>
             <Select value={cc} onValueChange={setCc} disabled={line != null}>
               <SelectTrigger id="line-cc">
@@ -1025,8 +1058,8 @@ function LineDialog({
               </SelectContent>
             </Select>
           </div>
-          <div className="grid grid-cols-2 gap-3">
-            <div className="space-y-1">
+          <div className="grid grid-cols-2 gap-f13">
+            <div className="space-y-f5">
               <Label htmlFor="line-bucket">{t("planning.col.category")}</Label>
               <Select value={bucket} onValueChange={setBucket}>
                 <SelectTrigger id="line-bucket">
@@ -1041,7 +1074,7 @@ function LineDialog({
                 </SelectContent>
               </Select>
             </div>
-            <div className="space-y-1">
+            <div className="space-y-f5">
               <Label htmlFor="line-month">{t("planning.col.period")}</Label>
               <Select value={month} onValueChange={setMonth}>
                 <SelectTrigger id="line-month">
@@ -1058,7 +1091,7 @@ function LineDialog({
               </Select>
             </div>
           </div>
-          <div className="space-y-1">
+          <div className="space-y-f5">
             <Label htmlFor="line-amount">{t("planning.col.amount")}</Label>
             <Input
               id="line-amount"
@@ -1068,7 +1101,7 @@ function LineDialog({
               onChange={(e) => setAmount(e.target.value)}
             />
           </div>
-          <div className="space-y-1">
+          <div className="space-y-f5">
             <Label htmlFor="line-note">{t("planning.col.justification")}</Label>
             <Textarea
               id="line-note"
