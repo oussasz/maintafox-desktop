@@ -57,6 +57,7 @@ export function SmartFilterBar({
   onReset,
   debounceMs = 300,
   actions,
+  extraActiveCount = 0,
   className,
 }: SmartFilterBarProps) {
   const { t } = useTranslation("common");
@@ -109,7 +110,7 @@ export function SmartFilterBar({
 
   const activeFilters = useMemo(() => filters.filter(isFilterActive), [filters]);
   const searchActive = showSearch && draftSearch.trim().length > 0;
-  const activeCount = activeFilters.length + (searchActive ? 1 : 0);
+  const activeCount = activeFilters.length + (searchActive ? 1 : 0) + extraActiveCount;
 
   const clearFilter = (def: SmartFilterDef) => {
     if (def.kind === "select") {

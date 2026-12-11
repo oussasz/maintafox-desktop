@@ -444,6 +444,7 @@ export function ActivityFeedPanel({ className }: ActivityFeedPanelProps) {
         onSearchChange={firstPage(setCorrelationId)}
         filters={filterDefs}
         onReset={resetFilters}
+        extraActiveCount={(dateFrom ? 1 : 0) + (dateTo ? 1 : 0)}
       />
       <div className="flex flex-wrap items-center gap-x-f21 gap-y-f8 text-xs text-text-muted">
         <div className="flex items-center gap-f8">

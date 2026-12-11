@@ -329,6 +329,7 @@ export function AuditLogViewer({ className }: AuditLogViewerProps) {
         searchValue={objectSearch}
         onSearchChange={firstPage(setObjectSearch)}
         filters={filterDefs}
+        extraActiveCount={(dateFrom ? 1 : 0) + (dateTo ? 1 : 0) + (mySecurityOnly ? 1 : 0)}
         onReset={() => {
           setAction("");
           setObjectSearch("");
