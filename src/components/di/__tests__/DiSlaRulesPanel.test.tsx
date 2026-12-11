@@ -92,7 +92,7 @@ describe("DiSlaRulesPanel", () => {
     render(<DiSlaRulesPanel open onClose={() => undefined} />);
     expect(await screen.findByText("origin:operator · sla.scopeCriticality")).toBeInTheDocument();
     expect(screen.getByText("sla.inactiveHint")).toBeInTheDocument();
-    // The scale and escalation explanations sit behind the "?" next to the title.
+    // The scale and escalation explanations sit behind the "?" in the footer.
     expect(screen.queryByText("sla.escalationHint")).not.toBeInTheDocument();
     fireEvent.focus(screen.getByRole("button", { name: "ds.help.open" }));
     expect(await screen.findByText("sla.escalationHint")).toBeInTheDocument();

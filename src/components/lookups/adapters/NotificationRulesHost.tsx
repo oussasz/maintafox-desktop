@@ -588,6 +588,11 @@ function RetentionSection({
   useEffect(() => setDays(r.expiry_days.toString()), [r.expiry_days]);
   const n = Number(days);
   const valid = Number.isInteger(n) && n >= r.min_days && n <= r.max_days;
+  const rangeHint = t("rules.retentionHint", {
+    min: r.min_days,
+    max: r.max_days,
+    default: r.default_days,
+  });
   return (
     <section className="px-f13 py-f13" aria-labelledby="nr-retention">
       <div className="mb-f8 flex items-center gap-f8">
@@ -595,13 +600,7 @@ function RetentionSection({
           {t("rules.retentionTitle")}
         </h3>
         <HelpHint label={t("rules.retentionTitle")}>
-          <p>
-            {t("rules.retentionHint", {
-              min: r.min_days,
-              max: r.max_days,
-              default: r.default_days,
-            })}
-          </p>
+          <p>{rangeHint}</p>
         </HelpHint>
       </div>
       <div className="flex items-center gap-f8">
@@ -625,6 +624,11 @@ function RetentionSection({
           </Button>
         ) : null}
       </div>
+      {valid ? null : (
+        <p role="alert" className="mt-f8 text-xs text-tone-danger-fg">
+          {rangeHint}
+        </p>
+      )}
     </section>
   );
 }

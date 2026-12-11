@@ -247,7 +247,6 @@ export function ReferenceAliasPanel({ value, canMutate, onClose }: ReferenceAlia
         id: "alias",
         header: t("alias.colAlias"),
         enableSorting: false,
-        meta: { grow: true, growMinClass: "min-w-[10rem]" },
         cell: ({ row: { original: l } }) =>
           l.draft ? (
             <Input
@@ -255,7 +254,7 @@ export function ReferenceAliasPanel({ value, canMutate, onClose }: ReferenceAlia
               onChange={(e) => change(l, { alias_label: e.target.value })}
               {...(l.alias ? {} : { placeholder: t("alias.labelPlaceholder") })}
               aria-label={t("alias.colAlias")}
-              className="h-f21 px-f8 text-xs"
+              className="h-f21 min-w-[10rem] px-f8 text-xs"
               autoFocus
               onKeyDown={(e) => {
                 if (e.key === "Enter") commit(l);
