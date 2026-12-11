@@ -45,6 +45,7 @@ const COMMON_TOP_KEYS = [
   "split",
   // Design-system states, toolbar and confirmation labels (docs/DESIGN_SYSTEM.md).
   "ds",
+  "dataviz",
   // Shared DI / OT urgency scale (select, badge tooltips).
   "urgency",
   // Pickers whose list the user may not read (src/lib/list-access.ts).

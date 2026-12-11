@@ -1,0 +1,24 @@
+/* Chart palette (see charts-design-proposal): validated colour-blind safe on both surfaces. Five series
+   hues in fixed order; orange is reserved for the ONE point of attention (threshold, outlier,
+   optimum) and always carries a label. */
+:root {
+  --dv-1: #0049ac;
+  --dv-2: #c2255c;
+  --dv-3: #0e9aa7;
+  --dv-4: #7a3fb5;
+  --dv-5: #6b8e23;
+  --dv-hi: #f68714;
+  --dv-good: #117a3d;
+  --dv-bad: #b42318;
+  --dv-grid: var(--surface-border);
+}
+.dark {
+  --dv-1: #5b8fe6;
+  --dv-2: #ee6a93;
+  --dv-3: #1fa3af;
+  --dv-4: #a97ae0;
+  --dv-5: #7f9d33;
+  --dv-hi: #f68714;
+  --dv-good: #7ddc9f;
+  --dv-bad: #ff9a92;
+}

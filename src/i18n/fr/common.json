@@ -365,5 +365,54 @@
   "split": {
     "resize": "Redimensionner les panneaux",
     "hint": "Glisser pour redimensionner, double-clic pour rétablir"
+  },
+  "dataviz": {
+    "table": "Tableau",
+    "viewSwitch": "Vue du graphique",
+    "exportCsv": "Exporter en CSV",
+    "empty": "Pas encore de données",
+    "value": "Valeur",
+    "count": "Nombre",
+    "load": "Charge",
+    "duration": "Durée",
+    "dayShort": "j",
+    "age": "Âge",
+    "ageHours": "Âge (h)",
+    "hazardRate": "Taux de panne",
+    "ranking": "Classement",
+    "share": "Répartition",
+    "heatmap": "Carte de chaleur",
+    "histogram": "Histogramme",
+    "less": "moins",
+    "more": "plus",
+    "valueOfTarget": "{{value}} sur un objectif de {{target}}",
+    "pareto": {
+      "aria": "Diagramme de Pareto",
+      "cumulative": "Cumul",
+      "items": "éléments",
+      "vitalFew": "{{count}} {{noun}} : plus de 80 % du total"
+    },
+    "weibull": {
+      "aria": "Diagramme de probabilité de Weibull",
+      "failure": "Défaillance",
+      "cdf": "Part défaillante",
+      "xTitle": "Âge à la défaillance (h, échelle log)"
+    },
+    "bathtub": {
+      "aria": "Courbe en baignoire",
+      "early": "Jeunesse",
+      "useful": "Vie utile",
+      "wearout": "Usure"
+    },
+    "quadrant": {
+      "aria": "Nuage de points",
+      "zone": "Zone à traiter en priorité"
+    },
+    "stacked": {
+      "aria": "Répartition par catégorie dans le temps"
+    },
+    "gantt": {
+      "aria": "Planning par ressource"
+    }
   }
 }

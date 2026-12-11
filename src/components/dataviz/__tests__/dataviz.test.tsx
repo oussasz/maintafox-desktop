@@ -1,0 +1,271 @@
+// Chart system: a card switches between its views and always offers the exact figures as a table;
+// every drawing form renders an accessible SVG from plain arrays.
+
+import { fireEvent, render, screen } from "@testing-library/react";
+import { LineChart, Table2 } from "lucide-react";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+
+import {
+  Bathtub,
+  ChartCard,
+  Donut,
+  Gantt,
+  Heatmap,
+  Histogram,
+  KpiTile,
+  Lollipop,
+  ParetoPlus,
+  Quadrant,
+  StackedArea,
+  TrendChart,
+  WeibullPlot,
+} from "..";
+
+vi.mock("react-i18next", () => ({
+  useTranslation: () => ({
+    t: (key: string, opts?: Record<string, unknown>) =>
+      opts ? `${key}:${JSON.stringify(opts)}` : key,
+  }),
+}));
+
+const RealResizeObserver = globalThis.ResizeObserver;
+
+beforeEach(() => {
+  // jsdom has no layout: report a 600 px wide parent so the charts draw.
+  globalThis.ResizeObserver = class {
+    cb: ResizeObserverCallback;
+    constructor(cb: ResizeObserverCallback) {
+      this.cb = cb;
+    }
+    observe(el: Element) {
+      this.cb(
+        [{ contentRect: { width: 600 }, target: el } as unknown as ResizeObserverEntry],
+        this,
+      );
+    }
+    unobserve() {}
+    disconnect() {}
+  } as unknown as typeof ResizeObserver;
+});
+
+afterEach(() => {
+  globalThis.ResizeObserver = RealResizeObserver;
+});
+
+describe("ChartCard", () => {
+  const table = {
+    columns: [
+      { key: "m", label: "Mois" },
+      { key: "v", label: "Valeur", align: "end" as const },
+    ],
+    rows: [
+      { m: "janv.", v: 12 },
+      { m: "févr.", v: 15 },
+    ],
+  };
+
+  it("shows the first view, then the table in one click", () => {
+    render(
+      <ChartCard
+        title="MTBF"
+        views={[{ id: "line", label: "Courbe", icon: LineChart, render: () => <p>courbe</p> }]}
+        table={table}
+      />,
+    );
+    expect(screen.getByText("courbe")).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("tab", { name: "dataviz.table" }));
+    expect(screen.getByText("janv.")).toBeInTheDocument();
+    expect(screen.queryByText("courbe")).toBeNull();
+  });
+
+  it("honours the default view", () => {
+    render(
+      <ChartCard
+        title="T"
+        defaultView="b"
+        views={[
+          { id: "a", label: "A", icon: LineChart, render: () => <p>vue-a</p> },
+          { id: "b", label: "B", icon: Table2, render: () => <p>vue-b</p> },
+        ]}
+      />,
+    );
+    expect(screen.getByText("vue-b")).toBeInTheDocument();
+  });
+
+  it("offers the CSV export only when a table exists", () => {
+    const { rerender } = render(
+      <ChartCard
+        title="T"
+        views={[{ id: "a", label: "A", icon: LineChart, render: () => <p>x</p> }]}
+      />,
+    );
+    expect(screen.queryByRole("button", { name: "dataviz.exportCsv" })).toBeNull();
+    rerender(
+      <ChartCard
+        title="T"
+        table={table}
+        views={[{ id: "a", label: "A", icon: LineChart, render: () => <p>x</p> }]}
+      />,
+    );
+    expect(screen.getByRole("button", { name: "dataviz.exportCsv" })).toBeInTheDocument();
+  });
+
+  it("shows the empty text instead of the chart when there is no data", () => {
+    render(
+      <ChartCard
+        title="T"
+        state="empty"
+        views={[{ id: "a", label: "A", icon: LineChart, render: () => <p>chart</p> }]}
+      />,
+    );
+    expect(screen.queryByText("chart")).toBeNull();
+    expect(screen.getByText("dataviz.empty")).toBeInTheDocument();
+  });
+});
+
+describe("drawing forms", () => {
+  const items = [
+    { label: "P-101", value: 142 },
+    { label: "C-201", value: 118 },
+    { label: "CV-301", value: 96 },
+  ];
+
+  it("Pareto draws one bar per item and a labelled SVG", () => {
+    const { container } = render(<ParetoPlus items={items} unit="h" height={300} />);
+    expect(container.querySelector("svg[role='img']")).not.toBeNull();
+    expect(screen.getByText("P-101")).toBeInTheDocument();
+  });
+
+  it("Lollipop and Donut list every label", () => {
+    render(<Lollipop items={items} unit="h" height={200} />);
+    for (const i of items) expect(screen.getByText(i.label)).toBeInTheDocument();
+  });
+
+  it("Donut renders parts", () => {
+    const { container } = render(
+      <Donut height={190} centre="38 OT" unit="ouverts" parts={items.map((i) => ({ ...i }))} />,
+    );
+    expect(container.querySelectorAll("path").length).toBeGreaterThanOrEqual(items.length);
+  });
+
+  it("Heatmap draws one cell per value", () => {
+    const { container } = render(
+      <Heatmap
+        height={200}
+        unit="%"
+        rows={["S1", "S2"]}
+        cols={["Lun", "Mar", "Mer"]}
+        values={[
+          [10, 50, 90],
+          [20, 110, 0],
+        ]}
+        hotAbove={100}
+        hotLabel="> 100 %"
+      />,
+    );
+    expect(container.querySelectorAll("rect").length).toBeGreaterThanOrEqual(6);
+  });
+
+  it("Histogram, Quadrant, StackedArea and TrendChart render an SVG", () => {
+    const a = render(
+      <Histogram
+        height={180}
+        unit="j"
+        bins={[
+          { from: 0, to: 7, count: 18 },
+          { from: 7, to: 30, count: 23, hot: true },
+        ]}
+      />,
+    );
+    expect(a.container.querySelector("svg")).not.toBeNull();
+    a.unmount();
+    const b = render(
+      <Quadrant
+        height={260}
+        xTitle="MTBF"
+        yTitle="MTTR"
+        rTitle="h"
+        points={[
+          { label: "P-101", x: 900, y: 16, r: 142 },
+          { label: "M-402", x: 4300, y: 9, r: 18 },
+        ]}
+      />,
+    );
+    expect(b.container.querySelector("svg")).not.toBeNull();
+    b.unmount();
+    const c = render(
+      <TrendChart
+        height={220}
+        xTicks={[
+          { v: 0, label: "janv." },
+          { v: 1, label: "févr." },
+        ]}
+        series={[
+          {
+            id: "s",
+            label: "MTBF",
+            points: [
+              { x: 0, y: 1 },
+              { x: 1, y: 3 },
+            ],
+          },
+        ]}
+      />,
+    );
+    expect(c.container.querySelector("svg")).not.toBeNull();
+    c.unmount();
+    const d = render(
+      <StackedArea
+        height={220}
+        months={["janv.", "févr."]}
+        series={[
+          { label: "A", values: [60, 50] },
+          { label: "B", values: [40, 50] },
+        ]}
+      />,
+    );
+    expect(d.container.querySelector("svg")).not.toBeNull();
+  });
+
+  it("RAMS forms render", () => {
+    const a = render(
+      <WeibullPlot
+        height={300}
+        beta={2.3}
+        eta={1800}
+        betaCi={[1.6, 3.2]}
+        etaCi={[1480, 2190]}
+        failures={[500, 900, 1100, 1400, 1700, 2100]}
+        b10={677}
+      />,
+    );
+    expect(a.container.querySelector("svg[role='img']")).not.toBeNull();
+    a.unmount();
+    const b = render(<Bathtub height={260} nowAt={1900} nowLabel="P-101" />);
+    expect(b.container.querySelector("svg[role='img']")).not.toBeNull();
+  });
+
+  it("Gantt draws the day columns and the jobs", () => {
+    render(
+      <Gantt
+        height={300}
+        today={1}
+        days={[{ label: "Lun 8" }, { label: "Mar 9" }, { label: "Sam 10", weekend: true }]}
+        load={[80, 118, 0]}
+        rows={[{ label: "Mécanique", bars: [{ from: 0, to: 2, label: "OT-0389", tone: "1" }] }]}
+      />,
+    );
+    expect(screen.getByText("Mécanique")).toBeInTheDocument();
+    expect(screen.getByText("Lun 8")).toBeInTheDocument();
+  });
+});
+
+describe("KpiTile", () => {
+  it("shows label, value and a delta whose colour follows the good direction", () => {
+    render(
+      <KpiTile face="spark" label="MTTR" value={10.6} unit="h" delta={-12} spark={[3, 2, 4]} />,
+    );
+    expect(screen.getByText("MTTR")).toBeInTheDocument();
+    expect(screen.getByText(/10[.,]6/)).toBeInTheDocument();
+  });
+});

@@ -365,5 +365,54 @@
   "split": {
     "resize": "Resize the panels",
     "hint": "Drag to resize, double-click to reset"
+  },
+  "dataviz": {
+    "table": "Table",
+    "viewSwitch": "Chart view",
+    "exportCsv": "Export as CSV",
+    "empty": "No data yet",
+    "value": "Value",
+    "count": "Count",
+    "load": "Load",
+    "duration": "Duration",
+    "dayShort": "d",
+    "age": "Age",
+    "ageHours": "Age (h)",
+    "hazardRate": "Failure rate",
+    "ranking": "Ranking",
+    "share": "Breakdown",
+    "heatmap": "Heat map",
+    "histogram": "Histogram",
+    "less": "less",
+    "more": "more",
+    "valueOfTarget": "{{value}} against a target of {{target}}",
+    "pareto": {
+      "aria": "Pareto chart",
+      "cumulative": "Cumulative",
+      "items": "items",
+      "vitalFew": "{{count}} {{noun}}: more than 80 % of the total"
+    },
+    "weibull": {
+      "aria": "Weibull probability plot",
+      "failure": "Failure",
+      "cdf": "Failed share",
+      "xTitle": "Age at failure (h, log scale)"
+    },
+    "bathtub": {
+      "aria": "Bathtub curve",
+      "early": "Early life",
+      "useful": "Useful life",
+      "wearout": "Wear-out"
+    },
+    "quadrant": {
+      "aria": "Scatter plot",
+      "zone": "Priority zone"
+    },
+    "stacked": {
+      "aria": "Breakdown by category over time"
+    },
+    "gantt": {
+      "aria": "Schedule by resource"
+    }
   }
 }
