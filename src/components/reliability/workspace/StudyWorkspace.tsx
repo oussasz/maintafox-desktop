@@ -20,7 +20,6 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
-import { EmptyState } from "@/components/ui/empty-state";
 import { Input } from "@/components/ui/input";
 import { StatusChip } from "@/components/ui/status-chip";
 import { describeAppError } from "@/lib/app-error";
@@ -61,7 +60,7 @@ const MODELS: readonly { key: ModelKey; soon?: boolean }[] = [
   { key: "markov" },
   { key: "petri" },
   { key: "advanced" },
-  { key: "sil", soon: true },
+  { key: "sil" },
 ];
 
 function TabGroup({ label, children }: { label: string; children: ReactNode }) {
@@ -500,15 +499,6 @@ export function StudyWorkspace({
     pane = <div className="min-h-0 flex-1 overflow-auto p-4">{renderDocument(active.key)}</div>;
   } else if (active.key === "rbd") {
     pane = rbdPane;
-  } else if (active.key === "sil") {
-    pane = (
-      <div className="grid flex-1 place-items-center p-4">
-        <EmptyState
-          title={t("rams.workspace.soon.title")}
-          description={t("rams.workspace.soon.body")}
-        />
-      </div>
-    );
   } else {
     pane = (
       <div className="min-h-0 flex-1 overflow-auto p-4">
