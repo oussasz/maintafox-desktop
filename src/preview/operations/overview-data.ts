@@ -83,7 +83,7 @@ const WO_STATS = {
     { status: "assigned", count: 3 },
     { status: "in_progress", count: 6 },
     { status: "waiting_for_prerequisite", count: 1 },
-    { status: "mechanically_complete", count: 1 },
+    { status: "completed", count: 1 },
     { status: "closed", count: 21 },
   ],
   by_lifecycle: [
@@ -228,7 +228,7 @@ function myWork() {
           6,
           "OT-2026-0389",
           "Réparer la fuite du circuit hydraulique de la presse",
-          "mechanically_complete",
+          "completed",
           "high",
           "Presse hydraulique 250 t",
           -2,

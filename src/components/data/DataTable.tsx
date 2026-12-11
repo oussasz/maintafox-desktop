@@ -41,6 +41,11 @@ declare module "@tanstack/react-table" {
     /** Width the growing column keeps when the table is wider than its frame (default 13rem). */
     growMinClass?: string;
     /**
+     * Classes put on the column's header and on every cell together (e.g. `max-[1399px]:hidden` to
+     * drop a non-essential column on narrower windows without leaving a stray header or cell).
+     */
+    className?: string;
+    /**
      * Compact tables: the column stays in view on the start edge while the table scrolls sideways
      * (the identifying columns: code and name). Give it to the first columns, in order.
      */
@@ -389,6 +394,7 @@ export function DataTable<TData, TValue>({
                         canSort && "cursor-pointer select-none",
                         compact && cn(mfTable.header, "h-f34 whitespace-nowrap px-f8"),
                         compact && header.column.columnDef.meta?.grow && "w-full",
+                        header.column.columnDef.meta?.className,
                         // A narrowed header is cut at its width, not drawn under its neighbour.
                         sized != null && "overflow-hidden",
                         // A frozen header stays on the start edge, above the other headers.
@@ -488,6 +494,7 @@ export function DataTable<TData, TValue>({
                             : {})}
                           className={cn(
                             compact && "whitespace-nowrap px-f8 py-f5",
+                            cell.column.columnDef.meta?.className,
                             // Frozen: opaque, so scrolled cells pass under it; follows the row state.
                             frozen >= 0 &&
                               "sticky z-[3] bg-background group-hover/row:bg-[color-mix(in_srgb,var(--muted)_50%,var(--background))] group-data-[state=selected]/row:bg-muted data-[frozen-last]:shadow-[inset_-1px_0_0_var(--surface-border)] rtl:data-[frozen-last]:shadow-[inset_1px_0_0_var(--surface-border)]",

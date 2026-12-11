@@ -92,6 +92,10 @@ import { P } from "@shared/rbac/permissions.generated";
 type ViewMode = "list" | "kanban" | "calendar" | "dashboard";
 
 const QUEUE_PARAM = "queue";
+/** Below a 1500 px window the equipment criticality goes (the queues are ordered by it; the detail shows it). */
+const NARROW_HIDDEN = "max-[1499px]:hidden";
+/** Below a 1600 px window the next step, the requester and the date go too (the detail panel carries them). */
+const NARROWER_HIDDEN = "max-[1599px]:hidden";
 
 /** Older links: `?triage=1` (entry queue) and `?review=1` (review queue). */
 function queueFromParams(params: URLSearchParams): DiQueueSelection | null {
@@ -633,18 +637,19 @@ export function RequestsPage() {
       {
         accessorKey: "title",
         header: t("list.columns.subject"),
-        meta: { grow: true },
+        meta: { grow: true, growMinClass: "min-w-[8rem]" },
         cell: ({ row }) => <span title={row.original.title}>{row.original.title}</span>,
       },
       {
         id: "equipment",
         accessorFn: (di) => di.asset_label ?? di.asset_code ?? "",
         header: t("list.columns.equipment"),
+        meta: { className: "max-[1399px]:hidden" },
         cell: ({ row }) => {
           const label = row.original.asset_label ?? row.original.asset_code;
           return (
             <span
-              className="block max-w-[13rem] truncate text-xs text-text-muted"
+              className="block max-w-[9rem] truncate text-xs text-text-muted"
               title={label ?? undefined}
             >
               {label ?? "—"}
@@ -657,6 +662,7 @@ export function RequestsPage() {
         id: "criticality",
         accessorFn: (di) => di.asset_criticality_code ?? "",
         header: t("list.columns.criticality"),
+        meta: { className: NARROW_HIDDEN },
         cell: ({ row }) =>
           row.original.asset_criticality_code ? (
             <CriticalityBadge criticality={row.original.asset_criticality_code} compact />
@@ -698,12 +704,14 @@ export function RequestsPage() {
       {
         id: "nextStep",
         header: t("list.columns.nextStep"),
+        meta: { className: NARROWER_HIDDEN },
         cell: ({ row }) => <DiNextStepLabel di={row.original} />,
       },
       {
         id: "requester",
         accessorFn: (di) => di.submitter_display_name ?? "",
         header: t("list.columns.reportedBy"),
+        meta: { className: NARROWER_HIDDEN },
         cell: ({ row }) => (
           <span className="text-xs text-text-muted">
             {formatPersonLabel(row.original.submitter_display_name)}
@@ -713,6 +721,7 @@ export function RequestsPage() {
       {
         accessorKey: "submitted_at",
         header: t("list.columns.reportedAt"),
+        meta: { className: NARROWER_HIDDEN },
         cell: ({ row }) => (
           <span className="text-xs text-text-muted">
             {formatDiDate(row.original.submitted_at, dateLocale, {
