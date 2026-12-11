@@ -9,34 +9,28 @@
  * Phase 2 – Sub-phase 03 – File 03 – Sprint S4 (GAP REF-05).
  */
 
-import {
-  AlertTriangle,
-  CheckCircle2,
-  ChevronLeft,
-  ChevronRight,
-  FileSpreadsheet,
-  Loader2,
-  Upload,
-  XCircle,
-} from "lucide-react";
+import type { ColumnDef } from "@tanstack/react-table";
+import { AlertTriangle, CheckCircle2, ChevronLeft, ChevronRight, XCircle } from "lucide-react";
 import { useCallback, useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
 
+import { DataTable } from "@/components/data/DataTable";
+import { EntityFormDialog } from "@/components/entity-form/EntityFormDialog";
 import { parseReferenceCsv } from "@/components/lookups/reference-csv";
-import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
-import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-} from "@/components/ui/dialog";
+import { FileInput } from "@/components/ui/file-input";
+import { Label } from "@/components/ui/label";
+import { BusyPanel } from "@/components/ui/maintafox-loader";
 import { StatusChip } from "@/components/ui/status-chip";
-import { mfTable } from "@/design-system/tokens";
-import { mfTone, type Tone, toneOf } from "@/design-system/tone";
+import {
+  WizardAlert,
+  WizardFigures,
+  WizardStepper,
+  type WizardStep,
+} from "@/components/ui/wizard-stepper";
+import { mfEntityForm } from "@/design-system/tokens";
+import { type Tone, toneOf } from "@/design-system/tone";
 import { importProblemText } from "@/lib/import-problem-text";
 import { cn } from "@/lib/utils";
 import {
@@ -211,211 +205,97 @@ export function ReferenceImportWizard({
   const applicableRows = batch ? batch.valid_rows + (includeWarnings ? batch.warning_rows : 0) : 0;
   const canApply = applicableRows > 0;
 
-  return (
-    <Dialog open={open} onOpenChange={(o) => (o ? undefined : handleClose())}>
-      <DialogContent className="max-w-2xl">
-        <DialogHeader>
-          <DialogTitle className="flex items-center gap-2">
-            <FileSpreadsheet className="h-5 w-5" />
-            {t("import.title")}
-          </DialogTitle>
-          <DialogDescription>{t("import.description")}</DialogDescription>
-        </DialogHeader>
+  const steps = useMemo<WizardStep[]>(
+    () => [
+      { key: "upload", label: t("import.stepUpload") },
+      { key: "validate", label: t("import.stepValidate") },
+      { key: "result", label: t("import.stepResult") },
+    ],
+    [t],
+  );
 
-        {/* Step indicator */}
-        <div className="flex items-center gap-2 text-xs text-text-muted mb-2">
-          <Badge variant={step === "upload" ? "default" : "secondary"} className="text-xs">
-            1 – {t("import.stepUpload")}
-          </Badge>
-          <ChevronRight className="h-3 w-3" />
-          <Badge variant={step === "validate" ? "default" : "secondary"} className="text-xs">
-            2 – {t("import.stepValidate")}
-          </Badge>
-          <ChevronRight className="h-3 w-3" />
-          <Badge variant={step === "result" ? "default" : "secondary"} className="text-xs">
-            3 – {t("import.stepResult")}
-          </Badge>
-        </div>
-
-        {/* Error banner */}
-        {error && (
-          <div
-            role="alert"
-            className={`flex items-start gap-2 rounded-tile border p-3 text-xs ${mfTone.danger.panel} ${mfTone.danger.text}`}
-          >
-            <XCircle className="h-3.5 w-3.5 shrink-0 mt-0.5" />
-            <span>{error}</span>
-          </div>
-        )}
-
-        {/* ── Step 1: Upload ──────────────────────────────────────────── */}
-        {step === "upload" && (
-          <div className="space-y-4">
-            <div className="flex flex-col items-center justify-center border-2 border-dashed border-surface-border rounded-tile p-8 gap-3">
-              <Upload className="h-8 w-8 text-text-muted/40" />
-              <p className="text-sm text-text-muted">{t("import.dropzone")}</p>
-              <label className="cursor-pointer">
-                <input
-                  type="file"
-                  accept=".csv"
-                  className="sr-only"
-                  onChange={(e) => void handleFileChange(e)}
-                />
-                <span className="inline-flex items-center rounded-tile border border-input bg-background px-3 py-1.5 text-sm font-medium shadow-sm hover:bg-accent">
-                  {t("import.browse")}
-                </span>
-              </label>
-            </div>
-
-            {fileName && (
-              <div className="flex items-center justify-between rounded-tile bg-surface-1 px-3 py-2 text-sm">
-                <span className="truncate">{fileName}</span>
-                <Badge variant="secondary" className="text-xs">
-                  {t("import.rowCount", { count: parsedRows.length })}
-                </Badge>
-              </div>
-            )}
-          </div>
-        )}
-
-        {/* ── Step 2: Validate ────────────────────────────────────────── */}
-        {step === "validate" && (
-          <div className="space-y-4">
-            {/* Batch summary */}
-            {batch && (
-              <div className="grid grid-cols-4 gap-2 text-center">
-                <SummaryCard label={t("import.totalRows")} value={batch.total_rows} />
-                <SummaryCard
-                  label={t("import.validRows")}
-                  value={batch.valid_rows}
-                  variant="success"
-                />
-                <SummaryCard
-                  label={t("import.warningRows")}
-                  value={batch.warning_rows}
-                  variant="warning"
-                />
-                <SummaryCard
-                  label={t("import.errorRows")}
-                  value={batch.error_rows}
-                  variant="error"
-                />
-              </div>
-            )}
-
-            {/* Validate button */}
-            {!preview && (
-              <Button
-                onClick={() => void handleValidate()}
-                disabled={loading}
-                className="w-full gap-2"
+  const columns = useMemo<ColumnDef<RefImportRow>[]>(
+    () => [
+      {
+        id: "row_no",
+        header: "#",
+        enableResizing: false,
+        cell: ({ row }) => <span className="text-text-muted">{row.original.row_no}</span>,
+      },
+      {
+        id: "code",
+        header: t("import.colCode"),
+        cell: ({ row }) => (
+          <span className="font-mono text-xs">{row.original.normalized_code ?? "—"}</span>
+        ),
+      },
+      {
+        id: "status",
+        header: t("import.colStatus"),
+        cell: ({ row }) => <RowStatusBadge status={row.original.validation_status} />,
+      },
+      {
+        id: "action",
+        header: t("import.colAction"),
+        cell: ({ row }) =>
+          row.original.proposed_action
+            ? t(`import.action.${row.original.proposed_action}`, {
+                defaultValue: t("import.action.other"),
+              })
+            : "—",
+      },
+      {
+        id: "messages",
+        header: t("import.colMessages"),
+        cell: ({ row }) => (
+          <div className="space-y-f3 text-xs text-text-muted">
+            {row.original.messages.map((m) => (
+              <span
+                key={`${row.original.id}-${m.category}-${m.severity}`}
+                className="block"
+                data-testid="import-message"
               >
-                {loading && <Loader2 className="animate-spin" />}
-                {t("import.runValidation")}
-              </Button>
-            )}
-
-            {/* Row preview table */}
-            {preview && (
-              <div className="max-h-64 overflow-auto border border-surface-border rounded-tile">
-                <table className="w-full text-xs">
-                  <thead className={cn("sticky top-0", mfTable.header)}>
-                    <tr>
-                      <th className="px-2 py-1.5 text-left">#</th>
-                      <th className="px-2 py-1.5 text-left">{t("import.colCode")}</th>
-                      <th className="px-2 py-1.5 text-left">{t("import.colStatus")}</th>
-                      <th className="px-2 py-1.5 text-left">{t("import.colAction")}</th>
-                      <th className="px-2 py-1.5 text-left">{t("import.colMessages")}</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {preview.rows.map((row: RefImportRow) => (
-                      <tr key={row.id} className="border-t border-surface-border">
-                        <td className="px-2 py-1">{row.row_no}</td>
-                        <td className="px-2 py-1 font-mono">{row.normalized_code ?? "—"}</td>
-                        <td className="px-2 py-1">
-                          <RowStatusBadge status={row.validation_status} />
-                        </td>
-                        <td className="px-2 py-1">
-                          {row.proposed_action
-                            ? t(`import.action.${row.proposed_action}`, {
-                                defaultValue: t("import.action.other"),
-                              })
-                            : "—"}
-                        </td>
-                        <td className="px-2 py-1 text-text-muted">
-                          {row.messages.map((m) => (
-                            <span
-                              key={`${row.id}-${m.category}-${m.severity}`}
-                              className="block"
-                              data-testid="import-message"
-                            >
-                              {/* Translated reason and detail; a problem without a code this
-                                  version can say keeps the server's sentence under Detail. */}
-                              <span className="font-medium text-text-secondary">
-                                {t(`import.category.${m.category}`, {
-                                  defaultValue: t("import.category.other"),
-                                })}
-                              </span>
-                              {importProblemText(m, tText) ? (
-                                <span className="block">{importProblemText(m, tText)}</span>
-                              ) : (
-                                <details>
-                                  <summary className="cursor-pointer select-none">
-                                    {t("import.messageDetail")}
-                                  </summary>
-                                  {m.message}
-                                </details>
-                              )}
-                            </span>
-                          ))}
-                        </td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
-            )}
-
-            {/* Include warnings checkbox */}
-            {preview && warningRows.length > 0 && (
-              <div className="flex items-center gap-2 text-sm">
-                <Checkbox
-                  id="include-warnings"
-                  checked={includeWarnings}
-                  onCheckedChange={(v) => setIncludeWarnings(v === true)}
-                />
-                <label htmlFor="include-warnings">
-                  {t("import.includeWarnings", { count: warningRows.length })}
-                </label>
-              </div>
-            )}
+                {/* Translated reason and detail; a problem without a code this
+                    version can say keeps the server's sentence under Detail. */}
+                <span className="font-medium text-text-secondary">
+                  {t(`import.category.${m.category}`, {
+                    defaultValue: t("import.category.other"),
+                  })}
+                </span>
+                {importProblemText(m, tText) ? (
+                  <span className="block">{importProblemText(m, tText)}</span>
+                ) : (
+                  <details>
+                    <summary className="cursor-pointer select-none">
+                      {t("import.messageDetail")}
+                    </summary>
+                    {m.message}
+                  </details>
+                )}
+              </span>
+            ))}
           </div>
-        )}
+        ),
+      },
+    ],
+    [t, tText],
+  );
 
-        {/* ── Step 3: Result ──────────────────────────────────────────── */}
-        {step === "result" && result && (
-          <div className="space-y-4 text-center py-4">
-            <CheckCircle2 className="h-10 w-10 mx-auto text-status-success" />
-            <p className="text-sm font-medium">{t("import.applied")}</p>
-            <div className="grid grid-cols-4 gap-2">
-              <SummaryCard label={t("import.created")} value={result.created} variant="success" />
-              <SummaryCard label={t("import.updated")} value={result.updated} />
-              <SummaryCard label={t("import.skipped")} value={result.skipped} />
-              <SummaryCard label={t("import.errored")} value={result.errored} variant="error" />
-            </div>
-          </div>
-        )}
-
-        {/* ── Footer ──────────────────────────────────────────────────── */}
-        <DialogFooter className="sm:flex-wrap">
+  return (
+    <EntityFormDialog
+      open={open}
+      onOpenChange={(o) => (o ? undefined : handleClose())}
+      size="wide"
+      title={t("import.title")}
+      description={t("import.description")}
+      footer={
+        <>
           {step === "upload" && (
             <Button
               onClick={() => void handleUploadAndStage()}
-              disabled={!fileName || parsedRows.length === 0 || loading}
-              className="gap-2"
+              disabled={!fileName || parsedRows.length === 0}
+              loading={loading}
             >
-              {loading && <Loader2 className="animate-spin" />}
               {t("import.next")}
               <ChevronRight />
             </Button>
@@ -423,23 +303,22 @@ export function ReferenceImportWizard({
 
           {step === "validate" && (
             <>
-              <Button variant="outline" onClick={() => setStep("upload")} className="gap-1.5">
+              {!canApply && preview ? (
+                <p className="me-auto text-xs text-text-muted" data-testid="apply-disabled-reason">
+                  {t("import.noneImportable")}
+                </p>
+              ) : null}
+              <Button variant="outline" onClick={() => setStep("upload")}>
                 <ChevronLeft />
                 {t("import.back")}
               </Button>
               <Button
                 onClick={() => void handleApply()}
-                disabled={!canApply || loading || !preview}
-                className="gap-2"
+                disabled={!canApply || !preview}
+                loading={loading}
               >
-                {loading && <Loader2 className="animate-spin" />}
                 {t("import.apply")}
               </Button>
-              {!canApply && preview ? (
-                <p className="w-full text-xs text-text-muted" data-testid="apply-disabled-reason">
-                  {t("import.noneImportable")}
-                </p>
-              ) : null}
             </>
           )}
 
@@ -453,37 +332,106 @@ export function ReferenceImportWizard({
               {t("import.done")}
             </Button>
           )}
-        </DialogFooter>
-      </DialogContent>
-    </Dialog>
+        </>
+      }
+    >
+      <WizardStepper
+        steps={steps}
+        current={step}
+        label={t("import.stepsLabel")}
+        className="border-b-0 bg-transparent px-0 py-0"
+      />
+
+      {error ? <WizardAlert>{error}</WizardAlert> : null}
+
+      {/* ── Step 1: Upload ──────────────────────────────────────────── */}
+      {step === "upload" && (
+        <div className="space-y-f13">
+          <div
+            className={cn(mfEntityForm.mediaDropzone, "cursor-default hover:border-surface-border")}
+          >
+            <p>{t("import.dropzone")}</p>
+            <FileInput accept=".csv" onChange={(e) => void handleFileChange(e)} />
+          </div>
+
+          {fileName && (
+            <div className="flex justify-end">
+              <StatusChip
+                tone="neutral"
+                label={t("import.rowCount", { count: parsedRows.length })}
+              />
+            </div>
+          )}
+        </div>
+      )}
+
+      {/* ── Step 2: Validate ────────────────────────────────────────── */}
+      {step === "validate" && (
+        <div className="space-y-f13">
+          {batch && (
+            <WizardFigures
+              items={[
+                { label: t("import.totalRows"), value: batch.total_rows },
+                { label: t("import.validRows"), value: batch.valid_rows, tone: "success" },
+                { label: t("import.warningRows"), value: batch.warning_rows, tone: "warning" },
+                { label: t("import.errorRows"), value: batch.error_rows, tone: "danger" },
+              ]}
+            />
+          )}
+
+          {/* Validate button */}
+          {!preview && (
+            <Button onClick={() => void handleValidate()} loading={loading} className="w-full">
+              {t("import.runValidation")}
+            </Button>
+          )}
+          {loading && !preview ? <BusyPanel /> : null}
+
+          {/* Row preview table */}
+          {preview && (
+            <DataTable
+              columns={columns}
+              data={preview.rows}
+              pageSize={25}
+              storageKey="reference-import-preview"
+            />
+          )}
+
+          {/* Include warnings checkbox */}
+          {preview && warningRows.length > 0 && (
+            <div className="flex items-center gap-f8 text-sm">
+              <Checkbox
+                id="include-warnings"
+                checked={includeWarnings}
+                onCheckedChange={(v) => setIncludeWarnings(v === true)}
+              />
+              <Label htmlFor="include-warnings">
+                {t("import.includeWarnings", { count: warningRows.length })}
+              </Label>
+            </div>
+          )}
+        </div>
+      )}
+
+      {/* ── Step 3: Result ──────────────────────────────────────────── */}
+      {step === "result" && result && (
+        <div className="space-y-f13">
+          <p className="text-sm font-medium">{t("import.applied")}</p>
+          <WizardFigures
+            items={[
+              { label: t("import.created"), value: result.created, tone: "success" },
+              { label: t("import.updated"), value: result.updated, tone: "info" },
+              { label: t("import.skipped"), value: result.skipped },
+              { label: t("import.errored"), value: result.errored, tone: "danger" },
+            ]}
+          />
+        </div>
+      )}
+    </EntityFormDialog>
   );
 }
 
 // ── Small helpers ─────────────────────────────────────────────────────────────
-
-function SummaryCard({
-  label,
-  value,
-  variant,
-}: {
-  label: string;
-  value: number;
-  variant?: "success" | "warning" | "error";
-}) {
-  const colors = {
-    success: mfTone.success.text,
-    warning: mfTone.warning.text,
-    error: mfTone.danger.text,
-  };
-  return (
-    <div className="rounded-tile border border-surface-border p-2">
-      <p className="text-xs text-text-muted">{label}</p>
-      <p className={`text-lg font-semibold ${variant ? colors[variant] : "text-text-primary"}`}>
-        {value}
-      </p>
-    </div>
-  );
-}
 
 const ROW_STATUS_TONE: Record<string, Tone> = {
   valid: "success",
