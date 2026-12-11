@@ -1,5 +1,6 @@
 import { Lock } from "lucide-react";
 import { type FormEvent, useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 import { useTranslation } from "react-i18next";
 import { Link, useLocation, useNavigate } from "react-router-dom";
 
@@ -9,6 +10,7 @@ import { AuthField } from "@/components/auth/shell/AuthField";
 import { AuthAlert, AuthButton } from "@/components/auth/shell/AuthPrimitives";
 import { MaintafoxWordmark } from "@/components/branding/MaintafoxWordmark";
 import { mfAuth } from "@/design-system/tokens";
+import { useModalLock } from "@/hooks/use-modal-lock";
 import { useSession } from "@/hooks/use-session";
 import { cn } from "@/lib/utils";
 import { useAuthInterceptorStore } from "@/store/auth-interceptor-store";
@@ -19,7 +21,11 @@ import { sessionErrorText } from "@/store/session-store";
  * it: that is one toast with the reason (`ipc-invoke`), the app stays usable.
  *
  * Mount under the main shell so it can cover the workspace without unmounting routes
- * (preserving in-memory form state).
+ * (preserving in-memory form state). The surface is portaled to `<body>` so `useModalLock` can make
+ * everything else inert (the app, and every dialog, popover, toast or drawer portal): no click,
+ * key or screen reader reaches the app behind it, focus stays in it and returns on close. The
+ * global step-up dialog is inert too: it needs a live session, so it never legitimately shows
+ * while the session is lost (it closes itself when the session goes, see `GlobalStepUpHost`).
  */
 export function AuthLockLayer() {
   return (
@@ -43,6 +49,8 @@ function AuthLockSurface() {
 
   const [password, setPassword] = useState("");
   const passwordInputRef = useRef<HTMLInputElement | null>(null);
+  const surfaceRef = useRef<HTMLDivElement | null>(null);
+  useModalLock(surfaceRef, isOpen);
 
   useEffect(() => {
     if (!isOpen) {
@@ -107,9 +115,15 @@ function AuthLockSurface() {
     return null;
   }
 
-  return (
+  return createPortal(
     <div
-      className={cn("pointer-events-auto fixed inset-0 z-[2147483000]", mfAuth.lockShell)}
+      ref={surfaceRef}
+      tabIndex={-1}
+      data-testid="auth-lock-surface"
+      className={cn(
+        "pointer-events-auto fixed inset-0 z-[2147483000] outline-none",
+        mfAuth.lockShell,
+      )}
       role="dialog"
       aria-modal="true"
       aria-labelledby="auth-lock-title"
@@ -199,6 +213,7 @@ function AuthLockSurface() {
           ) : null}
         </div>
       </div>
-    </div>
+    </div>,
+    document.body,
   );
 }
