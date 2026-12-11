@@ -3,11 +3,13 @@
  * place, instructor), register people, record the result. A passed session that leads to a
  * certification issues it automatically (backend), valid for the certification's period.
  */
+import type { ColumnDef } from "@tanstack/react-table";
 import { GraduationCap, Plus, UserPlus } from "lucide-react";
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { type MutableRefObject, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 
 import { PermissionGate } from "@/components/PermissionGate";
+import { DataTable } from "@/components/data/DataTable";
 import { EntityFormDialog, EntityFormFooter, EntityFormSection } from "@/components/entity-form";
 import { FormField } from "@/components/ui/FormField";
 import { Button } from "@/components/ui/button";
@@ -16,6 +18,7 @@ import { ErrorState, LoadingState } from "@/components/ui/data-state";
 import { DateTimeLocalField } from "@/components/ui/date-time-local-field";
 import { EmptyState } from "@/components/ui/empty-state";
 import { Input } from "@/components/ui/input";
+import { PanelHeader } from "@/components/ui/panel-header";
 import {
   Select,
   SelectContent,
@@ -26,8 +29,8 @@ import {
 import { StatusChip } from "@/components/ui/status-chip";
 import { mfLayout } from "@/design-system/tokens";
 import type { Tone } from "@/design-system/tone";
+import { useFormatters } from "@/hooks/use-formatters";
 import { usePermissions } from "@/hooks/use-permissions";
-import { cn } from "@/lib/utils";
 import {
   listTrainingAttendance,
   listTrainingSessions,
@@ -42,6 +45,11 @@ import type {
 } from "@shared/ipc-types";
 import { P } from "@shared/rbac/permissions.generated";
 
+import {
+  decideAttendanceResult,
+  isValidAttendanceScore,
+  parseAttendanceScore,
+} from "./attendance-result";
 import { todayIso } from "./qualification-tones";
 import { personLabel } from "./use-qualification-lookups";
 
@@ -123,7 +131,8 @@ export function TrainingSessionsPanel({
   onPresetConsumed,
   onChanged,
 }: TrainingSessionsPanelProps) {
-  const { t, i18n } = useTranslation("training");
+  const { t } = useTranslation("training");
+  const { formatDateTime } = useFormatters();
   const { can } = usePermissions();
   const canManage = can(P.TRN_MANAGE);
   const [sessions, setSessions] = useState<TrainingSession[]>([]);
@@ -137,10 +146,6 @@ export function TrainingSessionsPanel({
 
   const personById = useMemo(() => new Map(people.map((p) => [p.id, p])), [people]);
   const certById = useMemo(() => new Map(certTypes.map((c) => [c.id, c])), [certTypes]);
-  const dateFmt = useMemo(
-    () => new Intl.DateTimeFormat(i18n.language, { dateStyle: "medium", timeStyle: "short" }),
-    [i18n.language],
-  );
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -171,7 +176,10 @@ export function TrainingSessionsPanel({
   }, [presetCertificationTypeId, canManage, certTypes, onPresetConsumed]);
 
   const selected = sessions.find((s) => s.id === selectedId) ?? null;
-  const roster = attendance.filter((a) => a.session_id === selectedId);
+  const roster = useMemo(
+    () => attendance.filter((a) => a.session_id === selectedId),
+    [attendance, selectedId],
+  );
   const countBySession = useMemo(() => {
     const m = new Map<number, number>();
     for (const a of attendance) m.set(a.session_id, (m.get(a.session_id) ?? 0) + 1);
@@ -256,6 +264,175 @@ export function TrainingSessionsPanel({
     }
   };
 
+  /** A result waiting for the user's confirmation (certificate issue, or "passed" turned "failed"). */
+  const [pending, setPending] = useState<PendingResult | null>(null);
+  /** Scores typed in the roster: kept here so a re-render of the table never loses them. */
+  const scoresRef = useRef(new Map<number, string>());
+
+  const selectSession = useCallback((id: number) => {
+    scoresRef.current.clear();
+    setSelectedId(id);
+  }, []);
+
+  const chooseResult = (line: AttendanceLine, status: string) => {
+    const a = line.attendance;
+    const decision = decideAttendanceResult({
+      status,
+      rawScore: scoresRef.current.get(a.id) ?? scoreText(a),
+      passMark: line.passMark,
+      issuesCertification: line.issuesCertification,
+    });
+    if (decision.action === "invalid") return;
+    if (decision.action === "confirm") {
+      setPending({
+        line,
+        status: decision.status,
+        demoted: decision.demoted,
+        score: decision.score,
+      });
+      return;
+    }
+    void recordResult(a, status, decision.score);
+  };
+  // The cells of the roster keep their identity (a typed score survives a refresh): they call the
+  // latest handler through this ref.
+  const chooseRef = useRef(chooseResult);
+  chooseRef.current = chooseResult;
+
+  const sessionLines = useMemo<SessionLine[]>(() => {
+    const now = new Date().toISOString();
+    return sessions.map((s) => ({
+      session: s,
+      title:
+        (s.certification_type_id != null
+          ? certById.get(s.certification_type_id)?.name
+          : undefined) ?? s.course_code,
+      selected: s.id === selectedId,
+      upcoming: s.scheduled_start >= now,
+      attendees: countBySession.get(s.id) ?? 0,
+    }));
+  }, [sessions, certById, selectedId, countBySession]);
+
+  const rosterLines = useMemo<AttendanceLine[]>(
+    () =>
+      selected == null
+        ? []
+        : roster.map((a) => {
+            const p = personById.get(a.personnel_id);
+            return {
+              attendance: a,
+              personName: p ? personLabel(p) : "—",
+              passMark: selected.min_pass_score,
+              issuesCertification: selected.certification_type_id != null,
+            };
+          }),
+    [roster, selected, personById],
+  );
+
+  const sessionColumns = useMemo<ColumnDef<SessionLine>[]>(
+    () => [
+      {
+        id: "course",
+        header: t("sessions.course"),
+        enableSorting: false,
+        meta: { frozen: true },
+        cell: ({ row: { original: l } }) => (
+          <div className="flex items-center gap-f8">
+            <Button
+              type="button"
+              variant="link"
+              size="compact"
+              className="px-0 font-medium"
+              aria-pressed={l.selected}
+              onClick={() => selectSession(l.session.id)}
+            >
+              {l.title}
+            </Button>
+            <span className="text-xs text-text-muted">
+              {t("sessions.attendees", { count: l.attendees })}
+            </span>
+          </div>
+        ),
+      },
+      {
+        id: "when",
+        header: t("col.when"),
+        enableSorting: false,
+        cell: ({ row: { original: l } }) => (
+          <span className="tabular-nums">{formatDateTime(l.session.scheduled_start)}</span>
+        ),
+      },
+      {
+        id: "location",
+        header: t("sessions.location"),
+        enableSorting: false,
+        cell: ({ row: { original: l } }) =>
+          l.session.location ? (
+            <span title={l.session.location}>{l.session.location}</span>
+          ) : (
+            <span className="text-text-muted">—</span>
+          ),
+      },
+      {
+        id: "status",
+        header: t("col.status"),
+        enableSorting: false,
+        cell: ({ row: { original: l } }) => (
+          <StatusChip
+            label={l.upcoming ? t("sessions.upcoming") : t("sessions.past")}
+            tone={l.upcoming ? "info" : "neutral"}
+          />
+        ),
+      },
+    ],
+    [t, formatDateTime, selectSession],
+  );
+
+  const rosterColumns = useMemo<ColumnDef<AttendanceLine>[]>(
+    () => [
+      {
+        id: "person",
+        header: t("col.person"),
+        enableSorting: false,
+        meta: { frozen: true },
+        cell: ({ row }) => <span className="font-medium">{row.original.personName}</span>,
+      },
+      {
+        id: "status",
+        header: t("col.status"),
+        enableSorting: false,
+        cell: ({ row: { original: l } }) => (
+          <StatusChip
+            label={t(`attendance.${l.attendance.attendance_status}`, {
+              defaultValue: l.attendance.attendance_status,
+            })}
+            tone={ATTENDANCE_TONE[l.attendance.attendance_status] ?? "neutral"}
+            flow="training"
+            code={l.attendance.attendance_status}
+          />
+        ),
+      },
+      {
+        id: "score",
+        header: t("col.score"),
+        enableSorting: false,
+        cell: ({ row }) => (
+          <AttendanceScoreCell line={row.original} canManage={canManage} scores={scoresRef} />
+        ),
+      },
+      {
+        id: "actions",
+        header: () => <span className="sr-only">{t("col.actions")}</span>,
+        enableSorting: false,
+        enableResizing: false,
+        meta: { className: "text-end" },
+        cell: ({ row }) =>
+          canManage ? <AttendanceResultSelect line={row.original} onChoose={chooseRef} /> : null,
+      },
+    ],
+    [t, canManage],
+  );
+
   if (error && sessions.length === 0)
     return <ErrorState error={error} onRetry={() => void load()} retrying={loading} />;
   if (loading && sessions.length === 0) return <LoadingState />;
@@ -263,130 +440,102 @@ export function TrainingSessionsPanel({
   const registered = new Set(roster.map((a) => a.personnel_id));
   const instructor =
     selected?.instructor_id != null ? personById.get(selected.instructor_id) : undefined;
-  const nameOf = (id: number): string => {
-    const p = personById.get(id);
-    return p ? personLabel(p) : "—";
-  };
 
   return (
-    <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.2fr)]">
-      <section className="space-y-2">
-        <div className="flex items-center justify-between gap-2">
-          <h3 className="text-sm font-semibold text-text-primary">{t("sessions.title")}</h3>
-          <PermissionGate permission={P.TRN_MANAGE}>
-            <Button
-              className={mfLayout.primaryAction}
-              onClick={() => setDraft(newDraft(null, certTypes))}
-            >
-              <Plus aria-hidden />
-              {t("sessions.add")}
-            </Button>
-          </PermissionGate>
-        </div>
+    <div className="grid gap-f21 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.2fr)]">
+      <section className="space-y-f13">
+        <PanelHeader
+          level={3}
+          title={t("sessions.title")}
+          actions={
+            <PermissionGate permission={P.TRN_MANAGE}>
+              <Button
+                className={mfLayout.primaryAction}
+                onClick={() => setDraft(newDraft(null, certTypes))}
+              >
+                <Plus aria-hidden />
+                {t("sessions.add")}
+              </Button>
+            </PermissionGate>
+          }
+        />
         {sessions.length === 0 ? (
           <EmptyState
-            icon={<GraduationCap className="h-8 w-8" aria-hidden />}
+            icon={<GraduationCap className="size-f34" aria-hidden />}
             title={t("sessions.empty")}
             description={t("sessions.emptyHint")}
           />
         ) : (
-          <ul className="divide-y divide-surface-border rounded-tile border border-surface-border">
-            {sessions.map((s) => {
-              const ct =
-                s.certification_type_id != null ? certById.get(s.certification_type_id) : undefined;
-              const upcoming = s.scheduled_start >= new Date().toISOString();
-              return (
-                <li key={s.id}>
-                  <button
-                    type="button"
-                    onClick={() => setSelectedId(s.id)}
-                    aria-pressed={s.id === selectedId}
-                    className={cn(
-                      "w-full px-3 py-2 text-left text-sm hover:bg-surface-2/60 focus:outline-none focus-visible:ring-2 focus-visible:ring-ring",
-                      s.id === selectedId && "bg-surface-2",
-                    )}
-                  >
-                    <span className="flex items-center justify-between gap-2">
-                      <span className="font-medium text-text-primary">
-                        {ct?.name ?? s.course_code}
-                      </span>
-                      <StatusChip
-                        label={upcoming ? t("sessions.upcoming") : t("sessions.past")}
-                        tone={upcoming ? "info" : "neutral"}
-                      />
-                    </span>
-                    <span className="flex items-baseline justify-between gap-2 text-xs text-text-muted">
-                      <span className="min-w-0">
-                        {dateFmt.format(new Date(s.scheduled_start))}
-                        {s.location ? ` · ${s.location}` : ""}
-                      </span>
-                      <span className="shrink-0 whitespace-nowrap">
-                        {t("sessions.attendees", { count: countBySession.get(s.id) ?? 0 })}
-                      </span>
-                    </span>
-                  </button>
-                </li>
-              );
-            })}
-          </ul>
+          <DataTable
+            columns={sessionColumns}
+            data={sessionLines}
+            density="compact"
+            paginated={false}
+            onRowClick={(l) => selectSession(l.session.id)}
+            isRowSelected={(l) => l.selected}
+            scrollLabel={t("sessions.title")}
+            storageKey="training-sessions"
+          />
         )}
       </section>
 
-      <section className="space-y-3">
+      <section className="space-y-f13">
         {selected == null ? (
-          <p className="rounded-card border border-dashed border-surface-border p-6 text-center text-sm text-text-muted">
-            {t("sessions.selectHint")}
-          </p>
+          <EmptyState
+            icon={<GraduationCap className="size-f34" aria-hidden />}
+            title={t("sessions.selectHint")}
+          />
         ) : (
           <>
-            <div className="flex flex-wrap items-start justify-between gap-2">
-              <div>
-                <h3 className="text-sm font-semibold text-text-primary">
-                  {selected.certification_type_id != null
-                    ? (certById.get(selected.certification_type_id)?.name ?? selected.course_code)
-                    : selected.course_code}
-                </h3>
-                <p className="text-xs text-text-muted">
-                  {dateFmt.format(new Date(selected.scheduled_start))} →{" "}
-                  {dateFmt.format(new Date(selected.scheduled_end))}
+            <PanelHeader
+              level={3}
+              title={
+                selected.certification_type_id != null
+                  ? (certById.get(selected.certification_type_id)?.name ?? selected.course_code)
+                  : selected.course_code
+              }
+              description={
+                <>
+                  {formatDateTime(selected.scheduled_start)} →{" "}
+                  {formatDateTime(selected.scheduled_end)}
                   {instructor ? ` · ${t("sessions.instructor")} ${personLabel(instructor)}` : ""}
                   {` · ${t("sessions.passMark", { score: selected.min_pass_score })}`}
-                </p>
-                {selected.certification_type_id != null ? (
-                  <p className="mt-1 text-xs text-text-muted">
-                    {t("sessions.issuesCertification")}
-                  </p>
-                ) : null}
-              </div>
-              {canManage ? (
-                <Button
-                  size="sm"
-                  variant="outline"
-                  onClick={() =>
-                    setDraft({
-                      id: selected.id,
-                      row_version: selected.row_version,
-                      course_code: selected.course_code,
-                      certification_type_id:
-                        selected.certification_type_id != null
-                          ? String(selected.certification_type_id)
-                          : "",
-                      start: toLocal(selected.scheduled_start),
-                      end: toLocal(selected.scheduled_end),
-                      location: selected.location ?? "",
-                      instructor_id:
-                        selected.instructor_id != null ? String(selected.instructor_id) : "",
-                      min_pass_score: String(selected.min_pass_score),
-                    })
-                  }
-                >
-                  {t("sessions.edit")}
-                </Button>
-              ) : null}
-            </div>
+                  {selected.certification_type_id != null
+                    ? ` · ${t("sessions.issuesCertification")}`
+                    : ""}
+                </>
+              }
+              actions={
+                canManage ? (
+                  <Button
+                    size="sm"
+                    variant="outline"
+                    onClick={() =>
+                      setDraft({
+                        id: selected.id,
+                        row_version: selected.row_version,
+                        course_code: selected.course_code,
+                        certification_type_id:
+                          selected.certification_type_id != null
+                            ? String(selected.certification_type_id)
+                            : "",
+                        start: toLocal(selected.scheduled_start),
+                        end: toLocal(selected.scheduled_end),
+                        location: selected.location ?? "",
+                        instructor_id:
+                          selected.instructor_id != null ? String(selected.instructor_id) : "",
+                        min_pass_score: String(selected.min_pass_score),
+                      })
+                    }
+                  >
+                    {t("sessions.edit")}
+                  </Button>
+                ) : null
+              }
+            />
 
             {canManage ? (
-              <div className="flex flex-wrap items-end gap-2">
+              <div className="flex flex-wrap items-end gap-f8">
                 <FormField
                   name="attendee"
                   label={t("sessions.registerPerson")}
@@ -411,12 +560,13 @@ export function TrainingSessionsPanel({
                     </SelectContent>
                   </Select>
                   {peopleRestricted ? (
-                    <p className="mt-1 text-xs text-text-muted">{t("sessions.peopleRestricted")}</p>
+                    <p className="mt-f5 text-xs text-text-muted">
+                      {t("sessions.peopleRestricted")}
+                    </p>
                   ) : null}
                 </FormField>
                 <Button
                   variant="outline"
-                  className="gap-1"
                   disabled={newAttendee === ""}
                   onClick={() => void register()}
                 >
@@ -426,38 +576,41 @@ export function TrainingSessionsPanel({
               </div>
             ) : null}
 
-            {roster.length === 0 ? (
-              <p className="text-sm text-text-muted">{t("sessions.noAttendees")}</p>
-            ) : (
-              <table className="w-full text-sm">
-                <thead>
-                  <tr className="border-b border-surface-border text-left text-xs text-text-muted">
-                    <th className="py-1.5 pr-2 font-medium">{t("col.person")}</th>
-                    <th className="py-1.5 pr-2 font-medium">{t("col.status")}</th>
-                    <th className="py-1.5 pr-2 font-medium">{t("col.score")}</th>
-                    <th className="py-1.5 font-medium">
-                      <span className="sr-only">{t("col.actions")}</span>
-                    </th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {roster.map((a) => (
-                    <AttendanceRow
-                      key={a.id}
-                      attendance={a}
-                      personName={nameOf(a.personnel_id)}
-                      passMark={selected.min_pass_score}
-                      issuesCertification={selected.certification_type_id != null}
-                      canManage={canManage}
-                      onRecord={recordResult}
-                    />
-                  ))}
-                </tbody>
-              </table>
-            )}
+            <DataTable
+              columns={rosterColumns}
+              data={rosterLines}
+              density="compact"
+              paginated={false}
+              emptyMessage={t("sessions.noAttendees")}
+              scrollLabel={t("sessions.title")}
+              storageKey="training-attendance"
+            />
           </>
         )}
       </section>
+
+      <ConfirmDialog
+        open={pending != null}
+        onOpenChange={(o) => !o && setPending(null)}
+        title={
+          pending?.demoted
+            ? t("sessions.recordedAsFailedTitle")
+            : t("sessions.issueCertificateTitle")
+        }
+        description={
+          pending?.demoted
+            ? t("sessions.recordedAsFailed", {
+                person: pending.line.personName,
+                score: pending.score,
+                passMark: pending.line.passMark,
+              })
+            : t("sessions.issueCertificate", { person: pending?.line.personName ?? "" })
+        }
+        confirmLabel={pending?.demoted ? t("sessions.recordAsFailed") : t("sessions.recordPassed")}
+        onConfirm={async () => {
+          if (pending) await recordResult(pending.line.attendance, pending.status, pending.score);
+        }}
+      />
 
       <EntityFormDialog
         open={draft != null}
@@ -588,118 +741,96 @@ export function TrainingSessionsPanel({
   );
 }
 
-function AttendanceRow({
-  attendance,
-  personName,
-  passMark,
-  issuesCertification,
-  canManage,
-  onRecord,
-}: {
+/** One session as a table line. */
+interface SessionLine {
+  session: TrainingSession;
+  title: string;
+  selected: boolean;
+  upcoming: boolean;
+  attendees: number;
+}
+
+/** One attendee of the selected session as a table line. */
+interface AttendanceLine {
   attendance: TrainingAttendance;
   personName: string;
   passMark: number;
   /** Recording "passed" issues the session's certification (backend). */
   issuesCertification: boolean;
+}
+
+interface PendingResult {
+  line: AttendanceLine;
+  status: string;
+  demoted: boolean;
+  score: number | null;
+}
+
+function scoreText(a: TrainingAttendance): string {
+  return a.score != null ? String(a.score) : "";
+}
+
+/** The score of an attendee: an editable field with the pass-mark warning, or the figure. */
+function AttendanceScoreCell({
+  line,
+  canManage,
+  scores,
+}: {
+  line: AttendanceLine;
   canManage: boolean;
-  onRecord: (a: TrainingAttendance, status: string, score: number | null) => Promise<void>;
+  scores: MutableRefObject<Map<number, string>>;
 }) {
   const { t } = useTranslation("training");
-  const [score, setScore] = useState(attendance.score != null ? String(attendance.score) : "");
-  const parsed = score.trim() === "" ? null : Number(score);
-  const scoreValid = parsed == null || (Number.isFinite(parsed) && parsed >= 0 && parsed <= 100);
-  const belowPassMark = parsed != null && scoreValid && parsed < passMark;
-  /** A result waiting for confirmation: a certificate issue, or a "passed" turned into "failed". */
-  const [pending, setPending] = useState<{ status: string; demoted: boolean } | null>(null);
-
-  const choose = (status: string) => {
-    if (!scoreValid) return;
-    // A score below the pass mark cannot be recorded as passed: it is recorded as failed, and the
-    // user is told so before anything is saved.
-    if (status === "passed" && belowPassMark) {
-      setPending({ status: "failed", demoted: true });
-      return;
-    }
-    // Passing issues the certification: ask first.
-    if (status === "passed" && issuesCertification) {
-      setPending({ status: "passed", demoted: false });
-      return;
-    }
-    void onRecord(attendance, status, parsed);
-  };
-
+  const a = line.attendance;
+  const [score, setScore] = useState(scores.current.get(a.id) ?? scoreText(a));
+  if (!canManage) return <span className="tabular-nums">{a.score ?? "—"}</span>;
+  const parsed = parseAttendanceScore(score);
+  const belowPassMark = parsed != null && isValidAttendanceScore(parsed) && parsed < line.passMark;
   return (
-    <tr className="border-b border-surface-border/60">
-      <td className="py-1.5 pr-2">{personName}</td>
-      <td className="py-1.5 pr-2">
-        <StatusChip
-          label={t(`attendance.${attendance.attendance_status}`, {
-            defaultValue: attendance.attendance_status,
-          })}
-          tone={ATTENDANCE_TONE[attendance.attendance_status] ?? "neutral"}
-          flow="training"
-          code={attendance.attendance_status}
-        />
-      </td>
-      <td className="py-1.5 pr-2">
-        {canManage ? (
-          <div>
-            <Input
-              aria-label={t("col.score")}
-              className="w-20"
-              inputMode="decimal"
-              value={score}
-              onChange={(e) => setScore(e.target.value)}
-            />
-            {belowPassMark ? (
-              <p className="mt-0.5 text-xs text-tone-warning-fg">
-                {t("sessions.belowPassMark", { score: passMark })}
-              </p>
-            ) : null}
-          </div>
-        ) : (
-          (attendance.score ?? "—")
-        )}
-      </td>
-      <td className="py-1.5 text-right">
-        {canManage ? (
-          <Select value="" onValueChange={choose}>
-            <SelectTrigger
-              className="w-40"
-              aria-label={t("sessions.recordResult", { person: personName })}
-            >
-              <SelectValue placeholder={t("sessions.recordResultShort")} />
-            </SelectTrigger>
-            <SelectContent>
-              {ATTENDANCE_STATUSES.map((s) => (
-                <SelectItem key={s} value={s}>
-                  {t(`attendance.${s}`)}
-                </SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
-        ) : null}
-        <ConfirmDialog
-          open={pending != null}
-          onOpenChange={(o) => !o && setPending(null)}
-          title={
-            pending?.demoted
-              ? t("sessions.recordedAsFailedTitle")
-              : t("sessions.issueCertificateTitle")
-          }
-          description={
-            pending?.demoted
-              ? t("sessions.recordedAsFailed", { person: personName, score: parsed, passMark })
-              : t("sessions.issueCertificate", { person: personName })
-          }
-          confirmLabel={
-            pending?.demoted ? t("sessions.recordAsFailed") : t("sessions.recordPassed")
-          }
-          onConfirm={async () => {
-            if (pending) await onRecord(attendance, pending.status, parsed);
-          }}
-        />
-      </td>
-    </tr>
+    <div className="flex items-center gap-f8">
+      <Input
+        aria-label={t("col.score")}
+        className="w-24"
+        inputMode="decimal"
+        value={score}
+        onChange={(e) => {
+          setScore(e.target.value);
+          scores.current.set(a.id, e.target.value);
+        }}
+      />
+      {belowPassMark ? (
+        <span className="text-xs text-tone-warning-fg">
+          {t("sessions.belowPassMark", { score: line.passMark })}
+        </span>
+      ) : null}
+    </div>
+  );
+}
+
+/** Records the result of one attendee (the panel asks first where a result needs confirming). */
+function AttendanceResultSelect({
+  line,
+  onChoose,
+}: {
+  line: AttendanceLine;
+  onChoose: MutableRefObject<(line: AttendanceLine, status: string) => void>;
+}) {
+  const { t } = useTranslation("training");
+  return (
+    <Select value="" onValueChange={(status) => onChoose.current(line, status)}>
+      <SelectTrigger
+        className="w-40"
+        aria-label={t("sessions.recordResult", { person: line.personName })}
+      >
+        <SelectValue placeholder={t("sessions.recordResultShort")} />
+      </SelectTrigger>
+      <SelectContent>
+        {ATTENDANCE_STATUSES.map((s) => (
+          <SelectItem key={s} value={s}>
+            {t(`attendance.${s}`)}
+          </SelectItem>
+        ))}
+      </SelectContent>
+    </Select>
   );
 }
