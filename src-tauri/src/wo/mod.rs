@@ -16,6 +16,7 @@ pub mod execution_actor;
 pub(crate) mod execution_actor_sync;
 pub mod execution_log;
 pub mod failure_catalogue;
+pub(crate) mod failure_coding_duplicates;
 pub mod failure_flag;
 pub mod join;
 pub mod labor;
@@ -60,6 +61,8 @@ mod execution_actor_sync_tests;
 mod execution_actor_tests;
 #[cfg(test)]
 mod execution_tests;
+#[cfg(test)]
+mod failure_coding_duplicates_tests;
 #[cfg(test)]
 mod failure_flag_tests;
 #[cfg(test)]

@@ -13,6 +13,10 @@
 //!   its subtree;
 //! - `user_dismissals`: `scope_key` (`<issue_code>:<local equipment id>`) is rebuilt;
 //! - `report_schedules`: the next run of this device is computed from the cron expression;
+//! - `work_order_failure_details`: a work order coded on two PCs before they synced keeps one
+//!   active coding row, the one every reader uses; the others are marked duplicate (the same row on
+//!   every PC) and one review item per work order is raised; a received delete of the active row
+//!   makes the next one by the rule active (`wo::failure_coding_duplicates`, migration 307);
 //! - `work_order_delay_segments`: before the apply, `hold_kind` must be `pause` or `prerequisite`
 //!   (anything else is refused as a conflict) and present (a row from an older app version without
 //!   it is deferred, never written with a guessed kind: it decides the PRD lifecycle state);
@@ -969,6 +973,14 @@ pub(crate) async fn after_upsert(
                 .ok_or_else(|| hook_err(layout.table(), "equipment not found after apply"))?;
             crate::wo::retired_equipment_review::reconcile_equipment_in(conn, id).await
         }
+        // The work order's coding rows marked again, its review item raised when it holds more than
+        // one (`wo::failure_coding_duplicates`).
+        "work_order_failure_details" => {
+            let id = located_row_id(conn, layout, row)
+                .await?
+                .ok_or_else(|| hook_err(layout.table(), "coding row not found after apply"))?;
+            crate::wo::failure_coding_duplicates::after_received_coding(conn, id).await
+        }
         "user_dismissals" => {
             let id = located_row_id(conn, layout, row)
                 .await?
@@ -1219,6 +1231,10 @@ pub(crate) async fn after_delete(
 ) -> AppResult<()> {
     match layout.def.entity_type {
         "media_attachments" => crate::sync::media::forget_media_download(conn, entity_sync_id).await,
+        // The active coding row deleted: the next one by the rule becomes active.
+        "work_order_failure_details" => {
+            crate::wo::failure_coding_duplicates::activate_rule_rows_left_inactive(conn).await
+        }
         _ => Ok(()),
     }
 }

@@ -56,7 +56,7 @@ fn record_table(record_class: &str) -> &str {
 /// Identity of a finding: the same check on the same records gives the same id on every device,
 /// so a finding a person waived or repaired on one device is not detected again as a new one on
 /// another. A record without a sync identity (capture not installed) gets a random id.
-async fn finding_sync_id(
+pub(crate) async fn finding_sync_id(
     db: &impl ConnectionTrait,
     finding_code: &str,
     record_class: &str,
@@ -107,13 +107,15 @@ pub async fn run_data_integrity_detectors(db: &DatabaseConnection) -> AppResult<
 
     let mut n: i64 = 0;
 
+    // Active coding rows only: a duplicate row (migration 307) is not read and is never rewritten,
+    // so its failure mode is neither checked nor repaired.
     let rows = txn
         .query_all(Statement::from_string(
             DbBackend::Sqlite,
             format!(
                 "SELECT fd.id AS fd_id, fd.work_order_id, fd.failure_mode_id \
                  FROM work_order_failure_details fd \
-                 WHERE fd.failure_mode_id IS NOT NULL AND NOT {}",
+                 WHERE fd.is_duplicate = 0 AND fd.failure_mode_id IS NOT NULL AND NOT {}",
                 governed_failure_mode_sql("fd.failure_mode_id")
             ),
         ))
@@ -139,6 +141,10 @@ pub async fn run_data_integrity_detectors(db: &DatabaseConnection) -> AppResult<
         .await?;
         n += 1;
     }
+
+    // A work order coded on two PCs before they synced: one review item per work order holding
+    // duplicate coding rows (`wo::failure_coding_duplicates`).
+    n += crate::wo::failure_coding_duplicates::raise_all_findings(&txn).await?;
 
     let neg = txn
         .query_all(Statement::from_string(
