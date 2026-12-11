@@ -378,7 +378,6 @@
     "dayShort": "j",
     "age": "Âge",
     "ageHours": "Âge (h)",
-    "hazardRate": "Taux de panne",
     "ranking": "Classement",
     "share": "Répartition",
     "heatmap": "Carte de chaleur",
@@ -402,7 +401,8 @@
       "aria": "Courbe en baignoire",
       "early": "Jeunesse",
       "useful": "Vie utile",
-      "wearout": "Usure"
+      "wearout": "Usure",
+      "schematic": "Courbe schématique"
     },
     "quadrant": {
       "aria": "Nuage de points",
@@ -413,6 +413,9 @@
     },
     "gantt": {
       "aria": "Planning par ressource"
-    }
+    },
+    "target": "Objectif {{value}}",
+    "up": "Hausse",
+    "down": "Baisse"
   }
 }

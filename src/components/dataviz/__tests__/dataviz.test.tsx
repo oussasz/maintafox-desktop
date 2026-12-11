@@ -241,7 +241,16 @@ describe("drawing forms", () => {
     );
     expect(a.container.querySelector("svg[role='img']")).not.toBeNull();
     a.unmount();
-    const b = render(<Bathtub height={260} nowAt={1900} nowLabel="P-101" />);
+    const b = render(
+      <Bathtub
+        height={260}
+        nowAt={1900}
+        nowLabel="P-101"
+        earlyEnd={450}
+        wearStart={1500}
+        maxAge={3500}
+      />,
+    );
     expect(b.container.querySelector("svg[role='img']")).not.toBeNull();
   });
 
@@ -267,5 +276,59 @@ describe("KpiTile", () => {
     );
     expect(screen.getByText("MTTR")).toBeInTheDocument();
     expect(screen.getByText(/10[.,]6/)).toBeInTheDocument();
+  });
+});
+
+describe("edge cases", () => {
+  const zeros = [
+    { label: "A", value: 0 },
+    { label: "B", value: 0 },
+  ];
+
+  it("draws no NaN when every value is zero", () => {
+    const html = [
+      render(<ParetoPlus items={zeros} unit="h" height={300} />).container.innerHTML,
+      render(<Lollipop items={zeros} unit="h" height={200} />).container.innerHTML,
+      render(<Donut height={190} centre="0" parts={zeros} />).container.innerHTML,
+      render(<Histogram height={180} unit="j" bins={[{ from: 0, to: 7, count: 0 }]} />).container
+        .innerHTML,
+    ].join("");
+    expect(html).not.toContain("NaN");
+    expect(html).not.toContain("Infinity");
+  });
+
+  it("keeps the Weibull plot valid with a single failure", () => {
+    const { container } = render(
+      <WeibullPlot
+        height={300}
+        failures={[800]}
+        beta={1.4}
+        eta={900}
+        betaCi={[1, 2]}
+        etaCi={[700, 1100]}
+        b10={300}
+      />,
+    );
+    expect(container.innerHTML).not.toContain("NaN");
+  });
+});
+
+describe("ChartCard keyboard", () => {
+  it("moves between the views with the arrow keys", () => {
+    render(
+      <ChartCard
+        title="MTBF"
+        views={[
+          { id: "line", label: "Courbe", icon: LineChart, render: () => <p>courbe</p> },
+          { id: "other", label: "Autre", icon: LineChart, render: () => <p>autre</p> },
+        ]}
+      />,
+    );
+    const first = screen.getByRole("tab", { name: "Courbe" });
+    first.focus();
+    fireEvent.keyDown(first, { key: "ArrowRight" });
+    expect(screen.getByText("autre")).toBeInTheDocument();
+    expect(screen.getByRole("tab", { name: "Autre" })).toHaveAttribute("aria-selected", "true");
+    expect(screen.getByRole("tabpanel")).toBeInTheDocument();
   });
 });

@@ -5,10 +5,15 @@
  * are always readable and copyable.
  */
 import { Download, type LucideIcon, Table2 } from "lucide-react";
-import { type ReactNode, useState } from "react";
+import { type KeyboardEvent, type ReactNode, useId, useState } from "react";
 
 import { HelpHint } from "@/components/ui/help-hint";
+import { type CsvCell, saveCsvWithDialog } from "@/export/csv";
+import { isExportCancelled } from "@/export/types";
+import { appErrorReason } from "@/lib/app-error";
 import { cn } from "@/lib/utils";
+import { pushAppToast } from "@/store/app-toast-store";
+import { useLocaleStore } from "@/stores/locale-store";
 
 import { EmptyChart, LoadingChart } from "./primitives";
 import { useDvT } from "./use-dv-t";
@@ -40,12 +45,16 @@ export interface ChartCardProps {
   className?: string;
 }
 
-function toCsv(t: ChartTable): string {
-  const esc = (v: string | number) => `"${String(v).replaceAll('"', '""')}"`;
-  return [
-    t.columns.map((c) => esc(c.label)).join(";"),
-    ...t.rows.map((r) => t.columns.map((c) => esc(r[c.key] ?? "")).join(";")),
-  ].join("\n");
+/** Numbers leave as plain decimals in the active language (no grouping), so Excel reads them as numbers. */
+function csvRows(t: ChartTable): CsvCell[][] {
+  const locale = useLocaleStore.getState().activeLocale || "fr";
+  const nf = new Intl.NumberFormat(locale, { useGrouping: false, maximumFractionDigits: 6 });
+  return t.rows.map((r) =>
+    t.columns.map((col) => {
+      const v = r[col.key];
+      return typeof v === "number" ? nf.format(v) : (v ?? "");
+    }),
+  );
 }
 
 export function ChartLegend({ items }: { items: NonNullable<ChartCardProps["legend"]> }) {
@@ -139,16 +148,44 @@ export function ChartCard({
   const [view, setView] = useState(defaultView ?? all[0]?.id);
   const current = all.find((v) => v.id === view) ?? all[0];
 
-  const exportCsv = () => {
+  const exportCsv = async () => {
     if (!table) return;
-    const url = URL.createObjectURL(
-      new Blob(["﻿", toCsv(table)], { type: "text/csv;charset=utf-8" }),
-    );
-    const a = document.createElement("a");
-    a.href = url;
-    a.download = `${exportName ?? "chart"}.csv`;
-    a.click();
-    URL.revokeObjectURL(url);
+    try {
+      const path = await saveCsvWithDialog(
+        `${exportName ?? "chart"}.csv`,
+        table.columns.map((col) => col.label),
+        csvRows(table),
+        t("listExport.title"),
+      );
+      pushAppToast({ title: t("listExport.saved"), description: path, variant: "success" });
+    } catch (err) {
+      if (isExportCancelled(err)) return;
+      pushAppToast({
+        title: t("listExport.failed"),
+        description: appErrorReason(err),
+        variant: "destructive",
+      });
+    }
+  };
+
+  const uid = useId();
+  const tabId = (id: string) => `${uid}-tab-${id}`;
+  const panelId = `${uid}-panel`;
+  const onTabKey = (e: KeyboardEvent<HTMLButtonElement>) => {
+    const keys = ["ArrowRight", "ArrowLeft", "Home", "End"];
+    if (!keys.includes(e.key) || all.length === 0) return;
+    e.preventDefault();
+    const i = all.findIndex((v) => v.id === current?.id);
+    const next =
+      e.key === "Home"
+        ? 0
+        : e.key === "End"
+          ? all.length - 1
+          : (i + (e.key === "ArrowRight" ? 1 : -1) + all.length) % all.length;
+    const target = all[next];
+    if (!target) return;
+    setView(target.id);
+    document.getElementById(tabId(target.id))?.focus();
   };
 
   return (
@@ -184,8 +221,13 @@ export function ChartCard({
                 return (
                   <button
                     key={v.id}
+                    id={tabId(v.id)}
+                    type="button"
                     role="tab"
                     aria-selected={on}
+                    aria-controls={panelId}
+                    tabIndex={on ? 0 : -1}
+                    onKeyDown={onTabKey}
                     aria-label={v.label}
                     title={v.label}
                     onClick={() => setView(v.id)}
@@ -211,7 +253,7 @@ export function ChartCard({
           {table ? (
             <button
               type="button"
-              onClick={exportCsv}
+              onClick={() => void exportCsv()}
               aria-label={t("dataviz.exportCsv")}
               title={t("dataviz.exportCsv")}
               className="flex size-f34 items-center justify-center rounded-control border border-surface-border text-text-muted hover:text-text-primary"
@@ -222,7 +264,13 @@ export function ChartCard({
         </div>
       </header>
       {legend && current?.id !== "table" ? <ChartLegend items={legend} /> : null}
-      <div style={{ height }} className="min-h-0">
+      <div
+        id={panelId}
+        role="tabpanel"
+        aria-labelledby={current ? tabId(current.id) : undefined}
+        style={{ height }}
+        className="min-h-0"
+      >
         {state === "loading" ? (
           <LoadingChart height={height} />
         ) : state === "empty" ? (

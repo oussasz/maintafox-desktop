@@ -24,7 +24,7 @@ export function Spark({
     .range([3, w - 5]);
   const y = d3
     .scaleLinear()
-    .domain([d3.min(values) ?? 0, d3.max(values) ?? 1])
+    .domain(sparkDomain(values))
     .range([h - 4, 4]);
   const pts = values.map((v, i) => ({ v, i }));
   const line = d3
@@ -57,6 +57,12 @@ export function Spark({
   );
 }
 
+function sparkDomain(values: number[]): [number, number] {
+  const lo = d3.min(values) ?? 0;
+  const hi = d3.max(values) ?? 1;
+  return lo === hi ? [lo - 1, hi + 1] : [lo, hi];
+}
+
 /** Bullet: value bar over qualitative bands with the target tick. */
 export function Bullet({
   value,
@@ -70,13 +76,13 @@ export function Bullet({
   bands: number[];
 }) {
   const t = useDvT();
-  const pct = (v: number) => `${(v / max) * 100}%`;
+  const pct = (v: number) => `${max > 0 ? Math.min(100, Math.max(0, (v / max) * 100)) : 0}%`;
   return (
     <div
       className="relative w-full"
       style={{ height: 13 }}
       role="img"
-      aria-label={t("dataviz.valueOfTarget", { value, target })}
+      aria-label={t("dataviz.valueOfTarget", { value: fmt(value, 1), target: fmt(target, 1) })}
     >
       {bands.map((b, i) => (
         <div
@@ -130,8 +136,10 @@ export function Gauge({
   unit?: string | undefined;
   size?: number;
 }) {
+  const t = useDvT();
+  const clamp = (v: number) => Math.min(100, Math.max(0, v));
   const r = size / 2 - 8;
-  const a = (v: number) => -Math.PI / 2 + (v / 100) * Math.PI;
+  const a = (v: number) => -Math.PI / 2 + (clamp(v) / 100) * Math.PI;
   const arc = d3
     .arc()
     .innerRadius(r - 10)
@@ -139,7 +147,19 @@ export function Gauge({
     .cornerRadius(5);
   const col = target !== undefined && value < target ? DV.hi : "var(--dv-1)";
   return (
-    <svg width={size} height={size / 2 + 14} aria-hidden>
+    <svg
+      width={size}
+      height={size / 2 + 14}
+      role="img"
+      aria-label={
+        target === undefined
+          ? `${fmt(value, 1)} ${unit}`
+          : t("dataviz.valueOfTarget", {
+              value: `${fmt(value, 1)} ${unit}`,
+              target: `${fmt(target, 1)} ${unit}`,
+            })
+      }
+    >
       <g transform={`translate(${size / 2},${size / 2})`}>
         <path
           d={
@@ -173,7 +193,7 @@ export function Gauge({
             stroke={DV.ink}
             strokeWidth={2.5}
             strokeLinecap="round"
-            transform={`rotate(${(target / 100) * 180 - 90})`}
+            transform={`rotate(${(clamp(target) / 100) * 180 - 90})`}
           />
         ) : null}
         <text
@@ -207,7 +227,6 @@ export function KpiTile({
   value: number;
   unit?: string;
   delta?: number;
-  deltaUnit?: string;
   goodWhenUp?: boolean;
   face: TileFace;
   spark?: number[];
@@ -216,6 +235,7 @@ export function KpiTile({
   bands?: number[];
   sub?: ReactNode;
 }) {
+  const t = useDvT();
   const good = delta === undefined ? true : goodWhenUp ? delta >= 0 : delta <= 0;
   return (
     <div className="flex min-w-0 flex-col gap-f8 rounded-tile border border-surface-border bg-surface-1 p-f13 shadow-card">
@@ -231,6 +251,7 @@ export function KpiTile({
             <svg width="9" height="9" viewBox="0 0 9 9" aria-hidden>
               <path d={delta >= 0 ? "M4.5 1 L8 7 H1 Z" : "M4.5 8 L8 2 H1 Z"} fill="currentColor" />
             </svg>
+            <span className="sr-only">{delta >= 0 ? t("dataviz.up") : t("dataviz.down")}</span>
             {fmt(Math.abs(delta), 1)}
           </span>
         ) : null}
@@ -261,7 +282,7 @@ export function KpiTile({
             bands={bands ?? [max * 0.6, max * 0.85, max]}
           />
           <span className="text-[11px] text-text-muted">
-            Objectif {fmt(target)} {unit}
+            {t("dataviz.target", { value: `${fmt(target)} ${unit ?? ""}`.trim() })}
           </span>
         </div>
       ) : null}

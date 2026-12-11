@@ -2,16 +2,7 @@
 import * as d3 from "d3";
 import { useState } from "react";
 
-import {
-  ChartBox,
-  DV,
-  T_LABEL,
-  T_TICK,
-  T_VALUE,
-  type TipState,
-  fmt,
-  niceTicks,
-} from "./primitives";
+import { ChartBox, DV, T_LABEL, T_TICK, T_VALUE, type TipState, barPath, fmt } from "./primitives";
 import { useDvT } from "./use-dv-t";
 
 /** Pareto: sorted bars, cumulative line, 80 % rule; the "vital few" are solid, the rest faded. */
@@ -38,8 +29,8 @@ export function ParetoPlus({
         const ih = height - m.t - m.b;
         const total = d3.sum(items, (d) => d.value);
         let acc = 0;
-        const rows = items.map((d) => ({ ...d, cum: (acc += d.value) / total }));
-        const few = rows.findIndex((r) => r.cum >= 0.8) + 1;
+        const rows = items.map((d) => ({ ...d, cum: total > 0 ? (acc += d.value) / total : 0 }));
+        const few = total > 0 ? rows.findIndex((r) => r.cum >= 0.8) + 1 : 0;
         const x = d3
           .scaleBand<string>()
           .domain(rows.map((r) => r.label))
@@ -47,7 +38,7 @@ export function ParetoPlus({
           .paddingInner(0.28);
         const yv = d3
           .scaleLinear()
-          .domain([0, d3.max(rows, (r) => r.value) ?? 1])
+          .domain([0, d3.max(rows, (r) => r.value) || 1])
           .nice(4)
           .range([ih, 0]);
         const yp = d3.scaleLinear().domain([0, 1]).range([ih, 0]);
@@ -75,26 +66,29 @@ export function ParetoPlus({
                   {t * 100} %
                 </text>
               ))}
-              {/* vital few bracket */}
-              <path
-                d={`M0,-12 V-18 H${fewW} V-12`}
-                fill="none"
-                stroke={DV.hi}
-                strokeWidth={1.5}
-                strokeLinecap="round"
-              />
-              <text
-                x={fewW / 2}
-                y={-24}
-                textAnchor="middle"
-                className="fill-current text-[11px] font-semibold"
-                style={{ color: DV.hi }}
-              >
-                {t("dataviz.pareto.vitalFew", {
-                  count: few,
-                  noun: noun ?? t("dataviz.pareto.items"),
-                })}
-              </text>
+              {few > 0 ? (
+                <>
+                  <path
+                    d={`M0,-12 V-18 H${fewW} V-12`}
+                    fill="none"
+                    stroke={DV.hi}
+                    strokeWidth={1.5}
+                    strokeLinecap="round"
+                  />
+                  <text
+                    x={fewW / 2}
+                    y={-24}
+                    textAnchor="middle"
+                    className="fill-current text-[11px] font-semibold"
+                    style={{ color: DV.hi }}
+                  >
+                    {t("dataviz.pareto.vitalFew", {
+                      count: few,
+                      noun: noun ?? t("dataviz.pareto.items"),
+                    })}
+                  </text>
+                </>
+              ) : null}
               <line
                 x1={0}
                 x2={iw}
@@ -107,7 +101,7 @@ export function ParetoPlus({
               {rows.map((r, i) => (
                 <g key={r.label}>
                   <path
-                    d={`M${x(r.label)},${ih}V${yv(r.value) + 8}Q${x(r.label)},${yv(r.value)} ${(x(r.label) ?? 0) + 8},${yv(r.value)}H${(x(r.label) ?? 0) + x.bandwidth() - 8}Q${(x(r.label) ?? 0) + x.bandwidth()},${yv(r.value)} ${(x(r.label) ?? 0) + x.bandwidth()},${yv(r.value) + 8}V${ih}Z`}
+                    d={barPath(x(r.label) ?? 0, yv(r.value), x.bandwidth(), ih)}
                     fill="var(--dv-1)"
                     opacity={i < few ? 1 : 0.32}
                     onMouseMove={(e) => {
@@ -186,7 +180,7 @@ export function Lollipop({
         const rh = (height - m.t - m.b) / items.length;
         const x = d3
           .scaleLinear()
-          .domain([0, d3.max(items, (d) => d.value) ?? 1])
+          .domain([0, d3.max(items, (d) => d.value) || 1])
           .range([0, iw]);
         return (
           <svg width={w} height={height} role="img" aria-label={t("dataviz.ranking")}>
@@ -259,6 +253,7 @@ export function Donut({
   const t = useDvT();
   const [hi, setHi] = useState<number | null>(null);
   const total = d3.sum(parts, (p) => p.value);
+  const share = (v: number) => (total > 0 ? v / total : 0);
   const r = height / 2 - 6;
   const arcs = d3
     .pie<{ label: string; value: number }>()
@@ -284,7 +279,7 @@ export function Donut({
             <path
               key={a.data.label}
               d={arc(a) ?? ""}
-              fill={DV.series[i]}
+              fill={DV.series[i % DV.series.length]}
               opacity={hi === null || hi === i ? 1 : 0.35}
               onMouseEnter={() => setHi(i)}
               onMouseLeave={() => setHi(null)}
@@ -295,7 +290,7 @@ export function Donut({
             dy="-0.1em"
             className="fill-current text-[26px] font-semibold text-text-primary"
           >
-            {hi === null ? centre : fmt(((parts[hi]?.value ?? 0) / total) * 100) + " %"}
+            {hi === null ? centre : fmt(share(parts[hi]?.value ?? 0) * 100) + " %"}
           </text>
           <text textAnchor="middle" dy="1.7em" className={T_TICK}>
             {hi === null ? unit : parts[hi]?.label}
@@ -310,10 +305,13 @@ export function Donut({
             onMouseEnter={() => setHi(i)}
             onMouseLeave={() => setHi(null)}
           >
-            <span className="size-f8 rounded-full" style={{ background: DV.series[i] }} />
+            <span
+              className="size-f8 rounded-full"
+              style={{ background: DV.series[i % DV.series.length] }}
+            />
             <span className="text-text-secondary">{p.label}</span>
             <span className="ms-auto font-semibold tabular-nums text-text-primary">
-              {fmt((p.value / total) * 100)} %
+              {fmt(share(p.value) * 100)} %
             </span>
           </li>
         ))}
@@ -487,20 +485,23 @@ export function Histogram({
           .range([0, iw]);
         const y = d3
           .scaleLinear()
-          .domain([0, d3.max(bins, (b) => b.count) ?? 1])
+          .domain([0, d3.max(bins, (b) => b.count) || 1])
           .nice(4)
           .range([ih, 0]);
         return (
           <svg width={w} height={height} role="img" aria-label={t("dataviz.histogram")}>
             <g transform={`translate(${m.l},${m.t})`}>
-              {y.ticks(4).map((t) => (
-                <g key={t} transform={`translate(0,${y(t)})`}>
-                  <line x2={iw} stroke={DV.grid} strokeDasharray="2 4" />
-                  <text x={-8} dy="0.32em" textAnchor="end" className={T_TICK}>
-                    {t}
-                  </text>
-                </g>
-              ))}
+              {y
+                .ticks(4)
+                .filter(Number.isInteger)
+                .map((t) => (
+                  <g key={t} transform={`translate(0,${y(t)})`}>
+                    <line x2={iw} stroke={DV.grid} strokeDasharray="2 4" />
+                    <text x={-8} dy="0.32em" textAnchor="end" className={T_TICK}>
+                      {fmt(t)}
+                    </text>
+                  </g>
+                ))}
               {bins.map((b) => {
                 const bx = x(b.from) + 1;
                 const bw = x(b.to) - x(b.from) - 2;
@@ -508,7 +509,7 @@ export function Histogram({
                 return (
                   <g key={b.from}>
                     <path
-                      d={`M${bx},${ih}V${by + 8}Q${bx},${by} ${bx + 8},${by}H${bx + bw - 8}Q${bx + bw},${by} ${bx + bw},${by + 8}V${ih}Z`}
+                      d={barPath(bx, by, Math.max(1, bw), ih)}
                       fill={b.hot ? DV.hi : "var(--dv-1)"}
                       opacity={b.hot ? 1 : 0.85}
                       onMouseMove={(e) => {
@@ -519,7 +520,7 @@ export function Histogram({
                             y: e.clientY - r.top,
                             title: `${fmt(b.from)} – ${fmt(b.to)} ${unit}`,
                             rows: [
-                              { label: countLabel ?? t("dataviz.count"), value: String(b.count) },
+                              { label: countLabel ?? t("dataviz.count"), value: fmt(b.count) },
                             ],
                           });
                       }}
@@ -554,7 +555,7 @@ export function Histogram({
                       {labels[i]}
                     </text>
                   ))
-                : niceTicks(x.domain()[1] ?? 1, 6).map((t) => (
+                : x.ticks(6).map((t) => (
                     <text key={t} x={x(t)} y={ih + 16} textAnchor="middle" className={T_TICK}>
                       {fmt(t)}
                     </text>
@@ -628,17 +629,17 @@ export function Quadrant({
         const ih = height - m.t - m.b;
         const x = d3
           .scaleLinear()
-          .domain([0, (d3.max(points, (p) => p.x) ?? 1) * 1.05])
+          .domain([0, (d3.max(points, (p) => p.x) || 1) * 1.05])
           .nice()
           .range([0, iw]);
         const y = d3
           .scaleLinear()
-          .domain([0, (d3.max(points, (p) => p.y) ?? 1) * 1.32])
+          .domain([0, (d3.max(points, (p) => p.y) || 1) * 1.32])
           .nice()
           .range([ih, 0]);
         const rs = d3
           .scaleSqrt()
-          .domain([0, d3.max(points, (p) => p.r) ?? 1])
+          .domain([0, d3.max(points, (p) => p.r) || 1])
           .range([4, 15]);
         const mx = d3.median(points, (p) => p.x) ?? 0;
         const my = d3.median(points, (p) => p.y) ?? 0;

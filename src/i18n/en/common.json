@@ -378,7 +378,6 @@
     "dayShort": "d",
     "age": "Age",
     "ageHours": "Age (h)",
-    "hazardRate": "Failure rate",
     "ranking": "Ranking",
     "share": "Breakdown",
     "heatmap": "Heat map",
@@ -402,7 +401,8 @@
       "aria": "Bathtub curve",
       "early": "Early life",
       "useful": "Useful life",
-      "wearout": "Wear-out"
+      "wearout": "Wear-out",
+      "schematic": "Schematic curve"
     },
     "quadrant": {
       "aria": "Scatter plot",
@@ -413,6 +413,9 @@
     },
     "gantt": {
       "aria": "Schedule by resource"
-    }
+    },
+    "target": "Target {{value}}",
+    "up": "Up",
+    "down": "Down"
   }
 }

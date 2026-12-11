@@ -140,3 +140,10 @@ export function LoadingChart({ height }: { height: number }) {
     </div>
   );
 }
+
+/** Column with rounded data end; the radius never exceeds half the bar so thin or empty bars stay valid. */
+export function barPath(x: number, y: number, w: number, base: number, r = 8): string {
+  const h = Math.max(0, base - y);
+  const rr = Math.max(0, Math.min(r, h, w / 2));
+  return `M${x},${base}V${y + rr}Q${x},${y} ${x + rr},${y}H${x + w - rr}Q${x + w},${y} ${x + w},${y + rr}V${base}Z`;
+}

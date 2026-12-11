@@ -26,19 +26,26 @@ export function WeibullPlot(p: WeibullProps) {
   const m = { l: 54, r: 18, t: 14, b: 40 };
   const sorted = [...p.failures].sort((a, b) => a - b);
   const n = sorted.length;
-  const pts = sorted.map((t, i) => ({ t, F: (i + 1 - 0.3) / (n + 0.4) }));
+  const pts = sorted.map((t, i) => ({ t, i, F: (i + 1 - 0.3) / (n + 0.4) }));
   return (
     <ChartBox height={p.height} tip={tip}>
       {(w) => {
         const iw = w - m.l - m.r;
         const ih = p.height - m.t - m.b;
-        const x = d3.scaleLog().domain([100, 5000]).range([0, iw]);
+        const lo = Math.max(
+          1,
+          Math.min(...sorted.filter((v) => v > 0), p.b10 > 0 ? p.b10 : Infinity),
+        );
+        const hi = Math.max(...sorted, p.eta ?? 0, 10);
+        const xMin = Math.pow(10, Math.floor(Math.log10(Number.isFinite(lo) ? lo : 10)));
+        const xMax = Math.pow(10, Math.ceil(Math.log10(hi * 1.05)));
+        const x = d3.scaleLog().domain([xMin, xMax]).range([0, iw]);
         const y = d3
           .scaleLinear()
           .domain([wy(0.01), wy(0.99)])
           .range([ih, 0]);
         const lineAt = (b: number, e: number, t: number) => b * (Math.log(t) - Math.log(e));
-        const xs = d3.range(0, 41).map((i) => 100 * Math.pow(50, i / 40));
+        const xs = d3.range(0, 41).map((i) => xMin * Math.pow(xMax / xMin, i / 40));
         const corners = [
           [p.betaCi[0], p.etaCi[0]],
           [p.betaCi[0], p.etaCi[1]],
@@ -67,12 +74,12 @@ export function WeibullPlot(p: WeibullProps) {
                 <g key={F} transform={`translate(0,${y(wy(F))})`}>
                   <line x2={iw} stroke={DV.grid} strokeDasharray="2 4" />
                   <text x={-8} dy="0.32em" textAnchor="end" className={T_TICK}>
-                    {F === 0.632 ? "63,2" : fmt(F * 100)} %
+                    {fmt(F * 100, F === 0.632 ? 1 : 0)} %
                   </text>
                 </g>
               ))}
               {wTicks
-                .filter((t) => t >= 100 && t <= 5000)
+                .filter((t) => t >= xMin && t <= xMax)
                 .map((t) => (
                   <g key={t} transform={`translate(${x(t)},0)`}>
                     <line y2={ih} stroke={DV.grid} strokeDasharray="2 4" />
@@ -148,7 +155,7 @@ export function WeibullPlot(p: WeibullProps) {
               </text>
               {pts.map((q) => (
                 <circle
-                  key={q.t}
+                  key={q.i}
                   cx={x(q.t)}
                   cy={y(wy(q.F))}
                   r={4.5}
@@ -180,49 +187,66 @@ export function WeibullPlot(p: WeibullProps) {
 }
 
 /** Bathtub curve: the three life phases of a failure rate, with where this equipment stands now. */
+/**
+ * Schematic bathtub curve (shape only, no failure-rate figures): the three life phases come from
+ * the caller (end of early failures, start of wear-out, horizon, all in hours) and the marker shows
+ * where the asset stands today.
+ */
 export function Bathtub({
   height,
   nowAt,
   nowLabel,
+  earlyEnd,
+  wearStart,
+  maxAge,
 }: {
   height: number;
   nowAt: number;
   nowLabel: string;
+  earlyEnd: number;
+  wearStart: number;
+  maxAge: number;
 }) {
   const t = useDvT();
   const [tip, setTip] = useState<TipState | null>(null);
   const m = { l: 14, r: 14, t: 34, b: 40 };
-  const h = (t: number) =>
-    0.55 + 4.2 * Math.exp(-t / 160) + 0.0000011 * Math.max(0, t - 900) ** 2 * (t > 900 ? 1 : 0);
+  const span = Math.max(1, maxAge - wearStart);
+  const h = (age: number) =>
+    1 +
+    4 * Math.exp((-age * 3) / Math.max(1, earlyEnd)) +
+    3 * (Math.max(0, age - wearStart) / span) ** 2;
+  const now = Math.max(0, Math.min(maxAge, nowAt));
   return (
     <ChartBox height={height} tip={tip}>
       {(w) => {
         const iw = w - m.l - m.r;
         const ih = height - m.t - m.b;
-        const x = d3.scaleLinear().domain([0, 3500]).range([0, iw]);
+        const x = d3.scaleLinear().domain([0, maxAge]).range([0, iw]);
         const y = d3
           .scaleLinear()
-          .domain([0, h(3500) * 1.04])
+          .domain([0, h(0) * 1.04])
           .range([ih, 0]);
-        const pts = d3.range(0, 3501, 25).map((t) => ({ t, v: h(t) }));
+        const pts = d3
+          .range(0, maxAge + 1, Math.max(1, maxAge / 140))
+          .map((age) => ({ t: age, v: h(age) }));
         const zones = [
           {
             a: 0,
-            b: 450,
+            b: earlyEnd,
             label: t("dataviz.bathtub.early"),
             sub: "β < 1",
             tone: "var(--tone-info-bg)",
           },
           {
-            a: 450,
-            b: 1500,
+            a: earlyEnd,
+            b: wearStart,
             label: t("dataviz.bathtub.useful"),
             sub: "β ≈ 1",
             tone: "var(--tone-success-bg)",
           },
           {
-            a: 1500,
-            b: 3500,
+            a: wearStart,
+            b: maxAge,
             label: t("dataviz.bathtub.wearout"),
             sub: "β > 1",
             tone: "var(--tone-attention-bg)",
@@ -260,25 +284,25 @@ export function Bathtub({
                 strokeLinecap="round"
               />
               <line
-                x1={x(nowAt)}
-                x2={x(nowAt)}
-                y1={y(h(nowAt))}
+                x1={x(now)}
+                x2={x(now)}
+                y1={y(h(now))}
                 y2={ih}
                 stroke={DV.hi}
                 strokeWidth={1.5}
                 strokeDasharray="4 4"
               />
               <circle
-                cx={x(nowAt)}
-                cy={y(h(nowAt))}
+                cx={x(now)}
+                cy={y(h(now))}
                 r={6}
                 fill={DV.hi}
                 stroke={DV.surface}
                 strokeWidth={2.5}
               />
               <text
-                x={x(nowAt) - 12}
-                y={y(h(nowAt)) - 4}
+                x={x(now) - 12}
+                y={y(h(now)) - 4}
                 textAnchor="end"
                 className="fill-current text-[11px] font-semibold"
                 style={{ color: DV.hi }}
@@ -293,6 +317,9 @@ export function Bathtub({
               <text x={iw / 2} y={ih + 36} textAnchor="middle" className={T_TICK}>
                 {t("dataviz.ageHours")}
               </text>
+              <text x={iw} y={ih + 36} textAnchor="end" className={T_TICK}>
+                {t("dataviz.bathtub.schematic")}
+              </text>
               <rect
                 width={iw}
                 height={ih}
@@ -300,12 +327,12 @@ export function Bathtub({
                 onMouseMove={(e) => {
                   const r = e.currentTarget.ownerSVGElement?.getBoundingClientRect();
                   if (!r) return;
-                  const age = Math.max(0, Math.min(3500, x.invert(e.clientX - r.left - m.l)));
+                  const age = Math.max(0, Math.min(maxAge, x.invert(e.clientX - r.left - m.l)));
                   setTip({
                     x: e.clientX - r.left,
                     y: e.clientY - r.top,
                     title: `${fmt(age)} h`,
-                    rows: [{ label: t("dataviz.hazardRate"), value: `${fmt(h(age), 2)} /1000 h` }],
+                    rows: [],
                   });
                 }}
                 onMouseLeave={() => setTip(null)}

@@ -68,7 +68,7 @@ export function TrendChart(p: TrendProps) {
           ...(p.thresholds?.map((t) => t.y) ?? []),
           ...(p.zone ? [p.zone.y0, p.zone.y1] : []),
         ];
-        const dom = p.yDomain ?? [Math.min(0, d3.min(ext) ?? 0), d3.max(ext) ?? 1];
+        const dom = p.yDomain ?? [Math.min(0, d3.min(ext) ?? 0), d3.max(ext) || 1];
         const y = d3.scaleLinear().domain(dom).nice(4).range([ih, 0]);
         const ticks = y.ticks(4);
         const line = (s: TrendSeries) =>
@@ -98,7 +98,7 @@ export function TrendChart(p: TrendProps) {
             title: p.xTicks.find((t) => t.v === px)?.label ?? fmt(px),
             rows: p.series.map((s, k) => ({
               label: s.label,
-              color: s.color ?? DV.series[k],
+              color: s.color ?? DV.series[k % DV.series.length],
               value: `${fy(s.points.find((q) => q.x === px)?.y ?? NaN)}${p.unit ? ` ${p.unit}` : ""}`,
             })),
           });
@@ -160,7 +160,7 @@ export function TrendChart(p: TrendProps) {
                 </g>
               ))}
               {p.series.map((s, k) => {
-                const c = s.color ?? DV.series[k];
+                const c = s.color ?? DV.series[k % DV.series.length];
                 const last = s.points[s.points.length - 1];
                 return (
                   <g key={s.id}>
@@ -271,7 +271,7 @@ export function TrendChart(p: TrendProps) {
                         cx={x(q.x)}
                         cy={y(q.y)}
                         r={5}
-                        fill={s.color ?? DV.series[k]}
+                        fill={s.color ?? DV.series[k % DV.series.length]}
                         stroke={DV.surface}
                         strokeWidth={2}
                       />
@@ -349,7 +349,7 @@ export function StackedArea({
                 <path
                   key={s.key}
                   d={ar(s) ?? ""}
-                  fill={DV.series[k]}
+                  fill={DV.series[k % DV.series.length]}
                   opacity={hi === null || hi === k ? 0.92 : 0.35}
                   stroke={DV.surface}
                   strokeWidth={2}
@@ -375,7 +375,7 @@ export function StackedArea({
                       rows: [
                         {
                           label: s.key,
-                          color: DV.series[k],
+                          color: DV.series[k % DV.series.length],
                           value: `${fmt(rows[i]?.[s.key] ?? 0, 1)} %`,
                         },
                       ],
@@ -466,7 +466,7 @@ export function Gantt({
                         x: e.clientX - r.left,
                         y: e.clientY - r.top,
                         title: days[i]?.label,
-                        rows: [{ label: t("dataviz.load"), value: `${v} %` }],
+                        rows: [{ label: t("dataviz.load"), value: `${fmt(v, 1)} %` }],
                       });
                   }}
                   onMouseLeave={() => setTip(null)}
@@ -483,7 +483,7 @@ export function Gantt({
               strokeDasharray="4 3"
             />
             <text x={m.l - 12} y={44} textAnchor="end" className={T_TICK}>
-              Charge
+              {t("dataviz.load")}
             </text>
             {rows.map((r, ri) => (
               <g key={r.label} transform={`translate(0,${m.t + ri * rh})`}>
