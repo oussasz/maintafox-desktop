@@ -1,8 +1,9 @@
 import { History } from "lucide-react";
 import { useTranslation } from "react-i18next";
 
+import { Button } from "@/components/ui/button";
 import { UpdateProgress } from "@/components/updates/UpdateProgress";
-import { mfAuth } from "@/design-system/tokens";
+import { mfAlert, mfAuth } from "@/design-system/tokens";
 import { useLocaleStore } from "@/stores/locale-store";
 import { useUpdaterStore } from "@/stores/updater-store";
 
@@ -58,24 +59,24 @@ export function UpdateRecoveryScreen({
 
   return (
     <div className={mfAuth.startupShell}>
-      <History className="h-10 w-10 text-primary" aria-hidden />
-      <p className="text-lg font-semibold">{t("updates.recovery.title")}</p>
+      <History className="size-f34 text-primary" aria-hidden />
+      <p className="text-title font-semibold text-text-primary">{t("updates.recovery.title")}</p>
       <p className="max-w-md text-sm text-text-secondary">
         {backupRefusal
           ? t("updates.recovery.bodyBackupUnverified", { to: toVersion })
           : t("updates.recovery.body", { to: toVersion })}
       </p>
       {backupRefusal ? (
-        <p role="alert" className="max-w-md text-sm font-medium text-text-danger">
+        <p role="alert" className={`${mfAlert.danger} max-w-md font-medium`}>
           {t("updates.recovery.backupUnverified", { from: fromVersion })}
         </p>
       ) : (
-        <p className="max-w-md text-sm font-medium">
+        <p className="max-w-md text-sm font-medium text-text-primary">
           {t("updates.recovery.action", { from: fromVersion })}
         </p>
       )}
 
-      <div className="flex w-full max-w-md flex-col gap-3">
+      <div className="flex w-full max-w-md flex-col gap-f13">
         {backupRefusal ? null : busy ? (
           <div className="text-left">
             <UpdateProgress
@@ -85,26 +86,22 @@ export function UpdateRecoveryScreen({
             />
           </div>
         ) : (
-          <button
-            type="button"
-            className="btn-primary"
-            onClick={() => void reinstallPrevious(locale, fromVersion)}
-          >
+          <Button onClick={() => void reinstallPrevious(locale, fromVersion)}>
             {t("updates.recovery.reinstall", { from: fromVersion })}
-          </button>
+          </Button>
         )}
 
         {failureText && !busy ? (
-          <div role="alert" className="text-left text-sm text-text-danger">
+          <div role="alert" className={`${mfAlert.danger} text-left`}>
             <p>{failureText}</p>
             {allowedVersion ? (
               // Information for support only: this version is never installed automatically.
-              <p className="mt-1 text-text-secondary">
+              <p className="mt-f5 text-text-secondary">
                 {t("updates.recovery.allowedVersion", { version: allowedVersion })}
               </p>
             ) : null}
             {error ? (
-              <p className="mt-1 text-xs text-text-muted">
+              <p className="mt-f5 text-xs text-text-muted">
                 {t("updates.error.detail", { detail: error })}
               </p>
             ) : null}
@@ -118,10 +115,10 @@ export function UpdateRecoveryScreen({
             {t("updates.recovery.technical")}
           </summary>
           {reason ? (
-            <p className="mt-1 whitespace-pre-wrap break-words font-code">{reason}</p>
+            <p className="mt-f5 whitespace-pre-wrap break-words font-code">{reason}</p>
           ) : null}
           {backupRefusal ? (
-            <p className="mt-1 whitespace-pre-wrap break-words font-code">{backupRefusal}</p>
+            <p className="mt-f5 whitespace-pre-wrap break-words font-code">{backupRefusal}</p>
           ) : null}
         </details>
       ) : null}

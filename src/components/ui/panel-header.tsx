@@ -5,6 +5,8 @@ import { cn } from "@/lib/utils";
 
 export interface PanelHeaderProps {
   title: ReactNode;
+  /** `id` of the title, for a section that names itself with `aria-labelledby`. */
+  titleId?: string;
   description?: ReactNode;
   /** Buttons of the panel, at the far end of the header. */
   actions?: ReactNode;
@@ -22,6 +24,7 @@ export interface PanelHeaderProps {
  */
 export function PanelHeader({
   title,
+  titleId,
   description,
   actions,
   level = 2,
@@ -32,9 +35,13 @@ export function PanelHeader({
     <div className={cn("flex flex-wrap items-start justify-between gap-f13", className)}>
       <div className="min-w-0 space-y-f3">
         {section ? (
-          <h3 className={mfEntityForm.sectionTitle}>{title}</h3>
+          <h3 id={titleId} className={mfEntityForm.sectionTitle}>
+            {title}
+          </h3>
         ) : (
-          <h2 className={mfEntityForm.title}>{title}</h2>
+          <h2 id={titleId} className={mfEntityForm.title}>
+            {title}
+          </h2>
         )}
         {description ? (
           <p className={section ? mfEntityForm.sectionDescription : "text-sm text-text-secondary"}>

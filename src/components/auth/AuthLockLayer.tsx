@@ -5,9 +5,10 @@ import { Link, useLocation, useNavigate } from "react-router-dom";
 
 import { GlobalStepUpHost } from "@/components/auth/GlobalStepUpHost";
 import { ActivationTechnicalDetails } from "@/components/auth/activation/ActivationTechnicalDetails";
+import { AuthField } from "@/components/auth/shell/AuthField";
 import { AuthAlert, AuthButton } from "@/components/auth/shell/AuthPrimitives";
 import { MaintafoxWordmark } from "@/components/branding/MaintafoxWordmark";
-import { mfAuth, mfInput } from "@/design-system/tokens";
+import { mfAuth } from "@/design-system/tokens";
 import { useSession } from "@/hooks/use-session";
 import { cn } from "@/lib/utils";
 import { useAuthInterceptorStore } from "@/store/auth-interceptor-store";
@@ -108,7 +109,7 @@ function AuthLockSurface() {
 
   return (
     <div
-      className="fixed inset-0 z-[2147483000] flex overflow-y-auto p-6 pointer-events-auto"
+      className={cn("pointer-events-auto fixed inset-0 z-[2147483000]", mfAuth.lockShell)}
       role="dialog"
       aria-modal="true"
       aria-labelledby="auth-lock-title"
@@ -117,27 +118,20 @@ function AuthLockSurface() {
         e.stopPropagation();
       }}
     >
-      <div className="fixed inset-0 bg-surface-0/90 backdrop-blur-sm pointer-events-auto" />
-      <div
-        className={cn(
-          "mf-auth relative z-[2147483001] m-auto w-full max-w-md pointer-events-auto",
-          mfAuth.card,
-        )}
-        onPointerDown={(e) => e.stopPropagation()}
-      >
-        <div className="mb-6 flex justify-center">
+      <div className={mfAuth.card} onPointerDown={(e) => e.stopPropagation()}>
+        <div className={mfAuth.cardBrandSeparator}>
           <MaintafoxWordmark size="sm" tone="auth" />
         </div>
 
-        <div className="mb-4 flex items-start gap-3">
-          <Lock className="mt-0.5 h-5 w-5 text-primary" aria-hidden="true" />
+        <div className="mb-f13 flex items-start gap-f13">
+          <Lock className="mt-f3 size-f21 shrink-0 text-primary" aria-hidden="true" />
           <div className="min-w-0">
-            <h1 id="auth-lock-title" className="text-lg font-semibold text-text-primary">
+            <h1 id="auth-lock-title" className={mfAuth.title}>
               {title}
             </h1>
-            <p className="mt-1 text-sm text-text-secondary">{message}</p>
+            <p className={mfAuth.subtitle}>{message}</p>
             {displayName ? (
-              <p className="mt-3 text-sm text-text-primary">
+              <p className="mt-f13 text-sm text-text-primary">
                 <span className="text-text-secondary">{t("interceptor.userLabel")}: </span>
                 <span className="font-medium">{displayName}</span>
               </p>
@@ -146,29 +140,24 @@ function AuthLockSurface() {
         </div>
 
         {sessionErrorText(session) ? (
-          <AuthAlert tone="danger" className="mb-4">
+          <AuthAlert tone="danger" className="mb-f13">
             <p>{sessionErrorText(session)}</p>
           </AuthAlert>
         ) : null}
 
         {canTryPasswordResume && preInterrupt?.username ? (
-          <form onSubmit={onSubmit} className="space-y-4">
-            <div>
-              <label htmlFor="auth-lock-password" className={mfInput.authLabel}>
-                {t("login.form.password.label")}
-              </label>
-              <input
-                ref={passwordInputRef}
-                id="auth-lock-password"
-                type="password"
-                autoComplete="current-password"
-                value={password}
-                onChange={(e) => setPassword(e.target.value)}
-                className={cn("w-full pointer-events-auto", mfInput.authField)}
-                disabled={session.isLoading}
-                required
-              />
-            </div>
+          <form onSubmit={onSubmit} className="space-y-f13">
+            <AuthField
+              ref={passwordInputRef}
+              id="auth-lock-password"
+              label={t("login.form.password.label")}
+              type="password"
+              autoComplete="current-password"
+              value={password}
+              onChange={(e) => setPassword(e.target.value)}
+              disabled={session.isLoading}
+              required
+            />
             <AuthButton
               type="submit"
               loading={session.isLoading}
@@ -179,7 +168,7 @@ function AuthLockSurface() {
           </form>
         ) : null}
 
-        <div className="mt-4 flex flex-col gap-2">
+        <div className="mt-f13 flex flex-col gap-f8">
           <AuthButton
             variant="secondary"
             onClick={() => {
@@ -191,7 +180,7 @@ function AuthLockSurface() {
             {t("interceptor.actions.openLogin")}
           </AuthButton>
 
-          <div className="flex items-center justify-between gap-3 text-xs text-text-muted">
+          <div className="flex items-center justify-between gap-f13 text-xs text-text-muted">
             <Link to="/" className="hover:text-text-secondary" onClick={() => clearLock()}>
               {t("interceptor.actions.backToApp")}
             </Link>

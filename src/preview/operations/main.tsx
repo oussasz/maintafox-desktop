@@ -7,12 +7,18 @@ import React, { Suspense, lazy } from "react";
 import ReactDOM from "react-dom/client";
 import { HashRouter, Navigate, Route, Routes } from "react-router-dom";
 
+import { SupportBundleDialog } from "@/components/SupportBundleDialog";
+import { AuthLockLayer } from "@/components/auth/AuthLockLayer";
 import { Sidebar } from "@/components/layout/Sidebar";
 import { TopBar } from "@/components/layout/TopBar";
 import { ReferenceImportWizard } from "@/components/lookups/ReferenceImportWizard";
 import { MessagingDrawer } from "@/components/messaging/MessagingDrawer";
+import { ForcedRemovalAcknowledgementGate } from "@/components/permits/ForcedRemovalAcknowledgementGate";
 import { PersonnelImportWizard } from "@/components/personnel/PersonnelImportWizard";
+import { DatabaseRecoveryScreen } from "@/components/startup/DatabaseRecoveryScreen";
+import { UpdateRecoveryScreen } from "@/components/startup/UpdateRecoveryScreen";
 import { ThemeProvider } from "@/components/ui/ThemeProvider";
+import { UpdateInstallLock } from "@/components/updates/UpdateInstallLock";
 import { PermissionContext, type PermissionContextValue } from "@/contexts/PermissionContext";
 import { ALL_NAMESPACES, i18n, initI18n } from "@/i18n";
 import { installFakeEngine } from "@/mobile/preview/fake-engine";
@@ -28,6 +34,7 @@ import { InspectionsPage } from "@/pages/InspectionsPage";
 import { InventoryPage } from "@/pages/InventoryPage";
 import { LookupsPage } from "@/pages/LookupsPage";
 import { MyPadlocksPage } from "@/pages/MyPadlocksPage";
+import { NotFoundPage } from "@/pages/NotFoundPage";
 import { OrgPage } from "@/pages/OrgPage";
 import { PermitsPage } from "@/pages/PermitsPage";
 import { PersonnelPage } from "@/pages/PersonnelPage";
@@ -36,12 +43,17 @@ import { PmPage } from "@/pages/PmPage";
 import { RequestsPage } from "@/pages/RequestsPage";
 import { SettingsPage } from "@/pages/SettingsPage";
 import { TrainingPage } from "@/pages/TrainingPage";
+import { UnauthorizedPage } from "@/pages/UnauthorizedPage";
 import { WorkOrdersPage } from "@/pages/WorkOrdersPage";
 import { AssetImportPage } from "@/pages/assets/AssetImportPage";
 import { AssetRecordPage } from "@/pages/assets/AssetRecordPage";
+import { LockScreen } from "@/pages/auth/LockScreen";
 import { DataImportPage } from "@/pages/import/DataImportPage";
+import { useAuthInterceptorStore } from "@/store/auth-interceptor-store";
 import { useSessionStore } from "@/store/session-store";
 import { useMessagingUiStore } from "@/stores/messaging-ui-store";
+import { useUpdaterStore } from "@/stores/updater-store";
+import "@/styles/auth.css";
 import "@/styles/globals.css";
 
 import { ADMIN_ANSWERS, withListFallback } from "./admin-data";
@@ -56,6 +68,7 @@ import { PLANNING_ANSWERS } from "./planning-data";
 import { OPERATIONS_ANSWERS } from "./sample-data";
 import { SETTINGS_TAB_ANSWERS } from "./settings-data";
 import { STOCK_ANSWERS } from "./stock-data";
+import { SYSTEM_ANSWERS } from "./system-data";
 
 installFakeEngine(
   withListFallback({
@@ -70,6 +83,7 @@ installFakeEngine(
     ...AI_HISTORY_ANSWERS,
     ...OVERVIEW_ANSWERS,
     ...IMPORTS_ANSWERS,
+    ...SYSTEM_ANSWERS,
     ...SETTINGS_TAB_ANSWERS,
   }),
 );
@@ -157,6 +171,12 @@ function PreviewMain() {
           <Route path="/settings" element={<SettingsPage />} />
           <Route path="/assistant" element={<AssistantPage />} />
           <Route path="/help" element={<HelpPage />} />
+          <Route path="/unauthorized" element={<UnauthorizedPage />} />
+          <Route
+            path="/support-bundle"
+            element={<SupportBundleDialog open onClose={() => undefined} />}
+          />
+          <Route path="*" element={<NotFoundPage />} />
           <Route path="/documentation" element={<DocumentationModuleLayout />}>
             <Route index element={<DocumentationIndexRedirect />} />
             <Route path=":categorySlug" element={<DocumentationCategoryPage />} />
@@ -167,7 +187,86 @@ function PreviewMain() {
   );
 }
 
+/** Boot, lock and update screens (they replace the whole window): #/system/<screen>. */
+function SystemScreen({ name }: { name: string }) {
+  React.useEffect(() => {
+    if (name === "update-lock") useUpdaterStore.setState({ phase: "backing_up" });
+    if (name !== "auth-lock") return;
+    // After the session bootstrap (which would close the lock again).
+    const id = window.setTimeout(() => {
+      const info = useSessionStore.getState().info;
+      useSessionStore.setState({ info: { ...info, is_authenticated: false } } as never);
+      useAuthInterceptorStore.setState({
+        isLockOpen: true,
+        mode: "session",
+        preInterruptSnapshot: info,
+        lastFailure: {
+          atMs: 0,
+          command: "list_work_orders",
+          code: "AUTH_REQUIRED",
+          message: "Session expirée",
+        },
+      });
+    }, 2500);
+    return () => window.clearTimeout(id);
+  }, [name]);
+  const noop = async () => undefined;
+  switch (name) {
+    case "db-recovery":
+      return (
+        <DatabaseRecoveryScreen reason="Clé de base de données introuvable dans le coffre Windows." />
+      );
+    case "update-recovery":
+      return (
+        <UpdateRecoveryScreen
+          fromVersion="1.13.0"
+          toVersion="1.14.2"
+          reason="Migration 142 failed: duplicate column"
+        />
+      );
+    case "update-recovery-unverified":
+      return (
+        <UpdateRecoveryScreen
+          fromVersion="1.13.0"
+          toVersion="1.14.2"
+          reason="Migration 142 failed"
+          backupRefusal="Sauvegarde sans somme de contrôle"
+        />
+      );
+    case "update-lock":
+      return <UpdateInstallLock phase="backing_up" />;
+    case "forced-removal":
+      return <ForcedRemovalAcknowledgementGate sessionUserId={7} />;
+    case "lock":
+      return <LockScreen displayName="Brahimi O." onUnlock={noop} onLogout={() => undefined} />;
+    case "lock-pin":
+      return (
+        <LockScreen
+          displayName="Brahimi O."
+          onUnlock={noop}
+          onUnlockWithPin={noop}
+          onLogout={() => undefined}
+          pinConfigured
+        />
+      );
+    case "auth-lock":
+      return <AuthLockLayer />;
+    default:
+      return null;
+  }
+}
+
 function Preview() {
+  const system = /^#\/system\/(.+)$/.exec(window.location.hash);
+  if (system?.[1]) {
+    return (
+      <PermissionContext.Provider value={allRights}>
+        <HashRouter>
+          <SystemScreen name={system[1]} />
+        </HashRouter>
+      </PermissionContext.Provider>
+    );
+  }
   return (
     <PermissionContext.Provider value={allRights}>
       <HashRouter>

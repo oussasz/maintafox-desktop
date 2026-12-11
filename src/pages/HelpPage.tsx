@@ -1,13 +1,14 @@
-import { BookOpen, HelpCircle, Search } from "lucide-react";
+import { BookOpen, HelpCircle } from "lucide-react";
 import { useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Link } from "react-router-dom";
 
+import { SmartFilterBar } from "@/components/filters/SmartFilterBar";
 import { ModulePageShell } from "@/components/layout/ModulePageShell";
 import { canSeeNavItem } from "@/components/layout/Sidebar";
 import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
-import { mfLayout } from "@/design-system/tokens";
+import { PanelHeader } from "@/components/ui/panel-header";
+import { mfCard } from "@/design-system/tokens";
 import { useModuleCapabilities } from "@/hooks/use-module-capabilities";
 import { usePermissions } from "@/hooks/use-permissions";
 import { isModuleCapabilityAllowed } from "@/lib/module-capability";
@@ -64,53 +65,43 @@ export function HelpPage() {
       title={t("page.title")}
       description={t("page.subtitle")}
       filterBar={
-        <div className={mfLayout.moduleFilterBar}>
-          <div className="relative w-full max-w-md">
-            <Search
-              className="pointer-events-none absolute start-2.5 top-1/2 h-4 w-4 -translate-y-1/2 text-text-muted"
-              aria-hidden
-            />
-            <Input
-              type="search"
-              value={query}
-              onChange={(e) => setQuery(e.target.value)}
-              aria-label={t("page.searchLabel")}
-              placeholder={t("page.searchPlaceholder")}
-              className="ps-8"
-            />
-          </div>
-        </div>
+        <SmartFilterBar
+          searchPlaceholder={t("page.searchPlaceholder")}
+          searchValue={query}
+          onSearchInputChange={setQuery}
+          onSearchChange={setQuery}
+          filters={[]}
+          resultCount={guides.length}
+          onReset={() => setQuery("")}
+        />
       }
     >
-      <div className="mx-auto flex max-w-5xl flex-col gap-6">
-        <section
-          aria-labelledby="help-intro"
-          className="rounded-card border border-surface-border bg-surface-1 p-4"
-        >
-          <h2 id="help-intro" className="text-base font-semibold text-text-primary">
-            {t("intro.title")}
-          </h2>
-          <p className="mt-1 text-sm text-text-secondary">{t("intro.body")}</p>
-          <ol className="mt-3 list-decimal space-y-1 ps-5 text-sm text-text-secondary">
+      <div className="mx-auto flex max-w-5xl flex-col gap-f21">
+        <section aria-labelledby="help-intro" className={mfCard.panel}>
+          <PanelHeader
+            titleId="help-intro"
+            title={t("intro.title")}
+            description={t("intro.body")}
+          />
+          <ol className="mt-f13 list-decimal space-y-f5 ps-f21 text-sm text-text-secondary">
             {[1, 2, 3, 4].map((n) => (
               <li key={n}>{t(`intro.step${n}` as never)}</li>
             ))}
           </ol>
         </section>
 
-        <section aria-labelledby="help-modules" className="flex flex-col gap-3">
-          <div>
-            <h2 id="help-modules" className="text-base font-semibold text-text-primary">
-              {t("page.modulesTitle")}
-            </h2>
-            <p className="text-sm text-text-muted">{t("page.modulesHint")}</p>
-          </div>
+        <section aria-labelledby="help-modules" className="flex flex-col gap-f13">
+          <PanelHeader
+            titleId="help-modules"
+            title={t("page.modulesTitle")}
+            description={t("page.modulesHint")}
+          />
           {guides.length === 0 ? (
             <p role="status" className="text-sm text-text-muted">
               {t("page.noResults")}
             </p>
           ) : (
-            <div className="grid gap-3 md:grid-cols-2">
+            <div className="grid gap-f13 md:grid-cols-2">
               {guides.map((guide) => {
                 const item = guide.navKey
                   ? defaultNavItems.find((i) => i.key === guide.navKey)
@@ -120,10 +111,10 @@ export function HelpPage() {
                   <article
                     key={guide.id}
                     data-testid={`help-guide-${guide.id}`}
-                    className="flex flex-col gap-2 rounded-card border border-surface-border bg-surface-1 p-4"
+                    className={`${mfCard.panel} flex flex-col gap-f8`}
                   >
-                    <h3 className="flex items-center gap-2 text-sm font-semibold text-text-primary">
-                      <BookOpen className="h-4 w-4 text-primary" aria-hidden />
+                    <h3 className="flex items-center gap-f8 text-sm font-semibold text-text-primary">
+                      <BookOpen className="size-f13 text-primary" aria-hidden />
                       {t(`modules.${guide.id}.title` as never)}
                     </h3>
                     <p className="text-sm text-text-secondary">
@@ -134,7 +125,7 @@ export function HelpPage() {
                       <p className="text-sm font-medium text-text-secondary">
                         {t("page.stepsLabel")}
                       </p>
-                      <ol className="mt-1 list-decimal space-y-0.5 ps-5 text-sm text-text-secondary">
+                      <ol className="mt-f5 list-decimal space-y-f3 ps-f21 text-sm text-text-secondary">
                         {stepKeys(guide).map((key) => (
                           <li key={key}>{t(key as never)}</li>
                         ))}
@@ -152,14 +143,9 @@ export function HelpPage() {
           )}
         </section>
 
-        <section
-          aria-labelledby="help-good"
-          className="rounded-card border border-surface-border bg-surface-1 p-4"
-        >
-          <h2 id="help-good" className="text-base font-semibold text-text-primary">
-            {t("good.title")}
-          </h2>
-          <dl className="mt-2 space-y-3 text-sm">
+        <section aria-labelledby="help-good" className={mfCard.panel}>
+          <PanelHeader titleId="help-good" title={t("good.title")} />
+          <dl className="mt-f13 space-y-f13 text-sm">
             {(
               [
                 ["rolesTitle", "roles"],

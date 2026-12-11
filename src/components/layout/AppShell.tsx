@@ -9,6 +9,7 @@ import { SafetyRuleNotice } from "@/components/notifications/SafetyRuleNotice";
 import { ForcedRemovalAcknowledgementGate } from "@/components/permits/ForcedRemovalAcknowledgementGate";
 import { AppToastHost } from "@/components/shell/AppToastHost";
 import { DatabaseRecoveryScreen } from "@/components/startup/DatabaseRecoveryScreen";
+import { Button } from "@/components/ui/button";
 import { LoadingScreen } from "@/components/ui/maintafox-loader";
 import { UpdateBanner } from "@/components/updates/UpdateBanner";
 import { PermissionContext } from "@/contexts/PermissionContext";
@@ -101,9 +102,9 @@ export function AppShell({ children }: AppShellProps) {
       <div className={mfAuth.startupShell} role="alert">
         <p className="text-title font-semibold text-text-primary">{t("startup.stalledTitle")}</p>
         <p className="text-sm text-text-secondary max-w-md">{t("startup.stalledBody")}</p>
-        <button className="btn-primary mt-f8" onClick={() => window.location.reload()}>
+        <Button className="mt-f8" onClick={() => window.location.reload()}>
           {t("startup.retry")}
-        </button>
+        </Button>
       </div>
     );
   }
@@ -121,9 +122,9 @@ export function AppShell({ children }: AppShellProps) {
       <div className={mfAuth.startupShell}>
         <p className="text-title font-semibold text-text-danger">{t("startup.errorTitle")}</p>
         <p className="text-sm text-text-secondary max-w-md">{startupMsg}</p>
-        <button className="btn-primary mt-f8" onClick={() => window.location.reload()}>
+        <Button className="mt-f8" onClick={() => window.location.reload()}>
           {t("startup.retry")}
-        </button>
+        </Button>
       </div>
     );
   }
