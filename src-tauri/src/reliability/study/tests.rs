@@ -3064,6 +3064,7 @@ async fn system_model_uses_equipment_history_and_saves_rbd_and_fault_tree() {
                 node_type: "and".into(),
                 inputs: vec!["x".into(), "y".into()],
                 source: None,
+                k: None,
             },
             FtNode {
                 id: "x".into(),
@@ -3071,6 +3072,7 @@ async fn system_model_uses_equipment_history_and_saves_rbd_and_fault_tree() {
                 node_type: "basic".into(),
                 inputs: vec![],
                 source: Some(LifeSource::EquipmentHistory { equipment_id: f.p101 }),
+                k: None,
             },
             FtNode {
                 id: "y".into(),
@@ -3078,8 +3080,10 @@ async fn system_model_uses_equipment_history_and_saves_rbd_and_fault_tree() {
                 node_type: "basic".into(),
                 inputs: vec![],
                 source: Some(LifeSource::Rate { per_hour: 0.0005 }),
+                k: None,
             },
         ],
+        ccf_groups: vec![],
     };
     let saved = save_system_model(
         &f.db,
@@ -3189,6 +3193,82 @@ async fn system_model_uses_equipment_history_and_saves_rbd_and_fault_tree() {
     .await
     .expect("draft again");
     assert_eq!(again.rbd.expect("rbd").workspace, Some(workspace));
+}
+
+#[tokio::test]
+async fn fault_tree_vote_inhibit_and_common_cause_are_saved_and_evaluated_by_the_stored_graph() {
+    use crate::reliability::study::system_model::{
+        get_system_model, save_system_model, FtCcfGroup, FtNode, FtSpec, LifeSource, SaveSystemModelInput,
+    };
+    let f = setup().await;
+    let study_id = scenario(&f).await;
+    let node = |id: &str, node_type: &str, inputs: &[&str], k: Option<i64>, p: Option<f64>| FtNode {
+        id: id.into(),
+        label: id.to_uppercase(),
+        node_type: node_type.into(),
+        inputs: inputs.iter().map(|s| (*s).to_string()).collect(),
+        source: p.map(|value| LifeSource::Probability { value }),
+        k,
+    };
+    // (2 out of 3 pumps, β-factor 0.1) OR (loss of supply while the bypass is open).
+    let fta = FtSpec {
+        top_id: "top".into(),
+        nodes: vec![
+            node("top", "or", &["vote", "inh"], None, None),
+            node("vote", "vote", &["a", "b", "c"], Some(2), None),
+            node("inh", "inhibit", &["supply", "bypass"], None, None),
+            node("a", "basic", &[], None, Some(0.1)),
+            node("b", "basic", &[], None, Some(0.1)),
+            node("c", "basic", &[], None, Some(0.1)),
+            node("supply", "basic", &[], None, Some(0.02)),
+            node("bypass", "basic", &[], None, Some(0.5)),
+        ],
+        ccf_groups: vec![FtCcfGroup {
+            id: "pumps".into(),
+            label: "Pompes".into(),
+            model: "beta_factor".into(),
+            members: vec!["a".into(), "b".into(), "c".into()],
+            beta: Some(0.1),
+            gamma: None,
+            delta: None,
+        }],
+    };
+    let saved = save_system_model(
+        &f.db,
+        SaveSystemModelInput {
+            study_id,
+            mission_hours: 1000.0,
+            rbd: None,
+            fta: Some(fta.clone()),
+            workspace: None,
+            draft: false,
+        },
+        f.admin,
+    )
+    .await
+    .expect("save");
+    assert_eq!(saved.fta.as_ref().map(|m| &m.spec), Some(&fta));
+    let reloaded = get_system_model(&f.db, study_id).await.expect("reload");
+    assert_eq!(reloaded.fta.map(|m| m.spec), Some(fta));
+    // The stored graph (fta_models format) is evaluated by the model evaluator to the same value.
+    let result: String =
+        f.db.query_one(Statement::from_sql_and_values(
+            DbBackend::Sqlite,
+            "SELECT result_json FROM fta_models WHERE id = ?",
+            [saved.fta.as_ref().expect("fta").model_id.into()],
+        ))
+        .await
+        .expect("q")
+        .expect("row")
+        .try_get_by_index(0)
+        .expect("s");
+    let v: serde_json::Value = serde_json::from_str(&result).expect("json");
+    let q: f64 = 0.09;
+    let pumps = 0.01 + 0.99 * (3.0 * q * q - 2.0 * q * q * q);
+    let expected = 1.0 - (1.0 - pumps) * (1.0 - 0.02 * 0.5);
+    let stored = v["evaluation"]["top_probability"].as_f64().expect("top_probability");
+    close(stored, expected, 1e-9);
+    assert_eq!(v["evaluation"]["ccf_events"].as_array().map(Vec::len), Some(1));
 }
 
 /// Applies a received row as the sync worker does (real layout, hooks, codec).

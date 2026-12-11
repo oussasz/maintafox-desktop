@@ -427,6 +427,28 @@ fn inclusion_exclusion(probs: &HashMap<String, f64>, sets: &[CutSet]) -> f64 {
     total.clamp(0.0, 1.0)
 }
 
+/// Top-event probability of the minimal cut sets and the method used: exact inclusion–exclusion
+/// up to [`EXACT_MCS_LIMIT`] sets, the min-cut upper bound above.
+fn top_from_sets(probs: &HashMap<String, f64>, minimal: &[CutSet]) -> (f64, &'static str) {
+    if minimal.is_empty() {
+        (0.0, METHOD_EXACT)
+    } else if minimal.len() <= EXACT_MCS_LIMIT {
+        (inclusion_exclusion(probs, minimal), METHOD_EXACT)
+    } else {
+        let survive: f64 = minimal.iter().map(|s| 1.0 - set_probability(probs, s)).product();
+        ((1.0 - survive).clamp(0.0, 1.0), METHOD_MCUB)
+    }
+}
+
+/// Top-event probability of minimal cut sets already found (as [`evaluate_fta`] returns them)
+/// under other event probabilities, by the same method: the cut sets depend on the gates only, so
+/// importance measures change one event's probability without expanding the tree again.
+#[must_use]
+pub fn top_probability_of(probs: &HashMap<String, f64>, minimal_cut_sets: &[Vec<String>]) -> f64 {
+    let sets: Vec<CutSet> = minimal_cut_sets.iter().map(|s| s.iter().cloned().collect()).collect();
+    top_from_sets(probs, &sets).0
+}
+
 pub fn evaluate_fta(graph: &FtaGraph) -> Result<FtaEvalResult, String> {
     check_gates(graph)?;
     let (probs, ccf_events) = expand_ccf(graph)?;
@@ -447,24 +469,16 @@ pub fn evaluate_fta(graph: &FtaGraph) -> Result<FtaEvalResult, String> {
     let minimal = cut_sets(&ctx, &graph.top_id, &mut visiting)?;
     let cut_probs: Vec<f64> = minimal.iter().map(|s| set_probability(&probs, s)).collect();
 
-    let (top, method, message) = if minimal.is_empty() {
-        (
-            0.0,
-            METHOD_EXACT,
-            "The top event cannot occur (no cut set).".to_string(),
+    let (top, method) = top_from_sets(&probs, &minimal);
+    let message = if minimal.is_empty() {
+        "The top event cannot occur (no cut set).".to_string()
+    } else if method == METHOD_MCUB {
+        format!(
+            "{} minimal cut sets: top probability is the min-cut upper bound (conservative).",
+            minimal.len()
         )
-    } else if minimal.len() <= EXACT_MCS_LIMIT {
-        (inclusion_exclusion(&probs, &minimal), METHOD_EXACT, String::new())
     } else {
-        let survive: f64 = cut_probs.iter().map(|p| 1.0 - p).product();
-        (
-            (1.0 - survive).clamp(0.0, 1.0),
-            METHOD_MCUB,
-            format!(
-                "{} minimal cut sets: top probability is the min-cut upper bound (conservative).",
-                minimal.len()
-            ),
-        )
+        String::new()
     };
 
     Ok(FtaEvalResult {
@@ -798,6 +812,33 @@ mod tests {
             + 3.0 * b * c * (1.0 - d) * qt / 3.0
             + b * c * d * qt;
         assert!(close(total, qt, 1e-12));
+    }
+
+    #[test]
+    fn top_probability_of_matches_a_new_evaluation() {
+        let mut g = graph(vec![
+            ("top", vote(2, &["a", "b", "c"])),
+            ("a", basic(0.1)),
+            ("b", basic(0.1)),
+            ("c", basic(0.2)),
+        ]);
+        g.ccf_groups = vec![group("g", CcfModel::BetaFactor, &["a", "b"], 0.1, None, None)];
+        let base = evaluate_fta(&g).unwrap();
+        assert!(close(
+            top_probability_of(&base.event_probabilities, &base.minimal_cut_sets),
+            base.top_probability,
+            1e-15
+        ));
+        // Event c failed for sure: same as evaluating the tree again with p(c) = 1.
+        let mut probs = base.event_probabilities.clone();
+        probs.insert("c".into(), 1.0);
+        g.nodes.insert("c".into(), basic(1.0));
+        let again = evaluate_fta(&g).unwrap();
+        assert!(close(
+            top_probability_of(&probs, &base.minimal_cut_sets),
+            again.top_probability,
+            1e-12
+        ));
     }
 
     #[test]
