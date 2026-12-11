@@ -390,7 +390,7 @@ export function SupplierArticleSourcesSection({
                   <Button
                     size="compact"
                     variant="ghost"
-                    className="text-status-danger hover:text-status-danger"
+                    className="text-tone-danger-fg hover:text-tone-danger-fg"
                     disabled={saving}
                     onClick={() => deactivate(source)}
                   >
