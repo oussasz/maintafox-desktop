@@ -146,4 +146,46 @@ describe("ActivityFeedPanel accessibility and saved views", () => {
     expect(await screen.findByRole("alert")).toBeInTheDocument();
     expect(screen.queryByText(/feed\.empty|No event for these filters/)).not.toBeInTheDocument();
   });
+
+  it("ignores an older, slower reply that arrives after a newer one", async () => {
+    const row = (id: number, actor: string) => ({
+      id,
+      event_class: "ops",
+      event_code: "wo.closed",
+      source_module: "wo",
+      source_record_type: null,
+      source_record_id: null,
+      entity_scope_id: null,
+      actor_id: 1,
+      actor_username: actor,
+      happened_at: "2026-10-28T18:26:00Z",
+      severity: "info",
+      summary_json: null,
+      correlation_id: null,
+      visibility_scope: "entity",
+      from_other_device: false,
+    });
+    const pending = new Map<string, (rows: unknown[]) => void>();
+    activityMocks.listActivityEvents.mockImplementation((filter?: unknown) => {
+      const from = (filter as { date_from?: string }).date_from;
+      if (!from) return Promise.resolve([]);
+      return new Promise((resolve) => pending.set(from, resolve as (rows: unknown[]) => void));
+    });
+    renderPanel();
+    const dateFrom = await screen.findByLabelText(/filters\.dateFrom|From/);
+
+    fireEvent.change(dateFrom, { target: { value: "2026-01-01" } });
+    await waitFor(() => expect(pending.has("2026-01-01T00:00:00Z")).toBe(true));
+    fireEvent.change(dateFrom, { target: { value: "2026-02-01" } });
+    await waitFor(() => expect(pending.has("2026-02-01T00:00:00Z")).toBe(true));
+
+    // The newer request answers first, then the older (slower) one.
+    pending.get("2026-02-01T00:00:00Z")?.([row(2, "newer-user")]);
+    expect(await screen.findByText("newer-user")).toBeInTheDocument();
+    pending.get("2026-01-01T00:00:00Z")?.([row(1, "older-user")]);
+    await Promise.resolve();
+    await Promise.resolve();
+    expect(screen.queryByText("older-user")).not.toBeInTheDocument();
+    expect(screen.getByText("newer-user")).toBeInTheDocument();
+  });
 });

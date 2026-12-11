@@ -8,7 +8,7 @@
  */
 import type { TFunction } from "i18next";
 import { Download, ShieldCheck } from "lucide-react";
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 
 import { AuditChainCheck } from "@/components/activity/AuditChainCheck";
@@ -117,9 +117,9 @@ export function AuditLogViewer({ className }: AuditLogViewerProps) {
     if (retentionClass) out.retention_class = retentionClass;
     if (dateFrom) out.date_from = `${dateFrom}T00:00:00Z`;
     if (dateTo) out.date_to = `${dateTo}T23:59:59Z`;
-    const forcedActor = mySecurityOnly ? currentUserId : null;
-    if (typeof forcedActor === "number") {
-      out.actor_id = forcedActor;
+    // "My security events" owns the actor: the picked actor (its select is hidden) is not sent.
+    if (mySecurityOnly) {
+      if (typeof currentUserId === "number") out.actor_id = currentUserId;
     } else if (actorId) {
       const parsed = Number(actorId);
       if (!Number.isNaN(parsed)) out.actor_id = parsed;
@@ -152,15 +152,19 @@ export function AuditLogViewer({ className }: AuditLogViewerProps) {
     return items.filter((row) => row.auth_context === "step_up" || row.auth_context === "password");
   }, [items, mySecurityOnly]);
 
+  // Only the latest request may touch the screen: a slower, older reply must not overwrite it.
+  const loadSeq = useRef(0);
   const loadData = useCallback(async () => {
+    const seq = ++loadSeq.current;
     setLoading(true);
     setLoadError(null);
     try {
-      setItems(await listAuditEvents(applied));
+      const rows = await listAuditEvents(applied);
+      if (seq === loadSeq.current) setItems(rows);
     } catch (err) {
-      setLoadError(err);
+      if (seq === loadSeq.current) setLoadError(err);
     } finally {
-      setLoading(false);
+      if (seq === loadSeq.current) setLoading(false);
     }
   }, [applied]);
 

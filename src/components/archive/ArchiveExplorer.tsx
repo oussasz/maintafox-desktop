@@ -394,7 +394,9 @@ export function ArchiveExplorer({ className }: ArchiveExplorerProps) {
                 ]
               : []
           }
-          extraActiveCount={(legalHoldOnly ? 1 : 0) + (dateFrom ? 1 : 0) + (dateTo ? 1 : 0)}
+          extraActiveCount={
+            (sourceModule ? 1 : 0) + (legalHoldOnly ? 1 : 0) + (dateFrom ? 1 : 0) + (dateTo ? 1 : 0)
+          }
           onReset={resetFilters}
           actions={
             <div className="flex h-f34 items-center gap-f8 text-sm">

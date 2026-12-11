@@ -6,7 +6,7 @@
  * pagination stating its position.
  */
 import { Save } from "lucide-react";
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 
 import { SmartFilterBar } from "@/components/filters/SmartFilterBar";
@@ -156,15 +156,19 @@ export function ActivityFeedPanel({ className }: ActivityFeedPanelProps) {
     }
   }, []);
 
+  // Only the latest request may touch the screen: a slower, older reply must not overwrite it.
+  const loadSeq = useRef(0);
   const loadData = useCallback(async () => {
+    const seq = ++loadSeq.current;
     setLoading(true);
     setLoadError(null);
     try {
-      setItems(await listActivityEvents(appliedFilter));
+      const rows = await listActivityEvents(appliedFilter);
+      if (seq === loadSeq.current) setItems(rows);
     } catch (err) {
-      setLoadError(err);
+      if (seq === loadSeq.current) setLoadError(err);
     } finally {
-      setLoading(false);
+      if (seq === loadSeq.current) setLoading(false);
     }
   }, [appliedFilter]);
 
@@ -409,7 +413,7 @@ export function ActivityFeedPanel({ className }: ActivityFeedPanelProps) {
       options: optionsOf(
         orgNodes.map((n) => n.id),
         entityScopeId,
-        (id) => orgNodes.find((n) => n.id === id)?.label ?? t("filters.orgUnitUnlisted", { id }),
+        (id) => orgNodes.find((n) => n.id === id)?.label ?? t("filters.orgUnitUnlisted"),
       ),
       value: entityScopeId || null,
       onChange: (v) => firstPage(setEntityScopeId)(v ?? ""),

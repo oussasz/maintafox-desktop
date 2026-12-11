@@ -197,17 +197,19 @@ export function RetentionPolicyPanel() {
       {
         id: "module",
         enableSorting: false,
+        meta: { className: "px-f8" },
         header: t("retention.col.module"),
         cell: ({ row }) => archiveModuleLabel(t, row.original.module_code),
       },
       {
         id: "class",
         enableSorting: false,
+        meta: { className: "px-f8" },
         header: t("retention.col.class"),
         cell: ({ row }) => {
           const hint = archiveClassHint(t, row.original.archive_class);
           return (
-            <div className="min-w-[10rem] whitespace-normal">
+            <div className="min-w-[9rem] whitespace-normal">
               <span className="font-medium">
                 {archiveClassLabel(t, row.original.archive_class)}
               </span>
@@ -219,6 +221,7 @@ export function RetentionPolicyPanel() {
       {
         id: "years",
         enableSorting: false,
+        meta: { className: "px-f8" },
         header: t("retention.col.years"),
         cell: ({ row }) => {
           const r = row.original;
@@ -248,6 +251,7 @@ export function RetentionPolicyPanel() {
       {
         id: "purgeMode",
         enableSorting: false,
+        meta: { className: "px-f8" },
         header: t("retention.col.purgeMode"),
         cell: ({ row }) => {
           const r = row.original;
@@ -258,7 +262,7 @@ export function RetentionPolicyPanel() {
               disabled={busy}
               onValueChange={(value) => patch(r.id, { purge_mode: value })}
             >
-              <SelectTrigger className="w-60" aria-label={t("retention.col.purgeMode")}>
+              <SelectTrigger className="w-56" aria-label={t("retention.col.purgeMode")}>
                 <SelectValue>{purgeModeLabel(t, draft.purge_mode)}</SelectValue>
               </SelectTrigger>
               <SelectContent>
@@ -275,7 +279,8 @@ export function RetentionPolicyPanel() {
       {
         id: "allowRestore",
         enableSorting: false,
-        header: t("retention.col.allowRestore"),
+        meta: { className: "px-f8" },
+        header: () => <span className="whitespace-nowrap">{t("retention.col.allowRestore")}</span>,
         cell: ({ row }) => {
           const r = row.original;
           const draft = drafts[r.id] ?? draftOf(r);
@@ -292,7 +297,8 @@ export function RetentionPolicyPanel() {
       {
         id: "allowPurge",
         enableSorting: false,
-        header: t("retention.col.allowPurge"),
+        meta: { className: "px-f8" },
+        header: () => <span className="whitespace-nowrap">{t("retention.col.allowPurge")}</span>,
         cell: ({ row }) => {
           const r = row.original;
           const draft = drafts[r.id] ?? draftOf(r);
@@ -347,6 +353,7 @@ export function RetentionPolicyPanel() {
           columns={columns}
           data={rows}
           paginated={false}
+          unboundedHeight
           storageKey="archive-retention-policies"
         />
       )}
