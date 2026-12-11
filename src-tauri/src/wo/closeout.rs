@@ -224,7 +224,7 @@ const VALID_RECURRENCE_LEVELS: &[&str] = &["none", "low", "medium", "high"];
 /// figures — so that they read the same row on every PC when two PCs each coded the same work
 /// order before they synced (#185 N-R2-2). The rule is permanent (CMMS Advisor 2026-10-27): the
 /// row with the smallest `entity_sync_id`, the same on every PC (the table has no creation time);
-/// `id` (local) only breaks a tie between rows not yet given a sync identity. Since migration 306
+/// `id` (local) only breaks a tie between rows not yet given a sync identity. Since migration 307
 /// the other rows are marked duplicate (`is_duplicate`, `wo::failure_coding_duplicates`), so only
 /// the active row is read; the order stays as the tie fallback. Rows are neither merged nor
 /// deleted here.
@@ -2155,7 +2155,7 @@ async fn ensure_within_reopen_window(txn: &impl ConnectionTrait, wo_id: i64) -> 
 // ═══════════════════════════════════════════════════════════════════════════════
 
 /// The failure coding of a WO: its active row only, the one every reader uses
-/// ([`failure_detail_of_wo_sql`]). A duplicate received from another PC (migration 306) is kept in
+/// ([`failure_detail_of_wo_sql`]). A duplicate received from another PC (migration 307) is kept in
 /// the table and raised for review in the data-integrity list, never shown or counted as a second
 /// coding (the WO snapshot, the printed sheet, the PM finding of a closed WO).
 pub async fn get_failure_details(db: &impl ConnectionTrait, wo_id: i64) -> AppResult<Vec<WoFailureDetail>> {

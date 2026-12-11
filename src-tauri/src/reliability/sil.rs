@@ -67,8 +67,13 @@ pub const SIL_MAX_TESTS_PER_CHANNEL: usize = 10_000;
 pub const SIL_MAX_MISSION_HOURS: f64 = 1_000_000.0;
 /// Shortest non-zero test, repair or restoration duration, hours (3.6 s).
 pub const SIL_MIN_DURATION_HOURS: f64 = 0.001;
-/// Bound on the work of one calculation (points × channel operations).
-const MAX_WORK: f64 = 1e9;
+/// Shortest proof test interval, hours: a finer one is not a proof test (it would be a
+/// diagnostic), and the test count stays far from any integer limit.
+pub const SIL_MIN_TEST_INTERVAL_HOURS: f64 = 1.0;
+/// Bound on the work of one calculation (points × weighted subsystem operations, see
+/// [`subsystem_work`]): about 1 s for the heaviest accepted input in a release build (measured
+/// for 16 subsystems of 1oo1 to 4oo8 with test windows).
+const MAX_WORK: f64 = 2.5e8;
 /// Integration pieces per shortest test interval.
 const PIECES_PER_INTERVAL: f64 = 32.0;
 /// Integration pieces of one calculation.
@@ -183,13 +188,13 @@ pub struct SifInput {
     pub subsystems: Vec<SifSubsystemInput>,
 }
 
-#[derive(Debug, Clone, serde::Serialize, PartialEq)]
+#[derive(Debug, Clone, serde::Serialize, serde::Deserialize, PartialEq)]
 pub struct IecSimplified {
     pub pfd_avg: f64,
     pub pfh: f64,
 }
 
-#[derive(Debug, Clone, serde::Serialize, PartialEq)]
+#[derive(Debug, Clone, serde::Serialize, serde::Deserialize, PartialEq)]
 pub struct SifSubsystemResult {
     pub name: String,
     pub voting_m: u32,
@@ -213,13 +218,13 @@ pub struct SifSubsystemResult {
     pub notes: Vec<String>,
 }
 
-#[derive(Debug, Clone, serde::Serialize, PartialEq)]
+#[derive(Debug, Clone, serde::Serialize, serde::Deserialize, PartialEq)]
 pub struct PfdPoint {
     pub t_hours: f64,
     pub pfd: f64,
 }
 
-#[derive(Debug, Clone, serde::Serialize, PartialEq)]
+#[derive(Debug, Clone, serde::Serialize, serde::Deserialize, PartialEq)]
 pub struct SifResult {
     pub demand_mode: DemandMode,
     pub mission_time_hours: f64,
@@ -290,7 +295,7 @@ fn validate(input: &SifInput) -> AppResult<()> {
             return Err(invalid("GATE_REL_SIL_FRACTION"));
         }
         let t1 = s.proof_test_interval_hours;
-        if !(t1.is_finite() && t1 > 0.0) {
+        if !(t1.is_finite() && t1 >= SIL_MIN_TEST_INTERVAL_HOURS) {
             return Err(invalid("GATE_REL_SIL_TEST_INTERVAL"));
         }
         let duration = |d: f64| non_negative(d) && (d == 0.0 || d >= SIL_MIN_DURATION_HOURS);
@@ -319,7 +324,8 @@ fn validate(input: &SifInput) -> AppResult<()> {
             .first_test_hours
             .as_ref()
             .map_or(t1, |f| f.iter().copied().fold(f64::INFINITY, f64::min));
-        if test_count(earliest, t1, input.mission_time_hours) > SIL_MAX_TESTS_PER_CHANNEL {
+        // Counted in floating point: no integer conversion before the bound is checked.
+        if test_count(earliest, t1, input.mission_time_hours) > SIL_MAX_TESTS_PER_CHANNEL as f64 {
             return Err(invalid("GATE_REL_SIL_TOO_MANY_TESTS"));
         }
         if s.systematic_capability.is_some_and(|c| !(1..=4).contains(&c)) {
@@ -330,11 +336,18 @@ fn validate(input: &SifInput) -> AppResult<()> {
 }
 
 /// Proof tests of a channel first tested at `first` (≤ mission), every `t1`, up to the mission.
-fn test_count(first: f64, t1: f64, mission: f64) -> usize {
+fn test_count(first: f64, t1: f64, mission: f64) -> f64 {
     if first > mission {
-        return 0;
+        return 0.0;
     }
-    ((mission - first) / t1).floor() as usize + 1
+    ((mission - first) / t1).floor() + 1.0
+}
+
+/// Weighted cost of one subsystem at one instant: `N³` for the voting distributions (one per
+/// channel for the failure intensity) plus a fixed part for the channel states, the common-cause
+/// parts and their allocations, which dominates for 1oo1 to 1oo3 (measured).
+fn subsystem_work(channels_n: u32) -> f64 {
+    f64::from(channels_n).powi(3) + 64.0
 }
 
 /// A part revealed only at given instants (end of a proof test), then repaired for `mrt` hours.
@@ -485,8 +498,10 @@ impl Subsystem {
         for first in &firsts {
             let mut detections = Vec::new();
             let mut offline = Vec::new();
-            // An index, not a running sum: the count is bounded by validation.
-            for i in 0..test_count(*first, t1, mission) {
+            // An index, not a running sum: the count is bounded by validation (at most
+            // `SIL_MAX_TESTS_PER_CHANNEL`), so the conversion is exact.
+            let tests = test_count(*first, t1, mission) as usize;
+            for i in 0..tests {
                 let start = first + i as f64 * t1;
                 let end = start + s.test_duration_hours;
                 detections.push(end);
@@ -732,11 +747,7 @@ pub fn evaluate_sif(input: &SifInput) -> AppResult<SifResult> {
     for pair in breakpoints.windows(2) {
         pieces += ((pair[1] - pair[0]) / h_max).ceil().max(1.0) as usize;
     }
-    let channel_work: f64 = input
-        .subsystems
-        .iter()
-        .map(|s| f64::from(s.channels_n).powi(3) + 8.0)
-        .sum();
+    let channel_work: f64 = input.subsystems.iter().map(|s| subsystem_work(s.channels_n)).sum();
     if pieces > MAX_PIECES || pieces as f64 * GAUSS_NODES.len() as f64 * channel_work > MAX_WORK {
         return Err(invalid("GATE_REL_SIL_TOO_FINE"));
     }
@@ -858,14 +869,22 @@ pub fn evaluate_sif(input: &SifInput) -> AppResult<SifResult> {
         if staggered && hft > 0 && s.beta > 0.0 {
             sub_notes.push("SIL_STAGGERED_CCF_ASSUMES_FULL_RESTORE".to_string());
         }
-        let cycles = mission / t1;
-        if (cycles - cycles.round()).abs() > 1e-9 * cycles {
+        // The test cycle is complete when the mission ends on a test of the channel tested last
+        // in the cycle (staggered tests: every channel has had its test in the final interval).
+        let last_first = s
+            .first_test_hours
+            .as_ref()
+            .map_or(t1, |f| f.iter().copied().fold(0.0, f64::max));
+        let cycles = (mission - last_first) / t1;
+        if (cycles - cycles.round()).abs() > 1e-9 * cycles.max(1.0) {
             sub_notes.push("SIL_MISSION_NOT_WHOLE_TEST_INTERVALS".to_string());
         }
         let lambda_dd = s.lambda_d_per_hour * s.diagnostic_coverage;
         let lambda_du = s.lambda_d_per_hour - lambda_dd;
         if mode == DemandMode::High {
-            if hft == 0 && lambda_dd > 0.0 {
+            // A detected failure that alone loses the function: one channel without fault
+            // tolerance, or the common-cause share βD of a redundant subsystem.
+            if lambda_dd > 0.0 && (hft == 0 || s.beta_d > 0.0) {
                 sub_notes.push("SIL_PFH_ASSUMES_DD_SAFE_STATE".to_string());
             }
             if !s.available_during_test && s.test_duration_hours > 0.0 {
@@ -893,7 +912,9 @@ pub fn evaluate_sif(input: &SifInput) -> AppResult<SifResult> {
                 if s.element_type == Some(ElementType::TypeB) && s.diagnostic_coverage < 0.6 {
                     sub_notes.push("SIL_ROUTE_2H_TYPE_B_DC_BELOW_60".to_string());
                 }
-                Some(route_2h_sil(mode, hft))
+                // Route 2H rests on field-feedback data: no architecture SIL is shown before the
+                // analyst confirms that basis (a result-level note says so).
+                input.route_2h_data_confirmed.then(|| route_2h_sil(mode, hft))
             }
         };
         arch_sil = match (arch_sil, architecture) {
@@ -1406,11 +1427,14 @@ mod tests {
         input.target_sil = Some(3);
         let r = evaluate_sif(&input).unwrap();
         assert_eq!(r.probability_sil, 4);
-        assert_eq!(r.architecture_sil, Some(3)); // Route 2H, HFT 1.
+        // No architecture SIL shown before the data basis is confirmed.
+        assert_eq!(r.architecture_sil, None);
+        assert_eq!(r.subsystems[0].architecture_sil, None);
         assert_eq!(r.achieved_sil, None);
         assert!(r.notes.iter().any(|n| n == "SIL_ROUTE_2H_DATA_NOT_CONFIRMED"));
         input.route_2h_data_confirmed = true;
         let r = evaluate_sif(&input).unwrap();
+        assert_eq!(r.architecture_sil, Some(3)); // Route 2H, HFT 1.
         assert_eq!(r.systematic_capability, Some(2));
         assert_eq!(r.achieved_sil, Some(2));
         assert_eq!(r.meets_target, Some(false));
@@ -1445,6 +1469,48 @@ mod tests {
         assert!(r.subsystems[0].notes.iter().any(|n| n == note));
         let r = evaluate_sif(&sif(2.0 * 8_760.0, vec![sub(1, 1, 1e-7, 8_760.0)])).unwrap();
         assert!(!r.subsystems[0].notes.iter().any(|n| n == note));
+        // Staggered tests: the cycle is complete when the mission ends on the test of the channel
+        // tested last, not on a multiple of the interval from the start.
+        let mut s = sub(1, 2, 1e-7, 8_760.0);
+        s.first_test_hours = Some(vec![4_380.0, 6_570.0]);
+        let r = evaluate_sif(&sif(6_570.0 + 9.0 * 8_760.0, vec![s.clone()])).unwrap();
+        assert!(!r.subsystems[0].notes.iter().any(|n| n == note));
+        let r = evaluate_sif(&sif(10.0 * 8_760.0, vec![s])).unwrap();
+        assert!(r.subsystems[0].notes.iter().any(|n| n == note));
+    }
+
+    /// High demand: a common-cause detected failure (βD) loses a redundant subsystem at once, so
+    /// PFH rests on the safe state there too.
+    #[test]
+    fn pfh_safe_state_note_for_redundant_with_beta_d() {
+        let mut s = sub(1, 2, 1e-7, 8_760.0);
+        s.diagnostic_coverage = 0.9;
+        s.mttr_hours = 8.0;
+        let mut input = sif(87_600.0, vec![s.clone()]);
+        input.demand_mode = DemandMode::High;
+        let note = "SIL_PFH_ASSUMES_DD_SAFE_STATE";
+        let r = evaluate_sif(&input).unwrap();
+        assert!(!r.subsystems[0].notes.iter().any(|n| n == note));
+        s.beta_d = 0.05;
+        input.subsystems = vec![s];
+        let r = evaluate_sif(&input).unwrap();
+        assert!(r.subsystems[0].notes.iter().any(|n| n == note));
+    }
+
+    /// The input that ran 15–30 s without progress (16 × 1oo3, 10 000 tests with test windows) is
+    /// refused at once with the corrected work weight.
+    #[test]
+    fn heavy_1oo3_input_is_refused_quickly() {
+        let mut s = sub(1, 3, 1e-6, 100.0);
+        s.test_duration_hours = 1.0;
+        s.available_during_test = false;
+        let input = sif(1_000_000.0, vec![s; 16]);
+        let started = std::time::Instant::now();
+        match evaluate_sif(&input) {
+            Err(AppError::ValidationFailed(c)) => assert_eq!(c[0], "GATE_REL_SIL_TOO_FINE"),
+            other => panic!("{other:?}"),
+        }
+        assert!(started.elapsed().as_secs() < 5);
     }
 
     /// Inputs that would run for minutes are refused at once (16 × 8 channels off line for each of
@@ -1483,6 +1549,18 @@ mod tests {
             code(with(&|s| s.proof_test_interval_hours = 0.0)),
             "GATE_REL_SIL_TEST_INTERVAL"
         );
+        // Under one hour is refused before any counting (a 1e-14 h interval used to overflow the
+        // test count).
+        for t1 in [0.5, 0.999, 1e-14] {
+            assert_eq!(
+                code(with(&|s| {
+                    s.proof_test_interval_hours = t1;
+                    s.test_duration_hours = 0.0;
+                    s.mrt_hours = 0.0;
+                })),
+                "GATE_REL_SIL_TEST_INTERVAL"
+            );
+        }
         assert_eq!(code(with(&|s| s.mrt_hours = 9_000.0)), "GATE_REL_SIL_TEST_TIMES");
         assert_eq!(
             code(with(&|s| s.first_test_hours = Some(vec![10.0]))),

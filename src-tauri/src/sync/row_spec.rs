@@ -678,7 +678,7 @@ pub const ROW_SPECS: &[RowSpec] = &[
     RowSpec {
         // A work order coded on two PCs before they synced: every row but the one the readers use
         // is a duplicate, the same row on every PC, derived here (`wo::failure_coding_duplicates`,
-        // migration 306). A received row is written as a duplicate (the unique index on active rows
+        // migration 307). A received row is written as a duplicate (the unique index on active rows
         // holds), then marked again by `apply_hooks` in the same transaction.
         derived: &[("is_duplicate", "1")],
         ..spec("work_order_failure_details", &[])

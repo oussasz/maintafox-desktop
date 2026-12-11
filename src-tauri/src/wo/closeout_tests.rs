@@ -1413,7 +1413,7 @@ pub(crate) mod tests {
         }
     }
 
-    /// #185 N-R2-2 (CMMS Advisor 2026-10-27, migration 306): a work order coded on two PCs before
+    /// #185 N-R2-2 (CMMS Advisor 2026-10-27, migration 307): a work order coded on two PCs before
     /// they synced holds two failure-coding rows. Whatever order they arrived in, the same one is
     /// active and the other marked duplicate (`wo::failure_coding_duplicates`, as the apply of a
     /// received row does), and every reader uses the active one

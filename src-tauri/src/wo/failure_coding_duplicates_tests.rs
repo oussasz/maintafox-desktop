@@ -1,4 +1,4 @@
-//! Duplicate failure coding (migration 306, `wo::failure_coding_duplicates`): the migration's
+//! Duplicate failure coding (migration 307, `wo::failure_coding_duplicates`): the migration's
 //! marks and review items, and the reliability data-quality view reading the active row only. The
 //! arrival of a second coding by sync is covered in `closeout_sync_tests`.
 
@@ -10,7 +10,7 @@ mod tests {
     use crate::wo::closeout_tests::tests::{create_wo_in_progress, setup};
     use crate::wo::failure_coding_duplicates::FINDING_CODE;
 
-    const MIGRATION: &str = "m20261211_000306_failure_coding_duplicates";
+    const MIGRATION: &str = "m20261211_000307_failure_coding_duplicates";
 
     async fn exec(db: &DatabaseConnection, sql: &str, values: Vec<sea_orm::Value>) {
         db.execute(Statement::from_sql_and_values(DbBackend::Sqlite, sql, values))
@@ -36,7 +36,7 @@ mod tests {
             .expect("count")
     }
 
-    /// A coding row as it stood before migration 306 (no duplicate mark yet).
+    /// A coding row as it stood before migration 307 (no duplicate mark yet).
     async fn coding_row(db: &DatabaseConnection, wo_id: i64, sync_id: &str, notes: &str) {
         exec(
             db,
@@ -52,7 +52,7 @@ mod tests {
          COALESCE(notes, '-') || '|' || is_permanent_repair || '|' || COALESCE(failure_mode_id, '-') \
          FROM work_order_failure_details ORDER BY id";
 
-    /// Migration 306 on rows from before it: of a work order coded on two PCs, the row with the
+    /// Migration 307 on rows from before it: of a work order coded on two PCs, the row with the
     /// larger sync id is marked duplicate whatever its insertion order; a work order with one row is
     /// left alone; nothing else is rewritten; one review item for the work order with duplicates,
     /// with the identity the detector and the apply give it, not sent; the unique index then refuses
@@ -68,7 +68,7 @@ mod tests {
         coding_row(&db, wo_single, "fd-mig-single", "Only coding").await;
         let before = texts(&db, ROWS_SNAPSHOT, vec![]).await;
 
-        crate::migrations::Migrator::up(&db, None).await.expect("migration 306");
+        crate::migrations::Migrator::up(&db, None).await.expect("migration 307");
 
         assert_eq!(
             texts(&db, ROWS_SNAPSHOT, vec![]).await,

@@ -74,5 +74,11 @@
     "confirmTitle": "Appliquer l'import ?",
     "confirmBody": "Lignes qui seront écrites : {{n}}. Lignes refusées, ignorées : {{errors}}. Une confirmation de votre mot de passe peut être demandée.",
     "confirmLabel": "Appliquer l'import"
+  },
+  "steps": {
+    "label": "Étapes de l'import",
+    "choose": "Données et fichier",
+    "preview": "Vérification",
+    "done": "Résultat"
   }
 }

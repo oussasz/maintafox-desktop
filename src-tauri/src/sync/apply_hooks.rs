@@ -16,7 +16,7 @@
 //! - `work_order_failure_details`: a work order coded on two PCs before they synced keeps one
 //!   active coding row, the one every reader uses; the others are marked duplicate (the same row on
 //!   every PC) and one review item per work order is raised; a received delete of the active row
-//!   makes the next one by the rule active (`wo::failure_coding_duplicates`, migration 306);
+//!   makes the next one by the rule active (`wo::failure_coding_duplicates`, migration 307);
 //! - `work_order_delay_segments`: before the apply, `hold_kind` must be `pause` or `prerequisite`
 //!   (anything else is refused as a conflict) and present (a row from an older app version without
 //!   it is deferred, never written with a guessed kind: it decides the PRD lifecycle state);

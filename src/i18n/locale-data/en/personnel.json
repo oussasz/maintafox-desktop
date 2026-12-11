@@ -743,7 +743,16 @@
     },
     "applyResult": {
       "title": "Batch applied",
-      "values": "Created: {{created}} · Updated: {{updated}} · Skipped: {{skipped}} · Protected ignored: {{protected}}"
+      "created": "Created",
+      "updated": "Updated",
+      "skipped": "Skipped",
+      "protected": "Protected fields ignored"
+    },
+    "steps": {
+      "label": "Import steps",
+      "file": "File",
+      "check": "Check",
+      "result": "Result"
     }
   },
   "reports": {

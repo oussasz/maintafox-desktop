@@ -1,4 +1,4 @@
-//! Duplicate failure coding of a work order (migration 306).
+//! Duplicate failure coding of a work order (migration 307).
 //!
 //! On one PC a work order has at most one failure coding row: every save edits the row the readers
 //! use (`wo::closeout::failure_detail_of_wo_sql`) or adds the first one, and the unique index
@@ -17,7 +17,7 @@
 //! order holding duplicates is raised for a reliability engineer ([`raise_finding`]): a
 //! data-integrity finding `WO_FAILURE_CODING_DUPLICATE` on the work order, with its code and the
 //! rows' sync ids, the same identity on every PC (`data_integrity::detectors::finding_sync_id`).
-//! It is raised by migration 306, on the arrival of a duplicate and by the detector run, each with
+//! It is raised by migration 307, on the arrival of a duplicate and by the detector run, each with
 //! capture suppressed (every PC raises it itself); a person's waiver is sent like any other.
 
 use chrono::Utc;

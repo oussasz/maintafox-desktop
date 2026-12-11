@@ -1083,7 +1083,13 @@
       },
       "success": "Import terminé : {{count}} rôle(s) importé(s)",
       "skipped": "{{count}} rôle(s) ignoré(s)",
-      "result": "Résultat de l'import"
+      "result": "Résultat de l'import",
+      "steps": {
+        "label": "Étapes de l'import",
+        "file": "Fichier",
+        "check": "Contrôle",
+        "result": "Résultat"
+      }
     },
     "noRoles": "Aucun rôle disponible.",
     "errors": {

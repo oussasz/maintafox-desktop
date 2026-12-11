@@ -1,4 +1,4 @@
-//! Migration 306 — a work order coded on two PCs before they synced keeps one active failure
+//! Migration 307 — a work order coded on two PCs before they synced keeps one active failure
 //! coding row; the others are marked duplicate ("doublon") and listed for review.
 //!
 //! Two PCs can each record the failure coding of the same work order before they synchronise: the
@@ -31,7 +31,7 @@ pub struct Migration;
 
 impl MigrationName for Migration {
     fn name(&self) -> &str {
-        "m20261211_000306_failure_coding_duplicates"
+        "m20261211_000307_failure_coding_duplicates"
     }
 }
 

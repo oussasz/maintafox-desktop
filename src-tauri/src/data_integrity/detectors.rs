@@ -107,7 +107,7 @@ pub async fn run_data_integrity_detectors(db: &DatabaseConnection) -> AppResult<
 
     let mut n: i64 = 0;
 
-    // Active coding rows only: a duplicate row (migration 306) is not read and is never rewritten,
+    // Active coding rows only: a duplicate row (migration 307) is not read and is never rewritten,
     // so its failure mode is neither checked nor repaired.
     let rows = txn
         .query_all(Statement::from_string(

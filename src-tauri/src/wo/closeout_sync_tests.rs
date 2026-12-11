@@ -2541,7 +2541,7 @@ async fn failure_coding_is_refused_after_a_received_reopening() {
     assert_eq!(code(&outcome), Some(codes::FAILURE_DETAIL_AFTER_CLOSE), "{outcome:?}");
 }
 
-// ── Duplicate failure coding (migration 306, `wo::failure_coding_duplicates`) ──────────────────
+// ── Duplicate failure coding (migration 307, `wo::failure_coding_duplicates`) ──────────────────
 
 /// Records this PC's own failure coding of work order `wo_id` through the close-out save, then
 /// gives the row the sync identity `sync_id` (capture, which would give it one, is not installed in

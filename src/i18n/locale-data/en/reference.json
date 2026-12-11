@@ -299,7 +299,8 @@
       "warning": "Warning",
       "error": "Error",
       "other": "Unknown"
-    }
+    },
+    "stepsLabel": "Import steps"
   },
   "urgencyScale": {
     "panelTitle": "Urgency scale (requests / work orders)",

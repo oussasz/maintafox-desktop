@@ -74,5 +74,11 @@
     "confirmTitle": "Apply the import?",
     "confirmBody": "Lines that will be written: {{n}}. Refused lines, ignored: {{errors}}. You may be asked to confirm your password.",
     "confirmLabel": "Apply the import"
+  },
+  "steps": {
+    "label": "Import steps",
+    "choose": "Data and file",
+    "preview": "Check",
+    "done": "Result"
   }
 }
