@@ -4,19 +4,13 @@
  * strip and the period / site / class filters, then the list, the Pareto or the figures per class.
  * Ticked equipment (or one row's "Analyser") start a study.
  */
-import {
-  ArrowDown,
-  ArrowUp,
-  ArrowUpDown,
-  BarChart3,
-  LayoutList,
-  Layers,
-  Search,
-} from "lucide-react";
+import type { ColumnDef } from "@tanstack/react-table";
+import { BarChart3, LayoutList, Layers, Search } from "lucide-react";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { useNavigate, useSearchParams } from "react-router-dom";
 
+import { DataTable } from "@/components/data/DataTable";
 import {
   RefreshButton,
   type ViewOption,
@@ -31,13 +25,9 @@ import {
   newStudyHref,
   useRamsScope,
 } from "@/components/reliability/rams-nav";
-import {
-  RAMS_TABLE_FRAME,
-  RamsCard,
-  RamsScrollFrame,
-  useRamsRight,
-} from "@/components/reliability/study/rams-ui";
+import { RamsCard, useRamsRight } from "@/components/reliability/study/rams-ui";
 import { Button } from "@/components/ui/button";
+import { Checkbox } from "@/components/ui/checkbox";
 import { ErrorState, LoadingState, TruncationNotice } from "@/components/ui/data-state";
 import { EmptyState } from "@/components/ui/empty-state";
 import { HelpHint } from "@/components/ui/help-hint";
@@ -47,7 +37,6 @@ import { RELIABILITY_DATA_QUALITY_TONE, toneOf } from "@/design-system/tone";
 import { useFormatters } from "@/hooks/use-formatters";
 import { usePermissions } from "@/hooks/use-permissions";
 import { listLinks } from "@/lib/list-links";
-import { cn } from "@/lib/utils";
 import {
   type FleetAssetRow,
   type FleetSortKey,
@@ -118,8 +107,6 @@ export function RamsBadActorsPage() {
       },
       { replace: true },
     );
-  const sortBy = (key: FleetSortKey) =>
-    setRanking(key, sortKey === key ? !sortDesc : key !== "mtbf", topOnly);
 
   const [fleet, setFleet] = useState<FleetView | null>(null);
   const [error, setError] = useState<unknown>(null);
@@ -209,6 +196,194 @@ export function RamsBadActorsPage() {
     { value: "list", label: t("rams.badActors.viewList"), icon: LayoutList },
     { value: "pareto", label: t("rams.badActors.viewPareto"), icon: BarChart3 },
     { value: "classes", label: t("rams.badActors.viewClasses"), icon: Layers },
+  ];
+
+  const numeric = "text-end font-mono tabular-nums";
+  const columns: ColumnDef<FleetAssetRow>[] = [
+    {
+      id: "select",
+      header: () => <span className="sr-only">{t("rams.fleet.colSelect")}</span>,
+      enableSorting: false,
+      cell: ({ row }) =>
+        canAnalyze ? (
+          <Checkbox
+            checked={picked.includes(row.original.equipment_id)}
+            aria-label={t("rams.fleet.selectAsset", { code: row.original.asset_code })}
+            onCheckedChange={() => toggle(row.original.equipment_id)}
+          />
+        ) : null,
+    },
+    {
+      id: "asset",
+      header: t("rams.fleet.colAsset"),
+      enableSorting: false,
+      meta: { grow: true, growMinClass: "min-w-[12rem]" },
+      cell: ({ row }) => (
+        <span title={row.original.asset_name}>
+          <Button
+            variant="link"
+            size="compact"
+            className="me-f5 px-0 font-mono text-xs font-semibold"
+            title={t("rams.fleet.openAsset", { code: row.original.asset_code })}
+            onClick={() => navigate(listLinks.asset(row.original.equipment_id))}
+          >
+            {row.original.asset_code}
+          </Button>
+          <span className="text-text-secondary">{row.original.asset_name}</span>
+        </span>
+      ),
+    },
+    {
+      id: "class",
+      header: t("rams.fleet.colClass"),
+      enableSorting: false,
+      meta: { className: NARROW_HIDDEN },
+      cell: ({ row }) => (
+        <span
+          className="block max-w-[120px] truncate text-text-secondary"
+          title={row.original.class_name ?? undefined}
+        >
+          {row.original.class_name ?? "—"}
+        </span>
+      ),
+    },
+    {
+      id: "failures",
+      accessorFn: (r) => r.failures,
+      header: t("rams.fleet.colFailures"),
+      sortDescFirst: true,
+      meta: { className: numeric },
+      cell: ({ row }) => {
+        const r = row.original;
+        return canOpenOts && r.failures > 0 ? (
+          <Button
+            variant="link"
+            size="compact"
+            className="px-f5 font-mono"
+            title={t("rams.fleet.openFailures", { code: r.asset_code })}
+            aria-label={t("rams.fleet.openFailures", { code: r.asset_code })}
+            onClick={() => navigate(failureOtsHref(r.equipment_id))}
+          >
+            {formatNumber(r.failures)}
+          </Button>
+        ) : (
+          formatNumber(r.failures)
+        );
+      },
+    },
+    {
+      id: "downtime",
+      accessorFn: (r) => r.downtime_hours,
+      header: t("rams.fleet.colDowntime"),
+      sortDescFirst: true,
+      meta: { className: numeric },
+      cell: ({ row }) => formatNumber(Math.max(0, Math.round(row.original.downtime_hours))),
+    },
+    {
+      id: "share",
+      header: t("rams.fleet.colShare"),
+      enableSorting: false,
+      meta: { className: NARROWER_HIDDEN },
+      cell: ({ row }) => (
+        <div className="flex items-center gap-f8">
+          <div
+            className="h-2 min-w-[56px] flex-1 overflow-hidden rounded-full bg-surface-3"
+            role="img"
+            aria-label={t("rams.fleet.shareLabel", {
+              share: formatPercent(row.original.downtime_share * 100),
+            })}
+          >
+            <span
+              className="block h-full bg-primary"
+              style={{ width: `${Math.round(row.original.downtime_share * 100)}%` }}
+            />
+          </div>
+          <span className="w-12 shrink-0 text-end font-mono text-xs tabular-nums text-text-secondary">
+            {formatPercent(row.original.downtime_share * 100)}
+          </span>
+        </div>
+      ),
+    },
+    {
+      id: "cost",
+      accessorFn: (r) => r.failure_cost,
+      header: t("rams.fleet.colCost"),
+      sortDescFirst: true,
+      meta: { className: numeric },
+      cell: ({ row }) =>
+        row.original.failure_cost == null ? "—" : formatCurrency(row.original.failure_cost),
+    },
+    {
+      id: "mtbf",
+      accessorFn: (r) => r.mtbf_hours,
+      header: t("rams.fleet.colMtbf"),
+      sortDescFirst: false,
+      meta: { className: numeric },
+      cell: ({ row }) =>
+        row.original.mtbf_hours == null ? "—" : formatNumber(Math.round(row.original.mtbf_hours)),
+    },
+    {
+      id: "mttr",
+      header: t("rams.fleet.colMttr"),
+      enableSorting: false,
+      meta: { className: numeric },
+      cell: ({ row }) =>
+        row.original.mttr_hours == null ? "—" : formatDecimal(row.original.mttr_hours, 1),
+    },
+    {
+      id: "lastStudy",
+      header: t("rams.fleet.colLastStudy"),
+      enableSorting: false,
+      meta: { className: NARROWER_HIDDEN },
+      cell: ({ row }) => {
+        const studyId = row.original.last_study_id;
+        return studyId != null ? (
+          <Button
+            variant="link"
+            size="compact"
+            className="px-0"
+            onClick={() => navigate(RAMS_PATH.study(studyId))}
+          >
+            {formatDate(row.original.last_study_updated_at ?? "")}
+          </Button>
+        ) : (
+          <span className="text-text-muted">{t("rams.fleet.noStudy")}</span>
+        );
+      },
+    },
+    {
+      id: "data",
+      header: t("rams.fleet.colData"),
+      enableSorting: false,
+      cell: ({ row }) => (
+        <StatusChip
+          tone={toneOf(RELIABILITY_DATA_QUALITY_TONE, row.original.data_quality)}
+          label={t(`rams.dataQuality.${row.original.data_quality}`, {
+            count: row.original.records_to_check,
+          })}
+        />
+      ),
+    },
+    {
+      id: "action",
+      header: () => <span className="sr-only">{t("rams.badActors.colAction")}</span>,
+      enableSorting: false,
+      meta: { className: "text-end" },
+      cell: ({ row }) => (
+        <Button
+          variant="outline"
+          size="compact"
+          disabled={!canAnalyze}
+          title={analyzeReason}
+          aria-label={t("rams.badActors.analyzeNamed", { code: row.original.asset_code })}
+          onClick={() =>
+            navigate(newStudyHref({ equipmentId: row.original.equipment_id, months: scope.months }))
+          }
+        >
+          {t("rams.badActors.analyze")}
+        </Button>
+      ),
+    },
   ];
 
   return (
@@ -322,89 +497,21 @@ export function RamsBadActorsPage() {
                 description={t("rams.fleet.emptyBody")}
               />
             ) : (
-              <div className={RAMS_TABLE_FRAME}>
-                <RamsScrollFrame label={t("rams.nav.badActors")}>
-                  <table className="w-full text-sm" aria-label={t("rams.nav.badActors")}>
-                    <thead>
-                      <tr className="whitespace-nowrap bg-surface-2 text-[11px] uppercase tracking-wide text-text-secondary">
-                        <th className="w-8 px-2 py-2">
-                          <span className="sr-only">{t("rams.fleet.colSelect")}</span>
-                        </th>
-                        <th className="px-2 py-2 text-start">{t("rams.fleet.colAsset")}</th>
-                        <th className={cn("px-2 py-2 text-start", NARROW_HIDDEN)}>
-                          {t("rams.fleet.colClass")}
-                        </th>
-                        <SortTh
-                          label={t("rams.fleet.colFailures")}
-                          sortKey="failures"
-                          active={sortKey}
-                          desc={sortDesc}
-                          onSort={sortBy}
-                        />
-                        <SortTh
-                          label={t("rams.fleet.colDowntime")}
-                          sortKey="downtime"
-                          active={sortKey}
-                          desc={sortDesc}
-                          onSort={sortBy}
-                        />
-                        <th className={cn("px-2 py-2 text-start", NARROWER_HIDDEN)}>
-                          {t("rams.fleet.colShare")}
-                        </th>
-                        <SortTh
-                          label={t("rams.fleet.colCost")}
-                          sortKey="cost"
-                          active={sortKey}
-                          desc={sortDesc}
-                          onSort={sortBy}
-                        />
-                        <SortTh
-                          label={t("rams.fleet.colMtbf")}
-                          sortKey="mtbf"
-                          active={sortKey}
-                          desc={sortDesc}
-                          onSort={sortBy}
-                        />
-                        <th className="px-2 py-2 text-end">{t("rams.fleet.colMttr")}</th>
-                        <th className={cn("px-2 py-2 text-start", NARROWER_HIDDEN)}>
-                          {t("rams.fleet.colLastStudy")}
-                        </th>
-                        <th className="px-2 py-2 text-start">{t("rams.fleet.colData")}</th>
-                        <th className="px-2 py-2">
-                          <span className="sr-only">{t("rams.badActors.colAction")}</span>
-                        </th>
-                      </tr>
-                    </thead>
-                    <tbody>
-                      {rows.map((r) => (
-                        <FleetRow
-                          key={r.equipment_id}
-                          row={r}
-                          picked={picked.includes(r.equipment_id)}
-                          onToggle={() => toggle(r.equipment_id)}
-                          canAnalyze={canAnalyze}
-                          analyzeReason={analyzeReason}
-                          onAnalyze={() =>
-                            navigate(
-                              newStudyHref({ equipmentId: r.equipment_id, months: scope.months }),
-                            )
-                          }
-                          onOpenStudy={(id) => navigate(RAMS_PATH.study(id))}
-                          onOpenAsset={(id) => navigate(listLinks.asset(id))}
-                          {...(canOpenOts
-                            ? { onOpenFailures: () => navigate(failureOtsHref(r.equipment_id)) }
-                            : {})}
-                          formatNumber={formatNumber}
-                          formatDecimal={formatDecimal}
-                          formatPercent={formatPercent}
-                          formatDate={formatDate}
-                          formatCurrency={formatCurrency}
-                        />
-                      ))}
-                    </tbody>
-                  </table>
-                </RamsScrollFrame>
-              </div>
+              <DataTable
+                columns={columns}
+                data={rows}
+                density="compact"
+                paginated={false}
+                scrollLabel={t("rams.nav.badActors")}
+                isRowSelected={(r) => picked.includes(r.equipment_id)}
+                serverSorting={{
+                  sorting: [{ id: sortKey, desc: sortDesc }],
+                  onSortingChange: (next) => {
+                    const first = next[0];
+                    if (first) setRanking(first.id as FleetSortKey, first.desc, topOnly);
+                  },
+                }}
+              />
             )}
             {topOnly && rows.length < fleet.total_rows ? (
               <Button
@@ -428,192 +535,5 @@ export function RamsBadActorsPage() {
         )}
       </div>
     </ModulePageShell>
-  );
-}
-
-function FleetRow({
-  row,
-  picked,
-  onToggle,
-  canAnalyze,
-  analyzeReason,
-  onAnalyze,
-  onOpenStudy,
-  onOpenAsset,
-  onOpenFailures,
-  formatNumber,
-  formatDecimal,
-  formatPercent,
-  formatDate,
-  formatCurrency,
-}: {
-  row: FleetAssetRow;
-  picked: boolean;
-  onToggle: () => void;
-  canAnalyze: boolean;
-  analyzeReason: string | undefined;
-  onAnalyze: () => void;
-  onOpenStudy: (id: number) => void;
-  onOpenAsset: (id: number) => void;
-  /** Opens the OTs behind this row's failures (absent without the right to read OTs). */
-  onOpenFailures?: () => void;
-  formatNumber: (v: number) => string;
-  formatDecimal: (v: number, dp?: number) => string;
-  formatPercent: (v: number) => string;
-  formatDate: (v: string) => string;
-  formatCurrency: (v: number) => string;
-}) {
-  const { t } = useTranslation("reliability");
-  return (
-    <tr
-      className={cn(
-        // One line per row, all rows the same height: long names and classes are cut, full text on hover.
-        "h-11 whitespace-nowrap border-t border-surface-border",
-        picked && "bg-primary-bg/60",
-      )}
-    >
-      <td className="px-2">
-        {canAnalyze ? (
-          <input
-            type="checkbox"
-            className="h-4 w-4 accent-primary"
-            checked={picked}
-            aria-label={t("rams.fleet.selectAsset", { code: row.asset_code })}
-            onChange={onToggle}
-          />
-        ) : null}
-      </td>
-      <td className="px-2">
-        <span className="flex min-w-0 items-center gap-f5">
-          <button
-            type="button"
-            className="min-h-f34 shrink-0 font-mono text-xs font-semibold text-tone-info-fg underline underline-offset-2"
-            title={t("rams.fleet.openAsset", { code: row.asset_code })}
-            onClick={() => onOpenAsset(row.equipment_id)}
-          >
-            {row.asset_code}
-          </button>
-          <span className="block max-w-[140px] truncate text-text-secondary" title={row.asset_name}>
-            {row.asset_name}
-          </span>
-        </span>
-      </td>
-      <td className={cn("px-2 text-text-secondary", NARROW_HIDDEN)}>
-        <span className="block max-w-[120px] truncate" title={row.class_name ?? undefined}>
-          {row.class_name ?? "—"}
-        </span>
-      </td>
-      <td className="px-2 text-end font-mono tabular-nums">
-        {onOpenFailures && row.failures > 0 ? (
-          <button
-            type="button"
-            className="rounded-control px-1 text-tone-info-fg underline-offset-2 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-            title={t("rams.fleet.openFailures", { code: row.asset_code })}
-            aria-label={t("rams.fleet.openFailures", { code: row.asset_code })}
-            onClick={onOpenFailures}
-          >
-            {formatNumber(row.failures)}
-          </button>
-        ) : (
-          formatNumber(row.failures)
-        )}
-      </td>
-      <td className="px-2 text-end font-mono tabular-nums">
-        {formatNumber(Math.max(0, Math.round(row.downtime_hours)))}
-      </td>
-      <td className={cn("px-2", NARROWER_HIDDEN)}>
-        <div className="flex items-center gap-2">
-          <div
-            className="h-2 min-w-[56px] flex-1 overflow-hidden rounded-full bg-surface-3"
-            role="img"
-            aria-label={t("rams.fleet.shareLabel", {
-              share: formatPercent(row.downtime_share * 100),
-            })}
-          >
-            <span
-              className="block h-full bg-primary"
-              style={{ width: `${Math.round(row.downtime_share * 100)}%` }}
-            />
-          </div>
-          <span className="w-12 shrink-0 text-end font-mono text-xs tabular-nums text-text-secondary">
-            {formatPercent(row.downtime_share * 100)}
-          </span>
-        </div>
-      </td>
-      <td className="px-2 text-end font-mono tabular-nums">
-        {row.failure_cost == null ? "—" : formatCurrency(row.failure_cost)}
-      </td>
-      <td className="px-2 text-end font-mono tabular-nums">
-        {row.mtbf_hours == null ? "—" : formatNumber(Math.round(row.mtbf_hours))}
-      </td>
-      <td className="px-2 text-end font-mono tabular-nums">
-        {row.mttr_hours == null ? "—" : formatDecimal(row.mttr_hours, 1)}
-      </td>
-      <td className={cn("px-2", NARROWER_HIDDEN)}>
-        {row.last_study_id != null ? (
-          <button
-            type="button"
-            className="min-h-f34 text-start text-sm font-medium text-tone-info-fg underline underline-offset-2"
-            onClick={() => {
-              if (row.last_study_id != null) onOpenStudy(row.last_study_id);
-            }}
-          >
-            {formatDate(row.last_study_updated_at ?? "")}
-          </button>
-        ) : (
-          <span className="text-text-muted">{t("rams.fleet.noStudy")}</span>
-        )}
-      </td>
-      <td className="px-2">
-        <StatusChip
-          tone={toneOf(RELIABILITY_DATA_QUALITY_TONE, row.data_quality)}
-          label={t(`rams.dataQuality.${row.data_quality}`, { count: row.records_to_check })}
-        />
-      </td>
-      <td className="px-2 text-end">
-        <Button
-          variant="outline"
-          disabled={!canAnalyze}
-          title={analyzeReason}
-          aria-label={t("rams.badActors.analyzeNamed", { code: row.asset_code })}
-          onClick={onAnalyze}
-        >
-          {t("rams.badActors.analyze")}
-        </Button>
-      </td>
-    </tr>
-  );
-}
-
-/** A sortable column header: the button orders the ranking, `aria-sort` tells the state. */
-function SortTh({
-  label,
-  sortKey,
-  active,
-  desc,
-  onSort,
-}: {
-  label: string;
-  sortKey: FleetSortKey;
-  active: FleetSortKey | null;
-  desc: boolean;
-  onSort: (key: FleetSortKey) => void;
-}) {
-  const on = active === sortKey;
-  const Icon = !on ? ArrowUpDown : desc ? ArrowDown : ArrowUp;
-  return (
-    <th
-      className="px-2 py-2 text-end"
-      aria-sort={on ? (desc ? "descending" : "ascending") : "none"}
-    >
-      <button
-        type="button"
-        className="inline-flex min-h-f34 items-center gap-1 whitespace-nowrap uppercase tracking-wide hover:text-text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-        onClick={() => onSort(sortKey)}
-      >
-        {label}
-        <Icon className="h-3 w-3" aria-hidden />
-      </button>
-    </th>
   );
 }
