@@ -2727,13 +2727,15 @@ Formula:
 - Minimal cut sets by MOCUS: OR = union, AND = cross product, K-out-of-N = union of the cross products of every K inputs, inhibit = input AND condition; absorption keeps only minimal sets.
 - Common cause (NUREG/CR-5485, IEC 61508-6 Annex D) per group of m identical basic events of total probability Qt: MGL (m ≤ 4) Q_k = Π_{i≤k} ρᵢ · (1 − ρ_{k+1}) · Qt / C(m−1, k−1) per subset of k members, ρ₁ = 1, ρ₂ = β, ρ₃ = γ, ρ₄ = δ, ρₘ₊₁ = 0; β-factor Q₁ = (1 − β)·Qt and one event of all members Qₘ = β·Qt. A member fails by its independent part or any common event containing it.
 - Top probability: exact inclusion–exclusion up to 16 minimal cut sets, else the min-cut upper bound 1 − Π(1 − P(Cᵢ)) (stated in the result).
-- `src-tauri/src/reliability/fta_rbd_eta/fta_eval.rs`; IPC `evaluate_fta_model`.
+- Importance in the study fault tree (`system_model::evaluate_ft_spec`): Birnbaum, Fussell–Vesely and RAW per basic event and per common-cause event, recomputed over the same minimal cut sets (`fta_eval::top_probability_of`); for a group member they are about its independent failure.
+- `src-tauri/src/reliability/fta_rbd_eta/fta_eval.rs`; IPC `evaluate_fta_model`, `evaluate_reliability_study_fault_tree`, `save_reliability_study_system_model`.
 
 Inputs:
 - Basic events (probability, manual or from the equipment history), gates (AND, OR, K-out-of-N with K, inhibit), common-cause groups (members, model β-factor / MGL, β, γ, δ)
 
 Required fields:
 - FTA model `graph_json` (`nodes`, optional `ccf_groups`); older graphs without groups load unchanged
+- Study fault tree `FtSpec` (`nodes[].k`, optional `ccf_groups` with `label`; β entered in %, stored as a fraction), kept as `study_spec` in the same `graph_json`
 
 Permission:
 `ram.analyze` (evaluate), `ram.manage` (edit the model), `ram.view` (read the stored result)
@@ -2742,10 +2744,10 @@ Trend sense:
 `down-good`
 
 Displayed:
-- Fault-tree screen and study report (gates and groups editable in a later PR)
+- Fault-tree screen, study fault tree (gate types, k, inhibit condition, common-cause groups card, common-cause rows in the importance table) and study report
 
 Status:
-Partial (engine; screen editing pending)
+Implemented
 
 ---
 

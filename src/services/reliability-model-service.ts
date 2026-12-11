@@ -335,17 +335,40 @@ export interface RbdSpec {
   nodes: RbdNode[];
 }
 
+export const FT_GATE_TYPES = ["or", "and", "vote", "inhibit"] as const;
+export type FtGateType = (typeof FT_GATE_TYPES)[number];
+
 export interface FtNode {
   id: string;
   label: string;
-  node_type: "basic" | "and" | "or";
+  node_type: "basic" | FtGateType;
+  /** Inputs of a gate; an inhibit gate has two: the input event, then the condition. */
   inputs: string[];
   source: LifeSource | null;
+  /** Vote gate (k-out-of-n): number of failed inputs that fail the gate. */
+  k?: number | null;
+}
+
+export const FT_CCF_MODELS = ["beta_factor", "mgl"] as const;
+export type FtCcfModel = (typeof FT_CCF_MODELS)[number];
+
+/** Basic events of identical components failed together by a common cause (β-factor or MGL). */
+export interface FtCcfGroup {
+  id: string;
+  label: string;
+  model: FtCcfModel;
+  members: string[];
+  beta: number | null;
+  /** MGL, groups of 3 or 4 members. */
+  gamma: number | null;
+  /** MGL, groups of 4 members. */
+  delta: number | null;
 }
 
 export interface FtSpec {
   top_id: string;
   nodes: FtNode[];
+  ccf_groups?: FtCcfGroup[];
 }
 
 const RbdNodeSchema: z.ZodType<RbdNode> = z.object({
@@ -362,9 +385,20 @@ const RbdNodeSchema: z.ZodType<RbdNode> = z.object({
 const FtNodeSchema: z.ZodType<FtNode> = z.object({
   id: z.string(),
   label: z.string(),
-  node_type: z.enum(["basic", "and", "or"]),
+  node_type: z.enum(["basic", ...FT_GATE_TYPES]),
   inputs: z.array(z.string()),
   source: LifeSourceSchema.nullable(),
+  k: optNum.optional(),
+});
+
+const FtCcfGroupSchema: z.ZodType<FtCcfGroup> = z.object({
+  id: z.string(),
+  label: z.string(),
+  model: z.enum(FT_CCF_MODELS),
+  members: z.array(z.string()),
+  beta: num.nullable(),
+  gamma: num.nullable(),
+  delta: num.nullable(),
 });
 
 const SourceBasisSchema = z.object({
@@ -546,7 +580,11 @@ const SystemModelSchema = z.object({
       model_id: num,
       row_version: num,
       title: z.string(),
-      spec: z.object({ top_id: z.string(), nodes: z.array(FtNodeSchema) }),
+      spec: z.object({
+        top_id: z.string(),
+        nodes: z.array(FtNodeSchema),
+        ccf_groups: z.array(FtCcfGroupSchema).optional(),
+      }),
     })
     .nullable(),
   /** Markov availability model saved with the study, with its stored result. */
@@ -598,6 +636,10 @@ const FtResultSchema = z.object({
       id: z.string(),
       label: z.string(),
       probability: num,
+      /** Member of a common-cause group: its independent failure, which the measures are about. */
+      independent_probability: optNum.optional(),
+      /** Common-cause event: the group it belongs to. */
+      common_cause_group: optStr.optional(),
       birnbaum: num,
       fussell_vesely: num,
       risk_achievement_worth: num,
