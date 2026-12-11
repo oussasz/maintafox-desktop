@@ -4,14 +4,20 @@
  * hours at work, people on shift / absent, the Classe horaire of the day and the planner's
  * overtime ceiling. Person view: Classe horaire, shift, hours and why.
  */
+import type { ColumnDef } from "@tanstack/react-table";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
 
+import { DataTable } from "@/components/data/DataTable";
 import { usePersonnelLists } from "@/components/personnel/use-personnel-lists";
+import { Button } from "@/components/ui/button";
 import { ErrorState, LoadingState } from "@/components/ui/data-state";
 import { DateField } from "@/components/ui/date-field";
+import { HelpHint } from "@/components/ui/help-hint";
 import { StatusChip } from "@/components/ui/status-chip";
+import { mfEntityForm } from "@/design-system/tokens";
 import { mfTone, toneOf } from "@/design-system/tone";
+import { useFormatters } from "@/hooks/use-formatters";
 import { cn } from "@/lib/utils";
 import {
   CAPACITY_MAX_RANGE_DAYS,
@@ -50,8 +56,10 @@ function useDayFormatter() {
   );
 }
 
-function hours(n: number, locale: string): string {
-  return new Intl.NumberFormat(locale, { maximumFractionDigits: 1 }).format(n);
+/** Hours with at most one decimal, in the app language. */
+function useHours() {
+  const { formatNumber } = useFormatters();
+  return useCallback((n: number) => formatNumber(n, { maximumFractionDigits: 1 }), [formatNumber]);
 }
 
 function RangePicker({
@@ -67,12 +75,12 @@ function RangePicker({
   const tooLong =
     (new Date(to).getTime() - new Date(from).getTime()) / 86_400_000 >= CAPACITY_MAX_RANGE_DAYS;
   return (
-    <div className="flex flex-wrap items-end gap-2 text-sm">
-      <label className="space-y-1">
+    <div className="flex flex-wrap items-end gap-f8 text-sm">
+      <label className="space-y-f3">
         <span className="block text-text-muted">{t("capacityDays.from")}</span>
         <DateField className="w-40" value={from} onChange={(v) => onChange(v, to)} />
       </label>
-      <label className="space-y-1">
+      <label className="space-y-f3">
         <span className="block text-text-muted">{t("capacityDays.to")}</span>
         <DateField className="w-40" value={to} min={from} onChange={(v) => onChange(from, v)} />
       </label>
@@ -85,8 +93,18 @@ function RangePicker({
   );
 }
 
+/** One day of the team's capacity, with whether its members are shown below the table. */
+interface DayLine {
+  day: TeamDayCapacity;
+  label: string;
+  expanded: boolean;
+}
+
+const END = { className: "text-end" } as const;
+
 export function TeamCapacityDays({ teamId }: { teamId: number }) {
-  const { t, i18n } = useTranslation("personnel");
+  const { t } = useTranslation("personnel");
+  const hours = useHours();
   const dayFmt = useDayFormatter();
   const [from, setFrom] = useState(todayIso());
   const [to, setTo] = useState(plusDays(todayIso(), DEFAULT_CAPACITY_DAYS - 1));
@@ -112,19 +130,126 @@ export function TeamCapacityDays({ teamId }: { teamId: number }) {
     void load();
   }, [load]);
 
+  const lines = useMemo<DayLine[]>(
+    () =>
+      days.map((d) => ({
+        day: d,
+        label: dayFmt.format(new Date(`${d.day}T00:00:00Z`)),
+        expanded: expanded === d.day,
+      })),
+    [days, dayFmt, expanded],
+  );
+  const open = lines.find((l) => l.expanded);
+
+  const columns = useMemo<ColumnDef<DayLine>[]>(
+    () => [
+      {
+        id: "day",
+        header: t("capacityDays.day"),
+        enableSorting: false,
+        meta: { frozen: true },
+        cell: ({ row: { original: l } }) => (
+          <Button
+            type="button"
+            variant="link"
+            size="compact"
+            className="px-0 font-medium"
+            aria-expanded={l.expanded}
+            onClick={() => setExpanded((cur) => (cur === l.day.day ? null : l.day.day))}
+          >
+            {l.label}
+          </Button>
+        ),
+      },
+      {
+        id: "classe",
+        header: t("capacityDays.classe"),
+        enableSorting: false,
+        cell: ({ row: { original: l } }) => (
+          <span className="text-text-secondary">{l.day.schedule_class_label ?? "—"}</span>
+        ),
+      },
+      {
+        id: "available",
+        header: t("capacityDays.available"),
+        enableSorting: false,
+        meta: END,
+        cell: ({ row: { original: l } }) => (
+          <span className="font-medium tabular-nums">{hours(l.day.available_hours)} h</span>
+        ),
+      },
+      {
+        id: "attendance",
+        header: t("capacityDays.attendance"),
+        enableSorting: false,
+        meta: END,
+        cell: ({ row: { original: l } }) => (
+          <span className="tabular-nums text-text-muted">{hours(l.day.attendance_hours)} h</span>
+        ),
+      },
+      {
+        id: "absent",
+        header: t("capacityDays.absentHours"),
+        enableSorting: false,
+        meta: END,
+        cell: ({ row: { original: l } }) => (
+          <span className="tabular-nums text-text-muted">{hours(l.day.absent_hours)} h</span>
+        ),
+      },
+      {
+        id: "onShift",
+        header: t("capacityDays.onShift"),
+        enableSorting: false,
+        meta: END,
+        cell: ({ row: { original: l } }) => (
+          <span className="tabular-nums">
+            {l.day.people_scheduled - l.day.people_absent}/{l.day.people}
+          </span>
+        ),
+      },
+      {
+        id: "basis",
+        header: t("capacityDays.basis"),
+        enableSorting: false,
+        cell: ({ row: { original: l } }) => (
+          <StatusChip
+            label={t(`capacityDays.bases.${l.day.basis}`)}
+            tone={toneOf(CAPACITY_BASIS_TONE, l.day.basis)}
+          />
+        ),
+      },
+      {
+        id: "overtime",
+        header: t("capacityDays.overtime"),
+        enableSorting: false,
+        meta: END,
+        cell: ({ row: { original: l } }) => (
+          <span className="tabular-nums text-text-muted">
+            {l.day.rule_overtime_hours != null ? `${hours(l.day.rule_overtime_hours)} h` : "—"}
+          </span>
+        ),
+      },
+    ],
+    [t, hours],
+  );
+
   const total = days.reduce((s, d) => s + d.available_hours, 0);
 
   return (
-    <div className="space-y-3">
-      <RangePicker
-        from={from}
-        to={to}
-        onChange={(f, tt) => {
-          setFrom(f);
-          setTo(tt);
-        }}
-      />
-      <p className="text-sm text-text-muted">{t("capacityDays.teamIntro")}</p>
+    <div className="space-y-f13">
+      <div className="flex flex-wrap items-end justify-between gap-f8">
+        <RangePicker
+          from={from}
+          to={to}
+          onChange={(f, tt) => {
+            setFrom(f);
+            setTo(tt);
+          }}
+        />
+        <HelpHint label={t("capacityDays.title")} align="end">
+          <p>{t("capacityDays.teamIntro")}</p>
+        </HelpHint>
+      </div>
       {error && days.length === 0 ? (
         <ErrorState error={error} onRetry={() => void load()} retrying={loading} />
       ) : loading && days.length === 0 ? (
@@ -132,145 +257,68 @@ export function TeamCapacityDays({ teamId }: { teamId: number }) {
       ) : (
         <>
           <p className="text-sm font-medium text-text-primary">
-            {t("capacityDays.totalHours", { hours: hours(total, i18n.language) })}
+            {t("capacityDays.totalHours", { hours: hours(total) })}
           </p>
-          <table className="w-full text-sm">
-            <thead>
-              <tr className="border-b border-surface-border text-left text-xs text-text-muted">
-                <th className="py-1.5 pr-2 font-medium">{t("capacityDays.day")}</th>
-                <th className="py-1.5 pr-2 font-medium">{t("capacityDays.classe")}</th>
-                <th className="py-1.5 pr-2 text-right font-medium">
-                  {t("capacityDays.available")}
-                </th>
-                <th className="py-1.5 pr-2 text-right font-medium">
-                  {t("capacityDays.attendance")}
-                </th>
-                <th className="py-1.5 pr-2 text-right font-medium">
-                  {t("capacityDays.absentHours")}
-                </th>
-                <th className="py-1.5 pr-2 text-right font-medium">{t("capacityDays.onShift")}</th>
-                <th className="py-1.5 pr-2 font-medium">{t("capacityDays.basis")}</th>
-                <th className="py-1.5 text-right font-medium">{t("capacityDays.overtime")}</th>
-              </tr>
-            </thead>
-            <tbody>
-              {days.map((d) => (
-                <FragmentRow
-                  key={d.day}
-                  day={d}
-                  label={dayFmt.format(new Date(`${d.day}T00:00:00Z`))}
-                  expanded={expanded === d.day}
-                  onToggle={() => setExpanded(expanded === d.day ? null : d.day)}
-                />
-              ))}
-            </tbody>
-          </table>
+          <DataTable
+            columns={columns}
+            data={lines}
+            density="compact"
+            paginated={false}
+            scrollLabel={t("capacityDays.title")}
+            storageKey="team-capacity-days"
+          />
+          {open ? <DayMembers day={open.day} label={open.label} /> : null}
         </>
       )}
     </div>
   );
 }
 
-function FragmentRow({
-  day,
-  label,
-  expanded,
-  onToggle,
-}: {
-  day: TeamDayCapacity;
-  label: string;
-  expanded: boolean;
-  onToggle: () => void;
-}) {
-  const { t, i18n } = useTranslation("personnel");
+/** Who works the opened day and for how long, under the table of days. */
+function DayMembers({ day, label }: { day: TeamDayCapacity; label: string }) {
+  const { t } = useTranslation("personnel");
+  const hours = useHours();
   return (
-    <>
-      <tr className="border-b border-surface-border/60">
-        <td className="py-1.5 pr-2">
-          <button
-            type="button"
-            className="text-left hover:underline focus:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-            aria-expanded={expanded}
-            onClick={onToggle}
-          >
-            {label}
-          </button>
-        </td>
-        <td className="py-1.5 pr-2 text-text-secondary">{day.schedule_class_label ?? "—"}</td>
-        <td className="py-1.5 pr-2 text-right font-medium tabular-nums">
-          {hours(day.available_hours, i18n.language)} h
-        </td>
-        <td className="py-1.5 pr-2 text-right tabular-nums text-text-muted">
-          {hours(day.attendance_hours, i18n.language)} h
-        </td>
-        <td className="py-1.5 pr-2 text-right tabular-nums text-text-muted">
-          {hours(day.absent_hours, i18n.language)} h
-        </td>
-        <td className="py-1.5 pr-2 text-right tabular-nums">
-          {day.people_scheduled - day.people_absent}/{day.people}
-        </td>
-        <td className="py-1.5 pr-2">
-          <StatusChip
-            label={t(`capacityDays.bases.${day.basis}`)}
-            tone={toneOf(CAPACITY_BASIS_TONE, day.basis)}
-          />
-        </td>
-        <td className="py-1.5 text-right tabular-nums text-text-muted">
-          {day.rule_overtime_hours != null
-            ? `${hours(day.rule_overtime_hours, i18n.language)} h`
-            : "—"}
-        </td>
-      </tr>
-      {expanded ? (
-        <tr>
-          <td colSpan={8} className="bg-surface-1 px-3 py-2">
-            {day.members.length === 0 ? (
-              <p className="text-sm text-text-muted">{t("capacityDays.noMembers")}</p>
-            ) : (
-              <ul className="grid gap-1 sm:grid-cols-2">
-                {day.members.map((m) => (
-                  <li
-                    key={m.personnel_id}
-                    className="flex items-center justify-between gap-2 text-sm"
-                  >
-                    <span>
-                      {m.full_name}
-                      {m.allocation_percent < 100 ? (
-                        <span className="ml-1 text-xs text-text-muted">
-                          ({m.allocation_percent} %)
-                        </span>
-                      ) : null}
-                      {m.schedule_class_label ? (
-                        <span className="ml-1 text-xs text-text-muted">
-                          ·{" "}
-                          {t(`capacityDays.sources.${m.schedule_source ?? "team"}`, {
-                            name: m.schedule_class_label,
-                          })}
-                        </span>
-                      ) : null}
-                    </span>
-                    <span className="flex items-center gap-2">
-                      <span className="tabular-nums">
-                        {hours(m.available_hours, i18n.language)} h
-                      </span>
-                      <StatusChip
-                        label={t(`capacityDays.reasons.${m.reason}`)}
-                        tone={toneOf(DAY_REASON_TONE, m.reason)}
-                      />
-                    </span>
-                  </li>
-                ))}
-              </ul>
-            )}
-          </td>
-        </tr>
-      ) : null}
-    </>
+    <section className="space-y-f8 rounded-tile border border-surface-border bg-surface-1 p-f13">
+      <h4 className={mfEntityForm.sectionTitle}>{label}</h4>
+      {day.members.length === 0 ? (
+        <p className="text-sm text-text-muted">{t("capacityDays.noMembers")}</p>
+      ) : (
+        <ul className="grid gap-f5 sm:grid-cols-2">
+          {day.members.map((m) => (
+            <li key={m.personnel_id} className="flex items-center justify-between gap-f8 text-sm">
+              <span>
+                {m.full_name}
+                {m.allocation_percent < 100 ? (
+                  <span className="ml-f5 text-xs text-text-muted">({m.allocation_percent} %)</span>
+                ) : null}
+                {m.schedule_class_label ? (
+                  <span className="ml-f5 text-xs text-text-muted">
+                    ·{" "}
+                    {t(`capacityDays.sources.${m.schedule_source ?? "team"}`, {
+                      name: m.schedule_class_label,
+                    })}
+                  </span>
+                ) : null}
+              </span>
+              <span className="flex items-center gap-f8">
+                <span className="tabular-nums">{hours(m.available_hours)} h</span>
+                <StatusChip
+                  label={t(`capacityDays.reasons.${m.reason}`)}
+                  tone={toneOf(DAY_REASON_TONE, m.reason)}
+                />
+              </span>
+            </li>
+          ))}
+        </ul>
+      )}
+    </section>
   );
 }
 
 export function PersonCapacityDays({ personnelId }: { personnelId: number }) {
-  const { t, i18n } = useTranslation("personnel");
+  const { t } = useTranslation("personnel");
+  const hours = useHours();
   // Absence types are named from the plant's list (Données de référence), by exact code.
   const lists = usePersonnelLists();
   const dayFmt = useDayFormatter();
@@ -300,11 +348,11 @@ export function PersonCapacityDays({ personnelId }: { personnelId: number }) {
   if (loading && days.length === 0) return <LoadingState />;
 
   return (
-    <div className="grid gap-2 sm:grid-cols-2">
+    <div className="grid gap-f8 sm:grid-cols-2">
       {days.map((d) => (
         <div
           key={d.day}
-          className="flex items-center justify-between gap-2 rounded-tile border border-surface-border px-2 py-1.5 text-sm"
+          className="flex items-center justify-between gap-2 rounded-tile border border-surface-border px-f8 py-f5 text-sm"
         >
           <span>
             <span className="font-medium">{dayFmt.format(new Date(`${d.day}T00:00:00Z`))}</span>
@@ -341,11 +389,11 @@ export function PersonCapacityDays({ personnelId }: { personnelId: number }) {
             <span
               className="tabular-nums"
               title={t("capacityDays.personHoursTitle", {
-                attendance: hours(d.available_minutes / 60, i18n.language),
+                attendance: hours(d.available_minutes / 60),
                 utilisation: d.utilisation_percent ?? "—",
               })}
             >
-              {hours(d.plannable_minutes / 60, i18n.language)} h
+              {hours(d.plannable_minutes / 60)} h
             </span>
             <StatusChip
               label={t(`capacityDays.reasons.${d.reason}`)}
