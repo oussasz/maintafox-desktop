@@ -1,18 +1,12 @@
+import type { ColumnDef } from "@tanstack/react-table";
 import type { TFunction } from "i18next";
-import {
-  AlertTriangle,
-  Download,
-  Info,
-  Lock,
-  Plus,
-  Search,
-  Shield,
-  ShieldAlert,
-  X,
-} from "lucide-react";
+import { AlertTriangle, Download, Info, Lock, Plus, Shield, ShieldAlert, X } from "lucide-react";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
 
+import { DataTable } from "@/components/data/DataTable";
+import { SmartFilterBar } from "@/components/filters/SmartFilterBar";
+import { FormField } from "@/components/ui/FormField";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { ErrorState, LoadingState } from "@/components/ui/data-state";
@@ -25,8 +19,9 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
+import { PanelHeader } from "@/components/ui/panel-header";
 import { StatusChip } from "@/components/ui/status-chip";
-import { mfChip, mfPermissionDomainChip } from "@/design-system/tokens";
+import { mfCard, mfChip, mfPermissionDomainChip } from "@/design-system/tokens";
 import { usePermissions } from "@/hooks/use-permissions";
 import { describeAppError } from "@/lib/app-error";
 import {
@@ -179,24 +174,27 @@ function CreatePermissionDialog({
           <DialogDescription>{t("permissions.create.description")}</DialogDescription>
         </DialogHeader>
 
-        <div className="space-y-4 py-2">
-          <div className="space-y-1.5">
-            <label className="text-sm font-medium">{t("permissions.fields.name")}</label>
+        <div className="space-y-f13 py-f8">
+          <FormField
+            name="permission-name"
+            label={t("permissions.fields.name")}
+            error={nameError ?? undefined}
+          >
             <Input
+              id="permission-name"
               value={name}
               onChange={(e) => setName(e.target.value)}
               placeholder="cst.my_permission"
             />
-            {nameError && <p className="text-xs text-tone-danger-fg">{nameError}</p>}
-          </div>
-          <div className="space-y-1.5">
-            <label className="text-sm font-medium">{t("permissions.fields.description")}</label>
+          </FormField>
+          <FormField name="permission-description" label={t("permissions.fields.description")}>
             <Input
+              id="permission-description"
               value={description}
               onChange={(e) => setDescription(e.target.value)}
               placeholder={t("permissions.create.descPlaceholder")}
             />
-          </div>
+          </FormField>
         </div>
 
         <DialogFooter>
@@ -248,7 +246,7 @@ function DependencyViewer({
   const warnDeps = deps.filter((d) => d.dependency_type !== "hard");
 
   return (
-    <div className="w-72 shrink-0 rounded-card border border-surface-border bg-surface-1 p-4">
+    <div className="w-72 shrink-0 rounded-card border border-surface-border bg-surface-1 p-f13">
       <div className="flex items-center justify-between">
         <h4 className="text-sm font-semibold text-text-primary">
           {t("permissions.dependencies.title")}
@@ -263,34 +261,34 @@ function DependencyViewer({
           <X aria-hidden />
         </Button>
       </div>
-      <p className="mt-1 text-xs text-text-primary">{text.label(permissionName)}</p>
-      <p className="font-code text-[11px] text-text-muted">{permissionName}</p>
+      <p className="mt-f5 text-xs text-text-primary">{text.label(permissionName)}</p>
+      <p className="font-code text-xs text-text-muted">{permissionName}</p>
 
-      {loading && <LoadingState className="mt-3 py-4" />}
+      {loading && <LoadingState className="mt-f13 py-f13" />}
 
       {!loading && loadError != null ? (
         <ErrorState
           error={loadError}
           title={t("permissions.dependencies.loadError")}
           onRetry={load}
-          className="mt-3 px-3 py-4"
+          className="mt-f13 px-f13 py-f13"
         />
       ) : null}
 
       {!loading && loadError == null && deps.length === 0 && (
-        <p className="mt-3 text-xs text-text-secondary">{t("permissions.dependencies.none")}</p>
+        <p className="mt-f13 text-xs text-text-secondary">{t("permissions.dependencies.none")}</p>
       )}
 
       {!loading && hardDeps.length > 0 && (
-        <div className="mt-3 space-y-1">
-          <h5 className="flex items-center gap-1 text-xs font-medium text-tone-danger-fg">
-            <AlertTriangle className="h-3.5 w-3.5" aria-hidden />
+        <div className="mt-f13 space-y-f5">
+          <h5 className="flex items-center gap-f5 text-xs font-medium text-tone-danger-fg">
+            <AlertTriangle className="size-f13" aria-hidden />
             {t("permissions.dependencies.hard")}
           </h5>
           {hardDeps.map((d) => (
             <div
               key={d.id}
-              className="rounded-tile border border-tone-danger-border bg-tone-danger-bg px-2 py-1 text-xs"
+              className="rounded-tile border border-tone-danger-border bg-tone-danger-bg px-f8 py-f5 text-xs"
             >
               {d.permission_name === permissionName ? (
                 <span>
@@ -311,15 +309,15 @@ function DependencyViewer({
       )}
 
       {!loading && warnDeps.length > 0 && (
-        <div className="mt-3 space-y-1">
-          <h5 className="flex items-center gap-1 text-xs font-medium text-tone-warning-fg">
-            <Info className="h-3.5 w-3.5" aria-hidden />
+        <div className="mt-f13 space-y-f5">
+          <h5 className="flex items-center gap-f5 text-xs font-medium text-tone-warning-fg">
+            <Info className="size-f13" aria-hidden />
             {t("permissions.dependencies.warn")}
           </h5>
           {warnDeps.map((d) => (
             <div
               key={d.id}
-              className="rounded-tile border border-tone-warning-border bg-tone-warning-bg px-2 py-1 text-xs"
+              className="rounded-tile border border-tone-warning-border bg-tone-warning-bg px-f8 py-f5 text-xs"
             >
               {d.permission_name === permissionName ? (
                 <span>
@@ -452,19 +450,101 @@ export function PermissionCatalogPanel() {
     );
   }, [permissionsByDomain, selectedDomain, searchQuery, text]);
 
+  const columns = useMemo<ColumnDef<PermissionWithSystem>[]>(
+    () => [
+      {
+        id: "name",
+        header: t("permissions.table.name"),
+        accessorFn: (perm) => text.label(perm.name, perm.description),
+        cell: ({ row }) => {
+          const perm = row.original;
+          const label = text.label(perm.name, perm.description);
+          return (
+            <div className="min-w-[9rem]">
+              {/* The row action is a real button: reachable with Tab, opened with Enter. */}
+              <Button
+                type="button"
+                variant="link"
+                className="h-auto min-h-f21 justify-start whitespace-normal p-0 text-start"
+                aria-label={t("permissions.dependencies.open", { name: label })}
+                onClick={() => setDepViewerPerm(perm.name)}
+              >
+                {label}
+              </Button>
+              <span className="block font-code text-xs text-text-muted">{perm.name}</span>
+            </div>
+          );
+        },
+      },
+      {
+        id: "description",
+        header: t("permissions.table.description"),
+        accessorFn: (perm) => text.description(perm.name, perm.description) || "",
+        cell: ({ getValue }) => (
+          <span className="block min-w-[9rem] text-text-secondary">
+            {(getValue() as string) || "—"}
+          </span>
+        ),
+      },
+      {
+        id: "sensitivity",
+        header: t("permissions.table.sensitivity"),
+        enableSorting: false,
+        cell: ({ row }) => (
+          <div className="flex flex-col items-start gap-f5">
+            {row.original.is_dangerous && (
+              <StatusChip
+                className="font-normal"
+                tone="danger"
+                icon={ShieldAlert}
+                label={t("permissions.badges.dangerous")}
+              />
+            )}
+            {row.original.requires_step_up && (
+              <StatusChip
+                className="font-normal"
+                tone="attention"
+                icon={Lock}
+                label={t("permissions.badges.stepUp")}
+              />
+            )}
+          </div>
+        ),
+      },
+      {
+        id: "type",
+        header: t("permissions.table.type"),
+        enableSorting: false,
+        cell: ({ row }) => (
+          <StatusChip
+            className="font-normal"
+            tone="neutral"
+            label={
+              row.original.is_system
+                ? t("permissions.badges.system")
+                : t("permissions.badges.custom")
+            }
+          />
+        ),
+      },
+    ],
+    [t, text],
+  );
+
   return (
-    <div className="flex gap-4">
+    <div className="flex gap-f13">
       {/* Left sidebar: domain groups */}
-      <div className="w-64 shrink-0 space-y-1">
-        <div className="mb-3 flex items-center justify-between">
+      <div className="w-64 shrink-0 space-y-f5">
+        <div className="mb-f13 flex items-center justify-between">
           <h3 className="text-sm font-semibold text-text-primary">{t("permissions.domains")}</h3>
           {can(P.ADM_PERMISSIONS) && (
             <Button
               variant="ghost"
-              size="sm"
+              size="icon"
               onClick={() => exportToCSV(allPermissions, t)}
               disabled={loading || loadError != null}
               title={t("permissions.export")}
+              aria-label={t("permissions.export")}
             >
               <Download />
             </Button>
@@ -474,171 +554,92 @@ export function PermissionCatalogPanel() {
         {domainList.map((domain) => {
           const count = (permissionsByDomain[domain] ?? []).length;
           return (
-            <button
+            <Button
               key={domain}
               type="button"
+              variant="ghost"
+              aria-current={selectedDomain === domain ? "true" : undefined}
               onClick={() => {
                 setSelectedDomain(domain);
                 setSearchQuery("");
               }}
               className={cn(
-                "flex w-full items-center justify-between rounded-tile px-3 py-2 text-left text-sm transition-colors",
+                "w-full justify-between rounded-tile font-normal",
                 selectedDomain === domain
-                  ? "bg-primary/10 text-primary"
-                  : "text-text-primary hover:bg-surface-2",
+                  ? "bg-primary/10 text-primary hover:bg-primary/10 hover:text-primary"
+                  : "text-text-primary hover:bg-surface-2 hover:text-text-primary",
               )}
             >
-              <div className="flex min-w-0 items-center gap-2">
+              <span className="flex min-w-0 items-center gap-f8">
                 <span
                   className={cn(
-                    "inline-flex h-5 shrink-0 items-center rounded-chip px-1.5 text-[10px] font-medium uppercase",
+                    "inline-flex h-f21 shrink-0 items-center rounded-chip px-f8 text-xs font-medium uppercase",
                     mfPermissionDomainChip[domain] ?? mfChip.neutral,
                   )}
                 >
                   {domain}
                 </span>
                 <span className="truncate text-xs">{domainLabel(domain)}</span>
-              </div>
-              <Badge variant="secondary" className="text-[10px]">
-                {count}
-              </Badge>
-            </button>
+              </span>
+              <Badge variant="secondary">{count}</Badge>
+            </Button>
           );
         })}
       </div>
 
       {/* Right main area: permission table */}
-      <div className="min-w-0 flex-1 rounded-card border border-surface-border bg-surface-1 p-4">
-        {/* Header */}
-        <div className="mb-4 flex items-center justify-between">
-          <div>
-            <h3 className="flex items-center gap-2 text-lg font-semibold text-text-primary">
-              <Shield className="h-5 w-5" />
+      <div className={cn(mfCard.panel, "min-w-0 flex-1 space-y-f13")}>
+        <PanelHeader
+          title={
+            <span className="flex items-center gap-f8">
+              <Shield className="size-f21" aria-hidden />
               <span
                 className={cn(
-                  "inline-flex items-center rounded-chip px-2 py-0.5 text-xs font-semibold uppercase",
+                  "inline-flex h-f21 items-center rounded-chip px-f8 text-xs font-semibold uppercase",
                   mfPermissionDomainChip[selectedDomain] ?? mfChip.neutral,
                 )}
               >
                 {selectedDomain}
               </span>
               {domainLabel(selectedDomain)}
-            </h3>
-          </div>
-
-          <div className="flex items-center gap-2">
-            <div className="relative">
-              <Search className="absolute left-2.5 top-1/2 h-4 w-4 -translate-y-1/2 text-text-secondary" />
-              <Input
-                value={searchQuery}
-                onChange={(e) => setSearchQuery(e.target.value)}
-                placeholder={t("permissions.search")}
-                className="w-48 pl-8"
-              />
-            </div>
-            {can(P.ADM_PERMISSIONS) && (
-              <Button size="sm" onClick={() => setShowCreate(true)}>
-                <Plus className="mr-1.5" />
+            </span>
+          }
+          actions={
+            can(P.ADM_PERMISSIONS) ? (
+              <Button onClick={() => setShowCreate(true)}>
+                <Plus />
                 {t("permissions.addCustom")}
               </Button>
-            )}
-          </div>
-        </div>
+            ) : null
+          }
+        />
 
-        {/* Loading */}
-        {loading && <p className="text-sm text-text-secondary">{t("common.loading")}</p>}
+        <SmartFilterBar
+          searchPlaceholder={t("permissions.search")}
+          searchValue={searchQuery}
+          onSearchChange={setSearchQuery}
+          filters={[]}
+          resultCount={loadError == null && !loading ? filteredPermissions.length : null}
+          onReset={() => setSearchQuery("")}
+        />
 
-        {/* Load failure */}
+        {/* Load failure: shown in place of the list with a retry (never an empty catalog). */}
         {!loading && loadError != null ? (
           <ErrorState
             error={loadError}
             title={t("permissions.errors.loadFailed")}
             onRetry={() => void fetchPermissions()}
           />
-        ) : null}
-
-        {/* Empty state */}
-        {!loading && loadError == null && filteredPermissions.length === 0 && (
-          <p className="text-sm text-text-secondary">{t("permissions.empty")}</p>
-        )}
-
-        {/* Permission table */}
-        {!loading && filteredPermissions.length > 0 && (
-          <div className="overflow-x-auto">
-            <table className="w-full text-sm">
-              <thead>
-                <tr className="whitespace-nowrap border-b border-surface-border text-left text-sm font-medium text-text-secondary">
-                  <th className="px-3 py-2">{t("permissions.table.name")}</th>
-                  <th className="px-3 py-2">{t("permissions.table.description")}</th>
-                  <th className="px-3 py-2">{t("permissions.table.sensitivity")}</th>
-                  <th className="px-3 py-2 text-center">{t("permissions.table.type")}</th>
-                </tr>
-              </thead>
-              <tbody>
-                {filteredPermissions.map((perm) => (
-                  <tr
-                    key={perm.id}
-                    aria-selected={depViewerPerm === perm.name}
-                    className={cn(
-                      "border-b border-surface-border transition-colors hover:bg-surface-2",
-                      depViewerPerm === perm.name && "bg-surface-2",
-                    )}
-                  >
-                    <td className="min-w-[11rem] px-3 py-1">
-                      {/* The row action is a real button: reachable with Tab, opened with Enter. */}
-                      <button
-                        type="button"
-                        className="min-h-f34 rounded-control text-start text-sm text-primary underline-offset-2 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-                        aria-label={t("permissions.dependencies.open", {
-                          name: text.label(perm.name, perm.description),
-                        })}
-                        onClick={() => setDepViewerPerm(perm.name)}
-                      >
-                        {text.label(perm.name, perm.description)}
-                      </button>
-                      <span className="block font-code text-[11px] text-text-muted">
-                        {perm.name}
-                      </span>
-                    </td>
-                    <td className="min-w-[11rem] px-3 py-2 text-text-secondary">
-                      {text.description(perm.name, perm.description) || "—"}
-                    </td>
-                    <td className="px-3 py-2">
-                      <div className="flex flex-col items-start gap-1">
-                        {perm.is_dangerous && (
-                          <StatusChip
-                            className="font-normal"
-                            tone="danger"
-                            icon={ShieldAlert}
-                            label={t("permissions.badges.dangerous")}
-                          />
-                        )}
-                        {perm.requires_step_up && (
-                          <StatusChip
-                            className="font-normal"
-                            tone="attention"
-                            icon={Lock}
-                            label={t("permissions.badges.stepUp")}
-                          />
-                        )}
-                      </div>
-                    </td>
-                    <td className="px-3 py-2 text-center">
-                      <StatusChip
-                        className="font-normal"
-                        tone="neutral"
-                        label={
-                          perm.is_system
-                            ? t("permissions.badges.system")
-                            : t("permissions.badges.custom")
-                        }
-                      />
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
+        ) : (
+          <DataTable
+            columns={columns}
+            data={filteredPermissions}
+            isLoading={loading}
+            paginated={false}
+            isRowSelected={(perm) => depViewerPerm === perm.name}
+            emptyMessage={t("permissions.empty")}
+            storageKey="admin-permission-catalog"
+          />
         )}
       </div>
 
