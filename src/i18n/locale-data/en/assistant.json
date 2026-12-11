@@ -171,7 +171,7 @@
     "noCatalogue": "No failure codes published",
     "suggestion": "AI suggestion",
     "suggestionHint": "Suggested by the AI: keep, change or clear the value before saving.",
-    "confirm": "AI · to confirm",
+    "confirm": "To confirm",
     "confirmHint": "Proposed by the AI from the cause written: click to confirm, or change the value.",
     "confirmFirst": "Confirm or change the “AI · to confirm” values before saving.",
     "confirmField": "AI · to confirm: {{field}}"
