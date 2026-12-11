@@ -3,9 +3,11 @@ import { useCallback, useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 
 import { Button } from "@/components/ui/button";
+import { mfCard } from "@/design-system/tokens";
 import { useFormatters } from "@/hooks/use-formatters";
 import { isStepUpCancelled } from "@/hooks/use-step-up";
 import { appErrorReason } from "@/lib/app-error";
+import { cn } from "@/lib/utils";
 import { getBackupOverview, setBackupExternalDir } from "@/services/backup-service";
 import type { BackupOverview } from "@shared/ipc-types";
 
@@ -86,7 +88,7 @@ export function BackupDestinationCard({
   }, [change, t]);
 
   return (
-    <div className="space-y-3 rounded-tile border border-border p-3">
+    <div className={cn("space-y-f13", mfCard.panel)}>
       <h4 className="flex items-center gap-2 text-sm font-medium">
         <HardDrive className="h-4 w-4" />
         {t("backupDest.title")}
