@@ -1186,13 +1186,178 @@ function rcmWorksheet(args: Args) {
 /** Diagrams saved from the workspace during the preview, by study (kept until the page reloads). */
 const savedDiagrams = new Map<number, { spec: RbdSpecLike; workspace: unknown; draft: boolean }>();
 
+// ── Fault tree stand-in (screenshots only: independent events, cut sets by expansion) ──
+interface FtNodeLike {
+  id: string;
+  label: string;
+  node_type: string;
+  inputs: string[];
+  source: { kind: string; value?: number; per_hour?: number } | null;
+  k?: number | null;
+}
+interface FtSpecLike {
+  top_id: string;
+  nodes: FtNodeLike[];
+  ccf_groups?: unknown[];
+}
+const savedFtas = new Map<number, { spec: FtSpecLike; workspace: unknown }>();
+
+function sampleFt(): FtSpecLike {
+  const ev = (id: string, label: string, p: number): FtNodeLike => ({
+    id,
+    label,
+    node_type: "basic",
+    inputs: [],
+    source: { kind: "probability", value: p },
+  });
+  const gate = (
+    id: string,
+    label: string,
+    t: string,
+    inputs: string[],
+    k?: number,
+  ): FtNodeLike => ({
+    id,
+    label,
+    node_type: t,
+    inputs,
+    source: null,
+    ...(k != null ? { k } : {}),
+  });
+  return {
+    top_id: "top",
+    nodes: [
+      gate("top", "Perte du transfert d’eau", "or", ["pumps", "power"]),
+      gate("pumps", "Les deux pompes en panne", "and", ["p1", "p2"]),
+      gate("power", "Perte d’alimentation", "or", ["grid", "gen"]),
+      ev("p1", "Pompe P-101 en panne", 0.12),
+      ev("p2", "Pompe P-102 en panne", 0.15),
+      ev("grid", "Réseau coupé", 0.03),
+      ev("gen", "Groupe électrogène HS", 0.08),
+    ],
+  };
+}
+
+function ftEvaluation(args: Args) {
+  const input = (args?.["input"] ?? {}) as { spec: FtSpecLike; mission_hours: number };
+  const spec = input.spec;
+  const by = new Map(spec.nodes.map((n) => [n.id, n]));
+  const pBasic = (n: FtNodeLike) =>
+    n.source?.kind === "probability"
+      ? (n.source.value ?? 0)
+      : 1 - Math.exp(-(n.source?.per_hour ?? 0.0001) * input.mission_hours);
+  const issues: { node_id: string; code: string }[] = [];
+  for (const n of spec.nodes) {
+    if (n.node_type === "basic" && !n.source) issues.push({ node_id: n.id, code: "no_source" });
+    if (n.node_type !== "basic" && n.inputs.length === 0)
+      issues.push({ node_id: n.id, code: "empty_structure" });
+  }
+  const prob = (id: string, over: Map<string, number>): number => {
+    const n = by.get(id);
+    if (!n) return 0;
+    if (over.has(id)) return over.get(id) ?? 0;
+    if (n.node_type === "basic") return pBasic(n);
+    const ps = n.inputs.map((c) => prob(c, over));
+    if (n.node_type === "and" || n.node_type === "inhibit") return ps.reduce((a, b) => a * b, 1);
+    if (n.node_type === "vote") {
+      const k = n.k ?? 1;
+      let dp = [1];
+      for (const q of ps) {
+        const next = new Array(dp.length + 1).fill(0);
+        dp.forEach((v, i) => {
+          next[i] += v * (1 - q);
+          next[i + 1] += v * q;
+        });
+        dp = next;
+      }
+      return dp.slice(k).reduce((a, b) => a + b, 0);
+    }
+    return 1 - ps.reduce((a, b) => a * (1 - b), 1);
+  };
+  const sets = (id: string, depth = 0): string[][] => {
+    const n = by.get(id);
+    if (!n || depth > 20) return [];
+    if (n.node_type === "basic") return [[id]];
+    const kids = n.inputs.map((c) => sets(c, depth + 1));
+    const cross = (lists: string[][][]) =>
+      lists.reduce<string[][]>(
+        (acc, l) => acc.flatMap((a) => l.map((b) => [...new Set([...a, ...b])])),
+        [[]],
+      );
+    if (n.node_type === "and" || n.node_type === "inhibit") return cross(kids);
+    if (n.node_type === "vote") {
+      const k = n.k ?? 1;
+      const out: string[][] = [];
+      const pick = (start: number, chosen: string[][][]) => {
+        if (chosen.length === k) return void out.push(...cross(chosen));
+        for (let i = start; i < kids.length; i++) pick(i + 1, [...chosen, kids[i] ?? []]);
+      };
+      pick(0, []);
+      return out;
+    }
+    return kids.flat();
+  };
+  let cuts = sets(spec.top_id).map((c) => [...new Set(c)]);
+  cuts = cuts.filter(
+    (c, i) => !cuts.some((o, j) => j !== i && o.length < c.length && o.every((e) => c.includes(e))),
+  );
+  const top = prob(spec.top_id, new Map());
+  const basics = spec.nodes.filter((n) => n.node_type === "basic");
+  const cutP = (c: string[]) => c.reduce((a, e) => a * pBasic(by.get(e) as FtNodeLike), 1);
+  const totalCut = cuts.reduce((a, c) => a + cutP(c), 0) || 1;
+  return {
+    mission_hours: input.mission_hours,
+    top_probability: issues.length > 0 ? null : top,
+    probability_method: "exact_inclusion_exclusion",
+    cut_sets: cuts
+      .map((c) => ({
+        event_ids: c,
+        labels: c.map((e) => by.get(e)?.label ?? e),
+        probability: cutP(c),
+      }))
+      .sort((a, b) => b.probability - a.probability),
+    events: basics.map((n) => {
+      const hi = prob(spec.top_id, new Map([[n.id, 1]]));
+      const lo = prob(spec.top_id, new Map([[n.id, 0]]));
+      return {
+        id: n.id,
+        label: n.label,
+        probability: pBasic(n),
+        birnbaum: hi - lo,
+        fussell_vesely:
+          cuts.filter((c) => c.includes(n.id)).reduce((a, c) => a + cutP(c), 0) / totalCut,
+        risk_achievement_worth: top > 0 ? hi / top : 1,
+        basis: {
+          kind: n.source?.kind ?? "probability",
+          beta: null,
+          eta: null,
+          mtbf_hours: null,
+          failures: null,
+          hours: null,
+          asset_code: null,
+        },
+      };
+    }),
+    issues,
+    interpretation: null,
+  };
+}
+
 function saveSystemModel(args: Args) {
   const input = (args?.["input"] ?? {}) as {
     study_id: number;
     rbd?: RbdSpecLike | null;
+    fta?: FtSpecLike | null;
+    fta_workspace?: unknown;
     workspace?: unknown;
     draft?: boolean;
   };
+  if (input.fta) {
+    savedFtas.set(input.study_id, {
+      spec: input.fta,
+      workspace: input.fta_workspace ?? savedFtas.get(input.study_id)?.workspace ?? null,
+    });
+  }
   if (input.rbd) {
     savedDiagrams.set(input.study_id, {
       spec: input.rbd,
@@ -1356,7 +1521,13 @@ function systemModel(args: Args) {
       workspace: savedDiagrams.get(studyId)?.workspace ?? null,
       draft: savedDiagrams.get(studyId)?.draft ?? false,
     },
-    fta: null,
+    fta: {
+      model_id: 90 + studyId,
+      row_version: 1,
+      title: "Arbre de défaillance",
+      spec: savedFtas.get(studyId)?.spec ?? sampleFt(),
+      workspace: savedFtas.get(studyId)?.workspace ?? null,
+    },
     ...savedAvailability(studyId),
     editable: true,
   };
@@ -1653,6 +1824,7 @@ export const RAMS_ANSWERS: Record<string, (args: Args) => unknown> = {
   get_reliability_study_system_model: systemModel,
   evaluate_reliability_study_rbd: rbdEvaluationAt,
   save_reliability_study_system_model: saveSystemModel,
+  evaluate_reliability_study_fault_tree: ftEvaluation,
   simulate_reliability_study_system: simulationAt,
   ...AVAILABILITY_ANSWERS,
   save_reliability_study_availability_models: (args) => saveAvailability(args, systemModel),

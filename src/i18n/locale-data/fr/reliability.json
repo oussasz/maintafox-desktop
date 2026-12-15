@@ -2272,7 +2272,8 @@
         "groupSelection": "Regrouper en cause commune",
         "ungroup": "Dégrouper",
         "addVote": "Ajouter un vote k parmi n",
-        "addSubsystem": "Ajouter un sous-système"
+        "addSubsystem": "Ajouter un sous-système",
+        "relayout": "Réorganiser l’arbre"
       },
       "tabs": {
         "models": "Modèles",
@@ -2406,7 +2407,9 @@
           "blocks": "Aucun bloc.",
           "wires": "Aucun connecteur.",
           "ccf": "Aucun groupe de cause commune.",
-          "degraded": "Aucun vote k parmi n."
+          "degraded": "Aucun vote k parmi n.",
+          "events": "Aucun événement de base.",
+          "gates": "Aucune porte."
         }
       },
       "params": {
@@ -2505,6 +2508,53 @@
         "subsystem_reused": "{{node}} : page déjà utilisée ailleurs.",
         "subsystem_cycle": "{{node}} : le sous-système se contient lui-même.",
         "cycle": "Le schéma contient une boucle."
+      },
+      "ft": {
+        "palette": {
+          "select": "Sélection",
+          "link": "Relier une porte à une entrée",
+          "basic": "Événement de base",
+          "or": "Porte OU",
+          "and": "Porte ET",
+          "vote": "Porte k parmi n",
+          "inhibit": "Porte d’inhibition",
+          "text": "Note",
+          "result": "Bloc probabilité de l’événement de tête",
+          "cutsets": "Bloc coupes minimales",
+          "importance": "Bloc importance des événements"
+        },
+        "panel": {
+          "params": "Paramètres",
+          "results": "Résultats",
+          "events": "Événements",
+          "gates": "Portes",
+          "ccf": "CCF"
+        },
+        "gate": "Porte",
+        "type": "Type",
+        "inputs": "Entrées",
+        "layout": "Disposition",
+        "relayout": "Réorganiser l’arbre",
+        "canvasHelp": "Glissez les éléments pour les placer, reliez une porte à ses entrées avec l’outil de liaison, redimensionnez un bloc par son coin inférieur droit.",
+        "defaults": {
+          "text": "Note"
+        },
+        "widget": {
+          "result": "Probabilité de l’événement de tête",
+          "cutsets": "Coupes minimales",
+          "importance": "Importance des événements"
+        },
+        "noteTitle": "Texte de la note",
+        "leave": {
+          "title": "Quitter avec un arbre incomplet ?",
+          "body": "L'arbre a une porte vide, un événement sans valeur ou une porte k parmi n sans k : il ne peut pas être enregistré. Quitter maintenant perd ce qui a été dessiné depuis le dernier état complet.",
+          "confirm": "Quitter sans enregistrer"
+        },
+        "close": "Retirer ce bloc de la page",
+        "canvas": "Arbre de défaillance",
+        "status": {
+          "notSaved": "Arbre incomplet : non enregistré"
+        }
       }
     },
     "availability": {
