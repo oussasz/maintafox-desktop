@@ -104,12 +104,20 @@
     "retryAttachments": "Réessayer les pièces jointes",
     "attachmentsFailed": "Pièces jointes non envoyées : {{names}}"
   },
+  "toast": {
+    "important": "Important",
+    "summaryTitle_one": "{{count}} nouveau message",
+    "summaryTitle_other": "{{count}} nouveaux messages",
+    "summaryBody_one": "{{first}} et 1 autre",
+    "summaryBody_other": "{{first}} et {{count}} autres"
+  },
   "recordKinds": {
     "work_orders": "Ordre de travail",
     "intervention_requests": "Demande d'intervention",
     "equipment": "Équipement",
     "work_permits": "Permis de travail",
-    "pm_plans": "Plan préventif"
+    "pm_plans": "Plan préventif",
+    "library_documents": "Document de la bibliothèque"
   },
   "record": {
     "protected": "Fiche protégée",
