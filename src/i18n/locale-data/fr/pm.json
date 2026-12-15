@@ -73,6 +73,9 @@
     }
   },
   "fields": {
+    "createdBy": "Créé par",
+    "proposedBy": "Proposé par",
+    "approvedBy": "Approuvé par",
     "code": "Code",
     "title": "Titre",
     "description": "Description",
@@ -222,6 +225,8 @@
     "next7": "7 prochains jours"
   },
   "labels": {
+    "byOn": "{{name}}, le {{date}}",
+    "selfApproved": "sans second regard (site exempté du double regard)",
     "active": "Actif",
     "inactive": "Inactif",
     "loading": "Chargement…",
@@ -291,6 +296,7 @@
     "period": "{{from}} – {{to}}"
   },
   "table": {
+    "publishedBy": "Publié par",
     "code": "Code",
     "title": "Titre",
     "asset": "Équipement",
@@ -504,7 +510,11 @@
     "jumpBody": "Ce relevé dépasse très largement l'usage habituel de ce compteur depuis le relevé précédent. Vérifiez la valeur saisie (une erreur de frappe déclencherait des maintenances à tort), puis confirmez si elle est exacte.",
     "jumpBack": "Corriger la valeur",
     "jumpConfirm": "Oui, la valeur est exacte",
-    "PM_CODE_NOT_IN_LIST": "« {{code}} » n'est pas une valeur active de la liste de référence concernée."
+    "PM_CODE_NOT_IN_LIST": "« {{code}} » n'est pas une valeur active de la liste de référence concernée.",
+    "PM_APPROVER_IS_AUTHOR": "Vous avez créé ou proposé le plan {{plan}} : une autre personne l'approuve (double regard).",
+    "PM_APPROVAL_AUTHOR_UNKNOWN": "Plan {{plan}} : la personne qui l'a proposé n'est pas enregistrée (proposé avant la mise à jour). Remettez-le en brouillon et proposez-le à nouveau.",
+    "PM_PUBLISHER_IS_AUTHOR": "Vous avez rédigé la version {{version}} du plan {{plan}} : une autre personne la publie (double regard).",
+    "PM_PUBLISH_AUTHOR_UNKNOWN": "Version {{version}} du plan {{plan}} : la personne qui l'a rédigée n'est pas enregistrée (rédigée avant la mise à jour). Modifiez-la une fois, puis une autre personne la publie."
   },
   "tolerance": {
     "title": "Fenêtre de tolérance",
