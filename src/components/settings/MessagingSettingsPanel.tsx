@@ -5,6 +5,7 @@ import { useTranslation } from "react-i18next";
 import { messagingErrorText } from "@/components/messaging/messaging-format";
 import { Button } from "@/components/ui/button";
 import { ErrorState, LoadingState } from "@/components/ui/data-state";
+import { HelpHint } from "@/components/ui/help-hint";
 import { Input } from "@/components/ui/input";
 import { isStepUpCancelled, useStepUp } from "@/hooks/use-step-up";
 import { i18n } from "@/i18n/config";
@@ -108,7 +109,12 @@ export function MessagingSettingsPanel() {
   const changed = years !== setting.retention_years;
   return (
     <section className="max-w-2xl space-y-f13" aria-label={t("retention.title")}>
-      <h3 className="text-sm font-semibold text-text-primary">{t("retention.title")}</h3>
+      <div className="flex items-center gap-f8">
+        <h3 className="text-sm font-semibold text-text-primary">{t("retention.title")}</h3>
+        <HelpHint label={t("retention.title")}>
+          <p style={{ textWrap: "pretty" }}>{t("retention.explain")}</p>
+        </HelpHint>
+      </div>
       <p className="text-sm text-text-secondary">
         {t("retention.current", { years: setting.retention_years })}
       </p>
@@ -171,9 +177,6 @@ export function MessagingSettingsPanel() {
         ) : null}
       </div>
 
-      <p className="text-xs text-text-muted" style={{ textWrap: "pretty" }}>
-        {t("retention.explain")}
-      </p>
       {saveError ? (
         <p className="text-sm text-status-danger" role="alert">
           {saveError}
