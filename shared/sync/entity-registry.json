@@ -2270,9 +2270,45 @@
       "apply_priority": 6,
       "parents": [
         "pm_plans",
-        "equipment_meters"
+        "equipment_meters",
+        "user_accounts"
       ],
-      "sync_status": "synced"
+      "sync_status": "synced",
+      "author_fields": [
+        {
+          "field": "created_by_sync_id",
+          "guards": []
+        },
+        {
+          "field": "changed_by_sync_id",
+          "guards": [
+            "effective_from",
+            "effective_to",
+            "trigger_definition_json",
+            "task_package_json",
+            "required_parts_json",
+            "required_skills_json",
+            "required_tools_json",
+            "estimated_duration_hours",
+            "planned_crew_size",
+            "estimated_labor_cost",
+            "estimated_parts_cost",
+            "estimated_service_cost",
+            "change_reason"
+          ]
+        },
+        {
+          "field": "published_by_sync_id",
+          "guards": [
+            "published_at",
+            "self_published"
+          ]
+        },
+        {
+          "field": "delete_requested_by_sync_id",
+          "guards": []
+        }
+      ]
     },
     {
       "entity_type": "pm_plans",
@@ -2284,9 +2320,48 @@
         "teams",
         "equipment",
         "reference_values",
-        "org_nodes"
+        "org_nodes",
+        "user_accounts"
       ],
-      "sync_status": "synced"
+      "sync_status": "synced",
+      "author_fields": [
+        {
+          "field": "created_by_sync_id",
+          "guards": []
+        },
+        {
+          "field": "proposed_by_sync_id",
+          "guards": [
+            "proposed_at"
+          ]
+        },
+        {
+          "field": "approved_by_sync_id",
+          "guards": [
+            "approved_at",
+            "self_approved"
+          ]
+        },
+        {
+          "field": "changed_by_sync_id",
+          "guards": [
+            "title",
+            "description",
+            "strategy_type",
+            "criticality_value_sync_id",
+            "assigned_team_sync_id",
+            "requires_shutdown",
+            "requires_permit",
+            "is_active",
+            "lifecycle_status",
+            "current_version_sync_id"
+          ]
+        },
+        {
+          "field": "delete_requested_by_sync_id",
+          "guards": []
+        }
+      ]
     },
     {
       "entity_type": "pm_trigger_events",

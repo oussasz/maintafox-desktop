@@ -1422,8 +1422,36 @@ async fn a_version_published_after_the_refusal_arrived_is_told_of() {
         &format!("SELECT entity_sync_id FROM pm_plan_versions WHERE id = {version}"),
     )
     .await;
+    // Published by a second person holding `pm.edit` (four-eyes judged on arrival, `pm::sync_check`).
+    let pm_edit_role = scalar(
+        &f.db,
+        &format!(
+            "SELECT rp.role_id FROM role_permissions rp JOIN permissions p ON p.id = rp.permission_id \
+             WHERE p.name = '{}' ORDER BY rp.role_id LIMIT 1",
+            crate::rbac::permissions::PM_EDIT
+        ),
+    )
+    .await;
+    exec(
+        &f.db,
+        &format!(
+            "INSERT OR IGNORE INTO user_scope_assignments (entity_sync_id, user_id, role_id, scope_type, \
+             created_at, updated_at, row_version) VALUES ('rs-usa-pm-{0}', {0}, {pm_edit_role}, 'tenant', \
+             strftime('%Y-%m-%dT%H:%M:%SZ','now'), strftime('%Y-%m-%dT%H:%M:%SZ','now'), 1)",
+            f.reviewer
+        ),
+    )
+    .await;
+    let publisher_sid = text(
+        &f,
+        &format!("SELECT entity_sync_id FROM user_accounts WHERE id = {}", f.reviewer),
+    )
+    .await;
     let mut published = wire_of(&f, "pm_plan_versions", &version_sid).await;
     published.insert("status".into(), "published".into());
+    published.insert("published_by_sync_id".into(), publisher_sid.into());
+    published.insert("published_at".into(), "2026-10-26T11:00:00Z".into());
+    published.insert("self_published".into(), 0.into());
     let o = apply_wire(&f, "pm_plan_versions", &version_sid, "upsert", &published).await;
     assert_eq!(conflict_code(&o), None, "{o:?}");
     assert_eq!(told().await, 1, "the proposer is told, the version named");

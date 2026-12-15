@@ -620,6 +620,22 @@ const VALUE_OVERRIDES: &[(&str, &str, &str)] = &[
     // (`wo::closeout_sync`); the generic work order has a generic status, so its task is optional.
     ("work_order_tasks", "is_mandatory", "0"),
     ("pm_plan_versions", "planned_crew_size", "2"),
+    // A generic PM plan or version names nobody (who did what is judged on arrival with the rights
+    // held there, `pm::sync_check`): applied and recorded as a change whose author was not received.
+    ("pm_plans", "created_by_id", "NULL"),
+    ("pm_plans", "proposed_by_id", "NULL"),
+    ("pm_plans", "proposed_at", "NULL"),
+    ("pm_plans", "approved_by_id", "NULL"),
+    ("pm_plans", "approved_at", "NULL"),
+    ("pm_plans", "self_approved", "NULL"),
+    ("pm_plans", "changed_by_id", "NULL"),
+    ("pm_plans", "delete_requested_by_id", "NULL"),
+    ("pm_plan_versions", "created_by_id", "NULL"),
+    ("pm_plan_versions", "changed_by_id", "NULL"),
+    ("pm_plan_versions", "published_by_id", "NULL"),
+    ("pm_plan_versions", "published_at", "NULL"),
+    ("pm_plan_versions", "self_published", "NULL"),
+    ("pm_plan_versions", "delete_requested_by_id", "NULL"),
     ("schedule_candidates", "planned_crew_size", "2"),
     // Timetables (migrations 192, 197): calendar days, a weekly cycle, percentages in range.
     ("site_work_weeks", "effective_from", "'2026-12-01'"),

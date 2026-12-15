@@ -13,6 +13,7 @@ pub mod queries;
 pub mod reason_catalog;
 pub mod schedule;
 pub mod scheduler;
+pub mod sync_check;
 pub mod version_clash;
 pub mod wo_content;
 
@@ -24,5 +25,7 @@ mod benchmark_tests;
 mod duplicate_tests;
 #[cfg(test)]
 mod four_eyes_tests;
+#[cfg(test)]
+mod sync_check_tests;
 #[cfg(test)]
 mod tests;
