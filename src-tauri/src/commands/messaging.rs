@@ -123,9 +123,7 @@ pub async fn msg_show_toast(
     let user = require_session!(state);
     require_permission!(state, &user, MSG_USE, PermissionScope::Global);
     if title.trim().is_empty() {
-        return Err(AppError::ValidationFailed(vec![
-            "GATE_CMD_MSG_TOAST_TITLE_REQUIRED: title is required.".into(),
-        ]));
+        return Ok(false);
     }
     // A device without a notification service is not an error: the badge still shows the message.
     Ok(app
