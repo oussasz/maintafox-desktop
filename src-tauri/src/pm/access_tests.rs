@@ -82,7 +82,7 @@ fn plan_input(code: &str, scope_type: &str, scope_id: Option<i64>) -> CreatePmPl
 }
 
 async fn plan(db: &DatabaseConnection, code: &str, scope_type: &str, scope_id: Option<i64>) -> i64 {
-    queries::create_pm_plan(db, plan_input(code, scope_type, scope_id))
+    queries::create_pm_plan(db, plan_input(code, scope_type, scope_id), 1)
         .await
         .expect("create plan")
         .id
@@ -107,6 +107,7 @@ async fn version(db: &DatabaseConnection, plan_id: i64) -> i64 {
             estimated_service_cost: None,
             change_reason: None,
         },
+        1,
     )
     .await
     .expect("create version")
@@ -202,6 +203,7 @@ async fn propose(db: &DatabaseConnection, plan_id: i64) {
             expected_row_version: row_version(db, plan_id).await,
             next_status: "proposed".to_string(),
         },
+        1,
     )
     .await
     .expect("propose");
@@ -571,7 +573,7 @@ async fn a_site_move_is_recorded_with_the_update() {
             ..no_change()
         },
         Some(&checked),
-        Some(f.sites_ab),
+        i64::from(f.sites_ab),
     )
     .await
     .expect("update");
@@ -604,7 +606,7 @@ async fn a_site_move_is_recorded_with_the_update() {
     assert_eq!(by_local_id, 0, "never the local id");
 
     // A refused update records nothing (stale version: rolled back with it).
-    queries::update_pm_plan_recorded(db, f.plan_a, rv, no_change(), Some(&checked), Some(f.sites_ab))
+    queries::update_pm_plan_recorded(db, f.plan_a, rv, no_change(), Some(&checked), i64::from(f.sites_ab))
         .await
         .expect_err("stale");
     let recorded = scalar(
@@ -644,7 +646,7 @@ async fn an_update_is_refused_when_the_plans_site_moved_after_the_check() {
             ..no_change()
         },
         Some(&checked),
-        Some(f.site_a),
+        i64::from(f.site_a),
     )
     .await
     .expect_err("anchor moved");

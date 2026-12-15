@@ -332,6 +332,7 @@ async fn my_pm_follows_the_pm_page_overdue_rule() {
             requires_permit: false,
             is_active: Some(true),
         },
+        1,
     )
     .await
     .expect("pm plan");
@@ -353,6 +354,7 @@ async fn my_pm_follows_the_pm_page_overdue_rule() {
             estimated_service_cost: None,
             change_reason: None,
         },
+        1,
     )
     .await
     .expect("pm version");

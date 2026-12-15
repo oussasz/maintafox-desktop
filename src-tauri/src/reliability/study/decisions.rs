@@ -96,7 +96,7 @@ async fn decision_site<C: ConnectionTrait>(db: &C, study_id: i64, equipment_id: 
 }
 
 /// Rule of a site already resolved (`None`: unresolved).
-async fn site_rule<C: ConnectionTrait>(db: &C, site: Option<i64>) -> AppResult<SelfApprovalRule> {
+pub(crate) async fn site_rule<C: ConnectionTrait>(db: &C, site: Option<i64>) -> AppResult<SelfApprovalRule> {
     let Some(site) = site else {
         return Ok(SelfApprovalRule::SiteUnresolved);
     };
@@ -110,7 +110,7 @@ async fn site_rule<C: ConnectionTrait>(db: &C, site: Option<i64>) -> AppResult<S
 }
 
 /// The stricter of two rules: the proposer may approve only when both allow it.
-fn strictest(a: SelfApprovalRule, b: SelfApprovalRule) -> SelfApprovalRule {
+pub(crate) fn strictest(a: SelfApprovalRule, b: SelfApprovalRule) -> SelfApprovalRule {
     use SelfApprovalRule::{Allowed, FourEyes, SiteUnresolved};
     match (a, b) {
         (Allowed, Allowed) => Allowed,
@@ -1099,6 +1099,7 @@ pub async fn apply_decision(
                 trigger_definition_json: Some(trig),
                 change_note: title,
             },
+            actor_id,
         )
         .await?;
     } else {

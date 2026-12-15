@@ -444,7 +444,9 @@ pub async fn apply(db: &DatabaseConnection, rows: &[StagedRow], user_id: i32) ->
             estimated_service_cost: None,
             change_reason: None,
         };
-        match crate::pm::queries::update_pm_plan_version(db, version_id, plan.row_version, input).await {
+        match crate::pm::queries::update_pm_plan_version(db, version_id, plan.row_version, input, i64::from(user_id))
+            .await
+        {
             Ok(_) => out.extend(each(&lines, "updated", "")),
             Err(e) => out.extend(each(&lines, "failed", &format!("{code} : {}", app_error_text(&e)))),
         }

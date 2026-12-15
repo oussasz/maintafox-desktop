@@ -44,6 +44,21 @@ pub struct PmPlan {
     /// installed nowhere — plant-wide roles only. Derived on read.
     #[serde(default)]
     pub access_node_id: Option<i64>,
+    /// Who created, proposed and approved the plan, by name (migration 308; `None`: not recorded,
+    /// a plan written before that version). `self_approved` = 1: approved without a second person,
+    /// on a site that opted out of four-eyes (`pm::four_eyes`).
+    #[serde(default)]
+    pub created_by_name: Option<String>,
+    #[serde(default)]
+    pub proposed_by_name: Option<String>,
+    #[serde(default)]
+    pub proposed_at: Option<String>,
+    #[serde(default)]
+    pub approved_by_name: Option<String>,
+    #[serde(default)]
+    pub approved_at: Option<String>,
+    #[serde(default)]
+    pub self_approved: Option<i64>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -72,6 +87,16 @@ pub struct PmPlanVersion {
     pub row_version: i64,
     pub created_at: String,
     pub updated_at: String,
+    /// Who created and who published the version, by name (migration 308; `None`: not recorded).
+    /// `self_published` = 1: published by its author on a site that opted out of four-eyes.
+    #[serde(default)]
+    pub created_by_name: Option<String>,
+    #[serde(default)]
+    pub published_by_name: Option<String>,
+    #[serde(default)]
+    pub published_at: Option<String>,
+    #[serde(default)]
+    pub self_published: Option<i64>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]

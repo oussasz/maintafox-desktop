@@ -63,7 +63,7 @@ pub async fn create_pm_plan(input: CreatePmPlanInput, state: State<'_, AppState>
         input.asset_scope_id,
     )
     .await?;
-    queries::create_pm_plan(&state.db, input).await
+    queries::create_pm_plan(&state.db, input, i64::from(user.user_id)).await
 }
 
 #[tauri::command]
@@ -94,7 +94,7 @@ pub async fn update_pm_plan(
         expected_row_version,
         input,
         Some(&checked),
-        Some(user.user_id),
+        i64::from(user.user_id),
     )
     .await
 }
@@ -113,7 +113,31 @@ pub async fn transition_pm_plan_lifecycle(
         crate::rbac::permissions::PM_EDIT
     };
     require_on_plan(&state, &user, permission, input.plan_id).await?;
-    queries::transition_pm_plan_lifecycle(&state.db, input).await
+    // Four-eyes on the approval (`pm::four_eyes`), judged with the session user.
+    queries::transition_pm_plan_lifecycle(&state.db, input, i64::from(user.user_id)).await
+}
+
+/// Whether the session user may approve the plan now under four-eyes (`pm::four_eyes`), read only:
+/// the screen greys the approve step with the server's own reason; the approval is checked again
+/// when it is made. Needs `pm.approve` at the plan's anchor, as the approval.
+#[tauri::command]
+pub async fn check_pm_plan_approval(plan_id: i64, state: State<'_, AppState>) -> AppResult<()> {
+    let user = require_session!(state);
+    require_on_plan(&state, &user, crate::rbac::permissions::PM_APPROVE, plan_id).await?;
+    crate::pm::four_eyes::check_plan_approval(&state.db, plan_id, i64::from(user.user_id))
+        .await
+        .map(|_| ())
+}
+
+/// Whether the session user may publish the version now under four-eyes (`pm::four_eyes`), read
+/// only, as [`check_pm_plan_approval`]. Needs `pm.edit` at the plan's anchor, as the publish.
+#[tauri::command]
+pub async fn check_pm_version_publish(version_id: i64, state: State<'_, AppState>) -> AppResult<()> {
+    let user = require_session!(state);
+    require_on_version(&state, &user, crate::rbac::permissions::PM_EDIT, version_id).await?;
+    crate::pm::four_eyes::check_version_publish(&state.db, version_id, i64::from(user.user_id))
+        .await
+        .map(|_| ())
 }
 
 #[tauri::command]
@@ -131,7 +155,7 @@ pub async fn create_pm_plan_version(
 ) -> AppResult<PmPlanVersion> {
     let user = require_session!(state);
     require_on_plan(&state, &user, crate::rbac::permissions::PM_CREATE, pm_plan_id).await?;
-    queries::create_pm_plan_version(&state.db, pm_plan_id, input).await
+    queries::create_pm_plan_version(&state.db, pm_plan_id, input, i64::from(user.user_id)).await
 }
 
 #[tauri::command]
@@ -143,7 +167,14 @@ pub async fn update_pm_plan_version(
 ) -> AppResult<PmPlanVersion> {
     let user = require_session!(state);
     require_on_version(&state, &user, crate::rbac::permissions::PM_EDIT, version_id).await?;
-    queries::update_pm_plan_version(&state.db, version_id, expected_row_version, input).await
+    queries::update_pm_plan_version(
+        &state.db,
+        version_id,
+        expected_row_version,
+        input,
+        i64::from(user.user_id),
+    )
+    .await
 }
 
 #[tauri::command]
@@ -153,7 +184,7 @@ pub async fn publish_pm_plan_version(
 ) -> AppResult<PmPlanVersion> {
     let user = require_session!(state);
     require_on_version(&state, &user, crate::rbac::permissions::PM_EDIT, input.version_id).await?;
-    queries::publish_pm_plan_version(&state.db, input).await
+    queries::publish_pm_plan_version(&state.db, input, i64::from(user.user_id)).await
 }
 
 #[tauri::command]
@@ -389,7 +420,7 @@ pub async fn create_pm_revision_from_finding(finding_id: i64, state: State<'_, A
         finding_id,
     )
     .await?;
-    crate::pm::plan_tools::create_pm_revision_from_finding(&state.db, finding_id).await
+    crate::pm::plan_tools::create_pm_revision_from_finding(&state.db, finding_id, i64::from(user.user_id)).await
 }
 
 /// "Dupliquer ce plan" (L6-11): a draft copy of a plan onto a target asset or scope, with
@@ -413,7 +444,7 @@ pub async fn duplicate_pm_plan(
         anchor,
     )
     .await?;
-    crate::pm::duplicate::duplicate_pm_plan(&state.db, input, Some(i64::from(user.user_id))).await
+    crate::pm::duplicate::duplicate_pm_plan(&state.db, input, i64::from(user.user_id)).await
 }
 
 /// Where the reader holds `pm.view` (held nowhere: refused as before); filters the lists.
@@ -554,5 +585,5 @@ pub async fn set_pm_plan_covered_by(
 ) -> AppResult<crate::pm::coverage::PmPlanCoverage> {
     let user = require_session!(state);
     require_on_plan(&state, &user, crate::rbac::permissions::PM_EDIT, plan_id).await?;
-    crate::pm::coverage::set_covered_by(&state.db, plan_id, covered_by_plan_id).await
+    crate::pm::coverage::set_covered_by(&state.db, plan_id, covered_by_plan_id, i64::from(user.user_id)).await
 }

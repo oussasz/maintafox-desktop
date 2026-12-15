@@ -5,6 +5,7 @@ pub mod compliance;
 pub mod coverage;
 pub mod domain;
 pub mod duplicate;
+pub mod four_eyes;
 pub mod generation;
 pub mod generation_control;
 pub mod plan_tools;
@@ -21,5 +22,7 @@ mod access_tests;
 mod benchmark_tests;
 #[cfg(test)]
 mod duplicate_tests;
+#[cfg(test)]
+mod four_eyes_tests;
 #[cfg(test)]
 mod tests;
