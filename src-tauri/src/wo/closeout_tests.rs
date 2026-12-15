@@ -1413,10 +1413,12 @@ pub(crate) mod tests {
         }
     }
 
-    /// #185 N-R2-2 interim (CMMS Advisor 2026-10-27): a work order coded on two PCs before they
-    /// synced holds two failure-coding rows. Whatever order they were inserted in, every reader
-    /// uses the same one (`closeout::failure_detail_of_wo_sql`): the close-out form and gate, the
-    /// reliability "missing failure mode" list, and the save that edits it. Nothing is merged.
+    /// #185 N-R2-2 (CMMS Advisor 2026-10-27, migration 307): a work order coded on two PCs before
+    /// they synced holds two failure-coding rows. Whatever order they arrived in, the same one is
+    /// active and the other marked duplicate (`wo::failure_coding_duplicates`, as the apply of a
+    /// received row does), and every reader uses the active one
+    /// (`closeout::failure_detail_of_wo_sql`): the close-out form and gate, the reliability
+    /// "missing failure mode" list, and the save that edits it. Nothing is merged.
     #[tokio::test]
     async fn two_failure_coding_rows_are_read_as_the_same_one_whatever_their_order() {
         let mut seen = Vec::new();
@@ -1446,7 +1448,8 @@ pub(crate) mod tests {
                 db.execute(Statement::from_sql_and_values(
                     DbBackend::Sqlite,
                     "INSERT INTO work_order_failure_details (work_order_id, symptom_id, failure_mode_id, \
-                     failure_cause_id, failure_mechanism_id, notes, entity_sync_id) VALUES (?, ?, ?, ?, ?, ?, ?)",
+                     failure_cause_id, failure_mechanism_id, notes, entity_sync_id, is_duplicate) \
+                     VALUES (?, ?, ?, ?, ?, ?, ?, 1)",
                     [
                         wo_id.into(),
                         symptom.into(),
@@ -1460,6 +1463,22 @@ pub(crate) mod tests {
                 .await
                 .expect("coding row");
             }
+            let rows = crate::wo::failure_coding_duplicates::mark_duplicates_of_wo(&db, wo_id)
+                .await
+                .expect("mark duplicates");
+            assert_eq!(rows, 2);
+            let active: String = db
+                .query_one(Statement::from_sql_and_values(
+                    DbBackend::Sqlite,
+                    "SELECT entity_sync_id FROM work_order_failure_details WHERE work_order_id = ? AND is_duplicate = 0",
+                    [wo_id.into()],
+                ))
+                .await
+                .expect("active row")
+                .expect("one active row")
+                .try_get_by_index(0)
+                .expect("sync id");
+            assert_eq!(active, "fd-n-r2-2-a", "a_first: {a_first}");
 
             // The completion gate (`wo::execution`) reads the coded row.
             let gates = crate::wo::execution::evaluate_completion_gates(&db, wo_id)
@@ -1472,9 +1491,21 @@ pub(crate) mod tests {
                 );
             }
 
-            // The close-out form shows the chosen row first.
+            // The close-out form shows the chosen row only; both rows are kept.
             let details = closeout::get_failure_details(&db, wo_id).await.expect("details");
-            assert_eq!(details.len(), 2, "nothing merged or deleted");
+            assert_eq!(details.len(), 1, "only the active row is read");
+            let kept: i64 = db
+                .query_one(Statement::from_sql_and_values(
+                    DbBackend::Sqlite,
+                    "SELECT COUNT(*) AS n FROM work_order_failure_details WHERE work_order_id = ?",
+                    [wo_id.into()],
+                ))
+                .await
+                .expect("count")
+                .expect("row")
+                .try_get("", "n")
+                .expect("n");
+            assert_eq!(kept, 2, "nothing merged or deleted");
             assert_eq!(details[0].notes.as_deref(), Some("A"), "a_first: {a_first}");
 
             // The close-out gate reads the coded row: no "failure mode required".

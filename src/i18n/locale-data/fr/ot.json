@@ -177,7 +177,8 @@
       "WO_DOWNTIME_UNCLOSED": "Arrêt non clôturé",
       "WO_DOWNTIME_SUM_EXCEEDS_WINDOW": "Arrêts supérieurs à la durée de l'OT",
       "WO_DOWNTIME_OVERLAP": "Arrêts qui se chevauchent",
-      "PERMIT_SITE_NOT_EQUIPMENT_SITE": "Site du permis différent de celui de l'équipement"
+      "PERMIT_SITE_NOT_EQUIPMENT_SITE": "Site du permis différent de celui de l'équipement",
+      "WO_FAILURE_CODING_DUPLICATE": "Codification de défaillance saisie sur deux postes (doublon conservé)"
     },
     "domain": {
       "failure_coding": "Codification des défaillances",
@@ -202,7 +203,9 @@
       "permit_code": "Permis",
       "status": "Statut du permis",
       "equipment_code": "Équipement",
-      "linked_work_order_id": "OT lié n°"
+      "linked_work_order_id": "OT lié n°",
+      "wo_code": "OT",
+      "duplicate_count": "Codifications en doublon"
     },
     "approverPick": "Approbateur (autre que vous)",
     "approverNoneAvailable": "Aucun approbateur disponible : personnel actif avec un compte, autre que vous.",

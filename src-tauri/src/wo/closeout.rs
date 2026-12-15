@@ -224,11 +224,13 @@ const VALID_RECURRENCE_LEVELS: &[&str] = &["none", "low", "medium", "high"];
 /// figures — so that they read the same row on every PC when two PCs each coded the same work
 /// order before they synced (#185 N-R2-2). The rule is permanent (CMMS Advisor 2026-10-27): the
 /// row with the smallest `entity_sync_id`, the same on every PC (the table has no creation time);
-/// `id` (local) only breaks a tie between rows not yet given a sync identity. Rows are neither
-/// merged nor deleted here.
+/// `id` (local) only breaks a tie between rows not yet given a sync identity. Since migration 307
+/// the other rows are marked duplicate (`is_duplicate`, `wo::failure_coding_duplicates`), so only
+/// the active row is read; the order stays as the tie fallback. Rows are neither merged nor
+/// deleted here.
 pub(crate) fn failure_detail_of_wo_sql(wo: &str) -> String {
     format!(
-        "(SELECT x.id FROM work_order_failure_details x WHERE x.work_order_id = {wo} \
+        "(SELECT x.id FROM work_order_failure_details x WHERE x.work_order_id = {wo} AND x.is_duplicate = 0 \
          ORDER BY x.entity_sync_id, x.id LIMIT 1)"
     )
 }
@@ -2152,13 +2154,15 @@ async fn ensure_within_reopen_window(txn: &impl ConnectionTrait, wo_id: i64) -> 
 // E) get_failure_details — list failure detail rows
 // ═══════════════════════════════════════════════════════════════════════════════
 
-/// List all failure detail records for a WO, the one every reader uses
-/// ([`failure_detail_of_wo_sql`]) first.
+/// The failure coding of a WO: its active row only, the one every reader uses
+/// ([`failure_detail_of_wo_sql`]). A duplicate received from another PC (migration 307) is kept in
+/// the table and raised for review in the data-integrity list, never shown or counted as a second
+/// coding (the WO snapshot, the printed sheet, the PM finding of a closed WO).
 pub async fn get_failure_details(db: &impl ConnectionTrait, wo_id: i64) -> AppResult<Vec<WoFailureDetail>> {
     let rows = db
         .query_all(Statement::from_sql_and_values(
             DbBackend::Sqlite,
-            format!("{FAILURE_DETAIL_SELECT} WHERE fd.work_order_id = ? ORDER BY fd.entity_sync_id, fd.id"),
+            format!("{FAILURE_DETAIL_SELECT} WHERE fd.work_order_id = ? AND fd.is_duplicate = 0"),
             [wo_id.into()],
         ))
         .await?;
