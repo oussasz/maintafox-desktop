@@ -7,11 +7,13 @@
  * Phase 2 – Sub-phase 04 – Sprint S4.
  */
 
+import type { ColumnDef } from "@tanstack/react-table";
 import { Save } from "lucide-react";
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 
 import { UrgencyBadge } from "@/components/common/urgency/UrgencyBadge";
+import { DataTable } from "@/components/data/DataTable";
 import { useDiReferenceLabels } from "@/components/di/di-reference-labels";
 import { Button } from "@/components/ui/button";
 import { ErrorState } from "@/components/ui/data-state";
@@ -22,6 +24,8 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
+import { EmptyState } from "@/components/ui/empty-state";
+import { HelpHint } from "@/components/ui/help-hint";
 import { Input } from "@/components/ui/input";
 import { Switch } from "@/components/ui/switch";
 import { describeAppError } from "@/lib/app-error";
@@ -46,6 +50,44 @@ interface RuleDraft {
   dirty: boolean;
 }
 
+/** One rule as a table line, with its unsaved edits. */
+interface RuleLine {
+  rule: DiSlaRule;
+  draft: RuleDraft;
+}
+
+type HoursField =
+  | "target_response_hours"
+  | "target_resolution_hours"
+  | "escalation_threshold_hours";
+
+/** One editable hours column; the handler is read from `live` so the field keeps its focus. */
+function hoursColumn(
+  live: {
+    current: { updateDraft: (id: number, patch: Partial<Omit<RuleDraft, "dirty">>) => void };
+  },
+  id: string,
+  header: string,
+  field: HoursField,
+): ColumnDef<RuleLine> {
+  return {
+    id,
+    header,
+    enableSorting: false,
+    cell: ({ row: { original: l } }) => (
+      <Input
+        type="number"
+        min={0}
+        step={1}
+        aria-label={header}
+        className="w-24 text-end"
+        value={l.draft[field]}
+        onChange={(e) => live.current.updateDraft(l.rule.id, { [field]: e.target.value })}
+      />
+    ),
+  };
+}
+
 // ── Component ───────────────────────────────────────────────────────────────
 
 export function DiSlaRulesPanel({ open, onClose }: DiSlaRulesPanelProps) {
@@ -53,13 +95,16 @@ export function DiSlaRulesPanel({ open, onClose }: DiSlaRulesPanelProps) {
   const { originLabel } = useDiReferenceLabels();
   // L1-28: a rule is named by what it covers, in the user's language (the stored name is the
   // seed's English label, e.g. "Critical - All Origins").
-  const ruleScope = (rule: DiSlaRule): string => {
-    const parts = [rule.origin_type ? originLabel(rule.origin_type) : t("sla.scopeAllOrigins")];
-    if (rule.asset_criticality_class) {
-      parts.push(t("sla.scopeCriticality", { code: rule.asset_criticality_class }));
-    }
-    return parts.join(" · ");
-  };
+  const ruleScope = useCallback(
+    (rule: DiSlaRule): string => {
+      const parts = [rule.origin_type ? originLabel(rule.origin_type) : t("sla.scopeAllOrigins")];
+      if (rule.asset_criticality_class) {
+        parts.push(t("sla.scopeCriticality", { code: rule.asset_criticality_class }));
+      }
+      return parts.join(" · ");
+    },
+    [originLabel, t],
+  );
 
   const [rules, setRules] = useState<DiSlaRule[]>([]);
   const [saveError, setSaveError] = useState<string | null>(null);
@@ -150,6 +195,84 @@ export function DiSlaRulesPanel({ open, onClose }: DiSlaRulesPanelProps) {
     [drafts, loadRules, t],
   );
 
+  // The cells keep their identity while a field is typed in (it keeps its focus): they read the
+  // latest handlers and the saving flag from this ref, and the draft travels with the row.
+  const live = useRef({ updateDraft, handleSave, savingId });
+  live.current = { updateDraft, handleSave, savingId };
+
+  const lines = useMemo<RuleLine[]>(
+    () =>
+      rules.flatMap((rule) => {
+        const draft = drafts[rule.id];
+        return draft ? [{ rule, draft }] : [];
+      }),
+    [rules, drafts],
+  );
+
+  const columns = useMemo<ColumnDef<RuleLine>[]>(
+    () => [
+      {
+        id: "name",
+        header: t("sla.columns.name"),
+        enableSorting: false,
+        meta: { frozen: true },
+        cell: ({ row: { original: l } }) => (
+          <span className="font-medium" title={l.rule.name}>
+            {ruleScope(l.rule)}
+          </span>
+        ),
+      },
+      {
+        id: "urgency",
+        header: t("sla.columns.urgency"),
+        enableSorting: false,
+        cell: ({ row: { original: l } }) => <UrgencyBadge code={l.rule.urgency_level} />,
+      },
+      hoursColumn(live, "response", t("sla.columns.response"), "target_response_hours"),
+      hoursColumn(live, "resolution", t("sla.columns.resolution"), "target_resolution_hours"),
+      hoursColumn(live, "escalation", t("sla.columns.escalation"), "escalation_threshold_hours"),
+      {
+        id: "active",
+        header: t("sla.columns.active"),
+        enableSorting: false,
+        cell: ({ row: { original: l } }) => (
+          <div className="flex items-center gap-f8">
+            <Switch
+              checked={l.draft.is_active}
+              onCheckedChange={(checked) =>
+                live.current.updateDraft(l.rule.id, { is_active: checked })
+              }
+              aria-label={t("sla.columns.active")}
+            />
+            {/* L1-28: an inactive rule still leaves a target: the urgency scale's. */}
+            {!l.draft.is_active && (
+              <span className="text-xs text-text-muted">{t("sla.inactiveHint")}</span>
+            )}
+          </div>
+        ),
+      },
+      {
+        id: "save",
+        header: () => <span className="sr-only">{t("sla.save")}</span>,
+        enableSorting: false,
+        enableResizing: false,
+        meta: { className: "text-end" },
+        cell: ({ row: { original: l } }) => (
+          <Button
+            variant="outline"
+            size="compact"
+            disabled={!l.draft.dirty || live.current.savingId === l.rule.id}
+            onClick={() => void live.current.handleSave(l.rule)}
+          >
+            <Save />
+            {live.current.savingId === l.rule.id ? t("sla.saving") : t("sla.save")}
+          </Button>
+        ),
+      },
+    ],
+    [t, ruleScope],
+  );
+
   return (
     <Dialog open={open} onOpenChange={(o) => !o && onClose()}>
       <DialogContent
@@ -159,8 +282,6 @@ export function DiSlaRulesPanel({ open, onClose }: DiSlaRulesPanelProps) {
         <DialogHeader>
           <DialogTitle>{t("sla.title")}</DialogTitle>
           <p className="text-sm text-text-muted">{t("sla.description")}</p>
-          <p className="text-xs text-text-muted">{t("sla.scaleHint")}</p>
-          <p className="text-xs text-text-muted">{t("sla.escalationHint")}</p>
         </DialogHeader>
         {saveError ? (
           <p className="text-sm text-tone-danger-fg" role="alert">
@@ -168,115 +289,37 @@ export function DiSlaRulesPanel({ open, onClose }: DiSlaRulesPanelProps) {
           </p>
         ) : null}
 
-        <div className="flex-1 overflow-auto min-h-0">
+        <div className="min-h-0 flex-1 overflow-auto">
           {loadError != null ? (
-            <div className="p-4">
+            <div className="p-f13">
               <ErrorState error={loadError} onRetry={() => void loadRules()} retrying={loading} />
             </div>
           ) : loading ? (
-            <p className="text-sm text-text-muted p-4">{t("sla.loading")}</p>
+            <p className="p-f13 text-sm text-text-muted">{t("sla.loading")}</p>
           ) : rules.length === 0 ? (
-            <p className="text-sm text-text-muted p-4">{t("sla.empty")}</p>
+            <EmptyState title={t("sla.empty")} />
           ) : (
-            <table className="w-full text-sm">
-              <thead>
-                <tr className="border-b text-left">
-                  <th className="px-3 py-2 font-medium">{t("sla.columns.name")}</th>
-                  <th className="px-3 py-2 font-medium">{t("sla.columns.urgency")}</th>
-                  <th className="px-3 py-2 font-medium">{t("sla.columns.response")}</th>
-                  <th className="px-3 py-2 font-medium">{t("sla.columns.resolution")}</th>
-                  <th className="px-3 py-2 font-medium">{t("sla.columns.escalation")}</th>
-                  <th className="px-3 py-2 font-medium">{t("sla.columns.active")}</th>
-                  <th className="px-3 py-2 font-medium" />
-                </tr>
-              </thead>
-              <tbody>
-                {rules.map((rule) => {
-                  const draft = drafts[rule.id];
-                  if (!draft) return null;
-                  return (
-                    <tr key={rule.id} className="border-b last:border-0">
-                      <td className="px-3 py-2 font-medium" title={rule.name}>
-                        {ruleScope(rule)}
-                      </td>
-                      <td className="px-3 py-2">
-                        <UrgencyBadge code={rule.urgency_level} />
-                      </td>
-                      <td className="px-3 py-2">
-                        <Input
-                          type="number"
-                          min={0}
-                          step={1}
-                          className="w-20 text-xs"
-                          value={draft.target_response_hours}
-                          onChange={(e) =>
-                            updateDraft(rule.id, { target_response_hours: e.target.value })
-                          }
-                        />
-                      </td>
-                      <td className="px-3 py-2">
-                        <Input
-                          type="number"
-                          min={0}
-                          step={1}
-                          className="w-20 text-xs"
-                          value={draft.target_resolution_hours}
-                          onChange={(e) =>
-                            updateDraft(rule.id, { target_resolution_hours: e.target.value })
-                          }
-                        />
-                      </td>
-                      <td className="px-3 py-2">
-                        <Input
-                          type="number"
-                          min={0}
-                          step={1}
-                          className="w-20 text-xs"
-                          value={draft.escalation_threshold_hours}
-                          onChange={(e) =>
-                            updateDraft(rule.id, { escalation_threshold_hours: e.target.value })
-                          }
-                        />
-                      </td>
-                      <td className="px-3 py-2">
-                        <Switch
-                          checked={draft.is_active}
-                          onCheckedChange={(checked) =>
-                            updateDraft(rule.id, { is_active: checked })
-                          }
-                          aria-label={t("sla.columns.active")}
-                        />
-                        {/* L1-28: an inactive rule still leaves a target: the urgency scale's. */}
-                        {!draft.is_active && (
-                          <p className="mt-1 text-[11px] text-text-muted">
-                            {t("sla.inactiveHint")}
-                          </p>
-                        )}
-                      </td>
-                      <td className="px-3 py-2">
-                        <Button
-                          variant="outline"
-                          size="sm"
-                          className="gap-1.5"
-                          disabled={!draft.dirty || savingId === rule.id}
-                          onClick={() => void handleSave(rule)}
-                        >
-                          <Save />
-                          {savingId === rule.id ? t("sla.saving") : t("sla.save")}
-                        </Button>
-                      </td>
-                    </tr>
-                  );
-                })}
-              </tbody>
-            </table>
+            <DataTable
+              columns={columns}
+              data={lines}
+              density="compact"
+              paginated={false}
+              scrollLabel={t("sla.title")}
+              storageKey="di-sla-rules"
+            />
           )}
         </div>
 
-        <DialogFooter>
+        {/* The "?" comes after Close in the focus order (shown first with `order-first`): a dialog
+            focuses its first control when it opens, and that must not pop the help open. */}
+        <DialogFooter className="items-center sm:justify-between sm:space-x-0">
           <Button variant="outline" onClick={onClose}>
             {t("sla.close")}
           </Button>
+          <HelpHint label={t("sla.title")} side="top" className="order-first">
+            <p>{t("sla.scaleHint")}</p>
+            <p>{t("sla.escalationHint")}</p>
+          </HelpHint>
         </DialogFooter>
       </DialogContent>
     </Dialog>

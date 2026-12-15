@@ -1,5 +1,6 @@
+import type { ColumnDef } from "@tanstack/react-table";
 import { CalendarClock, Plus, Trash2 } from "lucide-react";
-import { type ReactNode, useCallback, useEffect, useMemo, useState } from "react";
+import { type ReactNode, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 
 import {
@@ -16,12 +17,13 @@ import {
   reportFormatLabel,
   reportTemplateTitle,
 } from "@/components/analytics/report-template-label";
+import { DataTable } from "@/components/data/DataTable";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { ErrorState, LoadingState } from "@/components/ui/data-state";
 import { EmptyState } from "@/components/ui/empty-state";
 import { HelpHint } from "@/components/ui/help-hint";
+import { PanelHeader } from "@/components/ui/panel-header";
 import {
   Select,
   SelectContent,
@@ -31,7 +33,7 @@ import {
 } from "@/components/ui/select";
 import { Switch } from "@/components/ui/switch";
 import { TimeInput } from "@/components/ui/time-input";
-import { mfTable } from "@/design-system/tokens";
+import { mfCard } from "@/design-system/tokens";
 import { useFormatters } from "@/hooks/use-formatters";
 import { usePermissions } from "@/hooks/use-permissions";
 import { cn } from "@/lib/utils";
@@ -161,6 +163,120 @@ export function AnalyticsSchedulesPage() {
     }
   };
 
+  // The cells read the latest toggle handler and the schedule being toggled from this ref.
+  const live = useRef({ onToggle, togglingId, setToDelete });
+  live.current = { onToggle, togglingId, setToDelete };
+
+  const columns = useMemo<ColumnDef<ReportSchedule>[]>(() => {
+    const nameOf = (s: ReportSchedule) => {
+      const tpl = templateById.get(s.template_id);
+      return tpl ? reportTemplateTitle(t, tpl) : t("runs.unknownTemplate");
+    };
+    return [
+      {
+        id: "template",
+        header: t("schedule.template"),
+        enableSorting: false,
+        meta: { grow: true, growMinClass: "min-w-[10rem]" },
+        cell: ({ row: { original: s } }) => (
+          <span className="text-text-primary" title={nameOf(s)}>
+            {nameOf(s)}
+          </span>
+        ),
+      },
+      {
+        id: "when",
+        header: t("schedule.when"),
+        enableSorting: false,
+        cell: ({ row: { original: s } }) => {
+          const parsed = parseScheduleCron(s.cron_expr, offset);
+          return parsed ? (
+            // A table cell, not a sentence: no closing full stop.
+            String(describe(parsed)).replace(/\.$/, "")
+          ) : (
+            <details className="text-xs text-text-muted">
+              <summary className="cursor-pointer select-none text-sm text-text-primary">
+                {t("schedule.custom")}
+              </summary>
+              <p className="mt-f5 font-code">{s.cron_expr}</p>
+            </details>
+          );
+        },
+      },
+      {
+        id: "format",
+        header: t("schedule.format"),
+        enableSorting: false,
+        cell: ({ row: { original: s } }) => reportFormatLabel(t, s.export_format),
+      },
+      {
+        // The two date headers use their short form, the full one in the tooltip.
+        id: "next",
+        header: () => (
+          <span title={t("schedule.next")}>
+            <span aria-hidden>{t("schedule.nextShort")}</span>
+            <span className="sr-only">{t("schedule.next")}</span>
+          </span>
+        ),
+        enableSorting: false,
+        cell: ({ row: { original: s } }) => (
+          <span className="tabular-nums">
+            {s.enabled ? formatDateTime(s.next_run_at) : t("schedule.paused")}
+          </span>
+        ),
+      },
+      {
+        id: "last",
+        header: () => (
+          <span title={t("schedule.last")}>
+            <span aria-hidden>{t("schedule.lastShort")}</span>
+            <span className="sr-only">{t("schedule.last")}</span>
+          </span>
+        ),
+        enableSorting: false,
+        cell: ({ row: { original: s } }) => (
+          <span className="tabular-nums">
+            {s.last_run_at ? formatDateTime(s.last_run_at) : t("schedule.never")}
+          </span>
+        ),
+      },
+      {
+        id: "enabled",
+        header: t("schedule.enabled"),
+        enableSorting: false,
+        cell: ({ row: { original: s } }) => (
+          <Switch
+            checked={s.enabled}
+            disabled={live.current.togglingId === s.id}
+            aria-label={t("schedule.toggleAria", { name: nameOf(s) })}
+            onCheckedChange={(next) => void live.current.onToggle(s, next)}
+          />
+        ),
+      },
+      {
+        id: "delete",
+        header: () => <span className="sr-only">{t("schedule.delete")}</span>,
+        enableSorting: false,
+        enableResizing: false,
+        meta: { className: "text-end" },
+        cell: ({ row: { original: s } }) => (
+          // Icon button, its name in the tooltip and for screen readers, so the template name
+          // keeps the width at 1280.
+          <Button
+            type="button"
+            variant="ghost"
+            size="iconCompact"
+            title={t("schedule.delete")}
+            aria-label={t("schedule.delete")}
+            onClick={() => live.current.setToDelete(s)}
+          >
+            <Trash2 aria-hidden />
+          </Button>
+        ),
+      },
+    ];
+  }, [t, templateById, offset, describe, formatDateTime]);
+
   if (!canManage) {
     return <p className="text-sm text-text-muted">{t("schedule.noAccess")}</p>;
   }
@@ -170,32 +286,37 @@ export function AnalyticsSchedulesPage() {
   const selectedTemplate = templateId !== null ? templateById.get(templateId) : undefined;
 
   return (
-    <Card>
-      <CardHeader className="pb-2">
-        {/* How schedules run (archive only, while Maintafox is open) behind the title's "?". */}
-        <div className="flex min-h-f21 items-center gap-f5">
-          <CardTitle className="text-base">{t("schedule.title")}</CardTitle>
-          <HelpHint label={t("schedule.title")}>
+    <section
+      className={cn(mfCard.panel, "space-y-f13")}
+      aria-labelledby="analytics-schedules-title"
+    >
+      {/* How schedules run (archive only, while Maintafox is open) behind the title's "?". */}
+      <PanelHeader
+        level={3}
+        titleId="analytics-schedules-title"
+        title={t("schedule.title")}
+        actions={
+          <HelpHint label={t("schedule.title")} align="end">
             <p>{t("schedule.subtitle")}</p>
           </HelpHint>
-        </div>
-      </CardHeader>
-      <CardContent className="space-y-4">
+        }
+      />
+      <div className="space-y-f13">
         {loading && schedules.length === 0 && templates.length === 0 ? (
           <LoadingState label={t("schedule.loading")} />
         ) : loadError ? (
           <ErrorState error={loadError} title={t("schedule.loadError")} onRetry={load} />
         ) : (
           <>
-            <fieldset className="space-y-3 rounded-tile border border-surface-border p-3">
-              <legend className="px-1 text-sm font-medium text-text-primary">
+            <fieldset className="space-y-f13 rounded-tile border border-surface-border p-f13">
+              <legend className="px-f5 text-sm font-medium text-text-primary">
                 {t("schedule.newTitle")}
               </legend>
               {templates.length === 0 ? (
                 <p className="text-sm text-text-muted">{t("templates.empty")}</p>
               ) : (
                 <>
-                  <div className="flex flex-wrap items-end gap-3">
+                  <div className="flex flex-wrap items-end gap-f13">
                     <Field label={t("schedule.template")} id="sched-template">
                       <Select
                         value={templateId !== null ? String(templateId) : ""}
@@ -292,7 +413,7 @@ export function AnalyticsSchedulesPage() {
                         </SelectContent>
                       </Select>
                     </Field>
-                    <label className="flex h-f34 items-center gap-2 text-sm">
+                    <label className="flex h-f34 items-center gap-f8 text-sm">
                       <Switch
                         checked={enabled}
                         onCheckedChange={setEnabled}
@@ -314,7 +435,7 @@ export function AnalyticsSchedulesPage() {
                     disabled={saving || templateId === null || !built.ok}
                     onClick={() => void onAdd()}
                   >
-                    <Plus className="mr-1.5" aria-hidden />
+                    <Plus aria-hidden />
                     {saving ? t("schedule.saving") : t("schedule.save")}
                   </Button>
                 </>
@@ -323,98 +444,19 @@ export function AnalyticsSchedulesPage() {
 
             {schedules.length === 0 ? (
               <EmptyState
-                icon={<CalendarClock className="h-6 w-6" aria-hidden />}
+                icon={<CalendarClock className="size-f34" aria-hidden />}
                 title={t("schedule.empty")}
                 description={t("schedule.emptyHint")}
               />
             ) : (
-              <div className="overflow-x-auto rounded-tile border border-surface-border">
-                <table className="w-full border-collapse text-left text-sm">
-                  <thead>
-                    <tr className={cn("border-b border-surface-border", mfTable.header)}>
-                      {/* One line per schedule: the template name takes the free width (cut, full
-                          name in its tooltip); every other column fits its content. The two date
-                          headers use their short form, the full one in the tooltip. */}
-                      <th className="w-full px-f8 py-2">{t("schedule.template")}</th>
-                      <th className="w-px whitespace-nowrap px-f8 py-2">{t("schedule.when")}</th>
-                      <th className="w-px whitespace-nowrap px-f8 py-2">{t("schedule.format")}</th>
-                      <th className="w-px whitespace-nowrap px-f8 py-2" title={t("schedule.next")}>
-                        <span aria-hidden>{t("schedule.nextShort")}</span>
-                        <span className="sr-only">{t("schedule.next")}</span>
-                      </th>
-                      <th className="w-px whitespace-nowrap px-f8 py-2" title={t("schedule.last")}>
-                        <span aria-hidden>{t("schedule.lastShort")}</span>
-                        <span className="sr-only">{t("schedule.last")}</span>
-                      </th>
-                      <th className="w-px whitespace-nowrap px-f8 py-2">{t("schedule.enabled")}</th>
-                      <th className="w-px px-f8 py-2">
-                        <span className="sr-only">{t("schedule.delete")}</span>
-                      </th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {schedules.map((s) => {
-                      const tpl = templateById.get(s.template_id);
-                      const name = tpl ? reportTemplateTitle(t, tpl) : t("runs.unknownTemplate");
-                      const parsed = parseScheduleCron(s.cron_expr, offset);
-                      return (
-                        <tr key={s.id} className="border-b border-surface-border/60 align-middle">
-                          <td className="max-w-0 px-f8 py-2 text-text-primary">
-                            <span className="block truncate" title={name}>
-                              {name}
-                            </span>
-                          </td>
-                          <td className="whitespace-nowrap px-f8 py-2">
-                            {parsed ? (
-                              // A table cell, not a sentence: no closing full stop.
-                              String(describe(parsed)).replace(/\.$/, "")
-                            ) : (
-                              <details className="text-xs text-text-muted">
-                                <summary className="cursor-pointer select-none text-sm text-text-primary">
-                                  {t("schedule.custom")}
-                                </summary>
-                                <p className="mt-1 font-code">{s.cron_expr}</p>
-                              </details>
-                            )}
-                          </td>
-                          <td className="whitespace-nowrap px-f8 py-2">
-                            {reportFormatLabel(t, s.export_format)}
-                          </td>
-                          <td className="whitespace-nowrap px-f8 py-2 tabular-nums">
-                            {s.enabled ? formatDateTime(s.next_run_at) : t("schedule.paused")}
-                          </td>
-                          <td className="whitespace-nowrap px-f8 py-2 tabular-nums">
-                            {s.last_run_at ? formatDateTime(s.last_run_at) : t("schedule.never")}
-                          </td>
-                          <td className="px-f8 py-2">
-                            <Switch
-                              checked={s.enabled}
-                              disabled={togglingId === s.id}
-                              aria-label={t("schedule.toggleAria", { name })}
-                              onCheckedChange={(next) => void onToggle(s, next)}
-                            />
-                          </td>
-                          <td className="px-f8 py-2 text-right">
-                            {/* Icon button, its name in the tooltip and for screen readers,
-                                so the template name keeps the width at 1280. */}
-                            <Button
-                              type="button"
-                              variant="ghost"
-                              size="icon"
-                              className="[&_svg]:size-4"
-                              title={t("schedule.delete")}
-                              aria-label={t("schedule.delete")}
-                              onClick={() => setToDelete(s)}
-                            >
-                              <Trash2 aria-hidden />
-                            </Button>
-                          </td>
-                        </tr>
-                      );
-                    })}
-                  </tbody>
-                </table>
-              </div>
+              <DataTable
+                columns={columns}
+                data={schedules}
+                density="compact"
+                paginated={false}
+                scrollLabel={t("schedule.title")}
+                storageKey="analytics-report-schedules"
+              />
             )}
           </>
         )}
@@ -441,14 +483,14 @@ export function AnalyticsSchedulesPage() {
             load();
           }}
         />
-      </CardContent>
-    </Card>
+      </div>
+    </section>
   );
 }
 
 function Field({ label, id, children }: { label: string; id: string; children: ReactNode }) {
   return (
-    <div className="flex flex-col gap-1">
+    <div className="flex flex-col gap-f5">
       <label htmlFor={id} className="text-xs text-text-muted">
         {label}
       </label>

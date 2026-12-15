@@ -213,11 +213,11 @@ export function PlanningCalendarView({
       >
         {showTitleExtra && chip.kind === "commitment" && chip.commitment.source_title ? (
           <>
-            <span className="font-mono">{label}</span>
-            <span className="ml-1 truncate">{chip.commitment.source_title}</span>
+            <span className="shrink-0 font-mono">{label}</span>
+            <span className="min-w-0 truncate">{chip.commitment.source_title}</span>
           </>
         ) : (
-          label
+          <span className="min-w-0 truncate">{label}</span>
         )}
       </button>
     );
@@ -266,7 +266,7 @@ export function PlanningCalendarView({
         </div>
       </div>
 
-      <div className="flex flex-wrap gap-3 border-b border-surface-border px-4 py-1.5 text-[10px] text-text-muted">
+      <div className="flex flex-wrap gap-f13 border-b border-surface-border px-f13 py-f5 text-xs text-text-muted">
         {(
           [
             ["commitment", PLANNING_CALENDAR_COMMITMENT_BORDER.normal],
@@ -277,7 +277,7 @@ export function PlanningCalendarView({
             ["window", PLANNING_CALENDAR_WINDOW_BORDER.production],
           ] as const
         ).map(([key, border]) => (
-          <span key={key} className={`border-l-2 pl-1.5 ${border}`}>
+          <span key={key} className={`border-l-2 ps-f8 ${border}`}>
             {t(`calendar.legend.${key}`)}
           </span>
         ))}
@@ -285,7 +285,7 @@ export function PlanningCalendarView({
 
       {mode === "month" ? (
         <div className="min-h-0 flex-1 overflow-auto p-2">
-          <div className="mb-1 grid grid-cols-7 text-center text-[10px] font-medium text-text-muted">
+          <div className="mb-f5 grid grid-cols-7 text-center text-xs font-medium text-text-muted">
             {dayNames.map((d) => (
               <div key={d} className="py-1">
                 {d}
@@ -304,21 +304,21 @@ export function PlanningCalendarView({
                   className={`min-h-[80px] bg-surface-0 p-1 ${!isCurrentMonth ? "opacity-40" : ""}`}
                 >
                   <span
-                    className={`text-[10px] font-medium ${isToday ? "rounded-full bg-primary px-1.5 py-0.5 text-primary-foreground" : "text-text-muted"}`}
+                    className={`text-xs font-medium ${isToday ? "rounded-full bg-primary px-f8 py-f3 text-primary-foreground" : "text-text-muted"}`}
                   >
                     {day.getDate()}
                   </span>
-                  <div className="mt-1 space-y-0.5">
+                  <div className="mt-f5 space-y-f3">
                     {items
                       .slice(0, MAX_CHIPS)
                       .map((chip) =>
                         renderChipButton(
                           chip,
-                          "w-full cursor-pointer truncate rounded border-l-2 bg-surface-1 px-1 py-0.5 text-left text-[9px] hover:bg-surface-2",
+                          "flex h-f21 w-full cursor-pointer items-center rounded-chip border-l-2 bg-surface-1 px-f8 text-start text-xs hover:bg-surface-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
                         ),
                       )}
                     {items.length > MAX_CHIPS ? (
-                      <span className="text-[9px] text-text-muted">
+                      <span className="text-xs text-text-muted">
                         {t("calendar.more", { count: items.length - MAX_CHIPS })}
                       </span>
                     ) : null}
@@ -351,7 +351,7 @@ export function PlanningCalendarView({
                     {items.map((chip) =>
                       renderChipButton(
                         chip,
-                        "w-full cursor-pointer rounded border-l-2 bg-surface-1 px-1.5 py-1 text-left text-[10px] hover:bg-surface-2",
+                        "flex min-h-f21 w-full cursor-pointer items-center gap-f5 rounded-chip border-l-2 bg-surface-1 px-f8 py-f3 text-start text-xs hover:bg-surface-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
                         true,
                       ),
                     )}
@@ -393,7 +393,7 @@ export function PlanningCalendarView({
                           ) : null}
                         </>
                       ) : (
-                        <Badge variant="outline" className="border-0 bg-surface-1 text-[10px]">
+                        <Badge variant="outline" className="border-0 bg-surface-1">
                           {t(`windows.types.${chip.window.window_type}`, {
                             defaultValue: chip.window.window_type,
                           })}
