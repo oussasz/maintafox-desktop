@@ -32,10 +32,11 @@ import {
 import type { ReliabilityStudy } from "@/services/reliability-study-service";
 import { P } from "@shared/rbac/permissions.generated";
 
-import { Choice, Field } from "./AvailabilityMarkovTool";
 import { PfdCurveChart } from "./RamsCharts";
 import { inputsKey } from "./availability-defaults";
 import {
+  Choice,
+  Field,
   RAMS_SELECT_CLASS,
   RAMS_TABLE_FRAME,
   RamsCallout,

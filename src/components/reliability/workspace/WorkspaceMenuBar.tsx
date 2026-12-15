@@ -53,8 +53,11 @@ export interface MenuActions {
   documents: readonly DocKey[];
   /** Counts shown next to a document (points to check, decisions recorded). */
   badges: Partial<Record<DocKey, number>>;
-  /** Set on the fault-tree workspace: no pages, groups or simulation; the tree can be laid out again. */
-  fta?: { relayout: () => void };
+  /**
+   * Set on the graph workspaces (fault tree, Markov): no pages, groups or simulation; the drawing
+   * can be laid out again (`label` names the item when it is not the fault tree's).
+   */
+  fta?: { relayout: () => void; label?: string };
 }
 
 function Menu({
@@ -171,7 +174,11 @@ export function WorkspaceMenuBar({ a }: { a: MenuActions }) {
         <Item label={m("zoomOut")} onSelect={() => a.zoom(0.8)} />
         <DropdownMenuSeparator />
         {a.fta ? (
-          <Item label={m("relayout")} onSelect={a.fta.relayout} disabled={!a.editable} />
+          <Item
+            label={a.fta.label ?? m("relayout")}
+            onSelect={a.fta.relayout}
+            disabled={!a.editable}
+          />
         ) : (
           <Item
             label={m("fromEquipment")}

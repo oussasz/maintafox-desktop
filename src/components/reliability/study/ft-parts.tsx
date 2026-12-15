@@ -20,10 +20,9 @@ import {
   type FtSpec,
 } from "@/services/reliability-model-service";
 
-import { Choice, Field } from "./AvailabilityMarkovTool";
 import { SourceFields, defaultSource } from "./SourceFields";
 import { newNodeId } from "./SystemRbdEditor";
-import { RAMS_SELECT_CLASS, RAMS_TABLE_FRAME, RamsCallout } from "./rams-ui";
+import { Choice, Field, RAMS_SELECT_CLASS, RAMS_TABLE_FRAME, RamsCallout } from "./rams-ui";
 
 /** Probabilities: small ones in scientific notation, the others to four decimals. */
 export function useFtFormat() {

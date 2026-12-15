@@ -12,7 +12,6 @@
     "assetsEmpty": "Aucun équipement ne correspond."
   },
   "nav": {
-    "dashboard": "Tableau de bord",
     "foundation": "Socle données",
     "lab": "Labo visuel",
     "advanced": "Méthodes avancées",
@@ -2509,6 +2508,58 @@
         "subsystem_cycle": "{{node}} : le sous-système se contient lui-même.",
         "cycle": "Le schéma contient une boucle."
       },
+      "mk": {
+        "palette": {
+          "select": "Sélection",
+          "link": "Relier un état à un autre (transition)",
+          "up": "État en service",
+          "down": "État en panne",
+          "text": "Note",
+          "result": "Bloc chiffres de disponibilité",
+          "states": "Bloc probabilités des états"
+        },
+        "panel": {
+          "params": "Paramètres",
+          "results": "Résultats",
+          "states": "États",
+          "transitions": "Transitions"
+        },
+        "layout": "Disposition",
+        "relayout": "Réorganiser la chaîne",
+        "model": "Modèle",
+        "customHelp": "Dessinez les états et les transitions sur le canevas : choisissez un outil d’état, puis l’outil de liaison d’un état à l’autre.",
+        "noResult": "Pas encore de résultat : renseignez les durées.",
+        "needCustom": "Les états de cette architecture sont calculés. Choisissez Personnalisée pour les dessiner vous-même.",
+        "stateTitle": "État : {{label}}",
+        "transitionTitle": "Transition : {{label}}",
+        "rate": "Taux",
+        "inService": "En service",
+        "failed": "En panne",
+        "widget": {
+          "result": "Disponibilité",
+          "states": "Probabilités des états"
+        },
+        "canvas": "Chaîne de Markov",
+        "canvasHelp": "Glissez les états pour les placer, tracez une transition avec l’outil de liaison, redimensionnez un bloc par son coin inférieur droit.",
+        "empty": {
+          "states": "Aucun état pour l’instant.",
+          "transitions": "Aucune transition pour l’instant.",
+          "times": "Renseignez les durées moyennes de marche et de panne dans l’onglet Paramètres pour voir la chaîne.",
+          "chain": "Posez des états avec la palette, puis reliez-les."
+        },
+        "status": {
+          "needTimes": "Durées à renseigner",
+          "needStates": "2 états au moins",
+          "needTransitions": "Transitions à compléter",
+          "notSaved": "Modèle incomplet : non enregistré",
+          "notAllowed": "Non enregistré : droit d’enregistrer manquant"
+        },
+        "leave": {
+          "title": "Quitter avec un modèle incomplet ?",
+          "body": "Le modèle de Markov ne peut pas encore être enregistré (durée manquante ou hors limites, moins de deux états, ou transition sans durée moyenne). Quitter maintenant perd ce qui a été modifié depuis le dernier enregistrement.",
+          "confirm": "Quitter sans enregistrer"
+        }
+      },
       "ft": {
         "palette": {
           "select": "Sélection",
@@ -2547,7 +2598,7 @@
         "noteTitle": "Texte de la note",
         "leave": {
           "title": "Quitter avec un arbre incomplet ?",
-          "body": "L'arbre a une porte vide, un événement sans valeur ou une porte k parmi n sans k : il ne peut pas être enregistré. Quitter maintenant perd ce qui a été dessiné depuis le dernier état complet.",
+          "body": "L'arbre ne peut pas encore être enregistré (porte vide, événement sans valeur, porte k parmi n sans k, ou durée de mission invalide). Quitter maintenant perd ce qui a été dessiné depuis le dernier enregistrement.",
           "confirm": "Quitter sans enregistrer"
         },
         "close": "Retirer ce bloc de la page",
@@ -2939,6 +2990,7 @@
     "AVAILABILITY_NO_STUDY_FIT": "L'étude n'a pas encore d'ajustement de Weibull.",
     "AVAILABILITY_SEED_INVALID": "La graine est trop grande.",
     "AVAILABILITY_CHAIN_TOO_LARGE": "La chaîne saisie est trop grande (transitions ou noms d'état trop longs).",
+    "AVAILABILITY_WORKSPACE_INVALID": "La disposition du diagramme n'est pas valide ou est trop grande.",
     "AVAILABILITY_MODEL_OF_STUDY": "Ce modèle appartient à une étude de fiabilité : modifiez-le depuis l'étude.",
     "SIMULATION_TOO_LONG": "La simulation serait trop longue : réduisez la durée simulée ou le nombre de tirages.",
     "AVAILABILITY_WEIBULL_SHAPE_INVALID": "La forme β de la loi de Weibull doit être comprise entre 0,1 et 20.",

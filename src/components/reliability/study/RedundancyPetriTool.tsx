@@ -30,7 +30,6 @@ import type { ReliabilityStudy } from "@/services/reliability-study-service";
 import { P } from "@shared/rbac/permissions.generated";
 
 import { PetriNetDiagram } from "./AvailabilityDiagrams";
-import { Choice, Field } from "./AvailabilityMarkovTool";
 import { SavedSourceLine } from "./AvailabilitySaved";
 import {
   PETRI_DEFAULT_SEED,
@@ -47,6 +46,8 @@ import {
   usableFit,
 } from "./availability-defaults";
 import {
+  Choice,
+  Field,
   RAMS_SELECT_CLASS,
   RamsCallout,
   RamsCard,

@@ -90,11 +90,29 @@ export function Grid<T extends GridRow>({
   );
 }
 
-export function Kv({ label, children }: { label: string; children: ReactNode }) {
+export function Kv({
+  label,
+  children,
+  wrap,
+}: {
+  label: string;
+  children: ReactNode;
+  /** A long label wraps (and the value may drop to a second line) instead of being cut. */
+  wrap?: boolean;
+}) {
   return (
-    <div className="grid min-h-f34 grid-cols-[110px_minmax(0,1fr)] items-center gap-x-f13 px-f13">
-      <dt className="whitespace-nowrap text-text-muted">{label}</dt>
-      <dd className="m-0 flex min-w-0 items-center gap-f8">{children}</dd>
+    <div
+      className={cn(
+        "grid min-h-f34 items-center gap-x-f13 px-f13",
+        wrap ? "grid-cols-[130px_minmax(0,1fr)] py-f3" : "grid-cols-[110px_minmax(0,1fr)]",
+      )}
+    >
+      <dt className={cn("text-text-muted", wrap ? "leading-tight" : "whitespace-nowrap")}>
+        {label}
+      </dt>
+      <dd className={cn("m-0 flex min-w-0 items-center gap-f8", wrap && "flex-wrap")}>
+        {children}
+      </dd>
     </div>
   );
 }

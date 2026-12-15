@@ -19,6 +19,7 @@ import {
   FtTopTile,
   useFtFormat,
 } from "@/components/reliability/study/ft-parts";
+import { useRamsRight } from "@/components/reliability/study/rams-ui";
 import { Button } from "@/components/ui/button";
 import { ErrorState, LoadingState } from "@/components/ui/data-state";
 import {
@@ -35,10 +36,12 @@ import { describeAppError } from "@/lib/app-error";
 import { cn } from "@/lib/utils";
 import type { FtNode, RbdNode } from "@/services/reliability-model-service";
 import type { ReliabilityStudy } from "@/services/reliability-study-service";
+import { P } from "@shared/rbac/permissions.generated";
 
 import { FtCanvas, type FtTool } from "./FtCanvas";
 import { FtPalette } from "./FtPalette";
 import { FtPanel } from "./FtPanel";
+import { MarkovPane } from "./MarkovPane";
 import { RbdCanvas } from "./RbdCanvas";
 import { type MenuActions, WorkspaceMenuBar } from "./WorkspaceMenuBar";
 import { WorkspacePalette, type Tool } from "./WorkspacePalette";
@@ -52,7 +55,16 @@ import {
   newFtId,
   removeSelection,
 } from "./ft-doc";
+import { freeSpotBelow } from "./graph-layout";
 import {
+  MK_NODE_H,
+  MK_WIDGETS,
+  MK_NODE_W,
+  addLayoutWidget,
+  removeItems as removeMarkovItems,
+} from "./markov-doc";
+import {
+  GRID,
   addCcf,
   addChart,
   addNode,
@@ -67,6 +79,7 @@ import {
 } from "./rbd-doc";
 import { lawLabel } from "./rbd-labels";
 import { useFtWorkspace } from "./useFtWorkspace";
+import { useMarkovWorkspace } from "./useMarkovWorkspace";
 import { useRbdWorkspace } from "./useRbdWorkspace";
 
 export type DocKey = "life" | "fmeca" | "rcm" | "data" | "ishikawa" | "decisions";
@@ -214,6 +227,16 @@ export function StudyWorkspace({
     if (ftActive) setFtOpened(true);
   }, [ftActive]);
   const ft = useFtWorkspace(study.id, editable, ws.mission, ftOpened);
+  const markovActive = active.kind === "model" && active.key === "markov";
+  // The Markov chain loads when its tab is first opened and stays loaded after.
+  const [mkOpened, setMkOpened] = useState(markovActive);
+  useEffect(() => {
+    if (markovActive) setMkOpened(true);
+  }, [markovActive]);
+  const { can } = useRamsRight();
+  const mk = useMarkovWorkspace(study.id, editable, editable && can(P.RAM_ANALYZE), mkOpened);
+  /** A model that cannot be saved yet is dropped when leaving the screen. */
+  const mkAtRisk = editable && mk.saveState === "dirty" && !mk.savable;
   /** An incomplete tree is not saved: leaving the screen would drop what was drawn since. */
   const ftAtRisk = editable && ft.saveState === "dirty" && !ft.complete;
   const [ftTool, setFtTool] = useState<FtTool>("select");
@@ -250,6 +273,7 @@ export function StudyWorkspace({
   const onActive = (next: WsTab) => {
     if (ws.saveState === "dirty") void ws.save();
     if (ft.saveState === "dirty") void ft.save();
+    if (mk.saveState === "dirty") void mk.save();
     setActive(next);
   };
   const goDoc = (d: DocKey) => onActive({ kind: "doc", key: d });
@@ -518,7 +542,50 @@ export function StudyWorkspace({
     calculating: ft.calcStatus === "running",
     fta: { relayout: ft.relayout },
   };
-  const actions = ftActive ? ftActions : rbdActions;
+
+  // ── Markov chain ───────────────────────────────────────────────────────────────────────────
+  /** Puts the result blocks under the chain the first time, as the result view. */
+  const runMarkovCalculation = () => {
+    if (editable && mk.chain && mk.layout.widgets.length === 0) {
+      const size = () => ({ w: MK_NODE_W, h: MK_NODE_H });
+      const at = freeSpotBelow(mk.layout, size);
+      mk.edit((d) => {
+        const a = addLayoutWidget(d, "result", at);
+        return addLayoutWidget(a.draft, "states", {
+          x: at.x + MK_WIDGETS.result.size.w + GRID,
+          y: at.y,
+        }).draft;
+      });
+      setFitSignal((n) => n + 1);
+    }
+    mk.calculate();
+  };
+
+  const markovActions: MenuActions = {
+    ...rbdActions,
+    save: () => void mk.save(),
+    saveDisabled: mk.saveState === "saved" || mk.saveState === "saving" || !mk.savable,
+    undo: mk.undo,
+    redo: mk.redo,
+    canUndo: mk.canUndo,
+    canRedo: mk.canRedo,
+    selectAll: () =>
+      mk.select([
+        ...(mk.chain?.states ?? []).map((s) => s.id),
+        ...mk.layout.widgets.map((w) => w.id),
+        ...mk.layout.texts.map((x) => x.id),
+      ]),
+    deleteSelection: () => {
+      mk.edit((d) => removeMarkovItems(d, mk.selection));
+      mk.select([]);
+    },
+    hasSelection: mk.selection.length > 0,
+    calculate: runMarkovCalculation,
+    calculateDisabled: !editable || mk.spec == null || mk.calcStatus === "running",
+    calculating: mk.calcStatus === "running",
+    fta: { relayout: mk.relayout, label: t("rams.workspace.mk.relayout") },
+  };
+  const actions = ftActive ? ftActions : markovActive ? markovActions : rbdActions;
 
   const ftProblemIds = useMemo(
     () => new Set((ft.result?.issues ?? []).map((i) => i.node_id)),
@@ -761,6 +828,17 @@ export function StudyWorkspace({
     pane = rbdPane;
   } else if (active.key === "fta") {
     pane = ftPane;
+  } else if (active.key === "markov") {
+    pane = (
+      <MarkovPane
+        mk={mk}
+        editable={editable}
+        fitSignal={fitSignal}
+        zoomSignal={zoomSignal}
+        hint={hint}
+        onHint={showHint}
+      />
+    );
   } else {
     pane = (
       <div className="min-h-0 flex-1 overflow-auto p-4">
@@ -780,6 +858,12 @@ export function StudyWorkspace({
         title={t("rams.workspace.ft.leave.title")}
         description={t("rams.workspace.ft.leave.body")}
         confirmLabel={t("rams.workspace.ft.leave.confirm")}
+      />
+      <UnsavedChangesGuard
+        when={mkAtRisk}
+        title={t("rams.workspace.mk.leave.title")}
+        description={t("rams.workspace.mk.leave.body")}
+        confirmLabel={t("rams.workspace.mk.leave.confirm")}
       />
       <WorkspaceMenuBar a={actions} />
       <div className="flex min-h-f55 shrink-0 items-center gap-f21 overflow-x-auto border-b border-surface-border bg-surface-1 px-f13">
