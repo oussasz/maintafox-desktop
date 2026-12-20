@@ -1074,3 +1074,279 @@ async fn after_a_complete_pull_a_message_waits_for_a_participant_row_of_the_seco
 async fn sent_message_sync(db: &DatabaseConnection, message_id: i64) -> String {
     scalar_text(db, "SELECT entity_sync_id FROM msg_messages WHERE id = ?", message_id).await
 }
+
+/// A library document row (first version unless `previous` names the version it replaces).
+async fn library_document(
+    db: &DatabaseConnection,
+    sync_id: &str,
+    title: &str,
+    number: Option<&str>,
+    file_name: &str,
+    previous: Option<i64>,
+) -> i64 {
+    exec(
+        db,
+        "INSERT INTO library_documents (entity_sync_id, category, title, file_name, relative_path, \
+             document_number, previous_version_id) VALUES (?, 'sops', ?, ?, ?, ?, ?)",
+        vec![
+            sync_id.into(),
+            title.into(),
+            file_name.into(),
+            format!("library/{sync_id}/{file_name}").into(),
+            number.map(str::to_string).into(),
+            previous.into(),
+        ],
+    )
+    .await;
+    scalar(
+        db,
+        "SELECT id FROM library_documents WHERE entity_sync_id = ?",
+        vec![sync_id.into()],
+    )
+    .await
+}
+
+#[tokio::test]
+async fn a_library_document_is_linked_as_a_card_for_readers_of_the_library_only() {
+    use crate::rbac::permissions::{DOC_VIEW, MSG_USE};
+    let (db, p) = setup().await;
+    let reader = user(&db, "lea", None).await;
+    let role_id = role(&db, "Library reader", &[MSG_USE, DOC_VIEW]).await;
+    assign(&db, "msg-usa-lea-library", reader, role_id, p.amina).await;
+
+    let first = library_document(
+        &db,
+        "doc-v1",
+        "Consignation du tableau",
+        Some("PR-ELEC-012"),
+        "pr-v1.pdf",
+        None,
+    )
+    .await;
+    let current = library_document(
+        &db,
+        "doc-v2",
+        "Consignation du tableau",
+        Some("PR-ELEC-012"),
+        "pr-v2.pdf",
+        Some(first),
+    )
+    .await;
+    exec(
+        &db,
+        "UPDATE library_documents SET superseded_at = strftime('%Y-%m-%dT%H:%M:%SZ','now') WHERE id = ?",
+        vec![first.into()],
+    )
+    .await;
+    let unnumbered = library_document(&db, "doc-v3", "Plan de graissage", None, "graissage.pdf", None).await;
+
+    let reader_map = map(&db, reader).await;
+    let link = |id: i64| links::LinkInput {
+        record_kind: links::LIBRARY_DOCUMENTS.into(),
+        record_id: id,
+    };
+
+    // Linking: a reader of the library may; someone without the right may not.
+    let kept = links::checked_links(&db, &reader_map, &[link(current), link(current)])
+        .await
+        .unwrap();
+    assert_eq!(kept.len(), 1, "a document is linked once");
+    let err = links::checked_links(&db, &map(&db, p.nadia).await, &[link(current)])
+        .await
+        .unwrap_err();
+    assert!(code_of(err).contains(ERR_LINK_NOT_ALLOWED));
+    let err = links::checked_links(&db, &reader_map, &[link(unnumbered + 1000)])
+        .await
+        .unwrap_err();
+    assert!(code_of(err).contains(ERR_LINK_NOT_FOUND));
+
+    // The card: reference (or file name), title and the category that opens it.
+    let card = links::card(&db, &reader_map, links::LIBRARY_DOCUMENTS, Some(current))
+        .await
+        .unwrap();
+    assert!(card.available);
+    assert_eq!(card.code.as_deref(), Some("PR-ELEC-012"));
+    assert_eq!(card.title.as_deref(), Some("Consignation du tableau"));
+    assert_eq!(card.category_code.as_deref(), Some("sops"));
+    let plain = links::card(&db, &reader_map, links::LIBRARY_DOCUMENTS, Some(unnumbered))
+        .await
+        .unwrap();
+    assert_eq!(
+        plain.code.as_deref(),
+        Some("graissage.pdf"),
+        "no reference: the file name"
+    );
+    // An older version a message already pointed to still shows.
+    assert!(
+        links::card(&db, &reader_map, links::LIBRARY_DOCUMENTS, Some(first))
+            .await
+            .unwrap()
+            .available
+    );
+    // Someone without the right sees only that a record is attached.
+    let hidden = links::card(&db, &map(&db, p.nadia).await, links::LIBRARY_DOCUMENTS, Some(current))
+        .await
+        .unwrap();
+    assert!(!hidden.available);
+    assert!(hidden.code.is_none() && hidden.title.is_none() && hidden.category_code.is_none());
+
+    // Search offers current versions only.
+    let found = links::search_targets(
+        &db,
+        &reader_map,
+        "consignation",
+        Some(&[links::LIBRARY_DOCUMENTS.to_string()]),
+        6,
+    )
+    .await
+    .unwrap();
+    assert_eq!(found.len(), 1);
+    assert_eq!(found[0].record_id, Some(current));
+    let by_file = links::search_targets(&db, &reader_map, "graissage.pdf", None, 6)
+        .await
+        .unwrap();
+    assert!(
+        by_file.iter().any(|c| c.record_id == Some(unnumbered)),
+        "a document is found by its file name too"
+    );
+    let by_number = links::search_targets(&db, &reader_map, "PR-ELEC", None, 6)
+        .await
+        .unwrap();
+    assert!(by_number
+        .iter()
+        .any(|c| c.record_kind == links::LIBRARY_DOCUMENTS && c.record_id == Some(current)));
+    assert!(
+        links::search_targets(&db, &map(&db, p.nadia).await, "consignation", None, 6)
+            .await
+            .unwrap()
+            .is_empty()
+    );
+}
+
+async fn answer(db: &DatabaseConnection, from: i64, thread_id: i64, body: &str) -> i64 {
+    queries::send_message(
+        db,
+        &map(db, from).await,
+        from,
+        &NewMessageInput {
+            thread_id,
+            body: body.into(),
+            reply_to_message_id: None,
+            links: vec![],
+        },
+    )
+    .await
+    .unwrap()
+    .message_id
+}
+
+#[tokio::test]
+async fn a_toast_is_offered_once_for_a_message_of_someone_else_in_a_conversation_not_muted_nor_read() {
+    use super::toast::{pending_toasts, MAX_TOASTS_PER_CALL};
+    let (db, p) = setup().await;
+
+    // Start of the session: a watermark, nothing to show.
+    let start = pending_toasts(&db, p.karim, None).await.unwrap();
+    assert!(start.items.is_empty());
+
+    let sent = queries::create_thread(
+        &db,
+        &map(&db, p.amina).await,
+        p.amina,
+        &new_thread("Relève", vec![to_user(p.karim)]),
+    )
+    .await
+    .unwrap();
+    let batch = pending_toasts(&db, p.karim, Some(start.watermark)).await.unwrap();
+    assert_eq!(batch.items.len(), 1);
+    assert_eq!(batch.items[0].subject, "Relève");
+    assert_eq!(batch.items[0].author_name, "amina");
+    assert_eq!(batch.items[0].thread_id, sent.thread_id);
+    assert_eq!(batch.watermark, sent.message_id);
+    assert!(
+        !serde_json::to_string(&batch.items).unwrap().contains("roulement"),
+        "the text of the message is never in a toast"
+    );
+
+    // Once only; never for the author, nor for someone outside the conversation.
+    assert!(pending_toasts(&db, p.karim, Some(batch.watermark))
+        .await
+        .unwrap()
+        .items
+        .is_empty());
+    for other in [p.amina, p.sara] {
+        assert!(pending_toasts(&db, other, Some(start.watermark))
+            .await
+            .unwrap()
+            .items
+            .is_empty());
+    }
+
+    // A conversation read here, or muted, does not toast.
+    let second = answer(&db, p.amina, sent.thread_id, "Roulement changé.").await;
+    queries::mark_thread(&db, p.karim, sent.thread_id, MARK_READ)
+        .await
+        .unwrap();
+    assert!(pending_toasts(&db, p.karim, Some(batch.watermark))
+        .await
+        .unwrap()
+        .items
+        .is_empty());
+    let third = answer(&db, p.amina, sent.thread_id, "Et le joint aussi.").await;
+    assert!(third > second);
+    assert_eq!(
+        pending_toasts(&db, p.karim, Some(batch.watermark))
+            .await
+            .unwrap()
+            .items
+            .len(),
+        1,
+        "only the message written after the reading"
+    );
+    queries::mark_thread(&db, p.karim, sent.thread_id, MARK_MUTE)
+        .await
+        .unwrap();
+    let muted = pending_toasts(&db, p.karim, Some(batch.watermark)).await.unwrap();
+    assert!(muted.items.is_empty());
+    assert_eq!(muted.watermark, third, "a muted message still moves the watermark on");
+
+    // A long-delayed history is not toasted.
+    queries::mark_thread(&db, p.karim, sent.thread_id, MARK_UNMUTE)
+        .await
+        .unwrap();
+    age_thread(&db, sent.thread_id, 30).await;
+    answer(&db, p.amina, sent.thread_id, "Rappel").await;
+    age_thread(&db, sent.thread_id, 30).await;
+    assert!(pending_toasts(&db, p.karim, Some(batch.watermark))
+        .await
+        .unwrap()
+        .items
+        .is_empty());
+
+    // More than one call shows: the watermark stops at the last one shown.
+    let flood = queries::create_thread(
+        &db,
+        &map(&db, p.amina).await,
+        p.amina,
+        &new_thread("Alarmes", vec![to_user(p.karim)]),
+    )
+    .await
+    .unwrap();
+    let before = pending_toasts(&db, p.karim, None).await.unwrap().watermark;
+    for i in 0..=MAX_TOASTS_PER_CALL {
+        answer(&db, p.amina, flood.thread_id, &format!("Alarme {i}")).await;
+    }
+    let first = pending_toasts(&db, p.karim, Some(before)).await.unwrap();
+    assert_eq!(first.items.len(), MAX_TOASTS_PER_CALL);
+    let rest = pending_toasts(&db, p.karim, Some(first.watermark)).await.unwrap();
+    assert_eq!(
+        rest.items.len(),
+        1,
+        "the message that did not fit comes with the next call"
+    );
+    assert!(pending_toasts(&db, p.karim, Some(rest.watermark))
+        .await
+        .unwrap()
+        .items
+        .is_empty());
+}

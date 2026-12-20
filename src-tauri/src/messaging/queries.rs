@@ -167,7 +167,7 @@ pub struct Sent {
 // ── Reading ─────────────────────────────────────────────────────────────────────────────────────
 
 /// The latest mark of one family for the thread `t.id` (alias `mk` over `msg_user_marks`).
-fn latest_mark_sql(kinds: (&str, &str), column: &str) -> String {
+pub(super) fn latest_mark_sql(kinds: (&str, &str), column: &str) -> String {
     format!(
         "(SELECT mk.mark_kind FROM msg_user_marks mk WHERE mk.user_id = (SELECT user_id FROM me) \
            AND mk.thread_id = t.id AND mk.mark_kind IN ('{}', '{}') \
@@ -178,7 +178,7 @@ fn latest_mark_sql(kinds: (&str, &str), column: &str) -> String {
 
 /// The highest message the reader marked read in `t.id` (local ids: exact on the PC where it was
 /// read, which is where a person reads).
-const READ_UP_TO_SQL: &str = "COALESCE((SELECT MAX(mk.read_up_to_message_id) FROM msg_user_marks mk \
+pub(super) const READ_UP_TO_SQL: &str = "COALESCE((SELECT MAX(mk.read_up_to_message_id) FROM msg_user_marks mk \
      WHERE mk.user_id = (SELECT user_id FROM me) AND mk.thread_id = t.id AND mk.mark_kind = 'read'), 0)";
 
 fn summary_select() -> String {

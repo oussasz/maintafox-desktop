@@ -325,6 +325,8 @@ pub fn run() {
         commands::messaging::msg_add_participants,
         commands::messaging::msg_mark_thread,
         commands::messaging::msg_unread_count,
+        commands::messaging::msg_pending_toasts,
+        commands::messaging::msg_show_toast,
         commands::messaging::msg_search_recipients,
         commands::messaging::msg_search_link_targets,
         commands::messaging::msg_list_categories,
