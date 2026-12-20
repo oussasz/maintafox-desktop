@@ -452,8 +452,10 @@ async fn a_delete_waits_for_its_stamp() {
 async fn a_version_received_superseded_is_not_refused_for_the_next_publisher() {
     let db = setup().await;
     let author = person(&db, "pm4e_sauthor", true).await;
-    person(&db, "pm4e_splanner", true).await;
+    let planner = person(&db, "pm4e_splanner", true).await;
     let plan = plan_by(&db, "PM-4E-S1", author).await;
+    let proposed = transition(&db, &plan, "proposed", author).await.expect("propose");
+    transition(&db, &proposed, "approved", planner).await.expect("approve");
     let v1 = version_by(&db, plan.id, author).await;
     let sync = crate::sync::identity::optional_entity_sync_id(&db, "pm_plan_versions", v1.id)
         .await
@@ -550,4 +552,44 @@ async fn a_delete_only_person_clears_the_current_version_and_the_coverage() {
         conflict_code(check(&db, &sync, renamed).await),
         Some("PM_CHANGE_UNAUTHORISED")
     );
+}
+
+/// Who published a version held here never changes: a received row naming another publisher is
+/// refused; the same publisher's version superseded is applied.
+#[tokio::test]
+async fn a_held_publisher_is_never_replaced() {
+    let db = setup().await;
+    let author = person(&db, "pm4e_iauthor", true).await;
+    let planner = person(&db, "pm4e_iplanner", true).await;
+    person(&db, "pm4e_iother", true).await;
+    let plan = plan_by(&db, "PM-4E-I1", author).await;
+    let proposed = transition(&db, &plan, "proposed", author).await.expect("propose");
+    transition(&db, &proposed, "approved", planner).await.expect("approve");
+    let v = version_by(&db, plan.id, author).await;
+    exec(
+        &db,
+        &format!(
+            "UPDATE pm_plan_versions SET status = 'published', published_by_id = {planner}, \
+             published_at = '2026-12-11T08:00:00Z' WHERE id = {}",
+            v.id
+        ),
+    )
+    .await;
+    let sync = crate::sync::identity::optional_entity_sync_id(&db, "pm_plan_versions", v.id)
+        .await
+        .expect("sync id")
+        .expect("has one");
+    let held = wire(&db, "pm_plan_versions", &sync).await;
+    let mut superseded = held.clone();
+    superseded.insert("status".into(), json!("superseded"));
+    superseded.insert("changed_by_sync_id".into(), json!(sync_of("pm4e_iplanner")));
+    let same = crate::pm::sync_check::inbound_check(&db, "pm_plan_versions", &sync, &superseded)
+        .await
+        .expect("check");
+    assert_eq!(conflict_code(same), None);
+    superseded.insert("published_by_sync_id".into(), json!(sync_of("pm4e_iother")));
+    let other = crate::pm::sync_check::inbound_check(&db, "pm_plan_versions", &sync, &superseded)
+        .await
+        .expect("check");
+    assert_eq!(conflict_code(other), Some("PM_CHANGE_UNAUTHORISED"));
 }

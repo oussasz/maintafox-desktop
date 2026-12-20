@@ -23,8 +23,10 @@
 //!   a draft, or new here past it): its publisher with `pm.edit`, four-eyes the same way (neither
 //!   the version's creator nor its last editor, one of them recorded; a version received
 //!   superseded is not compared with the person of that change, who published the next version),
-//!   and a version published only on a plan approved, active or suspended here (waits while a
-//!   change of the plan is received and not applied, or held as a conflict);
+//!   and a version published (or received superseded) only on a plan approved, active or
+//!   suspended here, or retired for a superseded one (waits while a change of the plan is
+//!   received and not applied, or held as a conflict); the publisher of a version held here
+//!   never changes;
 //! - a change of the plan's target: `pm.edit` at the former and the new anchor, except the move an
 //!   organisation publish makes of a location plan to the node replacing its own
 //!   (`org::validation`), which no person makes;
@@ -464,6 +466,18 @@ pub(crate) async fn inbound_check(
     let through_done = (new_here || status_changed) && past_done && before_done(held_status.as_deref());
     let needs_done = through_done || done_recorded;
 
+    // Who published a version never changes once held here.
+    if !is_plan {
+        if let Some(held_by) = local.and_then(|l| field(l, "published_by_sync_id")) {
+            if field(&row, "published_by_sync_id") != Some(held_by) {
+                return conflict(
+                    codes::UNAUTHORISED,
+                    format!("{what}, refused here: it names another publisher than the one held here"),
+                );
+            }
+        }
+    }
+
     let anchor = if is_plan {
         payload_anchor(conn, &row).await?
     } else {
@@ -550,8 +564,9 @@ pub(crate) async fn inbound_check(
         }
     }
 
-    // A version published here only on a plan approved (or active, suspended) here.
-    if !is_plan && through_done && status == "published" {
+    // A version published here only on a plan approved (or active, suspended) here; one received
+    // superseded was published first (a draft is never superseded), on a plan since maybe retired.
+    if !is_plan && through_done && matches!(status.as_str(), "published" | "superseded") {
         if let Some(plan_sync) = field(&row, "pm_plan_sync_id") {
             let plan_status = match local_id(conn, "pm_plans", plan_sync).await? {
                 Some(plan) => conn
@@ -566,7 +581,12 @@ pub(crate) async fn inbound_check(
                     .map_err(sync_err)?,
                 None => None,
             };
-            if !matches!(plan_status.as_deref(), Some("approved" | "active" | "suspended")) {
+            let plan_ok = match plan_status.as_deref() {
+                Some("approved" | "active" | "suspended") => true,
+                Some("retired") => status == "superseded",
+                _ => false,
+            };
+            if !plan_ok {
                 if inbox_upsert_waiting(conn, "pm_plans", plan_sync, "'pending', 'deferred', 'conflict'").await? {
                     return wait(format!("{what}: publish: its plan's approval is still arriving"));
                 }
