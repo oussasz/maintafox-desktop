@@ -12,11 +12,20 @@ const wTicks = [10, 20, 50, 100, 200, 500, 1000, 2000, 5000, 10000];
 export interface WeibullProps {
   beta: number;
   eta: number;
-  /** 90 % bounds of the two parameters; the envelope of their four lines is drawn as the band. */
-  betaCi: [number, number];
-  etaCi: [number, number];
-  failures: number[];
+  /** 90 % bounds of the two parameters; the envelope of their four lines is drawn as the band (when no `band`). */
+  betaCi?: [number, number];
+  etaCi?: [number, number];
+  /** Failure ages; the points use Bernard's median ranks (complete data), unless `points` is given. */
+  failures?: number[];
+  /** Plot points computed by the study (ranks adjusted for suspensions): drawn as they are. */
+  points?: { time: number; rank: number }[];
+  /** Confidence band computed by the study (unreliability bounds per age): drawn as it is. */
+  band?: { time: number; lower: number; upper: number }[];
   b10: number;
+  /** Time unit shown after ages (default "h"). */
+  unit?: string;
+  /** Title of the age axis (default: "Age at failure (h, log scale)"). */
+  xTitle?: string;
   height: number;
 }
 /** Weibull probability plot: straight line on log–log axes, confidence fan, B10 and η marked. */
@@ -24,9 +33,14 @@ export function WeibullPlot(p: WeibullProps) {
   const t = useDvT();
   const [tip, setTip] = useState<TipState | null>(null);
   const m = { l: 54, r: 18, t: 14, b: 40 };
-  const sorted = [...p.failures].sort((a, b) => a - b);
+  const unit = p.unit ?? "h";
+  const sorted = (p.points ? p.points.map((q) => q.time) : [...(p.failures ?? [])]).sort(
+    (a, b) => a - b,
+  );
   const n = sorted.length;
-  const pts = sorted.map((t, i) => ({ t, i, F: (i + 1 - 0.3) / (n + 0.4) }));
+  const pts = p.points
+    ? p.points.map((q, i) => ({ t: q.time, i, F: q.rank }))
+    : sorted.map((t, i) => ({ t, i, F: (i + 1 - 0.3) / (n + 0.4) }));
   return (
     <ChartBox height={p.height} tip={tip}>
       {(w) => {
@@ -36,7 +50,7 @@ export function WeibullPlot(p: WeibullProps) {
           1,
           Math.min(...sorted.filter((v) => v > 0), p.b10 > 0 ? p.b10 : Infinity),
         );
-        const hi = Math.max(...sorted, p.eta, 10);
+        const hi = Math.max(...sorted, ...(p.band?.map((b) => b.time) ?? []), p.eta, 10);
         const xMin = Math.pow(10, Math.floor(Math.log10(Number.isFinite(lo) ? lo : 10)));
         const xMax = Math.pow(10, Math.ceil(Math.log10(hi * 1.05)));
         const x = d3.scaleLog().domain([xMin, xMax]).range([0, iw]);
@@ -46,16 +60,23 @@ export function WeibullPlot(p: WeibullProps) {
           .range([ih, 0]);
         const lineAt = (b: number, e: number, t: number) => b * (Math.log(t) - Math.log(e));
         const xs = d3.range(0, 41).map((i) => xMin * Math.pow(xMax / xMin, i / 40));
+        const betaCi = p.betaCi ?? [p.beta, p.beta];
+        const etaCi = p.etaCi ?? [p.eta, p.eta];
         const corners = [
-          [p.betaCi[0], p.etaCi[0]],
-          [p.betaCi[0], p.etaCi[1]],
-          [p.betaCi[1], p.etaCi[0]],
-          [p.betaCi[1], p.etaCi[1]],
+          [betaCi[0], etaCi[0]],
+          [betaCi[0], etaCi[1]],
+          [betaCi[1], etaCi[0]],
+          [betaCi[1], etaCi[1]],
         ] as const;
-        const band = xs.map((t) => {
-          const vs = corners.map(([b, e]) => lineAt(b, e, t));
-          return { t, lo: Math.min(...vs), hi: Math.max(...vs) };
-        });
+        const clampF = (f: number) => Math.min(Math.max(f, 0.01), 0.99);
+        const band = p.band
+          ? p.band
+              .filter((b) => b.time > 0)
+              .map((b) => ({ t: b.time, lo: wy(clampF(b.lower)), hi: wy(clampF(b.upper)) }))
+          : xs.map((t) => {
+              const vs = corners.map(([b, e]) => lineAt(b, e, t));
+              return { t, lo: Math.min(...vs), hi: Math.max(...vs) };
+            });
         const clampY = (v: number) =>
           Math.max(y.domain()[0] ?? -5, Math.min(y.domain()[1] ?? 2, v));
         const bandPath =
@@ -89,7 +110,7 @@ export function WeibullPlot(p: WeibullProps) {
                   </g>
                 ))}
               <text x={iw} y={ih + 34} textAnchor="end" className={T_TICK}>
-                {t("dataviz.weibull.xTitle")}
+                {p.xTitle ?? t("dataviz.weibull.xTitle")}
               </text>
               <path d={bandPath} fill="var(--dv-1)" opacity={0.12} />
               <path
@@ -115,7 +136,7 @@ export function WeibullPlot(p: WeibullProps) {
                 strokeDasharray="4 4"
               />
               <text x={x(p.eta) + 6} y={ih - 8} className={T_LABEL}>
-                η = {fmt(p.eta)} h
+                η = {fmt(p.eta)} {unit}
               </text>
               {/* B10: age by which 10 % have failed */}
               <line
@@ -151,7 +172,7 @@ export function WeibullPlot(p: WeibullProps) {
                 className="fill-current text-[11px] font-semibold"
                 style={{ color: DV.hi }}
               >
-                B10 = {fmt(p.b10)} h
+                B10 = {fmt(p.b10)} {unit}
               </text>
               {pts.map((q) => (
                 <circle
@@ -170,7 +191,7 @@ export function WeibullPlot(p: WeibullProps) {
                         y: e.clientY - r.top,
                         title: t("dataviz.weibull.failure"),
                         rows: [
-                          { label: t("dataviz.age"), value: `${fmt(q.t)} h` },
+                          { label: t("dataviz.age"), value: `${fmt(q.t)} ${unit}` },
                           { label: t("dataviz.weibull.cdf"), value: `${fmt(q.F * 100, 1)} %` },
                         ],
                       });
@@ -335,6 +356,147 @@ export function Bathtub({
                     rows: [],
                   });
                 }}
+                onMouseLeave={() => setTip(null)}
+              />
+            </g>
+          </svg>
+        );
+      }}
+    </ChartBox>
+  );
+}
+
+/**
+ * Instantaneous PFD of a safety function over its mission (the saw-tooth of the proof tests) on a
+ * log scale, with its average and the SIL band limits. Band limits are the study's, SIL 4 first.
+ */
+export function PfdCurve({
+  curve,
+  average,
+  bands,
+  formatTime,
+  formatSci,
+  bandLabel,
+  xTitle,
+  pfdLabel,
+  averageLabel,
+  height,
+}: {
+  curve: { t_hours: number; pfd: number }[];
+  average: number;
+  bands: number[];
+  formatTime: (hours: number) => string;
+  formatSci: (v: number) => string;
+  bandLabel: (sil: number) => string;
+  xTitle: string;
+  pfdLabel: string;
+  averageLabel: string;
+  height: number;
+}) {
+  const [tip, setTip] = useState<TipState | null>(null);
+  const m = { l: 58, r: 16, t: 14, b: 38 };
+  const positive = curve.filter((c) => c.pfd > 0 && Number.isFinite(c.pfd));
+  const tMax = curve.at(-1)?.t_hours ?? 1;
+  const hi = Math.max(...positive.map((c) => c.pfd), average, 1e-12);
+  const lo = Math.min(...positive.map((c) => c.pfd), average > 0 ? average : hi);
+  const eHi = Math.ceil(Math.log10(hi));
+  // At least two decades in view; never more than eight.
+  const eLo = Math.max(Math.min(Math.floor(Math.log10(lo)), eHi - 2), eHi - 8);
+  // Each limit is the top of a band: "SIL n" is written under it (the lowest limit has no band under it).
+  const shown = bands
+    .slice(1)
+    .map((b, i) => ({ b, sil: 4 - i }))
+    .filter(({ b }) => b >= 10 ** eLo && b <= 10 ** eHi);
+  return (
+    <ChartBox height={height} tip={tip}>
+      {(w) => {
+        const iw = w - m.l - m.r;
+        const ih = height - m.t - m.b;
+        const x = d3.scaleLinear().domain([0, tMax]).range([0, iw]);
+        const y = d3
+          .scaleLog()
+          .domain([10 ** eLo, 10 ** eHi])
+          .range([ih, 0])
+          .clamp(true);
+        const decades = d3.range(eLo, eHi + 1).map((e) => 10 ** e);
+        const line =
+          d3
+            .line<(typeof positive)[number]>()
+            .x((c) => x(c.t_hours))
+            .y((c) => y(c.pfd))(positive) ?? "";
+        const move = (e: React.MouseEvent<SVGRectElement>) => {
+          const r = e.currentTarget.getBoundingClientRect();
+          const i = d3
+            .bisector((c: { t_hours: number }) => c.t_hours)
+            .center(positive, x.invert(e.clientX - r.left));
+          const c = positive[i];
+          if (!c) return;
+          setTip({
+            x: m.l + x(c.t_hours),
+            y: m.t + y(c.pfd),
+            title: formatTime(c.t_hours),
+            rows: [{ label: pfdLabel, value: formatSci(c.pfd), color: "var(--dv-1)" }],
+          });
+        };
+        return (
+          <svg width={w} height={height} role="img" aria-label={pfdLabel}>
+            <g transform={`translate(${m.l},${m.t})`}>
+              {decades.map((d) => (
+                <g key={d} transform={`translate(0,${y(d)})`}>
+                  <line x2={iw} stroke={DV.grid} strokeDasharray="2 4" />
+                  <text x={-8} dy="0.32em" textAnchor="end" className={T_TICK}>
+                    {formatSci(d)}
+                  </text>
+                </g>
+              ))}
+              {x.ticks(5).map((v) => (
+                <text key={v} x={x(v)} y={ih + 16} textAnchor="middle" className={T_TICK}>
+                  {formatTime(v)}
+                </text>
+              ))}
+              <text x={iw} y={ih + 34} textAnchor="end" className={T_TICK}>
+                {xTitle}
+              </text>
+              {shown.map(({ b, sil }) => (
+                <g key={b}>
+                  <line x2={iw} y1={y(b)} y2={y(b)} stroke={DV.muted} strokeDasharray="2 4" />
+                  <text x={iw - 4} y={y(b) + 13} textAnchor="end" className={T_TICK}>
+                    {bandLabel(sil)}
+                  </text>
+                </g>
+              ))}
+              <path
+                d={line}
+                fill="none"
+                stroke="var(--dv-1)"
+                strokeWidth={2}
+                strokeLinejoin="round"
+              />
+              {average > 0 ? (
+                <g>
+                  <line
+                    x2={iw}
+                    y1={y(average)}
+                    y2={y(average)}
+                    stroke={DV.hi}
+                    strokeWidth={1.5}
+                    strokeDasharray="6 4"
+                  />
+                  <text
+                    x={4}
+                    y={y(average) - 6}
+                    className="fill-current text-[11px] font-semibold"
+                    style={{ color: DV.hi }}
+                  >
+                    {averageLabel} {formatSci(average)}
+                  </text>
+                </g>
+              ) : null}
+              <rect
+                width={iw}
+                height={ih}
+                fill="transparent"
+                onMouseMove={move}
                 onMouseLeave={() => setTip(null)}
               />
             </g>

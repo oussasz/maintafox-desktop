@@ -1230,7 +1230,8 @@
         "crowBetaHint": "β < 1 : amélioration, β > 1 : dégradation. Intervalle à {{confidence}} % : {{lo}} – {{hi}}",
         "crowMtbf": "MTBF actuel",
         "crowMtbfHint": "Intervalle : {{lo}} – {{hi}} h"
-      }
+      },
+      "plotView": "Papier de Weibull"
     },
     "cost": {
       "title": "Intervalle de remplacement optimal",
@@ -2053,13 +2054,9 @@
       "modulesLabel": "Modules RAMS"
     },
     "badActors": {
-      "paretoTitle": "Pareto des heures d'arrêt",
+      "paretoTitle": "Heures d'arrêt par équipement",
       "paretoHint": "Barres : heures d'arrêt de chaque équipement. Ligne : part cumulée des arrêts. Les équipements à gauche de la ligne des 80 % sont à traiter en premier.",
-      "paretoLabel": "Pareto des heures d'arrêt par équipement",
-      "paretoAxis": "Équipements classés par heures d'arrêt",
-      "pareto80": "80 % des arrêts",
       "legendHours": "Heures d'arrêt",
-      "legendCumulative": "Part cumulée des arrêts",
       "tableHint": "Classés par heures d'arrêt sur la période. « Analyser » lance une étude guidée sur l'équipement ; le code ouvre sa fiche.",
       "view": {
         "topDowntime": "{{count}} plus d'arrêt",
@@ -2076,7 +2073,14 @@
       "viewClasses": "Par classe",
       "analyzeSelection": "Analyser la sélection",
       "analyzeN_one": "Analyser {{count}} équipement",
-      "analyzeN_other": "Analyser {{count}} équipements"
+      "analyzeN_other": "Analyser {{count}} équipements",
+      "paretoUnit": "h d'arrêt",
+      "paretoNoun": "équipements",
+      "paretoVerdict": "{{code}} concentre {{hours}} h d'arrêt, soit {{share}} du total.",
+      "quadrantView": "Nuage MTBF × MTTR",
+      "quadrantX": "MTBF (h)",
+      "quadrantY": "MTTR (h)",
+      "colShare": "Part des arrêts (%)"
     },
     "indicators": {
       "byClassTitle": "Par classe d'équipement",

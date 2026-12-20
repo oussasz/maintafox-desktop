@@ -24,8 +24,8 @@ import {
 import { P } from "@shared/rbac/permissions.generated";
 
 import type { DecisionPrefill } from "./DecisionDialog";
+import { CostRateLifeCard, SurvivalLifeCard, WeibullLifeCard } from "./LifeCharts";
 import { LifeChecksCard } from "./LifeChecksCard";
-import { CostRateChart, ReliabilityHazardChart, WeibullProbabilityPlot } from "./RamsCharts";
 import { SparesCard } from "./SparesCard";
 import { StudyExportMenu } from "./StudyExportMenu";
 import {
@@ -261,24 +261,13 @@ export function StudyLifeStep({
 
       {fit ? (
         <div className="grid gap-4 xl:grid-cols-[minmax(0,1.35fr)_minmax(0,1fr)]">
-          <RamsCard title={t("rams.life.plotTitle")} help={t("rams.life.plotHint")}>
-            <WeibullProbabilityPlot
-              points={analysis.plot_points}
-              band={analysis.band}
-              eta={fit.eta}
-              formatNumber={fmt}
-              labels={{
-                title: t("rams.life.plotTitle"),
-                xAxis: t("rams.life.plotX", { unit }),
-                yAxis: t("rams.life.plotY"),
-                fitted: t("rams.life.fitted"),
-                failures: t("rams.life.failuresLegend"),
-                band: t("rams.life.bandLegend"),
-                eta: t("rams.life.etaMarker", { value: hours(fit.eta) }),
-                pointTitle: (time, rank) => t("rams.life.pointTitle", { time, rank }),
-              }}
-            />
-          </RamsCard>
+          <WeibullLifeCard
+            fit={fit}
+            points={analysis.plot_points}
+            band={analysis.band}
+            unit={unit}
+            fmt={fmt}
+          />
           <div className="grid content-start gap-4">
             <RamsCard title={t("rams.life.readingTitle")}>
               {/* The verdict and what it means for the maintenance strategy stay on screen: it is
@@ -338,23 +327,13 @@ export function StudyLifeStep({
 
       {fit ? (
         <div className="grid gap-4 xl:grid-cols-2">
-          <RamsCard title={t("rams.life.curveTitle")} help={t("rams.life.curveHint")}>
-            <ReliabilityHazardChart
-              curve={analysis.curve}
-              proposedInterval={proposed}
-              currentInterval={currentInterval}
-              formatNumber={fmt}
-              labels={{
-                title: t("rams.life.curveTitle"),
-                xAxis: t("rams.life.ageAxis", { unit }),
-                reliability: t("rams.life.reliabilityLegend"),
-                hazard: t("rams.life.hazardLegend"),
-                hazardUnit: t("rams.life.hazardUnit"),
-                proposed: t("rams.life.proposedLegend"),
-                current: t("rams.life.currentLegend"),
-              }}
-            />
-          </RamsCard>
+          <SurvivalLifeCard
+            curve={analysis.curve}
+            proposedInterval={proposed}
+            currentInterval={currentInterval}
+            unit={unit}
+            fmt={fmt}
+          />
           <RamsCard title={t("rams.cost.title")} help={t("rams.cost.hint")}>
             <div className="grid gap-3 sm:grid-cols-2">
               <label className="grid gap-1 text-xs font-medium text-text-secondary">
@@ -468,7 +447,7 @@ export function StudyLifeStep({
             ) : null}
             {cost ? (
               <div className="mt-3">
-                <CostRateChart
+                <CostRateLifeCard
                   curve={cost.curve}
                   runToFailureRate={cost.run_to_failure.cost_rate}
                   currentInterval={currentInterval}
@@ -477,19 +456,9 @@ export function StudyLifeStep({
                       ? { interval: cost.proposed.interval, cost_rate: cost.proposed.cost_rate }
                       : null
                   }
-                  formatNumber={fmt}
-                  labels={{
-                    title: t("rams.cost.chartTitle"),
-                    xAxis: t("rams.cost.chartX", { unit }),
-                    yAxis: t("rams.cost.chartY", { currency }),
-                    costRate: t("rams.cost.costRateLegend"),
-                    runToFailure: t("rams.cost.rtfLegend"),
-                    current:
-                      currentInterval != null
-                        ? t("rams.cost.currentLegend", { hours: hours(currentInterval) })
-                        : "",
-                    proposed: t("rams.cost.proposedLegend"),
-                  }}
+                  unit={unit}
+                  currency={currency}
+                  fmt={fmt}
                 />
               </div>
             ) : (

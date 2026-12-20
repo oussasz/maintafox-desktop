@@ -15,6 +15,7 @@ import {
   KpiTile,
   Lollipop,
   ParetoPlus,
+  PfdCurve,
   Quadrant,
   StackedArea,
   TrendChart,
@@ -355,5 +356,53 @@ describe("ChartCard keyboard", () => {
     expect(screen.getByText("autre")).toBeInTheDocument();
     expect(screen.getByRole("tab", { name: "Autre" })).toHaveAttribute("aria-selected", "true");
     expect(screen.getByRole("tabpanel")).toBeInTheDocument();
+  });
+
+  it("draws the Weibull plot from the study's own ranks and band", () => {
+    const { container } = render(
+      <WeibullPlot
+        height={300}
+        beta={2}
+        eta={1000}
+        b10={300}
+        points={[
+          { time: 400, rank: 0.1 },
+          { time: 800, rank: 0.4 },
+          { time: 1300, rank: 0.8 },
+        ]}
+        band={[
+          { time: 300, lower: 0.02, upper: 0.1 },
+          { time: 1500, lower: 0.8, upper: 0.95 },
+        ]}
+        unit="h"
+        xTitle="Âge"
+      />,
+    );
+    expect(container.querySelectorAll("circle").length).toBeGreaterThanOrEqual(3);
+    expect(container.innerHTML).not.toContain("NaN");
+  });
+
+  it("PfdCurve draws a log-scale curve with SIL limits and the average", () => {
+    const curve = Array.from({ length: 30 }, (_, i) => ({
+      t_hours: i * 1000,
+      pfd: 1e-3 * (1 + (i % 10)),
+    }));
+    const { container } = render(
+      <PfdCurve
+        height={300}
+        curve={curve}
+        average={5e-3}
+        bands={[1e-5, 1e-4, 1e-3, 1e-2, 1e-1]}
+        formatTime={(h) => String(h)}
+        formatSci={(v) => v.toExponential(1)}
+        bandLabel={(n) => `SIL ${n}`}
+        xTitle="Temps"
+        pfdLabel="PFD"
+        averageLabel="PFDavg"
+      />,
+    );
+    expect(container.querySelector("path[stroke='var(--dv-1)']")).not.toBeNull();
+    expect(container.textContent).toContain("SIL 2");
+    expect(container.innerHTML).not.toContain("NaN");
   });
 });
