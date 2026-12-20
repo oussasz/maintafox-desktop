@@ -2560,6 +2560,43 @@
           "confirm": "Leave without saving"
         }
       },
+      "sil": {
+        "palette": {
+          "select": "Select",
+          "subsystem": "Subsystem (sensors, logic or final elements)",
+          "text": "Note",
+          "result": "Result card (achieved SIL and figures)",
+          "curve": "PFD(t) curve card",
+          "details": "Subsystem details card"
+        },
+        "panel": {
+          "function": "Function",
+          "results": "Results"
+        },
+        "widget": {
+          "result": "Result",
+          "curve": "PFD over the mission",
+          "details": "Subsystems"
+        },
+        "canvas": "Safety instrumented function",
+        "canvasHelp": "The function is a chain of subsystems in series, from left to right. Drag the boxes to place them, add a subsystem with the palette, resize a card by its bottom-right corner. The order of the chain is changed in the subsystem's form.",
+        "relayout": "Lay out the chain again",
+        "noResult": "No result yet: complete the function and its subsystems.",
+        "noCurve": "The PFD(t) curve exists in low demand mode only.",
+        "maxSubsystems": "Maximum number of subsystems reached.",
+        "moveEarlier": "Move earlier in the chain",
+        "moveLater": "Move later in the chain",
+        "status": {
+          "needFunction": "Function to complete",
+          "notSaved": "Incomplete function: not saved",
+          "notAllowed": "Not saved: missing right to save"
+        },
+        "leave": {
+          "title": "Leave with an incomplete function?",
+          "body": "The safety function cannot be saved yet (a field is missing or out of range). Leaving now loses what was changed since the last save.",
+          "confirm": "Leave without saving"
+        }
+      },
       "ft": {
         "palette": {
           "select": "Select",
