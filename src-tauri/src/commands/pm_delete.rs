@@ -87,6 +87,8 @@ pub async fn delete_pm_plan_version(
         ]));
     }
 
+    // The deleter signs the plan's change (its current version cleared): another PC judges that
+    // change alone with `pm.edit` or `pm.delete` (`pm::sync_check`).
     tx.execute(Statement::from_sql_and_values(
         DbBackend::Sqlite,
         "UPDATE pm_plans SET current_version_id = NULL, changed_by_id = ?, row_version = row_version + 1, updated_at = strftime('%Y-%m-%dT%H:%M:%SZ','now') WHERE id = ? AND current_version_id = ?",

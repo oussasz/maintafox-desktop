@@ -57,6 +57,14 @@ const RUNTIME_TYPES: &[(&str, &str)] = &[
         "work_order_task",
         "wo::execution_actor_sync::record_author_not_received (author not received)",
     ),
+    (
+        "pm_plan",
+        "pm::sync_check::record_author_not_received (author not received)",
+    ),
+    (
+        "pm_plan_version",
+        "pm::sync_check::record_author_not_received (author not received)",
+    ),
 ];
 
 /// Files that build an audit event with a target type set at run time, and where the types they
@@ -82,17 +90,24 @@ const DYNAMIC_SITES: &[(&str, &str)] = &[
         "wo/execution_actor_sync.rs",
         "record_author_not_received (execution change without its author): RUNTIME_TYPES",
     ),
+    (
+        "pm/sync_check.rs",
+        "record_author_not_received (PM change without its author): RUNTIME_TYPES",
+    ),
 ];
 
 /// Types kept on their device by an action-code term of the row filter (not by their type). Only
 /// this action is covered: a notification audit with another action code must be handled on its own.
 /// A received execution change applied without its author (`wo::execution_actor_sync`) is kept on
 /// the PC that applied it, whatever its target (a work order or task, both also mapped for the
-/// audits that travel).
+/// audits that travel); so is a received PM plan or version change applied without its author
+/// (`pm::sync_check`).
 const KEPT_BY_ACTION: &[(&str, &str)] = &[
     ("notification", "notification.safety_notice_acknowledged"),
     ("work_order", "WO_EXECUTION_AUTHOR_NOT_RECEIVED"),
     ("work_order_task", "WO_EXECUTION_AUTHOR_NOT_RECEIVED"),
+    ("pm_plan", "PM_CHANGE_AUTHOR_NOT_RECEIVED"),
+    ("pm_plan_version", "PM_CHANGE_AUTHOR_NOT_RECEIVED"),
 ];
 
 /// Known gaps, reported to their domain leads (not decided here): written with a target the codec

@@ -68,7 +68,7 @@ fn normalize_lifecycle_status(value: &str) -> AppResult<String> {
     }
 }
 
-fn lifecycle_transition_allowed(current: &str, next: &str) -> bool {
+pub(crate) fn lifecycle_transition_allowed(current: &str, next: &str) -> bool {
     matches!(
         (current, next),
         ("draft", "proposed")

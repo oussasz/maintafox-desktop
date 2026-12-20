@@ -37,6 +37,13 @@ fn approved_payload(
     p
 }
 
+/// The arrival check of a received plan `p` held here as `sync`.
+async fn check(db: &DatabaseConnection, sync: &str, p: serde_json::Map<String, Value>) -> Option<InboundVerdict> {
+    crate::pm::sync_check::inbound_check(db, "pm_plans", sync, &p)
+        .await
+        .expect("check")
+}
+
 fn conflict_code(v: Option<InboundVerdict>) -> Option<&'static str> {
     match v {
         Some(InboundVerdict::Conflict { code, .. }) => Some(code),
@@ -55,43 +62,37 @@ async fn a_received_approval_is_judged_with_the_rights_and_four_eyes_here() {
     transition(&db, &plan, "proposed", author).await.expect("propose");
     let sync = plan_sync(&db, plan.id).await;
     let held = wire(&db, "pm_plans", &sync).await;
-    let check = |p: serde_json::Map<String, Value>| {
-        let db = &db;
-        let sync = sync.clone();
-        async move {
-            crate::pm::sync_check::inbound_check(db, "pm_plans", &sync, &p)
-                .await
-                .expect("check")
-        }
-    };
 
     // Approved by someone without `pm.approve` here.
-    let v = check(approved_payload(&held, &sync_of("pm4e_nobody"), false)).await;
+    let v = check(&db, &sync, approved_payload(&held, &sync_of("pm4e_nobody"), false)).await;
     assert_eq!(conflict_code(v), Some("PM_CHANGE_UNAUTHORISED"));
     // Approved by its author on a four-eyes site (flagged or not).
     for flagged in [false, true] {
-        let v = check(approved_payload(&held, &sync_of("pm4e_rauthor"), flagged)).await;
+        let v = check(&db, &sync, approved_payload(&held, &sync_of("pm4e_rauthor"), flagged)).await;
         assert_eq!(conflict_code(v), Some("PM_CHANGE_UNAUTHORISED"));
     }
     // Approved by a second person holding the right: applied.
-    let v = check(approved_payload(&held, &sync_of("pm4e_rreviewer"), false)).await;
+    let v = check(&db, &sync, approved_payload(&held, &sync_of("pm4e_rreviewer"), false)).await;
     assert_eq!(conflict_code(v), None);
     // An approval naming nobody.
     let mut nobody = approved_payload(&held, &sync_of("pm4e_rreviewer"), false);
     nobody.insert("approved_by_sync_id".into(), Value::Null);
-    assert_eq!(conflict_code(check(nobody).await), Some("PM_CHANGE_AUTHOR_UNKNOWN"));
+    assert_eq!(
+        conflict_code(check(&db, &sync, nobody).await),
+        Some("PM_CHANGE_AUTHOR_UNKNOWN")
+    );
     // The site opted out here: a flagged self-approval is applied, an unflagged one is not.
     opt_out(&db, 1).await;
-    let v = check(approved_payload(&held, &sync_of("pm4e_rauthor"), true)).await;
+    let v = check(&db, &sync, approved_payload(&held, &sync_of("pm4e_rauthor"), true)).await;
     assert_eq!(conflict_code(v), None);
-    let v = check(approved_payload(&held, &sync_of("pm4e_rauthor"), false)).await;
+    let v = check(&db, &sync, approved_payload(&held, &sync_of("pm4e_rauthor"), false)).await;
     assert_eq!(conflict_code(v), Some("PM_CHANGE_UNAUTHORISED"));
 
     // A change without its author (a PC from before migration 308): applied and audited.
     let mut old = held.clone();
     old.insert("title".into(), json!("Renamed elsewhere"));
     old.remove("changed_by_sync_id");
-    assert_eq!(conflict_code(check(old).await), None);
+    assert_eq!(conflict_code(check(&db, &sync, old).await), None);
     assert_eq!(
         scalar(
             &db,
@@ -106,7 +107,10 @@ async fn a_received_approval_is_judged_with_the_rights_and_four_eyes_here() {
     let mut edit = held.clone();
     edit.insert("title".into(), json!("Renamed elsewhere"));
     edit.insert("changed_by_sync_id".into(), json!(sync_of("pm4e_nobody")));
-    assert_eq!(conflict_code(check(edit).await), Some("PM_CHANGE_UNAUTHORISED"));
+    assert_eq!(
+        conflict_code(check(&db, &sync, edit).await),
+        Some("PM_CHANGE_UNAUTHORISED")
+    );
 }
 
 #[tokio::test]
@@ -291,4 +295,152 @@ async fn a_local_delete_sends_its_deleter_before_the_delete() {
     assert!(n >= 2, "{staged:?}");
     assert_eq!(staged[n - 2], ("upsert".to_string(), Some(deleter_sync)), "{staged:?}");
     assert_eq!(staged[n - 1].0, "delete", "{staged:?}");
+}
+
+/// A change whose author column is sent but names nobody is refused; one from a PC that does not
+/// send the column (before migration 308) is applied and recorded, and its approval still judged.
+#[tokio::test]
+async fn a_missing_author_never_skips_the_approval() {
+    let db = setup().await;
+    let author = person(&db, "pm4e_mauthor", true).await;
+    person(&db, "pm4e_mnobody", false).await;
+    person(&db, "pm4e_mreviewer", true).await;
+    let plan = plan_by(&db, "PM-4E-M1", author).await;
+    transition(&db, &plan, "proposed", author).await.expect("propose");
+    let sync = plan_sync(&db, plan.id).await;
+    let held = wire(&db, "pm_plans", &sync).await;
+
+    // Present but naming nobody, on an edit: refused.
+    let mut edit = held.clone();
+    edit.insert("title".into(), json!("Renamed elsewhere"));
+    edit.insert("changed_by_sync_id".into(), Value::Null);
+    assert_eq!(
+        conflict_code(check(&db, &sync, edit).await),
+        Some("PM_CHANGE_AUTHOR_UNKNOWN")
+    );
+
+    // Absent (an older PC), approved by someone without `pm.approve`: still refused.
+    let mut old = approved_payload(&held, &sync_of("pm4e_mnobody"), false);
+    old.remove("changed_by_sync_id");
+    assert_eq!(
+        conflict_code(check(&db, &sync, old).await),
+        Some("PM_CHANGE_UNAUTHORISED")
+    );
+
+    // An approval that clears who proposed the plan held here: refused.
+    let mut cleared = approved_payload(&held, &sync_of("pm4e_mreviewer"), false);
+    cleared.insert("proposed_by_sync_id".into(), Value::Null);
+    assert_eq!(
+        conflict_code(check(&db, &sync, cleared).await),
+        Some("PM_CHANGE_UNAUTHORISED")
+    );
+}
+
+/// A status that skips the approval (a proposal received active) goes through it; a step back or
+/// an unknown status is refused.
+#[tokio::test]
+async fn a_status_jump_goes_through_the_approval() {
+    let db = setup().await;
+    let author = person(&db, "pm4e_jauthor", true).await;
+    person(&db, "pm4e_jreviewer", true).await;
+    let plan = plan_by(&db, "PM-4E-J1", author).await;
+    let proposed = transition(&db, &plan, "proposed", author).await.expect("propose");
+    let sync = plan_sync(&db, plan.id).await;
+    let held = wire(&db, "pm_plans", &sync).await;
+
+    // Proposed here, received active with no approver: refused as naming nobody.
+    let mut active = held.clone();
+    active.insert("lifecycle_status".into(), json!("active"));
+    active.insert("changed_by_sync_id".into(), json!(sync_of("pm4e_jauthor")));
+    assert_eq!(
+        conflict_code(check(&db, &sync, active).await),
+        Some("PM_CHANGE_AUTHOR_UNKNOWN")
+    );
+    // Received active, approved by its author on a four-eyes site: refused.
+    let mut self_approved = approved_payload(&held, &sync_of("pm4e_jauthor"), false);
+    self_approved.insert("lifecycle_status".into(), json!("active"));
+    assert_eq!(
+        conflict_code(check(&db, &sync, self_approved).await),
+        Some("PM_CHANGE_UNAUTHORISED")
+    );
+    // Received active, approved by a second person: applied.
+    let mut approved = approved_payload(&held, &sync_of("pm4e_jreviewer"), false);
+    approved.insert("lifecycle_status".into(), json!("active"));
+    approved.insert("changed_by_sync_id".into(), json!(sync_of("pm4e_jreviewer")));
+    assert_eq!(conflict_code(check(&db, &sync, approved).await), None);
+    // An unknown status: refused.
+    let mut unknown = held.clone();
+    unknown.insert("lifecycle_status".into(), json!("validated"));
+    assert_eq!(
+        conflict_code(check(&db, &sync, unknown).await),
+        Some("PM_CHANGE_UNAUTHORISED")
+    );
+
+    // Approved here, received back as a proposal: a step back, refused.
+    let reviewer = scalar(&db, "SELECT id FROM user_accounts WHERE username = 'pm4e_jreviewer'")
+        .await
+        .expect("reviewer");
+    transition(&db, &proposed, "approved", reviewer).await.expect("approve");
+    let held = wire(&db, "pm_plans", &sync).await;
+    let mut back = held.clone();
+    back.insert("lifecycle_status".into(), json!("proposed"));
+    back.insert("changed_by_sync_id".into(), json!(sync_of("pm4e_jauthor")));
+    assert_eq!(
+        conflict_code(check(&db, &sync, back).await),
+        Some("PM_CHANGE_UNAUTHORISED")
+    );
+}
+
+/// A version received published on a plan that is not approved here, or moved to another plan, is
+/// refused.
+#[tokio::test]
+async fn a_version_is_published_only_on_an_approved_plan_and_never_moves() {
+    let db = setup().await;
+    let author = person(&db, "pm4e_vpauthor", true).await;
+    person(&db, "pm4e_vpreviewer", true).await;
+    let plan = plan_by(&db, "PM-4E-VP1", author).await;
+    let other = plan_by(&db, "PM-4E-VP2", author).await;
+    let v = version_by(&db, plan.id, author).await;
+    let sync = crate::sync::identity::optional_entity_sync_id(&db, "pm_plan_versions", v.id)
+        .await
+        .expect("sync id")
+        .expect("has one");
+    let held = wire(&db, "pm_plan_versions", &sync).await;
+    let mut published = held.clone();
+    published.insert("status".into(), json!("published"));
+    published.insert("published_by_sync_id".into(), json!(sync_of("pm4e_vpreviewer")));
+    published.insert("self_published".into(), json!(0));
+    let v1 = crate::pm::sync_check::inbound_check(&db, "pm_plan_versions", &sync, &published)
+        .await
+        .expect("check");
+    assert_eq!(conflict_code(v1), Some("PM_CHANGE_UNAUTHORISED"));
+
+    let mut moved = held.clone();
+    moved.insert("pm_plan_sync_id".into(), json!(plan_sync(&db, other.id).await));
+    let v2 = crate::pm::sync_check::inbound_check(&db, "pm_plan_versions", &sync, &moved)
+        .await
+        .expect("check");
+    assert_eq!(conflict_code(v2), Some("PM_CHANGE_UNAUTHORISED"));
+}
+
+/// A received delete waits while the change stamping who deletes it is received but not applied.
+#[tokio::test]
+async fn a_delete_waits_for_its_stamp() {
+    let db = setup().await;
+    let author = person(&db, "pm4e_swauthor", true).await;
+    let plan = plan_by(&db, "PM-4E-SW1", author).await;
+    let sync = plan_sync(&db, plan.id).await;
+    exec(
+        &db,
+        &format!(
+            "INSERT INTO sync_inbox (server_batch_id, checkpoint_token, entity_type, entity_sync_id, operation, \
+             row_version, payload_json, payload_hash, apply_status) \
+             VALUES ('pm4e-batch', 'pm4e-cp', 'pm_plans', '{sync}', 'upsert', 9, '{{}}', 'pm4e-hash', 'deferred')"
+        ),
+    )
+    .await;
+    let v = crate::pm::sync_check::inbound_delete_check(&db, "pm_plans", &sync)
+        .await
+        .expect("check");
+    assert!(matches!(v, Some(InboundVerdict::Defer(_))), "{v:?}");
 }

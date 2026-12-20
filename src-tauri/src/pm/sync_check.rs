@@ -11,32 +11,41 @@
 //! never the one held here):
 //! - a plan or version new here: its creator (`created_by`, else `changed_by`) with `pm.create` at
 //!   the plan's anchor;
-//! - an approval (a plan received approved by someone, or into approved): its approver with
-//!   `pm.approve`, and four-eyes on the approver, by sync identity: neither the creator nor the
-//!   proposer, the proposer recorded; a self-approval is accepted only flagged and where the
-//!   plan's site opted out here (plant-wide: every site). An approval naming nobody is a
-//!   `PM_CHANGE_AUTHOR_UNKNOWN` conflict;
-//! - a publish (a version received published by someone, or into published): its publisher with
-//!   `pm.edit`, and four-eyes the same way (neither the version's creator nor the person of its
-//!   last change, one of them recorded);
+//! - its status: only steps a PC can make (`pm::queries::lifecycle_transition_allowed`; several
+//!   steps made elsewhere arrive as one change): a step back or an unknown status is refused;
+//! - an approval (a plan received approved by someone, or reaching approved, active or suspended
+//!   from a draft or a proposal, or new here past it): its approver with `pm.approve`, and
+//!   four-eyes on the approver, by sync identity: neither its creator, proposer or last editor as
+//!   received or as held here, the proposer recorded; a self-approval is accepted only flagged and
+//!   where the plan's site opted out here (plant-wide: every site). An approval naming nobody, or
+//!   one that clears who wrote the plan, is refused;
+//! - a publish (a version received published by someone, or reaching published or superseded from
+//!   a draft, or new here past it): its publisher with `pm.edit`, four-eyes the same way (neither
+//!   the version's creator nor its last editor, one of them recorded), and only on a plan
+//!   approved, active or suspended here (waits while the plan's approval is still arriving);
 //! - a change of the plan's target: `pm.edit` at the former and the new anchor, except the move an
 //!   organisation publish makes of a location plan to the node replacing its own
 //!   (`org::validation`), which no person makes;
+//! - its coverage link: `pm.edit` (cleared: `pm.edit` or `pm.delete`, the delete of the covering
+//!   draft clears it); its current version cleared alone: `pm.edit` or `pm.delete` (the delete of
+//!   that version); a version moved to another plan is refused (never done on a PC);
 //! - any other change of the content or the status: `pm.edit` at the anchor.
 //!
-//! Its code (renamed on a code clash), its coverage link (cleared when the covering draft is
-//! deleted) and the sync bookkeeping are not judged.
+//! Its code (renamed on a code clash) and the sync bookkeeping are not judged.
 //!
 //! A received delete: a plan past draft, a version past draft, or either with occurrences here, is
 //! never deleted here (as on this PC: `commands::pm_delete`): a `PM_CHANGE_UNAUTHORISED` conflict.
 //! Otherwise the deleter (the row's `delete_requested_by`, stamped and sent before the delete) is
-//! judged with `pm.delete` at the anchor.
+//! judged with `pm.delete` at the anchor; while that stamp is received but not applied here, the
+//! delete waits.
 //!
-//! Refused: a `PM_CHANGE_UNAUTHORISED` sync conflict, for a person to decide in the Sync centre.
-//! An author or rights not applied here yet, or a site's opt-out still arriving: the row waits. A
-//! change whose author is not here at all (sent by a PC from before migration 308, or a row written
-//! before it) is applied and recorded in the audit trail (`PM_CHANGE_AUTHOR_NOT_RECEIVED`), never
-//! silently. Snapshot rows of a first join are not judged.
+//! Refused: a `PM_CHANGE_UNAUTHORISED` sync conflict, for a person to decide in the Sync centre;
+//! a change (or an approval, a publish) whose author column is sent but names nobody:
+//! `PM_CHANGE_AUTHOR_UNKNOWN`. An author or rights not applied here yet, or a site's opt-out
+//! still arriving: the row waits. A change from a PC from before migration 308 (the column is not
+//! sent) is applied and recorded in the audit trail (`PM_CHANGE_AUTHOR_NOT_RECEIVED`, kept on
+//! this PC), never silently; its approval or publish is still judged. Snapshot rows of a first
+//! join are not judged.
 
 use sea_orm::{ConnectionTrait, DbBackend, Statement};
 use serde_json::{json, Value};
@@ -50,10 +59,11 @@ use crate::settings::site::InboundVerdict;
 
 /// Conflict codes (shown in the sync centre, `sync.conflictKind`).
 pub(crate) mod codes {
-    /// The author does not hold the right at the plan's anchor here now, or the approval or the
-    /// publish breaks four-eyes here, or a plan or version past draft is deleted.
+    /// The author does not hold the right at the plan's anchor here now, the approval or the
+    /// publish breaks four-eyes here, the status skips a step a person makes, or a plan or version
+    /// past draft (or with occurrences here) is deleted.
     pub const UNAUTHORISED: &str = "PM_CHANGE_UNAUTHORISED";
-    /// An approval or a publish that names nobody.
+    /// A change, an approval or a publish whose author column names nobody.
     pub const AUTHOR_UNKNOWN: &str = "PM_CHANGE_AUTHOR_UNKNOWN";
 }
 
@@ -193,11 +203,12 @@ async fn judge(
     )
 }
 
-/// Four-eyes on a received approval or publish whose author is not shown to be a second person:
-/// accepted only flagged as a self-approval and where the plan's site opted out here.
+/// Four-eyes on a received approval or publish whose author is not shown to be a second person
+/// (`why`): accepted only flagged as a self-approval and where the plan's site opted out here.
 async fn self_approval_verdict(
     conn: &impl ConnectionTrait,
     what: &str,
+    why: &str,
     flagged: bool,
     anchor: Anchor,
 ) -> AppResult<Option<InboundVerdict>> {
@@ -205,8 +216,8 @@ async fn self_approval_verdict(
     if flagged && rule == SelfApprovalRule::Allowed {
         return Ok(None);
     }
-    // The site's opt-out made on another PC and not applied here yet.
     if rule != SelfApprovalRule::Allowed {
+        // The site's opt-out made on another PC and not applied here yet.
         if let Anchor::Node(node) = anchor {
             if let Some(site) = crate::planning::weekly_schedule::planning_site_of_node(conn, node).await? {
                 if crate::permit::sync_check::site_rule_change_waiting(conn, site, true).await? {
@@ -214,13 +225,14 @@ async fn self_approval_verdict(
                 }
             }
         }
+        return conflict(
+            codes::UNAUTHORISED,
+            format!("{what}, refused here: {why}, and four-eyes applies to this plan's site here"),
+        );
     }
     conflict(
         codes::UNAUTHORISED,
-        format!(
-            "{what}, refused here: four-eyes applies to this plan's site here and its author is not a second \
-             person"
-        ),
+        format!("{what}, refused here: {why}, and it is not recorded as a self-approval"),
     )
 }
 
@@ -266,6 +278,97 @@ fn target_type(entity_type: &str) -> &'static str {
     }
 }
 
+/// The plan statuses (`pm::queries::lifecycle_transition_allowed`).
+const PLAN_STATUSES: &[&str] = &["draft", "proposed", "approved", "active", "suspended", "retired"];
+
+/// Plan statuses reached only through an approval from a draft or a proposal.
+const PLAN_APPROVED_STATUSES: &[&str] = &["approved", "active", "suspended"];
+
+/// The version statuses: a draft is published, a published version is superseded by the next.
+const VERSION_STATUSES: &[&str] = &["draft", "published", "superseded"];
+
+/// Whether a version may go from `from` to `to` in one or more local steps.
+fn version_status_reachable(from: &str, to: &str) -> bool {
+    matches!(
+        (from, to),
+        ("draft", "published") | ("draft", "superseded") | ("published", "superseded")
+    ) || from == to
+}
+
+/// Whether a plan may go from `from` to `to` in one or more local steps (several steps made on
+/// another PC arrive as one change).
+fn plan_status_reachable(from: &str, to: &str) -> bool {
+    let mut seen = vec![from];
+    let mut i = 0;
+    while i < seen.len() {
+        let here = seen[i];
+        for next in PLAN_STATUSES {
+            if !seen.contains(next) && crate::pm::queries::lifecycle_transition_allowed(here, next) {
+                seen.push(*next);
+            }
+        }
+        i += 1;
+    }
+    seen.contains(&to)
+}
+
+/// The author key of a received row: absent (a PC from before migration 308 does not send the
+/// column), present but naming nobody, or naming someone.
+enum Received<'a> {
+    Absent,
+    Nobody,
+    Person(&'a str),
+}
+
+fn received_person<'a>(received: &'a Payload, key: &str) -> Received<'a> {
+    match received.get(key) {
+        None => Received::Absent,
+        Some(_) => field(received, key).map_or(Received::Nobody, Received::Person),
+    }
+}
+
+/// Whether an upsert of `entity_type` / `entity_sync_id` received here is not applied yet
+/// (`statuses`: the inbox states that count).
+async fn inbox_upsert_waiting(
+    conn: &impl ConnectionTrait,
+    entity_type: &str,
+    entity_sync_id: &str,
+    statuses: &str,
+) -> AppResult<bool> {
+    Ok(conn
+        .query_one(Statement::from_sql_and_values(
+            DbBackend::Sqlite,
+            format!(
+                "SELECT 1 AS w FROM sync_inbox WHERE entity_type = ? AND entity_sync_id = ? \
+                 AND operation = 'upsert' AND apply_status IN ({statuses}) LIMIT 1"
+            ),
+            [entity_type.into(), entity_sync_id.into()],
+        ))
+        .await?
+        .is_some())
+}
+
+/// `person_sync` judged with `permission`, else with `alternative` (a change two local commands
+/// make, under either right): the first verdict when both refuse.
+async fn judge_either(
+    conn: &impl ConnectionTrait,
+    what: &str,
+    person_sync: &str,
+    permission: &str,
+    alternative: &str,
+    anchor: Anchor,
+) -> AppResult<Option<InboundVerdict>> {
+    let first = judge(conn, what, person_sync, permission, anchor).await?;
+    if !matches!(first, Some(InboundVerdict::Conflict { .. })) {
+        return Ok(first);
+    }
+    match judge(conn, what, person_sync, alternative, anchor).await? {
+        None => Ok(None),
+        Some(InboundVerdict::Defer(why)) => wait(why),
+        Some(InboundVerdict::Conflict { .. }) => Ok(first),
+    }
+}
+
 /// A received plan or version, before it is written (see the module rule). `Some` stops the apply.
 pub(crate) async fn inbound_check(
     conn: &impl ConnectionTrait,
@@ -289,10 +392,21 @@ pub(crate) async fn inbound_check(
     let target_changed = is_plan && !new_here && changed(local, &row, PLAN_TARGET_KEYS);
     let content_changed = changed(local, &row, content_keys);
     let status_changed = changed(local, &row, &[status_key]);
-    let into_done = field(&row, status_key) == Some(done_status) && (new_here || status_changed);
+    // A version moved to another plan (never done on a PC) and a plan's coverage link.
+    let plan_changed = !is_plan && !new_here && changed(local, &row, &["pm_plan_sync_id"]);
+    let coverage_changed = is_plan && !new_here && changed(local, &row, &["covered_by_plan_sync_id"]);
+    let status = field(&row, status_key).unwrap_or_default().to_string();
+    let held_status = local.and_then(|l| field(l, status_key)).map(str::to_string);
     // The approval or publish this row records, new or by someone else than held here.
     let done_recorded = field(&row, done_by).is_some() && changed(local, &row, &[done_by]);
-    if !new_here && !target_changed && !content_changed && !status_changed && !done_recorded {
+    if !new_here
+        && !target_changed
+        && !content_changed
+        && !status_changed
+        && !done_recorded
+        && !coverage_changed
+        && !plan_changed
+    {
         return Ok(None);
     }
 
@@ -301,6 +415,53 @@ pub(crate) async fn inbound_check(
     } else {
         format!("version {entity_sync_id} of a PM plan")
     };
+    if plan_changed {
+        return conflict(
+            codes::UNAUTHORISED,
+            format!("{what}, refused here: a version never moves to another plan"),
+        );
+    }
+    // The status, in steps a PC can make: several steps arrive as one change; a step back or an
+    // unknown status is never made by a person.
+    let statuses: &[&str] = if is_plan { PLAN_STATUSES } else { VERSION_STATUSES };
+    let reachable = |from: &str, to: &str| {
+        if is_plan {
+            plan_status_reachable(from, to)
+        } else {
+            version_status_reachable(from, to)
+        }
+    };
+    if (new_here || status_changed) && !statuses.contains(&status.as_str()) {
+        return conflict(
+            codes::UNAUTHORISED,
+            format!("{what}, refused here: its status \"{status}\" is not a status a person sets"),
+        );
+    }
+    if let (true, Some(from)) = (status_changed, held_status.as_deref()) {
+        if statuses.contains(&from) && !reachable(from, &status) {
+            return conflict(
+                codes::UNAUTHORISED,
+                format!("{what}, refused here: its status cannot go from {from} to {status}"),
+            );
+        }
+    }
+    // An approval (plan) or a publish (version) the change goes through: into it or past it from
+    // a status before it (a draft or a proposal received active), or a new row past it.
+    let before_done = |s: Option<&str>| {
+        if is_plan {
+            matches!(s, None | Some("draft" | "proposed"))
+        } else {
+            matches!(s, None | Some("draft"))
+        }
+    };
+    let past_done = if is_plan {
+        PLAN_APPROVED_STATUSES.contains(&status.as_str())
+    } else {
+        matches!(status.as_str(), "published" | "superseded")
+    };
+    let through_done = (new_here || status_changed) && past_done && before_done(held_status.as_deref());
+    let needs_done = through_done || done_recorded;
+
     let anchor = if is_plan {
         payload_anchor(conn, &row).await?
     } else {
@@ -310,40 +471,115 @@ pub(crate) async fn inbound_check(
         return wait(format!("{what}: its target is not applied here yet"));
     };
 
-    // A row from a PC (or a write) from before migration 308 names nobody: applied, recorded. Read
-    // from the received row only: a PC from before migration 308 does not send the column, and
-    // the person of the last change held here did not make this one.
-    let Some(changer) = field(received, "changed_by_sync_id").map(str::to_string) else {
-        record_author_not_received(conn, entity_type, entity_sync_id, "change_author_not_received").await?;
-        return Ok(None);
+    // Who made the change: absent from a PC from before migration 308 (applied, recorded, the
+    // approval or publish still judged); present but naming nobody, for a change a person makes:
+    // refused. Read from the received row only: the person of the last change held here did not
+    // make this one.
+    let changer = match received_person(received, "changed_by_sync_id") {
+        Received::Person(p) => Some(p.to_string()),
+        Received::Absent => {
+            record_author_not_received(conn, entity_type, entity_sync_id, "change_author_not_received").await?;
+            None
+        }
+        Received::Nobody => {
+            let other_status = status_changed && status != done_status;
+            if new_here || target_changed || content_changed || other_status || coverage_changed {
+                return conflict(
+                    codes::AUTHOR_UNKNOWN,
+                    format!("{what}: it does not say who made the change"),
+                );
+            }
+            None
+        }
     };
 
-    if new_here {
-        let creator = field(&row, "created_by_sync_id").unwrap_or(&changer);
-        if let Some(v) = judge(conn, &format!("{what}: creation"), creator, PM_CREATE, anchor).await? {
-            return Ok(Some(v));
-        }
-    } else {
-        if target_changed && !moved_to_replacing_node(conn, local, &row).await? {
-            let Some(former) = payload_anchor(conn, local.unwrap_or(&row)).await? else {
-                return wait(format!("{what}: its former target is not applied here yet"));
-            };
-            for at in [former, anchor] {
-                if let Some(v) = judge(conn, &format!("{what}: target change"), &changer, PM_EDIT, at).await? {
+    if let Some(changer) = changer.as_deref() {
+        if new_here {
+            let creator = field(&row, "created_by_sync_id").unwrap_or(changer);
+            if let Some(v) = judge(conn, &format!("{what}: creation"), creator, PM_CREATE, anchor).await? {
+                return Ok(Some(v));
+            }
+        } else {
+            if target_changed && !moved_to_replacing_node(conn, local, &row).await? {
+                let Some(former) = payload_anchor(conn, local.unwrap_or(&row)).await? else {
+                    return wait(format!("{what}: its former target is not applied here yet"));
+                };
+                for at in [former, anchor] {
+                    if let Some(v) = judge(conn, &format!("{what}: target change"), changer, PM_EDIT, at).await? {
+                        return Ok(Some(v));
+                    }
+                }
+            }
+            // The step into approved or published is the approver's or the publisher's (below);
+            // any other status step (activation, suspension, retirement, superseded) is an edit.
+            let other_status = status_changed && status != done_status;
+            // The current version cleared alone: the delete of that draft version (`pm.delete`)
+            // or an edit.
+            let only_current_cleared = is_plan
+                && !other_status
+                && changed(local, &row, &["current_version_sync_id"])
+                && field(&row, "current_version_sync_id").is_none()
+                && !PLAN_CONTENT_KEYS
+                    .iter()
+                    .filter(|k| **k != "current_version_sync_id")
+                    .any(|k| changed(local, &row, &[*k]));
+            if only_current_cleared {
+                let v = judge_either(conn, &format!("{what}: change"), changer, PM_EDIT, PM_DELETE, anchor).await?;
+                if v.is_some() {
+                    return Ok(v);
+                }
+            } else if content_changed || other_status {
+                if let Some(v) = judge(conn, &format!("{what}: change"), changer, PM_EDIT, anchor).await? {
                     return Ok(Some(v));
                 }
             }
-        }
-        let other_status = status_changed && !into_done;
-        if content_changed || other_status {
-            if let Some(v) = judge(conn, &format!("{what}: change"), &changer, PM_EDIT, anchor).await? {
-                return Ok(Some(v));
+            // The coverage link: set by an edit, cleared also by the delete of the covering draft.
+            if coverage_changed {
+                let v = if field(&row, "covered_by_plan_sync_id").is_none() {
+                    judge_either(conn, &format!("{what}: coverage"), changer, PM_EDIT, PM_DELETE, anchor).await?
+                } else {
+                    judge(conn, &format!("{what}: coverage"), changer, PM_EDIT, anchor).await?
+                };
+                if v.is_some() {
+                    return Ok(v);
+                }
             }
         }
     }
 
-    // The approval (plan) or the publish (version).
-    if into_done || done_recorded {
+    // A version published here only on a plan approved (or active, suspended) here.
+    if !is_plan && through_done && status == "published" {
+        if let Some(plan_sync) = field(&row, "pm_plan_sync_id") {
+            let plan_status = match local_id(conn, "pm_plans", plan_sync).await? {
+                Some(plan) => conn
+                    .query_one(Statement::from_sql_and_values(
+                        DbBackend::Sqlite,
+                        "SELECT lifecycle_status FROM pm_plans WHERE id = ?",
+                        [plan.into()],
+                    ))
+                    .await?
+                    .map(|r| r.try_get::<String>("", "lifecycle_status"))
+                    .transpose()
+                    .map_err(sync_err)?,
+                None => None,
+            };
+            if !matches!(plan_status.as_deref(), Some("approved" | "active" | "suspended")) {
+                if inbox_upsert_waiting(conn, "pm_plans", plan_sync, "'pending', 'deferred'").await? {
+                    return wait(format!("{what}: publish: its plan's approval is still arriving"));
+                }
+                return conflict(
+                    codes::UNAUTHORISED,
+                    format!(
+                        "{what}: publish, refused here: its plan is {} here, not approved",
+                        plan_status.as_deref().unwrap_or("not held")
+                    ),
+                );
+            }
+        }
+    }
+
+    // The approval (plan) or the publish (version), judged whatever else the row says.
+    if needs_done {
         let step = if is_plan { "approval" } else { "publish" };
         let what = format!("{what}: {step}");
         let Some(by) = field(&row, done_by) else {
@@ -353,21 +589,66 @@ pub(crate) async fn inbound_check(
         if let Some(v) = judge(conn, &what, by, permission, anchor).await? {
             return Ok(Some(v));
         }
-        let creator = field(&row, "created_by_sync_id");
-        let second = if is_plan {
-            // The approval stamps the approver as the last changer: the one held here is compared.
-            let held_changer = local.and_then(|l| field(l, "changed_by_sync_id"));
-            crate::pm::four_eyes::approver_is_second_person(
-                field(&row, "proposed_by_sync_id").as_ref(),
-                &[creator.as_ref(), held_changer.as_ref()],
-                &by,
-            )
+        // The people it is compared with, as received and as held here: a change that clears one
+        // held here is refused (it would hide an author).
+        let author_keys: &[&str] = if is_plan {
+            &["created_by_sync_id", "proposed_by_sync_id"]
         } else {
-            crate::pm::four_eyes::publisher_is_second_person(&[creator.as_ref(), Some(&changer.as_str())], &by)
+            &["created_by_sync_id", "changed_by_sync_id"]
+        };
+        for key in author_keys {
+            if local.and_then(|l| field(l, key)).is_some() && matches!(received_person(received, key), Received::Nobody)
+            {
+                return conflict(
+                    codes::UNAUTHORISED,
+                    format!("{what}, refused here: it clears who wrote it ({key})"),
+                );
+            }
+        }
+        let held = |key: &str| local.and_then(|l| field(l, key));
+        let creator = field(&row, "created_by_sync_id");
+        let held_creator = held("created_by_sync_id");
+        let held_changer = held("changed_by_sync_id");
+        let (second, why) = if is_plan {
+            let proposer = field(&row, "proposed_by_sync_id");
+            let held_proposer = held("proposed_by_sync_id");
+            let second = crate::pm::four_eyes::approver_is_second_person(
+                proposer.as_ref(),
+                &[
+                    creator.as_ref(),
+                    held_creator.as_ref(),
+                    held_proposer.as_ref(),
+                    held_changer.as_ref(),
+                ],
+                &by,
+            );
+            let why = if proposer.is_none() {
+                "who proposed it is not recorded"
+            } else {
+                "its approver created, proposed or last changed it"
+            };
+            (second, why)
+        } else {
+            let changer = field(&row, "changed_by_sync_id");
+            let second = crate::pm::four_eyes::publisher_is_second_person(
+                &[
+                    creator.as_ref(),
+                    changer.as_ref(),
+                    held_creator.as_ref(),
+                    held_changer.as_ref(),
+                ],
+                &by,
+            );
+            let why = if creator.is_none() && changer.is_none() {
+                "who wrote it is not recorded"
+            } else {
+                "its publisher wrote it"
+            };
+            (second, why)
         };
         if !second {
             let flag_key = if is_plan { "self_approved" } else { "self_published" };
-            return self_approval_verdict(conn, &what, flag(&row, flag_key), anchor).await;
+            return self_approval_verdict(conn, &what, why, flag(&row, flag_key), anchor).await;
         }
     }
     Ok(None)
@@ -448,6 +729,11 @@ pub(crate) async fn inbound_delete_check(
             codes::UNAUTHORISED,
             format!("{what}, refused here: it has {occurrences} generated occurrence(s) here"),
         );
+    }
+    // Who deletes is stamped on the row and sent just before the delete: while that change is
+    // received but not applied here (waiting, or held as a conflict), the delete waits for it.
+    if inbox_upsert_waiting(conn, entity_type, entity_sync_id, "'pending', 'deferred', 'conflict'").await? {
+        return wait(format!("{what}: who deletes it is still arriving"));
     }
     let Some(deleter) = field(&local, "delete_requested_by_sync_id").map(str::to_string) else {
         record_author_not_received(conn, entity_type, entity_sync_id, "delete_author_not_received").await?;
