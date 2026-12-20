@@ -17,7 +17,7 @@ import {
   ViewToggle,
 } from "@/components/layout/ModuleHeaderControls";
 import { ModulePageShell } from "@/components/layout/ModulePageShell";
-import { ParetoChart } from "@/components/reliability/ParetoChart";
+import { BadActorsChartCard } from "@/components/reliability/BadActorsChartCard";
 import { ClassFiguresTable, FleetKpiStrip } from "@/components/reliability/RamsFleetFigures";
 import {
   RAMS_PATH,
@@ -25,7 +25,7 @@ import {
   newStudyHref,
   useRamsScope,
 } from "@/components/reliability/rams-nav";
-import { RamsCard, useRamsRight } from "@/components/reliability/study/rams-ui";
+import { useRamsRight } from "@/components/reliability/study/rams-ui";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { ErrorState, LoadingState, TruncationNotice } from "@/components/ui/data-state";
@@ -185,11 +185,10 @@ export function RamsBadActorsPage() {
   };
 
   const rows = fleet?.rows ?? [];
-  const pareto = [...rows]
+  const paretoRows = [...rows]
     .filter((r) => r.downtime_hours > 0)
     .sort((a, b) => b.downtime_hours - a.downtime_hours)
-    .slice(0, TOP_N)
-    .map((r) => ({ label: r.asset_code, hours: r.downtime_hours, share: r.downtime_share }));
+    .slice(0, TOP_N);
   const toggle = (id: number) =>
     setPicked((prev) => (prev.includes(id) ? prev.filter((x) => x !== id) : [...prev, id]));
   const viewOptions: ViewOption<View>[] = [
@@ -449,20 +448,7 @@ export function RamsBadActorsPage() {
         ) : view === "classes" ? (
           <ClassFiguresTable view={fleet} scope={scope} />
         ) : view === "pareto" ? (
-          <RamsCard
-            title={t("rams.badActors.paretoTitle")}
-            help={t("rams.badActors.paretoHint")}
-            headingId="rams-pareto"
-          >
-            {pareto.length === 0 ? (
-              <EmptyState
-                title={t("rams.fleet.emptyTitle")}
-                description={t("rams.fleet.emptyBody")}
-              />
-            ) : (
-              <ParetoChart bars={pareto} />
-            )}
-          </RamsCard>
+          <BadActorsChartCard rows={paretoRows} totalDowntimeHours={fleet.kpis.downtime_hours} />
         ) : (
           <>
             <div

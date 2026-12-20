@@ -1,5 +1,5 @@
 /**
- * The canvas of the graph workspaces (Markov chain now, Petri net next): nodes on a dotted grid
+ * The canvas of the graph workspaces (Markov chain, Petri net): nodes on a dotted grid
  * joined by labelled arrows, with result blocks and notes that are moved and resized like the
  * nodes. The model decides what the nodes and arrows are; this draws them and reports each
  * gesture (move, resize, link, place, remove) through callbacks, one undo step per gesture. The
@@ -48,6 +48,10 @@ export interface GraphNodeView {
   aria: string;
   /** The engine reports a problem on this node. */
   problem?: boolean;
+  /** A bar drawn filled (a timed transition of a Petri net) instead of hollow. */
+  solid?: boolean;
+  /** Where the title of a bar is written (a bar has no room inside). */
+  labelAt?: "above" | "below" | "right";
 }
 
 export interface GraphEdgeView {
@@ -58,6 +62,8 @@ export interface GraphEdgeView {
   tone: EdgeTone;
   /** The arrow is drawn dashed (not computed yet). */
   dashed?: boolean;
+  /** Fixed bend of the arrow (negative: above its direction) instead of the automatic one. */
+  bend?: number;
 }
 
 type Drag =
@@ -181,7 +187,18 @@ export function GraphCanvas<K extends string>(props: GraphCanvasProps<K>) {
     },
     [byId],
   );
-  const getBounds = useCallback(() => boundsOf(stored, sizeOf), [stored, sizeOf]);
+  // A bar's name is written beside it: the fitted view takes the name in (symmetric, as the bounds are).
+  const boundsSizeOf = useCallback(
+    (id: string) => {
+      const n = byId.get(id);
+      const s = sizeOf(id);
+      if (!n || n.shape !== "bar") return s;
+      if (n.labelAt === "right") return { w: s.w + 2 * (12 + 7 * n.title.length), h: s.h };
+      return { w: s.w, h: s.h + 2 * 20 };
+    },
+    [byId, sizeOf],
+  );
+  const getBounds = useCallback(() => boundsOf(stored, boundsSizeOf), [stored, boundsSizeOf]);
   const cv = useCanvasView({ getBounds, resetKey, fitSignal, zoomSignal });
   const { wrap, view, setView, toWorld, onWheel } = cv;
   const [drag, setDrag] = useState<Drag | null>(null);
@@ -225,7 +242,16 @@ export function GraphCanvas<K extends string>(props: GraphCanvasProps<K>) {
       const others = all.filter(
         (o) => !(o.x === a.x && o.y === a.y) && !(o.x === b.x && o.y === b.y),
       );
-      return [{ e, g: linkGeometry(a, b, { reverse: pairs.has(`${e.to}>${e.from}`), others }) }];
+      return [
+        {
+          e,
+          g: linkGeometry(a, b, {
+            reverse: pairs.has(`${e.to}>${e.from}`),
+            others,
+            ...(e.bend !== undefined ? { bend: e.bend } : {}),
+          }),
+        },
+      ];
     });
   }, [edges, nodes, box]);
 
@@ -519,16 +545,53 @@ export function GraphCanvas<K extends string>(props: GraphCanvasProps<K>) {
                     className={cn(NODE_FILL[n.tone], stroke)}
                   />
                 ) : (
-                  <rect
-                    x={x}
-                    y={y}
-                    width={n.w}
-                    height={n.h}
-                    rx={n.shape === "bar" ? 2 : n.h / 2.4}
-                    strokeWidth={on ? 2.4 : 1.4}
-                    className={cn(NODE_FILL[n.tone], stroke)}
-                  />
+                  <>
+                    {n.shape === "bar" ? (
+                      // A thin bar is hard to hit: an invisible wider zone takes the pointer.
+                      <rect
+                        x={x - 8}
+                        y={y - 4}
+                        width={n.w + 16}
+                        height={n.h + 8}
+                        fill="transparent"
+                      />
+                    ) : null}
+                    <rect
+                      x={x}
+                      y={y}
+                      width={n.w}
+                      height={n.h}
+                      rx={n.shape === "bar" ? 2 : n.h / 2.4}
+                      strokeWidth={on ? 2.4 : 1.4}
+                      className={
+                        n.solid
+                          ? cn("fill-text-primary", on ? "stroke-primary" : "stroke-text-primary")
+                          : cn(NODE_FILL[n.tone], stroke)
+                      }
+                    />
+                  </>
                 )}
+                {n.shape === "bar" ? (
+                  <text
+                    x={n.labelAt === "right" ? p.x + n.w / 2 + 8 : p.x}
+                    y={
+                      n.labelAt === "right"
+                        ? p.y + 4
+                        : n.labelAt === "below"
+                          ? p.y + n.h / 2 + 16
+                          : p.y - n.h / 2 - 8
+                    }
+                    textAnchor={n.labelAt === "right" ? "start" : "middle"}
+                    fontSize={12}
+                    className="fill-text-secondary"
+                    pointerEvents="none"
+                    paintOrder="stroke"
+                    stroke="var(--surface-0)"
+                    strokeWidth={4}
+                  >
+                    {n.title}
+                  </text>
+                ) : null}
                 {n.shape !== "bar" ? (
                   <foreignObject
                     x={x + 10}

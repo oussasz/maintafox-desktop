@@ -36,7 +36,15 @@ export interface TrendProps {
   endLabels?: boolean;
   dots?: boolean;
   /** A short label on a data point (the optimum, the worst month). */
-  notes?: { x: number; y: number; label: string }[];
+  notes?: {
+    x: number;
+    y: number;
+    label: string;
+    /** Flag the point itself (a dot with a halo), e.g. the optimum of a curve. */
+    dot?: boolean;
+    /** Put the label under the point instead of above (two notes close together). */
+    below?: boolean;
+  }[];
   xTitle?: string;
   unit?: string;
 }
@@ -257,16 +265,30 @@ export function TrendChart(p: TrendProps) {
                 );
               })}
               {p.notes?.map((n) => (
-                <text
-                  key={n.label}
-                  x={x(n.x)}
-                  y={y(n.y) - 16}
-                  textAnchor="middle"
-                  className="fill-current text-[11px] font-semibold"
-                  style={{ color: DV.hi }}
-                >
-                  {n.label}
-                </text>
+                <g key={n.label}>
+                  {n.dot ? (
+                    <>
+                      <circle cx={x(n.x)} cy={y(n.y)} r={9} fill={DV.hi} opacity={0.18} />
+                      <circle
+                        cx={x(n.x)}
+                        cy={y(n.y)}
+                        r={4.5}
+                        fill={DV.hi}
+                        stroke={DV.surface}
+                        strokeWidth={2}
+                      />
+                    </>
+                  ) : null}
+                  <text
+                    x={x(n.x)}
+                    y={n.below ? y(n.y) + 24 : y(n.y) - 16}
+                    textAnchor="middle"
+                    className="fill-current text-[11px] font-semibold"
+                    style={{ color: DV.hi }}
+                  >
+                    {n.label}
+                  </text>
+                </g>
               ))}
               {hx !== null ? (
                 <line

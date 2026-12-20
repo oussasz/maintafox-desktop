@@ -29,13 +29,12 @@ import type { ReliabilityStudy } from "@/services/reliability-study-service";
 import { P } from "@shared/rbac/permissions.generated";
 
 import { AdvancedTools } from "./AdvancedTools";
-import { RedundancyPetriTool } from "./RedundancyPetriTool";
 import { SilTool } from "./SilTool";
 import { serializeSource } from "./SourceFields";
 import { SystemFtaEditor } from "./SystemFtaEditor";
 import { SystemRbdEditor, newNodeId } from "./SystemRbdEditor";
 import { RamsReadOnlyNote, useRamsRight } from "./rams-ui";
-type Tab = "rbd" | "fta" | "markov" | "petri" | "sil" | "advanced";
+type Tab = "rbd" | "fta" | "markov" | "sil" | "advanced";
 
 const HOURS_PER_YEAR = 8760;
 
@@ -57,7 +56,7 @@ export function StudySystemStep({
    * Shows one tool only (the study workspace hosts the diagram itself, and saves it): the
    * switch between tools is hidden and the diagram is neither evaluated nor saved here.
    */
-  only?: "fta" | "petri" | "advanced" | "sil";
+  only?: "fta" | "advanced" | "sil";
 }) {
   const { t } = useTranslation("reliability");
   const { formatNumber } = useFormatters();
@@ -155,11 +154,15 @@ export function StudySystemStep({
     return <ErrorState error={error} onRetry={() => void load()} retrying={loading} />;
   if (model == null) return <LoadingState />;
 
-  // Availability models and the SIF save on their own, apart from the mission and the diagrams.
-  if (only === "petri" || only === "sil") {
-    const Tool = only === "petri" ? RedundancyPetriTool : SilTool;
+  // The SIF saves on its own, apart from the mission and the diagrams.
+  if (only === "sil") {
     return (
-      <Tool study={study} model={model} editable={editable && model.editable} onSaved={setModel} />
+      <SilTool
+        study={study}
+        model={model}
+        editable={editable && model.editable}
+        onSaved={setModel}
+      />
     );
   }
 
