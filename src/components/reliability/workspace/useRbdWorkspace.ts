@@ -71,7 +71,8 @@ export interface RbdWorkspace {
   issues: DocIssue[];
 }
 
-function cleanSpec(spec: RbdSpec): RbdSpec {
+/** The diagram's tree as the engine reads it (the life sources in their stored form). */
+export function cleanSpec(spec: RbdSpec): RbdSpec {
   return { ...spec, nodes: spec.nodes.map((n) => ({ ...n, source: serializeSource(n.source) })) };
 }
 
