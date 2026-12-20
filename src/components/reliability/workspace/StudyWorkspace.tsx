@@ -2,8 +2,9 @@
  * The modelling workspace of a reliability study (replaces the step-by-step tabs): menu bar with
  * Σ Calculate, the model tabs (RBD diagram, fault tree, advanced tools, SIL) and the document
  * tabs (life data, FMECA, RCM, and the study's data, Ishikawa and decisions). The RBD diagram is
- * a canvas with its palette on the left and its grids and element form on the right; the other
- * tabs host the screens that already existed, unchanged.
+ * a canvas with its palette on the left and its grids and element form on the right; the fault
+ * tree, Markov and Petri tabs are canvases too; the other tabs host the screens that already
+ * existed, unchanged.
  */
 import { type ReactNode, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
@@ -12,6 +13,7 @@ import { useNavigate } from "react-router-dom";
 import { RAMS_PATH } from "@/components/reliability/rams-nav";
 import { defaultSource } from "@/components/reliability/study/SourceFields";
 import { StudySystemStep } from "@/components/reliability/study/StudySystemStep";
+import { studyPeriodHours } from "@/components/reliability/study/availability-defaults";
 import {
   FtCutSetsTable,
   FtImportanceTable,
@@ -42,6 +44,7 @@ import { FtCanvas, type FtTool } from "./FtCanvas";
 import { FtPalette } from "./FtPalette";
 import { FtPanel } from "./FtPanel";
 import { MarkovPane } from "./MarkovPane";
+import { PetriPane } from "./PetriPane";
 import { RbdCanvas } from "./RbdCanvas";
 import { type MenuActions, WorkspaceMenuBar } from "./WorkspaceMenuBar";
 import { WorkspacePalette, type Tool } from "./WorkspacePalette";
@@ -64,6 +67,15 @@ import {
   removeItems as removeMarkovItems,
 } from "./markov-doc";
 import {
+  PT_BAR_H,
+  PT_PLACE_D,
+  PT_TIMED_W,
+  PT_WIDGETS,
+  addLayoutWidget as addPetriWidget,
+  netNodeIds,
+  removeItems as removePetriItems,
+} from "./petri-doc";
+import {
   GRID,
   addCcf,
   addChart,
@@ -80,6 +92,7 @@ import {
 import { lawLabel } from "./rbd-labels";
 import { useFtWorkspace } from "./useFtWorkspace";
 import { useMarkovWorkspace } from "./useMarkovWorkspace";
+import { usePetriWorkspace } from "./usePetriWorkspace";
 import { useRbdWorkspace } from "./useRbdWorkspace";
 
 export type DocKey = "life" | "fmeca" | "rcm" | "data" | "ishikawa" | "decisions";
@@ -237,6 +250,21 @@ export function StudyWorkspace({
   const mk = useMarkovWorkspace(study.id, editable, editable && can(P.RAM_ANALYZE), mkOpened);
   /** A model that cannot be saved yet is dropped when leaving the screen. */
   const mkAtRisk = editable && mk.saveState === "dirty" && !mk.savable;
+  const petriActive = active.kind === "model" && active.key === "petri";
+  // The redundancy net loads when its tab is first opened and stays loaded after.
+  const [ptOpened, setPtOpened] = useState(petriActive);
+  useEffect(() => {
+    if (petriActive) setPtOpened(true);
+  }, [petriActive]);
+  const pt = usePetriWorkspace(
+    study.id,
+    editable,
+    editable && can(P.RAM_ANALYZE),
+    ptOpened,
+    studyPeriodHours(study.period_start, study.period_end),
+  );
+  /** A simulation that cannot be saved yet (incomplete, or to run again) is dropped when leaving. */
+  const ptAtRisk = editable && pt.saveState === "dirty" && !pt.savable;
   /** An incomplete tree is not saved: leaving the screen would drop what was drawn since. */
   const ftAtRisk = editable && ft.saveState === "dirty" && !ft.complete;
   const [ftTool, setFtTool] = useState<FtTool>("select");
@@ -274,6 +302,7 @@ export function StudyWorkspace({
     if (ws.saveState === "dirty") void ws.save();
     if (ft.saveState === "dirty") void ft.save();
     if (mk.saveState === "dirty") void mk.save();
+    if (pt.saveState === "dirty") void pt.save();
     setActive(next);
   };
   const goDoc = (d: DocKey) => onActive({ kind: "doc", key: d });
@@ -585,7 +614,59 @@ export function StudyWorkspace({
     calculating: mk.calcStatus === "running",
     fta: { relayout: mk.relayout, label: t("rams.workspace.mk.relayout") },
   };
-  const actions = ftActive ? ftActions : markovActive ? markovActions : rbdActions;
+
+  // ── Redundancy Petri net ───────────────────────────────────────────────────────────────────
+  /** Puts the result cards under the net the first time, as the result view, then simulates. */
+  const runPetriCalculation = () => {
+    if (editable && pt.spec && pt.draft.layout.widgets.length === 0) {
+      const places = new Set(pt.net.places.map((p) => p.id as string));
+      const size = (id: string) =>
+        places.has(id) ? { w: PT_PLACE_D, h: PT_PLACE_D } : { w: PT_TIMED_W, h: PT_BAR_H };
+      const at = freeSpotBelow(pt.layout, size);
+      pt.edit((d) => {
+        const a = addPetriWidget(d, "result", at);
+        return addPetriWidget(a.draft, "details", {
+          x: at.x + PT_WIDGETS.result.size.w + GRID,
+          y: at.y,
+        }).draft;
+      });
+      setFitSignal((n) => n + 1);
+    }
+    void pt.calculate();
+  };
+  const petriCalculateDisabled = !editable || pt.spec == null || pt.calcStatus === "running";
+
+  const petriActions: MenuActions = {
+    ...rbdActions,
+    save: () => void pt.save(),
+    saveDisabled: pt.saveState === "saved" || pt.saveState === "saving" || !pt.savable,
+    undo: pt.undo,
+    redo: pt.redo,
+    canUndo: pt.canUndo,
+    canRedo: pt.canRedo,
+    selectAll: () =>
+      pt.select([
+        ...netNodeIds(pt.net),
+        ...pt.layout.widgets.map((w) => w.id),
+        ...pt.layout.texts.map((x) => x.id),
+      ]),
+    deleteSelection: () => {
+      pt.edit((d) => removePetriItems(d, pt.selection));
+      pt.select([]);
+    },
+    hasSelection: pt.selection.length > 0,
+    calculate: runPetriCalculation,
+    calculateDisabled: petriCalculateDisabled,
+    calculating: pt.calcStatus === "running",
+    fta: { relayout: pt.relayout, label: t("rams.workspace.pt.relayout") },
+  };
+  const actions = ftActive
+    ? ftActions
+    : markovActive
+      ? markovActions
+      : petriActive
+        ? petriActions
+        : rbdActions;
 
   const ftProblemIds = useMemo(
     () => new Set((ft.result?.issues ?? []).map((i) => i.node_id)),
@@ -839,6 +920,17 @@ export function StudyWorkspace({
         onHint={showHint}
       />
     );
+  } else if (active.key === "petri") {
+    pane = (
+      <PetriPane
+        pt={pt}
+        editable={editable}
+        fitSignal={fitSignal}
+        zoomSignal={zoomSignal}
+        onCalculate={runPetriCalculation}
+        calculateDisabled={petriCalculateDisabled}
+      />
+    );
   } else {
     pane = (
       <div className="min-h-0 flex-1 overflow-auto p-4">
@@ -864,6 +956,12 @@ export function StudyWorkspace({
         title={t("rams.workspace.mk.leave.title")}
         description={t("rams.workspace.mk.leave.body")}
         confirmLabel={t("rams.workspace.mk.leave.confirm")}
+      />
+      <UnsavedChangesGuard
+        when={ptAtRisk}
+        title={t("rams.workspace.pt.leave.title")}
+        description={t("rams.workspace.pt.leave.body")}
+        confirmLabel={t("rams.workspace.pt.leave.confirm")}
       />
       <WorkspaceMenuBar a={actions} />
       <div className="flex min-h-f55 shrink-0 items-center gap-f21 overflow-x-auto border-b border-surface-border bg-surface-1 px-f13">

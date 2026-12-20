@@ -494,6 +494,8 @@ const PetriModelSpecSchema = z.object({
   seed: num,
   life_from_study_fit: z.boolean().optional(),
   source_equipment_id: optNum.optional(),
+  /** Layout of the workspace (positions, result blocks, notes), opaque to the simulation. */
+  workspace: z.unknown().nullable().optional(),
 });
 
 const PetriResultSchema = z.object({
