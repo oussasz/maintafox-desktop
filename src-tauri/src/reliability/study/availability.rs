@@ -174,6 +174,24 @@ pub struct MarkovModelSpec {
     /// Equipment of the study whose figures filled the times (copied when saved).
     #[serde(default)]
     pub source_equipment_id: Option<i64>,
+    /// Layout of the Markov workspace (position of each state, result blocks, notes), stored
+    /// beside the model and opaque to the engine. It never changes the result.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub workspace: Option<serde_json::Value>,
+}
+
+/// Largest stored workspace layout, bytes of its JSON (a chain has at most a few dozen states).
+const MAX_WORKSPACE_BYTES: usize = 64 * 1024;
+
+/// A stored workspace is a JSON object of bounded size: it is synced with the study.
+fn validate_workspace(w: &Option<serde_json::Value>) -> AppResult<()> {
+    let Some(w) = w else { return Ok(()) };
+    let size = serde_json::to_string(w).map(|t| t.len()).unwrap_or(usize::MAX);
+    if w.is_object() && size <= MAX_WORKSPACE_BYTES {
+        Ok(())
+    } else {
+        Err(invalid("AVAILABILITY_WORKSPACE_INVALID"))
+    }
 }
 
 /// Life of one unit in the redundancy simulation.
@@ -317,6 +335,7 @@ pub struct MarkovModelResult {
 }
 
 pub fn evaluate_markov_model_spec(spec: &MarkovModelSpec, max_states: usize) -> AppResult<MarkovModelResult> {
+    validate_workspace(&spec.workspace)?;
     if !MARKOV_TEMPLATES.contains(&spec.template.as_str()) {
         return Err(invalid("AVAILABILITY_TEMPLATE_INVALID"));
     }
@@ -859,7 +878,18 @@ pub async fn save_availability_models(
     let mut new_mc = if input.clear_petri { None } else { mc_id };
     let title_of = |what: &str| format!("{what} · {}", study.title);
 
-    if let Some(m) = markov {
+    if let Some(mut m) = markov {
+        // A save that sends no layout (the classic form) keeps the one already stored.
+        if m.spec.workspace.is_none() {
+            m.spec.workspace = load_saved_availability::<MarkovModelSpec, MarkovModelResult>(
+                &txn,
+                "markov_models",
+                KIND_STUDY_MARKOV,
+                markov_id,
+            )
+            .await?
+            .and_then(|saved| saved.spec.workspace);
+        }
         let graph = graph_json(KIND_STUDY_MARKOV, &m.spec, &m.source);
         let equipment_id = m.spec.source_equipment_id.or(first_asset).unwrap_or_default();
         let id = match current_row_version(&txn, "markov_models", markov_id).await? {
@@ -1194,6 +1224,7 @@ mod tests {
             }),
             custom: None,
             source_equipment_id: None,
+            workspace: None,
         };
         assert!(evaluate_markov_model_spec(&spec, 32).is_err());
         let state = |id: &str, up: bool| MarkovState {
@@ -1221,10 +1252,49 @@ mod tests {
                 ],
             }),
             source_equipment_id: None,
+            workspace: None,
         };
         match evaluate_markov_model_spec(&custom, 32) {
             Err(AppError::ValidationFailed(codes)) => assert_eq!(codes[0], "AVAILABILITY_CHAIN_TOO_LARGE"),
             other => panic!("expected a refusal, got {other:?}"),
+        }
+    }
+
+    #[test]
+    fn markov_workspace_is_bounded_and_never_changes_the_result() {
+        let base = MarkovModelSpec {
+            template: "single".into(),
+            architecture: Some(arch(MODE_ACTIVE, 1, 1, 1, 0.0, 0.0)),
+            times: Some(UnitTimes {
+                mean_up_hours: 1000.0,
+                mean_down_hours: 10.0,
+            }),
+            custom: None,
+            source_equipment_id: None,
+            workspace: None,
+        };
+        let plain = evaluate_markov_model_spec(&base, 32).expect("evaluates");
+        let mut with_layout = base.clone();
+        with_layout.workspace = Some(serde_json::json!({ "version": 1, "positions": { "f0": { "x": 1, "y": 2 } } }));
+        let laid_out = evaluate_markov_model_spec(&with_layout, 32).expect("evaluates");
+        assert_eq!(plain.solution.availability, laid_out.solution.availability);
+        // The layout survives a round trip through the stored JSON; a missing one stays missing.
+        let back: MarkovModelSpec = serde_json::from_str(&serde_json::to_string(&with_layout).unwrap()).unwrap();
+        assert_eq!(back, with_layout);
+        let old: MarkovModelSpec = serde_json::from_str(&serde_json::to_string(&base).unwrap()).unwrap();
+        assert!(old.workspace.is_none());
+        // Not an object, or too large: refused.
+        for bad in [
+            serde_json::json!("text"),
+            serde_json::json!([1, 2]),
+            serde_json::json!({ "pad": "x".repeat(MAX_WORKSPACE_BYTES) }),
+        ] {
+            let mut spec = base.clone();
+            spec.workspace = Some(bad);
+            match evaluate_markov_model_spec(&spec, 32) {
+                Err(AppError::ValidationFailed(codes)) => assert_eq!(codes[0], "AVAILABILITY_WORKSPACE_INVALID"),
+                other => panic!("expected a refusal, got {other:?}"),
+            }
         }
     }
 
@@ -1255,6 +1325,7 @@ mod tests {
                 ],
             }),
             source_equipment_id: None,
+            workspace: None,
         };
         assert!(evaluate_markov_model_spec(&custom(0.01), 32).is_ok());
         for rate in [0.0, 1e-9, 100.0, f64::NAN] {

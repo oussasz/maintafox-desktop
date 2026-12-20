@@ -29,7 +29,6 @@ import type { ReliabilityStudy } from "@/services/reliability-study-service";
 import { P } from "@shared/rbac/permissions.generated";
 
 import { AdvancedTools } from "./AdvancedTools";
-import { AvailabilityMarkovTool } from "./AvailabilityMarkovTool";
 import { RedundancyPetriTool } from "./RedundancyPetriTool";
 import { SilTool } from "./SilTool";
 import { serializeSource } from "./SourceFields";
@@ -58,7 +57,7 @@ export function StudySystemStep({
    * Shows one tool only (the study workspace hosts the diagram itself, and saves it): the
    * switch between tools is hidden and the diagram is neither evaluated nor saved here.
    */
-  only?: "fta" | "markov" | "petri" | "advanced" | "sil";
+  only?: "fta" | "petri" | "advanced" | "sil";
 }) {
   const { t } = useTranslation("reliability");
   const { formatNumber } = useFormatters();
@@ -157,9 +156,8 @@ export function StudySystemStep({
   if (model == null) return <LoadingState />;
 
   // Availability models and the SIF save on their own, apart from the mission and the diagrams.
-  if (only === "markov" || only === "petri" || only === "sil") {
-    const Tool =
-      only === "markov" ? AvailabilityMarkovTool : only === "petri" ? RedundancyPetriTool : SilTool;
+  if (only === "petri" || only === "sil") {
+    const Tool = only === "petri" ? RedundancyPetriTool : SilTool;
     return (
       <Tool study={study} model={model} editable={editable && model.editable} onSaved={setModel} />
     );
