@@ -2244,27 +2244,30 @@ pub async fn update_wo_rca_by(
     }
 
     let now = now_utc_z();
+    let root_cause = sea_orm::Value::from(input.root_cause_summary);
+    let corrective_action = sea_orm::Value::from(input.corrective_action_summary);
 
+    // The author is stamped only when the root cause or the corrective action actually changes
+    // (the right-hand sides read the row before this update).
     let result = db
         .execute(Statement::from_sql_and_values(
             DbBackend::Sqlite,
             "UPDATE work_orders SET \
+                rca_changed_by_id         = CASE \
+                    WHEN COALESCE(?, root_cause_summary) IS NOT root_cause_summary \
+                      OR COALESCE(?, corrective_action_summary) IS NOT corrective_action_summary \
+                    THEN ? ELSE rca_changed_by_id END, \
                 root_cause_summary        = COALESCE(?, root_cause_summary), \
                 corrective_action_summary = COALESCE(?, corrective_action_summary), \
-                rca_changed_by_id         = ?, \
                 row_version               = row_version + 1, \
                 updated_at                = ? \
              WHERE id = ? AND row_version = ?",
             [
-                input
-                    .root_cause_summary
-                    .map(sea_orm::Value::from)
-                    .unwrap_or(sea_orm::Value::from(None::<String>)),
-                input
-                    .corrective_action_summary
-                    .map(sea_orm::Value::from)
-                    .unwrap_or(sea_orm::Value::from(None::<String>)),
+                root_cause.clone(),
+                corrective_action.clone(),
                 changed_by.into(),
+                root_cause,
+                corrective_action,
                 now.into(),
                 input.wo_id.into(),
                 input.expected_row_version.into(),

@@ -829,13 +829,7 @@ impl Corrective {
                     // Under a lockout the downtime ends when the removal of the last lock is
                     // verified (`permit::queries::verify_permit_isolation_removal`).
                     ctx.tick()?;
-                    crate::wo::delay::close_downtime_segment_by(
-                        db,
-                        self.segment_id,
-                        Some(rfc(ctx.last)),
-                        Some(responsible),
-                    )
-                    .await?;
+                    crate::wo::delay::close_downtime_segment(db, self.segment_id, Some(rfc(ctx.last))).await?;
                 }
                 ctx.tick()?;
                 let rv = row_version(db, "work_orders", self.wo_id).await?;

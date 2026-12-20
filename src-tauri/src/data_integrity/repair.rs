@@ -388,8 +388,8 @@ pub async fn apply_data_integrity_repair(
             let before_row = json!({ "started_at": s, "ended_at": Option::<String>::None });
             txn.execute(Statement::from_sql_and_values(
                 DbBackend::Sqlite,
-                "UPDATE work_order_downtime_segments SET ended_at = ?, changed_by_id = ? WHERE id = ?",
-                [s.clone().into(), actor_id.into(), seg_id.into()],
+                "UPDATE work_order_downtime_segments SET ended_at = ? WHERE id = ?",
+                [s.clone().into(), seg_id.into()],
             ))
             .await?;
             // The return to service of the work order's failure record (RAMS G5).
@@ -440,8 +440,8 @@ pub async fn apply_data_integrity_repair(
             });
             txn.execute(Statement::from_sql_and_values(
                 DbBackend::Sqlite,
-                "UPDATE work_order_downtime_segments SET ended_at = ?, changed_by_id = ? WHERE id = ?",
-                [b_start.clone().into(), actor_id.into(), a_id.into()],
+                "UPDATE work_order_downtime_segments SET ended_at = ? WHERE id = ?",
+                [b_start.clone().into(), a_id.into()],
             ))
             .await?;
             // The return to service of the work order's failure record (RAMS G5).

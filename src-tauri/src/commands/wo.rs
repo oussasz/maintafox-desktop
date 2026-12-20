@@ -2172,7 +2172,7 @@ pub async fn close_downtime(
         segment_id,
     )
     .await?;
-    delay::close_downtime_segment_by(&state.db, segment_id, ended_at, Some(i64::from(user.user_id))).await
+    delay::close_downtime_segment(&state.db, segment_id, ended_at).await
 }
 
 // ═══════════════════════════════════════════════════════════════════════════════

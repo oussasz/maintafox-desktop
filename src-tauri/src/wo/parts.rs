@@ -665,7 +665,10 @@ pub async fn add_planned_part<C: ConnectionTrait + TransactionTrait>(
 /// never issues the parts twice. With [`StockAuthority::RequestOnly`] nothing leaves the store:
 /// the used quantity above what was issued is "à sortir" (module documentation), and a used
 /// quantity below what was issued is refused (the storekeeper records the return).
-/// `changed_by`: the person recording the use (as [`add_planned_part_by`]).
+/// `changed_by`: the person recording the use. The used and issued quantities are figures the
+/// store also writes, not columns the line's author answers for: the line keeps its author
+/// (`changed_by_id`, migration 309), except when the use clears a "not used" answer, which that
+/// person then answers for.
 pub async fn record_actual_usage_by(
     db: &DatabaseConnection,
     wo_part_id: i64,
@@ -837,9 +840,10 @@ async fn record_actual_usage_in<C: ConnectionTrait>(
             pending_issue_qty = ?, \
             unit_cost = COALESCE(?, unit_cost), \
             consumption_status = 'used', \
+            changed_by_id = CASE WHEN not_used_reason_id IS NOT NULL OR not_used_comment IS NOT NULL \
+                THEN COALESCE(?, changed_by_id) ELSE changed_by_id END, \
             not_used_reason_id = NULL, \
-            not_used_comment = NULL, \
-            changed_by_id = ? \
+            not_used_comment = NULL \
          WHERE id = ?",
         [
             quantity_used.into(),
@@ -1756,8 +1760,8 @@ pub async fn issue_part_to_issue(
                 .await?;
                 txn.execute(Statement::from_sql_and_values(
                     DbBackend::Sqlite,
-                    "UPDATE work_order_parts SET quantity_reserved = quantity_reserved + ?, changed_by_id = ? WHERE id = ?",
-                    [excess.into(), actor_id.into(), part.id.into()],
+                    "UPDATE work_order_parts SET quantity_reserved = quantity_reserved + ? WHERE id = ?",
+                    [excess.into(), part.id.into()],
                 ))
                 .await?;
             }
@@ -1798,7 +1802,7 @@ pub async fn issue_part_to_issue(
         .execute(Statement::from_sql_and_values(
             DbBackend::Sqlite,
             "UPDATE work_order_parts SET quantity_issued = ?, quantity_used = ?, pending_issue_qty = 0, \
-                stock_location_id = COALESCE(stock_location_id, ?), consumption_status = 'used', changed_by_id = ? \
+                stock_location_id = COALESCE(stock_location_id, ?), consumption_status = 'used' \
          WHERE id = ? AND pending_issue_qty = ?",
             [
                 issued_total.into(),
@@ -1806,7 +1810,6 @@ pub async fn issue_part_to_issue(
                 issued_from
                     .map(sea_orm::Value::from)
                     .unwrap_or(sea_orm::Value::from(None::<i64>)),
-                actor_id.into(),
                 part.id.into(),
                 requested.into(),
             ],
@@ -1902,14 +1905,12 @@ pub async fn cancel_part_to_issue(
     let updated = txn
         .execute(Statement::from_sql_and_values(
             DbBackend::Sqlite,
-            "UPDATE work_order_parts SET pending_issue_qty = 0, quantity_used = ?, consumption_status = ?, \
-                changed_by_id = ? \
+            "UPDATE work_order_parts SET pending_issue_qty = 0, quantity_used = ?, consumption_status = ? \
              WHERE id = ? AND pending_issue_qty = ?",
             [
                 used.map(sea_orm::Value::from)
                     .unwrap_or(sea_orm::Value::from(None::<f64>)),
                 status.into(),
-                actor_id.into(),
                 part.id.into(),
                 part.pending_issue_qty.into(),
             ],

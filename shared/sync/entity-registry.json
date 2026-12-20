@@ -3553,7 +3553,6 @@
             "article_sync_id",
             "article_ref",
             "quantity_planned",
-            "stock_location_sync_id",
             "notes",
             "origin",
             "is_required",

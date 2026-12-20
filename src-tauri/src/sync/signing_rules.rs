@@ -1069,8 +1069,8 @@ pub static SIGNING_RULES: &[SigningRule] = &[
     // change (`changed_by_id`, every local writer sets it) answers for what a person enters on the
     // line; re-checked on arrival with the rights held there (`wo::lines_sync_check`). Not the
     // figures the store, a receipt or the application write on it after that person: on a part
-    // line the reserved, issued, received, used quantities, cost and status (a store issue, a
-    // hors-stock receipt, a valuation); on a downtime segment its end (ended by the application
+    // line the reserved, issued, received, used quantities, cost, status and stock location (a
+    // store issue, a hors-stock receipt, a valuation); on a downtime segment its end (ended by the application
     // when the last lock is removed, `wo::execution::end_downtime_after_lock_removal`).
     SigningRule {
         entity_type: "work_order_downtime_segments",
@@ -1134,7 +1134,6 @@ pub static SIGNING_RULES: &[SigningRule] = &[
                 "article_sync_id",
                 "article_ref",
                 "quantity_planned",
-                "stock_location_sync_id",
                 "notes",
                 "origin",
                 "is_required",
