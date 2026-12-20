@@ -724,7 +724,15 @@ pub async fn collect_unmapped_active_nodes_with_ops_refs(
 }
 
 /// Execute all ops FK remaps for a single (old → new) node pair.
-async fn remap_node_ops_fks(txn: &impl ConnectionTrait, old_id: i64, new_id: i64, now: &str) -> AppResult<()> {
+/// `actor_id`: the person publishing the structure, recorded as the person of the last change of
+/// the PM plans it moves (`pm_plans.changed_by_id`, migration 308).
+async fn remap_node_ops_fks(
+    txn: &impl ConnectionTrait,
+    old_id: i64,
+    new_id: i64,
+    now: &str,
+    actor_id: i32,
+) -> AppResult<()> {
     // Tables whose updated_at column has a different name or might not track it
     // use a simpler form; all standard tables follow the same schema convention.
     remap_integer_fk(txn, "equipment", "installed_at_node_id", old_id, new_id, now).await?;
@@ -753,9 +761,14 @@ async fn remap_node_ops_fks(txn: &impl ConnectionTrait, old_id: i64, new_id: i64
     remap_integer_fk(txn, "reliability_study_decisions", "site_node_id", old_id, new_id, now).await?;
     txn.execute(Statement::from_sql_and_values(
         DbBackend::Sqlite,
-        "UPDATE pm_plans SET asset_scope_id = ?, updated_at = ?, row_version = row_version + 1 \
+        "UPDATE pm_plans SET asset_scope_id = ?, changed_by_id = ?, updated_at = ?, row_version = row_version + 1 \
          WHERE asset_scope_type = 'location' AND asset_scope_id = ?",
-        [new_id.into(), now.to_string().into(), old_id.into()],
+        [
+            new_id.into(),
+            i64::from(actor_id).into(),
+            now.to_string().into(),
+            old_id.into(),
+        ],
     ))
     .await?;
     remap_integer_fk(txn, "work_calendar_holidays", "entity_id", old_id, new_id, now).await?;
@@ -1101,7 +1114,7 @@ pub async fn publish_model_with_remap(
 
         // ── Step 3d: remap all ops FKs ───────────────────────────────────
         for (old_id, new_id) in &remap {
-            remap_node_ops_fks(&txn, *old_id, *new_id, &now).await?;
+            remap_node_ops_fks(&txn, *old_id, *new_id, &now, actor_id).await?;
         }
 
         // ── Step 3e: supersede the old active model ───────────────────────

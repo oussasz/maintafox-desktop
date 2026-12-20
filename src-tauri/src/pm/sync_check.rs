@@ -355,13 +355,15 @@ pub(crate) async fn inbound_check(
         }
         let creator = field(&row, "created_by_sync_id");
         let second = if is_plan {
+            // The approval stamps the approver as the last changer: the one held here is compared.
+            let held_changer = local.and_then(|l| field(l, "changed_by_sync_id"));
             crate::pm::four_eyes::approver_is_second_person(
-                creator.as_ref(),
                 field(&row, "proposed_by_sync_id").as_ref(),
+                &[creator.as_ref(), held_changer.as_ref()],
                 &by,
             )
         } else {
-            crate::pm::four_eyes::publisher_is_second_person(creator.as_ref(), Some(&changer.as_str()), &by)
+            crate::pm::four_eyes::publisher_is_second_person(&[creator.as_ref(), Some(&changer.as_str())], &by)
         };
         if !second {
             let flag_key = if is_plan { "self_approved" } else { "self_published" };

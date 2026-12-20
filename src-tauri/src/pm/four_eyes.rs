@@ -45,20 +45,22 @@ fn refused(code: &str, message: impl Into<String>, params: &[(&str, String)]) ->
 }
 
 /// Whether `approver` is shown to be a second person on a plan: who proposed it is recorded and is
-/// not the approver, and the approver did not create it (a creator not recorded, on a plan created
-/// before this version, does not stop a proposal made since).
-pub(crate) fn approver_is_second_person<T: PartialEq>(creator: Option<&T>, proposer: Option<&T>, approver: &T) -> bool {
-    proposer.is_some_and(|p| p != approver) && creator != Some(approver)
+/// not the approver, and the approver is none of `others` (its creator and the person of its last
+/// change; one not recorded, on a plan written before this version, does not stop a proposal made
+/// since). Only the creator, the proposer and the last editor are known: someone who edited the plan
+/// in between is not (docs/KNOWN_LIMITS.md).
+pub(crate) fn approver_is_second_person<T: PartialEq>(
+    proposer: Option<&T>,
+    others: &[Option<&T>],
+    approver: &T,
+) -> bool {
+    proposer.is_some_and(|p| p != approver) && others.iter().all(|o| *o != Some(approver))
 }
 
-/// Whether `publisher` is shown to be a second person on a version: its creator or the person of
-/// its last change is recorded, and the publisher is neither.
-pub(crate) fn publisher_is_second_person<T: PartialEq>(
-    creator: Option<&T>,
-    changer: Option<&T>,
-    publisher: &T,
-) -> bool {
-    (creator.is_some() || changer.is_some()) && creator != Some(publisher) && changer != Some(publisher)
+/// Whether `publisher` is shown to be a second person on a version: one of `authors` (its creator,
+/// the person of its last change) is recorded, and the publisher is none of them.
+pub(crate) fn publisher_is_second_person<T: PartialEq>(authors: &[Option<&T>], publisher: &T) -> bool {
+    authors.iter().any(Option::is_some) && authors.iter().all(|a| *a != Some(publisher))
 }
 
 /// Every planning site (live nodes whose type can own work, outside a draft structure), strictest:
@@ -108,7 +110,7 @@ pub(crate) async fn check_plan_approval(db: &impl ConnectionTrait, plan_id: i64,
     let row = db
         .query_one(Statement::from_sql_and_values(
             DbBackend::Sqlite,
-            "SELECT code, created_by_id, proposed_by_id FROM pm_plans WHERE id = ?",
+            "SELECT code, created_by_id, proposed_by_id, changed_by_id FROM pm_plans WHERE id = ?",
             [plan_id.into()],
         ))
         .await?
@@ -119,17 +121,20 @@ pub(crate) async fn check_plan_approval(db: &impl ConnectionTrait, plan_id: i64,
     let code: String = get(&row, "code")?;
     let creator: Option<i64> = get(&row, "created_by_id")?;
     let proposer: Option<i64> = get(&row, "proposed_by_id")?;
-    if approver_is_second_person(creator.as_ref(), proposer.as_ref(), &actor_id) {
+    let changer: Option<i64> = get(&row, "changed_by_id")?;
+    if approver_is_second_person(proposer.as_ref(), &[creator.as_ref(), changer.as_ref()], &actor_id) {
         return Ok(false);
     }
     let anchor = crate::pm::access::plan_anchor(db, plan_id).await?;
     if rule_at(db, anchor).await? == SelfApprovalRule::Allowed {
         return Ok(true);
     }
-    Err(if proposer == Some(actor_id) || creator == Some(actor_id) {
+    Err(if [proposer, creator, changer].contains(&Some(actor_id)) {
         refused(
             codes::APPROVER_IS_AUTHOR,
-            format!("PM plan {code} was created or proposed by you: another person approves it (four-eyes)."),
+            format!(
+                "PM plan {code} was created, proposed or last changed by you: another person approves it (four-eyes)."
+            ),
             &[("plan", code.clone())],
         )
     } else {
@@ -168,7 +173,7 @@ pub(crate) async fn check_version_publish(
     let plan_id: i64 = get(&row, "pm_plan_id")?;
     let creator: Option<i64> = get(&row, "created_by_id")?;
     let changer: Option<i64> = get(&row, "changed_by_id")?;
-    if publisher_is_second_person(creator.as_ref(), changer.as_ref(), &actor_id) {
+    if publisher_is_second_person(&[creator.as_ref(), changer.as_ref()], &actor_id) {
         return Ok(false);
     }
     let anchor = crate::pm::access::plan_anchor(db, plan_id).await?;
@@ -229,17 +234,19 @@ mod tests {
 
     #[test]
     fn who_counts_as_a_second_person() {
-        // Approval: the proposer is recorded and differs, the approver did not create the plan.
-        assert!(approver_is_second_person(Some(&1), Some(&2), &3));
-        assert!(approver_is_second_person(None, Some(&2), &3));
-        assert!(!approver_is_second_person(Some(&3), Some(&2), &3));
-        assert!(!approver_is_second_person(Some(&1), Some(&3), &3));
-        assert!(!approver_is_second_person(Some(&1), None, &3));
+        // Approval: the proposer is recorded and differs, the approver neither created nor last
+        // changed the plan.
+        assert!(approver_is_second_person(Some(&2), &[Some(&1), Some(&2)], &3));
+        assert!(approver_is_second_person(Some(&2), &[None, None], &3));
+        assert!(!approver_is_second_person(Some(&2), &[Some(&3), Some(&2)], &3));
+        assert!(!approver_is_second_person(Some(&2), &[Some(&1), Some(&3)], &3));
+        assert!(!approver_is_second_person(Some(&3), &[Some(&1), Some(&1)], &3));
+        assert!(!approver_is_second_person(None, &[Some(&1), Some(&1)], &3));
         // Publish: at least one author recorded, the publisher neither.
-        assert!(publisher_is_second_person(Some(&1), None, &3));
-        assert!(publisher_is_second_person(None, Some(&2), &3));
-        assert!(!publisher_is_second_person(None, None, &3));
-        assert!(!publisher_is_second_person(Some(&1), Some(&3), &3));
-        assert!(!publisher_is_second_person(Some(&3), None, &3));
+        assert!(publisher_is_second_person(&[Some(&1), None], &3));
+        assert!(publisher_is_second_person(&[None, Some(&2)], &3));
+        assert!(!publisher_is_second_person::<i32>(&[None, None], &3));
+        assert!(!publisher_is_second_person(&[Some(&1), Some(&3)], &3));
+        assert!(!publisher_is_second_person(&[Some(&3), None], &3));
     }
 }

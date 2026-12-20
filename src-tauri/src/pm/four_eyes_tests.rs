@@ -248,6 +248,23 @@ async fn version_publish_is_four_eyes_unless_the_site_opted_out() {
     let published = publish(&db, &v, reviewer).await.expect("publish");
     assert_eq!(published.published_by_name.as_deref(), Some("pm4e_vreviewer"));
     assert_eq!(published.self_published, Some(0));
+    // A published version is not published again: who published it stays recorded.
+    let third = person(&db, "pm4e_vthird", true).await;
+    match publish(&db, &published, third).await {
+        Err(AppError::ValidationFailed(messages)) => assert!(
+            messages
+                .iter()
+                .any(|m| m.starts_with("GATE_PM_VERSION_NOT_DRAFT_PUBLISH")),
+            "{messages:?}"
+        ),
+        other => panic!("expected the draft-only refusal, got {other:?}"),
+    }
+    let kept = scalar(
+        &db,
+        &format!("SELECT published_by_id FROM pm_plan_versions WHERE id = {}", v.id),
+    )
+    .await;
+    assert_eq!(kept, Some(reviewer));
 
     opt_out(&db, 1).await;
     let v2 = version_by(&db, plan.id, author).await;

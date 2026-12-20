@@ -660,6 +660,7 @@
     "GATE_PM_TRIGGER_FIELD_REQUIRED": "Plan MP refusé : il manque une information obligatoire pour ce type de déclencheur.",
     "GATE_PM_VERSION_HAS_OCCURRENCES": "Suppression refusée : la version a déjà des occurrences générées.",
     "GATE_PM_VERSION_NOT_DRAFT_DELETE": "Suppression refusée : seule une version en brouillon peut être supprimée.",
+    "GATE_PM_VERSION_NOT_DRAFT_PUBLISH": "Publication refusée : seule une version en brouillon peut être publiée ; celle-ci est déjà publiée ou remplacée.",
     "GATE_PM_VERSION_NOT_DRAFT_EDIT": "Modification refusée : seule une version en brouillon peut être modifiée.",
     "GATE_PM_WO_MISMATCH": "Occurrence refusée : l'OT indiqué n'est pas celui déjà lié à cette occurrence.",
     "GATE_PM_WO_TYPE_UNKNOWN": "Suite refusée : le type d'OT choisi n'existe pas ou est inactif.",

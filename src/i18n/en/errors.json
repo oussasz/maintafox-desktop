@@ -660,6 +660,7 @@
     "GATE_PM_TRIGGER_FIELD_REQUIRED": "PM plan refused: a required field is missing for this trigger type.",
     "GATE_PM_VERSION_HAS_OCCURRENCES": "Delete refused: the version already has generated occurrences.",
     "GATE_PM_VERSION_NOT_DRAFT_DELETE": "Delete refused: only a draft version can be deleted.",
+    "GATE_PM_VERSION_NOT_DRAFT_PUBLISH": "Publish refused: only a draft version can be published; this one is already published or superseded.",
     "GATE_PM_VERSION_NOT_DRAFT_EDIT": "Edit refused: only a draft version can be edited.",
     "GATE_PM_WO_MISMATCH": "Occurrence refused: the given work order is not the one already linked to this occurrence.",
     "GATE_PM_WO_TYPE_UNKNOWN": "Follow-up refused: the chosen work-order type does not exist or is inactive.",

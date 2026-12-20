@@ -1015,6 +1015,13 @@ pub async fn publish_pm_plan_version(
             "GATE_RECORD_CHANGED_ELSEWHERE: PM version publish failed (stale row_version).".to_string(),
         ]));
     }
+    // Only a draft is published: a published (or superseded) version keeps who published it.
+    let status: String = row.try_get("", "status")?;
+    if status != "draft" {
+        return Err(AppError::ValidationFailed(vec![format!(
+            "GATE_PM_VERSION_NOT_DRAFT_PUBLISH:status={status}: Only a draft PM plan version can be published."
+        )]));
+    }
     let plan_id: i64 = row.try_get("", "pm_plan_id")?;
     let plan = get_pm_plan(db, plan_id).await?;
     if !matches!(plan.lifecycle_status.as_str(), "approved" | "active" | "suspended") {
@@ -1029,7 +1036,7 @@ pub async fn publish_pm_plan_version(
     let tx = db.begin().await?;
     let self_published = crate::pm::four_eyes::check_version_publish(&tx, input.version_id, actor_id).await?;
     tx.execute(Statement::from_sql_and_values(DbBackend::Sqlite, "UPDATE pm_plan_versions SET status='superseded',changed_by_id=?,row_version=row_version+1,updated_at=strftime('%Y-%m-%dT%H:%M:%SZ','now') WHERE pm_plan_id=? AND status='published' AND id != ?", [actor_id.into(), plan_id.into(), input.version_id.into()])).await?;
-    let published = tx.execute(Statement::from_sql_and_values(DbBackend::Sqlite, "UPDATE pm_plan_versions SET status='published',published_by_id=?,published_at=?,self_published=?,row_version=row_version+1,updated_at=strftime('%Y-%m-%dT%H:%M:%SZ','now') WHERE id=? AND row_version=?", [actor_id.into(), now_rfc3339().into(), i64::from(self_published).into(), input.version_id.into(),input.expected_row_version.into()])).await?;
+    let published = tx.execute(Statement::from_sql_and_values(DbBackend::Sqlite, "UPDATE pm_plan_versions SET status='published',published_by_id=?,published_at=?,self_published=?,row_version=row_version+1,updated_at=strftime('%Y-%m-%dT%H:%M:%SZ','now') WHERE id=? AND row_version=? AND status='draft'", [actor_id.into(), now_rfc3339().into(), i64::from(self_published).into(), input.version_id.into(),input.expected_row_version.into()])).await?;
     if published.rows_affected() == 0 {
         return Err(AppError::ValidationFailed(vec![
             "GATE_RECORD_CHANGED_ELSEWHERE: PM version publish failed (the version changed meanwhile).".to_string(),

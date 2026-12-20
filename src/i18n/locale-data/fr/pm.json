@@ -511,7 +511,7 @@
     "jumpBack": "Corriger la valeur",
     "jumpConfirm": "Oui, la valeur est exacte",
     "PM_CODE_NOT_IN_LIST": "« {{code}} » n'est pas une valeur active de la liste de référence concernée.",
-    "PM_APPROVER_IS_AUTHOR": "Vous avez créé ou proposé le plan {{plan}} : une autre personne l'approuve (double regard).",
+    "PM_APPROVER_IS_AUTHOR": "Vous avez créé, proposé ou modifié en dernier le plan {{plan}} : une autre personne l'approuve (double regard).",
     "PM_APPROVAL_AUTHOR_UNKNOWN": "Plan {{plan}} : la personne qui l'a proposé n'est pas enregistrée (proposé avant la mise à jour). Remettez-le en brouillon et proposez-le à nouveau.",
     "PM_PUBLISHER_IS_AUTHOR": "Vous avez rédigé la version {{version}} du plan {{plan}} : une autre personne la publie (double regard).",
     "PM_PUBLISH_AUTHOR_UNKNOWN": "Version {{version}} du plan {{plan}} : la personne qui l'a rédigée n'est pas enregistrée (rédigée avant la mise à jour). Modifiez-la une fois, puis une autre personne la publie."
