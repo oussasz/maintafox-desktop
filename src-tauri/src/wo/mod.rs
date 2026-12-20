@@ -21,6 +21,7 @@ pub mod failure_flag;
 pub mod join;
 pub mod labor;
 pub mod lifecycle;
+pub(crate) mod lines_sync_check;
 pub mod parts;
 pub mod permissions;
 pub mod plan_adherence;
@@ -69,6 +70,8 @@ mod failure_flag_tests;
 mod gap06_regression_tests;
 #[cfg(test)]
 mod join_tests;
+#[cfg(test)]
+mod lines_sync_check_tests;
 #[cfg(test)]
 mod migration_tests;
 #[cfg(test)]

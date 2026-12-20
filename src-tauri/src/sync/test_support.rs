@@ -619,6 +619,40 @@ const VALUE_OVERRIDES: &[(&str, &str, &str)] = &[
     // A mandatory task is deleted by sync only while its work order is a draft or in planning
     // (`wo::closeout_sync`); the generic work order has a generic status, so its task is optional.
     ("work_order_tasks", "is_mandatory", "0"),
+    // A received line, close-out detail or root cause is judged with its author's rights here
+    // (`wo::lines_sync_check`): the generic rows are written by the seeded administrator (the same
+    // account on every device, holding the work-order rights and the approver right that makes it
+    // an execution actor).
+    (
+        "work_order_parts",
+        "changed_by_id",
+        "(SELECT id FROM user_accounts ORDER BY id LIMIT 1)",
+    ),
+    (
+        "work_order_tools",
+        "changed_by_id",
+        "(SELECT id FROM user_accounts ORDER BY id LIMIT 1)",
+    ),
+    (
+        "work_order_downtime_segments",
+        "changed_by_id",
+        "(SELECT id FROM user_accounts ORDER BY id LIMIT 1)",
+    ),
+    (
+        "work_order_interveners",
+        "changed_by_id",
+        "(SELECT id FROM user_accounts ORDER BY id LIMIT 1)",
+    ),
+    (
+        "work_order_failure_details",
+        "changed_by_id",
+        "(SELECT id FROM user_accounts ORDER BY id LIMIT 1)",
+    ),
+    (
+        "work_orders",
+        "rca_changed_by_id",
+        "(SELECT id FROM user_accounts ORDER BY id LIMIT 1)",
+    ),
     ("pm_plan_versions", "planned_crew_size", "2"),
     ("schedule_candidates", "planned_crew_size", "2"),
     // Timetables (migrations 192, 197): calendar days, a weekly cycle, percentages in range.

@@ -35,8 +35,8 @@
 //! its chain stub travels, so it never waits on another PC for a work order deleted there.
 //! Snapshot history of a first join is not judged (`CloseoutEntry::judged`).
 //!
-//! Not judged on arrival (no author recorded on those rows): part, tool and downtime lines and the
-//! close-out details (failure coding, root cause); see docs/KNOWN_LIMITS.md.
+//! The lines and close-out details of a work order (parts, tools, downtime, labour, failure coding,
+//! root cause) are judged with the same author rule by `wo::lines_sync_check` (migration 309).
 
 use sea_orm::{ConnectionTrait, DbBackend, Statement};
 use serde_json::json;
@@ -86,15 +86,25 @@ pub(crate) async fn held_transition_max_id(conn: &impl ConnectionTrait, wo_sync:
     }
 }
 
-/// What a status change asks of its author.
+/// What a change asks of its author.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-enum Rule {
+pub(crate) enum Rule {
     /// `check_execution_on_wo` with this right.
     Execution(&'static str),
     /// `check_cancel_from` (`ot.edit`).
     Cancel,
     /// The start a dépannage makes at its creation (`check_depannage_at`).
     DepannageStart,
+    /// This right at the work order's site only (`wo::access::check_on_wo`): a planning change of a
+    /// line, or the failure coding completed after the close (`wo::lines_sync_check`).
+    OnWo(&'static str),
+    /// Labour (`ot.edit` at the site, then `wo::execution_actor::check_labor_for`: someone who does
+    /// not carry the work order out books their own hours only), for the login and the register
+    /// card the entry is for.
+    Labor {
+        booked_user: Option<i64>,
+        booked_personnel: Option<i64>,
+    },
 }
 
 /// The rule of a status-history row (`None`: not an execution action, or a hold made for a permit).
@@ -126,8 +136,8 @@ fn rule_of(action: &str, reason_code: Option<&str>, is_depannage: bool, new_here
 
 fn permission_of(rule: Rule) -> &'static str {
     match rule {
-        Rule::Execution(p) => p,
-        Rule::Cancel | Rule::DepannageStart => OT_EDIT,
+        Rule::Execution(p) | Rule::OnWo(p) => p,
+        Rule::Cancel | Rule::DepannageStart | Rule::Labor { .. } => OT_EDIT,
     }
 }
 
@@ -146,7 +156,7 @@ fn refused(result: AppResult<()>) -> AppResult<Option<String>> {
 }
 
 /// How a received execution change is judged.
-enum Judgement {
+pub(crate) enum Judgement {
     Allowed,
     /// The author or their rights are still arriving.
     Wait(String),
@@ -154,7 +164,7 @@ enum Judgement {
 }
 
 /// `author` (local id), judged with the rights held here now on work order `wo_id` as written here.
-async fn judge_author(
+pub(crate) async fn judge_author(
     conn: &impl ConnectionTrait,
     author: i64,
     wo_id: i64,
@@ -207,6 +217,17 @@ async fn judge_author(
             .await
         }
         Rule::DepannageStart => depannage_start(conn, &map, author, wo_id).await,
+        Rule::OnWo(p) => crate::wo::access::check_on_wo(conn, &map, p, wo_id).await.map(|_| ()),
+        Rule::Labor {
+            booked_user,
+            booked_personnel,
+        } => match crate::wo::access::check_on_wo(conn, &map, OT_EDIT, wo_id).await {
+            Ok(_) => {
+                crate::wo::execution_actor::check_labor_for(conn, &map, author, wo_id, booked_user, booked_personnel)
+                    .await
+            }
+            Err(e) => Err(e),
+        },
     };
     let Some(why) = refused(outcome)? else {
         return Ok(Judgement::Allowed);
@@ -243,7 +264,7 @@ async fn depannage_start(conn: &impl ConnectionTrait, map: &AccessMap, author: i
 }
 
 /// Records an execution change applied without its author here (see the module rule).
-async fn record_author_not_received(
+pub(crate) async fn record_author_not_received(
     conn: &impl ConnectionTrait,
     target_type: &str,
     target_id: i64,
