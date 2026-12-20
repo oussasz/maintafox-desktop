@@ -35,10 +35,13 @@
 //! are not judged as theirs.
 //!
 //! Refused: a `WO_EXECUTION_UNAUTHORISED` sync conflict, the reason named, for a person to decide
-//! in the Sync centre. An author or rights not applied here yet: the row waits. A line without its
-//! author (sent by a PC from before migration 309, or naming nobody: a line written before that
-//! version) is applied and recorded in the audit trail (`WO_EXECUTION_AUTHOR_NOT_RECEIVED`, kept
-//! on this PC, target the work order), never silently, as a task result without its author.
+//! in the Sync centre. An author or rights not applied here yet: the row waits. A change that
+//! names nobody while a column its author answers for changes on a line held here
+//! (`WO_EXECUTION_AUTHOR_UNKNOWN`), or that clears the author held here
+//! (`WO_EXECUTION_UNAUTHORISED`), is refused: the server asks no signature of nobody. A line
+//! without the author column (sent by a PC from before migration 309), or a new line naming nobody,
+//! is applied and recorded in the audit trail (`WO_EXECUTION_AUTHOR_NOT_RECEIVED`, kept on this
+//! PC, target the work order), never silently, as a task result without its author.
 //! Lines received with their work order's own creation (in its group, new here) are part of that
 //! creation (made by the command creating the work order: a planner, a PM generation, a request's
 //! conversion) and are not judged as line changes. Snapshot history of a first join is not judged.
@@ -292,6 +295,33 @@ async fn judge(
     }
 }
 
+/// A received change that dodges its author: naming nobody while a column its author answers for
+/// changes on a row held here (`WO_EXECUTION_AUTHOR_UNKNOWN`), or clearing the author held here
+/// (`WO_EXECUTION_UNAUTHORISED`). `None`: not a dodge.
+fn dodged_author(
+    what: &str,
+    guarded_change_held_here: bool,
+    held_author: bool,
+    received: &Received<'_>,
+    column: &str,
+) -> Option<AppResult<Option<InboundVerdict>>> {
+    if !matches!(received, Received::Nobody) {
+        return None;
+    }
+    if held_author {
+        return Some(conflict(
+            codes::UNAUTHORISED,
+            format!("{what}, refused here: it clears who wrote it ({column})"),
+        ));
+    }
+    guarded_change_held_here.then(|| {
+        conflict(
+            codes::AUTHOR_UNKNOWN,
+            format!("{what}, refused here: it does not say who made the change ({column})"),
+        )
+    })
+}
+
 fn line_label(entity_type: &str) -> &'static str {
     match entity_type {
         "work_order_parts" => "part line",
@@ -331,6 +361,18 @@ pub(crate) async fn inbound_line_check(
     let held_author = local.and_then(|l| field(l, AUTHOR_KEY));
     let received_author = received_person(received, AUTHOR_KEY);
     let author_changed = matches!(received_author, Received::Person(p) if Some(p) != held_author);
+    // A change that names nobody, or clears the author held here, while a column its author answers
+    // for changes: refused (the server asks no signature of nobody; it would dodge the check). A
+    // line without the column at all comes from a PC from before migration 309 (judged below).
+    if let Some(verdict) = dodged_author(
+        &format!("{} {entity_sync_id} of work order {wo_sync}", line_label(entity_type)),
+        !new_here && content_changed,
+        held_author.is_some(),
+        &received_author,
+        "changed_by",
+    ) {
+        return verdict;
+    }
     if !new_here && !content_changed && !author_changed {
         return Ok(None);
     }
@@ -349,6 +391,7 @@ pub(crate) async fn inbound_line_check(
     let author = match received_author {
         Received::Person(p) => p.to_string(),
         absent_or_nobody => {
+            // Absent: a PC from before migration 309. Nobody: a new line naming nobody.
             let reason = if matches!(absent_or_nobody, Received::Absent) {
                 "line_author_not_received"
             } else {
@@ -381,9 +424,9 @@ pub(crate) async fn inbound_rca_check(
     entity_sync_id: &str,
     received: &Payload,
 ) -> AppResult<Option<InboundVerdict>> {
-    if crate::sync::materialize::applying_snapshot_row() {
-        return Ok(None);
-    }
+    // Only a work order held here is judged by this rule; such a work order received again in a
+    // snapshot is judged like any received change (`wo::closeout_sync`: only a work order new here
+    // at the first join is the plant's unjudged history), so snapshot rows are not skipped.
     let Some(local) = local_wire(conn, "work_orders", entity_sync_id).await? else {
         return Ok(None);
     };
@@ -392,6 +435,15 @@ pub(crate) async fn inbound_rca_check(
     let held_author = field(&local, RCA_AUTHOR_KEY);
     let received_author = received_person(received, RCA_AUTHOR_KEY);
     let author_changed = matches!(received_author, Received::Person(p) if Some(p) != held_author);
+    if let Some(verdict) = dodged_author(
+        &format!("root cause of work order {entity_sync_id}"),
+        rca_changed,
+        held_author.is_some(),
+        &received_author,
+        "rca_changed_by",
+    ) {
+        return verdict;
+    }
     if !rca_changed && !author_changed {
         return Ok(None);
     }

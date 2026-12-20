@@ -200,10 +200,10 @@ async fn a_new_line_is_judged_against_its_author() {
     assert_eq!(code(&outcome), Some(codes::UNAUTHORISED), "{outcome:?}");
 }
 
-/// A line from a PC from before migration 309 (no author column), or naming nobody, is applied
-/// and recorded in the audit trail, never silently.
+/// A line from a PC from before migration 309 (no author column) is applied and recorded in the
+/// audit trail, never silently; so is a new line naming nobody.
 #[tokio::test]
-async fn a_line_without_its_author_is_applied_and_recorded() {
+async fn a_line_without_its_author_column_is_applied_and_recorded() {
     let db = setup().await;
     let (wo_id, _) = create_wo_in_progress(&db).await;
     let tsync = tool_of(&db, wo_id, "Gauge").await;
@@ -216,13 +216,83 @@ async fn a_line_without_its_author_is_applied_and_recorded() {
     assert!(matches!(outcome, ApplyOutcome::Applied), "{outcome:?}");
     assert_eq!(not_received_audits(&db, wo_id).await, before + 1, "recorded");
 
-    let nobody = with(
-        base,
-        &[("usage_status", json!("not_used")), ("changed_by_sync_id", Value::Null)],
+    let nsync = tool_of(&db, wo_id, "Spare gauge").await;
+    let new_line = with(
+        wire(&db, "work_order_tools", &nsync).await,
+        &[("changed_by_sync_id", Value::Null)],
     );
-    let outcome = apply(&db, "work_order_tools", &tsync, &nobody).await;
+    exec(
+        &db,
+        "DELETE FROM work_order_tools WHERE entity_sync_id = ?",
+        vec![nsync.clone().into()],
+    )
+    .await;
+    let outcome = apply(&db, "work_order_tools", &nsync, &new_line).await;
     assert!(matches!(outcome, ApplyOutcome::Applied), "{outcome:?}");
     assert_eq!(not_received_audits(&db, wo_id).await, before + 2, "recorded");
+}
+
+/// A change of a line held here that names nobody while a column its author answers for changes
+/// is refused: the server asks no signature of nobody, so it would dodge the check.
+#[tokio::test]
+async fn a_line_change_naming_nobody_is_refused() {
+    let db = setup().await;
+    let (wo_id, _) = create_wo_in_progress(&db).await;
+    let tsync = tool_of(&db, wo_id, "Gauge").await;
+    // A line written before migration 309: no author held here.
+    exec(
+        &db,
+        "UPDATE work_order_tools SET changed_by_id = NULL WHERE entity_sync_id = ?",
+        vec![tsync.clone().into()],
+    )
+    .await;
+    let nobody = with(
+        wire(&db, "work_order_tools", &tsync).await,
+        &[("usage_status", json!("used")), ("changed_by_sync_id", Value::Null)],
+    );
+    let outcome = apply(&db, "work_order_tools", &tsync, &nobody).await;
+    assert_eq!(code(&outcome), Some(codes::AUTHOR_UNKNOWN), "{outcome:?}");
+    assert_eq!(
+        text(
+            &db,
+            "SELECT usage_status FROM work_order_tools WHERE entity_sync_id = ?",
+            vec![tsync.into()]
+        )
+        .await
+        .as_deref(),
+        Some("planned"),
+        "nothing written"
+    );
+}
+
+/// A change that clears the author held here is refused, even with nothing else changed.
+#[tokio::test]
+async fn a_line_change_clearing_its_author_is_refused() {
+    let db = setup().await;
+    let (wo_id, _) = create_wo_in_progress(&db).await;
+    let tsync = tool_of(&db, wo_id, "Gauge").await;
+    let cleared = with(
+        wire(&db, "work_order_tools", &tsync).await,
+        &[("changed_by_sync_id", Value::Null)],
+    );
+    let outcome = apply(&db, "work_order_tools", &tsync, &cleared).await;
+    assert_eq!(code(&outcome), Some(codes::UNAUTHORISED), "{outcome:?}");
+    if let ApplyOutcome::Conflict { message, .. } = &outcome {
+        assert!(
+            message.contains("clears who wrote it"),
+            "the reason is named: {message}"
+        );
+    }
+    assert!(
+        text(
+            &db,
+            "SELECT CAST(changed_by_id AS TEXT) FROM work_order_tools WHERE entity_sync_id = ?",
+            vec![tsync.into()]
+        )
+        .await
+        .is_some(),
+        "the author held here is kept"
+    );
 }
 
 /// What the store writes on a part line (the issue of a quantity "à sortir") is accepted from a
