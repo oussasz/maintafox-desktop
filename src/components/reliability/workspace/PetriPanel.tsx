@@ -72,9 +72,9 @@ export function PetriPanel({
   const pickEquipment = (id: number | null) =>
     edit((d) => {
       const eq = model?.equipment.find((e) => e.equipment_id === id);
-      if (!eq) return { ...d, equipmentId: id };
+      if (!eq) return { ...d, source: "equipment", equipmentId: id };
       const times = unitTimesFrom(eq);
-      return { ...d, equipmentId: id, mut: times.up, mdt: times.down };
+      return { ...d, source: "equipment", equipmentId: id, mut: times.up, mdt: times.down };
     });
 
   let body: ReactNode;
@@ -168,7 +168,6 @@ export function PetriPanel({
             onChange={(e) => {
               const v = e.target.value;
               if (v.startsWith("eq:")) {
-                set({ source: "equipment" });
                 pickEquipment(Number(v.slice(3)));
               } else {
                 set({ source: v as LifeSource });

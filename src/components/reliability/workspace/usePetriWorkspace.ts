@@ -34,6 +34,7 @@ import {
   relayoutNet,
   archOf,
   specOf,
+  stripLayout,
 } from "./petri-doc";
 import { enqueueSave } from "./save-queue";
 import type { CalcStatus, SaveState } from "./useRbdWorkspace";
@@ -130,7 +131,18 @@ export function usePetriWorkspace(
       .then((m) => {
         if (!live) return;
         const d = draftFromModel(m, m.petri ?? null, missionRef.current);
-        const key = inputsKey(specOf(d, usableFit(m.fit), false));
+        // The key of what was stored, not of what the draft would now compute: a study fit that
+        // changed since the save leaves the stored result stale.
+        const stored = m.petri?.spec;
+        const key = inputsKey(
+          stored
+            ? stripLayout({
+                ...stored,
+                life_from_study_fit: stored.life_from_study_fit ?? false,
+                source_equipment_id: stored.source_equipment_id ?? null,
+              })
+            : specOf(d, usableFit(m.fit), false),
+        );
         setModel(m);
         setHist({ draft: d, past: [], future: [] });
         setSelection([]);

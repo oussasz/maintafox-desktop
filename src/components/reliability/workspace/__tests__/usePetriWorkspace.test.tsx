@@ -230,6 +230,24 @@ describe("usePetriWorkspace", () => {
     expect(r.current.stale).toBe(false);
   });
 
+  it("shows the stored result as out of date when the study fit changed since the save", async () => {
+    // Saved with the study fit as the life; the fit has been refitted since.
+    const stored = {
+      spec: {
+        ...SAVED_SPEC,
+        life: { kind: "weibull", beta: 1.5, eta: 900 },
+        life_from_study_fit: true,
+        source_equipment_id: null,
+      },
+      result: RESULT,
+    };
+    mocks.get.mockResolvedValue({ ...model(stored), fit: [2.1, 1000] });
+    const { result: r } = open();
+    await waitFor(() => expect(r.current.result).not.toBeNull());
+    expect(r.current.stale).toBe(true);
+    expect(r.current.savable).toBe(false);
+  });
+
   it("takes the model off the study with clear_petri", async () => {
     mocks.get.mockResolvedValue(saved());
     mocks.save.mockImplementation(async () => model());
