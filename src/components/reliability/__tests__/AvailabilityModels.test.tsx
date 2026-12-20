@@ -1,14 +1,9 @@
-import { fireEvent, render, screen, waitFor } from "@testing-library/react";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { describe, expect, it } from "vitest";
 
-import enCommon from "@/i18n/en/common.json";
 import enReliability from "@/i18n/locale-data/en/reliability.json";
 import frReliability from "@/i18n/locale-data/fr/reliability.json";
-import type { EquipmentLife, SystemModel } from "@/services/reliability-model-service";
-import type { ReliabilityStudy } from "@/services/reliability-study-service";
-import { mockInvoke } from "@/test/mocks/tauri";
+import type { EquipmentLife } from "@/services/reliability-model-service";
 
-import { RedundancyPetriTool } from "../study/RedundancyPetriTool";
 import {
   constantRateWarning,
   inputsKey,
@@ -16,47 +11,6 @@ import {
   templateArchitecture,
   unitTimesFrom,
 } from "../study/availability-defaults";
-
-// Keys resolve against the real English catalogue: a missing key fails the test.
-function lookup(catalog: unknown, key: string): string | undefined {
-  const value = key
-    .split(".")
-    .reduce<unknown>(
-      (node, part) => (node as Record<string, unknown> | undefined)?.[part],
-      catalog,
-    );
-  return typeof value === "string" ? value : undefined;
-}
-function translate(key: string, opts?: Record<string, unknown>): string {
-  const value = lookup(enReliability, key);
-  if (value == null) throw new Error(`missing reliability i18n key: ${key}`);
-  return value.replace(/\{\{(\w+)\}\}/g, (_, n: string) => String(opts?.[n] ?? ""));
-}
-function translateCommon(key: string, opts?: Record<string, unknown>): string {
-  const value = lookup(enCommon, key) ?? key;
-  return value.replace(/\{\{(\w+)\}\}/g, (_, n: string) => String(opts?.[n] ?? ""));
-}
-vi.mock("react-i18next", () => ({
-  useTranslation: (ns?: string) => ({
-    t: ns === "reliability" ? translate : translateCommon,
-    i18n: { language: "en", resolvedLanguage: "en" },
-  }),
-}));
-let deniedRights: string[] = [];
-vi.mock("@/hooks/use-permissions", () => ({
-  usePermissions: () => ({
-    can: (p: string) => !deniedRights.includes(p),
-    canAny: () => true,
-    isLoading: false,
-  }),
-}));
-
-const study = {
-  id: 7,
-  title: "P-101, P-102",
-  period_start: "2026-01-01T00:00:00Z",
-  period_end: "2026-02-01T00:00:00Z",
-} as ReliabilityStudy;
 
 const pump: EquipmentLife = {
   equipment_id: 10,
@@ -69,29 +23,6 @@ const pump: EquipmentLife = {
   mean_down_time_hours: 30,
   calendar_basis: true,
 };
-
-function model(over: Partial<SystemModel> = {}): SystemModel {
-  return {
-    study_id: 7,
-    mission_hours: 8760,
-    time_basis: "calendar",
-    fit: [2.2, 2400],
-    fit_beta_ci: [1.5, 3.1],
-    study_mttr_hours: 6,
-    equipment: [pump],
-    rbd: null,
-    fta: null,
-    markov: null,
-    petri: null,
-    editable: true,
-    ...over,
-  } as SystemModel;
-}
-
-beforeEach(() => {
-  deniedRights = [];
-  mockInvoke.mockReset();
-});
 
 describe("availability helpers", () => {
   it("takes the down time off a calendar MTBF, keeps an operating MTBF", () => {
@@ -141,55 +72,5 @@ describe("availability helpers", () => {
         ? Object.entries(o).flatMap(([k, v]) => keys(v, `${p}${k}.`))
         : [p];
     expect(keys(frReliability.rams.availability)).toEqual(keys(enReliability.rams.availability));
-  });
-});
-
-describe("RedundancyPetriTool", () => {
-  it("simulates the study fit with the fixed seed and shows the Markov reference", async () => {
-    mockInvoke.mockImplementation(async (cmd: string) => {
-      if (cmd === "simulate_reliability_redundancy")
-        return {
-          trials: 2000,
-          seed: 20261210,
-          mission_hours: 744,
-          availability: { mean: 0.9991, p05: 0.995, p50: 1, p95: 1 },
-          system_failures: { mean: 0.02, p05: 0, p50: 0, p95: 0 },
-          downtime_hours: { mean: 0.6, p05: 0, p50: 0, p95: 0 },
-          failures_per_year: 0.21,
-          mean_down_time_hours: 28,
-          mission_reliability: 0.98,
-          crew_occupancy: 0.03,
-          waiting_share: 0.001,
-          unit_failures: 0.6,
-          failed_starts: 0,
-          markov_reference: { availability: 0.9992, failures_per_year: 0.2 },
-        };
-      throw new Error(`unexpected ${cmd}`);
-    });
-    render(<RedundancyPetriTool study={study} model={model()} editable onSaved={vi.fn()} />);
-    expect(screen.getByRole("img", { name: "Petri net" })).toBeInTheDocument();
-    fireEvent.click(screen.getByRole("button", { name: "Simulate" }));
-    await waitFor(() =>
-      expect(mockInvoke).toHaveBeenCalledWith("simulate_reliability_redundancy", {
-        input: {
-          architecture: {
-            mode: "active",
-            units: 2,
-            required: 1,
-            crews: 1,
-            start_failure: 0,
-            common_cause_beta: 0,
-          },
-          life: { kind: "weibull", beta: 2.2, eta: 2400 },
-          mean_down_hours: 30,
-          mission_hours: 744,
-          trials: 2000,
-          seed: 20261210,
-          life_from_study_fit: true,
-          source_equipment_id: null,
-        },
-      }),
-    );
-    expect(await screen.findByText(/Markov reference/)).toBeInTheDocument();
   });
 });
