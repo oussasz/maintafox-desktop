@@ -216,7 +216,7 @@ describe("SilPane", () => {
       screen.getByText("Architecture not checked for at least one subsystem: no SIL is claimed."),
     ).toBeInTheDocument();
     expect(
-      screen.getByRole("img", { name: "PFD of the function over the mission" }),
+      screen.getByRole("heading", { name: "PFD of the function over the mission" }),
     ).toBeInTheDocument();
 
     await waitFor(

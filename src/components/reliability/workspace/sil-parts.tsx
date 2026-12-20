@@ -3,10 +3,11 @@
  * tab of the right panel: the verdict, the figures, the subsystem table, the PFD(t) curve and the
  * calculation notes. The formulas and texts are those of the engine's result, formatted only.
  */
+import { LineChart } from "lucide-react";
 import { useTranslation } from "react-i18next";
 
+import { ChartCard, DV, PfdCurve } from "@/components/dataviz";
 import { KpiTile } from "@/components/metrics/KpiTile";
-import { PfdCurveChart } from "@/components/reliability/study/RamsCharts";
 import { RAMS_TABLE_FRAME, RamsCallout } from "@/components/reliability/study/rams-ui";
 import { HOURS_PER_YEAR, silBands } from "@/components/reliability/study/sil-defaults";
 import { useFormatters } from "@/hooks/use-formatters";
@@ -165,19 +166,46 @@ export function SilCurve({ result }: { result: SifResult }) {
   const { t, sci, formatDecimal } = useSilText();
   if (!hasSilCurve(result)) return null;
   return (
-    <PfdCurveChart
-      curve={result.curve}
-      average={result.pfd_avg}
-      bands={silBands("low")}
-      formatTime={(h) => formatDecimal(h / HOURS_PER_YEAR, 1)}
-      formatSci={sci}
-      labels={{
-        title: t("rams.sil.chart.title"),
-        xAxis: t("rams.sil.chart.xAxis"),
-        yAxis: t("rams.sil.chart.yAxis"),
-        pfd: t("rams.sil.chart.pfd"),
-        average: t("rams.sil.chart.average"),
-        band: (n) => t("rams.sil.silN", { n }),
+    <ChartCard
+      testId="rams-pfd-card"
+      title={t("rams.sil.chart.title")}
+      unit={t("rams.sil.chart.yAxis")}
+      state="ready"
+      height={300}
+      exportName="pfd"
+      legend={[
+        { label: t("rams.sil.chart.pfd"), color: "var(--dv-1)", kind: "line" },
+        { label: t("rams.sil.chart.average"), color: DV.hi, kind: "line" },
+      ]}
+      views={[
+        {
+          id: "pfd",
+          label: t("rams.sil.chart.title"),
+          icon: LineChart,
+          render: () => (
+            <PfdCurve
+              curve={result.curve}
+              average={result.pfd_avg}
+              bands={silBands("low")}
+              formatTime={(h) => formatDecimal(h / HOURS_PER_YEAR, 1)}
+              formatSci={sci}
+              bandLabel={(n) => t("rams.sil.silN", { n })}
+              xTitle={t("rams.sil.chart.xAxis")}
+              pfdLabel={t("rams.sil.chart.pfd")}
+              averageLabel={t("rams.sil.chart.average")}
+              height={300}
+            />
+          ),
+        },
+      ]}
+      table={{
+        columns: [
+          { key: "t", label: t("rams.sil.chart.xAxis"), align: "end" },
+          { key: "pfd", label: t("rams.sil.chart.yAxis"), align: "end" },
+        ],
+        rows: result.curve
+          .filter((_, i) => i % Math.max(1, Math.floor(result.curve.length / 40)) === 0)
+          .map((c) => ({ t: formatDecimal(c.t_hours / HOURS_PER_YEAR, 1), pfd: sci(c.pfd) })),
       }}
     />
   );
