@@ -8,7 +8,7 @@ import { useFormatters } from "@/hooks/use-formatters";
 import { cn } from "@/lib/utils";
 import type { MarkovModelResult } from "@/services/reliability-model-service";
 
-function Row({ label, value, strong }: { label: string; value: string; strong?: boolean }) {
+export function Row({ label, value, strong }: { label: string; value: string; strong?: boolean }) {
   return (
     <div className="flex items-baseline justify-between gap-f13 border-b border-surface-3 py-f5 last:border-b-0">
       <span className="text-text-secondary">{label}</span>

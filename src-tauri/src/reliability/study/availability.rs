@@ -251,6 +251,10 @@ pub struct PetriModelSpec {
     /// Equipment of the study whose figures filled the times (copied when saved).
     #[serde(default)]
     pub source_equipment_id: Option<i64>,
+    /// Layout of the Petri workspace (position of each place and transition, result blocks,
+    /// notes), stored beside the model and opaque to the simulation. It never changes the result.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub workspace: Option<serde_json::Value>,
 }
 
 // ── Markov ──────────────────────────────────────────────────────────────────────────────────
@@ -421,6 +425,7 @@ fn first_clock(clocks: &[f64]) -> (usize, f64) {
 /// Simulate the redundancy Petri net (pure, deterministic for a seed).
 #[allow(clippy::too_many_lines)]
 pub fn simulate_petri(spec: &PetriModelSpec, max_trials: i64) -> AppResult<PetriResult> {
+    validate_workspace(&spec.workspace)?;
     let arch = &spec.architecture;
     arch.validate()?;
     spec.life.validate()?;
@@ -926,7 +931,14 @@ pub async fn save_availability_models(
         new_markov = Some(id);
     }
 
-    if let Some(m) = petri {
+    if let Some(mut m) = petri {
+        // A save that sends no layout keeps the one already stored.
+        if m.spec.workspace.is_none() {
+            m.spec.workspace =
+                load_saved_availability::<PetriModelSpec, PetriResult>(&txn, "mc_models", KIND_STUDY_PETRI, mc_id)
+                    .await?
+                    .and_then(|saved| saved.spec.workspace);
+        }
         let graph = graph_json(KIND_STUDY_PETRI, &m.spec, &m.source);
         let equipment_id = m.spec.source_equipment_id.or(first_asset).unwrap_or_default();
         // The seed is at most 2^53 − 1 (checked by the simulation), so it fits an i64.
@@ -1127,6 +1139,7 @@ mod tests {
             seed: 42,
             life_from_study_fit: false,
             source_equipment_id: None,
+            workspace: None,
         }
     }
 
@@ -1292,6 +1305,38 @@ mod tests {
             let mut spec = base.clone();
             spec.workspace = Some(bad);
             match evaluate_markov_model_spec(&spec, 32) {
+                Err(AppError::ValidationFailed(codes)) => assert_eq!(codes[0], "AVAILABILITY_WORKSPACE_INVALID"),
+                other => panic!("expected a refusal, got {other:?}"),
+            }
+        }
+    }
+
+    #[test]
+    fn petri_workspace_is_bounded_and_never_changes_the_result() {
+        let base = petri(
+            arch(MODE_ACTIVE, 2, 1, 1, 0.0, 0.0),
+            UnitLife::Exponential { mean_up_hours: 500.0 },
+        );
+        let plain = simulate_petri(&base, 1_000_000).expect("simulates");
+        let mut with_layout = base.clone();
+        with_layout.workspace = Some(serde_json::json!({ "version": 1, "positions": { "run": { "x": 1, "y": 2 } } }));
+        let laid_out = simulate_petri(&with_layout, 1_000_000).expect("simulates");
+        assert_eq!(plain.availability.mean, laid_out.availability.mean);
+        assert_eq!(plain.system_failures.mean, laid_out.system_failures.mean);
+        // The layout survives a round trip through the stored JSON; a missing one stays missing.
+        let back: PetriModelSpec = serde_json::from_str(&serde_json::to_string(&with_layout).unwrap()).unwrap();
+        assert_eq!(back, with_layout);
+        let old: PetriModelSpec = serde_json::from_str(&serde_json::to_string(&base).unwrap()).unwrap();
+        assert!(old.workspace.is_none());
+        // Not an object, or too large: refused.
+        for bad in [
+            serde_json::json!("text"),
+            serde_json::json!([1, 2]),
+            serde_json::json!({ "pad": "x".repeat(MAX_WORKSPACE_BYTES) }),
+        ] {
+            let mut spec = base.clone();
+            spec.workspace = Some(bad);
+            match simulate_petri(&spec, 1_000_000) {
                 Err(AppError::ValidationFailed(codes)) => assert_eq!(codes[0], "AVAILABILITY_WORKSPACE_INVALID"),
                 other => panic!("expected a refusal, got {other:?}"),
             }

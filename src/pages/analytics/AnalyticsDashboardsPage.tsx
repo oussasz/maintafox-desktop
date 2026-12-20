@@ -5,6 +5,7 @@
  * executive dashboard, the SMRP set); this screen only lays them out. A figure the reader may not
  * see arrives as null and is not drawn at all.
  */
+import { AreaChart, BarChart3, LineChart, ListOrdered, PieChart } from "lucide-react";
 import { type ReactNode, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { useNavigate, useSearchParams } from "react-router-dom";
@@ -16,20 +17,21 @@ import {
   periodTrend,
 } from "@/components/analytics/analytics-kpi-trend";
 import {
-  ChartCard,
-  ChartEmpty,
-  ChartLegend,
-  Columns,
-  HBars,
-  type HBarRow,
-  SERIES_COLORS,
-  StackedPercentBars,
-} from "@/components/analytics/role-dashboard-charts";
-import {
   type RoleTrendKind,
   pairTrend,
   trendArrow,
 } from "@/components/analytics/role-dashboard-trend";
+import {
+  ChartCard,
+  DV,
+  Donut,
+  Histogram,
+  Lollipop,
+  ParetoPlus,
+  StackedArea,
+  TrendChart,
+} from "@/components/dataviz";
+import { useDvT } from "@/components/dataviz/use-dv-t";
 import { KpiTile } from "@/components/metrics/KpiTile";
 import { MIN_RATE_WINDOW_DAYS, useFleetKpiText } from "@/components/reliability/use-fleet-kpi-text";
 import { ExportCsvButton } from "@/components/ui/ExportCsvButton";
@@ -905,6 +907,18 @@ export function AnalyticsDashboardsPage() {
 
   const [metric, setMetric] = useState<"downtime" | "cost" | "count">("downtime");
 
+  const td = useDvT();
+  /** Fibonacci card heights: 144 for a handful of rows, 233 up to eight, 377 beyond. */
+  const rankHeight = (n: number) => (n <= 5 ? 144 : n <= 8 ? 233 : 377);
+  /** A card with ONE drawing: the "Tableau" view and the CSV export come from `table`. */
+  const cardProps = (id: string, title: string, unit: string, help: string) => ({
+    testId: id,
+    title,
+    unit,
+    help,
+    exportName: id,
+  });
+
   const workMixCard = () => {
     const wm = kpiData?.work_mix_monthly;
     if (!wm) return null;
@@ -916,45 +930,53 @@ export function AnalyticsDashboardsPage() {
       "emergency",
       "unclassified",
     ] as const;
-    const rows = wm.months.map((m) => {
-      const split = wm.basis === "hours" ? m.hours : m.work_orders;
-      return { label: formatYearMonth(m.month), values: keys.map((k) => split[k]) };
-    });
-    const hasUnclassified = rows.some((r) => (r.values[5] ?? 0) > 0);
-    const used = hasUnclassified ? 6 : 5;
-    const empty = rows.every((r) => r.values.every((v) => v === 0));
+    const months = wm.months.map((m) => formatYearMonth(m.month));
+    const split = wm.months.map((m) => (wm.basis === "hours" ? m.hours : m.work_orders));
+    const hasUnclassified = split.some((s) => (s.unclassified ?? 0) > 0);
+    const used = keys.slice(0, hasUnclassified ? 6 : 5);
+    const empty = split.every((s) => used.every((k) => (s[k] ?? 0) === 0));
     const unit = t(
       wm.basis === "hours"
         ? "hub.roleDash.charts.workMix.unitHours"
         : "hub.roleDash.charts.workMix.unitCount",
     );
+    const fmtV = wm.basis === "hours" ? (n: number) => formatDecimal(n, 1) : fmtInt;
+    const series = used.map((k, i) => ({
+      label: t(`hub.roleDash.charts.workMix.${k}`),
+      // "Non classé" is the neutral grey; the five real classes keep their palette slot.
+      color: k === "unclassified" ? "var(--text-muted)" : (DV.series[i] ?? "var(--dv-5)"),
+      values: split.map((s) => s[k] ?? 0),
+    }));
     return (
       <ChartCard
         key="workMix"
-        testId="chart-work-mix"
-        title={t("hub.roleDash.charts.workMix.title")}
-        unit={unit}
-        help={t("hub.roleDash.charts.workMix.help")}
-      >
-        {empty ? (
-          <ChartEmpty text={t("hub.roleDash.charts.empty")} />
-        ) : (
-          <>
-            <ChartLegend
-              items={keys.slice(0, used).map((k, i) => ({
-                label: t(`hub.roleDash.charts.workMix.${k}`),
-                color: SERIES_COLORS[i] ?? SERIES_COLORS[5],
-              }))}
-            />
-            <StackedPercentBars
-              rows={rows.map((r) => ({ label: r.label, values: r.values.slice(0, used) }))}
-              unit="%"
-              format={(n) => formatNumber(n)}
-              ariaLabel={t("hub.roleDash.charts.workMix.title")}
-            />
-          </>
+        {...cardProps(
+          "chart-work-mix",
+          t("hub.roleDash.charts.workMix.title"),
+          unit,
+          t("hub.roleDash.charts.workMix.help"),
         )}
-      </ChartCard>
+        state={empty ? "empty" : "ready"}
+        legend={series.map((s) => ({ label: s.label, color: s.color, kind: "bar" as const }))}
+        views={[
+          {
+            id: "mix",
+            label: td("dataviz.views.mix"),
+            icon: AreaChart,
+            render: () => <StackedArea months={months} series={series} height={233} />,
+          },
+        ]}
+        table={{
+          columns: [
+            { key: "month", label: td("dataviz.period") },
+            ...series.map((s, i) => ({ key: `s${i}`, label: s.label, align: "end" as const })),
+          ],
+          rows: months.map((month, r) => ({
+            month,
+            ...Object.fromEntries(series.map((s, i) => [`s${i}`, fmtV(s.values[r] ?? 0)])),
+          })),
+        }}
+      />
     );
   };
 
@@ -968,21 +990,19 @@ export function AnalyticsDashboardsPage() {
         : metric === "cost"
           ? (a.cost?.current ?? 0)
           : a.failure_count.current;
-    const text = (a: RoleDashboardBadActor): string => {
-      const v = value(a);
+    const text = (v: number): string => {
       if (metric === "downtime")
         return `${formatDecimal(v, 1)} ${t("hub.roleDash.charts.badActors.unitHours")}`;
       if (metric === "cost") return `${fmtK(Math.round(v / 100) / 10)} ${costUnit}`;
       return `${formatNumber(v)} ${t(v > 1 ? "hub.roleDash.charts.badActors.unitFailures" : "hub.roleDash.charts.badActors.unitFailure")}`;
     };
-    const rows: HBarRow[] = [...actors]
+    const items = [...actors]
       .filter((a) => value(a) > 0)
       .sort((a, b) => value(b) - value(a))
       .slice(0, TOP_N)
       .map((a) => ({
         label: `${a.asset_code} ${a.asset_label}`.trim(),
         value: value(a),
-        text: text(a),
       }));
     const options = [
       { value: "downtime" as const, label: t("hub.roleDash.charts.badActors.downtime") },
@@ -995,10 +1015,14 @@ export function AnalyticsDashboardsPage() {
     return (
       <ChartCard
         key="badActors"
-        testId="chart-bad-actors"
-        title={t("hub.roleDash.charts.badActors.title")}
-        unit={t("hub.roleDash.charts.badActors.unit")}
-        help={t("hub.roleDash.charts.badActors.help")}
+        {...cardProps(
+          "chart-bad-actors",
+          t("hub.roleDash.charts.badActors.title"),
+          t("hub.roleDash.charts.badActors.unit"),
+          t("hub.roleDash.charts.badActors.help"),
+        )}
+        state={items.length === 0 ? "empty" : "ready"}
+        height={rankHeight(items.length)}
         actions={
           <SegmentedChoice
             value={active}
@@ -1007,18 +1031,30 @@ export function AnalyticsDashboardsPage() {
             ariaLabel={t("hub.roleDash.charts.badActors.title")}
           />
         }
-      >
-        {rows.length === 0 ? (
-          <ChartEmpty text={t("hub.roleDash.charts.empty")} />
-        ) : (
-          <HBars
-            rows={rows}
-            rowHeight={26}
-            labelWidth={150}
-            ariaLabel={t("hub.roleDash.charts.badActors.title")}
-          />
-        )}
-      </ChartCard>
+        views={[
+          {
+            id: "ranking",
+            label: td("dataviz.views.ranking"),
+            icon: ListOrdered,
+            render: () => (
+              <Lollipop
+                items={items}
+                unit=""
+                format={text}
+                highlight={1}
+                height={rankHeight(items.length)}
+              />
+            ),
+          },
+        ]}
+        table={{
+          columns: [
+            { key: "asset", label: t("hub.roleDash.charts.badActors.unit") },
+            { key: "v", label: td("dataviz.value"), align: "end" },
+          ],
+          rows: items.map((i) => ({ asset: i.label, v: text(i.value) })),
+        }}
+      />
     );
   };
 
@@ -1026,144 +1062,246 @@ export function AnalyticsDashboardsPage() {
     const cs = kpiData?.cost_split_monthly;
     if (!cs) return null;
     const hasOther = cs.months.some((m) => m.cost.other > 0);
-    const columns = cs.months.map((m) => ({
-      label: formatYearMonth(m.month),
-      values:
-        only === "parts"
-          ? [m.cost.parts / 1000]
-          : [
-              m.cost.labor / 1000,
-              m.cost.parts / 1000,
-              m.cost.services / 1000,
-              ...(hasOther ? [m.cost.other / 1000] : []),
-            ],
+    const months = cs.months.map((m) => formatYearMonth(m.month));
+    const natures =
+      only === "parts"
+        ? [
+            {
+              label: t("hub.roleDash.charts.cost.parts"),
+              pick: (c: (typeof cs.months)[number]["cost"]) => c.parts,
+            },
+          ]
+        : [
+            {
+              label: t("hub.roleDash.charts.cost.labor"),
+              pick: (c: (typeof cs.months)[number]["cost"]) => c.labor,
+            },
+            {
+              label: t("hub.roleDash.charts.cost.parts"),
+              pick: (c: (typeof cs.months)[number]["cost"]) => c.parts,
+            },
+            {
+              label: t("hub.roleDash.charts.cost.services"),
+              pick: (c: (typeof cs.months)[number]["cost"]) => c.services,
+            },
+            ...(hasOther
+              ? [
+                  {
+                    label: t("hub.roleDash.charts.cost.other"),
+                    pick: (c: (typeof cs.months)[number]["cost"]) => c.other,
+                  },
+                ]
+              : []),
+          ];
+    const series = natures.map((n, i) => ({
+      id: `n${i}`,
+      label: n.label,
+      color: DV.series[only === "parts" ? 1 : i] ?? "var(--dv-5)",
+      points: cs.months.map((m, x) => ({ x, y: n.pick(m.cost) / 1000 })),
     }));
-    const names = [
-      t("hub.roleDash.charts.cost.labor"),
-      t("hub.roleDash.charts.cost.parts"),
-      t("hub.roleDash.charts.cost.services"),
-      ...(hasOther ? [t("hub.roleDash.charts.cost.other")] : []),
-    ];
-    const empty = columns.every((c) => c.values.every((v) => v === 0));
+    const empty = series.every((s) => s.points.every((p) => p.y === 0));
     const title = t(
       only === "parts" ? "hub.roleDash.charts.parts.title" : "hub.roleDash.charts.cost.title",
     );
+    const totals = series.map((s) => ({
+      label: s.label,
+      value: s.points.reduce((a, p) => a + p.y, 0),
+    }));
+    const grand = totals.reduce((a, p) => a + p.value, 0);
     return (
       <ChartCard
         key={`cost-${only}`}
-        testId={`chart-cost-${only}`}
-        title={title}
-        unit={costUnit}
-        help={t(
-          only === "parts" ? "hub.roleDash.charts.parts.help" : "hub.roleDash.charts.cost.help",
+        {...cardProps(
+          `chart-cost-${only}`,
+          title,
+          costUnit,
+          t(only === "parts" ? "hub.roleDash.charts.parts.help" : "hub.roleDash.charts.cost.help"),
         )}
-      >
-        {empty ? (
-          <ChartEmpty text={t("hub.roleDash.charts.empty")} />
-        ) : (
-          <>
-            {only === "all" ? (
-              <ChartLegend
-                items={names.map((label, i) => ({
-                  label,
-                  color: SERIES_COLORS[i] ?? SERIES_COLORS[5],
-                }))}
+        state={empty ? "empty" : "ready"}
+        views={[
+          {
+            id: "trend",
+            label: td("dataviz.views.trend"),
+            icon: LineChart,
+            render: () => (
+              <TrendChart
+                series={series}
+                height={233}
+                xTicks={months.map((label, v) => ({ v, label }))}
+                yFormat={fmtK}
+                unit={costUnit}
+                endLabels={series.length > 1}
+                dots
               />
-            ) : null}
-            <Columns
-              columns={columns}
-              colors={only === "parts" ? [SERIES_COLORS[1]] : SERIES_COLORS}
-              yUnit={costUnit}
-              format={fmtK}
-              ariaLabel={title}
-            />
-          </>
-        )}
-      </ChartCard>
+            ),
+          },
+          ...(only === "all" && series.length > 1
+            ? [
+                {
+                  id: "share",
+                  label: td("dataviz.views.share"),
+                  icon: PieChart,
+                  render: () => (
+                    <Donut
+                      parts={totals.filter((p) => p.value > 0)}
+                      centre={fmtK(Math.round(grand * 10) / 10)}
+                      unit={costUnit}
+                      height={233}
+                    />
+                  ),
+                },
+              ]
+            : []),
+        ]}
+        table={{
+          columns: [
+            { key: "month", label: td("dataviz.period") },
+            ...series.map((s) => ({ key: s.id, label: s.label, align: "end" as const })),
+          ],
+          rows: months.map((month, r) => ({
+            month,
+            ...Object.fromEntries(series.map((s) => [s.id, fmtK(s.points[r]?.y ?? 0)])),
+          })),
+        }}
+      />
     );
   };
 
   const ageingCard = () => {
     const ag = kpiData?.wo_ageing;
     if (!ag) return null;
-    const columns = ag.buckets.map((b) => ({
-      label:
-        b.max_days == null
-          ? t("hub.roleDash.charts.ageing.bucketOpen", { min: b.min_days - 1 })
-          : t("hub.roleDash.charts.ageing.bucket", { min: b.min_days, max: b.max_days }),
-      values: [b.work_orders],
+    const unit = t("hub.roleDash.charts.ageing.unit");
+    const labels = ag.buckets.map((b) =>
+      b.max_days == null
+        ? t("hub.roleDash.charts.ageing.bucketOpen", { min: b.min_days - 1 })
+        : t("hub.roleDash.charts.ageing.bucket", { min: b.min_days, max: b.max_days }),
+    );
+    // Category bins: one slot per age class; the open-ended class (the oldest) is the attention bar.
+    const bins = ag.buckets.map((b, i) => ({
+      from: i,
+      to: i + 1,
+      count: b.work_orders,
+      hot: b.max_days == null && b.work_orders > 0,
     }));
     return (
       <ChartCard
         key="ageing"
-        testId="chart-ageing"
-        title={t("hub.roleDash.charts.ageing.title")}
-        unit={t("hub.roleDash.charts.ageing.unit")}
-        help={t("hub.roleDash.charts.ageing.help")}
-      >
-        <Columns
-          columns={columns}
-          colors={[SERIES_COLORS[0]]}
-          yUnit={t("hub.roleDash.charts.ageing.unit")}
-          format={fmtInt}
-          integers
-          showTotals
-          ariaLabel={t("hub.roleDash.charts.ageing.title")}
-        />
-      </ChartCard>
+        {...cardProps(
+          "chart-ageing",
+          t("hub.roleDash.charts.ageing.title"),
+          unit,
+          t("hub.roleDash.charts.ageing.help"),
+        )}
+        views={[
+          {
+            id: "distribution",
+            label: td("dataviz.views.distribution"),
+            icon: BarChart3,
+            render: () => (
+              <Histogram bins={bins} labels={labels} unit={unit} countLabel={unit} height={233} />
+            ),
+          },
+        ]}
+        table={{
+          columns: [
+            { key: "bucket", label: t("hub.roleDash.charts.ageing.title") },
+            { key: "n", label: unit, align: "end" },
+          ],
+          rows: bins.map((b, i) => ({ bucket: labels[i] ?? "", n: fmtInt(b.count) })),
+        }}
+      />
     );
   };
 
   const backlogTeamsCard = () => {
     const teams = smrp?.backlog?.by_team;
     if (!teams) return null;
-    const rows: HBarRow[] = [...teams]
+    const unit = t("hub.roleDash.charts.backlogTeams.unit");
+    const items = [...teams]
       .filter((x) => x.backlog_hours > 0)
       .sort((a, b) => b.backlog_hours - a.backlog_hours)
-      .map((x) => ({
-        label: x.team_name ?? t("smrp.backlog.noTeam"),
-        value: x.backlog_hours,
-        text: `${formatDecimal(x.backlog_hours, 1)} ${t("hub.roleDash.charts.backlogTeams.unit")}`,
-      }));
+      .map((x) => ({ label: x.team_name ?? t("smrp.backlog.noTeam"), value: x.backlog_hours }));
+    const text = (v: number) => `${formatDecimal(v, 1)} ${unit}`;
     return (
       <ChartCard
         key="backlogTeams"
-        testId="chart-backlog-teams"
-        title={t("hub.roleDash.charts.backlogTeams.title")}
-        unit={t("hub.roleDash.charts.backlogTeams.unit")}
-        help={t("hub.roleDash.charts.backlogTeams.help")}
-      >
-        {rows.length === 0 ? (
-          <ChartEmpty text={t("hub.roleDash.charts.empty")} />
-        ) : (
-          <HBars rows={rows} ariaLabel={t("hub.roleDash.charts.backlogTeams.title")} />
+        {...cardProps(
+          "chart-backlog-teams",
+          t("hub.roleDash.charts.backlogTeams.title"),
+          unit,
+          t("hub.roleDash.charts.backlogTeams.help"),
         )}
-      </ChartCard>
+        state={items.length === 0 ? "empty" : "ready"}
+        height={rankHeight(items.length)}
+        views={[
+          {
+            id: "ranking",
+            label: td("dataviz.views.ranking"),
+            icon: ListOrdered,
+            render: () => (
+              <Lollipop
+                items={items}
+                unit={unit}
+                format={text}
+                highlight={0}
+                height={rankHeight(items.length)}
+              />
+            ),
+          },
+        ]}
+        table={{
+          columns: [
+            { key: "team", label: t("hub.roleDash.charts.backlogTeams.title") },
+            { key: "v", label: unit, align: "end" },
+          ],
+          rows: items.map((i) => ({ team: i.label, v: text(i.value) })),
+        }}
+      />
     );
   };
 
   const paretoCard = () => {
     const p = pareto.data;
     if (!p) return null;
-    const rows: HBarRow[] = p.rows.slice(0, TOP_N).map((r) => ({
+    const unit = t("hub.roleDash.charts.pareto.unit");
+    const items = p.rows.slice(0, TOP_N).map((r) => ({
       label: r.mode_label ?? t("hub.roleDash.charts.pareto.noMode"),
       value: r.failure_count,
-      text: `${formatNumber(r.failure_count)} ${t("hub.roleDash.charts.pareto.unit")}`,
     }));
     return (
       <ChartCard
         key="pareto"
-        testId="chart-pareto"
-        title={t("hub.roleDash.charts.pareto.title")}
-        unit={t("hub.roleDash.charts.pareto.unit")}
-        help={t("hub.roleDash.charts.pareto.help")}
-      >
-        {rows.length === 0 ? (
-          <ChartEmpty text={t("hub.roleDash.charts.empty")} />
-        ) : (
-          <HBars rows={rows} ariaLabel={t("hub.roleDash.charts.pareto.title")} />
+        {...cardProps(
+          "chart-pareto",
+          t("hub.roleDash.charts.pareto.title"),
+          unit,
+          t("hub.roleDash.charts.pareto.help"),
         )}
-      </ChartCard>
+        state={items.length === 0 ? "empty" : "ready"}
+        views={[
+          {
+            id: "pareto",
+            label: td("dataviz.views.pareto"),
+            icon: BarChart3,
+            render: () => (
+              <ParetoPlus
+                items={items}
+                unit={unit}
+                valueLabel={unit}
+                total={p.total}
+                height={233}
+              />
+            ),
+          },
+        ]}
+        table={{
+          columns: [
+            { key: "mode", label: t("hub.roleDash.charts.pareto.title") },
+            { key: "n", label: unit, align: "end" },
+          ],
+          rows: items.map((i) => ({ mode: i.label, n: formatNumber(i.value) })),
+        }}
+      />
     );
   };
 

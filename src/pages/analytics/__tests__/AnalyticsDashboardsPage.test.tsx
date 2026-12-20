@@ -26,6 +26,24 @@ vi.mock("@/components/charts/chart-utils", async () => ({
   useContainerSize: () => [{ current: null }, { width: 640, height: 240 }],
 }));
 
+// The chart system measures its parent with a ResizeObserver: report a 640 px wide parent.
+beforeEach(() => {
+  globalThis.ResizeObserver = class {
+    cb: ResizeObserverCallback;
+    constructor(cb: ResizeObserverCallback) {
+      this.cb = cb;
+    }
+    observe(el: Element) {
+      this.cb(
+        [{ contentRect: { width: 640 }, target: el } as unknown as ResizeObserverEntry],
+        this,
+      );
+    }
+    unobserve() {}
+    disconnect() {}
+  } as unknown as typeof ResizeObserver;
+});
+
 const rights = vi.hoisted(() => ({ can: (_p: string): boolean => true }));
 vi.mock("@/hooks/use-permissions", () => ({
   usePermissions: () => ({

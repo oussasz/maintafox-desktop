@@ -114,4 +114,33 @@ describe("GraphCanvas", () => {
     fireEvent.pointerDown(screen.getByRole("button", { name: "Retirer" }));
     expect(p.onRemove).toHaveBeenCalledWith(["w1"]);
   });
+
+  it("draws a bar with its name beside it and selects it from its wider zone", () => {
+    const bar: GraphNodeView = {
+      id: "t",
+      w: 10,
+      h: 42,
+      shape: "bar",
+      tone: "neutral",
+      title: "Panne",
+      aria: "Panne",
+      solid: true,
+      labelAt: "above",
+    };
+    const p = make({
+      nodes: [node("a", "up"), node("b", "down"), bar],
+      layout: {
+        ...emptyMarkovLayout(),
+        positions: { a: { x: 0, y: 0 }, b: { x: 294, y: 0 }, t: { x: 147, y: 0 } },
+        widgets: [],
+      },
+      edges: [{ id: "a>t", from: "a", to: "t", tone: "neutral", bend: -42 }],
+    });
+    expect(screen.getByText("Panne")).toBeTruthy();
+    fireEvent.pointerDown(screen.getByLabelText("Panne"), { button: 0, pointerId: 1 });
+    expect(p.onSelect).toHaveBeenCalledWith(["t"]);
+    // The fixed bend draws a curve instead of a straight line.
+    const path = document.querySelector('[data-wid="a>t"] path[marker-end]');
+    expect(path?.getAttribute("d")).toContain("Q");
+  });
 });

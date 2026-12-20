@@ -2597,6 +2597,65 @@
           "confirm": "Quitter sans enregistrer"
         }
       },
+      "pt": {
+        "palette": {
+          "select": "Sélection",
+          "text": "Note",
+          "result": "Carte des chiffres de disponibilité",
+          "details": "Carte des détails de la simulation"
+        },
+        "widget": {
+          "result": "Disponibilité",
+          "details": "Détails de la simulation"
+        },
+        "canvas": "Réseau de Petri de la redondance",
+        "canvasHelp": "Le réseau est généré à partir de l’architecture : glissez les places et les transitions pour les disposer, redimensionnez une carte par son coin inférieur droit.",
+        "noResult": "Pas encore de résultat : lancez la simulation.",
+        "tokens_one": "{{count}} jeton",
+        "tokens_other": "{{count}} jetons",
+        "simulation": "Simulation",
+        "layout": "Disposition",
+        "relayout": "Réorganiser le réseau",
+        "model": "Modèle",
+        "role": "Rôle",
+        "initialTokens": "Jetons au départ",
+        "tokensHelp": "Les jetons de départ découlent du nombre d’unités, des unités nécessaires et des équipes : modifiez-les dans l’onglet Paramètres.",
+        "placeTitle": "Place : {{label}}",
+        "transitionTitle": "Transition : {{label}}",
+        "arcTitle": "Arc : {{label}}",
+        "roles": {
+          "run": "Unités en marche : chacune peut tomber en panne selon sa loi de vie.",
+          "wait": "Unités en panne qui attendent une équipe de réparation.",
+          "rep": "Unités en cours de réparation par une équipe.",
+          "crews": "Équipes de réparation libres : une équipe est occupée le temps d’une réparation.",
+          "sb": "Unités de secours à l’arrêt, prêtes à démarrer quand il manque une unité en marche.",
+          "failure": "Une unité en marche tombe en panne et attend une équipe.",
+          "ccf": "Cause commune : toutes les unités en marche tombent en panne en même temps.",
+          "startRepair": "Une unité en panne est prise en charge dès qu’une équipe est libre.",
+          "endRepair": "La réparation se termine : l’équipe se libère et l’unité repart (en marche, ou en secours pour un secours froid).",
+          "start": "Une unité de secours démarre quand il manque une unité en marche.",
+          "failedStart": "Le démarrage du secours échoue : l’unité passe en attente d’une équipe."
+        },
+        "timing": {
+          "label": "Délai",
+          "exponential": "Exponentielle, moyenne {{mean}} h",
+          "weibull": "Weibull β {{beta}}, η {{eta}} h",
+          "ccf": "Exponentielle ; la cause commune pèse β = {{beta}} % des pannes",
+          "repair": "Exponentielle, durée moyenne d’arrêt {{mean}} h",
+          "failedStart": "Immédiate, avec une probabilité d’échec de {{p}} %",
+          "immediate": "Immédiate dès qu’elle est possible"
+        },
+        "status": {
+          "needInputs": "Valeurs à compléter",
+          "needCalculation": "Lancez le calcul pour enregistrer",
+          "notAllowed": "Non enregistré : droit d’enregistrer manquant"
+        },
+        "leave": {
+          "title": "Quitter avec une simulation non enregistrée ?",
+          "body": "La simulation de redondance n’est pas enregistrée (valeurs incomplètes, ou calcul à relancer après une modification). Quitter maintenant perd ce qui a été modifié depuis le dernier enregistrement.",
+          "confirm": "Quitter sans enregistrer"
+        }
+      },
       "ft": {
         "palette": {
           "select": "Sélection",
