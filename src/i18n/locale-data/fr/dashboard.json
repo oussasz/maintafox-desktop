@@ -149,7 +149,8 @@
       "section": "Demandes ouvertes",
       "avgAge": "âge moyen {{days}} j",
       "openQueue": "Ouvrir la file « {{status}} »",
-      "queuesAria": "Files de travail des demandes"
+      "queuesAria": "Files de travail des demandes",
+      "ageColumn": "Âge moyen (j)"
     }
   },
   "home": {

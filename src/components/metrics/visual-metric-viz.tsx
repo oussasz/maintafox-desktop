@@ -114,46 +114,6 @@ function WaterfallSteps({ values }: { values: number[] }) {
   );
 }
 
-function DensityHistogram({ values }: { values: number[] }) {
-  const bars = useMemo(() => {
-    const max = Math.max(...values, 1e-9);
-    const n = values.length;
-    const gap = 1;
-    const barW = Math.max(1, (VIZ_W - gap * (n - 1)) / n);
-    return values.map((v, i) => {
-      const h = Math.max(2, (v / max) * (VIZ_H - 4));
-      return {
-        x: i * (barW + gap),
-        y: VIZ_H - h,
-        w: barW,
-        h,
-      };
-    });
-  }, [values]);
-
-  return (
-    <svg
-      viewBox={`0 0 ${VIZ_W} ${VIZ_H}`}
-      preserveAspectRatio="none"
-      className={cn(mfVisualMetric.viz, "text-primary")}
-      aria-hidden
-    >
-      {bars.map((b, i) => (
-        <rect
-          key={i}
-          x={b.x}
-          y={b.y}
-          width={b.w}
-          height={b.h}
-          rx={0.5}
-          fill="currentColor"
-          opacity={0.55 + (0.45 * b.h) / VIZ_H}
-        />
-      ))}
-    </svg>
-  );
-}
-
 function SemiGauge({ value }: { value: number }) {
   const pct = Math.max(0, Math.min(100, value)) / 100;
   const cx = 40;
@@ -242,7 +202,8 @@ export function VisualMetricViz(props: {
     case "waterfall":
       return props.series ? <WaterfallSteps values={props.series} /> : null;
     case "histogram":
-      return props.series ? <DensityHistogram values={props.series} /> : null;
+      // A daily series is a time series: a line, not bars (the kind name stays for the registry).
+      return props.series ? <AreaWave values={props.series} /> : null;
     case "gauge":
       return props.gaugeStyle === "ring" ? (
         <RingGauge value={props.gaugeValue ?? 0} />

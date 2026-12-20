@@ -149,7 +149,8 @@
       "section": "Open requests",
       "avgAge": "avg. age {{days}} d",
       "openQueue": "Open the “{{status}}” queue",
-      "queuesAria": "Request work queues"
+      "queuesAria": "Request work queues",
+      "ageColumn": "Average age (d)"
     }
   },
   "home": {

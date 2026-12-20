@@ -197,7 +197,10 @@ export function Lollipop({
   const txt = format ?? ((v: number) => `${fmt(v, 1)} ${unit}`);
   // Margins follow the longest name and the longest value text (about 6.3 px per character at 11 px).
   const nameChars = Math.min(34, Math.max(0, ...items.map((d) => d.label.length)));
-  const valueChars = Math.max(0, ...items.map((d) => txt(d.value).length));
+  // A short note after the value ("avg 3.2 d") is part of the value text.
+  const valueText = (d: { value: number; sub?: string }) =>
+    d.sub ? `${txt(d.value)} · ${d.sub}` : txt(d.value);
+  const valueChars = Math.max(0, ...items.map((d) => valueText(d).length));
   const m = {
     l: Math.min(232, Math.max(96, Math.round(nameChars * 6.3) + 24)),
     r: Math.max(64, Math.round(valueChars * 6.8) + 22),
@@ -229,7 +232,7 @@ export function Lollipop({
                           x: e.clientX - r.left,
                           y: e.clientY - r.top,
                           title: d.label,
-                          rows: [{ label: t("dataviz.value"), value: txt(d.value) }],
+                          rows: [{ label: t("dataviz.value"), value: valueText(d) }],
                         });
                     }}
                     onMouseLeave={() => setTip(null)}
@@ -255,6 +258,11 @@ export function Lollipop({
                     />
                     <text x={x(d.value) + 12} dy="0.32em" className={T_VALUE}>
                       {txt(d.value)}
+                      {d.sub ? (
+                        <tspan className={T_TICK} dx={6}>
+                          {`· ${d.sub}`}
+                        </tspan>
+                      ) : null}
                     </text>
                   </g>
                 );
