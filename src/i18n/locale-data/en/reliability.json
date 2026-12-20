@@ -1230,7 +1230,8 @@
         "crowBetaHint": "β < 1: improving, β > 1: deteriorating. {{confidence}} % interval: {{lo}} – {{hi}}",
         "crowMtbf": "Current MTBF",
         "crowMtbfHint": "Interval: {{lo}} – {{hi}} h"
-      }
+      },
+      "plotView": "Weibull plot"
     },
     "cost": {
       "title": "Optimal replacement interval",
@@ -2053,13 +2054,9 @@
       "modulesLabel": "RAMS modules"
     },
     "badActors": {
-      "paretoTitle": "Downtime Pareto",
+      "paretoTitle": "Downtime by asset",
       "paretoHint": "Bars: downtime hours of each asset. Line: cumulative share of downtime. Assets left of the 80 % line come first.",
-      "paretoLabel": "Downtime hours Pareto by asset",
-      "paretoAxis": "Assets ranked by downtime hours",
-      "pareto80": "80 % of downtime",
       "legendHours": "Downtime hours",
-      "legendCumulative": "Cumulative share of downtime",
       "tableHint": "Ranked by downtime hours over the period. “Analyse” starts a guided study on the asset; the code opens its record.",
       "view": {
         "topDowntime": "{{count}} most downtime",
@@ -2076,7 +2073,14 @@
       "viewClasses": "By class",
       "analyzeSelection": "Analyse the selection",
       "analyzeN_one": "Analyse {{count}} asset",
-      "analyzeN_other": "Analyse {{count}} assets"
+      "analyzeN_other": "Analyse {{count}} assets",
+      "paretoUnit": "downtime h",
+      "paretoNoun": "assets",
+      "paretoVerdict": "{{code}} accounts for {{hours}} h of downtime, {{share}} of the total.",
+      "quadrantView": "MTBF × MTTR scatter",
+      "quadrantX": "MTBF (h)",
+      "quadrantY": "MTTR (h)",
+      "colShare": "Share of downtime (%)"
     },
     "indicators": {
       "byClassTitle": "By asset class",

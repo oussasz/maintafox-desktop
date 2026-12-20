@@ -428,9 +428,7 @@ describe("RamsBadActorsPage (L2-17 / L2-23)", () => {
       filter: expect.objectContaining({ sort_by: "downtime", sort_desc: true, limit: 10 }),
     });
     fireEvent.click(screen.getByRole("radio", { name: "Pareto" }));
-    expect(
-      await screen.findByRole("img", { name: "Downtime hours Pareto by asset" }),
-    ).toBeInTheDocument();
+    expect(await screen.findByTestId("rams-pareto-card")).toBeInTheDocument();
   });
 
   it("sorts by a column on the backend and reverses on a second click", async () => {
@@ -889,7 +887,7 @@ describe("StudyLifeStep", () => {
       screen.getByText(/Plan PM-PMP-014 replaces them at 6,000 h, after half of the failures./),
     ).toBeInTheDocument();
     expect(screen.getByText("Defaults of class Centrifugal pump.")).toBeInTheDocument();
-    expect(screen.getByRole("img", { name: "Weibull probability plot" })).toBeInTheDocument();
+    expect(screen.getByTestId("rams-weibull-card")).toBeInTheDocument();
     expect(screen.getByText("Proposed: replacement at 1,900 h")).toBeInTheDocument();
     expect(mockInvoke).toHaveBeenCalledWith("get_reliability_study_life_analysis", {
       input: { study_id: 7, planned_cost: null, failure_cost: null, pm_plan_id: null },
