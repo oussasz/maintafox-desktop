@@ -2560,6 +2560,65 @@
           "confirm": "Leave without saving"
         }
       },
+      "pt": {
+        "palette": {
+          "select": "Select",
+          "text": "Note",
+          "result": "Availability figures card",
+          "details": "Simulation details card"
+        },
+        "widget": {
+          "result": "Availability",
+          "details": "Simulation details"
+        },
+        "canvas": "Redundancy Petri net",
+        "canvasHelp": "The net is generated from the architecture: drag the places and transitions to arrange them, resize a card by its bottom-right corner.",
+        "noResult": "No result yet: run the simulation.",
+        "tokens_one": "{{count}} token",
+        "tokens_other": "{{count}} tokens",
+        "simulation": "Simulation",
+        "layout": "Layout",
+        "relayout": "Lay the net out again",
+        "model": "Model",
+        "role": "Role",
+        "initialTokens": "Starting tokens",
+        "tokensHelp": "The starting tokens follow from the number of units, the units needed and the crews: change them in the Parameters tab.",
+        "placeTitle": "Place: {{label}}",
+        "transitionTitle": "Transition: {{label}}",
+        "arcTitle": "Arc: {{label}}",
+        "roles": {
+          "run": "Running units: each can fail according to its life law.",
+          "wait": "Failed units waiting for a repair crew.",
+          "rep": "Units being repaired by a crew.",
+          "crews": "Free repair crews: a crew is busy for the length of a repair.",
+          "sb": "Standby units, stopped and ready to start when a running unit is missing.",
+          "failure": "A running unit fails and waits for a crew.",
+          "ccf": "Common cause: all the running units fail at the same time.",
+          "startRepair": "A failed unit is taken over as soon as a crew is free.",
+          "endRepair": "The repair ends: the crew is freed and the unit goes back (running, or to standby for a cold standby).",
+          "start": "A standby unit starts when a running unit is missing.",
+          "failedStart": "The standby unit fails to start: it goes to wait for a crew."
+        },
+        "timing": {
+          "label": "Timing",
+          "exponential": "Exponential, mean {{mean}} h",
+          "weibull": "Weibull β {{beta}}, η {{eta}} h",
+          "ccf": "Exponential; the common cause carries β = {{beta}} % of the failures",
+          "repair": "Exponential, mean down time {{mean}} h",
+          "failedStart": "Immediate, with a failure probability of {{p}} %",
+          "immediate": "Immediate as soon as it is possible"
+        },
+        "status": {
+          "needInputs": "Values to complete",
+          "needCalculation": "Run the calculation to save",
+          "notAllowed": "Not saved: no right to save"
+        },
+        "leave": {
+          "title": "Leave with an unsaved simulation?",
+          "body": "The redundancy simulation is not saved (incomplete values, or a calculation to run again after a change). Leaving now drops what was changed since the last saved state.",
+          "confirm": "Leave without saving"
+        }
+      },
       "ft": {
         "palette": {
           "select": "Select",
