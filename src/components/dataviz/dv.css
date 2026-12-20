@@ -22,3 +22,17 @@
   --dv-good: #7ddc9f;
   --dv-bad: #ff9a92;
 }
+
+/* The active view name next to its icon only where the card is wide enough; narrower cards show
+   the icon alone (the name stays in its tooltip and aria-label), so the header never wraps. */
+.dv-card {
+  container-type: inline-size;
+}
+.dv-tab-label {
+  display: none;
+}
+@container (min-width: 520px) {
+  .dv-tab-label {
+    display: inline;
+  }
+}

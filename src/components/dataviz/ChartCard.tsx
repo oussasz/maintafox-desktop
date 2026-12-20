@@ -43,6 +43,10 @@ export interface ChartCardProps {
   height?: number;
   exportName?: string;
   className?: string;
+  /** Test hook of the card. */
+  testId?: string;
+  /** A control of the card itself (e.g. the metric toggle), left of the view switcher. */
+  actions?: ReactNode;
 }
 
 /** Numbers leave as plain decimals in the active language (no grouping), so Excel reads them as numbers. */
@@ -95,6 +99,8 @@ export function ChartCard({
   height = 233,
   exportName,
   className,
+  testId,
+  actions,
 }: ChartCardProps) {
   const t = useDvT();
   const all: ChartView[] = table
@@ -190,12 +196,13 @@ export function ChartCard({
 
   return (
     <section
+      data-testid={testId}
       className={cn(
-        "flex flex-col gap-f13 rounded-card border border-surface-border bg-surface-1 p-f21 shadow-card",
+        "dv-card flex flex-col gap-f13 rounded-card border border-surface-border bg-surface-1 p-f21 shadow-card",
         className,
       )}
     >
-      <header className="flex items-center gap-f8">
+      <header className="flex flex-wrap items-center gap-x-f8 gap-y-f8">
         <div className="flex min-w-0 flex-col gap-[3px]">
           <div className="flex items-center gap-f8">
             <h3 className="whitespace-nowrap text-[14px] font-semibold text-text-primary">
@@ -209,6 +216,7 @@ export function ChartCard({
           {verdict ? <p className="text-[12px] text-text-secondary">{verdict}</p> : null}
         </div>
         <div className="ms-auto flex items-center gap-f8">
+          {actions}
           {all.length > 1 ? (
             <div
               role="tablist"
@@ -244,7 +252,7 @@ export function ChartCard({
                       style={on ? { color: "var(--dv-1)" } : undefined}
                       aria-hidden
                     />
-                    {on ? <span>{v.label}</span> : null}
+                    {on && !actions ? <span className="dv-tab-label">{v.label}</span> : null}
                   </button>
                 );
               })}

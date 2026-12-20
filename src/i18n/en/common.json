@@ -367,6 +367,15 @@
     "hint": "Drag to resize, double-click to reset"
   },
   "dataviz": {
+    "period": "Period",
+    "views": {
+      "mix": "Areas",
+      "ranking": "Ranking",
+      "trend": "Lines",
+      "share": "Share",
+      "distribution": "Histogram",
+      "pareto": "Pareto"
+    },
     "table": "Table",
     "viewSwitch": "Chart view",
     "exportCsv": "Export as CSV",

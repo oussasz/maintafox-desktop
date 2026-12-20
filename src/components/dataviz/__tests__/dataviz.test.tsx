@@ -285,6 +285,31 @@ describe("edge cases", () => {
     { label: "B", value: 0 },
   ];
 
+  it("Pareto takes its cumulative share against the whole total, not only the shown items", () => {
+    // Two bars shown out of a total of 400: the cumulative curve ends at 50 %, never at 100 %.
+    const { container } = render(
+      <ParetoPlus
+        items={[
+          { label: "A", value: 100 },
+          { label: "B", value: 100 },
+        ]}
+        total={400}
+        unit="h"
+        height={300}
+      />,
+    );
+    expect(container.innerHTML).not.toContain("NaN");
+    expect(container.textContent).not.toMatch(/plus de 80/);
+  });
+
+  it("StackedArea draws a single month as a band, not as an empty card", () => {
+    const { container } = render(
+      <StackedArea months={["oct."]} series={[{ label: "Préventif", values: [4] }]} height={233} />,
+    );
+    expect(container.querySelector("svg[role='img']")).not.toBeNull();
+    expect(container.innerHTML).not.toContain("NaN");
+  });
+
   it("draws no NaN when every value is zero", () => {
     const html = [
       render(<ParetoPlus items={zeros} unit="h" height={300} />).container.innerHTML,

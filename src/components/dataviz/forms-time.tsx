@@ -70,6 +70,15 @@ export function TrendChart(p: TrendProps) {
         const dom = p.yDomain ?? [Math.min(0, d3.min(ext) ?? 0), d3.max(ext) || 1];
         const y = d3.scaleLinear().domain(dom).nice(4).range([ih, 0]);
         const ticks = y.ticks(4);
+        // End labels sit next to the last point; two lines ending close together push apart (13 px).
+        const ends = p.series
+          .map((s, k) => ({ k, y: y(s.points[s.points.length - 1]?.y ?? 0) }))
+          .sort((a, b) => a.y - b.y);
+        const labelY = new Map<number, number>();
+        ends.forEach((e, i) => {
+          const prev = i > 0 ? labelY.get(ends[i - 1]?.k ?? -1) : undefined;
+          labelY.set(e.k, prev === undefined ? e.y : Math.max(e.y, prev + 13));
+        });
         const line = (s: TrendSeries) =>
           d3
             .line<{ x: number; y: number }>()
@@ -133,7 +142,13 @@ export function TrendChart(p: TrendProps) {
                 </g>
               ))}
               {p.xTicks.map((t) => (
-                <text key={t.v} x={x(t.v)} y={ih + 18} textAnchor="middle" className={T_TICK}>
+                <text
+                  key={t.v}
+                  x={x(t.v)}
+                  y={ih + 18}
+                  textAnchor={!p.endLabels && x(t.v) > iw - 24 ? "end" : "middle"}
+                  className={T_TICK}
+                >
                   {t.label}
                 </text>
               ))}
@@ -230,7 +245,7 @@ export function TrendChart(p: TrendProps) {
                     {p.endLabels && last ? (
                       <text
                         x={x(last.x) + 10}
-                        y={y(last.y)}
+                        y={labelY.get(k) ?? y(last.y)}
                         dy="0.32em"
                         className={T_LABEL}
                         style={{ color: c }}
@@ -300,17 +315,25 @@ export function TrendChart(p: TrendProps) {
 
 /** 100 % stacked area: how the mix changes over time. Fixed colour per category, 2 px surface gap. */
 export function StackedArea({
-  months,
-  series,
+  months: monthsIn,
+  series: seriesIn,
   height,
 }: {
   months: string[];
-  series: { label: string; values: number[] }[];
+  /** `color` overrides the fixed palette slot (e.g. a neutral grey for "unclassified"). */
+  series: { label: string; values: number[]; color?: string }[];
   height: number;
 }) {
   const t = useDvT();
   const [tip, setTip] = useState<TipState | null>(null);
   const [hi, setHi] = useState<number | null>(null);
+  // One month alone is drawn as a flat band over the whole width (its label once).
+  const single = monthsIn.length === 1;
+  const months = single ? [monthsIn[0] ?? "", monthsIn[0] ?? ""] : monthsIn;
+  const series = single
+    ? seriesIn.map((s) => ({ ...s, values: [s.values[0] ?? 0, s.values[0] ?? 0] }))
+    : seriesIn;
+  const colorOf = (k: number) => series[k]?.color ?? DV.series[k % DV.series.length];
   const m = { l: 40, r: 14, t: 10, b: 26 };
   return (
     <ChartBox height={height} tip={tip}>
@@ -352,7 +375,7 @@ export function StackedArea({
                 <path
                   key={s.key}
                   d={ar(s) ?? ""}
-                  fill={DV.series[k % DV.series.length]}
+                  fill={colorOf(k)}
                   opacity={hi === null || hi === k ? 0.92 : 0.35}
                   stroke={DV.surface}
                   strokeWidth={2}
@@ -378,7 +401,7 @@ export function StackedArea({
                       rows: [
                         {
                           label: s.key,
-                          color: DV.series[k % DV.series.length],
+                          color: colorOf(k),
                           value: `${fmt(rows[i]?.[s.key] ?? 0, 1)} %`,
                         },
                       ],
@@ -387,8 +410,14 @@ export function StackedArea({
                 />
               ))}
               {months.map((mo, i) =>
-                i % 2 === 0 ? (
-                  <text key={mo} x={x(i)} y={ih + 18} textAnchor="middle" className={T_TICK}>
+                (n - 1 - i) % 2 === 0 && !(single && i === 0) ? (
+                  <text
+                    key={mo}
+                    x={x(i)}
+                    y={ih + 18}
+                    textAnchor={i === n - 1 ? "end" : "middle"}
+                    className={T_TICK}
+                  >
                     {mo}
                   </text>
                 ) : null,

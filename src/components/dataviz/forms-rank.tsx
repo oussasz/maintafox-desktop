@@ -16,18 +16,27 @@ import {
 import { useDvT } from "./use-dv-t";
 
 /** Pareto: sorted bars, cumulative line, 80 % rule; the "vital few" are solid, the rest faded. */
+/** A category name that fits its slot (about 6 px per character at 11 px); the full name stays in the tooltip. */
+function fitLabel(label: string, slot: number): string {
+  const max = Math.max(4, Math.floor(slot / 6));
+  return label.length > max ? `${label.slice(0, max - 1)}…` : label;
+}
+
 export function ParetoPlus({
   items,
   unit,
   height,
   noun,
   valueLabel,
+  total: wholeTotal,
 }: {
   items: { label: string; value: number }[];
   unit: string;
   height: number;
   noun?: string;
   valueLabel?: string;
+  /** Total of ALL items when only the biggest are shown: the cumulative share is taken against it. */
+  total?: number;
 }) {
   const t = useDvT();
   const [tip, setTip] = useState<TipState | null>(null);
@@ -37,7 +46,7 @@ export function ParetoPlus({
       {(w) => {
         const iw = w - m.l - m.r;
         const ih = height - m.t - m.b;
-        const total = d3.sum(items, (d) => d.value);
+        const total = wholeTotal ?? d3.sum(items, (d) => d.value);
         let acc = 0;
         const rows = items.map((d) => ({ ...d, cum: total > 0 ? (acc += d.value) / total : 0 }));
         const few = total > 0 ? rows.findIndex((r) => r.cum >= 0.8) + 1 : 0;
@@ -136,7 +145,7 @@ export function ParetoPlus({
                     onMouseLeave={() => setTip(null)}
                   />
                   <text x={cx(i)} y={ih + 18} textAnchor="middle" className={T_TICK}>
-                    {r.label}
+                    {fitLabel(r.label, x.bandwidth())}
                   </text>
                 </g>
               ))}
@@ -174,15 +183,27 @@ export function Lollipop({
   unit,
   height,
   highlight = 0,
+  format,
 }: {
   items: { label: string; value: number; sub?: string }[];
   unit: string;
   height: number;
   highlight?: number;
+  /** Full text of a value including its unit (plural forms, thousands); default "12,5 h". */
+  format?: (v: number) => string;
 }) {
   const t = useDvT();
   const [tip, setTip] = useState<TipState | null>(null);
-  const m = { l: 232, r: 64, t: 4, b: 4 };
+  const txt = format ?? ((v: number) => `${fmt(v, 1)} ${unit}`);
+  // Margins follow the longest name and the longest value text (about 6.3 px per character at 11 px).
+  const nameChars = Math.min(34, Math.max(0, ...items.map((d) => d.label.length)));
+  const valueChars = Math.max(0, ...items.map((d) => txt(d.value).length));
+  const m = {
+    l: Math.min(232, Math.max(96, Math.round(nameChars * 6.3) + 24)),
+    r: Math.max(64, Math.round(valueChars * 6.8) + 22),
+    t: 4,
+    b: 4,
+  };
   return (
     <ChartBox height={height} tip={tip}>
       {(w) => {
@@ -208,9 +229,7 @@ export function Lollipop({
                           x: e.clientX - r.left,
                           y: e.clientY - r.top,
                           title: d.label,
-                          rows: [
-                            { label: t("dataviz.value"), value: `${fmt(d.value, 1)} ${unit}` },
-                          ],
+                          rows: [{ label: t("dataviz.value"), value: txt(d.value) }],
                         });
                     }}
                     onMouseLeave={() => setTip(null)}
@@ -235,7 +254,7 @@ export function Lollipop({
                       strokeWidth={2}
                     />
                     <text x={x(d.value) + 12} dy="0.32em" className={T_VALUE}>
-                      {fmt(d.value, 1)} {unit}
+                      {txt(d.value)}
                     </text>
                   </g>
                 );
@@ -513,7 +532,7 @@ export function Histogram({
                     </text>
                   </g>
                 ))}
-              {bins.map((b) => {
+              {bins.map((b, bi) => {
                 const bx = x(b.from) + 1;
                 const bw = x(b.to) - x(b.from) - 2;
                 const by = y(b.count);
@@ -529,7 +548,7 @@ export function Histogram({
                           setTip({
                             x: e.clientX - r.left,
                             y: e.clientY - r.top,
-                            title: `${fmt(b.from)} – ${fmt(b.to)} ${unit}`,
+                            title: labels?.[bi] ?? `${fmt(b.from)} – ${fmt(b.to)} ${unit}`,
                             rows: [
                               { label: countLabel ?? t("dataviz.count"), value: fmt(b.count) },
                             ],

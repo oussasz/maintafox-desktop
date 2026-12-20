@@ -367,6 +367,15 @@
     "hint": "Glisser pour redimensionner, double-clic pour rétablir"
   },
   "dataviz": {
+    "period": "Période",
+    "views": {
+      "mix": "Aires",
+      "ranking": "Classement",
+      "trend": "Courbes",
+      "share": "Répartition",
+      "distribution": "Histogramme",
+      "pareto": "Pareto"
+    },
     "table": "Tableau",
     "viewSwitch": "Vue du graphique",
     "exportCsv": "Exporter en CSV",
