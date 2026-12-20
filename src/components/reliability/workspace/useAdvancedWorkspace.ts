@@ -392,8 +392,19 @@ export function useAdvancedWorkspace(input: {
   const setErrorOf = (t: AdvancedTool, e: unknown) => setErrors((x) => ({ ...x, [t]: e }));
 
   const calculate = useCallback(async (): Promise<boolean> => {
-    // The result blocks go on the canvas the first time, as the result view.
-    if (editable) editLayout(withResultBlocks);
+    // The result blocks go on the canvas the first time, as the result view. This is not an edit
+    // of the model: it takes no undo step and leaves the redo steps alone.
+    if (editable && (tool === "simulation" ? simIn : treeIn)) {
+      if (tool === "simulation") {
+        const base = filledSimRef.current;
+        const next = withResultBlocks(base);
+        if (next !== base) setSimLayout(next);
+      } else {
+        const h = histRef.current;
+        const next = withResultBlocks(filledTreeRef.current);
+        if (next !== filledTreeRef.current) commit({ ...h, draft: { ...h.draft, layout: next } });
+      }
+    }
     if (tool === "simulation") {
       if (!simIn || running.current.simulation) return false;
       running.current.simulation = true;
@@ -430,12 +441,13 @@ export function useAdvancedWorkspace(input: {
     } finally {
       running.current.event_tree = false;
     }
-  }, [editable, editLayout, tool, simIn, simKey, treeIn, treeKey]);
+  }, [editable, commit, tool, simIn, simKey, treeIn, treeKey]);
 
   const stale =
-    tool === "simulation"
-      ? simRun != null && simRun.key !== simKey
-      : treeRun != null && treeRun.key !== treeKey;
+    // A tree result is read against the barriers as they are (sequence = position of the failed
+    // barriers), so one that no longer fits the tree is not shown at all; the simulation's blocks
+    // keep their own ids and stay on screen, marked out of date.
+    tool === "simulation" && simRun != null && simRun.key !== simKey;
 
   return {
     tool,
@@ -467,7 +479,7 @@ export function useAdvancedWorkspace(input: {
     editLayout,
     relayout,
     simResult: simRun?.result ?? null,
-    treeResult: treeRun?.result ?? null,
+    treeResult: treeRun && treeRun.key === treeKey ? treeRun.result : null,
     calcStatus: status[tool],
     evalError: errors[tool],
     stale,

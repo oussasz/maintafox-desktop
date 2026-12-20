@@ -154,6 +154,34 @@ describe("useAdvancedWorkspace", () => {
       });
     };
 
+    it("shows no tree result once the tree changed, and calculating takes no undo step and keeps redo", async () => {
+      const { result: r } = setup();
+      build(r);
+      act(() =>
+        r.current.editTree((d) => ({ ...d, barriers: d.barriers.map((b) => ({ ...b, p: 0.1 })) })),
+      );
+      // One step back, so a redo step exists; calculating must not drop it.
+      act(() => r.current.undo());
+      expect(r.current.canRedo).toBe(true);
+      act(() => r.current.redo());
+      act(() => r.current.undo());
+      await act(async () => {
+        await r.current.calculate();
+      });
+      expect(r.current.canRedo).toBe(true);
+      act(() => r.current.redo());
+      await act(async () => {
+        await r.current.calculate();
+      });
+      expect(r.current.treeResult).toEqual(TREE);
+      expect(r.current.stale).toBe(false);
+      act(() =>
+        r.current.editTree((d) => ({ ...d, barriers: d.barriers.map((b) => ({ ...b, p: 0.2 })) })),
+      );
+      expect(r.current.treeResult).toBeNull();
+      expect(r.current.stale).toBe(false);
+    });
+
     it("is incomplete until the barrier has a probability, then calculates with the engine input", async () => {
       const { result: r } = setup();
       build(r);
