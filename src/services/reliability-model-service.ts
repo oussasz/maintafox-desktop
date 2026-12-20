@@ -633,6 +633,8 @@ const SavedSifSchema = z.object({
   input: SifInputSchema,
   result: SifResultSchema,
   saved_at: z.string(),
+  /** Layout of the workspace (positions, cards, notes), opaque to the calculation. */
+  workspace: z.unknown().nullable().optional(),
 });
 
 export type SifDemandMode = (typeof SIF_DEMAND_MODES)[number];
@@ -920,6 +922,8 @@ export async function computeSif(input: SifInput): Promise<SifResult> {
 export async function saveStudySif(input: {
   study_id: number;
   sif: SifInput | null;
+  /** Layout of the workspace; absent: the stored one is kept. */
+  workspace?: unknown;
 }): Promise<SystemModel> {
   return SystemModelSchema.parse(await invoke<unknown>("save_reliability_study_sif", { input }));
 }
