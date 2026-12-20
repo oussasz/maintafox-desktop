@@ -7,9 +7,7 @@ import frReliability from "@/i18n/locale-data/fr/reliability.json";
 import type { EquipmentLife, SystemModel } from "@/services/reliability-model-service";
 import type { ReliabilityStudy } from "@/services/reliability-study-service";
 import { mockInvoke } from "@/test/mocks/tauri";
-import { P } from "@shared/rbac/permissions.generated";
 
-import { AvailabilityMarkovTool } from "../study/AvailabilityMarkovTool";
 import { RedundancyPetriTool } from "../study/RedundancyPetriTool";
 import {
   constantRateWarning,
@@ -90,34 +88,6 @@ function model(over: Partial<SystemModel> = {}): SystemModel {
   } as SystemModel;
 }
 
-const markovAnswer = {
-  chain: {
-    states: [
-      { id: "f0", label: "0", up: true },
-      { id: "f1", label: "1", up: true },
-      { id: "f2", label: "2", up: false },
-    ],
-    transitions: [
-      { from: "f0", to: "f1", rate_per_hour: 0.00092 },
-      { from: "f1", to: "f2", rate_per_hour: 0.00046 },
-      { from: "f1", to: "f0", rate_per_hour: 0.0333 },
-      { from: "f2", to: "f1", rate_per_hour: 0.0333 },
-    ],
-  },
-  solution: {
-    states: [
-      { id: "f0", label: "0", up: true, probability: 0.9718 },
-      { id: "f1", label: "1", up: true, probability: 0.0268 },
-      { id: "f2", label: "2", up: false, probability: 0.0004 },
-    ],
-    availability: 0.9996,
-    failures_per_year: 0.108,
-    mean_up_time_hours: 81000,
-    mean_down_time_hours: 30,
-  },
-  unavailability_hours_per_year: 3.5,
-};
-
 beforeEach(() => {
   deniedRights = [];
   mockInvoke.mockReset();
@@ -171,122 +141,6 @@ describe("availability helpers", () => {
         ? Object.entries(o).flatMap(([k, v]) => keys(v, `${p}${k}.`))
         : [p];
     expect(keys(frReliability.rams.availability)).toEqual(keys(enReliability.rams.availability));
-  });
-});
-
-describe("AvailabilityMarkovTool", () => {
-  it("fills the unit times from the study equipment, computes, then saves with the study", async () => {
-    const onSaved = vi.fn();
-    mockInvoke.mockImplementation(async (cmd: string) => {
-      if (cmd === "evaluate_reliability_availability_markov") return markovAnswer;
-      if (cmd === "save_reliability_study_availability_models") return model();
-      throw new Error(`unexpected ${cmd}`);
-    });
-    render(<AvailabilityMarkovTool study={study} model={model()} editable onSaved={onSaved} />);
-    fireEvent.click(screen.getByRole("button", { name: "2 in parallel (1 is enough)" }));
-
-    await waitFor(() =>
-      expect(mockInvoke).toHaveBeenCalledWith("evaluate_reliability_availability_markov", {
-        input: {
-          template: "active_1oo2",
-          architecture: {
-            mode: "active",
-            units: 2,
-            required: 1,
-            crews: 1,
-            start_failure: 0,
-            common_cause_beta: 0,
-          },
-          times: { mean_up_hours: 2160, mean_down_hours: 30 },
-          source_equipment_id: 10,
-        },
-      }),
-    );
-    expect(await screen.findByText("Inherent availability")).toBeInTheDocument();
-    expect(screen.getByRole("img", { name: "State diagram" })).toBeInTheDocument();
-    // β bounds of the study fit exclude 1: the constant-rate warning shows.
-    expect(screen.getByText(/failures are not at a constant rate/)).toBeInTheDocument();
-
-    fireEvent.click(screen.getByRole("button", { name: "Save with the study" }));
-    await waitFor(() =>
-      expect(mockInvoke).toHaveBeenCalledWith("save_reliability_study_availability_models", {
-        input: expect.objectContaining({
-          study_id: 7,
-          markov: expect.objectContaining({ template: "active_1oo2" }),
-        }),
-      }),
-    );
-    await waitFor(() => expect(onSaved).toHaveBeenCalled());
-  });
-
-  it("shows the stored result of a validated study without computing again", async () => {
-    const saved = {
-      model_id: 3,
-      row_version: 1,
-      title: "Markov",
-      spec: {
-        template: "active_1oo2" as const,
-        architecture: {
-          mode: "active" as const,
-          units: 2,
-          required: 1,
-          crews: 1,
-          start_failure: 0,
-          common_cause_beta: 0,
-        },
-        times: { mean_up_hours: 2160, mean_down_hours: 30 },
-        custom: null,
-        source_equipment_id: 10,
-      },
-      result: markovAnswer,
-      source: {
-        captured_at: "2026-12-01T10:00:00Z",
-        period_start: "2026-01-01",
-        period_end: "2026-02-01",
-        equipment_id: 10,
-        asset_code: "P-101",
-        asset_name: "Feed pump",
-        failures: 4,
-        hours: 8760,
-        mtbf_hours: 2190,
-        mean_down_time_hours: 30,
-        calendar_basis: true,
-        fit: null,
-      },
-      saved_at: "2026-12-01T10:00:00Z",
-    };
-    render(
-      <AvailabilityMarkovTool
-        study={study}
-        model={model({ markov: saved, editable: false })}
-        editable={false}
-        onSaved={vi.fn()}
-      />,
-    );
-    expect(await screen.findByText("Inherent availability")).toBeInTheDocument();
-    expect(screen.getByText(/values from P-101 — Feed pump/)).toBeInTheDocument();
-    expect(screen.queryByRole("button", { name: "Save with the study" })).toBeNull();
-    expect(mockInvoke).not.toHaveBeenCalled();
-  });
-
-  it("says so when a validated study has no Markov model", () => {
-    render(
-      <AvailabilityMarkovTool
-        study={study}
-        model={model({ editable: false })}
-        editable={false}
-        onSaved={vi.fn()}
-      />,
-    );
-    expect(screen.getByText("No Markov model")).toBeInTheDocument();
-  });
-
-  it("keeps saving off without the analysis right", async () => {
-    deniedRights = [P.RAM_ANALYZE];
-    mockInvoke.mockResolvedValue(markovAnswer);
-    render(<AvailabilityMarkovTool study={study} model={model()} editable onSaved={vi.fn()} />);
-    expect(await screen.findByText("Inherent availability")).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "Save with the study" })).toBeDisabled();
   });
 });
 

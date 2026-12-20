@@ -67,7 +67,7 @@
   },
   "layout": {
     "customize": "Personnaliser",
-    "customizeTitle": "Disposition du tableau de bord",
+    "customizeTitle": "Disposition de la vue d'ensemble",
     "save": "Enregistrer",
     "reset": "Réinitialiser",
     "cancel": "Annuler",

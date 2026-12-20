@@ -1,8 +1,11 @@
-import { Link2 } from "lucide-react";
-import { useCallback, useEffect, useState } from "react";
+import type { ColumnDef } from "@tanstack/react-table";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
 
+import { DataTable } from "@/components/data/DataTable";
 import { ErrorState, LoadingState } from "@/components/ui/data-state";
+import { EmptyState } from "@/components/ui/empty-state";
+import { SettingsPanel } from "@/components/ui/settings-panel";
 import { useFormatters } from "@/hooks/use-formatters";
 import {
   listConnectionProfiles,
@@ -30,11 +33,35 @@ export function ConnectionProfilesPanel(_props: ConnectionProfilesPanelProps) {
   const [attempt, setAttempt] = useState(0);
   const retry = useCallback(() => setAttempt((n) => n + 1), []);
 
-  const formatProfileStatus = (status: string) => {
-    const key = `integrations.status.${status}` as "integrations.status.active";
-    const translated = t(key);
-    return translated === key ? status : translated;
-  };
+  const columns = useMemo<ColumnDef<ConnectionProfile>[]>(() => {
+    const formatProfileStatus = (status: string) => {
+      const key = `integrations.status.${status}` as "integrations.status.active";
+      const translated = t(key);
+      return translated === key ? status : translated;
+    };
+    return [
+      {
+        accessorKey: "profile_name",
+        header: t("integrations.colName"),
+        cell: ({ row }) => <span className="font-medium">{row.original.profile_name}</span>,
+      },
+      { accessorKey: "integration_type", header: t("integrations.colType") },
+      {
+        id: "status",
+        header: t("integrations.colStatus"),
+        cell: ({ row }) => formatProfileStatus(row.original.status),
+      },
+      {
+        id: "last_tested_at",
+        header: t("integrations.colLastTest"),
+        cell: ({ row }) => (
+          <span className="text-text-muted">
+            {row.original.last_tested_at ? formatDateTime(row.original.last_tested_at) : "—"}
+          </span>
+        ),
+      },
+    ];
+  }, [t, formatDateTime]);
 
   useEffect(() => {
     let cancelled = false;
@@ -56,47 +83,24 @@ export function ConnectionProfilesPanel(_props: ConnectionProfilesPanelProps) {
   }, [attempt]);
 
   return (
-    <div className="space-y-3 rounded-card border border-border p-4">
-      <div className="flex items-start gap-2">
-        <Link2 className="mt-0.5 h-4 w-4 text-text-muted" aria-hidden />
-        <div>
-          <h3 className="text-base font-semibold">{t("integrations.profilesTitle")}</h3>
-          <p className="text-sm text-text-muted">{t("integrations.profilesDescription")}</p>
-        </div>
-      </div>
-
+    <SettingsPanel
+      title={t("integrations.profilesTitle")}
+      description={t("integrations.profilesDescription")}
+    >
       {loading ? (
-        <LoadingState label={t("page.loading")} className="py-4" />
+        <LoadingState label={t("page.loading")} className="py-f13" />
       ) : loadError != null ? (
         <ErrorState error={loadError} title={t("integrations.profilesLoadError")} onRetry={retry} />
       ) : profiles.length === 0 ? (
-        <p className="text-sm text-text-muted">{t("integrations.profilesEmpty")}</p>
+        <EmptyState title={t("integrations.profilesEmpty")} />
       ) : (
-        <div className="overflow-auto rounded-tile border border-border">
-          <table className="w-full text-sm">
-            <thead className="bg-muted/50 text-left text-text-muted">
-              <tr>
-                <th className="px-3 py-2">{t("integrations.colName")}</th>
-                <th className="px-3 py-2">{t("integrations.colType")}</th>
-                <th className="px-3 py-2">{t("integrations.colStatus")}</th>
-                <th className="px-3 py-2">{t("integrations.colLastTest")}</th>
-              </tr>
-            </thead>
-            <tbody>
-              {profiles.map((p) => (
-                <tr key={p.id} className="border-t border-border">
-                  <td className="px-3 py-2 font-medium">{p.profile_name}</td>
-                  <td className="px-3 py-2">{p.integration_type}</td>
-                  <td className="px-3 py-2">{formatProfileStatus(p.status)}</td>
-                  <td className="px-3 py-2 text-text-muted">
-                    {p.last_tested_at ? formatDateTime(p.last_tested_at) : "—"}
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
+        <DataTable
+          columns={columns}
+          data={profiles}
+          pageSize={10}
+          storageKey="settings-connection-profiles"
+        />
       )}
-    </div>
+    </SettingsPanel>
   );
 }

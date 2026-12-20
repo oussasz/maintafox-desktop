@@ -3,10 +3,12 @@
  * and the open commitments (purchase orders and requisitions raised for OTs, manual ones) of a
  * cost centre and category.
  */
-import { useEffect, useRef, useState } from "react";
+import type { ColumnDef } from "@tanstack/react-table";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 
 import { LinkedEntityBadge } from "@/components/common/LinkedEntityBadge";
+import { DataTable } from "@/components/data/DataTable";
 import { useFinanceCatalogs } from "@/components/finance/use-finance-catalogs";
 import { Button } from "@/components/ui/button";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
@@ -19,16 +21,8 @@ import {
   SheetTitle,
 } from "@/components/ui/sheet";
 import { StatusChip } from "@/components/ui/status-chip";
-import {
-  Table,
-  TableBody,
-  TableCell,
-  TableHead,
-  TableHeader,
-  TableRow,
-} from "@/components/ui/table";
 import { Textarea } from "@/components/ui/textarea";
-import { mfTable } from "@/design-system/tokens";
+import { mfEntityForm } from "@/design-system/tokens";
 import { useFormatters } from "@/hooks/use-formatters";
 import { usePermissions } from "@/hooks/use-permissions";
 import { cn } from "@/lib/utils";
@@ -73,11 +67,14 @@ export function CockpitDrilldownSheet({
   const [toReverse, setToReverse] = useState<DrilldownActual | null>(null);
   const [reason, setReason] = useState("");
   // A posted manual entry that is not itself a reversal and not an OT settlement can be reversed.
-  const canReverse = (a: DrilldownActual) =>
-    can(P.FIN_POST) &&
-    a.posting_status === "posted" &&
-    !a.is_reversal &&
-    !OT_SETTLEMENT_SOURCES.has(a.source_type);
+  const canReverse = useCallback(
+    (a: DrilldownActual) =>
+      can(P.FIN_POST) &&
+      a.posting_status === "posted" &&
+      !a.is_reversal &&
+      !OT_SETTLEMENT_SOURCES.has(a.source_type),
+    [can],
+  );
   const [loadingMore, setLoadingMore] = useState(false);
   /**
    * Which figure the sheet is showing. Bumped whenever the row, year, version or retry changes,
@@ -150,11 +147,161 @@ export function CockpitDrilldownSheet({
     };
   }, [row, fiscalYear, budgetVersionId, attempt]);
 
-  const money = (v: number) => formatCurrency(v, currency ?? undefined);
+  const money = useCallback(
+    (v: number) => formatCurrency(v, currency ?? undefined),
+    [formatCurrency, currency],
+  );
+
+  const actualColumns = useMemo<ColumnDef<DrilldownActual>[]>(
+    () => [
+      {
+        id: "period",
+        header: t("drill.col.period"),
+        enableSorting: false,
+        cell: ({ row }) => {
+          const a = row.original;
+          return (
+            <span>
+              {a.period_month ? periodLabel(a.period_month) : "—"}
+              <span className="ms-f8 text-text-muted">{formatDate(a.event_at)}</span>
+            </span>
+          );
+        },
+      },
+      {
+        id: "source",
+        header: t("drill.col.source"),
+        enableSorting: false,
+        cell: ({ row }) => {
+          const a = row.original;
+          return (
+            <span className="inline-flex items-center gap-f8">
+              {a.work_order_id ? (
+                <LinkedEntityBadge
+                  entity="work_order"
+                  code={a.work_order_code}
+                  entityId={a.work_order_id}
+                  title={a.work_order_title}
+                />
+              ) : (
+                <span>
+                  {t(`drill.sourceType.${a.source_type}`, { defaultValue: a.source_type })}
+                </span>
+              )}
+              {a.rate_card_lane ? (
+                <span className="text-text-muted">
+                  {t(`drill.lane.${a.rate_card_lane}`, { defaultValue: a.rate_card_lane })}
+                </span>
+              ) : null}
+              {a.is_reversal || a.posting_status === "reversed" ? (
+                <StatusChip
+                  tone="neutral"
+                  label={a.is_reversal ? t("drill.reversal") : t("drill.reversed")}
+                />
+              ) : null}
+            </span>
+          );
+        },
+      },
+      {
+        id: "asset",
+        header: t("drill.col.asset"),
+        enableSorting: false,
+        cell: ({ row }) => row.original.equipment_code ?? "—",
+      },
+      {
+        id: "amount",
+        header: t("drill.col.amount"),
+        enableSorting: false,
+        meta: { className: "text-end" },
+        cell: ({ row }) => (
+          <span
+            className={cn("font-mono tabular-nums", row.original.amount < 0 && "text-text-muted")}
+          >
+            {money(row.original.amount)}
+          </span>
+        ),
+      },
+      {
+        id: "reverse",
+        header: () => <span className="sr-only">{t("drill.reverse.action")}</span>,
+        enableSorting: false,
+        enableResizing: false,
+        meta: { className: "text-end" },
+        cell: ({ row }) =>
+          canReverse(row.original) ? (
+            <Button
+              type="button"
+              variant="ghost"
+              size="compact"
+              onClick={() => {
+                setReason("");
+                setToReverse(row.original);
+              }}
+            >
+              {t("drill.reverse.action")}
+            </Button>
+          ) : null,
+      },
+    ],
+    [t, periodLabel, formatDate, money, canReverse],
+  );
+  const commitmentColumns = useMemo<ColumnDef<BudgetCockpitDrilldown["commitments"][number]>[]>(
+    () => [
+      {
+        id: "document",
+        header: t("drill.col.document"),
+        enableSorting: false,
+        cell: ({ row }) => {
+          const c = row.original;
+          return (
+            <span>
+              <span className="font-medium">{c.reference}</span>
+              <span className="ms-f8 text-text-muted">
+                {t(`drill.kind.${c.kind}`)}
+                {c.supplier_name ? ` · ${c.supplier_name}` : ""}
+              </span>
+            </span>
+          );
+        },
+      },
+      {
+        id: "workOrder",
+        header: t("drill.col.workOrder"),
+        enableSorting: false,
+        cell: ({ row }) =>
+          row.original.work_order_id ? (
+            <LinkedEntityBadge
+              entity="work_order"
+              code={row.original.work_order_code}
+              entityId={row.original.work_order_id}
+            />
+          ) : (
+            "—"
+          ),
+      },
+      {
+        id: "due",
+        header: t("drill.col.due"),
+        enableSorting: false,
+        cell: ({ row }) => (row.original.due_at ? formatDate(row.original.due_at) : "—"),
+      },
+      {
+        id: "open",
+        header: t("drill.col.open"),
+        enableSorting: false,
+        meta: { className: "text-end" },
+        cell: ({ row }) => (
+          <span className="font-mono tabular-nums">{money(row.original.amount)}</span>
+        ),
+      },
+    ],
+    [t, formatDate, money],
+  );
 
   return (
     <Sheet open={row != null} onOpenChange={(open) => (open ? undefined : onClose())}>
-      <SheetContent side="right" className="w-full overflow-y-auto sm:max-w-2xl">
+      <SheetContent side="right" className="w-full overflow-y-auto sm:max-w-3xl">
         {row ? (
           <>
             <SheetHeader>
@@ -172,7 +319,7 @@ export function CockpitDrilldownSheet({
                 })}
               </SheetDescription>
             </SheetHeader>
-            <div className="mt-4 space-y-6 text-sm">
+            <div className="mt-f13 space-y-f21 text-sm">
               {loading ? <LoadingState /> : null}
               {error ? (
                 <ErrorState
@@ -183,12 +330,12 @@ export function CockpitDrilldownSheet({
               ) : null}
               {data ? (
                 <>
-                  <section aria-labelledby="drill-actuals">
-                    <h3 id="drill-actuals" className="mb-2 font-semibold text-text-primary">
+                  <section aria-labelledby="drill-actuals" className="space-y-f8">
+                    <h3 id="drill-actuals" className={mfEntityForm.sectionTitle}>
                       {t("drill.actuals", { count: data.actuals_total })}
                     </h3>
                     {data.actuals_total > 0 ? (
-                      <p className="mb-2 text-text-secondary" data-testid="drill-actuals-total">
+                      <p className="text-text-secondary" data-testid="drill-actuals-total">
                         {t("drill.actualsTotal", {
                           count: data.actuals_total,
                           amount: money(data.actuals_amount),
@@ -198,161 +345,37 @@ export function CockpitDrilldownSheet({
                     {data.actuals.length === 0 ? (
                       <p className="text-text-muted">{t("drill.noActuals")}</p>
                     ) : (
-                      <Table className="text-xs">
-                        <TableHeader>
-                          <TableRow className={mfTable.header}>
-                            <TableHead scope="col" className="h-9 text-start font-medium">
-                              {t("drill.col.period")}
-                            </TableHead>
-                            <TableHead scope="col" className="h-9 text-start font-medium">
-                              {t("drill.col.source")}
-                            </TableHead>
-                            <TableHead scope="col" className="h-9 text-start font-medium">
-                              {t("drill.col.asset")}
-                            </TableHead>
-                            <TableHead scope="col" className="h-9 text-end font-medium">
-                              {t("drill.col.amount")}
-                            </TableHead>
-                          </TableRow>
-                        </TableHeader>
-                        <TableBody>
-                          {data.actuals.map((a) => (
-                            <TableRow key={a.actual_id}>
-                              <TableCell className="py-1.5 align-top">
-                                {a.period_month ? periodLabel(a.period_month) : "—"}
-                                <div className="text-text-muted">{formatDate(a.event_at)}</div>
-                              </TableCell>
-                              <TableCell className="py-1.5 align-top">
-                                {a.work_order_id ? (
-                                  <LinkedEntityBadge
-                                    entity="work_order"
-                                    code={a.work_order_code}
-                                    entityId={a.work_order_id}
-                                    title={a.work_order_title}
-                                  />
-                                ) : (
-                                  <span>
-                                    {t(`drill.sourceType.${a.source_type}`, {
-                                      defaultValue: a.source_type,
-                                    })}
-                                  </span>
-                                )}
-                                <div className="mt-0.5 flex flex-wrap gap-1">
-                                  {a.rate_card_lane ? (
-                                    <span className="text-text-muted">
-                                      {t(`drill.lane.${a.rate_card_lane}`, {
-                                        defaultValue: a.rate_card_lane,
-                                      })}
-                                    </span>
-                                  ) : null}
-                                  {a.is_reversal || a.posting_status === "reversed" ? (
-                                    <StatusChip
-                                      tone="neutral"
-                                      label={
-                                        a.is_reversal ? t("drill.reversal") : t("drill.reversed")
-                                      }
-                                    />
-                                  ) : null}
-                                </div>
-                              </TableCell>
-                              <TableCell className="py-1.5 align-top">
-                                {a.equipment_code ?? "—"}
-                              </TableCell>
-                              <TableCell
-                                className={cn(
-                                  "py-1.5 text-end align-top font-mono tabular-nums",
-                                  a.amount < 0 && "text-text-muted",
-                                )}
-                              >
-                                {money(a.amount)}
-                                {canReverse(a) ? (
-                                  <div>
-                                    <Button
-                                      type="button"
-                                      variant="ghost"
-                                      size="compact"
-                                      className="px-2 text-xs font-sans"
-                                      onClick={() => {
-                                        setReason("");
-                                        setToReverse(a);
-                                      }}
-                                    >
-                                      {t("drill.reverse.action")}
-                                    </Button>
-                                  </div>
-                                ) : null}
-                              </TableCell>
-                            </TableRow>
-                          ))}
-                        </TableBody>
-                      </Table>
+                      <DataTable
+                        columns={actualColumns}
+                        data={data.actuals}
+                        density="compact"
+                        paginated={false}
+                        resizableColumns={false}
+                        storageKey="cockpit-drilldown-actuals"
+                      />
                     )}
                     <TruncationNotice
-                      className="mt-2"
                       shown={data.actuals.length}
                       total={data.actuals_total}
                       onLoadMore={loadMore}
                       loadingMore={loadingMore}
                     />
                   </section>
-                  <section aria-labelledby="drill-commitments">
-                    <h3 id="drill-commitments" className="mb-2 font-semibold text-text-primary">
+                  <section aria-labelledby="drill-commitments" className="space-y-f8">
+                    <h3 id="drill-commitments" className={mfEntityForm.sectionTitle}>
                       {t("drill.commitments", { count: data.commitments.length })}
                     </h3>
                     {data.commitments.length === 0 ? (
                       <p className="text-text-muted">{t("drill.noCommitments")}</p>
                     ) : (
-                      <Table className="text-xs">
-                        <TableHeader>
-                          <TableRow className={mfTable.header}>
-                            <TableHead scope="col" className="h-9 text-start font-medium">
-                              {t("drill.col.document")}
-                            </TableHead>
-                            <TableHead scope="col" className="h-9 text-start font-medium">
-                              {t("drill.col.workOrder")}
-                            </TableHead>
-                            <TableHead scope="col" className="h-9 text-start font-medium">
-                              {t("drill.col.due")}
-                            </TableHead>
-                            <TableHead scope="col" className="h-9 text-end font-medium">
-                              {t("drill.col.open")}
-                            </TableHead>
-                          </TableRow>
-                        </TableHeader>
-                        <TableBody>
-                          {data.commitments.map((c, i) => (
-                            <TableRow
-                              // biome-ignore lint/suspicious/noArrayIndexKey: a document can appear on several lines
-                              key={`${c.kind}-${c.reference}-${i}`}
-                            >
-                              <TableCell className="py-1">
-                                <span className="font-medium">{c.reference}</span>
-                                <div className="text-text-muted">
-                                  {t(`drill.kind.${c.kind}`)}
-                                  {c.supplier_name ? ` · ${c.supplier_name}` : ""}
-                                </div>
-                              </TableCell>
-                              <TableCell className="py-1">
-                                {c.work_order_id ? (
-                                  <LinkedEntityBadge
-                                    entity="work_order"
-                                    code={c.work_order_code}
-                                    entityId={c.work_order_id}
-                                  />
-                                ) : (
-                                  "—"
-                                )}
-                              </TableCell>
-                              <TableCell className="py-1">
-                                {c.due_at ? formatDate(c.due_at) : "—"}
-                              </TableCell>
-                              <TableCell className="py-1 text-end font-mono tabular-nums">
-                                {money(c.amount)}
-                              </TableCell>
-                            </TableRow>
-                          ))}
-                        </TableBody>
-                      </Table>
+                      <DataTable
+                        columns={commitmentColumns}
+                        data={data.commitments}
+                        density="compact"
+                        paginated={false}
+                        resizableColumns={false}
+                        storageKey="cockpit-drilldown-commitments"
+                      />
                     )}
                   </section>
                 </>

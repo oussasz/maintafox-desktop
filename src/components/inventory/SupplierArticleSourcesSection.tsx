@@ -1,12 +1,14 @@
+import type { ColumnDef } from "@tanstack/react-table";
 import { Truck } from "lucide-react";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
 
 import { PermissionGate } from "@/components/PermissionGate";
+import { DataTable } from "@/components/data/DataTable";
 import { DetailSectionCard } from "@/components/detail";
-import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
+import { LoadingState } from "@/components/ui/data-state";
 import { DecimalField } from "@/components/ui/decimal-field";
 import {
   Dialog,
@@ -15,6 +17,7 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
+import { EmptyState } from "@/components/ui/empty-state";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import {
@@ -24,14 +27,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
-import {
-  Table,
-  TableBody,
-  TableCell,
-  TableHead,
-  TableHeader,
-  TableRow,
-} from "@/components/ui/table";
+import { StatusChip } from "@/components/ui/status-chip";
 import { useFormatters } from "@/hooks/use-formatters";
 import { appErrorReason } from "@/lib/app-error";
 import { formatAssetLabel, formatOrDash } from "@/lib/display";
@@ -42,7 +38,7 @@ import {
 import type { SupplierArticleSource, SupplierArticleSourceInput } from "@shared/ipc-types";
 import { P } from "@shared/rbac/permissions.generated";
 
-import { riskTone } from "./supplier-sourcing";
+import { riskLevelBars, riskTone } from "./supplier-sourcing";
 
 /** Minimal article shape needed to pick a sourcing counterpart. */
 export interface SourceArticleOption {
@@ -182,36 +178,42 @@ export function SupplierArticleSourcesSection({
     setFormOpen(true);
   };
 
-  const openEditForm = (source: SupplierArticleSource) => {
-    setForm({
-      editing: source,
-      counterpartId: mode === "article" ? source.supplier_id : source.article_id,
-      priority: String(source.priority),
-      leadTimeDays: source.lead_time_days != null ? String(source.lead_time_days) : "",
-      unitPriceHint: source.unit_price_hint != null ? String(source.unit_price_hint) : "",
-      minOrderQty: source.min_order_qty != null ? String(source.min_order_qty) : "",
-      supplierArticleCode: source.supplier_article_code ?? "",
-      isPreferred: source.is_preferred === 1,
-      isActive: source.is_active === 1,
-    });
-    setFormOpen(true);
-  };
+  const openEditForm = useCallback(
+    (source: SupplierArticleSource) => {
+      setForm({
+        editing: source,
+        counterpartId: mode === "article" ? source.supplier_id : source.article_id,
+        priority: String(source.priority),
+        leadTimeDays: source.lead_time_days != null ? String(source.lead_time_days) : "",
+        unitPriceHint: source.unit_price_hint != null ? String(source.unit_price_hint) : "",
+        minOrderQty: source.min_order_qty != null ? String(source.min_order_qty) : "",
+        supplierArticleCode: source.supplier_article_code ?? "",
+        isPreferred: source.is_preferred === 1,
+        isActive: source.is_active === 1,
+      });
+      setFormOpen(true);
+    },
+    [mode],
+  );
 
-  const runMutation = async (mutate: () => Promise<unknown>) => {
-    setSaving(true);
-    setError(null);
-    try {
-      await mutate();
-      await load();
-      onChanged?.();
-      return true;
-    } catch (err) {
-      setError(appErrorReason(err));
-      return false;
-    } finally {
-      setSaving(false);
-    }
-  };
+  const runMutation = useCallback(
+    async (mutate: () => Promise<unknown>) => {
+      setSaving(true);
+      setError(null);
+      try {
+        await mutate();
+        await load();
+        onChanged?.();
+        return true;
+      } catch (err) {
+        setError(appErrorReason(err));
+        return false;
+      } finally {
+        setSaving(false);
+      }
+    },
+    [load, onChanged],
+  );
 
   const saveForm = async () => {
     const resolvedSupplierId = mode === "article" ? form.counterpartId : (supplierId ?? 0);
@@ -235,18 +237,185 @@ export function SupplierArticleSourcesSection({
     if (ok) setFormOpen(false);
   };
 
-  const setPreferred = (source: SupplierArticleSource) =>
-    void runMutation(() => upsertSupplierArticleSource({ ...toInput(source), is_preferred: true }));
+  const setPreferred = useCallback(
+    (source: SupplierArticleSource) =>
+      void runMutation(() =>
+        upsertSupplierArticleSource({ ...toInput(source), is_preferred: true }),
+      ),
+    [runMutation],
+  );
 
-  const deactivate = (source: SupplierArticleSource) =>
-    void runMutation(() =>
-      upsertSupplierArticleSource({ ...toInput(source), is_active: false, is_preferred: false }),
-    );
+  const deactivate = useCallback(
+    (source: SupplierArticleSource) =>
+      void runMutation(() =>
+        upsertSupplierArticleSource({ ...toInput(source), is_active: false, is_preferred: false }),
+      ),
+    [runMutation],
+  );
 
   const counterpartHeader =
     mode === "article"
       ? t("procurement.suppliers.sources.columns.supplier")
       : t("procurement.suppliers.sources.columns.article");
+
+  const columns = useMemo<ColumnDef<SupplierArticleSource>[]>(() => {
+    const dash = <span className="text-text-muted">—</span>;
+    const priceCol = (
+      id: string,
+      header: string,
+      value: (s: SupplierArticleSource) => number | null,
+    ): ColumnDef<SupplierArticleSource> => ({
+      id,
+      header,
+      enableSorting: false,
+      meta: { className: "text-end" },
+      cell: ({ row }) => {
+        const v = value(row.original);
+        return v != null ? <span className="tabular-nums">{formatDecimal(v, 2)}</span> : dash;
+      },
+    });
+    const countCol = (
+      id: string,
+      header: string,
+      value: (s: SupplierArticleSource) => number | null,
+    ): ColumnDef<SupplierArticleSource> => ({
+      id,
+      header,
+      enableSorting: false,
+      meta: { className: "text-end" },
+      cell: ({ row }) => {
+        const v = value(row.original);
+        return v != null ? <span className="tabular-nums">{formatNumber(v)}</span> : dash;
+      },
+    });
+    return [
+      {
+        id: "counterpart",
+        header: counterpartHeader,
+        enableSorting: false,
+        meta: { frozen: true },
+        cell: ({ row }) => {
+          const source = row.original;
+          return (
+            <div className="flex items-center gap-f8">
+              <span className="font-medium">
+                {mode === "article"
+                  ? formatAssetLabel(source.supplier_code, source.supplier_name)
+                  : formatAssetLabel(source.article_code, source.article_name)}
+              </span>
+              {source.supplier_article_code ? (
+                <span className="text-xs text-text-muted">{source.supplier_article_code}</span>
+              ) : null}
+              {source.is_preferred === 1 ? (
+                <StatusChip tone="success" label={t("procurement.suppliers.sources.preferred")} />
+              ) : null}
+              {source.risk_level ? (
+                <StatusChip
+                  kind="level"
+                  level={riskLevelBars(source.risk_level)}
+                  tone={riskTone(source.risk_level)}
+                  label={t(`procurement.suppliers.risk.${source.risk_level}`, {
+                    defaultValue: source.risk_level,
+                  })}
+                />
+              ) : null}
+              {source.is_active === 0 ? (
+                <StatusChip kind="plain" muted tone="neutral" label={tc("status.inactive")} />
+              ) : null}
+            </div>
+          );
+        },
+      },
+      priceCol(
+        "priceHint",
+        t("procurement.suppliers.sources.columns.priceHint"),
+        (s) => s.unit_price_hint,
+      ),
+      priceCol(
+        "lastPrice",
+        t("procurement.suppliers.sources.columns.lastPrice"),
+        (s) => s.last_price,
+      ),
+      priceCol("avgPrice", t("procurement.suppliers.sources.columns.avgPrice"), (s) => s.avg_price),
+      {
+        id: "currency",
+        header: t("procurement.suppliers.sources.columns.currency"),
+        enableSorting: false,
+        cell: ({ row }) => formatOrDash(row.original.currency_label),
+      },
+      {
+        id: "lastPurchase",
+        header: t("procurement.suppliers.sources.columns.lastPurchase"),
+        enableSorting: false,
+        cell: ({ row }) => formatDate(row.original.last_purchase_at),
+      },
+      countCol("moq", t("procurement.suppliers.sources.columns.moq"), (s) => s.min_order_qty),
+      countCol(
+        "leadTime",
+        t("procurement.suppliers.sources.columns.leadTime"),
+        (s) => s.lead_time_days,
+      ),
+      {
+        id: "actions",
+        header: () => (
+          <span className="sr-only">{t("procurement.suppliers.sources.columns.actions")}</span>
+        ),
+        enableSorting: false,
+        enableResizing: false,
+        meta: { className: "text-end" },
+        cell: ({ row }) => {
+          const source = row.original;
+          return (
+            <PermissionGate permission={P.INV_MANAGE}>
+              <div className="flex justify-end gap-f5">
+                {source.is_active === 1 && source.is_preferred === 0 ? (
+                  <Button
+                    size="compact"
+                    variant="ghost"
+                    disabled={saving}
+                    onClick={() => setPreferred(source)}
+                  >
+                    {t("procurement.suppliers.sources.setPreferred")}
+                  </Button>
+                ) : null}
+                <Button
+                  size="compact"
+                  variant="ghost"
+                  disabled={saving}
+                  onClick={() => openEditForm(source)}
+                >
+                  {tc("action.edit")}
+                </Button>
+                {source.is_active === 1 ? (
+                  <Button
+                    size="compact"
+                    variant="ghost"
+                    className="text-tone-danger-fg hover:text-tone-danger-fg"
+                    disabled={saving}
+                    onClick={() => deactivate(source)}
+                  >
+                    {t("procurement.suppliers.sources.deactivate")}
+                  </Button>
+                ) : null}
+              </div>
+            </PermissionGate>
+          );
+        },
+      },
+    ];
+  }, [
+    counterpartHeader,
+    deactivate,
+    formatDate,
+    formatDecimal,
+    formatNumber,
+    mode,
+    openEditForm,
+    saving,
+    setPreferred,
+    t,
+    tc,
+  ]);
 
   const canAdd = counterpartOptions.length > 0;
 
@@ -263,139 +432,25 @@ export function SupplierArticleSourcesSection({
         </PermissionGate>
       </div>
 
-      {error ? <p className="text-xs text-status-danger">{error}</p> : null}
+      {error ? (
+        <p role="alert" className="text-xs text-tone-danger-fg">
+          {error}
+        </p>
+      ) : null}
 
       {loading ? (
-        <p className="text-xs text-text-muted">{tc("app.loading")}</p>
+        <LoadingState label={tc("app.loading")} />
       ) : sources.length === 0 ? (
-        <p className="text-xs text-text-muted">{t("procurement.suppliers.sources.empty")}</p>
+        <EmptyState title={t("procurement.suppliers.sources.empty")} />
       ) : (
-        <Table>
-          <TableHeader>
-            <TableRow>
-              <TableHead className="h-8 px-2 text-xs">{counterpartHeader}</TableHead>
-              <TableHead className="h-8 px-2 text-right text-xs">
-                {t("procurement.suppliers.sources.columns.priceHint")}
-              </TableHead>
-              <TableHead className="h-8 px-2 text-right text-xs">
-                {t("procurement.suppliers.sources.columns.lastPrice")}
-              </TableHead>
-              <TableHead className="h-8 px-2 text-right text-xs">
-                {t("procurement.suppliers.sources.columns.avgPrice")}
-              </TableHead>
-              <TableHead className="h-8 px-2 text-xs">
-                {t("procurement.suppliers.sources.columns.currency")}
-              </TableHead>
-              <TableHead className="h-8 px-2 text-xs">
-                {t("procurement.suppliers.sources.columns.lastPurchase")}
-              </TableHead>
-              <TableHead className="h-8 px-2 text-right text-xs">
-                {t("procurement.suppliers.sources.columns.moq")}
-              </TableHead>
-              <TableHead className="h-8 px-2 text-right text-xs">
-                {t("procurement.suppliers.sources.columns.leadTime")}
-              </TableHead>
-              <TableHead className="h-8 px-2 text-right text-xs">
-                <span className="sr-only">
-                  {t("procurement.suppliers.sources.columns.actions")}
-                </span>
-              </TableHead>
-            </TableRow>
-          </TableHeader>
-          <TableBody>
-            {sources.map((source) => (
-              <TableRow key={source.id} className={source.is_active === 1 ? "" : "opacity-60"}>
-                <TableCell className="px-2 py-1.5 text-xs">
-                  <div className="flex flex-wrap items-center gap-1.5">
-                    <span className="font-medium">
-                      {mode === "article"
-                        ? formatAssetLabel(source.supplier_code, source.supplier_name)
-                        : formatAssetLabel(source.article_code, source.article_name)}
-                    </span>
-                    {source.is_preferred === 1 ? (
-                      <Badge tone="success">{t("procurement.suppliers.sources.preferred")}</Badge>
-                    ) : null}
-                    {source.risk_level ? (
-                      <Badge tone={riskTone(source.risk_level)}>
-                        {t(`procurement.suppliers.risk.${source.risk_level}`, {
-                          defaultValue: source.risk_level,
-                        })}
-                      </Badge>
-                    ) : null}
-                    {source.is_active === 0 ? (
-                      <Badge tone="neutral" kind="plain" muted>
-                        {tc("status.inactive")}
-                      </Badge>
-                    ) : null}
-                  </div>
-                  {source.supplier_article_code ? (
-                    <span className="text-[10px] text-text-muted">
-                      {source.supplier_article_code}
-                    </span>
-                  ) : null}
-                </TableCell>
-                <TableCell className="px-2 py-1.5 text-right text-xs tabular-nums">
-                  {source.unit_price_hint != null ? formatDecimal(source.unit_price_hint, 2) : "—"}
-                </TableCell>
-                <TableCell className="px-2 py-1.5 text-right text-xs tabular-nums">
-                  {source.last_price != null ? formatDecimal(source.last_price, 2) : "—"}
-                </TableCell>
-                <TableCell className="px-2 py-1.5 text-right text-xs tabular-nums">
-                  {source.avg_price != null ? formatDecimal(source.avg_price, 2) : "—"}
-                </TableCell>
-                <TableCell className="px-2 py-1.5 text-xs">
-                  {formatOrDash(source.currency_label)}
-                </TableCell>
-                <TableCell className="px-2 py-1.5 text-xs">
-                  {formatDate(source.last_purchase_at)}
-                </TableCell>
-                <TableCell className="px-2 py-1.5 text-right text-xs tabular-nums">
-                  {source.min_order_qty != null ? formatNumber(source.min_order_qty) : "—"}
-                </TableCell>
-                <TableCell className="px-2 py-1.5 text-right text-xs tabular-nums">
-                  {source.lead_time_days != null ? formatNumber(source.lead_time_days) : "—"}
-                </TableCell>
-                <TableCell className="px-2 py-1.5 text-right">
-                  <PermissionGate permission={P.INV_MANAGE}>
-                    <div className="flex justify-end gap-1">
-                      {source.is_active === 1 && source.is_preferred === 0 ? (
-                        <Button
-                          size="compact"
-                          variant="ghost"
-                          className="px-1.5 text-[11px]"
-                          disabled={saving}
-                          onClick={() => setPreferred(source)}
-                        >
-                          {t("procurement.suppliers.sources.setPreferred")}
-                        </Button>
-                      ) : null}
-                      <Button
-                        size="compact"
-                        variant="ghost"
-                        className="px-1.5 text-[11px]"
-                        disabled={saving}
-                        onClick={() => openEditForm(source)}
-                      >
-                        {tc("action.edit")}
-                      </Button>
-                      {source.is_active === 1 ? (
-                        <Button
-                          size="compact"
-                          variant="ghost"
-                          className="px-1.5 text-[11px] text-status-danger hover:text-status-danger"
-                          disabled={saving}
-                          onClick={() => deactivate(source)}
-                        >
-                          {t("procurement.suppliers.sources.deactivate")}
-                        </Button>
-                      ) : null}
-                    </div>
-                  </PermissionGate>
-                </TableCell>
-              </TableRow>
-            ))}
-          </TableBody>
-        </Table>
+        <DataTable
+          columns={columns}
+          data={sources}
+          density="compact"
+          paginated={false}
+          scrollLabel={t("procurement.suppliers.sources.title")}
+          storageKey={`supplier-sources-${mode}`}
+        />
       )}
 
       <Dialog open={formOpen} onOpenChange={setFormOpen}>

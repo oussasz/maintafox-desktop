@@ -8,9 +8,11 @@
  * A version in force is never changed: the planner adds one from today or later, so past
  * capacity and plans stay as they were. Versions created by the upgrade are flagged for review.
  */
+import type { ColumnDef } from "@tanstack/react-table";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 
+import { DataTable } from "@/components/data/DataTable";
 import { EntityFormDialog, EntityFormFooter } from "@/components/entity-form";
 import {
   MAX_CYCLE_DAYS,
@@ -35,7 +37,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { StatusChip } from "@/components/ui/status-chip";
 import { TimeInput } from "@/components/ui/time-input";
-import { mfCard } from "@/design-system/tokens";
+import { mfCard, mfTable } from "@/design-system/tokens";
 import { mfTone } from "@/design-system/tone";
 import { usePermissions } from "@/hooks/use-permissions";
 import { cn } from "@/lib/utils";
@@ -373,6 +375,104 @@ export function ClasseHoraireEditor({
       return siteRestDays.includes(weekday);
     });
 
+  // The history table reads the editor's current state at render time: the edit action goes
+  // through this ref so the column definitions stay stable.
+  const startEditRef = useRef(startEdit);
+  startEditRef.current = startEdit;
+  const versionColumns = useMemo<ColumnDef<ScheduleClassVersion>[]>(
+    () => [
+      {
+        id: "from",
+        header: t("timetable.editor.from"),
+        enableSorting: false,
+        meta: { frozen: true },
+        cell: ({ row: { original: v } }) => (
+          <span className="tabular-nums">
+            {dateFmt.format(new Date(`${v.effective_from}T00:00:00Z`))}
+          </span>
+        ),
+      },
+      {
+        id: "cycle",
+        header: t("timetable.editor.cycle"),
+        enableSorting: false,
+        meta: { grow: true, growMinClass: "min-w-[10rem]" },
+        cell: ({ row: { original: v } }) => (
+          <span title={v.note ?? undefined}>
+            {v.rotation_start_date
+              ? t("timetable.editor.rotationOf", { days: v.cycle_length_days })
+              : t("timetable.editor.weekly")}
+            {v.is_continuous ? ` · ${t("timetable.editor.continuousShort")}` : ""}
+            {v.note ? <span className="ms-f8 text-xs text-text-muted">{v.note}</span> : null}
+          </span>
+        ),
+      },
+      {
+        id: "netHours",
+        header: t("timetable.editor.netHours"),
+        enableSorting: false,
+        meta: { className: "text-end" },
+        cell: ({ row: { original: v } }) => (
+          <span className="tabular-nums">
+            {t("timetable.editor.hoursPerCycle", {
+              hours: num.format(v.net_hours_per_cycle),
+              days: v.working_days_per_cycle,
+            })}
+          </span>
+        ),
+      },
+      {
+        id: "utilisation",
+        header: t("timetable.editor.utilisation"),
+        enableSorting: false,
+        meta: { className: "text-end" },
+        cell: ({ row: { original: v } }) => (
+          <span className="tabular-nums">{num.format(v.utilisation_percent)} %</span>
+        ),
+      },
+      {
+        id: "status",
+        header: t("timetable.editor.status"),
+        enableSorting: false,
+        cell: ({ row: { original: v } }) => {
+          const inForce = versionOn(versions, today)?.id === v.id;
+          const planned = v.effective_from > today;
+          return (
+            <span className="flex items-center gap-f13">
+              <StatusChip
+                label={t(
+                  inForce
+                    ? "timetable.editor.inForce"
+                    : planned
+                      ? "timetable.editor.planned"
+                      : "timetable.editor.past",
+                )}
+                tone={inForce ? "success" : planned ? "info" : "neutral"}
+              />
+              {v.review_status === "to_review" ? (
+                <StatusChip label={t("timetable.review.chip")} tone="attention" />
+              ) : null}
+            </span>
+          );
+        },
+      },
+      {
+        id: "edit",
+        header: () => <span className="sr-only">{t("timetable.editor.edit")}</span>,
+        enableSorting: false,
+        enableResizing: false,
+        meta: { className: "text-end" },
+        cell: ({ row: { original: v } }) =>
+          v.effective_from > today && canMutate ? (
+            <Button size="compact" variant="ghost" onClick={() => startEditRef.current(v)}>
+              {t("timetable.editor.edit")}
+            </Button>
+          ) : null,
+      },
+    ],
+    [t, dateFmt, num, versions, today, canMutate],
+  );
+
   if (loading && versions.length === 0) return <LoadingState />;
   if (loadError) return <ErrorState error={loadError} onRetry={() => void load()} />;
 
@@ -420,79 +520,14 @@ export function ClasseHoraireEditor({
         {versions.length === 0 ? (
           <p className="text-sm text-text-muted">{t("timetable.editor.noVersion")}</p>
         ) : (
-          <table className="w-full text-sm">
-            <thead>
-              <tr className="border-b border-surface-border text-left text-xs text-text-muted">
-                <th className="py-1.5 pr-2 font-medium">{t("timetable.editor.from")}</th>
-                <th className="py-1.5 pr-2 font-medium">{t("timetable.editor.cycle")}</th>
-                <th className="py-1.5 pr-2 text-right font-medium">
-                  {t("timetable.editor.netHours")}
-                </th>
-                <th className="py-1.5 pr-2 text-right font-medium">
-                  {t("timetable.editor.utilisation")}
-                </th>
-                <th className="py-1.5 pr-2 font-medium">{t("timetable.editor.status")}</th>
-                <th className="py-1.5 font-medium">
-                  <span className="sr-only">{t("timetable.editor.edit")}</span>
-                </th>
-              </tr>
-            </thead>
-            <tbody>
-              {versions.map((v) => {
-                const inForce = versionOn(versions, today)?.id === v.id;
-                const planned = v.effective_from > today;
-                return (
-                  <tr key={v.id} className="border-b border-surface-border/60">
-                    <td className="py-1.5 pr-2">
-                      {dateFmt.format(new Date(`${v.effective_from}T00:00:00Z`))}
-                    </td>
-                    <td className="py-1.5 pr-2">
-                      {v.rotation_start_date
-                        ? t("timetable.editor.rotationOf", { days: v.cycle_length_days })
-                        : t("timetable.editor.weekly")}
-                      {v.is_continuous ? ` · ${t("timetable.editor.continuousShort")}` : ""}
-                      {v.note ? (
-                        <p className="mt-0.5 max-w-md text-xs text-text-muted">{v.note}</p>
-                      ) : null}
-                    </td>
-                    <td className="py-1.5 pr-2 text-right tabular-nums">
-                      {t("timetable.editor.hoursPerCycle", {
-                        hours: num.format(v.net_hours_per_cycle),
-                        days: v.working_days_per_cycle,
-                      })}
-                    </td>
-                    <td className="py-1.5 pr-2 text-right tabular-nums">
-                      {num.format(v.utilisation_percent)} %
-                    </td>
-                    <td className="py-1.5 pr-2">
-                      <span className="flex flex-wrap gap-1">
-                        <StatusChip
-                          label={t(
-                            inForce
-                              ? "timetable.editor.inForce"
-                              : planned
-                                ? "timetable.editor.planned"
-                                : "timetable.editor.past",
-                          )}
-                          tone={inForce ? "success" : planned ? "info" : "neutral"}
-                        />
-                        {v.review_status === "to_review" ? (
-                          <StatusChip label={t("timetable.review.chip")} tone="attention" />
-                        ) : null}
-                      </span>
-                    </td>
-                    <td className="py-1.5 text-right">
-                      {planned && canMutate ? (
-                        <Button size="sm" variant="ghost" onClick={() => startEdit(v)}>
-                          {t("timetable.editor.edit")}
-                        </Button>
-                      ) : null}
-                    </td>
-                  </tr>
-                );
-              })}
-            </tbody>
-          </table>
+          <DataTable
+            columns={versionColumns}
+            data={versions}
+            density="compact"
+            paginated={false}
+            scrollLabel={t("timetable.editor.history")}
+            storageKey="schedule-class-versions"
+          />
         )}
       </section>
 
@@ -638,32 +673,35 @@ export function ClasseHoraireEditor({
             ) : null}
           </div>
 
-          <div className={cn(mfCard.insetCanvas, "overflow-x-auto p-2")}>
+          <div className={cn(mfCard.insetCanvas, "overflow-x-auto p-f8")}>
             <table className="w-full min-w-[34rem] text-sm">
-              <thead>
-                <tr className="text-left text-xs text-text-muted">
-                  <th className="py-1 pr-2 font-medium">{t("timetable.editor.day")}</th>
-                  <th className="py-1 pr-2 font-medium">{t("timetable.editor.restDay")}</th>
-                  <th className="py-1 pr-2 font-medium">{t("timetable.editor.start")}</th>
-                  <th className="py-1 pr-2 font-medium">{t("timetable.editor.end")}</th>
-                  <th className="py-1 pr-2 font-medium">{t("timetable.editor.breakMinutes")}</th>
-                  <th className="py-1 text-right font-medium">{t("timetable.editor.net")}</th>
+              <thead className={mfTable.header}>
+                <tr className="text-start">
+                  <th className="px-f8 py-f5 text-start">{t("timetable.editor.day")}</th>
+                  <th className="px-f8 py-f5 text-start">{t("timetable.editor.restDay")}</th>
+                  <th className="px-f8 py-f5 text-start">{t("timetable.editor.start")}</th>
+                  <th className="px-f8 py-f5 text-start">{t("timetable.editor.end")}</th>
+                  <th className="px-f8 py-f5 text-start">{t("timetable.editor.breakMinutes")}</th>
+                  <th className="px-f8 py-f5 text-end">{t("timetable.editor.net")}</th>
                 </tr>
               </thead>
               <tbody>
                 {draft.days.map((d) => {
                   const label = dayLabel(d.cycle_day);
                   return (
-                    <tr key={d.cycle_day} className={cn(d.is_rest_day && "text-text-muted")}>
-                      <td className="py-1 pr-2 capitalize">{label}</td>
-                      <td className="py-1 pr-2">
+                    <tr
+                      key={d.cycle_day}
+                      className={cn(mfTable.rowHover, d.is_rest_day && "text-text-muted")}
+                    >
+                      <td className="px-f8 py-f5 capitalize">{label}</td>
+                      <td className="px-f8 py-f5">
                         <Checkbox
                           checked={d.is_rest_day}
                           aria-label={t("timetable.editor.restDayOf", { day: label })}
                           onCheckedChange={(v) => patchDay({ ...d, is_rest_day: v === true })}
                         />
                       </td>
-                      <td className="py-1 pr-2">
+                      <td className="px-f8 py-f5">
                         <TimeInput
                           value={d.shift_start}
                           disabled={d.is_rest_day}
@@ -672,7 +710,7 @@ export function ClasseHoraireEditor({
                           onChange={(v) => patchDay({ ...d, shift_start: v })}
                         />
                       </td>
-                      <td className="py-1 pr-2">
+                      <td className="px-f8 py-f5">
                         <TimeInput
                           value={d.shift_end}
                           disabled={d.is_rest_day}
@@ -681,7 +719,7 @@ export function ClasseHoraireEditor({
                           onChange={(v) => patchDay({ ...d, shift_end: v })}
                         />
                       </td>
-                      <td className="py-1 pr-2">
+                      <td className="px-f8 py-f5">
                         <IntegerDraftInput
                           min={0}
                           emptyValue={0}
@@ -692,7 +730,7 @@ export function ClasseHoraireEditor({
                           onCommit={(n) => patchDay({ ...d, break_minutes: Math.trunc(n) })}
                         />
                       </td>
-                      <td className="py-1 text-right tabular-nums">
+                      <td className="px-f8 py-f5 text-end tabular-nums">
                         {d.is_rest_day ? "—" : `${num.format(netMinutes(d) / 60)} h`}
                       </td>
                     </tr>

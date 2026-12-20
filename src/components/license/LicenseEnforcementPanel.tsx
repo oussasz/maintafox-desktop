@@ -12,10 +12,10 @@ import { useCallback, useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 
 import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { ErrorState, LoadingState } from "@/components/ui/data-state";
 import { Label } from "@/components/ui/label";
+import { SettingsPanel } from "@/components/ui/settings-panel";
 import { StatusChip } from "@/components/ui/status-chip";
 import { Textarea } from "@/components/ui/textarea";
 import type { Tone } from "@/design-system/tone";
@@ -151,132 +151,125 @@ export function LicenseEnforcementPanel() {
   const reasonOk = reason.trim().length >= LICENSE_REASON_MIN_LENGTH;
 
   return (
-    <Card>
-      <CardHeader className="pb-3">
-        <CardTitle className="text-lg">{t("license.title")}</CardTitle>
-      </CardHeader>
-      <CardContent className="space-y-4">
-        {error != null && status == null ? (
-          <ErrorState
-            error={error}
-            title={t("license.loadError")}
-            onRetry={() => void reload()}
-            retrying={loading}
-          />
-        ) : status == null ? (
-          <LoadingState />
-        ) : (
-          <>
-            <div className="flex flex-wrap items-center gap-2">
+    <SettingsPanel title={t("license.title")}>
+      {error != null && status == null ? (
+        <ErrorState
+          error={error}
+          title={t("license.loadError")}
+          onRetry={() => void reload()}
+          retrying={loading}
+        />
+      ) : status == null ? (
+        <LoadingState />
+      ) : (
+        <>
+          <div className="flex flex-wrap items-center gap-f8">
+            <StatusChip
+              tone={licenseStateTone(status.entitlement_state)}
+              label={`${t("license.entitlement")} : ${stateLabel("entitlement", status.entitlement_state)}`}
+            />
+            <StatusChip
+              tone={licenseStateTone(status.activation_state)}
+              label={`${t("license.activation")} : ${stateLabel("activation", status.activation_state)}`}
+            />
+            <StatusChip
+              tone={licenseStateTone(status.trust_state)}
+              icon={status.trust_state === "trusted" ? ShieldCheck : ShieldAlert}
+              label={`${t("license.trust")} : ${stateLabel("trust", status.trust_state)}`}
+            />
+            {status.policy_sync_pending ? (
+              <StatusChip tone="warning" label={t("license.policySyncPending")} />
+            ) : null}
+            {status.license_edition ? (
               <StatusChip
-                tone={licenseStateTone(status.entitlement_state)}
-                label={`${t("license.entitlement")} : ${stateLabel("entitlement", status.entitlement_state)}`}
+                tone="neutral"
+                label={t("license.edition", {
+                  edition: editionLabel(status.license_edition) ?? status.license_edition,
+                })}
               />
-              <StatusChip
-                tone={licenseStateTone(status.activation_state)}
-                label={`${t("license.activation")} : ${stateLabel("activation", status.activation_state)}`}
-              />
-              <StatusChip
-                tone={licenseStateTone(status.trust_state)}
-                icon={status.trust_state === "trusted" ? ShieldCheck : ShieldAlert}
-                label={`${t("license.trust")} : ${stateLabel("trust", status.trust_state)}`}
-              />
-              {status.policy_sync_pending ? (
-                <StatusChip tone="warning" label={t("license.policySyncPending")} />
-              ) : null}
-              {status.license_edition ? (
-                <StatusChip
-                  tone="neutral"
-                  label={t("license.edition", {
-                    edition: editionLabel(status.license_edition) ?? status.license_edition,
-                  })}
-                />
-              ) : null}
+            ) : null}
+          </div>
+
+          <p className="rounded-tile border border-surface-border bg-surface-2 px-f13 py-f8 text-sm text-text-secondary">
+            {t(`license.${licenseAdviceKey(status)}`)}
+          </p>
+
+          <dl className="grid gap-f5 text-sm text-text-muted sm:grid-cols-2">
+            <div>
+              <dt className="inline">{t("license.pendingWrites")} </dt>
+              <dd className="inline font-medium text-text-primary">
+                {status.pending_local_writes}
+              </dd>
             </div>
-
-            <p className="rounded-tile border border-surface-border bg-surface-2 px-3 py-2 text-sm text-text-secondary">
-              {t(`license.${licenseAdviceKey(status)}`)}
-            </p>
-
-            <dl className="grid gap-1 text-sm text-text-muted sm:grid-cols-2">
+            {status.last_admin_action ? (
               <div>
-                <dt className="inline">{t("license.pendingWrites")} </dt>
+                <dt className="inline">{t("license.lastAction")} </dt>
                 <dd className="inline font-medium text-text-primary">
-                  {status.pending_local_writes}
+                  {t(`license.actions.${status.last_admin_action}.label`, {
+                    defaultValue: t("license.actions.other"),
+                  })}
+                  {status.last_admin_action_at
+                    ? ` · ${formatDateTime(status.last_admin_action_at)}`
+                    : ""}
                 </dd>
               </div>
-              {status.last_admin_action ? (
-                <div>
-                  <dt className="inline">{t("license.lastAction")} </dt>
-                  <dd className="inline font-medium text-text-primary">
-                    {t(`license.actions.${status.last_admin_action}.label`, {
-                      defaultValue: t("license.actions.other"),
-                    })}
-                    {status.last_admin_action_at
-                      ? ` · ${formatDateTime(status.last_admin_action_at)}`
-                      : ""}
-                  </dd>
-                </div>
-              ) : null}
-            </dl>
+            ) : null}
+          </dl>
 
-            {canManage ? (
-              <div className="flex flex-wrap gap-2">
-                {(["suspend", "revoke", "reactivate"] as const).map((action) => (
-                  <Button
-                    key={action}
-                    variant={action === "reactivate" ? "default" : "outline"}
-                    onClick={() => openAction(action)}
-                  >
-                    {t(`license.actions.${action}.label`)}
-                  </Button>
-                ))}
+          {canManage ? (
+            <div className="flex flex-wrap gap-f8">
+              {(["suspend", "revoke", "reactivate"] as const).map((action) => (
                 <Button
-                  variant="destructive"
-                  disabled={!hasEnvelopeSigner}
-                  title={hasEnvelopeSigner ? undefined : t("license.actions.compromise.noEnvelope")}
-                  onClick={() => openAction("compromise")}
+                  key={action}
+                  variant={action === "reactivate" ? "default" : "outline"}
+                  onClick={() => openAction(action)}
                 >
-                  {t("license.actions.compromise.label")}
+                  {t(`license.actions.${action}.label`)}
                 </Button>
-                {!hasEnvelopeSigner ? (
-                  <p className="basis-full text-xs text-text-muted">
-                    {t("license.actions.compromise.noEnvelope")}
-                  </p>
-                ) : null}
-              </div>
-            ) : null}
+              ))}
+              <Button
+                variant="destructive"
+                disabled={!hasEnvelopeSigner}
+                title={hasEnvelopeSigner ? undefined : t("license.actions.compromise.noEnvelope")}
+                onClick={() => openAction("compromise")}
+              >
+                {t("license.actions.compromise.label")}
+              </Button>
+              {!hasEnvelopeSigner ? (
+                <p className="basis-full text-xs text-text-muted">
+                  {t("license.actions.compromise.noEnvelope")}
+                </p>
+              ) : null}
+            </div>
+          ) : null}
 
-            {status.recent_traces.length > 0 ? (
-              <details className="text-xs text-text-muted">
-                <summary className="cursor-pointer select-none">
-                  {t("license.traces", { count: status.recent_traces.length })}
-                </summary>
-                <ul className="mt-2 space-y-1">
-                  {status.recent_traces.map((trace) => (
-                    <li key={trace.id} className="flex flex-wrap gap-x-2">
-                      <span className="text-text-secondary">
-                        {formatDateTime(trace.occurred_at)}
-                      </span>
-                      {/* Internal event tags and outcomes, shown as plain words; an unknown one as a generic label. */}
-                      <span>
-                        {t(`license.traceEvent.${trace.event_type.replace(/\./g, "_")}`, {
-                          defaultValue: t("license.traceEvent.other"),
-                        })}
-                      </span>
-                      <span>
-                        {t(`license.traceOutcome.${trace.outcome}`, {
-                          defaultValue: t("license.traceOutcome.other"),
-                        })}
-                      </span>
-                    </li>
-                  ))}
-                </ul>
-              </details>
-            ) : null}
-          </>
-        )}
-      </CardContent>
+          {status.recent_traces.length > 0 ? (
+            <details className="text-xs text-text-muted">
+              <summary className="cursor-pointer select-none">
+                {t("license.traces", { count: status.recent_traces.length })}
+              </summary>
+              <ul className="mt-f8 space-y-f5">
+                {status.recent_traces.map((trace) => (
+                  <li key={trace.id} className="flex flex-wrap gap-x-f8">
+                    <span className="text-text-secondary">{formatDateTime(trace.occurred_at)}</span>
+                    {/* Internal event tags and outcomes, shown as plain words; an unknown one as a generic label. */}
+                    <span>
+                      {t(`license.traceEvent.${trace.event_type.replace(/\./g, "_")}`, {
+                        defaultValue: t("license.traceEvent.other"),
+                      })}
+                    </span>
+                    <span>
+                      {t(`license.traceOutcome.${trace.outcome}`, {
+                        defaultValue: t("license.traceOutcome.other"),
+                      })}
+                    </span>
+                  </li>
+                ))}
+              </ul>
+            </details>
+          ) : null}
+        </>
+      )}
 
       <ConfirmDialog
         open={pending != null}
@@ -288,7 +281,7 @@ export function LicenseEnforcementPanel() {
         confirmDisabled={!reasonOk}
         onConfirm={confirmAction}
       >
-        <div className="grid gap-1.5">
+        <div className="grid gap-f5">
           <Label htmlFor="license-action-reason">{t("license.reason")}</Label>
           <Textarea
             id="license-action-reason"
@@ -303,6 +296,6 @@ export function LicenseEnforcementPanel() {
         </div>
       </ConfirmDialog>
       {StepUpDialogElement}
-    </Card>
+    </SettingsPanel>
   );
 }

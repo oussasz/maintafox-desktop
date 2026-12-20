@@ -41,6 +41,8 @@ export { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle }
 export { Badge, badgeVariants } from "./badge";
 export type { BadgeProps } from "./badge";
 export { PanelHeader } from "./panel-header";
+export { SettingsPanel } from "./settings-panel";
+export type { SettingsPanelProps } from "./settings-panel";
 export type { PanelHeaderProps } from "./panel-header";
 export { Separator } from "./separator";
 export { Tabs, TabsContent, TabsList, TabsTrigger } from "./tabs";

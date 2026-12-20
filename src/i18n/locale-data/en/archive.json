@@ -73,7 +73,7 @@
     "withoutHoldHint": "Can be deleted once their retention period ends"
   },
   "explorer": {
-    "filtersTitle": "Browse and filter",
+    "browseTitle": "Browse",
     "tree": "By module, type and year",
     "treeEmpty": "Nothing archived yet.",
     "unknownYear": "Date unknown",
@@ -83,7 +83,6 @@
     "dateFrom": "Archived from",
     "dateTo": "Archived until",
     "apply": "Apply",
-    "reset": "Reset",
     "recordsTitle": "Records",
     "loading": "Loading archived records…",
     "loadError": "The archived records could not be loaded",

@@ -10,6 +10,8 @@ export type EmptyStateProps = {
   actionLabel?: string;
   onAction?: () => void;
   actionDisabled?: boolean;
+  /** More actions, laid out in a row under the primary one. */
+  children?: ReactNode;
   className?: string;
 };
 
@@ -23,23 +25,25 @@ export function EmptyState({
   actionLabel,
   onAction,
   actionDisabled,
+  children,
   className,
 }: EmptyStateProps) {
   return (
     <div
       className={cn(
-        "flex flex-col items-center justify-center gap-2 rounded-tile border border-dashed px-6 py-10 text-center",
+        "flex flex-col items-center justify-center gap-f8 rounded-tile border border-dashed border-surface-border px-f21 py-f34 text-center",
         className,
       )}
     >
-      {icon ? <div className="text-muted-foreground mb-1">{icon}</div> : null}
-      <p className="text-sm font-medium text-foreground">{title}</p>
-      {description ? <p className="text-muted-foreground max-w-sm text-xs">{description}</p> : null}
+      {icon ? <div className="text-text-muted">{icon}</div> : null}
+      <p className="text-sm font-medium text-text-primary">{title}</p>
+      {description ? <p className="max-w-sm text-xs text-text-muted">{description}</p> : null}
       {actionLabel && onAction ? (
-        <Button size="sm" className="mt-2" onClick={onAction} disabled={actionDisabled}>
+        <Button size="sm" className="mt-f8" onClick={onAction} disabled={actionDisabled}>
           {actionLabel}
         </Button>
       ) : null}
+      {children}
     </div>
   );
 }

@@ -6,10 +6,12 @@
  * and acts on this list (backend: `list_wo_parts_to_issue`, `issue_wo_part_to_issue`,
  * `cancel_wo_part_to_issue`).
  */
+import type { ColumnDef } from "@tanstack/react-table";
 import { ClipboardList } from "lucide-react";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
 
+import { DataTable } from "@/components/data/DataTable";
 import { Button } from "@/components/ui/button";
 import { ErrorState } from "@/components/ui/data-state";
 import { DecimalField } from "@/components/ui/decimal-field";
@@ -21,6 +23,8 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
+import { EmptyState } from "@/components/ui/empty-state";
+import { HelpHint } from "@/components/ui/help-hint";
 import { Label } from "@/components/ui/label";
 import {
   Select,
@@ -30,7 +34,9 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
+import { mfCard, mfEntityForm } from "@/design-system/tokens";
 import { useFormatters } from "@/hooks/use-formatters";
+import { cn } from "@/lib/utils";
 import { listInventoryStockBalances } from "@/services/inventory-service";
 import {
   cancelWoPartToIssue,
@@ -47,6 +53,10 @@ type Action = { kind: "issue" | "cancel"; row: WoPartToIssue };
 
 function partLabel(row: WoPartToIssue): string {
   return row.article_label ?? row.article_ref ?? `#${row.id}`;
+}
+
+function unit(row: WoPartToIssue): string {
+  return row.unit_symbol ?? "";
 }
 
 export function PartsToIssuePanel({
@@ -115,13 +125,13 @@ export function PartsToIssuePanel({
     };
   }, [needsLocation, articleId]);
 
-  const open = (kind: Action["kind"], row: WoPartToIssue) => {
+  const open = useCallback((kind: Action["kind"], row: WoPartToIssue) => {
     setAction({ kind, row });
     setQuantity(row.pending_issue_qty);
     setReason("");
     setLocationId("");
     setActionError(null);
-  };
+  }, []);
 
   const corrected =
     action?.kind === "issue" && quantity != null && quantity !== action.row.pending_issue_qty;
@@ -169,75 +179,95 @@ export function PartsToIssuePanel({
     }
   };
 
-  const unit = (row: WoPartToIssue) => row.unit_symbol ?? "";
+  const columns = useMemo<ColumnDef<WoPartToIssue>[]>(
+    () => [
+      {
+        id: "workOrder",
+        header: t("issueDesk.toIssue.workOrder"),
+        enableSorting: false,
+        meta: { frozen: true },
+        cell: ({ row }) => (
+          <div className="flex items-center gap-f8">
+            <span className="font-medium">{row.original.wo_code}</span>
+            {row.original.wo_title ? (
+              <span className="text-xs text-text-muted">{row.original.wo_title}</span>
+            ) : null}
+          </div>
+        ),
+      },
+      {
+        id: "part",
+        header: t("issueDesk.toIssue.part"),
+        enableSorting: false,
+        cell: ({ row }) => partLabel(row.original),
+      },
+      {
+        id: "quantity",
+        header: t("issueDesk.toIssue.quantity"),
+        enableSorting: false,
+        meta: { className: "text-end" },
+        cell: ({ row }) => (
+          <span className="tabular-nums">
+            {qty(row.original.pending_issue_qty)} {unit(row.original)}
+          </span>
+        ),
+      },
+      {
+        id: "location",
+        header: t("issueDesk.toIssue.location"),
+        enableSorting: false,
+        cell: ({ row }) =>
+          row.original.location_label ?? (
+            <span className="text-text-muted">{t("issueDesk.toIssue.noLocation")}</span>
+          ),
+      },
+      {
+        id: "actions",
+        header: "",
+        enableSorting: false,
+        enableResizing: false,
+        meta: { className: "text-end" },
+        cell: ({ row }) => (
+          <div className="flex justify-end gap-f8">
+            <Button size="compact" onClick={() => open("issue", row.original)}>
+              {t("issueDesk.toIssue.issue")}
+            </Button>
+            <Button size="compact" variant="outline" onClick={() => open("cancel", row.original)}>
+              {t("issueDesk.toIssue.cancel")}
+            </Button>
+          </div>
+        ),
+      },
+    ],
+    [t, qty, open],
+  );
 
   return (
-    <section
-      aria-labelledby="inv-parts-to-issue-title"
-      className="rounded-card border border-surface-border p-4"
-    >
-      <div className="mb-3 flex items-start gap-3">
-        <ClipboardList className="mt-0.5 h-5 w-5 text-text-muted" aria-hidden />
-        <div>
-          <h2 id="inv-parts-to-issue-title" className="text-base font-semibold">
-            {t("issueDesk.toIssue.title")}
-            {rows.length > 0 ? ` (${rows.length})` : ""}
-          </h2>
-          <p className="text-sm text-text-muted">{t("issueDesk.toIssue.description")}</p>
-        </div>
+    <section aria-labelledby="inv-parts-to-issue-title" className={cn(mfCard.panel, "space-y-f13")}>
+      <div className="flex items-center gap-f8">
+        <ClipboardList className="size-f21 text-text-muted" aria-hidden />
+        <h2 id="inv-parts-to-issue-title" className={mfEntityForm.title}>
+          {t("issueDesk.toIssue.title")}
+          {rows.length > 0 ? ` (${rows.length})` : ""}
+        </h2>
+        <HelpHint label={t("issueDesk.toIssue.title")}>
+          <p>{t("issueDesk.toIssue.description")}</p>
+        </HelpHint>
       </div>
 
       {loadError ? (
         <ErrorState error={loadError} title={t("issueDesk.toIssue.loadFailed")} />
       ) : rows.length === 0 ? (
-        <p className="text-sm text-text-muted">{t("issueDesk.toIssue.empty")}</p>
+        <EmptyState title={t("issueDesk.toIssue.empty")} />
       ) : (
-        <div className="overflow-x-auto">
-          <table className="w-full text-sm">
-            <thead>
-              <tr className="border-b border-surface-border text-left text-xs text-text-muted">
-                <th className="py-2 pr-3 font-medium">{t("issueDesk.toIssue.workOrder")}</th>
-                <th className="py-2 pr-3 font-medium">{t("issueDesk.toIssue.part")}</th>
-                <th className="py-2 pr-3 text-right font-medium">
-                  {t("issueDesk.toIssue.quantity")}
-                </th>
-                <th className="py-2 pr-3 font-medium">{t("issueDesk.toIssue.location")}</th>
-                <th className="py-2" />
-              </tr>
-            </thead>
-            <tbody>
-              {rows.map((row) => (
-                <tr key={row.id} className="border-b border-surface-border last:border-0">
-                  <td className="py-2 pr-3">
-                    <span className="font-mono">{row.wo_code}</span>
-                    {row.wo_title ? (
-                      <span className="block text-xs text-text-muted">{row.wo_title}</span>
-                    ) : null}
-                  </td>
-                  <td className="py-2 pr-3">{partLabel(row)}</td>
-                  <td className="py-2 pr-3 text-right tabular-nums">
-                    {qty(row.pending_issue_qty)} {unit(row)}
-                  </td>
-                  <td className="py-2 pr-3">
-                    {row.location_label ?? (
-                      <span className="text-text-muted">{t("issueDesk.toIssue.noLocation")}</span>
-                    )}
-                  </td>
-                  <td className="py-2 text-right">
-                    <div className="flex justify-end gap-2">
-                      <Button size="sm" onClick={() => open("issue", row)}>
-                        {t("issueDesk.toIssue.issue")}
-                      </Button>
-                      <Button size="sm" variant="outline" onClick={() => open("cancel", row)}>
-                        {t("issueDesk.toIssue.cancel")}
-                      </Button>
-                    </div>
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
+        <DataTable
+          columns={columns}
+          data={rows}
+          density="compact"
+          paginated={false}
+          scrollLabel={t("issueDesk.toIssue.title")}
+          storageKey="inventory-parts-to-issue"
+        />
       )}
 
       <Dialog open={action != null} onOpenChange={(next) => !busy && !next && setAction(null)}>

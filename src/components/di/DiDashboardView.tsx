@@ -11,6 +11,7 @@
  *   urgency mix, monthly trend, most reported equipment, overdue requests.
  */
 
+import type { ColumnDef } from "@tanstack/react-table";
 import {
   AlertTriangle,
   CheckCircle2,
@@ -22,10 +23,11 @@ import {
   Timer,
   Wrench,
 } from "lucide-react";
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
 
 import { useUrgencyScale } from "@/components/common/urgency/use-urgency-scale";
+import { DataTable } from "@/components/data/DataTable";
 import type { DiQueueSelection } from "@/components/di/DiQueueBar";
 import { dispositionLabelKey } from "@/components/di/disposition-meta";
 import { diStatusToI18nKey } from "@/components/di/status-meta";
@@ -38,6 +40,7 @@ import { useFormatters } from "@/hooks/use-formatters";
 import { cn } from "@/lib/utils";
 import { useDiStatsStore } from "@/stores/di-stats-store";
 import { useDiStore } from "@/stores/di-store";
+import type { DiBacklogStatus } from "@shared/ipc-types";
 
 type TrendPeriod = "3M" | "6M" | "12M" | "24M" | "all";
 const PERIODS: TrendPeriod[] = ["3M", "6M", "12M", "24M", "all"];
@@ -80,6 +83,51 @@ export function DiDashboardView({ onOpenQueue }: DiDashboardViewProps) {
     },
     [setFilter, loadStats],
   );
+
+  const backlogColumns = useMemo<ColumnDef<DiBacklogStatus>[]>(() => {
+    const ageDays = (v: number) => formatNumber(v, { maximumFractionDigits: v < 10 ? 1 : 0 });
+    const END = { className: "text-end" } as const;
+    return [
+      {
+        id: "status",
+        header: t("list.columns.status"),
+        enableSorting: false,
+        meta: { grow: true, growMinClass: "min-w-[8rem]" },
+        cell: ({ row: { original: b } }) => t(`status.${diStatusToI18nKey(b.status)}` as const),
+      },
+      {
+        id: "count",
+        header: t("dashboard.count"),
+        enableSorting: false,
+        meta: END,
+        cell: ({ row: { original: b } }) => (
+          <span className="tabular-nums">{formatNumber(b.count)}</span>
+        ),
+      },
+      {
+        id: "avgAge",
+        header: t("dashboard.avgAge"),
+        enableSorting: false,
+        meta: END,
+        cell: ({ row: { original: b } }) => (
+          <span className="tabular-nums">
+            {t("dashboard.daysValue", { days: ageDays(b.avg_age_days) })}
+          </span>
+        ),
+      },
+      {
+        id: "oldest",
+        header: t("dashboard.oldest"),
+        enableSorting: false,
+        meta: END,
+        cell: ({ row: { original: b } }) => (
+          <span className="tabular-nums">
+            {t("dashboard.daysValue", { days: ageDays(b.max_age_days) })}
+          </span>
+        ),
+      },
+    ];
+  }, [t, formatNumber]);
 
   if (loading && !stats) return <LoadingState label={t("dashboard.loading")} />;
   if (error && !stats) {
@@ -215,34 +263,14 @@ export function DiDashboardView({ onOpenQueue }: DiDashboardViewProps) {
           {stats.backlog_by_status.length === 0 ? (
             <p className="text-xs text-text-muted">{t("dashboard.noBacklog")}</p>
           ) : (
-            <table className="w-full text-xs">
-              <thead>
-                <tr className="text-left text-text-muted border-b border-surface-border">
-                  <th className="pb-1.5 font-medium">{t("list.columns.status")}</th>
-                  <th className="pb-1.5 font-medium text-right">{t("dashboard.count")}</th>
-                  <th className="pb-1.5 font-medium text-right">{t("dashboard.avgAge")}</th>
-                  <th className="pb-1.5 font-medium text-right">{t("dashboard.oldest")}</th>
-                </tr>
-              </thead>
-              <tbody>
-                {stats.backlog_by_status.map((b) => (
-                  <tr key={b.status} className="border-b border-surface-border last:border-0">
-                    <td className="py-1.5">
-                      {t(`status.${diStatusToI18nKey(b.status)}` as const)}
-                    </td>
-                    <td className="py-1.5 text-right font-mono tabular-nums">
-                      {formatNumber(b.count)}
-                    </td>
-                    <td className="py-1.5 text-right font-mono tabular-nums">
-                      {t("dashboard.daysValue", { days: days(b.avg_age_days) })}
-                    </td>
-                    <td className="py-1.5 text-right font-mono tabular-nums">
-                      {t("dashboard.daysValue", { days: days(b.max_age_days) })}
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
+            <DataTable
+              columns={backlogColumns}
+              data={stats.backlog_by_status}
+              density="compact"
+              paginated={false}
+              scrollLabel={t("dashboard.backlogByStatus")}
+              storageKey="di-dashboard-backlog-status"
+            />
           )}
         </section>
 
@@ -428,10 +456,11 @@ export function DiDashboardView({ onOpenQueue }: DiDashboardViewProps) {
             <ul className="space-y-1">
               {stats.overdue_dis.map((d) => (
                 <li key={d.id}>
-                  <button
+                  <Button
                     type="button"
+                    variant="ghost"
                     onClick={() => void openDi(d.id)}
-                    className="flex w-full items-center gap-2 rounded-control px-1 py-1.5 text-left text-xs hover:bg-surface-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                    className="w-full justify-start gap-f8 px-f8 text-xs font-normal"
                   >
                     <span className="font-mono text-text-muted">{d.code}</span>
                     <span className="min-w-0 flex-1 truncate">{d.title}</span>
@@ -444,7 +473,7 @@ export function DiDashboardView({ onOpenQueue }: DiDashboardViewProps) {
                       }
                       tone="danger"
                     />
-                  </button>
+                  </Button>
                 </li>
               ))}
             </ul>

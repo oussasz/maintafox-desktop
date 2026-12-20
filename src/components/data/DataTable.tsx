@@ -142,6 +142,11 @@ export interface DataTableProps<TData, TValue> {
    * sits at the bottom of the visible area, like a data grid) instead of only the height of its rows.
    */
   fillHeight?: boolean;
+  /**
+   * Comfortable tables: no height limit, so every row shows and the page scrolls (a short, fixed
+   * list that must not scroll inside its own frame). Default false.
+   */
+  unboundedHeight?: boolean;
   /** Sort applied when the table mounts (the user can change it from the headers). */
   initialSorting?: SortingState | undefined;
   /**
@@ -195,6 +200,7 @@ function TableFrame({
   compact,
   label,
   fillHeight,
+  unboundedHeight,
   fadeStart,
   fixedWidth,
   children,
@@ -202,6 +208,7 @@ function TableFrame({
   compact: boolean;
   label?: string | undefined;
   fillHeight: boolean;
+  unboundedHeight: boolean;
   fadeStart: boolean;
   /** Every column has a width the user set: the table is exactly as wide as their sum. */
   fixedWidth: number | null;
@@ -209,7 +216,7 @@ function TableFrame({
 }) {
   const tableStyle = fixedWidth != null ? { width: fixedWidth } : undefined;
   const frame = useRef<HTMLDivElement>(null);
-  useViewportBoundedHeight(frame, !compact, COMFORTABLE_MIN_HEIGHT);
+  useViewportBoundedHeight(frame, !compact && !unboundedHeight, COMFORTABLE_MIN_HEIGHT);
   if (!compact) {
     return (
       <div ref={frame} className="relative w-full overflow-auto">
@@ -268,6 +275,7 @@ export function DataTable<TData, TValue>({
   density = "comfortable",
   scrollLabel,
   fillHeight = false,
+  unboundedHeight = false,
   initialSorting,
   serverSorting,
   storageKey,
@@ -393,6 +401,7 @@ export function DataTable<TData, TValue>({
           compact={compact}
           label={scrollLabel}
           fillHeight={fillHeight}
+          unboundedHeight={unboundedHeight}
           fadeStart={frozenIds.length === 0}
           fixedWidth={fixedWidth}
         >

@@ -1,16 +1,12 @@
-import {
-  ArchiveRestore,
-  HardDriveDownload,
-  History,
-  Loader2,
-  RotateCcw,
-  Search,
-} from "lucide-react";
-import { useCallback, useEffect, useRef, useState } from "react";
+import type { ColumnDef } from "@tanstack/react-table";
+import { ArchiveRestore, HardDriveDownload, History, RotateCcw, Search } from "lucide-react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 
+import { DataTable } from "@/components/data/DataTable";
 import { BackupDestinationCard } from "@/components/settings/BackupDestinationCard";
 import { Button } from "@/components/ui/button";
+import { LoadingState } from "@/components/ui/data-state";
 import {
   Dialog,
   DialogContent,
@@ -19,8 +15,11 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
+import { EmptyState } from "@/components/ui/empty-state";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { SettingsPanel } from "@/components/ui/settings-panel";
+import { mfEntityForm } from "@/design-system/tokens";
 import { useFormatters } from "@/hooks/use-formatters";
 import { useStepUp, isStepUpCancelled } from "@/hooks/use-step-up";
 import { appErrorReason } from "@/lib/app-error";
@@ -97,7 +96,7 @@ export function BackupProgressBar({
         ? t("backupOps.progress.database")
         : t(`backupOps.progress.${progress.operation}`);
   return (
-    <div className="space-y-1" data-testid="backup-progress">
+    <div className="space-y-f5" data-testid="backup-progress">
       <div className="flex justify-between text-xs text-text-muted">
         <span>{label}</span>
         {percent !== null ? (
@@ -112,7 +111,7 @@ export function BackupProgressBar({
         aria-valuemin={0}
         aria-valuemax={100}
         aria-valuenow={percent ?? undefined}
-        className="h-2 w-full overflow-hidden rounded-full bg-muted"
+        className="h-f8 w-full overflow-hidden rounded-chip bg-surface-2"
       >
         <div className="h-full bg-primary transition-all" style={{ width: `${percent ?? 5}%` }} />
       </div>
@@ -126,7 +125,7 @@ export function BackupSummary({ result }: { result: RestoreTestResult }) {
   const { formatBytes, formatDateTime } = useFormatters();
   const isArchive = result.format === "archive";
   return (
-    <div className="space-y-1 rounded-tile border border-border bg-muted/40 p-3 text-sm">
+    <div className="space-y-f5 rounded-tile border border-surface-border bg-surface-2/40 p-f13 text-sm">
       <p className="font-medium">
         {isArchive ? t("backupOps.summary.archive") : t("backupOps.summary.databaseOnly")}
       </p>
@@ -162,7 +161,7 @@ export function BackupSummary({ result }: { result: RestoreTestResult }) {
             : t("backupOps.summary.notRecorded")}
       </p>
       {result.warnings.length > 0 ? (
-        <ul className="list-disc pl-5 text-tone-warning-fg">
+        <ul className="list-disc pl-f21 text-tone-warning-fg">
           {result.warnings.map((w) => (
             <li key={w}>{w}</li>
           ))}
@@ -173,7 +172,7 @@ export function BackupSummary({ result }: { result: RestoreTestResult }) {
           <summary className="cursor-pointer">
             {t("backupOps.summary.skipped", { count: result.skipped_files.length })}
           </summary>
-          <ul className="mt-1 list-disc pl-5 text-xs">
+          <ul className="mt-f5 list-disc pl-f21 text-xs">
             {result.skipped_files.map((f) => (
               <li key={f.path} className="break-all">
                 {f.path}
@@ -418,20 +417,56 @@ export function BackupOperationsPanel({ onToast }: BackupOperationsPanelProps) {
 
   const restoreBusy = restore !== null && (restore.checking || restore.restoring);
 
-  return (
-    <div className="space-y-4 rounded-card border border-border p-4">
-      <div>
-        <h3 className="text-base font-semibold">{t("backupOps.title")}</h3>
-        <p className="text-sm text-text-muted">{t("backupOps.description")}</p>
-      </div>
+  const runColumns = useMemo<ColumnDef<BackupRunRecord>[]>(
+    () => [
+      {
+        id: "started_at",
+        header: t("backupOps.colStarted"),
+        cell: ({ row }) => (
+          <span className="whitespace-nowrap">{formatDateTime(row.original.started_at)}</span>
+        ),
+      },
+      {
+        id: "trigger",
+        header: t("backupOps.colTrigger"),
+        cell: ({ row }) => formatTrigger(row.original.trigger),
+      },
+      {
+        id: "status",
+        header: t("backupOps.colStatus"),
+        cell: ({ row }) => (
+          <span title={row.original.error_message ?? undefined}>
+            {formatRunStatus(row.original.status)}
+          </span>
+        ),
+      },
+      {
+        id: "size",
+        header: t("backupOps.colSize"),
+        cell: ({ row }) => (
+          <span className="whitespace-nowrap">
+            {row.original.file_size_bytes !== null ? formatBytes(row.original.file_size_bytes) : ""}
+          </span>
+        ),
+      },
+      {
+        id: "path",
+        header: t("backupOps.colPath"),
+        cell: ({ row }) => (
+          <span className="block max-w-[14rem] truncate" title={row.original.output_path}>
+            {row.original.output_path}
+          </span>
+        ),
+      },
+    ],
+    [formatBytes, formatDateTime, formatRunStatus, formatTrigger, t],
+  );
 
-      <div className="flex flex-wrap gap-2">
-        <Button type="button" onClick={() => void handleRunBackup()} disabled={busy}>
-          {busy ? (
-            <Loader2 className="mr-2 animate-spin" />
-          ) : (
-            <HardDriveDownload className="mr-2" />
-          )}
+  return (
+    <SettingsPanel title={t("backupOps.title")} description={t("backupOps.description")}>
+      <div className="flex flex-wrap gap-f8">
+        <Button type="button" onClick={() => void handleRunBackup()} loading={busy}>
+          <HardDriveDownload />
           {t("backupOps.run")}
         </Button>
         <Button
@@ -440,7 +475,7 @@ export function BackupOperationsPanel({ onToast }: BackupOperationsPanelProps) {
           onClick={() => void handleChooseBackup("check")}
           disabled={busy}
         >
-          <Search className="mr-2" />
+          <Search />
           {t("backupOps.validate")}
         </Button>
         <Button
@@ -449,7 +484,7 @@ export function BackupOperationsPanel({ onToast }: BackupOperationsPanelProps) {
           onClick={() => void handleChooseBackup("restore")}
           disabled={busy}
         >
-          <ArchiveRestore className="mr-2" />
+          <ArchiveRestore />
           {t("backupOps.restore")}
         </Button>
       </div>
@@ -458,60 +493,35 @@ export function BackupOperationsPanel({ onToast }: BackupOperationsPanelProps) {
 
       <BackupDestinationCard onToast={onToast} withStepUp={withStepUp} refreshKey={backupsMade} />
 
-      <div>
-        <h4 className="mb-2 flex items-center gap-2 text-sm font-medium">
-          <History className="h-4 w-4" />
+      <div className="space-y-f8">
+        <h4 className={`${mfEntityForm.sectionTitle} flex items-center gap-f8`}>
+          <History className="size-f13" />
           {t("backupOps.history")}
         </h4>
         {loadingRuns ? (
-          <p className="text-sm text-text-muted">{t("page.loading")}</p>
+          <LoadingState label={t("page.loading")} className="py-f13" />
         ) : runs.length === 0 ? (
-          <p className="text-sm text-text-muted">{t("backupOps.historyEmpty")}</p>
+          <EmptyState title={t("backupOps.historyEmpty")} />
         ) : (
-          <div className="max-h-48 overflow-auto rounded-tile border border-border">
-            <table className="w-full text-sm">
-              <thead className="bg-muted/50 text-left text-text-muted">
-                <tr>
-                  <th className="px-3 py-2">{t("backupOps.colStarted")}</th>
-                  <th className="px-3 py-2">{t("backupOps.colTrigger")}</th>
-                  <th className="px-3 py-2">{t("backupOps.colStatus")}</th>
-                  <th className="px-3 py-2">{t("backupOps.colSize")}</th>
-                  <th className="px-3 py-2">{t("backupOps.colPath")}</th>
-                </tr>
-              </thead>
-              <tbody>
-                {runs.map((run) => (
-                  <tr key={run.id} className="border-t border-border">
-                    <td className="whitespace-nowrap px-3 py-2">
-                      {formatDateTime(run.started_at)}
-                    </td>
-                    <td className="px-3 py-2">{formatTrigger(run.trigger)}</td>
-                    <td className="px-3 py-2" title={run.error_message ?? undefined}>
-                      {formatRunStatus(run.status)}
-                    </td>
-                    <td className="whitespace-nowrap px-3 py-2">
-                      {run.file_size_bytes !== null ? formatBytes(run.file_size_bytes) : ""}
-                    </td>
-                    <td className="max-w-[14rem] truncate px-3 py-2" title={run.output_path}>
-                      {run.output_path}
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
+          <DataTable
+            columns={runColumns}
+            data={runs}
+            pageSize={10}
+            resizableColumns={false}
+            storageKey="settings-backup-runs"
+          />
         )}
       </div>
 
       {/* Kept apart and folded: erasing everything is never next to the everyday actions. */}
-      <details className="mt-6 space-y-2 rounded-tile border border-destructive/30 bg-destructive/5 p-3">
-        <summary className="flex cursor-pointer items-center gap-2 text-sm font-medium text-destructive">
-          <RotateCcw className="h-4 w-4" />
+      <details className="space-y-f8 rounded-tile border border-tone-danger-border bg-tone-danger-bg p-f13">
+        <summary className="flex cursor-pointer items-center gap-f8 text-sm font-medium text-tone-danger-fg">
+          <RotateCcw className="size-f13" />
           {t("backupOps.resetTitle")}
         </summary>
         <p className="text-xs text-text-muted">{t("backupOps.resetDescription")}</p>
-        <div className="flex flex-col gap-2 sm:flex-row sm:items-end">
-          <div className="flex-1 space-y-1">
+        <div className="flex flex-col gap-f8 sm:flex-row sm:items-end">
+          <div className="flex-1 space-y-f5">
             <Label htmlFor="factory-reset-phrase">{t("backupOps.resetPhraseLabel")}</Label>
             <Input
               id="factory-reset-phrase"
@@ -546,14 +556,14 @@ export function BackupOperationsPanel({ onToast }: BackupOperationsPanelProps) {
             <BackupProgressBar progress={progress} restoring={restore.restoring} />
           ) : null}
           {restore?.checking && !progress ? (
-            <p className="flex items-center gap-2 text-sm text-text-muted">
-              <Loader2 className="h-4 w-4 animate-spin" />
-              {t("backupOps.restoreChecking")}
-            </p>
+            <LoadingState
+              label={t("backupOps.restoreChecking")}
+              className="justify-start px-0 py-0"
+            />
           ) : null}
 
           {restore?.needsKey && !restore.result ? (
-            <div className="space-y-2">
+            <div className="space-y-f8">
               <p className="text-sm">{t("backupOps.otherPcBody")}</p>
               <Label htmlFor="restore-recovery-key">{t("backupOps.recoveryKeyLabel")}</Label>
               <Input
@@ -576,7 +586,7 @@ export function BackupOperationsPanel({ onToast }: BackupOperationsPanelProps) {
           ) : null}
 
           {restore?.error ? (
-            <p role="alert" className="text-sm text-destructive">
+            <p role="alert" className="text-sm text-text-danger">
               {restore.error}
             </p>
           ) : null}
@@ -607,10 +617,10 @@ export function BackupOperationsPanel({ onToast }: BackupOperationsPanelProps) {
               <Button
                 type="button"
                 variant="destructive"
+                loading={restore.restoring}
                 disabled={!restore.result || restoreBusy}
                 onClick={() => void handleConfirmRestore()}
               >
-                {restore.restoring ? <Loader2 className="mr-2 animate-spin" /> : null}
                 {t("backupOps.restoreConfirmAction")}
               </Button>
             ) : null}
@@ -619,6 +629,6 @@ export function BackupOperationsPanel({ onToast }: BackupOperationsPanelProps) {
       </Dialog>
 
       {StepUpDialogElement}
-    </div>
+    </SettingsPanel>
   );
 }

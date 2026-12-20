@@ -3,12 +3,15 @@
  * category, the amount of each version and the gap between them.
  */
 
-import { useEffect, useMemo, useState } from "react";
+import type { ColumnDef } from "@tanstack/react-table";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
 
+import { DataTable } from "@/components/data/DataTable";
 import { compareBudgetLines, roundCents } from "@/components/finance/budget-compare";
 import { useFinanceCatalogs } from "@/components/finance/use-finance-catalogs";
-import { ErrorState } from "@/components/ui/data-state";
+import { ErrorState, LoadingState } from "@/components/ui/data-state";
+import { HelpHint } from "@/components/ui/help-hint";
 import { Label } from "@/components/ui/label";
 import {
   Select,
@@ -17,12 +20,22 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
+import { mfEntityForm } from "@/design-system/tokens";
 import { useFormatters } from "@/hooks/use-formatters";
 import { listBudgetLines } from "@/services/budget-service";
 import type { BudgetLine, BudgetVersion } from "@shared/ipc-types";
 
-const TH = "px-3 py-2 text-start font-semibold";
-const NUM = "px-3 py-2 text-end font-mono tabular-nums";
+/** One line of the comparison table: a cost centre × category, or the closing total. */
+interface CompareRow {
+  key: string;
+  total: boolean;
+  costCenterCode: string;
+  costCenterName: string;
+  bucket: string;
+  left: number;
+  right: number;
+  delta: number;
+}
 
 function versionName(v: BudgetVersion, untitled: string): string {
   return `${v.title ?? untitled} · v${v.version_no}`;
@@ -98,13 +111,107 @@ export function BudgetVersionCompare({
   const totalGap = roundCents(totalRight - totalLeft);
   const untitled = t("planning.untitled");
 
-  const gap = (value: number): string =>
-    !sameCurrency || value === 0
-      ? "—"
-      : `${value > 0 ? "+" : ""}${formatCurrency(value, currencyLeft)}`;
+  const gap = useCallback(
+    (value: number): string =>
+      !sameCurrency || value === 0
+        ? "—"
+        : `${value > 0 ? "+" : ""}${formatCurrency(value, currencyLeft)}`,
+    [sameCurrency, formatCurrency, currencyLeft],
+  );
+
+  const tableRows = useMemo<CompareRow[]>(
+    () =>
+      rows.length === 0
+        ? []
+        : [
+            ...rows.map((r) => ({
+              key: r.key,
+              total: false,
+              costCenterCode: r.costCenterCode,
+              costCenterName: r.costCenterName,
+              bucket: r.bucket,
+              left: r.left,
+              right: r.right,
+              delta: r.delta,
+            })),
+            {
+              key: "total",
+              total: true,
+              costCenterCode: "",
+              costCenterName: "",
+              bucket: "",
+              left: totalLeft,
+              right: totalRight,
+              delta: totalGap,
+            },
+          ],
+    [rows, totalLeft, totalRight, totalGap],
+  );
+  const leftName = left ? versionName(left, untitled) : "";
+  const rightName = right ? versionName(right, untitled) : "";
+  const columns = useMemo<ColumnDef<CompareRow>[]>(() => {
+    const money = (r: CompareRow, value: number, currency: string) => (
+      <span className={r.total ? "font-mono font-semibold tabular-nums" : "font-mono tabular-nums"}>
+        {formatCurrency(value, currency)}
+      </span>
+    );
+    return [
+      {
+        id: "costCenter",
+        header: t("planning.col.costCenter"),
+        enableSorting: false,
+        meta: { grow: true, growMinClass: "min-w-[13rem]" },
+        cell: ({ row }) => {
+          const r = row.original;
+          if (r.total) return <span className="font-semibold">{t("compare.total")}</span>;
+          return (
+            <span title={`${r.costCenterCode} ${r.costCenterName}`}>
+              {r.costCenterCode}
+              <span className="ms-f8 text-xs text-text-muted">{r.costCenterName}</span>
+            </span>
+          );
+        },
+      },
+      {
+        id: "category",
+        header: t("planning.col.category"),
+        enableSorting: false,
+        cell: ({ row }) => (row.original.total ? null : categoryLabel(row.original.bucket)),
+      },
+      {
+        id: "left",
+        header: leftName,
+        enableSorting: false,
+        meta: { className: "text-end" },
+        cell: ({ row }) => money(row.original, row.original.left, currencyLeft),
+      },
+      {
+        id: "right",
+        header: rightName,
+        enableSorting: false,
+        meta: { className: "text-end" },
+        cell: ({ row }) => money(row.original, row.original.right, currencyRight),
+      },
+      {
+        id: "gap",
+        header: t("compare.gap"),
+        enableSorting: false,
+        meta: { className: "text-end" },
+        cell: ({ row }) => (
+          <span
+            className={
+              row.original.total ? "font-mono font-semibold tabular-nums" : "font-mono tabular-nums"
+            }
+          >
+            {gap(row.original.delta)}
+          </span>
+        ),
+      },
+    ];
+  }, [t, categoryLabel, formatCurrency, gap, leftName, rightName, currencyLeft, currencyRight]);
 
   const picker = (label: string, value: number | null, onChange: (id: number) => void) => (
-    <div className="space-y-1">
+    <div className="space-y-f5">
       <Label>{label}</Label>
       <Select value={value == null ? "" : String(value)} onValueChange={(v) => onChange(Number(v))}>
         <SelectTrigger className="w-64" aria-label={label}>
@@ -122,14 +229,16 @@ export function BudgetVersionCompare({
   );
 
   return (
-    <section aria-labelledby="compare-title" className="space-y-2">
-      <div>
-        <h3 id="compare-title" className="text-sm font-semibold text-text-primary">
+    <section aria-labelledby="compare-title" className="space-y-f8">
+      <div className="flex items-center gap-f5">
+        <h3 id="compare-title" className={mfEntityForm.sectionTitle}>
           {t("compare.title")}
         </h3>
-        <p className="text-xs text-text-muted">{t("compare.hint")}</p>
+        <HelpHint label={t("compare.title")}>
+          <p>{t("compare.hint")}</p>
+        </HelpHint>
       </div>
-      <div className="flex flex-wrap gap-4">
+      <div className="flex flex-wrap gap-f13">
         {picker(t("compare.versionA"), leftId, setLeftId)}
         {picker(t("compare.versionB"), rightId, setRightId)}
       </div>
@@ -138,11 +247,7 @@ export function BudgetVersionCompare({
           {t("compare.sameVersion")}
         </p>
       ) : null}
-      {loading ? (
-        <p role="status" className="text-xs text-text-muted">
-          {t("compare.loading")}
-        </p>
-      ) : null}
+      {loading ? <LoadingState label={t("compare.loading")} /> : null}
       {left && right && !sameVersion && !sameCurrency ? (
         <p role="status" className="text-xs text-text-muted">
           {t("compare.differentCurrencies")}
@@ -150,59 +255,14 @@ export function BudgetVersionCompare({
       ) : null}
       {error ? <ErrorState error={error} title={t("planning.loadError")} /> : null}
       {left && right && !sameVersion && !error && !loading ? (
-        <div className="overflow-x-auto rounded-tile border border-surface-border">
-          <table className="w-full text-sm">
-            <caption className="sr-only">{t("compare.title")}</caption>
-            <thead className="bg-surface-2 text-xs uppercase tracking-wide text-text-secondary">
-              <tr>
-                <th scope="col" className={TH}>
-                  {t("planning.col.costCenter")}
-                </th>
-                <th scope="col" className={TH}>
-                  {t("planning.col.category")}
-                </th>
-                <th scope="col" className="px-3 py-2 text-end font-semibold">
-                  {versionName(left, untitled)}
-                </th>
-                <th scope="col" className="px-3 py-2 text-end font-semibold">
-                  {versionName(right, untitled)}
-                </th>
-                <th scope="col" className="px-3 py-2 text-end font-semibold">
-                  {t("compare.gap")}
-                </th>
-              </tr>
-            </thead>
-            <tbody>
-              {rows.length === 0 ? (
-                <tr>
-                  <td className="px-3 py-3 text-text-muted" colSpan={5}>
-                    {t("compare.noLines")}
-                  </td>
-                </tr>
-              ) : null}
-              {rows.map((r) => (
-                <tr key={r.key} className="border-t border-surface-border">
-                  <td className="px-3 py-2">
-                    {r.costCenterCode}
-                    <span className="ms-2 text-xs text-text-muted">{r.costCenterName}</span>
-                  </td>
-                  <td className="px-3 py-2">{categoryLabel(r.bucket)}</td>
-                  <td className={NUM}>{formatCurrency(r.left, currencyLeft)}</td>
-                  <td className={NUM}>{formatCurrency(r.right, currencyRight)}</td>
-                  <td className={NUM}>{gap(r.delta)}</td>
-                </tr>
-              ))}
-              <tr className="border-t border-surface-border bg-surface-2 font-semibold">
-                <td className="px-3 py-2" colSpan={2}>
-                  {t("compare.total")}
-                </td>
-                <td className={NUM}>{formatCurrency(totalLeft, currencyLeft)}</td>
-                <td className={NUM}>{formatCurrency(totalRight, currencyRight)}</td>
-                <td className={NUM}>{gap(totalGap)}</td>
-              </tr>
-            </tbody>
-          </table>
-        </div>
+        <DataTable
+          columns={columns}
+          data={tableRows}
+          density="compact"
+          paginated={false}
+          emptyMessage={t("compare.noLines")}
+          storageKey="budget-version-compare"
+        />
       ) : null}
     </section>
   );

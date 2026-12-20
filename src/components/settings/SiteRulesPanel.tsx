@@ -8,7 +8,6 @@ import { History, ShieldAlert } from "lucide-react";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
 
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { ErrorState, LoadingState } from "@/components/ui/data-state";
 import { EmptyState } from "@/components/ui/empty-state";
@@ -19,6 +18,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
+import { SettingsPanel } from "@/components/ui/settings-panel";
 import { StatusChip } from "@/components/ui/status-chip";
 import { Switch } from "@/components/ui/switch";
 import { Textarea } from "@/components/ui/textarea";
@@ -109,131 +109,126 @@ export function SiteRulesPanel({
   const onOff = (v: boolean) => (v ? t("siteRules.on") : t("siteRules.off"));
 
   return (
-    <Card className="shadow-none">
-      <CardHeader className="space-y-1 px-5 py-4">
-        <CardTitle className="text-base font-semibold">
-          {textKey === "selfApproval" ? t("siteRules.title") : t(`siteRules.${textKey}.title`)}
-        </CardTitle>
-        <p className="text-xs text-text-secondary">{t("siteRules.hint")}</p>
-      </CardHeader>
-      <CardContent className="space-y-3 px-5 pb-4 pt-0">
-        {error != null ? (
-          <ErrorState
-            error={error}
-            title={t("siteRules.loadError")}
-            onRetry={() => void load()}
-            retrying={loading}
-          />
-        ) : sites == null ? (
-          <LoadingState />
-        ) : sites.length === 0 ? (
-          <EmptyState title={t("siteRules.noSites")} description={t("siteRules.noSitesHint")} />
-        ) : (
-          <>
-            <label className="grid gap-1.5 text-sm sm:max-w-sm">
-              <span className="font-medium text-text-primary">{t("siteRules.site")}</span>
-              <Select
-                value={siteId != null ? String(siteId) : ""}
-                onValueChange={(v) => setSiteId(Number(v))}
-              >
-                <SelectTrigger aria-label={t("siteRules.site")}>
-                  <SelectValue placeholder={t("siteRules.pickSite")} />
-                </SelectTrigger>
-                <SelectContent>
-                  {sites.map((s) => (
-                    <SelectItem key={s.site_node_id} value={String(s.site_node_id)}>
-                      {`${s.site_code} · ${s.site_name}`}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
-            </label>
-            {site ? (
-              <div className="space-y-2 rounded-tile border border-surface-border p-3">
-                <div className="flex flex-wrap items-start justify-between gap-3">
-                  <div className="min-w-0 flex-1 space-y-0.5">
-                    <label
-                      htmlFor={`site-rule-${textKey}`}
-                      className="text-sm font-medium text-text-primary"
-                    >
-                      {t(`siteRules.${textKey}.label`)}
-                    </label>
-                    <p className="text-xs text-text-secondary">{t(`siteRules.${textKey}.help`)}</p>
-                    <p className="flex flex-wrap items-center gap-2 text-xs text-text-secondary">
-                      {site.value_unreadable ? (
-                        <StatusChip
-                          tone="danger"
-                          label={t("siteRules.unreadable", { value: onOff(site.default_value) })}
-                        />
-                      ) : site.value == null ? (
-                        <span>{t("siteRules.notSet", { value: onOff(site.default_value) })}</span>
-                      ) : (
-                        <span>
-                          {t("siteRules.lastChange", {
-                            who: site.updated_by_name ?? t("siteRules.unknownUser"),
-                            when: site.updated_at ? formatDateTime(site.updated_at) : "",
-                          })}
-                        </span>
-                      )}
-                      {effective ? (
-                        <StatusChip
-                          tone="warning"
-                          icon={ShieldAlert}
-                          label={t(`siteRules.${textKey}.active`)}
-                        />
-                      ) : null}
-                    </p>
-                  </div>
-                  <div className="flex items-center gap-2">
-                    <Switch
-                      id={`site-rule-${textKey}`}
-                      checked={effective}
-                      onCheckedChange={(checked) => {
-                        setReason("");
-                        setPending(checked);
-                      }}
-                    />
-                    <span className="text-sm text-text-secondary">{onOff(effective)}</span>
-                  </div>
-                </div>
-                <div className="space-y-1">
-                  <p className="flex items-center gap-1 text-xs font-medium text-text-secondary">
-                    <History className="h-3.5 w-3.5" aria-hidden />
-                    {t("siteRules.history")}
+    <SettingsPanel
+      title={textKey === "selfApproval" ? t("siteRules.title") : t(`siteRules.${textKey}.title`)}
+      description={t("siteRules.hint")}
+    >
+      {error != null ? (
+        <ErrorState
+          error={error}
+          title={t("siteRules.loadError")}
+          onRetry={() => void load()}
+          retrying={loading}
+        />
+      ) : sites == null ? (
+        <LoadingState />
+      ) : sites.length === 0 ? (
+        <EmptyState title={t("siteRules.noSites")} description={t("siteRules.noSitesHint")} />
+      ) : (
+        <>
+          <label className="grid gap-f5 text-sm sm:max-w-sm">
+            <span className="font-medium text-text-primary">{t("siteRules.site")}</span>
+            <Select
+              value={siteId != null ? String(siteId) : ""}
+              onValueChange={(v) => setSiteId(Number(v))}
+            >
+              <SelectTrigger aria-label={t("siteRules.site")}>
+                <SelectValue placeholder={t("siteRules.pickSite")} />
+              </SelectTrigger>
+              <SelectContent>
+                {sites.map((s) => (
+                  <SelectItem key={s.site_node_id} value={String(s.site_node_id)}>
+                    {`${s.site_code} · ${s.site_name}`}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          </label>
+          {site ? (
+            <div className="space-y-f8 rounded-tile border border-surface-border p-f13">
+              <div className="flex flex-wrap items-start justify-between gap-f13">
+                <div className="min-w-0 flex-1 space-y-f3">
+                  <label
+                    htmlFor={`site-rule-${textKey}`}
+                    className="text-sm font-medium text-text-primary"
+                  >
+                    {t(`siteRules.${textKey}.label`)}
+                  </label>
+                  <p className="text-xs text-text-secondary">{t(`siteRules.${textKey}.help`)}</p>
+                  <p className="flex flex-wrap items-center gap-f8 text-xs text-text-secondary">
+                    {site.value_unreadable ? (
+                      <StatusChip
+                        tone="danger"
+                        label={t("siteRules.unreadable", { value: onOff(site.default_value) })}
+                      />
+                    ) : site.value == null ? (
+                      <span>{t("siteRules.notSet", { value: onOff(site.default_value) })}</span>
+                    ) : (
+                      <span>
+                        {t("siteRules.lastChange", {
+                          who: site.updated_by_name ?? t("siteRules.unknownUser"),
+                          when: site.updated_at ? formatDateTime(site.updated_at) : "",
+                        })}
+                      </span>
+                    )}
+                    {effective ? (
+                      <StatusChip
+                        tone="warning"
+                        icon={ShieldAlert}
+                        label={t(`siteRules.${textKey}.active`)}
+                      />
+                    ) : null}
                   </p>
-                  {eventsError != null ? (
-                    <ErrorState
-                      error={eventsError}
-                      title={t("siteRules.historyError")}
-                      onRetry={() => void loadEvents(site.site_node_id)}
-                      className="px-4 py-4"
-                    />
-                  ) : events == null ? (
-                    <p className="text-xs text-text-secondary">{t("page.loading")}</p>
-                  ) : events.length === 0 ? (
-                    <p className="text-xs text-text-secondary">{t("siteRules.noHistory")}</p>
-                  ) : (
-                    <ul className="space-y-1 border-l-2 border-surface-border pl-3 text-xs">
-                      {events.map((e) => (
-                        <li key={e.id} className="text-text-secondary">
-                          <span className="text-text-primary">{formatDateTime(e.changed_at)}</span>
-                          {" · "}
-                          {e.changed_by_name ?? t("siteRules.unknownUser")}
-                          {" · "}
-                          {e.old_value == null ? t("siteRules.unset") : onOff(e.old_value)} →{" "}
-                          {onOff(e.new_value)}
-                          {" · "}
-                          {e.reason}
-                        </li>
-                      ))}
-                    </ul>
-                  )}
+                </div>
+                <div className="flex items-center gap-f8">
+                  <Switch
+                    id={`site-rule-${textKey}`}
+                    checked={effective}
+                    onCheckedChange={(checked) => {
+                      setReason("");
+                      setPending(checked);
+                    }}
+                  />
+                  <span className="text-sm text-text-secondary">{onOff(effective)}</span>
                 </div>
               </div>
-            ) : null}
-          </>
-        )}
-      </CardContent>
+              <div className="space-y-f5">
+                <p className="flex items-center gap-f5 text-xs font-medium text-text-secondary">
+                  <History className="size-f13" aria-hidden />
+                  {t("siteRules.history")}
+                </p>
+                {eventsError != null ? (
+                  <ErrorState
+                    error={eventsError}
+                    title={t("siteRules.historyError")}
+                    onRetry={() => void loadEvents(site.site_node_id)}
+                    className="px-f13 py-f13"
+                  />
+                ) : events == null ? (
+                  <p className="text-xs text-text-secondary">{t("page.loading")}</p>
+                ) : events.length === 0 ? (
+                  <p className="text-xs text-text-secondary">{t("siteRules.noHistory")}</p>
+                ) : (
+                  <ul className="space-y-f5 border-l-2 border-surface-border pl-f13 text-xs">
+                    {events.map((e) => (
+                      <li key={e.id} className="text-text-secondary">
+                        <span className="text-text-primary">{formatDateTime(e.changed_at)}</span>
+                        {" · "}
+                        {e.changed_by_name ?? t("siteRules.unknownUser")}
+                        {" · "}
+                        {e.old_value == null ? t("siteRules.unset") : onOff(e.old_value)} →{" "}
+                        {onOff(e.new_value)}
+                        {" · "}
+                        {e.reason}
+                      </li>
+                    ))}
+                  </ul>
+                )}
+              </div>
+            </div>
+          ) : null}
+        </>
+      )}
       <ConfirmDialog
         open={pending != null && site != null}
         onOpenChange={(open) => {
@@ -276,7 +271,7 @@ export function SiteRulesPanel({
           await loadEvents(site.site_node_id);
         }}
       >
-        <label className="grid gap-1.5 text-sm">
+        <label className="grid gap-f5 text-sm">
           <span className="text-text-secondary">{t("siteRules.reason")}</span>
           <Textarea rows={3} value={reason} onChange={(e) => setReason(e.target.value)} />
           <span className="text-xs text-text-muted">
@@ -285,6 +280,6 @@ export function SiteRulesPanel({
         </label>
       </ConfirmDialog>
       {StepUpDialogElement}
-    </Card>
+    </SettingsPanel>
   );
 }

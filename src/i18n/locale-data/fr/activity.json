@@ -1,16 +1,13 @@
 {
   "filters": {
     "orgUnit": "Unité d'organisation",
-    "orgUnitUnlisted": "Unité n° {{id}}",
-    "any": "Tous",
+    "orgUnitUnlisted": "Unité non listée",
     "module": "Module",
     "severity": "Gravité",
     "eventClass": "Type d'événement",
     "dateFrom": "Du",
     "dateTo": "Au",
-    "advanced": "Filtres avancés",
     "correlation": "Référence de chaîne d'événements",
-    "apply": "Appliquer",
     "reset": "Réinitialiser"
   },
   "pager": {
@@ -47,7 +44,6 @@
       "userNumber": "N° d'utilisateur",
       "retention": "Conservation",
       "objectSearch": "N° d'OT, d'équipement ou de permis",
-      "objectSearchHint": "ex. OT-2026-0042",
       "user": "Utilisateur",
       "allActions": "Toutes les actions",
       "optionsLoadError": "Les listes de filtres n'ont pas pu être chargées"

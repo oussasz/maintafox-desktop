@@ -6,15 +6,19 @@
  * right, changing it the planning windows right — the same rights as the commands.
  */
 
-import { useCallback, useEffect, useState } from "react";
+import type { ColumnDef } from "@tanstack/react-table";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 
 import { PermissionGate } from "@/components/PermissionGate";
+import { DataTable } from "@/components/data/DataTable";
 import { Button } from "@/components/ui/button";
 import { ErrorState, LoadingState } from "@/components/ui/data-state";
 import { DateField } from "@/components/ui/date-field";
+import { HelpHint } from "@/components/ui/help-hint";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { PanelHeader } from "@/components/ui/panel-header";
 import { useFormatters } from "@/hooks/use-formatters";
 import { useAppToast } from "@/hooks/use-toast";
 import { describeAppError } from "@/lib/app-error";
@@ -44,6 +48,15 @@ export function parseHours(raw: string): number | null {
 }
 
 type Draft = { start: string; end: string; hours: string };
+type Editing = { id: number; end: string; hours: string };
+
+/** One rule as a table line, with the edit in progress when it is this rule's. */
+interface RuleLine {
+  rule: CapacityRule;
+  editing: Editing | null;
+}
+
+const END = { className: "text-end" } as const;
 
 export function TeamOvertimeCeilingPanel({
   teamId,
@@ -61,7 +74,7 @@ export function TeamOvertimeCeilingPanel({
   const [formError, setFormError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [draft, setDraft] = useState<Draft>({ start: today(), end: "", hours: "" });
-  const [editing, setEditing] = useState<{ id: number; end: string; hours: string } | null>(null);
+  const [editing, setEditing] = useState<Editing | null>(null);
 
   const load = useCallback(async () => {
     setLoadError(null);
@@ -95,124 +108,166 @@ export function TeamOvertimeCeilingPanel({
   }
 
   const draftHours = parseHours(draft.hours);
-  const editHours = editing ? parseHours(editing.hours) : null;
+
+  const saveEdit = (rule: CapacityRule, edit: Editing) =>
+    void run(
+      () =>
+        updateCapacityRule(rule.id, rule.row_version, {
+          effective_end: edit.end || null,
+          clear_effective_end: edit.end === "",
+          max_overtime_hours_per_day: parseHours(edit.hours) ?? 0,
+        }),
+      t("overtimeCeiling.saved"),
+    ).then((ok) => ok && setEditing(null));
+
+  // The cells keep their identity while a field is typed in (it keeps its focus); they read the
+  // latest handlers and the busy flag from this ref.
+  const live = useRef({ busy, saveEdit });
+  live.current = { busy, saveEdit };
+
+  const lines = useMemo<RuleLine[]>(
+    () =>
+      (rules ?? []).map((rule) => ({
+        rule,
+        editing: editing?.id === rule.id ? editing : null,
+      })),
+    [rules, editing],
+  );
+
+  const columns = useMemo<ColumnDef<RuleLine>[]>(
+    () => [
+      {
+        id: "from",
+        header: t("overtimeCeiling.from"),
+        enableSorting: false,
+        meta: { frozen: true },
+        cell: ({ row: { original: l } }) => (
+          <span className="tabular-nums">{formatDate(l.rule.effective_start)}</span>
+        ),
+      },
+      {
+        id: "to",
+        header: t("overtimeCeiling.to"),
+        enableSorting: false,
+        cell: ({ row: { original: l } }) =>
+          l.editing ? (
+            <DateField
+              aria-label={t("overtimeCeiling.to")}
+              className="w-40"
+              min={l.rule.effective_start}
+              value={l.editing.end}
+              onChange={(v) => l.editing && setEditing({ ...l.editing, end: v })}
+            />
+          ) : l.rule.effective_end ? (
+            <span className="tabular-nums">{formatDate(l.rule.effective_end)}</span>
+          ) : (
+            t("overtimeCeiling.noEnd")
+          ),
+      },
+      {
+        id: "hours",
+        header: t("overtimeCeiling.hoursPerDay"),
+        enableSorting: false,
+        meta: END,
+        cell: ({ row: { original: l } }) =>
+          l.editing ? (
+            <Input
+              inputMode="decimal"
+              aria-label={t("overtimeCeiling.hoursPerDay")}
+              className="ml-auto w-24 text-end"
+              value={l.editing.hours}
+              onChange={(e) => l.editing && setEditing({ ...l.editing, hours: e.target.value })}
+            />
+          ) : (
+            <span className="tabular-nums">
+              {t("overtimeCeiling.hours", {
+                hours: formatNumber(l.rule.max_overtime_hours_per_day, {
+                  maximumFractionDigits: 2,
+                }),
+              })}
+            </span>
+          ),
+      },
+      {
+        id: "actions",
+        header: () => <span className="sr-only">{t("overtimeCeiling.edit")}</span>,
+        enableSorting: false,
+        enableResizing: false,
+        meta: END,
+        cell: ({ row: { original: l } }) =>
+          l.editing ? (
+            <div className="flex justify-end gap-f5">
+              <Button
+                type="button"
+                size="compact"
+                disabled={live.current.busy || parseHours(l.editing.hours) == null}
+                onClick={() => l.editing && live.current.saveEdit(l.rule, l.editing)}
+              >
+                {t("overtimeCeiling.save")}
+              </Button>
+              <Button
+                type="button"
+                size="compact"
+                variant="outline"
+                disabled={live.current.busy}
+                onClick={() => setEditing(null)}
+              >
+                {t("overtimeCeiling.cancel")}
+              </Button>
+            </div>
+          ) : (
+            <PermissionGate permission={P.PLAN_WINDOWS}>
+              <Button
+                type="button"
+                size="compact"
+                variant="outline"
+                disabled={live.current.busy}
+                onClick={() =>
+                  setEditing({
+                    id: l.rule.id,
+                    end: l.rule.effective_end ?? "",
+                    hours: String(l.rule.max_overtime_hours_per_day),
+                  })
+                }
+              >
+                {t("overtimeCeiling.edit")}
+              </Button>
+            </PermissionGate>
+          ),
+      },
+    ],
+    [t, formatDate, formatNumber],
+  );
 
   if (loadError != null) return <ErrorState error={loadError} onRetry={() => void load()} />;
   if (!rules) return <LoadingState />;
 
   return (
-    <div className="space-y-3 text-sm">
-      <p className="text-xs text-text-muted">{t("overtimeCeiling.hint")}</p>
+    <div className="space-y-f13 text-sm">
+      <PanelHeader
+        level={3}
+        title={t("overtimeCeiling.title")}
+        actions={
+          <HelpHint label={t("overtimeCeiling.title")} align="end">
+            <p>{t("overtimeCeiling.hint")}</p>
+          </HelpHint>
+        }
+      />
       {rules.length === 0 ? (
         <p className="text-text-muted">{t("overtimeCeiling.none")}</p>
       ) : (
-        <table className="w-full text-left">
-          <thead>
-            <tr className="text-xs text-text-muted">
-              <th className="py-1 font-medium">{t("overtimeCeiling.from")}</th>
-              <th className="py-1 font-medium">{t("overtimeCeiling.to")}</th>
-              <th className="py-1 text-right font-medium">{t("overtimeCeiling.hoursPerDay")}</th>
-              <th className="py-1" />
-            </tr>
-          </thead>
-          <tbody>
-            {rules.map((rule) =>
-              editing?.id === rule.id ? (
-                <tr key={rule.id} className="border-t border-surface-border">
-                  <td className="py-1.5">{formatDate(rule.effective_start)}</td>
-                  <td className="py-1.5">
-                    <DateField
-                      aria-label={t("overtimeCeiling.to")}
-                      className="w-40"
-                      min={rule.effective_start}
-                      value={editing.end}
-                      onChange={(v) => setEditing({ ...editing, end: v })}
-                    />
-                  </td>
-                  <td className="py-1.5 text-right">
-                    <Input
-                      inputMode="decimal"
-                      aria-label={t("overtimeCeiling.hoursPerDay")}
-                      className="ml-auto w-24 text-right"
-                      value={editing.hours}
-                      onChange={(e) => setEditing({ ...editing, hours: e.target.value })}
-                    />
-                  </td>
-                  <td className="py-1.5 text-right">
-                    <div className="flex justify-end gap-1">
-                      <Button
-                        type="button"
-                        size="sm"
-                        disabled={busy || editHours == null}
-                        onClick={() =>
-                          void run(
-                            () =>
-                              updateCapacityRule(rule.id, rule.row_version, {
-                                effective_end: editing.end || null,
-                                clear_effective_end: editing.end === "",
-                                max_overtime_hours_per_day: editHours ?? 0,
-                              }),
-                            t("overtimeCeiling.saved"),
-                          ).then((ok) => ok && setEditing(null))
-                        }
-                      >
-                        {t("overtimeCeiling.save")}
-                      </Button>
-                      <Button
-                        type="button"
-                        size="sm"
-                        variant="outline"
-                        disabled={busy}
-                        onClick={() => setEditing(null)}
-                      >
-                        {t("overtimeCeiling.cancel")}
-                      </Button>
-                    </div>
-                  </td>
-                </tr>
-              ) : (
-                <tr key={rule.id} className="border-t border-surface-border">
-                  <td className="py-1.5">{formatDate(rule.effective_start)}</td>
-                  <td className="py-1.5">
-                    {rule.effective_end
-                      ? formatDate(rule.effective_end)
-                      : t("overtimeCeiling.noEnd")}
-                  </td>
-                  <td className="py-1.5 text-right tabular-nums">
-                    {t("overtimeCeiling.hours", {
-                      hours: formatNumber(rule.max_overtime_hours_per_day, {
-                        maximumFractionDigits: 2,
-                      }),
-                    })}
-                  </td>
-                  <td className="py-1.5 text-right">
-                    <PermissionGate permission={P.PLAN_WINDOWS}>
-                      <Button
-                        type="button"
-                        size="sm"
-                        variant="outline"
-                        disabled={busy}
-                        onClick={() =>
-                          setEditing({
-                            id: rule.id,
-                            end: rule.effective_end ?? "",
-                            hours: String(rule.max_overtime_hours_per_day),
-                          })
-                        }
-                      >
-                        {t("overtimeCeiling.edit")}
-                      </Button>
-                    </PermissionGate>
-                  </td>
-                </tr>
-              ),
-            )}
-          </tbody>
-        </table>
+        <DataTable
+          columns={columns}
+          data={lines}
+          density="compact"
+          paginated={false}
+          scrollLabel={t("overtimeCeiling.title")}
+          storageKey="team-overtime-ceiling"
+        />
       )}
 
       <PermissionGate permission={P.PLAN_WINDOWS}>
-        <div className="flex flex-wrap items-end gap-2 border-t border-surface-border pt-3">
+        <div className="flex flex-wrap items-end gap-f8 border-t border-surface-border pt-f13">
           <div>
             <Label htmlFor={`overtime-start-${teamId}`}>{t("overtimeCeiling.from")}</Label>
             <DateField

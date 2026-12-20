@@ -13,6 +13,7 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
+import { PanelHeader } from "@/components/ui/panel-header";
 import { StatusChip } from "@/components/ui/status-chip";
 import { usePermissions } from "@/hooks/use-permissions";
 import { useStepUp } from "@/hooks/use-step-up";
@@ -180,7 +181,7 @@ export function SessionVisibilityPanel() {
             <Button
               variant="ghost"
               size="icon"
-              className="text-destructive hover:text-destructive"
+              className="text-tone-danger-fg hover:text-tone-danger-fg"
               aria-label={t("sessions.revoke", "Revoke")}
               title={t("sessions.revoke", "Revoke")}
               onClick={(e) => {
@@ -198,22 +199,18 @@ export function SessionVisibilityPanel() {
   );
 
   return (
-    <div className="space-y-4">
+    <div className="space-y-f13">
       {/* Header */}
-      <div className="flex items-center justify-between">
-        <div>
-          <h2 className="text-lg font-semibold text-text-primary">
-            {t("sessions.title", "Active Sessions")}
-          </h2>
-          <p className="text-xs text-text-muted">
-            {t("sessions.autoRefresh", "Auto-refresh every 30s")}
-          </p>
-        </div>
-        <Button variant="outline" size="sm" onClick={() => void fetchSessions()}>
-          <RefreshCw className="mr-1.5" />
-          {t("sessions.refresh")}
-        </Button>
-      </div>
+      <PanelHeader
+        title={t("sessions.title", "Active Sessions")}
+        description={t("sessions.autoRefresh", "Auto-refresh every 30s")}
+        actions={
+          <Button variant="outline" onClick={() => void fetchSessions()}>
+            <RefreshCw />
+            {t("sessions.refresh")}
+          </Button>
+        }
+      />
 
       {/* Table */}
       <DataTable<SessionSummary, unknown>

@@ -252,6 +252,63 @@ describe("BudgetPage", () => {
     );
   });
 
+  it("lists the cost centres in a table and folds the budget lines by cost centre", async () => {
+    perms.granted = new Set([P.FIN_VIEW, P.FIN_BUDGET]);
+    budget.listBudgetVersions.mockResolvedValue([version({ id: 1 })]);
+    budget.listCostCenters.mockResolvedValue([
+      {
+        id: 3,
+        code: "CC-MNT-PMP",
+        name: "Maintenance pompes",
+        entity_id: null,
+        entity_name: null,
+        parent_cost_center_id: null,
+        parent_cost_center_code: null,
+        budget_owner_id: null,
+        erp_external_id: null,
+        is_active: 1,
+        row_version: 1,
+        created_at: "2026-01-01T00:00:00Z",
+        updated_at: "2026-01-01T00:00:00Z",
+      },
+    ]);
+    budget.listBudgetLines.mockResolvedValue([
+      {
+        id: 11,
+        entity_sync_id: "l-11",
+        budget_version_id: 1,
+        cost_center_id: 3,
+        cost_center_code: "CC-MNT-PMP",
+        cost_center_name: "Maintenance pompes",
+        period_month: null,
+        budget_bucket: "parts",
+        planned_amount: 5000,
+        source_basis: "manual",
+        justification_note: "Pièces critiques",
+        asset_family: null,
+        work_category: null,
+        shutdown_package_ref: null,
+        team_id: null,
+        skill_pool_id: null,
+        labor_lane: null,
+        row_version: 1,
+        created_at: "2026-01-01T00:00:00Z",
+        updated_at: "2026-01-01T00:00:00Z",
+      },
+    ]);
+    renderPage("/budget?tab=planning");
+    const code = await screen.findByText("CC-MNT-PMP", { selector: "td span" });
+    expect(code.closest("tr")?.querySelectorAll("td")).toHaveLength(6);
+    expect(screen.getByRole("button", { name: "Edit CC-MNT-PMP" })).toBeInTheDocument();
+    // The lines sit under their cost centre; folding hides them and keeps the subtotal.
+    const group = await screen.findByTestId("budget-line-group");
+    const toggle = group.querySelector("button[aria-expanded]") as HTMLElement;
+    expect(group).toHaveTextContent("Pièces critiques");
+    fireEvent.click(toggle);
+    expect(toggle).toHaveAttribute("aria-expanded", "false");
+    expect(group).not.toHaveTextContent("Pièces critiques");
+  });
+
   it("locks the lines of an approved version", async () => {
     perms.granted = new Set([P.FIN_VIEW, P.FIN_BUDGET]);
     budget.listBudgetVersions.mockResolvedValue([

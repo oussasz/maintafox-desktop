@@ -26,10 +26,9 @@ export function scopeChoiceToInput(choice: ScopeChoice): {
 /** Readable scope of an assignment (whole plant, or the node / team name). */
 export function useScopeLabel() {
   const { t } = useTranslation("admin");
-  return (scopeType: string, scopeLabel: string | null, scopeReference: string | null) => {
+  return (scopeType: string, scopeLabel: string | null) => {
     if (scopeType === "tenant") return t("console.scope.plant");
-    if (scopeLabel) return scopeLabel;
-    return scopeReference ? `#${scopeReference}` : t("console.scope.unknown");
+    return scopeLabel || t("console.scope.unknown");
   };
 }
 

@@ -12,7 +12,6 @@
     "assetsEmpty": "Aucun équipement ne correspond."
   },
   "nav": {
-    "dashboard": "Tableau de bord",
     "foundation": "Socle données",
     "lab": "Labo visuel",
     "advanced": "Méthodes avancées",
@@ -1174,7 +1173,64 @@
       "currentLegend": "Pratique actuelle",
       "recomputeError": "L'analyse n'a pas pu être recalculée : les chiffres affichés sont ceux du dernier calcul réussi",
       "recomputeRetry": "Recalculer",
-      "goToData": "Aller à l'étape 1 (données)"
+      "goToData": "Aller à l'étape 1 (données)",
+      "checks": {
+        "title": "Contrôles de l'analyse de vie",
+        "hint": "La loi de Weibull convient-elle à ces relevés, diffère-t-elle vraiment d'un taux de défaillance constant, et les défaillances deviennent-elles plus ou moins fréquentes ? Recalculé quand les relevés changent.",
+        "loading": "Contrôles en cours…",
+        "error": "Les contrôles n'ont pas pu être faits",
+        "fitTitle": "Ajustement de la loi de Weibull",
+        "noFit": "Pas assez de défaillances pour tester l'ajustement.",
+        "ad": {
+          "adequate": "La loi de Weibull convient aux relevés",
+          "rejected": "La loi de Weibull convient mal aux relevés",
+          "unknown": "Ajustement non testé à 5 %",
+          "pLine": "Anderson–Darling A² = {{a2}}, p = {{p}} ({{n}} échantillons simulés).",
+          "criticalLine": "Anderson–Darling A²* = {{a2}}, seuil à 5 % : {{c}}.",
+          "statLine": "Anderson–Darling A² = {{a2}}."
+        },
+        "exp": {
+          "differs": "Le taux de défaillance varie avec l'âge (β ≠ 1)",
+          "same": "Un taux de défaillance constant explique aussi bien les relevés (β ≈ 1)",
+          "line": "Test du rapport de vraisemblance contre la loi exponentielle : p = {{p}}. MTBF à taux constant : {{mean}} h."
+        },
+        "aicCaption": "Comparaison des lois de Weibull et exponentielle",
+        "model": "Loi",
+        "logLik": "Log-vraisemblance",
+        "preferred": "préférée (AIC le plus bas)",
+        "models": {
+          "weibull": "Weibull",
+          "exponential": "Exponentielle (taux constant)"
+        },
+        "competing": "Si les autres modes de défaillance étaient {{alternative}} : β = {{beta}}, η = {{eta}} h ({{failures}} défaillances).",
+        "competingNoFit": "Si les autres modes de défaillance étaient {{alternative}}, il n'y aurait pas assez de défaillances pour un ajustement.",
+        "competingMode": {
+          "ignore": "ignorés",
+          "suspend": "comptés comme suspensions"
+        },
+        "trendTitle": "Tendance des défaillances",
+        "noTrend": "Pas assez de défaillances pour tester une tendance.",
+        "trend": {
+          "deteriorating": "Les défaillances deviennent plus fréquentes",
+          "improving": "Les défaillances deviennent moins fréquentes",
+          "no_trend": "Pas de tendance significative",
+          "insufficient_data": "Trop peu de défaillances pour conclure sur la tendance"
+        },
+        "trendBasis": "{{failures}} défaillances sur {{systems}} équipements sur {{hours}} h, test à 5 % (bilatéral).",
+        "renewalTitle": "Les réparations ne remettent peut-être pas les équipements à neuf",
+        "renewalBody": "La tendance indique un vieillissement entre réparations : l'analyse de vie Weibull suppose que chaque réparation remet l'équipement à neuf. Lisez son intervalle avec prudence et regardez les chiffres de tendance.",
+        "trendCaption": "Tests de tendance",
+        "test": "Test",
+        "statistic": "Statistique",
+        "tests": {
+          "mil": "MIL-HDBK-189",
+          "laplace": "Laplace"
+        },
+        "crowBeta": "β de Crow-AMSAA",
+        "crowBetaHint": "β < 1 : amélioration, β > 1 : dégradation. Intervalle à {{confidence}} % : {{lo}} – {{hi}}",
+        "crowMtbf": "MTBF actuel",
+        "crowMtbfHint": "Intervalle : {{lo}} – {{hi}} h"
+      }
     },
     "cost": {
       "title": "Intervalle de remplacement optimal",
@@ -2215,7 +2271,8 @@
         "groupSelection": "Regrouper en cause commune",
         "ungroup": "Dégrouper",
         "addVote": "Ajouter un vote k parmi n",
-        "addSubsystem": "Ajouter un sous-système"
+        "addSubsystem": "Ajouter un sous-système",
+        "relayout": "Réorganiser l’arbre"
       },
       "tabs": {
         "models": "Modèles",
@@ -2349,7 +2406,9 @@
           "blocks": "Aucun bloc.",
           "wires": "Aucun connecteur.",
           "ccf": "Aucun groupe de cause commune.",
-          "degraded": "Aucun vote k parmi n."
+          "degraded": "Aucun vote k parmi n.",
+          "events": "Aucun événement de base.",
+          "gates": "Aucune porte."
         }
       },
       "params": {
@@ -2448,6 +2507,105 @@
         "subsystem_reused": "{{node}} : page déjà utilisée ailleurs.",
         "subsystem_cycle": "{{node}} : le sous-système se contient lui-même.",
         "cycle": "Le schéma contient une boucle."
+      },
+      "mk": {
+        "palette": {
+          "select": "Sélection",
+          "link": "Relier un état à un autre (transition)",
+          "up": "État en service",
+          "down": "État en panne",
+          "text": "Note",
+          "result": "Bloc chiffres de disponibilité",
+          "states": "Bloc probabilités des états"
+        },
+        "panel": {
+          "params": "Paramètres",
+          "results": "Résultats",
+          "states": "États",
+          "transitions": "Transitions"
+        },
+        "layout": "Disposition",
+        "relayout": "Réorganiser la chaîne",
+        "model": "Modèle",
+        "customHelp": "Dessinez les états et les transitions sur le canevas : choisissez un outil d’état, puis l’outil de liaison d’un état à l’autre.",
+        "noResult": "Pas encore de résultat : renseignez les durées.",
+        "needCustom": "Les états de cette architecture sont calculés. Choisissez Personnalisée pour les dessiner vous-même.",
+        "stateTitle": "État : {{label}}",
+        "transitionTitle": "Transition : {{label}}",
+        "rate": "Taux",
+        "inService": "En service",
+        "failed": "En panne",
+        "widget": {
+          "result": "Disponibilité",
+          "states": "Probabilités des états"
+        },
+        "canvas": "Chaîne de Markov",
+        "canvasHelp": "Glissez les états pour les placer, tracez une transition avec l’outil de liaison, redimensionnez un bloc par son coin inférieur droit.",
+        "empty": {
+          "states": "Aucun état pour l’instant.",
+          "transitions": "Aucune transition pour l’instant.",
+          "times": "Renseignez les durées moyennes de marche et de panne dans l’onglet Paramètres pour voir la chaîne.",
+          "chain": "Posez des états avec la palette, puis reliez-les."
+        },
+        "status": {
+          "needTimes": "Durées à renseigner",
+          "needStates": "2 états au moins",
+          "needTransitions": "Transitions à compléter",
+          "notSaved": "Modèle incomplet : non enregistré",
+          "notAllowed": "Non enregistré : droit d’enregistrer manquant"
+        },
+        "leave": {
+          "title": "Quitter avec un modèle incomplet ?",
+          "body": "Le modèle de Markov ne peut pas encore être enregistré (durée manquante ou hors limites, moins de deux états, ou transition sans durée moyenne). Quitter maintenant perd ce qui a été modifié depuis le dernier enregistrement.",
+          "confirm": "Quitter sans enregistrer"
+        }
+      },
+      "ft": {
+        "palette": {
+          "select": "Sélection",
+          "link": "Relier une porte à une entrée",
+          "basic": "Événement de base",
+          "or": "Porte OU",
+          "and": "Porte ET",
+          "vote": "Porte k parmi n",
+          "inhibit": "Porte d’inhibition",
+          "text": "Note",
+          "result": "Bloc probabilité de l’événement de tête",
+          "cutsets": "Bloc coupes minimales",
+          "importance": "Bloc importance des événements"
+        },
+        "panel": {
+          "params": "Paramètres",
+          "results": "Résultats",
+          "events": "Événements",
+          "gates": "Portes",
+          "ccf": "CCF"
+        },
+        "gate": "Porte",
+        "type": "Type",
+        "inputs": "Entrées",
+        "layout": "Disposition",
+        "relayout": "Réorganiser l’arbre",
+        "canvasHelp": "Glissez les éléments pour les placer, reliez une porte à ses entrées avec l’outil de liaison, redimensionnez un bloc par son coin inférieur droit.",
+        "defaults": {
+          "text": "Note"
+        },
+        "widget": {
+          "result": "Probabilité de l’événement de tête",
+          "cutsets": "Coupes minimales",
+          "importance": "Importance des événements"
+        },
+        "noteTitle": "Texte de la note",
+        "leave": {
+          "title": "Quitter avec un arbre incomplet ?",
+          "body": "L'arbre ne peut pas encore être enregistré (porte vide, événement sans valeur, porte k parmi n sans k, ou durée de mission invalide). Quitter maintenant perd ce qui a été dessiné depuis le dernier enregistrement.",
+          "confirm": "Quitter sans enregistrer"
+        },
+        "close": "Retirer ce bloc de la page",
+        "canvas": "Arbre de défaillance",
+        "status": {
+          "notSaved": "Arbre incomplet : non enregistré"
+        }
       }
     },
     "availability": {
@@ -2544,6 +2702,73 @@
         },
         "fitRefused": "L'ajustement de l'étude (β hors de 0,1–20) ne peut pas servir de loi de vie."
       }
+    },
+    "spares": {
+      "title": "Pièces de rechange",
+      "hint": "Plus petit stock de cette pièce qui couvre les défaillances attendues pendant le délai de réapprovisionnement au taux de service visé (demande de Poisson). Rien n'est enregistré.",
+      "quantity": "Quantité installée",
+      "quantityHint": "Exemplaires de cette pièce en service",
+      "mtbfSource": "Temps moyen entre défaillances",
+      "sources": {
+        "study": "Issu de cette étude",
+        "typed": "Saisi"
+      },
+      "studyMtbf": "Durée de vie moyenne de l'ajustement Weibull de l'étude : {{hours}} h",
+      "mtbf": "Temps moyen entre défaillances (h)",
+      "leadTime": "Délai de réapprovisionnement (h)",
+      "leadTimeHint": "De la commande à la pièce en rayon",
+      "service": "Taux de service visé (%)",
+      "serviceHint": "Probabilité de ne pas manquer de pièce pendant un délai de réapprovisionnement",
+      "stock": "Stock actuel",
+      "stockHint": "Facultatif : pour voir le taux qu'il donne",
+      "needInputs": "Saisissez la quantité, le temps moyen entre défaillances, le délai et le taux visé.",
+      "error": "Le stock n'a pas pu être calculé",
+      "recommended": "Stock recommandé",
+      "recommendedHint": "Taux de service atteint : {{level}}",
+      "demand": "Défaillances attendues pendant le délai",
+      "demandHint": "Moyenne de la demande de Poisson",
+      "current": "Stock actuel {{stock}} : taux de service {{level}}",
+      "currentOk": "Le stock actuel atteint l'objectif.",
+      "currentShort": "Sous l'objectif : il en manque {{missing}}.",
+      "levelsCaption": "Taux de service par niveau de stock",
+      "colStock": "Stock",
+      "colService": "Taux de service"
+    },
+    "revisions": {
+      "menu": "Révisions…",
+      "validateMenu": "Valider la révision {{no}}…",
+      "openMenu": "Ouvrir la révision {{no}}",
+      "validateTitle": "Valider la révision {{no}}",
+      "validateBody": "Le rapport de l'étude est figé et signé par une empreinte ; l'étude passe en lecture seule jusqu'à l'ouverture de la révision suivante.",
+      "openTitle": "Ouvrir la révision {{no}}",
+      "openBody": "La révision validée reste telle quelle dans l'historique. L'étude redevient modifiable comme nouvelle révision en brouillon.",
+      "note": "Note de validation (facultative)",
+      "noteCount": "{{n}} / {{max}} caractères",
+      "refused": "Non effectué",
+      "cancel": "Annuler",
+      "validate": "Valider",
+      "open": "Ouvrir la révision",
+      "title": "Révisions de l'étude",
+      "hint": "Chaque révision validée avec son rapport figé. Vérifier confirme que le rapport enregistré est intact et indique si l'étude contient toujours ce qui a été validé.",
+      "loading": "Chargement des révisions…",
+      "loadError": "Les révisions n'ont pas pu être chargées",
+      "none": "Aucune révision validée pour l'instant.",
+      "colRevision": "Révision",
+      "colValidated": "Validée",
+      "colNote": "Note",
+      "colActions": "Actions",
+      "validatedBy": "{{name}}, {{at}}",
+      "unknownUser": "Utilisateur inconnu",
+      "check": "Vérifier",
+      "save": "Enregistrer le rapport",
+      "saved": "Rapport enregistré",
+      "digestOk": "Rapport intact",
+      "digestBad": "Rapport modifié depuis la validation",
+      "digestUnknown": "Rapport non vérifié",
+      "matches": "l'étude correspond toujours",
+      "changed": "l'étude a changé depuis",
+      "matchUnknown": "comparaison impossible",
+      "revisionNo": "Révision {{no}}"
     },
     "sil": {
       "title": "Fonction instrumentée de sécurité",
@@ -2765,6 +2990,7 @@
     "AVAILABILITY_NO_STUDY_FIT": "L'étude n'a pas encore d'ajustement de Weibull.",
     "AVAILABILITY_SEED_INVALID": "La graine est trop grande.",
     "AVAILABILITY_CHAIN_TOO_LARGE": "La chaîne saisie est trop grande (transitions ou noms d'état trop longs).",
+    "AVAILABILITY_WORKSPACE_INVALID": "La disposition du diagramme n'est pas valide ou est trop grande.",
     "AVAILABILITY_MODEL_OF_STUDY": "Ce modèle appartient à une étude de fiabilité : modifiez-le depuis l'étude.",
     "SIMULATION_TOO_LONG": "La simulation serait trop longue : réduisez la durée simulée ou le nombre de tirages.",
     "AVAILABILITY_WEIBULL_SHAPE_INVALID": "La forme β de la loi de Weibull doit être comprise entre 0,1 et 20.",

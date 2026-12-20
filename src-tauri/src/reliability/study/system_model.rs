@@ -1273,6 +1273,11 @@ pub struct SaveSystemModelInput {
     /// Diagram of the modelling workspace, stored with the RBD (opaque to the engine).
     #[serde(default)]
     pub workspace: Option<serde_json::Value>,
+    /// Layout of the fault-tree workspace (positions of the events and gates, result blocks),
+    /// stored beside the fault tree (opaque to the engine). A save that sends none keeps the
+    /// stored one.
+    #[serde(default)]
+    pub fta_workspace: Option<serde_json::Value>,
     /// Keep an incomplete RBD as a draft (blocks without a value yet): the layout is saved, the
     /// classic graph is marked draft and not evaluated.
     #[serde(default)]
@@ -1484,6 +1489,12 @@ pub async fn save_system_model(
                 })
             })
             .collect();
+        let workspace = match &input.fta_workspace {
+            Some(w) => Some(w.clone()),
+            None => load_saved::<FtSpec>(db, "fta_models", fta_id)
+                .await?
+                .and_then(|m| m.workspace),
+        };
         let graph = serde_json::json!({
             "spec_version": 1,
             "top_id": spec.top_id,
@@ -1491,6 +1502,7 @@ pub async fn save_system_model(
             "ccf_groups": ccf_groups,
             "mission_hours": input.mission_hours,
             "study_spec": spec,
+            "workspace": workspace,
         });
         new_fta = Some(save_graph(db, &study, "fta", fta_id, graph.to_string(), actor_id, true).await?);
     }

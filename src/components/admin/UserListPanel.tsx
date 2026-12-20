@@ -166,7 +166,7 @@ export function UserListPanel() {
                   {r.is_emergency ? <Zap className="h-3 w-3 text-accent" aria-hidden /> : null}
                   <span className="font-medium text-text-primary">{roleLabel(t, r.role_name)}</span>
                   <span className="text-text-secondary">
-                    · {scopeLabel(r.scope_type, r.scope_label, r.scope_reference)}
+                    · {scopeLabel(r.scope_type, r.scope_label)}
                   </span>
                 </li>
               ))}

@@ -221,6 +221,7 @@ const MSG_LINK_TARGETS: &[(&str, &str)] = &[
     ("equipment", "equipment"),
     ("work_permits", "work_permits"),
     ("pm_plans", "pm_plans"),
+    ("library_documents", "library_documents"),
 ];
 
 /// RBAC scope references: the org node (or team) a role assignment is limited to, stored as the
@@ -675,7 +676,14 @@ pub const ROW_SPECS: &[RowSpec] = &[
     spec("work_order_verifications", &[]),
     spec("work_order_delay_segments", &[]),
     spec("work_order_downtime_segments", &[]),
-    spec("work_order_failure_details", &[]),
+    RowSpec {
+        // A work order coded on two PCs before they synced: every row but the one the readers use
+        // is a duplicate, the same row on every PC, derived here (`wo::failure_coding_duplicates`,
+        // migration 307). A received row is written as a duplicate (the unique index on active rows
+        // holds), then marked again by `apply_hooks` in the same transaction.
+        derived: &[("is_duplicate", "1")],
+        ..spec("work_order_failure_details", &[])
+    },
     spec(
         "work_order_execution_events",
         &[poly_hist(

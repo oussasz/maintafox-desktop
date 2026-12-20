@@ -57,6 +57,7 @@ export function SmartFilterBar({
   onReset,
   debounceMs = 300,
   actions,
+  extraActiveCount = 0,
   className,
 }: SmartFilterBarProps) {
   const { t } = useTranslation("common");
@@ -109,7 +110,8 @@ export function SmartFilterBar({
 
   const activeFilters = useMemo(() => filters.filter(isFilterActive), [filters]);
   const searchActive = showSearch && draftSearch.trim().length > 0;
-  const activeCount = activeFilters.length + (searchActive ? 1 : 0);
+  const extraCount = Math.max(0, Math.trunc(extraActiveCount) || 0);
+  const activeCount = activeFilters.length + (searchActive ? 1 : 0) + extraCount;
 
   const clearFilter = (def: SmartFilterDef) => {
     if (def.kind === "select") {
@@ -281,8 +283,8 @@ export function SmartFilterBar({
         </div>
       )}
 
-      {/* Active chips */}
-      {activeCount > 0 && (
+      {/* Active chips (filters kept outside the bar have none: no empty row) */}
+      {(searchActive || activeFilters.length > 0) && (
         <div className="flex flex-wrap items-center gap-1.5 w-full">
           {searchActive && (
             <Badge variant="outline" className="gap-1 text-xs font-normal h-6 pl-2 pr-1">

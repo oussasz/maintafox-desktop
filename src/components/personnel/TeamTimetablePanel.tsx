@@ -6,13 +6,17 @@
  * A default created by the upgrade (from the team's former capacity rule) is flagged for review
  * until a planner confirms or replaces it.
  */
+import type { ColumnDef } from "@tanstack/react-table";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
 
+import { DataTable } from "@/components/data/DataTable";
 import { FormField } from "@/components/ui/FormField";
 import { Button } from "@/components/ui/button";
 import { ErrorState, LoadingState } from "@/components/ui/data-state";
 import { DateField } from "@/components/ui/date-field";
+import { HelpHint } from "@/components/ui/help-hint";
+import { PanelHeader } from "@/components/ui/panel-header";
 import {
   Select,
   SelectContent,
@@ -21,6 +25,7 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { StatusChip } from "@/components/ui/status-chip";
+import { mfEntityForm } from "@/design-system/tokens";
 import { mfTone } from "@/design-system/tone";
 import { useFormatters } from "@/hooks/use-formatters";
 import { usePermissions } from "@/hooks/use-permissions";
@@ -75,11 +80,7 @@ export function TeamTimetablePanel({
   const [saving, setSaving] = useState(false);
   const [saveError, setSaveError] = useState<string | null>(null);
 
-  const dateFmt = useMemo(
-    () => new Intl.DateTimeFormat(i18n.language, { dateStyle: "medium", timeZone: "UTC" }),
-    [i18n.language],
-  );
-  const { formatPercent } = useFormatters();
+  const { formatPercent, formatDate } = useFormatters();
   const num = useMemo(
     () => new Intl.NumberFormat(i18n.language, { maximumFractionDigits: 1 }),
     [i18n.language],
@@ -129,6 +130,7 @@ export function TeamTimetablePanel({
   }, [today, versions]);
 
   const current = inForceOn(links, today);
+  const currentId = current?.id;
   const currentClass = classes.find((c) => c.id === current?.schedule_reference_value_id);
   const toReview = links.some((l) => l.review_status === "to_review");
   /** Members counting 0 h today because they have no usable Classe horaire. */
@@ -166,11 +168,55 @@ export function TeamTimetablePanel({
     }
   };
 
+  const historyColumns = useMemo<ColumnDef<TeamScheduleAssignment>[]>(
+    () => [
+      {
+        id: "from",
+        header: t("timetable.editor.from"),
+        enableSorting: false,
+        meta: { frozen: true },
+        cell: ({ row: { original: l } }) => (
+          <span className="tabular-nums">{formatDate(l.effective_from)}</span>
+        ),
+      },
+      {
+        id: "class",
+        header: t("timetable.team.class"),
+        enableSorting: false,
+        meta: { grow: true, growMinClass: "min-w-[8rem]" },
+        cell: ({ row: { original: l } }) => l.schedule_label ?? t("timetable.team.none"),
+      },
+      {
+        id: "status",
+        header: t("timetable.editor.status"),
+        enableSorting: false,
+        cell: ({ row: { original: l } }) => (
+          <div className="flex items-center gap-f8">
+            <StatusChip
+              label={t(
+                currentId === l.id
+                  ? "timetable.editor.inForce"
+                  : l.effective_from > today
+                    ? "timetable.editor.planned"
+                    : "timetable.editor.past",
+              )}
+              tone={currentId === l.id ? "success" : l.effective_from > today ? "info" : "neutral"}
+            />
+            {l.review_status === "to_review" ? (
+              <StatusChip label={t("timetable.review.chip")} tone="attention" />
+            ) : null}
+          </div>
+        ),
+      },
+    ],
+    [t, formatDate, currentId, today],
+  );
+
   if (error && links.length === 0) return <ErrorState error={error} onRetry={() => void load()} />;
   if (loading && links.length === 0 && versions.length === 0) return <LoadingState />;
 
   return (
-    <div className="space-y-3">
+    <div className="space-y-f13">
       {toReview ? (
         <div
           role="status"
@@ -222,6 +268,15 @@ export function TeamTimetablePanel({
           </ul>
         </div>
       ) : null}
+      <PanelHeader
+        level={3}
+        title={t("timetable.team.title")}
+        actions={
+          <HelpHint label={t("timetable.team.title")} align="end">
+            <p>{t("timetable.team.inheritHint")}</p>
+          </HelpHint>
+        }
+      />
       {!current?.schedule_reference_value_id ? (
         <p className="text-sm text-text-secondary">{t("timetable.team.noDefault")}</p>
       ) : (
@@ -257,7 +312,6 @@ export function TeamTimetablePanel({
           </div>
         </dl>
       )}
-      <p className="text-xs text-text-muted">{t("timetable.team.inheritHint")}</p>
 
       {canManage ? (
         <div className="flex flex-wrap items-end gap-3 rounded-tile border border-surface-border p-3">
@@ -297,51 +351,17 @@ export function TeamTimetablePanel({
       ) : null}
 
       {links.length > 0 ? (
-        <table className="w-full text-sm">
-          <caption className="pb-1 text-left text-xs font-medium text-text-muted">
-            {t("timetable.team.history")}
-          </caption>
-          <thead>
-            <tr className="border-b border-surface-border text-left text-xs text-text-muted">
-              <th className="py-1.5 pr-2 font-medium">{t("timetable.editor.from")}</th>
-              <th className="py-1.5 pr-2 font-medium">{t("timetable.team.class")}</th>
-              <th className="py-1.5 font-medium">{t("timetable.editor.status")}</th>
-            </tr>
-          </thead>
-          <tbody>
-            {links.map((l) => (
-              <tr key={l.id} className="border-b border-surface-border/60">
-                <td className="py-1.5 pr-2">
-                  {dateFmt.format(new Date(`${l.effective_from}T00:00:00Z`))}
-                </td>
-                <td className="py-1.5 pr-2">{l.schedule_label ?? t("timetable.team.none")}</td>
-                <td className="py-1.5">
-                  <span className="flex flex-wrap gap-1">
-                    <StatusChip
-                      label={t(
-                        current?.id === l.id
-                          ? "timetable.editor.inForce"
-                          : l.effective_from > today
-                            ? "timetable.editor.planned"
-                            : "timetable.editor.past",
-                      )}
-                      tone={
-                        current?.id === l.id
-                          ? "success"
-                          : l.effective_from > today
-                            ? "info"
-                            : "neutral"
-                      }
-                    />
-                    {l.review_status === "to_review" ? (
-                      <StatusChip label={t("timetable.review.chip")} tone="attention" />
-                    ) : null}
-                  </span>
-                </td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
+        <section className="space-y-f8">
+          <h3 className={mfEntityForm.sectionTitle}>{t("timetable.team.history")}</h3>
+          <DataTable
+            columns={historyColumns}
+            data={links}
+            density="compact"
+            paginated={false}
+            scrollLabel={t("timetable.team.history")}
+            storageKey="team-schedule-history"
+          />
+        </section>
       ) : null}
     </div>
   );

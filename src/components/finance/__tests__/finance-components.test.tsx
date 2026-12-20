@@ -9,6 +9,7 @@ import { initReactI18next } from "react-i18next";
 import { MemoryRouter } from "react-router-dom";
 import { beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 
+import { AssetCostPanel } from "@/components/finance/AssetCostPanel";
 import { BudgetCockpitView, cockpitCsv } from "@/components/finance/BudgetCockpitView";
 import { BudgetPeriodsPanel, closeBlocker } from "@/components/finance/BudgetPeriodsPanel";
 import { groupBudgetLines } from "@/components/finance/BudgetPlanningPanel";
@@ -413,6 +414,55 @@ describe("WoCostPanel", () => {
   });
 });
 
+describe("AssetCostPanel", () => {
+  it("states the cost per production line with a total row and flags an asset past its value", async () => {
+    svc.listAssetCostHistory.mockResolvedValue({
+      currency_code: "DZD",
+      fleet_replacement_value: 1000,
+      fleet_cost_12m: 300,
+      fleet_cost_to_rav_pct: 30,
+      assets_without_rav: 0,
+      rows: [
+        {
+          equipment_id: 1,
+          equipment_code: "PMP-001",
+          equipment_name: "Pompe",
+          cost_center_code: "LINE-A",
+          replacement_value: 1000,
+          lifetime_cost: 1200,
+          lifetime_labor: 200,
+          lifetime_parts: 500,
+          lifetime_services: 500,
+          cost_12m: 300,
+          closed_work_orders: 4,
+          corrective_work_orders: 2,
+          corrective_cost: 800,
+          preventive_cost: 300,
+          avg_corrective_cost: 400,
+          avg_preventive_cost: 150,
+          cost_12m_to_rav_pct: 30,
+          lifetime_to_rav_pct: 120,
+          last_closed_at: "2026-09-01T10:00:00Z",
+          by_year: [{ year: 2026, amount: 300 }],
+        },
+      ],
+    });
+    render(
+      <MemoryRouter>
+        <AssetCostPanel />
+      </MemoryRouter>,
+    );
+    expect(await screen.findByText("Repair or replace?")).toBeInTheDocument();
+    // The per-line table: the line, then a closing total row with the same figures.
+    const line = screen.getByText("LINE-A").closest("tr");
+    expect(line).not.toBeNull();
+    const total = screen.getByText("Total").closest("tr");
+    expect(total?.querySelectorAll("td")).toHaveLength(6);
+    expect(total?.querySelectorAll("td")[1]?.textContent).toBe(money(1200, "DZD"));
+    expect(line?.querySelectorAll("td")[1]?.className).toContain("text-end");
+  });
+});
+
 describe("SettlementWorklist", () => {
   it("lists pending settlements with the fix and retries them", async () => {
     perms.granted = new Set([P.FIN_POST]);
@@ -568,6 +618,36 @@ describe("BudgetPeriodsPanel", () => {
     render(<BudgetPeriodsPanel fiscalYear={2025} currency="DZD" />);
     await screen.findByText("January 2025");
     expect(screen.queryByRole("button", { name: "Close the month" })).not.toBeInTheDocument();
+  });
+
+  it("lists the months in one table row each, the close note on the same line as who closed", async () => {
+    perms.granted = new Set([P.FIN_VIEW]);
+    svc.listBudgetPeriods.mockResolvedValue([
+      {
+        fiscal_year: 2025,
+        period_month: 1,
+        status: "closed",
+        closed_at: "2025-02-03T10:00:00Z",
+        closed_by_name: "Nadia B.",
+        reopened_at: null,
+        notes: "All OTs\nsettled",
+        actual_amount: 1200,
+        pending_settlements: 0,
+        is_future: false,
+        calendar_year: 2025,
+        calendar_month: 1,
+        row_version: 1,
+      },
+    ]);
+    render(<BudgetPeriodsPanel fiscalYear={2025} currency="DZD" />);
+    const month = await screen.findByText("January 2025");
+    const cells = month.closest("tr")?.querySelectorAll("td") ?? [];
+    expect(cells).toHaveLength(6);
+    expect(cells[2]?.textContent).toBe(money(1200, "DZD"));
+    expect(cells[2]?.className).toContain("text-end");
+    const closedBy = cells[4]?.querySelector("[title]");
+    expect(closedBy?.getAttribute("title")).toContain("Nadia B.");
+    expect(closedBy?.getAttribute("title")).toContain("All OTs settled");
   });
 
   it("closes an ended month and keeps a month with pending OTs locked", async () => {

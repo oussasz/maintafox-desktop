@@ -56,7 +56,7 @@ function RecordCard({ card }: { card: AiSource }): ReactElement {
     (f) => !CHIP_KEYS.includes(f.key) && !STAT_KEYS.includes(f.key) && !HIDDEN_KEYS.includes(f.key),
   );
   return (
-    <article className="min-w-0 space-y-f8 rounded-lg border border-border bg-surface-1 p-f13">
+    <article className="min-w-0 space-y-f8 rounded-card border border-surface-border bg-surface-1 p-f13">
       <header className="space-y-f3">
         <p className="text-xs font-semibold uppercase tracking-wide text-text-muted">
           {t(`card.kind.${card.kind}`)}
@@ -92,7 +92,7 @@ function RecordCard({ card }: { card: AiSource }): ReactElement {
       {stats.length > 0 ? (
         <dl className="grid grid-cols-2 gap-f5">
           {stats.map((f) => (
-            <div key={f.key} className="min-w-0 rounded-md bg-surface-2 px-f8 py-f5">
+            <div key={f.key} className="min-w-0 rounded-tile bg-surface-2 px-f8 py-f5">
               <dd className="whitespace-nowrap font-mono text-sm text-text-primary">{value(f)}</dd>
               <dt className="whitespace-nowrap text-xs text-text-muted">
                 {t(`card.field.${f.key}`)}
@@ -120,11 +120,11 @@ function HistoryList({ cards }: { cards: AiSource[] }): ReactElement {
   const value = useFieldValue();
   const field = (card: AiSource, key: string) => card.fields.find((f) => f.key === key);
   return (
-    <section className="min-w-0 rounded-lg border border-border bg-surface-1">
+    <section className="min-w-0 rounded-card border border-surface-border bg-surface-1">
       <h4 className="px-f13 pt-f8 text-xs font-semibold uppercase tracking-wide text-text-muted">
         {t("card.history")}
       </h4>
-      <ul className="divide-y divide-border">
+      <ul className="divide-y divide-surface-border">
         {cards.map((card) => {
           const date = field(card, "date");
           const type = field(card, "type");
@@ -185,7 +185,7 @@ function SourceLinks({ keys, cards }: { keys: string[]; cards: AiSource[] }): Re
           key={c.key}
           to={recordPath(c)}
           title={c.label}
-          className="whitespace-nowrap rounded-sm border border-border px-f3 font-mono text-xs text-text-muted hover:text-text-primary"
+          className="whitespace-nowrap rounded-chip border border-surface-border px-f3 font-mono text-xs text-text-muted hover:text-text-primary"
         >
           {recordCode(c)}
         </Link>
@@ -257,7 +257,7 @@ export function AnswerItems({
         );
       })}
       {safety.length > 0 ? (
-        <section className={cn("space-y-f3 rounded-lg border px-f13 py-f8", mfTone.warning.chip)}>
+        <section className={cn("space-y-f3 rounded-tile border px-f13 py-f8", mfTone.warning.chip)}>
           <h4 className="flex items-center gap-f5 text-xs font-semibold uppercase tracking-wide">
             <ShieldAlert className="h-f13 w-f13" aria-hidden />
             {t("answer.section.safety")}

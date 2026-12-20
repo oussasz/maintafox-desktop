@@ -16,11 +16,11 @@ describe("recovery code dialog and update lock scroll", () => {
     expect(src).toContain("overflow-y-auto");
   });
 
-  it("update install lock overlay scrolls and centres its card with auto margins", () => {
+  it("update install lock overlay scrolls and centres on the startup shell", () => {
     const src = read("src/components/updates/UpdateInstallLock.tsx");
-    expect(src).toContain("fixed inset-0 z-[400] flex overflow-y-auto");
+    expect(src).toContain("fixed inset-0 z-[400]");
+    expect(src).toContain("mfAuth.startupShell");
     expect(src).not.toContain("items-center justify-center bg-surface-0/95");
-    expect(src).toContain('className="m-auto w-full max-w-md');
   });
 
   it("forgot password dialog is height-capped and scrolls", () => {

@@ -3,7 +3,6 @@ import { type ReactElement, useCallback, useState } from "react";
 import { useTranslation } from "react-i18next";
 
 import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { ErrorState } from "@/components/ui/data-state";
 import { Input } from "@/components/ui/input";
@@ -14,6 +13,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
+import { SettingsPanel } from "@/components/ui/settings-panel";
 import { StatusChip } from "@/components/ui/status-chip";
 import { Textarea } from "@/components/ui/textarea";
 import { useFormatters } from "@/hooks/use-formatters";
@@ -288,14 +288,14 @@ function SettingRow({ def, currencies, canEdit, onSaved, onToast }: RowProps) {
   }
 
   return (
-    <li className="space-y-2 py-3 first:pt-1 last:pb-1">
-      <div className="flex flex-wrap items-start justify-between gap-4">
-        <div className="min-w-0 flex-1 space-y-0.5">
+    <li className="space-y-f8 py-f13 first:pt-f3 last:pb-f3">
+      <div className="flex flex-wrap items-start justify-between gap-f13">
+        <div className="min-w-0 flex-1 space-y-f3">
           <label htmlFor={inputId} className="text-sm font-medium text-text-primary">
             {label}
           </label>
           <p className="text-xs text-text-secondary">{t(`catalog.help.${def.key}`)}</p>
-          <p className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-text-secondary">
+          <p className="flex flex-wrap items-center gap-x-f13 gap-y-f3 text-xs text-text-secondary">
             <span>
               {t("catalog.shipped")}:{" "}
               <strong>{formatSettingValue(def, def.shipped_value_json, t)}</strong>
@@ -313,12 +313,12 @@ function SettingRow({ def, currencies, canEdit, onSaved, onToast }: RowProps) {
             ) : null}
           </p>
         </div>
-        <div className="flex w-full items-center gap-2 sm:w-[16rem]">
+        <div className="flex w-full items-center gap-f8 sm:w-[16rem]">
           <div className="min-w-0 flex-1">{control}</div>
           {canEdit && !locked && def.differs_from_shipped ? (
             <Button
               variant="ghost"
-              size="sm"
+              size="icon"
               title={t("catalog.restoreShipped")}
               aria-label={t("catalog.restoreShipped")}
               disabled={saving || currencyUnavailable}
@@ -337,13 +337,13 @@ function SettingRow({ def, currencies, canEdit, onSaved, onToast }: RowProps) {
           error={currencies.error}
           title={t("catalog.currencyLoadError")}
           onRetry={currencies.onRetry}
-          className="px-4 py-4"
+          className="px-f13 py-f13"
         />
       ) : null}
 
       {locked ? (
-        <p className="flex items-start gap-1.5 rounded-tile border border-tone-attention-border bg-tone-attention-bg px-2.5 py-1.5 text-xs text-tone-attention-fg">
-          <Lock className="mt-0.5 h-3.5 w-3.5 shrink-0" aria-hidden />
+        <p className="flex items-start gap-f5 rounded-tile border border-tone-attention-border bg-tone-attention-bg px-f8 py-f5 text-xs text-tone-attention-fg">
+          <Lock className="mt-f3 size-f13 shrink-0" aria-hidden />
           {t(`catalog.locked.${def.key}`)}
         </p>
       ) : null}
@@ -364,7 +364,7 @@ function SettingRow({ def, currencies, canEdit, onSaved, onToast }: RowProps) {
           if (pendingHighRisk != null) await persist(pendingHighRisk, reason.trim());
         }}
       >
-        <label className="grid gap-1.5 text-sm">
+        <label className="grid gap-f5 text-sm">
           <span className="text-text-secondary">{t("catalog.highRisk.reason")}</span>
           <Textarea
             rows={3}
@@ -380,9 +380,11 @@ function SettingRow({ def, currencies, canEdit, onSaved, onToast }: RowProps) {
       {StepUpDialogElement}
 
       <div>
-        <button
+        <Button
           type="button"
-          className="inline-flex items-center gap-1 text-xs text-primary hover:underline"
+          variant="link"
+          size="compact"
+          className="px-0"
           aria-expanded={historyOpen}
           onClick={() => {
             const next = !historyOpen;
@@ -390,23 +392,23 @@ function SettingRow({ def, currencies, canEdit, onSaved, onToast }: RowProps) {
             if (next) void loadHistory();
           }}
         >
-          <History className="h-3.5 w-3.5" aria-hidden />
+          <History aria-hidden />
           {historyOpen ? t("catalog.hideHistory") : t("catalog.showHistory")}
-        </button>
+        </Button>
         {historyOpen ? (
           historyError != null ? (
             <ErrorState
               error={historyError}
               title={t("catalog.historyLoadError")}
               onRetry={() => void loadHistory()}
-              className="mt-1 px-4 py-4"
+              className="mt-f5 px-f13 py-f13"
             />
           ) : history == null ? (
-            <p className="mt-1 text-xs text-text-secondary">{t("page.loading")}</p>
+            <p className="mt-f5 text-xs text-text-secondary">{t("page.loading")}</p>
           ) : history.length === 0 ? (
-            <p className="mt-1 text-xs text-text-secondary">{t("auditLog.empty")}</p>
+            <p className="mt-f5 text-xs text-text-secondary">{t("auditLog.empty")}</p>
           ) : (
-            <ul className="mt-1 space-y-1 border-l-2 border-surface-border pl-3 text-xs">
+            <ul className="mt-f5 space-y-f5 border-l-2 border-surface-border pl-f13 text-xs">
               {history.map((h) => (
                 <li key={h.id} className="text-text-secondary">
                   <span className="text-text-primary">{formatDateTime(h.changed_at)}</span>
@@ -458,40 +460,38 @@ export function SettingsCatalogSections({
   const { t: tTyped } = useTranslation("settings");
   const t = tTyped as unknown as Translate;
   return (
-    <div className="flex flex-col gap-4">
+    <>
       {categories.map((category) => {
         const rows = definitions.filter((d) => d.category === category && d.editor === "section");
         if (rows.length === 0) return null;
         return (
-          <Card key={category} className="shadow-none">
-            <CardHeader className="space-y-1 px-5 py-4">
-              <CardTitle className="text-base font-semibold">
-                {t(`categories.${category}`)}
-              </CardTitle>
-              <p className="flex flex-wrap items-center gap-1.5 text-xs text-text-secondary">
-                <ShieldCheck className="h-3.5 w-3.5" aria-hidden />
+          <SettingsPanel
+            key={category}
+            title={t(`categories.${category}`)}
+            description={
+              <span className="inline-flex flex-wrap items-center gap-f5">
+                <ShieldCheck className="size-f13" aria-hidden />
                 {rolesAllowed.length > 0
                   ? t("catalog.whoMayChange", { roles: rolesAllowed.join(", ") })
                   : t("catalog.nobodyMayChange")}
-              </p>
-            </CardHeader>
-            <CardContent className="px-5 pb-4 pt-0">
-              <ul className="divide-y divide-border">
-                {rows.map((def) => (
-                  <SettingRow
-                    key={def.key}
-                    currencies={currencies}
-                    def={def}
-                    canEdit={canEdit}
-                    onSaved={onSaved}
-                    onToast={onToast}
-                  />
-                ))}
-              </ul>
-            </CardContent>
-          </Card>
+              </span>
+            }
+          >
+            <ul className="divide-y divide-surface-border">
+              {rows.map((def) => (
+                <SettingRow
+                  key={def.key}
+                  currencies={currencies}
+                  def={def}
+                  canEdit={canEdit}
+                  onSaved={onSaved}
+                  onToast={onToast}
+                />
+              ))}
+            </ul>
+          </SettingsPanel>
         );
       })}
-    </div>
+    </>
   );
 }

@@ -73,7 +73,7 @@
     "withoutHoldHint": "Supprimables à la fin de leur durée de conservation"
   },
   "explorer": {
-    "filtersTitle": "Parcourir et filtrer",
+    "browseTitle": "Parcourir",
     "tree": "Par module, type et année",
     "treeEmpty": "Rien n’est encore archivé.",
     "unknownYear": "Date inconnue",
@@ -83,7 +83,6 @@
     "dateFrom": "Archivé depuis le",
     "dateTo": "Archivé jusqu’au",
     "apply": "Appliquer",
-    "reset": "Réinitialiser",
     "recordsTitle": "Enregistrements",
     "loading": "Chargement des enregistrements archivés…",
     "loadError": "Les enregistrements archivés n’ont pas pu être chargés",

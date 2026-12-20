@@ -1,10 +1,13 @@
+import type { ColumnDef } from "@tanstack/react-table";
 import { Bell, KeyRound, Lock, Shield, Smartphone, Trash2 } from "lucide-react";
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
 
+import { DataTable } from "@/components/data/DataTable";
 import { ReferenceCombobox } from "@/components/reference/ReferenceCombobox";
 import { Timeline } from "@/components/timeline";
 import { Button } from "@/components/ui/button";
+import { LoadingState } from "@/components/ui/data-state";
 import {
   Dialog,
   DialogContent,
@@ -13,9 +16,19 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
+import { EmptyState } from "@/components/ui/empty-state";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { mfAlert, mfInput, mfTable } from "@/design-system/tokens";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
+import { SettingsPanel } from "@/components/ui/settings-panel";
+import { StatusChip } from "@/components/ui/status-chip";
+import { mfAlert, mfEntityForm } from "@/design-system/tokens";
 import { i18n } from "@/i18n";
 import { appErrorReason } from "@/lib/app-error";
 import { roleLabel } from "@/lib/role-labels";
@@ -36,6 +49,7 @@ import {
   revokeMyDevice,
   updateMyProfile,
 } from "@/services/user-service";
+import { pushAppToast } from "@/store/app-toast-store";
 import {
   formatDate as formatLocalDate,
   formatDateTime as formatLocalDateTime,
@@ -101,15 +115,13 @@ export function ProfileSettingsPanel() {
   const [pinRemoveOpen, setPinRemoveOpen] = useState(false);
   const [devicesDialogOpen, setDevicesDialogOpen] = useState(false);
 
-  // toast
-  const [toast, setToast] = useState<{ type: "success" | "error"; message: string } | null>(null);
-
-  // auto-dismiss toast
-  useEffect(() => {
-    if (!toast) return;
-    const timer = setTimeout(() => setToast(null), 4000);
-    return () => clearTimeout(timer);
-  }, [toast]);
+  /** Confirmations and refusals go to the app-wide toast host, like every other screen's. */
+  const setToast = useCallback((msg: { type: "success" | "error"; message: string }) => {
+    pushAppToast({
+      title: msg.message,
+      variant: msg.type === "success" ? "success" : "destructive",
+    });
+  }, []);
 
   // ── load data ─────────────────────────────────────────────────────────
 
@@ -197,19 +209,57 @@ export function ProfileSettingsPanel() {
 
   // ── loading state ─────────────────────────────────────────────────────
 
+  const sessionColumns = useMemo<ColumnDef<SessionHistoryEntry>[]>(
+    () => [
+      {
+        id: "started_at",
+        header: t("profile.date", "Date"),
+        cell: ({ row }) => formatDate(row.original.started_at),
+      },
+      {
+        id: "device",
+        header: t("profile.device", "Device"),
+        cell: ({ row }) => (
+          <span className="text-text-secondary">{row.original.device_label ?? "—"}</span>
+        ),
+      },
+      {
+        id: "duration",
+        header: t("profile.duration", "Duration"),
+        cell: ({ row }) => (
+          <span className="text-text-secondary">
+            {formatDuration(row.original.duration_seconds)}
+          </span>
+        ),
+      },
+      {
+        id: "status",
+        header: t("profile.status", "Status"),
+        cell: ({ row }) => {
+          const status = row.original.status;
+          const label = t(`profile.sessionStatus.${status}` as never, { defaultValue: status });
+          return status === "active" ? (
+            <StatusChip label={label} tone="success" />
+          ) : status === "revoked" ? (
+            <StatusChip label={label} tone="danger" />
+          ) : (
+            <StatusChip label={label} kind="plain" muted />
+          );
+        },
+      },
+    ],
+    [t],
+  );
+
   if (loading) {
-    return (
-      <div className="flex items-center justify-center py-12">
-        <div className="h-6 w-6 animate-spin rounded-full border-2 border-surface-3 border-t-primary" />
-      </div>
-    );
+    return <LoadingState className="py-f34" />;
   }
 
   if (loadError || !profile) {
     return (
-      <div className="space-y-3 rounded-card border border-destructive/40 bg-destructive/10 p-4">
-        <p className="text-sm text-destructive">{loadError ?? t("profile.loadError")}</p>
-        <Button type="button" variant="outline" size="sm" onClick={() => void loadData()}>
+      <div role="alert" className={cn(mfAlert.danger, "flex flex-wrap items-center gap-f13")}>
+        <p className="min-w-0 flex-1">{loadError ?? t("profile.loadError")}</p>
+        <Button type="button" variant="outline" onClick={() => void loadData()}>
           {t("profile.retry")}
         </Button>
       </div>
@@ -224,18 +274,16 @@ export function ProfileSettingsPanel() {
     .toUpperCase();
 
   return (
-    <div className="mx-auto w-full max-w-2xl space-y-8">
+    <div className="space-y-f13">
       {/* ── Avatar header ──────────────────────────────────────────────── */}
-      <div className="flex items-center gap-4">
-        <div className="relative">
-          <div className="flex h-16 w-16 items-center justify-center rounded-full bg-primary/10 text-xl font-semibold text-primary">
-            {initials}
-          </div>
+      <section className="flex items-center gap-f13 rounded-card border border-surface-border bg-surface-1 p-f13 shadow-panel">
+        <div className="flex size-f55 shrink-0 items-center justify-center rounded-full bg-primary/10 text-title font-semibold text-primary">
+          {initials}
         </div>
-        <div>
-          <h2 className="text-lg font-semibold text-text-primary">
+        <div className="min-w-0 space-y-f3">
+          <h3 className={cn(mfEntityForm.title, "truncate")}>
             {profile.display_name ?? profile.username}
-          </h2>
+          </h3>
           <p className="text-sm text-text-secondary">
             {profile.role_name ? roleLabel(t, profile.role_name) : "—"} · {profile.email ?? "—"}
           </p>
@@ -243,33 +291,21 @@ export function ProfileSettingsPanel() {
             {t("profile.memberSince", "Member since")} {formatDate(profile.created_at)}
           </p>
         </div>
-      </div>
-
-      <hr className="border-surface-border" />
+      </section>
 
       {/* ── Personal Information ───────────────────────────────────────── */}
-      <section>
-        <div className="flex items-center justify-between mb-3">
-          <h2 className="text-sm font-semibold text-text-primary">
-            {t("profile.personalInfo", "Personal Information")}
-          </h2>
-          {!editing ? (
-            <Button
-              type="button"
-              variant="link"
-              size="sm"
-              className="h-auto p-0 text-xs"
-              onClick={() => setEditing(true)}
-            >
+      <SettingsPanel
+        title={t("profile.personalInfo", "Personal Information")}
+        actions={
+          !editing ? (
+            <Button type="button" variant="outline" onClick={() => setEditing(true)}>
               {t("profile.edit", "Edit")}
             </Button>
           ) : (
-            <div className="flex gap-2">
+            <>
               <Button
                 type="button"
                 variant="ghost"
-                size="sm"
-                className="text-xs"
                 onClick={() => {
                   setEditing(false);
                   setDraft({
@@ -282,21 +318,14 @@ export function ProfileSettingsPanel() {
               >
                 {t("profile.cancel", "Cancel")}
               </Button>
-              <Button
-                type="button"
-                variant="default"
-                size="sm"
-                className="text-xs"
-                onClick={handleSave}
-                disabled={saving}
-              >
-                {saving ? t("profile.saving", "Saving...") : t("profile.save", "Save")}
+              <Button type="button" onClick={handleSave} loading={saving}>
+                {t("profile.save", "Save")}
               </Button>
-            </div>
-          )}
-        </div>
-
-        <div className="rounded-tile border border-surface-border divide-y divide-surface-border">
+            </>
+          )
+        }
+      >
+        <div className="divide-y divide-surface-border rounded-tile border border-surface-border">
           <InfoRow
             label={t("profile.displayName", "Display name")}
             value={draft.display_name ?? ""}
@@ -322,123 +351,111 @@ export function ProfileSettingsPanel() {
             onChange={(v) => setDraft((d) => ({ ...d, language: v }))}
           />
         </div>
-      </section>
+      </SettingsPanel>
 
       {profile.personnel_id != null && (
-        <section>
-          <h2 className="mb-3 text-sm font-semibold text-text-primary">
-            {t("profile.personnelSelfService", "Personnel Self-Service")}
-          </h2>
-          <div className="rounded-card border border-surface-border p-4 space-y-4">
-            <div className="text-xs text-text-muted">
-              {t("profile.linkedPersonnelId", "Linked personnel ID")}: {profile.personnel_id}
-            </div>
-
-            <div className="grid gap-2 sm:grid-cols-[1fr_auto_auto]">
-              <ReferenceCombobox
-                referenceType="personnel.skills"
-                valueMode="id"
-                value={selectedSkillRef != null ? String(selectedSkillRef) : null}
-                onChange={(idStr) => setSelectedSkillRef(idStr ? Number(idStr) : null)}
-                allowClear={false}
-                placeholder={t("profile.selectSkill")}
-              />
-              <select
-                aria-label={t("profile.level", "Level")}
-                className={cn(mfInput.nativeSelect, "w-auto")}
-                value={selectedSkillLevel}
-                onChange={(e) => setSelectedSkillLevel(Number(e.target.value))}
-              >
+        <SettingsPanel title={t("profile.personnelSelfService", "Personnel Self-Service")}>
+          <div className="grid gap-f8 sm:grid-cols-[1fr_auto_auto]">
+            <ReferenceCombobox
+              referenceType="personnel.skills"
+              valueMode="id"
+              value={selectedSkillRef != null ? String(selectedSkillRef) : null}
+              onChange={(idStr) => setSelectedSkillRef(idStr ? Number(idStr) : null)}
+              allowClear={false}
+              placeholder={t("profile.selectSkill")}
+            />
+            <Select
+              value={String(selectedSkillLevel)}
+              onValueChange={(v) => setSelectedSkillLevel(Number(v))}
+            >
+              <SelectTrigger aria-label={t("profile.level", "Level")} className="w-auto min-w-32">
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
                 {[1, 2, 3, 4, 5].map((lvl) => (
-                  <option key={lvl} value={lvl}>
+                  <SelectItem key={lvl} value={String(lvl)}>
                     {t("profile.level", "Level")} {lvl}
-                  </option>
+                  </SelectItem>
                 ))}
-              </select>
-              <Button
-                type="button"
-                variant="default"
-                size="sm"
-                onClick={() => void handleDeclareSkill()}
-                disabled={declaringSkill || selectedSkillRef == null}
-              >
-                {declaringSkill
-                  ? t("profile.declaringSkill", "Declaring...")
-                  : t("profile.declareOwnSkill", "Declare own skill")}
-              </Button>
-            </div>
+              </SelectContent>
+            </Select>
+            <Button
+              type="button"
+              onClick={() => void handleDeclareSkill()}
+              loading={declaringSkill}
+              disabled={selectedSkillRef == null}
+            >
+              {t("profile.declareOwnSkill", "Declare own skill")}
+            </Button>
+          </div>
 
-            <div className="space-y-1">
+          <div className="space-y-f5">
+            <div className="text-xs font-medium text-text-secondary">
+              {t("profile.mySkills", "My declared skills")}
+            </div>
+            {mySkills.length === 0 ? (
+              <div className="text-xs text-text-muted">
+                {t("profile.noSkills", "No skills declared.")}
+              </div>
+            ) : (
+              mySkills.map((s) => (
+                <div
+                  key={`${s.skill_code}-${s.proficiency_level}`}
+                  className="text-sm text-text-primary"
+                >
+                  {s.skill_label ?? s.skill_code ?? "—"} · {t("profile.level", "Level")}{" "}
+                  {s.proficiency_level ?? "—"}
+                </div>
+              ))
+            )}
+          </div>
+
+          <div className="grid gap-f8 md:grid-cols-2">
+            <div className="space-y-f5 rounded-tile border border-surface-border p-f13">
               <div className="text-xs font-medium text-text-secondary">
-                {t("profile.mySkills", "My declared skills")}
+                {t("profile.workloadSummary", "Workload summary")}
               </div>
-              {mySkills.length === 0 ? (
-                <div className="text-xs text-text-muted">
-                  {t("profile.noSkills", "No skills declared.")}
-                </div>
-              ) : (
-                mySkills.map((s) => (
-                  <div
-                    key={`${s.skill_code}-${s.proficiency_level}`}
-                    className="text-sm text-text-primary"
-                  >
-                    {s.skill_label ?? s.skill_code ?? "—"} · {t("profile.level", "Level")}{" "}
-                    {s.proficiency_level ?? "—"}
-                  </div>
-                ))
-              )}
+              <div className="text-sm text-text-primary">
+                {woOpenRuleText(workload?.open_work_orders_rule)?.figure ??
+                  t("profile.openWo", "Open WO")}
+                : {workload?.open_work_orders ?? 0}
+              </div>
+              <div className="text-sm text-text-primary">
+                {woOpenRuleText(workload?.in_progress_work_orders_rule)?.figure ??
+                  t("profile.inProgressWo", "In progress WO")}
+                : {workload?.in_progress_work_orders ?? 0}
+              </div>
+              <div className="text-sm text-text-primary">
+                {t("profile.pendingDi", "Pending DI")}: {workload?.pending_interventions ?? 0}
+              </div>
             </div>
-
-            <div className="grid gap-2 md:grid-cols-2">
-              <div className="rounded-tile border border-surface-border p-3">
-                <div className="mb-2 text-xs font-medium text-text-secondary">
-                  {t("profile.workloadSummary", "Workload summary")}
-                </div>
-                <div className="text-sm text-text-primary">
-                  {woOpenRuleText(workload?.open_work_orders_rule)?.figure ??
-                    t("profile.openWo", "Open WO")}
-                  : {workload?.open_work_orders ?? 0}
-                </div>
-                <div className="text-sm text-text-primary">
-                  {woOpenRuleText(workload?.in_progress_work_orders_rule)?.figure ??
-                    t("profile.inProgressWo", "In progress WO")}
-                  : {workload?.in_progress_work_orders ?? 0}
-                </div>
-                <div className="text-sm text-text-primary">
-                  {t("profile.pendingDi", "Pending DI")}: {workload?.pending_interventions ?? 0}
-                </div>
+            <div className="space-y-f5 rounded-tile border border-surface-border p-f13">
+              <div className="text-xs font-medium text-text-secondary">
+                {t("profile.recentWorkHistory", "Recent work history")}
               </div>
-              <div className="rounded-tile border border-surface-border p-3">
-                <div className="mb-2 text-xs font-medium text-text-secondary">
-                  {t("profile.recentWorkHistory", "Recent work history")}
-                </div>
-                <Timeline
-                  items={workHistory.slice(0, 4)}
-                  density="compact"
-                  aria-label={t("profile.recentWorkHistory", "Recent work history")}
-                  empty={t("profile.noHistory", "No history found.")}
-                  getEntry={(h) => ({
-                    id: `${h.source_module}-${h.record_id}`,
-                    title: `${h.source_module.toUpperCase()} ${h.record_code ?? h.record_id}`,
-                    subtitle: h.role_code,
-                  })}
-                />
-              </div>
+              <Timeline
+                items={workHistory.slice(0, 4)}
+                density="compact"
+                aria-label={t("profile.recentWorkHistory", "Recent work history")}
+                empty={t("profile.noHistory", "No history found.")}
+                getEntry={(h) => ({
+                  id: `${h.source_module}-${h.record_id}`,
+                  title: `${h.source_module.toUpperCase()} ${h.record_code ?? h.record_id}`,
+                  subtitle: h.role_code,
+                })}
+              />
             </div>
           </div>
-        </section>
+        </SettingsPanel>
       )}
 
       {/* ── Security ───────────────────────────────────────────────────── */}
-      <section>
-        <h2 className="text-sm font-semibold text-text-primary mb-3">
-          {t("profile.security", "Security")}
-        </h2>
-        <div className="rounded-tile border border-surface-border divide-y divide-surface-border">
+      <SettingsPanel title={t("profile.security", "Security")}>
+        <div className="divide-y divide-surface-border rounded-tile border border-surface-border">
           {/* Password */}
-          <div className="flex items-center justify-between px-4 py-3">
-            <div className="flex items-center gap-3">
-              <Lock className="h-4 w-4 text-text-muted" />
+          <div className="flex items-center justify-between gap-f13 px-f13 py-f8">
+            <div className="flex items-center gap-f13">
+              <Lock className="size-f13 text-text-muted" />
               <div>
                 <p className="text-sm text-text-primary">{t("profile.password", "Password")}</p>
                 <p className="text-xs text-text-muted">
@@ -447,21 +464,15 @@ export function ProfileSettingsPanel() {
                 </p>
               </div>
             </div>
-            <Button
-              type="button"
-              variant="link"
-              size="sm"
-              className="h-auto p-0 text-xs"
-              onClick={() => setPwDialogOpen(true)}
-            >
+            <Button type="button" variant="outline" onClick={() => setPwDialogOpen(true)}>
               {t("profile.changePassword", "Change")}
             </Button>
           </div>
 
           {/* PIN */}
-          <div className="flex items-center justify-between px-4 py-3">
-            <div className="flex items-center gap-3">
-              <KeyRound className="h-4 w-4 text-text-muted" />
+          <div className="flex items-center justify-between gap-f13 px-f13 py-f8">
+            <div className="flex items-center gap-f13">
+              <KeyRound className="size-f13 text-text-muted" />
               <div>
                 <p className="text-sm text-text-primary">
                   {t("profile.pinUnlock", "Quick Unlock PIN")}
@@ -473,14 +484,8 @@ export function ProfileSettingsPanel() {
                 </p>
               </div>
             </div>
-            <div className="flex gap-2">
-              <Button
-                type="button"
-                variant="link"
-                size="sm"
-                className="h-auto p-0 text-xs"
-                onClick={() => setPinDialogOpen(true)}
-              >
+            <div className="flex gap-f8">
+              <Button type="button" variant="outline" onClick={() => setPinDialogOpen(true)}>
                 {profile.pin_configured
                   ? t("profile.changePin", "Change")
                   : t("profile.setPin", "Set up")}
@@ -489,8 +494,7 @@ export function ProfileSettingsPanel() {
                 <Button
                   type="button"
                   variant="ghost"
-                  size="sm"
-                  className="h-auto px-2 py-1 text-xs text-text-danger hover:bg-status-danger/10 hover:text-text-danger"
+                  className="text-text-danger hover:text-text-danger"
                   onClick={() => setPinRemoveOpen(true)}
                 >
                   {t("profile.removePin", "Remove")}
@@ -500,84 +504,45 @@ export function ProfileSettingsPanel() {
           </div>
 
           {/* Trusted devices */}
-          <div className="flex items-center justify-between px-4 py-3">
-            <div className="flex items-center gap-3">
-              <Smartphone className="h-4 w-4 text-text-muted" />
+          <div className="flex items-center justify-between gap-f13 px-f13 py-f8">
+            <div className="flex items-center gap-f13">
+              <Smartphone className="size-f13 text-text-muted" />
               <p className="text-sm text-text-primary">
                 {t("profile.trustedDevices", "Trusted Devices")}
               </p>
             </div>
-            <Button
-              type="button"
-              variant="link"
-              size="sm"
-              className="h-auto p-0 text-xs"
-              onClick={() => setDevicesDialogOpen(true)}
-            >
+            <Button type="button" variant="outline" onClick={() => setDevicesDialogOpen(true)}>
               {t("profile.viewDevices", "View / Revoke")}
             </Button>
           </div>
         </div>
-      </section>
+      </SettingsPanel>
 
       {/* ── Notification Preferences (placeholder) ─────────────────── */}
-      <section>
-        <h2 className="text-sm font-semibold text-text-primary mb-3">
-          {t("profile.notificationPreferences", "Notification Preferences")}
-        </h2>
-        <div className="rounded-card border border-dashed border-surface-border px-4 py-6 text-center">
-          <Bell className="mx-auto h-6 w-6 text-text-muted mb-2" />
-          <p className="text-sm text-text-muted">
-            {t(
-              "profile.notificationsPlaceholder",
-              "Available after notification module is enabled.",
-            )}
-          </p>
-        </div>
-      </section>
+      <SettingsPanel title={t("profile.notificationPreferences", "Notification Preferences")}>
+        <EmptyState
+          icon={<Bell className="size-f21" />}
+          title={t(
+            "profile.notificationsPlaceholder",
+            "Available after notification module is enabled.",
+          )}
+        />
+      </SettingsPanel>
 
       {/* ── Session History ────────────────────────────────────────────── */}
-      <section>
-        <h2 className="text-sm font-semibold text-text-primary mb-3">
-          {t("profile.sessionHistory", "Session History")}
-        </h2>
+      <SettingsPanel title={t("profile.sessionHistory", "Session History")}>
         {sessions.length === 0 ? (
-          <p className="text-sm text-text-muted">
-            {t("profile.noSessions", "No session history.")}
-          </p>
+          <EmptyState title={t("profile.noSessions", "No session history.")} />
         ) : (
-          <div className="rounded-tile border border-surface-border overflow-hidden">
-            <table className="w-full text-sm">
-              <thead className="bg-surface-1 text-left text-xs text-text-muted">
-                <tr>
-                  <th className="px-4 py-2 font-medium">{t("profile.date", "Date")}</th>
-                  <th className="px-4 py-2 font-medium">{t("profile.device", "Device")}</th>
-                  <th className="px-4 py-2 font-medium">{t("profile.duration", "Duration")}</th>
-                  <th className="px-4 py-2 font-medium">{t("profile.status", "Status")}</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-surface-border">
-                {sessions.map((s) => (
-                  <tr key={s.id} className={mfTable.rowHover}>
-                    <td className="px-4 py-2 text-text-primary">{formatDate(s.started_at)}</td>
-                    <td className="px-4 py-2 text-text-secondary">{s.device_label ?? "—"}</td>
-                    <td className="px-4 py-2 text-text-secondary">
-                      {formatDuration(s.duration_seconds)}
-                    </td>
-                    <td className="px-4 py-2">
-                      <span
-                        className={s.status === "active" ? "text-text-success" : "text-text-muted"}
-                      >
-                        {s.status}
-                      </span>
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
+          <DataTable
+            columns={sessionColumns}
+            data={sessions}
+            pageSize={10}
+            resizableColumns={false}
+            storageKey="settings-profile-sessions"
+          />
         )}
-      </section>
+      </SettingsPanel>
 
       {/* ── Change Password Dialog ─────────────────────────────────────── */}
       {pwDialogOpen && (
@@ -625,27 +590,6 @@ export function ProfileSettingsPanel() {
           }}
         />
       )}
-
-      {/* ── Toast ──────────────────────────────────────────────────────── */}
-      {toast && (
-        <div
-          className={cn(
-            "fixed bottom-4 right-4 z-50 px-4 py-3 text-sm shadow-panel",
-            toast.type === "success" ? mfAlert.success : mfAlert.danger,
-          )}
-        >
-          <div className="flex items-center gap-2">
-            <span>{toast.message}</span>
-            <button
-              type="button"
-              onClick={() => setToast(null)}
-              className="ml-2 text-text-muted hover:text-text-primary"
-            >
-              ✕
-            </button>
-          </div>
-        </div>
-      )}
     </div>
   );
 }
@@ -664,14 +608,15 @@ function InfoRow({
   onChange: (v: string) => void;
 }) {
   return (
-    <div className="flex items-center justify-between px-4 py-3">
-      <span className="text-sm text-text-muted w-32 shrink-0">{label}</span>
+    <div className="flex items-center justify-between gap-f13 px-f13 py-f8">
+      <span className="w-32 shrink-0 text-sm text-text-muted">{label}</span>
       {editing ? (
-        <input
+        <Input
           type="text"
+          aria-label={label}
           value={value}
           onChange={(e) => onChange(e.target.value)}
-          className="h-f34 flex-1 rounded-control border border-surface-border bg-surface-1 px-f13 py-0 text-sm text-text-primary focus:border-primary focus:outline-none focus:ring-1 focus:ring-primary"
+          className="flex-1"
         />
       ) : (
         <span className="text-sm text-text-primary">{value || "—"}</span>
@@ -718,46 +663,43 @@ function ChangePasswordDialog({
     <Dialog open onOpenChange={(open) => !open && onClose()}>
       <DialogContent className="sm:max-w-md">
         <DialogHeader>
-          <DialogTitle className="flex items-center gap-2 text-left text-base">
-            <Shield className="h-4 w-4 shrink-0 text-text-muted" />
+          <DialogTitle className="flex items-center gap-2 text-left">
+            <Shield className="size-f13 shrink-0 text-text-muted" />
             {t("profile.changePasswordTitle", "Change Password")}
           </DialogTitle>
         </DialogHeader>
-        <form onSubmit={handleSubmit} className="space-y-3">
-          <input
+        <form onSubmit={handleSubmit} className="space-y-f13">
+          <Input
             type="password"
             autoComplete="current-password"
             value={current}
             onChange={(e) => setCurrent(e.target.value)}
             placeholder={t("profile.currentPassword", "Current password")}
             required
-            className="h-f34 w-full rounded-control border border-surface-border bg-surface-1 px-f13 py-0 text-sm text-text-primary placeholder:text-text-muted focus:border-primary focus:outline-none focus:ring-1 focus:ring-primary"
           />
-          <input
+          <Input
             type="password"
             autoComplete="new-password"
             value={next}
             onChange={(e) => setNext(e.target.value)}
             placeholder={t("profile.newPassword", "New password")}
             required
-            className="h-f34 w-full rounded-control border border-surface-border bg-surface-1 px-f13 py-0 text-sm text-text-primary placeholder:text-text-muted focus:border-primary focus:outline-none focus:ring-1 focus:ring-primary"
           />
-          <input
+          <Input
             type="password"
             autoComplete="new-password"
             value={confirm}
             onChange={(e) => setConfirm(e.target.value)}
             placeholder={t("profile.confirmPassword", "Confirm password")}
             required
-            className="h-f34 w-full rounded-control border border-surface-border bg-surface-1 px-f13 py-0 text-sm text-text-primary placeholder:text-text-muted focus:border-primary focus:outline-none focus:ring-1 focus:ring-primary"
           />
           {error && <p className="text-xs text-text-danger">{error}</p>}
-          <DialogFooter className="gap-2 sm:justify-end">
-            <Button type="button" variant="ghost" size="sm" onClick={onClose}>
+          <DialogFooter className="gap-f8 sm:justify-end">
+            <Button type="button" variant="ghost" onClick={onClose}>
               {t("profile.cancel", "Cancel")}
             </Button>
-            <Button type="submit" variant="default" size="sm" disabled={submitting}>
-              {submitting ? t("profile.saving", "Saving...") : t("profile.save", "Save")}
+            <Button type="submit" variant="default" loading={submitting}>
+              {t("profile.save", "Save")}
             </Button>
           </DialogFooter>
         </form>
@@ -803,22 +745,21 @@ function PinSetupDialog({ onClose, onSuccess }: { onClose: () => void; onSuccess
     <Dialog open onOpenChange={(open) => !open && onClose()}>
       <DialogContent className="sm:max-w-md">
         <DialogHeader>
-          <DialogTitle className="flex items-center gap-2 text-left text-base">
-            <KeyRound className="h-4 w-4 shrink-0 text-text-muted" />
+          <DialogTitle className="flex items-center gap-2 text-left">
+            <KeyRound className="size-f13 shrink-0 text-text-muted" />
             {t("profile.setPinTitle", "Set Up PIN")}
           </DialogTitle>
         </DialogHeader>
-        <form onSubmit={handleSubmit} className="space-y-3">
-          <input
+        <form onSubmit={handleSubmit} className="space-y-f13">
+          <Input
             type="password"
             autoComplete="current-password"
             value={password}
             onChange={(e) => setPassword(e.target.value)}
             placeholder={t("profile.currentPassword", "Current password")}
             required
-            className="h-f34 w-full rounded-control border border-surface-border bg-surface-1 px-f13 py-0 text-sm text-text-primary placeholder:text-text-muted focus:border-primary focus:outline-none focus:ring-1 focus:ring-primary"
           />
-          <input
+          <Input
             type="text"
             inputMode="numeric"
             pattern="\d{4,6}"
@@ -827,9 +768,8 @@ function PinSetupDialog({ onClose, onSuccess }: { onClose: () => void; onSuccess
             onChange={(e) => setPinValue(e.target.value.replace(/\D/g, ""))}
             placeholder={t("profile.newPin", "New PIN (4-6 digits)")}
             required
-            className="h-f34 w-full rounded-control border border-surface-border bg-surface-1 px-f13 py-0 text-sm text-text-primary placeholder:text-text-muted focus:border-primary focus:outline-none focus:ring-1 focus:ring-primary"
           />
-          <input
+          <Input
             type="text"
             inputMode="numeric"
             pattern="\d{4,6}"
@@ -838,15 +778,14 @@ function PinSetupDialog({ onClose, onSuccess }: { onClose: () => void; onSuccess
             onChange={(e) => setConfirmPin(e.target.value.replace(/\D/g, ""))}
             placeholder={t("profile.confirmPin", "Confirm PIN")}
             required
-            className="h-f34 w-full rounded-control border border-surface-border bg-surface-1 px-f13 py-0 text-sm text-text-primary placeholder:text-text-muted focus:border-primary focus:outline-none focus:ring-1 focus:ring-primary"
           />
           {error && <p className="text-xs text-text-danger">{error}</p>}
-          <DialogFooter className="gap-2 sm:justify-end">
-            <Button type="button" variant="ghost" size="sm" onClick={onClose}>
+          <DialogFooter className="gap-f8 sm:justify-end">
+            <Button type="button" variant="ghost" onClick={onClose}>
               {t("profile.cancel", "Cancel")}
             </Button>
-            <Button type="submit" variant="default" size="sm" disabled={submitting}>
-              {submitting ? t("profile.saving", "Saving...") : t("profile.save", "Save")}
+            <Button type="submit" variant="default" loading={submitting}>
+              {t("profile.save", "Save")}
             </Button>
           </DialogFooter>
         </form>
@@ -896,15 +835,15 @@ export function PinRemoveDialog({
     <Dialog open onOpenChange={(open) => !open && !submitting && onClose()}>
       <DialogContent className="sm:max-w-md">
         <DialogHeader>
-          <DialogTitle className="flex items-center gap-2 text-left text-base">
-            <KeyRound className="h-4 w-4 shrink-0 text-text-muted" aria-hidden />
+          <DialogTitle className="flex items-center gap-2 text-left">
+            <KeyRound className="size-f13 shrink-0 text-text-muted" aria-hidden />
             {t("profile.removePinTitle")}
           </DialogTitle>
           <DialogDescription className="text-sm text-text-secondary">
             {t("profile.removePinDescription")}
           </DialogDescription>
         </DialogHeader>
-        <form onSubmit={handleSubmit} className="space-y-2" noValidate>
+        <form onSubmit={handleSubmit} className="space-y-f8" noValidate>
           <Label htmlFor="pin-remove-password">{t("profile.currentPassword")}</Label>
           <Input
             id="pin-remove-password"
@@ -925,12 +864,12 @@ export function PinRemoveDialog({
               {fieldError}
             </p>
           ) : null}
-          <DialogFooter className="gap-2 pt-2 sm:justify-end">
+          <DialogFooter className="gap-f8 pt-f8 sm:justify-end">
             <Button type="button" variant="outline" onClick={onClose} disabled={submitting}>
               {t("profile.cancel")}
             </Button>
-            <Button type="submit" variant="destructive" disabled={submitting}>
-              {submitting ? t("profile.removingPin") : t("profile.removePinConfirm")}
+            <Button type="submit" variant="destructive" loading={submitting}>
+              {t("profile.removePinConfirm")}
             </Button>
           </DialogFooter>
         </form>
@@ -985,27 +924,25 @@ function TrustedDevicesDialog({
     <Dialog open onOpenChange={(open) => !open && onClose()}>
       <DialogContent className="sm:max-w-lg">
         <DialogHeader>
-          <DialogTitle className="flex items-center gap-2 text-left text-base">
-            <Smartphone className="h-4 w-4 shrink-0 text-text-muted" />
+          <DialogTitle className="flex items-center gap-2 text-left">
+            <Smartphone className="size-f13 shrink-0 text-text-muted" />
             {t("profile.trustedDevicesTitle", "Trusted Devices")}
           </DialogTitle>
         </DialogHeader>
 
         {loading ? (
-          <div className="flex justify-center py-8">
-            <div className="h-5 w-5 animate-spin rounded-full border-2 border-surface-3 border-t-primary" />
-          </div>
+          <LoadingState className="py-f21" />
         ) : devices.length === 0 ? (
           <p className="py-4 text-center text-sm text-text-muted">
             {t("profile.noDevices", "No trusted devices found.")}
           </p>
         ) : (
-          <div className="max-h-80 space-y-3 overflow-y-auto">
+          <div className="max-h-80 space-y-f8 overflow-y-auto">
             {devices.map((d) => (
               <div
                 key={d.id}
                 className={cn(
-                  "flex items-center justify-between rounded-tile border px-3 py-2.5",
+                  "flex items-center justify-between gap-f8 rounded-tile border px-f13 py-f8",
                   d.is_revoked
                     ? "border-status-danger/35 bg-status-danger/10"
                     : "border-surface-border",
@@ -1032,15 +969,12 @@ function TrustedDevicesDialog({
                   <Button
                     type="button"
                     variant="ghost"
-                    size="sm"
-                    className="h-auto shrink-0 gap-1 px-2 py-1 text-xs text-text-danger hover:bg-status-danger/10 hover:text-text-danger"
+                    className="shrink-0 text-text-danger hover:text-text-danger"
                     onClick={() => handleRevoke(d.id)}
-                    disabled={revoking === d.id}
+                    loading={revoking === d.id}
                   >
                     <Trash2 />
-                    {revoking === d.id
-                      ? t("profile.revoking", "Revoking...")
-                      : t("profile.revoke", "Revoke")}
+                    {t("profile.revoke", "Revoke")}
                   </Button>
                 )}
               </div>
@@ -1049,7 +983,7 @@ function TrustedDevicesDialog({
         )}
 
         <DialogFooter>
-          <Button type="button" variant="ghost" size="sm" onClick={onClose}>
+          <Button type="button" variant="ghost" onClick={onClose}>
             {t("profile.close", "Close")}
           </Button>
         </DialogFooter>

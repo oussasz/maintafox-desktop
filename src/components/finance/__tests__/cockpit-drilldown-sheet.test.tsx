@@ -174,4 +174,28 @@ describe("CockpitDrilldownSheet", () => {
       }),
     );
   });
+
+  it("lists the open commitments one row each with the document, due date and open amount", async () => {
+    svc.getBudgetCockpitDrilldown.mockResolvedValue({
+      ...page([line(1, "M-1")], 1, 10),
+      commitments: [
+        {
+          kind: "purchase_order",
+          reference: "PO-2026-014",
+          supplier_name: "Fournisseur Alpha",
+          work_order_id: null,
+          work_order_code: null,
+          due_at: null,
+          amount: 450,
+        },
+      ],
+    });
+    render(sheet(row(1, "CC-A")));
+    const reference = await screen.findByText("PO-2026-014");
+    const cells = reference.closest("tr")?.querySelectorAll("td") ?? [];
+    expect(cells).toHaveLength(4);
+    expect(cells[0]).toHaveTextContent("drill.kind.purchase_order · Fournisseur Alpha");
+    expect(cells[3]?.className).toContain("text-end");
+    expect(cells[3]).toHaveTextContent("450");
+  });
 });

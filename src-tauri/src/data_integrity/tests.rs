@@ -256,7 +256,9 @@ async fn clean_data_produces_no_findings() {
     insert_segment(&db, wo, "2026-04-10T11:00:00Z", Some("2026-04-10T13:00:00Z")).await;
     let mode = governed_mode(&db, "DI_OK_MODE").await;
     insert_failure_detail_unchecked(&db, wo, mode).await;
-    insert_failure_detail(&db, wo, None).await;
+    // One coding per work order (migration 307: one active row each).
+    let wo_uncoded = insert_wo(&db, "WO-CLEAN-2", None).await;
+    insert_failure_detail(&db, wo_uncoded, None).await;
 
     assert_eq!(run_data_integrity_detectors(&db).await.expect("run"), 0);
     assert!(open_findings(&db).await.is_empty());
@@ -275,12 +277,15 @@ async fn failure_mode_outside_the_governed_list_is_flagged() {
     let legacy = insert_failure_code(&db, "DI_LEGACY_MODE", "mode", true).await;
     exec(&db, "DELETE FROM reference_values WHERE id = ?", vec![legacy.into()]).await;
     exec(&db, "PRAGMA foreign_keys = ON", vec![]).await;
+    // One coding per work order (migration 307: one active row each).
     insert_failure_detail_unchecked(&db, wo, governed).await;
-    let fd_legacy = insert_failure_detail_unchecked(&db, wo, legacy).await;
-    let (fd_dangling, dangling) = dangling_failure_detail(&db, wo).await;
+    let wo_legacy = insert_wo(&db, "WO-FM-LEGACY", None).await;
+    let fd_legacy = insert_failure_detail_unchecked(&db, wo_legacy, legacy).await;
+    let wo_dangling = insert_wo(&db, "WO-FM-DANGLING", None).await;
+    let (fd_dangling, dangling) = dangling_failure_detail(&db, wo_dangling).await;
 
     assert_eq!(run_data_integrity_detectors(&db).await.expect("run"), 2);
-    let mut found: Vec<(i64, i64)> = open_findings(&db)
+    let mut found: Vec<(i64, i64, i64)> = open_findings(&db)
         .await
         .iter()
         .map(|f| {
@@ -291,12 +296,15 @@ async fn failure_mode_outside_the_governed_list_is_flagged() {
             );
             assert_eq!((f.status.as_str(), f.row_version), ("open", 1));
             let d = details(f);
-            assert_eq!(d["work_order_id"].as_i64(), Some(wo));
-            (f.record_id, d["failure_mode_id"].as_i64().expect("mode id"))
+            (
+                f.record_id,
+                d["failure_mode_id"].as_i64().expect("mode id"),
+                d["work_order_id"].as_i64().expect("work order id"),
+            )
         })
         .collect();
     found.sort_unstable();
-    let mut expected = vec![(fd_legacy, legacy), (fd_dangling, dangling)];
+    let mut expected = vec![(fd_legacy, legacy, wo_legacy), (fd_dangling, dangling, wo_dangling)];
     expected.sort_unstable();
     assert_eq!(
         found, expected,

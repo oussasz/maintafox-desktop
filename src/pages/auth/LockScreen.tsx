@@ -1,12 +1,12 @@
-import { Loader2 } from "lucide-react";
 import { type FormEvent, useCallback, useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 
+import { AuthField } from "@/components/auth/shell/AuthField";
 import { AuthAlert, AuthButton } from "@/components/auth/shell/AuthPrimitives";
 import { MaintafoxWordmark } from "@/components/branding/MaintafoxWordmark";
+import { MaintafoxLoader } from "@/components/ui/maintafox-loader";
 import { mfAuth } from "@/design-system/tokens";
 import { describeAppError } from "@/lib/app-error";
-import { cn } from "@/lib/utils";
 import { AUTH_UPDATE_IN_PROGRESS, extractIpcErrorCode } from "@/utils/errors";
 
 /**
@@ -177,25 +177,24 @@ export function LockScreen({
   return (
     <div className={mfAuth.lockShell}>
       <div className="w-full max-w-sm text-center">
-        <div className="mb-8 flex justify-center">
+        <div className="mb-f34 flex justify-center">
           <MaintafoxWordmark size="sm" align="center" />
         </div>
         {/* User avatar */}
-        <div
-          className="mx-auto mb-4 flex h-16 w-16 items-center justify-center
-                     rounded-full bg-primary text-2xl font-bold text-white"
-        >
+        <div className="mx-auto mb-f13 flex size-f55 items-center justify-center rounded-full bg-primary text-title font-bold text-white">
           {displayName ? displayName.charAt(0).toUpperCase() : "?"}
         </div>
 
-        <h2 className="text-lg font-semibold text-text-primary">{t("session.idleLocked.title")}</h2>
-        <p className="mt-1 text-sm text-text-secondary">{t("session.idleLocked.message")}</p>
+        <h2 className={mfAuth.title}>{t("session.idleLocked.title")}</h2>
+        <p className="mt-f5 text-sm text-text-secondary">{t("session.idleLocked.message")}</p>
 
-        {displayName && <p className="mt-2 text-sm font-medium text-text-primary">{displayName}</p>}
+        {displayName && (
+          <p className="mt-f8 text-sm font-medium text-text-primary">{displayName}</p>
+        )}
 
         {/* PIN mode */}
         {mode === "pin" && (
-          <div className="mt-6 space-y-4">
+          <div className="mt-f21 space-y-f13">
             <p className="text-sm text-text-secondary">{t("session.pin.enterPin")}</p>
             <input
               ref={pinInputRef}
@@ -220,14 +219,14 @@ export function LockScreen({
                   pinInputRef.current?.focus();
                 }
               }}
-              className="flex justify-center gap-2"
+              className="flex justify-center gap-f8"
               aria-label={t("session.pin.enterPin")}
             >
               {Array.from({ length: MAX_PIN_LENGTH }).map((_, i) => (
                 <div
                   // biome-ignore lint/suspicious/noArrayIndexKey: fixed-length visual PIN cells
                   key={`pin-cell-${i}`}
-                  className="flex h-12 w-12 items-center justify-center rounded-tile border border-surface-border bg-surface-1 text-lg font-semibold text-text-primary"
+                  className="flex size-f34 items-center justify-center rounded-control border border-[var(--mfa-border-strong)] bg-white text-title font-semibold text-text-primary"
                 >
                   {pinValue[i] ? "•" : ""}
                 </div>
@@ -236,10 +235,7 @@ export function LockScreen({
             <p className="text-xs text-text-muted">{t("session.pin.hint")}</p>
             {loading && (
               <div className="flex justify-center">
-                <Loader2
-                  className="h-4 w-4 animate-spin text-primary"
-                  aria-label={t("session.idleLocked.unlocking")}
-                />
+                <MaintafoxLoader size={34} label={t("session.idleLocked.unlocking")} />
               </div>
             )}
           </div>
@@ -247,25 +243,19 @@ export function LockScreen({
 
         {/* Password mode */}
         {mode === "password" && (
-          <form onSubmit={handleSubmit} className="mt-6 space-y-4">
-            <div>
-              <label htmlFor="lock-password" className="sr-only">
-                {t("session.idleLocked.unlockPrompt")}
-              </label>
-              <input
-                id="lock-password"
-                type="password"
-                autoComplete="current-password"
-                // biome-ignore lint/a11y/noAutofocus: lock screen must focus password input
-                autoFocus
-                required
-                value={password}
-                onChange={(e) => setPassword(e.target.value)}
-                placeholder={t("session.idleLocked.unlockPrompt")}
-                className="h-f34 w-full rounded-control border border-surface-border bg-surface-1 px-f13 py-0 text-sm text-text-primary text-center placeholder:text-text-muted focus:border-primary focus:outline-none focus:ring-1 focus:ring-primary"
-                disabled={loading}
-              />
-            </div>
+          <form onSubmit={handleSubmit} className="mt-f21 space-y-f13 text-left">
+            <AuthField
+              id="lock-password"
+              label={t("session.idleLocked.unlockPrompt")}
+              type="password"
+              autoComplete="current-password"
+              // biome-ignore lint/a11y/noAutofocus: lock screen must focus password input
+              autoFocus
+              required
+              value={password}
+              onChange={(e) => setPassword(e.target.value)}
+              disabled={loading}
+            />
 
             <AuthButton type="submit" loading={loading} disabled={loading}>
               {loading ? t("session.idleLocked.unlocking") : t("session.idleLocked.unlockAction")}
@@ -275,33 +265,33 @@ export function LockScreen({
 
         {/* Error display */}
         {error && (
-          <AuthAlert tone="danger" role="alert" className="mt-4 text-left">
+          <AuthAlert tone="danger" role="alert" className="mt-f13 text-left">
             {error}
           </AuthAlert>
         )}
 
         {/* Mode toggle */}
         {canToggle && (
-          <button
-            type="button"
+          <AuthButton
+            variant="ghost"
             onClick={() => {
               setMode((m) => (m === "pin" ? "password" : "pin"));
               setError(null);
             }}
-            className={cn("mt-4 min-h-f34 px-2 text-xs", mfAuth.linkPrimary)}
+            className="mt-f13"
           >
             {mode === "pin" ? t("session.pin.usePassword") : t("session.pin.usePin")}
-          </button>
+          </AuthButton>
         )}
 
         {/* Sign out link */}
-        <button
-          type="button"
+        <AuthButton
+          variant="ghost"
           onClick={onLogout}
-          className="mt-2 block min-h-f34 w-full rounded-control text-xs text-text-muted transition-colors hover:text-text-secondary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+          className="mt-f5 text-text-muted hover:text-text-secondary"
         >
           {t("logout.label")}
-        </button>
+        </AuthButton>
       </div>
     </div>
   );

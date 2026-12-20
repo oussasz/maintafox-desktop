@@ -2,7 +2,6 @@
   "page": {
     "title": "Help",
     "subtitle": "Short guides to get started, module by module.",
-    "searchLabel": "Search help",
     "searchPlaceholder": "Search for a module or a step…",
     "noResults": "No guide matches your search.",
     "purposeLabel": "What it is for:",

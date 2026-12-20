@@ -266,7 +266,7 @@ export function PmCalendarView({
                   className={`min-h-[80px] bg-surface-0 p-1 ${!isCurrentMonth ? "opacity-40" : ""}`}
                 >
                   <span
-                    className={`text-xs font-medium ${isToday ? "rounded-full bg-primary px-1.5 py-0.5 text-primary-foreground" : "text-text-muted"}`}
+                    className={`text-xs font-medium ${isToday ? "rounded-full bg-primary px-f8 py-f3 text-primary-foreground" : "text-text-muted"}`}
                   >
                     {day.getDate()}
                   </span>
@@ -275,11 +275,11 @@ export function PmCalendarView({
                       <button
                         key={occ.id}
                         type="button"
-                        className={`min-h-6 w-full cursor-pointer truncate rounded border-l-2 bg-surface-1 px-1.5 py-0.5 text-start text-xs hover:bg-surface-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${chipBorderClass(occ)}`}
+                        className={`flex h-f21 w-full cursor-pointer items-center rounded-chip border-l-2 bg-surface-1 px-f8 text-start text-xs hover:bg-surface-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${chipBorderClass(occ)}`}
                         onClick={() => onChipClick(occ)}
                         title={chipTitle(occ)}
                       >
-                        {chipLabel(occ)}
+                        <span className="min-w-0 truncate">{chipLabel(occ)}</span>
                       </button>
                     ))}
                     {items.length > MAX_CHIPS ? (
@@ -328,13 +328,13 @@ export function PmCalendarView({
                       <button
                         key={occ.id}
                         type="button"
-                        className={`w-full cursor-pointer rounded border-l-2 bg-surface-1 px-1.5 py-1 text-start text-xs hover:bg-surface-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${chipBorderClass(occ)}`}
+                        className={`flex min-h-f21 w-full cursor-pointer items-center gap-f5 rounded-chip border-l-2 bg-surface-1 px-f8 py-f3 text-start text-xs hover:bg-surface-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${chipBorderClass(occ)}`}
                         onClick={() => onChipClick(occ)}
                         title={chipTitle(occ)}
                       >
-                        <span className="font-mono">{chipLabel(occ)}</span>
+                        <span className="shrink-0 font-mono">{chipLabel(occ)}</span>
                         {occ.plan_title ? (
-                          <span className="ml-1 truncate">{occ.plan_title}</span>
+                          <span className="min-w-0 truncate">{occ.plan_title}</span>
                         ) : null}
                       </button>
                     ))}

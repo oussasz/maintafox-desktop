@@ -3,10 +3,12 @@
  * verify) and skills with a level 1–5 (record, validate, remove). Used from the qualification
  * matrix and from the person's sheet in the personnel register.
  */
+import type { ColumnDef } from "@tanstack/react-table";
 import { Award, Plus, ShieldCheck, Trash2, Wrench } from "lucide-react";
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 
+import { DataTable } from "@/components/data/DataTable";
 import { FormField } from "@/components/ui/FormField";
 import { Button } from "@/components/ui/button";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
@@ -22,6 +24,7 @@ import {
 import { Input } from "@/components/ui/input";
 import { LicenceModuleOffNote } from "@/components/ui/licence-module-off-note";
 import { ListAccessNote } from "@/components/ui/list-access-note";
+import { PanelHeader } from "@/components/ui/panel-header";
 import {
   Select,
   SelectContent,
@@ -325,36 +328,222 @@ export function PersonQualificationSheet({
     onChanged?.();
   };
 
+  // The cells keep their identity between renders (a button keeps its focus); they read the
+  // latest handlers and the saving flag from this ref.
+  const live = useRef({ saving, verifyCert, validateSkill });
+  live.current = { saving, verifyCert, validateSkill };
+
+  const certColumns = useMemo<ColumnDef<PersonnelCertification>[]>(
+    () => [
+      {
+        id: "certification",
+        header: t("col.certification"),
+        enableSorting: false,
+        meta: { frozen: true },
+        cell: ({ row: { original: c } }) => (
+          <span className="font-medium">
+            {c.certification_type_name ?? c.certification_type_code}
+          </span>
+        ),
+      },
+      {
+        id: "issued",
+        header: t("col.issued"),
+        enableSorting: false,
+        cell: ({ row: { original: c } }) => (
+          <span className="tabular-nums">{c.issued_at ? formatDate(c.issued_at) : "—"}</span>
+        ),
+      },
+      {
+        id: "expires",
+        header: t("col.expires"),
+        enableSorting: false,
+        cell: ({ row: { original: c } }) => (
+          <span className="tabular-nums">
+            {c.expires_at ? formatDate(c.expires_at) : t("sheet.noExpiry")}
+          </span>
+        ),
+      },
+      {
+        id: "issuingBody",
+        header: t("col.issuingBody"),
+        enableSorting: false,
+        meta: { grow: true, growMinClass: "min-w-[8rem]" },
+        cell: ({ row: { original: c } }) =>
+          c.issuing_body ? <span title={c.issuing_body}>{c.issuing_body}</span> : "—",
+      },
+      {
+        id: "status",
+        header: t("col.status"),
+        enableSorting: false,
+        cell: ({ row: { original: c } }) => (
+          <StatusChip
+            label={t(`certStatus.${c.readiness_status}`, {
+              defaultValue: t("certStatus.pending"),
+            })}
+            tone={toneOf(CERT_READINESS_TONE, c.readiness_status)}
+          />
+        ),
+      },
+      {
+        id: "actions",
+        header: () => <span className="sr-only">{t("col.actions")}</span>,
+        enableSorting: false,
+        enableResizing: false,
+        meta: { className: "text-end" },
+        cell: ({ row: { original: c } }) => (
+          <div className="flex justify-end gap-f5">
+            {canCertify && c.verification_status === "pending" ? (
+              <Button
+                size="compact"
+                variant="ghost"
+                disabled={live.current.saving}
+                onClick={() => void live.current.verifyCert(c)}
+              >
+                <ShieldCheck aria-hidden />
+                {t("sheet.verify")}
+              </Button>
+            ) : null}
+            {canCertify && c.verification_status === "verified" ? (
+              <Button
+                size="compact"
+                variant="ghost"
+                onClick={() =>
+                  setCertDraft({
+                    ...EMPTY_CERT,
+                    certification_type_id: String(c.certification_type_id),
+                    issuing_body: c.issuing_body ?? "",
+                    issued_at: todayIso(),
+                    expires_at: (() => {
+                      const months = typeById.get(c.certification_type_id)?.default_validity_months;
+                      return months ? (addMonths(todayIso(), months) ?? "") : "";
+                    })(),
+                  })
+                }
+              >
+                {t("sheet.renew")}
+              </Button>
+            ) : null}
+          </div>
+        ),
+      },
+    ],
+    [t, formatDate, canCertify, typeById],
+  );
+
+  const skillColumns = useMemo<ColumnDef<PersonnelSkillRow>[]>(
+    () => [
+      {
+        id: "skill",
+        header: t("col.skill"),
+        enableSorting: false,
+        meta: { frozen: true },
+        cell: ({ row: { original: s } }) => <span className="font-medium">{s.skill_label}</span>,
+      },
+      {
+        id: "level",
+        header: t("col.level"),
+        enableSorting: false,
+        cell: ({ row: { original: s } }) =>
+          t(`level.${s.proficiency_level}`, { defaultValue: String(s.proficiency_level) }),
+      },
+      {
+        id: "validTo",
+        header: t("col.validTo"),
+        enableSorting: false,
+        cell: ({ row: { original: s } }) => (
+          <span className="tabular-nums">{s.valid_to ? formatDate(s.valid_to) : "—"}</span>
+        ),
+      },
+      {
+        id: "status",
+        header: t("col.status"),
+        enableSorting: false,
+        cell: ({ row: { original: s } }) =>
+          s.is_validated ? (
+            <StatusChip
+              label={t("skillStatus.validated")}
+              tone="success"
+              {...(s.verified_by_name
+                ? {
+                    title: t("skillStatus.validatedBy", {
+                      name: s.verified_by_name,
+                      date: s.verified_at ? formatDate(s.verified_at) : "",
+                    }),
+                  }
+                : {})}
+            />
+          ) : (
+            <StatusChip label={t("skillStatus.unvalidated")} tone="neutral" />
+          ),
+      },
+      {
+        id: "actions",
+        header: () => <span className="sr-only">{t("col.actions")}</span>,
+        enableSorting: false,
+        enableResizing: false,
+        meta: { className: "text-end" },
+        cell: ({ row: { original: s } }) => (
+          <div className="flex justify-end gap-f5">
+            {canValidateSkills && !s.is_validated ? (
+              <Button
+                size="compact"
+                variant="ghost"
+                disabled={live.current.saving}
+                onClick={() => void live.current.validateSkill(s)}
+              >
+                {t("sheet.validate")}
+              </Button>
+            ) : null}
+            {canManageSkills ? (
+              <Button
+                size="iconCompact"
+                variant="ghost"
+                aria-label={t("sheet.removeSkill", { skill: s.skill_label })}
+                onClick={() => setRemoveTarget(s)}
+              >
+                <Trash2 aria-hidden />
+              </Button>
+            ) : null}
+          </div>
+        ),
+      },
+    ],
+    [t, formatDate, canValidateSkills, canManageSkills],
+  );
+
   if ((loading || permissionsLoading) && certs.length === 0 && skills.length === 0) {
     return <LoadingState />;
   }
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-f21">
       {StepUpDialogElement}
 
       {/* ── Certifications ─────────────────────────────────────────── */}
-      <section aria-labelledby={`certs-${personnelId}`} className="space-y-2">
-        <div className="flex items-center justify-between gap-2">
-          <h3
-            id={`certs-${personnelId}`}
-            className="flex items-center gap-1.5 text-sm font-semibold text-text-primary"
-          >
-            <Award className="h-4 w-4" aria-hidden />
-            {t("sheet.certifications")}
-          </h3>
-          {canCertify && certDraft == null ? (
-            <Button
-              size="sm"
-              variant="outline"
-              className="gap-1"
-              onClick={() => setCertDraft({ ...EMPTY_CERT, issued_at: todayIso() })}
-            >
-              <Plus aria-hidden />
-              {t("sheet.recordCertification")}
-            </Button>
-          ) : null}
-        </div>
+      <section aria-labelledby={`certs-${personnelId}`} className="space-y-f13">
+        <PanelHeader
+          level={3}
+          titleId={`certs-${personnelId}`}
+          title={
+            <span className="flex items-center gap-f8">
+              <Award className="size-f13" aria-hidden />
+              {t("sheet.certifications")}
+            </span>
+          }
+          actions={
+            canCertify && certDraft == null ? (
+              <Button
+                size="sm"
+                variant="outline"
+                onClick={() => setCertDraft({ ...EMPTY_CERT, issued_at: todayIso() })}
+              >
+                <Plus aria-hidden />
+                {t("sheet.recordCertification")}
+              </Button>
+            ) : null
+          }
+        />
 
         {!trainingLicence.licensed ? (
           <LicenceModuleOffNote permission={P.TRN_VIEW} />
@@ -362,86 +551,20 @@ export function PersonQualificationSheet({
           <ListAccessNote list="certificationTypes" />
         ) : certError ? (
           <ErrorState error={certError} onRetry={() => void load()} />
-        ) : certRows.length === 0 ? (
-          <p className="text-sm text-text-muted">{t("sheet.noCertifications")}</p>
         ) : (
-          <table className="w-full text-sm">
-            <thead>
-              <tr className="border-b border-surface-border text-left text-xs text-text-muted">
-                <th className="py-1.5 pr-2 font-medium">{t("col.certification")}</th>
-                <th className="py-1.5 pr-2 font-medium">{t("col.issued")}</th>
-                <th className="py-1.5 pr-2 font-medium">{t("col.expires")}</th>
-                <th className="py-1.5 pr-2 font-medium">{t("col.issuingBody")}</th>
-                <th className="py-1.5 pr-2 font-medium">{t("col.status")}</th>
-                <th className="py-1.5 font-medium">
-                  <span className="sr-only">{t("col.actions")}</span>
-                </th>
-              </tr>
-            </thead>
-            <tbody>
-              {certRows.map((c) => (
-                <tr key={c.id} className="border-b border-surface-border/60">
-                  <td className="py-1.5 pr-2">
-                    {c.certification_type_name ?? c.certification_type_code}
-                  </td>
-                  <td className="py-1.5 pr-2 tabular-nums">
-                    {c.issued_at ? formatDate(c.issued_at) : "—"}
-                  </td>
-                  <td className="py-1.5 pr-2 tabular-nums">
-                    {c.expires_at ? formatDate(c.expires_at) : t("sheet.noExpiry")}
-                  </td>
-                  <td className="py-1.5 pr-2">{c.issuing_body ?? "—"}</td>
-                  <td className="py-1.5 pr-2">
-                    <StatusChip
-                      label={t(`certStatus.${c.readiness_status}`, {
-                        defaultValue: t("certStatus.pending"),
-                      })}
-                      tone={toneOf(CERT_READINESS_TONE, c.readiness_status)}
-                    />
-                  </td>
-                  <td className="py-1.5 text-right">
-                    {canCertify && c.verification_status === "pending" ? (
-                      <Button
-                        size="sm"
-                        variant="ghost"
-                        disabled={saving}
-                        onClick={() => void verifyCert(c)}
-                      >
-                        <ShieldCheck className="mr-1" aria-hidden />
-                        {t("sheet.verify")}
-                      </Button>
-                    ) : null}
-                    {canCertify && c.verification_status === "verified" ? (
-                      <Button
-                        size="sm"
-                        variant="ghost"
-                        onClick={() =>
-                          setCertDraft({
-                            ...EMPTY_CERT,
-                            certification_type_id: String(c.certification_type_id),
-                            issuing_body: c.issuing_body ?? "",
-                            issued_at: todayIso(),
-                            expires_at: (() => {
-                              const months = typeById.get(
-                                c.certification_type_id,
-                              )?.default_validity_months;
-                              return months ? (addMonths(todayIso(), months) ?? "") : "";
-                            })(),
-                          })
-                        }
-                      >
-                        {t("sheet.renew")}
-                      </Button>
-                    ) : null}
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
+          <DataTable
+            columns={certColumns}
+            data={certRows}
+            density="compact"
+            paginated={false}
+            emptyMessage={t("sheet.noCertifications")}
+            scrollLabel={t("sheet.certifications")}
+            storageKey="person-certifications"
+          />
         )}
 
         {certDraft ? (
-          <div className="grid gap-3 rounded-tile border border-surface-border bg-surface-1 p-3 sm:grid-cols-2">
+          <div className="grid gap-f13 rounded-tile border border-surface-border bg-surface-1 p-f13 sm:grid-cols-2">
             <FormField
               name={`cert-type-${personnelId}`}
               label={t("col.certification")}
@@ -498,7 +621,7 @@ export function PersonQualificationSheet({
                 onChange={(e) => setCertDraft({ ...certDraft, certificate_ref: e.target.value })}
               />
             </FormField>
-            <label className="flex items-center gap-2 text-sm sm:col-span-2">
+            <label className="flex items-center gap-f8 text-sm sm:col-span-2">
               <Switch
                 checked={certDraft.verified}
                 onCheckedChange={(v) => setCertDraft({ ...certDraft, verified: v })}
@@ -506,7 +629,7 @@ export function PersonQualificationSheet({
               />
               {t("sheet.verifiedNow")}
             </label>
-            <div className="flex justify-end gap-2 sm:col-span-2">
+            <div className="flex justify-end gap-f8 sm:col-span-2">
               <Button variant="ghost" onClick={() => setCertDraft(null)} disabled={saving}>
                 {t("action.cancel")}
               </Button>
@@ -519,107 +642,41 @@ export function PersonQualificationSheet({
       </section>
 
       {/* ── Skills ─────────────────────────────────────────────────── */}
-      <section aria-labelledby={`skills-${personnelId}`} className="space-y-2">
-        <div className="flex items-center justify-between gap-2">
-          <h3
-            id={`skills-${personnelId}`}
-            className="flex items-center gap-1.5 text-sm font-semibold text-text-primary"
-          >
-            <Wrench className="h-4 w-4" aria-hidden />
-            {t("sheet.skills")}
-          </h3>
-          {canManageSkills && skillDraft == null ? (
-            <Button
-              size="sm"
-              variant="outline"
-              className="gap-1"
-              onClick={() => setSkillDraft({ ...EMPTY_SKILL })}
-            >
-              <Plus aria-hidden />
-              {t("sheet.recordSkill")}
-            </Button>
-          ) : null}
-        </div>
+      <section aria-labelledby={`skills-${personnelId}`} className="space-y-f13">
+        <PanelHeader
+          level={3}
+          titleId={`skills-${personnelId}`}
+          title={
+            <span className="flex items-center gap-f8">
+              <Wrench className="size-f13" aria-hidden />
+              {t("sheet.skills")}
+            </span>
+          }
+          actions={
+            canManageSkills && skillDraft == null ? (
+              <Button size="sm" variant="outline" onClick={() => setSkillDraft({ ...EMPTY_SKILL })}>
+                <Plus aria-hidden />
+                {t("sheet.recordSkill")}
+              </Button>
+            ) : null
+          }
+        />
         {loadError ? (
           <ErrorState error={loadError} onRetry={() => void load()} />
-        ) : skills.length === 0 ? (
-          <p className="text-sm text-text-muted">{t("sheet.noSkills")}</p>
         ) : (
-          <table className="w-full text-sm">
-            <thead>
-              <tr className="border-b border-surface-border text-left text-xs text-text-muted">
-                <th className="py-1.5 pr-2 font-medium">{t("col.skill")}</th>
-                <th className="py-1.5 pr-2 font-medium">{t("col.level")}</th>
-                <th className="py-1.5 pr-2 font-medium">{t("col.validTo")}</th>
-                <th className="py-1.5 pr-2 font-medium">{t("col.status")}</th>
-                <th className="py-1.5 font-medium">
-                  <span className="sr-only">{t("col.actions")}</span>
-                </th>
-              </tr>
-            </thead>
-            <tbody>
-              {skills.map((s) => {
-                const unvalidated = !s.is_validated;
-                return (
-                  <tr key={s.id} className="border-b border-surface-border/60">
-                    <td className="py-1.5 pr-2">{s.skill_label}</td>
-                    <td className="py-1.5 pr-2">
-                      {t(`level.${s.proficiency_level}`, {
-                        defaultValue: String(s.proficiency_level),
-                      })}
-                    </td>
-                    <td className="py-1.5 pr-2 tabular-nums">{s.valid_to ?? "—"}</td>
-                    <td className="py-1.5 pr-2">
-                      {s.is_validated ? (
-                        <StatusChip
-                          label={t("skillStatus.validated")}
-                          tone="success"
-                          {...(s.verified_by_name
-                            ? {
-                                title: t("skillStatus.validatedBy", {
-                                  name: s.verified_by_name,
-                                  date: s.verified_at ? formatDate(s.verified_at) : "",
-                                }),
-                              }
-                            : {})}
-                        />
-                      ) : unvalidated ? (
-                        <StatusChip label={t("skillStatus.unvalidated")} tone="neutral" />
-                      ) : (
-                        <StatusChip label={t("skillStatus.recorded")} tone="info" />
-                      )}
-                    </td>
-                    <td className="py-1.5 text-right">
-                      {canValidateSkills && !s.is_validated ? (
-                        <Button
-                          size="sm"
-                          variant="ghost"
-                          disabled={saving}
-                          onClick={() => void validateSkill(s)}
-                        >
-                          {t("sheet.validate")}
-                        </Button>
-                      ) : null}
-                      {canManageSkills ? (
-                        <Button
-                          size="sm"
-                          variant="ghost"
-                          aria-label={t("sheet.removeSkill", { skill: s.skill_label })}
-                          onClick={() => setRemoveTarget(s)}
-                        >
-                          <Trash2 aria-hidden />
-                        </Button>
-                      ) : null}
-                    </td>
-                  </tr>
-                );
-              })}
-            </tbody>
-          </table>
+          <DataTable
+            columns={skillColumns}
+            data={skills}
+            density="compact"
+            paginated={false}
+            emptyMessage={t("sheet.noSkills")}
+            scrollLabel={t("sheet.skills")}
+            storageKey="person-skills"
+          />
         )}
 
         {skillDraft ? (
-          <div className="grid gap-3 rounded-tile border border-surface-border bg-surface-1 p-3 sm:grid-cols-3">
+          <div className="grid gap-f13 rounded-tile border border-surface-border bg-surface-1 p-f13 sm:grid-cols-3">
             <FormField name={`skill-${personnelId}`} label={t("col.skill")} required>
               <Select
                 value={skillDraft.reference_value_id}
@@ -662,7 +719,7 @@ export function PersonQualificationSheet({
               />
             </FormField>
             {canValidateSkills ? (
-              <label className="flex items-center gap-2 text-sm sm:col-span-3">
+              <label className="flex items-center gap-f8 text-sm sm:col-span-3">
                 <Switch
                   checked={skillDraft.validate}
                   onCheckedChange={(v) => setSkillDraft({ ...skillDraft, validate: v })}
@@ -671,7 +728,7 @@ export function PersonQualificationSheet({
                 {t("sheet.validateNow")}
               </label>
             ) : null}
-            <div className="flex justify-end gap-2 sm:col-span-3">
+            <div className="flex justify-end gap-f8 sm:col-span-3">
               <Button variant="ghost" onClick={() => setSkillDraft(null)} disabled={saving}>
                 {t("action.cancel")}
               </Button>

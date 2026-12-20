@@ -7,9 +7,11 @@
  * three-person lock-removal setting is shown to everyone and changed only by an administrator
  * (`adm.settings`), with a reason of at least THREE_PERSON_REASON_MIN characters and a step-up.
  */
-import { type FormEvent, useState } from "react";
+import type { ColumnDef } from "@tanstack/react-table";
+import { type FormEvent, useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
 
+import { DataTable } from "@/components/data/DataTable";
 import { Button, FormField, Input, Textarea } from "@/components/ui";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Switch } from "@/components/ui/switch";
@@ -188,6 +190,63 @@ export function PermitTypesEditor({ types, canEdit, onSaved }: PermitTypesEditor
     }
   };
 
+  const columns = useMemo<ColumnDef<PermitTypeRecord>[]>(
+    () => [
+      {
+        id: "name",
+        header: t("types.name"),
+        enableSorting: false,
+        meta: { frozen: true },
+        cell: ({ row: { original: ty } }) => (
+          <span className="font-medium">{typeName(ty.code, ty.name)}</span>
+        ),
+      },
+      {
+        id: "maxHours",
+        header: t("types.maxHours"),
+        enableSorting: false,
+        cell: ({ row: { original: ty } }) => ty.max_duration_hours ?? t("detail.none"),
+      },
+      {
+        id: "energyIsolation",
+        header: t("types.energyIsolationShort"),
+        enableSorting: false,
+        cell: ({ row: { original: ty } }) =>
+          ty.requires_energy_isolation ? t("types.yes") : t("types.no"),
+      },
+      {
+        id: "threePerson",
+        header: () => <span title={t("types.threePerson")}>{t("types.threePersonShort")}</span>,
+        enableSorting: false,
+        cell: ({ row: { original: ty } }) =>
+          ty.requires_three_person_removal ? t("types.yes") : t("types.no"),
+      },
+      {
+        id: "actions",
+        header: "",
+        enableSorting: false,
+        enableResizing: false,
+        meta: { className: "text-end" },
+        cell: ({ row: { original: ty } }) =>
+          canEdit ? (
+            <Button
+              type="button"
+              variant="ghost"
+              size="compact"
+              onClick={() => {
+                setDraft(toDraft(ty));
+                setSubmitted(false);
+                setError(null);
+              }}
+            >
+              {t("actions.edit")}
+            </Button>
+          ) : null,
+      },
+    ],
+    [t, typeName, canEdit],
+  );
+
   const flag = (key: "hse" | "operations" | "atmospheric" | "energyIsolation", label: string) => (
     <label className="flex items-center gap-2 text-sm text-text-primary">
       <Checkbox
@@ -200,54 +259,15 @@ export function PermitTypesEditor({ types, canEdit, onSaved }: PermitTypesEditor
 
   return (
     <div className="space-y-4">
-      <div className="overflow-x-auto rounded-tile border border-surface-border bg-surface-0">
-        <table className="w-full text-left text-sm">
-          <thead>
-            <tr className="border-b border-surface-border text-text-muted">
-              <th className="px-2 py-1.5 font-medium">{t("types.name")}</th>
-              <th className="px-2 py-1.5 font-medium">{t("types.maxHours")}</th>
-              <th className="px-2 py-1.5 font-medium">{t("types.energyIsolationShort")}</th>
-              <th className="px-2 py-1.5 font-medium" title={t("types.threePerson")}>
-                {t("types.threePersonShort")}
-              </th>
-              <th className="px-2 py-1.5" />
-            </tr>
-          </thead>
-          <tbody>
-            {types.map((ty) => (
-              <tr key={ty.id} className="border-b border-surface-border/60">
-                <td className="px-2 py-1.5">{typeName(ty.code, ty.name)}</td>
-                <td className="px-2 py-1.5">{ty.max_duration_hours ?? t("detail.none")}</td>
-                <td className="px-2 py-1.5">
-                  {ty.requires_energy_isolation ? t("types.yes") : t("types.no")}
-                </td>
-                <td className="px-2 py-1.5">
-                  {ty.requires_three_person_removal ? t("types.yes") : t("types.no")}
-                </td>
-                <td className="px-2 py-1.5 text-right">
-                  {canEdit ? (
-                    <Button
-                      type="button"
-                      variant="ghost"
-                      size="sm"
-                      onClick={() => {
-                        setDraft(toDraft(ty));
-                        setSubmitted(false);
-                        setError(null);
-                      }}
-                    >
-                      {t("actions.edit")}
-                    </Button>
-                  ) : null}
-                </td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
-        {types.length === 0 ? (
-          <p className="p-2 text-sm text-text-muted">{t("types.empty")}</p>
-        ) : null}
-      </div>
+      <DataTable
+        columns={columns}
+        data={types}
+        density="compact"
+        paginated={false}
+        emptyMessage={t("types.empty")}
+        scrollLabel={t("types.name")}
+        storageKey="permit-types"
+      />
 
       {canEdit ? (
         <form

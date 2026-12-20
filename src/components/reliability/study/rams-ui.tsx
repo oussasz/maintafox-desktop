@@ -306,3 +306,60 @@ function ShowAllButton({
     </Button>
   );
 }
+
+export function Field({
+  label,
+  hint,
+  children,
+}: {
+  label: string;
+  hint?: ReactNode;
+  children: ReactNode;
+}) {
+  return (
+    <label className="grid content-start gap-1 text-xs font-medium text-text-secondary">
+      {label}
+      {children}
+      {hint ? <span className="text-[11px] font-normal text-text-muted">{hint}</span> : null}
+    </label>
+  );
+}
+
+/** Choice buttons (one pressed), the RAMS segmented control. */
+export function Choice<T extends string | number>({
+  label,
+  value,
+  options,
+  onChange,
+  disabled,
+}: {
+  label: string;
+  value: T;
+  options: readonly { value: T; label: string }[];
+  onChange: (v: T) => void;
+  disabled?: boolean;
+}) {
+  return (
+    <div
+      className="inline-flex h-f34 w-fit flex-wrap items-center rounded-control border border-surface-border bg-surface-1 p-f3"
+      role="group"
+      aria-label={label}
+    >
+      {options.map((o) => (
+        <button
+          key={String(o.value)}
+          type="button"
+          aria-pressed={value === o.value}
+          disabled={disabled}
+          onClick={() => onChange(o.value)}
+          className={cn(
+            "h-full rounded-control px-3 text-sm disabled:opacity-60",
+            value === o.value ? "bg-primary text-white" : "text-text-secondary hover:bg-surface-2",
+          )}
+        >
+          {o.label}
+        </button>
+      ))}
+    </div>
+  );
+}

@@ -1,11 +1,11 @@
-import { Loader2 } from "lucide-react";
 import { useCallback, useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 
 import { DocumentHeaderEditor } from "@/components/editor/DocumentHeaderEditor";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
+import { LoadingState } from "@/components/ui/data-state";
+import { SettingsPanel } from "@/components/ui/settings-panel";
 import { mfAlert } from "@/design-system/tokens";
 import { i18n } from "@/i18n/config";
 import { appErrorReason } from "@/lib/app-error";
@@ -187,131 +187,114 @@ export function DocumentHeaderSettingsPanel({
   const savedEmpty = isDocumentHeaderHtmlEmpty(sanitizeDocumentHeaderHtml(value.html));
 
   return (
-    <Card className="shadow-none">
-      <CardHeader className="space-y-1 px-5 py-4">
-        <CardTitle className="text-base font-semibold leading-snug tracking-normal">
-          {t("documentHeader.title")}
-        </CardTitle>
-        <CardDescription className="text-sm leading-relaxed">
-          {t("documentHeader.description")}
-        </CardDescription>
-      </CardHeader>
-      <CardContent className="flex flex-col gap-5 px-5 pb-5 pt-0">
-        {loading ? (
-          <div className="flex items-center gap-2 py-8 text-sm text-text-muted">
-            <Loader2 className="h-4 w-4 animate-spin" aria-hidden />
-            {t("page.loading")}
-          </div>
-        ) : loadError ? (
-          <div className="flex flex-wrap items-center gap-2">
-            <p className="text-sm text-destructive">{t("documentHeader.loadError")}</p>
-            <Button type="button" size="sm" variant="outline" onClick={() => void load()}>
-              {t("page.retry")}
-            </Button>
-          </div>
-        ) : (
-          <>
-            {savedEmpty ? (
-              // Printed documents leave without logo or plant name until this is set (L5-29).
-              <p role="status" className={mfAlert.warning}>
-                {t("documentHeader.emptySetupPrompt")}
-              </p>
-            ) : null}
-            <div className="space-y-2">
-              <p className="text-sm font-medium text-text-primary">
-                {t("documentHeader.logoLabel")}
-              </p>
-              <p className="text-xs text-text-muted">{t("documentHeader.logoHint")}</p>
-              <div className="flex flex-wrap items-center gap-3">
-                {logoPreviewUrl ? (
-                  <img
-                    src={logoPreviewUrl}
-                    alt={t("documentHeader.logoLabel")}
-                    className="h-14 max-w-[10rem] rounded-tile border border-surface-border bg-white object-contain p-1"
-                  />
-                ) : null}
+    <SettingsPanel
+      title={t("documentHeader.title")}
+      description={t("documentHeader.description")}
+      className="space-y-f21"
+    >
+      {loading ? (
+        <LoadingState label={t("page.loading")} className="py-f21" />
+      ) : loadError ? (
+        <div className="flex flex-wrap items-center gap-f8">
+          <p className="text-sm text-text-danger">{t("documentHeader.loadError")}</p>
+          <Button type="button" variant="outline" onClick={() => void load()}>
+            {t("page.retry")}
+          </Button>
+        </div>
+      ) : (
+        <>
+          {savedEmpty ? (
+            // Printed documents leave without logo or plant name until this is set (L5-29).
+            <p role="status" className={mfAlert.warning}>
+              {t("documentHeader.emptySetupPrompt")}
+            </p>
+          ) : null}
+          <div className="space-y-f8">
+            <p className="text-sm font-medium text-text-primary">{t("documentHeader.logoLabel")}</p>
+            <p className="text-xs text-text-muted">{t("documentHeader.logoHint")}</p>
+            <div className="flex flex-wrap items-center gap-f13">
+              {logoPreviewUrl ? (
+                <img
+                  src={logoPreviewUrl}
+                  alt={t("documentHeader.logoLabel")}
+                  className="h-14 max-w-[10rem] rounded-tile border border-surface-border bg-white object-contain p-f5"
+                />
+              ) : null}
+              <Button
+                type="button"
+                variant="outline"
+                loading={logoBusy}
+                disabled={saving}
+                onClick={() => void handleUploadLogo()}
+              >
+                {logoPreviewUrl ? t("documentHeader.replaceLogo") : t("documentHeader.uploadLogo")}
+              </Button>
+              {logoPreviewUrl ? (
                 <Button
                   type="button"
-                  size="sm"
-                  variant="outline"
+                  variant="ghost"
                   disabled={logoBusy || saving}
-                  onClick={() => void handleUploadLogo()}
+                  onClick={() => setConfirmClearLogo(true)}
                 >
-                  {logoBusy ? <Loader2 className="mr-2 animate-spin" aria-hidden /> : null}
-                  {logoPreviewUrl
-                    ? t("documentHeader.replaceLogo")
-                    : t("documentHeader.uploadLogo")}
+                  {t("documentHeader.removeLogo")}
                 </Button>
-                {logoPreviewUrl ? (
-                  <Button
-                    type="button"
-                    size="sm"
-                    variant="ghost"
-                    disabled={logoBusy || saving}
-                    onClick={() => setConfirmClearLogo(true)}
-                  >
-                    {t("documentHeader.removeLogo")}
-                  </Button>
-                ) : null}
-              </div>
+              ) : null}
             </div>
+          </div>
 
-            <div className="space-y-2">
-              <p className="text-sm font-medium text-text-primary">
-                {t("documentHeader.editorLabel")}
+          <div className="space-y-f8">
+            <p className="text-sm font-medium text-text-primary">
+              {t("documentHeader.editorLabel")}
+            </p>
+            <DocumentHeaderEditor
+              contentJson={value.content_json}
+              disabled={saving}
+              onImageRejected={() =>
+                onToast({
+                  title: t("documentHeader.imageRejectedTitle"),
+                  description: t("documentHeader.imageRejectedBody", {
+                    max_kb: String(Math.floor(HEADER_IMAGE_MAX_BYTES / 1000)),
+                  }),
+                  variant: "destructive",
+                })
+              }
+              insertImageSrc={pendingInsertSrc}
+              onInsertImageConsumed={() => setPendingInsertSrc(null)}
+              onChange={({ contentJson, html }) => {
+                setValue((prev) => ({ ...prev, content_json: contentJson }));
+                setDraftHtml(html);
+              }}
+            />
+          </div>
+
+          <div className="space-y-f8">
+            <p className="text-sm font-medium text-text-primary">
+              {t("documentHeader.previewLabel")}
+            </p>
+            {previewEmpty ? (
+              <p className="rounded-tile border border-dashed border-surface-border bg-surface-2/40 px-f13 py-f13 text-sm text-text-muted">
+                {t("documentHeader.previewEmpty")}
               </p>
-              <DocumentHeaderEditor
-                contentJson={value.content_json}
-                disabled={saving}
-                onImageRejected={() =>
-                  onToast({
-                    title: t("documentHeader.imageRejectedTitle"),
-                    description: t("documentHeader.imageRejectedBody", {
-                      max_kb: String(Math.floor(HEADER_IMAGE_MAX_BYTES / 1000)),
-                    }),
-                    variant: "destructive",
-                  })
-                }
-                insertImageSrc={pendingInsertSrc}
-                onInsertImageConsumed={() => setPendingInsertSrc(null)}
-                onChange={({ contentJson, html }) => {
-                  setValue((prev) => ({ ...prev, content_json: contentJson }));
-                  setDraftHtml(html);
-                }}
+            ) : (
+              <div
+                className="document-header-preview rounded-tile border border-surface-border bg-white px-f13 py-f13 text-sm text-black [&_img]:max-h-20 [&_img]:max-w-full"
+                dangerouslySetInnerHTML={{ __html: previewHtml }}
               />
-            </div>
+            )}
+          </div>
 
-            <div className="space-y-2">
-              <p className="text-sm font-medium text-text-primary">
-                {t("documentHeader.previewLabel")}
-              </p>
-              {previewEmpty ? (
-                <p className="rounded-tile border border-dashed border-surface-border bg-muted/20 px-3 py-4 text-sm text-text-muted">
-                  {t("documentHeader.previewEmpty")}
-                </p>
-              ) : (
-                <div
-                  className="document-header-preview rounded-tile border border-surface-border bg-white px-4 py-3 text-sm text-black [&_img]:max-h-20 [&_img]:max-w-full"
-                  dangerouslySetInnerHTML={{ __html: previewHtml }}
-                />
-              )}
-            </div>
-
-            <div className="flex justify-end">
-              <Button type="button" disabled={saving || logoBusy} onClick={() => void handleSave()}>
-                {saving ? (
-                  <>
-                    <Loader2 className="mr-2 animate-spin" aria-hidden />
-                    {t("documentHeader.saving")}
-                  </>
-                ) : (
-                  t("documentHeader.save")
-                )}
-              </Button>
-            </div>
-          </>
-        )}
-      </CardContent>
+          <div className="flex justify-end">
+            <Button
+              type="button"
+              loading={saving}
+              disabled={logoBusy}
+              onClick={() => void handleSave()}
+            >
+              {t("documentHeader.save")}
+            </Button>
+          </div>
+        </>
+      )}
       <ConfirmDialog
         open={confirmClearLogo}
         onOpenChange={setConfirmClearLogo}
@@ -323,6 +306,6 @@ export function DocumentHeaderSettingsPanel({
           await handleClearLogo();
         }}
       />
-    </Card>
+    </SettingsPanel>
   );
 }

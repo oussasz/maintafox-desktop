@@ -8,6 +8,8 @@ import { SyncConflictList } from "@/components/sync/SyncConflictList";
 import { SyncDeadLetterList } from "@/components/sync/SyncDeadLetterList";
 import { SyncWorkerStatusCard } from "@/components/sync/SyncWorkerStatusCard";
 import { Button } from "@/components/ui/button";
+import { SettingsPanel } from "@/components/ui/settings-panel";
+import { mfEntityForm } from "@/design-system/tokens";
 import { saveBlobWithDialog } from "@/export/download";
 import { isExportCancelled } from "@/export/types";
 import { describeAppError } from "@/lib/app-error";
@@ -53,35 +55,27 @@ export function SyncFeedbackPanel() {
   };
 
   return (
-    <section className="rounded-card border border-surface-border bg-surface-1 p-4 space-y-4">
-      <header className="flex flex-wrap items-center justify-between gap-3">
-        <div>
-          <h2 className="text-base font-semibold text-text-primary">{t("sync.panel.title")}</h2>
-          <p className="text-xs text-text-muted">{t("sync.panel.description")}</p>
-        </div>
-        <div className="flex flex-wrap items-center gap-2">
+    <SettingsPanel
+      title={t("sync.panel.title")}
+      description={t("sync.panel.description")}
+      actions={
+        <>
           <Button
             type="button"
             variant="outline"
-            className="gap-2"
-            disabled={exporting}
+            loading={exporting}
             onClick={() => void exportFile()}
           >
             <Download aria-hidden />
             {t("sync.panel.export")}
           </Button>
-          <Button
-            type="button"
-            variant="outline"
-            className="gap-2"
-            onClick={() => setSupportOpen(true)}
-          >
+          <Button type="button" variant="outline" onClick={() => setSupportOpen(true)}>
             <LifeBuoy aria-hidden />
             {t("sync.panel.support")}
           </Button>
-        </div>
-      </header>
-
+        </>
+      }
+    >
       <SyncWorkerStatusCard />
 
       {/* The conflict and given-up lists are `list_sync_conflicts` / `list_outbox_items` (sync.view). */}
@@ -89,11 +83,11 @@ export function SyncFeedbackPanel() {
         <SyncDeadLetterList count={deadLetterCount} />
       </PermissionGate>
       <PermissionGate permission={P.SYNC_VIEW}>
-        <div className="rounded-tile border border-surface-border bg-surface-0 p-3">
-          <h3 className="mb-2 flex items-center gap-2 text-sm font-medium text-text-primary">
-            <ShieldAlert className="h-4 w-4 text-tone-warning-fg" aria-hidden />
+        <div className="space-y-f8 rounded-tile border border-surface-border bg-surface-0 p-f13">
+          <h4 className={`${mfEntityForm.sectionTitle} flex items-center gap-f8`}>
+            <ShieldAlert className="size-f13 text-tone-warning-fg" aria-hidden />
             {t("sync.panel.conflictsTitle")}
-          </h3>
+          </h4>
           <div className="max-h-[28rem] overflow-auto">
             <SyncConflictList showTriageActions />
           </div>
@@ -101,6 +95,6 @@ export function SyncFeedbackPanel() {
       </PermissionGate>
 
       <SupportBundleDialog open={supportOpen} onClose={() => setSupportOpen(false)} />
-    </section>
+    </SettingsPanel>
   );
 }

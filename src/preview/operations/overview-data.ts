@@ -1106,6 +1106,208 @@ function budgetCockpit(args: Args) {
   };
 }
 
+// Finance sub-screens of the Budget page: period close, asset costs, cost centres, lines, drill-down.
+const FINANCE_CENTRES = [
+  { id: 1, code: "CC-MEC", name: "Maintenance mécanique" },
+  { id: 2, code: "CC-ELE", name: "Maintenance électrique" },
+  { id: 3, code: "CC-UTI", name: "Utilités et services généraux" },
+];
+
+function budgetPeriods(args: Args) {
+  const fiscalYear = typeof args?.["fiscalYear"] === "number" ? args["fiscalYear"] : FISCAL_YEAR;
+  const thisMonth = new Date().getMonth() + 1;
+  return Array.from({ length: 12 }, (_, i) => {
+    const month = i + 1;
+    const closed = month <= thisMonth - 3;
+    return {
+      fiscal_year: fiscalYear,
+      period_month: month,
+      status: closed ? "closed" : "open",
+      closed_at: closed ? at(-30 * (thisMonth - month) + 4, 16) : null,
+      closed_by_name: closed ? "Nadia B." : null,
+      reopened_at: null,
+      notes: closed && month === 2 ? "Tous les OT soldés, avoir fournisseur rattaché" : null,
+      actual_amount: round(2_400_000 + month * 215_000),
+      pending_settlements: !closed && month < thisMonth && month % 2 === 0 ? 2 : 0,
+      is_future: month > thisMonth,
+      calendar_year: fiscalYear,
+      calendar_month: month,
+      row_version: closed ? 2 : null,
+    };
+  });
+}
+
+function assetCosts() {
+  const row = (
+    id: number,
+    code: string,
+    name: string,
+    centre: string,
+    rav: number | null,
+    lifetime: number,
+    cost12m: number,
+    corrective: number,
+    preventive: number,
+  ) => ({
+    equipment_id: id,
+    equipment_code: code,
+    equipment_name: name,
+    cost_center_code: centre,
+    replacement_value: rav,
+    lifetime_cost: lifetime,
+    lifetime_labor: round(lifetime * 0.35),
+    lifetime_parts: round(lifetime * 0.45),
+    lifetime_services: round(lifetime * 0.2),
+    cost_12m: cost12m,
+    closed_work_orders: 24,
+    corrective_work_orders: 9,
+    corrective_cost: corrective,
+    preventive_cost: preventive,
+    avg_corrective_cost: round(corrective / 9),
+    avg_preventive_cost: round(preventive / 15),
+    cost_12m_to_rav_pct: rav ? round((cost12m / rav) * 100) : null,
+    lifetime_to_rav_pct: rav ? round((lifetime / rav) * 100) : null,
+    last_closed_at: at(-12, 15),
+    by_year: [2022, 2023, 2024, 2025, 2026].map((year, i) => ({
+      year,
+      amount: round((lifetime / 9) * (0.6 + i * 0.2)),
+    })),
+  });
+  return {
+    currency_code: "DZD",
+    rows: [
+      row(
+        1,
+        "PMP-001",
+        "Pompe de process P-101",
+        "CC-MEC",
+        4_200_000,
+        4_650_000,
+        810_000,
+        3_100_000,
+        1_200_000,
+      ),
+      row(
+        2,
+        "CMP-003",
+        "Compresseur d'air C-03",
+        "CC-UTI",
+        9_800_000,
+        3_900_000,
+        1_240_000,
+        2_300_000,
+        1_300_000,
+      ),
+      row(
+        3,
+        "CVY-012",
+        "Convoyeur à bande B-12",
+        "CC-MEC",
+        2_600_000,
+        1_150_000,
+        260_000,
+        640_000,
+        410_000,
+      ),
+      row(4, "TRF-002", "Transformateur T-02", "CC-ELE", null, 780_000, 95_000, 120_000, 600_000),
+    ],
+    fleet_replacement_value: 16_600_000,
+    fleet_cost_12m: 2_405_000,
+    fleet_cost_to_rav_pct: 14.5,
+    assets_without_rav: 1,
+  };
+}
+
+function costCentres() {
+  return FINANCE_CENTRES.map((c) => ({
+    id: c.id,
+    code: c.code,
+    name: c.name,
+    entity_id: null,
+    entity_name: c.id === 3 ? "Utilités" : "Atelier central",
+    parent_cost_center_id: null,
+    parent_cost_center_code: null,
+    budget_owner_id: null,
+    erp_external_id: null,
+    is_active: 1,
+    row_version: 1,
+    created_at: at(-340),
+    updated_at: at(-340),
+  }));
+}
+
+function budgetLines() {
+  let id = 0;
+  return FINANCE_CENTRES.flatMap((c) =>
+    (["labor", "parts", "services"] as const).map((bucket) => ({
+      id: ++id,
+      entity_sync_id: `budget-line-${id}`,
+      budget_version_id: BUDGET_VERSION.id,
+      cost_center_id: c.id,
+      cost_center_code: c.code,
+      cost_center_name: c.name,
+      period_month: null,
+      budget_bucket: bucket,
+      planned_amount: 3_600_000 * (bucket === "parts" ? 2 : 1) + c.id * 250_000,
+      source_basis: "manual",
+      justification_note: bucket === "parts" ? "Arrêt annuel et pièces critiques" : null,
+      asset_family: null,
+      work_category: null,
+      shutdown_package_ref: null,
+      team_id: null,
+      skill_pool_id: null,
+      labor_lane: null,
+      row_version: 1,
+      created_at: at(-340),
+      updated_at: at(-340),
+    })),
+  );
+}
+
+function cockpitDrilldown() {
+  const actual = (id: number, amount: number, wo: string | null, equipment: string | null) => ({
+    actual_id: id,
+    period_month: 10,
+    bucket: "parts",
+    amount,
+    posting_status: "posted",
+    source_type: wo ? "wo_settlement" : "manual",
+    source_id: `src-${id}`,
+    rate_card_lane: null,
+    work_order_id: wo ? 100 + id : null,
+    work_order_code: wo,
+    work_order_title: wo ? "Remplacement garniture" : null,
+    equipment_code: equipment,
+    event_at: at(-40 + id, 11),
+    is_reversal: false,
+    row_version: 1,
+  });
+  return {
+    actuals: [
+      actual(1, 412_000, "OT-0412", "PMP-001"),
+      actual(2, 96_500, null, "CMP-003"),
+      actual(3, 238_000, "OT-0388", "CVY-012"),
+    ],
+    commitments: [
+      {
+        kind: "purchase_order",
+        reference: "BC-2026-0147",
+        document_id: 1,
+        supplier_name: "Fournisseur Alpha",
+        bucket: "parts",
+        work_order_id: null,
+        work_order_code: null,
+        amount: 450_000,
+        due_at: at(9, 12),
+      },
+    ],
+    actuals_total: 3,
+    actuals_amount: 746_500,
+    limit: 200,
+    offset: 0,
+  };
+}
+
 export const OVERVIEW_ANSWERS: Record<string, Answer> = {
   get_my_profile: () => PROFILE,
   get_device_trust_status: () => DEVICE_TRUST,
@@ -1132,4 +1334,9 @@ export const OVERVIEW_ANSWERS: Record<string, Answer> = {
   get_pm_generation_status: pmGenerationStatus,
   list_budget_versions: () => [BUDGET_VERSION],
   get_budget_cockpit: budgetCockpit,
+  get_budget_cockpit_drilldown: cockpitDrilldown,
+  list_budget_periods: budgetPeriods,
+  list_asset_cost_history: assetCosts,
+  list_cost_centers: costCentres,
+  list_budget_lines: budgetLines,
 };

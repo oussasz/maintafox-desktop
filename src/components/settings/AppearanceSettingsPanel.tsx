@@ -3,6 +3,8 @@ import type { LucideIcon } from "lucide-react";
 import { useTranslation } from "react-i18next";
 
 import { type ThemePreference, useTheme } from "@/components/ui/ThemeProvider";
+import { HelpHint } from "@/components/ui/help-hint";
+import { StatusChip } from "@/components/ui/status-chip";
 import { cn } from "@/lib/utils";
 
 const OPTIONS: { value: ThemePreference; icon: LucideIcon }[] = [
@@ -23,14 +25,16 @@ export function AppearanceSettingsPanel() {
   return (
     <section className="space-y-3" aria-labelledby="appearance-panel-title">
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <h3 id="appearance-panel-title" className="text-sm font-semibold text-text-primary">
-          {t("appearance.title")}
-        </h3>
-        <span className="rounded-full border border-surface-border bg-surface-2 px-2 py-0.5 text-[11px] font-medium text-text-secondary">
-          {t("appearance.storedLocally")}
-        </span>
+        <div className="flex items-center gap-f8">
+          <h3 id="appearance-panel-title" className="text-sm font-semibold text-text-primary">
+            {t("appearance.title")}
+          </h3>
+          <HelpHint label={t("appearance.title")}>
+            <p>{t("appearance.intro")}</p>
+          </HelpHint>
+        </div>
+        <StatusChip label={t("appearance.storedLocally")} tone="neutral" />
       </div>
-      <p className="text-sm text-text-muted">{t("appearance.intro")}</p>
       <fieldset className="grid gap-2 sm:grid-cols-3">
         <legend className="sr-only">{t("appearance.legend")}</legend>
         {OPTIONS.map(({ value, icon: Icon }) => {

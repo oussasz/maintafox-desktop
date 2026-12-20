@@ -6,9 +6,11 @@
  * a quantity with the same rule the server applies.
  */
 
-import { useCallback, useEffect, useState } from "react";
+import type { ColumnDef } from "@tanstack/react-table";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
 
+import { DataTable } from "@/components/data/DataTable";
 import {
   MeasureUnitSelect,
   isStandardUnit,
@@ -17,6 +19,7 @@ import {
 import { Button } from "@/components/ui/button";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { ErrorState } from "@/components/ui/data-state";
+import { HelpHint } from "@/components/ui/help-hint";
 import { Input } from "@/components/ui/input";
 import { mfInput } from "@/design-system/tokens";
 import { useFormatters } from "@/hooks/use-formatters";
@@ -147,17 +150,72 @@ export function UnitConversionsPanel({ unitOptions, articles }: Props) {
     return u ? unitSymbol(u) : "";
   };
 
+  const ruleText = useCallback(
+    (r: UnitConversion) =>
+      `1 ${r.from_unit_code} = ${formatNumber(r.factor, { maximumFractionDigits: 6 })} ${r.to_unit_code}`,
+    [formatNumber],
+  );
+
+  const columns = useMemo<ColumnDef<UnitConversion>[]>(
+    () => [
+      {
+        id: "rule",
+        header: t("unitConversions.rule"),
+        enableSorting: false,
+        meta: { frozen: true },
+        cell: ({ row }) => <span className="tabular-nums">{ruleText(row.original)}</span>,
+      },
+      {
+        id: "article",
+        header: t("unitConversions.article"),
+        enableSorting: false,
+        cell: ({ row }) => row.original.article_code ?? t("unitConversions.allArticles"),
+      },
+      {
+        id: "notes",
+        header: t("unitConversions.notes"),
+        enableSorting: false,
+        meta: { grow: true, growMinClass: "min-w-[9rem]" },
+        cell: ({ row }) => (
+          <span title={row.original.notes ?? undefined}>{row.original.notes ?? ""}</span>
+        ),
+      },
+      {
+        id: "actions",
+        header: "",
+        enableSorting: false,
+        enableResizing: false,
+        meta: { className: "text-end" },
+        cell: ({ row }) =>
+          canManage ? (
+            <Button
+              size="compact"
+              variant="ghost"
+              onClick={() => setPendingDeactivate(row.original)}
+            >
+              {t("unitConversions.deactivate")}
+            </Button>
+          ) : null,
+      },
+    ],
+    [t, ruleText, canManage],
+  );
+
   return (
-    <div className="space-y-4 text-sm">
-      <p className="text-xs text-text-muted">{t("unitConversions.help")}</p>
+    <div className="space-y-f13 text-sm">
+      <div className="flex justify-end">
+        <HelpHint label={t("unitConversions.tab")} align="end">
+          <p>{t("unitConversions.help")}</p>
+        </HelpHint>
+      </div>
       {error ? (
         <p role="alert" className="text-xs text-tone-danger-fg">
           {error}
         </p>
       ) : null}
 
-      <div className="flex flex-wrap items-end gap-2">
-        <label className="flex flex-col gap-1">
+      <div className="flex flex-wrap items-end gap-f8">
+        <label className="flex flex-col gap-f3">
           <span className="text-xs text-text-muted">{t("unitConversions.from")}</span>
           <MeasureUnitSelect
             className={selectClass}
@@ -166,7 +224,7 @@ export function UnitConversionsPanel({ unitOptions, articles }: Props) {
             onChange={(id) => setFrom(id == null ? "" : String(id))}
           />
         </label>
-        <label className="flex flex-col gap-1">
+        <label className="flex flex-col gap-f3">
           <span className="text-xs text-text-muted">{t("unitConversions.factor")}</span>
           <Input
             className="w-28"
@@ -175,7 +233,7 @@ export function UnitConversionsPanel({ unitOptions, articles }: Props) {
             onChange={(e) => setFactor(e.target.value)}
           />
         </label>
-        <label className="flex flex-col gap-1">
+        <label className="flex flex-col gap-f3">
           <span className="text-xs text-text-muted">{t("unitConversions.to")}</span>
           <MeasureUnitSelect
             className={selectClass}
@@ -184,7 +242,7 @@ export function UnitConversionsPanel({ unitOptions, articles }: Props) {
             onChange={(id) => setTo(id == null ? "" : String(id))}
           />
         </label>
-        <label className="flex flex-col gap-1">
+        <label className="flex flex-col gap-f3">
           <span className="text-xs text-text-muted">{t("unitConversions.article")}</span>
           <select
             className={selectClass}
@@ -201,7 +259,7 @@ export function UnitConversionsPanel({ unitOptions, articles }: Props) {
         </label>
         {canManage ? (
           <>
-            <label className="flex flex-col gap-1">
+            <label className="flex flex-col gap-f3">
               <span className="text-xs text-text-muted">{t("unitConversions.notes")}</span>
               <Input className="w-48" value={notes} onChange={(e) => setNotes(e.target.value)} />
             </label>
@@ -224,8 +282,8 @@ export function UnitConversionsPanel({ unitOptions, articles }: Props) {
         </p>
       ) : null}
 
-      <div className="flex flex-wrap items-end gap-2 rounded-tile border border-surface-border p-2">
-        <label className="flex flex-col gap-1">
+      <div className="flex flex-wrap items-end gap-f8 rounded-tile border border-surface-border p-f8">
+        <label className="flex flex-col gap-f3">
           <span className="text-xs text-text-muted">{t("unitConversions.quantity")}</span>
           <Input
             className="w-28"
@@ -263,46 +321,19 @@ export function UnitConversionsPanel({ unitOptions, articles }: Props) {
           error={loadError}
           title={t("unitConversions.loadError")}
           onRetry={() => void load()}
-          className="py-4"
+          className="py-f13"
         />
-      ) : null}
-      <table className={loadError != null ? "hidden" : "w-full text-left text-xs"}>
-        <thead className="text-text-muted">
-          <tr>
-            <th className="py-1">{t("unitConversions.rule")}</th>
-            <th className="py-1">{t("unitConversions.article")}</th>
-            <th className="py-1">{t("unitConversions.notes")}</th>
-            <th className="py-1" />
-          </tr>
-        </thead>
-        <tbody>
-          {rows.length === 0 ? (
-            <tr>
-              <td colSpan={4} className="py-3 text-center text-text-muted">
-                {t("unitConversions.empty")}
-              </td>
-            </tr>
-          ) : (
-            rows.map((r) => (
-              <tr key={r.id} className="border-t border-surface-border">
-                <td className="py-1 font-mono">
-                  1 {r.from_unit_code} = {formatNumber(r.factor, { maximumFractionDigits: 6 })}{" "}
-                  {r.to_unit_code}
-                </td>
-                <td className="py-1">{r.article_code ?? t("unitConversions.allArticles")}</td>
-                <td className="py-1">{r.notes ?? ""}</td>
-                <td className="py-1 text-right">
-                  {canManage ? (
-                    <Button size="sm" variant="ghost" onClick={() => setPendingDeactivate(r)}>
-                      {t("unitConversions.deactivate")}
-                    </Button>
-                  ) : null}
-                </td>
-              </tr>
-            ))
-          )}
-        </tbody>
-      </table>
+      ) : (
+        <DataTable
+          columns={columns}
+          data={rows}
+          density="compact"
+          paginated={false}
+          emptyMessage={t("unitConversions.empty")}
+          scrollLabel={t("unitConversions.tab")}
+          storageKey="inventory-unit-conversions"
+        />
+      )}
       <ConfirmDialog
         open={pendingDeactivate != null}
         onOpenChange={(open) => {
@@ -310,11 +341,7 @@ export function UnitConversionsPanel({ unitOptions, articles }: Props) {
         }}
         title={t("unitConversions.deactivateTitle")}
         description={t("unitConversions.deactivateDescription", {
-          rule: pendingDeactivate
-            ? `1 ${pendingDeactivate.from_unit_code} = ${formatNumber(pendingDeactivate.factor, {
-                maximumFractionDigits: 6,
-              })} ${pendingDeactivate.to_unit_code}`
-            : "",
+          rule: pendingDeactivate ? ruleText(pendingDeactivate) : "",
         })}
         confirmLabel={t("unitConversions.deactivate")}
         destructive

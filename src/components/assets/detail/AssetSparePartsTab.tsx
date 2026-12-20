@@ -3,6 +3,7 @@
  * where they sit, which ones are critical spares, and the stock on hand right now.
  */
 
+import type { ColumnDef } from "@tanstack/react-table";
 import { Package, Pencil, Plus, Search, Trash2 } from "lucide-react";
 import { useEffect, useId, useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
@@ -10,6 +11,7 @@ import { useNavigate } from "react-router-dom";
 
 import { PermissionGate } from "@/components/PermissionGate";
 import { useLoad } from "@/components/assets/detail/use-load";
+import { DataTable } from "@/components/data/DataTable";
 import { EntityFormDialog, EntityFormFooter } from "@/components/entity-form";
 import { FormField } from "@/components/ui/FormField";
 import { Button } from "@/components/ui/button";
@@ -19,7 +21,6 @@ import { ErrorState, LoadingState } from "@/components/ui/data-state";
 import { EmptyState } from "@/components/ui/empty-state";
 import { Input } from "@/components/ui/input";
 import { StatusChip } from "@/components/ui/status-chip";
-import { mfTable } from "@/design-system/tokens";
 import type { Tone } from "@/design-system/tone";
 import { useFormatters } from "@/hooks/use-formatters";
 import { usePermissions } from "@/hooks/use-permissions";
@@ -40,7 +41,6 @@ const POSITION_MAX_CHARS = 120;
 const NOTES_MAX_CHARS = 1000;
 /** Articles offered per search in the picker. */
 const ARTICLE_RESULTS = 20;
-const ROW_ACTION = "h-9 w-9 p-0";
 
 type StockState = "ok" | "short" | "out";
 
@@ -67,6 +67,115 @@ export function AssetSparePartsTab({ asset }: { asset: Asset }) {
   const canPickArticles = can(P.INV_VIEW);
   const navigate = useNavigate();
 
+  const columns = useMemo<ColumnDef<AssetSparePart>[]>(
+    () => [
+      {
+        id: "article",
+        header: t("spares.article"),
+        enableSorting: false,
+        meta: { frozen: true },
+        cell: ({ row: { original: line } }) => (
+          <div className="flex items-center gap-f8">
+            {canPickArticles ? (
+              <Button
+                variant="link"
+                size="compact"
+                className="px-0 font-mono"
+                aria-label={t("spares.openArticle", { code: line.article_code })}
+                onClick={() => void navigate(`/inventory?articleId=${line.article_id}`)}
+              >
+                {line.article_code}
+              </Button>
+            ) : (
+              <span className="font-mono text-xs text-text-muted">{line.article_code}</span>
+            )}
+            <span>{line.article_name}</span>
+            {line.is_critical_spare ? (
+              <StatusChip tone="attention" label={t("spares.critical")} />
+            ) : null}
+            {!line.article_is_active ? (
+              <StatusChip kind="plain" muted label={t("spares.articleInactive")} />
+            ) : null}
+          </div>
+        ),
+      },
+      {
+        id: "position",
+        header: t("spares.position"),
+        enableSorting: false,
+        meta: { grow: true, growMinClass: "min-w-[8rem]" },
+        cell: ({ row: { original: line } }) =>
+          line.position_label ? (
+            <span title={line.position_label}>{line.position_label}</span>
+          ) : (
+            "—"
+          ),
+      },
+      {
+        id: "quantity",
+        header: t("spares.quantity"),
+        enableSorting: false,
+        meta: { className: "text-end" },
+        cell: ({ row: { original: line } }) => (
+          <span className="tabular-nums">
+            {formatDecimal(line.quantity, 2)} {line.unit_label ?? ""}
+          </span>
+        ),
+      },
+      {
+        id: "stock",
+        header: t("spares.stock"),
+        enableSorting: false,
+        cell: ({ row: { original: line } }) => {
+          const state = stockState(line);
+          return (
+            <div className="flex items-center gap-f8">
+              <StatusChip
+                tone={stockTone(state, line.is_critical_spare)}
+                label={t(`spares.stockState.${state}`, {
+                  available: formatDecimal(line.available_qty, 2),
+                })}
+              />
+              <span className="text-xs text-text-muted">
+                {t("spares.onHand", { qty: formatDecimal(line.on_hand_qty, 2) })}
+              </span>
+            </div>
+          );
+        },
+      },
+      {
+        id: "actions",
+        header: () => <span className="sr-only">{t("spares.actions")}</span>,
+        enableSorting: false,
+        enableResizing: false,
+        meta: { className: "text-end" },
+        cell: ({ row: { original: line } }) => (
+          <PermissionGate permission={P.EQ_MANAGE}>
+            <div className="flex justify-end gap-f5">
+              <Button
+                variant="ghost"
+                size="iconCompact"
+                aria-label={t("spares.editLine", { code: line.article_code })}
+                onClick={() => setEditing(line)}
+              >
+                <Pencil aria-hidden />
+              </Button>
+              <Button
+                variant="ghost"
+                size="iconCompact"
+                aria-label={t("spares.removeLine", { code: line.article_code })}
+                onClick={() => setRemoving(line)}
+              >
+                <Trash2 aria-hidden />
+              </Button>
+            </div>
+          </PermissionGate>
+        ),
+      },
+    ],
+    [t, formatDecimal, canPickArticles, navigate],
+  );
+
   if (loading && !data) return <LoadingState />;
   if (error || !data) {
     return <ErrorState error={error} onRetry={() => void reload()} retrying={loading} />;
@@ -82,16 +191,11 @@ export function AssetSparePartsTab({ asset }: { asset: Asset }) {
             : t("spares.summary", { count: data.length })}
         </p>
         <PermissionGate permission={P.EQ_MANAGE}>
-          <div className="flex items-center gap-2">
+          <div className="flex items-center gap-f8">
             {!canPickArticles ? (
               <span className="text-xs text-text-muted">{t("spares.noInventoryPermission")}</span>
             ) : null}
-            <Button
-              variant="outline"
-              className="gap-1.5"
-              disabled={!canPickArticles}
-              onClick={() => setEditing("new")}
-            >
+            <Button variant="outline" disabled={!canPickArticles} onClick={() => setEditing("new")}>
               <Plus aria-hidden />
               {t("spares.add")}
             </Button>
@@ -101,101 +205,19 @@ export function AssetSparePartsTab({ asset }: { asset: Asset }) {
 
       {data.length === 0 ? (
         <EmptyState
-          icon={<Package className="h-8 w-8" aria-hidden />}
+          icon={<Package className="size-f34" aria-hidden />}
           title={t("spares.empty")}
           description={t("spares.emptyHint")}
         />
       ) : (
-        <div className="overflow-x-auto rounded-tile border border-surface-border">
-          <table className="w-full text-sm">
-            <caption className="sr-only">{t("spares.caption", { code: asset.asset_code })}</caption>
-            <thead>
-              <tr className={cn("text-start", mfTable.header)}>
-                <th className="px-3 py-2 font-medium">{t("spares.article")}</th>
-                <th className="px-3 py-2 font-medium">{t("spares.position")}</th>
-                <th className="px-3 py-2 text-right font-medium">{t("spares.quantity")}</th>
-                <th className="px-3 py-2 font-medium">{t("spares.stock")}</th>
-                <th className="px-3 py-2">
-                  <span className="sr-only">{t("spares.actions")}</span>
-                </th>
-              </tr>
-            </thead>
-            <tbody>
-              {data.map((line) => {
-                const state = stockState(line);
-                return (
-                  <tr
-                    key={line.id}
-                    className={cn("border-t border-surface-border", mfTable.rowHover)}
-                  >
-                    <td className="px-3 py-2">
-                      {canPickArticles ? (
-                        <Button
-                          variant="link"
-                          className="h-auto min-h-[32px] p-0 font-mono text-xs"
-                          aria-label={t("spares.openArticle", { code: line.article_code })}
-                          onClick={() => void navigate(`/inventory?articleId=${line.article_id}`)}
-                        >
-                          {line.article_code}
-                        </Button>
-                      ) : (
-                        <span className="block font-mono text-xs text-text-muted">
-                          {line.article_code}
-                        </span>
-                      )}
-                      <span className="block">{line.article_name}</span>
-                      <span className="flex flex-wrap gap-1 pt-0.5">
-                        {line.is_critical_spare ? (
-                          <StatusChip tone="attention" label={t("spares.critical")} />
-                        ) : null}
-                        {!line.article_is_active ? (
-                          <StatusChip kind="plain" muted label={t("spares.articleInactive")} />
-                        ) : null}
-                      </span>
-                    </td>
-                    <td className="px-3 py-2 text-xs">{line.position_label ?? "—"}</td>
-                    <td className="px-3 py-2 text-right tabular-nums">
-                      {formatDecimal(line.quantity, 2)} {line.unit_label ?? ""}
-                    </td>
-                    <td className="px-3 py-2">
-                      <StatusChip
-                        tone={stockTone(state, line.is_critical_spare)}
-                        label={t(`spares.stockState.${state}`, {
-                          available: formatDecimal(line.available_qty, 2),
-                        })}
-                      />
-                      <span className="block pt-0.5 text-[11px] text-text-muted">
-                        {t("spares.onHand", { qty: formatDecimal(line.on_hand_qty, 2) })}
-                      </span>
-                    </td>
-                    <td className="px-3 py-2">
-                      <PermissionGate permission={P.EQ_MANAGE}>
-                        <div className="flex justify-end gap-1">
-                          <Button
-                            variant="ghost"
-                            className={ROW_ACTION}
-                            aria-label={t("spares.editLine", { code: line.article_code })}
-                            onClick={() => setEditing(line)}
-                          >
-                            <Pencil aria-hidden />
-                          </Button>
-                          <Button
-                            variant="ghost"
-                            className={ROW_ACTION}
-                            aria-label={t("spares.removeLine", { code: line.article_code })}
-                            onClick={() => setRemoving(line)}
-                          >
-                            <Trash2 aria-hidden />
-                          </Button>
-                        </div>
-                      </PermissionGate>
-                    </td>
-                  </tr>
-                );
-              })}
-            </tbody>
-          </table>
-        </div>
+        <DataTable
+          columns={columns}
+          data={data}
+          density="compact"
+          paginated={false}
+          scrollLabel={t("spares.caption", { code: asset.asset_code })}
+          storageKey="asset-spare-parts"
+        />
       )}
 
       {editing ? (
@@ -348,12 +370,12 @@ function SparePartDialog({
             <FormField name={`${formId}-search`} label={t("spares.article")} required>
               <div className="relative">
                 <Search
-                  className="pointer-events-none absolute left-2.5 top-1/2 h-4 w-4 -translate-y-1/2 text-text-muted"
+                  className="pointer-events-none absolute left-f13 top-1/2 size-f13 -translate-y-1/2 text-text-muted"
                   aria-hidden
                 />
                 <Input
                   id={`${formId}-search`}
-                  className="pl-8"
+                  className="pl-f34"
                   placeholder={t("spares.searchPlaceholder")}
                   value={search}
                   onChange={(e) => setSearch(e.target.value)}
@@ -376,21 +398,25 @@ function SparePartDialog({
                   const selected = article?.id === a.id;
                   return (
                     <li key={a.id}>
-                      <button
+                      <Button
                         type="button"
+                        variant="ghost"
                         aria-pressed={selected}
                         disabled={taken || a.is_active === 0}
                         onClick={() => setArticle(a)}
-                        className={`flex min-h-f34 w-full items-center gap-3 px-3 py-1.5 text-left text-sm hover:bg-surface-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-60 ${selected ? "bg-surface-2 font-medium" : ""}`}
+                        className={cn(
+                          "w-full justify-start gap-f13 rounded-none text-start",
+                          selected && "bg-surface-2 font-medium",
+                        )}
                       >
                         <span className="font-mono text-xs text-text-muted">{a.article_code}</span>
                         <span className="min-w-0 flex-1 truncate">{a.article_name}</span>
                         {taken ? (
-                          <span className="text-[11px] text-text-muted">
+                          <span className="text-xs text-text-muted">
                             {t("spares.alreadyListed")}
                           </span>
                         ) : null}
-                      </button>
+                      </Button>
                     </li>
                   );
                 })
@@ -423,7 +449,7 @@ function SparePartDialog({
             onChange={(e) => setPosition(e.target.value)}
           />
         </FormField>
-        <label className="flex min-h-f34 items-center gap-2 text-sm sm:col-span-2">
+        <label className="flex min-h-f34 items-center gap-f8 text-sm sm:col-span-2">
           <Checkbox checked={critical} onCheckedChange={(v) => setCritical(v === true)} />
           {t("spares.criticalLabel")}
         </label>

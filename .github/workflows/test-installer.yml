@@ -16,6 +16,11 @@ name: Test installer (Windows)
 
 on:
   workflow_dispatch:
+  # A push to a `test-installer/**` branch runs it too: a manual run is only offered once this file
+  # is on the default branch, a branch push uses the file of the pushed commit.
+  push:
+    branches:
+      - "test-installer/**"
 
 permissions:
   contents: read

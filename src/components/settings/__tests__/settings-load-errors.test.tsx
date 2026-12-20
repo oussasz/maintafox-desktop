@@ -6,7 +6,7 @@ import { fireEvent, render, screen } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 
 import { templatePermissions } from "@/components/admin/RoleEditorPanel";
-import { parseSnapshotValues } from "@/components/settings/PolicyEditorPanel";
+import { parseSnapshotValues, showsCustomSchedule } from "@/components/settings/PolicyEditorPanel";
 import { SettingsCatalogSections } from "@/components/settings/SettingsCatalogSections";
 import type { SettingDefinitionView } from "@shared/ipc-types";
 import { P } from "@shared/rbac/permissions.generated";
@@ -103,5 +103,17 @@ describe("unreadable stored data is reported, not blanked", () => {
     expect(templatePermissions({ module_set_json: stored })).toEqual([P.OT_VIEW, P.DI_VIEW]);
     expect(templatePermissions({ module_set_json: "{broken" })).toBeNull();
     expect(templatePermissions({ module_set_json: JSON.stringify([P.OT_VIEW, 3]) })).toBeNull();
+  });
+});
+
+describe("stored backup schedule in the policy editor", () => {
+  it("lists a custom expression as its own choice", () => {
+    expect(showsCustomSchedule("0 3 * * 1")).toBe(true);
+  });
+
+  it("never lists an empty or blank stored value (a Select item cannot be empty)", () => {
+    expect(showsCustomSchedule("")).toBe(false);
+    expect(showsCustomSchedule("   ")).toBe(false);
+    expect(showsCustomSchedule(undefined)).toBe(false);
   });
 });

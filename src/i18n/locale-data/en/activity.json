@@ -1,16 +1,13 @@
 {
   "filters": {
     "orgUnit": "Organisation unit",
-    "orgUnitUnlisted": "Unit no. {{id}}",
-    "any": "Any",
+    "orgUnitUnlisted": "Unlisted unit",
     "module": "Module",
     "severity": "Severity",
     "eventClass": "Event type",
     "dateFrom": "From",
     "dateTo": "To",
-    "advanced": "Advanced filters",
     "correlation": "Event chain reference",
-    "apply": "Apply",
     "reset": "Reset"
   },
   "pager": {
@@ -47,7 +44,6 @@
       "userNumber": "User number",
       "retention": "Retention",
       "objectSearch": "Work order, equipment or permit number",
-      "objectSearchHint": "e.g. OT-2026-0042",
       "user": "User",
       "allActions": "All actions",
       "optionsLoadError": "The filter lists could not be loaded"

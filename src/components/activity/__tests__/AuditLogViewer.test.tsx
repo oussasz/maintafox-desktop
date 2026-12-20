@@ -88,15 +88,16 @@ describe("AuditLogViewer labels and detail errors", () => {
       expect(auditMocks.listAuditEvents).toHaveBeenCalled();
     });
 
-    expect(screen.getByLabelText(/audit\.filters\.action|^Action$/)).toBeInTheDocument();
-    expect(screen.getByLabelText(/audit\.filters\.result|^Result$/)).toBeInTheDocument();
-    expect(screen.getByLabelText(/audit\.filters\.user$|^User$/)).toBeInTheDocument();
+    // The filter bar captions its selects (a span above each).
+    expect(screen.getByText(/audit\.filters\.action|^Action$/)).toBeInTheDocument();
+    expect(screen.getByText(/audit\.filters\.result|^Result$/)).toBeInTheDocument();
+    expect(screen.getByText(/audit\.filters\.user$|^User$/)).toBeInTheDocument();
     expect(
       screen.getByLabelText(/audit\.filters\.objectSearch|Work order, equipment or permit number/),
     ).toBeInTheDocument();
     // No box to type an internal user number or a raw action code any more.
     expect(screen.queryByLabelText(/userNumber|User number/)).not.toBeInTheDocument();
-    expect(screen.getByLabelText(/audit\.filters\.retention|^Retention$/)).toBeInTheDocument();
+    expect(screen.getByText(/audit\.filters\.retention|^Retention$/)).toBeInTheDocument();
     expect(screen.getByLabelText(/filters\.dateFrom|From/)).toBeInTheDocument();
     expect(screen.getByLabelText(/filters\.dateTo|To/)).toBeInTheDocument();
 
@@ -182,7 +183,6 @@ describe("AuditLogViewer labels and detail errors", () => {
       screen.getByLabelText(/audit\.filters\.objectSearch|Work order, equipment or permit number/),
       { target: { value: "OT-2026-0042" } },
     );
-    fireEvent.click(screen.getByRole("button", { name: /filters\.apply|Apply/ }));
     await waitFor(() =>
       expect(auditMocks.listAuditEvents).toHaveBeenLastCalledWith(
         expect.objectContaining({ object_search: "OT-2026-0042", offset: 0 }),
@@ -197,5 +197,46 @@ describe("AuditLogViewer labels and detail errors", () => {
     const list = await screen.findByTestId("audit-change-list");
     expect(list.textContent).toMatch(/closed at|Closing date|Date de clôture/);
     expect(list.textContent).toContain("→");
+  });
+
+  it("ignores an older, slower reply that arrives after a newer one", async () => {
+    const row = (id: number, label: string) => ({
+      id,
+      action_code: "wo.closed",
+      target_type: "work_order",
+      target_id: String(id),
+      target_label: label,
+      actor_id: 1,
+      actor_username: "admin",
+      auth_context: "system",
+      result: "success",
+      happened_at: "2026-10-28T18:26:00Z",
+      retention_class: "standard",
+    });
+    const pending = new Map<string, (rows: unknown[]) => void>();
+    auditMocks.listAuditEvents.mockImplementation((filter?: unknown) => {
+      const search = (filter as { object_search?: string }).object_search;
+      if (!search) return Promise.resolve([]);
+      return new Promise((resolve) => pending.set(search, resolve as (rows: unknown[]) => void));
+    });
+    renderViewer();
+    await waitFor(() => expect(auditMocks.listAuditFilterOptions).toHaveBeenCalled());
+
+    const box = screen.getByLabelText(
+      /audit\.filters\.objectSearch|Work order, equipment or permit number/,
+    );
+    fireEvent.change(box, { target: { value: "alpha" } });
+    await waitFor(() => expect(pending.has("alpha")).toBe(true));
+    fireEvent.change(box, { target: { value: "beta" } });
+    await waitFor(() => expect(pending.has("beta")).toBe(true));
+
+    // The newer request answers first, then the older (slower) one.
+    pending.get("beta")?.([row(2, "OT-NEW")]);
+    expect(await screen.findByText("OT-NEW")).toBeInTheDocument();
+    pending.get("alpha")?.([row(1, "OT-OLD")]);
+    await Promise.resolve();
+    await Promise.resolve();
+    expect(screen.queryByText("OT-OLD")).not.toBeInTheDocument();
+    expect(screen.getByText("OT-NEW")).toBeInTheDocument();
   });
 });

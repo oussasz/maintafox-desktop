@@ -6,6 +6,7 @@
  * (one per meter and level while it is open), said when the reading is saved.
  */
 
+import type { ColumnDef } from "@tanstack/react-table";
 import type { TFunction } from "i18next";
 import { Ban, BellRing, Gauge, History, Plus, RefreshCw } from "lucide-react";
 import { useId, useMemo, useState } from "react";
@@ -13,6 +14,7 @@ import { useTranslation } from "react-i18next";
 
 import { PermissionGate } from "@/components/PermissionGate";
 import { useLoad } from "@/components/assets/detail/use-load";
+import { DataTable } from "@/components/data/DataTable";
 import { DetailSectionCard } from "@/components/detail";
 import { EntityFormDialog, EntityFormFooter } from "@/components/entity-form";
 import {
@@ -36,7 +38,6 @@ import {
 } from "@/components/ui/select";
 import { StatusChip } from "@/components/ui/status-chip";
 import { Textarea } from "@/components/ui/textarea";
-import { mfTable } from "@/design-system/tokens";
 import { useFormatters } from "@/hooks/use-formatters";
 import { gateSentenceText } from "@/lib/app-error";
 import { cn } from "@/lib/utils";
@@ -134,7 +135,7 @@ export function AssetMetersTab({ asset }: { asset: Asset }) {
     <div className="space-y-4">
       <div className="flex justify-end">
         <PermissionGate permission={P.EQ_MANAGE}>
-          <Button variant="outline" className="gap-1.5" onClick={() => setAddOpen(true)}>
+          <Button variant="outline" onClick={() => setAddOpen(true)}>
             <Plus aria-hidden />
             {t("meters.add")}
           </Button>
@@ -142,7 +143,7 @@ export function AssetMetersTab({ asset }: { asset: Asset }) {
       </div>
       {data.meters.length === 0 ? (
         <EmptyState
-          icon={<Gauge className="h-8 w-8" aria-hidden />}
+          icon={<Gauge className="size-f34" aria-hidden />}
           title={t("empty.noMeters")}
           description={t("meters.emptyHint")}
         />
@@ -172,8 +173,8 @@ export function AssetMetersTab({ asset }: { asset: Asset }) {
                 : ""}
             </p>
             {m.threshold_direction ? (
-              <p className="flex items-center gap-1.5 text-xs">
-                <BellRing className="h-3.5 w-3.5 text-tone-warning-fg" aria-hidden />
+              <p className="flex items-center gap-f8 text-xs">
+                <BellRing className="size-f13 text-tone-warning-fg" aria-hidden />
                 {t(`meters.thresholds.summary.${m.threshold_direction}`, {
                   alert:
                     m.alert_threshold != null
@@ -189,18 +190,13 @@ export function AssetMetersTab({ asset }: { asset: Asset }) {
             ) : null}
             <div className="flex flex-wrap gap-2 pt-1">
               <PermissionGate permission={P.EQ_MANAGE}>
-                <Button
-                  className="gap-1.5"
-                  disabled={!m.is_active}
-                  onClick={() => setReadingFor(m)}
-                >
+                <Button disabled={!m.is_active} onClick={() => setReadingFor(m)}>
                   <Plus aria-hidden />
                   {t("meters.record")}
                 </Button>
               </PermissionGate>
               <Button
                 variant="outline"
-                className="gap-1.5"
                 aria-expanded={historyFor === m.id}
                 onClick={() => setHistoryFor((cur) => (cur === m.id ? null : m.id))}
               >
@@ -210,7 +206,6 @@ export function AssetMetersTab({ asset }: { asset: Asset }) {
               <PermissionGate permission={P.EQ_MANAGE}>
                 <Button
                   variant="outline"
-                  className="gap-1.5"
                   disabled={!m.is_active}
                   onClick={() => setThresholdsFor(m)}
                 >
@@ -219,12 +214,7 @@ export function AssetMetersTab({ asset }: { asset: Asset }) {
                 </Button>
               </PermissionGate>
               <PermissionGate permission={P.EQ_MANAGE}>
-                <Button
-                  variant="outline"
-                  className="gap-1.5"
-                  disabled={!m.is_active}
-                  onClick={() => setReplaceFor(m)}
-                >
+                <Button variant="outline" disabled={!m.is_active} onClick={() => setReplaceFor(m)}>
                   <RefreshCw aria-hidden />
                   {t("meters.replace.action")}
                 </Button>
@@ -309,101 +299,133 @@ function MeterHistory({
     load,
     `${meter.id}:${meter.last_read_at ?? ""}:${meter.current_reading}`,
   );
+  // Only the latest counted reading can be cancelled (older ones: cancel the newer first).
+  // The starting value of a meter is not kept as a reading, so its only reading cannot be cancelled.
+  const latestValidId = useMemo(() => {
+    const counted = (data ?? []).filter(
+      (r) => !r.is_cancelled && r.quality_flag !== "corrected" && r.quality_flag !== "rejected",
+    );
+    return counted.length >= 2 ? counted[0]?.id : undefined;
+  }, [data]);
+  const columns = useMemo<ColumnDef<MeterReading>[]>(
+    () => [
+      {
+        id: "readingAt",
+        header: t("meters.readingAt"),
+        enableSorting: false,
+        meta: { frozen: true },
+        cell: ({ row: { original: r } }) => (
+          <span className={cn("tabular-nums", r.is_cancelled && "text-text-muted line-through")}>
+            {formatDateTime(r.reading_at)}
+          </span>
+        ),
+      },
+      {
+        id: "value",
+        header: t("meters.value"),
+        enableSorting: false,
+        meta: { className: "text-end" },
+        cell: ({ row: { original: r } }) => (
+          <span className={cn("tabular-nums", r.is_cancelled && "text-text-muted line-through")}>
+            {formatDecimal(r.reading_value, 1)} {meter.unit ?? ""}
+          </span>
+        ),
+      },
+      {
+        id: "source",
+        header: t("meters.source"),
+        enableSorting: false,
+        cell: ({ row: { original: r } }) => {
+          const src = sources.find((s) => s.code === r.source_type);
+          return (
+            <span className={cn(r.is_cancelled && "text-text-muted")}>
+              {src ? optionLabel(src, i18n.language) : r.source_type}
+            </span>
+          );
+        },
+      },
+      {
+        id: "readBy",
+        header: t("meters.readBy"),
+        enableSorting: false,
+        cell: ({ row: { original: r } }) => (
+          <span className={cn(r.is_cancelled && "text-text-muted")}>
+            {r.created_by_name ?? "—"}
+          </span>
+        ),
+      },
+      {
+        id: "reference",
+        header: t("meters.reference"),
+        enableSorting: false,
+        meta: { grow: true, growMinClass: "min-w-[10rem]" },
+        cell: ({ row: { original: r } }) => {
+          const cancelledText = r.is_cancelled
+            ? t("meters.cancelledBy", {
+                name: r.cancelled_by_name ?? "—",
+                date: r.cancelled_at ? formatDateTime(r.cancelled_at) : "—",
+                reason: r.cancel_reason ?? "",
+              })
+            : null;
+          return (
+            <div className="flex items-center gap-f8">
+              {r.is_cancelled ? (
+                <>
+                  <StatusChip tone="neutral" label={t("meters.cancelledBadge")} />
+                  <span className="truncate text-text-muted" title={cancelledText ?? undefined}>
+                    {cancelledText}
+                  </span>
+                </>
+              ) : (
+                <span className="truncate">{r.source_reference ?? "—"}</span>
+              )}
+              {r.raised_request_code ? (
+                <StatusChip
+                  tone={r.threshold_level === "critical" ? "danger" : "warning"}
+                  label={t("meters.thresholds.raisedChip", {
+                    code: r.raised_request_code,
+                    level: t(`meters.thresholds.level.${r.threshold_level ?? "alert"}`),
+                  })}
+                />
+              ) : null}
+            </div>
+          );
+        },
+      },
+      {
+        id: "actions",
+        header: "",
+        enableSorting: false,
+        enableResizing: false,
+        meta: { className: "text-end" },
+        cell: ({ row: { original: r } }) =>
+          r.id === latestValidId ? (
+            <PermissionGate permission={P.EQ_MANAGE}>
+              <Button size="compact" variant="outline" onClick={() => setCancelling(r)}>
+                <Ban aria-hidden />
+                {t("meters.cancel")}
+              </Button>
+            </PermissionGate>
+          ) : null,
+      },
+    ],
+    [t, i18n.language, formatDateTime, formatDecimal, meter.unit, sources, latestValidId],
+  );
   if (loading && !data) return <LoadingState />;
   if (error || !data) {
     return <ErrorState error={error} onRetry={() => void reload()} retrying={loading} />;
   }
   if (data.length === 0) return <p className="text-sm text-text-muted">{t("meters.noReadings")}</p>;
-  // Only the latest counted reading can be cancelled (older ones: cancel the newer first).
-  // The starting value of a meter is not kept as a reading, so its only reading cannot be cancelled.
-  const counted = data.filter(
-    (r) => !r.is_cancelled && r.quality_flag !== "corrected" && r.quality_flag !== "rejected",
-  );
-  const latestValidId = counted.length >= 2 ? counted[0]?.id : undefined;
   return (
     <>
-      <table className="w-full text-xs">
-        <caption className="sr-only">{t("meters.historyCaption", { name: meter.name })}</caption>
-        <thead>
-          <tr className={cn("text-start", mfTable.header)}>
-            <th className="py-1 font-medium">{t("meters.readingAt")}</th>
-            <th className="py-1 text-right font-medium">{t("meters.value")}</th>
-            <th className="py-1 pl-3 font-medium">{t("meters.source")}</th>
-            <th className="py-1 font-medium">{t("meters.readBy")}</th>
-            <th className="py-1 font-medium">{t("meters.reference")}</th>
-            <th className="py-1" />
-          </tr>
-        </thead>
-        <tbody>
-          {data.map((r) => {
-            const src = sources.find((s) => s.code === r.source_type);
-            return (
-              <tr
-                key={r.id}
-                className={cn(
-                  "border-t border-surface-border",
-                  r.is_cancelled && "text-text-muted",
-                )}
-              >
-                <td className={cn("py-1", r.is_cancelled && "line-through")}>
-                  {formatDateTime(r.reading_at)}
-                </td>
-                <td
-                  className={cn("py-1 text-right tabular-nums", r.is_cancelled && "line-through")}
-                >
-                  {formatDecimal(r.reading_value, 1)} {meter.unit ?? ""}
-                </td>
-                <td className="py-1 pl-3">
-                  {src ? optionLabel(src, i18n.language) : r.source_type}
-                </td>
-                <td className="py-1">{r.created_by_name ?? "—"}</td>
-                <td className="py-1">
-                  {r.is_cancelled ? (
-                    <span className="space-y-0.5">
-                      <StatusChip tone="neutral" label={t("meters.cancelledBadge")} />
-                      <span className="block">
-                        {t("meters.cancelledBy", {
-                          name: r.cancelled_by_name ?? "—",
-                          date: r.cancelled_at ? formatDateTime(r.cancelled_at) : "—",
-                          reason: r.cancel_reason ?? "",
-                        })}
-                      </span>
-                    </span>
-                  ) : (
-                    (r.source_reference ?? "—")
-                  )}
-                  {r.raised_request_code ? (
-                    <span className="mt-0.5 block">
-                      <StatusChip
-                        tone={r.threshold_level === "critical" ? "danger" : "warning"}
-                        label={t("meters.thresholds.raisedChip", {
-                          code: r.raised_request_code,
-                          level: t(`meters.thresholds.level.${r.threshold_level ?? "alert"}`),
-                        })}
-                      />
-                    </span>
-                  ) : null}
-                </td>
-                <td className="py-1 text-right">
-                  {r.id === latestValidId ? (
-                    <PermissionGate permission={P.EQ_MANAGE}>
-                      <Button
-                        size="compact"
-                        variant="outline"
-                        className="gap-1 px-2 text-xs"
-                        onClick={() => setCancelling(r)}
-                      >
-                        <Ban aria-hidden />
-                        {t("meters.cancel")}
-                      </Button>
-                    </PermissionGate>
-                  ) : null}
-                </td>
-              </tr>
-            );
-          })}
-        </tbody>
-      </table>
+      <DataTable
+        columns={columns}
+        data={data}
+        density="compact"
+        paginated={false}
+        scrollLabel={t("meters.historyCaption", { name: meter.name })}
+        storageKey="asset-meter-readings"
+      />
       {cancelling ? (
         <CancelReadingDialog
           meter={meter}

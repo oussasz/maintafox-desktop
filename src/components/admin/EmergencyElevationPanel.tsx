@@ -23,6 +23,7 @@ import {
 } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { PanelHeader } from "@/components/ui/panel-header";
 import {
   Select,
   SelectContent,
@@ -286,21 +287,15 @@ export function EmergencyElevationPanel() {
         cell: ({ row }) => {
           if (row.original.scope_type === "tenant") return <span>{t("console.scope.plant")}</span>;
           const node = nodes.find((n) => String(n.id) === row.original.scope_reference);
-          return (
-            <span>
-              {node?.name ?? `${row.original.scope_type} #${row.original.scope_reference ?? "?"}`}
-            </span>
-          );
+          return <span>{node?.name ?? t("console.scope.unknown")}</span>;
         },
       },
       {
         accessorKey: "emergency_reason",
         header: t("emergency.columns.reason", "Reason"),
+        meta: { grow: true, growMinClass: "min-w-[8rem]" },
         cell: ({ row }) => (
-          <span
-            className="max-w-[200px] truncate text-xs"
-            title={row.original.emergency_reason ?? ""}
-          >
+          <span className="text-xs" title={row.original.emergency_reason ?? ""}>
             {row.original.emergency_reason ?? "—"}
           </span>
         ),
@@ -314,8 +309,8 @@ export function EmergencyElevationPanel() {
           }
           if (!row.original.emergency_expires_at) return "—";
           return (
-            <div className="flex items-center gap-1.5">
-              <Clock className="h-3 w-3 text-tone-attention-fg" />
+            <div className="flex items-center gap-f5 whitespace-nowrap">
+              <Clock className="size-f13 shrink-0 text-tone-attention-fg" />
               <Countdown
                 expiresAt={row.original.emergency_expires_at}
                 t={t}
@@ -348,14 +343,14 @@ export function EmergencyElevationPanel() {
           return (
             <Button
               variant="ghost"
-              size="sm"
-              className="text-destructive hover:text-destructive"
+              size="compact"
+              className="text-tone-danger-fg hover:text-tone-danger-fg"
               onClick={() => {
                 setRevokeReason("");
                 setRevokeTarget(row.original);
               }}
             >
-              <ShieldX className="mr-1" />
+              <ShieldX />
               {t("emergency.revoke", "Revoke")}
             </Button>
           );
@@ -372,26 +367,25 @@ export function EmergencyElevationPanel() {
   );
 
   return (
-    <div className="space-y-4">
+    <div className="space-y-f13">
       {/* Header */}
-      <div className="flex items-center justify-between">
-        <h2 className="text-lg font-semibold text-text-primary">
-          {t("emergency.title", "Emergency Elevations")}
-        </h2>
-        {can(P.ADM_USERS) && (
-          <Button
-            size="sm"
-            disabled={loading || loadError != null}
-            onClick={() => {
-              resetGrantForm();
-              setShowGrant(true);
-            }}
-          >
-            <ShieldAlert className="mr-1.5" />
-            {t("emergency.grant", "Emergency Access")}
-          </Button>
-        )}
-      </div>
+      <PanelHeader
+        title={t("emergency.title", "Emergency Elevations")}
+        actions={
+          can(P.ADM_USERS) ? (
+            <Button
+              disabled={loading || loadError != null}
+              onClick={() => {
+                resetGrantForm();
+                setShowGrant(true);
+              }}
+            >
+              <ShieldAlert />
+              {t("emergency.grant", "Emergency Access")}
+            </Button>
+          ) : null
+        }
+      />
 
       {/* Table */}
       {loadError != null ? (
@@ -404,6 +398,7 @@ export function EmergencyElevationPanel() {
       ) : (
         <DataTable<EmergencyGrantView, unknown>
           columns={columns}
+          density="compact"
           data={sortedGrants}
           isLoading={loading}
           skeletonRows={4}
@@ -418,9 +413,9 @@ export function EmergencyElevationPanel() {
             <DialogTitle>{t("emergency.grantTitle", "Grant Emergency Access")}</DialogTitle>
             <DialogDescription>{t("emergency.grantDesc")}</DialogDescription>
           </DialogHeader>
-          <div className="space-y-4 py-2">
+          <div className="space-y-f13 py-f8">
             {/* User */}
-            <div className="space-y-1.5">
+            <div className="space-y-f5">
               <Label>{t("emergency.fields.user", "User")}</Label>
               <Select value={grantUserId} onValueChange={setGrantUserId}>
                 <SelectTrigger>
@@ -440,7 +435,7 @@ export function EmergencyElevationPanel() {
             </div>
 
             {/* Role */}
-            <div className="space-y-1.5">
+            <div className="space-y-f5">
               <Label>{t("emergency.fields.role", "Role")}</Label>
               <Select value={grantRoleId} onValueChange={setGrantRoleId}>
                 <SelectTrigger>
@@ -457,7 +452,7 @@ export function EmergencyElevationPanel() {
             </div>
 
             {/* Scope */}
-            <div className="space-y-1.5">
+            <div className="space-y-f5">
               <Label htmlFor="emergency-scope">{t("console.scope.label")}</Label>
               <ScopeNodeSelect
                 id="emergency-scope"
@@ -469,7 +464,7 @@ export function EmergencyElevationPanel() {
             </div>
 
             {/* Reason */}
-            <div className="space-y-1.5">
+            <div className="space-y-f5">
               <Label>{t("emergency.fields.reason", "Reason (min. 20 characters)")}</Label>
               <Textarea
                 value={grantReason}
@@ -478,14 +473,14 @@ export function EmergencyElevationPanel() {
                 rows={3}
               />
               {grantReason.length > 0 && grantReason.length < 20 && (
-                <p className="text-xs text-destructive">
+                <p className="text-xs text-tone-danger-fg">
                   {t("emergency.errors.reasonTooShort", "Reason must be at least 20 characters")}
                 </p>
               )}
             </div>
 
             {/* Duration */}
-            <div className="space-y-1.5">
+            <div className="space-y-f5">
               <Label>{t("emergency.fields.expiryMinutes", "Duration (minutes)")}</Label>
               <Input
                 type="number"
@@ -522,7 +517,7 @@ export function EmergencyElevationPanel() {
           <p className="text-sm text-text-secondary">
             {revokeTarget?.username} — {revokeTarget ? roleLabel(t, revokeTarget.role_name) : ""}
           </p>
-          <div className="space-y-1.5">
+          <div className="space-y-f5">
             <Label htmlFor="emergency-revoke-reason">{t("console.reason.optional")}</Label>
             <Textarea
               id="emergency-revoke-reason"

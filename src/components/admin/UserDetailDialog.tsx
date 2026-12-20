@@ -450,7 +450,7 @@ export function UserDetailDialog({
                             )}
                             <span className="font-medium">{roleLabel(t, r.role_name)}</span>
                             <StatusChip
-                              label={scopeLabel(r.scope_type, r.scope_label, r.scope_reference)}
+                              label={scopeLabel(r.scope_type, r.scope_label)}
                               tone={r.scope_type === "tenant" ? "info" : "neutral"}
                             />
                             {r.is_emergency ? (

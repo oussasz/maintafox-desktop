@@ -13,6 +13,7 @@ import { useTranslation } from "react-i18next";
 import { useNavigate } from "react-router-dom";
 
 import { useVisibleDiQueues } from "@/components/di/DiQueueBar";
+import { mfTone } from "@/design-system/tone";
 import { useFormatters } from "@/hooks/use-formatters";
 import { usePermissions } from "@/hooks/use-permissions";
 import { listLinks } from "@/lib/list-links";
@@ -153,7 +154,7 @@ function AttentionFigure(props: {
               ? "text-text-primary"
               : props.tone === "danger"
                 ? "text-status-danger"
-                : "text-amber-700 dark:text-accent",
+                : mfTone.attention.text,
           )}
         >
           {props.display}

@@ -70,5 +70,10 @@ export type SmartFilterBarProps = {
    * button, so a screen without a search box keeps one row.
    */
   actions?: ReactNode;
+  /**
+   * Filters the page keeps outside the bar (a date range, a toggle): counted in the active badge
+   * and they keep Reset enabled; the page's own `onReset` clears them.
+   */
+  extraActiveCount?: number;
   className?: string;
 };
