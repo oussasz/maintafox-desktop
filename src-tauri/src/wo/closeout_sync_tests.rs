@@ -561,6 +561,7 @@ async fn a_change_after_close_here_is_a_conflict() {
             origin: None,
             notes: None,
         },
+        Some(actor),
     )
     .await
     .expect("tool");
@@ -1005,6 +1006,7 @@ async fn add_tool_to(db: &DatabaseConnection, wo_id: i64) {
             origin: None,
             notes: None,
         },
+        None,
     )
     .await
     .expect("tool");

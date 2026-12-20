@@ -294,25 +294,30 @@ async fn tool_marks_refused_outside_execution() {
             origin: Some("planned".into()),
             notes: None,
         },
+        None,
     )
     .await
     .expect("tool");
+    let actor = admin_id(&db).await;
     for status in ["planning", "completed", "closed", "cancelled"] {
         set_wo_status(&db, wo_id, status).await;
         assert_eq!(
-            refused(tools::mark_tool_used(&db, tool.id).await),
+            refused(tools::mark_tool_used(&db, tool.id, actor).await),
             tool_codes::WRONG_STATUS,
             "{status}"
         );
         assert_eq!(
-            refused(tools::mark_tool_not_used(&db, tool.id).await),
+            refused(tools::mark_tool_not_used(&db, tool.id, actor).await),
             tool_codes::WRONG_STATUS,
             "{status}"
         );
     }
     set_wo_status(&db, wo_id, "on_hold").await;
     assert_eq!(
-        tools::mark_tool_used(&db, tool.id).await.expect("on hold").usage_status,
+        tools::mark_tool_used(&db, tool.id, actor)
+            .await
+            .expect("on hold")
+            .usage_status,
         "used"
     );
 }

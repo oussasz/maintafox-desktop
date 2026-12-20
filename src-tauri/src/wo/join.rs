@@ -3,7 +3,7 @@
 //!
 //! Anyone holding `ot.edit` at the work order's site (checked by the command) may join any work
 //! order in progress or on hold — a dépannage or not — to help: joining starts their own labour
-//! entry now (`wo::labor::add_labor_entry`, open until they close it), which is what a person who
+//! entry now (`wo::labor::add_labor_entry_by`, open until they close it), which is what a person who
 //! does not carry out the work order may always book (`wo::execution_actor::check_labor_for`). The
 //! joiner does not become an execution actor: start, pause, completion and close stay with the
 //! assignee, the team, the planner and the site approvers; to carry it out, a person is assigned.
@@ -20,7 +20,7 @@ use serde::Deserialize;
 
 use crate::errors::{AppError, AppResult};
 use crate::notifications::emitter::{emit_event_with, NotificationEventInput, NotificationMessage};
-use crate::wo::labor::{add_labor_entry, AddLaborInput, WoIntervener};
+use crate::wo::labor::{add_labor_entry_by, AddLaborInput, WoIntervener};
 use crate::wo::queries::get_work_order;
 
 /// Refusal: the joiner already has labour open on this work order.
@@ -73,7 +73,7 @@ pub async fn join_wo(db: &DatabaseConnection, input: WoJoinInput) -> AppResult<W
     if open_entries(db, input.wo_id, input.actor_id, None).await? > 0 {
         return Err(already_on_it());
     }
-    let entry = add_labor_entry(
+    let entry = add_labor_entry_by(
         db,
         AddLaborInput {
             wo_id: input.wo_id,
@@ -85,6 +85,7 @@ pub async fn join_wo(db: &DatabaseConnection, input: WoJoinInput) -> AppResult<W
             hourly_rate: None,
             notes: None,
         },
+        Some(input.actor_id),
     )
     .await?;
     if open_entries(db, input.wo_id, input.actor_id, Some(entry.id)).await? > 0 {

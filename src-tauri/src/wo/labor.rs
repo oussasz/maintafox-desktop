@@ -216,9 +216,18 @@ pub(crate) async fn close_open_labor_at_end(
                     WHEN started_at IS NOT NULL AND julianday(?) > julianday(started_at) \
                         THEN ROUND((julianday(?) - julianday(started_at)) * 24, 2) \
                     ELSE hours_worked END, \
-                notes = CASE WHEN notes IS NULL OR trim(notes) = '' THEN ? ELSE notes || ' — ' || ? END \
+                notes = CASE WHEN notes IS NULL OR trim(notes) = '' THEN ? ELSE notes || ' — ' || ? END, \
+                changed_by_id = ? \
              WHERE work_order_id = ? AND ended_at IS NULL",
-            [at.into(), at.into(), at.into(), note.into(), note.into(), wo_id.into()],
+            [
+                at.into(),
+                at.into(),
+                at.into(),
+                note.into(),
+                note.into(),
+                actor_id.into(),
+                wo_id.into(),
+            ],
         ))
         .await?
         .rows_affected();
@@ -253,7 +262,14 @@ pub(crate) enum LaborEnd {
 // A) add_labor_entry
 // ═══════════════════════════════════════════════════════════════════════════════
 
-pub async fn add_labor_entry(db: &DatabaseConnection, input: AddLaborInput) -> AppResult<WoIntervener> {
+/// `changed_by`: the person booking the labour (`work_order_interveners.changed_by_id`, migration
+/// 309; the author re-checked on arrival by `wo::lines_sync_check`). `None` only where no person
+/// acts.
+pub async fn add_labor_entry_by(
+    db: &DatabaseConnection,
+    input: AddLaborInput,
+    changed_by: Option<i64>,
+) -> AppResult<WoIntervener> {
     let personnel_id = db
         .query_one(Statement::from_sql_and_values(
             DbBackend::Sqlite,
@@ -277,9 +293,16 @@ pub async fn add_labor_entry(db: &DatabaseConnection, input: AddLaborInput) -> A
             hours_worked: input.hours_worked,
             hourly_rate: input.hourly_rate,
             notes: input.notes,
+            changed_by,
         },
     )
     .await
+}
+
+/// [`add_labor_entry_by`] without a person (test helpers).
+#[cfg(test)]
+pub async fn add_labor_entry(db: &DatabaseConnection, input: AddLaborInput) -> AppResult<WoIntervener> {
+    add_labor_entry_by(db, input, None).await
 }
 
 /// Labour for a person of the register, with or without a login (contractor technicians,
@@ -298,9 +321,11 @@ pub struct AddPersonnelLaborInput {
     pub notes: Option<String>,
 }
 
+/// `changed_by`: the person booking the labour (as [`add_labor_entry_by`]).
 pub async fn add_personnel_labor_entry(
     db: &DatabaseConnection,
     input: AddPersonnelLaborInput,
+    changed_by: Option<i64>,
 ) -> AppResult<WoIntervener> {
     let person = db
         .query_one(Statement::from_sql_and_values(
@@ -338,6 +363,7 @@ pub async fn add_personnel_labor_entry(
             hours_worked: input.hours_worked,
             hourly_rate: input.hourly_rate,
             notes: input.notes,
+            changed_by,
         },
     )
     .await
@@ -354,6 +380,7 @@ struct LaborBooking {
     hours_worked: Option<f64>,
     hourly_rate: Option<f64>,
     notes: Option<String>,
+    changed_by: Option<i64>,
 }
 
 async fn book_labor(db: &DatabaseConnection, input: LaborBooking) -> AppResult<WoIntervener> {
@@ -432,8 +459,8 @@ async fn book_labor(db: &DatabaseConnection, input: LaborBooking) -> AppResult<W
         DbBackend::Sqlite,
         "INSERT INTO work_order_interveners \
          (work_order_id, intervener_id, personnel_id, is_overtime, skill_id, started_at, ended_at, hours_worked, \
-          hourly_rate, notes, entity_sync_id) \
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+          hourly_rate, notes, entity_sync_id, changed_by_id) \
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
         [
             input.wo_id.into(),
             input.intervener_id.into(),
@@ -446,6 +473,7 @@ async fn book_labor(db: &DatabaseConnection, input: LaborBooking) -> AppResult<W
             resolved_rate.into(),
             input.notes.clone().into(),
             crate::sync::identity::new_entity_sync_id().into(),
+            input.changed_by.into(),
         ],
     ))
     .await?;
@@ -473,7 +501,7 @@ pub async fn close_labor_entry(
     db: &DatabaseConnection,
     intervener_id: i64,
     ended_at: String,
-    _actor_id: i64,
+    actor_id: i64,
 ) -> AppResult<WoIntervener> {
     let txn = db.begin().await?;
 
@@ -508,12 +536,13 @@ pub async fn close_labor_entry(
 
     txn.execute(Statement::from_sql_and_values(
         DbBackend::Sqlite,
-        "UPDATE work_order_interveners SET ended_at = ?, hours_worked = ? WHERE id = ?",
+        "UPDATE work_order_interveners SET ended_at = ?, hours_worked = ?, changed_by_id = ? WHERE id = ?",
         [
             ended_at.clone().into(),
             computed_hours
                 .map(sea_orm::Value::from)
                 .unwrap_or(sea_orm::Value::from(None::<f64>)),
+            actor_id.into(),
             intervener_id.into(),
         ],
     ))

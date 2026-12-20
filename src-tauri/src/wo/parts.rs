@@ -404,10 +404,14 @@ async fn load_wo_source_context(db: &impl ConnectionTrait, wo_id: i64) -> AppRes
 /// leaves the store at once with [`StockAuthority::MayMoveStock`]; with
 /// [`StockAuthority::RequestOnly`] it is recorded "à sortir" with no stock movement (module
 /// documentation). A planned line only reserves, whoever adds it.
-pub async fn add_planned_part<C: ConnectionTrait + TransactionTrait>(
+///
+/// `changed_by`: the person adding the line (`work_order_parts.changed_by_id`, migration 309; the
+/// author re-checked on arrival by `wo::lines_sync_check`). `None` only where no person acts.
+pub async fn add_planned_part_by<C: ConnectionTrait + TransactionTrait>(
     db: &C,
     input: AddPartInput,
     authority: StockAuthority,
+    changed_by: Option<i64>,
 ) -> AppResult<WoPart> {
     let status_code = load_wo_status_code(db, input.wo_id).await?;
     if matches!(status_code.as_str(), "closed" | "cancelled") {
@@ -478,8 +482,8 @@ pub async fn add_planned_part<C: ConnectionTrait + TransactionTrait>(
             DbBackend::Sqlite,
             "INSERT INTO work_order_parts \
          (work_order_id, article_id, article_ref, quantity_planned, quantity_used, unit_cost, \
-          stock_location_id, notes, origin, consumption_status, is_required, pending_issue_qty) \
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+          stock_location_id, notes, origin, consumption_status, is_required, pending_issue_qty, changed_by_id) \
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
             [
                 input.wo_id.into(),
                 input
@@ -516,6 +520,7 @@ pub async fn add_planned_part<C: ConnectionTrait + TransactionTrait>(
                 initial_status.into(),
                 i64::from(input.is_required).into(),
                 pending_issue_qty.into(),
+                changed_by.into(),
             ],
         ))
         .await?;
@@ -641,6 +646,16 @@ pub async fn add_planned_part<C: ConnectionTrait + TransactionTrait>(
     Ok(created)
 }
 
+/// [`add_planned_part_by`] without a person (test helpers).
+#[cfg(test)]
+pub async fn add_planned_part<C: ConnectionTrait + TransactionTrait>(
+    db: &C,
+    input: AddPartInput,
+    authority: StockAuthority,
+) -> AppResult<WoPart> {
+    add_planned_part_by(db, input, authority, None).await
+}
+
 // ═══════════════════════════════════════════════════════════════════════════════
 // B) record_actual_usage
 // ═══════════════════════════════════════════════════════════════════════════════
@@ -650,16 +665,18 @@ pub async fn add_planned_part<C: ConnectionTrait + TransactionTrait>(
 /// never issues the parts twice. With [`StockAuthority::RequestOnly`] nothing leaves the store:
 /// the used quantity above what was issued is "à sortir" (module documentation), and a used
 /// quantity below what was issued is refused (the storekeeper records the return).
-pub async fn record_actual_usage(
+/// `changed_by`: the person recording the use (as [`add_planned_part_by`]).
+pub async fn record_actual_usage_by(
     db: &DatabaseConnection,
     wo_part_id: i64,
     quantity_used: f64,
     unit_cost: Option<f64>,
     authority: StockAuthority,
+    changed_by: Option<i64>,
 ) -> AppResult<WoPart> {
     let tx = db.begin().await?;
     let before = load_part_in(&tx, wo_part_id).await?;
-    let part = record_actual_usage_in(&tx, wo_part_id, quantity_used, unit_cost, authority).await?;
+    let part = record_actual_usage_in(&tx, wo_part_id, quantity_used, unit_cost, authority, changed_by).await?;
     tx.commit().await?;
     if part.pending_issue_qty > before.pending_issue_qty {
         notify_part_to_issue(db, &part).await;
@@ -683,12 +700,25 @@ pub async fn record_actual_usage(
     Ok(part)
 }
 
+/// [`record_actual_usage_by`] without a person (test helpers).
+#[cfg(test)]
+pub async fn record_actual_usage(
+    db: &DatabaseConnection,
+    wo_part_id: i64,
+    quantity_used: f64,
+    unit_cost: Option<f64>,
+    authority: StockAuthority,
+) -> AppResult<WoPart> {
+    record_actual_usage_by(db, wo_part_id, quantity_used, unit_cost, authority, None).await
+}
+
 async fn record_actual_usage_in<C: ConnectionTrait>(
     db: &C,
     wo_part_id: i64,
     quantity_used: f64,
     unit_cost: Option<f64>,
     authority: StockAuthority,
+    changed_by: Option<i64>,
 ) -> AppResult<WoPart> {
     // Load the part to get wo_id
     let part_row = db
@@ -808,7 +838,8 @@ async fn record_actual_usage_in<C: ConnectionTrait>(
             unit_cost = COALESCE(?, unit_cost), \
             consumption_status = 'used', \
             not_used_reason_id = NULL, \
-            not_used_comment = NULL \
+            not_used_comment = NULL, \
+            changed_by_id = ? \
          WHERE id = ?",
         [
             quantity_used.into(),
@@ -817,6 +848,7 @@ async fn record_actual_usage_in<C: ConnectionTrait>(
             unit_cost
                 .map(sea_orm::Value::from)
                 .unwrap_or(sea_orm::Value::from(None::<f64>)),
+            changed_by.into(),
             wo_part_id.into(),
         ],
     ))
@@ -931,7 +963,8 @@ pub async fn mark_part_not_used(db: &DatabaseConnection, input: MarkPartNotUsedI
             not_used_reason_id = ?, \
             not_used_comment = ?, \
             reservation_id = NULL, \
-            quantity_reserved = 0 \
+            quantity_reserved = 0, \
+            changed_by_id = ? \
          WHERE id = ?",
         [
             input.not_used_reason_id.into(),
@@ -939,6 +972,7 @@ pub async fn mark_part_not_used(db: &DatabaseConnection, input: MarkPartNotUsedI
                 .clone()
                 .map(sea_orm::Value::from)
                 .unwrap_or(sea_orm::Value::from(None::<String>)),
+            input.actor_id.into(),
             input.wo_part_id.into(),
         ],
     ))
@@ -1096,6 +1130,7 @@ pub(crate) async fn insert_non_stock_line<C: ConnectionTrait>(
     quantity: f64,
     estimated_unit_cost: Option<f64>,
     notes: Option<String>,
+    changed_by: i64,
 ) -> AppResult<WoPart> {
     let status_code = load_wo_status_code(conn, wo_id).await?;
     if matches!(status_code.as_str(), "closed" | "cancelled") {
@@ -1114,8 +1149,8 @@ pub(crate) async fn insert_non_stock_line<C: ConnectionTrait>(
             DbBackend::Sqlite,
             "INSERT INTO work_order_parts \
              (work_order_id, article_id, article_ref, quantity_planned, quantity_used, unit_cost, \
-              stock_location_id, notes, origin, consumption_status, is_required, pending_issue_qty) \
-             VALUES (?, ?, NULL, ?, NULL, ?, NULL, ?, ?, 'pending', 1, 0)",
+              stock_location_id, notes, origin, consumption_status, is_required, pending_issue_qty, changed_by_id) \
+             VALUES (?, ?, NULL, ?, NULL, ?, NULL, ?, ?, 'pending', 1, 0, ?)",
             [
                 wo_id.into(),
                 article_id.into(),
@@ -1127,6 +1162,7 @@ pub(crate) async fn insert_non_stock_line<C: ConnectionTrait>(
                     .map(sea_orm::Value::from)
                     .unwrap_or(sea_orm::Value::from(None::<String>)),
                 origin.into(),
+                changed_by.into(),
             ],
         ))
         .await?;
@@ -1344,9 +1380,10 @@ pub async fn cancel_planned_part(
     let updated = txn
         .execute(Statement::from_sql_and_values(
             DbBackend::Sqlite,
-            "UPDATE work_order_parts SET consumption_status = ?, reservation_id = NULL, quantity_reserved = 0 \
+            "UPDATE work_order_parts SET consumption_status = ?, reservation_id = NULL, quantity_reserved = 0, \
+                changed_by_id = ? \
              WHERE id = ? AND consumption_status = 'pending'",
-            [PART_STATUS_CANCELLED.into(), part.id.into()],
+            [PART_STATUS_CANCELLED.into(), actor_id.into(), part.id.into()],
         ))
         .await?;
     if updated.rows_affected() != 1 {
@@ -1418,10 +1455,11 @@ pub async fn set_planned_part_required(
     let updated = txn
         .execute(Statement::from_sql_and_values(
             DbBackend::Sqlite,
-            "UPDATE work_order_parts SET is_required = ? \
+            "UPDATE work_order_parts SET is_required = ?, changed_by_id = ? \
              WHERE id = ? AND consumption_status = 'pending' AND is_required = ?",
             [
                 i64::from(input.is_required).into(),
+                actor_id.into(),
                 part.id.into(),
                 i64::from(part.is_required).into(),
             ],
@@ -1718,8 +1756,8 @@ pub async fn issue_part_to_issue(
                 .await?;
                 txn.execute(Statement::from_sql_and_values(
                     DbBackend::Sqlite,
-                    "UPDATE work_order_parts SET quantity_reserved = quantity_reserved + ? WHERE id = ?",
-                    [excess.into(), part.id.into()],
+                    "UPDATE work_order_parts SET quantity_reserved = quantity_reserved + ?, changed_by_id = ? WHERE id = ?",
+                    [excess.into(), actor_id.into(), part.id.into()],
                 ))
                 .await?;
             }
@@ -1760,7 +1798,7 @@ pub async fn issue_part_to_issue(
         .execute(Statement::from_sql_and_values(
             DbBackend::Sqlite,
             "UPDATE work_order_parts SET quantity_issued = ?, quantity_used = ?, pending_issue_qty = 0, \
-                stock_location_id = COALESCE(stock_location_id, ?), consumption_status = 'used' \
+                stock_location_id = COALESCE(stock_location_id, ?), consumption_status = 'used', changed_by_id = ? \
          WHERE id = ? AND pending_issue_qty = ?",
             [
                 issued_total.into(),
@@ -1768,6 +1806,7 @@ pub async fn issue_part_to_issue(
                 issued_from
                     .map(sea_orm::Value::from)
                     .unwrap_or(sea_orm::Value::from(None::<i64>)),
+                actor_id.into(),
                 part.id.into(),
                 requested.into(),
             ],
@@ -1863,12 +1902,14 @@ pub async fn cancel_part_to_issue(
     let updated = txn
         .execute(Statement::from_sql_and_values(
             DbBackend::Sqlite,
-            "UPDATE work_order_parts SET pending_issue_qty = 0, quantity_used = ?, consumption_status = ? \
+            "UPDATE work_order_parts SET pending_issue_qty = 0, quantity_used = ?, consumption_status = ?, \
+                changed_by_id = ? \
              WHERE id = ? AND pending_issue_qty = ?",
             [
                 used.map(sea_orm::Value::from)
                     .unwrap_or(sea_orm::Value::from(None::<f64>)),
                 status.into(),
+                actor_id.into(),
                 part.id.into(),
                 part.pending_issue_qty.into(),
             ],

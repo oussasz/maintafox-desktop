@@ -298,8 +298,8 @@ pub async fn convert_di_to_work_order(
         DbBackend::Sqlite,
         "INSERT INTO work_order_failure_details \
          (work_order_id, symptom_id, failure_mode_id, failure_cause_id, failure_effect_id, \
-          is_temporary_repair, is_permanent_repair, cause_not_determined, notes) \
-         VALUES (?, ?, NULL, NULL, NULL, 0, 0, 0, ?)",
+          is_temporary_repair, is_permanent_repair, cause_not_determined, notes, changed_by_id) \
+         VALUES (?, ?, NULL, NULL, NULL, 0, 0, 0, ?, ?)",
         [
             wo_id.into(),
             wo_symptom_id
@@ -312,6 +312,8 @@ pub async fn convert_di_to_work_order(
             ))
             .map(sea_orm::Value::from)
             .unwrap_or(sea_orm::Value::from(None::<String>)),
+            // The person converting the request writes it (migration 309).
+            input.actor_id.into(),
         ],
     ))
     .await?;

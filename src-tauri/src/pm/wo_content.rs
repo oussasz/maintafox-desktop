@@ -486,10 +486,13 @@ pub async fn build_pm_work_order_content(
 /// reservations behave as for a planner entry.
 /// Runs inside the caller's transaction when given one (`pm::queries::transition_pm_occurrence`
 /// adds the content in the transaction that creates the work order and claims the occurrence).
+/// `changed_by`: the person generating the work order, recorded as the author of its tool and part
+/// lines (migration 309).
 pub async fn apply_pm_content_to_work_order<C: ConnectionTrait + TransactionTrait>(
     db: &C,
     wo_id: i64,
     content: &PmWoContent,
+    changed_by: i64,
 ) -> AppResult<()> {
     if let Some(crew) = content.planned_crew_size {
         db.execute(Statement::from_sql_and_values(
@@ -536,6 +539,7 @@ pub async fn apply_pm_content_to_work_order<C: ConnectionTrait + TransactionTrai
                 origin: None,
                 notes: None,
             },
+            Some(changed_by),
         )
         .await?;
     }
@@ -550,7 +554,7 @@ pub async fn apply_pm_content_to_work_order<C: ConnectionTrait + TransactionTrai
             } else {
                 reservable_location(db, article_id, quantity).await?
             };
-            crate::wo::parts::add_planned_part(
+            crate::wo::parts::add_planned_part_by(
                 db,
                 crate::wo::parts::AddPartInput {
                     wo_id,
@@ -567,6 +571,7 @@ pub async fn apply_pm_content_to_work_order<C: ConnectionTrait + TransactionTrai
                 },
                 // Generated content only plans and reserves; no stock moves here.
                 crate::wo::parts::StockAuthority::MayMoveStock,
+                Some(changed_by),
             )
             .await?;
         }

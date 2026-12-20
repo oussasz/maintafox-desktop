@@ -182,8 +182,8 @@ pub async fn open_downtime_segment(db: &DatabaseConnection, input: OpenDowntimeI
         .execute(Statement::from_sql_and_values(
             DbBackend::Sqlite,
             "INSERT INTO work_order_downtime_segments \
-         (work_order_id, started_at, downtime_type, comment, classification_code) \
-         VALUES (?, ?, ?, ?, ?)",
+         (work_order_id, started_at, downtime_type, comment, classification_code, changed_by_id) \
+         VALUES (?, ?, ?, ?, ?, ?)",
             [
                 input.wo_id.into(),
                 now.into(),
@@ -196,6 +196,7 @@ pub async fn open_downtime_segment(db: &DatabaseConnection, input: OpenDowntimeI
                     .classification_code
                     .map(sea_orm::Value::from)
                     .unwrap_or(sea_orm::Value::from(None::<String>)),
+                input.actor_id.into(),
             ],
         ))
         .await?;
@@ -231,15 +232,28 @@ pub async fn open_downtime_segment(db: &DatabaseConnection, input: OpenDowntimeI
 /// the integrity repair says the same, `data_integrity::repair`).
 pub(crate) const DOWNTIME_HELD_BY_LOCKS: &str = "GATE_DOWNTIME_HELD_BY_LOCKS: Le temps d'arrêt d'un OT dont un cadenas est encore posé sous ses permis se termine à la vérification de la dépose du dernier cadenas. (The downtime of a work order with a lock still fitted under its permits ends when the removal of its last lock is verified.)";
 
-// ═══════════════════════════════════════════════════════════════════════════════
-// B) close_downtime_segment
-// ═══════════════════════════════════════════════════════════════════════════════
-
-/// Close an open downtime segment (set ended_at).
+/// [`close_downtime_segment_by`] without a person (test helpers).
+#[cfg(test)]
 pub async fn close_downtime_segment(
     db: &DatabaseConnection,
     segment_id: i64,
     ended_at: Option<String>,
+) -> AppResult<WoDowntimeSegment> {
+    close_downtime_segment_by(db, segment_id, ended_at, None).await
+}
+
+// ═══════════════════════════════════════════════════════════════════════════════
+// B) close_downtime_segment
+// ═══════════════════════════════════════════════════════════════════════════════
+
+/// Close an open downtime segment (set ended_at). `changed_by`: the person ending it
+/// (`work_order_downtime_segments.changed_by_id`, migration 309; the author re-checked on arrival
+/// by `wo::lines_sync_check`). `None` only where no person acts.
+pub async fn close_downtime_segment_by(
+    db: &DatabaseConnection,
+    segment_id: i64,
+    ended_at: Option<String>,
+    changed_by: Option<i64>,
 ) -> AppResult<WoDowntimeSegment> {
     let close_ts = ended_at.unwrap_or_else(now_utc_z);
 
@@ -271,9 +285,9 @@ pub async fn close_downtime_segment(
     let result = txn
         .execute(Statement::from_sql_and_values(
             DbBackend::Sqlite,
-            "UPDATE work_order_downtime_segments SET ended_at = ? \
+            "UPDATE work_order_downtime_segments SET ended_at = ?, changed_by_id = ? \
              WHERE id = ? AND ended_at IS NULL",
-            [close_ts.into(), segment_id.into()],
+            [close_ts.into(), changed_by.into(), segment_id.into()],
         ))
         .await?;
     if result.rows_affected() > 0 {

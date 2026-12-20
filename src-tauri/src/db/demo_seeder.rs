@@ -1273,18 +1273,18 @@ pub async fn seed_demo_work_orders(db: &DatabaseConnection) -> AppResult<()> {
             db.execute(Statement::from_sql_and_values(
                 DbBackend::Sqlite,
                 "INSERT INTO work_order_failure_details \
-                 (work_order_id, cause_not_determined, is_temporary_repair, is_permanent_repair, notes) \
-                 VALUES (?, 1, 0, 0, 'Diagnostic en cours — cause cavitation non confirmée')",
-                [wo_id.into()],
+                 (work_order_id, cause_not_determined, is_temporary_repair, is_permanent_repair, notes, changed_by_id) \
+                 VALUES (?, 1, 0, 0, 'Diagnostic en cours — cause cavitation non confirmée', ?)",
+                [wo_id.into(), admin_id.into()],
             ))
             .await?;
 
             // Labor / intervener
             db.execute(Statement::from_sql_and_values(
                 DbBackend::Sqlite,
-                "INSERT INTO work_order_interveners (entity_sync_id, work_order_id, intervener_id, started_at, hours_worked, hourly_rate, notes) \
-                 VALUES (?, ?, ?, '2026-04-12T08:00:00Z', 4.0, 45.0, 'Diagnostic mécanique en cours')",
-                [crate::sync::identity::new_entity_sync_id().into(), wo_id.into(), admin_id.into()],
+                "INSERT INTO work_order_interveners (entity_sync_id, work_order_id, intervener_id, started_at, hours_worked, hourly_rate, notes, changed_by_id) \
+                 VALUES (?, ?, ?, '2026-04-12T08:00:00Z', 4.0, 45.0, 'Diagnostic mécanique en cours', ?)",
+                [crate::sync::identity::new_entity_sync_id().into(), wo_id.into(), admin_id.into(), admin_id.into()],
             ))
             .await?;
         }
@@ -1317,8 +1317,8 @@ pub async fn seed_demo_work_orders(db: &DatabaseConnection) -> AppResult<()> {
                 db.execute(Statement::from_sql_and_values(
                     DbBackend::Sqlite,
                     "INSERT INTO work_order_parts \
-                     (work_order_id, article_ref, quantity_planned, quantity_used, unit_cost, notes, is_required) \
-                     VALUES (?, ?, ?, ?, ?, ?, 1)",
+                     (work_order_id, article_ref, quantity_planned, quantity_used, unit_cost, notes, is_required, changed_by_id) \
+                     VALUES (?, ?, ?, ?, ?, ?, 1, ?)",
                     [
                         wo_id.into(),
                         ref_code.into(),
@@ -1326,6 +1326,7 @@ pub async fn seed_demo_work_orders(db: &DatabaseConnection) -> AppResult<()> {
                         qty.into(),
                         cost.into(),
                         notes.into(),
+                        admin_id.into(),
                     ],
                 ))
                 .await?;
@@ -1334,9 +1335,9 @@ pub async fn seed_demo_work_orders(db: &DatabaseConnection) -> AppResult<()> {
             // Labor
             db.execute(Statement::from_sql_and_values(
                 DbBackend::Sqlite,
-                "INSERT INTO work_order_interveners (entity_sync_id, work_order_id, intervener_id, started_at, ended_at, hours_worked, hourly_rate, notes) \
-                 VALUES (?, ?, ?, '2026-04-05T08:00:00Z', '2026-04-06T16:00:00Z', 12.0, 45.0, 'Remplacement complet roulement + alignement')",
-                [crate::sync::identity::new_entity_sync_id().into(), wo_id.into(), admin_id.into()],
+                "INSERT INTO work_order_interveners (entity_sync_id, work_order_id, intervener_id, started_at, ended_at, hours_worked, hourly_rate, notes, changed_by_id) \
+                 VALUES (?, ?, ?, '2026-04-05T08:00:00Z', '2026-04-06T16:00:00Z', 12.0, 45.0, 'Remplacement complet roulement + alignement', ?)",
+                [crate::sync::identity::new_entity_sync_id().into(), wo_id.into(), admin_id.into(), admin_id.into()],
             ))
             .await?;
 
@@ -1345,9 +1346,9 @@ pub async fn seed_demo_work_orders(db: &DatabaseConnection) -> AppResult<()> {
             db.execute(Statement::from_sql_and_values(
                 DbBackend::Sqlite,
                 "INSERT INTO work_order_failure_details \
-                 (work_order_id, cause_not_determined, is_temporary_repair, is_permanent_repair, notes) \
-                 VALUES (?, 1, 0, 1, 'Roulement grippé — usure normale fin de vie (18000h). Remplacé par neuf.')",
-                [wo_id.into()],
+                 (work_order_id, cause_not_determined, is_temporary_repair, is_permanent_repair, notes, changed_by_id) \
+                 VALUES (?, 1, 0, 1, 'Roulement grippé — usure normale fin de vie (18000h). Remplacé par neuf.', ?)",
+                [wo_id.into(), admin_id.into()],
             ))
             .await?;
             // Root cause, and a responsible other than the verifier (the technician demo account
@@ -1355,9 +1356,10 @@ pub async fn seed_demo_work_orders(db: &DatabaseConnection) -> AppResult<()> {
             db.execute(Statement::from_sql_and_values(
                 DbBackend::Sqlite,
                 "UPDATE work_orders SET root_cause_summary = 'Usure normale du roulement en fin de vie', \
+                 rca_changed_by_id = ?, \
                  primary_responsible_id = (SELECT id FROM user_accounts WHERE username = 'technicien') \
                  WHERE id = ?",
-                [wo_id.into()],
+                [admin_id.into(), wo_id.into()],
             ))
             .await?;
 
@@ -1391,9 +1393,9 @@ pub async fn seed_demo_work_orders(db: &DatabaseConnection) -> AppResult<()> {
 
             db.execute(Statement::from_sql_and_values(
                 DbBackend::Sqlite,
-                "INSERT INTO work_order_interveners (entity_sync_id, work_order_id, intervener_id, started_at, ended_at, hours_worked, hourly_rate) \
-                 VALUES (?, ?, ?, '2026-04-08T08:00:00Z', '2026-04-08T15:00:00Z', 5.0, 45.0)",
-                [crate::sync::identity::new_entity_sync_id().into(), wo_id.into(), admin_id.into()],
+                "INSERT INTO work_order_interveners (entity_sync_id, work_order_id, intervener_id, started_at, ended_at, hours_worked, hourly_rate, changed_by_id) \
+                 VALUES (?, ?, ?, '2026-04-08T08:00:00Z', '2026-04-08T15:00:00Z', 5.0, 45.0, ?)",
+                [crate::sync::identity::new_entity_sync_id().into(), wo_id.into(), admin_id.into(), admin_id.into()],
             ))
             .await?;
 
@@ -1401,8 +1403,8 @@ pub async fn seed_demo_work_orders(db: &DatabaseConnection) -> AppResult<()> {
                 DbBackend::Sqlite,
                 "INSERT INTO work_order_parts \
                  (work_order_id, article_ref, quantity_planned, quantity_used, unit_cost, notes, is_required) \
-                 VALUES (?, 'GARNITURE-DN100', 1.0, 1.0, 125.00, 'Garniture PTFE vanne papillon DN100', 1)",
-                [wo_id.into()],
+                 VALUES (?, 'GARNITURE-DN100', 1.0, 1.0, 125.00, 'Garniture PTFE vanne papillon DN100', 1, ?)",
+                [wo_id.into(), admin_id.into()],
             ))
             .await?;
         }
@@ -1435,24 +1437,24 @@ pub async fn seed_demo_work_orders(db: &DatabaseConnection) -> AppResult<()> {
                 DbBackend::Sqlite,
                 "INSERT INTO work_order_parts \
                  (work_order_id, article_ref, quantity_planned, quantity_used, unit_cost, notes, is_required) \
-                 VALUES (?, 'HUILE-BITZER-BSE32', 5.0, 4.5, 18.00, 'Huile synthétique Bitzer BSE32', 1)",
-                [wo_id.into()],
+                 VALUES (?, 'HUILE-BITZER-BSE32', 5.0, 4.5, 18.00, 'Huile synthétique Bitzer BSE32', 1, ?)",
+                [wo_id.into(), admin_id.into()],
             ))
             .await?;
             db.execute(Statement::from_sql_and_values(
                 DbBackend::Sqlite,
                 "INSERT INTO work_order_parts \
                  (work_order_id, article_ref, quantity_planned, quantity_used, unit_cost, notes, is_required) \
-                 VALUES (?, 'FILTRE-BITZER-362104', 1.0, 1.0, 42.00, 'Filtre huile compresseur', 1)",
-                [wo_id.into()],
+                 VALUES (?, 'FILTRE-BITZER-362104', 1.0, 1.0, 42.00, 'Filtre huile compresseur', 1, ?)",
+                [wo_id.into(), admin_id.into()],
             ))
             .await?;
 
             db.execute(Statement::from_sql_and_values(
                 DbBackend::Sqlite,
-                "INSERT INTO work_order_interveners (entity_sync_id, work_order_id, intervener_id, started_at, ended_at, hours_worked, hourly_rate) \
-                 VALUES (?, ?, ?, '2026-04-01T08:00:00Z', '2026-04-01T11:00:00Z', 3.0, 45.0)",
-                [crate::sync::identity::new_entity_sync_id().into(), wo_id.into(), admin_id.into()],
+                "INSERT INTO work_order_interveners (entity_sync_id, work_order_id, intervener_id, started_at, ended_at, hours_worked, hourly_rate, changed_by_id) \
+                 VALUES (?, ?, ?, '2026-04-01T08:00:00Z', '2026-04-01T11:00:00Z', 3.0, 45.0, ?)",
+                [crate::sync::identity::new_entity_sync_id().into(), wo_id.into(), admin_id.into(), admin_id.into()],
             ))
             .await?;
 
@@ -1460,9 +1462,9 @@ pub async fn seed_demo_work_orders(db: &DatabaseConnection) -> AppResult<()> {
             db.execute(Statement::from_sql_and_values(
                 DbBackend::Sqlite,
                 "INSERT INTO work_order_failure_details \
-                 (work_order_id, cause_not_determined, is_temporary_repair, is_permanent_repair, notes) \
-                 VALUES (?, 0, 0, 1, 'Maintenance préventive — vidange planifiée')",
-                [wo_id.into()],
+                 (work_order_id, cause_not_determined, is_temporary_repair, is_permanent_repair, notes, changed_by_id) \
+                 VALUES (?, 0, 0, 1, 'Maintenance préventive — vidange planifiée', ?)",
+                [wo_id.into(), admin_id.into()],
             ))
             .await?;
 

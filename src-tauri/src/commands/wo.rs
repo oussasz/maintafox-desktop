@@ -1462,7 +1462,7 @@ pub(crate) async fn add_labor_impl(state: &AppState, input: labor::AddLaborInput
         None,
     )
     .await?;
-    let entry = labor::add_labor_entry(&state.db, input).await?;
+    let entry = labor::add_labor_entry_by(&state.db, input, Some(i64::from(user.user_id))).await?;
     record_labor_added(state, i64::from(user.user_id), &entry).await;
     Ok(entry)
 }
@@ -1524,7 +1524,7 @@ pub async fn add_personnel_labor(
             ));
         }
     }
-    let entry = labor::add_personnel_labor_entry(&state.db, input).await?;
+    let entry = labor::add_personnel_labor_entry(&state.db, input, Some(i64::from(user.user_id))).await?;
     record_labor_added(&state, i64::from(user.user_id), &entry).await;
     Ok(entry)
 }
@@ -1684,7 +1684,7 @@ pub async fn add_part(input: parts::AddPartInput, state: State<'_, AppState>) ->
         crate::inventory::non_stock::ensure_stock_article_line(&state.db, article_id).await?;
     }
     let authority = stock_authority(&state, user.user_id).await?;
-    parts::add_planned_part(&state.db, input, authority).await
+    parts::add_planned_part_by(&state.db, input, authority, Some(i64::from(user.user_id))).await
 }
 
 // ── Hors-stock purchase charged to the work order (L3-04) ──────────────────────────────────
@@ -1736,7 +1736,7 @@ pub async fn set_wo_part_handed_to(
         wo_part_id,
     )
     .await?;
-    crate::inventory::non_stock::set_part_handed_to(&state.db, wo_part_id, personnel_id).await
+    crate::inventory::non_stock::set_part_handed_to(&state.db, wo_part_id, personnel_id, i64::from(user.user_id)).await
 }
 
 // ═══════════════════════════════════════════════════════════════════════════════
@@ -1771,7 +1771,15 @@ pub(crate) async fn record_part_usage_impl(
     )
     .await?;
     let authority = stock_authority(state, user.user_id).await?;
-    parts::record_actual_usage(&state.db, wo_part_id, quantity_used, unit_cost, authority).await
+    parts::record_actual_usage_by(
+        &state.db,
+        wo_part_id,
+        quantity_used,
+        unit_cost,
+        authority,
+        Some(i64::from(user.user_id)),
+    )
+    .await
 }
 
 // ═══════════════════════════════════════════════════════════════════════════════
@@ -2080,7 +2088,7 @@ pub async fn add_wo_tool(
     let user = require_session!(state);
     // An execution action (L5-08): the edit right, then the execution-actor rule.
     require_execution_on_wo(&state, user.user_id, crate::rbac::permissions::OT_EDIT, input.wo_id).await?;
-    crate::wo::tools::add_tool(&state.db, input).await
+    crate::wo::tools::add_tool(&state.db, input, Some(i64::from(user.user_id))).await
 }
 
 #[tauri::command]
@@ -2095,7 +2103,7 @@ pub async fn mark_wo_tool_used(tool_id: i64, state: State<'_, AppState>) -> AppR
         tool_id,
     )
     .await?;
-    crate::wo::tools::mark_tool_used(&state.db, tool_id).await
+    crate::wo::tools::mark_tool_used(&state.db, tool_id, i64::from(user.user_id)).await
 }
 
 #[tauri::command]
@@ -2110,7 +2118,7 @@ pub async fn mark_wo_tool_not_used(tool_id: i64, state: State<'_, AppState>) -> 
         tool_id,
     )
     .await?;
-    crate::wo::tools::mark_tool_not_used(&state.db, tool_id).await
+    crate::wo::tools::mark_tool_not_used(&state.db, tool_id, i64::from(user.user_id)).await
 }
 
 // ═══════════════════════════════════════════════════════════════════════════════
@@ -2164,7 +2172,7 @@ pub async fn close_downtime(
         segment_id,
     )
     .await?;
-    delay::close_downtime_segment(&state.db, segment_id, ended_at).await
+    delay::close_downtime_segment_by(&state.db, segment_id, ended_at, Some(i64::from(user.user_id))).await
 }
 
 // ═══════════════════════════════════════════════════════════════════════════════
@@ -2215,7 +2223,7 @@ pub async fn save_failure_detail(
     )
     .await?;
     let wo_id = input.base.wo_id;
-    let detail = closeout::save_failure_coding(&state.db, input).await?;
+    let detail = closeout::save_failure_coding_by(&state.db, input, Some(i64::from(user.user_id))).await?;
     audit::record_wo_change_event(
         &state.db,
         audit::WoAuditInput {
@@ -2463,7 +2471,7 @@ pub async fn update_wo_rca(input: closeout::UpdateWoRcaInput, state: State<'_, A
     // Root cause and corrective action: close-out details, an execution action.
     require_execution_on_wo(&state, user.user_id, crate::rbac::permissions::OT_EDIT, input.wo_id).await?;
     let wo_id = input.wo_id;
-    let row_version = closeout::update_wo_rca(&state.db, input).await?;
+    let row_version = closeout::update_wo_rca_by(&state.db, input, Some(i64::from(user.user_id))).await?;
     audit::record_wo_change_event(
         &state.db,
         audit::WoAuditInput {

@@ -203,13 +203,13 @@ async fn labour_for_a_person_without_login_is_gated_named_and_costed() {
         notes: None,
     };
 
-    let refused = crate::wo::labor::add_personnel_labor_entry(&db, input())
+    let refused = crate::wo::labor::add_personnel_labor_entry(&db, input(), None)
         .await
         .expect_err("unqualified contractor");
     assert_eq!(codes(refused)[0], "QUALIFICATION_MISSING");
 
     override_on_wo(&db, contractor, wo.id).await;
-    let entry = crate::wo::labor::add_personnel_labor_entry(&db, input())
+    let entry = crate::wo::labor::add_personnel_labor_entry(&db, input(), None)
         .await
         .expect("booked under override");
     assert_eq!(entry.intervener_id, None);

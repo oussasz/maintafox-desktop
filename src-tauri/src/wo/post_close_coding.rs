@@ -182,7 +182,8 @@ pub async fn complete_coding(
             txn.execute(Statement::from_sql_and_values(
                 DbBackend::Sqlite,
                 "UPDATE work_order_failure_details SET failure_mode_id = ?, failure_cause_id = ?, \
-                        failure_mechanism_id = ?, detection_method_id = ?, failure_effect_id = ? \
+                        failure_mechanism_id = ?, detection_method_id = ?, failure_effect_id = ?, \
+                        changed_by_id = ? \
                  WHERE id = ?",
                 [
                     mode.into(),
@@ -190,6 +191,7 @@ pub async fn complete_coding(
                     mechanism.into(),
                     detection.into(),
                     effect.into(),
+                    actor_id.into(),
                     id.into(),
                 ],
             ))
@@ -201,8 +203,8 @@ pub async fn complete_coding(
                 "INSERT INTO work_order_failure_details \
                     (work_order_id, failure_mode_id, failure_cause_id, failure_mechanism_id, \
                      detection_method_id, failure_effect_id, is_temporary_repair, is_permanent_repair, \
-                     cause_not_determined) \
-                 VALUES (?, ?, ?, ?, ?, ?, 0, 0, 0)",
+                     cause_not_determined, changed_by_id) \
+                 VALUES (?, ?, ?, ?, ?, ?, 0, 0, 0, ?)",
                 [
                     input.wo_id.into(),
                     mode.into(),
@@ -210,6 +212,7 @@ pub async fn complete_coding(
                     mechanism.into(),
                     detection.into(),
                     effect.into(),
+                    actor_id.into(),
                 ],
             ))
             .await?;
