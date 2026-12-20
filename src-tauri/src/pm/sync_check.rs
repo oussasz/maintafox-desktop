@@ -10,7 +10,7 @@
 //! holds none), the author being the person of the row's last change (`changed_by`, as received:
 //! never the one held here):
 //! - a plan or version new here: its creator (`created_by`, else `changed_by`) with `pm.create` at
-//!   the plan's anchor;
+//!   the plan's anchor, also when the change does not say who made it;
 //! - its status: only steps a PC can make (`pm::queries::lifecycle_transition_allowed`; several
 //!   steps made elsewhere arrive as one change): a step back or an unknown status is refused;
 //! - an approval (a plan received approved by someone, or reaching approved, active or suspended
@@ -21,8 +21,10 @@
 //!   one that clears who wrote the plan, is refused;
 //! - a publish (a version received published by someone, or reaching published or superseded from
 //!   a draft, or new here past it): its publisher with `pm.edit`, four-eyes the same way (neither
-//!   the version's creator nor its last editor, one of them recorded), and only on a plan
-//!   approved, active or suspended here (waits while the plan's approval is still arriving);
+//!   the version's creator nor its last editor, one of them recorded; a version received
+//!   superseded is not compared with the person of that change, who published the next version),
+//!   and a version published only on a plan approved, active or suspended here (waits while a
+//!   change of the plan is received and not applied, or held as a conflict);
 //! - a change of the plan's target: `pm.edit` at the former and the new anchor, except the move an
 //!   organisation publish makes of a location plan to the node replacing its own
 //!   (`org::validation`), which no person makes;
@@ -349,7 +351,8 @@ async fn inbox_upsert_waiting(
 }
 
 /// `person_sync` judged with `permission`, else with `alternative` (a change two local commands
-/// make, under either right): the first verdict when both refuse.
+/// make, under either right): accepted when either passes; otherwise a wait on either right is
+/// kept, else the first refusal.
 async fn judge_either(
     conn: &impl ConnectionTrait,
     what: &str,
@@ -358,14 +361,13 @@ async fn judge_either(
     alternative: &str,
     anchor: Anchor,
 ) -> AppResult<Option<InboundVerdict>> {
-    let first = judge(conn, what, person_sync, permission, anchor).await?;
-    if !matches!(first, Some(InboundVerdict::Conflict { .. })) {
-        return Ok(first);
-    }
+    let Some(first) = judge(conn, what, person_sync, permission, anchor).await? else {
+        return Ok(None);
+    };
     match judge(conn, what, person_sync, alternative, anchor).await? {
         None => Ok(None),
-        Some(InboundVerdict::Defer(why)) => wait(why),
-        Some(InboundVerdict::Conflict { .. }) => Ok(first),
+        Some(InboundVerdict::Defer(why)) if matches!(first, InboundVerdict::Conflict { .. }) => wait(why),
+        Some(_) => Ok(Some(first)),
     }
 }
 
@@ -493,56 +495,57 @@ pub(crate) async fn inbound_check(
         }
     };
 
-    if let Some(changer) = changer.as_deref() {
-        if new_here {
-            let creator = field(&row, "created_by_sync_id").unwrap_or(changer);
+    // A creation is judged with its creator, also when the change does not say who made it.
+    if new_here {
+        if let Some(creator) = field(&row, "created_by_sync_id").or(changer.as_deref()) {
             if let Some(v) = judge(conn, &format!("{what}: creation"), creator, PM_CREATE, anchor).await? {
                 return Ok(Some(v));
             }
-        } else {
-            if target_changed && !moved_to_replacing_node(conn, local, &row).await? {
-                let Some(former) = payload_anchor(conn, local.unwrap_or(&row)).await? else {
-                    return wait(format!("{what}: its former target is not applied here yet"));
-                };
-                for at in [former, anchor] {
-                    if let Some(v) = judge(conn, &format!("{what}: target change"), changer, PM_EDIT, at).await? {
-                        return Ok(Some(v));
-                    }
-                }
-            }
-            // The step into approved or published is the approver's or the publisher's (below);
-            // any other status step (activation, suspension, retirement, superseded) is an edit.
-            let other_status = status_changed && status != done_status;
-            // The current version cleared alone: the delete of that draft version (`pm.delete`)
-            // or an edit.
-            let only_current_cleared = is_plan
-                && !other_status
-                && changed(local, &row, &["current_version_sync_id"])
-                && field(&row, "current_version_sync_id").is_none()
-                && !PLAN_CONTENT_KEYS
-                    .iter()
-                    .filter(|k| **k != "current_version_sync_id")
-                    .any(|k| changed(local, &row, &[*k]));
-            if only_current_cleared {
-                let v = judge_either(conn, &format!("{what}: change"), changer, PM_EDIT, PM_DELETE, anchor).await?;
-                if v.is_some() {
-                    return Ok(v);
-                }
-            } else if content_changed || other_status {
-                if let Some(v) = judge(conn, &format!("{what}: change"), changer, PM_EDIT, anchor).await? {
+        }
+    }
+    if let (false, Some(changer)) = (new_here, changer.as_deref()) {
+        if target_changed && !moved_to_replacing_node(conn, local, &row).await? {
+            let Some(former) = payload_anchor(conn, local.unwrap_or(&row)).await? else {
+                return wait(format!("{what}: its former target is not applied here yet"));
+            };
+            for at in [former, anchor] {
+                if let Some(v) = judge(conn, &format!("{what}: target change"), changer, PM_EDIT, at).await? {
                     return Ok(Some(v));
                 }
             }
-            // The coverage link: set by an edit, cleared also by the delete of the covering draft.
-            if coverage_changed {
-                let v = if field(&row, "covered_by_plan_sync_id").is_none() {
-                    judge_either(conn, &format!("{what}: coverage"), changer, PM_EDIT, PM_DELETE, anchor).await?
-                } else {
-                    judge(conn, &format!("{what}: coverage"), changer, PM_EDIT, anchor).await?
-                };
-                if v.is_some() {
-                    return Ok(v);
-                }
+        }
+        // The step into approved or published is the approver's or the publisher's (below);
+        // any other status step (activation, suspension, retirement, superseded) is an edit.
+        let other_status = status_changed && status != done_status;
+        // The current version cleared alone: the delete of that draft version (`pm.delete`)
+        // or an edit.
+        let only_current_cleared = is_plan
+            && !other_status
+            && changed(local, &row, &["current_version_sync_id"])
+            && field(&row, "current_version_sync_id").is_none()
+            && !PLAN_CONTENT_KEYS
+                .iter()
+                .filter(|k| **k != "current_version_sync_id")
+                .any(|k| changed(local, &row, &[*k]));
+        if only_current_cleared {
+            let v = judge_either(conn, &format!("{what}: change"), changer, PM_EDIT, PM_DELETE, anchor).await?;
+            if v.is_some() {
+                return Ok(v);
+            }
+        } else if content_changed || other_status {
+            if let Some(v) = judge(conn, &format!("{what}: change"), changer, PM_EDIT, anchor).await? {
+                return Ok(Some(v));
+            }
+        }
+        // The coverage link: set by an edit, cleared also by the delete of the covering draft.
+        if coverage_changed {
+            let v = if field(&row, "covered_by_plan_sync_id").is_none() {
+                judge_either(conn, &format!("{what}: coverage"), changer, PM_EDIT, PM_DELETE, anchor).await?
+            } else {
+                judge(conn, &format!("{what}: coverage"), changer, PM_EDIT, anchor).await?
+            };
+            if v.is_some() {
+                return Ok(v);
             }
         }
     }
@@ -564,7 +567,7 @@ pub(crate) async fn inbound_check(
                 None => None,
             };
             if !matches!(plan_status.as_deref(), Some("approved" | "active" | "suspended")) {
-                if inbox_upsert_waiting(conn, "pm_plans", plan_sync, "'pending', 'deferred'").await? {
+                if inbox_upsert_waiting(conn, "pm_plans", plan_sync, "'pending', 'deferred', 'conflict'").await? {
                     return wait(format!("{what}: publish: its plan's approval is still arriving"));
                 }
                 return conflict(
@@ -629,7 +632,13 @@ pub(crate) async fn inbound_check(
             };
             (second, why)
         } else {
-            let changer = field(&row, "changed_by_sync_id");
+            // The person of the received change is the publisher's only for a publish: a version
+            // superseded is changed by whoever published the next one (`pm::queries`).
+            let changer = if status == "published" {
+                field(&row, "changed_by_sync_id")
+            } else {
+                None
+            };
             let second = crate::pm::four_eyes::publisher_is_second_person(
                 &[
                     creator.as_ref(),

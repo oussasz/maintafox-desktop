@@ -444,3 +444,110 @@ async fn a_delete_waits_for_its_stamp() {
         .expect("check");
     assert!(matches!(v, Some(InboundVerdict::Defer(_))), "{v:?}");
 }
+
+/// A version held here as a draft, received superseded: the person of that change published the
+/// next version (`pm::queries`), so the publisher is not compared with them. The same planner
+/// published v1 and v2; this PC missed v1's publish.
+#[tokio::test]
+async fn a_version_received_superseded_is_not_refused_for_the_next_publisher() {
+    let db = setup().await;
+    let author = person(&db, "pm4e_sauthor", true).await;
+    person(&db, "pm4e_splanner", true).await;
+    let plan = plan_by(&db, "PM-4E-S1", author).await;
+    let v1 = version_by(&db, plan.id, author).await;
+    let sync = crate::sync::identity::optional_entity_sync_id(&db, "pm_plan_versions", v1.id)
+        .await
+        .expect("sync id")
+        .expect("has one");
+    let held = wire(&db, "pm_plan_versions", &sync).await;
+    let mut superseded = held.clone();
+    superseded.insert("status".into(), json!("superseded"));
+    superseded.insert("published_by_sync_id".into(), json!(sync_of("pm4e_splanner")));
+    superseded.insert("published_at".into(), json!("2026-12-11T08:00:00Z"));
+    superseded.insert("self_published".into(), json!(0));
+    superseded.insert("changed_by_sync_id".into(), json!(sync_of("pm4e_splanner")));
+    let v = crate::pm::sync_check::inbound_check(&db, "pm_plan_versions", &sync, &superseded)
+        .await
+        .expect("check");
+    assert_eq!(conflict_code(v), None);
+    // Published by its author: still refused.
+    superseded.insert("published_by_sync_id".into(), json!(sync_of("pm4e_sauthor")));
+    let v = crate::pm::sync_check::inbound_check(&db, "pm_plan_versions", &sync, &superseded)
+        .await
+        .expect("check");
+    assert_eq!(conflict_code(v), Some("PM_CHANGE_UNAUTHORISED"));
+}
+
+/// A person holding only `pm.delete`, plant-wide.
+async fn delete_only(db: &DatabaseConnection, username: &str) {
+    let id = person(db, username, false).await;
+    exec(
+        db,
+        &format!(
+            "INSERT INTO roles (entity_sync_id, name, role_type, status, is_system, created_at, updated_at, row_version) \
+             VALUES ('pm4e-role-{username}', 'pm4e-role-{username}', 'custom', 'active', 0, \
+             strftime('%Y-%m-%dT%H:%M:%SZ','now'), strftime('%Y-%m-%dT%H:%M:%SZ','now'), 1)"
+        ),
+    )
+    .await;
+    exec(
+        db,
+        &format!(
+            "INSERT INTO role_permissions (role_id, permission_id, granted_at) \
+             SELECT r.id, p.id, strftime('%Y-%m-%dT%H:%M:%SZ','now') FROM roles r, permissions p \
+             WHERE r.name = 'pm4e-role-{username}' AND p.name = '{}'",
+            crate::rbac::permissions::PM_DELETE
+        ),
+    )
+    .await;
+    exec(
+        db,
+        &format!(
+            "INSERT INTO user_scope_assignments (entity_sync_id, user_id, role_id, scope_type, scope_reference, \
+             created_at, updated_at, row_version) SELECT 'pm4e-usa-{username}', {id}, id, 'tenant', NULL, \
+             strftime('%Y-%m-%dT%H:%M:%SZ','now'), strftime('%Y-%m-%dT%H:%M:%SZ','now'), 1 \
+             FROM roles WHERE name = 'pm4e-role-{username}'"
+        ),
+    )
+    .await;
+}
+
+/// The plan's change a delete makes (its current version cleared, a coverage link cleared) is
+/// accepted from a person holding only `pm.delete`; another edit by them is not.
+#[tokio::test]
+async fn a_delete_only_person_clears_the_current_version_and_the_coverage() {
+    let db = setup().await;
+    let author = person(&db, "pm4e_dauthor", true).await;
+    delete_only(&db, "pm4e_deleter").await;
+    let plan = plan_by(&db, "PM-4E-D1", author).await;
+    let cover = plan_by(&db, "PM-4E-D2", author).await;
+    let v = version_by(&db, plan.id, author).await;
+    exec(
+        &db,
+        &format!(
+            "UPDATE pm_plans SET current_version_id = {}, covered_by_plan_id = {} WHERE id = {}",
+            v.id, cover.id, plan.id
+        ),
+    )
+    .await;
+    let sync = plan_sync(&db, plan.id).await;
+    let held = wire(&db, "pm_plans", &sync).await;
+    assert!(held.get("current_version_sync_id").is_some_and(|x| !x.is_null()));
+    assert!(held.get("covered_by_plan_sync_id").is_some_and(|x| !x.is_null()));
+    let by_deleter = |key: &str| {
+        let mut p = held.clone();
+        p.insert(key.into(), Value::Null);
+        p.insert("changed_by_sync_id".into(), json!(sync_of("pm4e_deleter")));
+        p
+    };
+    let cleared = by_deleter("current_version_sync_id");
+    assert_eq!(conflict_code(check(&db, &sync, cleared).await), None);
+    let uncovered = by_deleter("covered_by_plan_sync_id");
+    assert_eq!(conflict_code(check(&db, &sync, uncovered).await), None);
+    let mut renamed = by_deleter("covered_by_plan_sync_id");
+    renamed.insert("title".into(), json!("Renamed elsewhere"));
+    assert_eq!(
+        conflict_code(check(&db, &sync, renamed).await),
+        Some("PM_CHANGE_UNAUTHORISED")
+    );
+}
