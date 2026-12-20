@@ -6,7 +6,7 @@
 import { type ReactNode, useMemo, useState } from "react";
 
 import { useRamsRight } from "@/components/reliability/study/rams-ui";
-import { newSubsystem } from "@/components/reliability/study/sil-defaults";
+import { newSubsystem, subsystemProblems } from "@/components/reliability/study/sil-defaults";
 import { ErrorState, LoadingState } from "@/components/ui/data-state";
 import { EmptyState } from "@/components/ui/empty-state";
 import { StatusChip } from "@/components/ui/status-chip";
@@ -80,7 +80,8 @@ export function SilPane({
         w: SIL_NODE_W,
         h: SIL_NODE_H,
         shape: "rect",
-        tone: "neutral",
+        // A box whose data is incomplete or out of range is marked on the canvas.
+        tone: subsystemProblems(s, draft.form.missionHours).length > 0 ? "down" : "neutral",
         title: name,
         subtitle: share ? `${voting} · ${share}` : voting,
         aria: `${name} — ${voting}`,
@@ -102,7 +103,7 @@ export function SilPane({
     ];
     // sci changes with the language; t is stable per language.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [subs, result, t]);
+  }, [subs, result, t, draft.form.missionHours]);
 
   const edges: GraphEdgeView[] = useMemo(
     () => chainEdges(subs.map((s) => s.key)).map((e) => ({ ...e, tone: "neutral" as const })),
@@ -164,7 +165,7 @@ export function SilPane({
     return <>{chips}</>;
   })();
 
-  if (sil.loading) return <LoadingState />;
+  if (sil.loading || (sil.model == null && sil.error == null)) return <LoadingState />;
   if (sil.error != null && sil.model == null) return <ErrorState error={sil.error} />;
   if (!editable && !sil.saved && sil.model != null) {
     return (

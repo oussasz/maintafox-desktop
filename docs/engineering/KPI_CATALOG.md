@@ -2706,7 +2706,7 @@ Trend sense:
 `down-good` (PFDavg, PFH); `up-good` (SIL, risk reduction factor)
 
 Displayed:
-- RAMS › study workspace › SIL tab (`src/components/reliability/study/SilTool.tsx`): PFDavg, risk reduction factor, peak PFD (low demand) or PFH (high demand), SIL reached with its three limits, subsystem table with shares, SFF, architecture SIL and the Annex B cross-check, PFD(t) curve with the SIL bands, notes in FR/EN
+- RAMS › study workspace › SIL tab (`src/components/reliability/workspace/SilPane.tsx`, results in `sil-parts.tsx`): PFDavg, risk reduction factor, peak PFD (low demand) or PFH (high demand), SIL reached with its three limits, subsystem table with shares, SFF, architecture SIL and the Annex B cross-check, PFD(t) curve with the SIL bands, notes in FR/EN
 - Study report and validated revisions (system model section)
 
 Status:

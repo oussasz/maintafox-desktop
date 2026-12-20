@@ -255,13 +255,18 @@ export function useSilWorkspace(
 
   // ── Save ──────────────────────────────────────────────────────────────────────────────────
   const saveNow = useCallback((): Promise<void> => {
-    if (!savable || !input) return Promise.resolve();
+    if (!savable) return Promise.resolve();
+    // The function and the layout come from one draft: an edit landing since the render is saved
+    // whole (the backend calculates the stored result from what it receives).
+    const latest = histRef.current.draft;
+    const toSave = inputOf(latest);
+    if (!toSave) return Promise.resolve();
     const rev = revRef.current;
-    const workspace = storedLayout(histRef.current.draft);
+    const workspace = storedLayout(latest);
     const run = async () => {
       setSaveState("saving");
       try {
-        const m = await saveStudySif({ study_id: studyId, sif: input, workspace });
+        const m = await saveStudySif({ study_id: studyId, sif: toSave, workspace });
         setModel(m);
         setSaveError(null);
         setSaveState(revRef.current === rev ? "saved" : "dirty");
@@ -271,7 +276,7 @@ export function useSilWorkspace(
       }
     };
     return enqueueSave(studyId, run);
-  }, [savable, input, studyId]);
+  }, [savable, studyId]);
 
   const saveRef = useRef(saveNow);
   saveRef.current = saveNow;
