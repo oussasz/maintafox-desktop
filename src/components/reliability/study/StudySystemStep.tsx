@@ -1,6 +1,6 @@
 /**
  * Study step 5 — system model: reliability block diagram and fault tree fed by the study (fit,
- * recorded MTBF of the study equipment, or typed values), and the advanced tools. Opening the step
+ * recorded MTBF of the study equipment, or typed values). Opening the step
  * writes nothing; "Enregistrer le modèle" stores both models with the study.
  */
 import { Save } from "lucide-react";
@@ -28,12 +28,11 @@ import {
 import type { ReliabilityStudy } from "@/services/reliability-study-service";
 import { P } from "@shared/rbac/permissions.generated";
 
-import { AdvancedTools } from "./AdvancedTools";
 import { serializeSource } from "./SourceFields";
 import { SystemFtaEditor } from "./SystemFtaEditor";
 import { SystemRbdEditor, newNodeId } from "./SystemRbdEditor";
 import { RamsReadOnlyNote, useRamsRight } from "./rams-ui";
-type Tab = "rbd" | "fta" | "markov" | "advanced";
+type Tab = "rbd" | "fta" | "markov";
 
 const HOURS_PER_YEAR = 8760;
 
@@ -55,7 +54,7 @@ export function StudySystemStep({
    * Shows one tool only (the study workspace hosts the diagram itself, and saves it): the
    * switch between tools is hidden and the diagram is neither evaluated nor saved here.
    */
-  only?: "fta" | "advanced";
+  only?: "fta";
 }) {
   const { t } = useTranslation("reliability");
   const { formatNumber } = useFormatters();
@@ -260,7 +259,7 @@ export function StudySystemStep({
             role="group"
             aria-label={t("rams.system.tool")}
           >
-            {(["rbd", "fta", "advanced"] as Tab[]).map((k) => (
+            {(["rbd", "fta"] as Tab[]).map((k) => (
               <button
                 key={k}
                 type="button"
@@ -328,7 +327,7 @@ export function StudySystemStep({
         </div>
       </div>
       {showSave && !can(P.RAM_ANALYZE) ? <RamsReadOnlyNote right={P.RAM_ANALYZE} /> : null}
-      {!missionOk && tab !== "advanced" ? (
+      {!missionOk ? (
         <p className="text-sm text-text-muted">{t("rams.system.missionNeeded")}</p>
       ) : null}
       {tab === "rbd" ? (
@@ -390,14 +389,6 @@ export function StudySystemStep({
             {...(canEdit ? { actionLabel: t("rams.system.startFta"), onAction: startFta } : {})}
           />
         )
-      ) : null}
-      {tab === "advanced" ? (
-        <AdvancedTools
-          studyId={study.id}
-          rbd={rbd ? cleanRbd(rbd) : null}
-          missionHours={missionOk ? missionN : null}
-          equipment={model.equipment}
-        />
       ) : null}
     </div>
   );

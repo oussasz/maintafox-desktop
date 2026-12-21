@@ -1675,8 +1675,7 @@
       "tool": "Modelling tool",
       "tab": {
         "rbd": "Reliability block diagram",
-        "fta": "Fault tree",
-        "advanced": "Advanced tools"
+        "fta": "Fault tree"
       },
       "mission": "Mission time ({{unit}})",
       "oneYear": "1 year ({{hours}} h)",
@@ -1828,7 +1827,6 @@
       "ccfImportanceNote": "For a member of a common-cause group, p and the measures are about its independent failure; its common failures are rows of their own."
     },
     "advanced": {
-      "tools": "Advanced tools",
       "compute": "Compute",
       "running": "Computing…",
       "remove": "Delete",
@@ -1883,7 +1881,6 @@
         "hint": "Consequences of an initiating event depending on the barriers: success / failure branches with probabilities, frequency of the consequences.",
         "initiator": "Initiating event",
         "frequency": "Frequency (per year)",
-        "barriers": "Barriers, in order",
         "barrier": "Barrier",
         "failureProbability": "Probability of failure",
         "addBarrier": "Add a barrier",
@@ -2705,6 +2702,79 @@
         "canvas": "Fault tree",
         "status": {
           "notSaved": "Incomplete tree: not saved"
+        }
+      },
+      "adv": {
+        "tools": "Advanced tool",
+        "palette": {
+          "select": "Select",
+          "barrier": "Add a barrier",
+          "text": "Note",
+          "result": "Figures block",
+          "table": "Table block"
+        },
+        "panel": {
+          "params": "Parameters",
+          "results": "Results",
+          "event": "Event",
+          "barriers": "Barriers",
+          "sequences": "Sequences"
+        },
+        "canvas": {
+          "simulation": "Block diagram simulated",
+          "event_tree": "Event tree"
+        },
+        "canvasHelp": {
+          "simulation": "The study's block diagram, read-only. Drag the blocks to place them, resize a result block by its bottom-right corner.",
+          "event_tree": "Drag the nodes to place them, add a barrier with the palette, resize a result block by its bottom-right corner."
+        },
+        "relayout": "Lay the drawing out again",
+        "barrierN": "Barrier {{n}}",
+        "sequenceN": "Sequence {{n}}",
+        "sequenceTitle": "Sequence {{n}}",
+        "works": "works",
+        "fails": "fails",
+        "maxBarriers": "6 barriers at most.",
+        "noResult": "No result yet: run the calculation.",
+        "order": "Order",
+        "earlier": "Move earlier",
+        "later": "Move later",
+        "sim": {
+          "series": "Series",
+          "parallel": "Parallel",
+          "failuresOf": "{{value}} failures",
+          "blockHelp": "Run the simulation to see the law, the repair time and the mean failures of this block."
+        },
+        "tree": {
+          "initiating": "Initiating event",
+          "allWork": "Every barrier works",
+          "allFail": "Every barrier fails",
+          "count": "{{n}} sequences (the tree takes {{max}} barriers at most)."
+        },
+        "status": {
+          "needRbd": "Block diagram to build or complete",
+          "needTrials": "Number of trials to enter",
+          "needInitiator": "Initiating event to name",
+          "needFrequency": "Frequency to enter",
+          "needBarrier": "At least 1 barrier",
+          "needBarrierLabel": "Barrier to name",
+          "needProbability": "Probability of failure to enter"
+        },
+        "empty": {
+          "tree": "Describe the initiating event in the Event tab, then place the barriers with the palette.",
+          "openRbd": "Open the block diagram",
+          "barriers": "No barrier yet.",
+          "sequences": "Add a barrier to see the sequences."
+        },
+        "widget": {
+          "simulation": {
+            "result": "Simulation figures",
+            "table": "Blocks"
+          },
+          "event_tree": {
+            "result": "Event tree figures",
+            "table": "Sequences"
+          }
         }
       }
     },

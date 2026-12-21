@@ -1764,12 +1764,40 @@ function simulationAt(args: Args) {
               eta: life.eta,
               mttr_hours: n.mttr_hours ?? 12,
               mttr_source: n.mttr_hours ? "node" : "equipment",
-              mean_failures: 0,
+              mean_failures: input.mission_hours / life.eta,
             },
           ]
         : [];
     }),
     issues: [],
+  };
+}
+
+/** Event tree: the same sequences as the engine (bit `i` of the index is barrier `i` failing). */
+function eventTreeAt(args: Args) {
+  const input = args?.["input"] as {
+    frequency_per_year: number;
+    barriers: { label: string; failure_probability: number }[];
+    consequences: (string | null)[];
+  };
+  const n = input.barriers.length;
+  const sequences = Array.from({ length: 2 ** n }, (_, index) => {
+    const failed = input.barriers.map((_, i) => (index & (1 << i)) !== 0);
+    const probability = input.barriers.reduce(
+      (p, b, i) => p * (failed[i] ? b.failure_probability : 1 - b.failure_probability),
+      1,
+    );
+    return {
+      index,
+      failed,
+      consequence: input.consequences[index] ?? null,
+      probability,
+      frequency_per_year: probability * input.frequency_per_year,
+    };
+  });
+  return {
+    sequences,
+    total_frequency_per_year: sequences.reduce((s, x) => s + x.frequency_per_year, 0),
   };
 }
 
@@ -1828,6 +1856,7 @@ export const RAMS_ANSWERS: Record<string, (args: Args) => unknown> = {
   save_reliability_study_system_model: saveSystemModel,
   evaluate_reliability_study_fault_tree: ftEvaluation,
   simulate_reliability_study_system: simulationAt,
+  evaluate_reliability_event_tree: eventTreeAt,
   ...AVAILABILITY_ANSWERS,
   ...SIF_ANSWERS,
   save_reliability_study_sif: (args) => saveSif(args, systemModel),
