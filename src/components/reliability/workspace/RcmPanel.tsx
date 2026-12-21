@@ -86,6 +86,7 @@ function Modes({
         selected={new Set(selectedId == null ? [] : [String(selectedId)])}
         onPick={(id) => onPick(Number(id))}
         empty={t("rams.rcm.emptyTitle")}
+        label={t("rams.workspace.rcm.panel.modes")}
       />
     </div>
   );

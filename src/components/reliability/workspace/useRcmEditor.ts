@@ -100,7 +100,7 @@ export interface RcmEditorState {
   save: () => Promise<void>;
   /** The saved decision is the one on screen (same tactic and answers). */
   savedMatches: boolean;
-  /** Answers or tactic that are not saved yet. */
+  /** Answers, tactic, P-F interval or justification that are not saved yet. */
   unsaved: boolean;
   /** Half the P-F interval, the monitoring interval (null while none is given). */
   inspection: number | null;
@@ -309,6 +309,15 @@ export function useRcmEditor({
     row.saved.selected_tactic === form.tactic &&
     JSON.stringify(row.answers) === JSON.stringify(form.answers);
 
+  // Against a saved decision, anything on screen that differs counts: tactic, answers, P-F
+  // interval, justification. Without one, an answer given is enough.
+  const unsaved =
+    row.saved != null
+      ? !savedMatches ||
+        (row.pf_interval_hours ?? null) !== form.pf ||
+        (row.saved.justification ?? "").trim() !== form.justification.trim()
+      : form.answered.size > 0;
+
   return {
     row,
     unit,
@@ -340,7 +349,7 @@ export function useRcmEditor({
     saving,
     save,
     savedMatches,
-    unsaved: !savedMatches && (row.saved != null || form.answered.size > 0),
+    unsaved,
     inspection,
     replacement,
     sendToDecisions,

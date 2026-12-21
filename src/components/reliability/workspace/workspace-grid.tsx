@@ -23,6 +23,7 @@ export function Grid<T extends GridRow>({
   onPick,
   total,
   empty,
+  label,
 }: {
   cols: Col<T>[];
   rows: T[];
@@ -30,11 +31,13 @@ export function Grid<T extends GridRow>({
   onPick: (id: string) => void;
   total?: ReactNode;
   empty: string;
+  /** Accessible name of the table. */
+  label?: string;
 }) {
   return rows.length === 0 && !total ? (
     <p className="px-f13 py-f8 text-sm text-text-muted">{empty}</p>
   ) : (
-    <table className="w-full table-fixed border-collapse text-sm">
+    <table aria-label={label} className="w-full table-fixed border-collapse text-sm">
       <colgroup>
         {cols.map((c) => (
           <col key={c.key} style={c.width ? { width: c.width } : undefined} />
@@ -63,9 +66,19 @@ export function Grid<T extends GridRow>({
             <tr
               key={r.id}
               onClick={() => onPick(r.id)}
+              // A row is a control: reachable with Tab, picked with Enter or Space.
+              tabIndex={0}
+              onKeyDown={(ev) => {
+                if (ev.target !== ev.currentTarget) return;
+                if (ev.key === "Enter" || ev.key === " ") {
+                  ev.preventDefault();
+                  onPick(r.id);
+                }
+              }}
               aria-selected={on}
               className={cn(
                 "cursor-pointer hover:bg-surface-2",
+                "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring",
                 on && "bg-primary-bg hover:bg-primary-bg",
               )}
             >
