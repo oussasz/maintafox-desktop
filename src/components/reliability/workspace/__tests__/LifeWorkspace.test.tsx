@@ -183,11 +183,13 @@ function answer(analysis: unknown) {
 }
 
 function Harness({
+  study: studyProp = study,
   editable = true,
   onDecide = vi.fn(),
   onGoData = vi.fn(),
   onStudyChanged = vi.fn(),
 }: {
+  study?: ReliabilityStudy;
   editable?: boolean;
   onDecide?: () => void;
   onGoData?: () => void;
@@ -195,7 +197,7 @@ function Harness({
 }) {
   return (
     <LifeWorkspace
-      study={study}
+      study={studyProp}
       editable={editable}
       datasetVersion="v1"
       onStudyChanged={onStudyChanged}
@@ -436,5 +438,107 @@ describe("LifeWorkspace", () => {
     fail = false;
     fireEvent.click(screen.getByRole("button", { name: "Recompute" }));
     await waitFor(() => expect(screen.queryByText("Recalculation failed")).not.toBeInTheDocument());
+  });
+
+  it("offers the class default only with the manage right and a cost class, and saves it for that class", async () => {
+    answer(fitAnalysis);
+    render(<Harness />);
+    await screen.findByText("3.04");
+    fireEvent.click(screen.getByLabelText("Also as defaults of class Centrifugal pump"));
+    fireEvent.click(screen.getByRole("button", { name: "Save the costs" }));
+    await waitFor(() =>
+      expect(mockInvoke).toHaveBeenCalledWith("save_reliability_study_costs", {
+        input: {
+          study_id: 7,
+          expected_row_version: 2,
+          planned_cost: 180000,
+          failure_cost: 1450000,
+          currency_code: "DZD",
+          save_as_class_default_for: 3,
+        },
+      }),
+    );
+  });
+
+  it("hides the class default without the manage right, and without a cost class", async () => {
+    answer(fitAnalysis);
+    deniedRights = [P.RAM_MANAGE];
+    const first = render(<Harness />);
+    await screen.findByText("3.04");
+    expect(screen.queryByLabelText(/^Also as defaults of class/)).not.toBeInTheDocument();
+    first.unmount();
+
+    deniedRights = [];
+    answer({ ...fitAnalysis, cost_class_id: null, cost_class_name: null });
+    render(<Harness />);
+    await screen.findByText("3.04");
+    expect(screen.getByRole("button", { name: "Save the costs" })).toBeInTheDocument();
+    expect(screen.queryByLabelText(/^Also as defaults of class/)).not.toBeInTheDocument();
+  });
+
+  it("asks again with the picked PM plan and the costs in use", async () => {
+    const second = {
+      ...fitAnalysis.pm_plans[0],
+      pm_plan_id: 15,
+      code: "PM-PMP-015",
+      interval_hours: 3000,
+    };
+    answer({ ...fitAnalysis, pm_plans: [...fitAnalysis.pm_plans, second] });
+    render(<Harness />);
+    await screen.findByText("3.04");
+    const select = screen.getByLabelText(/^PM plan/);
+    expect(select).toHaveValue("14");
+    fireEvent.change(select, { target: { value: "15" } });
+    await waitFor(() =>
+      expect(mockInvoke).toHaveBeenCalledWith("get_reliability_study_life_analysis", {
+        input: { study_id: 7, planned_cost: 180000, failure_cost: 1450000, pm_plan_id: 15 },
+      }),
+    );
+  });
+
+  it("shows no save action on an archived study", async () => {
+    answer(fitAnalysis);
+    render(<Harness study={{ ...study, status: "archived" }} editable={false} />);
+    expect(await screen.findByText("3.04")).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Save the costs" })).not.toBeInTheDocument();
+    expect(screen.queryByLabelText(/^Also as defaults of class/)).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Record this decision" })).not.toBeInTheDocument();
+  });
+
+  it("keeps what was typed in the Spares tab and the checks already loaded when tabs change", async () => {
+    let diagnosticsCalls = 0;
+    mockInvoke.mockImplementation(async (cmd: string) => {
+      if (cmd === "get_reliability_study_life_analysis") return fitAnalysis;
+      if (cmd === "get_reliability_study_life_diagnostics") {
+        diagnosticsCalls += 1;
+        return {
+          goodness_of_fit: null,
+          trend: null,
+          competing_sensitivity: null,
+          renewal_doubtful: false,
+        };
+      }
+      throw new Error(`unexpected ${cmd}`);
+    });
+    render(<Harness />);
+    await screen.findByText("3.04");
+
+    fireEvent.click(screen.getByRole("tab", { name: "Checks" }));
+    expect(await screen.findByText("Not enough failures to test the fit.")).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("tab", { name: "Spares" }));
+    fireEvent.change(screen.getByLabelText(/^Replenishment lead time/), {
+      target: { value: "720" },
+    });
+    fireEvent.click(screen.getByRole("tab", { name: "Results" }));
+    fireEvent.click(screen.getByRole("tab", { name: "Checks" }));
+    fireEvent.click(screen.getByRole("tab", { name: "Spares" }));
+
+    expect(screen.getByLabelText(/^Replenishment lead time/)).toHaveValue("720");
+    expect(diagnosticsCalls).toBe(1);
+    // One panel per tab; only the one in front is visible, and it is named by its tab.
+    const aside = screen.getByRole("complementary");
+    const visible = within(aside).getByRole("tabpanel");
+    expect(visible).toHaveAccessibleName("Spares");
+    expect(within(aside).getAllByRole("tabpanel", { hidden: true })).toHaveLength(5);
   });
 });

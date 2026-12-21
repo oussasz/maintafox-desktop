@@ -4,7 +4,7 @@
  * a note: its text). Shared by the document tabs; each one gives its tabs.
  */
 import { RotateCcw, Trash2 } from "lucide-react";
-import { type ReactNode, useState } from "react";
+import { type ReactNode, useId, useState } from "react";
 import { useTranslation } from "react-i18next";
 
 import { Button } from "@/components/ui/button";
@@ -34,6 +34,9 @@ export function DocPanel<K extends string>({
 }) {
   const { t } = useTranslation("reliability");
   const [tab, setTab] = useState(tabs[0]?.key ?? "");
+  /** Tabs opened so far stay mounted (hidden) so typed values and loaded data survive a switch. */
+  const [seen, setSeen] = useState<readonly string[]>(tabs[0] ? [tabs[0].key] : []);
+  const uid = useId();
   const current = tabs.find((x) => x.key === tab) ?? tabs[0];
   const first = doc.selection.length === 1 ? doc.selection[0] : undefined;
   const card = first ? (doc.layout.widgets.find((w) => w.id === first) ?? null) : null;
@@ -53,8 +56,13 @@ export function DocPanel<K extends string>({
               key={x.key}
               type="button"
               role="tab"
+              id={`${uid}-tab-${x.key}`}
+              aria-controls={`${uid}-panel-${x.key}`}
               aria-selected={on}
-              onClick={() => setTab(x.key)}
+              onClick={() => {
+                setTab(x.key);
+                setSeen((s) => (s.includes(x.key) ? s : [...s, x.key]));
+              }}
               className={cn(
                 "inline-flex h-f34 flex-1 items-center justify-center gap-f5 whitespace-nowrap rounded-full px-f8 text-sm",
                 on
@@ -67,9 +75,21 @@ export function DocPanel<K extends string>({
           );
         })}
       </div>
-      <div role="tabpanel" className="min-h-0 flex-1 overflow-auto">
-        {current?.body}
-      </div>
+      {tabs.map((x) => {
+        const on = x.key === current?.key;
+        return (
+          <div
+            key={x.key}
+            role="tabpanel"
+            id={`${uid}-panel-${x.key}`}
+            aria-labelledby={`${uid}-tab-${x.key}`}
+            hidden={!on}
+            className="min-h-0 flex-1 overflow-auto"
+          >
+            {on || seen.includes(x.key) ? x.body : null}
+          </div>
+        );
+      })}
       <section
         aria-label={t("rams.workspace.doc.inspector.title")}
         className="grid shrink-0 gap-f8 border-t border-surface-border p-f13"

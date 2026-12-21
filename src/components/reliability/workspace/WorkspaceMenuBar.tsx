@@ -58,6 +58,12 @@ export interface MenuActions {
    * can be laid out again (`label` names the item when it is not the fault tree's).
    */
   fta?: { relayout: () => void; label?: string };
+  /**
+   * A document canvas is in front (life data…): the items that act on the block diagram (pages,
+   * from equipment, groups, votes, subsystems, calculate, simulate) are off; undo, redo, select,
+   * delete, zoom and fit act on the document's cards.
+   */
+  docMode?: boolean;
 }
 
 function Menu({
@@ -117,6 +123,9 @@ function Item({
 export function WorkspaceMenuBar({ a }: { a: MenuActions }) {
   const { t } = useTranslation("reliability");
   const m = (k: string) => t(`rams.workspace.menu.${k}`);
+  /** On a document tab the block diagram is out of sight: its actions must not run. */
+  const rbdOff = a.docMode ?? false;
+  const calcOff = a.calculateDisabled || rbdOff;
   return (
     <div className="flex min-h-f55 shrink-0 items-center gap-f3 border-b border-surface-border bg-surface-1 px-f13">
       <Menu label={m("file")}>
@@ -159,12 +168,16 @@ export function WorkspaceMenuBar({ a }: { a: MenuActions }) {
       <Menu label={m("diagram")}>
         {a.fta ? null : (
           <>
-            <Item label={m("addPage")} onSelect={a.addPage} disabled={!a.editable} />
-            <Item label={m("renamePage")} onSelect={a.renamePage} disabled={!a.editable} />
+            <Item label={m("addPage")} onSelect={a.addPage} disabled={!a.editable || rbdOff} />
+            <Item
+              label={m("renamePage")}
+              onSelect={a.renamePage}
+              disabled={!a.editable || rbdOff}
+            />
             <Item
               label={m("removePage")}
               onSelect={a.removePage}
-              disabled={!a.editable || !a.canRemovePage}
+              disabled={!a.editable || rbdOff || !a.canRemovePage}
             />
             <DropdownMenuSeparator />
           </>
@@ -183,7 +196,7 @@ export function WorkspaceMenuBar({ a }: { a: MenuActions }) {
           <Item
             label={m("fromEquipment")}
             onSelect={a.fromEquipment}
-            disabled={!a.editable || !a.canFromEquipment}
+            disabled={!a.editable || rbdOff || !a.canFromEquipment}
           />
         )}
       </Menu>
@@ -191,27 +204,31 @@ export function WorkspaceMenuBar({ a }: { a: MenuActions }) {
         <Item label={t("rams.workspace.doc.life")} onSelect={() => a.openDocument("life")} />
         <Item label={t("rams.workspace.doc.data")} onSelect={() => a.openDocument("data")} />
         <DropdownMenuSeparator />
-        <Item label={m("calculate")} onSelect={a.calculate} disabled={a.calculateDisabled} />
+        <Item label={m("calculate")} onSelect={a.calculate} disabled={calcOff} />
       </Menu>
       {a.fta ? null : (
         <>
           <Menu label={m("simulation")}>
-            <Item label={m("simulate")} onSelect={a.calculate} disabled={a.calculateDisabled} />
+            <Item label={m("simulate")} onSelect={a.calculate} disabled={calcOff} />
           </Menu>
           <Menu label={m("group")}>
             <Item
               label={m("groupSelection")}
               onSelect={a.groupSelection}
-              disabled={!a.editable || !a.canGroup}
+              disabled={!a.editable || rbdOff || !a.canGroup}
             />
             <Item
               label={m("ungroup")}
               onSelect={a.ungroup}
-              disabled={!a.editable || !a.canUngroup}
+              disabled={!a.editable || rbdOff || !a.canUngroup}
             />
             <DropdownMenuSeparator />
-            <Item label={m("addVote")} onSelect={a.addVote} disabled={!a.editable} />
-            <Item label={m("addSubsystem")} onSelect={a.addSubsystem} disabled={!a.editable} />
+            <Item label={m("addVote")} onSelect={a.addVote} disabled={!a.editable || rbdOff} />
+            <Item
+              label={m("addSubsystem")}
+              onSelect={a.addSubsystem}
+              disabled={!a.editable || rbdOff}
+            />
           </Menu>
         </>
       )}
@@ -237,11 +254,7 @@ export function WorkspaceMenuBar({ a }: { a: MenuActions }) {
         <Redo2 aria-hidden />
       </Button>
       <span aria-hidden className="mx-f8 h-f21 w-px bg-surface-border" />
-      <Button
-        className="h-f34 gap-f8 rounded-full px-f21"
-        disabled={a.calculateDisabled}
-        onClick={a.calculate}
-      >
+      <Button className="h-f34 gap-f8 rounded-full px-f21" disabled={calcOff} onClick={a.calculate}>
         <span aria-hidden className="text-base leading-none">
           Σ
         </span>

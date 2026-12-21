@@ -753,6 +753,7 @@ export function StudyWorkspace({
     ...rbdActions,
     ...docHistory,
     saveDisabled: true,
+    docMode: true,
   };
   const actions = ftActive
     ? ftActions

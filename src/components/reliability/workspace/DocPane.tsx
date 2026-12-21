@@ -27,8 +27,9 @@ const CONTROLS =
   "button, a[href], input, select, textarea, label, [role=tab], [role=menu], [role=menuitem], [role=option], [role=checkbox], [role=switch], [role=dialog]";
 
 /**
- * Wraps the content of a card that has controls (a chart's views and export, a button): a press on
- * a control works as usual; a press anywhere else still selects and moves the card.
+ * Wraps the content of a card that has controls (a chart's views and export, a button): a press or
+ * a key on a control works as usual (arrows in a menu, Delete or Space on a button) and never
+ * reaches the canvas shortcuts; a press anywhere else still selects and moves the card.
  */
 export function ControlsGuard({ children }: { children: ReactNode }) {
   return (
@@ -37,6 +38,11 @@ export function ControlsGuard({ children }: { children: ReactNode }) {
     <div
       className="min-h-full"
       onPointerDown={(e) => {
+        if ((e.target as Element).closest(CONTROLS)) e.stopPropagation();
+      }}
+      // Keys of a control (also of a menu opened from it, which bubbles through the React tree)
+      // must not move, delete or pan the card.
+      onKeyDown={(e) => {
         if ((e.target as Element).closest(CONTROLS)) e.stopPropagation();
       }}
     >
