@@ -154,39 +154,55 @@ describe("useAdvancedWorkspace", () => {
       });
     };
 
-    it("shows no tree result once the tree changed, and calculating takes no undo step and keeps redo", async () => {
+    const setP = (r: ReturnType<typeof setup>["result"], p: number) =>
+      act(() =>
+        r.current.editTree((d) => ({ ...d, barriers: d.barriers.map((b) => ({ ...b, p })) })),
+      );
+
+    it("shows no tree result once the tree changed", async () => {
       const { result: r } = setup();
       build(r);
-      act(() =>
-        r.current.editTree((d) => ({ ...d, barriers: d.barriers.map((b) => ({ ...b, p: 0.1 })) })),
-      );
-      // One step back, so a redo step exists; calculating must not drop it.
-      act(() => r.current.undo());
-      expect(r.current.canRedo).toBe(true);
-      act(() => r.current.redo());
-      act(() => r.current.undo());
-      await act(async () => {
-        await r.current.calculate();
-      });
-      expect(r.current.canRedo).toBe(true);
-      act(() => r.current.redo());
-      // A valid calculation adds the result blocks without an undo step and keeps redo.
-      act(() => r.current.undo());
-      await act(async () => {
-        await r.current.calculate();
-      });
-      expect(r.current.canRedo).toBe(true);
-      act(() => r.current.redo());
+      setP(r, 0.1);
       await act(async () => {
         await r.current.calculate();
       });
       expect(r.current.treeResult).toEqual(TREE);
       expect(r.current.stale).toBe(false);
-      act(() =>
-        r.current.editTree((d) => ({ ...d, barriers: d.barriers.map((b) => ({ ...b, p: 0.2 })) })),
-      );
+      setP(r, 0.2);
       expect(r.current.treeResult).toBeNull();
       expect(r.current.stale).toBe(false);
+    });
+
+    it("a valid calculation puts the result blocks on the canvas without an undo step, and keeps redo", async () => {
+      const { result: r } = setup();
+      build(r);
+      setP(r, 0.1);
+      setP(r, 0.2);
+      // Back to the valid p = 0.1, so a redo step exists; calculating must not drop it.
+      act(() => r.current.undo());
+      expect(r.current.canRedo).toBe(true);
+      expect(r.current.layout.widgets).toHaveLength(0);
+      await act(async () => {
+        await r.current.calculate();
+      });
+      expect(r.current.layout.widgets.length).toBeGreaterThan(0);
+      expect(r.current.canRedo).toBe(true);
+      // The first undo goes back over the typed values, not over the result blocks.
+      act(() => r.current.undo());
+      expect(r.current.tree.barriers[0]?.p).toBeNull();
+    });
+
+    it("calculating an incomplete tree changes nothing and keeps redo", async () => {
+      const { result: r } = setup();
+      build(r);
+      setP(r, 0.1);
+      act(() => r.current.undo());
+      expect(r.current.canRedo).toBe(true);
+      await act(async () => {
+        expect(await r.current.calculate()).toBe(false);
+      });
+      expect(r.current.canRedo).toBe(true);
+      expect(r.current.layout.widgets).toHaveLength(0);
     });
 
     it("is incomplete until the barrier has a probability, then calculates with the engine input", async () => {
