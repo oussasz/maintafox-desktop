@@ -43,6 +43,8 @@ export function ControlsGuard({ children }: { children: ReactNode }) {
       // Keys of a control (also of a menu opened from it, which bubbles through the React tree)
       // must not move, delete or pan the card.
       onKeyDown={(e) => {
+        // Ctrl/Cmd+K opens the command palette from anywhere, a control of a card included.
+        if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "k") return;
         if ((e.target as Element).closest(CONTROLS)) e.stopPropagation();
       }}
     >

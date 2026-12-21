@@ -92,6 +92,23 @@ describe("ControlsGuard", () => {
     expect(p.onRemove).not.toHaveBeenCalled();
   });
 
+  it("lets Ctrl/Cmd+K reach the command palette from a control, and still keeps other keys", () => {
+    make();
+    const seen: string[] = [];
+    const listener = (e: KeyboardEvent) =>
+      seen.push(`${e.ctrlKey || e.metaKey ? "mod+" : ""}${e.key}`);
+    document.addEventListener("keydown", listener);
+    try {
+      const button = screen.getByRole("button", { name: "Do it" });
+      fireEvent.keyDown(button, { key: "k", ctrlKey: true });
+      fireEvent.keyDown(button, { key: "K", metaKey: true });
+      fireEvent.keyDown(button, { key: "Delete" });
+      expect(seen).toEqual(["mod+k", "mod+K"]);
+    } finally {
+      document.removeEventListener("keydown", listener);
+    }
+  });
+
   it("still lets the keys of the card itself act on the canvas", () => {
     const p = make();
     fireEvent.keyDown(screen.getByText("plain text"), { key: "ArrowRight" });

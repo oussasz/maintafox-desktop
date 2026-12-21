@@ -1457,7 +1457,6 @@
         "acceptable": "Acceptable"
       },
       "rpnThreshold": "Seuil IPR critique de l'usine : {{threshold}}. L'IPR (indice de priorité de risque) = gravité × occurrence × détection, chacune notée de 1 à 10. À partir de ce seuil, le mode est critique et doit recevoir une action. L'administrateur règle ce seuil dans Paramètres.",
-      "proposalsTitle": "Modes observés",
       "proposalsHint": "Relevés dans les OT de ces équipements (période) et de leur classe (historique).",
       "noProposals": "Tous les modes observés sont déjà dans l'AMDEC.",
       "proposalCounts": "{{period}} sur la période · {{classCount}} sur la classe",
@@ -2836,6 +2835,48 @@
           "failures": "Défaillances retenues",
           "suspensions": "Suspensions",
           "unit": "Âges et intervalles en {{unit}}."
+        }
+      },
+      "fmeca": {
+        "canvas": "Tableau AMDEC",
+        "canvasHelp": "Le tableau, les chiffres clés, la matrice de criticité et le classement par IPR sont des cartes posées sur le canevas : déplacez-les pour les placer, redimensionnez une carte par son coin inférieur droit, et remettez une carte retirée avec la palette. Cliquez sur une ligne ou une barre pour la sélectionner : son détail et les boutons pour la modifier sont en bas du panneau de droite.",
+        "widget": {
+          "worksheet": "Tableau",
+          "summary": "Chiffres clés",
+          "matrix": "Matrice de criticité",
+          "pareto": "Classement par IPR"
+        },
+        "palette": {
+          "worksheet": "Carte du tableau",
+          "summary": "Carte des chiffres clés",
+          "matrix": "Carte de la matrice de criticité",
+          "pareto": "Carte du classement par IPR"
+        },
+        "panel": {
+          "rows": "Lignes",
+          "proposals": "Propositions",
+          "scales": "Échelles",
+          "study": "Étude",
+          "colMode": "Mode"
+        },
+        "summary": {
+          "rows": "Lignes",
+          "critical": "Critiques",
+          "criticalHint": "Lignes cotées dont l’IPR atteint ou dépasse le seuil de l’usine : une action est nécessaire.",
+          "threshold": "Seuil d’IPR"
+        },
+        "pareto": {
+          "empty": "Aucune ligne cotée pour l’instant : le classement apparaît dès qu’une ligne est cotée.",
+          "threshold": "Trait pointillé : seuil d’IPR critique de l’usine ({{threshold}})."
+        },
+        "status": {
+          "critical_one": "{{count}} ligne critique",
+          "critical_other": "{{count}} lignes critiques",
+          "noneCritical": "Aucune au-dessus du seuil"
+        },
+        "inspector": {
+          "edit": "Modifier",
+          "delete": "Supprimer"
         }
       }
     },

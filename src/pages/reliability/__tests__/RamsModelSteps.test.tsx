@@ -252,14 +252,14 @@ beforeEach(() => {
   mockInvoke.mockReset();
 });
 
-describe("StudyFmecaStep", () => {
+describe("StudyFmecaStep (Ishikawa tab)", () => {
   it("asks before another equipment's diagram replaces unsaved diagram changes", async () => {
     mockInvoke.mockImplementation(async (cmd: string) => {
       if (cmd === "get_reliability_study_fmeca") return fmeca;
       throw new Error(`unexpected ${cmd}`);
     });
-    render(<StudyFmecaStep study={study} onGoRcm={() => undefined} />);
-    await screen.findByRole("table", { name: /FMECA: Centrifugal pump/ });
+    render(<StudyFmecaStep study={study} />);
+    await screen.findByTestId("ishikawa");
     const picker = screen.getByRole("combobox", { name: /Equipment/ });
 
     // Nothing unsaved: the switch is immediate.
@@ -279,101 +279,13 @@ describe("StudyFmecaStep", () => {
     await waitFor(() => expect(screen.getByTestId("ishikawa")).toHaveTextContent("10"));
   });
 
-  it("shows the worksheet with the occurrence basis and adds an observed mode", async () => {
-    mockInvoke.mockImplementation(async (cmd: string) => {
-      if (cmd === "get_reliability_study_fmeca") return fmeca;
-      if (cmd === "save_reliability_study_fmeca_item") return fmeca;
-      throw new Error(`unexpected ${cmd}`);
-    });
-    const onGoRcm = vi.fn();
-    render(<StudyFmecaStep study={study} onGoRcm={onGoRcm} />);
-
-    const table = await screen.findByRole("table", { name: /FMECA: Centrifugal pump/ });
-    const row = within(table).getByText("Drive-end bearing").closest("tr");
-    if (!row) throw new Error("FMECA row missing");
-    expect(within(row).getByText("140")).toBeInTheDocument();
-    expect(within(row).getByText("Wear · Contamination")).toBeInTheDocument();
-    expect(within(row).getByText("Function lost: Low flow")).toBeInTheDocument();
-    // The proposed occurrence shows where it comes from (life analysis).
-    expect(within(row).getByText("Weibull").parentElement).toHaveAttribute(
-      "title",
-      expect.stringContaining("2.41 failure(s) per equipment-year from the life analysis"),
-    );
-    expect(screen.getByTestId("ishikawa")).toHaveTextContent("10");
-    expect(screen.getByText(/^Plant critical RPN threshold: 125\./)).toBeInTheDocument();
-
-    expect(screen.getByText(/2 in the period · 5 on the class/)).toBeInTheDocument();
-    fireEvent.click(screen.getByRole("button", { name: "Add" }));
-    const dialog = await screen.findByRole("dialog");
-    expect(
-      within(dialog).getByText("0.50 failure(s) per equipment-year: 2 over 4.0 equipment-year(s)"),
-    ).toBeInTheDocument();
-    const save = within(dialog).getByRole("button", { name: "Save the row" });
-    expect(save).toBeDisabled();
-    fireEvent.change(within(dialog).getByLabelText("Severity"), { target: { value: "6" } });
-    fireEvent.change(within(dialog).getByLabelText("Detection"), { target: { value: "3" } });
-    expect(within(dialog).getByText("RPN = 72")).toBeInTheDocument();
-    fireEvent.change(within(dialog).getByLabelText("Functional failure"), {
-      target: { value: "Delivers less than 40 m³/h" },
-    });
-    fireEvent.click(save);
-
-    await waitFor(() =>
-      expect(mockInvoke).toHaveBeenCalledWith("save_reliability_study_fmeca_item", {
-        input: expect.objectContaining({
-          study_id: 7,
-          item_id: null,
-          failure_mode_id: 6,
-          failure_mechanism_id: 71,
-          failure_cause_id: null,
-          severity: 6,
-          occurrence: 4,
-          detectability: 3,
-          occurrence_source: "history",
-          occurrence_events_per_year: 0.5,
-          functional_failure: "Delivers less than 40 m³/h",
-        }),
-      }),
-    );
-
-    fireEvent.click(screen.getByRole("button", { name: /RCM decision/ }));
-    expect(onGoRcm).toHaveBeenCalled();
-  });
-
-  it("flags rows whose ratings nobody chose and says they are not counted", async () => {
-    const rated = fmeca.rows[0];
-    if (!rated) throw new Error("fixture row missing");
-    const placeholder = {
-      ...rated,
-      item_id: 32,
-      component_label: "Coupling",
-      severity: 5,
-      occurrence: 5,
-      detectability: 5,
-      rpn: 125,
-      review_required: true,
-    };
-    mockInvoke.mockImplementation(async (cmd: string) => {
-      if (cmd === "get_reliability_study_fmeca")
-        return { ...fmeca, rows: [...fmeca.rows, placeholder], rows_to_review: 1 };
-      throw new Error(`unexpected ${cmd}`);
-    });
-    render(<StudyFmecaStep study={study} onGoRcm={() => undefined} />);
-    const table = await screen.findByRole("table", { name: /FMECA: Centrifugal pump/ });
-    const row = within(table).getByText("Coupling").closest("tr");
-    if (!row) throw new Error("placeholder row missing");
-    expect(within(row).getByText("To review")).toBeInTheDocument();
-    expect(within(row).queryByText("125")).not.toBeInTheDocument();
-    expect(screen.getAllByText("1 row to review not counted").length).toBeGreaterThan(0);
-  });
-
   it("turns a diagram cause into a row the analyst rates, linked to the diagram", async () => {
     mockInvoke.mockImplementation(async (cmd: string) => {
       if (cmd === "get_reliability_study_fmeca") return fmeca;
       if (cmd === "save_reliability_study_fmeca_item") return fmeca;
       throw new Error(`unexpected ${cmd}`);
     });
-    render(<StudyFmecaStep study={study} onGoRcm={() => undefined} />);
+    render(<StudyFmecaStep study={study} />);
     fireEvent.click(await screen.findByRole("button", { name: "promote cause" }));
     const dialog = await screen.findByRole("dialog");
     expect(within(dialog).getByText(/Cause: Loose bolt/)).toBeInTheDocument();
@@ -395,49 +307,6 @@ describe("StudyFmecaStep", () => {
           detectability: 4,
           source_ram_ishikawa_diagram_id: 9,
           source_ishikawa_flow_node_id: "cause_x",
-        }),
-      }),
-    );
-  });
-
-  it("keeps 'Add another mode' visible but disabled, with the right it needs, and says it is read-only (L2-24)", async () => {
-    mockInvoke.mockImplementation(async (cmd: string) => {
-      if (cmd === "get_reliability_study_fmeca") return fmeca;
-      throw new Error(`unexpected ${cmd}`);
-    });
-    deniedRights = [P.RAM_ANALYZE];
-    try {
-      render(<StudyFmecaStep study={study} onGoRcm={() => undefined} />);
-      await screen.findByRole("table", { name: /FMECA: Centrifugal pump/ });
-      const add = screen.getByRole("button", { name: "Add another mode" });
-      expect(add).toBeDisabled();
-      expect(add).toHaveAttribute("title", expect.stringMatching(/^Right required: /));
-      expect(screen.getAllByRole("note")[0]).toHaveTextContent(/^Read-only: /);
-    } finally {
-      deniedRights = [];
-    }
-  });
-
-  it("marks an analyst override when the proposed occurrence is changed", async () => {
-    mockInvoke.mockImplementation(async (cmd: string) => {
-      if (cmd === "get_reliability_study_fmeca") return fmeca;
-      if (cmd === "save_reliability_study_fmeca_item") return fmeca;
-      throw new Error(`unexpected ${cmd}`);
-    });
-    render(<StudyFmecaStep study={study} onGoRcm={() => undefined} />);
-    fireEvent.click(await screen.findByRole("button", { name: "Edit row Bearing seizure" }));
-    const dialog = await screen.findByRole("dialog");
-    fireEvent.change(within(dialog).getByLabelText("Occurrence"), { target: { value: "3" } });
-    expect(within(dialog).getByRole("button", { name: "Use the proposal" })).toBeInTheDocument();
-    fireEvent.click(within(dialog).getByRole("button", { name: "Save the row" }));
-    await waitFor(() =>
-      expect(mockInvoke).toHaveBeenCalledWith("save_reliability_study_fmeca_item", {
-        input: expect.objectContaining({
-          item_id: 31,
-          expected_row_version: 1,
-          occurrence: 3,
-          occurrence_source: "analyst",
-          occurrence_events_per_year: null,
         }),
       }),
     );
@@ -510,19 +379,12 @@ const rcm: RcmWorksheet = {
 };
 
 describe("substitute FMECA grids", () => {
-  it("warns in the FMECA and RCM steps while the plant grids are to review", async () => {
+  it("warns in the RCM step while the plant grids are to review", async () => {
     mockInvoke.mockImplementation(async (cmd: string) => {
-      if (cmd === "get_reliability_study_fmeca")
-        return { ...fmeca, scales: { ...fmeca.scales, review: "former_grids_unreadable" } };
       if (cmd === "get_reliability_study_rcm")
         return { ...rcm, grids_review: "former_grids_unreadable" };
       throw new Error(`unexpected ${cmd}`);
     });
-    const { unmount } = render(<StudyFmecaStep study={study} onGoRcm={() => undefined} />);
-    expect(
-      await screen.findByText("Maintafox grids in place, plant grids to review"),
-    ).toBeInTheDocument();
-    unmount();
     render(
       <StudyRcmStep
         study={study}
