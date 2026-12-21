@@ -28,7 +28,6 @@ import {
   DecisionDialog,
   type DecisionPrefill,
 } from "@/components/reliability/study/DecisionDialog";
-import { StudyDecisionsStep } from "@/components/reliability/study/StudyDecisionsStep";
 import { StudyExportMenu } from "@/components/reliability/study/StudyExportMenu";
 import { StudyNameDialog } from "@/components/reliability/study/StudyNameDialog";
 import {
@@ -44,6 +43,7 @@ import {
 import { type SummaryRecord, summarizeStudy } from "@/components/reliability/study/study-summary";
 import { useFailureModes } from "@/components/reliability/use-failure-modes";
 import { DataWorkspace } from "@/components/reliability/workspace/DataWorkspace";
+import { DecisionsWorkspace } from "@/components/reliability/workspace/DecisionsWorkspace";
 import { FmecaWorkspace } from "@/components/reliability/workspace/FmecaWorkspace";
 import { IshikawaWorkspace } from "@/components/reliability/workspace/IshikawaWorkspace";
 import { LifeWorkspace } from "@/components/reliability/workspace/LifeWorkspace";
@@ -309,7 +309,7 @@ export function RamsStudyPage() {
       />
     );
 
-  /** A document of the study; life data, FMECA, RCM, the data and Ishikawa have their own panel, the others stack. */
+  /** A document of the study; every document is a canvas with its own panel. */
   const renderDocument = (doc: DocKey) =>
     dataset == null ? null : doc === "life" ? (
       <LifeWorkspace
@@ -353,17 +353,14 @@ export function RamsStudyPage() {
     ) : doc === "ishikawa" ? (
       <IshikawaWorkspace study={dataset.study} scope={scopeCard(true)} />
     ) : (
-      <>
-        {scopeCard(false)}
-        {doc === "decisions" ? (
-          <StudyDecisionsStep
-            study={dataset.study}
-            version={decisionsVersion}
-            onRecord={() => openDecision(null)}
-            onRevise={reviseDecision}
-          />
-        ) : null}
-      </>
+      <DecisionsWorkspace
+        study={dataset.study}
+        version={decisionsVersion}
+        editable={editable}
+        onRecord={() => openDecision(null)}
+        onRevise={reviseDecision}
+        scope={scopeCard(true)}
+      />
     );
 
   return (

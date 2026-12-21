@@ -1343,7 +1343,6 @@
       "title": "Journal des décisions",
       "applyNeedsPmEdit": "Appliquer demande le droit de modifier les plans préventifs.",
       "applyNeedsWoCreate": "Appliquer demande le droit de créer des ordres de travail.",
-      "hint": "Chaque recommandation avec ses preuves, son approbation, ce qu'elle a créé dans la maintenance et son effet mesuré sur le MTBF.",
       "emptyTitle": "Aucune décision",
       "emptyBody": "Enregistrez une décision depuis la note de l'étape 2 ou avec le bouton « Enregistrer une décision ».",
       "colDecision": "Décision",
@@ -1351,7 +1350,6 @@
       "colStatus": "Statut",
       "colCreated": "Créé dans la maintenance",
       "colEffect": "Effet",
-      "colActions": "Actions",
       "newInterval": "nouvel intervalle {{value}} {{unit}}",
       "proposedBy": "Proposée par {{name}} le {{date}}",
       "approver": "approbateur : {{name}}",
@@ -2962,6 +2960,39 @@
           "hintAdd": "Ajoutez une cause avec la barre d’outils du diagramme, puis enregistrez le diagramme.",
           "hintPromote": "Clic droit sur une cause pour en faire une ligne d’AMDEC ou un ordre de travail.",
           "hintPromoteWoOnly": "Clic droit sur une cause pour en faire un ordre de travail. Les lignes d’AMDEC demandent le droit d’analyser."
+        }
+      },
+      "decisions": {
+        "canvas": "Registre des décisions",
+        "canvasHelp": "Les décisions par statut, les compteurs et les effets mesurés sont des cartes sur le canevas : faites-les glisser pour les placer, redimensionnez une carte par son coin inférieur droit et remettez une carte retirée avec la palette. Appuyez sur une décision du tableau ou du registre pour la sélectionner : ses informations et les boutons pour l'approuver, la refuser ou l'appliquer sont en bas du panneau de droite.",
+        "widget": {
+          "board": "Tableau des décisions",
+          "summary": "Registre",
+          "effects": "Effets mesurés"
+        },
+        "palette": {
+          "board": "Carte Tableau des décisions",
+          "summary": "Carte Registre",
+          "effects": "Carte Effets mesurés"
+        },
+        "board": {
+          "closed": "Refusées ou retirées"
+        },
+        "summary": {
+          "awaitingMe": "En attente de mon approbation"
+        },
+        "effects": {
+          "empty": "Aucune décision appliquée pour l'instant : son effet sur le MTBF est mesuré une fois la décision appliquée."
+        },
+        "status": {
+          "awaitingMe_one": "{{count}} décision attend votre approbation",
+          "awaitingMe_other": "{{count}} décisions attendent votre approbation",
+          "syncRefused_one": "{{count}} décision refusée à la synchronisation",
+          "syncRefused_other": "{{count}} décisions refusées à la synchronisation"
+        },
+        "panel": {
+          "decisions": "Décisions",
+          "study": "Étude"
         }
       }
     },
