@@ -75,7 +75,7 @@ export function KpiTile({
   );
   const body = (
     <>
-      <div className="flex items-center justify-between gap-2">
+      <div className="flex items-start justify-between gap-2">
         {/* A narrow tile wraps the heading on a second line rather than cutting it; past two lines the
             full label stays in the tooltip and for screen readers. Greek symbols keep their case. */}
         <span className="flex min-w-0 items-center gap-1 text-xs font-medium uppercase tracking-wide text-text-muted">
