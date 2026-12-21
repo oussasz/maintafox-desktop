@@ -693,6 +693,70 @@ pub static SIGNING_RULES: &[SigningRule] = &[
         authority: None,
     },
     SigningRule {
+        entity_type: "pm_plan_versions",
+        author_fields: &[
+            author("created_by_id", &[]),
+            // The person of the last change answers for the version's content (every local writer
+            // sets it, `pm::queries`). Not its status: the publish keeps the author as the person
+            // of the last change, for four-eyes; the status is re-checked on arrival with the
+            // publisher (`pm::sync_check`).
+            author(
+                "changed_by_id",
+                &[
+                    "effective_from",
+                    "effective_to",
+                    "trigger_definition_json",
+                    "task_package_json",
+                    "required_parts_json",
+                    "required_skills_json",
+                    "required_tools_json",
+                    "estimated_duration_hours",
+                    "planned_crew_size",
+                    "estimated_labor_cost",
+                    "estimated_parts_cost",
+                    "estimated_service_cost",
+                    "change_reason",
+                ],
+            ),
+            // Four-eyes on the publish (migration 308): the flag is the publisher's.
+            author("published_by_id", &["published_at", "self_published"]),
+            author("delete_requested_by_id", &[]),
+        ],
+        not_attribution: &[],
+        authority: None,
+    },
+    SigningRule {
+        entity_type: "pm_plans",
+        author_fields: &[
+            author("created_by_id", &[]),
+            author("proposed_by_id", &["proposed_at"]),
+            // Four-eyes on the approval (migration 308): the flag is the approver's.
+            author("approved_by_id", &["approved_at", "self_approved"]),
+            // The person of the last change answers for the plan's content and lifecycle. Not its
+            // target (an organisation publish moves a location plan to the node replacing its own,
+            // `org::validation`), its code (renamed on a code clash, `sync::code_clash`) nor its
+            // coverage link (cleared when the covering draft is deleted).
+            author(
+                "changed_by_id",
+                &[
+                    "title",
+                    "description",
+                    "strategy_type",
+                    "criticality_value_sync_id",
+                    "assigned_team_sync_id",
+                    "requires_shutdown",
+                    "requires_permit",
+                    "is_active",
+                    "lifecycle_status",
+                    "current_version_sync_id",
+                ],
+            ),
+            author("delete_requested_by_id", &[]),
+        ],
+        not_attribution: &[],
+        authority: None,
+    },
+    SigningRule {
         entity_type: "policy_snapshots",
         author_fields: &[author("activated_by_id", &["activated_at"])],
         not_attribution: &[],

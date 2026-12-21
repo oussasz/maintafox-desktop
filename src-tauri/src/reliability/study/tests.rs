@@ -680,6 +680,7 @@ async fn decision_creates_a_pm_revision_with_the_new_interval_then_a_work_order(
             requires_permit: false,
             is_active: Some(true),
         },
+        1,
     )
     .await
     .expect("plan");
@@ -701,6 +702,7 @@ async fn decision_creates_a_pm_revision_with_the_new_interval_then_a_work_order(
             estimated_service_cost: None,
             change_reason: None,
         },
+        1,
     )
     .await
     .expect("version 1");
@@ -3959,7 +3961,7 @@ async fn a_reliability_decision_is_carried_out_only_by_applying_it_once_approved
         "GATE_REL_DECISION_APPLY_ONLY"
     );
     assert_eq!(
-        refusal_code(create_pm_revision_from_source(&f.db, pm_from()).await),
+        refusal_code(create_pm_revision_from_source(&f.db, pm_from(), 1).await),
         "GATE_REL_DECISION_APPLY_ONLY"
     );
     let approved = approve_decision(&f.db, decide(&d, None), f.reviewer)
@@ -3970,7 +3972,7 @@ async fn a_reliability_decision_is_carried_out_only_by_applying_it_once_approved
         "GATE_REL_DECISION_APPLY_ONLY"
     );
     assert_eq!(
-        refusal_code(create_pm_revision_from_source(&f.db, pm_from()).await),
+        refusal_code(create_pm_revision_from_source(&f.db, pm_from(), 1).await),
         "GATE_REL_DECISION_APPLY_ONLY"
     );
     assert_eq!(decision_wos(&f).await, 0);
@@ -4228,6 +4230,7 @@ async fn a_pm_version_from_a_decision_is_published_only_once_the_decision_is_app
             requires_permit: false,
             is_active: Some(true),
         },
+        1,
     )
     .await
     .expect("plan");
@@ -4246,7 +4249,7 @@ async fn a_pm_version_from_a_decision_is_published_only_once_the_decision_is_app
         estimated_service_cost: None,
         change_reason: None,
     };
-    create_pm_plan_version(&f.db, plan.id, version_input())
+    create_pm_plan_version(&f.db, plan.id, version_input(), 1)
         .await
         .expect("version 1");
     exec(
@@ -4271,6 +4274,7 @@ async fn a_pm_version_from_a_decision_is_published_only_once_the_decision_is_app
                     version_id,
                     expected_row_version: rv,
                 },
+                crate::pm::four_eyes::second_person(db).await,
             )
             .await
         }
@@ -4279,7 +4283,7 @@ async fn a_pm_version_from_a_decision_is_published_only_once_the_decision_is_app
     // A draft naming a decision still proposed here (as received from another computer, or made
     // by an older version through the generic path): never published.
     let proposed = pm_decision(&f, study_id, plan.id).await;
-    let foreign = create_pm_plan_version(&f.db, plan.id, version_input())
+    let foreign = create_pm_plan_version(&f.db, plan.id, version_input(), 1)
         .await
         .expect("draft");
     exec(

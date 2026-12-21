@@ -163,6 +163,12 @@ const PmPlanSchema = z.object({
   /** Current version from a reliability decision refused or not accepted here (AU-76b): to review. */
   source_decision_to_review: z.boolean().optional(),
   access_node_id: z.number().nullable().optional(),
+  created_by_name: z.string().nullable().optional(),
+  proposed_by_name: z.string().nullable().optional(),
+  proposed_at: z.string().nullable().optional(),
+  approved_by_name: z.string().nullable().optional(),
+  approved_at: z.string().nullable().optional(),
+  self_approved: z.number().nullable().optional(),
 });
 
 const PmPlanVersionSchema = z.object({
@@ -186,6 +192,10 @@ const PmPlanVersionSchema = z.object({
   row_version: z.number(),
   created_at: z.string(),
   updated_at: z.string(),
+  created_by_name: z.string().nullable().optional(),
+  published_by_name: z.string().nullable().optional(),
+  published_at: z.string().nullable().optional(),
+  self_published: z.number().nullable().optional(),
 });
 
 const PmOccurrenceSchema = z.object({
@@ -528,6 +538,23 @@ export function updatePmPlanVersion(
 
 export function publishPmPlanVersion(input: PublishPmPlanVersionInput): Promise<PmPlanVersion> {
   return invokeParsed("publish_pm_plan_version", { input }, PmPlanVersionSchema);
+}
+
+/**
+ * Resolves when the session user may approve the plan now (four-eyes); rejects with the server's
+ * refusal otherwise. Nothing is written: the approval is checked again when made.
+ */
+export async function checkPmPlanApproval(planId: number): Promise<void> {
+  // The screen shows the refusal next to the step: no toast for a check the user did not ask for.
+  await invoke<unknown>("check_pm_plan_approval", { planId }, { notifyOnError: false });
+}
+
+/**
+ * Resolves when the session user may publish the version now (four-eyes); rejects with the
+ * server's refusal otherwise. Nothing is written: the publish is checked again when made.
+ */
+export async function checkPmVersionPublish(versionId: number): Promise<void> {
+  await invoke<unknown>("check_pm_version_publish", { versionId }, { notifyOnError: false });
 }
 
 export function listPmOccurrences(filter: PmOccurrenceFilter): Promise<PmOccurrenceRow[]> {

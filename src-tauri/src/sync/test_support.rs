@@ -620,6 +620,41 @@ const VALUE_OVERRIDES: &[(&str, &str, &str)] = &[
     // (`wo::closeout_sync`); the generic work order has a generic status, so its task is optional.
     ("work_order_tasks", "is_mandatory", "0"),
     ("pm_plan_versions", "planned_crew_size", "2"),
+    // A received PM plan or version is judged with its author's rights here (`pm::sync_check`): the
+    // generic plan and version are drafts written by the seeded administrator (the same account on
+    // every device, holding the PM rights), not proposed, approved, published nor deleted yet.
+    ("pm_plans", "lifecycle_status", "'draft'"),
+    (
+        "pm_plans",
+        "created_by_id",
+        "(SELECT id FROM user_accounts ORDER BY id LIMIT 1)",
+    ),
+    ("pm_plans", "proposed_by_id", "NULL"),
+    ("pm_plans", "proposed_at", "NULL"),
+    ("pm_plans", "approved_by_id", "NULL"),
+    ("pm_plans", "approved_at", "NULL"),
+    ("pm_plans", "self_approved", "NULL"),
+    (
+        "pm_plans",
+        "changed_by_id",
+        "(SELECT id FROM user_accounts ORDER BY id LIMIT 1)",
+    ),
+    ("pm_plans", "delete_requested_by_id", "NULL"),
+    ("pm_plan_versions", "status", "'draft'"),
+    (
+        "pm_plan_versions",
+        "created_by_id",
+        "(SELECT id FROM user_accounts ORDER BY id LIMIT 1)",
+    ),
+    (
+        "pm_plan_versions",
+        "changed_by_id",
+        "(SELECT id FROM user_accounts ORDER BY id LIMIT 1)",
+    ),
+    ("pm_plan_versions", "published_by_id", "NULL"),
+    ("pm_plan_versions", "published_at", "NULL"),
+    ("pm_plan_versions", "self_published", "NULL"),
+    ("pm_plan_versions", "delete_requested_by_id", "NULL"),
     ("schedule_candidates", "planned_crew_size", "2"),
     // Timetables (migrations 192, 197): calendar days, a weekly cycle, percentages in range.
     ("site_work_weeks", "effective_from", "'2026-12-01'"),

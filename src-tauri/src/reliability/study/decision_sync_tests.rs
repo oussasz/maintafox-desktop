@@ -618,6 +618,7 @@ async fn a_pm_version_of_a_decision_refused_elsewhere_is_never_published() {
             requires_permit: false,
             is_active: Some(true),
         },
+        1,
     )
     .await
     .expect("plan");
@@ -639,6 +640,7 @@ async fn a_pm_version_of_a_decision_refused_elsewhere_is_never_published() {
             estimated_service_cost: None,
             change_reason: None,
         },
+        1,
     )
     .await
     .expect("version 1");
@@ -675,6 +677,7 @@ async fn a_pm_version_of_a_decision_refused_elsewhere_is_never_published() {
                     version_id: version,
                     expected_row_version: rv,
                 },
+                crate::pm::four_eyes::second_person(&f.db).await,
             )
             .await
         ),
@@ -995,10 +998,11 @@ async fn approved_plan(f: &Fixture, code: &str) -> i64 {
             requires_permit: false,
             is_active: Some(true),
         },
+        1,
     )
     .await
     .expect("plan");
-    create_pm_plan_version(&f.db, plan.id, pm_version_input())
+    create_pm_plan_version(&f.db, plan.id, pm_version_input(), 1)
         .await
         .expect("version 1");
     exec(
@@ -1042,6 +1046,7 @@ async fn publish(f: &Fixture, version: i64) -> AppResult<crate::pm::domain::PmPl
             version_id: version,
             expected_row_version: rv,
         },
+        crate::pm::four_eyes::second_person(&f.db).await,
     )
     .await
 }
@@ -1103,7 +1108,7 @@ async fn a_published_version_of_a_refused_decision_runs_flagged_and_told() {
     );
 
     // A planner publishes another version (normal PM versioning): the flag clears.
-    let next = crate::pm::queries::create_pm_plan_version(&f.db, plan, pm_version_input())
+    let next = crate::pm::queries::create_pm_plan_version(&f.db, plan, pm_version_input(), 1)
         .await
         .expect("next version");
     publish(&f, next.id).await.expect("publish another version");
@@ -1111,7 +1116,7 @@ async fn a_published_version_of_a_refused_decision_runs_flagged_and_told() {
 
     // A version received published from a decision not here (waiting): flagged too.
     let other = approved_plan(&f, "PM-ST-76B-WAIT").await;
-    let foreign = crate::pm::queries::create_pm_plan_version(&f.db, other, pm_version_input())
+    let foreign = crate::pm::queries::create_pm_plan_version(&f.db, other, pm_version_input(), 1)
         .await
         .expect("draft");
     exec(
@@ -1417,8 +1422,36 @@ async fn a_version_published_after_the_refusal_arrived_is_told_of() {
         &format!("SELECT entity_sync_id FROM pm_plan_versions WHERE id = {version}"),
     )
     .await;
+    // Published by a second person holding `pm.edit` (four-eyes judged on arrival, `pm::sync_check`).
+    let pm_edit_role = scalar(
+        &f.db,
+        &format!(
+            "SELECT rp.role_id FROM role_permissions rp JOIN permissions p ON p.id = rp.permission_id \
+             WHERE p.name = '{}' ORDER BY rp.role_id LIMIT 1",
+            crate::rbac::permissions::PM_EDIT
+        ),
+    )
+    .await;
+    exec(
+        &f.db,
+        &format!(
+            "INSERT OR IGNORE INTO user_scope_assignments (entity_sync_id, user_id, role_id, scope_type, \
+             created_at, updated_at, row_version) VALUES ('rs-usa-pm-{0}', {0}, {pm_edit_role}, 'tenant', \
+             strftime('%Y-%m-%dT%H:%M:%SZ','now'), strftime('%Y-%m-%dT%H:%M:%SZ','now'), 1)",
+            f.reviewer
+        ),
+    )
+    .await;
+    let publisher_sid = text(
+        &f,
+        &format!("SELECT entity_sync_id FROM user_accounts WHERE id = {}", f.reviewer),
+    )
+    .await;
     let mut published = wire_of(&f, "pm_plan_versions", &version_sid).await;
     published.insert("status".into(), "published".into());
+    published.insert("published_by_sync_id".into(), publisher_sid.into());
+    published.insert("published_at".into(), "2026-10-26T11:00:00Z".into());
+    published.insert("self_published".into(), 0.into());
     let o = apply_wire(&f, "pm_plan_versions", &version_sid, "upsert", &published).await;
     assert_eq!(conflict_code(&o), None, "{o:?}");
     assert_eq!(told().await, 1, "the proposer is told, the version named");

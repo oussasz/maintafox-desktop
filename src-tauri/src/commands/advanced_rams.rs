@@ -453,7 +453,7 @@ pub async fn create_pm_revision_from_rams_source(
     );
     // Writes a PM plan version: the PM right, as when a decision is applied (audit finding AU-69).
     require_permission!(state, &user, crate::rbac::permissions::PM_EDIT, PermissionScope::Global);
-    crate::reliability::rcm_loop::create_pm_revision_from_source(&state.db, input).await
+    crate::reliability::rcm_loop::create_pm_revision_from_source(&state.db, input, i64::from(user.user_id)).await
 }
 
 /// Failure mode ratio and failure rate observed for an FMECA item (criticality inputs).

@@ -282,6 +282,7 @@ pub(crate) mod m20261210_000304_work_order_real_failure;
 mod m20261210_000305_reliability_study_availability_models;
 mod m20261211_000306_reliability_study_sif;
 pub(crate) mod m20261211_000307_failure_coding_duplicates;
+mod m20261211_000308_pm_four_eyes_authors;
 mod m_test;
 
 pub struct Migrator;
@@ -568,6 +569,7 @@ impl MigratorTrait for Migrator {
             Box::new(m20261210_000305_reliability_study_availability_models::Migration),
             Box::new(m20261211_000306_reliability_study_sif::Migration),
             Box::new(m20261211_000307_failure_coding_duplicates::Migration),
+            Box::new(m20261211_000308_pm_four_eyes_authors::Migration),
         ]
     }
 }

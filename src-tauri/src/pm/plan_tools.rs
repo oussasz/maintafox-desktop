@@ -195,7 +195,12 @@ pub async fn record_pm_meter_reading(
 /// (else its latest), with the finding as change reason and as source (`source_type =
 /// 'pm_finding'`). The normal approval / publish flow applies. Asking twice for the same finding
 /// returns the draft already created.
-pub async fn create_pm_revision_from_finding(db: &DatabaseConnection, finding_id: i64) -> AppResult<PmPlanVersion> {
+/// `actor_id`: the session user, recorded as the draft's creator and the person of its last change.
+pub async fn create_pm_revision_from_finding(
+    db: &DatabaseConnection,
+    finding_id: i64,
+    actor_id: i64,
+) -> AppResult<PmPlanVersion> {
     let finding = db
         .query_one(Statement::from_sql_and_values(
             DbBackend::Sqlite,
@@ -268,6 +273,7 @@ pub async fn create_pm_revision_from_finding(db: &DatabaseConnection, finding_id
             estimated_service_cost: base.estimated_service_cost,
             change_reason: Some(description.trim().to_string()),
         },
+        actor_id,
     )
     .await?;
     db.execute(Statement::from_sql_and_values(

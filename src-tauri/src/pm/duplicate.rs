@@ -202,11 +202,12 @@ fn meter_not_expected() -> AppError {
 }
 
 /// Creates the copy (see the module docs). The caller has checked `pm.create` at
-/// [`target_anchor`]; `actor_id` is the session user (audit).
+/// [`target_anchor`]; `actor_id` is the session user (audit; the copy's creator and the person of
+/// its last change).
 pub async fn duplicate_pm_plan(
     db: &DatabaseConnection,
     input: DuplicatePmPlanInput,
-    actor_id: Option<i64>,
+    actor_id: i64,
 ) -> AppResult<DuplicatePmPlanResult> {
     let source = queries::get_pm_plan(db, input.source_plan_id).await?;
     let base = source_version(db, &source).await?;
@@ -253,6 +254,7 @@ pub async fn duplicate_pm_plan(
             requires_permit: source.requires_permit == 1,
             is_active: None,
         },
+        actor_id,
     )
     .await?;
     let version = queries::create_pm_plan_version_in_with(
@@ -278,6 +280,7 @@ pub async fn duplicate_pm_plan(
             change_reason: Some(copied_from.clone()),
         },
         meter_to_choose,
+        actor_id,
     )
     .await?;
     // The audit names the new plan by its sync id, the same on every PC: a draft plan can be
@@ -291,7 +294,7 @@ pub async fn duplicate_pm_plan(
             action_code: "pm.plan.duplicated".to_string(),
             target_type: Some("pm_plan".to_string()),
             target_id: Some(plan_sync_id),
-            actor_id,
+            actor_id: Some(actor_id),
             auth_context: "session".to_string(),
             result: "success".to_string(),
             before_hash: None,

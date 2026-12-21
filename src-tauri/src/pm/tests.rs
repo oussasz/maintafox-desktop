@@ -48,6 +48,7 @@ async fn create_plan_with_published_version(
             requires_permit: false,
             is_active: Some(true),
         },
+        1,
     )
     .await
     .expect("create plan");
@@ -59,6 +60,7 @@ async fn create_plan_with_published_version(
             expected_row_version: plan.row_version,
             next_status: "proposed".to_string(),
         },
+        1,
     )
     .await
     .expect("propose plan");
@@ -70,6 +72,7 @@ async fn create_plan_with_published_version(
             expected_row_version: proposed.row_version,
             next_status: "approved".to_string(),
         },
+        crate::pm::four_eyes::second_person(db).await,
     )
     .await
     .expect("approve plan");
@@ -92,6 +95,7 @@ async fn create_plan_with_published_version(
             estimated_service_cost: None,
             change_reason: None,
         },
+        1,
     )
     .await
     .expect("create version");
@@ -102,6 +106,7 @@ async fn create_plan_with_published_version(
             version_id: version.id,
             expected_row_version: version.row_version,
         },
+        crate::pm::four_eyes::second_person(db).await,
     )
     .await
     .expect("publish version");
@@ -128,6 +133,7 @@ async fn lifecycle_requires_valid_transition() {
             requires_permit: false,
             is_active: Some(true),
         },
+        1,
     )
     .await
     .expect("create plan");
@@ -139,6 +145,7 @@ async fn lifecycle_requires_valid_transition() {
             expected_row_version: plan.row_version,
             next_status: "active".to_string(),
         },
+        1,
     )
     .await
     .expect_err("draft -> active must fail");
@@ -163,6 +170,7 @@ async fn stale_row_version_is_rejected() {
             requires_permit: false,
             is_active: Some(true),
         },
+        1,
     )
     .await
     .expect("create plan");
@@ -183,6 +191,7 @@ async fn stale_row_version_is_rejected() {
             requires_permit: None,
             is_active: None,
         },
+        1,
     )
     .await
     .expect("first update");
@@ -203,6 +212,7 @@ async fn stale_row_version_is_rejected() {
             requires_permit: None,
             is_active: None,
         },
+        1,
     )
     .await
     .expect_err("stale row version must fail");
@@ -860,6 +870,7 @@ async fn planning_readiness_projection_returns_blockers_without_scheduler_side_e
             estimated_service_cost: None,
             change_reason: Some("readiness blockers".to_string()),
         },
+        1,
     )
     .await
     .expect("create readiness version");
@@ -870,6 +881,7 @@ async fn planning_readiness_projection_returns_blockers_without_scheduler_side_e
             version_id: readiness_version.id,
             expected_row_version: readiness_version.row_version,
         },
+        crate::pm::four_eyes::second_person(&db).await,
     )
     .await
     .expect("publish readiness version");
@@ -891,6 +903,7 @@ async fn planning_readiness_projection_returns_blockers_without_scheduler_side_e
             requires_permit: Some(true),
             is_active: None,
         },
+        1,
     )
     .await
     .expect("update plan permit/shutdown flags");
@@ -977,6 +990,7 @@ async fn governance_kpi_report_returns_transparent_derivations() {
             estimated_service_cost: None,
             change_reason: Some("kpi effort baseline".to_string()),
         },
+        1,
     )
     .await
     .expect("create kpi version");
@@ -987,6 +1001,7 @@ async fn governance_kpi_report_returns_transparent_derivations() {
             version_id: kpi_version.id,
             expected_row_version: kpi_version.row_version,
         },
+        crate::pm::four_eyes::second_person(&db).await,
     )
     .await
     .expect("publish kpi version");
@@ -1303,6 +1318,7 @@ async fn meter_reading_hook_generates_for_equipment_scope() {
             requires_permit: false,
             is_active: Some(true),
         },
+        1,
     )
     .await
     .expect("create plan");
@@ -1314,6 +1330,7 @@ async fn meter_reading_hook_generates_for_equipment_scope() {
             expected_row_version: plan.row_version,
             next_status: "proposed".to_string(),
         },
+        1,
     )
     .await
     .expect("propose");
@@ -1324,6 +1341,7 @@ async fn meter_reading_hook_generates_for_equipment_scope() {
             expected_row_version: proposed.row_version,
             next_status: "approved".to_string(),
         },
+        crate::pm::four_eyes::second_person(&db).await,
     )
     .await
     .expect("approve");
@@ -1345,6 +1363,7 @@ async fn meter_reading_hook_generates_for_equipment_scope() {
             estimated_service_cost: None,
             change_reason: None,
         },
+        1,
     )
     .await
     .expect("version");
@@ -1354,6 +1373,7 @@ async fn meter_reading_hook_generates_for_equipment_scope() {
             version_id: version.id,
             expected_row_version: version.row_version,
         },
+        crate::pm::four_eyes::second_person(&db).await,
     )
     .await
     .expect("publish");
@@ -1613,6 +1633,7 @@ async fn generated_occurrence(db: &DatabaseConnection, code: &str) -> crate::pm:
             requires_permit: true,
             is_active: Some(true),
         },
+        1,
     )
     .await
     .expect("create plan");
@@ -1625,6 +1646,11 @@ async fn generated_occurrence(db: &DatabaseConnection, code: &str) -> crate::pm:
                 plan_id: plan.id,
                 expected_row_version: plan_rv,
                 next_status: next.to_string(),
+            },
+            if next == "approved" {
+                crate::pm::four_eyes::second_person(db).await
+            } else {
+                1
             },
         )
         .await
@@ -1652,6 +1678,7 @@ async fn generated_occurrence(db: &DatabaseConnection, code: &str) -> crate::pm:
             estimated_service_cost: None,
             change_reason: None,
         },
+        1,
     )
     .await
     .expect("create version");
@@ -1661,6 +1688,7 @@ async fn generated_occurrence(db: &DatabaseConnection, code: &str) -> crate::pm:
             version_id: version.id,
             expected_row_version: version.row_version,
         },
+        crate::pm::four_eyes::second_person(db).await,
     )
     .await
     .expect("publish");

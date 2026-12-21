@@ -3,11 +3,12 @@
  * (`access_node_id`), not the "held anywhere" set; a family / criticality-group plan (no node) is
  * read at node 0, the plant-wide rights only.
  */
-import { render, screen } from "@testing-library/react";
+import { render, screen, waitFor } from "@testing-library/react";
 import { MemoryRouter } from "react-router-dom";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { PmPlanDetailDialog } from "@/components/pm/PmPlanDetailDialog";
+import { checkPmPlanApproval } from "@/services/pm-service";
 import type { PmPlanRow } from "@/services/pm-service";
 import { P } from "@shared/rbac/permissions.generated";
 
@@ -22,6 +23,12 @@ vi.mock("@/hooks/use-permissions", () => ({
     canAny: (...ps: string[]) => ps.some((p) => heldAnywhere.perms.has(p)),
     isLoading: false,
   }),
+}));
+// Four-eyes asked of the server (`check_pm_plan_approval`): allowed unless a test says otherwise.
+vi.mock("@/services/pm-service", async (importOriginal) => ({
+  ...(await importOriginal<Record<string, unknown>>()),
+  checkPmPlanApproval: vi.fn().mockResolvedValue(undefined),
+  checkPmVersionPublish: vi.fn().mockResolvedValue(undefined),
 }));
 vi.mock("@/services/reference-service", () => ({
   listPublishedReferenceValuesByDomainCode: vi.fn().mockResolvedValue([]),
@@ -171,11 +178,26 @@ describe("PM plan actions follow the rights at the plan's site", () => {
     expect(screen.getByRole("button", { name: "Edit plan" })).toHaveAttribute("title", NO_SITE);
   });
 
-  it("enables everything for a plant-wide holder on a family plan", () => {
+  it("enables everything for a plant-wide holder on a family plan", async () => {
     rightsAt.byNode.set(0, ALL_PM);
     renderDialog({ ...plan, asset_scope_type: "family", access_node_id: null });
-    expect(screen.getByRole("button", { name: "Approve" })).toBeEnabled();
+    // Greyed while four-eyes is asked of the server, enabled once it answers.
+    await waitFor(() => expect(screen.getByRole("button", { name: "Approve" })).toBeEnabled());
     expect(screen.getByRole("button", { name: "Edit plan" })).toBeEnabled();
     expect(screen.queryByTestId("pm-plan-site-reason")).not.toBeInTheDocument();
+  });
+
+  it("greys Approve with the server's four-eyes reason when the user may not approve", async () => {
+    rightsAt.byNode.set(0, ALL_PM);
+    const reason = "You created or proposed plan PM-1: another person approves it (four-eyes).";
+    vi.mocked(checkPmPlanApproval).mockRejectedValueOnce(new Error(reason));
+    renderDialog({ ...plan, asset_scope_type: "family", access_node_id: null });
+    await waitFor(() =>
+      expect(screen.getByTestId("pm-plan-approval-refusal")).toHaveTextContent(reason),
+    );
+    const approve = screen.getByRole("button", { name: "Approve" });
+    expect(approve).toBeDisabled();
+    expect(approve).toHaveAttribute("title", reason);
+    expect(checkPmPlanApproval).toHaveBeenCalledWith(plan.id);
   });
 });

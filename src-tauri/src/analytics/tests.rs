@@ -234,6 +234,7 @@ async fn seed_dataset(db: &DatabaseConnection) -> Data {
             requires_permit: false,
             is_active: Some(true),
         },
+        1,
     )
     .await
     .expect("pm plan");
@@ -255,6 +256,7 @@ async fn seed_dataset(db: &DatabaseConnection) -> Data {
             estimated_service_cost: None,
             change_reason: None,
         },
+        1,
     )
     .await
     .expect("pm version");

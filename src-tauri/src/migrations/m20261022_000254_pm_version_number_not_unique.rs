@@ -162,12 +162,17 @@ mod tests {
     }
 
     /// Every row of the table, every column, in id order.
-    async fn versions_snapshot(db: &DatabaseConnection) -> Vec<String> {
-        let columns = strings(
+    async fn version_columns(db: &DatabaseConnection) -> Vec<String> {
+        strings(
             db,
             "SELECT name FROM pragma_table_info('pm_plan_versions') ORDER BY cid",
         )
-        .await;
+        .await
+    }
+
+    /// Every row of `pm_plan_versions`, limited to `columns` (the columns the table had before the
+    /// migration: later migrations add columns that the older rows do not have).
+    async fn versions_snapshot(db: &DatabaseConnection, columns: &[String]) -> Vec<String> {
         let quoted: Vec<String> = columns.iter().map(|c| format!("quote(\"{c}\")")).collect();
         strings(
             db,
@@ -244,7 +249,8 @@ mod tests {
         )
         .await;
 
-        let rows_before = versions_snapshot(&db).await;
+        let columns_before = version_columns(&db).await;
+        let rows_before = versions_snapshot(&db, &columns_before).await;
         let sequence_before = sequence(&db).await;
         let triggers_before = strings(
             &db,
@@ -258,7 +264,7 @@ mod tests {
         crate::migrations::Migrator::up(&db, None).await.expect("migration 254");
 
         assert_eq!(
-            versions_snapshot(&db).await,
+            versions_snapshot(&db, &columns_before).await,
             rows_before,
             "every row, id and value kept"
         );

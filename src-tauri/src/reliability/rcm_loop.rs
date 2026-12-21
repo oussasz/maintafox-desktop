@@ -645,14 +645,16 @@ fn refuse_governed_source(source_type: &str) -> AppResult<()> {
 
 /// Creates a draft PM plan version from the plan's latest version (new trigger when given),
 /// records its source, and links the source to it. The version stays a draft: publishing it
-/// goes through the normal PM review. The version and its links are written together.
+/// goes through the normal PM review. The version and its links are written together. `actor_id`
+/// (the session user) is recorded as the version's creator and the person of its last change.
 pub async fn create_pm_revision_from_source(
     db: &DatabaseConnection,
     input: PmRevisionFromSourceInput,
+    actor_id: i64,
 ) -> AppResult<SourceAction> {
     refuse_governed_source(&input.source_type)?;
     let txn = db.begin().await?;
-    let action = create_pm_revision_from_source_in(&txn, input).await?;
+    let action = create_pm_revision_from_source_in(&txn, input, actor_id).await?;
     txn.commit().await?;
     Ok(action)
 }
@@ -662,6 +664,7 @@ pub async fn create_pm_revision_from_source(
 pub(crate) async fn create_pm_revision_from_source_in(
     db: &impl ConnectionTrait,
     input: PmRevisionFromSourceInput,
+    actor_id: i64,
 ) -> AppResult<SourceAction> {
     let ctx = load_source(db, &input.source_type, input.source_id).await?;
     if let Some(tactic) = &ctx.tactic {
@@ -726,6 +729,7 @@ pub(crate) async fn create_pm_revision_from_source_in(
             estimated_service_cost: get_f("estimated_service_cost")?,
             change_reason: Some(format!("{note} — {}: {}", input.source_type, ctx.label)),
         },
+        actor_id,
     )
     .await?;
 

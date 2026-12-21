@@ -139,10 +139,11 @@ async fn source_plan(db: &DatabaseConnection, code: &str, strategy: &str, trigge
             requires_permit: true,
             is_active: Some(true),
         },
+        1,
     )
     .await
     .expect("source plan");
-    let version = queries::create_pm_plan_version(db, plan.id, version_input(trigger, "initial"))
+    let version = queries::create_pm_plan_version(db, plan.id, version_input(trigger, "initial"), 1)
         .await
         .expect("source version");
     if publish {
@@ -153,6 +154,7 @@ async fn source_plan(db: &DatabaseConnection, code: &str, strategy: &str, trigge
                 version_id: version.id,
                 expected_row_version: version.row_version,
             },
+            crate::pm::four_eyes::second_person(db).await,
         )
         .await
         .expect("publish source");
@@ -169,6 +171,11 @@ async fn approve(db: &DatabaseConnection, plan_id: i64) {
                 plan_id,
                 expected_row_version: plan.row_version,
                 next_status: next.to_string(),
+            },
+            if next == "approved" {
+                crate::pm::four_eyes::second_person(db).await
+            } else {
+                1
             },
         )
         .await
@@ -242,6 +249,7 @@ async fn a_copy_is_a_new_draft_v1_with_the_published_content_and_none_of_the_his
         &db,
         source_id,
         version_input(r#"{"interval_value":9,"interval_unit":"week"}"#, "draft v2"),
+        1,
     )
     .await
     .expect("draft v2");
@@ -254,7 +262,7 @@ async fn a_copy_is_a_new_draft_v1_with_the_published_content_and_none_of_the_his
         .find(|v| v.status == "published")
         .expect("published");
 
-    let copy = duplicate::duplicate_pm_plan(&db, copy_input(source_id, " pm-copy "), Some(1))
+    let copy = duplicate::duplicate_pm_plan(&db, copy_input(source_id, " pm-copy "), 1)
         .await
         .expect("duplicate");
 
@@ -383,10 +391,11 @@ async fn without_a_published_version_the_latest_draft_is_copied_and_without_any_
         &db,
         source_id,
         version_input(r#"{"interval_value":6,"interval_unit":"week"}"#, "draft v2"),
+        1,
     )
     .await
     .expect("draft v2");
-    let copy = duplicate::duplicate_pm_plan(&db, copy_input(source_id, "PM-DRAFT-COPY"), Some(1))
+    let copy = duplicate::duplicate_pm_plan(&db, copy_input(source_id, "PM-DRAFT-COPY"), 1)
         .await
         .expect("duplicate");
     let trigger: Value = serde_json::from_str(&copy.version.trigger_definition_json).unwrap();
@@ -409,10 +418,11 @@ async fn without_a_published_version_the_latest_draft_is_copied_and_without_any_
             requires_permit: false,
             is_active: None,
         },
+        1,
     )
     .await
     .expect("empty plan");
-    let err = duplicate::duplicate_pm_plan(&db, copy_input(empty.id, "PM-EMPTY-COPY"), Some(1))
+    let err = duplicate::duplicate_pm_plan(&db, copy_input(empty.id, "PM-EMPTY-COPY"), 1)
         .await
         .expect_err("nothing to copy");
     assert!(gate(&err).starts_with("GATE_PM_NO_VERSION_TO_COPY"), "{err:?}");
@@ -425,11 +435,11 @@ async fn a_code_already_used_is_refused_and_nothing_is_written() {
     let plans = count(&db, "SELECT COUNT(*) AS n FROM pm_plans").await;
     let versions = count(&db, "SELECT COUNT(*) AS n FROM pm_plan_versions").await;
     // Same code typed in lower case with spaces: the normal code rule makes it the same code.
-    let err = duplicate::duplicate_pm_plan(&db, copy_input(source_id, " pm-taken"), Some(1))
+    let err = duplicate::duplicate_pm_plan(&db, copy_input(source_id, " pm-taken"), 1)
         .await
         .expect_err("code taken");
     assert!(gate(&err).starts_with("GATE_PM_PLAN_CODE_TAKEN"), "{err:?}");
-    let err = duplicate::duplicate_pm_plan(&db, copy_input(source_id, "  "), Some(1))
+    let err = duplicate::duplicate_pm_plan(&db, copy_input(source_id, "  "), 1)
         .await
         .expect_err("code required");
     assert!(gate(&err).starts_with("GATE_PM_PLAN_CODE_TITLE_REQUIRED"), "{err:?}");
@@ -455,9 +465,7 @@ async fn a_meter_trigger_keeps_a_meter_only_of_the_target_asset_with_the_same_un
     // Same unit on the target pump: kept, on the chosen meter; the source reading is not copied.
     let mut input = copy_input(source_id, "PM-METER-B");
     input.target_meter_id = Some(METER_B_HOURS);
-    let copy = duplicate::duplicate_pm_plan(&db, input, Some(1))
-        .await
-        .expect("same unit");
+    let copy = duplicate::duplicate_pm_plan(&db, input, 1).await.expect("same unit");
     let trigger: Value = serde_json::from_str(&copy.version.trigger_definition_json).unwrap();
     assert_eq!(trigger["asset_meter_id"], METER_B_HOURS);
     assert_eq!(trigger["interval_value"], 250);
@@ -469,7 +477,7 @@ async fn a_meter_trigger_keeps_a_meter_only_of_the_target_asset_with_the_same_un
     for meter in [METER_B_KM, METER_B_HOURS_OFF, METER_A_HOURS] {
         let mut input = copy_input(source_id, &format!("PM-METER-X{meter}"));
         input.target_meter_id = Some(meter);
-        let err = duplicate::duplicate_pm_plan(&db, input, Some(1))
+        let err = duplicate::duplicate_pm_plan(&db, input, 1)
             .await
             .expect_err("meter refused");
         assert!(
@@ -482,7 +490,7 @@ async fn a_meter_trigger_keeps_a_meter_only_of_the_target_asset_with_the_same_un
     let calendar_id = source_plan(&db, "PM-CAL", "fixed", CALENDAR, true).await;
     let mut input = copy_input(calendar_id, "PM-CAL-B");
     input.target_meter_id = Some(METER_B_HOURS);
-    let err = duplicate::duplicate_pm_plan(&db, input, Some(1))
+    let err = duplicate::duplicate_pm_plan(&db, input, 1)
         .await
         .expect_err("no meter expected");
     assert!(gate(&err).starts_with("GATE_PM_COPY_METER_NOT_EXPECTED"), "{err:?}");
@@ -492,7 +500,7 @@ async fn a_meter_trigger_keeps_a_meter_only_of_the_target_asset_with_the_same_un
 async fn a_meter_left_to_choose_blocks_publishing_until_it_is_chosen() {
     let db = setup().await;
     let source_id = source_plan(&db, "PM-METER2", "meter", METER_TRIGGER, true).await;
-    let copy = duplicate::duplicate_pm_plan(&db, copy_input(source_id, "PM-METER2-B"), Some(1))
+    let copy = duplicate::duplicate_pm_plan(&db, copy_input(source_id, "PM-METER2-B"), 1)
         .await
         .expect("meter left to choose");
     assert!(copy.meter_to_choose);
@@ -511,6 +519,7 @@ async fn a_meter_left_to_choose_blocks_publishing_until_it_is_chosen() {
             version_id: copy.version.id,
             expected_row_version: copy.version.row_version,
         },
+        crate::pm::four_eyes::second_person(&db).await,
     )
     .await
     .expect_err("publish refused");
@@ -537,6 +546,7 @@ async fn a_meter_left_to_choose_blocks_publishing_until_it_is_chosen() {
             estimated_service_cost: None,
             change_reason: None,
         },
+        1,
     )
     .await
     .expect("edit before choosing the meter");
@@ -560,6 +570,7 @@ async fn a_meter_left_to_choose_blocks_publishing_until_it_is_chosen() {
             estimated_service_cost: None,
             change_reason: None,
         },
+        1,
     )
     .await
     .expect("meter chosen");
@@ -569,6 +580,7 @@ async fn a_meter_left_to_choose_blocks_publishing_until_it_is_chosen() {
             version_id: chosen.id,
             expected_row_version: chosen.row_version,
         },
+        crate::pm::four_eyes::second_person(&db).await,
     )
     .await
     .expect("publish once the meter is chosen");
@@ -678,7 +690,7 @@ async fn a_failure_after_the_plan_row_is_written_leaves_nothing_behind() {
     let versions = count(&db, "SELECT COUNT(*) AS n FROM pm_plan_versions").await;
     let audits = count(&db, "SELECT COUNT(*) AS n FROM audit_events").await;
 
-    let err = duplicate::duplicate_pm_plan(&db, copy_input(source_id, "PM-ROLLBACK-B"), Some(1))
+    let err = duplicate::duplicate_pm_plan(&db, copy_input(source_id, "PM-ROLLBACK-B"), 1)
         .await
         .expect_err("version refused");
     assert!(gate(&err).starts_with("GATE_PM_SKILL_UNKNOWN"), "{err:?}");
@@ -712,9 +724,7 @@ async fn a_calendar_plan_with_a_meter_block_follows_the_same_meter_rule() {
         // A meter of the target pump with the same unit: the block keeps a meter, that one.
         let mut input = copy_input(source_id, &format!("{code}-B"));
         input.target_meter_id = Some(METER_B_HOURS);
-        let copy = duplicate::duplicate_pm_plan(&db, input, Some(1))
-            .await
-            .expect("same unit");
+        let copy = duplicate::duplicate_pm_plan(&db, input, 1).await.expect("same unit");
         assert!(!copy.meter_to_choose, "{strategy}");
         let trigger: Value = serde_json::from_str(&copy.version.trigger_definition_json).unwrap();
         assert_eq!(trigger["interval_value"], 3, "{strategy}: calendar part copied");
@@ -730,7 +740,7 @@ async fn a_calendar_plan_with_a_meter_block_follows_the_same_meter_rule() {
         // Another unit: refused, nothing written.
         let mut input = copy_input(source_id, &format!("{code}-KM"));
         input.target_meter_id = Some(METER_B_KM);
-        let err = duplicate::duplicate_pm_plan(&db, input, Some(1))
+        let err = duplicate::duplicate_pm_plan(&db, input, 1)
             .await
             .expect_err("other unit");
         assert!(
@@ -739,7 +749,7 @@ async fn a_calendar_plan_with_a_meter_block_follows_the_same_meter_rule() {
         );
 
         // No meter chosen: the block's meter is left blank and publishing waits for it.
-        let copy = duplicate::duplicate_pm_plan(&db, copy_input(source_id, &format!("{code}-LATER")), Some(1))
+        let copy = duplicate::duplicate_pm_plan(&db, copy_input(source_id, &format!("{code}-LATER")), 1)
             .await
             .expect("meter left to choose");
         assert!(copy.meter_to_choose, "{strategy}");
@@ -754,6 +764,7 @@ async fn a_calendar_plan_with_a_meter_block_follows_the_same_meter_rule() {
                 version_id: copy.version.id,
                 expected_row_version: copy.version.row_version,
             },
+            crate::pm::four_eyes::second_person(&db).await,
         )
         .await
         .expect_err("publish refused");

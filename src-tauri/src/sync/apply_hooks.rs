@@ -127,6 +127,13 @@
 //!   refused as a `MSG_AUTHOR_NOT_ALLOWED` conflict otherwise; a message's file stays under its
 //!   message's folder; no messaging row, nor a message's file, is deleted by sync
 //!   (`messaging::sync_check`);
+//! - `pm_plans` / `pm_plan_versions`: a change is judged with the PM rights its author holds here
+//!   now at the plan's anchor (`pm.create`, `pm.edit`, `pm.approve` for an approval), four-eyes on
+//!   an approval or a publish where the site did not opt out here; a delete of a plan or version
+//!   past draft, or with occurrences here, is refused and the deleter's `pm.delete` judged;
+//!   refused as a `PM_CHANGE_UNAUTHORISED` conflict, an approval or publish naming nobody as
+//!   `PM_CHANGE_AUTHOR_UNKNOWN`, a change without its author applied and audited
+//!   (`pm::sync_check`).
 //! - `media_attachments`: the file is queued for download from object storage
 //!   (`sync_media_downloads`, worked by the sync worker); a deleted row drops a pending download.
 //! - `inspection_anomalies`: an anomaly is decided here only by routing or deferring it; a received
@@ -281,6 +288,11 @@ pub(crate) async fn before_upsert_checked(
             Some(crate::permit::sync_check::inbound_permit_type_check(conn, entity_sync_id, payload).await?)
         }
         "work_permits" => Some(crate::permit::sync_check::inbound_permit_check(conn, entity_sync_id, payload).await?),
+        // A plan or version change judged with its author's PM rights here now, four-eyes on an
+        // approval or a publish (`pm::sync_check`).
+        "pm_plans" | "pm_plan_versions" => {
+            Some(crate::pm::sync_check::inbound_check(conn, layout.def.entity_type, entity_sync_id, payload).await?)
+        }
         // Four-eyes on a count variance above the tolerance (D11, `inventory::count_four_eyes`).
         "inventory_count_lines" => {
             Some(crate::inventory::count_four_eyes::inbound_count_line_check(conn, entity_sync_id, payload).await?)
@@ -671,6 +683,11 @@ pub(crate) async fn before_delete_checked(
         | "permit_workers"
         | "permit_personal_locks" => {
             crate::permit::sync_check::inbound_delete_check(conn, layout.def.entity_type, entity_sync_id).await?
+        }
+        // A plan or version past draft is never deleted by sync; the deleter's `pm.delete` is
+        // judged here (`pm::sync_check::inbound_delete_check`).
+        "pm_plans" | "pm_plan_versions" => {
+            crate::pm::sync_check::inbound_delete_check(conn, layout.def.entity_type, entity_sync_id).await?
         }
         // Rows of the safety rule notice are local to each PC: never deleted by sync.
         "notification_rules"
