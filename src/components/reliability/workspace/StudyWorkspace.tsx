@@ -115,8 +115,14 @@ export type WsTab = { kind: "model"; key: ModelKey } | { kind: "doc"; key: DocKe
 /** Documents that have a tab of their own; the others open from the Document menu. */
 const MAIN_DOCS: readonly DocKey[] = ["life", "fmeca", "rcm"];
 const ALL_DOCS: readonly DocKey[] = ["life", "fmeca", "rcm", "data", "ishikawa", "decisions"];
-/** Documents drawn on a canvas (cards, palette, panel) that bring their own pane. */
-const GRIF_DOCS: ReadonlySet<DocKey> = new Set<DocKey>(["life", "fmeca", "rcm", "data"]);
+/** Documents drawn on a canvas (cards, palette, panel; Ishikawa: the diagram editor) with their own pane. */
+const GRIF_DOCS: ReadonlySet<DocKey> = new Set<DocKey>([
+  "life",
+  "fmeca",
+  "rcm",
+  "data",
+  "ishikawa",
+]);
 const MODELS: readonly { key: ModelKey; soon?: boolean }[] = [
   { key: "rbd" },
   { key: "fta" },
@@ -777,6 +783,8 @@ export function StudyWorkspace({
     ...docHistory,
     saveDisabled: true,
     docMode: true,
+    // The fishbone editor has its own zoom controls; the other documents zoom their cards.
+    viewOff: active.kind === "doc" && active.key === "ishikawa",
   };
   // ── Advanced tools ─────────────────────────────────────────────────────────────────────────
   const advancedActions: MenuActions = {

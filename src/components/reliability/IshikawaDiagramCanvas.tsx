@@ -364,10 +364,12 @@ function IshikawaDiagramInner({
   equipmentId,
   onPromoteToFmeca,
   onDirtyChange,
+  fill = false,
 }: {
   equipmentId: number;
   onPromoteToFmeca?: (promotion: IshikawaFmecaPromotion) => void;
   onDirtyChange?: (dirty: boolean) => void;
+  fill?: boolean;
 }) {
   const { t, i18n } = useTranslation("reliability");
   const { info } = useSession();
@@ -740,7 +742,7 @@ function IshikawaDiagramInner({
   }
 
   return (
-    <div className="flex flex-col gap-f8">
+    <div className={cn("flex flex-col gap-f8", fill && "h-full min-h-0 p-f8")}>
       {ctxMenu ? (
         // One menu per right-click (the key re-anchors it): the shared dropdown, opened at the
         // pointer through an invisible, zero-size trigger.
@@ -846,7 +848,7 @@ function IshikawaDiagramInner({
         description={t("governance.unsavedBody")}
         confirmLabel={t("governance.unsavedDiscard")}
       />
-      <div className={cn(mfCard.insetCanvas, "h-[860px] min-h-[860px]")}>
+      <div className={cn(mfCard.insetCanvas, fill ? "min-h-0 flex-1" : "h-[860px] min-h-[860px]")}>
         <ReactFlow
           key={flowMountKey}
           nodes={nodes}
@@ -1072,12 +1074,15 @@ export function IshikawaDiagramCanvas({
   equipmentId,
   onPromoteToFmeca,
   onDirtyChange,
+  fill = false,
 }: {
   equipmentId: number;
   /** Hands a cause to the study's FMECA form; without it a cause can only become a work order. */
   onPromoteToFmeca?: (promotion: IshikawaFmecaPromotion) => void;
   /** Told when the canvas holds changes "Save diagram" has not stored yet. */
   onDirtyChange?: (dirty: boolean) => void;
+  /** Takes the height of its container (the study workspace pane) instead of a fixed height. */
+  fill?: boolean;
 }) {
   return (
     <ReactFlowProvider>
@@ -1085,6 +1090,7 @@ export function IshikawaDiagramCanvas({
         equipmentId={equipmentId}
         {...(onPromoteToFmeca ? { onPromoteToFmeca } : {})}
         {...(onDirtyChange ? { onDirtyChange } : {})}
+        fill={fill}
       />
     </ReactFlowProvider>
   );

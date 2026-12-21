@@ -28,10 +28,11 @@ export function DocPanel<K extends string>({
   inspector,
 }: {
   tabs: readonly DocPanelTab[];
-  doc: DocLayoutState<K>;
+  /** The canvas layout; absent on a document with no cards (Ishikawa): no card inspector, no reset. */
+  doc?: DocLayoutState<K>;
   editable: boolean;
   /** Name of a card, from its kind. */
-  cardTitle: (kind: K) => string;
+  cardTitle?: (kind: K) => string;
   /**
    * What the study itself has selected (a row of its worksheet…): shown in place of the card or
    * note inspector while given; the layout reset stays. Absent, the card or note inspector shows.
@@ -44,9 +45,10 @@ export function DocPanel<K extends string>({
   const [seen, setSeen] = useState<readonly string[]>(tabs[0] ? [tabs[0].key] : []);
   const uid = useId();
   const current = tabs.find((x) => x.key === tab) ?? tabs[0];
-  const first = doc.selection.length === 1 ? doc.selection[0] : undefined;
-  const card = first ? (doc.layout.widgets.find((w) => w.id === first) ?? null) : null;
-  const note = first ? (doc.layout.texts.find((x) => x.id === first) ?? null) : null;
+  const first = doc && doc.selection.length === 1 ? doc.selection[0] : undefined;
+  const card = first && doc ? (doc.layout.widgets.find((w) => w.id === first) ?? null) : null;
+  const note = first && doc ? (doc.layout.texts.find((x) => x.id === first) ?? null) : null;
+  const hasInspector = inspector != null && inspector !== false;
 
   return (
     <aside className="flex min-h-0 min-w-0 flex-col border-l border-surface-border bg-surface-1">
@@ -96,73 +98,75 @@ export function DocPanel<K extends string>({
           </div>
         );
       })}
-      <section
-        aria-label={t("rams.workspace.doc.inspector.title")}
-        className="grid shrink-0 gap-f8 border-t border-surface-border p-f13"
-      >
-        <h3 className="m-0 text-xs font-medium text-text-muted">
-          {t("rams.workspace.doc.inspector.title")}
-        </h3>
-        {/* `false` (a condition that does not hold) is no override either. */}
-        {inspector != null && inspector !== false ? (
-          inspector
-        ) : card ? (
-          <div className="flex items-center justify-between gap-f8">
-            <span className="min-w-0 truncate text-sm font-semibold text-text-primary">
-              {cardTitle(card.kind)}
-            </span>
-            {editable ? (
-              <Button
-                variant="outline"
-                className="h-f34 shrink-0 gap-f8 rounded-full"
-                onClick={() => doc.removeItems([card.id])}
-              >
-                <Trash2 className="size-f13" aria-hidden />
-                {t("rams.workspace.doc.inspector.remove")}
-              </Button>
-            ) : null}
-          </div>
-        ) : note ? (
-          <>
-            <label className="grid gap-f5 text-xs font-medium text-text-muted">
-              {t("rams.workspace.doc.inspector.note")}
-              <Input
-                value={note.text}
-                disabled={!editable}
-                onChange={(e) =>
-                  doc.edit((l) => setText(l, note.id, e.target.value), `note:${note.id}`)
-                }
-              />
-            </label>
-            {editable ? (
-              <div>
+      {doc || hasInspector ? (
+        <section
+          aria-label={t("rams.workspace.doc.inspector.title")}
+          className="grid shrink-0 gap-f8 border-t border-surface-border p-f13"
+        >
+          <h3 className="m-0 text-xs font-medium text-text-muted">
+            {t("rams.workspace.doc.inspector.title")}
+          </h3>
+          {/* `false` (a condition that does not hold) is no override either. */}
+          {hasInspector ? (
+            inspector
+          ) : card && doc ? (
+            <div className="flex items-center justify-between gap-f8">
+              <span className="min-w-0 truncate text-sm font-semibold text-text-primary">
+                {cardTitle?.(card.kind) ?? card.kind}
+              </span>
+              {editable ? (
                 <Button
                   variant="outline"
-                  className="h-f34 gap-f8 rounded-full"
-                  onClick={() => doc.removeItems([note.id])}
+                  className="h-f34 shrink-0 gap-f8 rounded-full"
+                  onClick={() => doc.removeItems([card.id])}
                 >
                   <Trash2 className="size-f13" aria-hidden />
-                  {t("rams.workspace.doc.inspector.removeNote")}
+                  {t("rams.workspace.doc.inspector.remove")}
                 </Button>
-              </div>
-            ) : null}
-          </>
-        ) : (
-          <p className="m-0 text-sm text-text-muted">
-            {doc.selection.length > 1
-              ? t("rams.workspace.doc.inspector.many")
-              : t("rams.workspace.doc.inspector.none")}
-          </p>
-        )}
-        {editable ? (
-          <div>
-            <Button variant="ghost" className="h-f34 gap-f8 rounded-full" onClick={doc.reset}>
-              <RotateCcw className="size-f13" aria-hidden />
-              {t("rams.workspace.doc.resetLayout")}
-            </Button>
-          </div>
-        ) : null}
-      </section>
+              ) : null}
+            </div>
+          ) : note && doc ? (
+            <>
+              <label className="grid gap-f5 text-xs font-medium text-text-muted">
+                {t("rams.workspace.doc.inspector.note")}
+                <Input
+                  value={note.text}
+                  disabled={!editable}
+                  onChange={(e) =>
+                    doc.edit((l) => setText(l, note.id, e.target.value), `note:${note.id}`)
+                  }
+                />
+              </label>
+              {editable ? (
+                <div>
+                  <Button
+                    variant="outline"
+                    className="h-f34 gap-f8 rounded-full"
+                    onClick={() => doc.removeItems([note.id])}
+                  >
+                    <Trash2 className="size-f13" aria-hidden />
+                    {t("rams.workspace.doc.inspector.removeNote")}
+                  </Button>
+                </div>
+              ) : null}
+            </>
+          ) : (
+            <p className="m-0 text-sm text-text-muted">
+              {doc && doc.selection.length > 1
+                ? t("rams.workspace.doc.inspector.many")
+                : t("rams.workspace.doc.inspector.none")}
+            </p>
+          )}
+          {editable && doc ? (
+            <div>
+              <Button variant="ghost" className="h-f34 gap-f8 rounded-full" onClick={doc.reset}>
+                <RotateCcw className="size-f13" aria-hidden />
+                {t("rams.workspace.doc.resetLayout")}
+              </Button>
+            </div>
+          ) : null}
+        </section>
+      ) : null}
     </aside>
   );
 }

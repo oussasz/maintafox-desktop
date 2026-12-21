@@ -30,7 +30,6 @@ import {
 } from "@/components/reliability/study/DecisionDialog";
 import { StudyDecisionsStep } from "@/components/reliability/study/StudyDecisionsStep";
 import { StudyExportMenu } from "@/components/reliability/study/StudyExportMenu";
-import { StudyFmecaStep } from "@/components/reliability/study/StudyFmecaStep";
 import { StudyNameDialog } from "@/components/reliability/study/StudyNameDialog";
 import {
   StudyRevisionStepDialog,
@@ -46,6 +45,7 @@ import { type SummaryRecord, summarizeStudy } from "@/components/reliability/stu
 import { useFailureModes } from "@/components/reliability/use-failure-modes";
 import { DataWorkspace } from "@/components/reliability/workspace/DataWorkspace";
 import { FmecaWorkspace } from "@/components/reliability/workspace/FmecaWorkspace";
+import { IshikawaWorkspace } from "@/components/reliability/workspace/IshikawaWorkspace";
 import { LifeWorkspace } from "@/components/reliability/workspace/LifeWorkspace";
 import { RcmWorkspace } from "@/components/reliability/workspace/RcmWorkspace";
 import {
@@ -309,7 +309,7 @@ export function RamsStudyPage() {
       />
     );
 
-  /** A document of the study; life data, FMECA, RCM and the data are canvases with their own panel, the others stack. */
+  /** A document of the study; life data, FMECA, RCM, the data and Ishikawa have their own panel, the others stack. */
   const renderDocument = (doc: DocKey) =>
     dataset == null ? null : doc === "life" ? (
       <LifeWorkspace
@@ -350,10 +350,11 @@ export function RamsStudyPage() {
         onNext={() => goStep(analysisStep)}
         scope={scopeCard(true)}
       />
+    ) : doc === "ishikawa" ? (
+      <IshikawaWorkspace study={dataset.study} scope={scopeCard(true)} />
     ) : (
       <>
         {scopeCard(false)}
-        {doc === "ishikawa" ? <StudyFmecaStep study={dataset.study} /> : null}
         {doc === "decisions" ? (
           <StudyDecisionsStep
             study={dataset.study}

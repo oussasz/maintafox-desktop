@@ -2949,6 +2949,20 @@
         "timeline": {
           "label": "Enregistrements sur la période de l’étude"
         }
+      },
+      "ishikawa": {
+        "canvas": "Diagramme des causes racines de {{asset}}",
+        "panel": {
+          "equipment": "Équipement",
+          "study": "Étude",
+          "openDiagram": "Diagramme ouvert",
+          "code": "Code",
+          "name": "Désignation",
+          "class": "Classe",
+          "hintAdd": "Ajoutez une cause avec la barre d’outils du diagramme, puis enregistrez le diagramme.",
+          "hintPromote": "Clic droit sur une cause pour en faire une ligne d’AMDEC ou un ordre de travail.",
+          "hintPromoteWoOnly": "Clic droit sur une cause pour en faire un ordre de travail. Les lignes d’AMDEC demandent le droit d’analyser."
+        }
       }
     },
     "availability": {
