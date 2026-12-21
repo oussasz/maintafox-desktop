@@ -2949,6 +2949,20 @@
         "timeline": {
           "label": "Records over the study period"
         }
+      },
+      "ishikawa": {
+        "canvas": "Root-cause diagram of {{asset}}",
+        "panel": {
+          "equipment": "Equipment",
+          "study": "Study",
+          "openDiagram": "Open diagram",
+          "code": "Code",
+          "name": "Name",
+          "class": "Class",
+          "hintAdd": "Add a cause with the diagram toolbar, then save the diagram.",
+          "hintPromote": "Right-click a cause to turn it into an FMECA row or a work order.",
+          "hintPromoteWoOnly": "Right-click a cause to turn it into a work order. FMECA rows need the right to analyse."
+        }
       }
     },
     "availability": {

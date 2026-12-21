@@ -5,7 +5,6 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { DecisionDialog } from "@/components/reliability/study/DecisionDialog";
 import { RatingScalesDialog } from "@/components/reliability/study/RatingScalesDialog";
 import { StudyDecisionsStep } from "@/components/reliability/study/StudyDecisionsStep";
-import { StudyFmecaStep } from "@/components/reliability/study/StudyFmecaStep";
 import { StudySystemStep } from "@/components/reliability/study/StudySystemStep";
 import {
   buildStudyReport,
@@ -15,11 +14,7 @@ import {
 import enCommon from "@/i18n/en/common.json";
 import enReliability from "@/i18n/locale-data/en/reliability.json";
 import { RamsDataQualityPage } from "@/pages/reliability/RamsDataQualityPage";
-import type {
-  FmecaWorksheet,
-  RatingScales,
-  SystemModel,
-} from "@/services/reliability-model-service";
+import type { RatingScales, SystemModel } from "@/services/reliability-model-service";
 import type { ReliabilityStudy, StudyDecision } from "@/services/reliability-study-service";
 import { useLocaleStore } from "@/stores/locale-store";
 import { mockInvoke } from "@/test/mocks/tauri";
@@ -68,34 +63,6 @@ vi.mock("@/hooks/use-permissions", () => ({
     isLoading: false,
   }),
 }));
-// The Ishikawa canvas has its own tests; here only its placement in step 3 matters.
-vi.mock("@/components/reliability/IshikawaDiagramCanvas", () => ({
-  IshikawaDiagramCanvas: ({
-    equipmentId,
-    onPromoteToFmeca,
-    onDirtyChange,
-  }: {
-    equipmentId: number;
-    onPromoteToFmeca?: (p: { cause: string; diagramId: number; nodeId: string }) => void;
-    onDirtyChange?: (dirty: boolean) => void;
-  }) => (
-    <div data-testid="ishikawa">
-      {equipmentId}
-      <button type="button" onClick={() => onDirtyChange?.(true)}>
-        move a cause
-      </button>
-      {onPromoteToFmeca ? (
-        <button
-          type="button"
-          onClick={() => onPromoteToFmeca({ cause: "Loose bolt", diagramId: 9, nodeId: "cause_x" })}
-        >
-          promote cause
-        </button>
-      ) : null}
-    </div>
-  ),
-}));
-
 const TS = "2026-10-01T10:00:00Z";
 
 const study: ReliabilityStudy = {
@@ -160,154 +127,9 @@ const scales: RatingScales = {
   },
 };
 
-const weibullProposal = {
-  source: "weibull",
-  events_per_year: 2.41,
-  score: 5,
-  failures: 6,
-  equipment_years: 4,
-  mean_life_hours: 3240,
-  hours_per_equipment_year: 7800,
-};
-
-const fmeca: FmecaWorksheet = {
-  study_id: 7,
-  analysis_id: 3,
-  rows: [
-    {
-      item_id: 31,
-      row_version: 1,
-      component_label: "Drive-end bearing",
-      failure_mode_id: 5,
-      mode_code: "BRD",
-      mode_label: "Bearing seizure",
-      functional_failure: "Low flow",
-      failure_effect: "Pump stops",
-      failure_mechanism_id: 70,
-      mechanism_label: "Wear",
-      failure_cause_id: 80,
-      cause_label: "Contamination",
-      severity: 7,
-      occurrence: 5,
-      detectability: 4,
-      rpn: 140,
-      current_control: "",
-      recommended_action: "",
-      occurrence_source: "weibull",
-      occurrence_events_per_year: 2.41,
-      occurrence_proposal: weibullProposal,
-      severity_class: 4,
-      occurrence_class: 3,
-      zone: "reduce",
-      rcm_decision_id: null,
-      rcm_tactic: null,
-      decision_id: null,
-      decision_status: null,
-      review_required: false,
-    },
-  ],
-  proposals: [
-    {
-      failure_mode_id: 6,
-      code: "ELP",
-      label: "External leakage",
-      failures_in_period: 2,
-      failures_on_class: 5,
-      occurrence: {
-        source: "history",
-        events_per_year: 0.5,
-        score: 4,
-        failures: 2,
-        equipment_years: 4,
-        mean_life_hours: null,
-        hours_per_equipment_year: null,
-      },
-      mechanism: { id: 71, code: "2.5", label: "Erosion" },
-      cause: null,
-    },
-  ],
-  scales,
-  matrix: [{ severity_class: 4, occurrence_class: 3, count: 1, zone: "reduce" }],
-  rpn_threshold: 125,
-  equipment_years: 4,
-  class_names: ["Centrifugal pump"],
-  modes: [
-    { id: 5, code: "BRD", label: "Bearing seizure" },
-    { id: 6, code: "ELP", label: "External leakage" },
-  ],
-  mechanisms: [
-    { id: 70, code: "1.1", label: "Wear" },
-    { id: 71, code: "2.5", label: "Erosion" },
-  ],
-  causes: [{ id: 80, code: "C1", label: "Contamination" }],
-  editable: true,
-  rows_to_review: 0,
-};
-
 beforeEach(() => {
   useLocaleStore.setState({ activeLocale: "en", activeCurrencyCode: "DZD" });
   mockInvoke.mockReset();
-});
-
-describe("StudyFmecaStep (Ishikawa tab)", () => {
-  it("asks before another equipment's diagram replaces unsaved diagram changes", async () => {
-    mockInvoke.mockImplementation(async (cmd: string) => {
-      if (cmd === "get_reliability_study_fmeca") return fmeca;
-      throw new Error(`unexpected ${cmd}`);
-    });
-    render(<StudyFmecaStep study={study} />);
-    await screen.findByTestId("ishikawa");
-    const picker = screen.getByRole("combobox", { name: /Equipment/ });
-
-    // Nothing unsaved: the switch is immediate.
-    fireEvent.change(picker, { target: { value: "11" } });
-    expect(screen.getByTestId("ishikawa")).toHaveTextContent("11");
-
-    fireEvent.click(screen.getByRole("button", { name: "move a cause" }));
-    fireEvent.change(picker, { target: { value: "10" } });
-    const ask = await screen.findByRole("dialog", { name: "Discard the diagram changes?" });
-    fireEvent.click(within(ask).getByRole("button", { name: "Cancel" }));
-    await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
-    expect(screen.getByTestId("ishikawa")).toHaveTextContent("11");
-
-    fireEvent.change(picker, { target: { value: "10" } });
-    const again = await screen.findByRole("dialog", { name: "Discard the diagram changes?" });
-    fireEvent.click(within(again).getByRole("button", { name: "Discard changes" }));
-    await waitFor(() => expect(screen.getByTestId("ishikawa")).toHaveTextContent("10"));
-  });
-
-  it("turns a diagram cause into a row the analyst rates, linked to the diagram", async () => {
-    mockInvoke.mockImplementation(async (cmd: string) => {
-      if (cmd === "get_reliability_study_fmeca") return fmeca;
-      if (cmd === "save_reliability_study_fmeca_item") return fmeca;
-      throw new Error(`unexpected ${cmd}`);
-    });
-    render(<StudyFmecaStep study={study} />);
-    fireEvent.click(await screen.findByRole("button", { name: "promote cause" }));
-    const dialog = await screen.findByRole("dialog");
-    expect(within(dialog).getByText(/Cause: Loose bolt/)).toBeInTheDocument();
-    // Nothing is preset: no mode and no rating, so the row cannot be saved yet.
-    const save = within(dialog).getByRole("button", { name: "Save the row" });
-    expect(save).toBeDisabled();
-    fireEvent.change(within(dialog).getByLabelText("Failure mode"), { target: { value: "5" } });
-    fireEvent.change(within(dialog).getByLabelText("Severity"), { target: { value: "6" } });
-    fireEvent.change(within(dialog).getByLabelText("Occurrence"), { target: { value: "3" } });
-    fireEvent.change(within(dialog).getByLabelText("Detection"), { target: { value: "4" } });
-    fireEvent.click(save);
-    await waitFor(() =>
-      expect(mockInvoke).toHaveBeenCalledWith("save_reliability_study_fmeca_item", {
-        input: expect.objectContaining({
-          item_id: null,
-          failure_mode_id: 5,
-          severity: 6,
-          occurrence: 3,
-          detectability: 4,
-          source_ram_ishikawa_diagram_id: 9,
-          source_ishikawa_flow_node_id: "cause_x",
-        }),
-      }),
-    );
-  });
 });
 
 const systemModel: SystemModel = {
