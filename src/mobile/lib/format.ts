@@ -31,6 +31,17 @@ const MINUTE_MS = 60_000;
 const HOUR_MS = 60 * MINUTE_MS;
 const DAY_MS = 24 * HOUR_MS;
 
+/** A worked duration in hours and minutes: "1 h 30 min". */
+export function formatDuration(millis: number, language: MobileLanguage, t: MobileT): string {
+  const total = Math.max(0, Math.round(millis / 60_000));
+  const n = new Intl.NumberFormat(intlLocale(language));
+  const hours = Math.floor(total / 60);
+  const minutes = n.format(total % 60);
+  return hours > 0
+    ? t("time.hoursMinutes", { h: n.format(hours), m: minutes })
+    : t("time.minutes", { m: minutes });
+}
+
 /**
  * How long ago a stored instant (ISO 8601) was, as a phrase: "à l'instant" under a minute,
  * "il y a 5 min" under an hour, "il y a 3 h" under a day, then "le <date and time>". An instant

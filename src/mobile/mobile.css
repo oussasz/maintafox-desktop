@@ -1256,6 +1256,46 @@ textarea.mf-cell__input {
   color: var(--mf-label-2);
 }
 
+/* The planned day and hours, read first on a row. */
+.mf-wo__meta .mf-wo__when {
+  font-weight: 600;
+  color: var(--mf-label);
+}
+
+.mf-banner__line {
+  margin: 0;
+}
+
+.mf-banner__list {
+  margin: 0;
+  padding-inline-start: 18px;
+}
+
+/* A secondary action under a row's controls, still a full touch target. */
+.mf-link {
+  display: inline-flex;
+  align-items: center;
+  align-self: flex-start;
+  gap: 6px;
+  min-block-size: var(--mf-row);
+  padding: 0 4px;
+  border: 0;
+  background: none;
+  font: var(--mf-subhead);
+  font-weight: 600;
+  color: var(--mf-tint);
+}
+
+.mf-link:disabled {
+  color: var(--mf-label-3);
+}
+
+.mf-sheet__intro {
+  margin: 0;
+  margin-inline: var(--mf-gutter);
+  font: var(--mf-headline);
+}
+
 /* Task result: OK / Not OK / N/A as one segmented track, glove-size. */
 .mf-result {
   display: grid;

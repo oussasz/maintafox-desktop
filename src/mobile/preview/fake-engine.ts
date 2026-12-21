@@ -4,8 +4,12 @@
 
 import {
   SAMPLE_ASSETS,
+  SAMPLE_DELAYS,
+  SAMPLE_LABOR,
+  SAMPLE_LATE_IDS,
   SAMPLE_REFERENCE,
   SAMPLE_SYNC,
+  SAMPLE_TASKS,
   SAMPLE_TECHNICIAN,
   SAMPLE_URGENCY,
   SAMPLE_WORK_ORDERS,
@@ -62,6 +66,38 @@ function removal(
   };
 }
 
+type SampleWorkOrder = (typeof SAMPLE_WORK_ORDERS)[number];
+
+/** `list_wo` (with the engine's late filter) and `get_wo` over these work orders. */
+function workOrderAnswers(items: SampleWorkOrder[], lateIds: number[]): Answers {
+  return {
+    list_wo: (args) => {
+      const filter = args?.["filter"] as { overdue_only?: boolean } | undefined;
+      const shown = filter?.overdue_only ? items.filter((w) => lateIds.includes(w.id)) : items;
+      return {
+        items: shown,
+        total: shown.length,
+        hidden_outside_scope: 0,
+        hidden_without_site: 0,
+      };
+    },
+    get_wo: (args) => ({ wo: items.find((w) => w.id === args?.["id"]), transitions: [] }),
+  };
+}
+
+/** The first work order under way, with the technician's timer running. */
+const RUNNING: Answers = {
+  ...workOrderAnswers(
+    SAMPLE_WORK_ORDERS.map((w) =>
+      w.id === 1
+        ? { ...w, status_code: "in_progress", status_label: "En cours", status_color: "#12b76a" }
+        : w,
+    ),
+    SAMPLE_LATE_IDS,
+  ),
+  list_labor: () => SAMPLE_LABOR,
+};
+
 /** The answers of a phone already activated, joined and signed in. */
 export function signedInAnswers(): Answers {
   return {
@@ -91,12 +127,19 @@ export function signedInAnswers(): Answers {
     get_session_info: () => session(true),
     login: () => ({ session_info: session(true) }),
     logout: () => null,
-    list_wo: () => ({
-      items: SAMPLE_WORK_ORDERS,
-      total: SAMPLE_WORK_ORDERS.length,
-      hidden_outside_scope: 0,
-      hidden_without_site: 0,
-    }),
+    ...workOrderAnswers(SAMPLE_WORK_ORDERS, SAMPLE_LATE_IDS),
+    get_wo_execution_standing: () => ({ actor: "assignee", refusal: null, own_draft: false }),
+    list_tasks: (args) => (args?.["woId"] === 1 ? SAMPLE_TASKS : []),
+    list_labor: () => [],
+    list_delay_segments: (args) => SAMPLE_DELAYS.filter((d) => d.work_order_id === args?.["woId"]),
+    list_wo_parts: () => [],
+    evaluate_wo_completion_gates: () =>
+      ["OPEN_LABOR", "TASKS", "PARTS"].map((code) => ({
+        code,
+        passed: false,
+        required: true,
+        detail: null,
+      })),
     list_reference_domains: () =>
       DOMAIN_IDS.map((code, i) => ({
         id: i + 1,
@@ -153,6 +196,18 @@ export function signedInAnswers(): Answers {
 
 /** Every scenario of the preview: which engine answers differ from a signed-in phone. */
 export const SCENARIO_ANSWERS: Record<string, Answers> = {
+  "exec-running": RUNNING,
+  "exec-pause": RUNNING,
+  "exec-finish": RUNNING,
+  "exec-refused": {
+    start_wo: () => {
+      throw {
+        code: "VALIDATION_FAILED",
+        message: "PERMIT_REQUIRED_TO_START",
+        details: [{ code: "PERMIT_REQUIRED_TO_START", params: {}, message: "Permit required" }],
+      };
+    },
+  },
   "security-refused": {
     get_mobile_device_security: () => ({
       platform: "android",
@@ -264,7 +319,7 @@ export const SCENARIO_ANSWERS: Record<string, Answers> = {
     },
   },
   "wo-empty": {
-    list_wo: () => ({ items: [], total: 0, hidden_outside_scope: 0, hidden_without_site: 0 }),
+    ...workOrderAnswers([], []),
   },
   "sync-offline": {
     get_sync_worker_status: () => ({

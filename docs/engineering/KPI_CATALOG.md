@@ -189,6 +189,7 @@ Reports:
 
 Audit:
 - Labor add events on Execution Log (when emitted)
+- A person's correction of their own entry's start and end (audit `labor_corrected`, with the times before and after); the field app's timer records `started_at` / `ended_at` at the machine
 
 AI opportunities:
 - Predict expected duration from similar historical WOs
