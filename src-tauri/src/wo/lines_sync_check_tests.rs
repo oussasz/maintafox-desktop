@@ -121,13 +121,27 @@ async fn tool_of(db: &DatabaseConnection, wo_id: i64, label: &str) -> String {
     )
     .await
     .expect("tool");
+    sync_id_of(db, "work_order_tools", tool.id).await
+}
+
+/// The sync id of row `id` of `table`, given one as change capture does (the test database
+/// records no capture: a line made here has none yet).
+async fn sync_id_of(db: &DatabaseConnection, table: &str, id: i64) -> String {
+    exec(
+        db,
+        &format!(
+            "UPDATE {table} SET entity_sync_id = 'lines-' || ? || '-' || id WHERE id = ? AND entity_sync_id IS NULL"
+        ),
+        vec![table.into(), id.into()],
+    )
+    .await;
     text(
         db,
-        "SELECT entity_sync_id FROM work_order_tools WHERE id = ?",
-        vec![tool.id.into()],
+        &format!("SELECT entity_sync_id FROM {table} WHERE id = ?"),
+        vec![id.into()],
     )
     .await
-    .expect("tool sync id")
+    .unwrap_or_else(|| panic!("{table} sync id"))
 }
 
 /// A tool use received from a colleague holding `ot.edit` but who does not carry the work order
@@ -322,13 +336,7 @@ async fn a_store_change_of_a_part_line_is_accepted_from_the_storekeeper() {
     )
     .await
     .expect("part");
-    let psync = text(
-        &db,
-        "SELECT entity_sync_id FROM work_order_parts WHERE id = ?",
-        vec![part.id.into()],
-    )
-    .await
-    .expect("part sync id");
+    let psync = sync_id_of(&db, "work_order_parts", part.id).await;
     let base = wire(&db, "work_order_parts", &psync).await;
     let storekeeper = person(&db, "lines_storekeeper", &[INV_MANAGE]).await;
     let colleague = person(&db, "lines_editor", &[OT_EDIT]).await;

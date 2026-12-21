@@ -1852,13 +1852,15 @@ async fn labour_and_tool_use_received_outside_execution_wait() {
     )
     .await
     .expect("tool");
+    // The changes made on the other PC name who made them (migration 309).
+    let author = user_sync_of(&db, admin_id(&db).await).await;
     let labour = with(
         wire(&db, "work_order_interveners", &labour_sync).await,
-        &[("hours_worked", json!(3.5))],
+        &[("hours_worked", json!(3.5)), ("changed_by_sync_id", json!(author))],
     );
     let tool = with(
         wire(&db, "work_order_tools", &tool_sync).await,
-        &[("usage_status", json!("used"))],
+        &[("usage_status", json!("used")), ("changed_by_sync_id", json!(author))],
     );
     for status in ["ready", "completed"] {
         set_wo_status(&db, wo_id, status).await;
@@ -2297,12 +2299,17 @@ async fn a_verification_and_failure_coding_after_completion_are_applied_then_clo
     )
     .await
     .expect("failure detail");
+    // The coding changed on the other PC names who changed it (migration 309).
+    let coder = user_sync_of(&db, admin_id(&db).await).await;
     let fd = with(
         wire(&db, "work_order_failure_details", &fd_sync).await,
-        &[(
-            "notes",
-            json!("Bearing cage broken; cause not determined on site, lab analysis pending"),
-        )],
+        &[
+            (
+                "notes",
+                json!("Bearing cage broken; cause not determined on site, lab analysis pending"),
+            ),
+            ("changed_by_sync_id", json!(coder)),
+        ],
     );
     inbox(&db, "b-b1-1", "work_order_verifications", "ver-b1", 1, &verification).await;
     inbox(&db, "b-b1-1", "work_order_failure_details", &fd_sync, 70, &fd).await;
