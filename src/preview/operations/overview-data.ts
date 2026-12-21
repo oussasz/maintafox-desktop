@@ -72,6 +72,39 @@ const NOTIFICATION_COUNTS = {
   ],
 };
 
+/** Backlog load map: `weeks` weeks from the Monday of this week, weekdays loaded, a few days over capacity. */
+function woBacklogHeatmap(args: Args) {
+  const weeks = Number(objectArg(args, "input")["weeks"] ?? 4);
+  const monday = new Date();
+  monday.setDate(monday.getDate() - ((monday.getDay() + 6) % 7));
+  const days = Array.from({ length: weeks * 7 }, (_, i) => {
+    const d = new Date(monday);
+    d.setDate(monday.getDate() + i);
+    const weekend = i % 7 >= 5;
+    const planned = weekend ? 0 : ([14, 22, 9, 31, 17, 6, 26, 12, 19][(i * 5 + 3) % 9] ?? 0);
+    const capacity = weekend ? 0 : 24;
+    return {
+      date: d.toISOString().slice(0, 10),
+      planned_hours: planned,
+      wo_count: planned > 0 ? Math.ceil(planned / 6) : 0,
+      unestimated_count: planned > 20 ? 1 : 0,
+      capacity_hours: capacity,
+      overloaded: planned > capacity,
+    };
+  });
+  return {
+    start_date: days[0]?.date ?? "",
+    days,
+    capacity_configured: true,
+    unscheduled: { wo_count: 5, estimated_hours: 38, unestimated_count: 2 },
+    overdue: { wo_count: 3, estimated_hours: 21, unestimated_count: 0 },
+    blocked: [
+      { category: "parts", wo_count: 2, waiting_hours: 52 },
+      { category: "permit", wo_count: 1, waiting_hours: 18 },
+    ],
+  };
+}
+
 const WO_STATS = {
   total: 38,
   in_progress: 6,
@@ -1313,6 +1346,7 @@ export const OVERVIEW_ANSWERS: Record<string, Answer> = {
   get_device_trust_status: () => DEVICE_TRUST,
   get_notification_counts: () => NOTIFICATION_COUNTS,
   get_wo_stats: () => WO_STATS,
+  get_wo_backlog_heatmap: woBacklogHeatmap,
   get_di_stats: () => DI_STATS,
   // No saved layout yet: the page parses an empty text as "use the default".
   // Every home block visible, paired in half-width cells (the audit of narrow cards).

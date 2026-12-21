@@ -1,9 +1,9 @@
-import { render, screen } from "@testing-library/react";
-import { describe, expect, it, vi } from "vitest";
+import { fireEvent, render, screen } from "@testing-library/react";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import type { WoBacklogHeatmap as Heatmap, WoBacklogDay } from "@shared/ipc-types";
 
-import { WoBacklogHeatmap, loadLevel } from "../WoBacklogHeatmap";
+import { WoBacklogHeatmap, isOverCapacity } from "../WoBacklogHeatmap";
 
 vi.mock("react-i18next", () => ({
   useTranslation: () => ({
@@ -12,6 +12,28 @@ vi.mock("react-i18next", () => ({
     i18n: { language: "en" },
   }),
 }));
+
+const RealResizeObserver = globalThis.ResizeObserver;
+beforeEach(() => {
+  // jsdom has no layout: report a 600 px wide parent so the chart draws.
+  globalThis.ResizeObserver = class {
+    cb: ResizeObserverCallback;
+    constructor(cb: ResizeObserverCallback) {
+      this.cb = cb;
+    }
+    observe(el: Element) {
+      this.cb(
+        [{ contentRect: { width: 600 }, target: el } as unknown as ResizeObserverEntry],
+        this,
+      );
+    }
+    unobserve() {}
+    disconnect() {}
+  } as unknown as typeof ResizeObserver;
+});
+afterEach(() => {
+  globalThis.ResizeObserver = RealResizeObserver;
+});
 
 const svc = vi.hoisted(() => ({ getWoBacklogHeatmap: vi.fn() }));
 vi.mock("@/services/wo-service", () => svc);
@@ -32,17 +54,12 @@ function day(
   };
 }
 
-describe("loadLevel", () => {
-  it("uses capacity when known and marks overload", () => {
-    expect(loadLevel(day("2026-10-12", 0, 8), 10)).toBe(0);
-    expect(loadLevel(day("2026-10-12", 2, 8), 10)).toBe(1);
-    expect(loadLevel(day("2026-10-12", 5, 8), 10)).toBe(2);
-    expect(loadLevel(day("2026-10-12", 7, 8), 10)).toBe(3);
-    expect(loadLevel(day("2026-10-12", 9, 8, true), 10)).toBe(4);
-  });
-  it("falls back to the busiest day without capacity", () => {
-    expect(loadLevel(day("2026-10-12", 10, null), 10)).toBe(3);
-    expect(loadLevel(day("2026-10-12", 1, null), 10)).toBe(1);
+describe("isOverCapacity", () => {
+  it("flags the backend overload and any day above a known capacity", () => {
+    expect(isOverCapacity(day("2026-10-12", 9, 8, true))).toBe(true);
+    expect(isOverCapacity(day("2026-10-12", 9, 8))).toBe(true);
+    expect(isOverCapacity(day("2026-10-12", 7, 8))).toBe(false);
+    expect(isOverCapacity(day("2026-10-12", 30, null))).toBe(false);
   });
 });
 
@@ -61,9 +78,10 @@ describe("WoBacklogHeatmap", () => {
     };
     svc.getWoBacklogHeatmap.mockResolvedValue(data);
     render(<WoBacklogHeatmap />);
-    const cells = await screen.findAllByRole("gridcell");
-    expect(cells).toHaveLength(28);
-    expect(cells[1]).toHaveAttribute("data-level", "4");
+    expect(await screen.findByTestId("wo-backlog-card")).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("tab", { name: "dataviz.table" }));
+    expect(screen.getAllByRole("row")).toHaveLength(29);
+    expect(screen.getAllByText("●")).toHaveLength(1);
     expect(screen.getByText(/dashboard.backlogHeatmap.category.parts/)).toBeInTheDocument();
     expect(screen.queryByText("dashboard.backlogHeatmap.noCapacity")).not.toBeInTheDocument();
     expect(svc.getWoBacklogHeatmap).toHaveBeenCalledWith({ weeks: 4 });
