@@ -32,7 +32,6 @@ import { StudyDataStep } from "@/components/reliability/study/StudyDataStep";
 import { StudyDecisionsStep } from "@/components/reliability/study/StudyDecisionsStep";
 import { StudyExportMenu } from "@/components/reliability/study/StudyExportMenu";
 import { StudyFmecaStep } from "@/components/reliability/study/StudyFmecaStep";
-import { StudyLifeStep } from "@/components/reliability/study/StudyLifeStep";
 import { StudyNameDialog } from "@/components/reliability/study/StudyNameDialog";
 import { StudyRcmStep } from "@/components/reliability/study/StudyRcmStep";
 import {
@@ -47,6 +46,7 @@ import {
 } from "@/components/reliability/study/rams-ui";
 import { type SummaryRecord, summarizeStudy } from "@/components/reliability/study/study-summary";
 import { useFailureModes } from "@/components/reliability/use-failure-modes";
+import { LifeWorkspace } from "@/components/reliability/workspace/LifeWorkspace";
 import {
   type DocKey,
   type ModelKey,
@@ -292,20 +292,37 @@ export function RamsStudyPage() {
   // A validated revision is frozen until the next one is opened (the backend refuses changes).
   const editable = canAnalyze && !archived && (study?.editable ?? true);
 
-  /** A document of the study, with its scope card above it, as the steps always were. */
-  const renderDocument = (doc: DocKey) =>
+  /** The study's scope card: above a document, or in the "Étude" tab of a canvas document. */
+  const scopeCard = (stacked: boolean) =>
     dataset == null ? null : (
+      <StudyScopeCard
+        dataset={dataset}
+        editable={editable && !saving}
+        periodEditable={editable}
+        busy={saving}
+        dateError={dateError}
+        setDateError={setDateError}
+        canAnalyze={canAnalyze}
+        onScope={(patch) => void updateScope(patch)}
+        stacked={stacked}
+      />
+    );
+
+  /** A document of the study; the life data is a canvas with its own panel, the others stack. */
+  const renderDocument = (doc: DocKey) =>
+    dataset == null ? null : doc === "life" ? (
+      <LifeWorkspace
+        study={dataset.study}
+        editable={editable}
+        datasetVersion={dataset.study.updated_at + dataset.failures_used + dataset.suspensions_used}
+        onStudyChanged={() => void load()}
+        onDecide={(p) => openDecision(p)}
+        onGoData={() => goStep("data")}
+        scope={scopeCard(true)}
+      />
+    ) : (
       <>
-        <StudyScopeCard
-          dataset={dataset}
-          editable={editable && !saving}
-          periodEditable={editable}
-          busy={saving}
-          dateError={dateError}
-          setDateError={setDateError}
-          canAnalyze={canAnalyze}
-          onScope={(patch) => void updateScope(patch)}
-        />
+        {scopeCard(false)}
         {doc === "data" ? (
           <StudyDataStep
             dataset={dataset}
@@ -318,18 +335,6 @@ export function RamsStudyPage() {
                   : t(`rams.workspace.doc.${analysisStep}`),
             })}
             onNext={() => goStep(analysisStep)}
-          />
-        ) : null}
-        {doc === "life" ? (
-          <StudyLifeStep
-            study={dataset.study}
-            editable={editable}
-            datasetVersion={
-              dataset.study.updated_at + dataset.failures_used + dataset.suspensions_used
-            }
-            onStudyChanged={() => void load()}
-            onDecide={(p) => openDecision(p)}
-            onGoData={() => goStep("data")}
           />
         ) : null}
         {doc === "fmeca" ? (
@@ -613,6 +618,7 @@ function StudyScopeCard({
   setDateError,
   canAnalyze,
   onScope,
+  stacked = false,
 }: {
   dataset: StudyDataset;
   editable: boolean;
@@ -623,14 +629,18 @@ function StudyScopeCard({
   setDateError: (e: string | null) => void;
   canAnalyze: boolean;
   onScope: (patch: ScopePatch) => void;
+  /** Label above its control (the narrow panel of a canvas document) instead of beside it. */
+  stacked?: boolean;
 }) {
   const { t } = useTranslation("reliability");
   const modes = useFailureModes();
   const study = dataset.study;
-  const row = "grid min-h-f34 grid-cols-[minmax(0,13rem)_minmax(0,1fr)] items-center gap-f13";
+  const row = stacked
+    ? "grid gap-f3 py-f3"
+    : "grid min-h-f34 grid-cols-[minmax(0,13rem)_minmax(0,1fr)] items-center gap-f13";
   const label = "text-sm text-text-muted";
   /** Every control of the card has the same width (377, Fibonacci scale); chips follow it. */
-  const control = cn(mfInput.nativeSelect, "w-[377px] max-w-full");
+  const control = cn(mfInput.nativeSelect, stacked ? "w-full" : "w-[377px] max-w-full");
   return (
     <section
       className="mb-f13 grid gap-f3 rounded-card border border-surface-border bg-surface-1 px-f13 py-f8"

@@ -1132,7 +1132,6 @@
       "bandLegend": "90 % confidence",
       "etaMarker": "η = {{value}} h",
       "pointTitle": "{{time}} h, median rank {{rank}} %",
-      "readingTitle": "What this means",
       "pattern": {
         "early_life": {
           "title": "Early-life failures (β < 1)",
@@ -1234,7 +1233,6 @@
       "plotView": "Weibull plot"
     },
     "cost": {
-      "title": "Optimal replacement interval",
       "hint": "Age-replacement model: mean cost per hour by preventive replacement age.",
       "planned": "Planned replacement ({{currency}})",
       "failure": "Breakdown, lost production included ({{currency}})",
@@ -1265,7 +1263,7 @@
       "rtfLegend": "Run to failure",
       "currentLegend": "Current practice ({{hours}} h)",
       "proposedLegend": "Optimum",
-      "unsaved": "Costs not saved: they are used in the calculation above but will be lost if you leave the study without “Save costs”."
+      "unsaved": "Costs not saved: they are used in the figures shown but will be lost if you leave the study without “Save costs”."
     },
     "memo": {
       "title": "Decision note for management",
@@ -2293,7 +2291,26 @@
         "rcm": "RCM",
         "data": "Failure data",
         "ishikawa": "Ishikawa",
-        "decisions": "Decisions"
+        "decisions": "Decisions",
+        "palette": {
+          "select": "Select",
+          "text": "Note"
+        },
+        "defaultNote": "Note",
+        "cardOnCanvas": "This card is already on the canvas.",
+        "close": "Remove this card from the canvas",
+        "panel": {
+          "label": "Document tables"
+        },
+        "inspector": {
+          "title": "Selection",
+          "remove": "Remove from canvas",
+          "removeNote": "Remove note",
+          "note": "Note text",
+          "none": "Select a card or a note on the canvas.",
+          "many": "Several items selected."
+        },
+        "resetLayout": "Reset the layout"
       },
       "soon": {
         "chip": "soon",
@@ -2775,6 +2792,50 @@
             "result": "Event tree figures",
             "table": "Sequences"
           }
+        }
+      },
+      "life": {
+        "canvas": "Life data analysis",
+        "canvasHelp": "The result cards sit on the canvas: drag them to place them, resize a card by its bottom-right corner, and put a removed card back with the palette. The costs, the fit table, the checks, the spare parts and the study scope are in the panel on the right.",
+        "noFit": "No fit yet: see the message on the canvas.",
+        "noChecks": "No failure in use: nothing to check yet.",
+        "paramsNeedFit": "The costs and the PM plan apply once a fit can be made.",
+        "widget": {
+          "kpis": "Key figures",
+          "weibull": "Weibull plot",
+          "survival": "Reliability and failure rate",
+          "reading": "What this means",
+          "costcurve": "Cost per hour",
+          "memo": "Decision note"
+        },
+        "palette": {
+          "kpis": "Key figures card",
+          "weibull": "Weibull plot card",
+          "survival": "Reliability and failure-rate card",
+          "reading": "Reading card",
+          "costcurve": "Cost-rate card",
+          "memo": "Decision note card"
+        },
+        "panel": {
+          "params": "Parameters",
+          "results": "Results",
+          "checks": "Checks",
+          "spares": "Spares",
+          "study": "Study"
+        },
+        "status": {
+          "recomputeError": "Recalculation failed",
+          "costsUnsaved": "Costs not saved"
+        },
+        "results": {
+          "parameter": "Parameter",
+          "value": "Value",
+          "lower": "Lower {{pct}} %",
+          "upper": "Upper {{pct}} %",
+          "median": "Median life",
+          "failures": "Failures in use",
+          "suspensions": "Suspensions",
+          "unit": "Ages and intervals in {{unit}}."
         }
       }
     },

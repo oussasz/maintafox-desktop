@@ -1132,7 +1132,6 @@
       "bandLegend": "Confiance à 90 %",
       "etaMarker": "η = {{value}} h",
       "pointTitle": "{{time}} h, rang médian {{rank}} %",
-      "readingTitle": "Ce que cela signifie",
       "pattern": {
         "early_life": {
           "title": "Défaillances de jeunesse (β < 1)",
@@ -1234,7 +1233,6 @@
       "plotView": "Papier de Weibull"
     },
     "cost": {
-      "title": "Intervalle de remplacement optimal",
       "hint": "Modèle de remplacement à âge fixe : coût moyen par heure selon l'âge de remplacement préventif.",
       "planned": "Remplacement planifié ({{currency}})",
       "failure": "Panne, perte de production incluse ({{currency}})",
@@ -1265,7 +1263,7 @@
       "rtfLegend": "Jusqu'à la panne",
       "currentLegend": "Pratique actuelle ({{hours}} h)",
       "proposedLegend": "Optimum",
-      "unsaved": "Coûts non enregistrés : ils servent au calcul ci-dessus mais seront perdus si vous quittez l'étude sans « Enregistrer les coûts »."
+      "unsaved": "Coûts non enregistrés : ils servent aux chiffres affichés mais seront perdus si vous quittez l'étude sans « Enregistrer les coûts »."
     },
     "memo": {
       "title": "Note de décision pour la direction",
@@ -2293,7 +2291,26 @@
         "rcm": "RCM",
         "data": "Données de défaillance",
         "ishikawa": "Ishikawa",
-        "decisions": "Décisions"
+        "decisions": "Décisions",
+        "palette": {
+          "select": "Sélection",
+          "text": "Note"
+        },
+        "defaultNote": "Note",
+        "cardOnCanvas": "Cette carte est déjà sur le canevas.",
+        "close": "Retirer cette carte du canevas",
+        "panel": {
+          "label": "Tableaux du document"
+        },
+        "inspector": {
+          "title": "Sélection",
+          "remove": "Retirer du canevas",
+          "removeNote": "Supprimer la note",
+          "note": "Texte de la note",
+          "none": "Sélectionnez une carte ou une note sur le canevas.",
+          "many": "Plusieurs éléments sélectionnés."
+        },
+        "resetLayout": "Rétablir la disposition"
       },
       "soon": {
         "chip": "bientôt",
@@ -2775,6 +2792,50 @@
             "result": "Chiffres de l'arbre d'événements",
             "table": "Séquences"
           }
+        }
+      },
+      "life": {
+        "canvas": "Analyse des données de vie",
+        "canvasHelp": "Les cartes de résultats sont posées sur le canevas : déplacez-les pour les placer, redimensionnez une carte par son coin inférieur droit, et remettez une carte retirée avec la palette. Les coûts, le tableau de l’ajustement, les contrôles, les pièces de rechange et le périmètre de l’étude sont dans le panneau de droite.",
+        "noFit": "Pas encore d’ajustement : voir le message sur le canevas.",
+        "noChecks": "Aucune défaillance retenue : rien à contrôler pour l’instant.",
+        "paramsNeedFit": "Les coûts et le plan préventif s’appliquent dès qu’un ajustement est possible.",
+        "widget": {
+          "kpis": "Chiffres clés",
+          "weibull": "Papier de Weibull",
+          "survival": "Fiabilité et taux de défaillance",
+          "reading": "Ce que cela signifie",
+          "costcurve": "Coût par heure",
+          "memo": "Note de décision"
+        },
+        "palette": {
+          "kpis": "Carte des chiffres clés",
+          "weibull": "Carte du papier de Weibull",
+          "survival": "Carte fiabilité et taux de défaillance",
+          "reading": "Carte de lecture",
+          "costcurve": "Carte du coût par heure",
+          "memo": "Carte de la note de décision"
+        },
+        "panel": {
+          "params": "Paramètres",
+          "results": "Résultats",
+          "checks": "Contrôles",
+          "spares": "Pièces",
+          "study": "Étude"
+        },
+        "status": {
+          "recomputeError": "Recalcul impossible",
+          "costsUnsaved": "Coûts non enregistrés"
+        },
+        "results": {
+          "parameter": "Paramètre",
+          "value": "Valeur",
+          "lower": "Bas {{pct}} %",
+          "upper": "Haut {{pct}} %",
+          "median": "Durée de vie médiane",
+          "failures": "Défaillances retenues",
+          "suspensions": "Suspensions",
+          "unit": "Âges et intervalles en {{unit}}."
         }
       }
     },
