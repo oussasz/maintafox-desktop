@@ -122,6 +122,7 @@ const GRIF_DOCS: ReadonlySet<DocKey> = new Set<DocKey>([
   "rcm",
   "data",
   "ishikawa",
+  "decisions",
 ]);
 const MODELS: readonly { key: ModelKey; soon?: boolean }[] = [
   { key: "rbd" },

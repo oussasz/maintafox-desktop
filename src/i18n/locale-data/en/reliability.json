@@ -1343,7 +1343,6 @@
       "title": "Decision log",
       "applyNeedsPmEdit": "Applying requires the right to edit preventive plans.",
       "applyNeedsWoCreate": "Applying requires the right to create work orders.",
-      "hint": "Each recommendation with its evidence, its approval, what it created in maintenance and its measured effect on MTBF.",
       "emptyTitle": "No decisions",
       "emptyBody": "Record a decision from the step 2 note or with the “Record a decision” button.",
       "colDecision": "Decision",
@@ -1351,7 +1350,6 @@
       "colStatus": "Status",
       "colCreated": "Created in maintenance",
       "colEffect": "Effect",
-      "colActions": "Actions",
       "newInterval": "new interval {{value}} {{unit}}",
       "proposedBy": "Proposed by {{name}} on {{date}}",
       "approver": "approver: {{name}}",
@@ -2962,6 +2960,39 @@
           "hintAdd": "Add a cause with the diagram toolbar, then save the diagram.",
           "hintPromote": "Right-click a cause to turn it into an FMECA row or a work order.",
           "hintPromoteWoOnly": "Right-click a cause to turn it into a work order. FMECA rows need the right to analyse."
+        }
+      },
+      "decisions": {
+        "canvas": "Decision register",
+        "canvasHelp": "The decisions by status, the counts and the measured effects are cards on the canvas: drag them to place them, resize a card by its bottom-right corner, and put a removed card back with the palette. Press a decision on the board or in the register to select it: its facts and the buttons to approve, reject or apply it are at the bottom of the panel on the right.",
+        "widget": {
+          "board": "Decision board",
+          "summary": "Register",
+          "effects": "Measured effects"
+        },
+        "palette": {
+          "board": "Decision board card",
+          "summary": "Register card",
+          "effects": "Measured effects card"
+        },
+        "board": {
+          "closed": "Rejected or withdrawn"
+        },
+        "summary": {
+          "awaitingMe": "Awaiting my approval"
+        },
+        "effects": {
+          "empty": "No decision applied yet: its effect on the MTBF is measured once it has been applied."
+        },
+        "status": {
+          "awaitingMe_one": "{{count}} decision awaits your approval",
+          "awaitingMe_other": "{{count}} decisions await your approval",
+          "syncRefused_one": "{{count}} decision refused at synchronisation",
+          "syncRefused_other": "{{count}} decisions refused at synchronisation"
+        },
+        "panel": {
+          "decisions": "Decisions",
+          "study": "Study"
         }
       }
     },
