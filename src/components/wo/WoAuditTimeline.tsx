@@ -76,6 +76,7 @@ const KNOWN_ACTIONS = new Set([
   "labor_closed_by_cancellation",
   "labor_closed_by_closeout",
   "labor_added",
+  "labor_corrected",
 ]);
 
 function actionIcon(action: string) {

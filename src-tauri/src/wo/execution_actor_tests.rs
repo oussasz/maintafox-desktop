@@ -718,6 +718,72 @@ async fn labour_commands_book_and_close_only_a_colleague_own_hours() {
 }
 
 #[tokio::test]
+async fn a_labour_time_correction_is_for_ones_own_entry_while_the_work_is_recorded() {
+    let f = fixture().await;
+    set_status(&f.db, f.wo, "in_progress").await;
+    let assignee = state_for(&f.db, f.assignee).await;
+    let theirs = labour_entry(&f.db, f.wo, f.colleague, Some(f.colleague_card), "cmd-other").await;
+    let own = labour_entry(&f.db, f.wo, f.assignee, Some(f.assignee_card), "cmd-own").await;
+    exec(
+        &f.db,
+        &format!(
+            "UPDATE work_order_interveners SET started_at = '2026-11-05T08:00:00Z', ended_at = '2026-11-05T09:00:00Z', \
+             hours_worked = 1.0 WHERE id IN ({own}, {theirs})"
+        ),
+    )
+    .await;
+    let fix = |id: i64, start: &str, end: Option<&str>| {
+        crate::commands::wo::correct_labor_impl(&assignee, id, start.into(), end.map(Into::into))
+    };
+
+    // Someone else's hours, even for the person who carries out the work order.
+    let err = fix(theirs, "2026-11-05T07:00:00Z", Some("2026-11-05T09:00:00Z"))
+        .await
+        .expect_err("not their entry");
+    assert!(format!("{err:?}").contains("GATE_WO_LABOR_NOT_OWN"), "{err:?}");
+    // A finished entry keeps an end, after its start and not in the future.
+    for (start, end, code) in [
+        ("2026-11-05T08:00:00Z", None, "GATE_WO_LABOR_END_REQUIRED"),
+        (
+            "2026-11-05T10:00:00Z",
+            Some("2026-11-05T09:00:00Z"),
+            "GATE_WO_LABOR_END_BEFORE_START",
+        ),
+        (
+            "2026-11-05T08:00:00Z",
+            Some("2099-01-01T00:00:00Z"),
+            "GATE_WO_LABOR_FUTURE",
+        ),
+    ] {
+        let err = fix(own, start, end).await.expect_err(code);
+        assert!(format!("{err:?}").contains(code), "{err:?}");
+    }
+
+    let fixed = fix(own, "2026-11-05T07:30:00Z", Some("2026-11-05T09:00:00Z"))
+        .await
+        .expect("own entry corrected");
+    assert_eq!(fixed.hours_worked, Some(1.5));
+    assert_eq!(
+        scalar(
+            &f.db,
+            &format!(
+                "SELECT COUNT(*) FROM wo_change_events WHERE wo_id = {} AND action = 'labor_corrected'",
+                f.wo
+            )
+        )
+        .await,
+        1
+    );
+
+    // Once the work order is completed, its hours are no longer corrected.
+    set_status(&f.db, f.wo, "completed").await;
+    let err = fix(own, "2026-11-05T08:00:00Z", Some("2026-11-05T09:00:00Z"))
+        .await
+        .expect_err("completed");
+    assert!(format!("{err:?}").contains("GATE_LABOR_WRONG_STATUS"), "{err:?}");
+}
+
+#[tokio::test]
 async fn complete_task_refuses_a_colleague_and_lets_a_team_member_record_the_result() {
     let f = fixture().await;
     set_status(&f.db, f.wo, "in_progress").await;

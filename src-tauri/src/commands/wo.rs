@@ -8,7 +8,7 @@
 //!                get_cost_posting_hook, get_wo_analytics_snapshot, get_wo_stats
 //!   ot.create  — create work order
 //!   ot.edit    — update draft, cancel, plan, assign, start, pause, resume, hold,
-//!                complete_mechanically, add_labor, close_labor, add_part,
+//!                complete_mechanically, add_labor, close_labor, correct_labor, add_part,
 //!                record_part_usage, confirm_no_parts, add_task, complete_task,
 //!                open_downtime, close_downtime, save_failure_detail, save_verification,
 //!                close_wo, upload_wo_attachment, update_service_cost
@@ -1621,6 +1621,37 @@ pub(crate) async fn close_labor_impl(
     // The actor is the signed-in user; the id the screen still sends is not used.
     let _ = actor_id;
     labor::close_labor_entry(&state.db, intervener_id, ended_at, i64::from(user.user_id)).await
+}
+
+/// A person corrects the start and end of their own labour entry (the phone's "my time").
+#[tauri::command]
+pub async fn correct_labor(
+    intervener_id: i64,
+    started_at: String,
+    ended_at: Option<String>,
+    state: State<'_, AppState>,
+) -> AppResult<labor::WoIntervener> {
+    correct_labor_impl(state.inner(), intervener_id, started_at, ended_at).await
+}
+
+/// The command body, callable with an `AppState` (command-level tests).
+pub(crate) async fn correct_labor_impl(
+    state: &AppState,
+    intervener_id: i64,
+    started_at: String,
+    ended_at: Option<String>,
+) -> AppResult<labor::WoIntervener> {
+    let user = require_session!(state);
+    require_on_child(
+        state,
+        user.user_id,
+        crate::rbac::permissions::OT_EDIT,
+        access::WoChild::Labor,
+        intervener_id,
+    )
+    .await?;
+    execution_actor::require_labor_entry(&state.db, &state.permission_cache, user.user_id, intervener_id).await?;
+    labor::correct_own_labor_entry(&state.db, intervener_id, started_at, ended_at, i64::from(user.user_id)).await
 }
 
 // ═══════════════════════════════════════════════════════════════════════════════
