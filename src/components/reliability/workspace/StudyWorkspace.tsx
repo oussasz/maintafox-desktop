@@ -40,6 +40,7 @@ import type { FtNode, RbdNode } from "@/services/reliability-model-service";
 import type { ReliabilityStudy } from "@/services/reliability-study-service";
 import { P } from "@shared/rbac/permissions.generated";
 
+import { AdvancedPane } from "./AdvancedPane";
 import { FtCanvas, type FtTool } from "./FtCanvas";
 import { FtPalette } from "./FtPalette";
 import { FtPanel } from "./FtPanel";
@@ -99,11 +100,12 @@ import {
   addLayoutWidget as addSilWidget,
   removeItems as removeSilItems,
 } from "./sil-doc";
+import { useAdvancedWorkspace } from "./useAdvancedWorkspace";
 import { docLayoutKey, useDocHistory } from "./useDocLayout";
 import { useFtWorkspace } from "./useFtWorkspace";
 import { useMarkovWorkspace } from "./useMarkovWorkspace";
 import { usePetriWorkspace } from "./usePetriWorkspace";
-import { useRbdWorkspace } from "./useRbdWorkspace";
+import { cleanSpec, useRbdWorkspace } from "./useRbdWorkspace";
 import { useSilWorkspace } from "./useSilWorkspace";
 
 export type DocKey = "life" | "fmeca" | "rcm" | "data" | "ishikawa" | "decisions";
@@ -338,6 +340,27 @@ export function StudyWorkspace({
   const missionOk = ws.mission != null && Number.isFinite(ws.mission) && ws.mission > 0;
   const blocks = blocksOf(doc);
   const rbdActive = active.kind === "model" && active.key === "rbd";
+  const advancedActive = active.kind === "model" && active.key === "advanced";
+  // The Advanced tools run on the diagram as it is on the canvas now, not on the saved one; they
+  // live in memory here so that a switch of tab keeps them (nothing of them is saved).
+  const advRbd = useMemo(
+    () => (ws.spec.issues.length > 0 || blocks.length === 0 ? null : cleanSpec(ws.spec.spec)),
+    [ws.spec, blocks.length],
+  );
+  const adv = useAdvancedWorkspace({
+    studyId: study.id,
+    editable,
+    rbd: advRbd,
+    mission: ws.mission,
+    equipment,
+  });
+  // The result blocks join the drawing on the first calculation: fit the view to show them.
+  const advWidgets = adv.layout.widgets.length;
+  const advHadWidgets = useRef(false);
+  useEffect(() => {
+    if (advWidgets > 0 && !advHadWidgets.current) setFitSignal((n) => n + 1);
+    advHadWidgets.current = advWidgets > 0;
+  }, [advWidgets]);
 
   // ── Actions ────────────────────────────────────────────────────────────────────────────────
   /** Leaving the diagram saves what is not yet saved, so the other tabs read the last state. */
@@ -755,6 +778,24 @@ export function StudyWorkspace({
     saveDisabled: true,
     docMode: true,
   };
+  // ── Advanced tools ─────────────────────────────────────────────────────────────────────────
+  const advancedActions: MenuActions = {
+    ...rbdActions,
+    save: () => undefined,
+    // Nothing is saved: the workspace lives while the screen is open.
+    saveDisabled: true,
+    undo: adv.undo,
+    redo: adv.redo,
+    canUndo: adv.canUndo,
+    canRedo: adv.canRedo,
+    selectAll: adv.selectAll,
+    deleteSelection: () => adv.removeItems(),
+    hasSelection: adv.selection.length > 0,
+    calculate: () => void adv.calculate(),
+    calculateDisabled: adv.calcStatus === "running" || !adv.canCalculate,
+    calculating: adv.calcStatus === "running",
+    fta: { relayout: adv.relayout, label: t("rams.workspace.adv.relayout") },
+  };
   const actions = ftActive
     ? ftActions
     : markovActive
@@ -763,7 +804,9 @@ export function StudyWorkspace({
         ? silActions
         : petriActive
           ? petriActions
-          : rbdActions;
+          : advancedActive
+            ? advancedActions
+            : rbdActions;
 
   const ftProblemIds = useMemo(
     () => new Set((ft.result?.issues ?? []).map((i) => i.node_id)),
@@ -1043,6 +1086,18 @@ export function StudyWorkspace({
         zoomSignal={zoomSignal}
         onCalculate={runPetriCalculation}
         calculateDisabled={petriCalculateDisabled}
+      />
+    );
+  } else if (active.key === "advanced") {
+    pane = (
+      <AdvancedPane
+        adv={adv}
+        editable={editable}
+        fitSignal={fitSignal}
+        zoomSignal={zoomSignal}
+        hint={hint}
+        onHint={showHint}
+        onOpenRbd={goRbd}
       />
     );
   } else {
