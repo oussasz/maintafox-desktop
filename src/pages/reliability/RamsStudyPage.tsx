@@ -46,6 +46,7 @@ import {
 } from "@/components/reliability/study/rams-ui";
 import { type SummaryRecord, summarizeStudy } from "@/components/reliability/study/study-summary";
 import { useFailureModes } from "@/components/reliability/use-failure-modes";
+import { FmecaWorkspace } from "@/components/reliability/workspace/FmecaWorkspace";
 import { LifeWorkspace } from "@/components/reliability/workspace/LifeWorkspace";
 import {
   type DocKey,
@@ -308,7 +309,7 @@ export function RamsStudyPage() {
       />
     );
 
-  /** A document of the study; the life data is a canvas with its own panel, the others stack. */
+  /** A document of the study; life data and FMECA are canvases with their own panel, the others stack. */
   const renderDocument = (doc: DocKey) =>
     dataset == null ? null : doc === "life" ? (
       <LifeWorkspace
@@ -318,6 +319,13 @@ export function RamsStudyPage() {
         onStudyChanged={() => void load()}
         onDecide={(p) => openDecision(p)}
         onGoData={() => goStep("data")}
+        scope={scopeCard(true)}
+      />
+    ) : doc === "fmeca" ? (
+      <FmecaWorkspace
+        study={dataset.study}
+        editable={editable}
+        onGoRcm={() => goStep("rcm")}
         scope={scopeCard(true)}
       />
     ) : (
@@ -337,12 +345,7 @@ export function RamsStudyPage() {
             onNext={() => goStep(analysisStep)}
           />
         ) : null}
-        {doc === "fmeca" ? (
-          <StudyFmecaStep study={dataset.study} part="worksheet" onGoRcm={() => goStep("rcm")} />
-        ) : null}
-        {doc === "ishikawa" ? (
-          <StudyFmecaStep study={dataset.study} part="rootCause" onGoRcm={() => goStep("rcm")} />
-        ) : null}
+        {doc === "ishikawa" ? <StudyFmecaStep study={dataset.study} /> : null}
         {doc === "rcm" ? (
           <StudyRcmStep
             study={dataset.study}

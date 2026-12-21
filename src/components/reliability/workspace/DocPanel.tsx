@@ -25,12 +25,18 @@ export function DocPanel<K extends string>({
   doc,
   editable,
   cardTitle,
+  inspector,
 }: {
   tabs: readonly DocPanelTab[];
   doc: DocLayoutState<K>;
   editable: boolean;
   /** Name of a card, from its kind. */
   cardTitle: (kind: K) => string;
+  /**
+   * What the study itself has selected (a row of its worksheet…): shown in place of the card or
+   * note inspector while given; the layout reset stays. Absent, the card or note inspector shows.
+   */
+  inspector?: ReactNode;
 }) {
   const { t } = useTranslation("reliability");
   const [tab, setTab] = useState(tabs[0]?.key ?? "");
@@ -97,7 +103,9 @@ export function DocPanel<K extends string>({
         <h3 className="m-0 text-xs font-medium text-text-muted">
           {t("rams.workspace.doc.inspector.title")}
         </h3>
-        {card ? (
+        {inspector != null ? (
+          inspector
+        ) : card ? (
           <div className="flex items-center justify-between gap-f8">
             <span className="min-w-0 truncate text-sm font-semibold text-text-primary">
               {cardTitle(card.kind)}

@@ -2767,6 +2767,48 @@
           "suspensions": "Suspensions",
           "unit": "Ages and intervals in {{unit}}."
         }
+      },
+      "fmeca": {
+        "canvas": "FMECA worksheet",
+        "canvasHelp": "The worksheet, the key figures, the criticality matrix and the RPN ranking are cards on the canvas: drag them to place them, resize a card by its bottom-right corner, and put a removed card back with the palette. Press a row or a bar to select it: its details and the buttons to change it are at the bottom of the panel on the right.",
+        "widget": {
+          "worksheet": "Worksheet",
+          "summary": "Key figures",
+          "matrix": "Criticality matrix",
+          "pareto": "RPN ranking"
+        },
+        "palette": {
+          "worksheet": "Worksheet card",
+          "summary": "Key figures card",
+          "matrix": "Criticality matrix card",
+          "pareto": "RPN ranking card"
+        },
+        "panel": {
+          "rows": "Rows",
+          "proposals": "Proposals",
+          "scales": "Scales",
+          "study": "Study",
+          "colMode": "Mode"
+        },
+        "summary": {
+          "rows": "Rows",
+          "critical": "Critical",
+          "criticalHint": "Rated rows with an RPN at or above the plant threshold: they need an action.",
+          "threshold": "RPN threshold"
+        },
+        "pareto": {
+          "empty": "No rated row yet: the ranking appears once a row is rated.",
+          "threshold": "Dashed line: plant critical RPN threshold ({{threshold}})."
+        },
+        "status": {
+          "critical_one": "{{count}} critical row",
+          "critical_other": "{{count}} critical rows",
+          "noneCritical": "None above the threshold"
+        },
+        "inspector": {
+          "edit": "Edit",
+          "delete": "Delete"
+        }
       }
     },
     "availability": {
