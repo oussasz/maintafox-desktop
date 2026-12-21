@@ -116,7 +116,7 @@ export type WsTab = { kind: "model"; key: ModelKey } | { kind: "doc"; key: DocKe
 const MAIN_DOCS: readonly DocKey[] = ["life", "fmeca", "rcm"];
 const ALL_DOCS: readonly DocKey[] = ["life", "fmeca", "rcm", "data", "ishikawa", "decisions"];
 /** Documents drawn on a canvas (cards, palette, panel) that bring their own pane. */
-const GRIF_DOCS: ReadonlySet<DocKey> = new Set<DocKey>(["life", "fmeca"]);
+const GRIF_DOCS: ReadonlySet<DocKey> = new Set<DocKey>(["life", "fmeca", "rcm", "data"]);
 const MODELS: readonly { key: ModelKey; soon?: boolean }[] = [
   { key: "rbd" },
   { key: "fta" },

@@ -2,7 +2,6 @@ import { fireEvent, render, screen, waitFor, within } from "@testing-library/rea
 import { MemoryRouter, Route, Routes, useLocation } from "react-router-dom";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-import { StudyDataStep } from "@/components/reliability/study/StudyDataStep";
 import enCommon from "@/i18n/en/common.json";
 import enReliability from "@/i18n/locale-data/en/reliability.json";
 import { RamsBadActorsPage } from "@/pages/reliability/RamsBadActorsPage";
@@ -10,7 +9,7 @@ import { RamsDecisionsPage } from "@/pages/reliability/RamsDecisionsPage";
 import { RamsHomePage } from "@/pages/reliability/RamsHomePage";
 import { RamsNewStudyPage } from "@/pages/reliability/RamsNewStudyPage";
 import { RamsStudiesPage } from "@/pages/reliability/RamsStudiesPage";
-import type { ReliabilityStudy, StudyDataset } from "@/services/reliability-study-service";
+import type { ReliabilityStudy } from "@/services/reliability-study-service";
 import { useLocaleStore } from "@/stores/locale-store";
 import { mockInvoke } from "@/test/mocks/tauri";
 
@@ -647,146 +646,3 @@ function LocationProbe() {
     </>
   );
 }
-
-const dataset: StudyDataset = {
-  study,
-  effective_time_basis: "operating",
-  clocks: [],
-  records: [
-    {
-      key: "failure:1",
-      kind: "failure",
-      equipment_id: 10,
-      asset_code: "P-101",
-      failure_event_id: 1,
-      work_order_id: 41,
-      work_order_code: "OT-2025-0412",
-      di_id: 9,
-      di_code: "DI-2025-0388",
-      event_at: "2025-08-02T10:00:00Z",
-      event_time_source: "repair_start",
-      restored_at: "2025-08-03T10:00:00Z",
-      age_hours: 3620,
-      included: true,
-      state_reason: null,
-      analyst_note: null,
-      failure_mode_code: "BRD",
-      failure_mode_label: "Bearing seizure",
-      failure_cause_label: "Contamination",
-      failure_mechanism_label: "Wear",
-      cause_not_determined: false,
-      downtime_hours: 24,
-      flags: ["di_earlier"],
-      di_at: "2025-08-01T03:00:00Z",
-      di_lead_hours: 31,
-    },
-    {
-      key: "pm:52",
-      kind: "pm_suspension",
-      equipment_id: 11,
-      asset_code: "P-102",
-      failure_event_id: null,
-      work_order_id: 52,
-      work_order_code: "OT-2025-0310",
-      di_id: null,
-      di_code: null,
-      event_at: "2025-06-11T10:00:00Z",
-      event_time_source: "pm_completion",
-      restored_at: null,
-      age_hours: 2200,
-      included: false,
-      state_reason: "pm_not_confirmed",
-      analyst_note: null,
-      failure_mode_code: null,
-      failure_mode_label: null,
-      failure_cause_label: null,
-      failure_mechanism_label: null,
-      cause_not_determined: false,
-      downtime_hours: null,
-      flags: [],
-      di_at: null,
-      di_lead_hours: null,
-    },
-  ],
-  checks: [
-    {
-      kind: "di_earlier",
-      severity: "warning",
-      record_key: "failure:1",
-      equipment_id: 10,
-      asset_code: "P-101",
-      work_order_id: 41,
-      work_order_code: "OT-2025-0412",
-      di_code: "DI-2025-0388",
-      hours: 31,
-      count: null,
-      coverage: null,
-    },
-    {
-      kind: "operating_hours",
-      severity: "success",
-      record_key: null,
-      equipment_id: 10,
-      asset_code: "P-101",
-      work_order_id: null,
-      work_order_code: null,
-      di_code: null,
-      hours: null,
-      count: null,
-      coverage: 0.98,
-    },
-  ],
-  failures_used: 1,
-  suspensions_used: 0,
-  excluded: 1,
-  history: [],
-};
-
-describe("StudyDataStep", () => {
-  it("excludes a record only with a reason and applies the request time", async () => {
-    mockInvoke.mockResolvedValue(dataset);
-    const changed = vi.fn();
-    render(
-      <MemoryRouter>
-        <StudyDataStep dataset={dataset} editable onChanged={changed} onNext={vi.fn()} />
-      </MemoryRouter>,
-    );
-    expect(screen.getByText("OT-2025-0412: failure time = repair start")).toBeInTheDocument();
-    expect(screen.getByText("Request DI-2025-0388 was raised 31 h earlier.")).toBeInTheDocument();
-    expect(screen.getByText("Readings cover 98 % of the period.")).toBeInTheDocument();
-    expect(
-      screen.getByText("To confirm: did this preventive work replace the part?"),
-    ).toBeInTheDocument();
-
-    fireEvent.click(screen.getByRole("checkbox", { name: "Use OT-2025-0412 in the analysis" }));
-    const dialog = await screen.findByRole("dialog");
-    const confirm = within(dialog).getByRole("button", { name: "Exclude the record" });
-    expect(confirm).toBeDisabled();
-    fireEvent.change(within(dialog).getByRole("textbox"), { target: { value: "Assembly defect" } });
-    fireEvent.click(confirm);
-    await waitFor(() =>
-      expect(mockInvoke).toHaveBeenCalledWith("set_reliability_study_record", {
-        input: {
-          study_id: 7,
-          record_key: "failure:1",
-          action: "exclude",
-          reason: "Assembly defect",
-        },
-      }),
-    );
-
-    fireEvent.click(screen.getByRole("button", { name: "Use the request time" }));
-    await waitFor(() =>
-      expect(mockInvoke).toHaveBeenCalledWith("set_reliability_study_record", {
-        input: { study_id: 7, record_key: "failure:1", action: "use_di_time", reason: null },
-      }),
-    );
-    fireEvent.click(screen.getByRole("checkbox", { name: "Use OT-2025-0310 in the analysis" }));
-    await waitFor(() =>
-      expect(mockInvoke).toHaveBeenCalledWith("set_reliability_study_record", {
-        input: { study_id: 7, record_key: "pm:52", action: "include", reason: null },
-      }),
-    );
-    expect(changed).toHaveBeenCalled();
-  });
-});

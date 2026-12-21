@@ -1009,10 +1009,7 @@
         "zero_age": "Âge nul : aucune heure de marche depuis la remise à neuf précédente",
         "pm_not_confirmed": "À confirmer : ce préventif a-t-il remplacé la pièce ?"
       },
-      "checksTitle": "Contrôle des données",
-      "checksHint": "Ce qui change le résultat, avec un lien direct pour corriger.",
       "noChecks": "Aucun point à signaler.",
-      "retainedTitle": "Données retenues",
       "failures": "Défaillances",
       "suspensions": "Suspensions",
       "excluded": "Exclues",
@@ -1530,7 +1527,6 @@
       "emptyTitle": "Aucun mode à décider",
       "emptyBody": "La décision MBF part des lignes de l'AMDEC : ajoutez d'abord les modes à l'étape 3.",
       "toFmeca": "Aller à l'AMDEC",
-      "modesTitle": "Modes de l'AMDEC",
       "rpn": "IPR {{rpn}}",
       "title": "Décision MBF (RCM) : {{mode}}",
       "hint": "Logique de décision SAE JA1011, un mode de défaillance à la fois. Aucune réponse n'est cochée d'avance : choisissez Oui ou Non pour chaque question. La suggestion tirée de l'AMDEC et de la durée de vie est indiquée sous la question.",
@@ -2877,6 +2873,81 @@
         "inspector": {
           "edit": "Modifier",
           "delete": "Supprimer"
+        }
+      },
+      "rcm": {
+        "canvas": "Décision MBF",
+        "canvasHelp": "Les questions du mode sélectionné, la tâche recommandée, les chiffres clés et la répartition des décisions par tactique sont des cartes posées sur le canevas : déplacez-les pour les placer, redimensionnez une carte par son coin inférieur droit, et remettez une carte retirée avec la palette. Choisissez le mode à décider dans l’onglet Modes à droite, ou cliquez sur une barre de la carte des tactiques : son détail est en bas du panneau.",
+        "widget": {
+          "questions": "Questions",
+          "recommendation": "Tâche recommandée",
+          "summary": "Chiffres clés",
+          "tactics": "Tactiques"
+        },
+        "palette": {
+          "questions": "Carte des questions",
+          "recommendation": "Carte de la tâche recommandée",
+          "summary": "Carte des chiffres clés",
+          "tactics": "Carte des tactiques"
+        },
+        "panel": {
+          "modes": "Modes",
+          "study": "Étude",
+          "colTactic": "Tactique"
+        },
+        "summary": {
+          "modes": "Modes",
+          "decided": "Décidés",
+          "undecided": "À décider",
+          "critical": "Critiques",
+          "criticalHint": "Modes dont l’IPR atteint ou dépasse le seuil de l’usine ({{threshold}}) : jamais exploités jusqu’à la défaillance."
+        },
+        "tactics": {
+          "empty": "Aucune décision enregistrée pour l’instant : la répartition apparaît dès qu’un mode est décidé."
+        },
+        "noMode": "Aucun mode sélectionné.",
+        "status": {
+          "unsaved": "Modifications non enregistrées",
+          "previewError": "Recommandation non recalculée",
+          "critical": "Mode critique : IPR {{rpn}} / {{threshold}}"
+        },
+        "inspector": {
+          "rpn": "IPR",
+          "rpnValue": "IPR {{rpn}}, seuil {{threshold}}",
+          "decision": "Décision de l’étude"
+        }
+      },
+      "data": {
+        "canvas": "Défaillances et suspensions",
+        "canvasHelp": "Les enregistrements, les données retenues, le contrôle des données et les enregistrements sur la période de l’étude sont des cartes posées sur le canevas : déplacez-les pour les placer, redimensionnez une carte par son coin inférieur droit, et remettez une carte retirée avec la palette. Cliquez sur une ligne du tableau ou sur une marque de la chronologie pour sélectionner un enregistrement : son détail et le bouton qui l’utilise ou l’écarte sont en bas du panneau à droite.",
+        "widget": {
+          "records": "Registres",
+          "retained": "Données retenues",
+          "checks": "Contrôle des données",
+          "timeline": "Chronologie"
+        },
+        "palette": {
+          "records": "Carte des registres",
+          "retained": "Carte des données retenues",
+          "checks": "Carte du contrôle des données",
+          "timeline": "Carte de la chronologie"
+        },
+        "checksTitle": "Contrôle des données · {{count}} à corriger",
+        "status": {
+          "toCorrect": "{{count}} contrôles de données à corriger"
+        },
+        "panel": {
+          "records": "Registres",
+          "checks": "Contrôles",
+          "history": "Historique",
+          "study": "Étude",
+          "colRecord": "Enregistrement"
+        },
+        "inspector": {
+          "includeAction": "Utiliser l’enregistrement"
+        },
+        "timeline": {
+          "label": "Enregistrements sur la période de l’étude"
         }
       }
     },

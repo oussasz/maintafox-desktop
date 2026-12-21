@@ -28,12 +28,10 @@ import {
   DecisionDialog,
   type DecisionPrefill,
 } from "@/components/reliability/study/DecisionDialog";
-import { StudyDataStep } from "@/components/reliability/study/StudyDataStep";
 import { StudyDecisionsStep } from "@/components/reliability/study/StudyDecisionsStep";
 import { StudyExportMenu } from "@/components/reliability/study/StudyExportMenu";
 import { StudyFmecaStep } from "@/components/reliability/study/StudyFmecaStep";
 import { StudyNameDialog } from "@/components/reliability/study/StudyNameDialog";
-import { StudyRcmStep } from "@/components/reliability/study/StudyRcmStep";
 import {
   StudyRevisionStepDialog,
   StudyRevisionsDialog,
@@ -46,8 +44,10 @@ import {
 } from "@/components/reliability/study/rams-ui";
 import { type SummaryRecord, summarizeStudy } from "@/components/reliability/study/study-summary";
 import { useFailureModes } from "@/components/reliability/use-failure-modes";
+import { DataWorkspace } from "@/components/reliability/workspace/DataWorkspace";
 import { FmecaWorkspace } from "@/components/reliability/workspace/FmecaWorkspace";
 import { LifeWorkspace } from "@/components/reliability/workspace/LifeWorkspace";
+import { RcmWorkspace } from "@/components/reliability/workspace/RcmWorkspace";
 import {
   type DocKey,
   type ModelKey,
@@ -309,7 +309,7 @@ export function RamsStudyPage() {
       />
     );
 
-  /** A document of the study; life data and FMECA are canvases with their own panel, the others stack. */
+  /** A document of the study; life data, FMECA, RCM and the data are canvases with their own panel, the others stack. */
   const renderDocument = (doc: DocKey) =>
     dataset == null ? null : doc === "life" ? (
       <LifeWorkspace
@@ -328,32 +328,32 @@ export function RamsStudyPage() {
         onGoRcm={() => goStep("rcm")}
         scope={scopeCard(true)}
       />
+    ) : doc === "rcm" ? (
+      <RcmWorkspace
+        study={dataset.study}
+        editable={editable}
+        onDecide={(p) => openDecision(p)}
+        onGoFmeca={() => goStep("fmeca")}
+        scope={scopeCard(true)}
+      />
+    ) : doc === "data" ? (
+      <DataWorkspace
+        dataset={dataset}
+        editable={editable}
+        onChanged={setDataset}
+        nextLabel={t("rams.study.goTo", {
+          tab:
+            analysisStep === "system"
+              ? t("rams.workspace.model.rbd")
+              : t(`rams.workspace.doc.${analysisStep}`),
+        })}
+        onNext={() => goStep(analysisStep)}
+        scope={scopeCard(true)}
+      />
     ) : (
       <>
         {scopeCard(false)}
-        {doc === "data" ? (
-          <StudyDataStep
-            dataset={dataset}
-            editable={editable}
-            onChanged={setDataset}
-            nextLabel={t("rams.study.goTo", {
-              tab:
-                analysisStep === "system"
-                  ? t("rams.workspace.model.rbd")
-                  : t(`rams.workspace.doc.${analysisStep}`),
-            })}
-            onNext={() => goStep(analysisStep)}
-          />
-        ) : null}
         {doc === "ishikawa" ? <StudyFmecaStep study={dataset.study} /> : null}
-        {doc === "rcm" ? (
-          <StudyRcmStep
-            study={dataset.study}
-            editable={editable}
-            onDecide={(p) => openDecision(p)}
-            onGoFmeca={() => goStep("fmeca")}
-          />
-        ) : null}
         {doc === "decisions" ? (
           <StudyDecisionsStep
             study={dataset.study}

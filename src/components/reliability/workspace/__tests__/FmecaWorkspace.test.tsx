@@ -567,7 +567,7 @@ describe("FmecaWorkspace", () => {
     expect(within(row).getByText("To review")).toBeInTheDocument();
     expect(within(row).queryByText("125")).not.toBeInTheDocument();
     // The chip of the canvas and the callout of the Rows tab carry the same title.
-    expect(screen.getAllByText("1 row to review not counted").length).toBeGreaterThan(0);
+    expect(screen.getAllByText("1 row to review not counted")).toHaveLength(2);
     expect(within(card("pareto")).queryByText(/Coupling/)).toBeNull();
     expect(within(card("summary")).getByText("To review").nextElementSibling).toHaveTextContent(
       "1",
