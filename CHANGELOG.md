@@ -11,6 +11,23 @@ Versions follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ---
 
+## [0.9.5] — 2026-12-21
+
+The 0.9.5 test version, for internal test PCs only (not for plant data). Release notes for users:
+`docs/release/notes/0.9.5.en.md` and `0.9.5.fr.md` (everything merged since the 0.9.4 bump).
+
+### Changed
+
+- Version set to `0.9.5` in `package.json`, `src-tauri/Cargo.toml`, `src-tauri/Cargo.lock` and
+  `src-tauri/tauri.conf.json`.
+- Every PC of a site must be updated to 0.9.5 together: older versions are refused when they send
+  preventive-maintenance or work-order changes without author information (see `KNOWN_LIMITS`).
+
+<!-- TODO(0.9.5 notes): work still in progress, add to the notes when merged: Inspections, Personnel
+and Planification chart visuals, and layout fixes. -->
+
+---
+
 ## [0.9.4] — 2026-12-11
 
 The complete 0.9.4, for internal test PCs only (not for plant data). Release notes for users:
