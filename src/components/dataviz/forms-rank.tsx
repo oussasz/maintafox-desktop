@@ -369,6 +369,8 @@ export function Heatmap({
   hotAbove,
   hotLabel,
   valueSuffix = "",
+  hot: hotCells,
+  details,
 }: {
   rows: string[];
   cols: string[];
@@ -380,11 +382,17 @@ export function Heatmap({
   hotAbove?: number;
   hotLabel?: string;
   valueSuffix?: string;
+  /** Cells to flag in the attention colour, one by one (overrides `hotAbove`: e.g. a different capacity per day). */
+  hot?: boolean[][];
+  /** Extra tooltip lines per cell (same shape as `values`). */
+  details?: (string | undefined)[][];
 }) {
   const t = useDvT();
   const [tip, setTip] = useState<TipState | null>(null);
-  const m = { l: 128, r: 14, t: 6, b: 40 };
-  const max = hotAbove ?? d3.max(values.flat()) ?? 1;
+  // The row names set the left margin (about 6.3 px a character at 11 px), never below 128.
+  const nameChars = Math.min(30, Math.max(0, ...rows.map((r) => r.length)));
+  const m = { l: Math.max(128, Math.round(nameChars * 6.3) + 24), r: 14, t: 6, b: 40 };
+  const max = (hotCells ? undefined : hotAbove) ?? d3.max(values.flat()) ?? 1;
   return (
     <ChartBox height={height} tip={tip}>
       {(w) => {
@@ -410,7 +418,9 @@ export function Heatmap({
                   {cols.map((c, j) => {
                     const v = values[i]?.[j] ?? 0;
                     const k = Math.min(1, v / max);
-                    const hot = hotAbove !== undefined && v > hotAbove;
+                    const hot = hotCells
+                      ? Boolean(hotCells[i]?.[j])
+                      : hotAbove !== undefined && v > hotAbove;
                     return (
                       <rect
                         key={c}
@@ -435,6 +445,9 @@ export function Heatmap({
                               title: `${r} · ${c}`,
                               rows: [
                                 { label: unit, value: v === 0 ? zeroLabel : fmt(v) + valueSuffix },
+                                ...(details?.[i]?.[j]
+                                  ? [{ label: details[i]?.[j] as string, value: "" }]
+                                  : []),
                               ],
                             });
                         }}

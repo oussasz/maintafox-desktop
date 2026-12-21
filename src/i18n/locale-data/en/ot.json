@@ -1188,6 +1188,16 @@
         "diagnosis": "Diagnosis",
         "other": "Other",
         "unknown": "No reason recorded"
+      },
+      "unit": "h",
+      "weekOf": "Week of {{date}}",
+      "plannedHours": "Planned hours",
+      "col": {
+        "date": "Day",
+        "hours": "Planned hours",
+        "capacity": "Capacity (h)",
+        "orders": "Orders",
+        "unestimated": "Unestimated"
       }
     }
   },

@@ -2,15 +2,23 @@
  * WoDashboardView.tsx
  *
  * KPI cards + distribution charts + trend + entity breakdown.
- * Uses Tailwind-based visuals (no Recharts — same approach as DiDashboardView).
+ * Charts are the shared dataviz cards (ranking, trend, table view, CSV).
  * Phase 2 – Sub-phase 05 – File 04 – Sprint S4.
  */
 
-import { AlertTriangle, CheckCircle2, ClipboardList, PlayCircle } from "lucide-react";
+import {
+  AlertTriangle,
+  CheckCircle2,
+  ClipboardList,
+  LineChart,
+  ListOrdered,
+  PlayCircle,
+} from "lucide-react";
 import { useCallback, useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 
 import { useUrgencyScale } from "@/components/common/urgency/use-urgency-scale";
+import { ChartCard, DV, Lollipop, TrendChart } from "@/components/dataviz";
 import { KpiTile } from "@/components/metrics/KpiTile";
 import { ErrorState, LoadingState } from "@/components/ui/data-state";
 import { WoBacklogHeatmap } from "@/components/wo/WoBacklogHeatmap";
@@ -20,10 +28,72 @@ import { isWoLifecycleState } from "@/utils/wo-lifecycle";
 import { statusToI18nKey } from "@/utils/wo-status";
 import type { WoStatsPayload } from "@shared/ipc-types";
 
+// ── A ranked distribution card ────────────────────────────────────────────────
+
+/** One distribution: ranked lollipops with the share in the table view, exportable as CSV. */
+function RankCard({
+  testId,
+  title,
+  exportName,
+  rows,
+  total,
+  highlight = 0,
+}: {
+  testId: string;
+  title: string;
+  exportName: string;
+  rows: { label: string; value: number }[];
+  total: number;
+  highlight?: number;
+}) {
+  const { t: td } = useTranslation("common");
+  const { formatNumber, formatDecimal } = useFormatters();
+  const height = Math.min(377, Math.max(89, rows.length * 28 + 8));
+  return (
+    <ChartCard
+      testId={testId}
+      title={title}
+      unit={td("dataviz.count")}
+      height={height}
+      exportName={exportName}
+      state={rows.length === 0 ? "empty" : "ready"}
+      views={[
+        {
+          id: "ranking",
+          label: td("dataviz.views.ranking"),
+          icon: ListOrdered,
+          render: () => (
+            <Lollipop
+              items={rows}
+              unit=""
+              height={height}
+              highlight={highlight}
+              format={(v) => formatNumber(v)}
+            />
+          ),
+        },
+      ]}
+      table={{
+        columns: [
+          { key: "label", label: title },
+          { key: "count", label: td("dataviz.count"), align: "end" },
+          { key: "share", label: "%", align: "end" },
+        ],
+        rows: rows.map((r) => ({
+          label: r.label,
+          count: r.value,
+          share: total > 0 ? `${formatDecimal((r.value / total) * 100, 1)} %` : "0 %",
+        })),
+      }}
+    />
+  );
+}
+
 // ── Component ─────────────────────────────────────────────────────────────────
 
 export function WoDashboardView({ reloadSignal = 0 }: { reloadSignal?: number }) {
   const { t } = useTranslation("ot");
+  const { t: td } = useTranslation("common");
   const { labelOf: urgencyLabel } = useUrgencyScale();
   const [stats, setStats] = useState<WoStatsPayload | null>(null);
   const [loading, setLoading] = useState(false);
@@ -62,6 +132,10 @@ export function WoDashboardView({ reloadSignal = 0 }: { reloadSignal?: number })
 
   if (!stats) return null;
 
+  // The heaviest entity is flagged only when it is really heavier than the next one.
+  const entityCounts = stats.by_entity.map((e) => e.count).sort((x, y) => y - x);
+  const topEntityStandsOut = (entityCounts[0] ?? 0) > (entityCounts[1] ?? 0);
+
   return (
     <div className="p-4 space-y-6 overflow-y-auto">
       {/* ── Row 1: KPI tiles ──────────────────────────────────────── */}
@@ -89,144 +163,99 @@ export function WoDashboardView({ reloadSignal = 0 }: { reloadSignal?: number })
         />
       </div>
 
-      {/* ── Row 2: Distributions ──────────────────────────────────── */}
+      {/* ── Row 2: Distributions (ranked, readable as a table, exportable) ─────── */}
       <div className="grid md:grid-cols-2 gap-4">
-        {/* Status Distribution (Donut-like) */}
-        <div className="rounded-card border border-surface-border p-4">
-          <h3 className="text-sm font-semibold text-text-primary mb-3">
-            {t("dashboard.statusDistribution")}
-          </h3>
-          <div className="space-y-2">
-            {stats.by_status.map((d) => {
-              const pct = stats.total > 0 ? (d.count / stats.total) * 100 : 0;
-              return (
-                <div key={d.status} className="flex items-center gap-2 text-xs">
-                  <span className="w-28 truncate text-text-muted">
-                    {t(`status.${statusToI18nKey(d.status)}`)}
-                  </span>
-                  <div className="flex-1 h-2 rounded-full bg-surface-1">
-                    <div
-                      className="h-2 rounded-full bg-brand-primary"
-                      style={{ width: `${pct}%` }}
-                    />
-                  </div>
-                  <span className="w-8 text-right font-mono">{d.count}</span>
-                </div>
-              );
-            })}
-          </div>
-        </div>
-
-        {/* PRD lifecycle distribution (derived states) */}
-        <div className="rounded-card border border-surface-border p-4">
-          <h3 className="text-sm font-semibold text-text-primary mb-3">
-            {t("dashboard.lifecycleDistribution")}
-          </h3>
-          <div className="space-y-2">
-            {stats.by_lifecycle.map((d) => {
-              const pct = stats.total > 0 ? (d.count / stats.total) * 100 : 0;
-              return (
-                <div key={d.status} className="flex items-center gap-2 text-xs">
-                  <span className="w-40 truncate text-text-muted">
-                    {isWoLifecycleState(d.status) ? t(`lifecycle.${d.status}`) : d.status}
-                  </span>
-                  <div className="flex-1 h-2 rounded-full bg-surface-1">
-                    <div
-                      className="h-2 rounded-full bg-brand-primary"
-                      style={{ width: `${pct}%` }}
-                    />
-                  </div>
-                  <span className="w-8 text-right font-mono">{d.count}</span>
-                </div>
-              );
-            })}
-          </div>
-        </div>
-
-        {/* Urgency Distribution (Horizontal bar) */}
-        <div className="rounded-card border border-surface-border p-4">
-          <h3 className="text-sm font-semibold text-text-primary mb-3">
-            {t("dashboard.urgencyDistribution")}
-          </h3>
-          <div className="space-y-2">
-            {stats.by_urgency.map((d) => {
-              const pct = stats.total > 0 ? (d.count / stats.total) * 100 : 0;
-              return (
-                <div key={d.urgency} className="flex items-center gap-2 text-xs">
-                  <span className="w-20 truncate text-text-muted">
-                    {d.urgency ? urgencyLabel(d.urgency) : t("dashboard.noUrgency")}
-                  </span>
-                  <div className="flex-1 h-2 rounded-full bg-surface-1">
-                    <div
-                      className="h-2 rounded-full bg-tone-attention-fg"
-                      style={{ width: `${pct}%` }}
-                    />
-                  </div>
-                  <span className="w-8 text-right font-mono">{d.count}</span>
-                </div>
-              );
-            })}
-          </div>
-        </div>
+        <RankCard
+          testId="wo-status-card"
+          title={t("dashboard.statusDistribution")}
+          exportName="ot-par-statut"
+          total={stats.total}
+          rows={stats.by_status.map((d) => ({
+            label: t(`status.${statusToI18nKey(d.status)}`),
+            value: d.count,
+          }))}
+        />
+        <RankCard
+          testId="wo-lifecycle-card"
+          title={t("dashboard.lifecycleDistribution")}
+          exportName="ot-par-etat"
+          total={stats.total}
+          rows={stats.by_lifecycle.map((d) => ({
+            label: isWoLifecycleState(d.status) ? t(`lifecycle.${d.status}`) : d.status,
+            value: d.count,
+          }))}
+        />
+        <RankCard
+          testId="wo-urgency-card"
+          title={t("dashboard.urgencyDistribution")}
+          exportName="ot-par-urgence"
+          total={stats.total}
+          rows={stats.by_urgency.map((d) => ({
+            label: d.urgency ? urgencyLabel(d.urgency) : t("dashboard.noUrgency"),
+            value: d.count,
+          }))}
+        />
       </div>
 
-      {/* ── Row 3: Completion Trend ───────────────────────────────── */}
-      <div className="rounded-card border border-surface-border p-4">
-        <h3 className="text-sm font-semibold text-text-primary mb-3">
-          {t("dashboard.completionTrend")}
-        </h3>
-        {stats.daily_completed.length === 0 ? (
-          <p className="text-xs text-text-muted py-4 text-center">{t("empty.list")}</p>
-        ) : (
-          <div className="space-y-1.5">
-            {stats.daily_completed.map((pt) => {
-              const maxVal = Math.max(...stats.daily_completed.map((p) => p.count), 1);
-              return (
-                <div key={pt.date} className="flex items-center gap-2 text-xs">
-                  <span className="w-20 text-text-muted font-mono">{formatDate(pt.date)}</span>
-                  <div className="flex-1 h-3 rounded-full bg-surface-1">
-                    <div
-                      className="h-3 rounded-full bg-tone-success-fg"
-                      style={{ width: `${(pt.count / maxVal) * 100}%` }}
-                    />
-                  </div>
-                  <span className="w-8 text-right font-mono">{pt.count}</span>
-                </div>
-              );
-            })}
-          </div>
-        )}
-      </div>
+      {/* ── Row 3: Completion trend ───────────────────────────────── */}
+      <ChartCard
+        testId="wo-completion-card"
+        title={t("dashboard.completionTrend")}
+        unit={td("dataviz.count")}
+        height={233}
+        exportName="ot-cloturees-par-jour"
+        state={stats.daily_completed.length === 0 ? "empty" : "ready"}
+        views={[
+          {
+            id: "trend",
+            label: td("dataviz.views.trend"),
+            icon: LineChart,
+            render: () => (
+              <TrendChart
+                height={233}
+                dots={stats.daily_completed.length <= 14}
+                yDomain={[0, Math.max(1, ...stats.daily_completed.map((p) => p.count))]}
+                yFormat={(v) => formatNumber(Math.round(v))}
+                xTicks={stats.daily_completed
+                  .map((p, i) => ({ v: i, label: formatDate(p.date) }))
+                  .filter(
+                    (_, i) => i % Math.max(1, Math.ceil(stats.daily_completed.length / 5)) === 0,
+                  )}
+                xLabel={(x) => formatDate(stats.daily_completed[x]?.date ?? "")}
+                series={[
+                  {
+                    id: "completed",
+                    label: t("dashboard.completionTrend"),
+                    color: DV.series[0],
+                    points: stats.daily_completed.map((p, i) => ({ x: i, y: p.count })),
+                  },
+                ]}
+              />
+            ),
+          },
+        ]}
+        table={{
+          columns: [
+            { key: "date", label: td("dataviz.period") },
+            { key: "count", label: td("dataviz.count"), align: "end" },
+          ],
+          rows: stats.daily_completed.map((p) => ({ date: formatDate(p.date), count: p.count })),
+        }}
+      />
 
       <WoBacklogHeatmap />
 
-      {/* ── Row 4: Backlog by Entity ──────────────────────────────── */}
-      <div className="rounded-card border border-surface-border p-4">
-        <h3 className="text-sm font-semibold text-text-primary mb-3">
-          {t("dashboard.backlogByEntity")}
-        </h3>
-        {stats.by_entity.length === 0 ? (
-          <p className="text-xs text-text-muted py-4 text-center">{t("empty.list")}</p>
-        ) : (
-          <div className="space-y-2">
-            {stats.by_entity.map((d) => {
-              const maxVal = Math.max(...stats.by_entity.map((e) => e.count), 1);
-              return (
-                <div key={d.entity} className="flex items-center gap-2 text-xs">
-                  <span className="w-32 truncate text-text-muted">{d.entity}</span>
-                  <div className="flex-1 h-3 rounded-full bg-surface-1">
-                    <div
-                      className="h-3 rounded-full bg-brand-primary"
-                      style={{ width: `${(d.count / maxVal) * 100}%` }}
-                    />
-                  </div>
-                  <span className="w-8 text-right font-mono">{d.count}</span>
-                </div>
-              );
-            })}
-          </div>
-        )}
-      </div>
+      {/* ── Row 4: Backlog by entity (the heaviest one is the attention point) ── */}
+      <RankCard
+        testId="wo-entity-card"
+        title={t("dashboard.backlogByEntity")}
+        exportName="ot-par-entite"
+        total={stats.by_entity.reduce((n, e) => n + e.count, 0)}
+        highlight={topEntityStandsOut ? 1 : 0}
+        rows={[...stats.by_entity]
+          .sort((x, y) => y.count - x.count)
+          .map((d) => ({ label: d.entity, value: d.count }))}
+      />
     </div>
   );
 }
