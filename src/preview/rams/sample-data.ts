@@ -2,6 +2,7 @@
 // real RAMS screens can be looked at in a browser. Never built into the app.
 
 import { AVAILABILITY_ANSWERS, saveAvailability, savedAvailability } from "./availability-sample";
+import { SIF_ANSWERS, saveSif, savedSif } from "./sif-sample";
 
 const NOW = new Date();
 const iso = (d: Date) => d.toISOString();
@@ -1529,6 +1530,7 @@ function systemModel(args: Args) {
       workspace: savedFtas.get(studyId)?.workspace ?? null,
     },
     ...savedAvailability(studyId),
+    ...savedSif(studyId),
     editable: true,
   };
 }
@@ -1827,6 +1829,8 @@ export const RAMS_ANSWERS: Record<string, (args: Args) => unknown> = {
   evaluate_reliability_study_fault_tree: ftEvaluation,
   simulate_reliability_study_system: simulationAt,
   ...AVAILABILITY_ANSWERS,
+  ...SIF_ANSWERS,
+  save_reliability_study_sif: (args) => saveSif(args, systemModel),
   save_reliability_study_availability_models: (args) => saveAvailability(args, systemModel),
   get_reliability_data_quality: dataQuality,
   list_ram_ishikawa_diagrams: () => [],

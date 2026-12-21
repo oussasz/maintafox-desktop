@@ -184,7 +184,7 @@ pub struct MarkovModelSpec {
 const MAX_WORKSPACE_BYTES: usize = 64 * 1024;
 
 /// A stored workspace is a JSON object of bounded size: it is synced with the study.
-fn validate_workspace(w: &Option<serde_json::Value>) -> AppResult<()> {
+pub(crate) fn validate_workspace(w: &Option<serde_json::Value>) -> AppResult<()> {
     let Some(w) = w else { return Ok(()) };
     let size = serde_json::to_string(w).map(|t| t.len()).unwrap_or(usize::MAX);
     if w.is_object() && size <= MAX_WORKSPACE_BYTES {

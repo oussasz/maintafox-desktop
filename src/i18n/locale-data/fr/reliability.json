@@ -2564,6 +2564,43 @@
           "confirm": "Quitter sans enregistrer"
         }
       },
+      "sil": {
+        "palette": {
+          "select": "Sélection",
+          "subsystem": "Sous-système (capteurs, logique ou actionneurs)",
+          "text": "Note",
+          "result": "Carte du résultat (SIL atteint et chiffres)",
+          "curve": "Carte de la courbe PFD(t)",
+          "details": "Carte du détail par sous-système"
+        },
+        "panel": {
+          "function": "Fonction",
+          "results": "Résultats"
+        },
+        "widget": {
+          "result": "Résultat",
+          "curve": "PFD au cours de la mission",
+          "details": "Sous-systèmes"
+        },
+        "canvas": "Fonction instrumentée de sécurité",
+        "canvasHelp": "La fonction est une chaîne de sous-systèmes en série, de gauche à droite. Glissez les boîtes pour les placer, ajoutez un sous-système avec la palette, redimensionnez une carte par son coin inférieur droit. L’ordre de la chaîne se change dans le formulaire du sous-système.",
+        "relayout": "Réorganiser la chaîne",
+        "noResult": "Pas encore de résultat : complétez la fonction et ses sous-systèmes.",
+        "noCurve": "La courbe PFD(t) n’existe qu’en mode de sollicitation faible.",
+        "maxSubsystems": "Nombre maximal de sous-systèmes atteint.",
+        "moveEarlier": "Placer plus tôt dans la chaîne",
+        "moveLater": "Placer plus tard dans la chaîne",
+        "status": {
+          "needFunction": "Fonction à compléter",
+          "notSaved": "Fonction incomplète : non enregistrée",
+          "notAllowed": "Non enregistrée : droit d’enregistrer manquant"
+        },
+        "leave": {
+          "title": "Quitter avec une fonction incomplète ?",
+          "body": "La fonction de sécurité ne peut pas encore être enregistrée (champ manquant ou hors limites). Quitter maintenant perd ce qui a été modifié depuis le dernier enregistrement.",
+          "confirm": "Quitter sans enregistrer"
+        }
+      },
       "pt": {
         "palette": {
           "select": "Sélection",

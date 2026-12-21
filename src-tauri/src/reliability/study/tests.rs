@@ -4892,6 +4892,77 @@ async fn study_report_lists_sections_and_refusals() {
 }
 
 #[tokio::test]
+async fn sif_layout_is_stored_beside_the_function_and_never_changes_the_result() {
+    use crate::reliability::sil::{ArchitectureRoute, DemandMode, SifInput, SifSubsystemInput};
+    use crate::reliability::study::sif::{save_study_sif, SaveStudySifInput};
+    let f = setup().await;
+    let id = life_fixture(&f).await;
+    let input = SifInput {
+        demand_mode: DemandMode::Low,
+        mission_time_hours: 87_600.0,
+        route: ArchitectureRoute::Route1h,
+        route_2h_data_confirmed: false,
+        target_sil: Some(2),
+        subsystems: vec![SifSubsystemInput {
+            name: "Transmetteurs de pression".into(),
+            voting_m: 1,
+            channels_n: 2,
+            lambda_d_per_hour: 1e-6,
+            diagnostic_coverage: 0.6,
+            lambda_s_per_hour: Some(1e-6),
+            beta: 0.05,
+            beta_d: 0.02,
+            proof_test_interval_hours: 8_760.0,
+            first_test_hours: None,
+            proof_test_coverage: 0.9,
+            test_duration_hours: 2.0,
+            available_during_test: false,
+            mrt_hours: 8.0,
+            mttr_hours: 8.0,
+            element_type: Some(crate::reliability::sil::ElementType::TypeA),
+            systematic_capability: Some(2),
+        }],
+    };
+    let save = |workspace: Option<serde_json::Value>| {
+        save_study_sif(
+            &f.db,
+            SaveStudySifInput {
+                study_id: id,
+                sif: Some(input.clone()),
+                workspace,
+            },
+        )
+    };
+    let plain = save(None).await.expect("save").sif.expect("sif");
+    assert!(plain.workspace.is_none());
+    let layout = serde_json::json!({ "version": 1, "positions": { "a": { "x": 1, "y": 2 } } });
+    let with_layout = save(Some(layout.clone())).await.expect("save").sif.expect("sif");
+    assert_eq!(with_layout.workspace, Some(layout.clone()));
+    // The layout never changes the result.
+    assert_eq!(with_layout.result.pfd_avg, plain.result.pfd_avg);
+    assert_eq!(with_layout.result.achieved_sil, plain.result.achieved_sil);
+    // A save without a layout keeps the stored one; a new layout replaces it.
+    let kept = save(None).await.expect("save").sif.expect("sif");
+    assert_eq!(kept.workspace, Some(layout.clone()));
+    let newer = serde_json::json!({ "version": 1, "positions": { "a": { "x": 9, "y": 9 } } });
+    let replaced = save(Some(newer.clone())).await.expect("save").sif.expect("sif");
+    assert_eq!(replaced.workspace, Some(newer));
+    // Not an object, or too large: refused, and nothing is written.
+    for bad in [
+        serde_json::json!("text"),
+        serde_json::json!({ "pad": "x".repeat(70 * 1024) }),
+    ] {
+        assert_eq!(refusal_code(save(Some(bad)).await), "AVAILABILITY_WORKSPACE_INVALID");
+    }
+    let after = crate::reliability::study::system_model::get_system_model(&f.db, id)
+        .await
+        .expect("model")
+        .sif
+        .expect("sif");
+    assert_eq!(after.workspace, replaced.workspace);
+}
+
+#[tokio::test]
 async fn sif_is_saved_with_the_study_and_frozen_with_validation() {
     use crate::reliability::sil::{ArchitectureRoute, DemandMode, SifInput, SifSubsystemInput};
     use crate::reliability::study::sif::{save_study_sif, SaveStudySifInput};
@@ -4930,6 +5001,7 @@ async fn sif_is_saved_with_the_study_and_frozen_with_validation() {
         SaveStudySifInput {
             study_id: id,
             sif: Some(input.clone()),
+            workspace: None,
         },
     )
     .await
@@ -4957,6 +5029,7 @@ async fn sif_is_saved_with_the_study_and_frozen_with_validation() {
                 SaveStudySifInput {
                     study_id: id,
                     sif: Some(bad),
+                    workspace: None,
                 },
             )
             .await
@@ -4978,6 +5051,7 @@ async fn sif_is_saved_with_the_study_and_frozen_with_validation() {
                 SaveStudySifInput {
                     study_id: id,
                     sif: None,
+                    workspace: None,
                 },
             )
             .await
@@ -4995,6 +5069,7 @@ async fn sif_is_saved_with_the_study_and_frozen_with_validation() {
         SaveStudySifInput {
             study_id: id,
             sif: None,
+            workspace: None,
         },
     )
     .await
