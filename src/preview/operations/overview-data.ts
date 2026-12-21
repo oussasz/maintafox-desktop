@@ -120,8 +120,13 @@ const WO_STATS = {
     { status: "closed", count: 21 },
   ],
   by_lifecycle: [
-    { status: "open", count: 16 },
-    { status: "closed", count: 22 },
+    { status: "draft", count: 2 },
+    { status: "planned", count: 4 },
+    { status: "assigned", count: 3 },
+    { status: "waiting_for_prerequisite", count: 1 },
+    { status: "in_progress", count: 6 },
+    { status: "mechanically_complete", count: 1 },
+    { status: "closed", count: 21 },
   ],
   by_urgency: [
     { urgency: "emergency", count: 1 },

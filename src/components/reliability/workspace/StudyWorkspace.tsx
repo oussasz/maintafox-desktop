@@ -1148,7 +1148,7 @@ export function StudyWorkspace({
         confirmLabel={t("rams.workspace.pt.leave.confirm")}
       />
       <WorkspaceMenuBar a={docCanvasKey ? docActions : actions} />
-      <div className="flex min-h-f55 shrink-0 items-center gap-f21 overflow-x-auto border-b border-surface-border bg-surface-1 px-f13">
+      <div className="flex min-h-f55 shrink-0 flex-wrap items-center gap-x-f21 gap-y-f5 overflow-x-auto py-f5 border-b border-surface-border bg-surface-1 px-f13">
         <TabGroup label={t("rams.workspace.tabs.models")}>
           {MODELS.map((m) => (
             <TabButton

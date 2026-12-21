@@ -164,7 +164,7 @@ export function WoDashboardView({ reloadSignal = 0 }: { reloadSignal?: number })
       </div>
 
       {/* ── Row 2: Distributions (ranked, readable as a table, exportable) ─────── */}
-      <div className="grid md:grid-cols-2 gap-4">
+      <div className="grid md:grid-cols-2 gap-4 md:[&>*:last-child]:col-span-2">
         <RankCard
           testId="wo-status-card"
           title={t("dashboard.statusDistribution")}

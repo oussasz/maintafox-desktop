@@ -919,6 +919,19 @@ export function AnalyticsDashboardsPage() {
     exportName: id,
   });
 
+  const actorValue = (a: RoleDashboardBadActor): number =>
+    metric === "downtime"
+      ? a.downtime_hours.current
+      : metric === "cost"
+        ? (a.cost?.current ?? 0)
+        : a.failure_count.current;
+  /** The rows the bad-actors ranking draws for the chosen measure. */
+  const rankedActors = (actors: RoleDashboardBadActor[] = []) =>
+    [...actors]
+      .filter((a) => actorValue(a) > 0)
+      .sort((a, b) => actorValue(b) - actorValue(a))
+      .slice(0, TOP_N);
+
   const workMixCard = () => {
     const wm = kpiData?.work_mix_monthly;
     if (!wm) return null;
@@ -941,6 +954,8 @@ export function AnalyticsDashboardsPage() {
         : "hub.roleDash.charts.workMix.unitCount",
     );
     const fmtV = wm.basis === "hours" ? (n: number) => formatDecimal(n, 1) : fmtInt;
+    // Sits beside the bad-actors ranking: as tall as it, less this card's legend row.
+    const height = Math.max(233, rankHeight(rankedActors(kpiData?.bad_actors ?? []).length) - 34);
     const series = used.map((k, i) => ({
       label: t(`hub.roleDash.charts.workMix.${k}`),
       // "Non classé" is the neutral grey; the five real classes keep their palette slot.
@@ -957,13 +972,14 @@ export function AnalyticsDashboardsPage() {
           t("hub.roleDash.charts.workMix.help"),
         )}
         state={empty ? "empty" : "ready"}
+        height={height}
         legend={series.map((s) => ({ label: s.label, color: s.color, kind: "bar" as const }))}
         views={[
           {
             id: "mix",
             label: td("dataviz.views.mix"),
             icon: AreaChart,
-            render: () => <StackedArea months={months} series={series} height={233} />,
+            render: () => <StackedArea months={months} series={series} height={height} />,
           },
         ]}
         table={{
@@ -984,26 +1000,16 @@ export function AnalyticsDashboardsPage() {
     const actors = kpiData?.bad_actors;
     if (!actors) return null;
     const hasCost = actors.some((a) => a.cost != null);
-    const value = (a: RoleDashboardBadActor): number =>
-      metric === "downtime"
-        ? a.downtime_hours.current
-        : metric === "cost"
-          ? (a.cost?.current ?? 0)
-          : a.failure_count.current;
     const text = (v: number): string => {
       if (metric === "downtime")
         return `${formatDecimal(v, 1)} ${t("hub.roleDash.charts.badActors.unitHours")}`;
       if (metric === "cost") return `${fmtK(Math.round(v / 100) / 10)} ${costUnit}`;
       return `${formatNumber(v)} ${t(v > 1 ? "hub.roleDash.charts.badActors.unitFailures" : "hub.roleDash.charts.badActors.unitFailure")}`;
     };
-    const items = [...actors]
-      .filter((a) => value(a) > 0)
-      .sort((a, b) => value(b) - value(a))
-      .slice(0, TOP_N)
-      .map((a) => ({
-        label: `${a.asset_code} ${a.asset_label}`.trim(),
-        value: value(a),
-      }));
+    const items = rankedActors(actors).map((a) => ({
+      label: `${a.asset_code} ${a.asset_label}`.trim(),
+      value: actorValue(a),
+    }));
     const options = [
       { value: "downtime" as const, label: t("hub.roleDash.charts.badActors.downtime") },
       ...(hasCost
