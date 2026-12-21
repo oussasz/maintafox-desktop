@@ -649,6 +649,8 @@ pub const ROW_SPECS: &[RowSpec] = &[
             r("site_assigned_by_id", USER),
             // Who validated a dépannage after the fact (migration 277).
             r("validated_by_id", USER),
+            // Who last wrote the root cause and corrective action (migration 309).
+            r("rca_changed_by_id", USER),
             r("assigned_team_id", "teams"),
             r("urgency_id", "reference_values"),
             r("source_di_id", "intervention_requests"),
@@ -661,7 +663,12 @@ pub const ROW_SPECS: &[RowSpec] = &[
         ],
     ),
     spec("work_order_tasks", &[]),
-    spec("work_order_interveners", &[r("skill_id", "reference_values")]),
+    // The person of the last change of a line (`changed_by_id`, migration 309): its author,
+    // re-checked on arrival (`wo::lines_sync_check`).
+    spec(
+        "work_order_interveners",
+        &[r("skill_id", "reference_values"), r("changed_by_id", USER)],
+    ),
     spec(
         "work_order_parts",
         &[
@@ -670,19 +677,20 @@ pub const ROW_SPECS: &[RowSpec] = &[
             // Who a received hors-stock part was handed to (migration 291).
             r("handed_to_personnel_id", "personnel"),
             unmapped("cost_override_by_id"),
+            r("changed_by_id", USER),
         ],
     ),
-    spec("work_order_tools", &[]),
+    spec("work_order_tools", &[r("changed_by_id", USER)]),
     spec("work_order_verifications", &[]),
     spec("work_order_delay_segments", &[]),
-    spec("work_order_downtime_segments", &[]),
+    spec("work_order_downtime_segments", &[r("changed_by_id", USER)]),
     RowSpec {
         // A work order coded on two PCs before they synced: every row but the one the readers use
         // is a duplicate, the same row on every PC, derived here (`wo::failure_coding_duplicates`,
         // migration 307). A received row is written as a duplicate (the unique index on active rows
         // holds), then marked again by `apply_hooks` in the same transaction.
         derived: &[("is_duplicate", "1")],
-        ..spec("work_order_failure_details", &[])
+        ..spec("work_order_failure_details", &[r("changed_by_id", USER)])
     },
     spec(
         "work_order_execution_events",

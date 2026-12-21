@@ -78,7 +78,9 @@ pub async fn list_tools(db: &DatabaseConnection, wo_id: i64) -> AppResult<Vec<Wo
     rows.iter().map(map_tool).collect()
 }
 
-pub async fn add_tool(db: &impl ConnectionTrait, input: AddToolInput) -> AppResult<WoTool> {
+/// `changed_by`: the person adding the tool (`work_order_tools.changed_by_id`, migration 309; the
+/// author re-checked on arrival by `wo::lines_sync_check`). `None` only where no person acts.
+pub async fn add_tool(db: &impl ConnectionTrait, input: AddToolInput, changed_by: Option<i64>) -> AppResult<WoTool> {
     let status = load_wo_status_code(db, input.wo_id).await?;
     if matches!(status.as_str(), "closed" | "cancelled") {
         return Err(AppError::ValidationFailed(vec![
@@ -107,8 +109,8 @@ pub async fn add_tool(db: &impl ConnectionTrait, input: AddToolInput) -> AppResu
         .execute(Statement::from_sql_and_values(
             DbBackend::Sqlite,
             "INSERT INTO work_order_tools \
-         (work_order_id, origin, tool_code, tool_label, usage_status, notes) \
-         VALUES (?, ?, ?, ?, ?, ?)",
+         (work_order_id, origin, tool_code, tool_label, usage_status, notes, changed_by_id) \
+         VALUES (?, ?, ?, ?, ?, ?, ?)",
             [
                 input.wo_id.into(),
                 origin.into(),
@@ -122,6 +124,7 @@ pub async fn add_tool(db: &impl ConnectionTrait, input: AddToolInput) -> AppResu
                     .notes
                     .map(sea_orm::Value::from)
                     .unwrap_or(sea_orm::Value::from(None::<String>)),
+                changed_by.into(),
             ],
         ))
         .await?;
@@ -161,6 +164,7 @@ pub mod tool_codes {
 async fn set_tool_usage(
     db: &DatabaseConnection,
     tool_id: i64,
+    changed_by: i64,
     usage: &str,
     event_type: &str,
     summary_key: &str,
@@ -191,8 +195,8 @@ async fn set_tool_usage(
     }
     txn.execute(Statement::from_sql_and_values(
         DbBackend::Sqlite,
-        "UPDATE work_order_tools SET usage_status = ? WHERE id = ?",
-        [usage.into(), tool_id.into()],
+        "UPDATE work_order_tools SET usage_status = ?, changed_by_id = ? WHERE id = ?",
+        [usage.into(), changed_by.into(), tool_id.into()],
     ))
     .await?;
     let row = txn
@@ -223,10 +227,19 @@ async fn set_tool_usage(
     Ok(tool)
 }
 
-pub async fn mark_tool_used(db: &DatabaseConnection, tool_id: i64) -> AppResult<WoTool> {
-    set_tool_usage(db, tool_id, "used", "tool_used", "executionLog.toolUsed").await
+/// `changed_by`: the person recording the use (as [`add_tool`]).
+pub async fn mark_tool_used(db: &DatabaseConnection, tool_id: i64, changed_by: i64) -> AppResult<WoTool> {
+    set_tool_usage(db, tool_id, changed_by, "used", "tool_used", "executionLog.toolUsed").await
 }
 
-pub async fn mark_tool_not_used(db: &DatabaseConnection, tool_id: i64) -> AppResult<WoTool> {
-    set_tool_usage(db, tool_id, "not_used", "tool_not_used", "executionLog.toolNotUsed").await
+pub async fn mark_tool_not_used(db: &DatabaseConnection, tool_id: i64, changed_by: i64) -> AppResult<WoTool> {
+    set_tool_usage(
+        db,
+        tool_id,
+        changed_by,
+        "not_used",
+        "tool_not_used",
+        "executionLog.toolNotUsed",
+    )
+    .await
 }

@@ -182,8 +182,8 @@ pub async fn open_downtime_segment(db: &DatabaseConnection, input: OpenDowntimeI
         .execute(Statement::from_sql_and_values(
             DbBackend::Sqlite,
             "INSERT INTO work_order_downtime_segments \
-         (work_order_id, started_at, downtime_type, comment, classification_code) \
-         VALUES (?, ?, ?, ?, ?)",
+         (work_order_id, started_at, downtime_type, comment, classification_code, changed_by_id) \
+         VALUES (?, ?, ?, ?, ?, ?)",
             [
                 input.wo_id.into(),
                 now.into(),
@@ -196,6 +196,7 @@ pub async fn open_downtime_segment(db: &DatabaseConnection, input: OpenDowntimeI
                     .classification_code
                     .map(sea_orm::Value::from)
                     .unwrap_or(sea_orm::Value::from(None::<String>)),
+                input.actor_id.into(),
             ],
         ))
         .await?;
@@ -235,7 +236,9 @@ pub(crate) const DOWNTIME_HELD_BY_LOCKS: &str = "GATE_DOWNTIME_HELD_BY_LOCKS: Le
 // B) close_downtime_segment
 // ═══════════════════════════════════════════════════════════════════════════════
 
-/// Close an open downtime segment (set ended_at).
+/// Close an open downtime segment (set ended_at). Its end is not a column its author answers for
+/// (the application also ends it at the last lock removal): the segment's author
+/// (`changed_by_id`, migration 309) is kept.
 pub async fn close_downtime_segment(
     db: &DatabaseConnection,
     segment_id: i64,

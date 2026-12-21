@@ -490,7 +490,7 @@ async fn create_and_close_corrective_wo(db: &DatabaseConnection, ctx: CreateWoSe
     )
     .await?;
 
-    labor::add_labor_entry(
+    labor::add_labor_entry_by(
         db,
         AddLaborInput {
             wo_id: wo.id,
@@ -502,6 +502,7 @@ async fn create_and_close_corrective_wo(db: &DatabaseConnection, ctx: CreateWoSe
             hourly_rate: Some(50.0),
             notes: None,
         },
+        Some(ctx.actor_id),
     )
     .await?;
 
@@ -520,7 +521,7 @@ async fn create_and_close_corrective_wo(db: &DatabaseConnection, ctx: CreateWoSe
     )
     .await?;
 
-    let saved = closeout::save_failure_detail(
+    let saved = closeout::save_failure_detail_by(
         db,
         SaveFailureDetailInput {
             wo_id: wo.id,
@@ -534,10 +535,11 @@ async fn create_and_close_corrective_wo(db: &DatabaseConnection, ctx: CreateWoSe
             cause_not_determined: false,
             notes: Some("ISO 14224 coded failure for RAMS presentation dataset.".into()),
         },
+        Some(ctx.actor_id),
     )
     .await?;
 
-    let rv = closeout::update_wo_rca(
+    let rv = closeout::update_wo_rca_by(
         db,
         UpdateWoRcaInput {
             wo_id: wo.id,
@@ -545,6 +547,7 @@ async fn create_and_close_corrective_wo(db: &DatabaseConnection, ctx: CreateWoSe
             root_cause_summary: Some("Progressive mechanical degradation identified during governed close-out.".into()),
             corrective_action_summary: Some("Component replaced and alignment verified.".into()),
         },
+        Some(ctx.actor_id),
     )
     .await?;
 

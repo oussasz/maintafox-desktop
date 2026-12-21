@@ -3513,9 +3513,21 @@
       "conflict_policy": "operator_review",
       "apply_priority": 12,
       "parents": [
-        "work_orders"
+        "work_orders",
+        "user_accounts"
       ],
-      "sync_status": "synced"
+      "sync_status": "synced",
+      "author_fields": [
+        {
+          "field": "changed_by_sync_id",
+          "guards": [
+            "started_at",
+            "downtime_type",
+            "comment",
+            "classification_code"
+          ]
+        }
+      ]
     },
     {
       "entity_type": "work_order_execution_events",
@@ -3542,9 +3554,27 @@
       "parents": [
         "failure_codes",
         "reference_values",
-        "work_orders"
+        "work_orders",
+        "user_accounts"
       ],
-      "sync_status": "synced"
+      "sync_status": "synced",
+      "author_fields": [
+        {
+          "field": "changed_by_sync_id",
+          "guards": [
+            "symptom_sync_id",
+            "failure_mode_sync_id",
+            "failure_cause_sync_id",
+            "failure_effect_sync_id",
+            "failure_mechanism_sync_id",
+            "detection_method_sync_id",
+            "is_temporary_repair",
+            "is_permanent_repair",
+            "cause_not_determined",
+            "notes"
+          ]
+        }
+      ]
     },
     {
       "entity_type": "work_order_interveners",
@@ -3557,7 +3587,23 @@
         "reference_values",
         "personnel"
       ],
-      "sync_status": "synced"
+      "sync_status": "synced",
+      "author_fields": [
+        {
+          "field": "changed_by_sync_id",
+          "guards": [
+            "intervener_sync_id",
+            "personnel_sync_id",
+            "is_overtime",
+            "skill_sync_id",
+            "started_at",
+            "ended_at",
+            "hours_worked",
+            "hourly_rate",
+            "notes"
+          ]
+        }
+      ]
     },
     {
       "entity_type": "work_order_parts",
@@ -3571,9 +3617,26 @@
         "work_orders",
         "articles",
         "stock_locations",
-        "personnel"
+        "personnel",
+        "user_accounts"
       ],
-      "sync_status": "synced"
+      "sync_status": "synced",
+      "author_fields": [
+        {
+          "field": "changed_by_sync_id",
+          "guards": [
+            "article_sync_id",
+            "article_ref",
+            "quantity_planned",
+            "notes",
+            "origin",
+            "is_required",
+            "not_used_reason_sync_id",
+            "not_used_comment",
+            "handed_to_personnel_sync_id"
+          ]
+        }
+      ]
     },
     {
       "entity_type": "work_order_statuses",
@@ -3609,9 +3672,22 @@
       "conflict_policy": "operator_review",
       "apply_priority": 12,
       "parents": [
-        "work_orders"
+        "work_orders",
+        "user_accounts"
       ],
-      "sync_status": "synced"
+      "sync_status": "synced",
+      "author_fields": [
+        {
+          "field": "changed_by_sync_id",
+          "guards": [
+            "origin",
+            "tool_code",
+            "tool_label",
+            "usage_status",
+            "notes"
+          ]
+        }
+      ]
     },
     {
       "entity_type": "work_order_verifications",
@@ -3683,6 +3759,13 @@
           "field": "fmeca_parts_override_signed_by_sync_id",
           "guards": [
             "fmeca_parts_override_reason"
+          ]
+        },
+        {
+          "field": "rca_changed_by_sync_id",
+          "guards": [
+            "root_cause_summary",
+            "corrective_action_summary"
           ]
         }
       ]

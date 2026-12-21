@@ -6658,6 +6658,8 @@ async fn a_completion_received_from_ready_passes_the_permit_gate() {
     )
     .await;
     let base = wire(&db, "work_orders", &wo_sync).await;
+    // The root cause written on the other PC names who wrote it (`update_wo_rca`, migration 309).
+    let rca_author = user_sync(&db, super::tests::admin_id(&db).await).await;
     let received = |start: String| {
         let row = with(
             base.clone(),
@@ -6667,6 +6669,7 @@ async fn a_completion_received_from_ready_passes_the_permit_gate() {
                 ("mechanically_completed_at", json!(now())),
                 ("parts_actuals_confirmed", json!(1)),
                 ("root_cause_summary", json!("Breaker contacts worn")),
+                ("rca_changed_by_sync_id", json!(rca_author)),
             ],
         );
         async move { row }

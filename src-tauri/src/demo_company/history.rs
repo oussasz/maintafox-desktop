@@ -726,7 +726,7 @@ impl Corrective {
                 self.parts = pick_parts(ctx, company, sim, asset, story_uses_parts(self.story)).await?;
                 for (article_id, qty) in &self.parts {
                     ctx.tick()?;
-                    crate::wo::parts::add_planned_part(
+                    crate::wo::parts::add_planned_part_by(
                         db,
                         de(json!({
                             "wo_id": self.wo_id,
@@ -737,6 +737,7 @@ impl Corrective {
                             "is_required": true,
                         }))?,
                         crate::wo::parts::StockAuthority::MayMoveStock,
+                        Some(planner),
                     )
                     .await?;
                 }
@@ -799,7 +800,8 @@ impl Corrective {
                 )
                 .await?;
                 self.paused_at = Some(ctx.last);
-                self.add_labor(ctx, self.started.expect("started"), ctx.last).await?;
+                self.add_labor(ctx, self.started.expect("started"), ctx.last, responsible)
+                    .await?;
                 ctx.count("OT mis en attente", 1);
                 self.stage = CStage::Resume;
                 let next_day = local_day(ctx.last) + Duration::days(1);
@@ -821,7 +823,7 @@ impl Corrective {
             }
             CStage::Finish => {
                 let from = self.resumed.or(self.started).expect("started");
-                self.add_labor(ctx, from, ctx.last).await?;
+                self.add_labor(ctx, from, ctx.last, responsible).await?;
                 finish_parts(ctx, self.wo_id, responsible).await?;
                 if !self.loto {
                     // Under a lockout the downtime ends when the removal of the last lock is
@@ -831,7 +833,7 @@ impl Corrective {
                 }
                 ctx.tick()?;
                 let rv = row_version(db, "work_orders", self.wo_id).await?;
-                crate::wo::closeout::save_failure_coding(
+                crate::wo::closeout::save_failure_coding_by(
                     db,
                     de(json!({
                         "wo_id": self.wo_id,
@@ -847,11 +849,12 @@ impl Corrective {
                         "failure_mechanism_id": null,
                         "detection_method_id": null,
                     }))?,
+                    Some(responsible),
                 )
                 .await?;
                 ctx.tick()?;
                 let rv = row_version(db, "work_orders", self.wo_id).await?;
-                crate::wo::closeout::update_wo_rca(
+                crate::wo::closeout::update_wo_rca_by(
                     db,
                     de(json!({
                         "wo_id": self.wo_id,
@@ -859,6 +862,7 @@ impl Corrective {
                         "root_cause_summary": story.root_cause,
                         "corrective_action_summary": story.action,
                     }))?,
+                    Some(responsible),
                 )
                 .await?;
                 ctx.tick()?;
@@ -941,7 +945,7 @@ impl Corrective {
         }
     }
 
-    async fn add_labor(&self, ctx: &mut Ctx<'_>, from: DateTime<Utc>, to: DateTime<Utc>) -> AppResult<()> {
+    async fn add_labor(&self, ctx: &mut Ctx<'_>, from: DateTime<Utc>, to: DateTime<Utc>, actor: i64) -> AppResult<()> {
         for personnel in &self.crew {
             ctx.tick()?;
             crate::wo::labor::add_personnel_labor_entry(
@@ -957,6 +961,7 @@ impl Corrective {
                     "hourly_rate": null,
                     "notes": null,
                 }))?,
+                Some(actor),
             )
             .await?;
         }
@@ -1308,8 +1313,15 @@ async fn finish_parts(ctx: &mut Ctx<'_>, wo_id: i64, actor: i64) -> AppResult<()
         let qty: f64 = r.try_get("", "quantity_planned")?;
         ctx.tick()?;
         // The demo storekeeper issues the parts (the stock right).
-        crate::wo::parts::record_actual_usage(ctx.db, id, qty, None, crate::wo::parts::StockAuthority::MayMoveStock)
-            .await?;
+        crate::wo::parts::record_actual_usage_by(
+            ctx.db,
+            id,
+            qty,
+            None,
+            crate::wo::parts::StockAuthority::MayMoveStock,
+            Some(actor),
+        )
+        .await?;
         ctx.count("sorties de stock sur OT", 1);
     }
     Ok(())
@@ -1493,7 +1505,7 @@ impl PmJob {
                     .unwrap_or(0.0);
                     if available >= qty {
                         ctx.tick()?;
-                        crate::wo::parts::add_planned_part(
+                        crate::wo::parts::add_planned_part_by(
                             db,
                             de(json!({
                                 "wo_id": self.wo_id,
@@ -1504,6 +1516,7 @@ impl PmJob {
                                 "is_required": true,
                             }))?,
                             crate::wo::parts::StockAuthority::MayMoveStock,
+                            Some(planner),
                         )
                         .await?;
                         self.parts.push((a.id, qty));
@@ -1569,6 +1582,7 @@ impl PmJob {
                             "started_at": rfc(started),
                             "ended_at": rfc(ctx.last),
                         }))?,
+                        Some(responsible),
                     )
                     .await?;
                 }

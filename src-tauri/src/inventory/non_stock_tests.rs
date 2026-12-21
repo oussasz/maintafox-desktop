@@ -279,7 +279,7 @@ async fn a_hors_stock_part_is_received_without_stock_and_booked_to_its_work_orde
     assert!(close(costs.parts.actual, 120.0), "{}", costs.parts.actual);
     assert_eq!(non_stock::open_purchase_line_count(&db, wo_id).await.expect("open"), 0);
 
-    let unknown = non_stock::set_part_handed_to(&db, part.id, Some(987_654))
+    let unknown = non_stock::set_part_handed_to(&db, part.id, Some(987_654), requester)
         .await
         .expect_err("unknown person");
     assert!(
@@ -287,7 +287,7 @@ async fn a_hors_stock_part_is_received_without_stock_and_booked_to_its_work_orde
         "{unknown:?}"
     );
     let technician = person(&db, "T-HS-01").await;
-    let handed = non_stock::set_part_handed_to(&db, part.id, Some(technician))
+    let handed = non_stock::set_part_handed_to(&db, part.id, Some(technician), requester)
         .await
         .expect("handed to");
     assert_eq!(handed.handed_to_personnel_id, Some(technician));
@@ -482,7 +482,7 @@ async fn a_hors_stock_article_is_bought_only_from_a_work_order_and_its_use_is_th
         "{by_hand:?}"
     );
 
-    let not_received = non_stock::set_part_handed_to(&db, asked.part.id, Some(requester))
+    let not_received = non_stock::set_part_handed_to(&db, asked.part.id, Some(requester), requester)
         .await
         .expect_err("not received yet");
     assert!(

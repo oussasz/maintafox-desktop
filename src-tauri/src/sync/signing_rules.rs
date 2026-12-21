@@ -1129,6 +1129,22 @@ pub static SIGNING_RULES: &[SigningRule] = &[
         not_attribution: &[],
         authority: None,
     },
+    // The lines and close-out details of a work order (migration 309): the person of the last
+    // change (`changed_by_id`, every local writer sets it) answers for what a person enters on the
+    // line; re-checked on arrival with the rights held there (`wo::lines_sync_check`). Not the
+    // figures the store, a receipt or the application write on it after that person: on a part
+    // line the reserved, issued, received, used quantities, cost, status and stock location (a
+    // store issue, a hors-stock receipt, a valuation); on a downtime segment its end (ended by the application
+    // when the last lock is removed, `wo::execution::end_downtime_after_lock_removal`).
+    SigningRule {
+        entity_type: "work_order_downtime_segments",
+        author_fields: &[author(
+            "changed_by_id",
+            &["started_at", "downtime_type", "comment", "classification_code"],
+        )],
+        not_attribution: &[],
+        authority: None,
+    },
     SigningRule {
         entity_type: "work_order_execution_events",
         author_fields: &[author("actor_id", &[])],
@@ -1136,14 +1152,75 @@ pub static SIGNING_RULES: &[SigningRule] = &[
         authority: None,
     },
     SigningRule {
+        entity_type: "work_order_failure_details",
+        author_fields: &[author(
+            "changed_by_id",
+            &[
+                "symptom_sync_id",
+                "failure_mode_sync_id",
+                "failure_cause_sync_id",
+                "failure_effect_sync_id",
+                "failure_mechanism_sync_id",
+                "detection_method_sync_id",
+                "is_temporary_repair",
+                "is_permanent_repair",
+                "cause_not_determined",
+                "notes",
+            ],
+        )],
+        not_attribution: &[],
+        authority: None,
+    },
+    SigningRule {
         entity_type: "work_order_interveners",
-        author_fields: &[],
+        author_fields: &[author(
+            "changed_by_id",
+            &[
+                "intervener_sync_id",
+                "personnel_sync_id",
+                "is_overtime",
+                "skill_sync_id",
+                "started_at",
+                "ended_at",
+                "hours_worked",
+                "hourly_rate",
+                "notes",
+            ],
+        )],
         not_attribution: &["intervener_id"],
+        authority: None,
+    },
+    SigningRule {
+        entity_type: "work_order_parts",
+        author_fields: &[author(
+            "changed_by_id",
+            &[
+                "article_sync_id",
+                "article_ref",
+                "quantity_planned",
+                "notes",
+                "origin",
+                "is_required",
+                "not_used_reason_sync_id",
+                "not_used_comment",
+                "handed_to_personnel_sync_id",
+            ],
+        )],
+        not_attribution: &[],
         authority: None,
     },
     SigningRule {
         entity_type: "work_order_tasks",
         author_fields: &[author("completed_by_id", &["completed_at", "result_code"])],
+        not_attribution: &[],
+        authority: None,
+    },
+    SigningRule {
+        entity_type: "work_order_tools",
+        author_fields: &[author(
+            "changed_by_id",
+            &["origin", "tool_code", "tool_label", "usage_status", "notes"],
+        )],
         not_attribution: &[],
         authority: None,
     },
@@ -1164,6 +1241,12 @@ pub static SIGNING_RULES: &[SigningRule] = &[
             author("site_assigned_by_id", &["site_assigned_at", "site_assign_reason"]),
             author("validated_by_id", &["validated_at"]),
             author("fmeca_parts_override_signed_by_id", &["fmeca_parts_override_reason"]),
+            // Who last wrote the root cause and the corrective action (migration 309,
+            // `wo::closeout::update_wo_rca_by`).
+            author(
+                "rca_changed_by_id",
+                &["root_cause_summary", "corrective_action_summary"],
+            ),
         ],
         not_attribution: &["requester_id", "planner_id", "primary_responsible_id"],
         authority: None,

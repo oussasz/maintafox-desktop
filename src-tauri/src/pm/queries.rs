@@ -1931,8 +1931,15 @@ pub async fn transition_pm_occurrence(
     // occurrence changed meanwhile, the refusal rolls the OT back too, never leaving an orphan.
     let tx = db.begin().await?;
     let mut linked_work_order_id = current.linked_work_order_id;
-    let mut created_wo: Option<(i64, crate::pm::wo_content::PmWoContent)> = None;
+    let mut created_wo: Option<(i64, crate::pm::wo_content::PmWoContent, i64)> = None;
     if let Some((content, wo_type_code)) = wo_to_create {
+        // The OT's creator is the person who generated it: never a stand-in user. Also the author
+        // of its tool and part lines (migration 309).
+        let generated_by = input.actor_id.ok_or_else(|| {
+            AppError::ValidationFailed(vec![
+                "GATE_PM_ACTING_USER_REQUIRED: An acting user is required to generate the work order of a PM occurrence.".to_string(),
+            ])
+        })?;
         let wo = wo_queries::create_work_order_in(
             &tx,
             WoCreateInput {
@@ -1961,18 +1968,13 @@ pub async fn transition_pm_occurrence(
                 planned_end: None,
                 shift: None,
                 expected_duration_hours: content.expected_duration_hours,
-                // The OT's creator is the person who generated it: never a stand-in user.
-                creator_id: input.actor_id.ok_or_else(|| {
-                    AppError::ValidationFailed(vec![
-                        "GATE_PM_ACTING_USER_REQUIRED: An acting user is required to generate the work order of a PM occurrence.".to_string(),
-                    ])
-                })?,
+                creator_id: generated_by,
                 requires_permit: Some(content.requires_permit),
             },
         )
         .await?;
         linked_work_order_id = Some(wo.id);
-        created_wo = Some((wo.id, content));
+        created_wo = Some((wo.id, content, generated_by));
     }
 
     let update = tx
@@ -2021,8 +2023,8 @@ pub async fn transition_pm_occurrence(
     // The checklist, tools and parts are added in the same transaction (the WO child functions'
     // own transactions are savepoints of it): a part that cannot be reserved leaves no work order
     // and the occurrence unchanged, never a half-filled linked draft.
-    if let Some((wo_id, content)) = created_wo {
-        crate::pm::wo_content::apply_pm_content_to_work_order(&tx, wo_id, &content).await?;
+    if let Some((wo_id, content, generated_by)) = created_wo {
+        crate::pm::wo_content::apply_pm_content_to_work_order(&tx, wo_id, &content, generated_by).await?;
     }
 
     tx.commit().await?;

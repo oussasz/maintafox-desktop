@@ -748,16 +748,28 @@ async fn has_consumed_critical_suggested_part(
 
 /// Upsert a failure detail record for a WO (one row per WO).
 /// WO must not be in closed or cancelled state, and still at the version the screen loaded.
+/// `changed_by`: the person coding (`work_order_failure_details.changed_by_id`, migration 309; the
+/// author re-checked on arrival by `wo::lines_sync_check`). `None` only where no person acts.
+pub async fn save_failure_detail_by(
+    db: &DatabaseConnection,
+    input: SaveFailureDetailInput,
+    changed_by: Option<i64>,
+) -> AppResult<FailureDetailSaved> {
+    let wo_id = input.wo_id;
+    let txn = db.begin().await?;
+    let wo_row_version = upsert_failure_detail(&txn, input, changed_by).await?;
+    let detail = load_failure_detail(&txn, wo_id).await?;
+    txn.commit().await?;
+    Ok(FailureDetailSaved { detail, wo_row_version })
+}
+
+/// [`save_failure_detail_by`] without a person (test helpers).
+#[cfg(test)]
 pub async fn save_failure_detail(
     db: &DatabaseConnection,
     input: SaveFailureDetailInput,
 ) -> AppResult<FailureDetailSaved> {
-    let wo_id = input.wo_id;
-    let txn = db.begin().await?;
-    let wo_row_version = upsert_failure_detail(&txn, input).await?;
-    let detail = load_failure_detail(&txn, wo_id).await?;
-    txn.commit().await?;
-    Ok(FailureDetailSaved { detail, wo_row_version })
+    save_failure_detail_by(db, input, None).await
 }
 
 async fn load_failure_detail(conn: &impl ConnectionTrait, wo_id: i64) -> AppResult<WoFailureDetail> {
@@ -777,7 +789,11 @@ async fn load_failure_detail(conn: &impl ConnectionTrait, wo_id: i64) -> AppResu
 
 /// Guards, claims the WO version and upserts the row; returns the WO's new version. The caller
 /// owns the transaction.
-async fn upsert_failure_detail(db: &impl ConnectionTrait, input: SaveFailureDetailInput) -> AppResult<i64> {
+async fn upsert_failure_detail(
+    db: &impl ConnectionTrait,
+    input: SaveFailureDetailInput,
+    changed_by: Option<i64>,
+) -> AppResult<i64> {
     // ── Validate: cannot be both temporary AND permanent ──────────────────
     if input.is_temporary_repair && input.is_permanent_repair {
         return Err(AppError::ValidationFailed(vec![
@@ -822,7 +838,7 @@ async fn upsert_failure_detail(db: &impl ConnectionTrait, input: SaveFailureDeta
             "UPDATE work_order_failure_details SET \
                 symptom_id = ?, failure_mode_id = ?, failure_cause_id = ?, \
                 failure_effect_id = ?, is_temporary_repair = ?, is_permanent_repair = ?, \
-                cause_not_determined = ?, notes = ? \
+                cause_not_determined = ?, notes = ?, changed_by_id = ? \
              WHERE id = ?",
             [
                 input
@@ -848,6 +864,7 @@ async fn upsert_failure_detail(db: &impl ConnectionTrait, input: SaveFailureDeta
                     .notes
                     .map(sea_orm::Value::from)
                     .unwrap_or(sea_orm::Value::from(None::<String>)),
+                changed_by.into(),
                 existing_id.into(),
             ],
         ))
@@ -858,8 +875,8 @@ async fn upsert_failure_detail(db: &impl ConnectionTrait, input: SaveFailureDeta
             "INSERT INTO work_order_failure_details \
                 (work_order_id, symptom_id, failure_mode_id, failure_cause_id, \
                  failure_effect_id, is_temporary_repair, is_permanent_repair, \
-                 cause_not_determined, notes) \
-             VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)",
+                 cause_not_determined, notes, changed_by_id) \
+             VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
             [
                 input.wo_id.into(),
                 input
@@ -885,6 +902,7 @@ async fn upsert_failure_detail(db: &impl ConnectionTrait, input: SaveFailureDeta
                     .notes
                     .map(sea_orm::Value::from)
                     .unwrap_or(sea_orm::Value::from(None::<String>)),
+                changed_by.into(),
             ],
         ))
         .await?;
@@ -910,9 +928,11 @@ async fn is_value_of_domain(db: &impl ConnectionTrait, id: i64, domain_code: &st
 
 /// Save failure coding including the ISO 14224 mechanism and detection method.
 /// One transaction with the version claim: a refused save writes nothing.
-pub async fn save_failure_coding(
+/// `changed_by`: the person coding (as [`save_failure_detail_by`]).
+pub async fn save_failure_coding_by(
     db: &DatabaseConnection,
     input: SaveFailureCodingInput,
+    changed_by: Option<i64>,
 ) -> AppResult<FailureDetailSaved> {
     use crate::wo::closeout_reference_catalog::{DOMAIN_DETECTION_METHODS, DOMAIN_FAILURE_MECHANISMS};
     let mut errors = Vec::new();
@@ -935,7 +955,7 @@ pub async fn save_failure_coding(
 
     let wo_id = input.base.wo_id;
     let txn = db.begin().await?;
-    let wo_row_version = upsert_failure_detail(&txn, input.base).await?;
+    let wo_row_version = upsert_failure_detail(&txn, input.base, changed_by).await?;
     // Only the row every reader uses (`failure_detail_of_wo_sql`): another PC's row is not rewritten.
     txn.execute(Statement::from_sql_and_values(
         DbBackend::Sqlite,
@@ -954,6 +974,15 @@ pub async fn save_failure_coding(
     let detail = load_failure_detail(&txn, wo_id).await?;
     txn.commit().await?;
     Ok(FailureDetailSaved { detail, wo_row_version })
+}
+
+/// [`save_failure_coding_by`] without a person (test helpers).
+#[cfg(test)]
+pub async fn save_failure_coding(
+    db: &DatabaseConnection,
+    input: SaveFailureCodingInput,
+) -> AppResult<FailureDetailSaved> {
+    save_failure_coding_by(db, input, None).await
 }
 
 /// A verifier who is the WO's primary responsible.
@@ -2198,7 +2227,13 @@ pub async fn get_verifications(db: &impl ConnectionTrait, wo_id: i64) -> AppResu
 /// WO types. May be called multiple times; only non-null arguments overwrite
 /// existing values. Refused when the WO is no longer at `expected_row_version`; bumps it and
 /// returns the new version.
-pub async fn update_wo_rca(db: &DatabaseConnection, input: UpdateWoRcaInput) -> AppResult<i64> {
+/// `changed_by`: the person writing them (`work_orders.rca_changed_by_id`, migration 309; re-checked
+/// on arrival by `wo::lines_sync_check`). `None` only where no person acts.
+pub async fn update_wo_rca_by(
+    db: &DatabaseConnection,
+    input: UpdateWoRcaInput,
+    changed_by: Option<i64>,
+) -> AppResult<i64> {
     // Guard: WO must not be in closed or cancelled state.
     let (status_code, _status, _rv) = load_wo_status(db, input.wo_id).await?;
     if matches!(status_code.as_str(), "closed" | "cancelled") {
@@ -2209,25 +2244,30 @@ pub async fn update_wo_rca(db: &DatabaseConnection, input: UpdateWoRcaInput) -> 
     }
 
     let now = now_utc_z();
+    let root_cause = sea_orm::Value::from(input.root_cause_summary);
+    let corrective_action = sea_orm::Value::from(input.corrective_action_summary);
 
+    // The author is stamped only when the root cause or the corrective action actually changes
+    // (the right-hand sides read the row before this update).
     let result = db
         .execute(Statement::from_sql_and_values(
             DbBackend::Sqlite,
             "UPDATE work_orders SET \
+                rca_changed_by_id         = CASE \
+                    WHEN COALESCE(?, root_cause_summary) IS NOT root_cause_summary \
+                      OR COALESCE(?, corrective_action_summary) IS NOT corrective_action_summary \
+                    THEN ? ELSE rca_changed_by_id END, \
                 root_cause_summary        = COALESCE(?, root_cause_summary), \
                 corrective_action_summary = COALESCE(?, corrective_action_summary), \
                 row_version               = row_version + 1, \
                 updated_at                = ? \
              WHERE id = ? AND row_version = ?",
             [
-                input
-                    .root_cause_summary
-                    .map(sea_orm::Value::from)
-                    .unwrap_or(sea_orm::Value::from(None::<String>)),
-                input
-                    .corrective_action_summary
-                    .map(sea_orm::Value::from)
-                    .unwrap_or(sea_orm::Value::from(None::<String>)),
+                root_cause.clone(),
+                corrective_action.clone(),
+                changed_by.into(),
+                root_cause,
+                corrective_action,
                 now.into(),
                 input.wo_id.into(),
                 input.expected_row_version.into(),
@@ -2237,4 +2277,10 @@ pub async fn update_wo_rca(db: &DatabaseConnection, input: UpdateWoRcaInput) -> 
     check_concurrency(result.rows_affected())?;
 
     Ok(input.expected_row_version + 1)
+}
+
+/// [`update_wo_rca_by`] without a person (test helpers).
+#[cfg(test)]
+pub async fn update_wo_rca(db: &DatabaseConnection, input: UpdateWoRcaInput) -> AppResult<i64> {
+    update_wo_rca_by(db, input, None).await
 }

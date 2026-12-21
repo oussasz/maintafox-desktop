@@ -99,6 +99,13 @@
 //!   `completed_by`) must hold the action's right at the work order's site here now and carry the
 //!   work order out (assignee, team, planner, approver; `wo::execution_actor`), otherwise a
 //!   `WO_EXECUTION_UNAUTHORISED` conflict (`wo::execution_actor_sync`, L5-08c);
+//! - `work_order_parts` / `work_order_tools` / `work_order_downtime_segments` /
+//!   `work_order_interveners` / `work_order_failure_details` / `work_orders` (root cause and
+//!   corrective action): after those checks, a line new or changed, judged with its author
+//!   (`changed_by`, migration 309) and the right of the local command (`ot.edit`, the actor rule
+//!   for execution lines, the labour rule, the coding right after the close), otherwise a
+//!   `WO_EXECUTION_UNAUTHORISED` conflict; a line without its author applied and audited
+//!   (`WO_EXECUTION_AUTHOR_NOT_RECEIVED`, `wo::lines_sync_check`);
 //! - `permit_types`: a change of the three-person lock-removal setting, or a switch-off of the
 //!   energy-isolation rule, names who changed it (holding the settings and permit-issue rights
 //!   here), when and why; the shipped LOTO type's isolation rule is never switched off
@@ -302,10 +309,22 @@ pub(crate) async fn before_upsert_checked(
         "inventory_transactions" => {
             Some(crate::inventory::count_four_eyes::inbound_count_movement_hold(conn, entity_sync_id, payload).await?)
         }
-        // A downtime end received while a lock is fitted here (owner decision D4, condition 2).
-        "work_order_downtime_segments" => {
-            Some(crate::permit::ended_hold::inbound_downtime_end_check(conn, entity_sync_id, payload).await?)
-        }
+        // A downtime end received while a lock is fitted here (owner decision D4, condition 2),
+        // then its author (`wo::lines_sync_check`, migration 309).
+        "work_order_downtime_segments" => Some(
+            match crate::permit::ended_hold::inbound_downtime_end_check(conn, entity_sync_id, payload).await? {
+                Some(verdict) => Some(verdict),
+                None => {
+                    crate::wo::lines_sync_check::inbound_line_check(
+                        conn,
+                        layout.def.entity_type,
+                        entity_sync_id,
+                        payload,
+                    )
+                    .await?
+                }
+            },
+        ),
         "permit_isolations" => {
             Some(crate::permit::sync_check::inbound_isolation_check(conn, entity_sync_id, payload).await?)
         }
@@ -343,7 +362,17 @@ pub(crate) async fn before_upsert_checked(
                         {
                             Some(verdict) => Some(verdict),
                             None => {
-                                crate::wo::depannage::inbound_depannage_check(conn, entity_sync_id, payload).await?
+                                match crate::wo::depannage::inbound_depannage_check(conn, entity_sync_id, payload)
+                                    .await?
+                                {
+                                    Some(verdict) => Some(verdict),
+                                    // Its root cause and corrective action: their author
+                                    // (`wo::lines_sync_check`, migration 309).
+                                    None => {
+                                        crate::wo::lines_sync_check::inbound_rca_check(conn, entity_sync_id, payload)
+                                            .await?
+                                    }
+                                }
                             }
                         },
                     }
@@ -381,7 +410,21 @@ pub(crate) async fn before_upsert_checked(
         }
         // A crew's site change carrying its committed jobs across a week frozen here (AU-129).
         "teams" => Some(crate::planning::sync_check::inbound_crew_site_check(conn, entity_sync_id, payload).await?),
-        "work_order_parts" => Some(crate::wo::parts::inbound_part_line_check(conn, entity_sync_id, payload).await?),
+        // A part line's cancellation with recorded use, then its author (`wo::lines_sync_check`).
+        "work_order_parts" => Some(
+            match crate::wo::parts::inbound_part_line_check(conn, entity_sync_id, payload).await? {
+                Some(verdict) => Some(verdict),
+                None => {
+                    crate::wo::lines_sync_check::inbound_line_check(
+                        conn,
+                        layout.def.entity_type,
+                        entity_sync_id,
+                        payload,
+                    )
+                    .await?
+                }
+            },
+        ),
         // An RCM decision leaving a critical FMECA mode to run to failure (`reliability::rcm_loop`, L2-15).
         "rcm_decisions" => {
             Some(crate::reliability::rcm_loop::inbound_rcm_decision_check(conn, entity_sync_id, payload).await?)
@@ -409,6 +452,16 @@ pub(crate) async fn before_upsert_checked(
                 // A task result: its author, with the rights held here now (L5-08c).
                 None if layout.def.entity_type == "work_order_tasks" => {
                     crate::wo::execution_actor_sync::inbound_task_result_check(conn, entity_sync_id, payload).await?
+                }
+                // A failure coding, labour entry or tool: its author (`wo::lines_sync_check`).
+                None if layout.def.entity_type != "work_order_verifications" => {
+                    crate::wo::lines_sync_check::inbound_line_check(
+                        conn,
+                        layout.def.entity_type,
+                        entity_sync_id,
+                        payload,
+                    )
+                    .await?
                 }
                 verdict => verdict,
             },

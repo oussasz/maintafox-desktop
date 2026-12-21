@@ -434,6 +434,7 @@ pub async fn create_wo_non_stock_purchase(
         input.quantity,
         input.estimated_unit_cost,
         input.notes.clone(),
+        actor_id,
     )
     .await?;
     let req_id = crate::inventory::procurement::insert_procurement_requisition(
@@ -627,10 +628,13 @@ pub async fn review_non_stock_article(
 }
 
 /// "Remis à <personne>" on a received hors-stock line (or cleared with `None`).
+/// `changed_by`: the person recording the hand-over (`work_order_parts.changed_by_id`, migration
+/// 309).
 pub async fn set_part_handed_to(
     db: &DatabaseConnection,
     wo_part_id: i64,
     personnel_id: Option<i64>,
+    changed_by: i64,
 ) -> AppResult<crate::wo::parts::WoPart> {
     let part = crate::wo::parts::load_part_in(db, wo_part_id).await?;
     if !part.is_non_stock || part.non_stock_received_qty <= 0.0 {
@@ -656,8 +660,12 @@ pub async fn set_part_handed_to(
     }
     db.execute(Statement::from_sql_and_values(
         DbBackend::Sqlite,
-        "UPDATE work_order_parts SET handed_to_personnel_id = ? WHERE id = ?",
-        [personnel_id.map_or(Value::BigInt(None), Value::from), wo_part_id.into()],
+        "UPDATE work_order_parts SET handed_to_personnel_id = ?, changed_by_id = ? WHERE id = ?",
+        [
+            personnel_id.map_or(Value::BigInt(None), Value::from),
+            changed_by.into(),
+            wo_part_id.into(),
+        ],
     ))
     .await?;
     crate::wo::parts::load_part_in(db, wo_part_id).await
