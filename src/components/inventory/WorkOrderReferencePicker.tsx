@@ -132,7 +132,7 @@ export function WorkOrderReferencePicker({
                   )}
                 >
                   <span className="shrink-0 whitespace-nowrap font-mono text-xs">{wo.code}</span>
-                  <span className="truncate text-text-secondary">{wo.title}</span>
+                  <span className="min-w-0 break-words text-text-secondary">{wo.title}</span>
                 </button>
               );
             })

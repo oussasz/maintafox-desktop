@@ -178,7 +178,10 @@ export function AssetRegistryPage() {
         header: t("list.columns.name"),
         meta: { grow: true, frozen: true, growMinClass: "min-w-[11rem]" },
         cell: ({ row }) => (
-          <span className="block truncate" title={row.original.asset_name}>
+          <span
+            className="line-clamp-2 whitespace-normal break-words"
+            title={row.original.asset_name}
+          >
             {row.original.asset_name}
           </span>
         ),

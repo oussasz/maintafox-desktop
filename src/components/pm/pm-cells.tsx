@@ -24,7 +24,10 @@ export function PmAssetCell({
     <div className="min-w-0">
       {code ? <div className="font-mono text-xs">{code}</div> : null}
       {name ? (
-        <div className="max-w-[150px] truncate text-xs text-text-muted" title={name}>
+        <div
+          className="line-clamp-3 min-w-[8rem] max-w-[18rem] whitespace-normal text-xs text-text-muted"
+          title={name}
+        >
           {name}
         </div>
       ) : null}

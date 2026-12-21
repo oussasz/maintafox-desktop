@@ -269,7 +269,7 @@ export function AssetRecord({
               <span className="text-text-muted" aria-hidden>
                 ·
               </span>
-              <span className="truncate">{asset.asset_name}</span>
+              <span className="min-w-0 break-words">{asset.asset_name}</span>
             </h1>
           </div>
           <div className={mfLayout.moduleHeaderActions}>

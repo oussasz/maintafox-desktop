@@ -79,6 +79,7 @@ import {
   waitingDaysParam,
   withoutParams,
 } from "@/lib/list-links";
+import { cn } from "@/lib/utils";
 import { getAssetByIdSilent } from "@/services/asset-service";
 import { triageSubmittedDi } from "@/services/di-service";
 import { pushAppToast } from "@/store/app-toast-store";
@@ -637,8 +638,12 @@ export function RequestsPage() {
       {
         accessorKey: "title",
         header: t("list.columns.subject"),
-        meta: { grow: true, growMinClass: "min-w-[8rem]" },
-        cell: ({ row }) => <span title={row.original.title}>{row.original.title}</span>,
+        meta: { grow: true, growMinClass: "min-w-[12rem]" },
+        cell: ({ row }) => (
+          <span className="line-clamp-2 whitespace-normal break-words" title={row.original.title}>
+            {row.original.title}
+          </span>
+        ),
       },
       {
         id: "equipment",
@@ -649,7 +654,7 @@ export function RequestsPage() {
           const label = row.original.asset_label ?? row.original.asset_code;
           return (
             <span
-              className="block max-w-[9rem] truncate text-xs text-text-muted"
+              className="line-clamp-2 min-w-[8rem] max-w-[11rem] whitespace-normal text-xs text-text-muted"
               title={label ?? undefined}
             >
               {label ?? "—"}
@@ -704,7 +709,8 @@ export function RequestsPage() {
       {
         id: "nextStep",
         header: t("list.columns.nextStep"),
-        meta: { className: NARROWER_HIDDEN },
+        // The next step is a sentence: it wraps and leaves the width to the subject.
+        meta: { className: cn(NARROWER_HIDDEN, "min-w-[9rem] whitespace-normal") },
         cell: ({ row }) => <DiNextStepLabel di={row.original} />,
       },
       {

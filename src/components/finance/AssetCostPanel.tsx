@@ -6,7 +6,7 @@
  * review. Figures are the settled costs of closed OTs (`finance::asset_costs`).
  */
 import type { ColumnDef } from "@tanstack/react-table";
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { Fragment, useCallback, useEffect, useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
 
 import { LinkedEntityBadge } from "@/components/common/LinkedEntityBadge";
@@ -253,16 +253,21 @@ export function AssetCostPanel({ reloadToken = 0 }: AssetCostPanelProps) {
           return (
             <div>
               <div className="font-mono tabular-nums">{money(r.lifetime_cost)}</div>
-              <div className="text-xs text-text-muted">
+              {/* The three parts wrap between each other, never inside one, so the column does not
+                  push the table sideways. */}
+              <div className="ms-auto min-w-[12rem] max-w-[20rem] whitespace-normal text-xs text-text-muted">
                 {(
                   [
                     ["labor", r.lifetime_labor],
                     ["parts", r.lifetime_parts],
                     ["services", r.lifetime_services],
                   ] as const
-                )
-                  .map(([code, amount]) => `${categoryLabel(code)} ${money(amount)}`)
-                  .join(" · ")}
+                ).map(([code, amount], i) => (
+                  <Fragment key={code}>
+                    {i > 0 ? " · " : null}
+                    <span className="whitespace-nowrap">{`${categoryLabel(code)} ${money(amount)}`}</span>
+                  </Fragment>
+                ))}
               </div>
             </div>
           );

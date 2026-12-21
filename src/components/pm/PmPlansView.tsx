@@ -36,7 +36,10 @@ export function PmPlansView({ plans, loading, onOpenPlan }: PmPlansViewProps) {
         accessorKey: "title",
         header: t("table.title"),
         cell: ({ row }) => (
-          <span className="block max-w-[120px] truncate text-sm" title={row.original.title}>
+          <span
+            className="line-clamp-3 min-w-[8rem] max-w-[20rem] whitespace-normal text-sm"
+            title={row.original.title}
+          >
             {row.original.title}
           </span>
         ),
@@ -89,7 +92,10 @@ export function PmPlansView({ plans, loading, onOpenPlan }: PmPlansViewProps) {
           const crew =
             row.original.assigned_team_label || row.original.assigned_team_name || t("labels.none");
           return (
-            <span className="block max-w-[80px] truncate" title={crew}>
+            <span
+              className="line-clamp-2 min-w-[5rem] max-w-[12rem] whitespace-normal"
+              title={crew}
+            >
               {crew}
             </span>
           );
