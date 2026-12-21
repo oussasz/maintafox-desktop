@@ -1033,8 +1033,7 @@ describe("StudySystemStep", () => {
       "save_reliability_study_system_model",
       expect.anything(),
     );
-    // Advanced tools open on a guided form, without computing anything yet.
-    fireEvent.click(screen.getByRole("button", { name: "Advanced tools" }));
+    // The advanced tools are a workspace tab of their own: nothing is computed from this step.
     expect(mockInvoke).not.toHaveBeenCalledWith("evaluate_reliability_markov", expect.anything());
     expect(mockInvoke).not.toHaveBeenCalledWith(
       "simulate_reliability_study_system",
