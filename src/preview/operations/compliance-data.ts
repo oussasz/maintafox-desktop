@@ -2158,8 +2158,8 @@ export const COMPLIANCE_ANSWERS: Record<string, Answer> = {
     [28, 24, 20, 16, 12, 8, 4, 1].map((d, i) => ({
       round_id: 200 + i,
       recorded_at: at(-d, 8),
-      numeric_value: 3.6 + ((i * 7) % 5) * 0.35 + (i > 5 ? 1.4 : 0),
-      result_status: i > 6 ? "warning" : "pass",
+      numeric_value: 3.6 + ((i * 7) % 5) * 0.35 + (i > 5 ? 1.4 : 0) + (i === 7 ? 1.2 : 0),
+      result_status: i === 7 ? "fail" : i === 6 ? "warning" : "pass",
       normal_min: 0,
       normal_max: 4.5,
       warning_min: 0,

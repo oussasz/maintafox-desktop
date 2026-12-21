@@ -1,6 +1,8 @@
+import { LineChart } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
 
+import { ChartCard, DV, TrendChart } from "@/components/dataviz";
 import { useFormatters } from "@/hooks/use-formatters";
 import {
   type InspectionPointReading,
@@ -14,13 +16,13 @@ interface PointTrendChartProps {
   months?: number;
 }
 
-const W = 520;
-const H = 160;
-const PAD = { left: 44, right: 12, top: 10, bottom: 22 };
+const HEIGHT = 200;
 
 /**
  * L1-19: the curve of one measurement point over the months, with its normal and warning limits,
  * so a drift shows before an alert. Readings come from every round of the checklist.
+ * Control chart of the shared chart system: the normal range is the shaded zone, the warning
+ * limits are lines, and a reading keeps the colour of the result recorded for it.
  */
 export function PointTrendChart({ templateId, checkpointCode, months = 12 }: PointTrendChartProps) {
   const { t } = useTranslation("inspections");
@@ -45,98 +47,153 @@ export function PointTrendChart({ templateId, checkpointCode, months = 12 }: Poi
   }, [templateId, checkpointCode, months]);
 
   const model = useMemo(() => {
-    if (!readings || readings.length === 0) return null;
-    const times = readings.map((r) => new Date(r.recorded_at).getTime());
-    const last = readings[readings.length - 1];
-    const limits = [
-      last?.normal_min,
-      last?.normal_max,
-      last?.warning_min,
-      last?.warning_max,
-    ].filter((v): v is number => v != null);
-    const values = [...readings.map((r) => r.numeric_value), ...limits];
-    const minY = Math.min(...values);
-    const maxY = Math.max(...values);
-    const span = maxY - minY || 1;
-    const minT = Math.min(...times);
-    const spanT = Math.max(...times) - minT || 1;
-    const x = (ms: number) => PAD.left + ((ms - minT) / spanT) * (W - PAD.left - PAD.right);
-    const y = (v: number) => PAD.top + (1 - (v - minY) / span) * (H - PAD.top - PAD.bottom);
-    return { times, last, minY, maxY, x, y };
+    const last = readings?.[readings.length - 1];
+    if (!readings || !last) return null;
+    let previous = -Infinity;
+    const points = readings.map((reading) => {
+      // Two readings of the same instant stay two points of the curve.
+      const x = Math.max(new Date(reading.recorded_at).getTime(), previous + 1);
+      previous = x;
+      return { x, y: reading.numeric_value, reading };
+    });
+    const limits = [last.normal_min, last.normal_max, last.warning_min, last.warning_max].filter(
+      (v): v is number => v != null,
+    );
+    const values = [...points.map((p) => p.y), ...limits];
+    const lo = Math.min(...values);
+    const hi = Math.max(...values);
+    // The axis follows the readings and their limits, not zero: a drift stays visible.
+    const pad = (hi - lo || Math.abs(hi) || 1) * 0.1;
+    return {
+      points,
+      last,
+      domain: [lo - pad, hi + pad] as [number, number],
+      at: new Map(points.map((p) => [p.x, p.reading])),
+    };
   }, [readings]);
 
   if (failed) return <p className="text-xs text-tone-danger-fg">{t("trend.failed")}</p>;
   if (readings == null) return <p className="text-xs text-text-muted">{t("trend.loading")}</p>;
-  if (!model || readings.length === 0) {
-    return <p className="text-xs text-text-muted">{t("trend.none", { months })}</p>;
-  }
-  const { times, last, x, y, minY, maxY } = model;
-  const unit = last?.measurement_unit ?? "";
-  const limitLine = (v: number | null | undefined, cls: string, key: string) =>
-    v == null ? null : (
-      <line
-        key={key}
-        x1={PAD.left}
-        x2={W - PAD.right}
-        y1={y(v)}
-        y2={y(v)}
-        className={cls}
-        strokeDasharray="4 3"
-      />
-    );
+  if (!model) return <p className="text-xs text-text-muted">{t("trend.none", { months })}</p>;
+
+  const { points, last, domain, at } = model;
+  // Readings and limits are shown as recorded: no compact form, no rounding to two decimals.
+  const exact = (v: number) => formatNumber(v, { maximumFractionDigits: 6 });
+  const unit = last.measurement_unit ?? "";
+  const { normal_min: nMin, normal_max: nMax, warning_min: wMin, warning_max: wMax } = last;
+  // Equal limits would shade nothing: they are drawn as lines, like a one-sided range.
+  const zone = nMin != null && nMax != null && nMin < nMax ? { y0: nMin, y1: nMax } : null;
+  const limit = (
+    y: number | null,
+    key: "warnMin" | "warnMax" | "normalMin" | "normalMax",
+    tone: "hi" | "muted",
+    labelSide: "start" | "end",
+  ) =>
+    y == null
+      ? []
+      : [
+          {
+            y,
+            label: t(`trend.${key}`, { value: exact(y) }),
+            tone,
+            labelSide,
+          },
+        ];
+  // A normal limit and the warning limit next to it are often close: their labels sit at
+  // opposite ends of the chart.
+  const thresholds = [
+    ...limit(wMax, "warnMax", "hi", "start"),
+    ...limit(wMin, "warnMin", "hi", "end"),
+    // A normal range with one side only cannot be shaded: it is drawn as a line.
+    ...(zone
+      ? []
+      : [
+          ...limit(nMax, "normalMax", "muted", "end"),
+          ...limit(nMin, "normalMin", "muted", "start"),
+        ]),
+  ];
+  // The axis dates the first and last readings.
+  const xTicks = points
+    .filter((_, i) => i === 0 || i === points.length - 1)
+    .map((p) => ({ v: p.x, label: formatDate(p.reading.recorded_at) }));
+  const plain = (v: number) => formatNumber(v, { useGrouping: false, maximumFractionDigits: 6 });
+
   return (
-    <figure className="space-y-1" data-testid="point-trend">
-      <svg
-        viewBox={`0 0 ${W} ${H}`}
-        className="w-full max-w-xl"
-        role="img"
-        aria-label={t("trend.aria", { code: checkpointCode, count: readings.length, months })}
-      >
-        {limitLine(last?.warning_min, "stroke-tone-warning-fg", "wmin")}
-        {limitLine(last?.warning_max, "stroke-tone-warning-fg", "wmax")}
-        {limitLine(last?.normal_min, "stroke-tone-success-fg", "nmin")}
-        {limitLine(last?.normal_max, "stroke-tone-success-fg", "nmax")}
-        <polyline
-          fill="none"
-          className="stroke-primary"
-          strokeWidth="2"
-          points={readings
-            .map((r, i) => `${x(times[i] ?? 0).toFixed(1)},${y(r.numeric_value).toFixed(1)}`)
-            .join(" ")}
-        />
-        {readings.map((r, i) => (
-          <circle
-            key={`${r.round_id}-${r.recorded_at}`}
-            cx={x(times[i] ?? 0)}
-            cy={y(r.numeric_value)}
-            r={3}
-            className={
-              r.result_status === "pass"
-                ? "fill-primary"
-                : r.result_status === "warning"
-                  ? "fill-tone-warning-fg"
-                  : "fill-tone-danger-fg"
-            }
-          >
-            <title>
-              {formatDate(r.recorded_at)} — {formatNumber(r.numeric_value)} {unit}
-            </title>
-          </circle>
-        ))}
-        <text x={4} y={y(maxY) + 4} className="fill-text-muted text-[10px]">
-          {formatNumber(maxY)}
-        </text>
-        <text x={4} y={y(minY) + 4} className="fill-text-muted text-[10px]">
-          {formatNumber(minY)}
-        </text>
-        <text x={PAD.left} y={H - 4} className="fill-text-muted text-[10px]">
-          {formatDate(readings[0]?.recorded_at ?? "")}
-        </text>
-        <text x={W - PAD.right} y={H - 4} textAnchor="end" className="fill-text-muted text-[10px]">
-          {formatDate(last?.recorded_at ?? "")}
-        </text>
-      </svg>
-      <figcaption className="text-xs text-text-muted">{t("trend.legend", { unit })}</figcaption>
+    <figure
+      data-testid="point-trend"
+      // Keys the chart has used (arrows between its views) stay here: the round runner reads
+      // the same arrows to change checkpoint, which would drop an unsaved reading.
+      onKeyDown={(e) => {
+        if (e.defaultPrevented) e.stopPropagation();
+      }}
+      aria-label={t("trend.aria", { code: checkpointCode, count: readings.length, months })}
+      className="max-w-3xl"
+    >
+      <ChartCard
+        title={t("trend.title")}
+        unit={unit}
+        verdict={t("trend.count", { count: readings.length, months })}
+        height={HEIGHT}
+        exportName={`point-${checkpointCode}`}
+        legend={[
+          { label: t("trend.series"), color: "var(--dv-1)", kind: "line" },
+          ...(zone
+            ? [
+                {
+                  label: t("trend.normalZone", {
+                    min: exact(zone.y0),
+                    max: exact(zone.y1),
+                  }),
+                  color: "color-mix(in srgb, var(--dv-1) 25%, transparent)",
+                  kind: "bar" as const,
+                },
+              ]
+            : []),
+          { label: t("result.warning"), color: DV.hi },
+          { label: t("result.fail"), color: DV.bad },
+        ]}
+        views={[
+          {
+            id: "line",
+            label: t("trend.line"),
+            icon: LineChart,
+            render: () => (
+              <TrendChart
+                height={HEIGHT}
+                series={[{ id: "readings", label: t("trend.series"), points }]}
+                xTicks={xTicks}
+                xLabel={(x) => formatDate(at.get(x)?.recorded_at ?? x)}
+                yDomain={domain}
+                yFormat={exact}
+                {...(unit ? { unit } : {})}
+                {...(zone ? { zone } : {})}
+                thresholds={thresholds}
+                flag={(_, x) => {
+                  const status = at.get(x)?.result_status;
+                  return status === "pass" ? false : status === "warning" ? true : "bad";
+                }}
+                dots
+              />
+            ),
+          },
+        ]}
+        table={{
+          columns: [
+            { key: "date", label: t("trend.date") },
+            {
+              key: "value",
+              label: unit ? `${t("trend.value")} (${unit})` : t("trend.value"),
+              align: "end",
+            },
+            { key: "result", label: t("trend.result") },
+          ],
+          rows: readings.map((r) => ({
+            date: formatDate(r.recorded_at),
+            value: plain(r.numeric_value),
+            result: t(`result.${r.result_status}`),
+          })),
+        }}
+      />
     </figure>
   );
 }

@@ -31,8 +31,11 @@ export interface TrendProps {
   thresholds?: Threshold[];
   /** Shaded acceptable zone, e.g. between the control limits. */
   zone?: { y0: number; y1: number };
-  /** Mark points failing a rule (outside the limits) in the attention colour. */
-  flag?: (y: number) => boolean;
+  /**
+   * Mark points failing a rule (outside the limits) in the attention colour, or in the failure
+   * colour with "bad". `x` identifies the point when the rule is not only about its value.
+   */
+  flag?: (y: number, x: number) => boolean | "bad";
   endLabels?: boolean;
   dots?: boolean;
   /** A short label on a data point (the optimum, the worst month). */
@@ -52,22 +55,18 @@ export interface TrendProps {
 }
 
 const toneColor = (t?: string) => (t === "bad" ? DV.bad : t === "muted" ? DV.muted : DV.hi);
+const flagColor = (f: boolean | "bad" | undefined) =>
+  f === "bad" ? DV.bad : f ? DV.hi : undefined;
 
 export function TrendChart(p: TrendProps) {
   const [tip, setTip] = useState<TipState | null>(null);
   const [hx, setHx] = useState<number | null>(null);
-  const m = { l: 44, r: p.endLabels ? 96 : 14, t: 10, b: 26 };
   const fy = p.yFormat ?? ((v: number) => fmt(v));
   return (
     <ChartBox height={p.height} tip={tip}>
       {(w) => {
-        const iw = w - m.l - m.r;
-        const ih = p.height - m.t - m.b;
+        const ih = p.height - 36;
         const xs = p.series.flatMap((s) => s.points.map((q) => q.x));
-        const x = d3
-          .scaleLinear()
-          .domain([d3.min(xs) ?? 0, d3.max(xs) ?? 1])
-          .range([0, iw]);
         const ys = p.series.flatMap((s) => [
           ...s.points.map((q) => q.y),
           ...(s.band?.flatMap((b) => [b.lo, b.hi]) ?? []),
@@ -80,6 +79,14 @@ export function TrendChart(p: TrendProps) {
         const dom = p.yDomain ?? [Math.min(0, d3.min(ext) ?? 0), d3.max(ext) || 1];
         const y = d3.scaleLinear().domain(dom).nice(4).range([ih, 0]);
         const ticks = y.ticks(4);
+        // Long figures (a meter reading) widen the left margin instead of being cut.
+        const chars = Math.max(0, ...ticks.map((t) => fy(t).length));
+        const m = { l: Math.max(44, Math.ceil(chars * 6.3) + 10), r: p.endLabels ? 96 : 14, t: 10 };
+        const iw = w - m.l - m.r;
+        const x = d3
+          .scaleLinear()
+          .domain([d3.min(xs) ?? 0, d3.max(xs) ?? 1])
+          .range([0, iw]);
         // End labels sit next to the last point; two lines ending close together push apart (13 px).
         const ends = p.series
           .map((s, k) => ({ k, y: y(s.points[s.points.length - 1]?.y ?? 0) }))
@@ -217,15 +224,15 @@ export function TrendChart(p: TrendProps) {
                     />
                     {(p.dots || p.flag) &&
                       s.points.map((q) => {
-                        const bad = p.flag?.(q.y);
+                        const bad = flagColor(p.flag?.(q.y, q.x));
                         return bad ? (
                           <g key={q.x}>
-                            <circle cx={x(q.x)} cy={y(q.y)} r={9} fill={DV.hi} opacity={0.18} />
+                            <circle cx={x(q.x)} cy={y(q.y)} r={9} fill={bad} opacity={0.18} />
                             <circle
                               cx={x(q.x)}
                               cy={y(q.y)}
                               r={4.5}
-                              fill={DV.hi}
+                              fill={bad}
                               stroke={DV.surface}
                               strokeWidth={2}
                             />
@@ -247,7 +254,7 @@ export function TrendChart(p: TrendProps) {
                         cx={x(last.x)}
                         cy={y(last.y)}
                         r={4}
-                        fill={p.flag?.(last.y) ? DV.hi : c}
+                        fill={flagColor(p.flag?.(last.y, last.x)) ?? c}
                         stroke={DV.surface}
                         strokeWidth={2}
                       />
