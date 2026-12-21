@@ -29,7 +29,7 @@ import {
   rcmFacts,
   tacticCounts,
 } from "./rcm-doc";
-import { RcmNotices, RcmQuestions, RcmRecommendation, RcmSummary, RcmTactics } from "./rcm-parts";
+import { RcmQuestions, RcmRecommendation, RcmSummary, RcmTactics } from "./rcm-parts";
 import { docLayoutKey, useDocLayout } from "./useDocLayout";
 import { useRcmEditor } from "./useRcmEditor";
 import { useRcmWorksheet } from "./useRcmWorksheet";
@@ -113,7 +113,6 @@ export function RcmWorkspace({
   const empty =
     w.rows.length === 0 ? (
       <div className="grid max-w-[377px] gap-f8 rounded-card bg-surface-1 shadow-card">
-        <RcmNotices ws={w} />
         <RamsCallout
           tone="info"
           title={t("rams.rcm.emptyTitle")}

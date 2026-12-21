@@ -761,6 +761,7 @@ describe("RcmWorkspace canvas", () => {
     render(<Harness />);
     await screen.findByRole("table");
     expect(mockInvoke).toHaveBeenCalledWith("get_reliability_study_rcm", { studyId: 7 });
+    expect(within(panel()).getByRole("table", { name: "Modes" })).toBeInTheDocument();
     for (const kind of ["questions", "recommendation", "summary", "tactics"]) {
       expect(card(kind)).not.toBeNull();
     }
@@ -958,10 +959,13 @@ describe("RcmWorkspace canvas", () => {
   it("offers a way to the FMECA over the empty canvas, with the notices of the worksheet", async () => {
     answerWith({ ...rcm, rows: [], grids_review: "former_grids_unreadable" });
     render(<Harness />);
-    expect(await screen.findAllByText("No mode to decide")).not.toHaveLength(0);
+    // The grid says it is empty and the callout over the canvas says so too.
+    expect(await screen.findAllByText("No mode to decide")).toHaveLength(2);
+    // The warning is on the key figures card and in the Modes tab, not a third time on the callout.
+    expect(screen.getAllByText("Maintafox grids in place, plant grids to review")).toHaveLength(2);
     expect(
-      screen.getAllByText("Maintafox grids in place, plant grids to review").length,
-    ).toBeGreaterThan(0);
+      within(panel()).getAllByText("Maintafox grids in place, plant grids to review"),
+    ).toHaveLength(1);
     expect(within(card("questions")).getByText("No mode selected.")).toBeInTheDocument();
     expect(within(card("summary")).getByText("Modes").nextElementSibling).toHaveTextContent("0");
     expect(within(card("tactics")).getByText(/No decision recorded yet/)).toBeInTheDocument();
@@ -979,5 +983,204 @@ describe("RcmWorkspace canvas", () => {
     fail = false;
     fireEvent.click(retry);
     expect(await screen.findByRole("table")).toBeTruthy();
+  });
+});
+
+describe("RcmWorkspace editor", () => {
+  const pfField = () =>
+    screen.getByLabelText(
+      enReliability.rams.rcm.pfInterval.replace("{{unit}}", enReliability.rams.units.opHours),
+    );
+  const saveButton = () => screen.getByRole("button", { name: /Save the RCM decision/ });
+  const sendButton = () => screen.getByRole("button", { name: /Send to decisions/ });
+  const tacticBox = () => screen.getByRole("combobox", { name: /Tactic retained/ });
+  const justificationBox = () => screen.getByLabelText(/Justification/) as HTMLTextAreaElement;
+
+  /** A preview the test settles by hand, in the order it chooses. */
+  function deferredPreview() {
+    const calls: { answers: unknown; resolve: (v: unknown) => void }[] = [];
+    mockInvoke.mockImplementation(async (cmd: string, args?: unknown) => {
+      if (cmd === "get_reliability_study_rcm") return { ...rcm, rows: [rcmRow, rowTwo] };
+      if (cmd === "preview_rcm_recommendation") {
+        return new Promise((resolve) => {
+          calls.push({ answers: (args as { answers: unknown }).answers, resolve });
+        });
+      }
+      throw new Error(`unexpected ${cmd}`);
+    });
+    return calls;
+  }
+  const rowTwo: RcmRow = { ...rcmRow, item_id: 32, component_label: "Coupling bearing" };
+  const redesign = { ...timeBased, recommended_tactic: "redesign" };
+
+  it("drops a recommendation that comes back after another mode was selected", async () => {
+    const calls = deferredPreview();
+    render(<Harness />);
+    await screen.findByRole("table");
+    answerAll();
+    await waitFor(() => expect(calls).toHaveLength(1));
+
+    select("Coupling bearing");
+    calls[0]?.resolve(redesign);
+    // Let the late result land (a stale one must change nothing).
+    await new Promise((r) => setTimeout(r, 50));
+    expect(tacticBox()).toHaveValue("");
+    expect(screen.queryByText("Recommendation not recomputed")).toBeNull();
+
+    // Back on the first mode, nothing was kept from the dropped result.
+    select("Drive-end bearing");
+    expect(tacticBox()).toHaveValue("");
+    expect(
+      screen.getByText("Answer the 6 remaining questions to get the recommended tactic."),
+    ).toBeInTheDocument();
+  });
+
+  it("drops a recommendation computed for answers that changed since, keeping the latest", async () => {
+    const calls = deferredPreview();
+    render(<Harness />);
+    await screen.findByRole("table");
+    answerAll();
+    await waitFor(() => expect(calls).toHaveLength(1));
+
+    // The analyst changes an answer while the first computation is still running.
+    answerQuestion("scheduled_discard_feasible", false);
+    await waitFor(() => expect(calls).toHaveLength(2));
+    expect(calls[1]?.answers).toEqual(
+      expect.objectContaining({ scheduled_discard_feasible: false }),
+    );
+    calls[1]?.resolve(timeBased);
+    await waitFor(() => expect(tacticBox()).toHaveValue("time_based"));
+    // The first one finishes last: it must not overwrite the recommendation of the latest answers.
+    calls[0]?.resolve(redesign);
+    await new Promise((r) => setTimeout(r, 50));
+    expect(tacticBox()).toHaveValue("time_based");
+  });
+
+  it("disables saving while the P-F interval is zero, and enables it again with a valid one", async () => {
+    answerWith(rcm);
+    render(<Harness />);
+    await screen.findByRole("table");
+    answerAll();
+    await waitFor(() => expect(saveButton()).toBeEnabled());
+
+    fireEvent.change(pfField(), { target: { value: "0" } });
+    expect(pfField()).toHaveAttribute("aria-invalid", "true");
+    expect(saveButton()).toBeDisabled();
+
+    fireEvent.change(pfField(), { target: { value: "720" } });
+    expect(pfField()).not.toHaveAttribute("aria-invalid");
+    expect(saveButton()).toBeEnabled();
+    // No interval at all is allowed.
+    fireEvent.change(pfField(), { target: { value: "" } });
+    expect(saveButton()).toBeEnabled();
+  });
+
+  it("records the justification trimmed, and keeps the form on screen after saving the same mode", async () => {
+    mockInvoke.mockImplementation(async (cmd: string, args?: unknown) => {
+      if (cmd === "get_reliability_study_rcm") return rcm;
+      if (cmd === "preview_rcm_recommendation") return timeBased;
+      if (cmd === "save_reliability_study_rcm_decision") {
+        const input = (
+          args as {
+            input: { answers: typeof answers; selected_tactic: string; justification: string };
+          }
+        ).input;
+        return {
+          ...rcm,
+          rows: [
+            {
+              ...rcmRow,
+              answers: input.answers,
+              saved: {
+                decision_id: 91,
+                row_version: 1,
+                selected_tactic: input.selected_tactic,
+                recommended_tactic: "time_based",
+                justification: input.justification,
+                path: timeBased.path,
+              },
+            },
+          ],
+        };
+      }
+      throw new Error(`unexpected ${cmd}`);
+    });
+    render(<Harness />);
+    await screen.findByRole("table");
+    answerAll();
+    await waitFor(() => expect(tacticBox()).toHaveValue("time_based"));
+    // A tactic other than the recommended one asks for a justification.
+    fireEvent.change(tacticBox(), { target: { value: "redesign" } });
+    expect(saveButton()).toBeDisabled();
+    fireEvent.change(justificationBox(), { target: { value: "   " } });
+    expect(saveButton()).toBeDisabled();
+    fireEvent.change(justificationBox(), { target: { value: "  Seal leaks again  " } });
+    expect(screen.getByText("Unsaved changes")).toBeInTheDocument();
+    fireEvent.click(saveButton());
+    await waitFor(() =>
+      expect(mockInvoke).toHaveBeenCalledWith("save_reliability_study_rcm_decision", {
+        input: expect.objectContaining({
+          selected_tactic: "redesign",
+          justification: "Seal leaks again",
+        }),
+      }),
+    );
+    // The worksheet that comes back updates the row; the form is not started again: the text
+    // being typed is still there (untrimmed), the answers and the tactic stay.
+    await waitFor(() => expect(screen.queryByText("Unsaved changes")).toBeNull());
+    expect(justificationBox().value).toBe("  Seal leaks again  ");
+    expect(tacticBox()).toHaveValue("redesign");
+    expect(
+      within(
+        screen.getByRole("group", {
+          name: enReliability.rams.rcm.q.scheduled_discard_feasible.text,
+        }),
+      ).getByRole("button", { name: "Yes" }),
+    ).toHaveAttribute("aria-pressed", "true");
+    expect(sendButton()).toBeEnabled();
+  });
+
+  it("flags a changed P-F interval or justification of a saved decision as unsaved, and clears the flag when put back", async () => {
+    const saved = decidedRow({ item_id: 31, pf_interval_hours: 720 }, "redesign");
+    answerWith({ ...rcm, rows: [saved] });
+    render(<Harness />);
+    await screen.findByRole("table");
+    expect(justificationBox().value).toBe("Follows the RCM logic.");
+    expect(screen.queryByText("Unsaved changes")).toBeNull();
+
+    fireEvent.change(pfField(), { target: { value: "800" } });
+    expect(screen.getByText("Unsaved changes")).toBeInTheDocument();
+    fireEvent.change(pfField(), { target: { value: "720" } });
+    expect(screen.queryByText("Unsaved changes")).toBeNull();
+
+    fireEvent.change(justificationBox(), { target: { value: "Another reason" } });
+    expect(screen.getByText("Unsaved changes")).toBeInTheDocument();
+    fireEvent.change(justificationBox(), { target: { value: "Follows the RCM logic. " } });
+    // Spaces at the ends are not a change: they are trimmed when saved.
+    expect(screen.queryByText("Unsaved changes")).toBeNull();
+  });
+
+  it("does not offer a run-to-failure decision to the decision log", async () => {
+    answerWith({ ...rcm, rows: [decidedRow({ item_id: 31 }, "run_to_failure")] });
+    render(<Harness />);
+    await screen.findByRole("table");
+    expect(sendButton()).toBeDisabled();
+    expect(sendButton()).toHaveAttribute("title", enReliability.rams.rcm.noTask);
+  });
+
+  it("selects a mode of the list with the keyboard", async () => {
+    const coupling = decidedRow({ item_id: 32, component_label: "Coupling bearing" }, "time_based");
+    answerWith({ ...rcm, rows: [rcmRow, coupling] });
+    render(<Harness />);
+    await screen.findByRole("table");
+    const row = modeRow("Coupling bearing");
+    expect(row).toHaveAttribute("tabindex", "0");
+    row.focus();
+    expect(row).toHaveFocus();
+    fireEvent.keyDown(row, { key: "Enter" });
+    expect(modeRow("Coupling bearing")).toHaveAttribute("aria-selected", "true");
+    expect(within(inspector()).getByText("Coupling bearing · Bearing seizure")).toBeInTheDocument();
+    fireEvent.keyDown(modeRow("Drive-end bearing"), { key: " " });
+    expect(modeRow("Drive-end bearing")).toHaveAttribute("aria-selected", "true");
   });
 });
