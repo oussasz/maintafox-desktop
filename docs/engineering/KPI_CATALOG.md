@@ -2706,7 +2706,7 @@ Trend sense:
 `down-good` (PFDavg, PFH); `up-good` (SIL, risk reduction factor)
 
 Displayed:
-- RAMS › study workspace › SIL tab (`src/components/reliability/study/SilTool.tsx`): PFDavg, risk reduction factor, peak PFD (low demand) or PFH (high demand), SIL reached with its three limits, subsystem table with shares, SFF, architecture SIL and the Annex B cross-check, PFD(t) curve with the SIL bands, notes in FR/EN
+- RAMS › study workspace › SIL tab (`src/components/reliability/workspace/SilPane.tsx`, results in `sil-parts.tsx`): PFDavg, risk reduction factor, peak PFD (low demand) or PFH (high demand), SIL reached with its three limits, subsystem table with shares, SFF, architecture SIL and the Annex B cross-check, PFD(t) curve with the SIL bands, notes in FR/EN
 - Study report and validated revisions (system model section)
 
 Status:
@@ -3393,5 +3393,47 @@ Displayed:
 
 Status:
 Implemented (0.9.4)
+
+---
+
+# KPI-083
+
+Nom:
+PM self-approvals (Plans préventifs auto-approuvés)
+
+Module:
+Preventive maintenance — plan approval and version publish
+
+Description:
+PM plans approved, and PM plan versions published, without a second person in the period: the approval flagged "auto-approbation" or the publish flagged "auto-publication" (migration 308). Allowed only on sites that opted out of four-eyes (`reliability.decisions.allow_self_approval`; a plant-wide plan only when every site opted out); 0 is expected elsewhere. Same reading as the permit and stock-count self-approvals (KPI-080).
+
+Formula:
+COUNT pm_plans WHERE self_approved = 1 AND approved_at in the period + COUNT pm_plan_versions WHERE self_published = 1 AND published_at in the period; previous = the period before.
+
+Inputs:
+- PM plan approvals and version publishes
+
+Required fields:
+- `pm_plans.self_approved`, `approved_at`, `approved_by_id`, `proposed_by_id`, `created_by_id`
+- `pm_plan_versions.self_published`, `published_at`, `published_by_id`, `created_by_id`, `changed_by_id`
+
+Permission:
+`pm.view`
+
+Trend sense:
+up-bad
+
+Derived metrics:
+- Share of PM approvals made by a second person (four-eyes coverage) per site
+- Plans approved before migration 308 (no proposer recorded): left to fall to 0 as plans are revised
+
+Audit:
+- Received PM changes applied without their author (`PM_CHANGE_AUTHOR_NOT_RECEIVED` audit events), refused ones (`PM_CHANGE_UNAUTHORISED` sync conflicts)
+
+Displayed:
+- Not shown yet (plan detail shows who proposed, approved and published, with the self-approval flag)
+
+Status:
+Planned (fields persisted and queryable since migration 308; not computed yet)
 
 ---

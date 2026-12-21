@@ -414,8 +414,9 @@ mod tests {
         exec(
             db,
             "INSERT INTO pm_plan_versions (entity_sync_id, pm_plan_id, version_no, status, effective_from,
-                                           trigger_definition_json, change_reason)
-             VALUES (?, ?, ?, 'draft', '2026-11-01', '{}', 'Concurrent revision')",
+                                           trigger_definition_json, change_reason, created_by_id, changed_by_id)
+             VALUES (?, ?, ?, 'draft', '2026-11-01', '{}', 'Concurrent revision',
+                     (SELECT MIN(id) FROM user_accounts), (SELECT MIN(id) FROM user_accounts))",
             vec![version_sync_id.into(), plan.into(), number.into()],
         )
         .await;

@@ -1200,7 +1200,7 @@ pub(crate) async fn local_id(conn: &impl ConnectionTrait, table: &str, sync_id: 
 /// or no node, is not deleted: nothing tells it apart from a site change. `None`: the held node is
 /// deleted here and the received one is not applied yet, or its structure model is still a draft
 /// here (`org::validation::node_copy_awaits_activation`): the row waits.
-async fn site_moved_to_replacing_node(
+pub(crate) async fn site_moved_to_replacing_node(
     conn: &impl ConnectionTrait,
     held_node: Option<&str>,
     node: Option<&str>,

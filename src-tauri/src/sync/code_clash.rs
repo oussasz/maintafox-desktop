@@ -431,8 +431,10 @@ mod tests {
     async fn add_pm_plan(db: &sea_orm::DatabaseConnection, esid: &str, code: &str) {
         exec(
             db,
-            "INSERT INTO pm_plans (entity_sync_id, code, title, asset_scope_type, strategy_type, row_version)
-             VALUES (?, ?, 'Clash test plan', 'equipment', 'fixed', 1)",
+            "INSERT INTO pm_plans (entity_sync_id, code, title, asset_scope_type, strategy_type, row_version,
+                                   created_by_id, changed_by_id)
+             VALUES (?, ?, 'Clash test plan', 'equipment', 'fixed', 1,
+                     (SELECT MIN(id) FROM user_accounts), (SELECT MIN(id) FROM user_accounts))",
             vec![esid.into(), code.into()],
         )
         .await;

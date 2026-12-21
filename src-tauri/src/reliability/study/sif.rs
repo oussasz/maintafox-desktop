@@ -13,6 +13,7 @@ use serde::{Deserialize, Serialize};
 
 use crate::errors::{AppError, AppResult};
 use crate::reliability::sil::{evaluate_sif, SifInput, SifResult};
+use crate::reliability::study::availability::validate_workspace;
 use crate::reliability::study::store::{ensure_editable, get, get_study, REVISION_DRAFT, STUDY_ACTIVE};
 use crate::reliability::study::system_model::{get_system_model, SystemModel};
 
@@ -31,6 +32,11 @@ pub struct SavedSif {
     /// Result computed when the SIF was saved.
     pub result: SifResult,
     pub saved_at: String,
+    /// Layout of the SIL workspace (position of each subsystem, result cards, notes), stored beside
+    /// the function and opaque to the calculation. It is not part of the inputs: it never changes
+    /// the result.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub workspace: Option<serde_json::Value>,
 }
 
 #[derive(Debug, Deserialize)]
@@ -46,6 +52,9 @@ pub struct SaveStudySifInput {
     /// The function to save; absent: the saved SIF is taken off the study.
     #[serde(default)]
     pub sif: Option<SifInput>,
+    /// Layout of the workspace; absent: the layout already stored with the function is kept.
+    #[serde(default)]
+    pub workspace: Option<serde_json::Value>,
 }
 
 /// The SIF saved with a study, or `None` when there is none or the stored text is not one this
@@ -82,19 +91,17 @@ pub async fn save_study_sif(db: &DatabaseConnection, input: SaveStudySifInput) -
     let study = get_study(db, input.study_id).await?;
     ensure_editable(&study)?;
 
+    validate_workspace(&input.workspace)?;
+
     // 1. Computed and checked first: an invalid function writes nothing.
-    let stored = match input.sif {
+    let computed = match input.sif {
         Some(sif) => {
             let to_compute = sif.clone();
             // CPU-bound integration: off the async runtime.
             let result = tokio::task::spawn_blocking(move || evaluate_sif(&to_compute))
                 .await
                 .map_err(|e| AppError::Internal(anyhow::anyhow!("SIF calculation stopped: {e}")))??;
-            Some(stored_json(&SavedSif {
-                input: sif,
-                result,
-                saved_at: crate::clock::now().to_rfc3339(),
-            })?)
+            Some((sif, result))
         }
         None => None,
     };
@@ -104,6 +111,22 @@ pub async fn save_study_sif(db: &DatabaseConnection, input: SaveStudySifInput) -
     let txn = db.begin().await?;
     let study = get_study(&txn, study.id).await?;
     ensure_editable(&study)?;
+    let stored = match computed {
+        Some((sif, result)) => {
+            // A save that sends no layout keeps the one already stored.
+            let workspace = match input.workspace {
+                Some(w) => Some(w),
+                None => load_study_sif(&txn, study.id).await?.and_then(|saved| saved.workspace),
+            };
+            Some(stored_json(&SavedSif {
+                input: sif,
+                result,
+                saved_at: crate::clock::now().to_rfc3339(),
+                workspace,
+            })?)
+        }
+        None => None,
+    };
     let written = txn
         .execute(Statement::from_sql_and_values(
             DbBackend::Sqlite,

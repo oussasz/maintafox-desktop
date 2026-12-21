@@ -61,6 +61,7 @@ async fn setup() -> Fixture {
             requires_permit: false,
             is_active: Some(true),
         },
+        1,
     )
     .await
     .expect("plan");
@@ -82,6 +83,7 @@ async fn setup() -> Fixture {
             estimated_service_cost: None,
             change_reason: None,
         },
+        1,
     )
     .await
     .expect("version 1");
@@ -226,6 +228,7 @@ async fn pm_revision_and_work_order_keep_their_source() {
             trigger_definition_json: None,
             change_note: "Add vibration route".into(),
         },
+        1,
     )
     .await
     .expect("revision");
@@ -310,6 +313,7 @@ async fn pm_revision_and_work_order_keep_their_source() {
                 trigger_definition_json: None,
                 change_note: "x".into(),
             },
+            1,
         )
         .await,
         "not carried out by preventive maintenance",
@@ -354,6 +358,7 @@ async fn pm_revision_copies_a_flagless_legacy_part_list_as_required() {
             trigger_definition_json: None,
             change_note: "Add vibration route".into(),
         },
+        1,
     )
     .await
     .expect("the revision is created from a legacy part list, not refused");

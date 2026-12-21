@@ -1,5 +1,5 @@
 import type { ColumnDef } from "@tanstack/react-table";
-import { useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
 
 import { PermissionGate } from "@/components/PermissionGate";
@@ -29,6 +29,8 @@ import {
   toneOf,
 } from "@/design-system/tone";
 import { useFormatters } from "@/hooks/use-formatters";
+import { appErrorReason } from "@/lib/app-error";
+import { checkPmPlanApproval, checkPmVersionPublish } from "@/services/pm-service";
 import type { PmExecutionRow, PmOccurrenceRow, PmPlanRow } from "@/services/pm-service";
 import { PM_RECURRING_FINDINGS_WINDOW_DAYS } from "@/stores/pm-store";
 import type {
@@ -152,6 +154,75 @@ export function PmPlanDetailDialog({
 
   const lifecycleTargets = plan ? allowedPlanLifecycleTargets(plan.lifecycle_status) : [];
 
+  /**
+   * Four-eyes for the session user, asked of the server without approving: the approve step is
+   * greyed with the server's own reason instead of failing after the click. `undefined` while it
+   * is asked; the approval itself is checked again when made.
+   */
+  const [approvalRefusal, setApprovalRefusal] = useState<string | null | undefined>(null);
+  const mayApprove =
+    plan != null &&
+    lifecycleTargets.includes("approved") &&
+    approveAction.show &&
+    !approveAction.disabled;
+  const planId = plan?.id;
+  const planRowVersion = plan?.row_version;
+  useEffect(() => {
+    if (planId == null || !mayApprove) {
+      setApprovalRefusal(null);
+      return;
+    }
+    let cancelled = false;
+    setApprovalRefusal(undefined);
+    checkPmPlanApproval(planId)
+      .then(() => {
+        if (!cancelled) setApprovalRefusal(null);
+      })
+      .catch((e: unknown) => {
+        if (!cancelled) setApprovalRefusal(appErrorReason(e));
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [planId, planRowVersion, mayApprove]);
+
+  /** The same for each draft version's publish (version id → reason; absent while asked). */
+  const [publishRefusals, setPublishRefusals] = useState<Record<number, string | null>>({});
+  const mayPublish = editAction.show && !editAction.disabled;
+  const draftKey = versions
+    .filter((v) => v.status === "draft")
+    .map((v) => `${v.id}:${v.row_version}`)
+    .join(",");
+  useEffect(() => {
+    const drafts = versions.filter((v) => v.status === "draft");
+    if (!mayPublish || drafts.length === 0) {
+      setPublishRefusals({});
+      return;
+    }
+    let cancelled = false;
+    setPublishRefusals({});
+    for (const v of drafts) {
+      checkPmVersionPublish(v.id)
+        .then(() => {
+          if (!cancelled) setPublishRefusals((r) => ({ ...r, [v.id]: null }));
+        })
+        .catch((e: unknown) => {
+          if (!cancelled) setPublishRefusals((r) => ({ ...r, [v.id]: appErrorReason(e) }));
+        });
+    }
+    return () => {
+      cancelled = true;
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- `draftKey` stands for the drafts.
+  }, [draftKey, mayPublish]);
+
+  /** "Name, date" of a recorded step; the date alone when the name is not recorded. */
+  const byOn = useCallback(
+    (name: string | null | undefined, at: string | null | undefined) =>
+      name ? (at ? t("labels.byOn", { name, date: formatDateTime(at) }) : name) : null,
+    [t, formatDateTime],
+  );
+
   const versionColumns: ColumnDef<PmPlanVersion>[] = useMemo(
     () => [
       {
@@ -182,12 +253,31 @@ export function PmPlanDetailDialog({
           }`,
       },
       {
+        id: "publishedBy",
+        header: t("table.publishedBy"),
+        cell: ({ row }) => {
+          const v = row.original;
+          const by = byOn(v.published_by_name, v.published_at);
+          if (!by) return "—";
+          return v.self_published === 1 ? (
+            <span>
+              {by}
+              <span className="block text-xs text-text-muted">{t("labels.selfApproved")}</span>
+            </span>
+          ) : (
+            by
+          );
+        },
+      },
+      {
         id: "actions",
         header: t("table.actions"),
         cell: ({ row }) => {
           const v = row.original;
           const isDraft = v.status === "draft";
           const publishBlocked = !plan || !PUBLISHABLE_PLAN_LIFECYCLES.has(plan.lifecycle_status);
+          // Four-eyes asked of the server (undefined: still asked).
+          const publishRefusal = isDraft && mayPublish ? publishRefusals[v.id] : null;
           return (
             <div className="flex flex-wrap gap-1">
               {editAction.show ? (
@@ -206,14 +296,20 @@ export function PmPlanDetailDialog({
               {editAction.show ? (
                 <Button
                   size="sm"
-                  disabled={!isDraft || saving || publishBlocked || editAction.disabled}
+                  disabled={
+                    !isDraft ||
+                    saving ||
+                    publishBlocked ||
+                    editAction.disabled ||
+                    publishRefusal !== null
+                  }
                   title={
                     editAction.reason ??
                     (!isDraft
                       ? t("hints.publishDraftOnly")
                       : publishBlocked
                         ? t("hints.publishBlockedByLifecycle")
-                        : undefined)
+                        : (publishRefusal ?? undefined))
                   }
                   onClick={() => onPublishVersion(v)}
                 >
@@ -249,6 +345,9 @@ export function PmPlanDetailDialog({
       onEditVersion,
       onPublishVersion,
       onDeleteVersion,
+      mayPublish,
+      publishRefusals,
+      byOn,
     ],
   );
 
@@ -512,6 +611,33 @@ export function PmPlanDetailDialog({
                 <dd>{plan.requires_permit === 1 ? t("labels.yes") : t("labels.no")}</dd>
                 <dt className="text-text-muted">{t("fields.description")}</dt>
                 <dd className="whitespace-pre-line">{plan.description || t("labels.none")}</dd>
+                {/* Who wrote, proposed and approved the plan (four-eyes record); not recorded on a
+                    plan written before that was kept: the line is left out. */}
+                {plan.created_by_name ? (
+                  <>
+                    <dt className="text-text-muted">{t("fields.createdBy")}</dt>
+                    <dd>{byOn(plan.created_by_name, plan.created_at)}</dd>
+                  </>
+                ) : null}
+                {plan.proposed_by_name ? (
+                  <>
+                    <dt className="text-text-muted">{t("fields.proposedBy")}</dt>
+                    <dd>{byOn(plan.proposed_by_name, plan.proposed_at)}</dd>
+                  </>
+                ) : null}
+                {plan.approved_by_name ? (
+                  <>
+                    <dt className="text-text-muted">{t("fields.approvedBy")}</dt>
+                    <dd>
+                      {byOn(plan.approved_by_name, plan.approved_at)}
+                      {plan.self_approved === 1 ? (
+                        <span className="block text-xs text-text-muted">
+                          {t("labels.selfApproved")}
+                        </span>
+                      ) : null}
+                    </dd>
+                  </>
+                ) : null}
               </dl>
               <PmPlanCoveragePanel plan={plan} canEdit={!editAction.disabled && editAction.show} />
               {/* L1-27: the activation path only while the plan is not yet active. */}
@@ -551,8 +677,8 @@ export function PmPlanDetailDialog({
                 ) : null}
                 {lifecycleTargets.includes("approved") && approveAction.show ? (
                   <Button
-                    disabled={saving || approveAction.disabled}
-                    title={approveAction.reason ?? undefined}
+                    disabled={saving || approveAction.disabled || approvalRefusal !== null}
+                    title={approveAction.reason ?? approvalRefusal ?? undefined}
                     onClick={() => onLifecycle("approved")}
                   >
                     {t("actions.approve")}
@@ -598,6 +724,12 @@ export function PmPlanDetailDialog({
               {editAction.show && editAction.disabled && editAction.reason ? (
                 <p className="text-xs text-text-muted" data-testid="pm-plan-edit-reason">
                   {editAction.reason}
+                </p>
+              ) : null}
+              {/* Four-eyes: why "Approuver" is greyed, the server's own reason. */}
+              {mayApprove && approvalRefusal ? (
+                <p className="text-xs text-text-muted" data-testid="pm-plan-approval-refusal">
+                  {approvalRefusal}
                 </p>
               ) : null}
               {siteReason ? (

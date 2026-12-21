@@ -163,6 +163,10 @@ export const KNOWN_CONFLICT_KINDS = new Set([
   // the right here now; or whose status history names nobody (L5-08c).
   "WO_EXECUTION_UNAUTHORISED",
   "WO_EXECUTION_AUTHOR_UNKNOWN",
+  // A PM plan or version change received from someone without the PM right here now, an approval or
+  // publish breaking four-eyes here, a delete past draft; or an approval or publish naming nobody.
+  "PM_CHANGE_UNAUTHORISED",
+  "PM_CHANGE_AUTHOR_UNKNOWN",
   // A permit ended on another PC before or while its work ran here: applied, to review (AU-101, D9).
   "PERMIT_ENDED_BEFORE_START",
   "PERMIT_ENDED_DURING_WORK",

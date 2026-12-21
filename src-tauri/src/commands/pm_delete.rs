@@ -3,6 +3,11 @@
 //! Restricted to `pm.delete` at the plan's anchor (`pm::access`: its equipment's site, its
 //! location; a family or criticality-group plan: plant-wide roles only) and guarded by optimistic
 //! concurrency checks.
+//!
+//! Who deletes is stamped on the row (`delete_requested_by_id`, with `changed_by_id`, migration 308)
+//! and that change is staged for sync before the delete itself, in the same transaction: another PC
+//! receives the stamp, then the delete, and judges the deleter's `pm.delete` there
+//! (`pm::sync_check::inbound_delete_check`).
 
 use sea_orm::{ConnectionTrait, DbBackend, Statement, TransactionTrait};
 use tauri::State;
@@ -65,13 +70,15 @@ pub async fn delete_pm_plan_version(
     }
 
     let plan_id: i64 = row.try_get("", "pm_plan_id")?;
+    let actor = i64::from(user.user_id);
     let tx = state.db.begin().await?;
+    crate::pm::queries::stamp_pm_delete(&tx, "pm_plan_versions", version_id, expected_row_version, actor).await?;
 
     let delete_result = tx
         .execute(Statement::from_sql_and_values(
             DbBackend::Sqlite,
             "DELETE FROM pm_plan_versions WHERE id = ? AND row_version = ?",
-            [version_id.into(), expected_row_version.into()],
+            [version_id.into(), (expected_row_version + 1).into()],
         ))
         .await?;
     if delete_result.rows_affected() == 0 {
@@ -80,10 +87,12 @@ pub async fn delete_pm_plan_version(
         ]));
     }
 
+    // The deleter signs the plan's change (its current version cleared): another PC judges that
+    // change alone with `pm.edit` or `pm.delete` (`pm::sync_check`).
     tx.execute(Statement::from_sql_and_values(
         DbBackend::Sqlite,
-        "UPDATE pm_plans SET current_version_id = NULL, row_version = row_version + 1, updated_at = strftime('%Y-%m-%dT%H:%M:%SZ','now') WHERE id = ? AND current_version_id = ?",
-        [plan_id.into(), version_id.into()],
+        "UPDATE pm_plans SET current_version_id = NULL, changed_by_id = ?, row_version = row_version + 1, updated_at = strftime('%Y-%m-%dT%H:%M:%SZ','now') WHERE id = ? AND current_version_id = ?",
+        [actor.into(), plan_id.into(), version_id.into()],
     ))
     .await?;
 
@@ -156,20 +165,22 @@ pub async fn delete_pm_plan(plan_id: i64, expected_row_version: i64, state: Stat
         ]));
     }
 
-    // Plans this draft covered stand alone again (nested plans, migration 292).
+    // Plans this draft covered stand alone again (nested plans, migration 292), by the deleter.
+    let actor = i64::from(user.user_id);
     let tx = state.db.begin().await?;
     tx.execute(Statement::from_sql_and_values(
         DbBackend::Sqlite,
-        "UPDATE pm_plans SET covered_by_plan_id = NULL, row_version = row_version + 1 WHERE covered_by_plan_id = ?",
-        [plan_id.into()],
+        "UPDATE pm_plans SET covered_by_plan_id = NULL, changed_by_id = ?, row_version = row_version + 1 WHERE covered_by_plan_id = ?",
+        [actor.into(), plan_id.into()],
     ))
     .await?;
 
+    crate::pm::queries::stamp_pm_delete(&tx, "pm_plans", plan_id, expected_row_version, actor).await?;
     let delete_result = tx
         .execute(Statement::from_sql_and_values(
             DbBackend::Sqlite,
             "DELETE FROM pm_plans WHERE id = ? AND row_version = ? AND lifecycle_status = 'draft'",
-            [plan_id.into(), expected_row_version.into()],
+            [plan_id.into(), (expected_row_version + 1).into()],
         ))
         .await?;
     if delete_result.rows_affected() == 0 {

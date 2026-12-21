@@ -4129,6 +4129,17 @@ export interface PmPlan {
   row_version: number;
   created_at: string;
   updated_at: string;
+  /**
+   * Who created, proposed and approved the plan, by name (null: not recorded, a plan written
+   * before migration 308). `self_approved` = 1: approved without a second person, on a site that
+   * opted out of four-eyes.
+   */
+  created_by_name?: string | null | undefined;
+  proposed_by_name?: string | null | undefined;
+  proposed_at?: string | null | undefined;
+  approved_by_name?: string | null | undefined;
+  approved_at?: string | null | undefined;
+  self_approved?: number | null | undefined;
 }
 
 export interface PmPlanVersion {
@@ -4153,6 +4164,12 @@ export interface PmPlanVersion {
   row_version: number;
   created_at: string;
   updated_at: string;
+  /** Who created and who published the version, by name (null: not recorded). */
+  created_by_name?: string | null | undefined;
+  published_by_name?: string | null | undefined;
+  published_at?: string | null | undefined;
+  /** 1: published by its author, on a site that opted out of four-eyes. */
+  self_published?: number | null | undefined;
 }
 
 export interface PmPlanFilter {

@@ -590,6 +590,8 @@ pub fn run() {
         commands::pm::create_pm_plan_version,
         commands::pm::update_pm_plan_version,
         commands::pm::publish_pm_plan_version,
+        commands::pm::check_pm_plan_approval,
+        commands::pm::check_pm_version_publish,
         commands::pm::list_pm_occurrences,
         commands::pm::generate_pm_occurrences,
         commands::pm::get_pm_generation_status,

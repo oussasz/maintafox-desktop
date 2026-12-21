@@ -680,6 +680,7 @@ async fn decision_creates_a_pm_revision_with_the_new_interval_then_a_work_order(
             requires_permit: false,
             is_active: Some(true),
         },
+        1,
     )
     .await
     .expect("plan");
@@ -701,6 +702,7 @@ async fn decision_creates_a_pm_revision_with_the_new_interval_then_a_work_order(
             estimated_service_cost: None,
             change_reason: None,
         },
+        1,
     )
     .await
     .expect("version 1");
@@ -3959,7 +3961,7 @@ async fn a_reliability_decision_is_carried_out_only_by_applying_it_once_approved
         "GATE_REL_DECISION_APPLY_ONLY"
     );
     assert_eq!(
-        refusal_code(create_pm_revision_from_source(&f.db, pm_from()).await),
+        refusal_code(create_pm_revision_from_source(&f.db, pm_from(), 1).await),
         "GATE_REL_DECISION_APPLY_ONLY"
     );
     let approved = approve_decision(&f.db, decide(&d, None), f.reviewer)
@@ -3970,7 +3972,7 @@ async fn a_reliability_decision_is_carried_out_only_by_applying_it_once_approved
         "GATE_REL_DECISION_APPLY_ONLY"
     );
     assert_eq!(
-        refusal_code(create_pm_revision_from_source(&f.db, pm_from()).await),
+        refusal_code(create_pm_revision_from_source(&f.db, pm_from(), 1).await),
         "GATE_REL_DECISION_APPLY_ONLY"
     );
     assert_eq!(decision_wos(&f).await, 0);
@@ -4228,6 +4230,7 @@ async fn a_pm_version_from_a_decision_is_published_only_once_the_decision_is_app
             requires_permit: false,
             is_active: Some(true),
         },
+        1,
     )
     .await
     .expect("plan");
@@ -4246,7 +4249,7 @@ async fn a_pm_version_from_a_decision_is_published_only_once_the_decision_is_app
         estimated_service_cost: None,
         change_reason: None,
     };
-    create_pm_plan_version(&f.db, plan.id, version_input())
+    create_pm_plan_version(&f.db, plan.id, version_input(), 1)
         .await
         .expect("version 1");
     exec(
@@ -4271,6 +4274,7 @@ async fn a_pm_version_from_a_decision_is_published_only_once_the_decision_is_app
                     version_id,
                     expected_row_version: rv,
                 },
+                crate::pm::four_eyes::second_person(db).await,
             )
             .await
         }
@@ -4279,7 +4283,7 @@ async fn a_pm_version_from_a_decision_is_published_only_once_the_decision_is_app
     // A draft naming a decision still proposed here (as received from another computer, or made
     // by an older version through the generic path): never published.
     let proposed = pm_decision(&f, study_id, plan.id).await;
-    let foreign = create_pm_plan_version(&f.db, plan.id, version_input())
+    let foreign = create_pm_plan_version(&f.db, plan.id, version_input(), 1)
         .await
         .expect("draft");
     exec(
@@ -4892,6 +4896,77 @@ async fn study_report_lists_sections_and_refusals() {
 }
 
 #[tokio::test]
+async fn sif_layout_is_stored_beside_the_function_and_never_changes_the_result() {
+    use crate::reliability::sil::{ArchitectureRoute, DemandMode, SifInput, SifSubsystemInput};
+    use crate::reliability::study::sif::{save_study_sif, SaveStudySifInput};
+    let f = setup().await;
+    let id = life_fixture(&f).await;
+    let input = SifInput {
+        demand_mode: DemandMode::Low,
+        mission_time_hours: 87_600.0,
+        route: ArchitectureRoute::Route1h,
+        route_2h_data_confirmed: false,
+        target_sil: Some(2),
+        subsystems: vec![SifSubsystemInput {
+            name: "Transmetteurs de pression".into(),
+            voting_m: 1,
+            channels_n: 2,
+            lambda_d_per_hour: 1e-6,
+            diagnostic_coverage: 0.6,
+            lambda_s_per_hour: Some(1e-6),
+            beta: 0.05,
+            beta_d: 0.02,
+            proof_test_interval_hours: 8_760.0,
+            first_test_hours: None,
+            proof_test_coverage: 0.9,
+            test_duration_hours: 2.0,
+            available_during_test: false,
+            mrt_hours: 8.0,
+            mttr_hours: 8.0,
+            element_type: Some(crate::reliability::sil::ElementType::TypeA),
+            systematic_capability: Some(2),
+        }],
+    };
+    let save = |workspace: Option<serde_json::Value>| {
+        save_study_sif(
+            &f.db,
+            SaveStudySifInput {
+                study_id: id,
+                sif: Some(input.clone()),
+                workspace,
+            },
+        )
+    };
+    let plain = save(None).await.expect("save").sif.expect("sif");
+    assert!(plain.workspace.is_none());
+    let layout = serde_json::json!({ "version": 1, "positions": { "a": { "x": 1, "y": 2 } } });
+    let with_layout = save(Some(layout.clone())).await.expect("save").sif.expect("sif");
+    assert_eq!(with_layout.workspace, Some(layout.clone()));
+    // The layout never changes the result.
+    assert_eq!(with_layout.result.pfd_avg, plain.result.pfd_avg);
+    assert_eq!(with_layout.result.achieved_sil, plain.result.achieved_sil);
+    // A save without a layout keeps the stored one; a new layout replaces it.
+    let kept = save(None).await.expect("save").sif.expect("sif");
+    assert_eq!(kept.workspace, Some(layout.clone()));
+    let newer = serde_json::json!({ "version": 1, "positions": { "a": { "x": 9, "y": 9 } } });
+    let replaced = save(Some(newer.clone())).await.expect("save").sif.expect("sif");
+    assert_eq!(replaced.workspace, Some(newer));
+    // Not an object, or too large: refused, and nothing is written.
+    for bad in [
+        serde_json::json!("text"),
+        serde_json::json!({ "pad": "x".repeat(70 * 1024) }),
+    ] {
+        assert_eq!(refusal_code(save(Some(bad)).await), "AVAILABILITY_WORKSPACE_INVALID");
+    }
+    let after = crate::reliability::study::system_model::get_system_model(&f.db, id)
+        .await
+        .expect("model")
+        .sif
+        .expect("sif");
+    assert_eq!(after.workspace, replaced.workspace);
+}
+
+#[tokio::test]
 async fn sif_is_saved_with_the_study_and_frozen_with_validation() {
     use crate::reliability::sil::{ArchitectureRoute, DemandMode, SifInput, SifSubsystemInput};
     use crate::reliability::study::sif::{save_study_sif, SaveStudySifInput};
@@ -4930,6 +5005,7 @@ async fn sif_is_saved_with_the_study_and_frozen_with_validation() {
         SaveStudySifInput {
             study_id: id,
             sif: Some(input.clone()),
+            workspace: None,
         },
     )
     .await
@@ -4957,6 +5033,7 @@ async fn sif_is_saved_with_the_study_and_frozen_with_validation() {
                 SaveStudySifInput {
                     study_id: id,
                     sif: Some(bad),
+                    workspace: None,
                 },
             )
             .await
@@ -4978,6 +5055,7 @@ async fn sif_is_saved_with_the_study_and_frozen_with_validation() {
                 SaveStudySifInput {
                     study_id: id,
                     sif: None,
+                    workspace: None,
                 },
             )
             .await
@@ -4995,6 +5073,7 @@ async fn sif_is_saved_with_the_study_and_frozen_with_validation() {
         SaveStudySifInput {
             study_id: id,
             sif: None,
+            workspace: None,
         },
     )
     .await

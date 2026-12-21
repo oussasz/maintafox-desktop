@@ -3,15 +3,14 @@
  * the DI page's open backlog: not closed, not turned into a work order). A status that has a work
  * queue opens it, when the user may see that queue.
  */
-import { Inbox } from "lucide-react";
+import { Inbox, ListOrdered } from "lucide-react";
 import { useCallback } from "react";
 import { useTranslation } from "react-i18next";
 
 import { diStatusLabel } from "@/components/analytics/AnalyticsDiStatusChart";
+import { ChartCard, Lollipop } from "@/components/dataviz";
 import { useVisibleDiQueues } from "@/components/di/DiQueueBar";
-import { DI_WORKFLOW_STATUS_TONE, mfTone, toneOf } from "@/design-system/tone";
 import { useFormatters } from "@/hooks/use-formatters";
-import { cn } from "@/lib/utils";
 import { getDashboardDiStatusChart } from "@/services/dashboard-service";
 import type { DiQueue, DashboardDiStatusChart as Model } from "@shared/ipc-types";
 
@@ -46,14 +45,20 @@ export function DashboardDiStatusChart({ refreshSignal = 0 }: { refreshSignal?: 
 function DiStatusBody({ model }: { model: Model }) {
   const { t } = useTranslation("dashboard");
   const { t: tr } = useTranslation("reports");
+  const { t: td } = useTranslation("common");
   const { formatNumber, formatDecimal } = useFormatters();
   const queues = useVisibleDiQueues();
   if (!model.available) return <HomeNote>{t("home.noPermission")}</HomeNote>;
-  const max = Math.max(1, ...model.segments.map((s) => s.count));
   const linked = model.segments.filter((s) => {
     const q = QUEUE_OF_STATUS[s.status];
     return q != null && queues.includes(q);
   });
+  const rows = model.segments.map((s) => ({
+    label: diStatusLabel(tr, s.status),
+    value: s.count,
+    sub: t("widgets.diStatus.avgAge", { days: formatDecimal(s.avg_age_days, 1) }),
+  }));
+  const height = rows.length <= 5 ? 144 : rows.length <= 8 ? 233 : 377;
 
   return (
     <HomeSection
@@ -65,30 +70,35 @@ function DiStatusBody({ model }: { model: Model }) {
       {model.segments.length === 0 ? (
         <HomeNote>{t("widgets.diStatus.empty")}</HomeNote>
       ) : (
-        <ul className="space-y-f8" aria-label={t("widgets.diStatus.aria")}>
-          {model.segments.map((s) => {
-            const tone = toneOf(DI_WORKFLOW_STATUS_TONE, s.status);
-            return (
-              <li key={s.status} className="flex items-center gap-f8 text-xs">
-                <span className="w-44 truncate text-text-secondary">
-                  {diStatusLabel(tr, s.status)}
-                </span>
-                <div className="h-f8 flex-1 rounded-chip bg-surface-2" aria-hidden>
-                  <div
-                    className={cn("h-f8 rounded-chip", mfTone[tone].bar)}
-                    style={{ width: `${(s.count / max) * 100}%` }}
-                  />
-                </div>
-                <span className="w-f34 text-end font-mono tabular-nums text-text-primary">
-                  {formatNumber(s.count)}
-                </span>
-                <span className="w-24 text-end text-text-muted">
-                  {t("widgets.diStatus.avgAge", { days: formatDecimal(s.avg_age_days, 1) })}
-                </span>
-              </li>
-            );
-          })}
-        </ul>
+        <ChartCard
+          testId="home-di-status-card"
+          className="border-0 bg-transparent p-0 shadow-none"
+          title=""
+          height={height}
+          exportName="demandes-ouvertes-par-statut"
+          views={[
+            {
+              id: "ranking",
+              label: td("dataviz.views.ranking"),
+              icon: ListOrdered,
+              render: () => (
+                <Lollipop items={rows} unit="" height={height} format={(v) => formatNumber(v)} />
+              ),
+            },
+          ]}
+          table={{
+            columns: [
+              { key: "status", label: t("widgets.diStatus.section") },
+              { key: "count", label: td("dataviz.count"), align: "end" },
+              { key: "age", label: t("widgets.diStatus.ageColumn"), align: "end" },
+            ],
+            rows: model.segments.map((s) => ({
+              status: diStatusLabel(tr, s.status),
+              count: s.count,
+              age: Math.round(s.avg_age_days * 10) / 10,
+            })),
+          }}
+        />
       )}
       {linked.length > 0 ? (
         <HomeRecordList

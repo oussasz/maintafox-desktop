@@ -68,7 +68,7 @@ fn normalize_lifecycle_status(value: &str) -> AppResult<String> {
     }
 }
 
-fn lifecycle_transition_allowed(current: &str, next: &str) -> bool {
+pub(crate) fn lifecycle_transition_allowed(current: &str, next: &str) -> bool {
     matches!(
         (current, next),
         ("draft", "proposed")
@@ -414,8 +414,28 @@ fn decode_pm_plan_row(row: &sea_orm::QueryResult) -> AppResult<PmPlan> {
         asset_scope_label: row.try_get("", "asset_scope_label")?,
         source_decision_to_review: row.try_get("", "source_decision_to_review")?,
         access_node_id: row.try_get("", "access_node_id")?,
+        created_by_name: row.try_get("", "created_by_name")?,
+        proposed_by_name: row.try_get("", "proposed_by_name")?,
+        proposed_at: row.try_get("", "proposed_at")?,
+        approved_by_name: row.try_get("", "approved_by_name")?,
+        approved_at: row.try_get("", "approved_at")?,
+        self_approved: row.try_get("", "self_approved")?,
     })
 }
+
+/// A version as read by the screens, with who created and published it (names, never ids).
+const VERSION_SELECT: &str = "SELECT v.id, v.pm_plan_id, \
+        (SELECT n.display_no FROM pm_plan_version_numbers n WHERE n.id = v.id) AS version_no, v.status, \
+        v.effective_from, v.effective_to, v.trigger_definition_json, v.task_package_json, v.required_parts_json, \
+        v.required_skills_json, v.required_tools_json, v.estimated_duration_hours, v.planned_crew_size, \
+        v.estimated_labor_cost, v.estimated_parts_cost, v.estimated_service_cost, v.change_reason, v.row_version, \
+        v.created_at, v.updated_at, \
+        COALESCE(NULLIF(TRIM(ucr.display_name), ''), ucr.username) AS created_by_name, \
+        COALESCE(NULLIF(TRIM(upb.display_name), ''), upb.username) AS published_by_name, \
+        v.published_at, v.self_published \
+     FROM pm_plan_versions v \
+     LEFT JOIN user_accounts ucr ON ucr.id = v.created_by_id \
+     LEFT JOIN user_accounts upb ON upb.id = v.published_by_id";
 
 fn decode_pm_plan_version_row(row: &sea_orm::QueryResult) -> AppResult<PmPlanVersion> {
     Ok(PmPlanVersion {
@@ -439,6 +459,10 @@ fn decode_pm_plan_version_row(row: &sea_orm::QueryResult) -> AppResult<PmPlanVer
         row_version: row.try_get("", "row_version")?,
         created_at: row.try_get("", "created_at")?,
         updated_at: row.try_get("", "updated_at")?,
+        created_by_name: row.try_get("", "created_by_name")?,
+        published_by_name: row.try_get("", "published_by_name")?,
+        published_at: row.try_get("", "published_at")?,
+        self_published: row.try_get("", "self_published")?,
     })
 }
 
@@ -476,8 +500,14 @@ pub async fn list_pm_plans_scoped(
                                             WHERE d.id = cv.source_id AND d.status = 'applied'
                                               AND d.linked_pm_plan_version_id = cv.id
                                               AND d.sync_refused_at IS NULL)) AS source_decision_to_review,
-                {node_sql} AS access_node_id
+                {node_sql} AS access_node_id,
+                COALESCE(NULLIF(TRIM(ucr.display_name), ''), ucr.username) AS created_by_name,
+                COALESCE(NULLIF(TRIM(upr.display_name), ''), upr.username) AS proposed_by_name, p.proposed_at,
+                COALESCE(NULLIF(TRIM(uap.display_name), ''), uap.username) AS approved_by_name, p.approved_at, p.self_approved
          FROM pm_plans p
+         LEFT JOIN user_accounts ucr ON ucr.id = p.created_by_id
+         LEFT JOIN user_accounts upr ON upr.id = p.proposed_by_id
+         LEFT JOIN user_accounts uap ON uap.id = p.approved_by_id
          LEFT JOIN lookup_values lv ON lv.id = p.criticality_value_id
          LEFT JOIN teams tm ON tm.id = p.assigned_team_id AND tm.deleted_at IS NULL
          LEFT JOIN equipment eq ON eq.id = p.asset_scope_id AND p.asset_scope_type = 'equipment'
@@ -509,8 +539,14 @@ pub async fn get_pm_plan(db: &impl ConnectionTrait, plan_id: i64) -> AppResult<P
                                             WHERE d.id = cv.source_id AND d.status = 'applied'
                                               AND d.linked_pm_plan_version_id = cv.id
                                               AND d.sync_refused_at IS NULL)) AS source_decision_to_review,
-                {node_sql} AS access_node_id
+                {node_sql} AS access_node_id,
+                COALESCE(NULLIF(TRIM(ucr.display_name), ''), ucr.username) AS created_by_name,
+                COALESCE(NULLIF(TRIM(upr.display_name), ''), upr.username) AS proposed_by_name, p.proposed_at,
+                COALESCE(NULLIF(TRIM(uap.display_name), ''), uap.username) AS approved_by_name, p.approved_at, p.self_approved
          FROM pm_plans p
+         LEFT JOIN user_accounts ucr ON ucr.id = p.created_by_id
+         LEFT JOIN user_accounts upr ON upr.id = p.proposed_by_id
+         LEFT JOIN user_accounts uap ON uap.id = p.approved_by_id
          LEFT JOIN lookup_values lv ON lv.id = p.criticality_value_id
          LEFT JOIN teams tm ON tm.id = p.assigned_team_id AND tm.deleted_at IS NULL
          LEFT JOIN equipment eq ON eq.id = p.asset_scope_id AND p.asset_scope_type = 'equipment'
@@ -519,9 +555,10 @@ pub async fn get_pm_plan(db: &impl ConnectionTrait, plan_id: i64) -> AppResult<P
     decode_pm_plan_row(&row)
 }
 
-pub async fn create_pm_plan(db: &DatabaseConnection, input: CreatePmPlanInput) -> AppResult<PmPlan> {
+/// `actor_id`: the session user, recorded as the plan's creator and the person of its last change.
+pub async fn create_pm_plan(db: &DatabaseConnection, input: CreatePmPlanInput, actor_id: i64) -> AppResult<PmPlan> {
     let tx = db.begin().await?;
-    let plan_id = create_pm_plan_in(&tx, input).await?;
+    let plan_id = create_pm_plan_in(&tx, input, actor_id).await?;
     tx.commit().await?;
     get_pm_plan(db, plan_id).await
 }
@@ -533,7 +570,11 @@ pub(crate) fn normalize_plan_code(code: &str) -> String {
 
 /// [`create_pm_plan`] inside the caller's transaction (a duplicated plan is created with its
 /// first version and its audit entry together, `pm::duplicate`); returns the new plan id.
-pub(crate) async fn create_pm_plan_in(tx: &impl ConnectionTrait, input: CreatePmPlanInput) -> AppResult<i64> {
+pub(crate) async fn create_pm_plan_in(
+    tx: &impl ConnectionTrait,
+    input: CreatePmPlanInput,
+    actor_id: i64,
+) -> AppResult<i64> {
     let code = normalize_plan_code(&input.code);
     let title = input.title.trim().to_string();
     if code.is_empty() || title.is_empty() {
@@ -550,9 +591,9 @@ pub(crate) async fn create_pm_plan_in(tx: &impl ConnectionTrait, input: CreatePm
         crate::repository::team_repository::assert_active_crew_exists(tx, team_id).await?;
     }
     tx.execute(Statement::from_sql_and_values(DbBackend::Sqlite,
-        "INSERT INTO pm_plans (entity_sync_id,code,title,description,asset_scope_type,asset_scope_id,strategy_type,criticality_value_id,assigned_team_id,requires_shutdown,requires_permit,is_active,lifecycle_status,row_version)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'draft', 1)",
-        [crate::sync::identity::new_entity_sync_id().into(),code.clone().into(),title.into(),input.description.into(),asset_scope_type.into(),input.asset_scope_id.into(),strategy_type.into(),input.criticality_value_id.into(),input.assigned_team_id.into(),i64::from(input.requires_shutdown).into(),i64::from(input.requires_permit).into(),parse_bool_to_i64(input.is_active,true).into()])).await?;
+        "INSERT INTO pm_plans (entity_sync_id,code,title,description,asset_scope_type,asset_scope_id,strategy_type,criticality_value_id,assigned_team_id,requires_shutdown,requires_permit,is_active,lifecycle_status,row_version,created_by_id,changed_by_id)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'draft', 1, ?, ?)",
+        [crate::sync::identity::new_entity_sync_id().into(),code.clone().into(),title.into(),input.description.into(),asset_scope_type.into(),input.asset_scope_id.into(),strategy_type.into(),input.criticality_value_id.into(),input.assigned_team_id.into(),i64::from(input.requires_shutdown).into(),i64::from(input.requires_permit).into(),parse_bool_to_i64(input.is_active,true).into(),actor_id.into(),actor_id.into()])).await?;
     let row = tx
         .query_one(Statement::from_sql_and_values(
             DbBackend::Sqlite,
@@ -564,13 +605,15 @@ pub(crate) async fn create_pm_plan_in(tx: &impl ConnectionTrait, input: CreatePm
     Ok(row.try_get("", "id")?)
 }
 
+/// `actor_id`: the session user, recorded as the person of the plan's last change.
 pub async fn update_pm_plan(
     db: &DatabaseConnection,
     plan_id: i64,
     expected_row_version: i64,
     input: UpdatePmPlanInput,
+    actor_id: i64,
 ) -> AppResult<PmPlan> {
-    update_pm_plan_recorded(db, plan_id, expected_row_version, input, None, None).await
+    update_pm_plan_recorded(db, plan_id, expected_row_version, input, None, actor_id).await
 }
 
 fn anchor_changed_elsewhere() -> AppError {
@@ -591,7 +634,7 @@ pub async fn update_pm_plan_recorded(
     expected_row_version: i64,
     input: UpdatePmPlanInput,
     checked: Option<&crate::pm::access::PlanUpdateCheck>,
-    actor_id: Option<i32>,
+    actor_id: i64,
 ) -> AppResult<PmPlan> {
     let current = get_pm_plan(db, plan_id).await?;
     if current.row_version != expected_row_version {
@@ -618,9 +661,9 @@ pub async fn update_pm_plan_recorded(
         }
     }
     let result = tx.execute(Statement::from_sql_and_values(DbBackend::Sqlite,
-        "UPDATE pm_plans SET title=?,description=?,asset_scope_type=?,asset_scope_id=?,strategy_type=?,criticality_value_id=?,assigned_team_id=?,requires_shutdown=?,requires_permit=?,is_active=?,row_version=row_version+1,updated_at=strftime('%Y-%m-%dT%H:%M:%SZ','now')
+        "UPDATE pm_plans SET title=?,description=?,asset_scope_type=?,asset_scope_id=?,strategy_type=?,criticality_value_id=?,assigned_team_id=?,requires_shutdown=?,requires_permit=?,is_active=?,changed_by_id=?,row_version=row_version+1,updated_at=strftime('%Y-%m-%dT%H:%M:%SZ','now')
          WHERE id=? AND row_version=?",
-        [title.into(),input.description.or(current.description).into(),asset_scope_type.into(),input.asset_scope_id.or(current.asset_scope_id).into(),strategy_type.into(),criticality_value_id.into(),assigned_team_id.into(),i64::from(input.requires_shutdown.unwrap_or(current.requires_shutdown==1)).into(),i64::from(input.requires_permit.unwrap_or(current.requires_permit==1)).into(),i64::from(input.is_active.unwrap_or(current.is_active==1)).into(),plan_id.into(),expected_row_version.into()])).await?;
+        [title.into(),input.description.or(current.description).into(),asset_scope_type.into(),input.asset_scope_id.or(current.asset_scope_id).into(),strategy_type.into(),criticality_value_id.into(),assigned_team_id.into(),i64::from(input.requires_shutdown.unwrap_or(current.requires_shutdown==1)).into(),i64::from(input.requires_permit.unwrap_or(current.requires_permit==1)).into(),i64::from(input.is_active.unwrap_or(current.is_active==1)).into(),actor_id.into(),plan_id.into(),expected_row_version.into()])).await?;
     if result.rows_affected() == 0 {
         return Err(AppError::ValidationFailed(vec![
             "GATE_RECORD_CHANGED_ELSEWHERE: PM plan update failed.".to_string(),
@@ -638,7 +681,7 @@ pub async fn update_pm_plan_recorded(
                 &tx,
                 crate::audit::AuditEvent {
                     event_type: crate::pm::access::AUDIT_ACTION_SITE_CHANGED,
-                    actor_id,
+                    actor_id: i32::try_from(actor_id).ok(),
                     entity_type: Some("pm_plan"),
                     entity_id: Some(plan_sync_id.as_str()),
                     summary: "PM plan moved to another site",
@@ -653,9 +696,14 @@ pub async fn update_pm_plan_recorded(
     get_pm_plan(db, plan_id).await
 }
 
+/// `actor_id`: the session user. Proposing records who proposed (and clears a former approval);
+/// going back to draft clears the proposal and the approval (a fresh proposal is needed); approving
+/// is four-eyes (`pm::four_eyes::check_plan_approval`) and records who approved and whether it was a
+/// self-approval. Every step records the person of the plan's last change.
 pub async fn transition_pm_plan_lifecycle(
     db: &DatabaseConnection,
     input: TransitionPmPlanLifecycleInput,
+    actor_id: i64,
 ) -> AppResult<PmPlan> {
     let current = get_pm_plan(db, input.plan_id).await?;
     if current.row_version != input.expected_row_version {
@@ -676,9 +724,54 @@ pub async fn transition_pm_plan_lifecycle(
         ]));
     }
     let tx = db.begin().await?;
-    let result = tx.execute(Statement::from_sql_and_values(DbBackend::Sqlite,
-        "UPDATE pm_plans SET lifecycle_status=?,row_version=row_version+1,updated_at=strftime('%Y-%m-%dT%H:%M:%SZ','now') WHERE id=? AND row_version=?",
-        [next.into(), input.plan_id.into(), input.expected_row_version.into()])).await?;
+    let now = now_rfc3339();
+    let null_text = sea_orm::Value::String(None);
+    let null_int = sea_orm::Value::BigInt(None);
+    // Who proposed or approved, recorded with the step (a proposal clears a former approval; back to
+    // draft clears both: a fresh proposal is needed).
+    let record: Vec<(&str, sea_orm::Value)> = match next.as_str() {
+        "proposed" => vec![
+            ("proposed_by_id", actor_id.into()),
+            ("proposed_at", now.into()),
+            ("approved_by_id", null_int.clone()),
+            ("approved_at", null_text.clone()),
+            ("self_approved", null_int),
+        ],
+        "draft" => vec![
+            ("proposed_by_id", null_int.clone()),
+            ("proposed_at", null_text.clone()),
+            ("approved_by_id", null_int.clone()),
+            ("approved_at", null_text),
+            ("self_approved", null_int),
+        ],
+        "approved" => {
+            let self_approved = crate::pm::four_eyes::check_plan_approval(&tx, input.plan_id, actor_id).await?;
+            vec![
+                ("approved_by_id", actor_id.into()),
+                ("approved_at", now.into()),
+                ("self_approved", i64::from(self_approved).into()),
+            ]
+        }
+        _ => Vec::new(),
+    };
+    let sets: String = record.iter().map(|(column, _)| format!("{column}=?,")).collect();
+    let mut values: Vec<sea_orm::Value> = record.into_iter().map(|(_, value)| value).collect();
+    values.extend([
+        next.into(),
+        actor_id.into(),
+        input.plan_id.into(),
+        input.expected_row_version.into(),
+    ]);
+    let result = tx
+        .execute(Statement::from_sql_and_values(
+            DbBackend::Sqlite,
+            format!(
+                "UPDATE pm_plans SET {sets}lifecycle_status=?,changed_by_id=?,row_version=row_version+1,\
+                 updated_at=strftime('%Y-%m-%dT%H:%M:%SZ','now') WHERE id=? AND row_version=?"
+            ),
+            values,
+        ))
+        .await?;
     if result.rows_affected() == 0 {
         return Err(AppError::ValidationFailed(vec![
             "GATE_RECORD_CHANGED_ELSEWHERE: PM lifecycle transition failed (the plan changed meanwhile).".to_string(),
@@ -689,19 +782,25 @@ pub async fn transition_pm_plan_lifecycle(
 }
 
 pub async fn list_pm_plan_versions(db: &DatabaseConnection, pm_plan_id: i64) -> AppResult<Vec<PmPlanVersion>> {
-    let rows = db.query_all(Statement::from_sql_and_values(DbBackend::Sqlite,
-        "SELECT id,pm_plan_id,(SELECT n.display_no FROM pm_plan_version_numbers n WHERE n.id = pm_plan_versions.id) AS version_no,status,effective_from,effective_to,trigger_definition_json,task_package_json,required_parts_json,required_skills_json,required_tools_json,estimated_duration_hours,planned_crew_size,estimated_labor_cost,estimated_parts_cost,estimated_service_cost,change_reason,row_version,created_at,updated_at
-         FROM pm_plan_versions WHERE pm_plan_id = ? ORDER BY 3 DESC", [pm_plan_id.into()])).await?;
+    let rows = db
+        .query_all(Statement::from_sql_and_values(
+            DbBackend::Sqlite,
+            format!("{VERSION_SELECT} WHERE v.pm_plan_id = ? ORDER BY 3 DESC"),
+            [pm_plan_id.into()],
+        ))
+        .await?;
     rows.iter().map(decode_pm_plan_version_row).collect()
 }
 
+/// `actor_id`: the session user, recorded as the version's creator and the person of its last change.
 pub async fn create_pm_plan_version(
     db: &DatabaseConnection,
     pm_plan_id: i64,
     input: CreatePmPlanVersionInput,
+    actor_id: i64,
 ) -> AppResult<PmPlanVersion> {
     let tx = db.begin().await?;
-    let version = create_pm_plan_version_in(&tx, pm_plan_id, input).await?;
+    let version = create_pm_plan_version_in(&tx, pm_plan_id, input, actor_id).await?;
     tx.commit().await?;
     Ok(version)
 }
@@ -712,8 +811,9 @@ pub async fn create_pm_plan_version_in(
     tx: &impl ConnectionTrait,
     pm_plan_id: i64,
     input: CreatePmPlanVersionInput,
+    actor_id: i64,
 ) -> AppResult<PmPlanVersion> {
-    create_pm_plan_version_in_with(tx, pm_plan_id, input, false).await
+    create_pm_plan_version_in_with(tx, pm_plan_id, input, false, actor_id).await
 }
 
 /// [`create_pm_plan_version_in`]; `meter_may_be_unset` lets the trigger's meter be left to choose
@@ -723,6 +823,7 @@ pub(crate) async fn create_pm_plan_version_in_with(
     pm_plan_id: i64,
     input: CreatePmPlanVersionInput,
     meter_may_be_unset: bool,
+    actor_id: i64,
 ) -> AppResult<PmPlanVersion> {
     let db = tx;
     let plan = get_pm_plan(db, pm_plan_id).await?;
@@ -748,9 +849,9 @@ pub(crate) async fn create_pm_plan_version_in_with(
     let next_no: i64 = version_no_row.try_get("", "next_no")?;
     let version_entity_sync_id = crate::sync::identity::new_entity_sync_id();
     tx.execute(Statement::from_sql_and_values(DbBackend::Sqlite,
-        "INSERT INTO pm_plan_versions (entity_sync_id,pm_plan_id,version_no,status,effective_from,effective_to,trigger_definition_json,task_package_json,required_parts_json,required_skills_json,required_tools_json,estimated_duration_hours,planned_crew_size,estimated_labor_cost,estimated_parts_cost,estimated_service_cost,change_reason)
-         VALUES (?, ?, ?, 'draft', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
-        [version_entity_sync_id.clone().into(),pm_plan_id.into(),next_no.into(),input.effective_from.into(),input.effective_to.into(),input.trigger_definition_json.into(),input.task_package_json.into(),input.required_parts_json.into(),input.required_skills_json.into(),input.required_tools_json.into(),input.estimated_duration_hours.into(),input.planned_crew_size.into(),input.estimated_labor_cost.into(),input.estimated_parts_cost.into(),input.estimated_service_cost.into(),input.change_reason.into()])).await?;
+        "INSERT INTO pm_plan_versions (entity_sync_id,pm_plan_id,version_no,status,effective_from,effective_to,trigger_definition_json,task_package_json,required_parts_json,required_skills_json,required_tools_json,estimated_duration_hours,planned_crew_size,estimated_labor_cost,estimated_parts_cost,estimated_service_cost,change_reason,created_by_id,changed_by_id)
+         VALUES (?, ?, ?, 'draft', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+        [version_entity_sync_id.clone().into(),pm_plan_id.into(),next_no.into(),input.effective_from.into(),input.effective_to.into(),input.trigger_definition_json.into(),input.task_package_json.into(),input.required_parts_json.into(),input.required_skills_json.into(),input.required_tools_json.into(),input.estimated_duration_hours.into(),input.planned_crew_size.into(),input.estimated_labor_cost.into(),input.estimated_parts_cost.into(),input.estimated_service_cost.into(),input.change_reason.into(),actor_id.into(),actor_id.into()])).await?;
     let row = tx
         .query_one(Statement::from_sql_and_values(
             DbBackend::Sqlite,
@@ -760,16 +861,25 @@ pub(crate) async fn create_pm_plan_version_in_with(
         .await?
         .ok_or_else(|| AppError::Internal(anyhow::anyhow!("created version not found")))?;
     let id: i64 = row.try_get("", "id")?;
-    let row = tx.query_one(Statement::from_sql_and_values(DbBackend::Sqlite, "SELECT id,pm_plan_id,(SELECT n.display_no FROM pm_plan_version_numbers n WHERE n.id = pm_plan_versions.id) AS version_no,status,effective_from,effective_to,trigger_definition_json,task_package_json,required_parts_json,required_skills_json,required_tools_json,estimated_duration_hours,planned_crew_size,estimated_labor_cost,estimated_parts_cost,estimated_service_cost,change_reason,row_version,created_at,updated_at FROM pm_plan_versions WHERE id = ?", [id.into()])).await?
+    let row = tx
+        .query_one(Statement::from_sql_and_values(
+            DbBackend::Sqlite,
+            format!("{VERSION_SELECT} WHERE v.id = ?"),
+            [id.into()],
+        ))
+        .await?
         .ok_or_else(|| AppError::Internal(anyhow::anyhow!("created version missing")))?;
     decode_pm_plan_version_row(&row)
 }
 
+/// `actor_id`: the session user, recorded as the person of the version's last change (who then
+/// cannot publish it alone where four-eyes applies).
 pub async fn update_pm_plan_version(
     db: &DatabaseConnection,
     version_id: i64,
     expected_row_version: i64,
     input: UpdatePmPlanVersionInput,
+    actor_id: i64,
 ) -> AppResult<PmPlanVersion> {
     let row = db
         .query_one(Statement::from_sql_and_values(
@@ -811,9 +921,15 @@ pub async fn update_pm_plan_version(
     crate::planning::load::validate_crew_size(input.planned_crew_size)?;
     let tx = db.begin().await?;
     tx.execute(Statement::from_sql_and_values(DbBackend::Sqlite,
-        "UPDATE pm_plan_versions SET effective_from=?,effective_to=?,trigger_definition_json=?,task_package_json=?,required_parts_json=?,required_skills_json=?,required_tools_json=?,estimated_duration_hours=?,planned_crew_size=?,estimated_labor_cost=?,estimated_parts_cost=?,estimated_service_cost=?,change_reason=?,row_version=row_version+1,updated_at=strftime('%Y-%m-%dT%H:%M:%SZ','now') WHERE id=? AND row_version=?",
-        [effective_from.into(),effective_to.into(),trigger_definition_json.into(),input.task_package_json.or(row.try_get("", "task_package_json")?).into(),input.required_parts_json.or(row.try_get("", "required_parts_json")?).into(),required_skills_json.into(),input.required_tools_json.or(row.try_get("", "required_tools_json")?).into(),input.estimated_duration_hours.or(row.try_get("", "estimated_duration_hours")?).into(),(if input.clear_planned_crew_size { None } else { input.planned_crew_size.or(row.try_get("", "planned_crew_size")?) }).into(),input.estimated_labor_cost.or(row.try_get("", "estimated_labor_cost")?).into(),input.estimated_parts_cost.or(row.try_get("", "estimated_parts_cost")?).into(),input.estimated_service_cost.or(row.try_get("", "estimated_service_cost")?).into(),input.change_reason.or(row.try_get("", "change_reason")?).into(),version_id.into(),expected_row_version.into()])).await?;
-    let row = tx.query_one(Statement::from_sql_and_values(DbBackend::Sqlite, "SELECT id,pm_plan_id,(SELECT n.display_no FROM pm_plan_version_numbers n WHERE n.id = pm_plan_versions.id) AS version_no,status,effective_from,effective_to,trigger_definition_json,task_package_json,required_parts_json,required_skills_json,required_tools_json,estimated_duration_hours,planned_crew_size,estimated_labor_cost,estimated_parts_cost,estimated_service_cost,change_reason,row_version,created_at,updated_at FROM pm_plan_versions WHERE id = ?", [version_id.into()])).await?
+        "UPDATE pm_plan_versions SET effective_from=?,effective_to=?,trigger_definition_json=?,task_package_json=?,required_parts_json=?,required_skills_json=?,required_tools_json=?,estimated_duration_hours=?,planned_crew_size=?,estimated_labor_cost=?,estimated_parts_cost=?,estimated_service_cost=?,change_reason=?,changed_by_id=?,row_version=row_version+1,updated_at=strftime('%Y-%m-%dT%H:%M:%SZ','now') WHERE id=? AND row_version=?",
+        [effective_from.into(),effective_to.into(),trigger_definition_json.into(),input.task_package_json.or(row.try_get("", "task_package_json")?).into(),input.required_parts_json.or(row.try_get("", "required_parts_json")?).into(),required_skills_json.into(),input.required_tools_json.or(row.try_get("", "required_tools_json")?).into(),input.estimated_duration_hours.or(row.try_get("", "estimated_duration_hours")?).into(),(if input.clear_planned_crew_size { None } else { input.planned_crew_size.or(row.try_get("", "planned_crew_size")?) }).into(),input.estimated_labor_cost.or(row.try_get("", "estimated_labor_cost")?).into(),input.estimated_parts_cost.or(row.try_get("", "estimated_parts_cost")?).into(),input.estimated_service_cost.or(row.try_get("", "estimated_service_cost")?).into(),input.change_reason.or(row.try_get("", "change_reason")?).into(),actor_id.into(),version_id.into(),expected_row_version.into()])).await?;
+    let row = tx
+        .query_one(Statement::from_sql_and_values(
+            DbBackend::Sqlite,
+            format!("{VERSION_SELECT} WHERE v.id = ?"),
+            [version_id.into()],
+        ))
+        .await?
         .ok_or_else(|| AppError::Internal(anyhow::anyhow!("updated version missing")))?;
     let version = decode_pm_plan_version_row(&row)?;
     tx.commit().await?;
@@ -874,9 +990,13 @@ async fn ensure_source_decision_applied(
     }
 }
 
+/// `actor_id`: the session user. Four-eyes (`pm::four_eyes::check_version_publish`): records who
+/// published and whether it was a self-publish; the superseded version and the plan record the
+/// publisher as the person of their last change.
 pub async fn publish_pm_plan_version(
     db: &DatabaseConnection,
     input: PublishPmPlanVersionInput,
+    actor_id: i64,
 ) -> AppResult<PmPlanVersion> {
     let row = db
         .query_one(Statement::from_sql_and_values(
@@ -895,6 +1015,13 @@ pub async fn publish_pm_plan_version(
             "GATE_RECORD_CHANGED_ELSEWHERE: PM version publish failed (stale row_version).".to_string(),
         ]));
     }
+    // Only a draft is published: a published (or superseded) version keeps who published it.
+    let status: String = row.try_get("", "status")?;
+    if status != "draft" {
+        return Err(AppError::ValidationFailed(vec![format!(
+            "GATE_PM_VERSION_NOT_DRAFT_PUBLISH:status={status}: Only a draft PM plan version can be published."
+        )]));
+    }
     let plan_id: i64 = row.try_get("", "pm_plan_id")?;
     let plan = get_pm_plan(db, plan_id).await?;
     if !matches!(plan.lifecycle_status.as_str(), "approved" | "active" | "suspended") {
@@ -907,16 +1034,28 @@ pub async fn publish_pm_plan_version(
     let trigger_definition_json: String = row.try_get("", "trigger_definition_json")?;
     ensure_meter_chosen(&plan.strategy_type, &trigger_definition_json)?;
     let tx = db.begin().await?;
-    tx.execute(Statement::from_sql_and_values(DbBackend::Sqlite, "UPDATE pm_plan_versions SET status='superseded',row_version=row_version+1,updated_at=strftime('%Y-%m-%dT%H:%M:%SZ','now') WHERE pm_plan_id=? AND status='published' AND id != ?", [plan_id.into(), input.version_id.into()])).await?;
-    tx.execute(Statement::from_sql_and_values(DbBackend::Sqlite, "UPDATE pm_plan_versions SET status='published',row_version=row_version+1,updated_at=strftime('%Y-%m-%dT%H:%M:%SZ','now') WHERE id=? AND row_version=?", [input.version_id.into(),input.expected_row_version.into()])).await?;
+    let self_published = crate::pm::four_eyes::check_version_publish(&tx, input.version_id, actor_id).await?;
+    tx.execute(Statement::from_sql_and_values(DbBackend::Sqlite, "UPDATE pm_plan_versions SET status='superseded',changed_by_id=?,row_version=row_version+1,updated_at=strftime('%Y-%m-%dT%H:%M:%SZ','now') WHERE pm_plan_id=? AND status='published' AND id != ?", [actor_id.into(), plan_id.into(), input.version_id.into()])).await?;
+    let published = tx.execute(Statement::from_sql_and_values(DbBackend::Sqlite, "UPDATE pm_plan_versions SET status='published',published_by_id=?,published_at=?,self_published=?,row_version=row_version+1,updated_at=strftime('%Y-%m-%dT%H:%M:%SZ','now') WHERE id=? AND row_version=? AND status='draft'", [actor_id.into(), now_rfc3339().into(), i64::from(self_published).into(), input.version_id.into(),input.expected_row_version.into()])).await?;
+    if published.rows_affected() == 0 {
+        return Err(AppError::ValidationFailed(vec![
+            "GATE_RECORD_CHANGED_ELSEWHERE: PM version publish failed (the version changed meanwhile).".to_string(),
+        ]));
+    }
     let next_plan_lifecycle = if plan.lifecycle_status == "approved" {
         "active".to_string()
     } else {
         plan.lifecycle_status
     };
-    tx.execute(Statement::from_sql_and_values(DbBackend::Sqlite, "UPDATE pm_plans SET current_version_id=?,lifecycle_status=?,row_version=row_version+1,updated_at=strftime('%Y-%m-%dT%H:%M:%SZ','now') WHERE id=?", [input.version_id.into(), next_plan_lifecycle.into(), plan_id.into()])).await?;
+    tx.execute(Statement::from_sql_and_values(DbBackend::Sqlite, "UPDATE pm_plans SET current_version_id=?,lifecycle_status=?,changed_by_id=?,row_version=row_version+1,updated_at=strftime('%Y-%m-%dT%H:%M:%SZ','now') WHERE id=?", [input.version_id.into(), next_plan_lifecycle.into(), actor_id.into(), plan_id.into()])).await?;
     tx.commit().await?;
-    let row = db.query_one(Statement::from_sql_and_values(DbBackend::Sqlite, "SELECT id,pm_plan_id,(SELECT n.display_no FROM pm_plan_version_numbers n WHERE n.id = pm_plan_versions.id) AS version_no,status,effective_from,effective_to,trigger_definition_json,task_package_json,required_parts_json,required_skills_json,required_tools_json,estimated_duration_hours,planned_crew_size,estimated_labor_cost,estimated_parts_cost,estimated_service_cost,change_reason,row_version,created_at,updated_at FROM pm_plan_versions WHERE id = ?", [input.version_id.into()])).await?
+    let row = db
+        .query_one(Statement::from_sql_and_values(
+            DbBackend::Sqlite,
+            format!("{VERSION_SELECT} WHERE v.id = ?"),
+            [input.version_id.into()],
+        ))
+        .await?
         .ok_or_else(|| AppError::Internal(anyhow::anyhow!("published version missing")))?;
     decode_pm_plan_version_row(&row)
 }
@@ -2959,4 +3098,36 @@ pub async fn execute_pm_occurrence(
         },
         findings,
     })
+}
+
+/// Stamps who deletes a PM plan or version (`table`): `delete_requested_by_id` and `changed_by_id`
+/// (migration 308), at `expected_row_version` (refused when it changed meanwhile), then stages that
+/// change for sync, so it travels before the delete that follows in the same transaction
+/// (`commands::pm_delete`; the capture drain stages an entity's current state: drained after the
+/// delete, the stamp would be lost). Another PC judges the deleter's `pm.delete` with it
+/// (`pm::sync_check::inbound_delete_check`).
+pub(crate) async fn stamp_pm_delete(
+    tx: &impl ConnectionTrait,
+    table: &'static str,
+    id: i64,
+    expected_row_version: i64,
+    actor: i64,
+) -> AppResult<()> {
+    let stamped = tx
+        .execute(Statement::from_sql_and_values(
+            DbBackend::Sqlite,
+            format!(
+                "UPDATE {table} SET delete_requested_by_id = ?, changed_by_id = ?, row_version = row_version + 1 \
+                 WHERE id = ? AND row_version = ?"
+            ),
+            [actor.into(), actor.into(), id.into(), expected_row_version.into()],
+        ))
+        .await?;
+    if stamped.rows_affected() == 0 {
+        return Err(AppError::ValidationFailed(vec![
+            "GATE_RECORD_CHANGED_ELSEWHERE: PM delete failed (the record changed meanwhile).".to_string(),
+        ]));
+    }
+    crate::sync::capture::drain_capture_journal(tx).await?;
+    Ok(())
 }

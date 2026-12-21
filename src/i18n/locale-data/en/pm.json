@@ -73,6 +73,9 @@
     }
   },
   "fields": {
+    "createdBy": "Created by",
+    "proposedBy": "Proposed by",
+    "approvedBy": "Approved by",
     "code": "Code",
     "title": "Title",
     "description": "Description",
@@ -222,6 +225,8 @@
     "next7": "Next 7 days"
   },
   "labels": {
+    "byOn": "{{name}}, {{date}}",
+    "selfApproved": "without a second person (site opted out of four-eyes)",
     "active": "Active",
     "inactive": "Inactive",
     "loading": "Loading...",
@@ -291,6 +296,7 @@
     "period": "{{from}} – {{to}}"
   },
   "table": {
+    "publishedBy": "Published by",
     "code": "Code",
     "title": "Title",
     "asset": "Asset",
@@ -504,7 +510,11 @@
     "jumpBody": "This reading is far above the usual use of this meter since the previous reading. Check the typed value (a typing error would trigger maintenance by mistake), then confirm if it is correct.",
     "jumpBack": "Correct the value",
     "jumpConfirm": "Yes, the value is correct",
-    "PM_CODE_NOT_IN_LIST": "“{{code}}” is not an active value of the reference list concerned."
+    "PM_CODE_NOT_IN_LIST": "“{{code}}” is not an active value of the reference list concerned.",
+    "PM_APPROVER_IS_AUTHOR": "You created, proposed or last changed plan {{plan}}: another person approves it (four-eyes).",
+    "PM_APPROVAL_AUTHOR_UNKNOWN": "Plan {{plan}}: who proposed it is not recorded (proposed before the update). Send it back to draft and propose it again.",
+    "PM_PUBLISHER_IS_AUTHOR": "You wrote version {{version}} of plan {{plan}}: another person publishes it (four-eyes).",
+    "PM_PUBLISH_AUTHOR_UNKNOWN": "Version {{version}} of plan {{plan}}: who wrote it is not recorded (written before the update). Edit it once, then another person publishes it."
   },
   "tolerance": {
     "title": "Tolerance window",

@@ -82,6 +82,8 @@ describe("sync conflict kinds", () => {
       "WO_CANCEL_PERMIT_GATE",
       "WO_EXECUTION_UNAUTHORISED",
       "WO_EXECUTION_AUTHOR_UNKNOWN",
+      "PM_CHANGE_UNAUTHORISED",
+      "PM_CHANGE_AUTHOR_UNKNOWN",
       "PERMIT_ENDED_BEFORE_START",
       "PERMIT_ENDED_DURING_WORK",
     ]) {

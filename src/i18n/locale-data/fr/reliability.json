@@ -1675,8 +1675,7 @@
       "tool": "Outil de modélisation",
       "tab": {
         "rbd": "Diagramme de fiabilité",
-        "fta": "Arbre de défaillance",
-        "advanced": "Outils avancés"
+        "fta": "Arbre de défaillance"
       },
       "mission": "Durée de mission ({{unit}})",
       "oneYear": "1 an ({{hours}} h)",
@@ -1828,7 +1827,6 @@
       "ccfImportanceNote": "Pour un membre d'un groupe de cause commune, p et les mesures portent sur sa défaillance indépendante ; ses défaillances communes ont leurs propres lignes."
     },
     "advanced": {
-      "tools": "Outils avancés",
       "compute": "Calculer",
       "running": "Calcul…",
       "remove": "Supprimer",
@@ -1883,7 +1881,6 @@
         "hint": "Conséquences d'un événement initiateur selon les barrières : branches succès / échec avec probabilités, fréquence des conséquences.",
         "initiator": "Événement initiateur",
         "frequency": "Fréquence (par an)",
-        "barriers": "Barrières, dans l'ordre",
         "barrier": "Barrière",
         "failureProbability": "Probabilité d'échec",
         "addBarrier": "Ajouter une barrière",
@@ -2564,6 +2561,43 @@
           "confirm": "Quitter sans enregistrer"
         }
       },
+      "sil": {
+        "palette": {
+          "select": "Sélection",
+          "subsystem": "Sous-système (capteurs, logique ou actionneurs)",
+          "text": "Note",
+          "result": "Carte du résultat (SIL atteint et chiffres)",
+          "curve": "Carte de la courbe PFD(t)",
+          "details": "Carte du détail par sous-système"
+        },
+        "panel": {
+          "function": "Fonction",
+          "results": "Résultats"
+        },
+        "widget": {
+          "result": "Résultat",
+          "curve": "PFD au cours de la mission",
+          "details": "Sous-systèmes"
+        },
+        "canvas": "Fonction instrumentée de sécurité",
+        "canvasHelp": "La fonction est une chaîne de sous-systèmes en série, de gauche à droite. Glissez les boîtes pour les placer, ajoutez un sous-système avec la palette, redimensionnez une carte par son coin inférieur droit. L’ordre de la chaîne se change dans le formulaire du sous-système.",
+        "relayout": "Réorganiser la chaîne",
+        "noResult": "Pas encore de résultat : complétez la fonction et ses sous-systèmes.",
+        "noCurve": "La courbe PFD(t) n’existe qu’en mode de sollicitation faible.",
+        "maxSubsystems": "Nombre maximal de sous-systèmes atteint.",
+        "moveEarlier": "Placer plus tôt dans la chaîne",
+        "moveLater": "Placer plus tard dans la chaîne",
+        "status": {
+          "needFunction": "Fonction à compléter",
+          "notSaved": "Fonction incomplète : non enregistrée",
+          "notAllowed": "Non enregistrée : droit d’enregistrer manquant"
+        },
+        "leave": {
+          "title": "Quitter avec une fonction incomplète ?",
+          "body": "La fonction de sécurité ne peut pas encore être enregistrée (champ manquant ou hors limites). Quitter maintenant perd ce qui a été modifié depuis le dernier enregistrement.",
+          "confirm": "Quitter sans enregistrer"
+        }
+      },
       "pt": {
         "palette": {
           "select": "Sélection",
@@ -2668,6 +2702,79 @@
         "canvas": "Arbre de défaillance",
         "status": {
           "notSaved": "Arbre incomplet : non enregistré"
+        }
+      },
+      "adv": {
+        "tools": "Outil avancé",
+        "palette": {
+          "select": "Sélectionner",
+          "barrier": "Ajouter une barrière",
+          "text": "Note",
+          "result": "Bloc de chiffres",
+          "table": "Bloc de tableau"
+        },
+        "panel": {
+          "params": "Paramètres",
+          "results": "Résultats",
+          "event": "Événement",
+          "barriers": "Barrières",
+          "sequences": "Séquences"
+        },
+        "canvas": {
+          "simulation": "Diagramme de fiabilité simulé",
+          "event_tree": "Arbre d'événements"
+        },
+        "canvasHelp": {
+          "simulation": "Le diagramme de fiabilité de l'étude, en lecture seule. Faites glisser les blocs pour les placer, redimensionnez un bloc de résultat par son coin inférieur droit.",
+          "event_tree": "Faites glisser les nœuds pour les placer, ajoutez une barrière avec la palette, redimensionnez un bloc de résultat par son coin inférieur droit."
+        },
+        "relayout": "Remettre le dessin en ordre",
+        "barrierN": "Barrière {{n}}",
+        "sequenceN": "Séquence {{n}}",
+        "sequenceTitle": "Séquence {{n}}",
+        "works": "fonctionne",
+        "fails": "défaille",
+        "maxBarriers": "6 barrières au maximum.",
+        "noResult": "Pas encore de résultat : lancez le calcul.",
+        "order": "Ordre",
+        "earlier": "Placer plus tôt",
+        "later": "Placer plus tard",
+        "sim": {
+          "series": "Série",
+          "parallel": "Parallèle",
+          "failuresOf": "{{value}} défaillances",
+          "blockHelp": "Lancez la simulation pour voir la loi, le temps de réparation et les défaillances moyennes de ce bloc."
+        },
+        "tree": {
+          "initiating": "Événement initiateur",
+          "allWork": "Toutes les barrières fonctionnent",
+          "allFail": "Toutes les barrières défaillent",
+          "count": "{{n}} séquences (l'arbre accepte {{max}} barrières au plus)."
+        },
+        "status": {
+          "needRbd": "Diagramme de fiabilité à construire ou à compléter",
+          "needTrials": "Nombre de tirages à saisir",
+          "needInitiator": "Événement initiateur à nommer",
+          "needFrequency": "Fréquence à saisir",
+          "needBarrier": "Au moins 1 barrière",
+          "needBarrierLabel": "Barrière à nommer",
+          "needProbability": "Probabilité de défaillance à saisir"
+        },
+        "empty": {
+          "tree": "Décrivez l'événement initiateur dans l'onglet Événement, puis placez les barrières avec la palette.",
+          "openRbd": "Ouvrir le diagramme de fiabilité",
+          "barriers": "Aucune barrière pour l'instant.",
+          "sequences": "Ajoutez une barrière pour voir les séquences."
+        },
+        "widget": {
+          "simulation": {
+            "result": "Chiffres de la simulation",
+            "table": "Blocs"
+          },
+          "event_tree": {
+            "result": "Chiffres de l'arbre d'événements",
+            "table": "Séquences"
+          }
         }
       }
     },

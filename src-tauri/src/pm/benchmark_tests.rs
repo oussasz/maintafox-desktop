@@ -111,6 +111,7 @@ async fn active_plan(db: &DatabaseConnection, spec: PlanSpec<'_>) -> i64 {
             requires_permit: false,
             is_active: Some(true),
         },
+        1,
     )
     .await
     .expect("create plan");
@@ -122,6 +123,11 @@ async fn active_plan(db: &DatabaseConnection, spec: PlanSpec<'_>) -> i64 {
                 plan_id: plan.id,
                 expected_row_version: rv,
                 next_status: next.to_string(),
+            },
+            if next == "approved" {
+                crate::pm::four_eyes::second_person(db).await
+            } else {
+                1
             },
         )
         .await
@@ -146,6 +152,7 @@ async fn active_plan(db: &DatabaseConnection, spec: PlanSpec<'_>) -> i64 {
             estimated_service_cost: None,
             change_reason: None,
         },
+        1,
     )
     .await
     .expect("create version");
@@ -155,6 +162,7 @@ async fn active_plan(db: &DatabaseConnection, spec: PlanSpec<'_>) -> i64 {
             version_id: version.id,
             expected_row_version: version.row_version,
         },
+        crate::pm::four_eyes::second_person(db).await,
     )
     .await
     .expect("publish");
@@ -698,7 +706,7 @@ async fn revision_from_a_finding_creates_a_draft_with_the_finding_as_reason() {
     .await
     .expect("execute");
     let finding_id = result.findings[0].id;
-    let draft = crate::pm::plan_tools::create_pm_revision_from_finding(&db, finding_id)
+    let draft = crate::pm::plan_tools::create_pm_revision_from_finding(&db, finding_id, 1)
         .await
         .expect("revision");
     assert_eq!(draft.status, "draft");
@@ -711,7 +719,7 @@ async fn revision_from_a_finding_creates_a_draft_with_the_finding_as_reason() {
         draft.trigger_definition_json,
         r#"{"interval_unit":"day","interval_value":7}"#
     );
-    let again = crate::pm::plan_tools::create_pm_revision_from_finding(&db, finding_id)
+    let again = crate::pm::plan_tools::create_pm_revision_from_finding(&db, finding_id, 1)
         .await
         .expect("again");
     assert_eq!(again.id, draft.id);
@@ -881,7 +889,7 @@ async fn a_revision_copies_legacy_and_free_text_part_lines_as_they_are_read() {
         )
         .await
         .expect("execute");
-        let draft = crate::pm::plan_tools::create_pm_revision_from_finding(&db, result.findings[0].id)
+        let draft = crate::pm::plan_tools::create_pm_revision_from_finding(&db, result.findings[0].id, 1)
             .await
             .expect("the revision is not refused for copied lines");
         let copied = draft.required_parts_json.clone().expect("lines copied");

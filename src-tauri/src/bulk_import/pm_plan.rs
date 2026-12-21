@@ -698,8 +698,8 @@ pub async fn apply(db: &DatabaseConnection, rows: &[StagedRow], user_id: i32) ->
         let code = line.plan.code.clone();
         let tx = db.begin().await?;
         let created = async {
-            let plan_id = crate::pm::queries::create_pm_plan_in(&tx, line.plan).await?;
-            crate::pm::queries::create_pm_plan_version_in(&tx, plan_id, line.version).await?;
+            let plan_id = crate::pm::queries::create_pm_plan_in(&tx, line.plan, i64::from(user_id)).await?;
+            crate::pm::queries::create_pm_plan_version_in(&tx, plan_id, line.version, i64::from(user_id)).await?;
             Ok::<(), AppError>(())
         }
         .await;

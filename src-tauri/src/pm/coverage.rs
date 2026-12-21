@@ -136,11 +136,13 @@ pub async fn get_coverage(db: &DatabaseConnection, plan_id: i64) -> AppResult<Pm
 }
 
 /// Sets (or clears, with `None`) the plan that covers `plan_id`. Both plans must target the same
-/// asset, and the chain may not loop back.
+/// asset, and the chain may not loop back. `actor_id` (the session user) is recorded as the person
+/// of the plan's last change.
 pub async fn set_covered_by(
     db: &DatabaseConnection,
     plan_id: i64,
     covered_by_plan_id: Option<i64>,
+    actor_id: i64,
 ) -> AppResult<PmPlanCoverage> {
     if let Some(cover) = covered_by_plan_id {
         if cover == plan_id {
@@ -182,9 +184,9 @@ pub async fn set_covered_by(
     }
     db.execute(Statement::from_sql_and_values(
         DbBackend::Sqlite,
-        "UPDATE pm_plans SET covered_by_plan_id = ?, row_version = row_version + 1,
+        "UPDATE pm_plans SET covered_by_plan_id = ?, changed_by_id = ?, row_version = row_version + 1,
                 updated_at = strftime('%Y-%m-%dT%H:%M:%SZ','now') WHERE id = ?",
-        [covered_by_plan_id.into(), plan_id.into()],
+        [covered_by_plan_id.into(), actor_id.into(), plan_id.into()],
     ))
     .await?;
     get_coverage(db, plan_id).await

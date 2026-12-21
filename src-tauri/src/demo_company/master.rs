@@ -1275,6 +1275,14 @@ async fn pm_plans(ctx: &mut Ctx<'_>, company: &Company, start_day: NaiveDate) ->
                 anchor += Duration::days(1);
             }
             ctx.tick()?;
+            // The site's planner (else its supervisor) writes the plan; its maintenance manager
+            // approves and publishes it (four-eyes).
+            let planner = company
+                .people_with(asset.site, &[Duty::Planner])
+                .first()
+                .and_then(|p| p.user_id)
+                .unwrap_or_else(|| company.user(asset.site, Duty::Supervisor));
+            let manager = company.user(asset.site, Duty::Manager);
             let plan = crate::pm::queries::create_pm_plan(
                 ctx.db,
                 de(json!({
@@ -1289,6 +1297,7 @@ async fn pm_plans(ctx: &mut Ctx<'_>, company: &Company, start_day: NaiveDate) ->
                     "requires_permit": false,
                     "is_active": true,
                 }))?,
+                planner,
             )
             .await?;
             ctx.tick()?;
@@ -1307,6 +1316,7 @@ async fn pm_plans(ctx: &mut Ctx<'_>, company: &Company, start_day: NaiveDate) ->
                     "planned_crew_size": if hours > 3.0 { 2 } else { 1 },
                     "change_reason": "Création du plan",
                 }))?,
+                planner,
             )
             .await?;
             for next in ["proposed", "approved"] {
@@ -1315,6 +1325,8 @@ async fn pm_plans(ctx: &mut Ctx<'_>, company: &Company, start_day: NaiveDate) ->
                 crate::pm::queries::transition_pm_plan_lifecycle(
                     ctx.db,
                     de(json!({ "plan_id": plan.id, "expected_row_version": rv, "next_status": next }))?,
+                    // Four-eyes: the planner proposes, the maintenance manager approves.
+                    if next == "approved" { manager } else { planner },
                 )
                 .await?;
             }
@@ -1323,6 +1335,8 @@ async fn pm_plans(ctx: &mut Ctx<'_>, company: &Company, start_day: NaiveDate) ->
             crate::pm::queries::publish_pm_plan_version(
                 ctx.db,
                 de(json!({ "version_id": version.id, "expected_row_version": vrv }))?,
+                // Four-eyes: the version written by the planner is published by the manager.
+                manager,
             )
             .await?;
             out.push(PmPlanInfo {

@@ -40,12 +40,14 @@ import type { FtNode, RbdNode } from "@/services/reliability-model-service";
 import type { ReliabilityStudy } from "@/services/reliability-study-service";
 import { P } from "@shared/rbac/permissions.generated";
 
+import { AdvancedPane } from "./AdvancedPane";
 import { FtCanvas, type FtTool } from "./FtCanvas";
 import { FtPalette } from "./FtPalette";
 import { FtPanel } from "./FtPanel";
 import { MarkovPane } from "./MarkovPane";
 import { PetriPane } from "./PetriPane";
 import { RbdCanvas } from "./RbdCanvas";
+import { SilPane } from "./SilPane";
 import { type MenuActions, WorkspaceMenuBar } from "./WorkspaceMenuBar";
 import { WorkspacePalette, type Tool } from "./WorkspacePalette";
 import { WorkspacePanel } from "./WorkspacePanel";
@@ -90,10 +92,19 @@ import {
   renamePage,
 } from "./rbd-doc";
 import { lawLabel } from "./rbd-labels";
+import {
+  SIL_NODE_H,
+  SIL_NODE_W,
+  SIL_WIDGETS,
+  addLayoutWidget as addSilWidget,
+  removeItems as removeSilItems,
+} from "./sil-doc";
+import { useAdvancedWorkspace } from "./useAdvancedWorkspace";
 import { useFtWorkspace } from "./useFtWorkspace";
 import { useMarkovWorkspace } from "./useMarkovWorkspace";
 import { usePetriWorkspace } from "./usePetriWorkspace";
-import { useRbdWorkspace } from "./useRbdWorkspace";
+import { cleanSpec, useRbdWorkspace } from "./useRbdWorkspace";
+import { useSilWorkspace } from "./useSilWorkspace";
 
 export type DocKey = "life" | "fmeca" | "rcm" | "data" | "ishikawa" | "decisions";
 export type ModelKey = "rbd" | "fta" | "markov" | "petri" | "advanced" | "sil";
@@ -248,6 +259,29 @@ export function StudyWorkspace({
   }, [markovActive]);
   const { can } = useRamsRight();
   const mk = useMarkovWorkspace(study.id, editable, editable && can(P.RAM_ANALYZE), mkOpened);
+  const silActive = active.kind === "model" && active.key === "sil";
+  // The safety function loads when its tab is first opened and stays loaded after.
+  const [silOpened, setSilOpened] = useState(silActive);
+  useEffect(() => {
+    if (silActive) setSilOpened(true);
+  }, [silActive]);
+  const silNames = useMemo(
+    () => ({
+      sensors: t("rams.sil.defaults.sensors"),
+      logic: t("rams.sil.defaults.logic"),
+      finals: t("rams.sil.defaults.finals"),
+    }),
+    [t],
+  );
+  const sil = useSilWorkspace(
+    study.id,
+    editable,
+    editable && can(P.RAM_ANALYZE),
+    silOpened,
+    silNames,
+  );
+  /** A function that cannot be saved yet is dropped when leaving the screen. */
+  const silAtRisk = editable && sil.saveState === "dirty" && !sil.savable;
   /** A model that cannot be saved yet is dropped when leaving the screen. */
   const mkAtRisk = editable && mk.saveState === "dirty" && !mk.savable;
   const petriActive = active.kind === "model" && active.key === "petri";
@@ -295,6 +329,27 @@ export function StudyWorkspace({
   const missionOk = ws.mission != null && Number.isFinite(ws.mission) && ws.mission > 0;
   const blocks = blocksOf(doc);
   const rbdActive = active.kind === "model" && active.key === "rbd";
+  const advancedActive = active.kind === "model" && active.key === "advanced";
+  // The Advanced tools run on the diagram as it is on the canvas now, not on the saved one; they
+  // live in memory here so that a switch of tab keeps them (nothing of them is saved).
+  const advRbd = useMemo(
+    () => (ws.spec.issues.length > 0 || blocks.length === 0 ? null : cleanSpec(ws.spec.spec)),
+    [ws.spec, blocks.length],
+  );
+  const adv = useAdvancedWorkspace({
+    studyId: study.id,
+    editable,
+    rbd: advRbd,
+    mission: ws.mission,
+    equipment,
+  });
+  // The result blocks join the drawing on the first calculation: fit the view to show them.
+  const advWidgets = adv.layout.widgets.length;
+  const advHadWidgets = useRef(false);
+  useEffect(() => {
+    if (advWidgets > 0 && !advHadWidgets.current) setFitSignal((n) => n + 1);
+    advHadWidgets.current = advWidgets > 0;
+  }, [advWidgets]);
 
   // ── Actions ────────────────────────────────────────────────────────────────────────────────
   /** Leaving the diagram saves what is not yet saved, so the other tabs read the last state. */
@@ -302,6 +357,7 @@ export function StudyWorkspace({
     if (ws.saveState === "dirty") void ws.save();
     if (ft.saveState === "dirty") void ft.save();
     if (mk.saveState === "dirty") void mk.save();
+    if (sil.saveState === "dirty") void sil.save();
     if (pt.saveState === "dirty") void pt.save();
     setActive(next);
   };
@@ -615,6 +671,50 @@ export function StudyWorkspace({
     fta: { relayout: mk.relayout, label: t("rams.workspace.mk.relayout") },
   };
 
+  // ── Safety function (SIL) ──────────────────────────────────────────────────────────────────
+  /** Puts the result cards under the chain the first time, as the result view. */
+  const runSilCalculation = () => {
+    if (editable && sil.layout.widgets.length === 0) {
+      const at = freeSpotBelow(sil.layout, () => ({ w: SIL_NODE_W, h: SIL_NODE_H }));
+      sil.edit((d) => {
+        const a = addSilWidget(d, "result", at);
+        return addSilWidget(a.draft, "details", {
+          x: at.x + SIL_WIDGETS.result.size.w + GRID,
+          y: at.y,
+        }).draft;
+      });
+      setFitSignal((n) => n + 1);
+    }
+    sil.calculate();
+  };
+
+  const silActions: MenuActions = {
+    ...rbdActions,
+    save: () => void sil.save(),
+    saveDisabled: sil.saveState === "saved" || sil.saveState === "saving" || !sil.savable,
+    undo: sil.undo,
+    redo: sil.redo,
+    canUndo: sil.canUndo,
+    canRedo: sil.canRedo,
+    selectAll: () =>
+      sil.select([
+        "start",
+        ...sil.draft.form.subsystems.map((s) => s.key),
+        "end",
+        ...sil.layout.widgets.map((w) => w.id),
+        ...sil.layout.texts.map((x) => x.id),
+      ]),
+    deleteSelection: () => {
+      sil.edit((d) => removeSilItems(d, sil.selection));
+      sil.select([]);
+    },
+    hasSelection: sil.selection.length > 0,
+    calculate: runSilCalculation,
+    calculateDisabled: !editable || sil.input == null || sil.calcStatus === "running",
+    calculating: sil.calcStatus === "running",
+    fta: { relayout: sil.relayout, label: t("rams.workspace.sil.relayout") },
+  };
+
   // ── Redundancy Petri net ───────────────────────────────────────────────────────────────────
   /** Puts the result cards under the net the first time, as the result view, then simulates. */
   const runPetriCalculation = () => {
@@ -660,13 +760,35 @@ export function StudyWorkspace({
     calculating: pt.calcStatus === "running",
     fta: { relayout: pt.relayout, label: t("rams.workspace.pt.relayout") },
   };
+  // ── Advanced tools ─────────────────────────────────────────────────────────────────────────
+  const advancedActions: MenuActions = {
+    ...rbdActions,
+    save: () => undefined,
+    // Nothing is saved: the workspace lives while the screen is open.
+    saveDisabled: true,
+    undo: adv.undo,
+    redo: adv.redo,
+    canUndo: adv.canUndo,
+    canRedo: adv.canRedo,
+    selectAll: adv.selectAll,
+    deleteSelection: () => adv.removeItems(),
+    hasSelection: adv.selection.length > 0,
+    calculate: () => void adv.calculate(),
+    calculateDisabled: adv.calcStatus === "running" || !adv.canCalculate,
+    calculating: adv.calcStatus === "running",
+    fta: { relayout: adv.relayout, label: t("rams.workspace.adv.relayout") },
+  };
   const actions = ftActive
     ? ftActions
     : markovActive
       ? markovActions
-      : petriActive
-        ? petriActions
-        : rbdActions;
+      : silActive
+        ? silActions
+        : petriActive
+          ? petriActions
+          : advancedActive
+            ? advancedActions
+            : rbdActions;
 
   const ftProblemIds = useMemo(
     () => new Set((ft.result?.issues ?? []).map((i) => i.node_id)),
@@ -920,6 +1042,17 @@ export function StudyWorkspace({
         onHint={showHint}
       />
     );
+  } else if (active.key === "sil") {
+    pane = (
+      <SilPane
+        sil={sil}
+        editable={editable}
+        fitSignal={fitSignal}
+        zoomSignal={zoomSignal}
+        hint={hint}
+        onHint={showHint}
+      />
+    );
   } else if (active.key === "petri") {
     pane = (
       <PetriPane
@@ -929,6 +1062,18 @@ export function StudyWorkspace({
         zoomSignal={zoomSignal}
         onCalculate={runPetriCalculation}
         calculateDisabled={petriCalculateDisabled}
+      />
+    );
+  } else if (active.key === "advanced") {
+    pane = (
+      <AdvancedPane
+        adv={adv}
+        editable={editable}
+        fitSignal={fitSignal}
+        zoomSignal={zoomSignal}
+        hint={hint}
+        onHint={showHint}
+        onOpenRbd={goRbd}
       />
     );
   } else {
@@ -956,6 +1101,12 @@ export function StudyWorkspace({
         title={t("rams.workspace.mk.leave.title")}
         description={t("rams.workspace.mk.leave.body")}
         confirmLabel={t("rams.workspace.mk.leave.confirm")}
+      />
+      <UnsavedChangesGuard
+        when={silAtRisk}
+        title={t("rams.workspace.sil.leave.title")}
+        description={t("rams.workspace.sil.leave.body")}
+        confirmLabel={t("rams.workspace.sil.leave.confirm")}
       />
       <UnsavedChangesGuard
         when={ptAtRisk}
