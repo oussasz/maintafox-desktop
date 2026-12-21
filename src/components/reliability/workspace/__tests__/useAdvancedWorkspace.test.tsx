@@ -170,6 +170,13 @@ describe("useAdvancedWorkspace", () => {
       });
       expect(r.current.canRedo).toBe(true);
       act(() => r.current.redo());
+      // A valid calculation adds the result blocks without an undo step and keeps redo.
+      act(() => r.current.undo());
+      await act(async () => {
+        await r.current.calculate();
+      });
+      expect(r.current.canRedo).toBe(true);
+      act(() => r.current.redo());
       await act(async () => {
         await r.current.calculate();
       });

@@ -213,6 +213,18 @@ describe("positions", () => {
     expect(again.positions["ie"]).toEqual(eventTreePositions(3)["ie"]);
     expect(Object.keys(again.positions)).toHaveLength(grown.length);
   });
+
+  it("lays out again when a node was taken off", () => {
+    const full = fillPositions(
+      emptyEventTree().layout,
+      eventTreeShape(3).ids,
+      eventTreePositions(3),
+    );
+    const smaller = eventTreeShape(2).ids;
+    const again = fillPositions(full, smaller, eventTreePositions(2));
+    expect(Object.keys(again.positions).sort()).toEqual([...smaller].sort());
+    expect(again.positions["s3"]).toEqual(eventTreePositions(2)["s3"]);
+  });
 });
 
 describe("selection", () => {

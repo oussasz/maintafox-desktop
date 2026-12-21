@@ -365,7 +365,11 @@ export function fillPositions(
   ids: readonly string[],
   auto: Record<string, GPoint>,
 ): AdvancedLayout {
-  const complete = ids.every((id) => layout.positions[id]);
+  // Complete: every node has a position and no position is left over (a node taken off).
+  const known = new Set(ids);
+  const complete =
+    ids.every((id) => layout.positions[id]) &&
+    Object.keys(layout.positions).every((id) => known.has(id));
   const positions: Record<string, GPoint> = {};
   for (const id of ids) {
     const p = complete ? layout.positions[id] : auto[id];

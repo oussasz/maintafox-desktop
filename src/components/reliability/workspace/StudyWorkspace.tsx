@@ -345,8 +345,10 @@ export function StudyWorkspace({
   });
   // The result blocks join the drawing on the first calculation: fit the view to show them.
   const advWidgets = adv.layout.widgets.length;
+  const advHadWidgets = useRef(false);
   useEffect(() => {
-    if (advWidgets > 0) setFitSignal((n) => n + 1);
+    if (advWidgets > 0 && !advHadWidgets.current) setFitSignal((n) => n + 1);
+    advHadWidgets.current = advWidgets > 0;
   }, [advWidgets]);
 
   // ── Actions ────────────────────────────────────────────────────────────────────────────────
