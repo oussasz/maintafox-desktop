@@ -626,16 +626,30 @@ pub async fn correct_own_labor_entry(
             ]));
         }
     }
+    // Without an end, the hours recorded with the entry stay (a running one has none).
     let hours = match ended_at.as_deref() {
-        Some(end) => match signed_elapsed_hours(&started_at, end) {
-            Some(span) if span > 0.0 => Some(span),
-            _ => {
+        Some(end) => {
+            let Some(span) = signed_elapsed_hours(&started_at, end).filter(|span| *span > 0.0) else {
                 return Err(AppError::ValidationFailed(vec![
                     "GATE_WO_LABOR_END_BEFORE_START: La fin doit être après le début.".to_string(),
                 ]));
+            };
+            // A break deducted when the entry was booked stays deducted (L1-36).
+            let deducted = match (&entry.started_at, &entry.ended_at, entry.hours_worked) {
+                (Some(s), Some(e), Some(net)) if net > 0.0 => {
+                    signed_elapsed_hours(s, e).map_or(0.0, |gross| (gross - net).max(0.0))
+                }
+                _ => 0.0,
+            };
+            let net = span - deducted;
+            if net <= 1e-9 {
+                return Err(AppError::ValidationFailed(vec![
+                    "GATE_WO_LABOR_BREAK_TOO_LONG: La pause déduite est plus longue que la durée saisie.".to_string(),
+                ]));
             }
-        },
-        None => None,
+            Some(net)
+        }
+        None => entry.hours_worked,
     };
 
     txn.execute(Statement::from_sql_and_values(

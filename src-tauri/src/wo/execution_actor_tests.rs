@@ -763,6 +763,30 @@ async fn a_labour_time_correction_is_for_ones_own_entry_while_the_work_is_record
         .await
         .expect("own entry corrected");
     assert_eq!(fixed.hours_worked, Some(1.5));
+
+    // A break deducted when the time was booked stays deducted, and cannot exceed the new span.
+    exec(
+        &f.db,
+        &format!("UPDATE work_order_interveners SET hours_worked = 1.0 WHERE id = {own}"),
+    )
+    .await;
+    let kept = fix(own, "2026-11-05T07:00:00Z", Some("2026-11-05T09:00:00Z"))
+        .await
+        .expect("corrected with its break");
+    assert_eq!(kept.hours_worked, Some(1.5));
+    let err = fix(own, "2026-11-05T08:45:00Z", Some("2026-11-05T09:00:00Z"))
+        .await
+        .expect_err("shorter than the break");
+    assert!(format!("{err:?}").contains("GATE_WO_LABOR_BREAK_TOO_LONG"), "{err:?}");
+
+    // Hours booked without an end are kept when the start is corrected.
+    exec(
+        &f.db,
+        &format!("UPDATE work_order_interveners SET ended_at = NULL, hours_worked = 2.0 WHERE id = {own}"),
+    )
+    .await;
+    let started_only = fix(own, "2026-11-05T06:00:00Z", None).await.expect("start corrected");
+    assert_eq!(started_only.hours_worked, Some(2.0));
     assert_eq!(
         scalar(
             &f.db,
@@ -772,7 +796,7 @@ async fn a_labour_time_correction_is_for_ones_own_entry_while_the_work_is_record
             )
         )
         .await,
-        1
+        3
     );
 
     // Once the work order is completed, its hours are no longer corrected.

@@ -1,14 +1,19 @@
 import { CheckCircle2, CircleAlert } from "lucide-react";
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 
 import { invoke } from "@/lib/ipc-invoke";
-import { closeLabor, confirmNoParts, listParts } from "@/services/wo-execution-service";
-import { evaluateWoCompletionGates, getWo } from "@/services/wo-service";
+import {
+  closeLabor,
+  confirmNoParts,
+  listParts,
+  unconfirmNoParts,
+} from "@/services/wo-execution-service";
+import { evaluateWoCompletionGates } from "@/services/wo-service";
 import type { WoCompletionGate, WoIntervener, WorkOrder } from "@shared/ipc-types";
 
 import { useMobileT } from "../../i18n";
 import { useBackStep } from "../../lib/back-steps";
-import { ownEntries, workedMillis } from "../../lib/execution";
+import { isOpen, ownEntries, workedMillis } from "../../lib/execution";
 import { formatDuration } from "../../lib/format";
 import { type UserError, toUserError } from "../../lib/user-error";
 import { ErrorBanner } from "../../ui/feedback";
@@ -84,34 +89,36 @@ export function FinishSheet({
   useBackStep(open, onClose);
 
   const woId = wo.id;
+  const readChecks = useCallback(async () => {
+    try {
+      const gates = await evaluateWoCompletionGates(woId);
+      const partsFail = gates.some((g) => g.code === "PARTS" && g.required && !g.passed);
+      const partsPending =
+        partsFail &&
+        (await listParts(woId)).some(
+          (p) =>
+            (p.origin ?? "planned") === "planned" &&
+            (p.consumption_status ?? "pending") === "pending" &&
+            (p.quantity_used ?? 0) <= 0,
+        );
+      setChecks({ gates, partsPending });
+    } catch (err) {
+      setError(toUserError(err, "exec.checks"));
+    }
+  }, [woId]);
+
   useEffect(() => {
     if (!open) return;
     setChecks(null);
     setError(null);
     setNoParts(false);
     setConclusion("");
-    void (async () => {
-      try {
-        const gates = await evaluateWoCompletionGates(woId);
-        const partsFail = gates.some((g) => g.code === "PARTS" && g.required && !g.passed);
-        const partsPending =
-          partsFail &&
-          (await listParts(woId)).some(
-            (p) =>
-              (p.origin ?? "planned") === "planned" &&
-              (p.consumption_status ?? "pending") === "pending" &&
-              (p.quantity_used ?? 0) <= 0,
-          );
-        setChecks({ gates, partsPending });
-      } catch (err) {
-        setError(toUserError(err, "exec.checks"));
-      }
-    })();
-  }, [open, woId]);
+    void readChecks();
+  }, [open, readChecks]);
 
   const own = ownEntries(labor, userId);
-  const myOpen = own.filter((e) => !e.ended_at);
-  const othersOpen = labor.some((e) => !e.ended_at && e.intervener_id !== userId);
+  const myOpen = own.filter(isOpen);
+  const othersOpen = labor.some((e) => isOpen(e) && e.intervener_id !== userId);
   const needsNoParts =
     checks !== null &&
     !checks.partsPending &&
@@ -137,20 +144,31 @@ export function FinishSheet({
         await closeLabor(entry.id, new Date().toISOString(), userId);
       }
       if (needsNoParts) await confirmNoParts(wo.id);
-      // The record as it is after the writes above.
-      const fresh = (await getWo(wo.id)).wo;
-      await invoke("complete_wo_mechanically", {
-        input: {
-          wo_id: wo.id,
-          actor_id: userId,
-          expected_row_version: fresh.row_version,
-          conclusion: conclusion.trim() || null,
-        },
-      });
+      try {
+        await invoke("complete_wo_mechanically", {
+          input: {
+            wo_id: wo.id,
+            actor_id: userId,
+            expected_row_version: wo.row_version,
+            actual_end: new Date().toISOString(),
+            conclusion: conclusion.trim() || null,
+          },
+        });
+      } catch (err) {
+        // "No part used" was said for this completion only: refused, it is taken back.
+        if (needsNoParts) {
+          await unconfirmNoParts(wo.id).catch((undo: unknown) => {
+            toUserError(undo, "exec.noPartsUndo");
+          });
+        }
+        throw err;
+      }
     });
     if (ok) {
       onClose();
       onFinished();
+    } else {
+      void readChecks();
     }
   };
 

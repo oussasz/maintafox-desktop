@@ -47,9 +47,14 @@ export function ownEntries(labor: WoIntervener[], userId: number): WoIntervener[
     .sort((a, b) => (a.started_at ?? "").localeCompare(b.started_at ?? ""));
 }
 
+/** A timer still running, as the engine's completion gate reads it: no end and no hours. */
+export function isOpen(entry: WoIntervener): boolean {
+  return !entry.ended_at && !(entry.hours_worked != null && entry.hours_worked > 0);
+}
+
 /** The person's running timer on this work order. */
 export function runningEntry(labor: WoIntervener[], userId: number): WoIntervener | null {
-  return ownEntries(labor, userId).find((entry) => !entry.ended_at && entry.started_at) ?? null;
+  return ownEntries(labor, userId).find((entry) => isOpen(entry) && entry.started_at) ?? null;
 }
 
 /** Milliseconds worked by one entry, up to `now` while it runs. */

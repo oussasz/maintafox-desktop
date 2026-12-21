@@ -387,7 +387,10 @@
     "finishHint": "Checking and closing stay on the PC.",
     "confirmFinish": "Confirm: work finished",
     "remaining": "Estimated time left (hours)",
-    "remainingHint": "Optional. Used to check that the permit covers the rest of the work."
+    "remainingHint": "Optional. Used to check that the permit covers the rest of the work.",
+    "partial": "Done in part",
+    "timeStillRunning": "The job is paused, but your time is still running.",
+    "remainingInvalid": "Enter a number of hours, for example 1.5."
   },
   "scan": {
     "title": "Scan",
@@ -594,6 +597,12 @@
     "QUALIFICATION_EXPIRED": "Qualification expired for {{person}}: {{qualification}}.",
     "SKILL_MISSING": "Skill missing for {{person}}: {{qualification}}.",
     "permitOther": "The work permit is not in order. See the person who issues permits.",
-    "qualificationOther": "The qualifications this work requires are not met. See your supervisor."
+    "qualificationOther": "The qualifications this work requires are not met. See your supervisor.",
+    "GATE_WO_LABOR_BREAK_TOO_LONG": "The deducted break is longer than the time entered.",
+    "GATE_WO_PART_PLANNED_PENDING": "Planned parts are not yet declared used or not used (on the PC).",
+    "WO_PLANNED_END_PASSED": "The planned end is past: give the time left, or have the work order re-planned.",
+    "WO_PLANNED_END_UNREADABLE": "The planned end of the work order cannot be read. Have it re-planned.",
+    "WO_EXPECTED_DURATION_UNREADABLE": "The expected duration of the work order cannot be read. Have it corrected.",
+    "WO_REMAINING_TIME_INVALID": "The time left must be a number of hours greater than 0."
   }
 }

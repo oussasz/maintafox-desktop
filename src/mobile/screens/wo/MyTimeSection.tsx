@@ -7,7 +7,7 @@ import type { WoIntervener } from "@shared/ipc-types";
 
 import { useMobileT } from "../../i18n";
 import { useBackStep } from "../../lib/back-steps";
-import { entryMillis, fromLocalInput, ownEntries, toLocalInput } from "../../lib/execution";
+import { entryMillis, fromLocalInput, isOpen, ownEntries, toLocalInput } from "../../lib/execution";
 import { formatDuration } from "../../lib/format";
 import { formatDay, formatClock } from "../../lib/schedule";
 import { Actions, Button, Row, Section, Sheet, TextCell } from "../../ui/kit";
@@ -60,8 +60,9 @@ export function MyTimeSection({
     setEditing(next);
   };
 
-  /** A timer still running keeps running: only its start is corrected. */
+  /** An entry without an end (a running timer) keeps none: only its start is corrected. */
   const running = editing?.entry != null && !editing.entry.ended_at;
+  const counting = editing?.entry != null && isOpen(editing.entry);
   const start = fromLocalInput(from);
   const end = fromLocalInput(to);
   const complete = start !== null && (running || end !== null);
@@ -84,7 +85,9 @@ export function MyTimeSection({
   };
 
   const label = (entry: WoIntervener) => {
-    if (!entry.started_at) return t("exec.timeWithoutHours");
+    if (!entry.started_at || (!entry.ended_at && !isOpen(entry))) {
+      return t("exec.timeWithoutHours");
+    }
     const day = formatDay(new Date(entry.started_at), language, t, now);
     const begin = formatClock(entry.started_at, language) ?? "";
     const finish = formatClock(entry.ended_at, language);
@@ -101,7 +104,7 @@ export function MyTimeSection({
             key={entry.id}
             title={label(entry)}
             subtitle={
-              entry.ended_at || !entry.started_at
+              !isOpen(entry) || !entry.started_at
                 ? formatDuration(entryMillis(entry, now), language, t)
                 : t("exec.running")
             }
@@ -138,7 +141,7 @@ export function MyTimeSection({
         closeLabel={t("common.close")}
       >
         <RefusalBanner lines={refusal} />
-        <Section footer={running ? t("exec.runningHint") : undefined}>
+        <Section footer={counting ? t("exec.runningHint") : undefined}>
           <TextCell
             label={t("exec.from")}
             type="datetime-local"

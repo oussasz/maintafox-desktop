@@ -387,7 +387,10 @@
     "finishHint": "La vérification et la clôture restent sur PC.",
     "confirmFinish": "Confirmer : travaux terminés",
     "remaining": "Temps restant estimé (heures)",
-    "remainingHint": "Facultatif. Sert à vérifier que le permis couvre la suite des travaux."
+    "remainingHint": "Facultatif. Sert à vérifier que le permis couvre la suite des travaux.",
+    "partial": "Fait en partie",
+    "timeStillRunning": "La pause est enregistrée, mais votre temps tourne encore.",
+    "remainingInvalid": "Saisissez un nombre d'heures, par exemple 1,5."
   },
   "scan": {
     "title": "Scanner",
@@ -594,6 +597,12 @@
     "QUALIFICATION_EXPIRED": "Habilitation expirée pour {{person}} : {{qualification}}.",
     "SKILL_MISSING": "Compétence manquante pour {{person}} : {{qualification}}.",
     "permitOther": "Le permis de travail n'est pas en règle. Voyez la personne qui délivre les permis.",
-    "qualificationOther": "Les habilitations demandées pour ces travaux ne sont pas réunies. Voyez votre responsable."
+    "qualificationOther": "Les habilitations demandées pour ces travaux ne sont pas réunies. Voyez votre responsable.",
+    "GATE_WO_LABOR_BREAK_TOO_LONG": "La pause déduite est plus longue que la durée saisie.",
+    "GATE_WO_PART_PLANNED_PENDING": "Des pièces prévues ne sont pas déclarées utilisées ou non utilisées (sur PC).",
+    "WO_PLANNED_END_PASSED": "La fin prévue est dépassée : indiquez le temps restant, ou faites replanifier l'OT.",
+    "WO_PLANNED_END_UNREADABLE": "La date de fin prévue de l'OT n'est pas lisible. Faites-la replanifier.",
+    "WO_EXPECTED_DURATION_UNREADABLE": "La durée prévue de l'OT n'est pas lisible. Faites-la corriger.",
+    "WO_REMAINING_TIME_INVALID": "Le temps restant doit être un nombre d'heures supérieur à 0."
   }
 }

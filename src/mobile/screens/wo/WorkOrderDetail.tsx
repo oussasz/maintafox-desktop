@@ -13,7 +13,7 @@ import {
 } from "lucide-react";
 import { useCallback, useEffect, useRef, useState } from "react";
 
-import { addLabor, closeLabor, joinWo } from "@/services/wo-execution-service";
+import { addLabor, closeLabor, joinWo, listLabor } from "@/services/wo-execution-service";
 import { resumeWo, startWo } from "@/services/wo-service";
 import type { WorkOrder } from "@shared/ipc-types";
 
@@ -82,6 +82,8 @@ export function WorkOrderDetail({
   const [data, setData] = useState<ExecutionData | null>(null);
   const [error, setError] = useState<UserError | null>(null);
   const [refusal, setRefusal] = useState<string[] | null>(null);
+  /** What did not follow an action that itself went through. */
+  const [partly, setPartly] = useState<string[] | null>(null);
   const [busy, setBusy] = useState(false);
   const [sheet, setSheet] = useState<"pause" | "resume" | "finish" | null>(null);
   const [remaining, setRemaining] = useState("");
@@ -118,9 +120,10 @@ export function WorkOrderDetail({
   const run: RunAction = async (where, action) => {
     setBusy(true);
     setRefusal(null);
+    setPartly(null);
     try {
       const partial = await action();
-      if (partial) setRefusal(partial);
+      if (partial) setPartly(partial);
       return true;
     } catch (err) {
       setRefusal(refusalLines(err, where, t, language));
@@ -134,6 +137,7 @@ export function WorkOrderDetail({
 
   const openSheet = (next: "pause" | "resume" | "finish") => {
     setRefusal(null);
+    setPartly(null);
     setRemaining("");
     setSheet(next);
   };
@@ -148,6 +152,8 @@ export function WorkOrderDetail({
 
   /** Time on the work order for the person, started now; said when the engine refuses it. */
   const startMyTime = async () => {
+    // Their timer may still run (held elsewhere, permit suspended): never a second one.
+    if (runningEntry(await listLabor(woId), userId)) return;
     await addLabor({ wo_id: woId, intervener_id: userId, started_at: new Date().toISOString() });
   };
   const thenMyTime = async (): Promise<string[] | void> => {
@@ -164,14 +170,16 @@ export function WorkOrderDetail({
       return thenMyTime();
     });
 
+  // Empty: not declared. Anything else is the engine's to judge (0 or less is refused there).
+  const remainingHours = remaining.trim() ? Number(remaining.trim().replace(",", ".")) : null;
+  const remainingUnreadable = remainingHours !== null && !Number.isFinite(remainingHours);
   const resume = () =>
     run("exec.resume", async () => {
-      const hours = Number(remaining.replace(",", "."));
       await resumeWo({
         wo_id: woId,
         actor_id: userId,
         expected_row_version: wo.row_version,
-        estimated_remaining_hours: remaining.trim() && hours > 0 ? hours : null,
+        estimated_remaining_hours: remainingHours,
       });
       closeSheet();
       return thenMyTime();
@@ -279,6 +287,7 @@ export function WorkOrderDetail({
             </Banner>
           ) : null}
           {sheet === null ? <RefusalBanner lines={refusal} /> : null}
+          <RefusalBanner lines={partly} partial />
 
           {recording && (running || mine.length > 0) ? (
             <div className="mf-timer">
@@ -422,7 +431,9 @@ export function WorkOrderDetail({
             closeLabel={t("common.close")}
           >
             <RefusalBanner lines={refusal} />
-            <Section footer={t("exec.remainingHint")}>
+            <Section
+              footer={t(remainingUnreadable ? "exec.remainingInvalid" : "exec.remainingHint")}
+            >
               <TextCell
                 label={t("exec.remaining")}
                 inputMode="decimal"
@@ -431,7 +442,11 @@ export function WorkOrderDetail({
               />
             </Section>
             <Actions>
-              <Button variant="go" disabled={busy} onClick={() => void resume()}>
+              <Button
+                variant="go"
+                disabled={busy || remainingUnreadable}
+                onClick={() => void resume()}
+              >
                 {t("exec.resume")}
               </Button>
             </Actions>

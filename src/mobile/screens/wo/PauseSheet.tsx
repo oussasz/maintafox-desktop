@@ -7,6 +7,7 @@ import type { ReferenceValue, WorkOrder } from "@shared/ipc-types";
 import { useMobileT } from "../../i18n";
 import { useBackStep } from "../../lib/back-steps";
 import { readDelayReasons } from "../../lib/execution";
+import { refusalLines } from "../../lib/refusal";
 import { type UserError, toUserError } from "../../lib/user-error";
 import { ErrorBanner } from "../../ui/feedback";
 import { Actions, Button, PickerRow, Progress, Section, Sheet, TextAreaCell } from "../../ui/kit";
@@ -37,7 +38,7 @@ export function PauseSheet({
   busy: boolean;
   refusal: string[] | null;
 }) {
-  const { t } = useMobileT();
+  const { t, language } = useMobileT();
   const [reasons, setReasons] = useState<ReferenceValue[] | null>(null);
   const [error, setError] = useState<UserError | null>(null);
   const [reason, setReason] = useState("");
@@ -54,8 +55,8 @@ export function PauseSheet({
       .catch((err: unknown) => setError(toUserError(err, "exec.delayReasons")));
   }, [open]);
 
-  const pause = async () => {
-    const ok = await run("exec.pause", async () => {
+  const pause = () =>
+    run("exec.pause", async () => {
       // Hold first: refused, the timer keeps running. Time may still be closed on a work order on
       // hold.
       await pauseWo({
@@ -65,12 +66,14 @@ export function PauseSheet({
         delay_reason_id: Number(reason),
         comment: note.trim() || null,
       });
-      if (runningEntryId !== null) {
+      onClose();
+      if (runningEntryId === null) return;
+      try {
         await closeLabor(runningEntryId, new Date().toISOString(), userId);
+      } catch (err) {
+        return [t("exec.timeStillRunning"), ...refusalLines(err, "exec.time", t, language)];
       }
     });
-    if (ok) onClose();
-  };
 
   return (
     <Sheet

@@ -1175,6 +1175,7 @@
     "GATE_WO_DOWNTIME_ALREADY_CLOSED": "Ce temps d'arrêt est déjà fermé : il n'y a rien à clôturer.",
     "GATE_WO_LABOR_FUTURE": "Heures refusées : le début et la fin ne peuvent pas être dans le futur. Saisissez les heures réellement travaillées.",
     "GATE_WO_LABOR_END_BEFORE_START": "Heures refusées : la fin doit être après le début.",
+    "GATE_WO_LABOR_BREAK_TOO_LONG": "La pause déduite est plus longue que la durée saisie.",
     "GATE_WO_LABOR_NOT_OWN": "Correction refusée : vous ne pouvez corriger que vos propres heures.",
     "GATE_WO_LABOR_END_REQUIRED": "Correction refusée : indiquez l'heure de fin de cette entrée terminée.",
     "GATE_WO_LABOR_ALREADY_CLOSED": "Cette entrée de main-d'œuvre est déjà clôturée : il n'y a rien à clôturer.",

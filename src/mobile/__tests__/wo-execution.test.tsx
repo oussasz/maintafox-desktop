@@ -374,6 +374,66 @@ describe("executing a work order", () => {
     expect(screen.queryByRole("button", { name: /بدء التدخل/ })).toBeNull();
   });
 
+  it("never starts a second timer on resume", async () => {
+    const wo = order({ status_code: "on_hold", requires_permit: false });
+    await open(
+      engine(wo, {
+        list_labor: () => [labour()],
+        resume_wo: () => ({ ...wo, status_code: "in_progress" }),
+      }),
+    );
+    fireEvent.click(await screen.findByRole("button", { name: /Reprendre l'intervention/ }));
+    await waitFor(() => expect(calls("resume_wo")).toHaveLength(1));
+    await waitFor(() => expect(calls("list_labor").length).toBeGreaterThan(2));
+    expect(calls("add_labor")).toHaveLength(0);
+  });
+
+  it("sends the time left as typed, and nothing that cannot be read", async () => {
+    const wo = order({ status_code: "on_hold", requires_permit: true });
+    await open(
+      engine(wo, {
+        resume_wo: () => ({ ...wo, status_code: "in_progress" }),
+        add_labor: () => labour(),
+      }),
+    );
+    fireEvent.click(await screen.findByRole("button", { name: /Reprendre l'intervention/ }));
+    const sheet = await screen.findByRole("dialog");
+    const confirm = within(sheet).getByRole("button", { name: /Reprendre/ });
+    const field = within(sheet).getByRole("textbox");
+    fireEvent.change(field, { target: { value: "deux" } });
+    expect((confirm as HTMLButtonElement).disabled).toBe(true);
+    fireEvent.change(field, { target: { value: "0" } });
+    fireEvent.click(confirm);
+    await waitFor(() => expect(calls("resume_wo")).toHaveLength(1));
+    expect(argsOf("resume_wo")["input"]).toMatchObject({ estimated_remaining_hours: 0 });
+  });
+
+  it('takes back "no part used" when the completion is refused', async () => {
+    await open(
+      engine(order({ status_code: "in_progress" }), {
+        evaluate_wo_completion_gates: () => [
+          { code: "PARTS", passed: false, required: true, detail: null },
+        ],
+        list_wo_parts: () => [],
+        confirm_no_parts: () => null,
+        unconfirm_no_parts: () => null,
+        complete_wo_mechanically: () => {
+          throw {
+            code: "VALIDATION_FAILED",
+            message: "GATE_COMPLETE_OPEN_LABOR",
+            details: [{ code: "GATE_COMPLETE_OPEN_LABOR", params: {}, message: "x" }],
+          };
+        },
+      }),
+    );
+    fireEvent.click(await screen.findByRole("button", { name: "Terminé" }));
+    const sheet = await screen.findByRole("dialog");
+    fireEvent.click(await within(sheet).findByRole("switch"));
+    fireEvent.click(within(sheet).getByRole("button", { name: /travaux terminés/ }));
+    await waitFor(() => expect(calls("unconfirm_no_parts")).toHaveLength(1));
+    expect(await within(sheet).findByText(/encore en cours/)).toBeTruthy();
+  });
+
   it("says what is still waiting to be sent", async () => {
     await open(
       engine(order({ status_code: "in_progress" }), {
