@@ -310,7 +310,6 @@ describe("IshikawaWorkspace rail", () => {
     await screen.findByTestId("ishikawa");
     expect(diagram()).toHaveTextContent("10");
     expect(within(rail()).queryByRole("button")).not.toBeInTheDocument();
-    expect(within(rail()).getByRole("img", { name: "Select" })).toBeInTheDocument();
   });
 });
 

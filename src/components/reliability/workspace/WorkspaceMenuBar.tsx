@@ -64,6 +64,8 @@ export interface MenuActions {
    * delete, zoom and fit act on the document's cards.
    */
   docMode?: boolean;
+  /** The document's canvas has its own zoom (the fishbone editor): fit and zoom do nothing here. */
+  viewOff?: boolean;
 }
 
 function Menu({
@@ -182,9 +184,9 @@ export function WorkspaceMenuBar({ a }: { a: MenuActions }) {
             <DropdownMenuSeparator />
           </>
         )}
-        <Item label={m("fit")} onSelect={a.fit} />
-        <Item label={m("zoomIn")} onSelect={() => a.zoom(1.25)} />
-        <Item label={m("zoomOut")} onSelect={() => a.zoom(0.8)} />
+        <Item label={m("fit")} onSelect={a.fit} disabled={a.viewOff ?? false} />
+        <Item label={m("zoomIn")} onSelect={() => a.zoom(1.25)} disabled={a.viewOff ?? false} />
+        <Item label={m("zoomOut")} onSelect={() => a.zoom(0.8)} disabled={a.viewOff ?? false} />
         <DropdownMenuSeparator />
         {a.fta ? (
           <Item

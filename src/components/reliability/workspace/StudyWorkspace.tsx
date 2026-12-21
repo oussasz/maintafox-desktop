@@ -783,6 +783,8 @@ export function StudyWorkspace({
     ...docHistory,
     saveDisabled: true,
     docMode: true,
+    // The fishbone editor has its own zoom controls; the other documents zoom their cards.
+    viewOff: active.kind === "doc" && active.key === "ishikawa",
   };
   // ── Advanced tools ─────────────────────────────────────────────────────────────────────────
   const advancedActions: MenuActions = {

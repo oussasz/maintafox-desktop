@@ -56,9 +56,7 @@ export function IshikawaWorkspace({
           className="flex w-f55 shrink-0 flex-col items-center gap-f3 overflow-y-auto border-r border-surface-border bg-surface-1 px-f3 py-f13"
         >
           <span
-            role="img"
-            aria-label={t("rams.workspace.doc.palette.select")}
-            title={t("rams.workspace.doc.palette.select")}
+            aria-hidden
             className="inline-flex size-f34 shrink-0 items-center justify-center rounded-full bg-primary-bg text-tone-info-fg [&_svg]:size-f21 [&_svg]:stroke-[1.6]"
           >
             <MousePointer2 aria-hidden />
@@ -94,7 +92,9 @@ export function IshikawaWorkspace({
           ) : null}
         </nav>
         <section
-          aria-label={asset ? t("rams.workspace.ishikawa.canvas", { asset: label(asset) }) : ""}
+          {...(asset
+            ? { "aria-label": t("rams.workspace.ishikawa.canvas", { asset: label(asset) }) }
+            : {})}
           className="min-h-0 min-w-0 overflow-hidden"
         >
           {asset ? (
