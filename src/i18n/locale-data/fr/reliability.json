@@ -1457,7 +1457,6 @@
         "acceptable": "Acceptable"
       },
       "rpnThreshold": "Seuil IPR critique de l'usine : {{threshold}}. L'IPR (indice de priorité de risque) = gravité × occurrence × détection, chacune notée de 1 à 10. À partir de ce seuil, le mode est critique et doit recevoir une action. L'administrateur règle ce seuil dans Paramètres.",
-      "proposalsTitle": "Modes observés",
       "proposalsHint": "Relevés dans les OT de ces équipements (période) et de leur classe (historique).",
       "noProposals": "Tous les modes observés sont déjà dans l'AMDEC.",
       "proposalCounts": "{{period}} sur la période · {{classCount}} sur la classe",

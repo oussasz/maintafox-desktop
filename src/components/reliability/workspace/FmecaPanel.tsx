@@ -7,7 +7,11 @@
 import { ArrowRight, Pencil, Plus, SlidersHorizontal, Trash2 } from "lucide-react";
 import { type ReactNode } from "react";
 
-import { RamsReadOnlyNote, useRamsRight } from "@/components/reliability/study/rams-ui";
+import {
+  RamsCallout,
+  RamsReadOnlyNote,
+  useRamsRight,
+} from "@/components/reliability/study/rams-ui";
 import { Button } from "@/components/ui/button";
 import { mfLayout } from "@/design-system/tokens";
 import type { FmecaRow, FmecaWorksheet } from "@/services/reliability-model-service";
@@ -95,6 +99,15 @@ function Lines({
   const rows: Line[] = ws.rows.map((r) => ({ id: String(r.item_id), r }));
   return (
     <div className="grid gap-f8 pb-f8">
+      {ws.scales.review ? (
+        // RPN and zones come from substitute grids until they are reviewed: always in view here,
+        // whether or not the key figures card is on the canvas.
+        <div className="px-f13 pt-f8">
+          <RamsCallout tone="attention" title={t("rams.scales.substituteTitle")}>
+            {t("rams.scales.substituteBody")}
+          </RamsCallout>
+        </div>
+      ) : null}
       {fm.canEdit && !can(P.RAM_ANALYZE) ? (
         <div className="px-f13 pt-f8">
           <RamsReadOnlyNote right={P.RAM_ANALYZE} />
@@ -107,6 +120,16 @@ function Lines({
         onPick={(id) => onPick(Number(id))}
         empty={t("rams.fmeca.emptyTitle")}
       />
+      {ws.rows_to_review > 0 ? (
+        <div className="px-f13">
+          <RamsCallout
+            tone="attention"
+            title={t("rams.fmeca.rowsToReview", { count: ws.rows_to_review })}
+          >
+            {t("rams.fmeca.rowsToReviewBody")}
+          </RamsCallout>
+        </div>
+      ) : null}
       <div className="flex flex-wrap justify-between gap-f8 px-f13">
         {fm.canEdit ? (
           <Button

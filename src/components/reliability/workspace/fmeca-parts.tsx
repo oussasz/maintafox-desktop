@@ -417,7 +417,12 @@ export function FmecaWorksheetTable({
               )}
             >
               <td className="px-f8 py-f5">
-                <button type="button" className="block text-start" aria-pressed={on}>
+                <button
+                  type="button"
+                  className="block text-start"
+                  aria-pressed={on}
+                  aria-label={rowTitle(r)}
+                >
                   {r.component_label || "—"}
                 </button>
                 {r.functional_failure ? (

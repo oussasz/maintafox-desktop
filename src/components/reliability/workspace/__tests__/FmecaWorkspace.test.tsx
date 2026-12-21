@@ -333,6 +333,48 @@ describe("FmecaWorkspace", () => {
     ).toBeInTheDocument();
   });
 
+  it("keeps the substitute-grids warning in the Rows tab when the key figures card is taken off", async () => {
+    answer({ ...fmeca, scales: { ...scales, review: "former_grids_unreadable" } });
+    render(<Harness />);
+    await screen.findByRole("table", { name: /FMECA: Centrifugal pump/ });
+    const warning = "Maintafox grids in place, plant grids to review";
+    const panel = () => within(screen.getByRole("complementary")).getByRole("tabpanel");
+    expect(within(panel()).getByText(warning)).toBeInTheDocument();
+    const summary = card("summary");
+    fireEvent.pointerDown(summary, { button: 0, pointerId: 1 });
+    fireEvent.pointerUp(summary, { button: 0, pointerId: 1 });
+    fireEvent.click(within(inspector()).getByRole("button", { name: "Remove from canvas" }));
+    expect(card("summary")).toBeNull();
+    expect(screen.getAllByText(warning)).toHaveLength(1);
+    expect(within(panel()).getByText(warning)).toBeInTheDocument();
+  });
+
+  it("explains the rows to review in the Rows tab", async () => {
+    const placeholder = {
+      ...bearing,
+      item_id: 33,
+      component_label: "Coupling",
+      review_required: true,
+    };
+    answer({ ...fmeca, rows: [...fmeca.rows, placeholder], rows_to_review: 1 });
+    render(<Harness />);
+    await screen.findByRole("table", { name: /FMECA: Centrifugal pump/ });
+    const panel = within(screen.getByRole("complementary")).getByRole("tabpanel");
+    expect(within(panel).getByText("1 row to review not counted")).toBeInTheDocument();
+    expect(
+      within(panel).getByText(/Their ratings were set automatically, not chosen\./),
+    ).toBeInTheDocument();
+  });
+
+  it("names each worksheet row button after its element and mode", async () => {
+    answer(fmeca);
+    render(<Harness />);
+    await screen.findByRole("table", { name: /FMECA: Centrifugal pump/ });
+    const a = within(table()).getByRole("button", { name: "Drive-end bearing · Bearing seizure" });
+    const b = within(table()).getByRole("button", { name: "Shaft seal · External leakage" });
+    expect(a).not.toBe(b);
+  });
+
   it("selects a row from the table, a bar or the panel, and shows its inspector with the buttons", async () => {
     answer(fmeca);
     render(<Harness />);
@@ -524,7 +566,8 @@ describe("FmecaWorkspace", () => {
     const row = rowOf("Coupling");
     expect(within(row).getByText("To review")).toBeInTheDocument();
     expect(within(row).queryByText("125")).not.toBeInTheDocument();
-    expect(screen.getByText("1 row to review not counted")).toBeInTheDocument();
+    // The chip of the canvas and the callout of the Rows tab carry the same title.
+    expect(screen.getAllByText("1 row to review not counted").length).toBeGreaterThan(0);
     expect(within(card("pareto")).queryByText(/Coupling/)).toBeNull();
     expect(within(card("summary")).getByText("To review").nextElementSibling).toHaveTextContent(
       "1",

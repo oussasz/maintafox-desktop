@@ -1457,7 +1457,6 @@
         "acceptable": "Acceptable"
       },
       "rpnThreshold": "Plant critical RPN threshold: {{threshold}}. RPN (risk priority number) = severity × occurrence × detection, each rated 1 to 10. From this threshold the mode is critical and needs an action. The administrator sets the threshold in Settings.",
-      "proposalsTitle": "Observed modes",
       "proposalsHint": "Recorded in the work orders of this equipment (period) and its class (history).",
       "noProposals": "Every observed mode is already in the FMECA.",
       "proposalCounts": "{{period}} in the period · {{classCount}} on the class",

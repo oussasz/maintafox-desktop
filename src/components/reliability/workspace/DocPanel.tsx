@@ -103,7 +103,8 @@ export function DocPanel<K extends string>({
         <h3 className="m-0 text-xs font-medium text-text-muted">
           {t("rams.workspace.doc.inspector.title")}
         </h3>
-        {inspector != null ? (
+        {/* `false` (a condition that does not hold) is no override either. */}
+        {inspector != null && inspector !== false ? (
           inspector
         ) : card ? (
           <div className="flex items-center justify-between gap-f8">
