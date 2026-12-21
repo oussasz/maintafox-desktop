@@ -389,7 +389,9 @@
         "capacity": "Capacity",
         "skills": "Skills",
         "succession": "Succession"
-      }
+      },
+      "skillMap": "Skills by technician",
+      "skillMapView": "Map"
     },
     "actions": {
       "create": "Create crew",

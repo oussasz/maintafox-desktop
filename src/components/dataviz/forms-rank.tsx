@@ -371,6 +371,10 @@ export function Heatmap({
   valueSuffix = "",
   hot: hotCells,
   details,
+  cellValue,
+  max: maxValue,
+  angledCols,
+  legend = true,
 }: {
   rows: string[];
   cols: string[];
@@ -386,18 +390,29 @@ export function Heatmap({
   hot?: boolean[][];
   /** Extra tooltip lines per cell (same shape as `values`). */
   details?: (string | undefined)[][];
+  /** Tooltip text of a cell instead of its number (states rather than quantities). */
+  cellValue?: string[][];
+  /** The value drawn darkest, when the largest one present must not set it. */
+  max?: number;
+  /** Slant and shorten the column names when they are wider than their column. */
+  angledCols?: boolean;
+  /** The "less … more" key under the grid; off when the colours are states. */
+  legend?: boolean;
 }) {
   const t = useDvT();
   const [tip, setTip] = useState<TipState | null>(null);
   // The row names set the left margin (about 6.3 px a character at 11 px), never below 128.
   const nameChars = Math.min(30, Math.max(0, ...rows.map((r) => r.length)));
   const m = { l: Math.max(128, Math.round(nameChars * 6.3) + 24), r: 14, t: 6, b: 40 };
-  const max = (hotCells ? undefined : hotAbove) ?? d3.max(values.flat()) ?? 1;
+  const max = maxValue ?? (hotCells ? undefined : hotAbove) ?? d3.max(values.flat()) ?? 1;
   return (
     <ChartBox height={height} tip={tip}>
       {(w) => {
         const iw = w - m.l - m.r;
-        const ih = height - m.t - m.b;
+        const longest = Math.max(0, ...cols.map((c) => c.length));
+        const slant = Boolean(angledCols) && longest * 6.3 + 4 > iw / Math.max(1, cols.length);
+        const bottom = slant ? Math.min(18, longest) * 4.5 + 26 : m.b;
+        const ih = height - m.t - bottom;
         if (cols.length === 0 || rows.length === 0 || iw <= 0) return <EmptyChart />;
         const cw = iw / cols.length;
         const rh = ih / rows.length;
@@ -444,7 +459,12 @@ export function Heatmap({
                               y: e.clientY - rr.top,
                               title: `${r} · ${c}`,
                               rows: [
-                                { label: unit, value: v === 0 ? zeroLabel : fmt(v) + valueSuffix },
+                                {
+                                  label: unit,
+                                  value:
+                                    cellValue?.[i]?.[j] ??
+                                    (v === 0 ? zeroLabel : fmt(v) + valueSuffix),
+                                },
                                 ...(details?.[i]?.[j]
                                   ? [{ label: details[i]?.[j] as string, value: "" }]
                                   : []),
@@ -458,7 +478,19 @@ export function Heatmap({
                 </g>
               ))}
               {cols.map((c, j) =>
-                j % colEvery === 0 ? (
+                j % colEvery !== 0 ? null : slant ? (
+                  <text
+                    key={c}
+                    x={j * cw + cw / 2}
+                    y={ih + 12}
+                    textAnchor="end"
+                    transform={`rotate(-40 ${j * cw + cw / 2} ${ih + 12})`}
+                    className={T_TICK}
+                  >
+                    <title>{c}</title>
+                    {c.length > 18 ? `${c.slice(0, 17)}…` : c}
+                  </text>
+                ) : (
                   <text
                     key={c}
                     x={j * cw + cw / 2}
@@ -468,9 +500,12 @@ export function Heatmap({
                   >
                     {c}
                   </text>
-                ) : null,
+                ),
               )}
-              <g transform={`translate(${iw - (hotLabel ? 290 : 150)},${ih + 26})`}>
+              <g
+                display={legend ? undefined : "none"}
+                transform={`translate(${iw - (hotLabel ? 290 : 150)},${ih + bottom - 14})`}
+              >
                 <text x={-6} y={8} textAnchor="end" className={T_TICK}>
                   {t("dataviz.less")}
                 </text>
