@@ -30,6 +30,7 @@ export interface ChartTable {
   rows: Record<string, string | number>[];
 }
 export interface ChartCardProps {
+  /** Empty when the page already shows a heading above the card (then no title block is drawn). */
   title: string;
   unit?: string;
   help?: string;
@@ -203,18 +204,24 @@ export function ChartCard({
       )}
     >
       <header className="flex flex-wrap items-center gap-x-f8 gap-y-f8">
-        <div className="flex min-w-0 flex-col gap-[3px]">
-          <div className="flex items-center gap-f8">
-            <h3 className="whitespace-nowrap text-[14px] font-semibold text-text-primary">
-              {title}
-            </h3>
-            {unit ? (
-              <span className="shrink-0 whitespace-nowrap text-[12px] text-text-muted">{unit}</span>
+        {title || verdict ? (
+          <div className="flex min-w-0 flex-col gap-[3px]">
+            {title ? (
+              <div className="flex items-center gap-f8">
+                <h3 className="whitespace-nowrap text-[14px] font-semibold text-text-primary">
+                  {title}
+                </h3>
+                {unit ? (
+                  <span className="shrink-0 whitespace-nowrap text-[12px] text-text-muted">
+                    {unit}
+                  </span>
+                ) : null}
+                {help ? <HelpHint label={title}>{help}</HelpHint> : null}
+              </div>
             ) : null}
-            {help ? <HelpHint label={title}>{help}</HelpHint> : null}
+            {verdict ? <p className="text-[12px] text-text-secondary">{verdict}</p> : null}
           </div>
-          {verdict ? <p className="text-[12px] text-text-secondary">{verdict}</p> : null}
-        </div>
+        ) : null}
         <div className="ms-auto flex items-center gap-f8">
           {actions}
           {all.length > 1 ? (

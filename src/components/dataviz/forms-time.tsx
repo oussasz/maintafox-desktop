@@ -47,6 +47,8 @@ export interface TrendProps {
   }[];
   xTitle?: string;
   unit?: string;
+  /** Tooltip heading of a point when the axis only labels some of them (e.g. every other day). */
+  xLabel?: (x: number) => string;
 }
 
 const toneColor = (t?: string) => (t === "bad" ? DV.bad : t === "muted" ? DV.muted : DV.hi);
@@ -111,7 +113,7 @@ export function TrendChart(p: TrendProps) {
           setTip({
             x: m.l + x(px),
             y: m.t + 8,
-            title: p.xTicks.find((t) => t.v === px)?.label ?? fmt(px),
+            title: p.xLabel?.(px) ?? p.xTicks.find((t) => t.v === px)?.label ?? fmt(px),
             rows: p.series.map((s, k) => ({
               label: s.label,
               color: s.color ?? DV.series[k % DV.series.length],
