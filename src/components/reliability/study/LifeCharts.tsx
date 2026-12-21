@@ -9,6 +9,7 @@ import { useMemo } from "react";
 import { useTranslation } from "react-i18next";
 
 import { ChartCard, DV, TrendChart, WeibullPlot } from "@/components/dataviz";
+import { cn } from "@/lib/utils";
 
 type Fmt = (v: number, digits?: number) => string;
 
@@ -28,6 +29,7 @@ export function WeibullLifeCard({
   band,
   unit,
   fmt,
+  className,
 }: {
   fit: {
     beta: number;
@@ -43,11 +45,13 @@ export function WeibullLifeCard({
   /** Name of the time basis, e.g. "heures de marche". */
   unit: string;
   fmt: Fmt;
+  className?: string;
 }) {
   const { t } = useTranslation("reliability");
   return (
     <ChartCard
       testId="rams-weibull-card"
+      {...(className ? { className } : {})}
       title={t("rams.life.plotTitle")}
       help={t("rams.life.plotHint")}
       state={points.length === 0 ? "empty" : "ready"}
@@ -88,12 +92,14 @@ export function SurvivalLifeCard({
   currentInterval,
   unit,
   fmt,
+  className,
 }: {
   curve: { time: number; reliability: number; hazard: number }[];
   proposedInterval: number | null;
   currentInterval: number | null;
   unit: string;
   fmt: Fmt;
+  className?: string;
 }) {
   const { t } = useTranslation("reliability");
   const finite = useMemo(() => curve.filter((c) => Number.isFinite(c.hazard)), [curve]);
@@ -126,7 +132,7 @@ export function SurvivalLifeCard({
   return (
     <ChartCard
       testId="rams-survival-card"
-      className="self-start"
+      className={cn("self-start", className)}
       title={t("rams.life.curveTitle")}
       help={t("rams.life.curveHint")}
       state={curve.length === 0 ? "empty" : "ready"}
@@ -228,6 +234,7 @@ export function CostRateLifeCard({
       testId="rams-cost-card"
       className="border-0 bg-transparent p-0 shadow-none"
       title={t("rams.cost.chartTitle")}
+      help={t("rams.cost.hint")}
       unit={yTitle}
       state={data.length === 0 ? "empty" : "ready"}
       height={220}

@@ -50,6 +50,7 @@ import { SilPane } from "./SilPane";
 import { type MenuActions, WorkspaceMenuBar } from "./WorkspaceMenuBar";
 import { WorkspacePalette, type Tool } from "./WorkspacePalette";
 import { WorkspacePanel } from "./WorkspacePanel";
+import { DocWorkspaceContext } from "./doc-context";
 import {
   type FtPoint,
   addNodeAt,
@@ -98,6 +99,7 @@ import {
   addLayoutWidget as addSilWidget,
   removeItems as removeSilItems,
 } from "./sil-doc";
+import { docLayoutKey, useDocHistory } from "./useDocLayout";
 import { useFtWorkspace } from "./useFtWorkspace";
 import { useMarkovWorkspace } from "./useMarkovWorkspace";
 import { usePetriWorkspace } from "./usePetriWorkspace";
@@ -111,6 +113,8 @@ export type WsTab = { kind: "model"; key: ModelKey } | { kind: "doc"; key: DocKe
 /** Documents that have a tab of their own; the others open from the Document menu. */
 const MAIN_DOCS: readonly DocKey[] = ["life", "fmeca", "rcm"];
 const ALL_DOCS: readonly DocKey[] = ["life", "fmeca", "rcm", "data", "ishikawa", "decisions"];
+/** Documents drawn on a canvas (cards, palette, panel) that bring their own pane. */
+const GRIF_DOCS: ReadonlySet<DocKey> = new Set<DocKey>(["life"]);
 const MODELS: readonly { key: ModelKey; soon?: boolean }[] = [
   { key: "rbd" },
   { key: "fta" },
@@ -318,6 +322,13 @@ export function StudyWorkspace({
       if (hintTimer.current) clearTimeout(hintTimer.current);
     },
     [],
+  );
+  const docCanvasKey =
+    active.kind === "doc" && GRIF_DOCS.has(active.key) ? docLayoutKey(study.id, active.key) : null;
+  const docHistory = useDocHistory(docCanvasKey);
+  const docWorkspace = useMemo(
+    () => ({ fitSignal, zoomSignal, hint, onHint: showHint }),
+    [fitSignal, zoomSignal, hint, showHint],
   );
 
   const openRename = (id: string) =>
@@ -737,6 +748,12 @@ export function StudyWorkspace({
     calculating: pt.calcStatus === "running",
     fta: { relayout: pt.relayout, label: t("rams.workspace.pt.relayout") },
   };
+  /** A document canvas in front: the menu bar acts on its cards (undo, redo, select, delete). */
+  const docActions: MenuActions = {
+    ...rbdActions,
+    ...docHistory,
+    saveDisabled: true,
+  };
   const actions = ftActive
     ? ftActions
     : markovActive
@@ -982,7 +999,13 @@ export function StudyWorkspace({
   );
 
   let pane: ReactNode;
-  if (active.kind === "doc") {
+  if (active.kind === "doc" && GRIF_DOCS.has(active.key)) {
+    pane = (
+      <DocWorkspaceContext.Provider value={docWorkspace}>
+        {renderDocument(active.key)}
+      </DocWorkspaceContext.Provider>
+    );
+  } else if (active.kind === "doc") {
     pane = <div className="min-h-0 flex-1 overflow-auto p-4">{renderDocument(active.key)}</div>;
   } else if (active.key === "rbd") {
     pane = rbdPane;
@@ -1059,7 +1082,7 @@ export function StudyWorkspace({
         description={t("rams.workspace.pt.leave.body")}
         confirmLabel={t("rams.workspace.pt.leave.confirm")}
       />
-      <WorkspaceMenuBar a={actions} />
+      <WorkspaceMenuBar a={docCanvasKey ? docActions : actions} />
       <div className="flex min-h-f55 shrink-0 items-center gap-f21 overflow-x-auto border-b border-surface-border bg-surface-1 px-f13">
         <TabGroup label={t("rams.workspace.tabs.models")}>
           {MODELS.map((m) => (

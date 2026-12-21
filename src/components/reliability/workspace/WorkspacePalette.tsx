@@ -60,6 +60,7 @@ export function ToolPalette<T extends string>({
   editable,
   labelOf,
   hint,
+  disabledOf,
 }: {
   groups: readonly (readonly PaletteEntry<T>[])[];
   tool: T;
@@ -69,6 +70,8 @@ export function ToolPalette<T extends string>({
   labelOf: (tool: T) => string;
   /** Tool that stays usable when the workspace is read-only. */
   hint?: T;
+  /** A tool that cannot be used now (a card already on the canvas), whatever the mode. */
+  disabledOf?: (tool: T) => boolean;
 }) {
   const { t } = useTranslation("reliability");
   return (
@@ -81,7 +84,7 @@ export function ToolPalette<T extends string>({
           {gi > 0 ? <span aria-hidden className="my-f5 h-px w-f21 bg-surface-border" /> : null}
           {group.map(({ tool: k, icon }) => {
             const on = tool === k;
-            const disabled = !editable && k !== hint;
+            const disabled = (!editable && k !== hint) || (disabledOf?.(k) ?? false);
             return (
               <button
                 key={k}
