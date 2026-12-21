@@ -24,6 +24,8 @@ import {
   HomeRecordList,
   HomeSection,
   usePanelLoad,
+  HOME_FIGURES_GRID,
+  HOME_SECTIONS_GRID,
 } from "./HomeParts";
 import { homeLinks } from "./home-links";
 
@@ -65,7 +67,7 @@ function MyWorkBody({ data }: { data: HomeMyWork }) {
   const pm = data.pm;
 
   return (
-    <div className="grid gap-f21 xl:grid-cols-2">
+    <div className={HOME_SECTIONS_GRID}>
       {wo ? (
         <HomeSection
           title={t("home.myWork.wo.title")}
@@ -78,7 +80,7 @@ function MyWorkBody({ data }: { data: HomeMyWork }) {
           openLabel={t("home.open.workOrders")}
           openTo={homeLinks.workOrders}
         >
-          <div className="grid grid-cols-3 gap-f8">
+          <div className={HOME_FIGURES_GRID}>
             <HomeFigure
               label={t("home.myWork.wo.open")}
               value={n(wo.open)}
@@ -153,7 +155,7 @@ function MyWorkBody({ data }: { data: HomeMyWork }) {
               { label: t("home.myWork.di.awaiting"), text: t("home.def.myDiAwaiting") },
             ]}
           >
-            <div className="grid grid-cols-2 gap-f8">
+            <div className={HOME_FIGURES_GRID}>
               <HomeFigure
                 label={t("home.myWork.di.open")}
                 value={n(di.open)}
@@ -182,7 +184,7 @@ function MyWorkBody({ data }: { data: HomeMyWork }) {
           >
             {rounds.personnel_linked ? (
               <>
-                <div className="grid grid-cols-3 gap-f8">
+                <div className={HOME_FIGURES_GRID}>
                   <HomeFigure
                     label={t("home.myWork.rounds.overdue")}
                     value={n(rounds.overdue)}
@@ -222,7 +224,7 @@ function MyWorkBody({ data }: { data: HomeMyWork }) {
             openLabel={t("home.open.pm")}
             openTo={homeLinks.pm}
           >
-            <div className="grid grid-cols-2 gap-f8">
+            <div className={HOME_FIGURES_GRID}>
               <HomeFigure
                 label={t("home.myWork.pm.overdue")}
                 value={n(pm.overdue)}
@@ -254,7 +256,7 @@ function MyWorkBody({ data }: { data: HomeMyWork }) {
             { label: t("home.myWork.notifications.unread"), text: t("home.def.unread") },
           ]}
         >
-          <div className="grid grid-cols-2 gap-f8">
+          <div className={HOME_FIGURES_GRID}>
             <HomeFigure
               label={t("home.myWork.notifications.toAck")}
               value={n(data.notifications.to_acknowledge)}

@@ -10,7 +10,15 @@ import { useFormatters } from "@/hooks/use-formatters";
 import { type HomePeriod, getHomePlanning } from "@/services/home-service";
 import type { HomePlanning } from "@shared/ipc-types";
 
-import { HomeFigure, HomeNote, HomePanel, HomeSection, usePanelLoad } from "./HomeParts";
+import {
+  HomeFigure,
+  HomeNote,
+  HomePanel,
+  HomeSection,
+  usePanelLoad,
+  HOME_FIGURES_GRID,
+  HOME_SECTIONS_GRID,
+} from "./HomeParts";
 import { homeLinks } from "./home-links";
 
 const BLOCKER_DIMENSIONS = ["parts", "skills", "permits", "windows", "prerequisites"] as const;
@@ -42,7 +50,7 @@ function PlanningBody({ data }: { data: HomePlanning }) {
   const hours = (v: number) => t("home.hours", { value: formatDecimal(v, 1) });
 
   return (
-    <div className="grid gap-f21 xl:grid-cols-3">
+    <div className={HOME_SECTIONS_GRID}>
       <HomeSection
         title={t("home.planning.backlog.title")}
         definitions={[
@@ -52,7 +60,7 @@ function PlanningBody({ data }: { data: HomePlanning }) {
         openLabel={t("home.open.planning")}
         openTo={homeLinks.planning}
       >
-        <div className="grid grid-cols-2 gap-f8">
+        <div className={HOME_FIGURES_GRID}>
           <HomeFigure
             label={t("home.planning.backlog.ready")}
             value={formatNumber(backlog.ready)}
@@ -110,7 +118,7 @@ function PlanningBody({ data }: { data: HomePlanning }) {
           </HomeNote>
         ) : (
           <>
-            <div className="grid grid-cols-2 gap-f8">
+            <div className={HOME_FIGURES_GRID}>
               <HomeFigure
                 label={t("home.planning.week.load")}
                 value={

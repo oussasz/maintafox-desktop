@@ -160,6 +160,15 @@ export interface FigureDefinition {
   text: string;
 }
 
+/**
+ * Widgets live in half-width cards, so their inner grids follow the CARD's width, never the
+ * window's: as many columns as fit, each at least this wide, one column when the card is narrow.
+ */
+export const HOME_SECTIONS_GRID =
+  "grid items-start gap-f21 grid-cols-[repeat(auto-fit,minmax(min(100%,19rem),1fr))]";
+export const HOME_FIGURES_GRID =
+  "grid gap-f8 grid-cols-[repeat(auto-fit,minmax(min(100%,8rem),1fr))]";
+
 export function HomeSection(props: {
   title: string;
   definitions: FigureDefinition[];
@@ -171,9 +180,11 @@ export function HomeSection(props: {
   const { t } = useTranslation("dashboard");
   const navigate = useNavigate();
   return (
-    <div className={cn("space-y-f13", props.className)}>
-      <div className="flex items-center gap-f8">
-        <h3 className="flex-1 text-sm font-semibold text-text-primary">{props.title}</h3>
+    <div className={cn("min-w-0 space-y-f13", props.className)}>
+      <div className="flex flex-wrap items-center gap-x-f8">
+        <h3 className="min-w-0 flex-1 basis-40 text-sm font-semibold text-text-primary">
+          {props.title}
+        </h3>
         <Popover>
           <PopoverTrigger asChild>
             <Button
@@ -241,14 +252,14 @@ export function HomeFigure(props: {
       </span>
       {props.hint || props.to ? (
         <span className="mt-f5 flex items-center justify-between gap-f8 text-xs text-text-muted">
-          <span className="truncate">{props.hint}</span>
+          <span className="min-w-0 break-words">{props.hint}</span>
           {props.to ? <ChevronRight className="h-f13 w-f13 shrink-0" aria-hidden /> : null}
         </span>
       ) : null}
     </>
   );
   const frame = cn(
-    "flex flex-col rounded-tile border bg-surface-1 p-f13 text-start",
+    "flex min-w-0 flex-col rounded-tile border bg-surface-1 p-f13 text-start",
     tone && tone !== "neutral" ? mfTone[tone].panel : "border-surface-border",
   );
   if (props.to) {
