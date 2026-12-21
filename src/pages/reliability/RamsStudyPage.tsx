@@ -33,7 +33,6 @@ import { StudyDecisionsStep } from "@/components/reliability/study/StudyDecision
 import { StudyExportMenu } from "@/components/reliability/study/StudyExportMenu";
 import { StudyFmecaStep } from "@/components/reliability/study/StudyFmecaStep";
 import { StudyNameDialog } from "@/components/reliability/study/StudyNameDialog";
-import { StudyRcmStep } from "@/components/reliability/study/StudyRcmStep";
 import {
   StudyRevisionStepDialog,
   StudyRevisionsDialog,
@@ -48,6 +47,7 @@ import { type SummaryRecord, summarizeStudy } from "@/components/reliability/stu
 import { useFailureModes } from "@/components/reliability/use-failure-modes";
 import { FmecaWorkspace } from "@/components/reliability/workspace/FmecaWorkspace";
 import { LifeWorkspace } from "@/components/reliability/workspace/LifeWorkspace";
+import { RcmWorkspace } from "@/components/reliability/workspace/RcmWorkspace";
 import {
   type DocKey,
   type ModelKey,
@@ -309,7 +309,7 @@ export function RamsStudyPage() {
       />
     );
 
-  /** A document of the study; life data and FMECA are canvases with their own panel, the others stack. */
+  /** A document of the study; life data, FMECA and RCM are canvases with their own panel, the others stack. */
   const renderDocument = (doc: DocKey) =>
     dataset == null ? null : doc === "life" ? (
       <LifeWorkspace
@@ -326,6 +326,14 @@ export function RamsStudyPage() {
         study={dataset.study}
         editable={editable}
         onGoRcm={() => goStep("rcm")}
+        scope={scopeCard(true)}
+      />
+    ) : doc === "rcm" ? (
+      <RcmWorkspace
+        study={dataset.study}
+        editable={editable}
+        onDecide={(p) => openDecision(p)}
+        onGoFmeca={() => goStep("fmeca")}
         scope={scopeCard(true)}
       />
     ) : (
@@ -346,14 +354,6 @@ export function RamsStudyPage() {
           />
         ) : null}
         {doc === "ishikawa" ? <StudyFmecaStep study={dataset.study} /> : null}
-        {doc === "rcm" ? (
-          <StudyRcmStep
-            study={dataset.study}
-            editable={editable}
-            onDecide={(p) => openDecision(p)}
-            onGoFmeca={() => goStep("fmeca")}
-          />
-        ) : null}
         {doc === "decisions" ? (
           <StudyDecisionsStep
             study={dataset.study}

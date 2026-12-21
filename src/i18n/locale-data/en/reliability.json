@@ -1530,7 +1530,6 @@
       "emptyTitle": "No mode to decide",
       "emptyBody": "The RCM decision starts from the FMECA rows: add the modes in step 3 first.",
       "toFmeca": "Go to the FMECA",
-      "modesTitle": "FMECA modes",
       "rpn": "RPN {{rpn}}",
       "title": "RCM decision: {{mode}}",
       "hint": "SAE JA1011 decision logic, one failure mode at a time. No answer is ticked in advance: choose Yes or No for each question. The suggestion from the FMECA and the life analysis is shown under the question.",
@@ -2877,6 +2876,48 @@
         "inspector": {
           "edit": "Edit",
           "delete": "Delete"
+        }
+      },
+      "rcm": {
+        "canvas": "RCM decision",
+        "canvasHelp": "The questions of the selected mode, the recommended task, the key figures and the spread of the decisions over the tactics are cards on the canvas: drag them to place them, resize a card by its bottom-right corner, and put a removed card back with the palette. Choose the mode to decide in the Modes tab on the right, or press a bar of the tactics card: its facts are at the bottom of the panel.",
+        "widget": {
+          "questions": "Questions",
+          "recommendation": "Recommended task",
+          "summary": "Key figures",
+          "tactics": "Tactics"
+        },
+        "palette": {
+          "questions": "Questions card",
+          "recommendation": "Recommended task card",
+          "summary": "Key figures card",
+          "tactics": "Tactics card"
+        },
+        "panel": {
+          "modes": "Modes",
+          "study": "Study",
+          "colTactic": "Tactic"
+        },
+        "summary": {
+          "modes": "Modes",
+          "decided": "Decided",
+          "undecided": "To decide",
+          "critical": "Critical",
+          "criticalHint": "Modes with an RPN at or above the plant threshold ({{threshold}}): never run to failure."
+        },
+        "tactics": {
+          "empty": "No decision recorded yet: the spread appears once a mode is decided."
+        },
+        "noMode": "No mode selected.",
+        "status": {
+          "unsaved": "Unsaved changes",
+          "previewError": "Recommendation not recomputed",
+          "critical": "Critical mode: RPN {{rpn}} / {{threshold}}"
+        },
+        "inspector": {
+          "rpn": "RPN",
+          "rpnValue": "RPN {{rpn}}, threshold {{threshold}}",
+          "decision": "Study decision"
         }
       }
     },
