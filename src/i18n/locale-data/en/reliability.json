@@ -1009,10 +1009,7 @@
         "zero_age": "Zero age: no operating hours since the previous renewal",
         "pm_not_confirmed": "To confirm: did this preventive work replace the part?"
       },
-      "checksTitle": "Data checks",
-      "checksHint": "What changes the result, with a direct link to correct it.",
       "noChecks": "Nothing to report.",
-      "retainedTitle": "Data used",
       "failures": "Failures",
       "suspensions": "Suspensions",
       "excluded": "Excluded",
@@ -2918,6 +2915,39 @@
           "rpn": "RPN",
           "rpnValue": "RPN {{rpn}}, threshold {{threshold}}",
           "decision": "Study decision"
+        }
+      },
+      "data": {
+        "canvas": "Failure and suspension records",
+        "canvasHelp": "The records, the data used, the data checks and the records over the study period are cards on the canvas: drag them to place them, resize a card by its bottom-right corner, and put a removed card back with the palette. Press a row of the table or a mark of the timeline to select a record: its facts and the button that uses it or leaves it out are at the bottom of the panel on the right.",
+        "widget": {
+          "records": "Records",
+          "retained": "Data used",
+          "checks": "Data checks",
+          "timeline": "Timeline"
+        },
+        "palette": {
+          "records": "Records card",
+          "retained": "Data used card",
+          "checks": "Data checks card",
+          "timeline": "Timeline card"
+        },
+        "checksTitle": "Data checks · {{count}} to correct",
+        "status": {
+          "toCorrect": "{{count}} data checks to correct"
+        },
+        "panel": {
+          "records": "Records",
+          "checks": "Checks",
+          "history": "History",
+          "study": "Study",
+          "colRecord": "Record"
+        },
+        "inspector": {
+          "includeAction": "Use the record"
+        },
+        "timeline": {
+          "label": "Records over the study period"
         }
       }
     },

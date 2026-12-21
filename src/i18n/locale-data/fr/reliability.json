@@ -1009,10 +1009,7 @@
         "zero_age": "Âge nul : aucune heure de marche depuis la remise à neuf précédente",
         "pm_not_confirmed": "À confirmer : ce préventif a-t-il remplacé la pièce ?"
       },
-      "checksTitle": "Contrôle des données",
-      "checksHint": "Ce qui change le résultat, avec un lien direct pour corriger.",
       "noChecks": "Aucun point à signaler.",
-      "retainedTitle": "Données retenues",
       "failures": "Défaillances",
       "suspensions": "Suspensions",
       "excluded": "Exclues",
@@ -2918,6 +2915,39 @@
           "rpn": "IPR",
           "rpnValue": "IPR {{rpn}}, seuil {{threshold}}",
           "decision": "Décision de l’étude"
+        }
+      },
+      "data": {
+        "canvas": "Défaillances et suspensions",
+        "canvasHelp": "Les enregistrements, les données retenues, le contrôle des données et les enregistrements sur la période de l’étude sont des cartes posées sur le canevas : déplacez-les pour les placer, redimensionnez une carte par son coin inférieur droit, et remettez une carte retirée avec la palette. Cliquez sur une ligne du tableau ou sur une marque de la chronologie pour sélectionner un enregistrement : son détail et le bouton qui l’utilise ou l’écarte sont en bas du panneau à droite.",
+        "widget": {
+          "records": "Registres",
+          "retained": "Données retenues",
+          "checks": "Contrôle des données",
+          "timeline": "Chronologie"
+        },
+        "palette": {
+          "records": "Carte des registres",
+          "retained": "Carte des données retenues",
+          "checks": "Carte du contrôle des données",
+          "timeline": "Carte de la chronologie"
+        },
+        "checksTitle": "Contrôle des données · {{count}} à corriger",
+        "status": {
+          "toCorrect": "{{count}} contrôles de données à corriger"
+        },
+        "panel": {
+          "records": "Registres",
+          "checks": "Contrôles",
+          "history": "Historique",
+          "study": "Étude",
+          "colRecord": "Enregistrement"
+        },
+        "inspector": {
+          "includeAction": "Utiliser l’enregistrement"
+        },
+        "timeline": {
+          "label": "Enregistrements sur la période de l’étude"
         }
       }
     },
