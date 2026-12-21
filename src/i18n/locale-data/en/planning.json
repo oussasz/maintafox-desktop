@@ -192,7 +192,28 @@
     "overrideReasonPrompt": "Double-booking override reason",
     "defaultReason": "Schedule frozen by planner.",
     "freezeOverlayTitle": "Locked windows",
-    "noCapacity": "no capacity"
+    "noCapacity": "no capacity",
+    "legend": {
+      "within": "Within capacity",
+      "from": "{{pct}}% and more"
+    },
+    "col": {
+      "date": "Date",
+      "crew": "Crew",
+      "committed": "Committed",
+      "available": "Available",
+      "basis": "Capacity basis"
+    },
+    "timelineLegend": {
+      "committed": "Committed",
+      "warning": "With warning",
+      "conflict": "Blocking conflict",
+      "conflictOrAbsence": "Conflict or critical absence",
+      "frozen": "Frozen",
+      "frozenOrAbsence": "Frozen or absent",
+      "leave": "Leave",
+      "training": "Training"
+    }
   },
   "windows": {
     "title": "Planning windows",

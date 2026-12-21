@@ -2,6 +2,7 @@ import { useMemo } from "react";
 import { useTranslation } from "react-i18next";
 
 import { useAbsenceTypeLookup } from "@/components/personnel/use-personnel-lists";
+import { TeamCapacityCard } from "@/components/planning/TeamCapacityCard";
 import {
   absenceTagText,
   buildPlanningTimelineItems,
@@ -18,21 +19,19 @@ import {
   parseTeamGroupId,
   PLANNING_UNASSIGNED_GROUP_ID,
   proposedItemId,
-  utilizationState,
 } from "@/components/planning/planning-model";
 import {
   ResourceTimeline,
   type ResourceTimelineGroup,
   type ResourceTimelineItem,
+  type ResourceTimelineLegendItem,
   type ResourceTimelineTimeRangeHighlight,
 } from "@/components/timeline/ResourceTimeline";
-import { Badge } from "@/components/ui/badge";
-import { ScrollFrame } from "@/components/ui/scroll-frame";
-import { RESOURCE_TIMELINE_STATE_CLASS } from "@/design-system/resource-timeline-tokens";
-import { mfEntityForm } from "@/design-system/tokens";
-import { useFormatters } from "@/hooks/use-formatters";
+import {
+  RESOURCE_TIMELINE_STATE_SWATCH,
+  type ResourceTimelineState,
+} from "@/design-system/resource-timeline-tokens";
 import { formatOrDash, formatPersonLabel } from "@/lib/display";
-import { cn } from "@/lib/utils";
 import type {
   PlanningGanttSnapshot,
   PlanningWindow,
@@ -94,7 +93,6 @@ export function PlanningBoard({
   maxZoom,
 }: PlanningBoardProps) {
   const { t } = useTranslation("planning");
-  const { formatDecimal, formatDayMonth } = useFormatters();
   const absenceType = useAbsenceTypeLookup();
 
   const groups = useMemo<ResourceTimelineGroup[]>(() => {
@@ -276,51 +274,48 @@ export function PlanningBoard({
     return [...byTeam.entries()].map(([teamId, v]) => ({ teamId: teamId as number | null, ...v }));
   }, [laneMode, gantt?.crew_lanes, capacityLoad, capacityMap, t]);
 
-  const renderCapacityDay = (day: string, row: TeamCapacityLoad | undefined) => {
-    if (!row) {
-      return (
-        <div
-          key={day}
-          className="flex w-28 shrink-0 items-center whitespace-nowrap rounded-tile border border-surface-border px-2 py-1 text-[10px] text-text-muted"
-        >
-          {formatDayMonth(day)}
-        </div>
-      );
-    }
-    const basisLabel =
-      row.basis && row.basis !== "roster"
-        ? t(`commitment.capacityBasis.${row.basis}`, { defaultValue: row.basis })
-        : null;
-    // No hours that day: say why; committed work on such a day is an overload.
-    const state =
-      row.utilization_ratio == null
-        ? row.committed_hours > 0
-          ? "critical"
-          : "free"
-        : utilizationState(row.utilization_ratio);
-    return (
-      <div
-        key={day}
-        className={cn(
-          "flex w-28 shrink-0 items-center justify-between gap-f5 whitespace-nowrap rounded-tile border px-2 py-1 text-[10px]",
-          RESOURCE_TIMELINE_STATE_CLASS[state],
-        )}
-        title={
-          t("gantt.capacityLine", {
-            committed: formatDecimal(row.committed_hours, 1),
-            available: formatDecimal(row.available_hours + row.overtime_hours, 1),
-          }) + (basisLabel ? ` · ${basisLabel}` : "")
-        }
-      >
-        <span className="font-medium">{formatDayMonth(day)}</span>
-        <Badge variant="outline" className="h-4 shrink-0 px-1 text-[9px]">
-          {row.utilization_ratio == null
-            ? t("gantt.noCapacity")
-            : `${Math.round(row.utilization_ratio * 100)}%`}
-        </Badge>
-      </div>
+  /** The colours on screen and what they mean here; only those a bar or a locked window uses. */
+  const legend = useMemo<ResourceTimelineLegendItem[]>(() => {
+    const used = new Set<ResourceTimelineState>();
+    for (const item of commitmentItems) if (item.state) used.add(item.state);
+    const absences = laneMode !== "crew";
+    const labels: Partial<Record<ResourceTimelineState, string>> = {
+      commitment: t("gantt.timelineLegend.committed"),
+      partial: t("gantt.timelineLegend.warning"),
+      critical: t(`gantt.timelineLegend.${absences ? "conflictOrAbsence" : "conflict"}`),
+      blocked: t(`gantt.timelineLegend.${absences ? "frozenOrAbsence" : "frozen"}`),
+      leave: t("gantt.timelineLegend.leave"),
+      training: t("gantt.timelineLegend.training"),
+    };
+    const entries: ResourceTimelineLegendItem[] = (
+      Object.keys(labels) as ResourceTimelineState[]
+    ).flatMap((state) =>
+      used.has(state)
+        ? [
+            {
+              label: labels[state] ?? "",
+              color: RESOURCE_TIMELINE_STATE_SWATCH[state],
+              kind: "bar",
+            },
+          ]
+        : [],
     );
-  };
+    if (proposedItems.length > 0) {
+      entries.push({
+        label: t("proposed.label"),
+        color: "repeating-linear-gradient(90deg, var(--text-muted) 0 3px, transparent 3px 5px)",
+        kind: "bar",
+      });
+    }
+    if (highlights.length > 0) {
+      entries.push({
+        label: t("gantt.freezeOverlayTitle"),
+        color: RESOURCE_TIMELINE_STATE_SWATCH.restriction,
+        kind: "bar",
+      });
+    }
+    return entries;
+  }, [commitmentItems, proposedItems, highlights, laneMode, t]);
 
   const emptyTitle =
     commitments.length === 0
@@ -330,37 +325,16 @@ export function PlanningBoard({
       : t("board.empty");
 
   return (
-    <div className="flex min-h-0 flex-1 flex-col gap-2">
-      <div className="space-y-1.5 px-1">
-        <h2 className={mfEntityForm.sectionTitle}>
-          {laneMode === "crew" ? t("gantt.capacityTitleAllCrews") : t("gantt.capacityTitle")}
-        </h2>
-        {capacityLoad.length === 0 ? (
-          <span className="text-xs text-text-muted">{t("gantt.emptyCapacity")}</span>
-        ) : (
-          <ScrollFrame
-            label={
-              laneMode === "crew" ? t("gantt.capacityTitleAllCrews") : t("gantt.capacityTitle")
-            }
-          >
-            <div className="flex w-max flex-col gap-1 p-f3">
-              {capacityRows.map((row) => (
-                <div key={row.teamId ?? "selected"} className="flex items-center gap-1.5">
-                  {laneMode === "crew" ? (
-                    <span
-                      className="w-44 shrink-0 truncate text-[10px] font-medium text-text-secondary"
-                      title={row.name}
-                    >
-                      {row.name}
-                    </span>
-                  ) : null}
-                  {capacityDays.map((day) => renderCapacityDay(day, row.byDay.get(day)))}
-                </div>
-              ))}
-            </div>
-          </ScrollFrame>
-        )}
-      </div>
+    // Scrolls on a short window, so the load card never pushes the timeline out of reach.
+    <div className="flex min-h-0 flex-1 flex-col gap-f8 overflow-y-auto">
+      <TeamCapacityCard
+        title={laneMode === "crew" ? t("gantt.capacityTitleAllCrews") : t("gantt.capacityTitle")}
+        days={capacityDays}
+        rows={capacityRows}
+        showNames={laneMode === "crew"}
+        empty={capacityLoad.length === 0}
+        loading={loading}
+      />
 
       {lockedWindows.filter((w) => w.is_locked === 1).length > 0 && (
         <div className="px-1 text-[11px] text-text-secondary">
@@ -422,7 +396,9 @@ export function PlanningBoard({
         loading={loading}
         error={error}
         emptyTitle={emptyTitle}
-        className="min-h-[320px] flex-1"
+        legend={legend}
+        className="flex-1"
+        growToRows
         {...(maxZoom != null ? { maxZoom } : {})}
       />
     </div>

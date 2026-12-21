@@ -263,7 +263,9 @@
     "zoomIn": "Zoom avant",
     "zoomOut": "Zoom arrière",
     "fitHorizon": "Ajuster à l'horizon",
-    "sidebarLabel": "Ressource"
+    "sidebarLabel": "Ressource",
+    "start": "Début",
+    "end": "Fin"
   },
   "linkedEntity": {
     "work_order": "{{code}}",

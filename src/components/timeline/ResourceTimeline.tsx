@@ -1,24 +1,31 @@
 /**
  * ResourceTimeline — Design System resource × time primitive.
  * Wraps react-calendar-timeline. Feature modules must not import the library directly.
- * Visual language: resource-timeline.css + theme tokens (library CSS is structural only).
+ * Visual language: the chart system (src/components/dataviz) through resource-timeline.css
+ * (library CSS is structural only): its tooltip, legend, loading and empty states. The layout
+ * follows the width of the component, not of the window.
  */
 
 import { Maximize2, ZoomIn, ZoomOut } from "lucide-react";
-import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { type ReactNode, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Timeline, {
   DateHeader,
   SidebarHeader,
   TimelineHeaders,
+  TimelineMarkers,
+  TodayMarker,
   type TimelineGroupBase,
   type TimelineItemBase,
 } from "react-calendar-timeline";
 import { useTranslation } from "react-i18next";
 import "react-calendar-timeline/style.css";
 
+import { ChartLegend } from "@/components/dataviz";
+import { EmptyChart, LoadingChart, useWidth } from "@/components/dataviz/primitives";
+import { TimelineTooltipArea, useBarDetails } from "@/components/timeline/TimelineTooltipArea";
 import { Button } from "@/components/ui/button";
-import { EmptyState } from "@/components/ui/empty-state";
 import {
+  RESOURCE_TIMELINE_HEADER_HEIGHT,
   RESOURCE_TIMELINE_ITEM_HEIGHT_RATIO,
   RESOURCE_TIMELINE_LINE_HEIGHT,
   RESOURCE_TIMELINE_MIN_HEIGHT,
@@ -31,6 +38,17 @@ import { cn } from "@/lib/utils";
 
 const MS_HOUR = 60 * 60 * 1000;
 const MS_DAY = 24 * MS_HOUR;
+/** Narrowest day column that can hold its day number. */
+const MIN_DAY_LABEL_WIDTH = 17;
+/** Estimate of the month row's text: width of a character, and the space around a name. */
+const HEADER_CHAR_WIDTH = 7;
+const HEADER_PADDING = 16;
+/** Same estimate for the smaller text of the second row. */
+const AXIS_CHAR_WIDTH = 6;
+
+/** The resource column takes this share of the component, never less than its zoom buttons need. */
+const SIDEBAR_SHARE = 0.3;
+const SIDEBAR_MIN_WIDTH = 110;
 
 const DEFAULT_KEYS = {
   groupIdKey: "id",
@@ -39,7 +57,8 @@ const DEFAULT_KEYS = {
   groupRightTitleKey: "rightTitle",
   itemIdKey: "id",
   itemTitleKey: "title",
-  itemDivTitleKey: "hoverTitle",
+  // No native `title` on a bar: the chart tooltip below names it (this key is never set).
+  itemDivTitleKey: "nativeTitle",
   itemGroupKey: "group",
   itemTimeStartKey: "start_time",
   itemTimeEndKey: "end_time",
@@ -63,7 +82,7 @@ export type ResourceTimelineItem = TimelineItemBase<number> & {
   id: string | number;
   group: string | number;
   title?: ReactNode;
-  /** Hover text of the bar (e.g. why it is critical); defaults to a text title. */
+  /** Tooltip lines of the bar (e.g. why it is critical), under its title and time span. */
   tooltip?: string;
   start_time: number;
   end_time: number;
@@ -77,6 +96,13 @@ export type ResourceTimelineTimeRangeHighlight = {
   start: number;
   end: number;
   state: ResourceTimelineState;
+};
+
+export type ResourceTimelineLegendItem = {
+  label: string;
+  /** CSS `background` of the swatch, e.g. from RESOURCE_TIMELINE_STATE_SWATCH. */
+  color: string;
+  kind?: "dot" | "bar";
 };
 
 export type ResourceTimelineProps = {
@@ -106,12 +132,19 @@ export type ResourceTimelineProps = {
   loading?: boolean;
   error?: string | null;
   emptyTitle?: string;
+  /** What the colours on this screen mean, drawn above the timeline. */
+  legend?: ResourceTimelineLegendItem[] | undefined;
   className?: string;
   sidebarWidth?: number;
   lineHeight?: number;
   /** Fixed height in px. Omit to fill parent via ResizeObserver. */
   height?: number;
   showZoomControls?: boolean;
+  /**
+   * Never shorter than its rows: the timeline fills the room it has and, with more rows than
+   * that, grows so the page around it scrolls to them.
+   */
+  growToRows?: boolean;
   /**
    * Max visible span in milliseconds. Defaults to 90 days (Availability).
    * Planning may pass a wider span so long DU/AU horizons stay in sync.
@@ -140,28 +173,41 @@ export function ResourceTimeline({
   loading = false,
   error = null,
   emptyTitle,
+  legend,
   className,
   sidebarWidth = RESOURCE_TIMELINE_SIDEBAR_WIDTH,
   lineHeight = RESOURCE_TIMELINE_LINE_HEIGHT,
   height,
   showZoomControls = true,
+  growToRows = false,
   maxZoom = MS_DAY * 90,
 }: ResourceTimelineProps) {
   const { t, i18n } = useTranslation("common");
-  // The library prints its top header (month / year) in English; name it in the app language.
-  const primaryLabel = useCallback(
-    ([from]: [{ valueOf(): number }, unknown], unit: string): string => {
+  // The library prints its header dates in English; name them in the app language, in the
+  // longest form that fits the column so no date is ever cut.
+  const secondaryLabel = useCallback(
+    ([from]: [{ valueOf(): number }, unknown], unit: string, width = 0): string => {
       const at = new Date(from.valueOf());
       const lang = i18n.language || "fr";
-      if (unit === "year") return String(at.getFullYear());
-      if (unit === "day" || unit === "week")
-        return new Intl.DateTimeFormat(lang, {
-          weekday: "long",
-          day: "numeric",
-          month: "long",
-        }).format(at);
-      const label = new Intl.DateTimeFormat(lang, { month: "long", year: "numeric" }).format(at);
-      return label.charAt(0).toUpperCase() + label.slice(1);
+      const format = (options: Intl.DateTimeFormatOptions) =>
+        new Intl.DateTimeFormat(lang, options).format(at);
+      if (unit === "year") return width >= 34 ? String(at.getFullYear()) : "";
+      if (unit === "month") {
+        if (width >= 80) return format({ month: "long" });
+        return width >= 34 ? format({ month: "short" }) : "";
+      }
+      if (unit === "day" || unit === "week") {
+        if (width >= 55) return format({ weekday: "short", day: "numeric" });
+        // Columns too narrow for every date keep the Mondays.
+        if (width >= MIN_DAY_LABEL_WIDTH || at.getDay() === 1) return String(at.getDate());
+        return "";
+      }
+      const hours = [
+        format({ hour: "2-digit", minute: "2-digit" }),
+        format({ hour: "numeric" }),
+        String(at.getHours()).padStart(2, "0"),
+      ];
+      return hours.find((hour) => hour.length * AXIS_CHAR_WIDTH + 4 <= width) ?? "";
     },
     [i18n.language],
   );
@@ -170,6 +216,39 @@ export function ResourceTimeline({
   const measureRef = useRef<HTMLDivElement>(null);
   const [measuredHeight, setMeasuredHeight] = useState(RESOURCE_TIMELINE_MIN_HEIGHT);
   const moveEnabled = typeof onItemMove === "function";
+
+  const [rootRef, rootWidth] = useWidth();
+  const sidebar =
+    rootWidth > 0
+      ? Math.min(sidebarWidth, Math.max(SIDEBAR_MIN_WIDTH, Math.round(rootWidth * SIDEBAR_SHARE)))
+      : sidebarWidth;
+  const libraryRef = useRef<{ resize: () => void } | null>(null);
+  const resizeDetector = useMemo(
+    () => ({
+      addListener(timeline: { resize: () => void }) {
+        libraryRef.current = timeline;
+      },
+      removeListener() {
+        libraryRef.current = null;
+      },
+    }),
+    [],
+  );
+  // The library only re-measures on a window resize: tell it when its own box changes width (a side
+  // panel opening, the menu folding). Observed from here, because when the library mounts the box
+  // around it has no ref yet.
+  useEffect(() => {
+    const el = measureRef.current;
+    if (!el || typeof ResizeObserver === "undefined") return;
+    const observer = new ResizeObserver(() => {
+      if (el.clientWidth > 0) libraryRef.current?.resize();
+    });
+    observer.observe(el);
+    return () => observer.disconnect();
+  }, []);
+  useEffect(() => {
+    libraryRef.current?.resize();
+  }, [sidebar]);
 
   useEffect(() => {
     if (!onVisibleTimeChange) {
@@ -211,6 +290,39 @@ export function ResourceTimeline({
   const horizonEnd = horizonEndProp ?? initialHorizonRef.current.end;
 
   const canvasHeight = height ?? measuredHeight;
+  // In a narrow box the library falls back to month names. Keep the day numbers as long as each
+  // day column can hold one.
+  const spanDays = (end - start) / MS_DAY;
+  const dayColumn = rootWidth > 0 ? (rootWidth - 2 - sidebar) / spanDays : 0;
+  const keepDays = spanDays > 7 && dayColumn >= MIN_DAY_LABEL_WIDTH;
+  // A month only partly in view takes the longest name that fits in the visible part.
+  const primaryLabel = useCallback(
+    ([from, to]: [{ valueOf(): number }, { valueOf(): number }], unit: string): string => {
+      const at = new Date(from.valueOf());
+      const lang = i18n.language || "fr";
+      const format = (options: Intl.DateTimeFormatOptions) => {
+        const label = new Intl.DateTimeFormat(lang, options).format(at);
+        return label.charAt(0).toUpperCase() + label.slice(1);
+      };
+      const visible = Math.min(to.valueOf(), end) - Math.max(from.valueOf(), start);
+      const room = dayColumn > 0 ? (visible / MS_DAY) * dayColumn : Number.POSITIVE_INFINITY;
+      const names =
+        unit === "year"
+          ? [String(at.getFullYear())]
+          : unit === "day" || unit === "week"
+            ? [
+                format({ weekday: "long", day: "numeric", month: "long" }),
+                format({ day: "numeric", month: "short" }),
+              ]
+            : [
+                format({ month: "long", year: "numeric" }),
+                format({ month: "short", year: "numeric" }),
+                format({ month: "short" }),
+              ];
+      return names.find((name) => name.length * HEADER_CHAR_WIDTH + HEADER_PADDING <= room) ?? "";
+    },
+    [i18n.language, start, end, dayColumn],
+  );
 
   const coloredItems = useMemo(() => {
     return items.map((item) => {
@@ -221,7 +333,6 @@ export function ResourceTimeline({
       const itemCanMove = moveEnabled && item.canMove === true;
       return {
         ...item,
-        hoverTitle: item.tooltip ?? (typeof item.title === "string" ? item.title : undefined),
         canMove: itemCanMove,
         canResize: false,
         canChangeGroup: itemCanMove,
@@ -229,6 +340,31 @@ export function ResourceTimeline({
       };
     });
   }, [items, selectedItemIds, moveEnabled]);
+  // The library passes no data or ARIA attribute to a bar: a class carries its place in the list,
+  // and hidden text inside it says to screen readers what the hover card shows.
+  const barDetails = useBarDetails();
+  const keyedItems = useMemo(
+    () =>
+      coloredItems.map((item, index) => {
+        const { name, rows } = barDetails(item);
+        const spoken = rows.map((row) => [row.label, row.value].filter(Boolean).join(" : "));
+        return {
+          ...item,
+          className: cn(item.className, `mf-rt-key-${index}`),
+          title: (
+            <>
+              {item.title}
+              <span className="sr-only">
+                {["", typeof item.title === "string" ? "" : name, ...spoken]
+                  .filter((part, i) => i === 0 || part)
+                  .join(", ")}
+              </span>
+            </>
+          ),
+        };
+      }),
+    [coloredItems, barDetails],
+  );
 
   const verticalLineClassNamesForTime = useCallback(
     (timeStart: number, timeEnd: number) => {
@@ -338,26 +474,35 @@ export function ResourceTimeline({
     canvasBody = <div className="mf-rt-status mf-rt-status--error">{error}</div>;
   } else if (loading) {
     canvasBody = (
-      <div className="mf-rt-status mf-rt-status--loading">{t("resourceTimeline.loading")}</div>
+      <div className="mf-rt-status mf-rt-status--loading">
+        <span className="sr-only">{t("resourceTimeline.loading")}</span>
+        <LoadingChart height={RESOURCE_TIMELINE_MIN_HEIGHT - 34} />
+      </div>
     );
   } else if (groups.length === 0) {
     canvasBody = (
       <div className="mf-rt-status">
-        <EmptyState title={emptyTitle ?? t("resourceTimeline.empty")} />
+        <EmptyChart text={emptyTitle ?? t("resourceTimeline.empty")} />
       </div>
     );
   } else {
     canvasBody = (
-      <div style={{ height: canvasHeight }} className="h-full min-h-0 w-full">
+      <div
+        // Out of flow when the rows set the height, so the drawn height never feeds back into it.
+        {...(growToRows
+          ? { className: "absolute inset-0" }
+          : { style: { height: canvasHeight }, className: "h-full min-h-0 w-full" })}
+      >
         <Timeline
           groups={groups}
-          items={coloredItems}
+          items={keyedItems}
+          resizeDetector={resizeDetector}
           keys={DEFAULT_KEYS}
           defaultTimeStart={start}
           defaultTimeEnd={end}
           visibleTimeStart={start}
           visibleTimeEnd={end}
-          sidebarWidth={sidebarWidth}
+          sidebarWidth={sidebar}
           rightSidebarWidth={0}
           lineHeight={lineHeight}
           itemHeightRatio={RESOURCE_TIMELINE_ITEM_HEIGHT_RATIO}
@@ -405,27 +550,67 @@ export function ResourceTimeline({
                       color: "var(--text-secondary)",
                     }}
                   >
-                    <span className="truncate">{t("resourceTimeline.sidebarLabel")}</span>
+                    <span className="mf-rt-sidebar-label truncate">
+                      {t("resourceTimeline.sidebarLabel")}
+                    </span>
                     {zoomToolbar}
                   </div>
                 );
               }}
             </SidebarHeader>
-            <DateHeader unit="primaryHeader" labelFormat={primaryLabel} />
-            <DateHeader />
+            <DateHeader
+              unit={keepDays ? "month" : "primaryHeader"}
+              className="mf-rt-primary-row"
+              labelFormat={primaryLabel}
+            />
+            <DateHeader {...(keepDays ? { unit: "day" } : {})} labelFormat={secondaryLabel} />
           </TimelineHeaders>
+          <TimelineMarkers>
+            <TodayMarker>
+              {({ styles }) => (
+                <div
+                  style={{
+                    ...styles,
+                    width: 0,
+                    backgroundColor: "transparent",
+                    borderLeft: "1.5px dashed var(--text-primary)",
+                  }}
+                />
+              )}
+            </TodayMarker>
+          </TimelineMarkers>
         </Timeline>
       </div>
     );
   }
 
   return (
-    <div className={cn("mf-resource-timeline flex min-h-0 flex-1 flex-col", className)}>
-      <div className="mf-rt-frame">
-        <div ref={measureRef} className="mf-rt-canvas">
-          {canvasBody}
+    <div
+      ref={rootRef}
+      className={cn("mf-resource-timeline flex min-h-0 flex-1 flex-col", className)}
+      style={growToRows ? { minHeight: "max-content" } : undefined}
+    >
+      {legend && legend.length > 0 ? <ChartLegend items={legend} /> : null}
+      <TimelineTooltipArea items={items} width={rootWidth}>
+        <div className="mf-rt-frame">
+          <div
+            ref={measureRef}
+            className="mf-rt-canvas"
+            style={
+              growToRows && groups.length > 0 && !loading && !error
+                ? {
+                    minHeight: Math.max(
+                      RESOURCE_TIMELINE_MIN_HEIGHT,
+                      RESOURCE_TIMELINE_HEADER_HEIGHT + groups.length * lineHeight,
+                    ),
+                  }
+                : undefined
+            }
+          >
+            {canvasBody}
+          </div>
         </div>
-      </div>
+      </TimelineTooltipArea>
     </div>
   );
 }
