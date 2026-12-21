@@ -176,9 +176,20 @@ export function RecordsCard({
                 // The canvas would take the press to drag the card: a row is for selecting.
                 onPointerDown={(e) => e.stopPropagation()}
                 onClick={() => onPick(r.key)}
+                // A row is a control: reachable with Tab, picked with Enter or Space
+                // (keys typed in the checkbox or a link inside the row are left alone).
+                tabIndex={0}
+                onKeyDown={(e) => {
+                  if (e.target !== e.currentTarget) return;
+                  if (e.key === "Enter" || e.key === " ") {
+                    e.preventDefault();
+                    onPick(r.key);
+                  }
+                }}
                 className={cn(
                   // One line per row, all rows the same height; notes are on hover.
                   "h-9 cursor-pointer whitespace-nowrap border-t border-surface-border hover:bg-surface-2",
+                  "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring",
                   !r.included && "text-text-muted",
                   on && "bg-primary-bg hover:bg-primary-bg",
                 )}

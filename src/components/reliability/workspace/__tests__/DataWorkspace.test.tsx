@@ -305,6 +305,18 @@ describe("DataWorkspace cards and panel", () => {
     expect(useBox("OT-2025-0412").closest("tr")).toHaveAttribute("aria-selected", "false");
   });
 
+  it("selects a record from the keyboard on a focused table row", () => {
+    render(<Harness />);
+    const row = useBox("OT-2025-0412").closest("tr") as HTMLElement;
+    expect(row).toHaveAttribute("tabindex", "0");
+    // A key typed in the checkbox of the row does not select the row.
+    fireEvent.keyDown(useBox("OT-2025-0412"), { key: "Enter" });
+    expect(row).toHaveAttribute("aria-selected", "false");
+    fireEvent.keyDown(row, { key: " " });
+    expect(row).toHaveAttribute("aria-selected", "true");
+    expect(within(inspector()).getByText(/OT-2025-0412/)).toBeInTheDocument();
+  });
+
   it("selects the record of a row in the table and in the panel grid", () => {
     render(<Harness />);
     fireEvent.click(useBox("OT-2025-0412").closest("tr") as HTMLElement);
