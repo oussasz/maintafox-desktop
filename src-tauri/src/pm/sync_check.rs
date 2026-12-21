@@ -484,6 +484,16 @@ pub(crate) async fn inbound_check(
         plan_anchor_of(conn, field(&row, "pm_plan_sync_id")).await?
     };
     let Some(anchor) = anchor else {
+        // A version whose plan is not held here yet is left to the parent check of the apply: it
+        // defers the row naming the plan it waits for (`MISSING_PARENT`), and this check runs again
+        // when the plan has arrived.
+        if !is_plan {
+            if let Some(plan_sync) = field(&row, "pm_plan_sync_id") {
+                if local_id(conn, "pm_plans", plan_sync).await?.is_none() {
+                    return Ok(None);
+                }
+            }
+        }
         return wait(format!("{what}: its target is not applied here yet"));
     };
 
