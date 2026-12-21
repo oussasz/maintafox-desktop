@@ -340,6 +340,7 @@ describe("executing a work order", () => {
       commands.indexOf("complete_wo_mechanically"),
     );
     expect(calls("confirm_no_parts")).toHaveLength(1);
+    expect(argsOf("complete_wo_mechanically")["input"]).toHaveProperty("actual_end");
     expect(calls("close_wo")).toHaveLength(0);
   });
 
@@ -432,6 +433,44 @@ describe("executing a work order", () => {
     fireEvent.click(within(sheet).getByRole("button", { name: /travaux terminés/ }));
     await waitFor(() => expect(calls("unconfirm_no_parts")).toHaveLength(1));
     expect(await within(sheet).findByText(/encore en cours/)).toBeTruthy();
+  });
+
+  it("says the time was stopped, and leaves alone what was declared elsewhere", async () => {
+    const wo = order({ status_code: "in_progress" });
+    let reads = 0;
+    await open(
+      engine(wo, {
+        // Completed on a PC while the sheet was open: the later read says so.
+        get_wo: () => {
+          reads += 1;
+          const finished = reads > 1;
+          return {
+            wo: finished ? { ...wo, status_code: "completed" } : wo,
+            transitions: [],
+          };
+        },
+        list_labor: () => [labour()],
+        evaluate_wo_completion_gates: () => [
+          { code: "PARTS", passed: false, required: true, detail: null },
+        ],
+        list_wo_parts: () => [],
+        close_labor: () => labour({ ended_at: new Date().toISOString() }),
+        complete_wo_mechanically: () => {
+          throw {
+            code: "VALIDATION_FAILED",
+            message: "GATE_RECORD_CHANGED_ELSEWHERE",
+            details: [{ code: "GATE_RECORD_CHANGED_ELSEWHERE", params: {}, message: "x" }],
+          };
+        },
+      }),
+    );
+    fireEvent.click(await screen.findByRole("button", { name: "Terminé" }));
+    const sheet = await screen.findByRole("dialog");
+    fireEvent.click(await within(sheet).findByRole("switch"));
+    fireEvent.click(within(sheet).getByRole("button", { name: /travaux terminés/ }));
+    expect(await within(sheet).findByText(/Votre temps a été arrêté/)).toBeTruthy();
+    expect(calls("confirm_no_parts")).toHaveLength(0);
+    expect(calls("unconfirm_no_parts")).toHaveLength(0);
   });
 
   it("says what is still waiting to be sent", async () => {

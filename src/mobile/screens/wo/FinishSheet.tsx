@@ -8,7 +8,7 @@ import {
   listParts,
   unconfirmNoParts,
 } from "@/services/wo-execution-service";
-import { evaluateWoCompletionGates } from "@/services/wo-service";
+import { evaluateWoCompletionGates, getWo } from "@/services/wo-service";
 import type { WoCompletionGate, WoIntervener, WorkOrder } from "@shared/ipc-types";
 
 import { useMobileT } from "../../i18n";
@@ -86,6 +86,8 @@ export function FinishSheet({
   const [error, setError] = useState<UserError | null>(null);
   const [noParts, setNoParts] = useState(false);
   const [conclusion, setConclusion] = useState("");
+  /** What a refused "Terminé" had already done and left so. */
+  const [leftDone, setLeftDone] = useState<string[]>([]);
   useBackStep(open, onClose);
 
   const woId = wo.id;
@@ -102,6 +104,7 @@ export function FinishSheet({
             (p.quantity_used ?? 0) <= 0,
         );
       setChecks({ gates, partsPending });
+      setError(null);
     } catch (err) {
       setError(toUserError(err, "exec.checks"));
     }
@@ -113,6 +116,7 @@ export function FinishSheet({
     setError(null);
     setNoParts(false);
     setConclusion("");
+    setLeftDone([]);
     void readChecks();
   }, [open, readChecks]);
 
@@ -139,11 +143,24 @@ export function FinishSheet({
     checks !== null && blockers.length === 0 && !othersOpen && (!needsNoParts || noParts);
 
   const finish = async () => {
+    setLeftDone([]);
+    let stopped = false;
+    let undoFailed = false;
     const ok = await run("exec.finish", async () => {
       for (const entry of myOpen) {
         await closeLabor(entry.id, new Date().toISOString(), userId);
+        stopped = true;
       }
-      if (needsNoParts) await confirmNoParts(wo.id);
+      // Said only while the work is under way and not already said: what was declared elsewhere
+      // is never taken back below.
+      let declared = false;
+      if (needsNoParts) {
+        const current = (await getWo(wo.id)).wo;
+        if (current.status_code === "in_progress" && !current.parts_actuals_confirmed) {
+          await confirmNoParts(wo.id);
+          declared = true;
+        }
+      }
       try {
         await invoke("complete_wo_mechanically", {
           input: {
@@ -156,9 +173,10 @@ export function FinishSheet({
         });
       } catch (err) {
         // "No part used" was said for this completion only: refused, it is taken back.
-        if (needsNoParts) {
+        if (declared) {
           await unconfirmNoParts(wo.id).catch((undo: unknown) => {
             toUserError(undo, "exec.noPartsUndo");
+            undoFailed = true;
           });
         }
         throw err;
@@ -168,6 +186,10 @@ export function FinishSheet({
       onClose();
       onFinished();
     } else {
+      setLeftDone([
+        ...(stopped ? [t("exec.timeWasStopped")] : []),
+        ...(undoFailed ? [t("exec.noPartsKept")] : []),
+      ]);
       void readChecks();
     }
   };
@@ -180,6 +202,7 @@ export function FinishSheet({
       closeLabel={t("common.close")}
     >
       <RefusalBanner lines={refusal} />
+      <RefusalBanner lines={leftDone} partial />
       {error ? <ErrorBanner error={error} /> : null}
       {!error && checks === null ? <Progress text={t("common.loading")} /> : null}
       {checks !== null ? (

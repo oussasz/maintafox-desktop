@@ -390,7 +390,9 @@
     "remainingHint": "Optional. Used to check that the permit covers the rest of the work.",
     "partial": "Done in part",
     "timeStillRunning": "The job is paused, but your time is still running.",
-    "remainingInvalid": "Enter a number of hours, for example 1.5."
+    "remainingInvalid": "Enter a number of hours, for example 1.5.",
+    "timeWasStopped": "Your time was stopped. Start it again if you keep working.",
+    "noPartsKept": "“No parts used” stayed recorded: have it corrected on a PC if needed."
   },
   "scan": {
     "title": "Scan",

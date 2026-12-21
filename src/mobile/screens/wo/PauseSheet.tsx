@@ -56,7 +56,7 @@ export function PauseSheet({
   }, [open]);
 
   const pause = () =>
-    run("exec.pause", async () => {
+    run("exec.pause", async (): Promise<string[] | void> => {
       // Hold first: refused, the timer keeps running. Time may still be closed on a work order on
       // hold.
       await pauseWo({

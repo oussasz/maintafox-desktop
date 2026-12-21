@@ -390,7 +390,9 @@
     "remainingHint": "Facultatif. Sert à vérifier que le permis couvre la suite des travaux.",
     "partial": "Fait en partie",
     "timeStillRunning": "La pause est enregistrée, mais votre temps tourne encore.",
-    "remainingInvalid": "Saisissez un nombre d'heures, par exemple 1,5."
+    "remainingInvalid": "Saisissez un nombre d'heures, par exemple 1,5.",
+    "timeWasStopped": "Votre temps a été arrêté. Relancez-le si vous continuez le travail.",
+    "noPartsKept": "« Aucune pièce utilisée » est resté enregistré : faites-le corriger sur PC si besoin."
   },
   "scan": {
     "title": "Scanner",
