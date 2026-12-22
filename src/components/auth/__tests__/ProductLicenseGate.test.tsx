@@ -1379,6 +1379,34 @@ describe("ProductLicenseGate", () => {
     expect(await screen.findByRole("alert")).toBeInTheDocument();
   });
 
+  // A background check needing the administrator's identity: offered in the app, never recorded as
+  // an unreachable server (that stops sync), and still offered after the password dialog is closed.
+  it("offers the identity check in the open app, and keeps offering it when it is closed", async () => {
+    setUpDueActiveDevice();
+    mockedGetSessionInfo.mockResolvedValue(adminSession);
+    mockedRefreshProductActivationPolicy.mockRejectedValue({
+      code: "STEP_UP_REQUIRED",
+      message: "Step-up required",
+    });
+
+    renderWithRouter(
+      <ProductLicenseGate>
+        <div>app content</div>
+      </ProductLicenseGate>,
+    );
+
+    fireEvent.click(await screen.findByRole("button", { name: "Confirm identity" }));
+    const dialog = await screen.findByRole("dialog");
+    fireEvent.click(within(dialog).getByRole("button", { name: "stepUp.cancel" }));
+
+    await waitFor(() => {
+      expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+    });
+    expect(screen.getByText("app content")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Confirm identity" })).toBeInTheDocument();
+    expect(mockedApplyProductLicenseReconciliation).not.toHaveBeenCalled();
+  });
+
   it("never records licence data this PC refused as malformed as a network failure", async () => {
     setUpDueActiveDevice();
     // Signed in, the session still usable: it is read again once after the refusal, not in a loop.
