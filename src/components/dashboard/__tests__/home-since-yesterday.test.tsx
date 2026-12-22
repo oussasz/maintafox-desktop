@@ -32,6 +32,11 @@ const svc = vi.hoisted(() => ({
   listWos: vi.fn(),
   getScheduleBacklogSnapshot: vi.fn(),
   listAvailabilityCalendar: vi.fn(),
+  getMyAccess: vi.fn(),
+}));
+vi.mock("@/services/rbac-service", async (orig) => ({
+  ...(await orig<object>()),
+  getMyAccess: svc.getMyAccess,
 }));
 vi.mock("@/services/di-service", async (orig) => ({
   ...(await orig<object>()),
@@ -71,6 +76,11 @@ const hoursAgo = (h: number) => new Date(Date.now() - h * 3600 * 1000).toISOStri
 beforeEach(() => {
   perms.denied.clear();
   for (const f of Object.values(svc)) f.mockReset();
+  svc.getMyAccess.mockResolvedValue({
+    all: false,
+    everywhere: [P.PLAN_VIEW, P.PER_VIEW],
+    by_node: {},
+  });
   svc.listDis.mockResolvedValue({
     items: [
       { id: 7, code: "DI-7", title: "Leak", asset_label: "P-101", submitted_at: hoursAgo(3) },
@@ -157,6 +167,34 @@ describe("HomeSinceYesterdayPanel", () => {
     expect(screen.getByText("home.since.unavailable")).toBeTruthy();
     expect(svc.listAvailabilityCalendar).not.toHaveBeenCalled();
     expect(svc.getScheduleBacklogSnapshot).not.toHaveBeenCalled();
+  });
+
+  it("does not ask for planning or people when those rights are held on some sites only", async () => {
+    svc.getMyAccess.mockResolvedValue({
+      all: false,
+      everywhere: [],
+      by_node: { 3: [P.PLAN_VIEW, P.PER_VIEW] },
+    });
+    renderPanel();
+    expect(await screen.findByText("OT-51 — Seal")).toBeTruthy();
+    expect(svc.getScheduleBacklogSnapshot).not.toHaveBeenCalled();
+    expect(svc.listAvailabilityCalendar).not.toHaveBeenCalled();
+    expect(screen.queryByText("home.since.blocked.title")).toBeNull();
+    expect(screen.queryByText("home.since.people.title")).toBeNull();
+  });
+
+  it("says at least N when the blocked list is a full page", async () => {
+    svc.getScheduleBacklogSnapshot.mockResolvedValue({
+      candidates: Array.from({ length: 100 }, (_, i) => ({
+        id: i + 1,
+        source_id: i + 1,
+        source_code: `OT-${i + 1}`,
+        source_title: "x",
+      })),
+      conflict_summary: [],
+    });
+    renderPanel();
+    expect(await screen.findByText("home.since.atLeast")).toBeTruthy();
   });
 
   it("renders nothing without any of the four rights", () => {

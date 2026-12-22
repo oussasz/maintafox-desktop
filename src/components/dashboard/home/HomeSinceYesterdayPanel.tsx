@@ -18,6 +18,7 @@ import { usePermissions } from "@/hooks/use-permissions";
 import { listDis } from "@/services/di-service";
 import { listAvailabilityCalendar } from "@/services/personnel-service";
 import { getScheduleBacklogSnapshot } from "@/services/planning-service";
+import { getMyAccess } from "@/services/rbac-service";
 import { listWos } from "@/services/wo-service";
 import { P } from "@shared/rbac/permissions.generated";
 
@@ -80,6 +81,14 @@ export function HomeSinceYesterdayPanel({ refreshSignal = 0 }: { refreshSignal?:
     // Asked a day wider than needed, then cut on the parsed instant (formats differ in storage).
     const askedFrom = new Date(sinceMs - DAY_MS).toISOString();
     const today = localDay(now);
+    // The planning backlog and the availability calendar are plant-wide reads (the server checks
+    // the right at plant level and answers every site). A person whose right is held on some
+    // sites only is refused there, and must not see them here: ask only when it is plant-wide.
+    const access = canPlan || canPeople ? await getMyAccess().catch(() => null) : null;
+    const plantWide = (perm: string) =>
+      access != null && (access.all || access.everywhere.includes(perm));
+    const planPlantWide = canPlan && plantWide(P.PLAN_VIEW);
+    const peoplePlantWide = canPeople && plantWide(P.PER_VIEW);
     const [requests, failures, blocked, people] = await Promise.all([
       canDi
         ? guard(async () => {
@@ -116,7 +125,7 @@ export function HomeSinceYesterdayPanel({ refreshSignal = 0 }: { refreshSignal?:
             };
           })
         : Promise.resolve(null),
-      canPlan && canWo
+      planPlantWide && canWo
         ? guard(async () => {
             const snap = await getScheduleBacklogSnapshot({
               source_type: "work_order",
@@ -134,10 +143,10 @@ export function HomeSinceYesterdayPanel({ refreshSignal = 0 }: { refreshSignal?:
                 to: homeLinks.workOrder(c.source_id),
               };
             });
-            return { rows: rows.slice(0, SHOWN), total: rows.length, atLeast: false };
+            return { rows: rows.slice(0, SHOWN), total: rows.length, atLeast: rows.length >= PAGE };
           })
         : Promise.resolve(null),
-      canPeople
+      peoplePlantWide
         ? guard(async () => {
             const entries = await listAvailabilityCalendar({ date_from: today, date_to: today });
             const working = entries.filter((e) => e.scheduled_minutes > 0);

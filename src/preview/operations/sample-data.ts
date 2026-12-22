@@ -6,6 +6,11 @@ type Args = Record<string, unknown> | undefined;
 
 const NOW = new Date();
 /** `days` from today at `hour`:00 local, as the backend's ISO text. */
+/** A recent instant, for what the home shows "since yesterday". */
+function hoursAgo(h: number): string {
+  return new Date(Date.now() - h * 3600 * 1000).toISOString();
+}
+
 function at(days: number, hour = 8): string {
   const d = new Date(NOW);
   d.setDate(d.getDate() + days);
@@ -251,12 +256,27 @@ export const SAMPLE_WOS: Row[] = [
     status_label: "Terminé",
     type_code: "corrective",
     nature_code: "corrective_immediate",
+    created_at: hoursAgo(5),
     actual_start: at(-1, 8),
     actual_end: at(-1, 11),
     requires_permit: false,
     asset_code: "PRS-03",
     asset_label: "Presse hydraulique 250 t",
     permit_rule_permit_type: null,
+  }),
+  wo(W1, {
+    id: 30,
+    code: "OT-2026-0418",
+    title: "Dépannage : arrêt de la pompe de reprise eau brute",
+    status_code: "in_progress",
+    status_label: "En cours",
+    type_code: "corrective",
+    nature_code: "corrective_immediate",
+    created_at: hoursAgo(2),
+    actual_start: hoursAgo(2),
+    requires_permit: false,
+    asset_code: "PMP-101",
+    asset_label: "Pompe de reprise eau brute",
   }),
   wo(W2, {
     id: 7,
@@ -284,7 +304,31 @@ export const OPERATIONS_ANSWERS: Record<string, (args: Args) => unknown> = {
   ...signedInAnswers(),
   "plugin:event|listen": () => 1,
   "plugin:event|unlisten": () => null,
+  get_my_access: () => ({ all: true, everywhere: [], by_node: {} }),
   get_my_access_at: () => null,
+  list_availability_calendar: () =>
+    [
+      ["Karim Benali", "Mécanique A", 480, 300, false],
+      ["Nadia Ferhat", "Électricité B", 480, 480, false],
+      ["Samir Haddad", "Instrumentation C", 480, 240, false],
+      ["Lila Meziane", "Mécanique A", 480, 0, true],
+    ].map(([full_name, team_name, scheduled, available, critical], i) => ({
+      personnel_id: i + 1,
+      employee_code: `E-${100 + i}`,
+      full_name,
+      entity_id: 3,
+      entity_name: "Station de pompage",
+      team_id: i + 1,
+      team_name,
+      work_date: at(0).slice(0, 10),
+      shift_start: "06:00",
+      shift_end: "14:00",
+      scheduled_minutes: scheduled,
+      blocked_minutes: Number(scheduled) - Number(available),
+      available_minutes: available,
+      has_critical_block: critical,
+      block_types: critical ? ["sick_leave"] : [],
+    })),
   list_retired_equipment_reviews: () => ({ items: [], closed_count: 0 }),
   list_urgency_levels: () => SAMPLE_URGENCY,
   list_di: () => ({

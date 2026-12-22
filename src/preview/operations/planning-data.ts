@@ -200,12 +200,16 @@ export const PLANNING_ANSWERS: Record<string, Answer> = {
     ready_count: 3,
     blocked_count: 2,
   }),
-  get_schedule_backlog_snapshot: () => ({
+  get_schedule_backlog_snapshot: (args?: Record<string, unknown>) => ({
     as_of: at(0),
     candidate_count: CANDIDATES.length,
     ready_count: 3,
     blocked_count: 2,
-    candidates: CANDIDATES,
+    candidates:
+      (args?.["filter"] as { readiness_status?: string } | undefined)?.readiness_status ===
+      "blocked"
+        ? CANDIDATES.filter((c) => c.readiness_status === "blocked")
+        : CANDIDATES,
     conflict_summary: [
       {
         candidate_id: 4,
@@ -213,6 +217,14 @@ export const PLANNING_ANSWERS: Record<string, Answer> = {
         blocker_dimensions: ["parts", "permit"],
         readiness_status: "blocked",
         readiness_score: 40,
+        reasons: [],
+      },
+      {
+        candidate_id: 5,
+        blocker_codes: ["prerequisite_incomplete"],
+        blocker_dimensions: ["prerequisites"],
+        readiness_status: "blocked",
+        readiness_score: 60,
         reasons: [],
       },
     ],

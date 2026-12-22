@@ -531,7 +531,7 @@ describe("RamsBadActorsPage indicators and views", () => {
     fireEvent.focus(screen.getByRole("button", { name: "Help: MTTR" }));
     expect(
       screen.getByText(
-        "from the failure (work start or breakdown stop) to back in service, waiting included; Last 12 months, in clock hours",
+        "from the breakdown stop, or from the work start when no stop was recorded, to back in service; Last 12 months, in clock hours",
       ),
     ).toBeInTheDocument();
     expect(screen.getByText("2 excluded: back-in-service time missing")).toBeInTheDocument();

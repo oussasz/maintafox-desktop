@@ -46,12 +46,13 @@ function useCreateWoForAsset() {
 /**
  * The open work order of the selected equipment (the most recent one still ahead, existing
  * `list_wo`, only for a reader of work orders): its code, status and since when it is open.
- * `undefined` while loading or not allowed, `null` when none.
+ * `undefined` while loading or not allowed, `null` when none, `"error"` when the read failed or
+ * was refused (never shown as "none").
  */
-function useOpenWorkOrder(assetId: number | null): WorkOrder | null | undefined {
+function useOpenWorkOrder(assetId: number | null): WorkOrder | null | "error" | undefined {
   const { can } = usePermissions();
   const allowed = can(P.OT_VIEW);
-  const [state, setState] = useState<{ id: number; wo: WorkOrder | null } | null>(null);
+  const [state, setState] = useState<{ id: number; wo: WorkOrder | null | "error" } | null>(null);
   useEffect(() => {
     if (!allowed || assetId == null) return;
     let live = true;
@@ -60,7 +61,7 @@ function useOpenWorkOrder(assetId: number | null): WorkOrder | null | undefined 
         if (live) setState({ id: assetId, wo: page.items[0] ?? null });
       })
       .catch(() => {
-        if (live) setState({ id: assetId, wo: null });
+        if (live) setState({ id: assetId, wo: "error" });
       });
     return () => {
       live = false;
@@ -128,13 +129,20 @@ export function HomeEquipmentTiles({ assets }: { assets: HomeSupervisionAssets }
             />
           ) : null}
         </p>
-        <p className="truncate text-sm text-white/75">{selected.name}</p>
+        <p className="line-clamp-2 break-words text-sm text-white/75">{selected.name}</p>
         {assets.criticality_label ? (
           <p className="mt-f5 text-xs text-white/60">
             {t("home.supervision.assets.criticality", { level: assets.criticality_label })}
           </p>
         ) : null}
-        {openWo ? (
+        {openWo === "error" ? (
+          <p
+            className="mt-f8 text-xs text-white/60"
+            data-testid="home-equipment-open-wo-unavailable"
+          >
+            {t("home.supervision.assets.openWoUnavailable")}
+          </p>
+        ) : openWo ? (
           <button
             type="button"
             onClick={() => void navigate(homeLinks.workOrder(openWo.id))}
@@ -214,7 +222,9 @@ function EquipmentTile(props: {
           ) : null}
         </span>
         <span className="mt-f13 block truncate pr-f55 text-sm font-bold">{asset.asset_code}</span>
-        <span className="block truncate pr-f55 text-xs text-white/80">{asset.name}</span>
+        <span className="block line-clamp-2 break-words pr-f55 text-xs text-white/80">
+          {asset.name}
+        </span>
       </button>
       <PermissionGate permission={P.OT_CREATE}>
         <button
