@@ -1407,6 +1407,91 @@ describe("ProductLicenseGate", () => {
     expect(mockedApplyProductLicenseReconciliation).not.toHaveBeenCalled();
   });
 
+  /** A background check refused until the administrator confirms; `after` answers it then. */
+  async function confirmIdentityThenTheRefreshFails(failure: unknown) {
+    setUpDueActiveDevice();
+    mockedGetSessionInfo.mockResolvedValue(adminSession);
+    let verified = false;
+    mockedVerifyStepUp.mockImplementation(async () => {
+      verified = true;
+      return { success: true, expires_at: new Date(Date.now() + 5 * 60_000).toISOString() };
+    });
+    mockedRefreshProductActivationPolicy.mockImplementation(async () => {
+      if (!verified) throw { code: "STEP_UP_REQUIRED", message: "Step-up required" };
+      throw failure;
+    });
+
+    renderWithRouter(
+      <ProductLicenseGate>
+        <div>app content</div>
+      </ProductLicenseGate>,
+    );
+
+    fireEvent.click(await screen.findByRole("button", { name: "Confirm identity" }));
+    const dialog = await screen.findByRole("dialog");
+    fireEvent.change(within(dialog).getByLabelText("Password"), {
+      target: { value: "not-a-real-password" },
+    });
+    fireEvent.click(within(dialog).getByRole("button", { name: "Confirm identity" }));
+  }
+
+  it("records a denial that follows the identity confirmation, as on any check", async () => {
+    mockedApplyProductLicenseReconciliation.mockResolvedValue({
+      complete: true,
+      status: "denied_revoked",
+      pending_online_validation: false,
+      tenant_id: "ten_test",
+    });
+
+    await confirmIdentityThenTheRefreshFails(
+      Object.assign(new Error("Device revoked"), { code: "activation_revoked", status: 403 }),
+    );
+
+    await waitFor(() => {
+      expect(mockedApplyProductLicenseReconciliation).toHaveBeenCalledWith(
+        expect.objectContaining({ kind: "denied", error_code: "activation_revoked" }),
+      );
+    });
+    expect(await screen.findByText("activation.denied.revokedTitle")).toBeInTheDocument();
+  });
+
+  it("claims again when the token is found unusable after the identity confirmation", async () => {
+    await confirmIdentityThenTheRefreshFails(
+      Object.assign(new Error("Token superseded"), { code: "token_superseded", status: 401 }),
+    );
+
+    await waitFor(() => {
+      expect(mockedReclaimProductActivation).toHaveBeenCalled();
+    });
+  });
+
+  it("locks when the offline grace ended while the identity check stays unanswered", async () => {
+    setUpDueActiveDevice();
+    mockedGetSessionInfo.mockResolvedValue(adminSession);
+    mockedRefreshProductActivationPolicy.mockRejectedValue({
+      code: "STEP_UP_REQUIRED",
+      message: "Step-up required",
+    });
+    // Rust works the grace out when the state is read: it ended by the time of the refusal.
+    mockedGetProductLicenseOnboardingState.mockImplementation(async () => ({
+      complete: true,
+      status: mockedRefreshProductActivationPolicy.mock.calls.length
+        ? "denied_offline_grace_expired"
+        : "active",
+      pending_online_validation: false,
+      tenant_id: "ten_test",
+    }));
+
+    renderWithRouter(
+      <ProductLicenseGate>
+        <div>app content</div>
+      </ProductLicenseGate>,
+    );
+
+    expect(await screen.findByText("activation.denied.offlineGraceTitle")).toBeInTheDocument();
+    expect(screen.queryByText("app content")).not.toBeInTheDocument();
+  });
+
   it("never records licence data this PC refused as malformed as a network failure", async () => {
     setUpDueActiveDevice();
     // Signed in, the session still usable: it is read again once after the refusal, not in a loop.
