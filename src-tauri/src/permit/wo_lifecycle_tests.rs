@@ -1829,7 +1829,7 @@ async fn a_stop_not_applied_here_counts_only_with_its_accepted_version() {
 
 /// A received start applies its status changes before the suspensions of its permits, so a pause that
 /// covers a suspension made and lifted elsewhere raises nothing. Work that ran during the window is
-/// raised even when the row of its start has not been received, or is dated by a slower clock than its
+/// raised even when the row of its start or reopening has not been received, or is dated by a slower clock than its
 /// preparation; the start of an earlier run does not count once a later start is known.
 #[tokio::test]
 async fn a_received_start_judges_a_lifted_suspension_on_its_own_status_changes() {
@@ -1848,7 +1848,7 @@ async fn a_received_start_judges_a_lifted_suspension_on_its_own_status_changes()
     const START_AGAIN: Row = ("ready", "in_progress", "start", 0);
     // Whether earlier status changes are held here; the actual start (minutes ago); the rows; whether
     // a review is raised.
-    let cases: [(&str, bool, i64, &[Row], bool); 8] = [
+    let cases: [(&str, bool, i64, &[Row], bool); 11] = [
         ("paused around", true, 90, &[START, PAUSE_AROUND, RESUME], false),
         (
             "paused around, nothing held",
@@ -1878,6 +1878,33 @@ async fn a_received_start_judges_a_lifted_suspension_on_its_own_status_changes()
             false,
             200,
             &[FIRST_START, FINISH, REOPEN, READY, START_AGAIN],
+            false,
+        ),
+        (
+            "direct reopening not received",
+            false,
+            200,
+            &[FIRST_START, FINISH, PAUSE_AFTER, RESUME],
+            true,
+        ),
+        (
+            "closed in the window, its reopening not received",
+            false,
+            200,
+            &[
+                FIRST_START,
+                FINISH,
+                ("completed", "closed", "close", 20),
+                PAUSE_AFTER,
+                RESUME,
+            ],
+            true,
+        ),
+        (
+            "reopened after the window",
+            false,
+            200,
+            &[FIRST_START, FINISH, ("completed", "in_progress", "reopen", 0)],
             false,
         ),
         (
@@ -1993,6 +2020,46 @@ async fn a_received_start_judges_a_lifted_suspension_on_its_own_status_changes()
             Vec::new()
         };
         assert_eq!(suspension_conflicts(&db, &suspension).await, expected, "{name}");
+    }
+}
+
+/// A finish recorded before the window says that the work had stopped while the work order is still
+/// completed here; when it runs again, its reopening is not received yet: raised.
+#[tokio::test]
+async fn a_finish_followed_by_nothing_counts_while_the_work_order_is_completed() {
+    use crate::permit::ended_under_work::codes::ENDED_DURING_WORK;
+    for (status, review) in [("completed", false), ("in_progress", true)] {
+        let db = setup().await;
+        let (wo_id, wp) = running_work(&db, &format!("EQ-FIN-{status}")).await;
+        let admin = admin_id(&db).await;
+        let (sync, lifted) = lifted_suspension(&db, &wp, &format!("FIN-{status}"), &ago(25), &ago(15)).await;
+        for sql in [
+            format!(
+                "UPDATE wo_state_transition_log SET acted_at = '{}' WHERE wo_id = {wo_id}",
+                ago(200)
+            ),
+            format!(
+                "INSERT INTO wo_state_transition_log (entity_sync_id, wo_id, from_status, to_status, action, \
+                 actor_id, acted_at) VALUES ('fin-{status}', {wo_id}, 'in_progress', 'completed', 'complete', \
+                 {admin}, '{}')",
+                ago(150)
+            ),
+            format!(
+                "UPDATE work_orders SET actual_start = '{}', \
+                 status_id = (SELECT id FROM work_order_statuses WHERE code = '{status}') WHERE id = {wo_id}",
+                ago(200)
+            ),
+        ] {
+            db.execute_unprepared(&sql).await.expect("history");
+        }
+        let outcome = apply(&db, "permit_suspensions", &sync, &lifted).await;
+        assert!(matches!(outcome, ApplyOutcome::Applied), "{status}: {outcome:?}");
+        let expected = if review {
+            vec![(ENDED_DURING_WORK.to_string(), "new".to_string())]
+        } else {
+            Vec::new()
+        };
+        assert_eq!(suspension_conflicts(&db, &sync).await, expected, "{status}");
     }
 }
 
