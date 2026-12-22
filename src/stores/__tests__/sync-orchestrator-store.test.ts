@@ -275,7 +275,7 @@ describe("syncBlockerText", () => {
       expect(i18n.exists("shell:sync.worker.blocker.offline_grace_expired", { lng })).toBe(true);
       expect(text("offline_grace_expired")).not.toBe(text("not_activated"));
     }
-    expect(syncBlockerText("offline_grace_expired")).toContain("licence server");
+    expect(syncBlockerText("offline_grace_expired")).toContain("could not be confirmed");
   });
 
   it("falls back to the generic text for unknown blockers", () => {

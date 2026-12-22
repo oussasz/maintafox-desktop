@@ -565,6 +565,11 @@ describe("ProductLicenseGate", () => {
     it.each([
       { label: "signed out", code: "AUTH_ERROR", message: "Not authenticated" },
       { label: "idle-locked", code: "SESSION_LOCKED", message: "Session locked" },
+      {
+        label: "on the forced password change",
+        code: "PASSWORD_CHANGE_REQUIRED",
+        message: "PASSWORD_CHANGE_REQUIRED: change it first",
+      },
     ])("runs when due on a PC left $label", async ({ code, message }) => {
       setUpDueActiveDevice();
       mockedGetEntitlementSummary.mockRejectedValue({ code, message });
@@ -572,6 +577,33 @@ describe("ProductLicenseGate", () => {
       await renderThenWaitForTheSchedule();
 
       expect(mockedRefreshProductActivationPolicy).toHaveBeenCalledTimes(1);
+    });
+
+    it("runs when due as soon as a locked PC is back online, without waiting for the interval", async () => {
+      setUpDueActiveDevice();
+      mockedGetEntitlementSummary.mockRejectedValue({
+        code: "SESSION_LOCKED",
+        message: "Session locked",
+      });
+      renderWithRouter(
+        <ProductLicenseGate>
+          <div>app content</div>
+        </ProductLicenseGate>,
+      );
+      await waitFor(() => {
+        expect(mockedGetEntitlementSummary).toHaveBeenCalled();
+      });
+      await act(async () => {
+        window.dispatchEvent(new Event("offline"));
+      });
+      expect(mockedRefreshProductActivationPolicy).not.toHaveBeenCalled();
+
+      await act(async () => {
+        window.dispatchEvent(new Event("online"));
+      });
+      await waitFor(() => {
+        expect(mockedRefreshProductActivationPolicy).toHaveBeenCalledTimes(1);
+      });
     });
 
     it("retries after a failed check on a locked PC, not before its retry time", async () => {
@@ -614,8 +646,14 @@ describe("ProductLicenseGate", () => {
       mockedGetProductLicenseOnboardingState.mockResolvedValue({
         complete: true,
         status: "denied_revoked",
-        pending_online_validation: false,
+        // A retry would be due: only the denial keeps the check from running.
+        pending_online_validation: true,
+        deny_message: "Licence withdrawn.",
         tenant_id: "ten_test",
+      });
+      mockedGetEntitlementSummary.mockRejectedValue({
+        code: "SESSION_LOCKED",
+        message: "Session locked",
       });
       vi.useFakeTimers({ shouldAdvanceTime: true });
       renderWithRouter(
@@ -623,6 +661,8 @@ describe("ProductLicenseGate", () => {
           <div>app content</div>
         </ProductLicenseGate>,
       );
+      // The state is loaded, so the 15-minute interval runs.
+      expect(await screen.findByText("Licence withdrawn.")).toBeInTheDocument();
       await act(async () => {
         await vi.advanceTimersByTimeAsync(FIFTEEN_MINUTES_MS);
       });

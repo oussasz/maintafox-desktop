@@ -19,6 +19,7 @@ import { useSession } from "@/hooks/use-session";
 import { useStepUp } from "@/hooks/use-step-up";
 import { appErrorText } from "@/lib/app-error";
 import { editionLabel } from "@/lib/edition-label";
+import { PASSWORD_CHANGE_REQUIRED } from "@/lib/ipc-invoke";
 import { ForcePasswordChangePage } from "@/pages/auth/ForcePasswordChangePage";
 import { LockScreen } from "@/pages/auth/LockScreen";
 import { getAppInfo } from "@/services/app.service";
@@ -174,6 +175,8 @@ export function ProductLicenseGate({ children }: ProductLicenseGateProps) {
   const stateRef = useRef(state);
   const reconcilingRef = useRef(false);
   const isOnlineRef = useRef(isOnline);
+  /** The network was lost since the last licence check cycle started (see the check schedule). */
+  const wasOfflineRef = useRef(false);
   stateRef.current = state;
   isOnlineRef.current = isOnline;
 
@@ -630,11 +633,15 @@ export function ProductLicenseGate({ children }: ProductLicenseGateProps) {
         missingEnvelope = !summary.envelope_id;
       } catch (err) {
         // Never read as a missing envelope. At startup before sign-in: wait for login trigger.
-        // On the schedule, a signed-out or idle-locked PC is still checked when due (the refresh
-        // runs before sign-in by design; Rust then only keeps or reduces the terms): otherwise a
-        // PC left locked is never re-validated and its offline grace ends while it is online.
+        // On the schedule, a PC left signed out, idle-locked or on the forced password change is
+        // still checked when due (the refresh runs before sign-in by design; Rust counts all three
+        // as signed out and then only keeps or reduces the terms): otherwise it is never
+        // re-validated and its offline grace ends while it is online.
+        const code = extractIpcErrorCode(err);
         const noUsableSession =
-          isSessionUnavailableError(err) || extractIpcErrorCode(err) === "SESSION_LOCKED";
+          isSessionUnavailableError(err) ||
+          code === "SESSION_LOCKED" ||
+          code === PASSWORD_CHANGE_REQUIRED;
         // Any other read failure: skip the check.
         if (origin !== "scheduled" || !noUsableSession) return;
       }
@@ -644,7 +651,11 @@ export function ProductLicenseGate({ children }: ProductLicenseGateProps) {
       }
     };
 
-    void maybeReconcile("startup");
+    // Back online: a check of the schedule, not a start (this effect also restarts the interval, so
+    // a locked PC on an unstable network would otherwise never be checked).
+    const backOnline = isOnline && wasOfflineRef.current;
+    wasOfflineRef.current = !isOnline;
+    void maybeReconcile(backOnline ? "scheduled" : "startup");
     const interval = window.setInterval(() => {
       if (!isOnlineRef.current) {
         // Offline: re-read the local state so an expired offline grace window blocks the app.

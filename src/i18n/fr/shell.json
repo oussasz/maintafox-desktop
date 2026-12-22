@@ -309,7 +309,7 @@
       "blocker": {
         "not_licensed": "La synchronisation n'est pas incluse dans la licence de cet appareil.",
         "not_activated": "Cet appareil n'est pas activé.",
-        "offline_grace_expired": "Cet appareil n'a pas joint le serveur de licence depuis trop longtemps. Connectez-le à internet : la synchronisation reprendra après la vérification de la licence.",
+        "offline_grace_expired": "La licence de cet appareil n'a pas pu être confirmée depuis trop longtemps. Vérifiez la connexion à internet, ou connectez-vous en tant qu'administrateur.",
         "activation_refused": "Le serveur a refusé l'activation de cet appareil. La licence est en cours de vérification.",
         "tenant_config_mismatch": "Les données de cet appareil appartiennent à une autre organisation que son activation. Contactez votre administrateur.",
         "not_configured": "La synchronisation n'est pas configurée sur cet appareil.",
