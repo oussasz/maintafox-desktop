@@ -1750,9 +1750,13 @@ fn version_meets_minimum(running: &str, minimum: &str) -> bool {
 /// ([`running_app_version`]). Then lifting it is not an extension; any other lift is one (no stored
 /// minimum, one this PC cannot read, a PC still below it, or a denial not recorded that way).
 fn forced_update_installed(record: &ProductLicenseStateRecord, incoming: &LicenceChangeTarget) -> bool {
+    incoming.force_update_required == Some(false) && forced_minimum_met(record)
+}
+
+/// The part of [`forced_update_installed`] read from this device alone.
+fn forced_minimum_met(record: &ProductLicenseStateRecord) -> bool {
     record.status == ProductLicenseActivationStatus::DeniedForceUpdateRequired
         && record.forced_update_lift_allowed
-        && incoming.force_update_required == Some(false)
         && record.activation_claim.as_ref().is_some_and(|stored| {
             stored.force_update_required == Some(true)
                 && stored
@@ -3142,7 +3146,8 @@ const PHONE_POLICY_REFRESH_HOURS: i64 = 24;
 /// The activation a phone may refresh now ([`phone_licence_to_refresh`]).
 pub(crate) struct PhoneLicence {
     pub token: String,
-    /// The last recorded refresh is a day old or more ([`phone_refresh_due`]).
+    /// The last recorded refresh is a day old or more ([`phone_refresh_due`]), or the update a forced
+    /// update asked for is installed: only a refresh can end that denial.
     pub refresh_due: bool,
 }
 
@@ -3166,15 +3171,19 @@ fn phone_refresh_due(record: &ProductLicenseStateRecord, now: DateTime<Utc>) -> 
 
 /// The activation this phone may refresh (sync worker, phones only). `None` without a complete
 /// activation, while a denial is recorded (a refresh never lifts one), and for a record that could
-/// not be written back whole: the server must not replace a token this phone cannot store.
+/// not be written back whole: the server must not replace a token this phone cannot store. One denial
+/// is refreshed: the forced update recorded at the enrolment (`DeniedForceUpdateRequired`), which
+/// nothing else on a phone could end once the update is installed ([`record_phone_policy_refresh`]).
 pub(crate) async fn phone_licence_to_refresh(db: &DatabaseConnection) -> AppResult<Option<PhoneLicence>> {
     let Some(record) = unabridged_state_record(db).await? else {
         return Ok(None);
     };
-    if !record_has_valid_activation_claim(&record) || !stored_status_is_usable(&record) {
+    let refreshable =
+        stored_status_is_usable(&record) || record.status == ProductLicenseActivationStatus::DeniedForceUpdateRequired;
+    if !refreshable || !record_has_valid_activation_claim(&record) {
         return Ok(None);
     }
-    let refresh_due = phone_refresh_due(&record, Utc::now());
+    let refresh_due = phone_refresh_due(&record, Utc::now()) || forced_minimum_met(&record);
     Ok(record.activation_claim.map(|claim| PhoneLicence {
         token: claim.activation_token.trim().to_string(),
         refresh_due,
@@ -3221,6 +3230,10 @@ pub(crate) enum PhoneRefreshRecord {
 /// Never changed: the status and its denial (a recorded denial stays, and only the token is renewed
 /// then), the enrolment, the names shown, the update channel, and the forced-update terms: recorded
 /// as on a PC, a forced update would lock a phone in the field, and no rule asks for that.
+///
+/// The one denial an answer lifts is a forced update recorded at the enrolment, by the rule of a
+/// signed-out PC: this app meets the stored forced minimum and the answer no longer forces the update
+/// (`forced_update_installed`), without lowering that minimum (`minimum_version_lowered`).
 pub(crate) async fn record_phone_policy_refresh(
     db: &DatabaseConnection,
     token: &str,
@@ -3260,6 +3273,25 @@ pub(crate) async fn record_phone_policy_refresh(
     let now = Utc::now().to_rfc3339();
     let mut envelope = envelope;
     let mut renewed = stored;
+    let update_installed =
+        forced_update_installed(&record, &LicenceChangeTarget::from_claim(&claim, envelope.as_ref()))
+            && !minimum_version_lowered(
+                renewed.force_min_app_version.as_deref(),
+                claim.force_min_app_version.as_deref(),
+            );
+    if update_installed {
+        renewed.force_update_required = claim.force_update_required;
+        renewed.force_min_app_version.clone_from(&claim.force_min_app_version);
+        record.status = ProductLicenseActivationStatus::Active;
+        record.deny_reason_code = None;
+        record.deny_message = None;
+        record.forced_update_lift_allowed = false;
+        record.push_diagnostic(
+            "reconciliation",
+            None,
+            "Forced update installed: the denial is lifted.".into(),
+        );
+    }
     if stored_status_is_usable(&record) {
         phone_terms_kept_or_reduced(&mut renewed, &claim);
         record.last_reconciled_at = Some(now.clone());

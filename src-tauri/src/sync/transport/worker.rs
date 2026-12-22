@@ -121,7 +121,8 @@ pub const BLOCKER_NOT_CONFIGURED: &str = "not_configured";
 /// The phone erased itself (`removal`): it must be enrolled again.
 pub const BLOCKER_PHONE_REMOVED: &str = "phone_removed";
 /// The licence server refused the phone without its erase marker (`removal`,
-/// `RevokedUnconfirmed`): locked, data kept, asked again at each re-check.
+/// `RevokedUnconfirmed`): locked, data kept, asked again at each re-check. A locked phone whose token
+/// is dead reports [`BLOCKER_ENROLMENT_NEEDED`] instead, and stays locked.
 pub const BLOCKER_PHONE_LOCKED: &str = "phone_locked";
 
 /// The licence server no longer knows this phone's activation token (expired, or replaced by another
@@ -627,6 +628,14 @@ struct PhoneRefreshMemory {
     spent_on_probe: bool,
 }
 
+impl PhoneRefreshMemory {
+    /// Whether an unprompted refresh must wait, after an answer or without one.
+    fn waits(&self) -> bool {
+        let now = Instant::now();
+        self.retry_at.is_some_and(|at| now < at) || self.recheck_at.is_some_and(|at| now < at)
+    }
+}
+
 /// What one licence refresh of a phone gave (`SyncWorker::refresh_phone_licence`).
 enum PhoneRefresh {
     /// Recorded; the stored token may be used, and is no longer marked as refused.
@@ -835,6 +844,15 @@ impl SyncWorker {
         }
     }
 
+    /// Tests: as if the delay before the next licence refresh had passed.
+    #[cfg(test)]
+    pub(crate) fn end_phone_refresh_wait(&self) {
+        self.with_phone_refresh(|m| {
+            m.retry_at = None;
+            m.recheck_at = None;
+        });
+    }
+
     /// The session a phone's removal ends (`removal`): the app's own.
     #[must_use]
     pub fn with_session(
@@ -878,9 +896,12 @@ impl SyncWorker {
                             }
                             self.probe_removal_next_cycle();
                             self.contact_checks.store(0, Ordering::Relaxed);
+                            // Someone asks for it: a refresh that did not help before may be tried once more.
                             self.with_phone_refresh(|m| {
                                 m.retry_at = None;
                                 m.recheck_at = None;
+                                m.spent_on_sync = false;
+                                m.spent_on_probe = false;
                             });
                             break;
                         }
@@ -1494,7 +1515,8 @@ impl SyncWorker {
         })
     }
 
-    /// Refreshes the phone's licence when it is worth asking: once a day (also at start), while it is
+    /// Refreshes the phone's licence when it is worth asking: once a day (also at start), while a forced
+    /// update recorded here is installed (only its answer ends that denial), while the phone is
     /// "not licensed" (a renewed licence arrives only this way), while sync refuses the stored token
     /// (a suspended customer may be back), or when the tenant-status check past the grace
     /// (`contact_error`) just answered 401. No answer changes nothing: the cycle goes on with the
@@ -1520,15 +1542,13 @@ impl SyncWorker {
         let sync_refused = refused_as(BLOCKER_ACTIVATION_REFUSED);
         let probe_refused = contact_error.is_some_and(|e| e.http_status == Some(401));
         let due = self.with_phone_refresh(|m| {
-            let now = Instant::now();
-            let waiting = m.retry_at.is_some_and(|at| now < at) || m.recheck_at.is_some_and(|at| now < at);
             let wanted = if contact_error.is_some() {
                 // The server was asked a moment ago: only its refusal of the token is worth a refresh.
                 probe_refused && (licence.refresh_due || !m.spent_on_probe)
             } else {
                 licence.refresh_due || *access == SyncAccess::NotLicensed || (sync_refused && !m.spent_on_sync)
             };
-            wanted && !waiting
+            wanted && !m.waits()
         });
         let needs_enrolment = |error: Option<SyncWorkerError>| CycleOutcome::Blocked {
             reason: BLOCKER_ENROLMENT_NEEDED.to_string(),
@@ -1620,6 +1640,56 @@ impl SyncWorker {
         Ok(renewed)
     }
 
+    /// The tenant-status check of a locked phone answered 401 (`refused`) to `token`: the token stopped
+    /// working (it expired, or the answer that replaced it was lost), which says nothing about the
+    /// lock, and nothing else on a locked phone would renew it. One refresh, spaced as in
+    /// [`Self::refresh_when_due`]. It never lifts the lock: `None` when the check must be made again
+    /// with the token stored now, and only its acceptance does ([`Self::probe_once`]). Otherwise what
+    /// the check gives: the phone is removed, or it stays locked, with [`BLOCKER_ENROLMENT_NEEDED`] as
+    /// the error's code when its token is dead for good.
+    async fn refresh_locked_phone(&self, token: &str, refused: SyncWorkerError) -> AppResult<Option<Probe>> {
+        let state = store::load_state(&self.db).await?;
+        let dead = state.refused_token_sha256.as_deref() == Some(hash_payload(token).as_str())
+            && state.refused_reason.as_deref() == Some(BLOCKER_ENROLMENT_NEEDED);
+        let enrolment_needed = |error: SyncWorkerError| {
+            Probe::Unanswered(SyncWorkerError {
+                code: BLOCKER_ENROLMENT_NEEDED.to_string(),
+                ..error
+            })
+        };
+        let still_locked = |error: SyncWorkerError| {
+            if dead {
+                enrolment_needed(error)
+            } else {
+                Probe::Unanswered(error)
+            }
+        };
+        let due = match crate::commands::product_license::phone_licence_to_refresh(&self.db).await? {
+            Some(licence) if licence.token == token => {
+                self.with_phone_refresh(|m| !m.waits() && (licence.refresh_due || !m.spent_on_probe))
+            }
+            _ => false,
+        };
+        if !due {
+            return Ok(Some(still_locked(refused)));
+        }
+        Ok(match self.refresh_phone_licence(token).await? {
+            PhoneRefresh::Renewed => {
+                self.with_phone_refresh(|m| m.spent_on_probe = true);
+                None
+            }
+            PhoneRefresh::ActivationChanged => None,
+            PhoneRefresh::Refused => Some(still_locked(refused)),
+            // Taken here: this attempt of the removal goes on with it.
+            PhoneRefresh::Removed(error) => Some(
+                self.take_seen_removal()
+                    .map_or(Probe::Unanswered(error), Probe::Refused),
+            ),
+            PhoneRefresh::EnrolmentNeeded(error) => Some(enrolment_needed(error)),
+            PhoneRefresh::Unanswered { error, .. } => Some(still_locked(error)),
+        })
+    }
+
     /// The phone's removal, when one is recorded or this phone is activated without an enrolment
     /// (`auth::phone_binding::unbound_phone_policy`): one attempt of `removal::run_removal`.
     /// `None` when there is nothing to remove (or a lock was just lifted).
@@ -1655,10 +1725,16 @@ impl SyncWorker {
                 }),
                 // More to upload than one attempt sends: the next attempt starts at once.
                 RemovalOutcome::Waiting { error: None, .. } => Some(CycleOutcome::Synced { more_work: true }),
-                RemovalOutcome::Blocked { error } => Some(CycleOutcome::Blocked {
-                    reason: BLOCKER_PHONE_LOCKED.to_string(),
-                    error,
-                }),
+                RemovalOutcome::Blocked { error } => {
+                    let reason = match &error {
+                        Some(e) if e.code == BLOCKER_ENROLMENT_NEEDED => BLOCKER_ENROLMENT_NEEDED,
+                        _ => BLOCKER_PHONE_LOCKED,
+                    };
+                    Some(CycleOutcome::Blocked {
+                        reason: reason.to_string(),
+                        error,
+                    })
+                }
                 // The server accepts this phone again: the normal cycle goes on.
                 RemovalOutcome::Lifted => None,
             },
@@ -2426,7 +2502,8 @@ impl SyncWorker {
 /// The removal steps as the worker carries them out on this phone.
 struct WorkerRemoval<'a> {
     worker: &'a SyncWorker,
-    /// The device token of the activation being removed (read before the erase).
+    /// The device token of the activation being removed (read before the erase; the renewed one when
+    /// the check of a locked phone had to refresh it).
     token: Option<String>,
 }
 
@@ -2534,8 +2611,26 @@ impl RemovalSteps for WorkerRemoval<'_> {
     }
 
     async fn probe(&mut self) -> Probe {
+        use crate::commands::product_license::stored_activation_token;
+        let worker = self.worker;
+        let Some(token) = self.token.clone() else {
+            return Probe::Unanswered(no_device_token());
+        };
+        let refused = match worker.probe_once(&token).await {
+            Probe::Unanswered(error) if error.http_status == Some(401) => error,
+            answer => return answer,
+        };
+        match worker.refresh_locked_phone(&token, refused).await {
+            Ok(Some(answer)) => return answer,
+            Ok(None) => {}
+            Err(e) => return Probe::Unanswered(local_error(&e)),
+        }
+        self.token = match stored_activation_token(&worker.db).await {
+            Ok(stored) => stored,
+            Err(e) => return Probe::Unanswered(local_error(&e)),
+        };
         match self.token.as_deref() {
-            Some(token) => self.worker.probe_once(token).await,
+            Some(renewed) => worker.probe_once(renewed).await,
             None => Probe::Unanswered(no_device_token()),
         }
     }
@@ -2659,6 +2754,8 @@ impl RemovalSteps for WorkerRemoval<'_> {
     /// erase marker the second time: the server took the first one); once more without the counts
     /// if the server finds them invalid, so the confirmation itself is never lost to them.
     async fn confirm_wipe(&mut self, old_token: &str, dropped: &std::collections::BTreeMap<String, i64>) -> bool {
+        // The probe may have renewed it: the server refuses the replaced one once the new one was used.
+        let old_token = self.token.as_deref().unwrap_or(old_token);
         let mut body = removal::wipe_confirmation_body(dropped);
         for _ in 0..WIPE_CONFIRMATION_ATTEMPTS {
             match self

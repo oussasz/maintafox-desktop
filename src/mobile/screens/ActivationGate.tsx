@@ -35,6 +35,7 @@ import {
   type RedeemMobileEnrolmentInput,
   redeemMobileEnrolment,
 } from "../services/enrolment";
+import { EnrolAgainMessage } from "../ui/EnrolAgainMessage";
 import { OnboardingScreen } from "../ui/OnboardingScreen";
 import { ErrorBanner } from "../ui/feedback";
 import { Actions, Banner, Button, Hero, Progress, Section, Steps, TextCell } from "../ui/kit";
@@ -103,6 +104,7 @@ export function ActivationGate({ children }: { children: ReactNode }) {
   // replace the open app. `refreshing`: the latest is still waiting (the polls then ask nothing).
   const latestRefresh = useRef(0);
   const refreshing = useRef(false);
+  const loggedDenial = useRef<string | null>(null);
 
   const refresh = useCallback(async () => {
     latestRefresh.current += 1;
@@ -127,14 +129,22 @@ export function ActivationGate({ children }: { children: ReactNode }) {
       if (!onboarding.complete || onboarding.status.startsWith("denied")) {
         let denied: UserError | null = null;
         if (onboarding.status.startsWith("denied")) {
-          console.error(
-            "[maintafox-mobile] licence denied",
-            onboarding.deny_reason_code ?? "",
-            onboarding.deny_message ?? onboarding.status,
-          );
+          const reason = onboarding.deny_reason_code ?? onboarding.status;
+          if (loggedDenial.current !== reason) {
+            loggedDenial.current = reason;
+            console.error(
+              "[maintafox-mobile] licence denied",
+              reason,
+              onboarding.deny_message ?? "",
+            );
+          }
           denied = licenceDenial(onboarding.deny_reason_code);
         }
-        setPhase({ kind: "enrol", denied });
+        setPhase((current) =>
+          current.kind === "enrol" && current.denied?.kind === denied?.kind
+            ? current
+            : { kind: "enrol", denied },
+        );
         return;
       }
       const bootstrap = await withUiDeadline(getActivationBootstrapState(), "activation.state");
@@ -224,6 +234,13 @@ export function ActivationGate({ children }: { children: ReactNode }) {
       window.removeEventListener("online", recheckLicence);
     };
   }, [checkingLicence, poll, recheckLicence]);
+  // A forced update: once it is installed, the engine's licence refresh ends the denial by itself.
+  const updateRequired = phase.kind === "enrol" && phase.denied?.kind === "updateRequired";
+  useEffect(() => {
+    if (!updateRequired) return;
+    const timer = setInterval(poll, JOIN_POLL_MS);
+    return () => clearInterval(timer);
+  }, [updateRequired, poll]);
   useEffect(() => {
     if (recheckAt === null) return;
     const timer = setTimeout(() => setRecheckAt(null), LICENCE_RECHECK_MS);
@@ -372,12 +389,7 @@ export function ActivationGate({ children }: { children: ReactNode }) {
   if (phase.kind === "licenceCheck" && phase.enrolmentNeeded) {
     return (
       <OnboardingScreen title={t("activation.enrolAgainTitle")} language>
-        <Hero
-          icon={<UserX size={40} strokeWidth={2.2} aria-hidden />}
-          title={t("activation.enrolAgainTitle")}
-          text={t("activation.enrolAgainText")}
-        />
-        <Banner tone="info">{t("activation.enrolAgainKept")}</Banner>
+        <EnrolAgainMessage />
       </OnboardingScreen>
     );
   }

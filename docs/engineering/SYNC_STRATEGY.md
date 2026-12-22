@@ -191,16 +191,23 @@ it from its licence screen; on a phone the worker does, with `device_class: "mob
 - when the last recorded refresh is 24 h old, while the entitlement does not allow sync (a renewed
   licence arrives only this way), and while sync refuses the token; at most every 15 minutes after an
   answer (24 h once the token is dead), with the worker's backoff without one;
-- once after a 401 of sync or of the tenant-status check, not again before that check accepts the phone.
+- once after a 401 of sync or of the tenant-status check, not again before that check accepts the phone
+  or someone presses "Sync now". A locked phone (`phone_locked`) does the same: the refresh never lifts
+  the lock, only the tenant-status check asked again with the stored token does.
 - The new token is committed under the licence record lock, only if the stored token is still the one
   sent, before anything uses it; a refused-token block ends with any successful refresh.
 - Terms, with no administrator on a phone: the unsigned claim terms are taken one by one only when they
   keep or reduce the stored ones; the entitlement envelope (signed, not older, never over a suspended or
   revoked one) is taken whole, so a licence renewed in the console reaches the phone. A stored denial
-  stays. Forced-update terms and the update channel are not recorded on a phone.
+  stays, except the forced update recorded at the enrolment: it is refreshed too, and lifted by the
+  rule of a signed-out PC (`forced_update_installed`, minimum not lowered). Otherwise forced-update
+  terms and the update channel are not recorded on a phone.
 - 401 `invalid_token` / `token_superseded` on the refresh: the token is dead, the worker is `blocked`
-  (`enrolment_needed`) and the phone keeps its data and unsent work. Enrolling it again has no in-app
-  way yet (`ENROLMENT_ALREADY_ACTIVATED`): the screens send the person to the administrator and support.
+  (`enrolment_needed`, also when it is locked) and the phone keeps its data and unsent work. A phone may
+  go offline with a token almost 8 days old, so about three weeks offline are enough. Enrolling it again
+  has no in-app way yet (`ENROLMENT_ALREADY_ACTIVATED`): with nothing left to send, the administrator
+  revokes it and the app is reinstalled (a new installation identity); unsent work cannot be recovered
+  with that token, so the screens say not to uninstall and to contact support.
 
 ### Outbox versioning (protocol v2 rules, applied locally since Phase 2.2)
 

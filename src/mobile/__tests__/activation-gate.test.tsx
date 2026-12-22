@@ -459,7 +459,30 @@ describe("a licence not checked for longer than the offline grace", () => {
     expect(screen.getByText("FLOW")).toBeInTheDocument();
   });
 
-  it("a phone the licence server no longer knows is told what to ask, never to uninstall", async () => {
+  it("a phone enrolled under a forced update opens by itself once the update is installed", async () => {
+    let lifted = false;
+    renderGate({
+      get_product_license_onboarding_state: () =>
+        lifted
+          ? ACTIVATED
+          : {
+              ...GRACE_EXPIRED,
+              status: "denied_force_update_required",
+              deny_reason_code: "force_update_required",
+            },
+      get_activation_bootstrap_state: () => SIGN_IN,
+    });
+    await advance(0);
+    expect(screen.getByText("Mise à jour nécessaire")).toBeInTheDocument();
+    await advance(6000);
+    expect(screen.getByText("Mise à jour nécessaire")).toBeInTheDocument();
+
+    lifted = true;
+    await advance(3000);
+    expect(screen.getByText("FLOW")).toBeInTheDocument();
+  });
+
+  it("a phone the licence server no longer knows is told what to do, unsent work first", async () => {
     let status: unknown = GRACE_EXPIRED;
     renderGate({
       get_product_license_onboarding_state: () => status,
@@ -475,10 +498,12 @@ describe("a licence not checked for longer than the offline grace", () => {
       screen.getByRole("heading", { name: "Ce téléphone doit être enrôlé à nouveau" }),
     ).toBeInTheDocument();
     expect(
-      screen.getByText(/administrateur .* contacter le support Maintafox/),
+      screen.getByText(/S'il reste des travaux à envoyer.*ne désinstallez pas l'application/),
     ).toBeInTheDocument();
-    expect(screen.getByText(/Ne désinstallez pas l'application/)).toBeInTheDocument();
-    // Neither the internet nor a new code would help, and nothing here pretends otherwise.
+    expect(
+      screen.getByText(/Si tout est déjà envoyé.*révoque.*réinstallez.*nouveau code/),
+    ).toBeInTheDocument();
+    // Neither the internet nor a new code alone would help, and nothing here pretends otherwise.
     expect(screen.queryByText(/Connectez le téléphone à Internet/)).toBeNull();
     expect(screen.queryByRole("button", { name: "Réessayer" })).toBeNull();
     expect(screen.queryByRole("button", { name: "Scanner le QR code" })).toBeNull();

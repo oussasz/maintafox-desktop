@@ -238,8 +238,9 @@
     "licenceCheckKept": "Rien de ce qui est enregistré sur ce téléphone n'est perdu : tout partira après la vérification. Si ce message reste alors que le téléphone est connecté, prévenez votre administrateur.",
     "licenceChecking": "Vérification de la licence…",
     "enrolAgainTitle": "Ce téléphone doit être enrôlé à nouveau",
-    "enrolAgainText": "Le serveur de licences ne reconnaît plus ce téléphone, par exemple après plus de 30 jours sans connexion. Montrez ce message à votre administrateur et demandez-lui de contacter le support Maintafox : un nouveau code seul ne suffit pas.",
-    "enrolAgainKept": "Ne désinstallez pas l'application : les travaux pas encore envoyés sont gardés sur ce téléphone et seraient perdus.",
+    "enrolAgainText": "Le serveur de licences ne reconnaît plus ce téléphone. Cela peut arriver après environ trois semaines sans connexion. Un nouveau code seul ne suffit pas : montrez ce message à votre administrateur.",
+    "enrolAgainUnsent": "S'il reste des travaux à envoyer, ou en cas de doute : ne désinstallez pas l'application, ils seraient perdus. Ils restent sur ce téléphone ; contactez le support Maintafox.",
+    "enrolAgainSent": "Si tout est déjà envoyé : l'administrateur révoque ce téléphone sur le PC (Utilisateurs et rôles, Téléphones), vous réinstallez l'application, puis vous saisissez un nouveau code.",
     "checking": "Vérification de l'activation…",
     "slow": "Le serveur met du temps à répondre…",
     "enrolHint": "Le téléphone ne crée jamais d'organisation ni de premier administrateur : cela se fait sur un PC Maintafox.",
@@ -505,7 +506,8 @@
       "not_configured": "La synchronisation n'est pas encore configurée.",
       "other": "La synchronisation est arrêtée. Prévenez votre administrateur.",
       "phone_removed": "Ce téléphone a été retiré : les travaux en attente sont envoyés, puis les données sont effacées.",
-      "enrolment_needed": "Le serveur de licences ne reconnaît plus ce téléphone : il doit être enrôlé à nouveau. Demandez à votre administrateur de contacter le support Maintafox. Ne désinstallez pas l'application : les travaux pas encore envoyés seraient perdus."
+      "enrolment_needed": "Le serveur de licences ne reconnaît plus ce téléphone : il doit être enrôlé à nouveau. Montrez ce message à votre administrateur. Si tout est déjà envoyé, il révoque ce téléphone sur le PC, vous réinstallez l'application, puis vous saisissez un nouveau code. Sinon, ne désinstallez pas l'application : contactez le support Maintafox.",
+      "enrolment_needed_unsent": "Le serveur de licences ne reconnaît plus ce téléphone : il doit être enrôlé à nouveau. Ne désinstallez pas l'application : les travaux pas encore envoyés seraient perdus. Ils restent sur ce téléphone ; contactez le support Maintafox."
     }
   },
   "settings": {

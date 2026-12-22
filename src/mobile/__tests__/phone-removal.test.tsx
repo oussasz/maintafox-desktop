@@ -236,6 +236,28 @@ describe("phone removal screen", () => {
     expect(screen.getByText("ENROLMENT")).toBeInTheDocument();
   });
 
+  it("a locked phone whose access expired says how to enrol it again, and keeps its work", async () => {
+    await renderGate(
+      status({
+        phase: "blocked",
+        kind: "revoked_unconfirmed",
+        last_error: {
+          code: "enrolment_needed",
+          kind: "access_refused",
+          message: "HTTP 401: invalid_token",
+          http_status: 401,
+          at: "2026-12-22T08:00:00Z",
+        },
+      }),
+    );
+    expect(screen.getAllByText("Ce téléphone doit être enrôlé à nouveau").length).toBeGreaterThan(
+      0,
+    );
+    expect(screen.getByText(/ne désinstallez pas l'application/)).toBeInTheDocument();
+    expect(screen.queryByText("ENROLMENT")).toBeNull();
+    expect(screen.queryAllByRole("button")).toEqual([]);
+  });
+
   it("releases the event subscription on unmount", async () => {
     const { unmount } = await renderGate(status());
     unmount();
