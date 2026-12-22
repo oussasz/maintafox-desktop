@@ -242,6 +242,8 @@ describe("DiApprovalDialog", () => {
     review.approvalDi = di({ submitter_id: 5 } as unknown as Partial<InterventionRequest>);
     const { unmount } = render(<DiApprovalDialog />);
     expect(screen.getByText(enDi.review.selfDecision)).toBeInTheDocument();
+    // It takes the place of the work-order code notice at the top of the dialog.
+    expect(screen.queryByText(enDi.review.woCodeAssignedOnConvert)).toBeNull();
     expect(screen.queryByRole("button", { name: enDi.review.approveOnly })).toBeNull();
     expect(screen.queryByRole("button", { name: enDi.review.approveAndConvert })).toBeNull();
     unmount();

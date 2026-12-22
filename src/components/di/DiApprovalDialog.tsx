@@ -411,19 +411,30 @@ export function DiApprovalDialog() {
           <Separator />
 
           <div className="flex-1 overflow-y-auto px-6 py-4 space-y-4">
-            {/* Conversion notice — WO code is assigned only on convert */}
-            <div className="rounded-tile bg-tone-success-bg border border-tone-success-border py-3 px-4 space-y-1">
-              <p className="text-center font-mono font-bold text-tone-success-fg">{di.code}</p>
-              <p className="text-center text-sm text-tone-success-fg">
-                {t("review.woCodeAssignedOnConvert")}
+            {/* First thing read: why there is no approve button, else when the WO code comes. */}
+            {isDeclarer && (di.status === "awaiting_approval" || di.status === "approved") ? (
+              <p
+                role="note"
+                className="rounded-tile border border-tone-warning-border bg-tone-warning-bg px-3 py-2 text-sm text-tone-warning-fg"
+              >
+                {t("review.selfDecision")}
               </p>
-            </div>
+            ) : (
+              <div className="rounded-tile bg-tone-success-bg border border-tone-success-border py-3 px-4 space-y-1">
+                <p className="text-center font-mono font-bold text-tone-success-fg">{di.code}</p>
+                <p className="text-center text-sm text-tone-success-fg">
+                  {t("review.woCodeAssignedOnConvert")}
+                </p>
+              </div>
+            )}
 
             {/* DI info card */}
             <Card>
               <CardContent className="p-4 space-y-3">
                 <div className="flex items-center gap-2">
-                  <span className="font-mono text-sm text-muted-foreground">{di.code}</span>
+                  <span className="shrink-0 whitespace-nowrap font-mono text-sm text-muted-foreground">
+                    {di.code}
+                  </span>
                   <span className="font-semibold text-sm">{di.title}</span>
                   <LinkedEntityBadge
                     entity="work_order"
@@ -522,15 +533,6 @@ export function DiApprovalDialog() {
                 </span>
               </CardContent>
             </Card>
-
-            {isDeclarer && (di.status === "awaiting_approval" || di.status === "approved") && (
-              <p
-                role="note"
-                className="rounded-tile border border-tone-warning-border bg-tone-warning-bg px-3 py-2 text-sm text-tone-warning-fg"
-              >
-                {t("review.selfDecision")}
-              </p>
-            )}
 
             {/* Error feedback */}
             {storeError && (
