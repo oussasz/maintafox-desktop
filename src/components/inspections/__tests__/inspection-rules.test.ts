@@ -8,6 +8,7 @@ import {
   answerChoices,
   canComplete,
   describeBand,
+  findingLabel,
   firstOpenIndex,
   followUpDraft,
   isoToLocalInput,
@@ -216,6 +217,29 @@ describe("validateCheckRows (mirrors queries::validate_drafts)", () => {
   });
   it("ignores limits of non-numeric rows", () => {
     expect(validateCheckRows([row({ checkType: "pass_fail", normalMax: "x" })]).size).toBe(0);
+  });
+});
+
+describe("findingLabel", () => {
+  const t = (key: string) => key;
+  const name = (type: string, check: string | null, result: string | null) =>
+    findingLabel(t, type, check, result);
+  it("says out of tolerance for a reading only", () => {
+    expect(name("threshold_breach", "numeric", "fail")).toBe("review.anomalyType.threshold_breach");
+    expect(name("threshold_breach", "numeric", "warning")).toBe(
+      "review.anomalyType.threshold_breach",
+    );
+    for (const check of ["pass_fail", "boolean", "observation"]) {
+      expect(name("threshold_breach", check, "fail")).toBe("review.checkFinding.fail");
+      expect(name("threshold_breach", check, "warning")).toBe("review.checkFinding.warning");
+    }
+  });
+  it("keeps the missing photo, and calls an answer corrected since a finding", () => {
+    expect(name("missing_mandatory_photo", "pass_fail", "fail")).toBe(
+      "review.anomalyType.missing_mandatory_photo",
+    );
+    expect(name("threshold_breach", "pass_fail", "pass")).toBe("anomalies.otherType");
+    expect(name("threshold_breach", null, null)).toBe("anomalies.otherType");
   });
 });
 

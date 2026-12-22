@@ -250,6 +250,26 @@ export function readingNeedsComment(checkType: string, status: string | null): b
 /** i18next `t` as the pure helpers use it (options always given). */
 export type Translate = (key: string, opts: Record<string, unknown>) => string;
 
+/**
+ * What a finding is called on screen. The stored type is the same (`threshold_breach`) for a
+ * reading out of its limits and for another check answered "not OK" or "to watch": the check type
+ * and the result tell them apart. A finding they do not explain (its answer was corrected since) is
+ * simply called a finding.
+ */
+export function findingLabel(
+  t: Translate,
+  anomalyType: string,
+  checkType: string | null | undefined,
+  resultStatus: string | null | undefined,
+): string {
+  if (anomalyType === "threshold_breach" && checkType !== "numeric") {
+    if (resultStatus === "fail") return t("review.checkFinding.fail", {});
+    if (resultStatus === "warning") return t("review.checkFinding.warning", {});
+    return t("anomalies.otherType", {});
+  }
+  return t(`review.anomalyType.${anomalyType}`, { defaultValue: t("anomalies.otherType", {}) });
+}
+
 /** Draft title and description of the request / work order written from an anomaly. */
 export function followUpDraft(
   row: InspectionAnomalyRow,
