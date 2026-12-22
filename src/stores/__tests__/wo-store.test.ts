@@ -598,6 +598,19 @@ describe("wo-store", () => {
       expect(listWos).not.toHaveBeenCalled();
     });
 
+    it("updates the list when the changed order itself cannot be read again", async () => {
+      const wo = openFromList();
+      const started = makeWo({ status_code: "in_progress", row_version: 2 });
+      vi.mocked(getWo).mockRejectedValueOnce(new Error("busy"));
+      vi.mocked(listWos).mockResolvedValueOnce(page([started, other]));
+
+      await useWoStore.getState().refreshActiveWo();
+
+      expect(useWoStore.getState().items[0]?.status_code).toBe("in_progress");
+      expect(useWoStore.getState().activeWo?.wo).toBe(wo);
+      expect(useWoStore.getState().error).toBeNull();
+    });
+
     it("updates the list, and leaves the window closed, when it was closed before the answer", async () => {
       openFromList();
       const d = deferred<WoGetResponse>();

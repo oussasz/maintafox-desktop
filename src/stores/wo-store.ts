@@ -486,7 +486,9 @@ export const useWoStore = create<WoStoreState>()((set, get) => ({
         await now.refreshList();
       }
     } catch {
-      // Silently ignore — the WO may have been deleted
+      // Not an error to show: the order may have been deleted. The action that asked for this was
+      // saved all the same, so the list is read again.
+      await get().refreshList();
     }
   },
 }));
