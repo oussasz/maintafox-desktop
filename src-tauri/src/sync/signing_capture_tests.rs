@@ -402,6 +402,53 @@ async fn a_committed_action_is_cosigned_at_once_and_only_its_item() {
     crate::auth::signing_keys::release_session_keys();
 }
 
+/// The second signer's key was revoked after they signed and before the item was sent (account
+/// disabled, password changed on another PC). They cannot sign it again: it is sent as it is, for the
+/// server to refuse it where the user sees it, not held for ever.
+#[tokio::test]
+async fn an_item_cosigned_with_a_key_revoked_since_is_sent() {
+    let db = started_device_db().await;
+    let b_key = user_with_key(&db, "user-b", true).await;
+    let (_, row) = signed_in_with_key(&db, true).await;
+    let after = scalar_i64(&db, "SELECT MAX(id) FROM sync_outbox", vec![]).await;
+    exec(
+        &db,
+        "UPDATE user_scope_assignments SET assigned_by_id =
+             (SELECT id FROM user_accounts WHERE entity_sync_id = 'user-b') WHERE id = ?",
+        vec![row.rowid.into()],
+    )
+    .await;
+    let grant = super::signing::CosignGrant {
+        entity_type: RECORD.to_string(),
+        entity_sync_id: row.entity_sync_id.clone(),
+        maker_user_sync_id: USER.to_string(),
+        author_field: "assigned_by_sync_id".to_string(),
+    };
+    let cosigned = super::signing::cosign_committed(&db, &b_key, &grant, after, "tenant-1")
+        .await
+        .expect("cosign");
+    assert_eq!(cosigned, 1);
+    let revoked = revoked_key("user-b", b_key.key_id().to_string());
+    answer(&db, vec![], vec![revoked], vec![]).await;
+
+    let push = super::queries::get_sync_push_payload(&db, Some(1000))
+        .await
+        .expect("push");
+    let [item] = push.outbox_batch.as_slice() else {
+        panic!("the cosigned item is not sent: {:?}", push.outbox_batch);
+    };
+    assert_eq!(item.entity_sync_id, row.entity_sync_id);
+    let sigs = signatures(&db, &row.entity_sync_id).await;
+    let signers: Vec<&str> = sigs
+        .last()
+        .expect("item")
+        .iter()
+        .map(|s| s.user_sync_id.as_str())
+        .collect();
+    assert_eq!(signers, [USER, "user-b"], "both signatures go with it");
+    signing_keys::release_session_keys();
+}
+
 /// A staged second signer's key is taken once, and never after the session ends.
 #[tokio::test]
 async fn a_staged_cosigner_key_is_taken_once() {
@@ -950,20 +997,7 @@ impl KeyServer {
     fn revocations(&mut self) -> Vec<super::domain::SyncInboundItemInput> {
         std::mem::take(&mut self.unannounced)
             .into_iter()
-            .map(|key_id| super::domain::SyncInboundItemInput {
-                entity_type: "user_signing_keys".into(),
-                operation: "upsert".into(),
-                row_version: 2,
-                payload_json: serde_json::json!({
-                    "_sync_format": "row.v1",
-                    "key_id": key_id,
-                    "revoked_at": "2026-02-01T00:00:00.000Z",
-                    "user_sync_id": USER,
-                })
-                .to_string(),
-                entity_sync_id: key_id,
-                ..Default::default()
-            })
+            .map(|key_id| revoked_key(USER, key_id))
             .collect()
     }
 
@@ -1050,6 +1084,24 @@ impl KeyServer {
             self.revoked.insert(key_id.clone());
             self.unannounced.push(key_id);
         }
+    }
+}
+
+/// The row by which the server says that it revoked this key.
+fn revoked_key(user_sync_id: &str, key_id: String) -> super::domain::SyncInboundItemInput {
+    super::domain::SyncInboundItemInput {
+        entity_type: "user_signing_keys".into(),
+        operation: "upsert".into(),
+        row_version: 2,
+        payload_json: serde_json::json!({
+            "_sync_format": "row.v1",
+            "key_id": key_id,
+            "revoked_at": "2026-02-01T00:00:00.000Z",
+            "user_sync_id": user_sync_id,
+        })
+        .to_string(),
+        entity_sync_id: key_id,
+        ..Default::default()
     }
 }
 

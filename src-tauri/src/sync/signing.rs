@@ -592,8 +592,10 @@ pub async fn sign_pending_items(conn: &impl ConnectionTrait, tenant_id: &str) ->
         // Who else must still sign before the item may be sent (server rule 4, review F3): a
         // second person named by a set or changed author field, until their signature is there
         // and their key is enrolled with the server (a co-signature is stored when the action
-        // commits, `cosign_committed`, possibly before the enrolment). A delete names nobody. The
-        // maker too, when they signed with a key they replaced before the server knew it.
+        // commits, `cosign_committed`, possibly before the enrolment). Not when that key was revoked
+        // since: they never sign the item again, so waiting would only hide the server's refusal,
+        // which the sync centre shows. A delete names nobody. The maker too, when they signed with
+        // a key they replaced before the server knew it.
         let mut awaiting: Vec<String> = Vec::new();
         if let Some(sig) = signatures.iter().find(|s| by_maker(s)) {
             if !standing_of(conn, &mut known, &sig.key_id).await?.enrolled {
@@ -603,10 +605,7 @@ pub async fn sign_pending_items(conn: &impl ConnectionTrait, tenant_id: &str) ->
         if item.operation != "delete" {
             for named in cosigners_to_wait_for(conn, &item).await? {
                 let ready = match signatures.iter().find(|s| s.user_sync_id == named) {
-                    Some(sig) => {
-                        let standing = standing_of(conn, &mut known, &sig.key_id).await?;
-                        standing.enrolled && standing.may_sign(item.id)
-                    }
+                    Some(sig) => standing_of(conn, &mut known, &sig.key_id).await?.enrolled,
                     None => false,
                 };
                 if !ready {
