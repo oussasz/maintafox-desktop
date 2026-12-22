@@ -105,6 +105,8 @@ export const WorkOrderSchema = z.object({
   technically_verified_at: z.string().nullable(),
   closed_at: z.string().nullable(),
   cancelled_at: z.string().nullable(),
+  /** The report written at mechanical completion. */
+  conclusion: z.string().nullable().default(null),
   expected_duration_hours: z.number().nullable(),
   planned_crew_size: z.number().nullable(),
   actual_duration_hours: z.number().nullable(),

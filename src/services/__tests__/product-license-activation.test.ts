@@ -330,7 +330,7 @@ describe("re-claim with the key stored in Rust", () => {
     expect(ipc.invoke).toHaveBeenCalledWith(
       "reclaim_product_activation",
       { machineLabel: "Bench", appVersion: "0.9.2" },
-      { notifyOnError: false },
+      { notifyOnError: false, promptStepUp: false },
     );
   });
 
@@ -362,13 +362,13 @@ describe("policy refresh (sent from Rust with the stored activation token)", () 
     expect(ipc.invoke).toHaveBeenCalledWith(
       "refresh_product_activation_policy",
       { appVersion: "0.9.2" },
-      { notifyOnError: false },
+      { notifyOnError: false, promptStepUp: false },
     );
     await refreshProductActivationPolicy();
     expect(ipc.invoke).toHaveBeenLastCalledWith(
       "refresh_product_activation_policy",
       { appVersion: null },
-      { notifyOnError: false },
+      { notifyOnError: false, promptStepUp: false },
     );
   });
 
