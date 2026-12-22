@@ -23,6 +23,8 @@ import type {
   WorkOrder,
 } from "@shared/ipc-types";
 
+import { westernDigits } from "./format";
+
 export interface ExecutionData {
   wo: WorkOrder;
   standing: WoExecutionStanding;
@@ -112,10 +114,7 @@ export function fromLocalInput(value: string): string | null {
  * as `HH:mm` on the 24-hour clock; null when it is not one. An Arabic keyboard's digits count.
  */
 export function parseClock(text: string): string | null {
-  const western = text.replace(/[\u0660-\u0669\u06f0-\u06f9]/g, (d) =>
-    String(d.charCodeAt(0) & 0xf),
-  );
-  const match = /^(\d{1,2})[:h.,]?(\d{2})$/i.exec(western.trim());
+  const match = /^(\d{1,2})[:h.,]?(\d{2})$/i.exec(westernDigits(text).trim());
   if (!match) return null;
   const hours = Number(match[1]);
   const minutes = Number(match[2]);

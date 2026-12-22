@@ -31,7 +31,7 @@ import {
   stopwatch,
   workedMillis,
 } from "../../lib/execution";
-import { formatDateTime, formatHours, formatList } from "../../lib/format";
+import { formatDateTime, formatHours, formatList, typedNumber } from "../../lib/format";
 import { permitTypeText, woTypeText, woUrgencyText } from "../../lib/list-labels";
 import { reasonText, refusalLines } from "../../lib/refusal";
 import { plannedSlot, shiftText } from "../../lib/schedule";
@@ -174,7 +174,7 @@ export function WorkOrderDetail({
     });
 
   // Empty: not declared. Anything else is the engine's to judge (0 or less is refused there).
-  const remainingHours = remaining.trim() ? Number(remaining.trim().replace(",", ".")) : null;
+  const remainingHours = remaining.trim() ? typedNumber(remaining) : null;
   const remainingUnreadable = remainingHours !== null && !Number.isFinite(remainingHours);
   const resume = () =>
     run("exec.resume", async () => {

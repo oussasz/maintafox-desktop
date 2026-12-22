@@ -38,6 +38,7 @@ function workOrder(
     requires_permit: boolean;
     requires_shutdown: boolean;
     permit_rule_permit_type: string | null;
+    nature_code?: string;
   },
 ) {
   return {

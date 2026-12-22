@@ -32,9 +32,21 @@ export function formatQuantity(value: number, language: MobileLanguage): string 
   return new Intl.NumberFormat(intlLocale(language), { maximumFractionDigits: 3 }).format(value);
 }
 
-/** A typed quantity above zero (comma or dot), else null. */
+/** An Arabic keyboard's digits and decimal mark as the ones numbers are read from. */
+export function westernDigits(text: string): string {
+  return text
+    .replace(/[\u0660-\u0669\u06f0-\u06f9]/g, (d) => String(d.charCodeAt(0) & 0xf))
+    .replace(/\u066b/g, ".");
+}
+
+/** A typed number (comma or dot); NaN when it is not one. */
+export function typedNumber(text: string): number {
+  return Number(westernDigits(text).trim().replace(",", "."));
+}
+
+/** A typed quantity above zero, else null. */
 export function parseQuantity(text: string): number | null {
-  const value = Number(text.trim().replace(",", "."));
+  const value = typedNumber(text);
   return Number.isFinite(value) && value > 0 ? value : null;
 }
 
