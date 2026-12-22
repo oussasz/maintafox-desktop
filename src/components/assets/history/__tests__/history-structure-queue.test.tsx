@@ -198,6 +198,8 @@ describe("HistoryStructureQueue", () => {
     show({ total: 1, lines: [line(1)] });
     await openQueue();
     expect(screen.queryByTestId("history-structure-propose")).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "ds.help.open" }));
+    expect(await screen.findByText("history.structure.helpByHand")).toBeInTheDocument();
     expect(screen.queryByText("history.structure.help")).toBeNull();
 
     fireEvent.change(field("mode"), { target: { value: "11" } });
