@@ -103,6 +103,10 @@
     "warnMax": "Alerte haute {{value}}"
   },
   "runner": {
+    "conflictTitle": "Une autre personne a enregistré une réponse pour ce point :",
+    "conflictReplace": "Enregistrer la vôtre la remplacera.",
+    "keepSaved": "Garder la réponse enregistrée",
+    "closedMeanwhile": "La ronde a été terminée entre-temps : votre saisie n’a pas été enregistrée. Voici les réponses enregistrées.",
     "answerRequired": "Choisissez une réponse (ou saisissez un relevé) pour enregistrer ce point.",
     "back": "Retour aux rondes",
     "checkOf": "Contrôle {{index}} sur {{total}}",

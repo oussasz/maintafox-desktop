@@ -175,6 +175,8 @@ export function InspectionRunner({
   >(null);
   // The saved version the typed draft stays on top of (round read again after a refused save).
   const keptDraftKey = useRef<string | null>(null);
+  // What a refused save revealed: this check answered elsewhere, or the round already closed.
+  const [conflict, setConflict] = useState<{ checkpointId: number; closed: boolean } | null>(null);
   const [answerNeeded, setAnswerNeeded] = useState(false);
   const [notice, setNotice] = useState<string | null>(null);
   const [followUp, setFollowUp] = useState<{ id: number; kind: FollowUpKind } | null>(null);
@@ -213,6 +215,7 @@ export function InspectionRunner({
     const keep = keptDraftKey.current === currentKey;
     keptDraftKey.current = null;
     if (keep) return;
+    setConflict(null);
     setDraft(draftFrom(current));
     setAnswerNeeded(false);
     // Reset only when the check or its saved result changes, not on every render.
@@ -267,8 +270,8 @@ export function InspectionRunner({
   const dirty = editable && current != null && !sameDraft(draft, draftFrom(current));
 
   /**
-   * `then` runs after the save, unless the reading is out of tolerance (stay to see it);
-   * `refused` once the round has been read again after a save the server would not take.
+   * `then` runs after the save, unless the reading is out of tolerance (stay to see it).
+   * A refused save reads the round again; `refused` then runs, unless the round is closed.
    */
   const save = async (
     then?: (fresh: InspectionRoundRunner | null) => void,
@@ -293,6 +296,7 @@ export function InspectionRunner({
         comment: draft.comment.trim() || null,
         expected_row_version: current?.result?.row_version ?? null,
       });
+      setConflict(null);
       setNotice(t("runner.saved"));
       const fresh = await load(true);
       onChanged?.();
@@ -301,17 +305,21 @@ export function InspectionRunner({
       if (!outOfTolerance) then?.(fresh);
     } catch {
       // Reported by the global IPC toast (gate codes are translated).
-      if (refused) {
-        // Read the round again so the next save carries the right version; the draft stays.
-        const fresh = await getInspectionRoundRunner(roundId).catch(() => null);
-        if (fresh) {
-          const row = fresh.checkpoints[index];
-          const key = `${row?.checkpoint.id ?? 0}:${row?.result?.row_version ?? 0}`;
-          if (key !== currentKey) keptDraftKey.current = key;
-          setRunner(fresh);
+      // Read the round again so the next save carries the right version; the draft stays.
+      const fresh = await getInspectionRoundRunner(roundId).catch(() => null);
+      const closed = fresh != null && !ROUND_OPEN_STATUSES.has(fresh.summary.round.status);
+      if (fresh) {
+        const row = fresh.checkpoints[index];
+        const key = `${row?.checkpoint.id ?? 0}:${row?.result?.row_version ?? 0}`;
+        if (key !== currentKey) keptDraftKey.current = key;
+        setRunner(fresh);
+        // A closed round takes no replacement: show what was saved.
+        if (closed) setDraft(draftFrom(row));
+        if (closed || (row?.result && key !== currentKey)) {
+          setConflict({ checkpointId: cp.id, closed });
         }
-        refused();
       }
+      if (!closed) refused?.();
     } finally {
       savingRef.current = false;
       setBusy(false);
@@ -354,6 +362,12 @@ export function InspectionRunner({
       setIndex(i);
       setNotice(null);
     });
+  };
+
+  const keepSaved = () => {
+    setDraft(draftFrom(current));
+    setConflict(null);
+    setAnswerNeeded(false);
   };
 
   const onPhoto = async (file: File | undefined) => {
@@ -723,6 +737,38 @@ export function InspectionRunner({
             ))}
           </div>
 
+          {conflict && conflict.checkpointId === cp.id ? (
+            <div
+              role="alert"
+              data-testid="runner-conflict"
+              className="space-y-2 rounded-tile border border-tone-warning-border bg-tone-warning-bg px-3 py-2 text-sm text-text-primary"
+            >
+              {conflict.closed ? (
+                <p className="font-medium">{t("runner.closedMeanwhile")}</p>
+              ) : current.result ? (
+                <>
+                  <p className="font-medium">{t("runner.conflictTitle")}</p>
+                  <p>
+                    {[
+                      t(`result.${current.result.result_status}`),
+                      current.result.numeric_value != null
+                        ? `${formatNumber(current.result.numeric_value)}${unit}`
+                        : null,
+                      current.result.text_value,
+                      current.result.comment,
+                    ]
+                      .filter(Boolean)
+                      .join(" · ")}
+                  </p>
+                  <p>{t("runner.conflictReplace")}</p>
+                  <Button type="button" variant="outline" onClick={keepSaved}>
+                    {t("runner.keepSaved")}
+                  </Button>
+                </>
+              ) : null}
+            </div>
+          ) : null}
+
           {answerNeeded && !hasAnswer ? (
             <p role="alert" className="text-sm text-tone-danger-fg">
               {t("runner.answerRequired")}
@@ -957,8 +1003,7 @@ export function InspectionRunner({
         destructive
         onConfirm={() => {
           blockedField.current = null;
-          setDraft(draftFrom(current));
-          setAnswerNeeded(false);
+          keepSaved();
           discardThen?.(runner);
         }}
       />

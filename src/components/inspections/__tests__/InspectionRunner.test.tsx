@@ -648,8 +648,12 @@ describe("InspectionRunner — leaving a check never drops what was entered", ()
     const dialog = await screen.findByRole("dialog");
     fireEvent.click(within(dialog).getByRole("button", { name: "discardGuard.keep" }));
     expect(screen.getByRole("radio", { name: "OK" })).toHaveAttribute("aria-checked", "true");
+    const notice = screen.getByTestId("runner-conflict");
+    expect(notice).toHaveTextContent("Seen");
+    expect(notice).toHaveTextContent(enInspections.runner.conflictReplace);
     next();
     expect(await screen.findByText("Fan guard in place")).toBeInTheDocument();
+    expect(screen.queryByTestId("runner-conflict")).not.toBeInTheDocument();
     expect(svc.recordInspectionResult).toHaveBeenLastCalledWith(
       expect.objectContaining({ expected_row_version: 4 }),
     );
@@ -703,5 +707,55 @@ describe("InspectionRunner — leaving a check never drops what was entered", ()
     const dialog = await screen.findByRole("dialog");
     fireEvent.click(within(dialog).getByRole("button", { name: "discardGuard.keep" }));
     await waitFor(() => expect(screen.getByLabelText("Reading")).toHaveFocus());
+  });
+
+  it("takes the answer saved by someone else when asked, after a refused Save", async () => {
+    svc.recordInspectionResult.mockRejectedValue(new Error("stale"));
+    await open([runnerRow(temperature), runnerRow(leak)]);
+    svc.getInspectionRoundRunner.mockResolvedValue(
+      runner("in_progress", [
+        runnerRow(temperature, {
+          result: {
+            ...savedResult,
+            checkpoint_id: 1,
+            numeric_value: 64,
+            comment: "Cool",
+            row_version: 2,
+          },
+          missing: [],
+        }),
+        runnerRow(leak),
+      ]),
+    );
+    fireEvent.change(screen.getByLabelText("Reading"), { target: { value: "60" } });
+    fireEvent.click(screen.getByRole("button", { name: "Save and next" }));
+    const notice = await screen.findByTestId("runner-conflict");
+    expect(notice).toHaveTextContent(/64 °C · Cool/);
+    expect(screen.getByLabelText("Reading")).toHaveValue("60");
+    fireEvent.click(within(notice).getByRole("button", { name: enInspections.runner.keepSaved }));
+    expect(screen.getByLabelText("Reading")).toHaveValue("64");
+    expect(screen.queryByTestId("runner-conflict")).not.toBeInTheDocument();
+    expect(svc.recordInspectionResult).toHaveBeenCalledTimes(1);
+  });
+
+  it("shows the saved answers read-only when the round was completed meanwhile", async () => {
+    svc.recordInspectionResult.mockRejectedValue(new Error("completed"));
+    await open();
+    svc.getInspectionRoundRunner.mockResolvedValue(
+      runner("completed", [
+        runnerRow(leak, { result: { ...savedResult, result_status: "fail" }, missing: [] }),
+        runnerRow(fan),
+      ]),
+    );
+    ok();
+    next();
+    expect(await screen.findByTestId("runner-conflict")).toHaveTextContent(
+      enInspections.runner.closedMeanwhile,
+    );
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: enInspections.runner.keepSaved })).toBeNull();
+    expect(screen.getByRole("radio", { name: "Not OK" })).toHaveAttribute("aria-checked", "true");
+    expect(screen.getByRole("radio", { name: "OK" })).toBeDisabled();
+    expect(screen.queryByRole("button", { name: "Save and next" })).not.toBeInTheDocument();
   });
 });
