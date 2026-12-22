@@ -7,6 +7,7 @@ import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vite
 import { mockInvoke } from "@/test/mocks/tauri";
 import type { WorkOrder } from "@shared/ipc-types";
 
+import page from "../../../mobile.html?raw";
 import { resetBackStepsForTests } from "../lib/back-steps";
 import * as PhotoLib from "../lib/photo";
 import { SAMPLE_WORK_ORDERS } from "../preview/sample-data";
@@ -129,6 +130,28 @@ describe("photos of a work order", () => {
       await within(sheet).findByText("Impossible d'ajouter une photo à un OT clôturé ou annulé."),
     ).toBeTruthy();
     expect(within(sheet).getByAltText("Photo à ajouter")).toBeTruthy();
+  });
+
+  it("keeps the photo when the sheet is closed, and deletes it only on request", async () => {
+    await open(engine());
+    await screen.findByText("Aucune photo");
+    takePhoto();
+    const sheet = await screen.findByRole("dialog");
+    fireEvent.keyDown(document, { key: "Escape" });
+    await waitFor(() => expect(sheet.isConnected).toBe(false));
+    fireEvent.click(screen.getByRole("button", { name: /Photo pas encore ajoutée/ }));
+    fireEvent.click(
+      within(await screen.findByRole("dialog")).getByRole("button", {
+        name: "Supprimer cette photo",
+      }),
+    );
+    expect(screen.queryByRole("button", { name: /Photo pas encore ajoutée/ })).toBeNull();
+    expect(calls("upload_wo_attachment")).toHaveLength(0);
+  });
+
+  it("lets the app's own page show a photo just taken", () => {
+    // The policy written in the page applies on top of the one Tauri sends.
+    expect(/img-src[^;]*blob:/.test(page)).toBe(true);
   });
 
   it("says so when the camera's file cannot be read", async () => {

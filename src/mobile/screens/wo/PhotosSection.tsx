@@ -50,8 +50,14 @@ export function PhotosSection({
   const [photo, setPhoto] = useState<Photo | null>(null);
   const [phase, setPhase] = useState<WoAttachmentPhase>("during");
   const [saved, setSaved] = useState(false);
-  const close = () => setPhoto(null);
-  useBackStep(photo !== null, close);
+  // Closing the sheet (a stray swipe, Back) keeps the photo: it is deleted only on request.
+  const [looking, setLooking] = useState(false);
+  const close = () => setLooking(false);
+  useBackStep(looking, close);
+  const discard = () => {
+    setPhoto(null);
+    setLooking(false);
+  };
 
   useEffect(() => {
     let cancelled = false;
@@ -81,7 +87,7 @@ export function PhotosSection({
     });
     if (ok) {
       setSaved(true);
-      close();
+      discard();
     }
   };
 
@@ -106,20 +112,34 @@ export function PhotosSection({
           {t("photo.saved")}
         </Banner>
       ) : null}
-      <Actions>
-        <PhotoButton
-          disabled={busy}
-          onPhoto={(taken) => {
-            clearRefusal();
-            setSaved(false);
-            setPhase("during");
-            setPhoto(taken);
-          }}
-        />
-      </Actions>
+      {photo ? (
+        <Section>
+          <Row
+            icon={<Camera aria-hidden />}
+            title={t("photo.pending")}
+            subtitle={t("photo.pendingHint")}
+            tone="tint"
+            chevron
+            onClick={() => setLooking(true)}
+          />
+        </Section>
+      ) : (
+        <Actions>
+          <PhotoButton
+            disabled={busy}
+            onPhoto={(taken) => {
+              clearRefusal();
+              setSaved(false);
+              setPhase("during");
+              setPhoto(taken);
+              setLooking(true);
+            }}
+          />
+        </Actions>
+      )}
 
       <Sheet
-        open={photo !== null}
+        open={looking && photo !== null}
         title={t("photo.add")}
         onClose={close}
         closeLabel={t("common.close")}
@@ -138,7 +158,17 @@ export function PhotosSection({
               <Button disabled={busy} onClick={() => void save(photo)}>
                 {t("photo.keep")}
               </Button>
-              <PhotoButton disabled={busy} label={t("photo.retake")} onPhoto={setPhoto} />
+              <PhotoButton
+                disabled={busy}
+                label={t("photo.retake")}
+                onPhoto={(taken) => {
+                  clearRefusal();
+                  setPhoto(taken);
+                }}
+              />
+              <Button variant="plain" disabled={busy} onClick={discard}>
+                {t("photo.delete")}
+              </Button>
             </Actions>
           </div>
         ) : null}

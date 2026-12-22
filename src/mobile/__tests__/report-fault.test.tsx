@@ -4,6 +4,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { mockInvoke } from "@/test/mocks/tauri";
 
 import { preparePhoto } from "../lib/photo";
+import { resetUnsentPhotosForTests } from "../lib/unsent-photos";
 import { ReportFaultScreen } from "../screens/ReportFaultScreen";
 
 import { ipcAnswering, renderMobile } from "./helpers";
@@ -184,6 +185,7 @@ async function pickEquipment(code: RegExp) {
 describe("report a fault (DI form)", () => {
   beforeEach(() => {
     mockInvoke.mockReset();
+    resetUnsentPhotosForTests();
   });
 
   it("offers the engine's lists and submits the chosen values through create_di", async () => {
@@ -384,5 +386,34 @@ describe("report a fault (DI form)", () => {
       fileBytes: [255, 216, 255],
       attachmentType: "photo",
     });
+  });
+
+  it("cannot be sent while the photo just taken is still being made ready", async () => {
+    URL.createObjectURL = vi.fn(() => "blob:photo");
+    URL.revokeObjectURL = vi.fn();
+    mockInvoke.mockImplementation(handlers(() => undefined));
+    let ready: () => void = () => undefined;
+    vi.mocked(preparePhoto).mockImplementationOnce(
+      () =>
+        new Promise((resolve) => {
+          ready = () =>
+            resolve({
+              fileName: "photo-2.jpg",
+              mimeType: "image/jpeg",
+              blob: new Blob(["x"]),
+              bytes: [1],
+            });
+        }),
+    );
+    renderMobile(<ReportFaultScreen userId={12} />);
+    await screen.findByRole("button", { name: "Prendre une photo" });
+    fireEvent.change(screen.getByTestId("photo-input"), {
+      target: { files: [new File(["x"], "IMG.jpg", { type: "image/jpeg" })] },
+    });
+    const send = screen.getByRole("button", { name: "Envoyer la demande" }) as HTMLButtonElement;
+    expect(send.disabled).toBe(true);
+    ready();
+    await screen.findByRole("button", { name: "Retirer la photo 1" });
+    expect(send.disabled).toBe(false);
   });
 });

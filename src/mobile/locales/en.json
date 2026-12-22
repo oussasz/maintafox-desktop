@@ -627,7 +627,8 @@
     "GATE_CLOSEOUT_DETECTION_UNKNOWN": "The detection method entered on a PC no longer exists in the Reference data: correct the coding on a PC.",
     "GATE_WO_FAILURE_ALREADY_RECORDED": "A failure is already recorded for this work order (earlier close): it can no longer be declared \"not a real failure\".",
     "GATE_DI_EQUIPMENT_RETIRED": "Equipment {{asset}} is decommissioned or scrapped: no request can be created on it.",
-    "GATE_WO_ATTACH_WO_LOCKED": "No photo can be added to a closed or cancelled work order."
+    "GATE_WO_ATTACH_WO_LOCKED": "No photo can be added to a closed or cancelled work order.",
+    "GATE_DI_ATTACHMENT_ARCHIVED": "The request is archived: no photo can be added to it."
   },
   "parts": {
     "title": "Parts",
@@ -768,6 +769,10 @@
     "notAttachedTitle": "Photos not attached",
     "notAttached": "Request {{code}} is saved. Photos not attached: {{count}}.",
     "drop": "Give up these photos",
-    "retake": "Retake the photo"
+    "retake": "Retake the photo",
+    "cameraRefused": "Camera refused. Allow it in the phone settings.",
+    "pending": "Photo not added yet",
+    "pendingHint": "Tap to look at it again",
+    "delete": "Delete this photo"
   }
 }

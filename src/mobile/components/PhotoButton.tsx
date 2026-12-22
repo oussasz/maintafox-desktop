@@ -1,3 +1,4 @@
+import { checkPermissions } from "@tauri-apps/plugin-barcode-scanner";
 import { Camera } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 
@@ -13,20 +14,43 @@ export function PhotoButton({
   disabled = false,
   label,
   onPhoto,
+  onPreparing,
 }: {
   disabled?: boolean;
   /** "Take a photo" unless said otherwise. */
   label?: string;
   onPhoto: (photo: Photo) => void;
+  /** True while the camera's file is being made ready. */
+  onPreparing?: (preparing: boolean) => void;
 }) {
   const { t } = useMobileT();
   const input = useRef<HTMLInputElement>(null);
   const [preparing, setPreparing] = useState(false);
   const [failed, setFailed] = useState(false);
+  const [refused, setRefused] = useState(false);
+
+  /** A refused camera closes with no file and no error: ask the phone why. */
+  const explain = (refusedWhen: (state: string) => boolean) => {
+    checkPermissions()
+      .then((state) => setRefused(refusedWhen(state)))
+      .catch((err: unknown) => console.warn("[maintafox-mobile] camera permission", err));
+  };
+  const explainRef = useRef(explain);
+  explainRef.current = explain;
+
+  useEffect(() => {
+    const field = input.current;
+    if (!field) return;
+    const onCancel = () => explainRef.current((state) => state !== "granted");
+    field.addEventListener("cancel", onCancel);
+    return () => field.removeEventListener("cancel", onCancel);
+  }, []);
 
   const take = async (file: File) => {
     setPreparing(true);
+    onPreparing?.(true);
     setFailed(false);
+    setRefused(false);
     try {
       onPhoto(await preparePhoto(file));
     } catch (err) {
@@ -34,6 +58,7 @@ export function PhotoButton({
       setFailed(true);
     } finally {
       setPreparing(false);
+      onPreparing?.(false);
     }
   };
 
@@ -58,10 +83,19 @@ export function PhotoButton({
           {t("photo.failed")}
         </Banner>
       ) : null}
+      {refused ? (
+        <Banner tone="warning" alert>
+          {t("photo.cameraRefused")}
+        </Banner>
+      ) : null}
       <Button
         variant="tinted"
         disabled={disabled || preparing}
-        onClick={() => input.current?.click()}
+        onClick={() => {
+          input.current?.click();
+          // Refused for good: the phone no longer even asks.
+          explain((state) => state === "denied");
+        }}
       >
         <Camera size={20} aria-hidden />
         {preparing ? t("photo.preparing") : (label ?? t("photo.take"))}

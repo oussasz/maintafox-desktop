@@ -16,6 +16,13 @@ import { useMobileT } from "../i18n";
 import { urgencyLevelText } from "../lib/list-labels";
 import type { Photo } from "../lib/photo";
 import { engineReasons, reasonText, refusalLines } from "../lib/refusal";
+import {
+  type UnsentPhotos,
+  dropUnsentPhotos,
+  keepUnsentPhotos,
+  updateUnsentPhotos,
+  useUnsentPhotos,
+} from "../lib/unsent-photos";
 import { type UserError, toUserError } from "../lib/user-error";
 import { ErrorBanner } from "../ui/feedback";
 import {
@@ -39,16 +46,13 @@ import {
 
 import { RefusalBanner } from "./wo/RefusalBanner";
 
-/** Photos of a request already sent that could not be attached to it. */
-interface Unsent {
-  diId: number;
-  code: string;
-  photos: Photo[];
-}
-
-/** Attaches the photos one by one; returns those the engine did not take. */
-async function attachPhotos(diId: number, photos: Photo[]): Promise<Photo[]> {
+/** Attaches the photos one by one; returns those the engine did not take, and why. */
+async function attachPhotos(
+  diId: number,
+  photos: Photo[],
+): Promise<{ left: Photo[]; error: unknown }> {
   const left: Photo[] = [];
+  let error: unknown = null;
   for (const photo of photos) {
     try {
       await uploadDiAttachment({
@@ -61,9 +65,10 @@ async function attachPhotos(diId: number, photos: Photo[]): Promise<Photo[]> {
     } catch (err) {
       console.warn("[maintafox-mobile] photo not attached", err);
       left.push(photo);
+      error = err;
     }
   }
-  return left;
+  return { left, error };
 }
 
 const TITLE_MAX = 100;
@@ -224,7 +229,9 @@ export function ReportFaultScreen({
   const [environment, setEnvironment] = useState(false);
   const [quality, setQuality] = useState(false);
   const [photos, setPhotos] = useState<Photo[]>([]);
-  const [unsent, setUnsent] = useState<Unsent[]>([]);
+  const unsent = useUnsentPhotos();
+  // Sending waits for the photo being made ready: it belongs to this request, not the next.
+  const [preparing, setPreparing] = useState(false);
 
   const [busy, setBusy] = useState(false);
   const [problems, setProblems] = useState<string[]>([]);
@@ -278,16 +285,11 @@ export function ReportFaultScreen({
     setPhotos([]);
   }
 
-  async function retryPhotos(entry: Unsent) {
-    setBusy(true);
-    const left = await attachPhotos(entry.diId, entry.photos);
-    setUnsent((all) =>
-      all.flatMap((u) => {
-        if (u.diId !== entry.diId) return [u];
-        return left.length > 0 ? [{ ...u, photos: left }] : [];
-      }),
-    );
-    setBusy(false);
+  async function retryPhotos(entry: UnsentPhotos) {
+    updateUnsentPhotos(entry.diId, { trying: true });
+    const { left, error } = await attachPhotos(entry.diId, entry.photos);
+    if (left.length === 0) dropUnsentPhotos(entry.diId);
+    else updateUnsentPhotos(entry.diId, { photos: left, error, trying: false });
   }
 
   const urgencyLevels = load.kind === "ok" ? load.lists.urgency : [];
@@ -305,6 +307,7 @@ export function ReportFaultScreen({
 
   async function onSubmit(event: FormEvent) {
     event.preventDefault();
+    if (preparing) return;
     setSavedCode(null);
     setSubmitError(null);
     setRefusal(null);
@@ -353,9 +356,10 @@ export function ReportFaultScreen({
     try {
       const di = await createDi(input);
       // The request is saved from here on: a photo that fails never sends it a second time.
-      const left = await attachPhotos(di.id, photos);
-      if (left.length > 0)
-        setUnsent((all) => [...all, { diId: di.id, code: di.code, photos: left }]);
+      const { left, error } = await attachPhotos(di.id, photos);
+      if (left.length > 0) {
+        keepUnsentPhotos({ diId: di.id, code: di.code, photos: left, error, trying: false });
+      }
       setSavedCode(di.code);
       resetForm();
       window.scrollTo({ top: 0, behavior: "smooth" });
@@ -410,14 +414,23 @@ export function ReportFaultScreen({
           <p className="mf-banner__line">
             {t("photo.notAttached", { code: entry.code, count: entry.photos.length })}
           </p>
+          {refusalLines(entry.error, "report_fault.photo", t, language).map((line) => (
+            <p key={line} className="mf-banner__line">
+              {line}
+            </p>
+          ))}
           <Actions row>
-            <Button variant="tinted" disabled={busy} onClick={() => void retryPhotos(entry)}>
+            <Button
+              variant="tinted"
+              disabled={entry.trying}
+              onClick={() => void retryPhotos(entry)}
+            >
               {t("common.retry")}
             </Button>
             <Button
               variant="plain"
-              disabled={busy}
-              onClick={() => setUnsent((all) => all.filter((u) => u.diId !== entry.diId))}
+              disabled={entry.trying}
+              onClick={() => dropUnsentPhotos(entry.diId)}
             >
               {t("photo.drop")}
             </Button>
@@ -564,7 +577,11 @@ export function ReportFaultScreen({
             ))}
           </Section>
           <Actions>
-            <PhotoButton disabled={busy} onPhoto={(photo) => setPhotos((all) => [...all, photo])} />
+            <PhotoButton
+              disabled={busy}
+              onPreparing={setPreparing}
+              onPhoto={(photo) => setPhotos((all) => [...all, photo])}
+            />
           </Actions>
 
           {problems.length > 0 ? (
@@ -581,7 +598,7 @@ export function ReportFaultScreen({
           {submitError ? <ErrorBanner error={submitError} /> : null}
           <RefusalBanner lines={refusal} />
           <Actions>
-            <Button type="submit" variant="attention" disabled={busy}>
+            <Button type="submit" variant="attention" disabled={busy || preparing}>
               {busy ? t("di.submitting") : t("di.send")}
             </Button>
           </Actions>
