@@ -13,7 +13,7 @@ import {
   usePermitTypeName,
 } from "../permit-type-name";
 
-const lang = vi.hoisted(() => ({ current: "fr" }));
+const lang = vi.hoisted(() => ({ current: "fr", missing: false }));
 
 function lookup(catalog: unknown, key: string): string {
   const value = key
@@ -28,7 +28,10 @@ function lookup(catalog: unknown, key: string): string {
 
 vi.mock("react-i18next", () => ({
   useTranslation: () => ({
-    t: (key: string) => lookup(lang.current === "fr" ? frPermits : enPermits, key),
+    t: (key: string, o?: { defaultValue?: string }) =>
+      lang.missing
+        ? (o?.defaultValue ?? `[${key}]`)
+        : lookup(lang.current === "fr" ? frPermits : enPermits, key),
   }),
 }));
 
@@ -67,6 +70,16 @@ describe("shipped permit type names", () => {
     lang.current = "en";
     const en = renderHook(() => usePermitTypeName());
     expect(en.result.current("confined_space", "Confined space")).toBe("Confined space");
+  });
+
+  it("shows the code, never the key of the text, while the text is missing", () => {
+    lang.missing = true;
+    try {
+      const { result } = renderHook(() => usePermitTypeName());
+      expect(result.current("hot_work", "Hot work")).toBe("hot_work");
+    } finally {
+      lang.missing = false;
+    }
   });
 
   it("shows a name typed by the plant exactly as stored", () => {

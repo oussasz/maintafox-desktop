@@ -200,6 +200,8 @@ describe("NotificationInbox", () => {
     fireEvent.click(ack);
     await waitFor(() => expect(svc.acknowledgeNotification).toHaveBeenCalledWith(7));
     await waitFor(() => expect(heard).toHaveBeenCalledTimes(1));
+    // With its id: the banner takes it off even when its new read fails.
+    expect((heard.mock.calls[0]?.[0] as CustomEvent<number>).detail).toBe(7);
     window.removeEventListener("maintafox:safety-notice-acknowledged", heard);
   });
 

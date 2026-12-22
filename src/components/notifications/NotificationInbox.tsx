@@ -474,7 +474,9 @@ export function NotificationInbox({
                   await acknowledgeNotification(row.id);
                   // The sign-in banner shows the same notice: read it again.
                   if (SAFETY_NOTICE_CATEGORIES.has(row.category_code)) {
-                    window.dispatchEvent(new Event(SAFETY_NOTICE_ACKNOWLEDGED_EVENT));
+                    window.dispatchEvent(
+                      new CustomEvent<number>(SAFETY_NOTICE_ACKNOWLEDGED_EVENT, { detail: row.id }),
+                    );
                   }
                 })
               }
