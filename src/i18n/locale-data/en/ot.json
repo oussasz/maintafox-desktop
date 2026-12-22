@@ -896,7 +896,10 @@
       "toolNotUsed": "Tool not used: {{label}}",
       "partsNoneConfirmed": "Confirmed: no parts used",
       "partsNoneCleared": "No-parts confirmation cleared"
-    }
+    },
+    "sectionInterruptions": "Interruptions",
+    "interruptionOngoing": "ongoing",
+    "interruptionNoReason": "No reason recorded"
   },
   "subcontracting": {
     "title": "Contractor",

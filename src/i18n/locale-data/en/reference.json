@@ -619,5 +619,19 @@
     "measures": "Measures, documents and notifications",
     "messaging": "Messaging",
     "other": "Other lists"
+  },
+  "shippedDelayReason": {
+    "no_parts": "Awaiting spare parts",
+    "backordered": "Parts backordered",
+    "no_permit": "Permit not issued",
+    "permit_expired": "Permit expired or revoked",
+    "no_shutdown": "Shutdown window unavailable",
+    "vendor_delay": "Vendor or contractor delay",
+    "no_labor": "Insufficient labour",
+    "no_access": "Access to equipment denied",
+    "diagnosis": "Awaiting diagnosis result",
+    "other": "Other (see note)",
+    "permit_suspended": "Permit suspended",
+    "permit_ended": "Permit ended on another computer"
   }
 }

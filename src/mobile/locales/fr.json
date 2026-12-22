@@ -420,7 +420,21 @@
     "toTime": "Heure de fin",
     "timeHint": "Heure sur 24 h : 08:30 ou 0830.",
     "timeSpan": "Durée : {{duration}}",
-    "timeBackwards": "La fin doit être après le début."
+    "timeBackwards": "La fin doit être après le début.",
+    "shippedDelayReason": {
+      "no_parts": "En attente de pièces",
+      "backordered": "Pièces en rupture, livraison en attente",
+      "no_permit": "Permis non délivré",
+      "permit_expired": "Permis expiré ou retiré",
+      "no_shutdown": "Créneau d'arrêt indisponible",
+      "vendor_delay": "En attente du prestataire ou du fournisseur",
+      "no_labor": "Main-d'œuvre insuffisante",
+      "no_access": "Accès à l'équipement refusé",
+      "diagnosis": "En attente du résultat du diagnostic",
+      "other": "Autre (voir la note)",
+      "permit_suspended": "Permis suspendu",
+      "permit_ended": "Permis clos depuis un autre poste"
+    }
   },
   "scan": {
     "title": "Scanner",
@@ -684,7 +698,7 @@
     "comment": "Commentaire",
     "save": "Enregistrer",
     "takenElsewhere": "Cette pièce a été déclarée ailleurs entre-temps : rien n'a été envoyé.",
-    "overStock": "Disponible à cet emplacement : {{qty}}."
+    "overStock": "Quantité supérieure au stock. Disponible à cet emplacement : {{qty}}."
   },
   "coding": {
     "title": "Codification de la panne",
