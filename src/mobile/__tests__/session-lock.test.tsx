@@ -11,6 +11,7 @@ import { useSessionStore } from "@/store/session-store";
 import { mockInvoke } from "@/test/mocks/tauri";
 
 import { MobileApp } from "../MobileApp";
+import { isSignedIn } from "../hooks/use-session-phase";
 import { resetBackStepsForTests } from "../lib/back-steps";
 import { resetUnsentPhotosForTests } from "../lib/unsent-photos";
 import { signedInAnswers } from "../preview/fake-engine";
@@ -104,7 +105,10 @@ function engine(): IpcHandlers {
   return {
     ...guarded,
     get_session_info: info,
-    login: () => {
+    login: (args) => {
+      if ((args?.["payload"] as { password: string }).password !== PASSWORD) {
+        throw { code: "AUTH_ERROR", message: "Identifiant ou mot de passe invalide." };
+      }
       openSession();
       return { session_info: info() };
     },
@@ -256,12 +260,12 @@ describe("the lock screen", () => {
     expect(screen.queryByRole("alert")).toBeNull();
   });
 
-  it("says a wrong password in the words of the sign-in, and stays", async () => {
+  it("says a wrong password, and stays", async () => {
     await openApp();
     await idleUntilLocked();
     await unlock("faux");
     const lock = within(await lockScreen());
-    expect(await lock.findByText("Nom d'utilisateur ou mot de passe incorrect.")).toBeTruthy();
+    expect(await lock.findByText("Mot de passe incorrect")).toBeTruthy();
     expect((lock.getByLabelText("Mot de passe") as HTMLInputElement).value).toBe("");
     await unlock();
     await unlocked();
@@ -277,9 +281,15 @@ describe("the lock screen", () => {
     expect(screen.queryByText(LOCK_TITLE)).toBeNull();
   });
 
-  it("signs out", async () => {
+  it("signs out, after saying what is lost", async () => {
     await openApp();
     const lock = await idleUntilLocked();
+    fireEvent.click(lock.getByRole("button", { name: "Se déconnecter" }));
+    expect(lock.getByText("Une demande pas encore envoyée sera perdue.")).toBeTruthy();
+    fireEvent.click(lock.getByRole("button", { name: "Annuler" }));
+    expect(lock.getByRole("button", { name: "Déverrouiller" })).toBeTruthy();
+    expect(calls("logout")).toHaveLength(0);
+    fireEvent.click(lock.getByRole("button", { name: "Se déconnecter" }));
     fireEvent.click(lock.getByRole("button", { name: "Se déconnecter" }));
     expect(await screen.findByLabelText("Nom d'utilisateur")).toBeTruthy();
     expect(calls("logout")).toHaveLength(1);
@@ -332,26 +342,83 @@ describe("the lock screen", () => {
 });
 
 describe("a session that ended", () => {
-  it("goes to sign-in when an action finds it closed", async () => {
-    await openApp();
-    session = null;
-    fireEvent.click(screen.getByRole("button", { name: "Actualiser" }));
-    expect(await screen.findByLabelText("Nom d'utilisateur")).toBeTruthy();
-    expect(screen.getByText("Session expirée")).toBeTruthy();
-    expect(screen.queryByText(LOCK_TITLE)).toBeNull();
+  const endedScreen = () => screen.findByRole("dialog", { name: /Session expirée/ });
+  const back = () => waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
 
-    fireEvent.change(screen.getByLabelText("Nom d'utilisateur"), { target: { value: "k.benali" } });
-    fireEvent.change(screen.getByLabelText("Mot de passe"), { target: { value: PASSWORD } });
-    fireEvent.click(screen.getByRole("button", { name: "Se connecter" }));
-    expect(await screen.findByRole("button", { name: /Contrôle des courroies/ })).toBeTruthy();
+  async function signInAgain(password = PASSWORD) {
+    const again = within(await endedScreen());
+    fireEvent.change(again.getByLabelText("Mot de passe"), { target: { value: password } });
+    fireEvent.click(again.getByRole("button", { name: "Se connecter" }));
+    return again;
+  }
+
+  async function halfFilledRequest() {
+    fireEvent.click(screen.getByRole("button", { name: "Signaler" }));
+    fireEvent.change(await screen.findByLabelText("Objet"), { target: { value: "Fuite" } });
+  }
+
+  it("asks the same person to sign in again, and keeps their half-filled request", async () => {
+    const { container } = await openApp();
+    await halfFilledRequest();
+    session = null;
+    touch();
+    const again = await signInAgain("faux");
+    expect(container.hasAttribute("inert")).toBe(true);
+    expect(again.getByText("Karim Benali")).toBeTruthy();
+    expect(await again.findByText("Nom d'utilisateur ou mot de passe incorrect.")).toBeTruthy();
+    expect(calls("login")[0]?.[1]).toEqual({ payload: { username: "k.benali", password: "faux" } });
+    await signInAgain();
+    await back();
+    expect(calls("unlock_session")).toHaveLength(0);
+    expect(container.hasAttribute("inert")).toBe(false);
+    expect((screen.getByLabelText("Objet") as HTMLInputElement).value).toBe("Fuite");
   });
 
-  it("goes from the lock screen to sign-in once it can no longer be unlocked", async () => {
+  it("does the same from the lock screen once it can no longer be unlocked", async () => {
     await openApp();
+    await halfFilledRequest();
     await idleUntilLocked();
     vi.setSystemTime(Date.now() + HARD_EXPIRY_MS);
     fireEvent(document, new Event("visibilitychange"));
-    expect(await screen.findByLabelText("Nom d'utilisateur")).toBeTruthy();
-    expect(screen.queryByText(LOCK_TITLE)).toBeNull();
+    await signInAgain();
+    await back();
+    expect((screen.getByLabelText("Objet") as HTMLInputElement).value).toBe("Fuite");
+  });
+
+  it("reads again what was refused when it ended", async () => {
+    await openApp();
+    session = null;
+    fireEvent.click(screen.getByRole("button", { name: "Actualiser" }));
+    await signInAgain();
+    await back();
+    expect(await screen.findByRole("button", { name: /Contrôle des courroies/ })).toBeTruthy();
+    expect(screen.queryByRole("alert")).toBeNull();
+  });
+
+  it("keeps nothing for the next person after a sign-out", async () => {
+    await openApp();
+    await halfFilledRequest();
+    session = null;
+    touch();
+    const again = within(await endedScreen());
+    fireEvent.click(again.getByRole("button", { name: "Se déconnecter" }));
+    fireEvent.click(again.getByRole("button", { name: "Se déconnecter" }));
+    fireEvent.change(await screen.findByLabelText("Nom d'utilisateur"), {
+      target: { value: "k.benali" },
+    });
+    expect(screen.queryByRole("dialog")).toBeNull();
+    fireEvent.change(screen.getByLabelText("Mot de passe"), { target: { value: PASSWORD } });
+    fireEvent.click(screen.getByRole("button", { name: "Se connecter" }));
+    await screen.findByRole("button", { name: /Contrôle des courroies/ });
+    fireEvent.click(screen.getByRole("button", { name: "Signaler" }));
+    expect((screen.getByLabelText("Objet") as HTMLInputElement).value).toBe("");
+  });
+
+  it("is no longer theirs to save photos in, although the engine still reports the lock", async () => {
+    await openApp();
+    await idleUntilLocked();
+    expect(isSignedIn(12)).toBe(true);
+    vi.setSystemTime(Date.now() + HARD_EXPIRY_MS);
+    expect(isSignedIn(12)).toBe(false);
   });
 });

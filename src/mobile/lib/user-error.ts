@@ -10,6 +10,7 @@ export type UserErrorKind =
   | "serverUnreachable"
   | "serverError"
   | "badCredentials"
+  | "wrongPassword"
   | "accountLocked"
   | "sessionExpired"
   | "sessionLocked"
@@ -56,7 +57,7 @@ export interface UserError {
 }
 
 /** Where the failure happened: the same engine code means different things at sign-in. */
-export type ErrorContext = "signin" | "activation" | "general";
+export type ErrorContext = "signin" | "password" | "activation" | "general";
 
 /** The engine's own network failures (sync/transport/client.rs) and the HTTP client's wording. */
 const NETWORK_TEXT =
@@ -167,7 +168,8 @@ export function classifyError(err: unknown, context: ErrorContext = "general"): 
       return until ? { kind: "accountLocked", until } : { kind: "accountLocked" };
     }
     if (code === "AUTH_ERROR") {
-      return { kind: context === "signin" ? "badCredentials" : "sessionExpired" };
+      if (context === "signin") return { kind: "badCredentials" };
+      return { kind: context === "password" ? "wrongPassword" : "sessionExpired" };
     }
     const kind = ENGINE_CODES[code] ?? SERVER_CODES[code];
     if (kind) return { kind };
