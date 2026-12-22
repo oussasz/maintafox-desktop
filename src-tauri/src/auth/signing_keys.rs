@@ -7,8 +7,9 @@
 //! memory for the session and wiped at sign-out.
 //!
 //! A key is bound to the account's password hash at creation (`password_hash_digest`): any
-//! password change, reset or reactivation gives a new key at the next sign-in, and the server
-//! revokes the old one when it judges that change (§6). An old key is never re-attested.
+//! password change, reset or reactivation gives a new key, and the server revokes the old one when
+//! it judges that change (§6). The user's own change gives it at once ([`replace_local_key`]); any
+//! other change, at their next sign-in. An old key is never re-attested.
 //!
 //! Signed messages (§7): an ASCII tag, then each field as `<u32 big-endian length><UTF-8 bytes>`.
 //! The payload digest is always recomputed from `payload_json`. The cross-language vector
@@ -297,9 +298,12 @@ pub fn unwrap_key(
 // ── Keys held in memory ────────────────────────────────────────────────────────────────────
 //
 // The signed-in user's key (`Store::Session`) is held here by user sync id so the sync push can
-// sign the session's own changes. A second signer's key (`Store::Cosigner`) is staged when their
-// password is checked and taken once by `auth::second_signer` when the action commits, to sign
-// that action's item right away (`sync::signing::cosign_committed`). Every key is released when the session is created or cleared
+// sign the session's own changes. A key the user replaced by changing their password in this
+// session (`Store::Replaced`, by key id) is kept beside it, with the same end: it may still sign
+// what comes up to that password change, never later (`sync::signing::key_standing`). A second
+// signer's key (`Store::Cosigner`) is staged when their password is checked and taken once by
+// `auth::second_signer` when the action commits, to sign that action's item right away
+// (`sync::signing::cosign_committed`). Every key is released when the session is created or cleared
 // (`SessionManager`); dropping the last reference wipes it. Tests keep one store per thread
 // (each `#[tokio::test]` runs on its own thread), so parallel tests never share keys.
 
@@ -322,15 +326,18 @@ const COSIGNER_WINDOW_MINUTES: i64 = 5;
 #[derive(Clone, Copy)]
 enum Store {
     Session,
+    Replaced,
     Cosigner,
 }
 
 #[cfg(not(test))]
 fn with_store<R>(store: Store, f: impl FnOnce(&mut KeyMap) -> R) -> Option<R> {
     static SESSION: std::sync::OnceLock<std::sync::Mutex<KeyMap>> = std::sync::OnceLock::new();
+    static REPLACED: std::sync::OnceLock<std::sync::Mutex<KeyMap>> = std::sync::OnceLock::new();
     static COSIGNER: std::sync::OnceLock<std::sync::Mutex<KeyMap>> = std::sync::OnceLock::new();
     let cell = match store {
         Store::Session => &SESSION,
+        Store::Replaced => &REPLACED,
         Store::Cosigner => &COSIGNER,
     };
     // A poisoned lock still holds plain data: recover it, so a release is never skipped.
@@ -345,10 +352,12 @@ fn with_store<R>(store: Store, f: impl FnOnce(&mut KeyMap) -> R) -> Option<R> {
 fn with_store<R>(store: Store, f: impl FnOnce(&mut KeyMap) -> R) -> Option<R> {
     thread_local! {
         static SESSION: std::cell::RefCell<KeyMap> = std::cell::RefCell::new(KeyMap::new());
+        static REPLACED: std::cell::RefCell<KeyMap> = std::cell::RefCell::new(KeyMap::new());
         static COSIGNER: std::cell::RefCell<KeyMap> = std::cell::RefCell::new(KeyMap::new());
     }
     let cell = match store {
         Store::Session => &SESSION,
+        Store::Replaced => &REPLACED,
         Store::Cosigner => &COSIGNER,
     };
     Some(cell.with(|keys| f(&mut keys.borrow_mut())))
@@ -398,6 +407,47 @@ pub fn held_key(user_sync_id: &str) -> Option<std::sync::Arc<UnlockedSigningKey>
     .flatten()
 }
 
+/// Holds the key made by a password change of the signed-in user in place of the one it replaces.
+/// The replaced key stays held until the same session end: the password change itself, and what was
+/// changed before it, must reach the server under its signature.
+pub fn hold_replacement_key(
+    key: UnlockedSigningKey,
+    session_expires_at: chrono::DateTime<chrono::Utc>,
+) -> std::sync::Arc<UnlockedSigningKey> {
+    let replaced = with_store(Store::Session, |keys| {
+        live_entry(keys, &key.user_sync_id).map(|held| (held.key.clone(), held.deadline))
+    })
+    .flatten();
+    if let Some((replaced, deadline)) = replaced {
+        with_store(Store::Replaced, |keys| {
+            sweep_expired(keys);
+            keys.insert(
+                replaced.key_id.clone(),
+                HeldKey {
+                    key: replaced,
+                    deadline,
+                    after_outbox_id: 0,
+                },
+            )
+        });
+    }
+    hold_session_key(key, session_expires_at)
+}
+
+/// Every key of `user_sync_id` held in this session: the current one and those it replaced.
+pub fn held_keys(user_sync_id: &str) -> Vec<std::sync::Arc<UnlockedSigningKey>> {
+    let mut held = with_store(Store::Replaced, |keys| {
+        sweep_expired(keys);
+        keys.values()
+            .filter(|held| held.key.user_sync_id == user_sync_id)
+            .map(|held| held.key.clone())
+            .collect::<Vec<_>>()
+    })
+    .unwrap_or_default();
+    held.extend(held_key(user_sync_id));
+    held
+}
+
 /// Stages a second signer's key after they typed their password for an action of this session
 /// (`auth::second_signer`). It signs nothing by itself: it is taken once when the action commits
 /// ([`take_cosigner_key`]), dropped when it did not, after a short window, or with the session.
@@ -431,6 +481,7 @@ pub fn take_cosigner_key(user_sync_id: &str) -> Option<(std::sync::Arc<UnlockedS
 /// Releases every held key (sign-out, session expiry, tenant change, new session).
 pub fn release_session_keys() {
     with_store(Store::Session, KeyMap::clear);
+    with_store(Store::Replaced, KeyMap::clear);
     with_store(Store::Cosigner, KeyMap::clear);
 }
 
@@ -542,6 +593,20 @@ async fn insert_local_key(
     ))
     .await?;
     Ok(())
+}
+
+/// Stores `key` as the user's current key on this PC, bound to the account's new password hash, and
+/// retires the one it replaces. For the transaction that writes the user's own password change:
+/// the key and the password change together or not at all.
+pub async fn replace_local_key(
+    conn: &impl ConnectionTrait,
+    user_id: i64,
+    key: &UnlockedSigningKey,
+    wrapped: &WrappedKey,
+    new_password_hash: &str,
+) -> AppResult<()> {
+    retire_local_keys(conn, user_id, "password_changed").await?;
+    insert_local_key(conn, user_id, key, wrapped, &password_hash_digest(new_password_hash)).await
 }
 
 /// Unlocks the user's key with the password they just proved, creating a new key when there is

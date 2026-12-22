@@ -4,8 +4,12 @@
 use chrono::{TimeDelta, Utc};
 use sea_orm::DatabaseConnection;
 
-use super::capture::{current_capture_actor, drain_capture_journal, set_capture_actor, CaptureActor};
-use super::test_support::{exec, started_device_db, RowFactory};
+use super::capture::{
+    current_capture_actor, drain_capture_journal, restage_current_state, set_capture_actor, CaptureActor,
+};
+use super::signing::{EnrolTiming, EnrolWait};
+use super::test_support::{exec, scalar_i64, started_device_db, CreatedRow, RowFactory};
+use crate::auth::signing_keys::{self, password_hash_digest, UnlockedSigningKey};
 
 /// Local account id used for a test user sync id (the stored session row names it).
 fn local_id(user_sync_id: &str) -> i64 {
@@ -523,8 +527,19 @@ async fn a_rewritten_item_loses_its_signatures() {
 async fn unsent_own_account(db: &DatabaseConnection, factory: &mut RowFactory) -> String {
     set_capture_actor(db, None).await.expect("no actor");
     let row = factory.create(db, "user_accounts").await.expect("account");
+    exec(
+        db,
+        "UPDATE user_accounts SET password_hash = ? WHERE id = ?",
+        vec![format!("hash-of-{}", row.entity_sync_id).into(), row.rowid.into()],
+    )
+    .await;
     drain_capture_journal(db).await.expect("drain");
     row.entity_sync_id
+}
+
+/// The password [`unsent_own_account`] gave the account, as a key made for it is bound to it.
+fn account_password(account: &str) -> String {
+    password_hash_digest(&format!("hash-of-{account}"))
 }
 
 /// An enrolment attempt that answers `outcomes` in turn and counts its calls.
@@ -546,6 +561,14 @@ fn scripted_enrolment(
 const RETRY_POLL: std::time::Duration = std::time::Duration::from_millis(5);
 const RETRY_WINDOW: std::time::Duration = std::time::Duration::from_secs(10);
 
+fn wait(timing: EnrolTiming) -> EnrolWait {
+    EnrolWait {
+        timing,
+        poll: RETRY_POLL,
+        window: RETRY_WINDOW,
+    }
+}
+
 /// Refused while the account had not reached the server: enrols again as soon as the server
 /// accepted the account (the founding administrator's first sign-in).
 #[tokio::test]
@@ -555,7 +578,9 @@ async fn enrolment_refused_before_the_account_reached_the_server_is_retried_afte
     let mut factory = RowFactory::new();
     let account = unsent_own_account(&db, &mut factory).await;
     assert_eq!(
-        own_account_upload(&db, &account).await.expect("state"),
+        own_account_upload(&db, &account, &account_password(&account))
+            .await
+            .expect("state"),
         OwnAccountUpload::Waiting
     );
 
@@ -573,9 +598,16 @@ async fn enrolment_refused_before_the_account_reached_the_server_is_retried_afte
         })
     };
     let (calls, attempt) = scripted_enrolment(vec![EnrolOutcome::Refused, EnrolOutcome::Enrolled]);
-    let outcome = enrol_when_account_reaches_server(&db, &account, attempt, || true, RETRY_POLL, RETRY_WINDOW)
-        .await
-        .expect("enrol");
+    let outcome = enrol_when_account_reaches_server(
+        &db,
+        &account,
+        &account_password(&account),
+        attempt,
+        || true,
+        wait(EnrolTiming::AtOnce),
+    )
+    .await
+    .expect("enrol");
     acker.await.expect("acker");
     assert_eq!(outcome, EnrolOutcome::Enrolled);
     assert_eq!(
@@ -595,13 +627,22 @@ async fn enrolment_refused_for_an_account_already_on_the_server_is_not_retried()
     let account = unsent_own_account(&db, &mut factory).await;
     exec(&db, "UPDATE sync_outbox SET status = 'acked'", vec![]).await;
     assert_eq!(
-        own_account_upload(&db, &account).await.expect("state"),
+        own_account_upload(&db, &account, &account_password(&account))
+            .await
+            .expect("state"),
         OwnAccountUpload::Accepted
     );
     let (calls, attempt) = scripted_enrolment(vec![EnrolOutcome::Refused, EnrolOutcome::Enrolled]);
-    let outcome = enrol_when_account_reaches_server(&db, &account, attempt, || true, RETRY_POLL, RETRY_WINDOW)
-        .await
-        .expect("enrol");
+    let outcome = enrol_when_account_reaches_server(
+        &db,
+        &account,
+        &account_password(&account),
+        attempt,
+        || true,
+        wait(EnrolTiming::AtOnce),
+    )
+    .await
+    .expect("enrol");
     assert_eq!(
         (outcome, calls.load(std::sync::atomic::Ordering::SeqCst)),
         (EnrolOutcome::Refused, 1)
@@ -610,13 +651,22 @@ async fn enrolment_refused_for_an_account_already_on_the_server_is_not_retried()
     // Received from the server: nothing of it in this PC's outbox.
     exec(&db, "DELETE FROM sync_outbox", vec![]).await;
     assert_eq!(
-        own_account_upload(&db, &account).await.expect("state"),
+        own_account_upload(&db, &account, &account_password(&account))
+            .await
+            .expect("state"),
         OwnAccountUpload::Settled
     );
     let (calls, attempt) = scripted_enrolment(vec![EnrolOutcome::Refused, EnrolOutcome::Enrolled]);
-    let outcome = enrol_when_account_reaches_server(&db, &account, attempt, || true, RETRY_POLL, RETRY_WINDOW)
-        .await
-        .expect("enrol");
+    let outcome = enrol_when_account_reaches_server(
+        &db,
+        &account,
+        &account_password(&account),
+        attempt,
+        || true,
+        wait(EnrolTiming::AtOnce),
+    )
+    .await
+    .expect("enrol");
     assert_eq!(
         (outcome, calls.load(std::sync::atomic::Ordering::SeqCst)),
         (EnrolOutcome::Refused, 1)
@@ -626,9 +676,16 @@ async fn enrolment_refused_for_an_account_already_on_the_server_is_not_retried()
     let account2 = unsent_own_account(&db, &mut factory).await;
     for first in [EnrolOutcome::Enrolled, EnrolOutcome::Locked] {
         let (calls, attempt) = scripted_enrolment(vec![first, EnrolOutcome::Enrolled]);
-        let outcome = enrol_when_account_reaches_server(&db, &account2, attempt, || true, RETRY_POLL, RETRY_WINDOW)
-            .await
-            .expect("enrol");
+        let outcome = enrol_when_account_reaches_server(
+            &db,
+            &account2,
+            &account_password(&account2),
+            attempt,
+            || true,
+            wait(EnrolTiming::AtOnce),
+        )
+        .await
+        .expect("enrol");
         assert_eq!((outcome, calls.load(std::sync::atomic::Ordering::SeqCst)), (first, 1));
     }
 }
@@ -650,9 +707,16 @@ async fn enrolment_wait_ends_on_a_refused_account_or_at_sign_out() {
         })
     };
     let (calls, attempt) = scripted_enrolment(vec![EnrolOutcome::Refused, EnrolOutcome::Enrolled]);
-    let outcome = enrol_when_account_reaches_server(&db, &account, attempt, || true, RETRY_POLL, RETRY_WINDOW)
-        .await
-        .expect("enrol");
+    let outcome = enrol_when_account_reaches_server(
+        &db,
+        &account,
+        &account_password(&account),
+        attempt,
+        || true,
+        wait(EnrolTiming::AtOnce),
+    )
+    .await
+    .expect("enrol");
     rejecter.await.expect("rejecter");
     assert_eq!(
         (outcome, calls.load(std::sync::atomic::Ordering::SeqCst)),
@@ -661,9 +725,16 @@ async fn enrolment_wait_ends_on_a_refused_account_or_at_sign_out() {
 
     let account2 = unsent_own_account(&db, &mut factory).await;
     let (calls, attempt) = scripted_enrolment(vec![EnrolOutcome::Unavailable, EnrolOutcome::Enrolled]);
-    let outcome = enrol_when_account_reaches_server(&db, &account2, attempt, || false, RETRY_POLL, RETRY_WINDOW)
-        .await
-        .expect("enrol");
+    let outcome = enrol_when_account_reaches_server(
+        &db,
+        &account2,
+        &account_password(&account2),
+        attempt,
+        || false,
+        wait(EnrolTiming::AtOnce),
+    )
+    .await
+    .expect("enrol");
     assert_eq!(
         (outcome, calls.load(std::sync::atomic::Ordering::SeqCst)),
         (EnrolOutcome::Unavailable, 1),
@@ -696,11 +767,357 @@ async fn enrolment_retries_when_the_account_is_acknowledged_during_the_refused_a
             }
         }
     };
-    let outcome = enrol_when_account_reaches_server(&db, &account, attempt, || true, RETRY_POLL, RETRY_WINDOW)
-        .await
-        .expect("enrol");
+    let outcome = enrol_when_account_reaches_server(
+        &db,
+        &account,
+        &account_password(&account),
+        attempt,
+        || true,
+        wait(EnrolTiming::AtOnce),
+    )
+    .await
+    .expect("enrol");
     assert_eq!(
         (outcome, calls.load(std::sync::atomic::Ordering::SeqCst)),
         (EnrolOutcome::Enrolled, 2)
     );
+}
+
+/// After a password change the enrolment waits for the server to accept that change, without a
+/// first attempt (the server would refuse and count it): the account sent when it was created says
+/// nothing of the new password. Once accepted, it is tried until the server is reached.
+#[tokio::test]
+async fn the_new_keys_enrolment_waits_for_the_password_change_itself() {
+    use crate::sync::signing::{enrol_when_account_reaches_server, own_account_upload, EnrolOutcome, OwnAccountUpload};
+    use std::sync::atomic::Ordering;
+    let db = started_device_db().await;
+    let mut factory = RowFactory::new();
+    let account = unsent_own_account(&db, &mut factory).await;
+    exec(&db, "UPDATE sync_outbox SET status = 'acked'", vec![]).await;
+    exec(
+        &db,
+        "UPDATE user_accounts SET password_hash = 'hash-new' WHERE entity_sync_id = ?",
+        vec![account.clone().into()],
+    )
+    .await;
+    let new_password = password_hash_digest("hash-new");
+    // Captured, then staged: waiting either way.
+    for _ in 0..2 {
+        assert_eq!(
+            own_account_upload(&db, &account, &new_password).await.expect("state"),
+            OwnAccountUpload::Waiting
+        );
+        drain_capture_journal(&db).await.expect("drain");
+    }
+    assert_eq!(
+        own_account_upload(&db, &account, &account_password(&account))
+            .await
+            .expect("state"),
+        OwnAccountUpload::Accepted,
+        "the first password reached the server"
+    );
+
+    // Signed out before the change was accepted: never tried.
+    let (calls, attempt) = scripted_enrolment(vec![EnrolOutcome::Enrolled]);
+    let after_change = || wait(EnrolTiming::AfterPasswordChange);
+    let outcome = enrol_when_account_reaches_server(&db, &account, &new_password, attempt, || false, after_change())
+        .await
+        .expect("enrol");
+    assert_eq!((outcome, calls.load(Ordering::SeqCst)), (EnrolOutcome::Unavailable, 0));
+
+    let (calls, attempt) = scripted_enrolment(vec![EnrolOutcome::Unavailable, EnrolOutcome::Enrolled]);
+    let acker = {
+        let db = db.clone();
+        let calls = calls.clone();
+        tokio::spawn(async move {
+            tokio::time::sleep(std::time::Duration::from_millis(40)).await;
+            let before_the_ack = calls.load(Ordering::SeqCst);
+            exec(&db, "UPDATE sync_outbox SET status = 'acked'", vec![]).await;
+            before_the_ack
+        })
+    };
+    let outcome = enrol_when_account_reaches_server(&db, &account, &new_password, attempt, || true, after_change())
+        .await
+        .expect("enrol");
+    assert_eq!(
+        acker.await.expect("acker"),
+        0,
+        "not tried before the change is accepted"
+    );
+    assert_eq!((outcome, calls.load(Ordering::SeqCst)), (EnrolOutcome::Enrolled, 2));
+}
+
+// ── Password change of the signed-in user (design §6) ──────────────────────────────────────
+
+const USER: &str = "user-u";
+
+/// The sync server's rules for keys: the items of an exchange are judged in order, a signature by a
+/// key it does not know (or revoked) refuses the item, and a changed password revokes every key of
+/// the user from there on.
+struct KeyServer {
+    keys: std::collections::HashSet<String>,
+    password: Option<String>,
+}
+
+impl KeyServer {
+    fn knowing(key_ids: &[&str]) -> Self {
+        Self {
+            keys: key_ids.iter().map(ToString::to_string).collect(),
+            password: None,
+        }
+    }
+
+    /// The user's key enrolled with the server, as [`super::signing::enrol_key`] records it.
+    async fn enrol(&mut self, db: &DatabaseConnection, key_id: &str) {
+        self.keys.insert(key_id.to_string());
+        signing_keys::mark_enrolled(db, key_id).await.expect("enrolled");
+    }
+
+    /// One exchange: every item sent must be accepted. Returns the signed ones, with their key.
+    async fn exchange(&mut self, db: &DatabaseConnection) -> Vec<(String, String)> {
+        let push = super::queries::get_sync_push_payload(db, Some(1000))
+            .await
+            .expect("push");
+        let mut accepted = Vec::new();
+        for item in &push.outbox_batch {
+            let signatures: Vec<super::transport::wire::WireSignature> = item
+                .signatures_json
+                .as_deref()
+                .map(|s| serde_json::from_str(s).expect("signatures"))
+                .unwrap_or_default();
+            for signature in signatures {
+                assert!(
+                    self.keys.contains(&signature.key_id),
+                    "signing_key_revoked: {} {}",
+                    item.entity_type,
+                    item.entity_sync_id
+                );
+                accepted.push((item.entity_type.clone(), signature.key_id));
+            }
+            if item.entity_type == "user_accounts" && item.entity_sync_id == USER {
+                let payload: serde_json::Value = serde_json::from_str(&item.payload_json).expect("payload");
+                let password = payload["password_hash"].as_str().map(str::to_string);
+                if self.password.is_some() && self.password != password {
+                    self.keys.clear();
+                }
+                self.password = password;
+            }
+            exec(
+                db,
+                "UPDATE sync_outbox SET status = 'acked' WHERE id = ?",
+                vec![item.id.into()],
+            )
+            .await;
+        }
+        accepted
+    }
+}
+
+/// `USER` signed in on an activated PC, their key held, with a record to change.
+async fn signed_in_with_key(db: &DatabaseConnection, enrolled: bool) -> (String, CreatedRow) {
+    crate::commands::product_license::record_activation_claim_for_tests(db, "tenant-1", "fp-1", "token-1")
+        .await
+        .expect("activation claim");
+    let key = user_with_key(db, USER, enrolled).await;
+    let key_id = key.key_id().to_string();
+    let row = RowFactory::new()
+        .create(db, "user_scope_assignments")
+        .await
+        .expect("row");
+    sign_in(db, USER).await;
+    signing_keys::release_session_keys();
+    signing_keys::hold_session_key(key, session_end());
+    (key_id, row)
+}
+
+async fn user_id(db: &DatabaseConnection) -> i64 {
+    scalar_i64(
+        db,
+        "SELECT id FROM user_accounts WHERE entity_sync_id = ?",
+        vec![USER.into()],
+    )
+    .await
+}
+
+/// The signing part of `change_password_and_rotate`: returns the new key's id.
+async fn change_password(db: &DatabaseConnection, new_password: &str, new_hash: &str) -> String {
+    drain_capture_journal(db).await.expect("drain");
+    exec(
+        db,
+        "UPDATE user_accounts SET password_hash = ? WHERE entity_sync_id = ?",
+        vec![new_hash.into(), USER.into()],
+    )
+    .await;
+    let (key, wrapped): (UnlockedSigningKey, _) = signing_keys::generate_wrapped(new_password, USER).expect("new key");
+    super::signing::replace_key_with_password(db, user_id(db).await, &key, &wrapped, new_hash)
+        .await
+        .expect("replace");
+    signing_keys::hold_replacement_key(key, session_end())
+        .key_id()
+        .to_string()
+}
+
+fn sent(items: &[(&str, &str)]) -> Vec<(String, String)> {
+    items
+        .iter()
+        .map(|(entity_type, key_id)| (entity_type.to_string(), key_id.to_string()))
+        .collect()
+}
+
+const RECORD: &str = "user_scope_assignments";
+const ACCOUNT: &str = "user_accounts";
+
+/// A change captured before the password change, and the password change, reach the server under
+/// the old key; the next change of the same record waits for the new key, then goes: nothing is
+/// refused, without a sign-out.
+#[tokio::test]
+async fn after_a_password_change_the_session_goes_on_with_the_new_key() {
+    let db = started_device_db().await;
+    let (old, row) = signed_in_with_key(&db, true).await;
+    let mut server = KeyServer::knowing(&[&old]);
+    set_reference(&db, row.rowid, "before").await;
+    let new = change_password(&db, "pw-new-12345", "hash-new").await;
+    assert_ne!(new, old);
+    set_reference(&db, row.rowid, "after").await;
+
+    assert_eq!(
+        server.exchange(&db).await,
+        sent(&[(RECORD, old.as_str()), (ACCOUNT, old.as_str())])
+    );
+    assert_eq!(server.exchange(&db).await, vec![], "waits for the new key");
+    assert!(signatures(&db, &row.entity_sync_id)
+        .await
+        .last()
+        .expect("item")
+        .is_empty());
+
+    server.enrol(&db, &new).await;
+    assert_eq!(server.exchange(&db).await, sent(&[(RECORD, new.as_str())]));
+    signing_keys::release_session_keys();
+}
+
+/// The server does not know the old key yet when the password changes (its enrolment still
+/// running): the change is signed with it at once but sent only once that key is enrolled, then
+/// the new key follows.
+#[tokio::test]
+async fn a_password_change_waits_for_an_old_key_not_enrolled_yet() {
+    let db = started_device_db().await;
+    let (old, row) = signed_in_with_key(&db, false).await;
+    let mut server = KeyServer::knowing(&[]);
+    set_reference(&db, row.rowid, "before").await;
+    let new = change_password(&db, "pw-new-12345", "hash-new").await;
+    set_reference(&db, row.rowid, "after").await;
+
+    assert_eq!(server.exchange(&db).await, vec![]);
+    let account = signatures(&db, USER).await;
+    assert_eq!(account.last().expect("change")[0].key_id, old, "already signed");
+    assert_eq!(awaiting(&db, USER).await.last(), Some(&true), "held");
+
+    server.enrol(&db, &old).await;
+    assert_eq!(
+        server.exchange(&db).await,
+        sent(&[(RECORD, old.as_str()), (ACCOUNT, old.as_str())])
+    );
+    server.enrol(&db, &new).await;
+    assert_eq!(server.exchange(&db).await, sent(&[(RECORD, new.as_str())]));
+    signing_keys::release_session_keys();
+}
+
+/// Password changed offline, then signed out before anything was sent: the signatures are stored
+/// with the change, so both items still go, and the next sign-in with the new password finds the
+/// new key for what followed.
+#[tokio::test]
+async fn a_password_change_made_offline_is_sent_after_the_session_ended() {
+    let db = started_device_db().await;
+    let (old, row) = signed_in_with_key(&db, true).await;
+    let mut server = KeyServer::knowing(&[&old]);
+    set_reference(&db, row.rowid, "before").await;
+    let new = change_password(&db, "pw-new-12345", "hash-new").await;
+    set_reference(&db, row.rowid, "after").await;
+    super::signing::end_signing_session(&db).await.expect("sign out");
+    assert!(signing_keys::held_keys(USER).is_empty(), "both keys released");
+
+    assert_eq!(
+        server.exchange(&db).await,
+        sent(&[(RECORD, old.as_str()), (ACCOUNT, old.as_str())])
+    );
+    let key = signing_keys::unlock_or_create(&db, user_id(&db).await, USER, "pw-new-12345", "hash-new")
+        .await
+        .expect("sign in again");
+    assert_eq!(key.key_id(), new);
+    signing_keys::hold_session_key(key, session_end());
+    server.enrol(&db, &new).await;
+    assert_eq!(server.exchange(&db).await, sent(&[(RECORD, new.as_str())]));
+    signing_keys::release_session_keys();
+}
+
+/// A change signed before the password change but held back while that change went ahead (a
+/// conflict on its record, a dead letter): the old signature would now be refused, so it is made
+/// again with the new key instead of being sent.
+#[tokio::test]
+async fn an_item_left_behind_by_the_password_change_is_signed_again() {
+    let db = started_device_db().await;
+    let (old, row) = signed_in_with_key(&db, true).await;
+    let mut server = KeyServer::knowing(&[&old]);
+    set_reference(&db, row.rowid, "held").await;
+    drain_capture_journal(&db).await.expect("drain");
+    super::signing::sign_pending_items(&db, "tenant-1").await.expect("sign");
+    let set_held_status = |status: &'static str| {
+        exec(
+            &db,
+            "UPDATE sync_outbox SET status = ? WHERE entity_sync_id = ? AND maker_user_sync_id = ?",
+            vec![status.into(), row.entity_sync_id.clone().into(), USER.into()],
+        )
+    };
+    set_held_status("dead_letter").await;
+    let new = change_password(&db, "pw-new-12345", "hash-new").await;
+    assert_eq!(server.exchange(&db).await, sent(&[(ACCOUNT, old.as_str())]));
+
+    set_held_status("pending").await;
+    assert_eq!(server.exchange(&db).await, vec![], "not sent with the revoked key");
+    server.enrol(&db, &new).await;
+    assert_eq!(server.exchange(&db).await, sent(&[(RECORD, new.as_str())]));
+    signing_keys::release_session_keys();
+}
+
+/// Two password changes before the first is sent: each is signed with the key it replaces, and
+/// each key signs only up to the change that replaced it.
+#[tokio::test]
+async fn two_password_changes_in_a_row_are_signed_one_after_the_other() {
+    let db = started_device_db().await;
+    let (first, row) = signed_in_with_key(&db, true).await;
+    let mut server = KeyServer::knowing(&[&first]);
+    let second = change_password(&db, "pw-second-1", "hash-second").await;
+    set_reference(&db, row.rowid, "between").await;
+    let third = change_password(&db, "pw-third-12", "hash-third").await;
+    set_reference(&db, row.rowid, "last").await;
+
+    assert_eq!(server.exchange(&db).await, sent(&[(ACCOUNT, first.as_str())]));
+    server.enrol(&db, &second).await;
+    assert_eq!(
+        server.exchange(&db).await,
+        sent(&[(RECORD, second.as_str()), (ACCOUNT, second.as_str())])
+    );
+    server.enrol(&db, &third).await;
+    assert_eq!(server.exchange(&db).await, sent(&[(RECORD, third.as_str())]));
+    signing_keys::release_session_keys();
+}
+
+/// The password change itself met another change of the account on the server, and the user keeps
+/// theirs: it is staged again, and still signed with the old key, the only one the server knows.
+#[tokio::test]
+async fn a_password_change_kept_after_a_conflict_is_signed_with_the_old_key() {
+    let db = started_device_db().await;
+    let (old, _row) = signed_in_with_key(&db, true).await;
+    let mut server = KeyServer::knowing(&[&old]);
+    change_password(&db, "pw-new-12345", "hash-new").await;
+    exec(
+        &db,
+        "UPDATE sync_outbox SET status = 'superseded' WHERE entity_type = ? AND entity_sync_id = ? AND maker_user_sync_id = ?",
+        vec![ACCOUNT.into(), USER.into(), USER.into()],
+    )
+    .await;
+    restage_current_state(&db, ACCOUNT, USER, &[]).await.expect("keep mine");
+    assert_eq!(server.exchange(&db).await, sent(&[(ACCOUNT, old.as_str())]));
+    signing_keys::release_session_keys();
 }

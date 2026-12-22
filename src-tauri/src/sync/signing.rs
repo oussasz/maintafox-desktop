@@ -7,12 +7,18 @@
 //!   maker's enrolled key is held in this session (only the maker's own key: an item made in V's
 //!   session waits for V), plus the signature of a second signer named in its author fields whose
 //!   password was typed for it in this session.
+//! - **Password change** (§6): the server revokes every key of a user from the change of their
+//!   password on. The change itself, and what is before it in the outbox, are signed with the key
+//!   it replaces; what comes after waits for the new key, enrolled once the server accepted the
+//!   change ([`key_standing`], [`spawn_enrolment_if_needed`]).
 //! - **Holding back**: an item with a maker that is not signed by them yet is not sent, nor are
 //!   the later changes of the same record (they are built on it). It waits for the maker's next
 //!   sign-in on this PC. Likewise an item that sets or changes an author field (or what that
 //!   field vouches for) naming someone other than its maker is held until that person signed it
 //!   (`sync_outbox.awaiting_signers_json`, design §9 "never sent"; the server's rule 4 would
 //!   refuse it).
+
+use std::collections::HashMap;
 
 use base64::Engine as _;
 use sea_orm::{ConnectionTrait, DatabaseBackend, DatabaseConnection, Statement};
@@ -28,8 +34,9 @@ const MAX_SIGNATURES: usize = 8;
 
 /// SQL over the outbox alias `o`: an earlier or this unsent change of the same record still waits
 /// for its maker's signature, or for a second signer it names ([`sign_pending_items`] writes
-/// `awaiting_signers_json`: `'[]'` when nobody else must sign, NULL while not judged yet, so an
-/// item never judged is held, never sent).
+/// `awaiting_signers_json`: the people whose signature is missing or whose key is not enrolled yet,
+/// `'[]'` when there is none, NULL while not judged yet, so an item never judged is held, never
+/// sent).
 pub(crate) const AWAITING_MAKER_SIGNATURE_SQL: &str = "EXISTS (
     SELECT 1 FROM sync_outbox w
     WHERE w.entity_type = o.entity_type AND w.entity_sync_id = o.entity_sync_id AND w.id <= o.id
@@ -39,16 +46,114 @@ pub(crate) const AWAITING_MAKER_SIGNATURE_SQL: &str = "EXISTS (
                SELECT 1 FROM json_each(COALESCE(w.signatures_json, '[]')) s
                WHERE json_extract(s.value, '$.user_sync_id') = w.maker_user_sync_id)))";
 
-async fn key_is_enrolled(conn: &impl ConnectionTrait, key_id: &str) -> AppResult<bool> {
-    Ok(conn
+/// What a key of this PC may still sign, as the server will judge it.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+struct KeyStanding {
+    /// The server knows the key.
+    enrolled: bool,
+    /// The last outbox item the key may sign: every item ([`KeyStanding::ANY_ITEM`]) for the
+    /// current key of its user, up to the password change that replaced it otherwise, and none
+    /// ([`KeyStanding::NO_ITEM`]) once that change left this PC.
+    last_item: i64,
+}
+
+impl KeyStanding {
+    const ANY_ITEM: i64 = i64::MAX;
+    const NO_ITEM: i64 = 0;
+
+    fn may_sign(self, item_id: i64) -> bool {
+        item_id <= self.last_item
+    }
+}
+
+/// The standing of `key_id`. The server judges the items of a push in outbox order and revokes a
+/// user's keys when it accepts the change of their password: a replaced key is good up to that
+/// change (the first item of the account that carries the password of the next key) while it is
+/// still to be sent, and worth nothing once it was sent or when it was made on another PC.
+async fn key_standing(conn: &impl ConnectionTrait, key_id: &str) -> AppResult<KeyStanding> {
+    let read = |e: sea_orm::DbErr| AppError::SyncError(format!("signing key standing: {e}"));
+    let key = conn
         .query_one(Statement::from_sql_and_values(
             DatabaseBackend::Sqlite,
-            "SELECT 1 AS ok FROM user_signing_keys_local
-             WHERE key_id = ? AND enrolled_at IS NOT NULL AND retired_at IS NULL",
+            "SELECT k.user_sync_id, k.enrolled_at IS NOT NULL AS enrolled, k.retired_at IS NOT NULL AS retired,
+                    (SELECT n.password_hash_digest FROM user_signing_keys_local n
+                     WHERE n.user_id = k.user_id AND n.id > k.id ORDER BY n.id LIMIT 1) AS next_password
+             FROM user_signing_keys_local k WHERE k.key_id = ?",
             [key_id.into()],
         ))
-        .await?
-        .is_some())
+        .await?;
+    let Some(key) = key else {
+        return Ok(KeyStanding {
+            enrolled: false,
+            last_item: KeyStanding::NO_ITEM,
+        });
+    };
+    let enrolled = key.try_get::<i64>("", "enrolled").map_err(read)? != 0;
+    let last_item = if key.try_get::<i64>("", "retired").map_err(read)? == 0 {
+        KeyStanding::ANY_ITEM
+    } else {
+        let user_sync_id: String = key.try_get("", "user_sync_id").map_err(read)?;
+        let next_password: Option<String> = key.try_get("", "next_password").map_err(read)?;
+        match next_password {
+            Some(digest) => account_items_with_password(conn, &user_sync_id, &digest)
+                .await?
+                .first()
+                .filter(|item| item.status == "pending")
+                .map_or(KeyStanding::NO_ITEM, |item| item.id),
+            None => KeyStanding::NO_ITEM,
+        }
+    };
+    Ok(KeyStanding { enrolled, last_item })
+}
+
+/// [`key_standing`], read once per key while one push is signed.
+async fn standing_of(
+    conn: &impl ConnectionTrait,
+    known: &mut HashMap<String, KeyStanding>,
+    key_id: &str,
+) -> AppResult<KeyStanding> {
+    if let Some(standing) = known.get(key_id) {
+        return Ok(*standing);
+    }
+    let standing = key_standing(conn, key_id).await?;
+    known.insert(key_id.to_string(), standing);
+    Ok(standing)
+}
+
+struct AccountItem {
+    id: i64,
+    status: String,
+}
+
+/// The outbox items of a user account that carry the password a key is bound to (`digest`:
+/// `signing_keys::password_hash_digest`), oldest first; those replaced by a later choice of the
+/// user (`superseded`) are left out.
+async fn account_items_with_password(
+    conn: &impl ConnectionTrait,
+    user_sync_id: &str,
+    digest: &str,
+) -> AppResult<Vec<AccountItem>> {
+    let read = |e: sea_orm::DbErr| AppError::SyncError(format!("own account items: {e}"));
+    let rows = conn
+        .query_all(Statement::from_sql_and_values(
+            DatabaseBackend::Sqlite,
+            "SELECT id, status, json_extract(payload_json, '$.password_hash') AS password_hash FROM sync_outbox
+             WHERE entity_type = 'user_accounts' AND entity_sync_id = ? AND status <> 'superseded'
+             ORDER BY id",
+            [user_sync_id.into()],
+        ))
+        .await?;
+    let mut items = Vec::new();
+    for row in &rows {
+        let hash: Option<String> = row.try_get("", "password_hash").map_err(read)?;
+        if hash.is_some_and(|hash| signing_keys::password_hash_digest(&hash) == digest) {
+            items.push(AccountItem {
+                id: row.try_get("", "id").map_err(read)?,
+                status: row.try_get("", "status").map_err(read)?,
+            });
+        }
+    }
+    Ok(items)
 }
 
 /// As the server's rule 4 (`same` of signing-rules.ts): missing and null are equal; an empty
@@ -182,7 +287,34 @@ fn sign_item(item: &PendingItem, tenant_id: &str, key: &UnlockedSigningKey) -> A
     })
 }
 
-/// Signs the unsent items this session can sign (maker first, then named second signers).
+/// The held key of the item's maker that signs it: the current one once enrolled, or one they
+/// replaced by changing their password while the item comes no later than that change (the oldest
+/// such key: the next one is enrolled only after the change). A replaced key signs even before it
+/// is enrolled, so its signature is stored while the key is held; the item is sent only once it is.
+async fn maker_key(
+    conn: &impl ConnectionTrait,
+    known: &mut HashMap<String, KeyStanding>,
+    item: &PendingItem,
+) -> AppResult<Option<std::sync::Arc<UnlockedSigningKey>>> {
+    let mut chosen: Option<(KeyStanding, std::sync::Arc<UnlockedSigningKey>)> = None;
+    for key in signing_keys::held_keys(&item.maker) {
+        let standing = standing_of(conn, known, key.key_id()).await?;
+        if standing.may_sign(item.id)
+            && chosen
+                .as_ref()
+                .is_none_or(|(best, _)| standing.last_item < best.last_item)
+        {
+            chosen = Some((standing, key));
+        }
+    }
+    Ok(chosen
+        .filter(|(standing, _)| standing.enrolled || standing.last_item != KeyStanding::ANY_ITEM)
+        .map(|(_, key)| key))
+}
+
+/// Signs the unsent items this session can sign (maker first, then named second signers). A
+/// maker's signature the server would refuse because their password changed since (an item held
+/// back while the change went ahead) is dropped, and made again with their current key.
 /// Returns how many items gained a signature.
 pub async fn sign_pending_items(conn: &impl ConnectionTrait, tenant_id: &str) -> AppResult<i64> {
     let rows = conn
@@ -199,6 +331,7 @@ pub async fn sign_pending_items(conn: &impl ConnectionTrait, tenant_id: &str) ->
         .await?;
     let read = |e: sea_orm::DbErr| AppError::SyncError(format!("sync_outbox signing: {e}"));
     let mut signed_items = 0_i64;
+    let mut known: HashMap<String, KeyStanding> = HashMap::new();
     for row in &rows {
         let signatures_json: Option<String> = row.try_get("", "signatures_json").map_err(read)?;
         let item = PendingItem {
@@ -217,26 +350,42 @@ pub async fn sign_pending_items(conn: &impl ConnectionTrait, tenant_id: &str) ->
         };
         let mut signatures = item.signatures.clone();
         let mut changed = false;
-        let has = |sigs: &[WireSignature], user: &str| sigs.iter().any(|s| s.user_sync_id == user);
+        let mut signed = false;
+        let by_maker = |s: &WireSignature| s.user_sync_id == item.maker;
 
-        if !has(&signatures, &item.maker) {
-            if let Some(key) = signing_keys::held_key(&item.maker) {
-                if key_is_enrolled(conn, key.key_id()).await? {
-                    signatures.insert(0, sign_item(&item, tenant_id, &key)?);
-                    changed = true;
-                }
+        if let Some(at) = signatures.iter().position(by_maker) {
+            let standing = standing_of(conn, &mut known, &signatures[at].key_id).await?;
+            if !standing.may_sign(item.id) {
+                signatures.remove(at);
+                changed = true;
+            }
+        }
+        if !signatures.iter().any(by_maker) {
+            if let Some(key) = maker_key(conn, &mut known, &item).await? {
+                signatures.insert(0, sign_item(&item, tenant_id, &key)?);
+                changed = true;
+                signed = true;
             }
         }
         // Who else must still sign before the item may be sent (server rule 4, review F3): a
         // second person named by a set or changed author field, until their signature is there
         // and their key is enrolled with the server (a co-signature is stored when the action
-        // commits, `cosign_committed`, possibly before the enrolment). A delete names nobody.
+        // commits, `cosign_committed`, possibly before the enrolment). A delete names nobody. The
+        // maker too, when they signed with a key they replaced before the server knew it.
         let mut awaiting: Vec<String> = Vec::new();
+        if let Some(sig) = signatures.iter().find(|s| by_maker(s)) {
+            if !standing_of(conn, &mut known, &sig.key_id).await?.enrolled {
+                awaiting.push(item.maker.clone());
+            }
+        }
         if item.operation != "delete" {
             let previous = previous_payload(conn, &item).await?;
             for named in required_cosigners(&item.entity_type, &item.payload_json, previous.as_deref(), &item.maker) {
                 let ready = match signatures.iter().find(|s| s.user_sync_id == named) {
-                    Some(sig) => key_is_enrolled(conn, &sig.key_id).await?,
+                    Some(sig) => {
+                        let standing = standing_of(conn, &mut known, &sig.key_id).await?;
+                        standing.enrolled && standing.may_sign(item.id)
+                    }
                     None => false,
                 };
                 if !ready {
@@ -264,11 +413,37 @@ pub async fn sign_pending_items(conn: &impl ConnectionTrait, tenant_id: &str) ->
             ))
             .await?;
         }
-        if changed {
+        if signed {
             signed_items += 1;
         }
     }
     Ok(signed_items)
+}
+
+// ── Password change of the signed-in user (design §6) ───────────────────────────────────────
+
+/// In the transaction of the signed-in user's own password change, once it is written: stages the
+/// change, makes `key` their current key on this PC, and signs with the key it replaces (still the
+/// held one) everything up to that change. The signatures are stored with it, so the change can
+/// reach the server even if the session ends right after; nothing later is ever signed with the
+/// old key ([`key_standing`]).
+///
+/// The caller staged what came before the change first (`sync::capture::drain_capture_journal`),
+/// so the change is last in the outbox.
+pub(crate) async fn replace_key_with_password(
+    conn: &impl ConnectionTrait,
+    user_id: i64,
+    key: &UnlockedSigningKey,
+    wrapped: &signing_keys::WrappedKey,
+    new_password_hash: &str,
+) -> AppResult<()> {
+    crate::sync::capture::drain_capture_journal(conn).await?;
+    signing_keys::replace_local_key(conn, user_id, key, wrapped, new_password_hash).await?;
+    // Not activated: nothing can be sent or signed yet; signed later in the session (`maker_key`).
+    if let Some(tenant_id) = crate::commands::product_license::get_activation_claim_tenant_id(conn).await? {
+        sign_pending_items(conn, &tenant_id).await?;
+    }
+    Ok(())
 }
 
 // ── Co-signature of a committed action (review F2, review of 5feb40ade) ─────────────────────
@@ -479,38 +654,53 @@ pub(crate) enum OwnAccountUpload {
     Settled,
 }
 
-pub(crate) async fn own_account_upload(conn: &impl ConnectionTrait, user_sync_id: &str) -> AppResult<OwnAccountUpload> {
-    let row = conn
+/// `password_hash_digest`: the password the key to enrol is bound to. Only a change that carries it
+/// tells whether the server can check it yet: the account itself, sent when it was created, says
+/// nothing of a password changed since.
+pub(crate) async fn own_account_upload(
+    conn: &impl ConnectionTrait,
+    user_sync_id: &str,
+    password_hash_digest: &str,
+) -> AppResult<OwnAccountUpload> {
+    let items = account_items_with_password(conn, user_sync_id, password_hash_digest).await?;
+    if items.iter().any(|item| item.status == "acked") {
+        return Ok(OwnAccountUpload::Accepted);
+    }
+    let staging = conn
         .query_one(Statement::from_sql_and_values(
             DatabaseBackend::Sqlite,
-            "SELECT
-                 EXISTS (SELECT 1 FROM sync_outbox
-                         WHERE entity_type = 'user_accounts' AND entity_sync_id = ?1 AND status = 'acked') AS accepted,
-                 (EXISTS (SELECT 1 FROM sync_outbox
-                          WHERE entity_type = 'user_accounts' AND entity_sync_id = ?1
-                            AND status IN ('pending', 'in_flight'))
-                  OR EXISTS (SELECT 1 FROM sync_capture_journal
-                             WHERE entity_type = 'user_accounts' AND entity_sync_id = ?1 AND last_error IS NULL))
-                     AS waiting",
+            "SELECT 1 AS waiting FROM sync_capture_journal
+             WHERE entity_type = 'user_accounts' AND entity_sync_id = ? AND last_error IS NULL LIMIT 1",
             [user_sync_id.into()],
         ))
-        .await?;
-    let flag = |name: &str| -> AppResult<bool> {
-        Ok(row
-            .as_ref()
-            .map(|r| r.try_get::<i64>("", name))
-            .transpose()
-            .map_err(|e| AppError::SyncError(format!("own account upload '{name}': {e}")))?
-            .unwrap_or(0)
-            != 0)
-    };
-    Ok(if flag("accepted")? {
-        OwnAccountUpload::Accepted
-    } else if flag("waiting")? {
-        OwnAccountUpload::Waiting
-    } else {
-        OwnAccountUpload::Settled
-    })
+        .await?
+        .is_some();
+    if staging
+        || items
+            .iter()
+            .any(|item| matches!(item.status.as_str(), "pending" | "in_flight"))
+    {
+        return Ok(OwnAccountUpload::Waiting);
+    }
+    Ok(OwnAccountUpload::Settled)
+}
+
+/// When a key's enrolment is tried ([`enrol_when_account_reaches_server`]).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum EnrolTiming {
+    /// At once: the password was just checked against the account.
+    AtOnce,
+    /// The key was just made by a change of its user's password: the server is known to refuse it
+    /// until it accepted that change (and counts refusals), so not before.
+    AfterPasswordChange,
+}
+
+/// How long the enrolment waits, and how often it looks.
+#[derive(Debug, Clone, Copy)]
+pub(crate) struct EnrolWait {
+    pub timing: EnrolTiming,
+    pub poll: std::time::Duration,
+    pub window: std::time::Duration,
 }
 
 /// Enrols with `attempt`, and once more after the user's own account reached the server when the
@@ -523,46 +713,80 @@ pub(crate) async fn own_account_upload(conn: &impl ConnectionTrait, user_sync_id
 /// the next sign-in. Only a refusal while this PC still holds the account's first upload is retried,
 /// once, as soon as the server accepted it; the wait ends with the session (`still_held`) or after
 /// `window`. Any other refusal (wrong password, disabled account) is final, as before.
+///
+/// After a password change ([`EnrolTiming::AfterPasswordChange`]) the first attempt itself waits
+/// for the server to accept that change, and is made again within the same limits while the server
+/// cannot be reached: everything the user changes from then on waits for this key.
 pub(crate) async fn enrol_when_account_reaches_server<F, Fut>(
     conn: &impl ConnectionTrait,
     user_sync_id: &str,
+    password_hash_digest: &str,
     mut attempt: F,
     still_held: impl Fn() -> bool,
-    poll: std::time::Duration,
-    window: std::time::Duration,
+    wait: EnrolWait,
 ) -> AppResult<EnrolOutcome>
 where
     F: FnMut() -> Fut,
     Fut: std::future::Future<Output = AppResult<EnrolOutcome>>,
 {
+    let persistent = wait.timing == EnrolTiming::AfterPasswordChange;
     // Read before the attempt: an exchange may acknowledge the account between the server's refusal
     // and the check below, which must still retry (review note on 402c6935).
-    let waiting_before = own_account_upload(conn, user_sync_id).await? == OwnAccountUpload::Waiting;
-    let first = attempt().await?;
-    if !waiting_before || !matches!(first, EnrolOutcome::Refused | EnrolOutcome::Unavailable) {
-        return Ok(first);
-    }
-    match own_account_upload(conn, user_sync_id).await? {
-        OwnAccountUpload::Waiting => {}
-        OwnAccountUpload::Accepted => return attempt().await,
-        OwnAccountUpload::Settled => return Ok(first),
-    }
-    tracing::info!(
-        ?first,
-        "sync signing: enrolment waits for this account to reach the server"
-    );
-    let deadline = std::time::Instant::now() + window;
+    let mut account_waits =
+        own_account_upload(conn, user_sync_id, password_hash_digest).await? == OwnAccountUpload::Waiting;
+    let mut last = if persistent && account_waits {
+        EnrolOutcome::Unavailable
+    } else {
+        attempt().await?
+    };
+    let deadline = std::time::Instant::now() + wait.window;
     loop {
-        tokio::time::sleep(poll).await;
-        if !still_held() || std::time::Instant::now() >= deadline {
-            return Ok(first);
+        let retry = match last {
+            EnrolOutcome::Enrolled | EnrolOutcome::Locked => false,
+            EnrolOutcome::Refused => account_waits,
+            EnrolOutcome::Unavailable => account_waits || persistent,
+        };
+        if !retry {
+            return Ok(last);
         }
-        match own_account_upload(conn, user_sync_id).await? {
-            OwnAccountUpload::Waiting => {}
-            OwnAccountUpload::Accepted => return attempt().await,
-            OwnAccountUpload::Settled => return Ok(first),
+        if account_waits {
+            match own_account_upload(conn, user_sync_id, password_hash_digest).await? {
+                OwnAccountUpload::Waiting => {}
+                OwnAccountUpload::Accepted => {
+                    account_waits = false;
+                    last = attempt().await?;
+                    continue;
+                }
+                OwnAccountUpload::Settled => return Ok(last),
+            }
+        }
+        tokio::time::sleep(wait.poll).await;
+        if !still_held() || std::time::Instant::now() >= deadline {
+            return Ok(last);
+        }
+        if !account_waits {
+            last = attempt().await?;
         }
     }
+}
+
+/// Whether the server knows the key, and the password it is bound to.
+async fn enrolment_state(conn: &impl ConnectionTrait, key_id: &str) -> AppResult<Option<(bool, String)>> {
+    let read = |e: sea_orm::DbErr| AppError::SyncError(format!("signing key enrolment: {e}"));
+    let row = conn
+        .query_one(Statement::from_sql_and_values(
+            DatabaseBackend::Sqlite,
+            "SELECT enrolled_at IS NOT NULL AS enrolled, password_hash_digest
+             FROM user_signing_keys_local WHERE key_id = ?",
+            [key_id.into()],
+        ))
+        .await?;
+    let Some(row) = row else {
+        return Ok(None);
+    };
+    let enrolled = row.try_get::<i64>("", "enrolled").map_err(read)? != 0;
+    let password_hash_digest: String = row.try_get("", "password_hash_digest").map_err(read)?;
+    Ok(Some((enrolled, password_hash_digest)))
 }
 
 /// Enrols the key in the background when it is not enrolled yet (never delays the action that
@@ -570,21 +794,34 @@ where
 /// ([`enrol_when_account_reaches_server`]): the password copy is then held by this task until the
 /// account is accepted, the session ends, or [`ENROL_RETRY_WINDOW`] passes (the session already
 /// holds the user's unwrapped signing key for as long). The password copy is wiped when done.
-pub fn spawn_enrolment_if_needed(db: DatabaseConnection, key: std::sync::Arc<UnlockedSigningKey>, password: String) {
+/// A key replaced by a password change keeps its running enrolment: the change waits for it.
+pub fn spawn_enrolment_if_needed(
+    db: DatabaseConnection,
+    key: std::sync::Arc<UnlockedSigningKey>,
+    password: String,
+    timing: EnrolTiming,
+) {
     tauri::async_runtime::spawn(async move {
         let mut password = password;
-        match key_is_enrolled(&db, key.key_id()).await {
-            Ok(true) => {}
-            Ok(false) => {
-                let still_held =
-                    || signing_keys::held_key(key.user_sync_id()).is_some_and(|held| held.key_id() == key.key_id());
+        match enrolment_state(&db, key.key_id()).await {
+            Ok(Some((true, _))) => {}
+            Ok(Some((false, password_hash_digest))) => {
+                let still_held = || {
+                    signing_keys::held_keys(key.user_sync_id())
+                        .iter()
+                        .any(|held| held.key_id() == key.key_id())
+                };
                 let outcome = enrol_when_account_reaches_server(
                     &db,
                     key.user_sync_id(),
+                    &password_hash_digest,
                     || enrol_key(&db, &key, &password),
                     still_held,
-                    ENROL_RETRY_POLL,
-                    ENROL_RETRY_WINDOW,
+                    EnrolWait {
+                        timing,
+                        poll: ENROL_RETRY_POLL,
+                        window: ENROL_RETRY_WINDOW,
+                    },
                 )
                 .await;
                 match outcome {
@@ -592,6 +829,7 @@ pub fn spawn_enrolment_if_needed(db: DatabaseConnection, key: std::sync::Arc<Unl
                     Err(e) => tracing::warn!(error = %e, "sync signing: enrolment failed"),
                 }
             }
+            Ok(None) => tracing::warn!(key_id = %key.key_id(), "sync signing: key not stored on this PC"),
             Err(e) => tracing::warn!(error = %e, "sync signing: enrolment state unreadable"),
         }
         wipe_string(&mut password);

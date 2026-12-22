@@ -435,7 +435,12 @@ async fn start_signing_session(
     {
         Ok(key) => {
             let key = crate::auth::signing_keys::hold_session_key(key, session_expires_at);
-            crate::sync::signing::spawn_enrolment_if_needed(db.clone(), key, password.to_string());
+            crate::sync::signing::spawn_enrolment_if_needed(
+                db.clone(),
+                key,
+                password.to_string(),
+                crate::sync::signing::EnrolTiming::AtOnce,
+            );
         }
         Err(e) => tracing::warn!(error = %e, "auth::signing key not unlocked; changes stay unsigned"),
     }
@@ -1283,7 +1288,13 @@ pub(crate) async fn force_change_password_impl(
     let new_hash = password::hash_password(new_password)?;
 
     // The new password, the cleared flag and the session rotation, in one transaction.
-    session_manager::change_password_and_rotate(&state.db, &state.session, user.user_id, &new_hash, true).await?;
+    let change = session_manager::OwnPasswordChange {
+        new_password,
+        new_hash: &new_hash,
+        current_password: None,
+        clear_forced_change: true,
+    };
+    session_manager::change_password_and_rotate(&state.db, &state.session, user.user_id, change).await?;
     let sm = state.session.read().await;
 
     crate::audit::emit(

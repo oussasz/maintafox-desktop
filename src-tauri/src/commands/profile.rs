@@ -303,7 +303,13 @@ pub(crate) async fn change_password_impl(state: &AppState, payload: ChangePasswo
     // The new password and the session rotation in one transaction: the account's other
     // sessions close (other devices included: the change travels with the account); this one
     // continues on a new stored row.
-    session_manager::change_password_and_rotate(&state.db, &state.session, user.user_id, &new_hash, false).await?;
+    let change = session_manager::OwnPasswordChange {
+        new_password,
+        new_hash: &new_hash,
+        current_password: Some(&payload.current_password),
+        clear_forced_change: false,
+    };
+    session_manager::change_password_and_rotate(&state.db, &state.session, user.user_id, change).await?;
 
     crate::audit::emit(
         &state.db,

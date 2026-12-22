@@ -853,20 +853,68 @@ pub async fn enforce_stored_session(
     Ok(())
 }
 
+/// The signed-in user's own password change, for [`change_password_and_rotate`].
+#[derive(Clone, Copy)]
+pub struct OwnPasswordChange<'a> {
+    pub new_password: &'a str,
+    /// The stored hash of `new_password`.
+    pub new_hash: &'a str,
+    /// The password it replaces, when the user just proved it (the forced change does not ask it).
+    pub current_password: Option<&'a str>,
+    /// The change was required (`force_password_change`) and is now done.
+    pub clear_forced_change: bool,
+}
+
+/// The signing key that replaces the one the user holds in this session, wrapped under their new
+/// password. `None` when they hold none (no sync identity, or a key that could not be unlocked at
+/// sign-in): one is made at their next sign-in, as for any account.
+async fn replacement_signing_key(
+    db: &DatabaseConnection,
+    user_id: i32,
+    new_password: &str,
+) -> AppResult<
+    Option<(
+        crate::auth::signing_keys::UnlockedSigningKey,
+        crate::auth::signing_keys::WrappedKey,
+    )>,
+> {
+    let sync_id = crate::sync::identity::optional_entity_sync_id(db, "user_accounts", i64::from(user_id)).await?;
+    match sync_id {
+        Some(id) if crate::auth::signing_keys::held_key(&id).is_some() => {
+            crate::auth::signing_keys::generate_wrapped(new_password, &id).map(Some)
+        }
+        _ => Ok(None),
+    }
+}
+
 /// A password change by the user, in one transaction with the session rotation: the new hash
 /// (and, for a forced change, the cleared flag), a new stored row for the current session, and
 /// every other stored session of the account closed (`id <> new`, other devices included). The
 /// in-memory session is held while this runs and switches to the new row only once committed:
 /// no window where the current session is closed, and never "password written but rotation
 /// failed". [`enforce_session_alive`] then ends any session older than the password.
+///
+/// Per-user signing: the sync server revokes the user's keys from this change on. In the same
+/// transaction the change, and everything before it, is signed with the key it replaces, and a key
+/// bound to the new password takes over for what follows (`sync::signing::replace_key_with_password`);
+/// it is enrolled in the background once the server accepted the change.
 pub async fn change_password_and_rotate(
     db: &DatabaseConnection,
     session: &tokio::sync::RwLock<SessionManager>,
     user_id: i32,
-    new_hash: &str,
-    clear_forced_change: bool,
+    change: OwnPasswordChange<'_>,
 ) -> crate::errors::AppResult<()> {
+    use crate::auth::signing_keys;
+    use crate::sync::signing::{self, EnrolTiming};
     use sea_orm::TransactionTrait;
+    let OwnPasswordChange {
+        new_password,
+        new_hash,
+        current_password,
+        clear_forced_change,
+    } = change;
+    // Made before the session is held: deriving its wrapping key takes a moment.
+    let replacement = replacement_signing_key(db, user_id, new_password).await?;
     let mut guard = session.write().await;
     let Some(current) = guard.current.as_mut().filter(|s| s.user.user_id == user_id) else {
         return Err(crate::errors::AppError::Auth(
@@ -877,6 +925,10 @@ pub async fn change_password_and_rotate(
     let changed_at = now.clone();
     let new_id = Uuid::new_v4().to_string();
     let tx = db.begin().await?;
+    if replacement.is_some() {
+        // What was changed before is staged before the password change, not after it.
+        crate::sync::capture::drain_capture_journal(&tx).await?;
+    }
     tx.execute(Statement::from_sql_and_values(
         DbBackend::Sqlite,
         // The account changed its own password: it is its author (`sync::credential_check`).
@@ -916,7 +968,25 @@ pub async fn change_password_and_rotate(
         [new_id.clone().into(), current.session_db_id.clone().into()],
     ))
     .await?;
+    if let Some((key, wrapped)) = &replacement {
+        signing::replace_key_with_password(&tx, i64::from(user_id), key, wrapped, new_hash).await?;
+    }
     tx.commit().await?;
+    if let Some((key, _)) = replacement {
+        let replaced = signing_keys::held_key(key.user_sync_id());
+        let key = signing_keys::hold_replacement_key(key, current.expires_at);
+        signing::spawn_enrolment_if_needed(
+            db.clone(),
+            key,
+            new_password.to_string(),
+            EnrolTiming::AfterPasswordChange,
+        );
+        // The change waits for the replaced key when the server does not know it yet: tried again
+        // with the password the user just proved, which the server still has.
+        if let (Some(replaced), Some(password)) = (replaced, current_password) {
+            signing::spawn_enrolment_if_needed(db.clone(), replaced, password.to_string(), EnrolTiming::AtOnce);
+        }
+    }
     current.session_db_id = new_id;
     // This session made the change: the new date is its reference, not a change after its start.
     current.password_changed_at_seen = Some(Some(changed_at));
