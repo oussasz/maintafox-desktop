@@ -2578,7 +2578,7 @@ Module:
 Reliability (RAMS)
 
 Description:
-Share of the scope's unplanned downtime hours caused by the equipment with the most downtime over the window. Answers "which equipment costs me the most stops": the Pareto view of RAMS "Mauvais acteurs" (`/reliability/bad-actors?view=pareto`, bars per equipment + cumulative share, 80 % mark).
+Share of the scope's unplanned downtime hours caused by the equipment with the most downtime over the window. Answers "which equipment costs me the most stops": the Pareto view of RAMS "Équipements pénalisants" (`/reliability/bad-actors?view=pareto`, bars per equipment + cumulative share, 80 % mark).
 
 Formula:
 Cumulative Σ downtime_share of the rows of the fleet ranking ordered by downtime (desc)
@@ -2592,10 +2592,10 @@ Required fields:
 - `failure_events` unplanned records with their downtime (as for KPI-033 / KPI-034)
 
 Displayed:
-- RAMS "Mauvais acteurs", Pareto view
+- RAMS "Équipements pénalisants", Pareto view
 
 Derived metrics:
-- Per-class MTBF / MTTR / A_o (RAMS "Mauvais acteurs", view "Par classe"): the KPI-033/034/A_o calculation run once per equipment class of the scope, so classes are compared instead of read as one fleet average.
+- Per-class MTBF / MTTR / A_o (RAMS "Équipements pénalisants", view "Par classe"): the KPI-033/034/A_o calculation run once per equipment class of the scope, so classes are compared instead of read as one fleet average.
 
 Status:
 Implemented

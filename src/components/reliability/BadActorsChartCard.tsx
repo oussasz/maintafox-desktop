@@ -1,5 +1,5 @@
 /**
- * "Mauvais acteurs" chart card: the downtime Pareto (sorted bars, cumulative share, the vital few
+ * "Équipements pénalisants" chart card: the downtime Pareto (sorted bars, cumulative share, the vital few
  * in solid) and the MTBF × MTTR quadrant (bubble = downtime), plus the numbers as a table with CSV.
  * Replaces the old hand-drawn ParetoChart (dual axis) with the shared chart system.
  */
@@ -48,7 +48,7 @@ export function BadActorsChartCard({
       verdict={verdict}
       state={withDowntime.length === 0 ? "empty" : "ready"}
       height={HEIGHT}
-      exportName="mauvais-acteurs"
+      exportName="equipements-penalisants"
       views={[
         {
           id: "pareto",

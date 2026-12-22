@@ -263,7 +263,7 @@
           "unclassified": "Non classé"
         },
         "badActors": {
-          "title": "Mauvais acteurs",
+          "title": "Équipements pénalisants",
           "unit": "top 10",
           "help": "Les 10 équipements les plus pénalisants sur la période : heures d’arrêt, coût ou nombre de pannes selon le choix.",
           "downtime": "Arrêt",

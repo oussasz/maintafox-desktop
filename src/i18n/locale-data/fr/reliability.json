@@ -1989,7 +1989,7 @@
     "nav": {
       "breadcrumb": "Fil d'Ariane",
       "backTo": "Retour à {{screen}}",
-      "badActors": "Mauvais acteurs",
+      "badActors": "Équipements pénalisants",
       "studies": "Études de fiabilité",
       "decisions": "Décisions de fiabilité",
       "dataQuality": "Qualité des données"
@@ -2005,7 +2005,7 @@
       "followHint": "Vos études enregistrées et les signaux des rondes d'inspection.",
       "startMethod": "Commencer",
       "badActors": {
-        "title": "Pires équipements",
+        "title": "Équipements pénalisants",
         "question": "Quels équipements me coûtent le plus d'arrêts ?",
         "line_one": "des heures d'arrêt viennent de {{count}} équipement",
         "line_other": "des heures d'arrêt viennent de {{count}} équipements",
@@ -2182,10 +2182,10 @@
     "modules": {
       "data": {
         "title": "Données & indicateurs",
-        "line": "MTBF, MTTR, disponibilité, pires équipements et qualité des données de panne.",
+        "line": "MTBF, MTTR, disponibilité, équipements pénalisants et qualité des données de panne.",
         "view": {
           "indicators": "Indicateurs",
-          "badActors": "Pires équipements",
+          "badActors": "Équipements pénalisants",
           "quality": "Qualité des données"
         }
       }

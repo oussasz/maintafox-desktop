@@ -88,7 +88,7 @@ export function RamsNewStudyPage() {
   const { can, reasonFor } = useRamsRight();
   const canAnalyze = can(P.RAM_ANALYZE);
   const methodParam = params.get("method");
-  // Equipment handed over: one (asset record, work order) or several (ticked in "Mauvais acteurs").
+  // Equipment handed over: one (asset record, work order) or several (ticked in "Équipements pénalisants").
   const handedParam = params.get("equipment") ?? "";
   const handedIds = useMemo(
     () =>

@@ -1,5 +1,5 @@
 /**
- * `/reliability`: the first list of the reliability menu ("Mauvais acteurs"), with the period,
+ * `/reliability`: the first list of the reliability menu ("Équipements pénalisants"), with the period,
  * site and class of the address. An equipment handed over (asset record, work order) goes to the
  * guided new study instead.
  */
