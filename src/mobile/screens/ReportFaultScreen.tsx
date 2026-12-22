@@ -11,6 +11,7 @@ import type { AssetSearchResult, DiCreateInput, UrgencyLevel } from "@shared/ipc
 
 import { PhotoButton, PhotoPreview } from "../components/PhotoButton";
 import { SyncFreshness } from "../components/SyncFreshness";
+import { isSignedIn } from "../hooks/use-session-phase";
 import { useAfterBackgroundSync, useSyncStatus } from "../hooks/use-sync-status";
 import { useMobileT } from "../i18n";
 import { urgencyLevelText } from "../lib/list-labels";
@@ -46,14 +47,22 @@ import {
 
 import { RefusalBanner } from "./wo/RefusalBanner";
 
-/** Attaches the photos one by one; returns those the engine did not take, and why. */
+/**
+ * Attaches the photos of `userId` one by one; returns those not taken, and the engine's reason. The
+ * engine records whoever is signed in: once that person is not, the rest is left for their return.
+ */
 async function attachPhotos(
+  userId: number | null,
   diId: number,
   photos: Photo[],
 ): Promise<{ left: Photo[]; error: unknown }> {
   const left: Photo[] = [];
   let error: unknown = null;
   for (const photo of photos) {
+    if (!isSignedIn(userId)) {
+      left.push(photo);
+      continue;
+    }
     try {
       await uploadDiAttachment({
         diId,
@@ -287,7 +296,7 @@ export function ReportFaultScreen({
 
   async function retryPhotos(entry: UnsentPhotos) {
     updateUnsentPhotos(entry.diId, { trying: true });
-    const { left, error } = await attachPhotos(entry.diId, entry.photos);
+    const { left, error } = await attachPhotos(userId, entry.diId, entry.photos);
     if (left.length === 0) dropUnsentPhotos(entry.diId);
     else updateUnsentPhotos(entry.diId, { photos: left, error, trying: false });
   }
@@ -356,9 +365,15 @@ export function ReportFaultScreen({
     try {
       const di = await createDi(input);
       // The request is saved from here on: a photo that fails never sends it a second time.
-      const { left, error } = await attachPhotos(di.id, photos);
+      const { left, error } = await attachPhotos(userId, di.id, photos);
       if (left.length > 0) {
-        keepUnsentPhotos({ diId: di.id, code: di.code, photos: left, error, trying: false });
+        keepUnsentPhotos(userId, {
+          diId: di.id,
+          code: di.code,
+          photos: left,
+          error,
+          trying: false,
+        });
       }
       setSavedCode(di.code);
       resetForm();
@@ -414,11 +429,13 @@ export function ReportFaultScreen({
           <p className="mf-banner__line">
             {t("photo.notAttached", { code: entry.code, count: entry.photos.length })}
           </p>
-          {refusalLines(entry.error, "report_fault.photo", t, language).map((line) => (
-            <p key={line} className="mf-banner__line">
-              {line}
-            </p>
-          ))}
+          {entry.error
+            ? refusalLines(entry.error, "report_fault.photo", t, language).map((line) => (
+                <p key={line} className="mf-banner__line">
+                  {line}
+                </p>
+              ))
+            : null}
           <Actions row>
             <Button
               variant="tinted"

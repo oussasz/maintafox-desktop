@@ -10,7 +10,7 @@ import type { SessionInfo, WorkOrder } from "@shared/ipc-types";
 import page from "../../../mobile.html?raw";
 import { resetBackStepsForTests } from "../lib/back-steps";
 import * as PhotoLib from "../lib/photo";
-import { resetUnsentPhotosForTests } from "../lib/unsent-photos";
+import { claimUnsentPhotos, resetUnsentPhotosForTests } from "../lib/unsent-photos";
 import { SAMPLE_WORK_ORDERS } from "../preview/sample-data";
 import { FieldApp } from "../screens/FieldApp";
 import { WorkOrdersScreen } from "../screens/WorkOrdersScreen";
@@ -80,6 +80,7 @@ beforeEach(() => {
   mockInvoke.mockReset();
   resetBackStepsForTests();
   resetUnsentPhotosForTests();
+  claimUnsentPhotos(ME);
   vi.mocked(PhotoLib.preparePhoto).mockResolvedValue({
     fileName: "photo-1.jpg",
     mimeType: "image/jpeg",
@@ -365,6 +366,52 @@ describe("a photo not added yet", () => {
     expect(await screen.findByRole("button", { name: HINT })).toBeTruthy();
   });
 
+  it("shows a photo added from a closed screen after a retake had replaced it", async () => {
+    let finish: (value: null) => void = () => undefined;
+    let ready: (photo: PhotoLib.Photo) => void = () => undefined;
+    let added = false;
+    await open(
+      engine({
+        upload_wo_attachment: () => new Promise((resolve) => (finish = resolve)),
+        list_wo_attachments: () =>
+          added
+            ? [
+                {
+                  id: 5,
+                  mime_type: "image/jpeg",
+                  phase: "after",
+                  uploaded_at: "2026-12-22T04:00:00Z",
+                },
+              ]
+            : [],
+      }),
+    );
+    await leaveAPhotoWaiting();
+    vi.mocked(PhotoLib.preparePhoto).mockImplementationOnce(
+      () => new Promise((resolve) => (ready = resolve)),
+    );
+    fireEvent.change((await lookAtTheWaitingPhoto()).getByTestId("photo-input"), {
+      target: { files: [new File(["x"], "IMG2.jpg", { type: "image/jpeg" })] },
+    });
+    fireEvent.keyDown(document, { key: "Escape" });
+    goBack();
+    await reopen();
+    fireEvent.click(
+      (await lookAtTheWaitingPhoto()).getByRole("button", { name: "Ajouter à l'OT" }),
+    );
+    fireEvent.keyDown(document, { key: "Escape" });
+    goBack();
+    await act(async () => {
+      ready({ fileName: "photo-2.jpg", mimeType: "image/jpeg", blob: new Blob(["y"]), bytes: [1] });
+    });
+    await reopen();
+    await screen.findByText("Aucune photo");
+    added = true;
+    await act(async () => finish(null));
+    expect(await screen.findByText("Après")).toBeTruthy();
+    expect(screen.getByRole("button", { name: HINT })).toBeTruthy();
+  });
+
   it("can be looked at and deleted when its work order can no longer be read", async () => {
     let gone = false;
     const base = engine();
@@ -412,6 +459,25 @@ describe("a photo not added yet and the person signed in", () => {
     await leaveAPhotoWaiting();
     cleanup();
     expect(await hintShownTo(ME + 1)).toBe(false);
+  });
+
+  it.each([
+    ["is not kept for the next person", ME + 1, false],
+    ["is kept for the same person", ME, true],
+  ])("made ready only after a sign-out, %s", async (_name, next, kept) => {
+    let ready: (photo: PhotoLib.Photo) => void = () => undefined;
+    vi.mocked(PhotoLib.preparePhoto).mockImplementationOnce(
+      () => new Promise((resolve) => (ready = resolve)),
+    );
+    await open(engine());
+    await screen.findByText("Aucune photo");
+    takePhoto();
+    cleanup();
+    expect(await hintShownTo(next)).toBe(false);
+    await act(async () => {
+      ready({ fileName: "photo-1.jpg", mimeType: "image/jpeg", blob: new Blob(["x"]), bytes: [1] });
+    });
+    expect(screen.queryByRole("button", { name: HINT }) !== null).toBe(kept);
   });
 
   it("is still there for the same person after signing out and in again", async () => {

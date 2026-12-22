@@ -68,6 +68,13 @@ export function useSessionPhase(): SessionPhase {
   return { kind: "signed_out", error: reason };
 }
 
+/** `userId` is the person signed in now (a locked session is still theirs). */
+export function isSignedIn(userId: number | null): boolean {
+  const { info } = useSessionStore.getState();
+  if (userId === null || info === null) return false;
+  return info.user_id === userId && (info.is_authenticated || info.is_locked);
+}
+
 /** Signs out through the shared store, which then calls for the sign-in screen. */
 export async function signOut(): Promise<void> {
   await useSessionStore.getState().logout();

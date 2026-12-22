@@ -277,6 +277,7 @@ export function WorkOrderDetail({
       {!data && error ? (
         <PhotosSection
           wo={listed}
+          userId={userId}
           revision={null}
           run={run}
           busy={busy}
@@ -416,6 +417,7 @@ export function WorkOrderDetail({
 
           <PhotosSection
             wo={wo}
+            userId={userId}
             revision={data}
             run={run}
             busy={busy}

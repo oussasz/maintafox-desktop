@@ -16,7 +16,7 @@ export interface UnsentPhotos {
   diId: number;
   code: string;
   photos: Photo[];
-  /** The engine's last refusal, translated where it is shown. */
+  /** The engine's last refusal, translated where it is shown; null when none was given. */
   error: unknown;
   trying: boolean;
 }
@@ -37,6 +37,7 @@ export interface PendingWoPhoto {
  */
 function createStore<T, K>(idOf: (entry: T) => number, keyOf: (entry: T) => K) {
   let entries: T[] = [];
+  let drops = 0;
   const listeners = new Set<() => void>();
   const publish = (next: T[]) => {
     entries = next;
@@ -53,7 +54,11 @@ function createStore<T, K>(idOf: (entry: T) => number, keyOf: (entry: T) => K) {
     keep: (entry: T) => publish([...entries.filter((e) => idOf(e) !== idOf(entry)), entry]),
     update: (key: K, change: Partial<T>) =>
       publish(entries.map((e) => (keyOf(e) === key ? { ...e, ...change } : e))),
-    drop: (key: K) => publish(entries.filter((e) => keyOf(e) !== key)),
+    drop: (key: K) => {
+      drops += 1;
+      publish(entries.filter((e) => keyOf(e) !== key));
+    },
+    useDrops: () => useSyncExternalStore(subscribe, () => drops),
     clear: () => publish([]),
   };
 }
@@ -68,30 +73,39 @@ const workOrders = createStore<PendingWoPhoto, Photo>(
 );
 
 export const useUnsentPhotos = requests.use;
-export const keepUnsentPhotos = requests.keep;
 export const updateUnsentPhotos = requests.update;
 export const dropUnsentPhotos = requests.drop;
 
 export const useWoPhotos = workOrders.use;
-export const keepWoPhoto = workOrders.keep;
 export const updateWoPhoto = workOrders.update;
 export const dropWoPhoto = workOrders.drop;
+/** Changes each time a photo was added or deleted, even one a retake has already replaced. */
+export const useWoPhotoDrops = workOrders.useDrops;
 
-/** Whose photos are kept. */
+/** Whose photos are kept: the last person whose screens were open, also once signed out. */
 let owner: number | null = null;
 
+/** Keeps what `userId` photographed, unless someone else has signed in since. */
+export function keepUnsentPhotos(userId: number | null, entry: UnsentPhotos) {
+  if (userId === owner) requests.keep(entry);
+}
+
+export function keepWoPhoto(userId: number, entry: PendingWoPhoto) {
+  if (userId === owner) workOrders.keep(entry);
+}
+
 export function clearUnsentPhotos() {
+  owner = null;
   requests.clear();
   workOrders.clear();
 }
 
 /** Called when a person's screens open: what someone else left is never shown to them. */
 export function claimUnsentPhotos(userId: number | null) {
-  if (owner !== null && owner !== userId) clearUnsentPhotos();
+  if (owner !== userId) clearUnsentPhotos();
   owner = userId;
 }
 
 export function resetUnsentPhotosForTests() {
   clearUnsentPhotos();
-  owner = null;
 }

@@ -15,7 +15,13 @@ import { useBackStep } from "../../lib/back-steps";
 import { formatDateTime } from "../../lib/format";
 import type { Photo } from "../../lib/photo";
 import { refusalLines } from "../../lib/refusal";
-import { dropWoPhoto, keepWoPhoto, updateWoPhoto, useWoPhotos } from "../../lib/unsent-photos";
+import {
+  dropWoPhoto,
+  keepWoPhoto,
+  updateWoPhoto,
+  useWoPhotoDrops,
+  useWoPhotos,
+} from "../../lib/unsent-photos";
 import { type UserError, toUserError } from "../../lib/user-error";
 import { ErrorBanner } from "../../ui/feedback";
 import { Actions, Banner, Button, Row, Section, Segmented, Sheet } from "../../ui/kit";
@@ -33,6 +39,7 @@ const PHASES: WoAttachmentPhase[] = ["before", "during", "after", "evidence"];
  */
 export function PhotosSection({
   wo,
+  userId,
   revision,
   run,
   busy,
@@ -40,6 +47,7 @@ export function PhotosSection({
   waitingOnly = false,
 }: {
   wo: WorkOrder;
+  userId: number;
   /** Changes each time the work order is read again. */
   revision: unknown;
   run: RunAction;
@@ -71,10 +79,10 @@ export function PhotosSection({
     setLooking(false);
   };
   const keep = (photo: Photo, phase: WoAttachmentPhase) =>
-    keepWoPhoto({ wo, photo, phase, error: null, sending: false });
+    keepWoPhoto(userId, { wo, photo, phase, error: null, sending: false });
 
-  // Read again when the waiting photo goes: it may have been added from a screen since closed.
-  const waiting = pending !== undefined;
+  // Read again when a waiting photo goes: it may have been added from a screen since closed.
+  const drops = useWoPhotoDrops();
   useEffect(() => {
     if (waitingOnly) return undefined;
     let cancelled = false;
@@ -90,7 +98,7 @@ export function PhotosSection({
     return () => {
       cancelled = true;
     };
-  }, [woId, revision, waiting, waitingOnly]);
+  }, [woId, revision, drops, waitingOnly]);
 
   const save = async (taken: Photo, phase: WoAttachmentPhase) => {
     updateWoPhoto(taken, { error: null, sending: true });
