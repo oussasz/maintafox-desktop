@@ -274,6 +274,16 @@ export function WorkOrderDetail({
 
       {error ? <ErrorBanner error={error} onRetry={() => void reload()} /> : null}
       {!data && !error ? <Progress text={t("common.loading")} /> : null}
+      {!data && error ? (
+        <PhotosSection
+          wo={listed}
+          revision={null}
+          run={run}
+          busy={busy}
+          clearRefusal={() => setRefusal(null)}
+          waitingOnly
+        />
+      ) : null}
 
       {data ? (
         <>

@@ -37,6 +37,7 @@ export function PhotosSection({
   run,
   busy,
   clearRefusal,
+  waitingOnly = false,
 }: {
   wo: WorkOrder;
   /** Changes each time the work order is read again. */
@@ -44,6 +45,8 @@ export function PhotosSection({
   run: RunAction;
   busy: boolean;
   clearRefusal: () => void;
+  /** The work order cannot be read: only the photo not added yet is shown, if there is one. */
+  waitingOnly?: boolean;
 }) {
   const { t, language } = useMobileT();
   const [rows, setRows] = useState<WoAttachment[]>([]);
@@ -63,14 +66,17 @@ export function PhotosSection({
   useBackStep(looking, close);
   // While a retake is made ready, the old photo is neither added nor deleted.
   const [preparing, setPreparing] = useState(false);
-  const discard = () => {
-    dropWoPhoto(woId);
+  const discard = (photo: Photo) => {
+    dropWoPhoto(photo);
     setLooking(false);
   };
   const keep = (photo: Photo, phase: WoAttachmentPhase) =>
     keepWoPhoto({ wo, photo, phase, error: null, sending: false });
 
+  // Read again when the waiting photo goes: it may have been added from a screen since closed.
+  const waiting = pending !== undefined;
   useEffect(() => {
+    if (waitingOnly) return undefined;
     let cancelled = false;
     listWoAttachments(woId)
       .then((all) => {
@@ -84,10 +90,10 @@ export function PhotosSection({
     return () => {
       cancelled = true;
     };
-  }, [woId, revision]);
+  }, [woId, revision, waiting, waitingOnly]);
 
   const save = async (taken: Photo, phase: WoAttachmentPhase) => {
-    updateWoPhoto(woId, { error: null, sending: true });
+    updateWoPhoto(taken, { error: null, sending: true });
     const ok = await run("exec.photo", async () => {
       try {
         await uploadWoAttachment({
@@ -98,11 +104,11 @@ export function PhotosSection({
           phase,
         });
       } catch (err) {
-        updateWoPhoto(woId, { error: err, sending: false });
+        updateWoPhoto(taken, { error: err, sending: false });
         throw err;
       }
       // Here and not after `run`: it is saved, whether or not this screen is still open.
-      dropWoPhoto(woId);
+      dropWoPhoto(taken);
     });
     if (ok) {
       setSaved(true);
@@ -110,21 +116,25 @@ export function PhotosSection({
     }
   };
 
+  if (waitingOnly && !pending) return null;
+
   return (
     <>
-      <Section header={t("photo.section")} list={rows.length > 0}>
-        {rows.map((row) => (
-          <li key={row.id}>
-            <Row
-              icon={<Camera aria-hidden />}
-              iconColor="var(--mf-tile-navy)"
-              title={row.phase ? t(`photo.phases.${row.phase}`) : t("photo.one")}
-              subtitle={formatDateTime(row.uploaded_at, language) ?? undefined}
-            />
-          </li>
-        ))}
-        {rows.length === 0 ? <Row title={t("photo.none")} /> : null}
-      </Section>
+      {waitingOnly ? null : (
+        <Section header={t("photo.section")} list={rows.length > 0}>
+          {rows.map((row) => (
+            <li key={row.id}>
+              <Row
+                icon={<Camera aria-hidden />}
+                iconColor="var(--mf-tile-navy)"
+                title={row.phase ? t(`photo.phases.${row.phase}`) : t("photo.one")}
+                subtitle={formatDateTime(row.uploaded_at, language) ?? undefined}
+              />
+            </li>
+          ))}
+          {rows.length === 0 ? <Row title={t("photo.none")} /> : null}
+        </Section>
+      )}
       {error ? <ErrorBanner error={error} /> : null}
       {saved ? (
         <Banner tone="info" icon={<CloudUpload size={22} aria-hidden />}>
@@ -169,7 +179,7 @@ export function PhotosSection({
               label={t("photo.moment")}
               options={PHASES.map((value) => ({ value, label: t(`photo.phases.${value}`) }))}
               value={pending.phase}
-              onChange={(phase) => updateWoPhoto(woId, { phase })}
+              onChange={(phase) => updateWoPhoto(pending.photo, { phase })}
             />
             <RefusalBanner lines={refusal} />
             <Actions>
@@ -188,7 +198,11 @@ export function PhotosSection({
                   keep(taken, pending.phase);
                 }}
               />
-              <Button variant="plain" disabled={locked || preparing} onClick={discard}>
+              <Button
+                variant="plain"
+                disabled={locked || preparing}
+                onClick={() => discard(pending.photo)}
+              >
                 {t("photo.delete")}
               </Button>
             </Actions>

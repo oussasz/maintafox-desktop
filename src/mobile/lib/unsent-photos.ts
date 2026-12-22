@@ -1,7 +1,8 @@
 // Photos taken and not saved yet, kept while the app runs so that closing a screen does not lose
 // them: those of a fault request that is already saved and that could not be attached to it, and
-// the one of a work order that was not added or was refused. They are in memory only, and are
-// forgotten when the person signs out, when someone else signs in and when the phone erases itself.
+// the one of a work order that was not added or was refused. They are in memory only. Signing out
+// keeps them, since it is how an expired session is opened again; they are forgotten when someone
+// else signs in and when the phone erases itself.
 
 import { useSyncExternalStore } from "react";
 
@@ -29,8 +30,11 @@ export interface PendingWoPhoto {
   sending: boolean;
 }
 
-/** One entry per id, in the order they were last kept. */
-function createStore<T>(idOf: (entry: T) => number) {
+/**
+ * One entry per id, in the order they were last kept. `keyOf` names the entry a later answer is
+ * about: an answer for an entry that was replaced meanwhile changes nothing.
+ */
+function createStore<T, K>(idOf: (entry: T) => number, keyOf: (entry: T) => K) {
   let entries: T[] = [];
   const listeners = new Set<() => void>();
   const publish = (next: T[]) => {
@@ -46,15 +50,21 @@ function createStore<T>(idOf: (entry: T) => number) {
   return {
     use: () => useSyncExternalStore(subscribe, () => entries),
     keep: (entry: T) => publish([...entries.filter((e) => idOf(e) !== idOf(entry)), entry]),
-    update: (id: number, change: Partial<T>) =>
-      publish(entries.map((e) => (idOf(e) === id ? { ...e, ...change } : e))),
-    drop: (id: number) => publish(entries.filter((e) => idOf(e) !== id)),
+    update: (key: K, change: Partial<T>) =>
+      publish(entries.map((e) => (keyOf(e) === key ? { ...e, ...change } : e))),
+    drop: (key: K) => publish(entries.filter((e) => keyOf(e) !== key)),
     clear: () => publish([]),
   };
 }
 
-const requests = createStore<UnsentPhotos>((entry) => entry.diId);
-const workOrders = createStore<PendingWoPhoto>((entry) => entry.wo.id);
+const requests = createStore<UnsentPhotos, number>(
+  (entry) => entry.diId,
+  (entry) => entry.diId,
+);
+const workOrders = createStore<PendingWoPhoto, Photo>(
+  (entry) => entry.wo.id,
+  (entry) => entry.photo,
+);
 
 export const useUnsentPhotos = requests.use;
 export const keepUnsentPhotos = requests.keep;

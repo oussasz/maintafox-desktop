@@ -7,7 +7,7 @@ import type { SessionInfo } from "@shared/ipc-types";
 import { SyncStatusProvider } from "../components/SyncStatus";
 import { useMobileT } from "../i18n";
 import { useBackStep } from "../lib/back-steps";
-import { claimUnsentPhotos, clearUnsentPhotos } from "../lib/unsent-photos";
+import { claimUnsentPhotos } from "../lib/unsent-photos";
 import { type UserError, toUserError } from "../lib/user-error";
 import { OnboardingScreen } from "../ui/OnboardingScreen";
 import { ErrorBanner } from "../ui/feedback";
@@ -48,7 +48,6 @@ export function FieldApp({
     setSignOutError(null);
     try {
       await logout();
-      clearUnsentPhotos();
       onSignedOut();
     } catch (err) {
       setSignOutError(toUserError(err, "sign_out"));
