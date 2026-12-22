@@ -112,6 +112,7 @@ export const SAMPLE_DIS = [
   }),
   di(3, {
     title: "Capteur de niveau de la cuve T-4 bloqué à 100 %",
+    description: "L'afficheur indique 100 % depuis la nuit alors que la cuve a été soutirée.",
     status: "returned_for_clarification",
     asset_code: "TNK-04",
     asset_label: "Cuve de stockage T-4",
@@ -120,6 +121,8 @@ export const SAMPLE_DIS = [
   }),
   di(4, {
     title: "Arrêt intempestif de la pompe de reprise eau brute",
+    description:
+      "La pompe s'est arrêtée seule à 5 h 40, disjoncteur déclenché, pas de redémarrage possible.",
     status: "awaiting_approval",
     reported_urgency: "emergency",
     validated_urgency: "emergency",
@@ -134,6 +137,7 @@ export const SAMPLE_DIS = [
   }),
   di(5, {
     title: "Remplacer le néon de l'atelier de soudure",
+    description: "Néon fixe grillé au-dessus du poste 2, éclairage insuffisant.",
     status: "approved",
     reported_urgency: "low",
     request_type: "improvement",
@@ -144,6 +148,7 @@ export const SAMPLE_DIS = [
   }),
   di(6, {
     title: "Vibrations sur le ventilateur d'extraction du four",
+    description: "Vibrations fortes au palier côté moteur depuis deux postes.",
     status: "converted_to_work_order",
     reported_urgency: "high",
     asset_code: "VEN-12",

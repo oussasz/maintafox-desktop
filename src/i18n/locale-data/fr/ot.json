@@ -927,6 +927,7 @@
     "narrative": "Description détaillée",
     "narrativePlaceholder": "Décrire la défaillance observée…",
     "sectionFailure": "Analyse de défaillance",
+    "otherCodingTitle": "Autres codes (ISO 14224)",
     "isoFailureTaxonomyHint": "Mode de défaillance : comment la défaillance se manifeste. Cause de défaillance : pourquoi elle s'est produite (données ISO 14224).",
     "realFailure": "Vraie panne",
     "realFailureHelp": "Oui si l'équipement était en panne. Seules les vraies pannes comptent dans le MTBF, le MTTR et les études de fiabilité.",

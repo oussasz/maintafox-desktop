@@ -257,7 +257,8 @@ describe("HomeSupervisionPanel", () => {
     renderAt(<HomeSupervisionPanel />);
     expect(await screen.findByRole("columnheader", { name: /U:emergency/ })).toBeTruthy();
     expect(screen.getByRole("columnheader", { name: /home.supervision.wo.nature/ })).toBeTruthy();
-    expect(screen.getByText("corrective")).toBeTruthy();
+    // No OT type names this nature: its EN 13306 name is looked up, never the raw code shown.
+    expect(screen.getByText("home.supervision.wo.natureNames.corrective")).toBeTruthy();
   });
 
   it("says the repeat failures could not be read, never zero", async () => {

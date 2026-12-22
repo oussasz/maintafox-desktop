@@ -209,7 +209,7 @@ export const PLANNING_ANSWERS: Record<string, Answer> = {
     conflict_summary: [
       {
         candidate_id: 4,
-        blocker_codes: ["PARTS_NOT_READY", "PERMIT_PENDING"],
+        blocker_codes: ["missing_critical_part", "permit_not_ready"],
         blocker_dimensions: ["parts", "permit"],
         readiness_status: "blocked",
         readiness_score: 40,
