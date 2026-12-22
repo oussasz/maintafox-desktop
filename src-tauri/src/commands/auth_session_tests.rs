@@ -959,7 +959,10 @@ async fn the_password_replaced_on_the_first_day_is_kept_for_the_next_sign_in() {
 
         change_own_password(&state, forced).await;
         assert!(signing_keys::held_typed_password(sync_id).is_none(), "forced: {forced}");
-        let last_work = LastWork::take_from(&state.session.read().await);
+        let last_work = {
+            let session = state.session.read().await;
+            LastWork::take_from(&session)
+        };
         crate::sync::signing::end_signing_session(&db, last_work)
             .await
             .expect("sign out");
