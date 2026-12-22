@@ -449,8 +449,8 @@ fn carried_by(versions: &[ReceivedVersion], at: DateTime<Utc>) -> Option<&Receiv
 /// another PC before this PC received either), before it is written (same transaction): when work
 /// of the permit's work order recorded here overlaps its window, the work ran under a suspended
 /// permit. A start, resume or reopening inside the window: [`codes::ENDED_BEFORE_START`]; work
-/// already running when the window began (its last status change before is a start, or, with no
-/// change recorded, its actual start is before): [`codes::ENDED_DURING_WORK`]. The conflict is
+/// already running when the window began (its last status change before is a start, or, with none
+/// recorded since it was prepared, its actual start is before): [`codes::ENDED_DURING_WORK`]. The conflict is
 /// recorded on the suspension row (one review per window) and the same people are told. The permit
 /// is active again: nothing is held (CMMS Advisor answer to S3; review round 2, G3 and G4).
 pub(crate) async fn after_suspension_check(
@@ -490,12 +490,10 @@ pub(crate) async fn after_suspension_check(
     let versions = received_versions(conn, wo_id, wo_sync).await?;
     let mut started_inside: Option<String> = None;
     let mut last_before: Option<(String, String)> = None;
-    let mut any_change = false;
     for (n, change) in changes.iter().enumerate() {
         if change.to != "in_progress" && !stop_counts(&changes, n, &versions) {
             continue;
         }
-        any_change = true;
         if change.at <= from_at {
             last_before = Some((change.acted_at.clone(), change.to.clone()));
         } else if change.at < until_at && change.to == "in_progress" && started_inside.is_none() {
@@ -504,15 +502,19 @@ pub(crate) async fn after_suspension_check(
     }
     let running_at_start = match last_before {
         Some((acted, to)) if to == "in_progress" => Some(acted),
-        Some(_) => None,
-        // No change recorded before the window: its actual start, when nothing else is recorded.
-        None if !any_change => field(
+        Some((_, to)) if !matches!(to.as_str(), "draft" | "planning" | "ready") => None,
+        // Nothing recorded before the window, or nothing since the work order was prepared: the row
+        // of its start may not be received yet (even when a later change is), so its actual start,
+        // unless it is the one of an earlier run (reopened to planning since).
+        prepared => field(
             &local_wire(conn, "work_orders", wo_sync).await?.unwrap_or_default(),
             "actual_start",
         )
-        .filter(|s| instant(s).is_some_and(|s| s <= from_at))
+        .filter(|s| {
+            let prepared = prepared.as_ref().and_then(|(acted, _)| instant(acted));
+            instant(s).is_some_and(|s| s <= from_at && prepared.is_none_or(|p| s >= p))
+        })
         .map(str::to_string),
-        None => None,
     };
     let (code, notice_key, start, how) = match (started_inside, running_at_start) {
         (Some(start), _) => (

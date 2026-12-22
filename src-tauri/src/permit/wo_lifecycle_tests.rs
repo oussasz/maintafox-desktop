@@ -1827,6 +1827,158 @@ async fn a_stop_not_applied_here_counts_only_with_its_accepted_version() {
     }
 }
 
+/// A received start applies its status changes before the suspensions of its permits, so a pause that
+/// covers a suspension made and lifted elsewhere raises nothing. A pause made after the window does
+/// not hide it, also when the row of the start itself has not been received, whether this PC holds
+/// the earlier status changes (prepared here) or none.
+#[tokio::test]
+async fn a_received_start_judges_a_lifted_suspension_on_its_own_status_changes() {
+    use crate::permit::ended_under_work::codes::ENDED_DURING_WORK;
+    // The earlier status changes are held here; those received with the start (from, to, action,
+    // minutes ago); review raised.
+    type Row = (&'static str, &'static str, &'static str, i64);
+    const START: Row = ("ready", "in_progress", "start", 90);
+    const RESUME: Row = ("on_hold", "in_progress", "resume", 0);
+    let cases: [(&str, bool, &[Row], bool); 5] = [
+        (
+            "paused around the window",
+            true,
+            &[START, ("in_progress", "on_hold", "hold", 30), RESUME],
+            false,
+        ),
+        (
+            "paused around the window, nothing held here",
+            false,
+            &[START, ("in_progress", "on_hold", "hold", 30), RESUME],
+            false,
+        ),
+        (
+            "paused after the window",
+            true,
+            &[START, ("in_progress", "on_hold", "hold", 10), RESUME],
+            true,
+        ),
+        (
+            "paused after the window, its start not received",
+            true,
+            &[("in_progress", "on_hold", "hold", 10), RESUME],
+            true,
+        ),
+        (
+            "paused after the window, its start not received, nothing held here",
+            false,
+            &[("in_progress", "on_hold", "hold", 10), RESUME],
+            true,
+        ),
+    ];
+    for (n, (name, held_here, rows, review)) in cases.into_iter().enumerate() {
+        let tag = format!("GRP-S{n}");
+        let db = setup().await;
+        let asset = insert_equipment(&db, &format!("EQ-{tag}")).await;
+        let (wo_id, _) = assigned_wo_requiring_permit(&db, asset).await;
+        let order = wo_sync(&db, wo_id).await;
+        let wp = advance_to_issued(&db, create_from_wo(&db, "hot_work", wo_id).await.expect("permit")).await;
+        let wp = set_status(&db, &wp, "active").await.expect("active");
+        // One clock for the case, read once everything here is written.
+        let base = chrono::Utc::now();
+        let before = |minutes: i64| {
+            (base - chrono::Duration::minutes(minutes))
+                .format("%Y-%m-%dT%H:%M:%SZ")
+                .to_string()
+        };
+        let (suspension, lifted) = lifted_suspension(&db, &wp, &tag, &before(25), &before(15)).await;
+        let model = db
+            .query_one(Statement::from_sql_and_values(
+                DbBackend::Sqlite,
+                "SELECT entity_sync_id FROM wo_state_transition_log WHERE wo_id = ? ORDER BY id DESC LIMIT 1",
+                [wo_id.into()],
+            ))
+            .await
+            .expect("query")
+            .expect("a status change")
+            .try_get_by_index::<String>(0)
+            .expect("sync id");
+        let model = wire(&db, "wo_state_transition_log", &model).await;
+        for sql in [
+            format!(
+                "UPDATE work_permits SET activated_at = '{}' WHERE id = {}",
+                before(120),
+                wp.id
+            ),
+            if held_here {
+                format!(
+                    "UPDATE wo_state_transition_log SET acted_at = '{}' WHERE wo_id = {wo_id}",
+                    before(100)
+                )
+            } else {
+                format!("DELETE FROM wo_state_transition_log WHERE wo_id = {wo_id}")
+            },
+        ] {
+            db.execute_unprepared(&sql).await.expect("as on the other PC");
+        }
+        let started = with(
+            wire(&db, "work_orders", &order).await,
+            &[
+                ("status_sync_id", json!(status_sync(&db, "in_progress").await)),
+                ("actual_start", json!(before(90))),
+                ("planned_end", json!(before(-60))),
+                ("updated_at", json!(before(0))),
+            ],
+        );
+        let mut waiting = vec![
+            ("work_orders", order.clone(), started.clone()),
+            ("permit_suspensions", suspension.clone(), lifted),
+        ];
+        for (k, (from, to, action, minutes)) in rows.iter().enumerate() {
+            let sync = format!("{tag}-{k}");
+            let mut changes = vec![
+                ("from_status", json!(from)),
+                ("to_status", json!(to)),
+                ("action", json!(action)),
+                ("acted_at", json!(before(*minutes))),
+            ];
+            if model.contains_key("entity_sync_id") {
+                changes.push(("entity_sync_id", json!(sync)));
+            }
+            waiting.push(("wo_state_transition_log", sync.clone(), with(model.clone(), &changes)));
+        }
+        for (entity_type, sync, payload) in waiting {
+            db.execute(Statement::from_sql_and_values(
+                DbBackend::Sqlite,
+                "INSERT INTO sync_inbox (server_batch_id, checkpoint_token, entity_type, entity_sync_id, operation, \
+                 row_version, payload_json, payload_hash, apply_status) VALUES (?, 'c1', ?, ?, 'upsert', 90, ?, ?, \
+                 'pending')",
+                [
+                    format!("b-{sync}").into(),
+                    entity_type.into(),
+                    sync.clone().into(),
+                    serde_json::to_string(&payload).expect("json").into(),
+                    format!("h-{sync}").into(),
+                ],
+            ))
+            .await
+            .expect("inbox");
+        }
+
+        let outcome = apply(&db, "work_orders", &order, &started).await;
+        assert!(matches!(outcome, ApplyOutcome::Applied), "{name}: {outcome:?}");
+        assert_eq!(wo_status(&db, wo_id).await, "in_progress", "{name}");
+        let applied = scalar_i64(
+            &db,
+            "SELECT COUNT(*) FROM sync_inbox WHERE apply_status = 'applied' \
+             AND entity_type IN ('permit_suspensions', 'wo_state_transition_log')",
+        )
+        .await;
+        assert_eq!(applied, rows.len() as i64 + 1, "{name}: applied with the start");
+        let expected = if review {
+            vec![(ENDED_DURING_WORK.to_string(), "new".to_string())]
+        } else {
+            Vec::new()
+        };
+        assert_eq!(suspension_conflicts(&db, &suspension).await, expected, "{name}");
+    }
+}
+
 /// G4: each lifted window has its own review: a second window, received after the first was
 /// dismissed, is a new open conflict.
 #[tokio::test]
