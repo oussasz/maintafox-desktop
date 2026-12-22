@@ -235,7 +235,7 @@ pub async fn route_inspection_anomaly_to_di(
 
     let reported_urgency = severity_urgency_code(a.severity);
 
-    let symptom_code_id = crate::di::reference_catalog::resolve_system_di_symptom_id(&txn, &a.anomaly_type).await?;
+    let symptom_code_id = crate::di::reference_catalog::resolve_di_symptom_id_by_code(&txn, &a.anomaly_type).await?;
 
     let di_in = DiCreateInput {
         equipment_id: asset_id,
@@ -244,7 +244,7 @@ pub async fn route_inspection_anomaly_to_di(
         description,
         origin_type: "inspection".into(),
         request_type: "repair".to_string(),
-        symptom_code_id: Some(symptom_code_id),
+        symptom_code_id,
         // A reading tells nothing about production impact: the reviewer assesses it.
         impact_level: "unknown".into(),
         production_impact: false,

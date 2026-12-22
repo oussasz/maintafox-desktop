@@ -392,11 +392,12 @@ async fn opening_a_request_is_checked_at_its_site() {
 
     // The similar requests shown on a request: only those the reader may open.
     let site_scope = site.scope_of(DI_VIEW);
-    let similar = queries::get_recent_similar_dis_in_scope(&f.db, f.eq_a, None, 30, &site_scope)
+    let vibration = Some(symptom(&f.db).await);
+    let similar = queries::get_recent_similar_dis_in_scope(&f.db, f.eq_a, vibration, 30, &site_scope)
         .await
         .expect("similar");
     assert_eq!(similar.iter().map(|s| s.id).collect::<Vec<_>>(), vec![f.di_a]);
-    let similar_plant = queries::get_recent_similar_dis(&f.db, f.eq_a, None, 30)
+    let similar_plant = queries::get_recent_similar_dis(&f.db, f.eq_a, vibration, 30)
         .await
         .expect("similar plant");
     assert_eq!(similar_plant.len(), 2, "the request without site included");

@@ -981,6 +981,8 @@ async fn an_out_of_tolerance_anomaly_becomes_a_linked_request_with_a_written_tit
     assert_eq!(di.reported_urgency, routing::severity_urgency_code(anomaly.severity));
     assert!(["low", "normal", "high", "urgent", "emergency"].contains(&di.reported_urgency.as_str()));
     assert_eq!(di.impact_level, "unknown");
+    // The finding names no symptom: the request has none (it was stored as "Low output").
+    assert_eq!(di.symptom_code_id, None);
     assert!(di.description.contains("Reading 90"));
     assert_eq!(anomaly.linked_di_id, Some(di.id));
     assert_eq!(anomaly.resolution_status, "triaged");
