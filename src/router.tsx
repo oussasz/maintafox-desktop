@@ -8,6 +8,7 @@ import { AppShell } from "@/components/layout/AppShell";
 import { KeepQueryRedirect } from "@/components/reliability/rams-nav";
 import { LoadingScreen, PageLoader } from "@/components/ui/maintafox-loader";
 import { lazyPage } from "@/i18n/lazy-page";
+import { setHomeAddress } from "@/lib/restart-window";
 import { DashboardPage } from "@/pages/DashboardPage";
 import { NotFoundPage, RouteErrorPage } from "@/pages/NotFoundPage";
 import { P } from "@shared/rbac/permissions.generated";
@@ -472,3 +473,4 @@ const routes: RouteObject[] = [
 export const appRouteTree = routes;
 
 export const router = createBrowserRouter(routes);
+setHomeAddress("/");

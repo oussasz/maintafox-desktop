@@ -61,6 +61,8 @@ export function OrgRelationshipRulesPanel({
   const [rules, setRules] = useState<OrgRelationshipRule[]>([]);
   const [loading, setLoading] = useState(false);
   const [saving, setSaving] = useState(false);
+  /** A rule was added or removed since the window opened: nothing is left to cancel. */
+  const [changed, setChanged] = useState(false);
   /** Failure of an add / remove action (field-level message under the form). */
   const [error, setError] = useState<string | null>(null);
   /** Failure of the list load: shown in place of the list, with a retry. */
@@ -99,6 +101,7 @@ export function OrgRelationshipRulesPanel({
       setParentId("");
       setChildId("");
       setError(null);
+      setChanged(false);
       void load();
     }
   }, [open, load]);
@@ -121,6 +124,7 @@ export function OrgRelationshipRulesPanel({
         parent_type_id: p,
         child_type_id: c,
       });
+      setChanged(true);
       setParentId("");
       setChildId("");
       await load();
@@ -140,6 +144,7 @@ export function OrgRelationshipRulesPanel({
     setError(null);
     try {
       await deleteOrgRelationshipRule(removeTarget.id);
+      setChanged(true);
     } finally {
       setSaving(false);
     }
@@ -279,7 +284,7 @@ export function OrgRelationshipRulesPanel({
 
         <DialogFooter className="px-6 py-3 border-t border-surface-border">
           <Button type="button" variant="outline" onClick={() => onOpenChange(false)}>
-            {t("lifecycle.cancel")}
+            {changed ? t("nodeTypes.close") : t("lifecycle.cancel")}
           </Button>
         </DialogFooter>
       </DialogContent>

@@ -176,12 +176,14 @@ async fn load_material_readiness_snapshot(
     let expected_arrival: Option<String> = db
         .query_one(Statement::from_sql_and_values(
             DbBackend::Sqlite,
-            "SELECT MIN(COALESCE(po.ordered_at, po.approved_at, po.created_at)) AS eta
+            // As `inventory::procurement` answers it: an order date is not an arrival date.
+            "SELECT MIN(po.expected_delivery_date) AS eta
              FROM purchase_orders po
              INNER JOIN purchase_order_lines pol ON pol.purchase_order_id = po.id
              WHERE pol.demand_source_type IN ('WORK_ORDER', 'WORK_ORDER_PART')
                AND pol.demand_source_id = ?
-               AND po.status NOT IN ('RECEIVED_CLOSED', 'CANCELLED')",
+               AND po.status NOT IN ('RECEIVED_CLOSED', 'CANCELLED')
+               AND po.expected_delivery_date IS NOT NULL",
             [wo_id.into()],
         ))
         .await

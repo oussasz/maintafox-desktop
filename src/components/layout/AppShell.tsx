@@ -14,6 +14,7 @@ import { LoadingScreen } from "@/components/ui/maintafox-loader";
 import { UpdateBanner } from "@/components/updates/UpdateBanner";
 import { PermissionContext } from "@/contexts/PermissionContext";
 import { mfAuth } from "@/design-system/tokens";
+import { useMainWindow } from "@/hooks/use-compact-auth-window";
 import { useIdleLock } from "@/hooks/use-idle-lock";
 import { useUpdateScheduler } from "@/hooks/use-updater";
 import { defaultNavItems } from "@/navigation/nav-registry";
@@ -96,6 +97,7 @@ export function AppShell({ children }: AppShellProps) {
   // Idle lock: real keyboard/mouse input keeps the session open; with none for the idle timeout
   // the lock screen shows, whatever background polls run.
   useIdleLock();
+  useMainWindow();
 
   if (appStatus === "loading" && startupStalled) {
     return (

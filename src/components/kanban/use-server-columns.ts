@@ -58,16 +58,24 @@ export function useServerColumns<T extends { id: number }>({
   lanesRef.current = lanes;
   const fetchRef = useRef(fetchPage);
   fetchRef.current = fetchPage;
+  const stateRef = useRef(state);
+  stateRef.current = state;
+  const loadedKey = useRef<string | null>(null);
 
   useEffect(() => {
     const gen = ++generation.current;
     setLoading(true);
     setError(null);
+    // The same query read again (after an edit): as many cards as were loaded, so the lanes keep
+    // their length and their scroll position. Another query starts from the first page.
+    const again = loadedKey.current === queryKey;
+    const limitOf = (laneId: string) =>
+      Math.max(pageSize, again ? (stateRef.current[laneId]?.items.length ?? 0) : 0);
     void Promise.all(
       lanesRef.current.map(async (lane) =>
         lane.statuses.length === 0
           ? ([lane.id, { items: [] as T[], total: 0 }] as const)
-          : ([lane.id, await fetchRef.current(lane.statuses, 0, pageSize)] as const),
+          : ([lane.id, await fetchRef.current(lane.statuses, 0, limitOf(lane.id))] as const),
       ),
     )
       .then((pages) => {
@@ -76,6 +84,7 @@ export function useServerColumns<T extends { id: number }>({
         for (const [id, page] of pages) {
           next[id] = { items: page.items, total: page.total, loadingMore: false };
         }
+        loadedKey.current = queryKey;
         setState(next);
         setLoading(false);
       })

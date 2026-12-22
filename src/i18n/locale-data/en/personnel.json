@@ -371,6 +371,15 @@
       },
       "skillMapPerson": "Technician",
       "riskLevel": "Risk",
+      "riskLevels": {
+        "low": "Low",
+        "medium": "Medium",
+        "high": "High"
+      },
+      "roles": {
+        "member": "Member",
+        "lead": "Lead"
+      },
       "coverageCount": "Coverage",
       "reason": "Reason",
       "workDate": "Date",

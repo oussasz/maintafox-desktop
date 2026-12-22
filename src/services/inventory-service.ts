@@ -1,6 +1,7 @@
 import { ZodError, z } from "zod";
 
 import { invoke } from "@/lib/ipc-invoke";
+import { announceStockChange } from "@/lib/stock-events";
 import { ipcErrorDetails } from "@/utils/errors";
 import type {
   ApproveInventoryCountLineInput,
@@ -1279,16 +1280,18 @@ export function adjustInventoryStock(
   unitCost: number | null = null,
   options: AdjustStockOptions = {},
 ): Promise<InventoryStockBalanceRow> {
-  return invokeParsed(
-    "adjust_inventory_stock",
-    {
-      input,
-      unitCost,
-      lotId: options.lotId ?? null,
-      newLot: options.newLot ?? null,
-      postingDate: options.postingDate ?? null,
-    },
-    InventoryStockBalanceSchema,
+  return announceStockChange(
+    invokeParsed(
+      "adjust_inventory_stock",
+      {
+        input,
+        unitCost,
+        lotId: options.lotId ?? null,
+        newLot: options.newLot ?? null,
+        postingDate: options.postingDate ?? null,
+      },
+      InventoryStockBalanceSchema,
+    ),
   );
 }
 
@@ -1309,27 +1312,37 @@ export interface NewLotInput {
 }
 
 export function reserveInventoryStock(input: InventoryReserveInput): Promise<StockReservation> {
-  return invokeParsed("reserve_inventory_stock", { input }, StockReservationSchema);
+  return announceStockChange(
+    invokeParsed("reserve_inventory_stock", { input }, StockReservationSchema),
+  );
 }
 
 export function issueInventoryStock(input: InventoryIssueInput): Promise<StockReservation> {
-  return invokeParsed("issue_inventory_stock", { input }, StockReservationSchema);
+  return announceStockChange(
+    invokeParsed("issue_inventory_stock", { input }, StockReservationSchema),
+  );
 }
 
 export function returnInventoryStock(input: InventoryReturnInput): Promise<StockReservation> {
-  return invokeParsed("return_inventory_stock", { input }, StockReservationSchema);
+  return announceStockChange(
+    invokeParsed("return_inventory_stock", { input }, StockReservationSchema),
+  );
 }
 
 export function transferInventoryStock(
   input: InventoryTransferInput,
 ): Promise<InventoryStockBalance[]> {
-  return invokeParsed("transfer_inventory_stock", { input }, z.array(InventoryStockBalanceSchema));
+  return announceStockChange(
+    invokeParsed("transfer_inventory_stock", { input }, z.array(InventoryStockBalanceSchema)),
+  );
 }
 
 export function releaseInventoryReservation(
   input: InventoryReleaseReservationInput,
 ): Promise<StockReservation> {
-  return invokeParsed("release_inventory_reservation", { input }, StockReservationSchema);
+  return announceStockChange(
+    invokeParsed("release_inventory_reservation", { input }, StockReservationSchema),
+  );
 }
 
 export function listInventoryReservations(
@@ -1475,7 +1488,9 @@ export function projectInventoryStockImpact(params: {
 export function receiveInventoryPurchaseOrderGoods(
   input: ReceiveGoodsInputFull,
 ): Promise<GoodsReceiptRow> {
-  return invokeParsed("receive_inventory_purchase_order_goods", { input }, GoodsReceiptSchema);
+  return announceStockChange(
+    invokeParsed("receive_inventory_purchase_order_goods", { input }, GoodsReceiptSchema),
+  );
 }
 
 export function listInventoryGoodsReceipts(): Promise<GoodsReceiptRow[]> {
@@ -1509,7 +1524,9 @@ export function createInventoryRepairableOrder(
 export function transitionInventoryRepairableOrder(
   input: TransitionRepairableOrderInput,
 ): Promise<RepairableOrder> {
-  return invokeParsed("transition_inventory_repairable_order", { input }, RepairableOrderSchema);
+  return announceStockChange(
+    invokeParsed("transition_inventory_repairable_order", { input }, RepairableOrderSchema),
+  );
 }
 
 export function listInventoryRepairableOrders(): Promise<RepairableOrder[]> {
@@ -1586,13 +1603,17 @@ export function secondApproveInventoryCountLine(
 export function postInventoryCountSession(
   input: PostInventoryCountSessionInput,
 ): Promise<InventoryCountSession> {
-  return invokeParsed("post_inventory_count_session", { input }, InventoryCountSessionSchema);
+  return announceStockChange(
+    invokeParsed("post_inventory_count_session", { input }, InventoryCountSessionSchema),
+  );
 }
 
 export function reverseInventoryCountSession(
   input: ReverseInventoryCountSessionInput,
 ): Promise<InventoryCountSession> {
-  return invokeParsed("reverse_inventory_count_session", { input }, InventoryCountSessionSchema);
+  return announceStockChange(
+    invokeParsed("reverse_inventory_count_session", { input }, InventoryCountSessionSchema),
+  );
 }
 
 export function listInventoryCountSessions(): Promise<InventoryCountSession[]> {
@@ -2037,10 +2058,12 @@ export type ScanResolution = z.infer<typeof ScanResolutionSchema>;
 
 /** Issues stock to a work order from the store — the same ISSUE posting as OT part usage. */
 export function issueInventoryStockToWorkOrder(request: IssueStockRequest): Promise<IssueOutcome> {
-  return invokeParsed(
-    "issue_inventory_stock_to_work_order",
-    { request: { ...request, actor_id: null } },
-    IssueOutcomeSchema,
+  return announceStockChange(
+    invokeParsed(
+      "issue_inventory_stock_to_work_order",
+      { request: { ...request, actor_id: null } },
+      IssueOutcomeSchema,
+    ),
   );
 }
 
@@ -2313,9 +2336,11 @@ export interface ReturnGoodsToSupplierInput {
 export function returnInventoryGoodsToSupplier(
   input: ReturnGoodsToSupplierInput,
 ): Promise<GoodsReceiptLineRow> {
-  return invokeParsed(
-    "return_inventory_goods_to_supplier",
-    { input: { ...input, actor_id: null } },
-    GoodsReceiptLineSchema,
+  return announceStockChange(
+    invokeParsed(
+      "return_inventory_goods_to_supplier",
+      { input: { ...input, actor_id: null } },
+      GoodsReceiptLineSchema,
+    ),
   );
 }

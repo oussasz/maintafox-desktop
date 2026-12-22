@@ -604,7 +604,7 @@
       "tasksTitle": "Tasks",
       "tasksLine": "{{planned}} planned · {{done}} done · {{added}} added · {{cancelled}} cancelled",
       "downtimeTitle": "Downtime",
-      "costTitle": "Cost",
+      "costTitle": "Cost difference from plan",
       "cause": "Cause"
     }
   },
@@ -632,7 +632,8 @@
     "sectionTasks": "Task execution",
     "sectionDowntime": "Downtime",
     "sectionValidation": "Intervention validation",
-    "summaryLabor": "{{count}} entries · {{total}} total",
+    "summaryLabor_one": "{{count}} entry · {{total}} total",
+    "summaryLabor_other": "{{count}} entries · {{total}} total",
     "summaryParts": "{{used}} / {{planned}} planned consumed",
     "summaryTasks": "{{done}} / {{total}} done",
     "summaryDowntime": "{{open}} open · {{lost}} lost",

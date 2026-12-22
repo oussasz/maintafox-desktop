@@ -153,6 +153,40 @@ describe("OrgRelationshipRulesPanel", () => {
     await waitFor(() => expect(mockDeleteOrgRelationshipRule).toHaveBeenCalledWith(5));
     await waitFor(() => expect(onChanged).toHaveBeenCalled());
   });
+
+  it("offers to cancel until something is saved, then to close", async () => {
+    mockListOrgNodeTypes.mockResolvedValue([siteType, zoneType]);
+    mockListOrgRelationshipRules.mockResolvedValue([rule]);
+    mockDeleteOrgRelationshipRule.mockRejectedValueOnce({ code: "DB", message: "down" });
+    const panel = (open: boolean) => (
+      <OrgRelationshipRulesPanel
+        open={open}
+        onOpenChange={vi.fn()}
+        structureModelId={2}
+        onChanged={vi.fn()}
+      />
+    );
+    const { rerender } = render(panel(true));
+
+    fireEvent.click(await screen.findByRole("button", { name: /relationshipRules\.remove — / }));
+    const confirm = screen
+      .getAllByRole("button", { name: "relationshipRules.remove" })
+      .find((b) => !b.getAttribute("aria-label")) as HTMLElement;
+    fireEvent.click(confirm);
+    await waitFor(() => expect(mockDeleteOrgRelationshipRule).toHaveBeenCalledTimes(1));
+    // Refused: nothing was saved.
+    await waitFor(() => expect(confirm).toBeEnabled());
+    expect(screen.getByText("lifecycle.cancel")).toBeInTheDocument();
+
+    mockDeleteOrgRelationshipRule.mockResolvedValueOnce(undefined);
+    fireEvent.click(confirm);
+    expect(await screen.findByText("nodeTypes.close")).toBeInTheDocument();
+    expect(screen.queryByText("lifecycle.cancel")).not.toBeInTheDocument();
+
+    rerender(panel(false));
+    rerender(panel(true));
+    expect(await screen.findByText("lifecycle.cancel")).toBeInTheDocument();
+  });
 });
 
 describe("NodeTypeManagerPanel", () => {

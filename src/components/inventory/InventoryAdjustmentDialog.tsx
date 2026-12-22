@@ -81,7 +81,6 @@ export interface InventoryAdjustmentDialogProps {
   sourceRef?: string | null;
   open: boolean;
   onOpenChange: (open: boolean) => void;
-  onSuccess: () => void;
 }
 
 function resolveDelta(type: InventoryAdjustmentType, qty: number): number {
@@ -97,7 +96,6 @@ export function InventoryAdjustmentDialog({
   sourceRef = null,
   open,
   onOpenChange,
-  onSuccess,
 }: InventoryAdjustmentDialogProps) {
   const { t, i18n } = useTranslation("inventory");
   const { t: tc } = useTranslation("common");
@@ -378,7 +376,6 @@ export function InventoryAdjustmentDialog({
         },
       );
       onOpenChange(false);
-      onSuccess();
     } catch {
       // Reported by the global IPC toast; the dialog stays open with the user's input.
     } finally {

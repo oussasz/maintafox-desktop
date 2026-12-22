@@ -32,6 +32,7 @@ import {
   formatDate as formatLocalDate,
   formatDateTime as formatLocalDateTime,
 } from "@/utils/formatters";
+import { statusToI18nKey } from "@/utils/wo-status";
 import type { WoExecPart, WoExecTask, WoIntervener, WorkOrder } from "@shared/ipc-types";
 
 // ── i18n keys for the print template ────────────────────────────────────────
@@ -166,7 +167,7 @@ function buildHtml(
       <tr><th>${esc(t("print.woTitle"))}</th><td>${esc(wo.title)}</td></tr>
       <tr><th>${esc(t("print.woType"))}</th><td>${esc(typeText || "—")}</td></tr>
       <tr><th>${esc(t("print.woUrgency"))}</th><td>${esc(urgencyText || "—")}</td></tr>
-      <tr><th>${esc(t("print.woStatus"))}</th><td>${esc(wo.status_code ?? "—")}</td></tr>
+      <tr><th>${esc(t("print.woStatus"))}</th><td>${esc(wo.status_code ? t(`status.${statusToI18nKey(wo.status_code)}`) : "—")}</td></tr>
       <tr><th>${esc(t("print.createdAt"))}</th><td>${fmtDate(wo.created_at, locale)}</td></tr>
     </table>
   </div>

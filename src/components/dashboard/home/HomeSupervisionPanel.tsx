@@ -310,7 +310,8 @@ function SupervisionBody({
                   emptyText=""
                   rows={list.items.map((p) => ({
                     key: p.permit_id,
-                    primary: `${p.code} — ${p.permit_type}`,
+                    code: p.code,
+                    primary: p.permit_type,
                     secondary: p.asset_code || undefined,
                     meta: formatDateTime(p.expires_at),
                     badge: expired

@@ -159,7 +159,9 @@ export function EditUserDialog({
           <div className="grid grid-cols-1 gap-3 rounded-tile border border-surface-border bg-surface-1/50 p-3 sm:grid-cols-2">
             <div>
               <p className="text-xs text-text-secondary">{t("users.fields.identityMode")}</p>
-              <p className="text-sm font-medium">{user?.identity_mode ?? "—"}</p>
+              <p className="text-sm font-medium">
+                {user ? t(`console.identityMode.${user.identity_mode}`, user.identity_mode) : "—"}
+              </p>
             </div>
             <div>
               <p className="text-xs text-text-secondary">{t("users.fields.lastSeen")}</p>

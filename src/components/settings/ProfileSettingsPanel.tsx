@@ -86,6 +86,7 @@ function formatDuration(seconds: number | null): string {
  */
 export function ProfileSettingsPanel() {
   const { t } = useTranslation("admin");
+  const { t: tPersonnel } = useTranslation("personnel");
   const woOpenRuleText = useWoOpenRuleText();
 
   const [profile, setProfile] = useState<UserProfile | null>(null);
@@ -440,8 +441,12 @@ export function ProfileSettingsPanel() {
                 empty={t("profile.noHistory", "No history found.")}
                 getEntry={(h) => ({
                   id: `${h.source_module}-${h.record_id}`,
-                  title: `${h.source_module.toUpperCase()} ${h.record_code ?? h.record_id}`,
-                  subtitle: h.role_code,
+                  title: `${tPersonnel(`detail.workHistory.module.${h.source_module}`, {
+                    defaultValue: h.source_module.toUpperCase(),
+                  })} ${h.record_code ?? h.record_id}`,
+                  subtitle: tPersonnel(`detail.workHistory.role.${h.role_code}`, {
+                    defaultValue: h.role_code,
+                  }),
                 })}
               />
             </div>

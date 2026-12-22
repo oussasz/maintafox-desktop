@@ -141,17 +141,18 @@ beforeEach(() => {
 describe("HomeSinceYesterdayPanel", () => {
   it("lists recent requests and corrective work orders only, each opening its record", async () => {
     renderPanel();
-    expect(await screen.findByText("DI-7 — Leak")).toBeTruthy();
-    expect(screen.queryByText("DI-6 — Old")).toBeNull();
-    expect(screen.getByText("OT-51 — Seal")).toBeTruthy();
-    expect(screen.queryByText("OT-50 — Grease")).toBeNull();
-    fireEvent.click(screen.getByText("DI-7 — Leak"));
+    expect(await screen.findByRole("button", { name: /DI-7 — Leak/ })).toBeTruthy();
+    expect(screen.queryByRole("button", { name: /DI-6 — Old/ })).toBeNull();
+    expect(screen.getByText("DI-7")).toHaveClass("whitespace-nowrap");
+    expect(screen.getByRole("button", { name: /OT-51 — Seal/ })).toBeTruthy();
+    expect(screen.queryByRole("button", { name: /OT-50 — Grease/ })).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: /DI-7 — Leak/ }));
     expect(screen.getByTestId("where").textContent).toBe("/requests?openDi=7");
   });
 
   it("shows each blocked work order once with its reason, and who is available today", async () => {
     renderPanel();
-    expect(await screen.findByText("OT-33 — Pump")).toBeTruthy();
+    expect(await screen.findByRole("button", { name: /OT-33 — Pump/ })).toBeTruthy();
     expect(screen.getByText("blockers.permit_not_ready")).toBeTruthy();
     expect(screen.getByText("Karim B.")).toBeTruthy();
     expect(screen.queryByText("Away")).toBeNull();
@@ -163,7 +164,7 @@ describe("HomeSinceYesterdayPanel", () => {
     svc.listDis.mockRejectedValue(new Error("down"));
     renderPanel();
     await waitFor(() => expect(svc.listWos).toHaveBeenCalled());
-    expect(await screen.findByText("OT-51 — Seal")).toBeTruthy();
+    expect(await screen.findByRole("button", { name: /OT-51 — Seal/ })).toBeTruthy();
     expect(screen.getByText("home.since.unavailable")).toBeTruthy();
     expect(svc.listAvailabilityCalendar).not.toHaveBeenCalled();
     expect(svc.getScheduleBacklogSnapshot).not.toHaveBeenCalled();
@@ -176,7 +177,7 @@ describe("HomeSinceYesterdayPanel", () => {
       by_node: { 3: [P.PLAN_VIEW, P.PER_VIEW] },
     });
     renderPanel();
-    expect(await screen.findByText("OT-51 — Seal")).toBeTruthy();
+    expect(await screen.findByRole("button", { name: /OT-51 — Seal/ })).toBeTruthy();
     expect(svc.getScheduleBacklogSnapshot).not.toHaveBeenCalled();
     expect(svc.listAvailabilityCalendar).not.toHaveBeenCalled();
     expect(screen.queryByText("home.since.blocked.title")).toBeNull();

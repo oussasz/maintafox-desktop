@@ -586,7 +586,10 @@ pub async fn get_recent_similar_dis_in_scope(
     let mut binds: Vec<sea_orm::Value> = vec![equipment_id.into()];
 
     if let Some(symptom_id) = symptom_code_id {
-        where_clauses.push("symptom_code_id = ?".to_string());
+        where_clauses.push(format!(
+            "{} = ?",
+            super::reference_catalog::request_symptom_sql("intervention_requests")
+        ));
         binds.push(symptom_id.into());
     }
     let scope_sql = super::access::ScopeSql::on(scope, "intervention_requests.org_node_id");

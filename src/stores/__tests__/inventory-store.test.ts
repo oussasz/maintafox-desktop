@@ -251,6 +251,45 @@ describe("inventory-store", () => {
     });
   });
 
+  describe("refreshArticles", () => {
+    it("re-reads the shown search without the loading state", async () => {
+      primeLists([makeArticle({ on_hand_qty: 9 })]);
+      useInventoryStore.setState({ articles: [makeArticle()], articleSearch: "bearing" });
+
+      const p = useInventoryStore.getState().refreshArticles();
+      expect(useInventoryStore.getState().loading).toBe(false);
+      await p;
+
+      expect(mockArticles).toHaveBeenCalledWith({ search: "bearing" });
+      expect(useInventoryStore.getState().articles[0]?.on_hand_qty).toBe(9);
+      expect(mockWarehouses).not.toHaveBeenCalled();
+    });
+
+    it("is not overwritten by a load that started before the movement", async () => {
+      primeLists([makeArticle({ on_hand_qty: 9 })]);
+      let old: (rows: InventoryArticleRow[]) => void = () => undefined;
+      mockArticles.mockReturnValueOnce(
+        new Promise((resolve) => {
+          old = resolve;
+        }),
+      );
+      const load = useInventoryStore.getState().loadAll();
+      await useInventoryStore.getState().refreshArticles();
+      old([makeArticle({ on_hand_qty: 10 })]);
+      await load;
+      expect(useInventoryStore.getState().articles[0]?.on_hand_qty).toBe(9);
+      expect(useInventoryStore.getState().warehouses).toEqual([makeWarehouse()]);
+    });
+
+    it("shows a failure as a failed load", async () => {
+      const failure = new Error("articles failed");
+      primeLists();
+      mockArticles.mockRejectedValue(failure);
+      await useInventoryStore.getState().refreshArticles();
+      expect(useInventoryStore.getState().loadError).toBe(failure);
+    });
+  });
+
   it("setArticleSearch stores the search and reloads with it", async () => {
     primeLists([makeArticle({ id: 7, article_code: "FLT-1" })]);
 

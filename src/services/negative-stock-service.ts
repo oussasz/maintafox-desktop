@@ -16,6 +16,7 @@
 import { z } from "zod";
 
 import { invoke } from "@/lib/ipc-invoke";
+import { announceStockChange } from "@/lib/stock-events";
 
 /** Shortest reason accepted for the count (characters, trimmed): `REVIEW_REASON_MIN_CHARS`. */
 export const NEGATIVE_STOCK_REASON_MIN_CHARS = 8;
@@ -286,7 +287,7 @@ export interface ApprovePendingCountInput {
 export async function approvePendingNegativeStockCount(
   input: ApprovePendingCountInput,
 ): Promise<NegativeStockResolution> {
-  const raw = await invoke<unknown>("approve_negative_stock_count", { input });
+  const raw = await announceStockChange(invoke<unknown>("approve_negative_stock_count", { input }));
   return NegativeStockResolutionSchema.parse(raw);
 }
 
@@ -305,6 +306,8 @@ export async function getNegativeStockSummary(): Promise<NegativeStockSummary> {
 export async function resolveNegativeStockByCount(
   input: ResolveNegativeStockInput,
 ): Promise<NegativeStockResolution> {
-  const raw = await invoke<unknown>("resolve_negative_stock_by_count", { input });
+  const raw = await announceStockChange(
+    invoke<unknown>("resolve_negative_stock_by_count", { input }),
+  );
   return NegativeStockResolutionSchema.parse(raw);
 }
