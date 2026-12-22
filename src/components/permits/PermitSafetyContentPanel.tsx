@@ -153,7 +153,7 @@ export function PermitSafetyContentPanel({
   /** The box is a list of things left to do, not of refused actions. */
   const todoText = (b: IssueBlocker) =>
     TODO_CODES.has(b.code) || (CONTENT_TODO_CODES.has(b.code) && CONTENT_EDIT_STATUSES.has(status))
-      ? t(`safety.todo.${b.code}` as never, b.params as never)
+      ? (t(`safety.todo.${b.code}` as never, b.params as never) as unknown as string)
       : blockerText(b);
   const editing = draft ?? draftOf(content);
 
