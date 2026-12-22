@@ -78,12 +78,24 @@ export function MyTimeSection({
     const clock = parseClock(m.time);
     return clock ? fromLocalInput(`${m.day}T${clock}`) : null;
   };
-  const dayOptions = (chosen: string) => {
-    const days = recentDays(now, DAYS_BACK);
-    return (days.includes(chosen) || !chosen ? days : [...days, chosen]).map((day) => ({
-      value: day,
-      label: formatDay(new Date(`${day}T12:00`), language, t, now),
-    }));
+  /** The recent days, plus the older ones of the entry itself and those already picked. */
+  const dayOptions = () => {
+    const kept = [editing?.entry?.started_at, editing?.entry?.ended_at]
+      .map((iso) => toLocalInput(iso).slice(0, 10))
+      .concat(from.day, to.day)
+      .filter(Boolean);
+    return [...new Set([...recentDays(now, DAYS_BACK), ...kept])]
+      .sort()
+      .reverse()
+      .map((day) => ({
+        value: day,
+        label: formatDay(new Date(`${day}T12:00`), language, t, now),
+      }));
+  };
+  /** The end day follows the start day while both are the same: no 26-hour entry by omission. */
+  const pickFromDay = (day: string) => {
+    if (to.day === from.day) setTo((m) => ({ ...m, day }));
+    setFrom((m) => ({ ...m, day }));
   };
 
   const open = (next: Editing) => {
@@ -99,6 +111,15 @@ export function MyTimeSection({
   const start = instant(from);
   const end = instant(to);
   const complete = start !== null && (running || end !== null);
+  // Read back before saving: a wrong day or a mistyped hour shows in the duration.
+  const span =
+    !running && start !== null && end !== null ? Date.parse(end) - Date.parse(start) : null;
+  const spanText =
+    span === null
+      ? undefined
+      : span > 0
+        ? t("exec.timeSpan", { duration: formatDuration(span, language, t) })
+        : t("exec.timeBackwards");
 
   const save = async () => {
     if (!editing || start === null) return;
@@ -174,13 +195,17 @@ export function MyTimeSection({
         closeLabel={t("common.close")}
       >
         <RefusalBanner lines={refusal} />
-        <Section footer={counting ? t("exec.runningHint") : t("exec.timeHint")}>
+        <Section
+          footer={[counting ? t("exec.runningHint") : null, t("exec.timeHint")]
+            .filter(Boolean)
+            .join(" ")}
+        >
           <PickerRow
             label={t("exec.fromDay")}
             placeholder={t("common.choose")}
-            options={dayOptions(from.day)}
+            options={dayOptions()}
             value={from.day}
-            onChange={(day) => setFrom((m) => ({ ...m, day }))}
+            onChange={pickFromDay}
           />
           <TextCell
             label={t("exec.fromTime")}
@@ -191,11 +216,11 @@ export function MyTimeSection({
           />
         </Section>
         {running ? null : (
-          <Section>
+          <Section footer={spanText}>
             <PickerRow
               label={t("exec.toDay")}
               placeholder={t("common.choose")}
-              options={dayOptions(to.day)}
+              options={dayOptions()}
               value={to.day}
               onChange={(day) => setTo((m) => ({ ...m, day }))}
             />

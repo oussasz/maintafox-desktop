@@ -395,7 +395,9 @@
     "fromTime": "Start time",
     "toDay": "End day",
     "toTime": "End time",
-    "timeHint": "24-hour time: 08:30 or 0830."
+    "timeHint": "24-hour time: 08:30 or 0830.",
+    "timeSpan": "Duration: {{duration}}",
+    "timeBackwards": "The end must be after the start."
   },
   "scan": {
     "title": "Scan",

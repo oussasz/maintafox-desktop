@@ -100,10 +100,13 @@ export function fromLocalInput(value: string): string | null {
 
 /**
  * A time of day as typed on the number pad ("0830", "830") or with a separator ("8:30", "08h30"),
- * as `HH:mm` on the 24-hour clock; null when it is not one.
+ * as `HH:mm` on the 24-hour clock; null when it is not one. An Arabic keyboard's digits count.
  */
 export function parseClock(text: string): string | null {
-  const match = /^(\d{1,2})[:h.,]?(\d{2})$/i.exec(text.trim());
+  const western = text.replace(/[\u0660-\u0669\u06f0-\u06f9]/g, (d) =>
+    String(d.charCodeAt(0) & 0xf),
+  );
+  const match = /^(\d{1,2})[:h.,]?(\d{2})$/i.exec(western.trim());
   if (!match) return null;
   const hours = Number(match[1]);
   const minutes = Number(match[2]);

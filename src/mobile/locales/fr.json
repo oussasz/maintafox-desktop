@@ -395,7 +395,9 @@
     "fromTime": "Heure de début",
     "toDay": "Jour de fin",
     "toTime": "Heure de fin",
-    "timeHint": "Heure sur 24 h : 08:30 ou 0830."
+    "timeHint": "Heure sur 24 h : 08:30 ou 0830.",
+    "timeSpan": "Durée : {{duration}}",
+    "timeBackwards": "La fin doit être après le début."
   },
   "scan": {
     "title": "Scanner",

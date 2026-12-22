@@ -314,8 +314,79 @@ describe("executing a work order", () => {
     });
   });
 
+  /** A day of the open picker: 0 is today, 1 yesterday. */
+  const pickDay = async (field: RegExp, back: number) => {
+    fireEvent.click(screen.getByRole("button", { name: field }));
+    const list = await screen.findByRole("region", { name: field });
+    fireEvent.click(within(list).getAllByRole("radio")[back] as HTMLElement);
+  };
+  const local = (back: number, hours: number, minutes: number) => {
+    const d = new Date();
+    d.setDate(d.getDate() - back);
+    d.setHours(hours, minutes, 0, 0);
+    return d.toISOString();
+  };
+  const type = (label: string, value: string) =>
+    fireEvent.change(screen.getByLabelText(label), { target: { value } });
+
+  it("moves the end day with the start day, so yesterday's work is not 26 hours", async () => {
+    await open(engine(order({ status_code: "in_progress" }), { add_labor: () => labour() }));
+    fireEvent.click(await screen.findByRole("button", { name: /Ajouter du temps/ }));
+    await screen.findByRole("dialog");
+    await pickDay(/Jour de début/, 1);
+    type("Heure de début", "0800");
+    type("Heure de fin", "1000");
+    expect(screen.getByText(/Durée : 2 h/)).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Enregistrer" }));
+    await waitFor(() => expect(calls("add_labor")).toHaveLength(1));
+    expect(argsOf("add_labor")["input"]).toMatchObject({
+      started_at: local(1, 8, 0),
+      ended_at: local(1, 10, 0),
+    });
+  });
+
+  it("takes a shift over midnight once the end day is picked", async () => {
+    await open(engine(order({ status_code: "in_progress" }), { add_labor: () => labour() }));
+    fireEvent.click(await screen.findByRole("button", { name: /Ajouter du temps/ }));
+    await screen.findByRole("dialog");
+    await pickDay(/Jour de début/, 1);
+    type("Heure de début", "2300");
+    type("Heure de fin", "0030");
+    expect(screen.getByText("La fin doit être après le début.")).toBeTruthy();
+    await pickDay(/Jour de fin/, 0);
+    expect(screen.getByText(/Durée : 1 h/)).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Enregistrer" }));
+    await waitFor(() => expect(calls("add_labor")).toHaveLength(1));
+    expect(argsOf("add_labor")["input"]).toMatchObject({
+      started_at: local(1, 23, 0),
+      ended_at: local(0, 0, 30),
+    });
+  });
+
+  it("keeps an old entry's own day pickable after another day was chosen", async () => {
+    await open(
+      engine(order({ status_code: "in_progress" }), {
+        list_labor: () => [
+          labour({
+            started_at: local(60, 8, 0),
+            ended_at: local(58, 9, 0),
+            hours_worked: 2,
+          }),
+        ],
+      }),
+    );
+    fireEvent.click(await screen.findByRole("button", { name: /Corriger mon temps/ }));
+    await screen.findByRole("dialog");
+    fireEvent.click(screen.getByRole("button", { name: /Jour de fin/ }));
+    const list = await screen.findByRole("region", { name: /Jour de fin/ });
+    // 31 recent days plus the entry's two own days.
+    expect(within(list).getAllByRole("radio")).toHaveLength(33);
+  });
+
   it("takes a time typed on the number pad, and nothing that is not a time", async () => {
-    expect(["0830", "830", "8:30", "08h30"].map(parseClock)).toEqual(Array(4).fill("08:30"));
+    expect(["0830", "830", "8:30", "08h30", "٠٨:٣٠"].map(parseClock)).toEqual(
+      Array(5).fill("08:30"),
+    );
     expect(["", "8", "24:00", "12:60", "midi"].map(parseClock)).toEqual(Array(5).fill(null));
     await open(engine(order({ status_code: "in_progress" }), { add_labor: () => labour() }));
     fireEvent.click(await screen.findByRole("button", { name: /Ajouter du temps/ }));
