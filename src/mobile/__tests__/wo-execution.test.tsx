@@ -377,9 +377,10 @@ describe("executing a work order", () => {
     );
     fireEvent.click(await screen.findByRole("button", { name: /Corriger mon temps/ }));
     await screen.findByRole("dialog");
+    await pickDay(/Jour de fin/, 0);
     fireEvent.click(screen.getByRole("button", { name: /Jour de fin/ }));
     const list = await screen.findByRole("region", { name: /Jour de fin/ });
-    // 31 recent days plus the entry's two own days.
+    // Still the 31 recent days plus the entry's two own days, its former end day included.
     expect(within(list).getAllByRole("radio")).toHaveLength(33);
   });
 
