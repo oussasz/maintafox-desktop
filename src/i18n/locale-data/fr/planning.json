@@ -192,7 +192,28 @@
     "overrideReasonPrompt": "Motif de dérogation double-affectation",
     "defaultReason": "Planning gelé par le planificateur.",
     "freezeOverlayTitle": "Fenêtres verrouillées",
-    "noCapacity": "pas de capacité"
+    "noCapacity": "pas de capacité",
+    "legend": {
+      "within": "Sous la capacité",
+      "from": "{{pct}} % et plus"
+    },
+    "col": {
+      "date": "Date",
+      "crew": "Équipe",
+      "committed": "Engagées",
+      "available": "Disponibles",
+      "basis": "Base de calcul"
+    },
+    "timelineLegend": {
+      "committed": "Engagé",
+      "warning": "Avec alerte",
+      "conflict": "Conflit bloquant",
+      "conflictOrAbsence": "Conflit ou absence critique",
+      "frozen": "Gelé",
+      "frozenOrAbsence": "Gelé ou absence",
+      "leave": "Congé",
+      "training": "Formation"
+    }
   },
   "windows": {
     "title": "Fenêtres de planification",

@@ -39,6 +39,8 @@ export const RESOURCE_TIMELINE_SIDEBAR_WIDTH = 220;
 /** Fits two-line sidebar cells (name + code) without clipping; must match canvas group row height. */
 export const RESOURCE_TIMELINE_LINE_HEIGHT = 52;
 export const RESOURCE_TIMELINE_ITEM_HEIGHT_RATIO = 0.7;
+/** The two date rows above the canvas and its sideways scrollbar. */
+export const RESOURCE_TIMELINE_HEADER_HEIGHT = 70;
 /** Fallback when ResizeObserver has not measured yet (hidden tab / zero height). */
 export const RESOURCE_TIMELINE_MIN_HEIGHT = 240;
 
@@ -107,6 +109,25 @@ export const RESOURCE_TIMELINE_STATE_CLASS: Record<ResourceTimelineState, string
     "bg-[var(--rt-state-restriction)] text-[var(--rt-state-restriction-fg)] border-[var(--rt-state-restriction-border)]",
   training:
     "bg-[var(--rt-state-training)] text-[var(--rt-state-training-fg)] border-[var(--rt-state-training-border)]",
+};
+
+/**
+ * Legend swatch of each state (a `background` for the chart legend): the series hue of the chart
+ * system; warnings are a ring in the attention colour, apart from the solid conflict.
+ */
+export const RESOURCE_TIMELINE_STATE_SWATCH: Record<ResourceTimelineState, string> = {
+  free: "var(--dv-good)",
+  partial: "radial-gradient(circle, var(--rt-state-partial) 0 2px, var(--dv-hi) 2.5px)",
+  blocked: "var(--text-muted)",
+  critical: "var(--dv-hi)",
+  rest: "var(--surface-3)",
+  shift: "color-mix(in srgb, var(--dv-1) 45%, var(--surface-1))",
+  commitment: "var(--dv-1)",
+  leave: "var(--dv-4)",
+  medical: "var(--dv-2)",
+  restriction:
+    "repeating-linear-gradient(135deg, var(--text-muted) 0 1.5px, var(--surface-2) 1.5px 3px)",
+  training: "var(--dv-3)",
 };
 
 /** Item class suffix for CSS skin (mf-rt-item--{state}). */
