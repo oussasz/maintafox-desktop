@@ -2112,6 +2112,107 @@ async fn ensure_conflict_kind_allows(
     Ok(())
 }
 
+/// Refuses a choice that leaves this PC's version of a user account in place (sent again, or its
+/// conflict dismissed) when the person making it (`user_id`) is that user and the server would give
+/// them no new signing key here: its version has another password, or the account can no longer be used
+/// there (deleted, disabled, or without a password). Theirs to sign, that version could never be sent,
+/// and everything they do next would wait without a message and without a conflict to settle. Two hashes
+/// of the same password differ too (salted) and are refused alike. The account of someone else is not
+/// checked: the person who keeps it signs it. Dismissing it still leaves that user's later work waiting
+/// (KNOWN_LIMITS, password changed by its user, case e).
+///
+/// The server's version is the newest one known here and not applied: the one `conflict` carries, or
+/// one received since. With none, nothing is refused: a change of their own password that the server
+/// refused may be sent again.
+async fn ensure_own_account_not_stranded(
+    conn: &impl ConnectionTrait,
+    user_id: i64,
+    entity_type: &str,
+    entity_sync_id: &str,
+    conflict: Option<&SyncConflictRecord>,
+) -> AppResult<()> {
+    if entity_type != "user_accounts" {
+        return Ok(());
+    }
+    let Some(own) = conn
+        .query_one(Statement::from_sql_and_values(
+            DatabaseBackend::Sqlite,
+            "SELECT password_hash FROM user_accounts WHERE id = ? AND entity_sync_id = ?",
+            [user_id.into(), entity_sync_id.into()],
+        ))
+        .await?
+    else {
+        return Ok(());
+    };
+    let held: Option<String> = own
+        .try_get("", "password_hash")
+        .map_err(|e| decode_err("password_hash", e))?;
+    let synced = synced_row_version(conn, entity_type, entity_sync_id)
+        .await?
+        .map_or(0, |(version, _)| version);
+    let received = conn
+        .query_one(Statement::from_sql_and_values(
+            DatabaseBackend::Sqlite,
+            "SELECT row_version, operation, payload_json FROM sync_inbox
+             WHERE entity_type = ? AND entity_sync_id = ? AND row_version > ?
+             ORDER BY row_version DESC, id DESC LIMIT 1",
+            [entity_type.into(), entity_sync_id.into(), synced.into()],
+        ))
+        .await?;
+    let mut server: Option<(i64, String, Option<String>)> = match received {
+        Some(row) => Some((
+            row.try_get("", "row_version")
+                .map_err(|e| decode_err("row_version", e))?,
+            row.try_get("", "operation").map_err(|e| decode_err("operation", e))?,
+            row.try_get("", "payload_json")
+                .map_err(|e| decode_err("payload_json", e))?,
+        )),
+        None => None,
+    };
+    if let Some((conflict, version)) = conflict.and_then(|c| c.inbound_row_version.map(|v| (c, v))) {
+        if version >= synced && server.as_ref().is_none_or(|(newest, _, _)| version >= *newest) {
+            server = Some((
+                version,
+                conflict.operation.clone(),
+                conflict.inbound_payload_json.clone(),
+            ));
+        }
+    }
+    let Some((_, operation, payload)) = server else {
+        return Ok(());
+    };
+    let deleted = matches!(operation.as_str(), "delete" | "archive");
+    let account = payload.and_then(|p| serde_json::from_str::<crate::permit::sync_check::Payload>(&p).ok());
+    let field = crate::permit::sync_check::field;
+    let on_server = account.as_ref().and_then(|a| field(a, "password_hash"));
+    let unusable = deleted
+        || account.as_ref().is_some_and(|a| {
+            !crate::sync::grant_check::truthy(a, "is_active")
+                || field(a, "deleted_at").is_some()
+                || (on_server.is_none() && held.is_some())
+        });
+    if unusable {
+        return Err(AppError::ValidationFailed(vec![
+            "GATE_SYNC_OWN_ACCOUNT_UNUSABLE: Choix refusé : sur le serveur, votre compte a été désactivé ou supprimé, \
+             ou n'a plus de mot de passe. Prenez la version du serveur, puis voyez un administrateur. (On the server, \
+             your account was disabled or removed, or no longer has a password: take the server's version, then see \
+             an administrator.)"
+                .to_string(),
+        ]));
+    }
+    if on_server.is_some() && on_server != held.as_deref() {
+        return Err(AppError::ValidationFailed(vec![
+            "GATE_SYNC_OWN_ACCOUNT_PASSWORD_DIFFERS: Choix refusé : sur le serveur, votre compte n'a pas le mot de \
+             passe de ce poste (changé sur un autre poste, ou ici sans que le serveur l'ait accepté). Prenez la \
+             version du serveur, reconnectez-vous avec le mot de passe du serveur, puis refaites votre modification. \
+             (The password of your account on the server is not the one of this PC: take the server's version, sign \
+             in again with the password the server has, then redo your change.)"
+                .to_string(),
+        ]));
+    }
+    Ok(())
+}
+
 /// Resolves a sync conflict with the person's choice. Every choice needs a reason of at least
 /// [`crate::settings::catalog::MIN_REASON_CHARS`] characters (trimmed, counted in characters),
 /// stored on the conflict and written with the choice to the audit trail
@@ -2176,6 +2277,17 @@ pub async fn resolve_sync_conflict(
 
     // The person's choice is applied to the data in the same transaction as the status change.
     let mut renumbered = None;
+    // "Escalate" and "retry later" leave the conflict open, on the screen.
+    if matches!(input.action.as_str(), "accept_local" | "dismiss") {
+        ensure_own_account_not_stranded(
+            &tx,
+            user_id,
+            &conflict.entity_type,
+            &conflict.entity_sync_id,
+            Some(&conflict),
+        )
+        .await?;
+    }
     match input.action.as_str() {
         "accept_local" => {
             // A planning four-eyes refusal: the right at the site, and a refused row new here stored
@@ -2501,6 +2613,23 @@ pub async fn replay_sync_failures(
                 }
             }
             if let Some(outbox_id) = resend {
+                let item = tx
+                    .query_one(Statement::from_sql_and_values(
+                        DatabaseBackend::Sqlite,
+                        "SELECT entity_type, entity_sync_id FROM sync_outbox
+                         WHERE id = ? AND status IN ('rejected', 'dead_letter')",
+                        [outbox_id.into()],
+                    ))
+                    .await?;
+                if let Some(item) = item {
+                    let entity_type: String = item
+                        .try_get("", "entity_type")
+                        .map_err(|e| decode_err("entity_type", e))?;
+                    let entity_sync_id: String = item
+                        .try_get("", "entity_sync_id")
+                        .map_err(|e| decode_err("entity_sync_id", e))?;
+                    ensure_own_account_not_stranded(&tx, user_id, &entity_type, &entity_sync_id, None).await?;
+                }
                 let result = tx
                     .execute(Statement::from_sql_and_values(
                         DatabaseBackend::Sqlite,

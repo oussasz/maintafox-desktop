@@ -316,6 +316,7 @@ pub(crate) async fn login_impl(
         &stored_hash,
         &session_id,
         session_expires_at,
+        effective_force_pw_change,
     )
     .await
     {
@@ -403,7 +404,8 @@ pub(crate) async fn audit_device_trusted(db: &sea_orm::DatabaseConnection, user_
 
 /// Per-user signing at sign-in: the user's key is unlocked (or made) with the password they just
 /// proved and held until the session ends or expires, and the changes captured from now on are
-/// theirs. A key that cannot be unlocked is logged (the user's changes wait in the outbox,
+/// theirs. The keys they replaced and that the sync server does not know yet are taken up again in the
+/// background. A key that cannot be unlocked is logged (the user's changes wait in the outbox,
 /// unsigned). Every other failure clears the capture actor and is returned: the caller refuses the
 /// sign-in, so a previous user is never left as the maker of this session's changes (review F1).
 async fn start_signing_session(
@@ -413,6 +415,7 @@ async fn start_signing_session(
     password_hash: &str,
     session_id: &str,
     session_expires_at: chrono::DateTime<chrono::Utc>,
+    must_change_password: bool,
 ) -> AppResult<()> {
     let user_sync_id =
         match crate::sync::identity::optional_entity_sync_id(db, "user_accounts", i64::from(user_id)).await {
@@ -435,7 +438,20 @@ async fn start_signing_session(
     {
         Ok(key) => {
             let key = crate::auth::signing_keys::hold_session_key(key, session_expires_at);
+            if must_change_password {
+                // Only a key the server does not know yet needs it at that change.
+                let stored = crate::auth::signing_keys::current_local_key(db, i64::from(user_id)).await;
+                if !matches!(stored, Ok(Some(row)) if row.enrolled_at.is_some()) {
+                    crate::auth::signing_keys::hold_typed_password(&user_sync_id, password);
+                }
+            }
             crate::sync::signing::spawn_enrolment_if_needed(db.clone(), key, password.to_string());
+            crate::sync::signing::spawn_replaced_key_enrolments(
+                db.clone(),
+                i64::from(user_id),
+                user_sync_id.clone(),
+                password,
+            );
         }
         Err(e) => tracing::warn!(error = %e, "auth::signing key not unlocked; changes stay unsigned"),
     }
@@ -1242,6 +1258,17 @@ pub async fn force_change_password(
     force_change_password_impl(state.inner(), payload).await
 }
 
+/// A password change must change it: the forced change replaces a temporary password someone else
+/// knows, and typing the same one again would leave it in use.
+pub(crate) fn refuse_unchanged_password(new_password: &str, stored_hash: &str) -> AppResult<()> {
+    if password::verify_password(new_password, stored_hash)? {
+        return Err(AppError::ValidationFailed(vec![
+            "GATE_AUTH_PASSWORD_UNCHANGED: Changement refusé : le nouveau mot de passe est identique au mot de passe actuel. Choisissez-en un autre.".into(),
+        ]));
+    }
+    Ok(())
+}
+
 pub(crate) async fn force_change_password_impl(
     state: &AppState,
     payload: ForceChangePasswordRequest,
@@ -1278,12 +1305,22 @@ pub(crate) async fn force_change_password_impl(
     let new_password = payload.new_password.trim();
     let policy = password_policy::PasswordPolicy::load(&state.db).await;
     password_policy::validate_password_strength(new_password, &policy).map_err(AppError::ValidationFailed)?;
+    let account = session_manager::find_active_user(&state.db, &user.username).await?;
+    if let Some(stored_hash) = account.and_then(|record| record.5) {
+        refuse_unchanged_password(new_password, &stored_hash)?;
+    }
 
     // Hash the new password with argon2id
     let new_hash = password::hash_password(new_password)?;
 
     // The new password, the cleared flag and the session rotation, in one transaction.
-    session_manager::change_password_and_rotate(&state.db, &state.session, user.user_id, &new_hash, true).await?;
+    let change = session_manager::OwnPasswordChange {
+        new_password,
+        new_hash: &new_hash,
+        current_password: None,
+        clear_forced_change: true,
+    };
+    session_manager::change_password_and_rotate(&state.db, &state.session, user.user_id, change).await?;
     let sm = state.session.read().await;
 
     crate::audit::emit(
