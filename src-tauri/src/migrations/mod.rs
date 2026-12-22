@@ -284,6 +284,7 @@ mod m20261211_000306_reliability_study_sif;
 pub(crate) mod m20261211_000307_failure_coding_duplicates;
 mod m20261211_000308_pm_four_eyes_authors;
 mod m20261211_000309_wo_line_authors;
+mod m20261222_000310_signing_carried_passwords;
 mod m_test;
 
 pub struct Migrator;
@@ -572,6 +573,7 @@ impl MigratorTrait for Migrator {
             Box::new(m20261211_000307_failure_coding_duplicates::Migration),
             Box::new(m20261211_000308_pm_four_eyes_authors::Migration),
             Box::new(m20261211_000309_wo_line_authors::Migration),
+            Box::new(m20261222_000310_signing_carried_passwords::Migration),
         ]
     }
 }
