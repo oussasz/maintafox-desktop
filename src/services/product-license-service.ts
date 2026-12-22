@@ -852,9 +852,14 @@ export type PolicyRefreshOutcome =
 export async function refreshProductActivationPolicy(
   appVersion?: string,
 ): Promise<PolicyRefreshOutcome> {
-  const raw = await invoke<unknown>("refresh_product_activation_policy", {
-    appVersion: appVersion ?? null,
-  });
+  // Nobody asked for this check (it runs at every sign-in), so no red notice to everyone: the
+  // licence gate shows a refusal to the administrator who can act on it, and to anyone signed in
+  // once the update has waited too long.
+  const raw = await invoke<unknown>(
+    "refresh_product_activation_policy",
+    { appVersion: appVersion ?? null },
+    INLINE_ERROR,
+  );
   const result = PolicyRefreshResultSchema.parse(raw);
   switch (result.kind) {
     case "no_token":
