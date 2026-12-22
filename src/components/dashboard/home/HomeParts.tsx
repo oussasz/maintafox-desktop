@@ -285,7 +285,10 @@ export interface RecordRow {
   key: string | number;
   /** Optional 0–1 gauge drawn under the row (e.g. stock on hand against its threshold). */
   progress?: { value: number; tone?: Tone | undefined; label: string } | undefined;
-  /** Record number shown before `primary`; it never breaks across lines. */
+  /**
+   * Record number shown before `primary`: always whole and on one line, however narrow the card
+   * (the badge and the date then go below it).
+   */
   code?: string | undefined;
   primary: string;
   secondary?: string | undefined;
@@ -330,10 +333,12 @@ export function HomeRecordList(props: {
             <button
               type="button"
               onClick={() => void navigate(r.to)}
-              className="flex min-h-f34 min-w-0 flex-1 items-center gap-f13 px-f13 py-f8 text-start text-sm hover:bg-surface-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
+              className="flex min-h-f34 min-w-0 flex-1 flex-wrap items-center gap-x-f13 gap-y-f5 px-f13 py-f8 text-start text-sm hover:bg-surface-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
             >
-              <span className="min-w-0 flex-1">
-                <span className="line-clamp-2 break-words font-medium text-text-primary">
+              {/* Never narrower than the number (the text around it may break anywhere): what
+                  stands beside it goes to a second line when the row is too short for both. */}
+              <span className="min-w-min flex-1 basis-32 [overflow-wrap:anywhere]">
+                <span className="line-clamp-2 font-medium text-text-primary">
                   {r.code ? (
                     <>
                       <span className="whitespace-nowrap">{r.code}</span>
@@ -343,17 +348,17 @@ export function HomeRecordList(props: {
                   {r.primary}
                 </span>
                 {r.secondary ? (
-                  <span className="line-clamp-2 break-words text-xs text-text-muted">
-                    {r.secondary}
-                  </span>
+                  <span className="line-clamp-2 text-xs text-text-muted">{r.secondary}</span>
                 ) : null}
               </span>
-              {r.progress ? <RowGauge {...r.progress} /> : null}
-              {r.badge ? (
-                <StatusChip tone={r.tone ?? "neutral"} label={r.badge} className="shrink-0" />
-              ) : null}
-              {r.meta ? <span className="shrink-0 text-xs text-text-muted">{r.meta}</span> : null}
-              <ChevronRight className="h-f13 w-f13 shrink-0 text-text-muted" aria-hidden />
+              <span className="ms-auto flex flex-wrap items-center justify-end gap-x-f13">
+                {r.progress ? <RowGauge {...r.progress} /> : null}
+                {r.badge ? (
+                  <StatusChip tone={r.tone ?? "neutral"} label={r.badge} className="shrink-0" />
+                ) : null}
+                {r.meta ? <span className="shrink-0 text-xs text-text-muted">{r.meta}</span> : null}
+                <ChevronRight className="h-f13 w-f13 shrink-0 text-text-muted" aria-hidden />
+              </span>
             </button>
             {r.related ? <RelatedLink {...r.related} /> : null}
           </li>

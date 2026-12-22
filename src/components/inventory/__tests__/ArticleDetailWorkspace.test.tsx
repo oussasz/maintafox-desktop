@@ -2,7 +2,7 @@
  * ArticleDetailWorkspace — sections load independently (one failing call does not blank the
  * panel), codes are shown as labels, and equivalents use the backend's equivalence types.
  */
-import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import i18next from "i18next";
 import type { ReactNode } from "react";
 import { initReactI18next } from "react-i18next";
@@ -11,6 +11,7 @@ import { beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { ArticleDetailWorkspace } from "@/components/inventory/ArticleDetailWorkspace";
 import enCommon from "@/i18n/en/common.json";
 import enInventory from "@/i18n/locale-data/en/inventory.json";
+import { announceStockChange } from "@/lib/stock-events";
 import type * as InventoryService from "@/services/inventory-service";
 import type { InventoryArticleRow } from "@/services/inventory-service";
 import { useInventoryStore } from "@/stores/inventory-store";
@@ -207,6 +208,47 @@ describe("ArticleDetailWorkspace", () => {
     renderWorkspace();
     await screen.findByRole("button", { name: "Create requisition" });
     expect(screen.queryByRole("button", { name: enCommon.action.back })).toBeNull();
+  });
+
+  it("reads its figures again when the stock moved in another tab, still showing the old ones", async () => {
+    const position = {
+      id: 1,
+      article_id: 4,
+      article_code: "ART-001",
+      article_name: "Bearing 6204",
+      warehouse_id: 2,
+      warehouse_code: "WH1",
+      warehouse_name: "Main",
+      location_id: 3,
+      location_code: "A-01",
+      location_name: "Aisle A",
+      on_hand_qty: 731,
+      reserved_qty: 0,
+      available_qty: 731,
+      moving_avg_unit_cost: null,
+      updated_at: TS,
+    };
+    svc.listInventoryStockBalances.mockResolvedValue([position]);
+    renderWorkspace();
+    fireEvent.click(await screen.findByRole("button", { name: "Stock Positions" }));
+    expect((await screen.findAllByText(/731/)).length).toBeGreaterThan(0);
+
+    let answer: (rows: unknown[]) => void = () => undefined;
+    svc.listInventoryStockBalances.mockReturnValueOnce(
+      new Promise((resolve) => {
+        answer = resolve;
+      }),
+    );
+    await act(async () => {
+      await announceStockChange(Promise.resolve());
+    });
+    expect(screen.getAllByText(/731/).length).toBeGreaterThan(0);
+    expect(svc.listInventoryReservations).toHaveBeenCalledTimes(2);
+    expect(svc.listInventoryTransactions).toHaveBeenCalledTimes(2);
+
+    await act(async () => answer([{ ...position, on_hand_qty: 529, available_qty: 529 }]));
+    expect(screen.getAllByText(/529/).length).toBeGreaterThan(0);
+    expect(screen.queryByText(/731/)).toBeNull();
   });
 
   it("keeps the panel usable when one section fails, with a retry in that section", async () => {

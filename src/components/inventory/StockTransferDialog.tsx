@@ -49,7 +49,6 @@ export interface StockTransferDialogProps {
   /** The stock line the transfer leaves from (article + store). */
   source: InventoryStockBalance;
   /** Called after a successful transfer so the caller reloads balances and movements. */
-  onTransferred: () => void;
 }
 
 export function StockTransferDialog({
@@ -57,7 +56,6 @@ export function StockTransferDialog({
   onOpenChange,
   article,
   source,
-  onTransferred,
 }: StockTransferDialogProps) {
   const { t } = useTranslation("inventory");
   const { formatNumber, formatDate } = useFormatters();
@@ -165,7 +163,6 @@ export function StockTransferDialog({
         }),
         variant: "success",
       });
-      onTransferred();
       onOpenChange(false);
     } catch (err) {
       // The coded refusals (INV_TRANSFER_*) are translated by the shared error reason.

@@ -958,6 +958,7 @@ export function WorkOrdersPage() {
             columns={columns}
             data={items}
             pageSize={20}
+            keepPage
             isLoading={loading}
             skeletonRows={8}
             onRowClick={(row) => void openWo(row.id)}

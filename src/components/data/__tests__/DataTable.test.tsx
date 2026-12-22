@@ -266,4 +266,30 @@ describe("DataTable with a server-kept order and no pager", () => {
     expect(onSortingChange).toHaveBeenCalledWith([{ id: "name", desc: true }]);
     expect(screen.getAllByRole("row")[1]).toHaveTextContent("Item 001");
   });
+
+  it("keeps the page read when the rows are updated in place, not when they are loaded anew", () => {
+    const table = (count: number, isLoading = false) => (
+      <DataTable
+        columns={columns}
+        data={generateRows(count)}
+        pageSize={10}
+        keepPage
+        isLoading={isLoading}
+      />
+    );
+    const { rerender } = render(table(25));
+    fireEvent.click(screen.getByLabelText("Next page"));
+    fireEvent.click(screen.getByLabelText("Next page"));
+    expect(screen.getByText("Page 3 of 3")).toBeInTheDocument();
+
+    rerender(table(25));
+    expect(screen.getByText("Page 3 of 3")).toBeInTheDocument();
+    // The last page no longer exists: the one before it.
+    rerender(table(20));
+    expect(screen.getByText("Page 2 of 2")).toBeInTheDocument();
+    // A new load (another filter) starts at the first page.
+    rerender(table(20, true));
+    rerender(table(20));
+    expect(screen.getByText("Page 1 of 2")).toBeInTheDocument();
+  });
 });

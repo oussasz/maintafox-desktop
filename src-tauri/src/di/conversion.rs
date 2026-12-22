@@ -289,9 +289,10 @@ pub async fn convert_di_to_work_order(
         .try_get("", "id")
         .map_err(|e| AppError::Internal(anyhow::anyhow!("WO id decode: {e}")))?;
 
-    // Requests and the close-out share one symptom list (`WORK.SYMPTOMS`): the observed symptom
-    // carries over as is, and from the close-out into the RAMS failure event.
-    let wo_symptom_id = di.symptom_code_id;
+    // Requests and the close-out share one symptom list (`WORK.SYMPTOMS`): the symptom validated at
+    // triage, else the reporter's, carries over as is, and from the close-out into the RAMS failure
+    // event.
+    let wo_symptom_id = super::reference_catalog::request_symptom_id(&txn, input.di_id).await?;
 
     // Carry-over DI technical context into WO closeout context for RAMS. `notes` stays empty: it is
     // the technician's "detailed description" at close-out.

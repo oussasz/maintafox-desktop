@@ -7,7 +7,7 @@ import {
   Tag,
   Warehouse,
 } from "lucide-react";
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 
 import { PermissionGate } from "@/components/PermissionGate";
@@ -76,6 +76,7 @@ import { StatusChip } from "@/components/ui/status-chip";
 import { mfCard, mfEntityForm } from "@/design-system/tokens";
 import { useFormatters } from "@/hooks/use-formatters";
 import { formatOrDash, formatSiteLabel } from "@/lib/display";
+import { onStockChanged } from "@/lib/stock-events";
 import { cn } from "@/lib/utils";
 import {
   type InventoryArticleRow,
@@ -117,8 +118,6 @@ export interface ArticleDetailWorkspaceProps {
   onEdit: () => void;
   onDeactivate: () => void;
   onCreateRequisition: () => void;
-  /** Optional: refresh parent list after a stock change. */
-  onStockAdjusted?: () => void;
   /** Optional: open a purchase order from the purchase history section. */
   onOpenPurchaseOrder?: (purchaseOrderId: number) => void;
   /** Set when the article was opened by a link from another screen: shows "← Retour". */
@@ -142,17 +141,23 @@ function useSection<T>(load: () => Promise<T>, initial: T, key: unknown): Sectio
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<unknown>(null);
   const [version, setVersion] = useState(0);
+  // What `data` answers for: read again, it stays shown until the new answer is there.
+  const shownKey = useRef<unknown>(null);
 
   useEffect(() => {
     let cancelled = false;
-    setLoading(true);
+    setLoading(shownKey.current !== key);
     setError(null);
     load()
       .then((value) => {
-        if (!cancelled) setData(value);
+        if (cancelled) return;
+        shownKey.current = key;
+        setData(value);
       })
       .catch((err: unknown) => {
-        if (!cancelled) setError(err);
+        if (cancelled) return;
+        shownKey.current = null;
+        setError(err);
       })
       .finally(() => {
         if (!cancelled) setLoading(false);
@@ -188,7 +193,6 @@ export function ArticleDetailWorkspace({
   onEdit,
   onDeactivate,
   onCreateRequisition,
-  onStockAdjusted,
   onOpenPurchaseOrder,
   onBackToOrigin,
 }: ArticleDetailWorkspaceProps) {
@@ -279,11 +283,17 @@ export function ArticleDetailWorkspace({
     [formatNumber],
   );
 
-  const handleStockAdjusted = useCallback(() => {
-    balances.reload();
-    transactions.reload();
-    onStockAdjusted?.();
-  }, [balances, transactions, onStockAdjusted]);
+  // Each figure a movement can change, whichever tab or window recorded it.
+  const reloadStock = [
+    balances,
+    transactions,
+    reservations,
+    purchaseHistory,
+    repairableHistory,
+  ].map((section) => section.reload);
+  const reloadStockRef = useRef(reloadStock);
+  reloadStockRef.current = reloadStock;
+  useEffect(() => onStockChanged(() => reloadStockRef.current.forEach((reload) => reload())), []);
 
   /** Keeps the sources list and the comparison card in sync after either mutates. */
   const handleSourcesChanged = useCallback(() => {
@@ -597,11 +607,7 @@ export function ArticleDetailWorkspace({
             {balances.data.length === 0 ? (
               <EmptyState title={t("detail.stockPositions.empty")} />
             ) : (
-              <StockPositionsTable
-                rows={balances.data}
-                article={article}
-                onTransferred={handleStockAdjusted}
-              />
+              <StockPositionsTable rows={balances.data} article={article} />
             )}
           </SectionBody>
         </section>
@@ -880,7 +886,6 @@ export function ArticleDetailWorkspace({
         defaultLocationId={article.preferred_location_id}
         open={adjustOpen}
         onOpenChange={setAdjustOpen}
-        onSuccess={handleStockAdjusted}
       />
 
       {/* ── EQUIVALENT FORM DIALOG ── */}

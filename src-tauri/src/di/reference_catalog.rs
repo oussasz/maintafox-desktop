@@ -200,6 +200,40 @@ pub async fn require_di_symptom_id(db: &impl ConnectionTrait, symptom_code_id: O
     Ok(id)
 }
 
+/// SQL of the symptom of a request: the one the supervisor kept at triage (its classification),
+/// else the one its reporter gave. `request` is the table name or alias of the request row.
+///
+/// The classification column has no list of its own (older requests may hold a value of another
+/// list): it counts only when it belongs to the shared symptom list. A value retired from that
+/// list since the triage is still what was validated.
+pub(crate) fn request_symptom_sql(request: &str) -> String {
+    format!(
+        "CASE WHEN {request}.classification_code_id IN (\
+              SELECT rv.id FROM reference_values rv \
+              INNER JOIN reference_sets rs ON rs.id = rv.set_id \
+              INNER JOIN reference_domains d ON d.id = rs.domain_id \
+              WHERE d.code = '{DOMAIN_SYMPTOM}') \
+         THEN {request}.classification_code_id ELSE {request}.symptom_code_id END"
+    )
+}
+
+/// Symptom of the request `di_id` (see [`request_symptom_sql`]), if any.
+pub async fn request_symptom_id(db: &impl ConnectionTrait, di_id: i64) -> AppResult<Option<i64>> {
+    let sql = format!(
+        "SELECT {} AS symptom_id FROM intervention_requests ir WHERE ir.id = ?",
+        request_symptom_sql("ir")
+    );
+    let row = db
+        .query_one(Statement::from_sql_and_values(DbBackend::Sqlite, sql, [di_id.into()]))
+        .await?;
+    match row {
+        Some(r) => r
+            .try_get::<Option<i64>>("", "symptom_id")
+            .map_err(|e| AppError::Internal(anyhow::anyhow!("di symptom decode: {e}"))),
+        None => Ok(None),
+    }
+}
+
 /// Resolve a published active symptom id by code (for system-generated DIs).
 pub async fn resolve_di_symptom_id_by_code(db: &impl ConnectionTrait, code: &str) -> AppResult<Option<i64>> {
     let code = code.trim();

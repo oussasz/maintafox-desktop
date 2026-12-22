@@ -473,7 +473,8 @@ export function PersonnelDetailWorkspace({ detail }: PersonnelDetailWorkspacePro
             <div key={ta.id} className="rounded-tile border border-surface-border p-2">
               <div className="font-medium">{ta.team_name ?? "—"}</div>
               <div className="text-text-muted">
-                {ta.role_code} · {Math.round(ta.allocation_percent)}%
+                {t(`crews.detail.roles.${ta.role_code}`, { defaultValue: ta.role_code })} ·{" "}
+                {Math.round(ta.allocation_percent)}%
               </div>
             </div>
           ))}

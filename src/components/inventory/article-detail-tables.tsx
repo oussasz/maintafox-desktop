@@ -46,11 +46,9 @@ function Dash() {
 export function StockPositionsTable({
   rows,
   article,
-  onTransferred,
 }: {
   rows: InventoryStockBalanceRow[];
   article: InventoryArticleRow;
-  onTransferred: () => void;
 }) {
   const { t } = useTranslation("inventory");
   const { formatNumber, formatCurrency } = useFormatters();
@@ -116,16 +114,12 @@ export function StockPositionsTable({
         meta: END,
         cell: ({ row }) => (
           <div className="flex justify-end">
-            <StockTransferAction
-              article={article}
-              balance={row.original}
-              onTransferred={onTransferred}
-            />
+            <StockTransferAction article={article} balance={row.original} />
           </div>
         ),
       },
     ];
-  }, [t, formatNumber, formatCurrency, article, onTransferred]);
+  }, [t, formatNumber, formatCurrency, article]);
   return (
     <DataTable
       columns={columns}

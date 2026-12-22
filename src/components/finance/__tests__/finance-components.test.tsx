@@ -353,7 +353,7 @@ describe("WoCostPanel", () => {
     svc.getWoCostView.mockResolvedValue(costView());
     render(
       <MemoryRouter>
-        <WoCostPanel woId={42} status="in_progress" />
+        <WoCostPanel woId={42} status="in_progress" rowVersion={3} />
       </MemoryRouter>,
     );
     expect(await screen.findByText("Work order costs")).toBeInTheDocument();
@@ -367,6 +367,22 @@ describe("WoCostPanel", () => {
     expect(screen.getByRole("button", { name: /Estimate/ })).toBeInTheDocument();
   });
 
+  it("reads the cost again after a plan or an assignment is saved, the status unchanged", async () => {
+    svc.getWoCostView.mockClear();
+    svc.getWoCostView.mockResolvedValue(costView());
+    const panel = (rowVersion: number) => (
+      <MemoryRouter>
+        <WoCostPanel woId={42} status="planning" rowVersion={rowVersion} />
+      </MemoryRouter>
+    );
+    const { rerender } = render(panel(3));
+    await screen.findByText("Work order costs");
+    rerender(panel(3));
+    expect(svc.getWoCostView).toHaveBeenCalledTimes(1);
+    rerender(panel(4));
+    await waitFor(() => expect(svc.getWoCostView).toHaveBeenCalledTimes(2));
+  });
+
   it("explains a pending settlement and hides the estimate on a closed OT", async () => {
     perms.granted = new Set([P.OT_EDIT]);
     svc.getWoCostView.mockResolvedValue(
@@ -374,7 +390,7 @@ describe("WoCostPanel", () => {
     );
     render(
       <MemoryRouter>
-        <WoCostPanel woId={42} status="closed" />
+        <WoCostPanel woId={42} status="closed" rowVersion={3} />
       </MemoryRouter>,
     );
     expect(await screen.findByText("Settlement pending")).toBeInTheDocument();
@@ -401,7 +417,7 @@ describe("WoCostPanel", () => {
     );
     render(
       <MemoryRouter>
-        <WoCostPanel woId={42} status="closed" />
+        <WoCostPanel woId={42} status="closed" rowVersion={3} />
       </MemoryRouter>,
     );
     expect(await screen.findByText("Settled")).toBeInTheDocument();

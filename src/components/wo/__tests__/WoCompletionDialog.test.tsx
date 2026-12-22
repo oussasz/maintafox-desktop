@@ -2,15 +2,16 @@ import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 
 import { WoCompletionDialog } from "@/components/wo/WoCompletionDialog";
-import type { WorkOrder } from "@shared/ipc-types";
+import type { WoPlanAdherence, WorkOrder } from "@shared/ipc-types";
 
 vi.mock("react-i18next", () => ({
   useTranslation: () => ({ t: (key: string) => key, i18n: { language: "en" } }),
 }));
 vi.mock("@/hooks/use-session", () => ({ useSession: () => ({ info: { user_id: 1 } }) }));
-vi.mock("@/services/wo-execution-service", () => ({
+const execution = vi.hoisted(() => ({
   getPlanAdherence: vi.fn().mockRejectedValue(new Error("none")),
 }));
+vi.mock("@/services/wo-execution-service", () => execution);
 const gates = vi.hoisted(() => ({ evaluateWoCompletionGates: vi.fn() }));
 vi.mock("@/services/wo-service", () => gates);
 const store = vi.hoisted(() => ({
@@ -25,7 +26,56 @@ vi.mock("@/stores/wo-store", () => ({
 
 const wo = { id: 7, row_version: 1 } as WorkOrder;
 
+const adherence: WoPlanAdherence = {
+  wo_id: 7,
+  parts_planned: 1,
+  parts_used: 1,
+  parts_unused: 0,
+  parts_extra: 0,
+  tasks_planned: 2,
+  tasks_done: 2,
+  tasks_added: 0,
+  tasks_cancelled: 0,
+  planned_hours: 2,
+  actual_hours: 1.5,
+  time_variance_hours: -0.5,
+  efficiency_pct: 133,
+  planned_parts_cost: 10,
+  actual_parts_cost: 10,
+  planned_labor_cost: null,
+  actual_labor_cost: 1275,
+  cost_variance_pct: null,
+  planned_downtime_hours: null,
+  actual_downtime_hours: 0,
+  downtime_variance_hours: null,
+  primary_downtime_cause: null,
+};
+
 describe("WoCompletionDialog", () => {
+  it("shows hours, parts and tasks without a cost comparison", async () => {
+    gates.evaluateWoCompletionGates.mockResolvedValue([]);
+    execution.getPlanAdherence.mockResolvedValueOnce(adherence);
+    render(<WoCompletionDialog wo={wo} onCompleteInCloseout={vi.fn()} />);
+
+    const cost = await screen.findByText("completion.summary.costTitle");
+    expect(cost.parentElement).toHaveTextContent("—");
+    expect(screen.getByText("completion.summary.partsLine")).toBeInTheDocument();
+    expect(screen.getByText("completion.summary.tasksLine")).toBeInTheDocument();
+    expect(screen.getByText("133 %")).toBeInTheDocument();
+  });
+
+  it("says when the comparison could not be read, and reads it again on request", async () => {
+    gates.evaluateWoCompletionGates.mockResolvedValue([]);
+    execution.getPlanAdherence.mockRejectedValueOnce(new Error("none"));
+    render(<WoCompletionDialog wo={wo} onCompleteInCloseout={vi.fn()} />);
+
+    expect(await screen.findByRole("alert")).toBeInTheDocument();
+    expect(screen.queryByText("completion.summary.loading")).not.toBeInTheDocument();
+    execution.getPlanAdherence.mockResolvedValueOnce(adherence);
+    fireEvent.click(screen.getByRole("button", { name: "ds.state.retry" }));
+    expect(await screen.findByText("completion.summary.partsLine")).toBeInTheDocument();
+  });
+
   it("leads to the Closeout tab when something to fill in there is missing", async () => {
     gates.evaluateWoCompletionGates.mockResolvedValue([
       { code: "SYMPTOM", required: true, passed: false },

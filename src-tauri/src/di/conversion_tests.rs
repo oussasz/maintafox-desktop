@@ -172,9 +172,23 @@ mod tests {
     /// Advance a DI through: create → in_review → screen → approve.
     /// Returns (di_id, row_version after approval).
     async fn advance_to_approved(db: &sea_orm::DatabaseConnection, user_id: i64) -> (i64, i64) {
-        let di = create_intervention_request(db, make_create_input(db, user_id).await)
-            .await
-            .expect("create DI");
+        let symptom = seeded_symptom_id(db).await;
+        approved_request(db, user_id, Some(symptom), 900001).await
+    }
+
+    /// [`advance_to_approved`] with the symptom the reporter gave and the classification kept at
+    /// triage.
+    async fn approved_request(
+        db: &sea_orm::DatabaseConnection,
+        user_id: i64,
+        symptom_code_id: Option<i64>,
+        classification_code_id: i64,
+    ) -> (i64, i64) {
+        let input = DiCreateInput {
+            symptom_code_id,
+            ..make_create_input(db, user_id).await
+        };
+        let di = create_intervention_request(db, input).await.expect("create DI");
         advance_to_in_review(db, di.id).await;
 
         let screened = screen_di(
@@ -184,7 +198,7 @@ mod tests {
                 actor_id: user_id,
                 expected_row_version: 2,
                 validated_urgency: "high".to_string(),
-                classification_code_id: Some(900001),
+                classification_code_id: Some(classification_code_id),
                 reviewer_note: Some("Screened OK".to_string()),
             },
         )
@@ -876,6 +890,59 @@ mod tests {
         .expect("preventive request");
         let wo_preventive = convert(&db, user_id, preventive).await;
         assert_eq!(wo_type_code(&db, wo_preventive).await, "preventive");
+    }
+
+    async fn wo_symptom(db: &sea_orm::DatabaseConnection, wo_id: i64) -> Option<i64> {
+        db.query_one(Statement::from_sql_and_values(
+            DbBackend::Sqlite,
+            "SELECT symptom_id FROM work_order_failure_details WHERE work_order_id = ?",
+            [wo_id.into()],
+        ))
+        .await
+        .expect("query")
+        .expect("failure details")
+        .try_get("", "symptom_id")
+        .expect("symptom_id")
+    }
+
+    #[tokio::test]
+    async fn v7_the_classification_kept_at_triage_is_the_symptom_of_the_order() {
+        let db = setup().await;
+        let user_id = get_user_id(&db).await;
+        let reported = seeded_symptom_id(&db).await;
+        let validated = crate::di::reference_catalog::resolve_di_symptom_id_by_code(&db, "noise")
+            .await
+            .expect("lookup")
+            .expect("seeded symptom");
+
+        // A quick request without a symptom, classified by the supervisor.
+        let (quick, _) = approved_request(&db, user_id, None, validated).await;
+        // Both given: the supervisor's word wins over the reporter's.
+        let (both, _) = approved_request(&db, user_id, Some(reported), validated).await;
+        // A classification of another list (older data) is no symptom: the reporter's stays, and
+        // the conversion goes through with none at all.
+        let (other_list, _) = approved_request(&db, user_id, Some(reported), 900001).await;
+        let (none, _) = approved_request(&db, user_id, None, 900001).await;
+
+        // The similar requests follow the same rule: `quick` and `both` are the noise ones.
+        let mut noisy: Vec<i64> = crate::di::queries::get_recent_similar_dis(&db, 1, Some(validated), 7)
+            .await
+            .expect("similar")
+            .iter()
+            .map(|d| d.id)
+            .collect();
+        noisy.sort_unstable();
+        assert_eq!(noisy, vec![quick, both]);
+
+        for (di_id, expected) in [
+            (quick, Some(validated)),
+            (both, Some(validated)),
+            (other_list, Some(reported)),
+            (none, None),
+        ] {
+            let wo_id = convert(&db, user_id, di_id).await;
+            assert_eq!(wo_symptom(&db, wo_id).await, expected, "request {di_id}");
+        }
     }
 
     #[tokio::test]

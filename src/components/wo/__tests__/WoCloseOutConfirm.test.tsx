@@ -74,11 +74,11 @@ const stepUp = vi.hoisted(() => ({ withStepUp: vi.fn() }));
 vi.mock("@/hooks/use-step-up", () => ({
   useStepUp: () => ({ withStepUp: stepUp.withStepUp, StepUpDialogElement: null }),
 }));
-const loadWos = vi.hoisted(() => vi.fn(async () => {}));
+// The list and the board follow the refreshed order (wo-store).
+const refreshActiveWo = vi.hoisted(() => vi.fn(async () => {}));
 vi.mock("@/stores/wo-store", () => ({
-  useWoStore: (
-    sel: (s: { refreshActiveWo: () => Promise<void>; loadWos: () => Promise<void> }) => unknown,
-  ) => sel({ refreshActiveWo: vi.fn(async () => {}), loadWos }),
+  useWoStore: (sel: (s: { refreshActiveWo: () => Promise<void> }) => unknown) =>
+    sel({ refreshActiveWo }),
 }));
 
 const WO = {
@@ -96,14 +96,14 @@ describe("WoCloseOutPanel close confirmation", () => {
     closeout.getWoForCloseOut.mockResolvedValue({ wo: WO, failure_detail: null });
   });
 
-  it("reloads the list once a technical verification is saved", async () => {
+  it("refreshes the order once a technical verification is saved", async () => {
     closeout.saveVerification.mockResolvedValue([{}, { ...WO, row_version: 8 }]);
     render(<WoCloseOutPanel wo={WO} canEdit onClosed={vi.fn()} />);
 
     fireEvent.click(await screen.findByRole("radio", { name: enOt.closeout.resultFail }));
     fireEvent.click(screen.getByRole("button", { name: enOt.closeout.submitVerification }));
     fireEvent.click(await screen.findByRole("button", { name: enOt.closeout.confirmVerifyAction }));
-    await waitFor(() => expect(loadWos).toHaveBeenCalledTimes(1));
+    await waitFor(() => expect(refreshActiveWo).toHaveBeenCalledTimes(1));
   });
 
   it("closes only after the user confirms a summary naming the work order, without a password", async () => {
@@ -121,7 +121,7 @@ describe("WoCloseOutPanel close confirmation", () => {
     );
     await waitFor(() => expect(onClosed).toHaveBeenCalledTimes(1));
     // The list and the board move the order to its archive without a manual refresh.
-    expect(loadWos).toHaveBeenCalledTimes(1);
+    expect(refreshActiveWo).toHaveBeenCalledTimes(1);
     expect(closeout.closeWo).toHaveBeenCalledTimes(1);
     expect(closeout.closeWo).toHaveBeenCalledWith(
       expect.objectContaining({ wo_id: 42, actor_id: 5, expected_row_version: 7 }),

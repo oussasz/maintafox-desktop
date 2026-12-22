@@ -456,12 +456,18 @@ describe("PermitDetailPanel — taking a lock off", () => {
         forced_reason: "Fin de poste, travailleur parti",
         forced_worker_absent: true,
         forced_contact_attempts: [
-          { at: "2026-10-10T16:30:00Z", method: "Téléphone", result: "Pas de réponse" },
+          { at: "2026-10-10T16:30:00Z", method: "TEL", result: "Pas de réponse" },
         ],
       },
     ]);
+    svc.listPermitContactMethods.mockResolvedValue([
+      { code: "TEL", label: "Téléphone", review_required: false },
+    ]);
     const row = await renderPanel();
     const forced = within(row).getByTestId("isolation-forced-removal");
+    // The label of the plant's list, not its code.
+    await waitFor(() => expect(forced).toHaveTextContent("Téléphone"));
+    expect(forced).not.toHaveTextContent("TEL");
     expect(forced).toHaveTextContent(enPermits.forced.chip);
     expect(forced).toHaveTextContent("Chef Site");
     expect(forced).toHaveTextContent("Fin de poste, travailleur parti");
