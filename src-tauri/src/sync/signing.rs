@@ -903,7 +903,8 @@ pub(super) async fn sign_last_work(
 }
 
 /// Stages what the open session did so far and signs it, the session going on with its keys: before
-/// something that may stop the app without another word (an update installing).
+/// the app stops (closing, an update installing). The capture actor stays too: what is still saved
+/// afterwards is captured as theirs.
 pub async fn sign_open_session(db: &DatabaseConnection, tenant_id: &str) -> AppResult<i64> {
     let work = LastWork {
         keys: signing_keys::session_keys(),
