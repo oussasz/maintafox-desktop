@@ -33,7 +33,7 @@ import {
   type FollowUpKind,
   InspectionFollowUpDialog,
 } from "./InspectionFollowUpDialog";
-import { ANOMALY_STATUS_TONE } from "./inspection-rules";
+import { ANOMALY_STATUS_TONE, findingLabel } from "./inspection-rules";
 
 interface InspectionRoundReviewProps {
   runner: InspectionRoundRunner;
@@ -43,6 +43,8 @@ interface InspectionRoundReviewProps {
 interface OpenFinding {
   anomaly: InspectionAnomaly;
   label: string;
+  /** What was found ("out of tolerance", "not OK"…). */
+  finding: string;
 }
 
 export function InspectionRoundReview({ runner, onChanged }: InspectionRoundReviewProps) {
@@ -81,6 +83,12 @@ export function InspectionRoundReview({ runner, onChanged }: InspectionRoundRevi
     c.open_anomalies.map((anomaly) => ({
       anomaly,
       label: c.checkpoint.description ?? c.checkpoint.checkpoint_code,
+      finding: findingLabel(
+        t,
+        anomaly.anomaly_type,
+        c.checkpoint.check_type,
+        c.result?.result_status,
+      ),
     })),
   );
   const canDecide = can(P.INS_EXECUTE);
@@ -133,7 +141,7 @@ export function InspectionRoundReview({ runner, onChanged }: InspectionRoundRevi
         <p className="text-sm text-text-muted">{t("review.none")}</p>
       ) : (
         <ul className="space-y-3">
-          {findings.map(({ anomaly, label }) => (
+          {findings.map(({ anomaly, label, finding }) => (
             <li
               key={anomaly.id}
               className="space-y-2 rounded-tile border border-tone-attention-border p-3"
@@ -141,10 +149,7 @@ export function InspectionRoundReview({ runner, onChanged }: InspectionRoundRevi
             >
               <p className="flex flex-wrap items-center gap-2 text-sm font-medium">
                 <FileWarning className="h-4 w-4 text-tone-attention-fg" aria-hidden />
-                {label} —{" "}
-                {t(`review.anomalyType.${anomaly.anomaly_type}`, {
-                  defaultValue: t("anomalies.otherType"),
-                })}
+                {label} — {finding}
                 <span className="text-text-muted">
                   ({t("review.severity", { level: anomaly.severity })})
                 </span>
@@ -203,9 +208,7 @@ export function InspectionRoundReview({ runner, onChanged }: InspectionRoundRevi
               <li key={r.anomaly.id} className="flex flex-wrap items-center gap-2 text-sm">
                 <span className="font-mono text-xs">{r.checkpoint_code}</span>
                 <span>
-                  {t(`review.anomalyType.${r.anomaly.anomaly_type}`, {
-                    defaultValue: t("anomalies.otherType"),
-                  })}
+                  {findingLabel(t, r.anomaly.anomaly_type, r.check_type, r.result_status)}
                 </span>
                 <StatusChip
                   label={t(`anomalyStatus.${r.anomaly.resolution_status}`)}

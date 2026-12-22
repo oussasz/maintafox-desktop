@@ -1,7 +1,8 @@
 /**
  * Follow-up of an inspection anomaly: a request (DI) or a work order (OT) written from the
  * finding. The title and description are drafted from the real data (checkpoint, equipment,
- * reading, limits, round, technician comment) and stay editable before creation. The created
+ * reading, limits, round, technician comment) and stay editable before creation. The person says
+ * whether there is a danger to people: required, never pre-selected, never guessed. The created
  * record points back to the anomaly (`source_inspection_anomaly_id`) and the anomaly to it.
  */
 import { Loader2 } from "lucide-react";
@@ -41,7 +42,7 @@ import {
 import { useWorkOrderTypesCatalog } from "@/stores/work-order-types-catalog-store";
 import type { AssetSearchResult, InspectionAnomaly, InspectionAnomalyRow } from "@shared/ipc-types";
 
-import { RESULT_TONE, followUpDraft } from "./inspection-rules";
+import { RESULT_TONE, findingResultLabel, followUpDraft } from "./inspection-rules";
 
 export type FollowUpKind = "di" | "wo";
 
@@ -92,6 +93,8 @@ export function InspectionFollowUpDialog({
   const [loadError, setLoadError] = useState<unknown>(null);
   const [title, setTitle] = useState("");
   const [description, setDescription] = useState("");
+  /** Danger to people; null until the person answers (nothing is pre-selected). */
+  const [danger, setDanger] = useState<boolean | null>(null);
   const [woType, setWoType] = useState("");
   const [chosenAsset, setChosenAsset] = useState<AssetSearchResult | null>(null);
   const [submitted, setSubmitted] = useState(false);
@@ -109,6 +112,7 @@ export function InspectionFollowUpDialog({
     setLoadError(null);
     setSubmitted(false);
     setChosenAsset(null);
+    setDanger(null);
     getInspectionAnomalyRow(anomalyId)
       .then((r) => {
         if (cancelled) return;
@@ -144,14 +148,18 @@ export function InspectionFollowUpDialog({
   const submit = async (e: FormEvent) => {
     e.preventDefault();
     setSubmitted(true);
-    if (!row || !canSubmit || titleMissing || assetMissing) return;
+    if (!row || !canSubmit || titleMissing || assetMissing || danger == null) return;
     setBusy(true);
     try {
+      // The request carries the danger as its safety flag; the work order says it in its text.
+      const dangerLine = kind === "wo" && danger ? t("followUp.danger.woLine") : null;
+      const text = [description.trim(), dangerLine].filter(Boolean).join("\n");
       const base = {
         anomaly_id: row.anomaly.id,
         expected_row_version: row.anomaly.row_version,
         title: title.trim(),
-        description: description.trim() || null,
+        description: text || null,
+        danger_to_people: danger,
         ...(needsAsset && chosenAsset ? { equipment_id: chosenAsset.id } : {}),
       };
       const [record, anomaly] =
@@ -224,7 +232,7 @@ export function InspectionFollowUpDialog({
                     ) : null}
                     {row.result_status ? (
                       <StatusChip
-                        label={t(`result.${row.result_status}`)}
+                        label={findingResultLabel(t, row.check_type, row.result_status)}
                         tone={toneOf(RESULT_TONE, row.result_status)}
                       />
                     ) : null}
@@ -280,6 +288,41 @@ export function InspectionFollowUpDialog({
                   value={description}
                   onChange={(e) => setDescription(e.target.value)}
                 />
+              </FormField>
+              <FormField
+                name="follow-up-danger"
+                label={t("followUp.danger.question")}
+                required
+                error={submitted && danger == null ? t("followUp.danger.required") : undefined}
+              >
+                <div
+                  role="radiogroup"
+                  aria-label={t("followUp.danger.question")}
+                  aria-required
+                  className="flex gap-4"
+                >
+                  {([true, false] as const).map((answer) => (
+                    <label
+                      key={String(answer)}
+                      htmlFor={`follow-up-danger-${answer ? "yes" : "no"}`}
+                      className="flex items-center gap-2 text-sm"
+                    >
+                      <input
+                        id={`follow-up-danger-${answer ? "yes" : "no"}`}
+                        type="radio"
+                        name="follow-up-danger"
+                        checked={danger === answer}
+                        onChange={() => setDanger(answer)}
+                      />
+                      {t(answer ? "runner.answers.yes" : "runner.answers.no")}
+                    </label>
+                  ))}
+                </div>
+                {danger ? (
+                  <p role="status" className="text-xs text-tone-warning-fg">
+                    {t(kind === "di" ? "followUp.danger.diHint" : "followUp.danger.woHint")}
+                  </p>
+                ) : null}
               </FormField>
               {kind === "wo" ? (
                 <FormField name="follow-up-wo-type" label={t("review.woType")} required>

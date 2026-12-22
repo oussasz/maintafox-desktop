@@ -27,7 +27,12 @@ import {
   type FollowUpKind,
   InspectionFollowUpDialog,
 } from "./InspectionFollowUpDialog";
-import { ANOMALY_STATUS_TONE, RESULT_TONE } from "./inspection-rules";
+import {
+  ANOMALY_STATUS_TONE,
+  RESULT_TONE,
+  findingLabel,
+  findingResultLabel,
+} from "./inspection-rules";
 
 /** Anomalies loaded per page (backend maximum: `insights::MAX_ANOMALY_PAGE`). */
 const PAGE_SIZE = 200;
@@ -114,9 +119,12 @@ export function InspectionAnomaliesPanel({
         meta: { grow: true, growMinClass: "min-w-[10rem]" },
         cell: ({ row }) => {
           const r = row.original;
-          const anomalyTypeLabel = t(`review.anomalyType.${r.anomaly.anomaly_type}`, {
-            defaultValue: t("anomalies.otherType"),
-          });
+          const anomalyTypeLabel = findingLabel(
+            t,
+            r.anomaly.anomaly_type,
+            r.check_type,
+            r.result_status,
+          );
           return (
             <div className="min-w-0 space-y-0.5">
               <p className="flex min-w-0 items-center gap-1.5 font-medium text-text-primary">
@@ -168,7 +176,7 @@ export function InspectionAnomaliesPanel({
               ) : null}
               {r.result_status ? (
                 <StatusChip
-                  label={t(`result.${r.result_status}`)}
+                  label={findingResultLabel(t, r.check_type, r.result_status)}
                   tone={toneOf(RESULT_TONE, r.result_status)}
                 />
               ) : null}

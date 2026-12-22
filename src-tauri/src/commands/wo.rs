@@ -301,6 +301,8 @@ pub(crate) async fn create_wo_impl(
     )
     .await?;
 
+    crate::inspection::routing::refuse_finding_outside_routing(input.source_inspection_anomaly_id)?;
+
     // ── Validate required fields ─────────────────────────────────────────
     let mut errors: Vec<String> = Vec::new();
 
@@ -343,8 +345,7 @@ pub(crate) async fn create_wo_impl(
             }
         }
     }
-    // Other sources: a cause diagram belongs to its equipment's site; an inspection anomaly to
-    // the inspections module, not site-scoped yet (stage 3), so linking one stays plant-wide.
+    // A cause diagram belongs to its equipment's site.
     if let Some(did) = input.source_ram_ishikawa_diagram_id {
         let node = state
             .db
@@ -364,16 +365,6 @@ pub(crate) async fn create_wo_impl(
             user.user_id,
             crate::rbac::permissions::OT_CREATE,
             crate::auth::scope::Anchor::of(node),
-        )
-        .await?;
-    }
-    if input.source_inspection_anomaly_id.is_some() {
-        crate::auth::scope::require_at(
-            &state.db,
-            &state.permission_cache,
-            user.user_id,
-            crate::rbac::permissions::OT_CREATE,
-            crate::auth::scope::Anchor::Plant,
         )
         .await?;
     }

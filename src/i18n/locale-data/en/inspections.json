@@ -206,11 +206,15 @@
     "note": "Review note",
     "notePlaceholder": "Decisions, follow-up…",
     "submit": "Mark as reviewed",
-    "severity": "Severity {{level}}",
+    "severity": "Severity {{level}} of 5",
     "reviewedBy": "Reviewed by {{name}} on {{date}}",
     "anomalyType": {
       "threshold_breach": "Out of tolerance",
       "missing_mandatory_photo": "Mandatory photo missing"
+    },
+    "checkFinding": {
+      "fail": "Not OK",
+      "warning": "To watch"
     },
     "decided": "Decided findings",
     "decideFirst_one": "{{count}} finding still needs a decision.",
@@ -347,7 +351,7 @@
     "filterStatus": "Status",
     "otherType": "Finding",
     "empty": "No anomaly in this list.",
-    "emptyHint": "Anomalies appear when a reading is out of tolerance or a mandatory photo is missing.",
+    "emptyHint": "Anomalies appear when a check is not OK or to watch, a reading is out of tolerance, or a mandatory photo is missing.",
     "deferTitle": "Defer this finding?",
     "deferBody": "The finding {{checkpoint}} is kept, with no request or work order for now. You can follow it up later from this list.",
     "columns": {
@@ -373,6 +377,13 @@
     "titleLabel": "Title",
     "titleRequired": "Give a title.",
     "descriptionLabel": "Description",
+    "danger": {
+      "question": "Is there a danger to people?",
+      "required": "Say whether there is a danger to people.",
+      "diHint": "Safety report: urgency at least Urgent, managers are alerted. Describe the danger in the description.",
+      "woHint": "Urgency at least Urgent, and a permit is required before starting. Describe the danger in the description.",
+      "woLine": "Danger to people reported with the finding."
+    },
     "woTypePlaceholder": "Choose a type",
     "cancel": "Cancel",
     "createDi": "Create the request",
