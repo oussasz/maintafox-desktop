@@ -327,7 +327,7 @@ pub struct StudyRecord {
     pub failure_mechanism_label: Option<String>,
     pub cause_not_determined: bool,
     pub downtime_hours: Option<f64>,
-    /// `di_earlier` | `cause_missing` | `mechanism_missing` | `mode_missing` | `no_known_start`.
+    /// `di_earlier` | `cause_missing` | `mode_missing` | `no_known_start`.
     pub flags: Vec<String>,
     /// Request (DI) instant when it is earlier than the repair start.
     pub di_at: Option<String>,

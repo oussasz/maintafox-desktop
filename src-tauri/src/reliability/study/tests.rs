@@ -291,6 +291,55 @@ async fn study_default_selection_is_live_from_the_record() {
     );
 }
 
+/// A failure without its mechanism is not a point to check, whether its cause is known or closed as
+/// "not determined" (which leaves no mechanism to give); a missing cause still is.
+#[tokio::test]
+async fn a_missing_mechanism_is_not_a_point_to_check() {
+    let f = setup().await;
+    let study_id = scenario(&f).await;
+    let m = Some(f.mode_id);
+    failure(&f.db, "nd", f.p101, "2025-10-01T00:00:00Z", None, m, None, 2.0).await;
+    failure(&f.db, "known", f.p101, "2025-11-01T00:00:00Z", None, m, None, 2.0).await;
+    failure(&f.db, "nocause", f.p101, "2025-12-01T00:00:00Z", None, m, None, 2.0).await;
+    crate::wo::closeout_reference_catalog::ensure_value(
+        &f.db,
+        "WORK.FAILURE_CAUSES",
+        "ST_LUB",
+        "Lubrification",
+        None,
+        None,
+        90,
+    )
+    .await
+    .expect("cause");
+    for set in [
+        "cause_not_determined = 1 WHERE entity_sync_id = 'st-fe-nd'",
+        "failure_cause_id = (SELECT id FROM reference_values WHERE code = 'ST_LUB') WHERE entity_sync_id = 'st-fe-known'",
+    ] {
+        exec(&f.db, &format!("UPDATE failure_events SET {set}")).await;
+    }
+    let d = build_dataset(&f.db, study_id).await.expect("dataset").dataset;
+    for at in ["2025-10-01", "2025-11-01"] {
+        let r = rec(&d, "failure:", at);
+        assert!(r.failure_mechanism_label.is_none(), "{at}");
+        assert!(r.flags.is_empty(), "{at}: {:?}", r.flags);
+        assert!(
+            d.checks.iter().all(|c| c.record_key.as_deref() != Some(r.key.as_str())),
+            "{at}: no check"
+        );
+    }
+    assert!(rec(&d, "failure:", "2025-10-01").cause_not_determined);
+    assert_eq!(
+        rec(&d, "failure:", "2025-11-01").failure_cause_label.as_deref(),
+        Some("Lubrification")
+    );
+    let open = rec(&d, "failure:", "2025-12-01");
+    assert_eq!(open.flags, ["cause_missing"]);
+    assert!(d.checks.iter().any(|c| {
+        c.kind == "cause_missing" && c.severity == "warning" && c.record_key.as_deref() == Some(open.key.as_str())
+    }));
+}
+
 #[tokio::test]
 async fn dataset_builds_ages_suspensions_and_checks() {
     let f = setup().await;

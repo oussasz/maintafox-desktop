@@ -1031,7 +1031,6 @@
       "flag": {
         "di_earlier": "Demande d'intervention antérieure à la date de panne",
         "cause_missing": "Cause non codée",
-        "mechanism_missing": "Mécanisme non codé",
         "mode_missing": "Mode de défaillance non codé"
       },
       "filterLabel": "Afficher",
@@ -1052,7 +1051,7 @@
       },
       "cause_missing": {
         "title": "{{wo}} : cause non codée",
-        "body": "Le mode est codé sans la cause ni le mécanisme ISO 14224."
+        "body": "Le mode est codé sans la cause ISO 14224."
       },
       "mode_missing": {
         "title": "{{wo}} : mode de défaillance manquant",
@@ -1077,10 +1076,6 @@
       "no_known_start": {
         "title": "Âges inconnus",
         "body": "{{count}} défaillance(s) sans remise à neuf connue avant elles : non utilisées."
-      },
-      "mechanism_missing": {
-        "title": "{{wo}} : mécanisme non codé",
-        "body": "Le mode et la cause sont codés sans le mécanisme ISO 14224."
       }
     },
     "life": {

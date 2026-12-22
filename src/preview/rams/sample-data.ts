@@ -237,6 +237,10 @@ function fleetView(args: Args) {
   const failures = rows.reduce((s, r) => s + r.failures, 0);
   const downtime = rows.reduce((s, r) => s + r.downtime_hours, 0);
   const exposure = rows.length * HOURS_PER_ASSET;
+  // A record is complete with its mode and its cause: complete + missing mode + missing cause = all.
+  const missingMode = Math.round(failures * 0.06);
+  const missingCause = Math.round(failures * 0.12);
+  const complete = failures - missingMode - missingCause;
   return {
     period_start: f.period_start ?? iso(monthsAgo(12)),
     period_end: f.period_end ?? iso(NOW),
@@ -261,11 +265,11 @@ function fleetView(args: Args) {
       mean_active_repair_hours: 5.4,
       active_repair_count: failures - 3,
       repair_excluded_missing_hours: 3,
-      data_quality: 0.82,
-      records_complete: Math.round(failures * 0.82),
-      records_missing_mode: 4,
-      records_missing_cause: 7,
-      records_missing_mechanism: 9,
+      data_quality: failures > 0 ? complete / failures : null,
+      records_complete: complete,
+      records_missing_mode: missingMode,
+      records_missing_cause: missingCause,
+      records_missing_mechanism: Math.round(failures * 0.15),
       operating_basis_count: 0,
       calendar_basis_count: rows.length,
     },
@@ -1599,10 +1603,11 @@ function dataQuality(args: Args) {
         severity: "warning",
       },
     ],
+    // The incomplete records are the listed gaps; the mechanism is for information only.
     records: 82,
-    records_complete: 67,
-    records_missing_mode: 3,
-    records_missing_cause: 8,
+    records_complete: 82 - gaps.length,
+    records_missing_mode: gaps.filter((g) => g[4] === "mode_missing").length,
+    records_missing_cause: gaps.filter((g) => g[4] === "cause_missing").length,
     records_missing_mechanism: 6,
     org_nodes: SITES,
     equipment_classes: CLASSES,

@@ -1031,7 +1031,6 @@
       "flag": {
         "di_earlier": "Request raised before the failure date",
         "cause_missing": "Cause not coded",
-        "mechanism_missing": "Mechanism not coded",
         "mode_missing": "Failure mode not coded"
       },
       "filterLabel": "Show",
@@ -1052,7 +1051,7 @@
       },
       "cause_missing": {
         "title": "{{wo}}: cause not coded",
-        "body": "The mode is coded without the ISO 14224 cause or mechanism."
+        "body": "The mode is coded without the ISO 14224 cause."
       },
       "mode_missing": {
         "title": "{{wo}}: failure mode missing",
@@ -1077,10 +1076,6 @@
       "no_known_start": {
         "title": "Unknown ages",
         "body": "{{count}} failure(s) without a known renewal before them: not used."
-      },
-      "mechanism_missing": {
-        "title": "{{wo}}: mechanism not coded",
-        "body": "Mode and cause are coded without the ISO 14224 mechanism."
       }
     },
     "life": {
