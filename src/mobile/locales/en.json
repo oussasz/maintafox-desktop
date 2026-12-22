@@ -622,7 +622,10 @@
     "GATE_INV_INSUFFICIENT_STOCK": "Not enough stock at this location.",
     "GATE_INV_ISSUE_OVER_RESERVED": "The quantity is above what is reserved for this work order.",
     "GATE_CLOSEOUT_FAILURE_DETAILS_LOCKED": "The coding of this work order can no longer be changed.",
-    "GATE_CLOSEOUT_RCA_LOCKED": "The cause of this work order can no longer be changed."
+    "GATE_CLOSEOUT_RCA_LOCKED": "The cause of this work order can no longer be changed.",
+    "GATE_CLOSEOUT_MECHANISM_UNKNOWN": "The failure mechanism entered on a PC no longer exists in the Reference data: correct the coding on a PC.",
+    "GATE_CLOSEOUT_DETECTION_UNKNOWN": "The detection method entered on a PC no longer exists in the Reference data: correct the coding on a PC.",
+    "GATE_WO_FAILURE_ALREADY_RECORDED": "A failure is already recorded for this work order (earlier close): it can no longer be declared \"not a real failure\"."
   },
   "parts": {
     "title": "Parts",
@@ -650,7 +653,9 @@
     "necessityHint": "Was this part essential?",
     "reason": "Reason",
     "comment": "Comment",
-    "save": "Save"
+    "save": "Save",
+    "takenElsewhere": "This part was declared elsewhere in the meantime: nothing was sent.",
+    "overStock": "Available at this location: {{qty}}."
   },
   "coding": {
     "title": "Failure coding",
@@ -665,6 +670,7 @@
     "rootCause": "Root cause, in words",
     "required": "required",
     "kept": "Recorded value",
-    "save": "Save the coding"
+    "save": "Save the coding",
+    "partlySaved": "The symptom, mode and cause are saved. The written root cause is not."
   }
 }

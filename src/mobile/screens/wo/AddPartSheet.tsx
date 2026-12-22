@@ -118,7 +118,11 @@ export function AddPartSheet({
     `${a.article_code} ${a.article_name}`.toLocaleLowerCase().includes(needle),
   );
   const used = parseQuantity(quantity);
-  const ready = article !== null && location !== "" && used !== null && needed !== "";
+  // The PC's form refuses more than the chosen location holds; without the stock right the engine
+  // would record it "à sortir" all the same.
+  const held = balances?.find((b) => String(b.location_id) === location)?.available_qty ?? null;
+  const overStock = used !== null && held !== null && used > held;
+  const ready = article !== null && location !== "" && used !== null && needed !== "" && !overStock;
 
   const save = async () => {
     if (!article || used === null || !ready) return;
@@ -171,7 +175,17 @@ export function AddPartSheet({
 
       {article ? (
         <>
-          <Section footer={balances?.length === 0 ? t("parts.noStock") : null}>
+          <Section
+            footer={
+              balances?.length === 0
+                ? t("parts.noStock")
+                : overStock
+                  ? t("parts.overStock", {
+                      qty: isolate(`${formatQuantity(held, language)} ${article.unit_symbol}`),
+                    })
+                  : null
+            }
+          >
             <Row
               title={<span className="mf-data">{article.article_name}</span>}
               subtitle={<span className="mf-ltr">{article.article_code}</span>}

@@ -622,7 +622,10 @@
     "GATE_INV_INSUFFICIENT_STOCK": "Stock insuffisant à cet emplacement.",
     "GATE_INV_ISSUE_OVER_RESERVED": "La quantité dépasse ce qui est réservé pour cet OT.",
     "GATE_CLOSEOUT_FAILURE_DETAILS_LOCKED": "La codification de cet OT n'est plus modifiable.",
-    "GATE_CLOSEOUT_RCA_LOCKED": "La cause de cet OT n'est plus modifiable."
+    "GATE_CLOSEOUT_RCA_LOCKED": "La cause de cet OT n'est plus modifiable.",
+    "GATE_CLOSEOUT_MECHANISM_UNKNOWN": "Le mécanisme de défaillance saisi sur PC n'existe plus dans les Données de référence : corrigez la codification sur un PC.",
+    "GATE_CLOSEOUT_DETECTION_UNKNOWN": "La méthode de détection saisie sur PC n'existe plus dans les Données de référence : corrigez la codification sur un PC.",
+    "GATE_WO_FAILURE_ALREADY_RECORDED": "Une panne est déjà enregistrée pour cet OT (clôture précédente) : il ne peut plus être déclaré « pas une vraie panne »."
   },
   "parts": {
     "title": "Pièces",
@@ -650,7 +653,9 @@
     "necessityHint": "La pièce était-elle indispensable ?",
     "reason": "Motif",
     "comment": "Commentaire",
-    "save": "Enregistrer"
+    "save": "Enregistrer",
+    "takenElsewhere": "Cette pièce a été déclarée ailleurs entre-temps : rien n'a été envoyé.",
+    "overStock": "Disponible à cet emplacement : {{qty}}."
   },
   "coding": {
     "title": "Codification de la panne",
@@ -665,6 +670,7 @@
     "rootCause": "Cause de la panne, en clair",
     "required": "obligatoire",
     "kept": "Valeur enregistrée",
-    "save": "Enregistrer la codification"
+    "save": "Enregistrer la codification",
+    "partlySaved": "Le symptôme, le mode et la cause sont enregistrés. La cause en clair ne l'est pas."
   }
 }

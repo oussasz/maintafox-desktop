@@ -17,7 +17,11 @@ import {
   updateWoRca,
   type WoFailureDetail,
 } from "@/services/wo-closeout-service";
-import { evaluateWoCompletionGates, setWorkOrderFailureFlag } from "@/services/wo-service";
+import {
+  evaluateWoCompletionGates,
+  setWorkOrderFailureFlag,
+  VersionConflictError,
+} from "@/services/wo-service";
 import type { ReferenceValue, WorkOrder } from "@shared/ipc-types";
 
 import { useMobileT } from "../../i18n";
@@ -91,6 +95,8 @@ export function CodingSection({
   const [open, setOpen] = useState(false);
   const [loaded, setLoaded] = useState<Loaded | null>(null);
   const [error, setError] = useState<UserError | null>(null);
+  /** A save refused after the symptom, mode and cause had already gone through. */
+  const [partlySaved, setPartlySaved] = useState(false);
   const close = () => setOpen(false);
   useBackStep(open, close);
   // Only the latest opening may fill the sheet.
@@ -111,6 +117,7 @@ export function CodingSection({
     clearRefusal();
     setLoaded(null);
     setError(null);
+    setPartlySaved(false);
     setOpen(true);
     void load();
   };
@@ -118,32 +125,68 @@ export function CodingSection({
   const edit = (patch: Partial<CloseOutForm>) =>
     setLoaded((l) => (l ? { ...l, form: { ...l.form, ...patch } } : l));
 
-  const setFailure = (isFailure: boolean) =>
-    run("exec.coding", async () => {
-      if (!loaded) return;
-      const updated = await setWorkOrderFailureFlag({
-        wo_id: woId,
-        is_failure: isFailure,
-        expected_row_version: loaded.version,
-      });
-      const gates = await evaluateWoCompletionGates(woId);
+  const isConflict = (err: unknown) =>
+    err instanceof VersionConflictError || isRecordChangedElsewhere(err);
+
+  /**
+   * After a conflict: the version to send again when only something else of the work order moved
+   * (time, a task). When what this sheet shows changed elsewhere, it is read again instead and
+   * null is answered: never saved over.
+   */
+  const versionIfUntouched = async (
+    stored: StoredCloseOut,
+    isFailure: boolean | null,
+  ): Promise<number | null> => {
+    const fresh = await getWoForCloseOut(woId);
+    const untouched =
+      (fresh.wo.is_failure ?? null) === isFailure &&
+      sameStored(storedOf(fresh.wo, fresh.failure_detail), stored);
+    if (untouched) return fresh.wo.row_version;
+    await load();
+    return null;
+  };
+
+  const setFailure = async (isFailure: boolean) => {
+    if (!loaded) return;
+    setPartlySaved(false);
+    await run("exec.coding", async () => {
+      const flag = (version: number) =>
+        setWorkOrderFailureFlag({
+          wo_id: woId,
+          is_failure: isFailure,
+          expected_row_version: version,
+        });
+      let updated: WorkOrder;
+      try {
+        updated = await flag(loaded.version);
+      } catch (err) {
+        if (!isConflict(err)) throw err;
+        const version = await versionIfUntouched(loaded.stored, loaded.form.isFailure);
+        if (version === null) throw err;
+        updated = await flag(version);
+      }
       setLoaded((l) =>
-        l
-          ? {
-              ...l,
-              version: updated.row_version,
-              form: { ...l.form, isFailure },
-              required: new Set(gates.filter((g) => g.required).map((g) => g.code)),
-            }
-          : l,
+        l ? { ...l, version: updated.row_version, form: { ...l.form, isFailure } } : l,
       );
+      // The flag is saved: failing to re-read what is now required is not a refusal of it.
+      try {
+        const gates = await evaluateWoCompletionGates(woId);
+        const required = new Set(gates.filter((g) => g.required).map((g) => g.code));
+        setLoaded((l) => (l ? { ...l, required } : l));
+      } catch (err) {
+        toUserError(err, "exec.checks");
+      }
     });
+  };
 
   const save = async () => {
     if (!loaded) return;
+    setPartlySaved(false);
     const mine = toSave(loaded.form);
     let version = loaded.version;
     let stored = loaded.stored;
+    let codingSent = false;
+    let readAgain = false;
     const persist = async () => {
       const codingChanged = !sameStored({ ...stored, coding: mine.coding }, stored);
       if (codingChanged) {
@@ -154,6 +197,7 @@ export function CodingSection({
         });
         version = saved.wo_row_version;
         stored = { ...stored, coding: mine.coding };
+        codingSent = true;
       }
       if (mine.rootCause !== null && mine.rootCause !== stored.rootCause) {
         version = await updateWoRca({
@@ -169,20 +213,20 @@ export function CodingSection({
       try {
         await persist();
       } catch (err) {
-        if (!isRecordChangedElsewhere(err)) throw err;
-        const fresh = await getWoForCloseOut(woId);
-        // The coding itself changed elsewhere: show it, never save over it.
-        if (!sameStored(storedOf(fresh.wo, fresh.failure_detail), stored)) {
-          await load();
+        if (!isConflict(err)) throw err;
+        const next = await versionIfUntouched(stored, loaded.form.isFailure);
+        if (next === null) {
+          readAgain = true;
           throw err;
         }
-        // Only something else of the work order moved (time, a task): save on the new version.
-        version = fresh.wo.row_version;
+        version = next;
         await persist();
       }
     });
-    setLoaded((l) => (l ? { ...l, version, stored } : l));
+    // What was read again after a conflict stands: the old version must not replace it.
+    if (!readAgain) setLoaded((l) => (l ? { ...l, version, stored } : l));
     if (ok) close();
+    else setPartlySaved(codingSent);
   };
 
   /** A list's published values; a stored value retired since keeps a line of its own. */
@@ -217,6 +261,7 @@ export function CodingSection({
 
       <Sheet open={open} title={t("coding.title")} onClose={close} closeLabel={t("common.close")}>
         <RefusalBanner lines={refusal} />
+        <RefusalBanner lines={partlySaved && refusal ? [t("coding.partlySaved")] : []} partial />
         {error ? <ErrorBanner error={error} /> : null}
         {!error && !loaded ? <Progress text={t("common.loading")} /> : null}
         {loaded && form ? (

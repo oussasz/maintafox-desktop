@@ -119,6 +119,10 @@ async function open(handlers: IpcHandlers) {
   fireEvent.click(await screen.findByRole("button", { name: /Contrôle des courroies/ }));
 }
 
+const refused = (code: string) => (): never => {
+  throw { code: "VALIDATION_FAILED", message: code, details: [{ code, params: {}, message: "x" }] };
+};
+
 const calls = (command: string) => mockInvoke.mock.calls.filter(([cmd]) => cmd === command);
 const argsOf = (command: string) => calls(command)[0]?.[1] as Record<string, unknown>;
 
@@ -199,6 +203,51 @@ describe("parts on the phone", () => {
   });
 });
 
+describe("parts declared meanwhile", () => {
+  const pending = { ...SAMPLE_PARTS[0], id: 1, work_order_id: 2 };
+
+  it("never declares over a line declared elsewhere while the sheet was open", async () => {
+    let declared = false;
+    await open(
+      engine(order(), {
+        list_wo_parts: () => [
+          declared ? { ...pending, consumption_status: "used", quantity_used: 5 } : pending,
+        ],
+      }),
+    );
+    fireEvent.click(await screen.findByRole("button", { name: /^Utilisée : Tresse/ }));
+    const sheet = await screen.findByRole("dialog");
+    declared = true;
+    const save = within(sheet).getByRole("button", { name: "Enregistrer" }) as HTMLButtonElement;
+    fireEvent.click(save);
+    expect(await within(sheet).findByText(/déclarée ailleurs/)).toBeTruthy();
+    // The line as it is now.
+    expect(within(sheet).getByText(/Utilisé/, { selector: ".mf-banner__line" })).toBeTruthy();
+    expect(save.disabled).toBe(true);
+    expect(calls("record_part_usage")).toHaveLength(0);
+  });
+
+  it("does not take more than the location holds", async () => {
+    await open(
+      engine(order(), {
+        list_inventory_articles: () => [sampleArticle(11, "ROU-6308", "Roulement 6308", "pce")],
+        list_inventory_stock_balances: () => sampleBalances(11),
+      }),
+    );
+    fireEvent.click(await screen.findByRole("button", { name: /Ajouter une pièce du stock/ }));
+    const sheet = await screen.findByRole("dialog");
+    fireEvent.click(await within(sheet).findByRole("button", { name: /Roulement 6308/ }));
+    await within(sheet).findByRole("button", { name: /Emplacement: Magasin central/ });
+    fireEvent.click(within(sheet).getByRole("button", { name: "Nécessaire" }));
+    fireEvent.change(within(sheet).getByLabelText(/Quantité utilisée/), {
+      target: { value: "5000" },
+    });
+    expect(within(sheet).getByText(/Disponible à cet emplacement/)).toBeTruthy();
+    const save = within(sheet).getByRole("button", { name: "Enregistrer" }) as HTMLButtonElement;
+    expect(save.disabled).toBe(true);
+  });
+});
+
 describe("failure coding on the phone", () => {
   /** Completed on a PC: the phone does not show these and must not erase them. */
   const stored = {
@@ -264,26 +313,77 @@ describe("failure coding on the phone", () => {
     });
   });
 
-  it("never saves over a coding changed elsewhere", async () => {
-    let reads = 0;
+  it("never saves over a coding changed elsewhere, then saves on what was read again", async () => {
+    let changed = false;
+    let saves = 0;
     const wo = order();
     const { sheet } = await code({
-      get_wo: () => {
-        reads += 1;
-        // The screen's read and the sheet's: as stored. Later: another PC coded it meanwhile.
-        const detail = reads > 2 ? { ...stored, symptom_id: 201, failure_mode_id: 302 } : stored;
-        return { wo, transitions: [], failure_detail: detail };
-      },
+      get_wo: () => ({
+        // Coded on a PC while the sheet was open.
+        wo: changed ? { ...wo, row_version: 50 } : wo,
+        transitions: [],
+        failure_detail: changed ? { ...stored, symptom_id: 201, failure_mode_id: 301 } : stored,
+      }),
       save_failure_detail: () => {
-        throw {
-          code: "VALIDATION_FAILED",
-          message: "GATE_RECORD_CHANGED_ELSEWHERE",
-          details: [{ code: "GATE_RECORD_CHANGED_ELSEWHERE", params: {}, message: "x" }],
-        };
+        saves += 1;
+        if (saves === 1) {
+          changed = true;
+          refused("GATE_RECORD_CHANGED_ELSEWHERE")();
+        }
+        return { ...stored, wo_row_version: 51 };
       },
+      update_wo_rca: () => 52,
     });
     expect(await within(sheet).findByText(/Action refusée/)).toBeTruthy();
     expect(calls("save_failure_detail")).toHaveLength(1);
     expect(calls("update_wo_rca")).toHaveLength(0);
+    // The person checks what is now there, types again and saves: on the version read again.
+    fireEvent.change(within(sheet).getByLabelText(/Cause de la panne, en clair/), {
+      target: { value: "Tresse usée" },
+    });
+    const button = within(sheet).getByRole("button", { name: "Enregistrer la codification" });
+    await waitFor(() => expect((button as HTMLButtonElement).disabled).toBe(false));
+    fireEvent.click(button);
+    await waitFor(() => expect(calls("update_wo_rca")).toHaveLength(1));
+    expect(argsOf("update_wo_rca")["input"]).toMatchObject({ expected_row_version: 50 });
+  });
+
+  it("says what was saved when only the written cause is refused", async () => {
+    const { sheet } = await code({
+      save_failure_detail: () => ({ ...stored, wo_row_version: 41 }),
+      update_wo_rca: refused("GATE_CLOSEOUT_RCA_LOCKED"),
+    });
+    expect(await within(sheet).findByText(/La cause en clair ne l'est pas/)).toBeTruthy();
+  });
+
+  it("sends the failure switch again when only something else moved", async () => {
+    let flags = 0;
+    let version = 1;
+    const wo = order();
+    await open(
+      engine(wo, {
+        get_wo: () => ({
+          wo: { ...wo, row_version: version },
+          transitions: [],
+          failure_detail: stored,
+        }),
+        set_work_order_failure_flag: () => {
+          flags += 1;
+          if (flags === 1) {
+            version = 9;
+            refused("GATE_RECORD_CHANGED_ELSEWHERE")();
+          }
+          return { ...wo, is_failure: false, row_version: 10 };
+        },
+      }),
+    );
+    fireEvent.click(await screen.findByRole("button", { name: /Codification de la panne/ }));
+    const sheet = await screen.findByRole("dialog");
+    fireEvent.click(await within(sheet).findByRole("switch", { name: /Vraie panne/ }));
+    await waitFor(() => expect(calls("set_work_order_failure_flag")).toHaveLength(2));
+    expect(calls("set_work_order_failure_flag")[1]?.[1]).toMatchObject({
+      input: { is_failure: false, expected_row_version: 9 },
+    });
+    expect(within(sheet).queryByText(/Action refusée/)).toBeNull();
   });
 });

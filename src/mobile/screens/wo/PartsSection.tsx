@@ -1,7 +1,7 @@
-import { Check, Plus, X } from "lucide-react";
+import { AlertTriangle, Check, Plus, X } from "lucide-react";
 import { useState } from "react";
 
-import { markPartNotUsed, recordPartUsage } from "@/services/wo-execution-service";
+import { listParts, markPartNotUsed, recordPartUsage } from "@/services/wo-execution-service";
 import type { ReferenceValue, WoExecPart } from "@shared/ipc-types";
 
 import { useMobileT } from "../../i18n";
@@ -13,6 +13,7 @@ import { type UserError, toUserError } from "../../lib/user-error";
 import { ErrorBanner } from "../../ui/feedback";
 import {
   Actions,
+  Banner,
   Button,
   PickerRow,
   Row,
@@ -65,6 +66,8 @@ export function PartsSection({
   const [reason, setReason] = useState("");
   const [comment, setComment] = useState("");
   const [error, setError] = useState<UserError | null>(null);
+  /** The open line was found declared elsewhere when it was about to be saved. */
+  const [takenElsewhere, setTakenElsewhere] = useState(false);
   const close = () => setEditing(null);
   useBackStep(editing !== null && editing.kind !== "add", close);
 
@@ -73,11 +76,13 @@ export function PartsSection({
 
   const openUsed = (part: WoExecPart) => {
     clearRefusal();
+    setTakenElsewhere(false);
     setQuantity(String(part.quantity_planned));
     setEditing({ kind: "used", part });
   };
   const openNotUsed = (part: WoExecPart) => {
     clearRefusal();
+    setTakenElsewhere(false);
     setReason("");
     setComment("");
     setError(null);
@@ -116,25 +121,54 @@ export function PartsSection({
   };
 
   const used = editing?.kind === "used" ? parseQuantity(quantity) : null;
+
+  /**
+   * Declares the open line, after reading it again: the engine takes no version here, so a line
+   * declared meanwhile (on a PC, by a colleague) would be replaced, and stock moved back.
+   */
+  const declare = async (part: WoExecPart, action: () => Promise<unknown>) => {
+    let taken = false;
+    const ok = await run("exec.parts", async () => {
+      const fresh = (await listParts(woId)).find((line) => line.id === part.id);
+      if (!fresh || !isPending(fresh) || fresh.consumption_status === "not_used") {
+        taken = true;
+        return;
+      }
+      await action();
+    });
+    if (taken) setTakenElsewhere(true);
+    else if (ok) close();
+  };
   const saveUsed = async () => {
     if (editing?.kind !== "used" || used === null) return;
-    const ok = await run("exec.parts", async () => {
-      await recordPartUsage(editing.part.id, used);
-    });
-    if (ok) close();
+    const { part } = editing;
+    await declare(part, () => recordPartUsage(part.id, used));
   };
   const saveNotUsed = async () => {
     if (editing?.kind !== "notUsed" || !reason) return;
-    const ok = await run("exec.parts", async () => {
-      await markPartNotUsed({
-        wo_part_id: editing.part.id,
+    const { part } = editing;
+    await declare(part, () =>
+      markPartNotUsed({
+        wo_part_id: part.id,
         not_used_reason_id: Number(reason),
         not_used_comment: comment.trim() || null,
         actor_id: userId,
-      });
-    });
-    if (ok) close();
+      }),
+    );
   };
+
+  const current =
+    editing && editing.kind !== "add" ? lines.find((line) => line.id === editing.part.id) : null;
+  const takenNotice = takenElsewhere ? (
+    <Banner
+      tone="warning"
+      alert
+      icon={<AlertTriangle size={22} aria-hidden />}
+      title={t("parts.takenElsewhere")}
+    >
+      {current ? <p className="mf-banner__line">{state(current)}</p> : null}
+    </Banner>
+  ) : null;
 
   return (
     <>
@@ -213,6 +247,7 @@ export function PartsSection({
         closeLabel={t("common.close")}
       >
         <RefusalBanner lines={refusal} />
+        {takenNotice}
         <Section
           footer={used === null ? t("parts.quantityInvalid") : null}
           header={
@@ -229,7 +264,11 @@ export function PartsSection({
           />
         </Section>
         <Actions>
-          <Button variant="go" disabled={busy || used === null} onClick={() => void saveUsed()}>
+          <Button
+            variant="go"
+            disabled={busy || used === null || takenElsewhere}
+            onClick={() => void saveUsed()}
+          >
             {t("parts.save")}
           </Button>
         </Actions>
@@ -243,6 +282,7 @@ export function PartsSection({
       >
         <RefusalBanner lines={refusal} />
         {error ? <ErrorBanner error={error} /> : null}
+        {takenNotice}
         <Section
           header={
             editing?.kind === "notUsed" ? (
@@ -265,7 +305,11 @@ export function PartsSection({
           />
         </Section>
         <Actions>
-          <Button variant="go" disabled={busy || !reason} onClick={() => void saveNotUsed()}>
+          <Button
+            variant="go"
+            disabled={busy || !reason || takenElsewhere}
+            onClick={() => void saveNotUsed()}
+          >
             {t("parts.save")}
           </Button>
         </Actions>
