@@ -8,7 +8,23 @@ const Select = SelectPrimitive.Root;
 
 const SelectGroup = SelectPrimitive.Group;
 
-const SelectValue = SelectPrimitive.Value;
+/**
+ * A caller that names the choice itself (`<SelectValue>{chosen ? label : undefined}</SelectValue>`)
+ * keeps naming it while nothing is chosen. Radix writes the chosen entry into this same element as
+ * long as `children` is `undefined`; when a label then replaces it, React no longer finds that entry
+ * and the whole screen stops. An empty field still shows its placeholder.
+ */
+const SelectValue = React.forwardRef<
+  React.ElementRef<typeof SelectPrimitive.Value>,
+  React.ComponentPropsWithoutRef<typeof SelectPrimitive.Value>
+>((props, ref) => (
+  <SelectPrimitive.Value
+    ref={ref}
+    {...props}
+    {...("children" in props ? { children: props.children ?? null } : {})}
+  />
+));
+SelectValue.displayName = SelectPrimitive.Value.displayName;
 
 const SelectTrigger = React.forwardRef<
   React.ElementRef<typeof SelectPrimitive.Trigger>,
