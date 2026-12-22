@@ -213,7 +213,8 @@ export function WoCreateForm({
   }, []);
 
   /** Sub-types of the selected type's nature (EN 13306); the rules keep reading the nature. */
-  const selectedNature = woTypes.find((w) => w.code === typeCode)?.nature ?? null;
+  const selectedType = woTypes.find((w) => w.code === typeCode);
+  const selectedNature = selectedType?.nature ?? null;
   const subtypeOptions = useMemo(
     () => (selectedNature ? subtypes.filter((st) => st.nature === selectedNature) : []),
     [subtypes, selectedNature],
@@ -474,9 +475,12 @@ export function WoCreateForm({
             }}
           >
             <SelectTrigger className="w-full">
+              {/* The name only: the list entry's second line would be cut in the closed field. */}
               <SelectValue
                 placeholder={typesLoading ? t("form.type.loading") : t("form.type.label")}
-              />
+              >
+                {selectedType ? woTypeLabel(selectedType, i18n.language) : undefined}
+              </SelectValue>
             </SelectTrigger>
             <SelectContent>
               {woTypes.map((wt) => {
