@@ -3,8 +3,9 @@ import { type FormEvent, useId, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 
 import { useModalLock } from "@/hooks/use-modal-lock";
-import { unlockSession } from "@/services/auth-service";
+import { login, unlockSession } from "@/services/auth-service";
 import { useSessionStore } from "@/store/session-store";
+import type { SessionInfo } from "@shared/ipc-types";
 
 import { signOut } from "../hooks/use-session-phase";
 import { useMobileT } from "../i18n";
@@ -13,18 +14,19 @@ import { isolatedT } from "../lib/bidi";
 import { type UserError, toUserError } from "../lib/user-error";
 import { OnboardingScreen } from "../ui/OnboardingScreen";
 import { ErrorBanner } from "../ui/feedback";
-import { Actions, Button, Hero, Section, TextCell } from "../ui/kit";
+import { Actions, Banner, Button, Hero, Section, TextCell } from "../ui/kit";
 
 /**
- * Covers the app while the session is locked. The screens stay mounted behind it, so the person is
- * back exactly where they were after the unlock; meanwhile nothing there can be seen, tapped,
- * focused or closed with Android Back.
+ * Covers the app while the session is locked, or once it has ended while it was in use. The screens
+ * stay mounted behind it, so the person is back exactly where they were after the password;
+ * meanwhile nothing there can be seen, tapped, focused or closed with Android Back.
  */
-export function LockScreen({ name }: { name: string }) {
+export function LockScreen({ person, ended }: { person: SessionInfo; ended: boolean }) {
   const { t } = useMobileT();
   const [password, setPassword] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<UserError | null>(null);
+  const [leaving, setLeaving] = useState(false);
   const root = useRef<HTMLDivElement>(null);
   const titleId = useId();
   useModalLock(root, true);
@@ -32,14 +34,19 @@ export function LockScreen({ name }: { name: string }) {
 
   async function onSubmit(event: FormEvent) {
     event.preventDefault();
+    // Enter in the only field submits even with no button to do it; an empty try would count.
+    if (busy || leaving || password === "") return;
     setBusy(true);
     setError(null);
     try {
-      const info = await unlockSession(password);
+      // An ended session is not unlocked: the same person signs in again.
+      const info = ended
+        ? (await login({ username: person.username ?? "", password })).session_info
+        : await unlockSession(password);
       useSessionStore.getState().applySessionInfo(info);
     } catch (err) {
       setPassword("");
-      setError(toUserError(err, "unlock", "signin"));
+      setError(toUserError(err, "unlock", ended ? "signin" : "password"));
     } finally {
       setBusy(false);
     }
@@ -57,6 +64,9 @@ export function LockScreen({ name }: { name: string }) {
     }
   }
 
+  const title = ended ? t("errors.sessionExpired.title") : t("lock.title");
+  const name = person.display_name ?? person.username ?? "";
+
   return createPortal(
     <div
       ref={root}
@@ -66,11 +76,11 @@ export function LockScreen({ name }: { name: string }) {
       aria-labelledby={titleId}
       tabIndex={-1}
     >
-      <OnboardingScreen title={t("lock.title")}>
+      <OnboardingScreen title={title}>
         <div id={titleId}>
           <Hero
             icon={<Lock size={40} strokeWidth={2.2} aria-hidden />}
-            title={t("lock.title")}
+            title={title}
             text={isolatedT(t, "lock.text", { name })}
           />
         </div>
@@ -93,14 +103,32 @@ export function LockScreen({ name }: { name: string }) {
             />
           </Section>
           {error ? <ErrorBanner error={error} /> : null}
-          <Actions>
-            <Button type="submit" disabled={busy || password === ""}>
-              {busy ? t("lock.unlocking") : t("lock.unlock")}
-            </Button>
-            <Button variant="plain" disabled={busy} onClick={() => void onSignOut()}>
-              {t("settings.signOut")}
-            </Button>
-          </Actions>
+          {leaving ? (
+            <Banner tone="warning" alert>
+              {t("lock.signOutText")}
+            </Banner>
+          ) : null}
+          {leaving ? (
+            <Actions>
+              <Button variant="tinted" disabled={busy} onClick={() => void onSignOut()}>
+                {t("settings.signOut")}
+              </Button>
+              <Button variant="plain" disabled={busy} onClick={() => setLeaving(false)}>
+                {t("common.cancel")}
+              </Button>
+            </Actions>
+          ) : (
+            <Actions>
+              <Button type="submit" disabled={busy || password === ""}>
+                {ended
+                  ? t(busy ? "signin.submitting" : "signin.submit")
+                  : t(busy ? "lock.unlocking" : "lock.unlock")}
+              </Button>
+              <Button variant="plain" disabled={busy} onClick={() => setLeaving(true)}>
+                {t("settings.signOut")}
+              </Button>
+            </Actions>
+          )}
         </form>
       </OnboardingScreen>
     </div>,

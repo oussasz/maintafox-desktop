@@ -10,9 +10,13 @@ import { type UserError, toUserError } from "../lib/user-error";
 /** The longest delay a browser timer accepts. */
 const TIMER_MAX_MS = 2 ** 31 - 1;
 
-/** The session is locked (no input for the idle timeout): the lock screen covers the app. */
+function isOpen(info: SessionInfo): boolean {
+  return info.is_authenticated && !info.is_locked;
+}
+
+/** The session is locked or ended: the lock screen covers the app, and the engine refuses it. */
 export function useSessionLocked(): boolean {
-  return useSessionStore((s) => s.info?.is_locked === true);
+  return useSessionStore((s) => s.info !== null && !isOpen(s.info));
 }
 
 /**
@@ -39,7 +43,9 @@ function useLockedPastExpiry(info: SessionInfo | null): boolean {
 
 export type SessionPhase =
   | { kind: "signed_out"; error: UserError | null }
-  | { kind: "open" | "locked"; info: SessionInfo };
+  | { kind: "open" | "locked"; info: SessionInfo }
+  /** The engine ended it while it was in use: the same person can sign in again in place. */
+  | { kind: "ended"; info: SessionInfo };
 
 /** Which screen the shared session store calls for: the app, the lock screen or sign-in. */
 export function useSessionPhase(): SessionPhase {
@@ -47,12 +53,12 @@ export function useSessionPhase(): SessionPhase {
   const error = useSessionStore((s) => s.error);
   const errorCode = useSessionStore((s) => s.errorCode);
   const lockedUntil = useSessionStore((s) => s.lockedUntil);
-  // Kept until the person signs out: a session ended with it was ended by the engine.
-  const endedByEngine = useAuthInterceptorStore((s) => s.preInterruptSnapshot !== null);
+  // Forgotten at a sign-out and an account lockout: a session ended with it can be resumed.
+  const resumable = useAuthInterceptorStore((s) => s.preInterruptSnapshot);
   const pastExpiry = useLockedPastExpiry(info);
 
   const locked = info?.is_locked === true && info.user_id !== null && !pastExpiry;
-  const open = info?.is_authenticated === true && !info.is_locked;
+  const open = info !== null && isOpen(info);
 
   /** Why the person is back at sign-in. */
   const reason = useMemo<UserError | null>(() => {
@@ -61,10 +67,11 @@ export function useSessionPhase(): SessionPhase {
       return { kind: "accountLocked", ...(lockedUntil ? { until: lockedUntil } : {}) };
     }
     if (error !== null) return toUserError({ code: errorCode, message: error }, "session");
-    return endedByEngine ? { kind: "sessionExpired" } : null;
-  }, [open, locked, error, errorCode, lockedUntil, endedByEngine]);
+    return null;
+  }, [open, locked, error, errorCode, lockedUntil]);
 
   if (info !== null && (open || locked)) return { kind: open ? "open" : "locked", info };
+  if (reason === null && resumable !== null) return { kind: "ended", info: resumable };
   return { kind: "signed_out", error: reason };
 }
 
@@ -72,7 +79,10 @@ export function useSessionPhase(): SessionPhase {
 export function isSignedIn(userId: number | null): boolean {
   const { info } = useSessionStore.getState();
   if (userId === null || info === null) return false;
-  return info.user_id === userId && (info.is_authenticated || info.is_locked);
+  if (info.user_id !== userId) return false;
+  // Locked and past its hard expiry, it has ended although the engine still reports the lock.
+  const ended = info.expires_at !== null && Date.now() >= Date.parse(info.expires_at);
+  return info.is_authenticated || (info.is_locked && !ended);
 }
 
 /** Signs out through the shared store, which then calls for the sign-in screen. */

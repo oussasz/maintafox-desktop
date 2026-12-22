@@ -47,6 +47,10 @@
       "title": "Sign-in refused",
       "text": "Wrong username or password."
     },
+    "wrongPassword": {
+      "title": "Wrong password",
+      "text": "Try again."
+    },
     "accountLocked": {
       "title": "Account locked",
       "text": "Too many password attempts."
@@ -269,7 +273,8 @@
     "title": "Session locked",
     "text": "{{name}}, enter your password to continue.",
     "unlock": "Unlock",
-    "unlocking": "Unlocking…"
+    "unlocking": "Unlocking…",
+    "signOutText": "A request not sent yet will be lost."
   },
   "tabs": {
     "label": "Navigation",

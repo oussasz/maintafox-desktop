@@ -18,8 +18,8 @@ import { Progress } from "./ui/kit";
 
 /**
  * Reads the session once the plant is joined (one still open goes straight in, a locked one asks
- * for the password), then follows it: real input keeps it open, and a locked session is covered by
- * the lock screen without closing what the person was doing.
+ * for the password), then follows it: real input keeps it open, and a session that locks or ends is
+ * covered by the lock screen without closing what the person was doing.
  */
 function SessionRoute() {
   const { t } = useMobileT();
@@ -28,7 +28,8 @@ function SessionRoute() {
   useIdleLock();
   // Screens open before the lock stay mounted behind it; a session found locked has none yet.
   const opened = useRef(false);
-  if (phase.kind !== "locked") opened.current = checked && phase.kind === "open";
+  if (phase.kind === "open") opened.current = checked;
+  if (phase.kind === "signed_out") opened.current = false;
 
   useEffect(() => {
     let cancelled = false;
@@ -60,10 +61,10 @@ function SessionRoute() {
   }
   return (
     <>
-      {opened.current ? <FieldApp session={phase.info} /> : null}
-      {phase.kind === "locked" ? (
-        <LockScreen name={phase.info.display_name ?? phase.info.username ?? ""} />
-      ) : null}
+      {opened.current ? <FieldApp key={phase.info.user_id} session={phase.info} /> : null}
+      {phase.kind === "open" ? null : (
+        <LockScreen key={phase.kind} person={phase.info} ended={phase.kind === "ended"} />
+      )}
     </>
   );
 }

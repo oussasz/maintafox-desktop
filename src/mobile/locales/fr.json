@@ -47,6 +47,10 @@
       "title": "Connexion refusée",
       "text": "Nom d'utilisateur ou mot de passe incorrect."
     },
+    "wrongPassword": {
+      "title": "Mot de passe incorrect",
+      "text": "Réessayez."
+    },
     "accountLocked": {
       "title": "Compte verrouillé",
       "text": "Trop d'essais de mot de passe."
@@ -269,7 +273,8 @@
     "title": "Session verrouillée",
     "text": "{{name}}, saisissez votre mot de passe pour continuer.",
     "unlock": "Déverrouiller",
-    "unlocking": "Déverrouillage…"
+    "unlocking": "Déverrouillage…",
+    "signOutText": "Une demande non encore envoyée sera perdue."
   },
   "tabs": {
     "label": "Navigation",
