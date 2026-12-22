@@ -274,7 +274,9 @@ describe("MobilePhonesPanel enrolment", () => {
     await waitFor(() =>
       expect(svc.issueMobileEnrolment).toHaveBeenCalledWith({ user_id: 7, site_node_id: 3 }),
     );
-    expect(await screen.findByText(/phones\.enrol\.code/)).toHaveTextContent("ABCD-2345");
+    expect((await screen.findByText(/phones\.enrol\.code/)).parentElement).toHaveTextContent(
+      "phones.enrol.codeLabel ABCD-2345",
+    );
     expect(screen.getByText(/phones\.enrol\.validFor/)).toHaveTextContent('"time":"1');
     expect(await screen.findByRole("img", { name: "phones.enrol.qrAlt" })).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "phones.enrol.cancelQr" })).toBeInTheDocument();
@@ -386,7 +388,9 @@ describe("MobilePhonesPanel enrolment", () => {
     svc.cancelMobileEnrolment.mockResolvedValue(statusOf("cancelled"));
     await openAndFill();
     fireEvent.click(screen.getByRole("button", { name: "phones.enrol.create" }));
-    expect(await screen.findByText(/phones\.enrol\.code/)).toHaveTextContent("ABCD-2345");
+    expect((await screen.findByText(/phones\.enrol\.code/)).parentElement).toHaveTextContent(
+      "phones.enrol.codeLabel ABCD-2345",
+    );
 
     fireEvent.click(screen.getByRole("button", { name: "common.close" }));
 
