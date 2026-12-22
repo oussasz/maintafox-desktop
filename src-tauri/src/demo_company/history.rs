@@ -605,8 +605,7 @@ impl Corrective {
                 .await?;
                 // A safety report was raised to at least "urgent" when it was saved; the supervisor
                 // confirms that urgency rather than lowering it (lowering needs a review reason).
-                // The flag is read from the request itself: one raised from an inspection anomaly can be
-                // flagged whatever this story says.
+                // The flag is read from the request itself, whatever this story says.
                 let validated = super::scalar_text(
                     db,
                     "SELECT reported_urgency FROM intervention_requests WHERE id = ? AND safety_flag = 1",
@@ -1806,6 +1805,7 @@ impl Inspection {
                 Some("Anomalie relevée en ronde d'inspection".into()),
                 None,
                 None,
+                Some(false),
             )
             .await?;
             ctx.count("anomalies d'inspection transmises en DI", 1);

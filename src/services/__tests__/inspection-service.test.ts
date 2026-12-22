@@ -206,6 +206,7 @@ describe("inspection service (Phase 6.3)", () => {
       expected_row_version: 1,
       title: "Pressure high",
       description: "Reading 8.4 bar",
+      danger_to_people: false,
     });
     expect(di).toEqual({ id: 55, code: "DI-0042", title: "Pressure high" });
     expect(updated.linked_di_id).toBe(55);
@@ -219,6 +220,7 @@ describe("inspection service (Phase 6.3)", () => {
       type_code: "corrective",
       title: "Pressure high",
       description: null,
+      danger_to_people: true,
     });
     expect(wo.code).toBe("OT-0007");
   });

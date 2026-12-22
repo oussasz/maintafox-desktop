@@ -88,6 +88,18 @@ fn escalation_allows(status: &str, rules: &EscalationRules) -> bool {
     rules.anomaly_on.iter().any(|x| x == status)
 }
 
+/// Severity (1 to 5) of the finding of a `warning` or `fail` result: a reading beyond its limits 4, any
+/// other failed check 3 (no measured deviation: mid-scale until the reviewer sets the urgency), a
+/// warning 2 (CMMS Advisor decision, 2026-12-22). It tells the condition, not a danger to people.
+/// Findings recorded before with 4 keep it.
+fn finding_severity(check_type: &str, status: &str) -> i64 {
+    match (status, check_type) {
+        ("fail", "numeric") => 4,
+        ("fail", _) => 3,
+        _ => 2,
+    }
+}
+
 fn validate_result_status(s: &str) -> AppResult<()> {
     if RESULT_STATUSES.contains(&s) {
         Ok(())
@@ -585,7 +597,7 @@ pub async fn record_inspection_result(
         result.id,
         ANOMALY_THRESHOLD_BREACH,
         (status == "warning" || status == "fail") && escalation_allows(&status, &esc),
-        if status == "fail" { 4 } else { 2 },
+        finding_severity(&cp.check_type, &status),
         "Result outside normal or warning tolerance bands.",
     )
     .await?;

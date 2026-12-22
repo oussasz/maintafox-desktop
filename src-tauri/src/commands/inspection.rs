@@ -37,6 +37,9 @@ pub struct RouteInspectionAnomalyToDiInput {
     /// Equipment chosen by the person, only for a checkpoint without one.
     #[serde(default)]
     pub equipment_id: Option<i64>,
+    /// "Is there a danger to people?", answered by the person: missing, the follow-up is refused.
+    #[serde(default)]
+    pub danger_to_people: Option<bool>,
 }
 
 #[derive(Debug, Deserialize)]
@@ -50,6 +53,9 @@ pub struct RouteInspectionAnomalyToWoInput {
     /// Equipment chosen by the person, only for a checkpoint without one.
     #[serde(default)]
     pub equipment_id: Option<i64>,
+    /// As for [`RouteInspectionAnomalyToDiInput`].
+    #[serde(default)]
+    pub danger_to_people: Option<bool>,
 }
 
 #[derive(Debug, Deserialize)]
@@ -393,6 +399,7 @@ pub async fn route_inspection_anomaly_to_di(
         input.title,
         input.description,
         input.equipment_id,
+        input.danger_to_people,
     )
     .await
 }
@@ -424,6 +431,7 @@ pub async fn route_inspection_anomaly_to_wo(
         input.title,
         input.description,
         input.equipment_id,
+        input.danger_to_people,
     )
     .await?;
     audit::record_wo_change_event(

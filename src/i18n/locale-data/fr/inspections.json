@@ -206,11 +206,15 @@
     "note": "Note de revue",
     "notePlaceholder": "Décisions, suites à donner…",
     "submit": "Marquer comme revue",
-    "severity": "Gravité {{level}}",
+    "severity": "Gravité {{level}} sur 5",
     "reviewedBy": "Revue par {{name}} le {{date}}",
     "anomalyType": {
       "threshold_breach": "Hors tolérance",
       "missing_mandatory_photo": "Photo obligatoire manquante"
+    },
+    "checkFinding": {
+      "fail": "Non conforme",
+      "warning": "À surveiller"
     },
     "decided": "Constats traités",
     "decideFirst_one": "{{count}} constat attend encore une décision.",
@@ -347,7 +351,7 @@
     "filterStatus": "Statut",
     "otherType": "Constat",
     "empty": "Aucune anomalie dans cette liste.",
-    "emptyHint": "Les anomalies apparaissent quand un relevé est hors tolérance ou qu'une photo obligatoire manque.",
+    "emptyHint": "Les anomalies apparaissent quand un contrôle est non conforme ou à surveiller, qu'un relevé est hors tolérance ou qu'une photo obligatoire manque.",
     "deferTitle": "Reporter ce constat ?",
     "deferBody": "Le constat {{checkpoint}} est conservé, sans demande ni ordre de travail pour l'instant. Vous pourrez y donner suite plus tard depuis cette liste.",
     "columns": {
@@ -373,6 +377,13 @@
     "titleLabel": "Titre",
     "titleRequired": "Indiquez un titre.",
     "descriptionLabel": "Description",
+    "danger": {
+      "question": "Y a-t-il un danger pour les personnes ?",
+      "required": "Indiquez s'il y a un danger pour les personnes.",
+      "diHint": "Signalement sécurité : urgence au moins Urgente, les responsables sont alertés. Décrivez le danger dans la description.",
+      "woHint": "Urgence au moins Urgente et permis exigé avant le démarrage. Décrivez le danger dans la description.",
+      "woLine": "Danger pour les personnes signalé lors du constat."
+    },
     "woTypePlaceholder": "Choisir un type",
     "cancel": "Annuler",
     "createDi": "Créer la demande",

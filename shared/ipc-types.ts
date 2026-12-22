@@ -9276,6 +9276,8 @@ export interface RouteInspectionAnomalyToDiInput {
   description?: string | null;
   /** Equipment chosen by the person, only for a checkpoint without one. */
   equipment_id?: number | null;
+  /** "Is there a danger to people?", answered by the person: refused when missing. */
+  danger_to_people: boolean;
 }
 
 export interface RouteInspectionAnomalyToWoInput {
@@ -9286,6 +9288,8 @@ export interface RouteInspectionAnomalyToWoInput {
   description?: string | null;
   /** Equipment chosen by the person, only for a checkpoint without one. */
   equipment_id?: number | null;
+  /** "Is there a danger to people?", answered by the person: refused when missing. */
+  danger_to_people: boolean;
 }
 
 export interface DeferInspectionAnomalyInput {
