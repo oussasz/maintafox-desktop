@@ -996,6 +996,118 @@ async fn an_assignee_without_a_personnel_card_does_not_start_where_qualification
     assert_eq!(codes(refused), vec!["QUALIFICATION_PERSON_UNKNOWN".to_string()]);
 }
 
+async fn reopen(
+    db: &DatabaseConnection,
+    wo: i64,
+    actor: i64,
+    target: &str,
+) -> Result<crate::wo::domain::WorkOrder, AppError> {
+    crate::wo::closeout::reopen_wo(
+        db,
+        crate::wo::closeout::WoReopenInput {
+            wo_id: wo,
+            actor_id: actor,
+            expected_row_version: row_version(db, wo).await,
+            reason: "La fuite est revenue".into(),
+            target_status: Some(target.into()),
+            estimated_remaining_hours: None,
+        },
+    )
+    .await
+}
+
+/// A completed work order assigned to the technician, who lacks what it requires.
+async fn completed_work_order(db: &DatabaseConnection) -> i64 {
+    let wo = ready_work_order(db, &format!("primary_responsible_id = {TECH_USER}")).await;
+    require_on_wo(db, wo, cert(db, "HAB-T").await).await;
+    exec(
+        db,
+        &format!(
+            "UPDATE work_orders SET status_id = (SELECT id FROM work_order_statuses WHERE code = 'completed') \
+             WHERE id = {wo}"
+        ),
+    )
+    .await;
+    wo
+}
+
+/// Reopening to in progress restarts the work: the assignee is judged as at the start, and passes
+/// under the supervisor's override.
+#[tokio::test]
+async fn an_unqualified_assignee_reopens_to_in_progress_only_under_an_override() {
+    let db = setup().await;
+    let wo = completed_work_order(&db).await;
+    let before = written(&db, wo).await;
+    let refused = reopen(&db, wo, TECH_USER, "in_progress")
+        .await
+        .expect_err("unqualified assignee");
+    assert_eq!(codes(refused)[0], "QUALIFICATION_MISSING");
+    assert_eq!(written(&db, wo).await, before, "nothing written");
+
+    override_on_wo(&db, person(&db, "H-1").await, wo).await;
+    let reopened = reopen(&db, wo, TECH_USER, "in_progress")
+        .await
+        .expect("under the override");
+    assert_eq!(reopened.status_code.as_deref(), Some("in_progress"));
+}
+
+/// A supervisor reopening the work of others is not checked, nor is a reopening to planning.
+#[tokio::test]
+async fn a_reopening_for_others_or_to_planning_is_not_checked() {
+    let db = setup().await;
+    let wo = completed_work_order(&db).await;
+    reopen(&db, wo, admin(&db).await, "in_progress")
+        .await
+        .expect("for the assignee");
+    let wo = completed_work_order(&db).await;
+    reopen(&db, wo, TECH_USER, "planning").await.expect("to planning");
+}
+
+/// What the supervisor reads before the start is what the start judges: the crew member it would
+/// refuse, then nobody blocked once the override is recorded; nothing without a requirement.
+#[tokio::test]
+async fn the_people_a_start_would_refuse_are_shown_to_the_supervisor() {
+    use crate::qualification::gate::{people_starting_work_order, record_account_work_order_override};
+
+    let db = setup().await;
+    let tech = person(&db, "H-1").await;
+    let team = crew_of_the_technician(&db).await;
+    let assignee = admin(&db).await;
+    let wo = ready_work_order(
+        &db,
+        &format!("assigned_team_id = {team}, primary_responsible_id = {assignee}"),
+    )
+    .await;
+    let shown = people_starting_work_order(&db, wo).await.expect("no requirement");
+    assert!(shown.people.is_empty() && shown.unidentified.is_empty(), "{shown:?}");
+
+    require_on_wo(&db, wo, cert(&db, "HAB-T").await).await;
+    let shown = people_starting_work_order(&db, wo).await.expect("shown");
+    assert_eq!(shown.people.len(), 1);
+    assert_eq!(shown.people[0].personnel_id, tech);
+    assert!(!shown.people[0].qualified);
+    assert_eq!(shown.people[0].gaps[0].status, "missing");
+    let accounts: Vec<i64> = shown.unidentified.iter().map(|u| u.user_id).collect();
+    assert_eq!(accounts, vec![assignee], "the assignee has no personnel card");
+
+    override_on_wo(&db, tech, wo).await;
+    record_account_work_order_override(
+        &db,
+        assignee,
+        wo,
+        &QualificationOverrideInput {
+            reason: "Encadré sur place par le chef d'équipe".into(),
+            approved_by_id: TECH_USER,
+        },
+    )
+    .await
+    .expect("account override");
+    let shown = people_starting_work_order(&db, wo).await.expect("shown");
+    assert!(shown.people[0].qualified && shown.people[0].override_info.is_some());
+    assert!(shown.unidentified.is_empty());
+    start(&db, wo, assignee).await.expect("started under the override");
+}
+
 /// The permit gate speaks first: a missing permit is never hidden by the qualification refusal.
 #[tokio::test]
 async fn a_missing_permit_is_said_before_the_qualification() {

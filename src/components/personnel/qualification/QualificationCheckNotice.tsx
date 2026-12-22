@@ -22,6 +22,7 @@ import {
   type PersonQualificationCheck,
   type QualificationGap,
   type QualificationOverrideContext,
+  recordAccountQualificationOverride,
   recordQualificationOverride,
 } from "@/services/qualification-gate-service";
 import { P } from "@shared/rbac/permissions.generated";
@@ -45,6 +46,52 @@ export function describeGap(
   });
 }
 
+/** Asks the reason of an override, then records it (`onRecord`, which closes it on success). */
+function OverrideReasonDialog({
+  open,
+  onOpenChange,
+  person,
+  onRecord,
+}: {
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
+  person: string;
+  onRecord: (reason: string) => Promise<void>;
+}) {
+  const { t } = useTranslation("training");
+  const [reason, setReason] = useState("");
+  return (
+    <ConfirmDialog
+      open={open}
+      onOpenChange={(o) => {
+        onOpenChange(o);
+        if (!o) setReason("");
+      }}
+      title={t("check.overrideTitle", { person })}
+      description={t("check.overrideDescription")}
+      confirmLabel={t("check.overrideConfirm")}
+      confirmDisabled={reason.trim().length < MIN_OVERRIDE_REASON_CHARS}
+      onConfirm={async () => {
+        await onRecord(reason.trim());
+        setReason("");
+      }}
+    >
+      <label className="block space-y-1 text-sm">
+        <span className="font-medium">{t("check.overrideReason")}</span>
+        <Textarea
+          value={reason}
+          onChange={(e) => setReason(e.target.value)}
+          rows={3}
+          aria-describedby="override-reason-hint"
+        />
+        <span id="override-reason-hint" className="text-xs text-text-muted">
+          {t("check.overrideReasonHint", { min: MIN_OVERRIDE_REASON_CHARS })}
+        </span>
+      </label>
+    </ConfirmDialog>
+  );
+}
+
 export interface QualificationCheckNoticeProps {
   check: PersonQualificationCheck;
   /** Where an override would apply; omit to hide the override action. */
@@ -65,20 +112,18 @@ export function QualificationCheckNotice({
   const { can } = usePermissions();
   const { withStepUp, StepUpDialogElement } = useStepUp();
   const [askReason, setAskReason] = useState(false);
-  const [reason, setReason] = useState("");
 
   const blocked = !check.qualified;
   const overridden = check.qualified && check.override_info != null;
   const tone = blocked ? "danger" : overridden ? "attention" : "success";
   const canOverride = blocked && overrideContext != null && can(P.TRN_CERTIFY);
 
-  const submitOverride = async () => {
+  const submitOverride = async (reason: string) => {
     if (!overrideContext) return;
     const after = await withStepUp(() =>
-      recordQualificationOverride(check.personnel_id, overrideContext, reason.trim()),
+      recordQualificationOverride(check.personnel_id, overrideContext, reason),
     );
     setAskReason(false);
-    setReason("");
     onOverridden?.(after);
   };
 
@@ -146,31 +191,61 @@ export function QualificationCheckNotice({
         ) : null}
       </div>
 
-      <ConfirmDialog
+      <OverrideReasonDialog
         open={askReason}
-        onOpenChange={(o) => {
-          setAskReason(o);
-          if (!o) setReason("");
+        onOpenChange={setAskReason}
+        person={check.full_name}
+        onRecord={submitOverride}
+      />
+    </div>
+  );
+}
+
+/**
+ * A login without a personnel record on a work order with requirements: nothing can be checked, so
+ * it is blocked until it is linked to a record or an authorised supervisor records an override.
+ */
+export function AccountQualificationNotice({
+  userId,
+  name,
+  workOrderId,
+  onOverridden,
+}: {
+  userId: number;
+  name: string;
+  workOrderId: number;
+  onOverridden?: () => void;
+}) {
+  const { t } = useTranslation("training");
+  const { can } = usePermissions();
+  const { withStepUp, StepUpDialogElement } = useStepUp();
+  const [askReason, setAskReason] = useState(false);
+
+  return (
+    <div role="alert" className={cn("rounded-tile border p-3 text-sm", mfTone.danger.panel)}>
+      {StepUpDialogElement}
+      <div className="flex items-start gap-2">
+        <ShieldAlert className={cn("mt-0.5 h-4 w-4 shrink-0", mfTone.danger.text)} aria-hidden />
+        <div className="min-w-0 flex-1 space-y-1.5">
+          <p className="font-medium text-text-primary">{t("check.accountBlocked", { name })}</p>
+          <p className="text-text-muted">{t("check.accountHowTo")}</p>
+        </div>
+        {can(P.TRN_CERTIFY) ? (
+          <Button size="sm" variant="outline" onClick={() => setAskReason(true)}>
+            {t("check.override")}
+          </Button>
+        ) : null}
+      </div>
+      <OverrideReasonDialog
+        open={askReason}
+        onOpenChange={setAskReason}
+        person={name}
+        onRecord={async (reason) => {
+          await withStepUp(() => recordAccountQualificationOverride(userId, workOrderId, reason));
+          setAskReason(false);
+          onOverridden?.();
         }}
-        title={t("check.overrideTitle", { person: check.full_name })}
-        description={t("check.overrideDescription")}
-        confirmLabel={t("check.overrideConfirm")}
-        confirmDisabled={reason.trim().length < MIN_OVERRIDE_REASON_CHARS}
-        onConfirm={submitOverride}
-      >
-        <label className="block space-y-1 text-sm">
-          <span className="font-medium">{t("check.overrideReason")}</span>
-          <Textarea
-            value={reason}
-            onChange={(e) => setReason(e.target.value)}
-            rows={3}
-            aria-describedby="override-reason-hint"
-          />
-          <span id="override-reason-hint" className="text-xs text-text-muted">
-            {t("check.overrideReasonHint", { min: MIN_OVERRIDE_REASON_CHARS })}
-          </span>
-        </label>
-      </ConfirmDialog>
+      />
     </div>
   );
 }

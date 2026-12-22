@@ -169,6 +169,23 @@ export async function getWoQualificationAssessment(
   return WoQualificationAssessmentSchema.parse(raw);
 }
 
+const WoStartQualificationsSchema = z.object({
+  work_order_id: z.number(),
+  people: z.array(PersonQualificationCheckSchema),
+  /** Logins without a personnel record and without an override. */
+  unidentified: z.array(z.object({ user_id: z.number(), name: z.string(), role: z.string() })),
+});
+export type WoStartQualifications = z.infer<typeof WoStartQualificationsSchema>;
+
+/**
+ * The assignee and the crew members of a work order, as its start and resume will judge them.
+ * Needs `trn.certify`, like the override it serves.
+ */
+export async function getWoStartQualifications(woId: number): Promise<WoStartQualifications> {
+  const raw = await invoke<unknown>("get_wo_start_qualifications", { woId });
+  return WoStartQualificationsSchema.parse(raw);
+}
+
 export async function checkPersonForWorkOrder(
   personnelId: number,
   woId: number,

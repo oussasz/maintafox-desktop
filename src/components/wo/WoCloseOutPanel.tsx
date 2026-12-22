@@ -58,6 +58,7 @@ import {
 } from "@/components/wo/WoCompletionGatesChecklist";
 import { WoRemainingHoursField, parseRemainingHours } from "@/components/wo/WoRemainingHoursField";
 import { useWoAccess } from "@/components/wo/WoSiteScope";
+import { WoStartQualificationCard } from "@/components/wo/WoStartQualificationCard";
 import { useWoExecutionStanding } from "@/components/wo/use-wo-execution-standing";
 import { hasWoAnalytics } from "@/components/wo/wo-recording-status";
 import { PERMIT_STATUS_TONE, toneOf } from "@/design-system/tone";
@@ -1533,6 +1534,12 @@ export function WoCloseOutPanel({ wo, canEdit, onClosed }: WoCloseOutPanelProps)
                 />
               )}
             </div>
+            {reopenTarget === "in_progress" ? (
+              <WoStartQualificationCard
+                workOrderId={currentWo.id}
+                refreshKey={currentWo.row_version}
+              />
+            ) : null}
             {reopenError && <ErrorBanner message={reopenError} />}
             <Button
               variant="outline"

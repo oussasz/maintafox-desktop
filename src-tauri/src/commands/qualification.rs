@@ -21,7 +21,7 @@ use crate::qualification::domain::{
 use crate::qualification::expiry_alerts;
 use crate::qualification::gate::{
     self, PersonQualificationCheck, QualificationOverrideFilter, QualificationOverrideInput, QualificationOverrideRow,
-    WoQualificationAssessment,
+    WoQualificationAssessment, WoStartQualifications,
 };
 use crate::qualification::matrix::{self, QualificationMatrix, QualificationMatrixFilter};
 use crate::qualification::queries;
@@ -539,6 +539,21 @@ pub async fn get_wo_qualification_assessment(
     require_permission!(state, &user, crate::rbac::permissions::OT_VIEW, PermissionScope::Global);
     require_any_permission(&state, &user, PEOPLE_VIEW).await?;
     gate::assess_work_order(&state.db, wo_id).await
+}
+
+/// The assignee and the crew members of a work order as its start and resume will judge them, for
+/// the supervisor who may record an override (`record_qualification_override`, same right).
+#[tauri::command]
+pub async fn get_wo_start_qualifications(wo_id: i64, state: State<'_, AppState>) -> AppResult<WoStartQualifications> {
+    let user = require_session!(state);
+    require_permission!(state, &user, crate::rbac::permissions::OT_VIEW, PermissionScope::Global);
+    require_permission!(
+        state,
+        &user,
+        crate::rbac::permissions::TRN_CERTIFY,
+        PermissionScope::Global
+    );
+    gate::people_starting_work_order(&state.db, wo_id).await
 }
 
 /// One person against a work order, before booking or assigning them.

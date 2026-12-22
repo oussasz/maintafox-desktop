@@ -155,6 +155,15 @@ pub struct UnidentifiedUser {
     pub role: String,
 }
 
+/// Those the start and the resume of a work order check ([`people_starting_work_order`]).
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
+pub struct WoStartQualifications {
+    pub work_order_id: i64,
+    pub people: Vec<PersonQualificationCheck>,
+    /// Logins with no personnel card and no override: refused, nothing can be checked.
+    pub unidentified: Vec<UnidentifiedUser>,
+}
+
 impl WoQualificationAssessment {
     /// People blocked (gaps not covered by an override).
     pub fn blocked_people(&self) -> impl Iterator<Item = &PersonQualificationCheck> {
@@ -213,9 +222,10 @@ pub async fn user_name(db: &impl ConnectionTrait, user_id: i64) -> AppResult<Str
 }
 
 /// Booking or assigning a login on a work order, or that login starting or resuming its own work
-/// there: the person behind it must hold what the work order requires. A login with no personnel card cannot be checked, so it is refused whenever
-/// the work order has any requirement (fails closed, like the LOTO roles), unless an authorised
-/// supervisor recorded an override for that login on this work order.
+/// there: the person behind it must hold what the work order requires. A login with no personnel
+/// card cannot be checked, so it is refused whenever the work order has any requirement (fails
+/// closed, like the LOTO roles), unless an authorised supervisor recorded an override for that
+/// login on this work order.
 pub async fn enforce_user_on_work_order(db: &impl ConnectionTrait, user_id: i64, wo_id: i64) -> AppResult<()> {
     if let Some(pid) = personnel_for_user(db, user_id).await? {
         return enforce_work_order_assignment(db, pid, wo_id, None).await.map(|_| ());
@@ -1129,6 +1139,35 @@ pub async fn check_person_for_work_order(
     .await
 }
 
+/// The assignee and the crew members of a work order, each judged as [`enforce_user_on_work_order`]
+/// judges them when they start or resume it: what an authorised supervisor reads to record an
+/// override before the work starts. Empty when the work order requires nothing.
+pub async fn people_starting_work_order(db: &impl ConnectionTrait, wo_id: i64) -> AppResult<WoStartQualifications> {
+    let requirements = work_order_requirements(db, wo_id).await?;
+    let mut out = WoStartQualifications {
+        work_order_id: wo_id,
+        people: Vec::new(),
+        unidentified: Vec::new(),
+    };
+    if requirements.is_empty() {
+        return Ok(out);
+    }
+    for user_id in crate::wo::execution_actor::who_does_the_work(db, wo_id).await? {
+        if let Some(pid) = personnel_for_user(db, user_id).await? {
+            if out.people.iter().all(|p| p.personnel_id != pid) {
+                out.people.push(check_person_for_work_order(db, pid, wo_id).await?);
+            }
+        } else if !account_overridden(db, user_id, wo_id, &requirements).await? {
+            out.unidentified.push(UnidentifiedUser {
+                user_id,
+                name: user_name(db, user_id).await?,
+                role: "responsible".to_string(),
+            });
+        }
+    }
+    Ok(out)
+}
+
 /// One person against a LOTO role on a permit (valid today).
 pub async fn check_person_for_permit_role(
     db: &impl ConnectionTrait,
@@ -1313,7 +1352,8 @@ pub fn blocked_error(check: &PersonQualificationCheck) -> AppError {
     issues.push(AppValidationIssue::error_with_related(
         "QUALIFICATION_GATE_BLOCKED",
         format!(
-            "{} cannot be assigned: record the missing qualifications, or have an authorised supervisor override with a reason.",
+            "{} cannot be assigned to this work or do it: record the missing qualifications, or have an authorised \
+             supervisor override with a reason.",
             check.full_name
         ),
         Some(check.personnel_id),

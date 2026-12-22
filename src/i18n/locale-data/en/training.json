@@ -204,7 +204,11 @@
     "overrideDescription": "Only for a justified case (supervision on site, renewal in progress…). The override, its reason and your name are recorded and audited. Your identity is checked again.",
     "overrideReason": "Reason",
     "overrideReasonHint": "At least {{min}} characters.",
-    "overrideConfirm": "Record the override"
+    "overrideConfirm": "Record the override",
+    "accountBlocked": "The account of {{name}} is not linked to a personnel record: its qualifications cannot be checked.",
+    "accountHowTo": "Link this account to a personnel record, or record an override with its reason (it is kept in the audit log).",
+    "startTitle": "Qualifications to start, resume or reopen the work order",
+    "startLoadFailed": "The crew's qualifications could not be read: {{reason}}"
   },
   "catalog": {
     "intro": "Certifications and authorisations the plant tracks, how long they are valid and how early renewal is flagged.",

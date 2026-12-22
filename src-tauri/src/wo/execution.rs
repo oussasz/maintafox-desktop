@@ -297,13 +297,14 @@ pub async fn start_wo(db: &DatabaseConnection, input: WoStartInput) -> AppResult
     Ok(wo)
 }
 
-/// The person starting or resuming their own work (the assignee, or a member of the assigned team)
-/// holds what the work order requires today, or an override is recorded for them (CMMS Advisor
-/// 2026-12-22): a team assignment names nobody to check, and a certificate can expire after the
-/// assignment. A planner or an approver starting it for others is not checked here; whoever does
-/// the work is, when their hours are booked (`wo::labor`). Judged on this device only: a start
-/// received by synchronisation is not refused for it.
-async fn enforce_own_qualification(txn: &impl ConnectionTrait, actor_id: i64, wo_id: i64) -> AppResult<()> {
+/// The person starting, resuming or reopening to in progress their own work (the assignee, or a
+/// member of the assigned team) holds what the work order requires until its planned end (today when
+/// that is past or not set), or an override is recorded for them (CMMS Advisor 2026-12-22): a team
+/// assignment names nobody to check, and a certificate can expire after the assignment. A planner,
+/// an approver or a supervisor acting for others is not checked here; whoever does the work is, when
+/// their hours are booked (`wo::labor`). Judged on this device only: a start received by
+/// synchronisation is not refused for it.
+pub(crate) async fn enforce_own_qualification(txn: &impl ConnectionTrait, actor_id: i64, wo_id: i64) -> AppResult<()> {
     if crate::wo::execution_actor::does_the_work(txn, actor_id, wo_id).await? {
         crate::qualification::gate::enforce_user_on_work_order(txn, actor_id, wo_id).await?;
     }
