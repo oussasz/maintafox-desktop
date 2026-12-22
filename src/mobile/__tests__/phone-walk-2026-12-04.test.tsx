@@ -352,13 +352,14 @@ describe("sync status: one rule for the header icon", () => {
 });
 
 describe("the field app has no sync tab", () => {
-  it("shows three tabs and a sync icon in the header", async () => {
+  it("shows the four tabs and a sync icon in the header", async () => {
     mockInvoke.mockImplementation(fieldHandlers());
     renderMobile(<FieldApp session={SESSION} onSignedOut={() => undefined} />, "fr");
     const tabs = within(screen.getByRole("navigation", { name: "Navigation" }));
     expect(tabs.getAllByRole("button").map((b) => b.textContent)).toEqual([
       "Mes OT",
       "Signaler",
+      "Scanner",
       "Réglages",
     ]);
     expect(

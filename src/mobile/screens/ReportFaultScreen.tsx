@@ -16,6 +16,7 @@ import { type UserError, toUserError } from "../lib/user-error";
 import { ErrorBanner } from "../ui/feedback";
 import {
   Actions,
+  BackButton,
   Banner,
   Button,
   PickerRow,
@@ -156,7 +157,17 @@ function EquipmentPicker({
  * Every list comes from the engine (equipment search, reference data, urgency scale); nothing is
  * declared here. The submitter is the signed-in user.
  */
-export function ReportFaultScreen({ userId }: { userId: number | null }) {
+export function ReportFaultScreen({
+  userId,
+  initialEquipment = null,
+  back,
+}: {
+  userId: number | null;
+  /** The machine the form opens on (from its card). */
+  initialEquipment?: AssetSearchResult | null;
+  /** Shown when the form was opened from another screen. */
+  back?: { label: string; onBack: () => void };
+}) {
   const { t, language } = useMobileT();
   const [load, setLoad] = useState<ListsLoad>({ kind: "loading" });
   const [reloadToken, setReloadToken] = useState(0);
@@ -165,7 +176,7 @@ export function ReportFaultScreen({ userId }: { userId: number | null }) {
   const silentReload = useRef(false);
   const { status } = useSyncStatus();
 
-  const [equipment, setEquipment] = useState<AssetSearchResult | null>(null);
+  const [equipment, setEquipment] = useState(initialEquipment);
   const [pickingEquipment, setPickingEquipment] = useState(false);
 
   const [title, setTitle] = useState("");
@@ -309,6 +320,9 @@ export function ReportFaultScreen({ userId }: { userId: number | null }) {
         </>
       }
       withTabs
+      {...(back
+        ? { pushed: true, leading: <BackButton label={back.label} onClick={back.onBack} /> }
+        : {})}
     >
       {load.kind === "loading" ? <Progress text={t("common.loading")} /> : null}
       {load.kind === "error" ? (

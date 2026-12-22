@@ -401,13 +401,13 @@
   },
   "scan": {
     "title": "Scan",
-    "hint": "Place the equipment's QR code in the frame",
-    "manual": "Type the equipment code",
-    "torch": "Torch",
-    "equipment": "Equipment",
-    "reportFault": "Report a fault",
-    "openWos": "Open work orders",
-    "history": "Recent history"
+    "scan": "Scan the QR code",
+    "hint": "The camera is only used to read the label on the machine.",
+    "search": "Equipment code or name",
+    "cameraRefused": "The camera is not allowed. Search the equipment by its code or name.",
+    "scanFailed": "The scan did not work. Try again or search the equipment by its code.",
+    "legacyLabel": "Old label: have it printed again. Search the equipment by its code.",
+    "notFound": "No equipment with code {{code}} on this phone."
   },
   "pin": {
     "title": "App code",
@@ -672,5 +672,73 @@
     "kept": "Recorded value",
     "save": "Save the coding",
     "partlySaved": "The symptom, mode and cause are saved. The written root cause is not."
+  },
+  "asset": {
+    "title": "Equipment",
+    "noLocation": "Location not filled in",
+    "criticalityOf": "Criticality: {{level}}",
+    "alreadyOpen": "Already reported or in progress on this machine: check before reporting again.",
+    "reportFault": "Report a fault",
+    "openWos": "Open work orders",
+    "openRequests": "Open requests",
+    "history": "Last work and events",
+    "identity": "Identification",
+    "none": "None",
+    "more": "And {{count}} more, on the computer.",
+    "class": "Class",
+    "family": "Family",
+    "manufacturer": "Manufacturer",
+    "model": "Model",
+    "serial": "Serial number",
+    "status": {
+      "operational": "Operational",
+      "maintenance": "Under maintenance",
+      "decommissioned": "Decommissioned",
+      "standby": "Standby",
+      "scrapped": "Scrapped",
+      "inStock": "In stock",
+      "outOfService": "Out of service",
+      "spare": "Spare unit"
+    },
+    "criticality": {
+      "critical": "Critical",
+      "important": "Important",
+      "standard": "Standard",
+      "low": "Low"
+    },
+    "diStatus": {
+      "new": "New",
+      "pendingReview": "Waiting for triage",
+      "awaitingApproval": "Awaiting approval",
+      "needsClarification": "Information required",
+      "inReview": "In review",
+      "approved": "Approved",
+      "deferred": "Deferred",
+      "closed": "Closed",
+      "cancelled": "Cancelled"
+    },
+    "historyTitle": {
+      "asset_created": "Asset created",
+      "asset_updated": "Asset updated",
+      "decommissioned": "Asset decommissioned",
+      "assignment_changed": "Assignment changed",
+      "location_changed": "Location changed",
+      "org_changed": "Moved to another unit",
+      "parent_changed": "Parent equipment changed",
+      "child_changed": "Component changed",
+      "wo_created": "{{code}} created",
+      "wo_started": "{{code}} started",
+      "wo_closed": "{{code}} closed",
+      "di_created": "{{code}} raised",
+      "di_closed": "{{code}} closed",
+      "pm_scheduled": "Preventive {{code}} due",
+      "pm_executed": "Preventive {{code}} done",
+      "failure_recorded": "Failure recorded",
+      "meter_reading": "Meter reading",
+      "document_linked": "Document linked",
+      "photo_added": "Photo added",
+      "history_imported": "Imported history {{code}}",
+      "inspection_recorded": "Inspection recorded"
+    }
   }
 }
