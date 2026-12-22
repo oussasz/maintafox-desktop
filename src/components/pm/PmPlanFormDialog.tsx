@@ -199,6 +199,14 @@ export function PmPlanFormDialog({
       isActive !== (editing ? plan.is_active === 1 : true));
   const { requestCancel, markSaved, guard } = useUnsavedFormGuard({ dirty, onCancel: onClose });
 
+  // What the plan cannot be saved without, named under the form.
+  const missing: string[] = [];
+  if (mode === "create" && !code.trim()) missing.push(t("fields.code"));
+  if (!title.trim()) missing.push(t("fields.title"));
+  if (scopeType === "equipment") {
+    if (mode === "create" && !asset) missing.push(t("fields.asset"));
+  } else if (!scopeId) missing.push(t(`scope.${scopeType}`));
+
   async function handleSubmit() {
     setError(null);
     if (scopeType === "equipment" && mode === "create" && !asset) {
@@ -427,14 +435,16 @@ export function PmPlanFormDialog({
             </p>
           ) : null}
         </div>
+        {missing.length > 0 ? (
+          <p role="status" className="text-xs text-text-muted">
+            {t("errors.missingRequired", { fields: missing.join(", ") })}
+          </p>
+        ) : null}
         <DialogFooter>
           <Button variant="outline" onClick={requestCancel}>
             {t("actions.cancel")}
           </Button>
-          <Button
-            disabled={saving || !title.trim() || (mode === "create" && !code.trim())}
-            onClick={() => void handleSubmit()}
-          >
+          <Button disabled={saving || missing.length > 0} onClick={() => void handleSubmit()}>
             {mode === "create" ? t("actions.create") : t("actions.save")}
           </Button>
         </DialogFooter>

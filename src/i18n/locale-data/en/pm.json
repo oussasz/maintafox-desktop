@@ -491,6 +491,7 @@
     "skippedHint": "Skipped: due date already there, covered by a wider plan over the same period, or equipment without a meter of the required type."
   },
   "errors": {
+    "missingRequired": "Required fields missing: {{fields}}",
     "listLoad": "The list of choices could not be loaded.",
     "articleSearchFailed": "The article search failed (this is not an empty result).",
     "optionsLoad": "The reasons and severities could not be loaded.",
