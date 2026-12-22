@@ -35,6 +35,7 @@ import type {
   WoCreateInput,
   WoDraftUpdateInput,
   WoListFilter,
+  WoListPage,
   WoMechCompleteInput,
   WoMechCompleteResponse,
   WoPauseInput,
@@ -93,6 +94,11 @@ interface WoStoreState {
   setFilter: (patch: Partial<WoListFilter>) => void;
   /** Reloads the list from the first page with the current filter. */
   loadWos: () => Promise<void>;
+  /**
+   * Reads the listed work orders again where they stand: same filter, as many rows as were
+   * loaded, no loading state, so the page and the scroll position stay.
+   */
+  refreshList: () => Promise<void>;
   /** Appends the next page (offset = items already loaded). */
   loadMoreWos: () => Promise<void>;
   openWo: (id: number) => Promise<void>;
@@ -115,6 +121,7 @@ interface WoStoreState {
   closeWorkOrder: (input: WoCloseInput) => Promise<void>;
   cancelWorkOrder: (input: WoCancelInput) => Promise<void>;
   // Util
+  /** Reads the open work order again after something was recorded on it (the list follows). */
   refreshActiveWo: () => Promise<void>;
 }
 
@@ -184,6 +191,36 @@ export const useWoStore = create<WoStoreState>()((set, get) => ({
     } catch (err) {
       if (!isCurrent()) return;
       set({ error: appErrorReason(err), listError: err, loading: false });
+    }
+  },
+
+  refreshList: async () => {
+    // The list is being loaded: that answer may be older than the change, so it is asked again.
+    if (get().loading) return get().loadWos();
+    const isCurrent = requests.begin("loadWos");
+    const { filter, items: shown } = get();
+    try {
+      const items: WorkOrder[] = [];
+      const known = new Set<number>();
+      let page: WoListPage;
+      do {
+        page = await listWos({ ...filter, offset: items.length });
+        if (!isCurrent()) return;
+        const fresh = page.items.filter((w) => !known.has(w.id));
+        if (fresh.length === 0) break;
+        for (const w of fresh) known.add(w.id);
+        items.push(...fresh);
+      } while (items.length < Math.min(shown.length, page.total));
+      set({
+        items,
+        total: page.total,
+        hiddenOutsideScope: page.hidden_outside_scope,
+        hiddenWithoutSite: page.hidden_without_site,
+        loadingMore: false,
+      });
+    } catch {
+      // The global IPC toast reports the failure; the loaded rows stay usable.
+      if (isCurrent()) set({ loadingMore: false });
     }
   },
 
@@ -278,7 +315,6 @@ export const useWoStore = create<WoStoreState>()((set, get) => ({
         showCreateForm: false,
         editingWo: null,
       });
-      void get().loadWos();
     } catch (err) {
       set({ error: appErrorReason(err) });
       throw err;
@@ -293,7 +329,6 @@ export const useWoStore = create<WoStoreState>()((set, get) => ({
       await cancelWo(input);
       // Re-fetch to get updated transitions log
       void get().refreshActiveWo();
-      void get().loadWos();
     } catch (err) {
       set({ error: appErrorReason(err) });
       throw err;
@@ -309,7 +344,6 @@ export const useWoStore = create<WoStoreState>()((set, get) => ({
     try {
       const wo = await planWo(input);
       set({ activeWo: { wo, transitions: get().activeWo?.transitions ?? [] } });
-      void get().loadWos();
     } catch (err) {
       set({ error: appErrorReason(err) });
       throw err;
@@ -323,7 +357,6 @@ export const useWoStore = create<WoStoreState>()((set, get) => ({
     try {
       const wo = await assignWo(input);
       set({ activeWo: { wo, transitions: get().activeWo?.transitions ?? [] } });
-      void get().loadWos();
     } catch (err) {
       set({ error: appErrorReason(err) });
       throw err;
@@ -339,7 +372,6 @@ export const useWoStore = create<WoStoreState>()((set, get) => ({
     try {
       const wo = await startWo(input);
       set({ activeWo: { wo, transitions: get().activeWo?.transitions ?? [] } });
-      void get().loadWos();
     } catch (err) {
       set({ error: appErrorReason(err) });
       throw err;
@@ -353,7 +385,6 @@ export const useWoStore = create<WoStoreState>()((set, get) => ({
     try {
       const wo = await pauseWo(input);
       set({ activeWo: { wo, transitions: get().activeWo?.transitions ?? [] } });
-      void get().loadWos();
     } catch (err) {
       set({ error: appErrorReason(err) });
       throw err;
@@ -367,7 +398,6 @@ export const useWoStore = create<WoStoreState>()((set, get) => ({
     try {
       const wo = await resumeWo(input);
       set({ activeWo: { wo, transitions: get().activeWo?.transitions ?? [] } });
-      void get().loadWos();
     } catch (err) {
       set({ error: appErrorReason(err) });
       throw err;
@@ -395,7 +425,6 @@ export const useWoStore = create<WoStoreState>()((set, get) => ({
       if (resp.errors.length === 0) {
         set({ showCompletionDialog: false });
       }
-      void get().loadWos();
       return resp;
     } catch (err) {
       if (err instanceof CompletionBlockedError) {
@@ -417,7 +446,6 @@ export const useWoStore = create<WoStoreState>()((set, get) => ({
     try {
       const wo = await closeWo(input);
       set({ activeWo: { wo, transitions: get().activeWo?.transitions ?? [] } });
-      void get().loadWos();
     } catch (err) {
       set({ error: appErrorReason(err) });
       throw err;
@@ -431,7 +459,6 @@ export const useWoStore = create<WoStoreState>()((set, get) => ({
     try {
       const wo = await cancelWo(input);
       set({ activeWo: { wo, transitions: get().activeWo?.transitions ?? [] } });
-      void get().loadWos();
     } catch (err) {
       // A password request is not a failure to keep on screen (the dialog asks and retries).
       if (!isStepUpRequiredError(err) && !isStepUpCancelledError(err)) {
@@ -447,12 +474,32 @@ export const useWoStore = create<WoStoreState>()((set, get) => ({
 
   refreshActiveWo: async () => {
     const active = get().activeWo;
-    if (!active) return;
+    // Recorded, and the window was closed before the answer came: only the list is left to update.
+    if (!active) return get().refreshList();
     try {
       const resp = await getWo(active.wo.id);
-      set({ activeWo: { wo: resp.wo, transitions: resp.transitions } });
+      const now = get();
+      if (now.activeWo?.wo.id === resp.wo.id) {
+        set({ activeWo: { wo: resp.wo, transitions: resp.transitions } });
+      } else if (isListBehind(resp.wo, active, now.items)) {
+        // Closed meanwhile: it is not opened again.
+        await now.refreshList();
+      }
     } catch {
       // Silently ignore — the WO may have been deleted
     }
   },
 }));
+
+/** The list shows another version of `wo` than this one, or `wo` changed since `before`. */
+function isListBehind(wo: WorkOrder, before: WoDetailPayload | null, items: WorkOrder[]): boolean {
+  const known = items.find((w) => w.id === wo.id) ?? (before?.wo.id === wo.id ? before.wo : null);
+  return known !== null && known.row_version !== wo.row_version;
+}
+
+// The one place that keeps the list and the board in step with the work order window: every
+// action ends by putting the saved record in `activeWo`, and every change raises its version.
+useWoStore.subscribe((state, prev) => {
+  if (state.activeWo === null || state.activeWo === prev.activeWo) return;
+  if (isListBehind(state.activeWo.wo, prev.activeWo, state.items)) void state.refreshList();
+});

@@ -203,7 +203,7 @@ function deferred<T>() {
   return { promise, resolve, reject };
 }
 
-/** Let fire-and-forget follow-ups (`void get().loadWos()`) settle. */
+/** Let fire-and-forget follow-ups (the list behind the window) settle. */
 async function flush() {
   await new Promise((r) => setTimeout(r, 0));
 }
@@ -550,6 +550,92 @@ describe("wo-store", () => {
 
       expect(useWoStore.getState().activeWo).toBe(current);
       expect(useWoStore.getState().error).toBeNull();
+    });
+  });
+
+  // ── The list and the board follow the work order window ───────────────────
+
+  describe("list behind the window", () => {
+    const other = makeWo({ id: 2, code: "WO-0002" });
+
+    /** The list as loaded, with the first order open in its window. */
+    function openFromList(filter = {}) {
+      const wo = makeWo({ status_code: "ready_to_schedule" });
+      useWoStore.setState((s) => ({
+        items: [wo, other],
+        total: 2,
+        filter: { ...s.filter, ...filter },
+        activeWo: { wo, transitions: [] },
+      }));
+      vi.mocked(listWos).mockClear();
+      return wo;
+    }
+
+    it("follows an action recorded outside the store, in place and with the same filter", async () => {
+      openFromList({ search: "pump" });
+      const started = makeWo({ status_code: "in_progress", row_version: 2 });
+      vi.mocked(getWo).mockResolvedValueOnce(detail(started));
+      vi.mocked(listWos).mockResolvedValueOnce(page([started, other]));
+      const loadings: boolean[] = [];
+      const stop = useWoStore.subscribe((s) => loadings.push(s.loading));
+
+      await useWoStore.getState().refreshActiveWo();
+      await flush();
+      stop();
+
+      expect(listWos).toHaveBeenCalledTimes(1);
+      expect(listWos).toHaveBeenCalledWith(expect.objectContaining({ search: "pump", offset: 0 }));
+      expect(useWoStore.getState().items[0]?.status_code).toBe("in_progress");
+      // Never the loading state: it would replace the rows and lose the place read.
+      expect(loadings).not.toContain(true);
+    });
+
+    it("does not read the list again when the order did not change", async () => {
+      const wo = openFromList();
+      vi.mocked(getWo).mockResolvedValueOnce(detail({ ...wo }));
+      await useWoStore.getState().refreshActiveWo();
+      await flush();
+      expect(listWos).not.toHaveBeenCalled();
+    });
+
+    it("updates the list, and leaves the window closed, when it was closed before the answer", async () => {
+      openFromList();
+      const d = deferred<WoGetResponse>();
+      vi.mocked(getWo).mockReturnValueOnce(d.promise);
+      const closed = makeWo({ status_code: "closed", row_version: 2 });
+      vi.mocked(listWos).mockResolvedValueOnce(page([other]));
+
+      const p = useWoStore.getState().refreshActiveWo();
+      useWoStore.getState().closeActiveWo();
+      d.resolve(detail(closed));
+      await p;
+
+      expect(useWoStore.getState().activeWo).toBeNull();
+      expect(useWoStore.getState().items).toEqual([other]);
+      expect(listWos).toHaveBeenCalledTimes(1);
+    });
+
+    it("reads again as many rows as were loaded", async () => {
+      const rows = [1, 2, 3].map((id) => makeWo({ id }));
+      useWoStore.setState({ items: rows, total: 4 });
+      vi.mocked(listWos).mockClear();
+      vi.mocked(listWos)
+        .mockResolvedValueOnce({ ...page(rows.slice(0, 2)), total: 4 })
+        .mockResolvedValueOnce({ ...page(rows.slice(2)), total: 4 });
+
+      await useWoStore.getState().refreshList();
+
+      expect(vi.mocked(listWos).mock.calls.map(([f]) => f?.offset)).toEqual([0, 2]);
+      expect(useWoStore.getState().items).toEqual(rows);
+      expect(useWoStore.getState().total).toBe(4);
+    });
+
+    it("keeps the rows shown when the list cannot be read", async () => {
+      openFromList();
+      vi.mocked(listWos).mockRejectedValueOnce(new Error("offline"));
+      await useWoStore.getState().refreshList();
+      expect(useWoStore.getState().items).toHaveLength(2);
+      expect(useWoStore.getState().listError).toBeNull();
     });
   });
 

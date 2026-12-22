@@ -12,7 +12,15 @@ import {
   useReactTable,
 } from "@tanstack/react-table";
 import { ArrowDown, ArrowUp, ArrowUpDown } from "lucide-react";
-import { type ReactNode, useContext, useLayoutEffect, useMemo, useRef, useState } from "react";
+import {
+  type ReactNode,
+  useContext,
+  useEffect,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+} from "react";
 import { useTranslation } from "react-i18next";
 import { UNSAFE_RouteContext as RouteContext } from "react-router-dom";
 
@@ -120,6 +128,11 @@ export interface DataTableProps<TData, TValue> {
   paginated?: boolean;
   /** Callback when a row is clicked */
   onRowClick?: (row: TData) => void;
+  /**
+   * The rows may be updated in place while the user reads them: the page stays where it is, and
+   * goes back to the first one only for a new sort, search or load (`isLoading`).
+   */
+  keepPage?: boolean;
   /** Highlight selected row (e.g. registry two-pane selection) */
   isRowSelected?: (row: TData) => boolean;
   /** Show a loading skeleton instead of data */
@@ -266,6 +279,7 @@ export function DataTable<TData, TValue>({
   searchPlaceholder,
   pageSize = 10,
   paginated = true,
+  keepPage = false,
   onRowClick,
   isRowSelected,
   isLoading = false,
@@ -376,10 +390,21 @@ export function DataTable<TData, TValue>({
     getSortedRowModel: getSortedRowModel(),
     getFilteredRowModel: getFilteredRowModel(),
     ...(paginated ? { getPaginationRowModel: getPaginationRowModel() } : {}),
+    autoResetPageIndex: !keepPage,
     initialState: {
       pagination: { pageSize },
     },
   });
+  // biome-ignore lint/correctness/useExhaustiveDependencies: what makes it another list to read
+  useEffect(() => {
+    if (keepPage) table.setPageIndex(0);
+  }, [keepPage, table, sorting, columnFilters, globalFilter, isLoading]);
+  const lastPage = Math.max(0, table.getPageCount() - 1);
+  const pastTheEnd = keepPage && table.getState().pagination.pageIndex > lastPage;
+  useEffect(() => {
+    // Fewer rows than before: the page read no longer exists.
+    if (pastTheEnd) table.setPageIndex(lastPage);
+  }, [pastTheEnd, lastPage, table]);
 
   return (
     <div className={cn("space-y-3", className)}>
