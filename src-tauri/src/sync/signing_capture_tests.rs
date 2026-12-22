@@ -1598,6 +1598,186 @@ async fn an_edit_made_after_taking_the_server_version_does_not_hold_back_the_key
     signing_keys::release_session_keys();
 }
 
+/// `person` settles this conflict in the sync centre.
+async fn resolve_as(
+    db: &DatabaseConnection,
+    person: &str,
+    conflict: &super::domain::SyncConflictRecord,
+    action: &str,
+) -> crate::errors::AppResult<super::domain::SyncConflictRecord> {
+    super::queries::resolve_sync_conflict(
+        db,
+        account_id(db, person).await,
+        super::domain::ResolveSyncConflictInput {
+            conflict_id: conflict.id,
+            expected_row_version: conflict.row_version,
+            action: action.into(),
+            resolution_note: Some("Settled by a test".into()),
+        },
+    )
+    .await
+}
+
+async fn account_id(db: &DatabaseConnection, sync_id: &str) -> i64 {
+    scalar_i64(
+        db,
+        "SELECT id FROM user_accounts WHERE entity_sync_id = ?",
+        vec![sync_id.into()],
+    )
+    .await
+}
+
+/// What settling a conflict writes: the changes to send, the conflicts, the replays, the account.
+async fn sync_centre_state(db: &DatabaseConnection) -> Option<String> {
+    super::test_support::scalar_opt_text(
+        db,
+        "SELECT COALESCE((SELECT group_concat(id || ' ' || status || ' ' || payload_json, ';')
+                          FROM sync_outbox), '')
+             || '/' || COALESCE((SELECT group_concat(id || ' ' || status || ' ' || row_version, ';')
+                                 FROM sync_conflicts), '')
+             || '/' || (SELECT COUNT(*) FROM sync_replay_runs)
+             || '/' || (SELECT password_hash || ' ' || display_name FROM user_accounts WHERE entity_sync_id = ?)",
+        vec![USER.into()],
+    )
+    .await
+}
+
+fn assert_refused_for_the_password<T: std::fmt::Debug>(result: crate::errors::AppResult<T>) {
+    match result {
+        Err(crate::errors::AppError::ValidationFailed(errors)) => assert!(
+            errors[0].starts_with("GATE_SYNC_OWN_ACCOUNT_PASSWORD_DIFFERS: "),
+            "{errors:?}"
+        ),
+        other => panic!("refused expected: {other:?}"),
+    }
+}
+
+/// The user's password changed on another PC while their profile was edited here. The server would
+/// refuse the key made here with the old password, so they cannot keep this PC's version, from either
+/// conflict, and nothing is written. Taking the server's version, they sign in with the new password
+/// and their work is sent.
+#[tokio::test]
+async fn keeping_ones_own_account_over_another_password_is_refused() {
+    let db = started_device_db().await;
+    let (old, row) = signed_in_with_key(&db, true).await;
+    // Dated, or the password change received is held back (`sync::credential_check`).
+    exec(
+        &db,
+        "UPDATE user_accounts SET password_set_at = '2026-01-01T00:00:00Z' WHERE entity_sync_id = ?",
+        vec![USER.into()],
+    )
+    .await;
+    let mut server = KeyServer::knowing(&[&old]);
+    edit_profile(&db, "Edited here").await;
+    let refused = server
+        .refuse_own_edit(
+            &db,
+            &[
+                ("password_hash", NEW_HASH),
+                ("password_changed_at", "2026-02-01T00:00:00Z"),
+                ("password_changed_by_sync_id", USER),
+            ],
+        )
+        .await;
+    let before = sync_centre_state(&db).await;
+    assert!(before.is_some());
+    let conflicts = super::queries::list_sync_conflicts(&db, super::domain::SyncConflictFilter::default())
+        .await
+        .expect("conflicts");
+    assert!(conflicts.iter().any(|c| c.id == refused.id));
+    for conflict in conflicts.iter().filter(|c| c.entity_type == ACCOUNT) {
+        assert_refused_for_the_password(resolve_as(&db, USER, conflict, "accept_local").await);
+    }
+    assert_eq!(sync_centre_state(&db).await, before, "nothing written");
+    // What the refusal avoids: the key made with the old password is not taken.
+    let stale = sign_out_and_in(&db, FIRST_PASSWORD, FIRST_HASH).await;
+    assert_ne!(stale, old);
+    assert_eq!(
+        server.try_enrol(&db, &stale, FIRST_PASSWORD).await,
+        Some(EnrolOutcome::Refused)
+    );
+
+    resolve_as(&db, USER, &refused, "accept_remote")
+        .await
+        .expect("take theirs");
+    assert_eq!(
+        super::test_support::scalar_opt_text(
+            &db,
+            "SELECT password_hash FROM user_accounts WHERE entity_sync_id = ?",
+            vec![USER.into()],
+        )
+        .await
+        .as_deref(),
+        Some(NEW_HASH)
+    );
+    let new = sign_out_and_in(&db, NEW_PASSWORD, NEW_HASH).await;
+    server.enrol(&db, &new, NEW_PASSWORD).await;
+    edit_profile(&db, "Edited again").await;
+    set_reference(&db, row.rowid, "after").await;
+    let mut accepted = server.exchange(&db).await;
+    accepted.sort();
+    assert_eq!(accepted, sent(&[(ACCOUNT, new.as_str()), (RECORD, new.as_str())]));
+    assert_eq!(sign_out_and_in(&db, NEW_PASSWORD, NEW_HASH).await, new, "kept");
+    signing_keys::release_session_keys();
+}
+
+/// "Send again" of an edit of one's own account given up after its delivery attempts follows the same
+/// rule, against the version received since; an administrator may send it again.
+#[tokio::test]
+async fn sending_ones_own_account_again_over_another_password_is_refused() {
+    let db = started_device_db().await;
+    let _administrator = user_with_key(&db, "user-v", true).await;
+    let (_old, _row) = signed_in_with_key(&db, true).await;
+    edit_profile(&db, "Edited here").await;
+    let push = super::queries::get_sync_push_payload(&db, Some(1000))
+        .await
+        .expect("push");
+    let [item] = push.outbox_batch.as_slice() else {
+        panic!("one item expected: {:?}", push.outbox_batch);
+    };
+    exec(
+        &db,
+        "UPDATE sync_outbox SET status = 'dead_letter' WHERE id = ?",
+        vec![item.id.into()],
+    )
+    .await;
+    let mut theirs: serde_json::Value = serde_json::from_str(&item.payload_json).expect("payload");
+    theirs["password_hash"] = NEW_HASH.into();
+    let received = super::domain::SyncInboundItemInput {
+        entity_type: ACCOUNT.into(),
+        entity_sync_id: USER.into(),
+        operation: "upsert".into(),
+        row_version: item.row_version,
+        payload_json: theirs.to_string(),
+        ..Default::default()
+    };
+    // Received, not applied yet.
+    answer(&db, vec![], vec![received], vec![]).await;
+    let again = |key: &str| super::domain::ReplaySyncFailuresInput {
+        replay_key: key.into(),
+        mode: "single_item".into(),
+        reason: "Sent again by a test".into(),
+        conflict_id: None,
+        outbox_id: Some(item.id),
+        server_batch_id: None,
+        window_start: None,
+        window_end: None,
+        checkpoint_token: None,
+    };
+
+    let before = sync_centre_state(&db).await;
+    assert!(before.is_some());
+    assert_refused_for_the_password(super::queries::replay_sync_failures(&db, user_id(&db).await, again("own")).await);
+    assert_eq!(sync_centre_state(&db).await, before, "nothing written");
+
+    let by_administrator =
+        super::queries::replay_sync_failures(&db, account_id(&db, "user-v").await, again("administrator"))
+            .await
+            .expect("sent again");
+    assert_eq!(by_administrator.requeued_outbox_count, 1);
+    signing_keys::release_session_keys();
+}
+
 /// The administrator `user-v`, made by [`user_with_key`], signs in on this PC in place of `USER`.
 async fn administrator_signs_in(db: &DatabaseConnection) {
     super::signing::end_signing_session(db).await.expect("sign out");
@@ -1628,9 +1808,9 @@ async fn a_key_waits_for_a_kept_version_that_brings_its_password_back() {
         .refuse_own_edit(&db, &[("password_hash", "pw-123456789#reset")])
         .await;
     administrator_signs_in(&db).await;
-    super::conflicts::keep_local_version(&db, &conflict)
+    resolve_as(&db, "user-v", &conflict, "accept_local")
         .await
-        .expect("keep mine");
+        .expect("an administrator keeps it");
     let password = password_hash_digest(FIRST_HASH);
     assert_eq!(
         upload_state(&db, USER, &password).await,
@@ -1641,8 +1821,10 @@ async fn a_key_waits_for_a_kept_version_that_brings_its_password_back() {
     signing_keys::release_session_keys();
 }
 
-/// The user keeps their own version themselves in the same situation: it cannot be sent without their
-/// new key, so the key does not wait for it. The server takes the key, then revokes it with the
+/// Second guard: the sync centre refuses this choice to the user themselves
+/// ([`keeping_ones_own_account_over_another_password_is_refused`]). Had their own version been kept in
+/// the same situation, it could not be sent without their new key, so the key does not wait for it. The
+/// server, whose hash is of the same password here, takes the key, then revokes it with the
 /// password change: what the user did since is held back, not refused, and goes with the key of the
 /// next sign-in.
 #[tokio::test]

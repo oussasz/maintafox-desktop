@@ -913,8 +913,10 @@ async fn password_before(
 /// that brings that password: the one that carries it while the version it was made on does not. A
 /// later change of the account (its profile) carries it too, but waits for this very key. So does a
 /// change that brings the password back over the server's version ("keep mine") when the user made it
-/// and no key of theirs signed it: the server takes the key, then revokes it when it judges that
-/// change, which is the last one the key signs ([`key_standing`]).
+/// and no key of theirs signed it. The sync centre refuses that choice to the user themselves
+/// (`sync::queries::ensure_own_account_can_be_sent`), since the server takes no key for a password it
+/// does not hold; should such a change be there all the same, it is the last one the key signs
+/// ([`key_standing`]).
 pub(crate) async fn own_account_upload(
     conn: &impl ConnectionTrait,
     user_sync_id: &str,
@@ -1000,11 +1002,11 @@ pub(crate) struct EnrolWait {
 /// password is unsent ([`OwnAccountUpload::PasswordUnsent`]), whoever made it and whenever the
 /// password was typed; nor while a change that disabled the account is unsent
 /// ([`OwnAccountUpload::DisableUnsent`]), for the same reason. Any other unsent change of the
-/// account is not waited for: it needs this key. Those two are not waited for either when
-/// they wait for this key themselves: the user brought the password back and has not signed that change
-/// yet, or has not signed one of their own that comes before the disabling. The key is then enrolled
-/// for that change, revoked by the server right after, and replaced at the next sign-in
-/// ([`key_is_spent`]).
+/// account is not waited for: it needs this key. The disabling is not waited for either when it
+/// waits for this key itself, behind a change of the account the user made and has not signed yet: the
+/// key is enrolled for that change, revoked by the server when it judges the disabling, and replaced
+/// at the next sign-in ([`key_is_spent`]). Nor is a password the user brought back themselves without
+/// signing it, a choice the sync centre refuses them ([`own_account_upload`]).
 ///
 /// From then on, until the session ends (`still_held`) or `window` passes:
 /// - no answer from the server: tried again at each look, since everything the user changed waits
