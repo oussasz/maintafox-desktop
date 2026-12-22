@@ -1245,7 +1245,7 @@
     }
   },
   "archive": {
-    "title": "Archive (Clôturés / Annulés)",
+    "title": "Clôturés / Annulés",
     "loadError": "Échec du chargement des OT archivés.",
     "retry": "Réessayer",
     "shown": "{{shown}} sur {{total}} affichés",

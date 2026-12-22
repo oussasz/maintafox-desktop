@@ -646,6 +646,12 @@ pub async fn update_pm_plan_recorded(
     let strategy_type = normalize_strategy_type(&input.strategy_type.unwrap_or(current.strategy_type.clone()))?;
     let asset_scope_type =
         normalize_asset_scope_type(&input.asset_scope_type.unwrap_or(current.asset_scope_type.clone()))?;
+    // A new scope type needs its own target: the old id names a row of another table.
+    if asset_scope_type != current.asset_scope_type && input.asset_scope_id.is_none() {
+        return Err(AppError::ValidationFailed(vec![
+            "GATE_PM_PLAN_SCOPE_TARGET_REQUIRED: Choose what the plan covers.".to_string(),
+        ]));
+    }
     let criticality_value_id = input.criticality_value_id.or(current.criticality_value_id);
     if let Some(v) = criticality_value_id {
         ensure_lookup_value_in_domain(db, v, "equipment.criticality", "criticality_value_id").await?;

@@ -103,6 +103,11 @@
     "warnMax": "High warning {{value}}"
   },
   "runner": {
+    "conflictTitle": "Someone else has saved an answer for this check:",
+    "conflictReplace": "Saving yours will replace it.",
+    "keepSaved": "Keep the saved answer",
+    "closedMeanwhile": "The round was completed meanwhile: your entry was not saved. These are the saved answers.",
+    "answerRequired": "Choose an answer (or enter a reading) to save this check.",
     "back": "Back to rounds",
     "checkOf": "Check {{index}} of {{total}}",
     "previous": "Previous",
@@ -401,6 +406,7 @@
     }
   },
   "schedules": {
+    "assigneeEither": "Technician or team (one of the two)",
     "metersLoadError": "Could not read this asset's meters",
     "new": "New schedule",
     "generate": "Generate due rounds",

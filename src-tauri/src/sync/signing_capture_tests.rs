@@ -7,7 +7,7 @@ use sea_orm::DatabaseConnection;
 use super::capture::{
     current_capture_actor, drain_capture_journal, restage_current_state, set_capture_actor, CaptureActor,
 };
-use super::signing::{own_account_upload, EnrolOutcome, EnrolWait, OwnAccountUpload};
+use super::signing::{own_account_upload, EnrolOutcome, EnrolWait, LastWork, OwnAccountUpload};
 use super::test_support::{exec, scalar_i64, started_device_db, CreatedRow, RowFactory};
 use crate::auth::signing_keys::{self, password_hash_digest, UnlockedSigningKey};
 
@@ -1224,9 +1224,16 @@ async fn send_everything(db: &DatabaseConnection) {
     }
 }
 
+/// The signed-in person signs out: what they did is signed with the keys held for them.
+async fn sign_out(db: &DatabaseConnection) {
+    super::signing::end_signing_session(db, Some(LastWork::take("tenant-1")))
+        .await
+        .expect("sign out");
+}
+
 /// `USER` signs out, then in again with `password` (the account's current one): their key's id.
 async fn sign_out_and_in(db: &DatabaseConnection, password: &str, hash: &str) -> String {
-    super::signing::end_signing_session(db).await.expect("sign out");
+    sign_out(db).await;
     let key = signing_keys::unlock_or_create(db, user_id(db).await, USER, password, hash)
         .await
         .expect("sign in again");
@@ -1355,7 +1362,7 @@ async fn a_password_change_made_offline_is_sent_after_the_session_ended() {
     set_reference(&db, row.rowid, "before").await;
     let new = change_password(&db, NEW_PASSWORD, NEW_HASH).await;
     set_reference(&db, row.rowid, "after").await;
-    super::signing::end_signing_session(&db).await.expect("sign out");
+    sign_out(&db).await;
     assert!(signing_keys::held_keys(USER).is_empty(), "both keys released");
 
     assert_eq!(
@@ -1565,7 +1572,7 @@ async fn a_key_waits_for_an_unsent_reset_made_by_an_administrator() {
     let db = started_device_db().await;
     let (old, _row) = signed_in_with_key(&db, true).await;
     let mut server = KeyServer::knowing(&[&old]);
-    super::signing::end_signing_session(&db).await.expect("sign out");
+    sign_out(&db).await;
     sign_in(&db, "user-v").await;
     let same_hash = "pw-123456789#reset";
     exec(
@@ -1958,7 +1965,7 @@ async fn sending_ones_own_account_again_over_another_password_is_refused() {
 
 /// The administrator `user-v`, made by [`user_with_key`], signs in on this PC in place of `USER`.
 async fn administrator_signs_in(db: &DatabaseConnection) {
-    super::signing::end_signing_session(db).await.expect("sign out");
+    sign_out(db).await;
     let id = scalar_i64(
         db,
         "SELECT id FROM user_accounts WHERE entity_sync_id = 'user-v'",
@@ -2202,9 +2209,10 @@ async fn a_new_key_waits_for_the_unsent_disabling_of_its_account() {
     signing_keys::release_session_keys();
 }
 
-/// The same with an edit of their own account the user left unsigned: the disabling waits for that
-/// edit, the edit for the new key, so the key does not wait for the disabling. The server revokes it
-/// right after; the next sign-in makes another one, and nothing is refused.
+/// The same with an edit of their own account the user left unsigned (the PC stopped before the edit
+/// was signed; a sign-out signs it): the disabling waits for that edit, the edit for the new key, so
+/// the key does not wait for the disabling. The server revokes it right after; the next sign-in makes
+/// another one, and nothing is refused.
 #[tokio::test]
 async fn an_unsigned_edit_before_the_disabling_gets_the_key_it_needs() {
     let db = started_device_db().await;
@@ -2212,6 +2220,7 @@ async fn an_unsigned_edit_before_the_disabling_gets_the_key_it_needs() {
     let (old, row) = signed_in_with_key(&db, true).await;
     let mut server = KeyServer::with_administrator(&administrator, &[&old]);
     edit_profile(&db, "Edited here").await;
+    signing_keys::release_session_keys();
     administrator_signs_in(&db).await;
     set_user_active(&db, false).await;
     set_user_active(&db, true).await;
@@ -2256,7 +2265,7 @@ async fn account_made_here(db: &DatabaseConnection, first_administrator: bool) -
     insert_account(db, USER, first_administrator).await;
     drain_capture_journal(db).await.expect("drain");
     super::signing::sign_pending_items(db, "tenant-1").await.expect("sign");
-    super::signing::end_signing_session(db).await.expect("sign out");
+    sign_out(db).await;
     (administrator, row)
 }
 
@@ -2301,7 +2310,7 @@ async fn a_password_changed_before_the_account_was_sent_reaches_the_server() {
         let first = sign_out_and_in(&db, FIRST_PASSWORD, FIRST_HASH).await;
         assert_eq!(server.try_enrol(&db, &first, FIRST_PASSWORD).await, None);
         let new = change_password_from(&db, Some(FIRST_PASSWORD), NEW_PASSWORD, NEW_HASH).await;
-        super::signing::end_signing_session(&db).await.expect("sign out");
+        sign_out(&db).await;
 
         let maker = if first_administrator {
             FOUNDING
@@ -2389,7 +2398,7 @@ async fn two_offline_password_changes_are_sent_over_the_next_sign_ins() {
     let (_, restored) = sign_in_again(&db, NEW_PASSWORD, NEW_HASH).await;
     assert_eq!(key_ids(&restored), [first.as_str(), second.as_str()]);
     server.enrol(&db, &first, restored[0].1.as_str()).await;
-    super::signing::end_signing_session(&db).await.expect("sign out");
+    sign_out(&db).await;
     assert_eq!(server.exchange(&db).await, sent(&[(ACCOUNT, first.as_str())]));
 
     let (current, restored) = sign_in_again(&db, NEW_PASSWORD, NEW_HASH).await;
@@ -2452,5 +2461,152 @@ async fn a_kept_password_is_in_no_change_to_send() {
     )
     .await;
     assert_eq!(staged, 0);
+    signing_keys::release_session_keys();
+}
+
+// ── What was done just before the session ended ────────────────────────────────────────────
+
+/// A change made just before the sign-out, still in the capture journal, leaves with the next exchange
+/// although nobody is signed in. Before, it waited for the same person's next sign-in on this PC.
+#[tokio::test]
+async fn a_change_made_just_before_the_sign_out_is_sent_with_nobody_signed_in() {
+    let db = started_device_db().await;
+    let (key, row) = signed_in_with_key(&db, true).await;
+    let mut server = KeyServer::knowing(&[&key]);
+    set_reference(&db, row.rowid, "last").await;
+
+    sign_out(&db).await;
+
+    assert!(signing_keys::held_keys(USER).is_empty(), "the key is released");
+    assert_eq!(current_capture_actor(&db).await.expect("actor"), None);
+    assert_eq!(server.exchange(&db).await, sent(&[(RECORD, key.as_str())]));
+}
+
+/// The same when another person signs in: each change is signed by the person who made it, and by
+/// nobody else, whichever keys were held at the sign-out.
+#[tokio::test]
+async fn a_change_made_just_before_another_person_signs_in_is_signed_by_its_maker_only() {
+    let db = started_device_db().await;
+    let administrator = user_with_key(&db, "user-v", true).await;
+    let administrator_key = administrator.key_id().to_string();
+    let (key, row) = signed_in_with_key(&db, true).await;
+    let mut server = KeyServer::with_administrator(&administrator, &[&key]);
+    // The administrator's change was left unsigned here, and their password was typed since as a
+    // second signature in the user's session.
+    sign_in(&db, "user-v").await;
+    set_reference(&db, row.rowid, "administrator, unsigned").await;
+    sign_in(&db, USER).await;
+    signing_keys::hold_cosigner_key(administrator, 0);
+    set_reference(&db, row.rowid, "user").await;
+
+    sign_out(&db).await;
+
+    let signers = |signatures: Vec<Vec<super::transport::wire::WireSignature>>| -> Vec<Vec<String>> {
+        signatures
+            .into_iter()
+            .map(|item| item.into_iter().map(|s| s.key_id).collect())
+            .collect()
+    };
+    let after_sign_out = signers(signatures(&db, &row.entity_sync_id).await);
+    assert_eq!(
+        after_sign_out[after_sign_out.len() - 2..],
+        [vec![], vec![key.clone()]],
+        "a second signer's key signs nothing at the sign-out"
+    );
+    assert_eq!(
+        server.exchange(&db).await,
+        vec![],
+        "the record waits for the first of them"
+    );
+
+    administrator_signs_in(&db).await;
+    set_reference(&db, row.rowid, "administrator").await;
+    assert_eq!(
+        server.exchange(&db).await,
+        sent(&[
+            (RECORD, administrator_key.as_str()),
+            (RECORD, key.as_str()),
+            (RECORD, administrator_key.as_str()),
+        ])
+    );
+    signing_keys::release_session_keys();
+}
+
+/// The server does not know the key yet: nothing is signed at the sign-out, and the change goes at the
+/// person's next sign-in, once their key is enrolled.
+#[tokio::test]
+async fn a_key_not_enrolled_signs_nothing_at_the_sign_out() {
+    let db = started_device_db().await;
+    let (key, row) = signed_in_with_key(&db, false).await;
+    let mut server = KeyServer::knowing(&[]);
+    set_reference(&db, row.rowid, "last").await;
+
+    sign_out(&db).await;
+
+    assert_eq!(signatures(&db, &row.entity_sync_id).await.last(), Some(&vec![]));
+    assert_eq!(server.exchange(&db).await, vec![]);
+
+    assert_eq!(sign_out_and_in(&db, FIRST_PASSWORD, FIRST_HASH).await, key);
+    server.enrol(&db, &key, FIRST_PASSWORD).await;
+    assert_eq!(server.exchange(&db).await, sent(&[(RECORD, key.as_str())]));
+    signing_keys::release_session_keys();
+}
+
+/// The session disabled its own user's account, which revokes the key once the server has it: what was
+/// done before and the disabling are signed at the sign-out, what followed is not. A key the server
+/// said that it revoked signs nothing at all.
+#[tokio::test]
+async fn a_key_the_server_will_revoke_signs_nothing_past_that_point_at_the_sign_out() {
+    let db = started_device_db().await;
+    let (key, row) = signed_in_with_key(&db, true).await;
+    let mut server = KeyServer::knowing(&[&key]);
+    set_reference(&db, row.rowid, "before").await;
+    drain_capture_journal(&db).await.expect("drain");
+    exec(
+        &db,
+        "UPDATE user_accounts SET is_active = 0 WHERE entity_sync_id = ?",
+        vec![USER.into()],
+    )
+    .await;
+    drain_capture_journal(&db).await.expect("drain");
+    set_reference(&db, row.rowid, "after").await;
+
+    sign_out(&db).await;
+
+    assert_eq!(signatures(&db, &row.entity_sync_id).await.last(), Some(&vec![]));
+    assert_eq!(
+        server.exchange(&db).await,
+        sent(&[(RECORD, key.as_str()), (ACCOUNT, key.as_str())])
+    );
+    assert_eq!(server.exchange(&db).await, vec![], "the rest is not sent with that key");
+
+    let db = started_device_db().await;
+    let (key, row) = signed_in_with_key(&db, true).await;
+    let mut server = KeyServer::knowing(&[&key]);
+    server.revoke_keys();
+    assert_eq!(server.exchange(&db).await, vec![], "the answer says so");
+    set_reference(&db, row.rowid, "revoked").await;
+    sign_out(&db).await;
+    assert_eq!(signatures(&db, &row.entity_sync_id).await.last(), Some(&vec![]));
+}
+
+/// The end of a session does not sign for longer than its budget: the rest waits for the next sign-in.
+#[tokio::test]
+async fn what_is_not_signed_in_time_at_the_sign_out_waits_for_the_next_sign_in() {
+    let db = started_device_db().await;
+    let (key, row) = signed_in_with_key(&db, true).await;
+    let mut server = KeyServer::knowing(&[&key]);
+    set_reference(&db, row.rowid, "last").await;
+    drain_capture_journal(&db).await.expect("drain");
+
+    let work = LastWork::take("tenant-1");
+    let signed = super::signing::sign_last_work(&db, &work, std::time::Duration::ZERO)
+        .await
+        .expect("sign");
+    assert_eq!(signed, 0);
+    assert_eq!(server.exchange(&db).await, vec![]);
+
+    assert_eq!(sign_out_and_in(&db, FIRST_PASSWORD, FIRST_HASH).await, key);
+    assert_eq!(server.exchange(&db).await, sent(&[(RECORD, key.as_str())]));
     signing_keys::release_session_keys();
 }

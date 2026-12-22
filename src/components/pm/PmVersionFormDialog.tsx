@@ -324,7 +324,7 @@ export function PmVersionFormDialog({
               : t("dialogs.editVersion.description")}
           </DialogDescription>
         </DialogHeader>
-        <div className="grid gap-3 py-2 md:grid-cols-2">
+        <div className="grid items-start gap-3 py-2 md:grid-cols-2">
           <div className="grid gap-1">
             <Label htmlFor="pm-version-from">{t("fields.effectiveFrom")}</Label>
             <DateField

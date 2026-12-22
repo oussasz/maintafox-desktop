@@ -4,6 +4,9 @@
  * the history and trend of each checkpoint, and the offline queue visible (results saved on
  * this device stay "waiting" until the server has accepted them).
  *
+ * Leaving a check (other check, back, complete) saves a changed answer first; one that cannot be
+ * saved keeps the technician on the check until it is completed or knowingly dropped.
+ *
  * A reading outside its limits needs a comment and proposes a request written from the real
  * data (equipment, reading, limit, round), editable before creation.
  */
@@ -125,6 +128,12 @@ function draftFrom(c: InspectionRunnerCheckpoint | undefined): Draft {
   };
 }
 
+function sameDraft(a: Draft, b: Draft): boolean {
+  return (
+    a.status === b.status && a.reading === b.reading && a.text === b.text && a.comment === b.comment
+  );
+}
+
 /** Whether a key event comes from a field where typing must not trigger shortcuts. */
 function isTyping(target: EventTarget | null): boolean {
   if (!(target instanceof HTMLElement)) return false;
@@ -156,10 +165,24 @@ export function InspectionRunner({
   const [index, setIndex] = useState(0);
   const [draft, setDraft] = useState<Draft>(draftFrom(undefined));
   const [busy, setBusy] = useState(false);
+  // `busy` is only visible after a render: this also stops a second save in the same instant.
+  const savingRef = useRef(false);
+  // Field to give the focus to when the technician keeps the answer.
+  const blockedField = useRef<string | null>(null);
+  // Where the technician was going when the answer could not be saved.
+  const [discardThen, setDiscardThen] = useState<
+    ((fresh: InspectionRoundRunner | null) => void) | null
+  >(null);
+  // The saved version the typed draft stays on top of (round read again after a refused save).
+  const keptDraftKey = useRef<string | null>(null);
+  // What a refused save revealed: this check answered elsewhere, or the round already closed.
+  const [conflict, setConflict] = useState<{ checkpointId: number; closed: boolean } | null>(null);
+  const [answerNeeded, setAnswerNeeded] = useState(false);
   const [notice, setNotice] = useState<string | null>(null);
   const [followUp, setFollowUp] = useState<{ id: number; kind: FollowUpKind } | null>(null);
   const [created, setCreated] = useState<FollowUpCreated | null>(null);
   const fileRef = useRef<HTMLInputElement>(null);
+  const rootRef = useRef<HTMLDivElement>(null);
   const readingRef = useRef<HTMLInputElement>(null);
 
   const load = useCallback(
@@ -173,8 +196,10 @@ export function InspectionRunner({
             : firstOpenIndex(data.checkpoints),
         );
         setLoadError(null);
+        return data;
       } catch (err) {
         setLoadError(err);
+        return null;
       }
     },
     [roundId],
@@ -187,7 +212,12 @@ export function InspectionRunner({
   const current = runner?.checkpoints[index];
   const currentKey = `${current?.checkpoint.id ?? 0}:${current?.result?.row_version ?? 0}`;
   useEffect(() => {
+    const keep = keptDraftKey.current === currentKey;
+    keptDraftKey.current = null;
+    if (keep) return;
+    setConflict(null);
     setDraft(draftFrom(current));
+    setAnswerNeeded(false);
     // Reset only when the check or its saved result changes, not on every render.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [currentKey]);
@@ -237,14 +267,18 @@ export function InspectionRunner({
   const choices = cp ? answerChoices(cp.check_type) : [];
   const unit = cp?.measurement_unit ? ` ${cp.measurement_unit}` : "";
 
-  const goTo = (i: number) => {
-    if (i < 0 || i >= total) return;
-    setIndex(i);
-    setNotice(null);
-  };
+  const dirty = editable && current != null && !sameDraft(draft, draftFrom(current));
 
-  const save = async (advance: boolean) => {
-    if (!cp || !readyToSave) return;
+  /**
+   * `then` runs after the save, unless the reading is out of tolerance (stay to see it).
+   * A refused save reads the round again; `refused` then runs, unless the round is closed.
+   */
+  const save = async (
+    then?: (fresh: InspectionRoundRunner | null) => void,
+    refused?: () => void,
+  ) => {
+    if (!cp || !readyToSave || savingRef.current) return;
+    savingRef.current = true;
     setBusy(true);
     setNotice(null);
     setCreated(null);
@@ -262,17 +296,78 @@ export function InspectionRunner({
         comment: draft.comment.trim() || null,
         expected_row_version: current?.result?.row_version ?? null,
       });
+      setConflict(null);
       setNotice(t("runner.saved"));
-      await load(true);
+      const fresh = await load(true);
       onChanged?.();
       // Out of tolerance: stay on the check so the follow-up proposal is seen.
       const outOfTolerance = predicted === "warning" || predicted === "fail";
-      if (advance && !outOfTolerance && index < total - 1) setIndex(index + 1);
+      if (!outOfTolerance) then?.(fresh);
     } catch {
       // Reported by the global IPC toast (gate codes are translated).
+      // Read the round again so the next save carries the right version; the draft stays.
+      const fresh = await getInspectionRoundRunner(roundId).catch(() => null);
+      const closed = fresh != null && !ROUND_OPEN_STATUSES.has(fresh.summary.round.status);
+      if (fresh) {
+        const row = fresh.checkpoints[index];
+        const key = `${row?.checkpoint.id ?? 0}:${row?.result?.row_version ?? 0}`;
+        if (key !== currentKey) keptDraftKey.current = key;
+        setRunner(fresh);
+        // A closed round takes no replacement: show what was saved.
+        if (closed) setDraft(draftFrom(row));
+        if (closed || (row?.result && key !== currentKey)) {
+          setConflict({ checkpointId: cp.id, closed });
+        }
+      }
+      if (!closed) refused?.();
     } finally {
+      savingRef.current = false;
       setBusy(false);
     }
+  };
+
+  const saveAndAdvance = () =>
+    void save(() => {
+      if (index < total - 1) setIndex(index + 1);
+    });
+
+  /** Every way out of a check goes through here, so a typed answer is never lost. */
+  const leave = (then: (fresh: InspectionRoundRunner | null) => void) => {
+    if (savingRef.current) return;
+    const offerDiscard = (field: string) => {
+      blockedField.current = field;
+      setDiscardThen(() => then);
+    };
+    if (!dirty) {
+      then(runner);
+    } else if (busy) {
+      // A photo is being sent: the answer is neither saved nor lost yet.
+    } else if (readyToSave) {
+      void save(then, () => offerDiscard("#inspection-comment"));
+    } else {
+      setAnswerNeeded(!hasAnswer);
+      offerDiscard(
+        commentMissing
+          ? "#inspection-comment"
+          : isNumeric && !hasAnswer
+            ? "#inspection-reading"
+            : '[role=radio][tabindex="0"]',
+      );
+    }
+  };
+
+  const goTo = (i: number) => {
+    if (i < 0 || i >= total || i === index) return;
+    leave(() => {
+      setIndex(i);
+      setNotice(null);
+    });
+  };
+
+  const keepSaved = () => {
+    setDraft(draftFrom(current));
+    setConflict(null);
+    setAnswerNeeded(false);
   };
 
   const onPhoto = async (file: File | undefined) => {
@@ -321,6 +416,8 @@ export function InspectionRunner({
   /** Shortcuts outside text fields: ←/→ checks, 1…n answers, P photo. */
   const onKeyDown = (e: ReactKeyboardEvent<HTMLDivElement>) => {
     if (e.altKey || e.ctrlKey || e.metaKey || isTyping(e.target)) return;
+    // Keys pressed in a dialog bubble here through its portal: they are not for the check.
+    if (!e.currentTarget.contains(e.target as Node)) return;
     if (e.key === "ArrowRight") {
       e.preventDefault();
       goTo(index + 1);
@@ -387,10 +484,11 @@ export function InspectionRunner({
     <div
       className="flex flex-col gap-4 outline-none"
       data-testid="inspection-runner"
+      ref={rootRef}
       onKeyDown={onKeyDown}
     >
       <div className="flex flex-wrap items-center gap-3">
-        <Button variant="outline" onClick={onClose}>
+        <Button variant="outline" onClick={() => leave(() => onClose())}>
           <ArrowLeft className="mr-2" aria-hidden />
           {backToOrigin ? tc("action.back") : t("runner.back")}
         </Button>
@@ -482,7 +580,7 @@ export function InspectionRunner({
         </p>
       ) : null}
 
-      <nav aria-label={t("runner.checkpoints")} className="flex gap-2 overflow-x-auto pb-1">
+      <nav aria-label={t("runner.checkpoints")} className="flex gap-2 overflow-x-auto p-1">
         {runner.checkpoints.map((c, i) => (
           <button
             key={c.checkpoint.id}
@@ -554,7 +652,7 @@ export function InspectionRunner({
                   onKeyDown={(e) => {
                     if (e.key === "Enter") {
                       e.preventDefault();
-                      void save(true);
+                      saveAndAdvance();
                     }
                   }}
                   onChange={(e) =>
@@ -639,6 +737,44 @@ export function InspectionRunner({
             ))}
           </div>
 
+          {conflict && conflict.checkpointId === cp.id ? (
+            <div
+              role="alert"
+              data-testid="runner-conflict"
+              className="space-y-2 rounded-tile border border-tone-warning-border bg-tone-warning-bg px-3 py-2 text-sm text-text-primary"
+            >
+              {conflict.closed ? (
+                <p className="font-medium">{t("runner.closedMeanwhile")}</p>
+              ) : current.result ? (
+                <>
+                  <p className="font-medium">{t("runner.conflictTitle")}</p>
+                  <p>
+                    {[
+                      t(`result.${current.result.result_status}`),
+                      current.result.numeric_value != null
+                        ? `${formatNumber(current.result.numeric_value)}${unit}`
+                        : null,
+                      current.result.text_value,
+                      current.result.comment,
+                    ]
+                      .filter(Boolean)
+                      .join(" · ")}
+                  </p>
+                  <p>{t("runner.conflictReplace")}</p>
+                  <Button type="button" variant="outline" onClick={keepSaved}>
+                    {t("runner.keepSaved")}
+                  </Button>
+                </>
+              ) : null}
+            </div>
+          ) : null}
+
+          {answerNeeded && !hasAnswer ? (
+            <p role="alert" className="text-sm text-tone-danger-fg">
+              {t("runner.answerRequired")}
+            </p>
+          ) : null}
+
           <div className="space-y-1">
             <Label htmlFor="inspection-comment">
               {effectiveStatus != null && NOT_PERFORMED.has(effectiveStatus)
@@ -660,7 +796,7 @@ export function InspectionRunner({
               onKeyDown={(e) => {
                 if (e.key === "Enter" && (e.ctrlKey || e.metaKey)) {
                   e.preventDefault();
-                  void save(true);
+                  saveAndAdvance();
                 }
               }}
               onChange={(e) => setDraft((d) => ({ ...d, comment: e.target.value }))}
@@ -786,11 +922,7 @@ export function InspectionRunner({
                 </Button>
               ) : null}
               {editable ? (
-                <Button
-                  className="h-14 min-w-48"
-                  disabled={!readyToSave}
-                  onClick={() => void save(true)}
-                >
+                <Button className="h-14 min-w-48" disabled={!readyToSave} onClick={saveAndAdvance}>
                   {busy ? <Loader2 className="mr-2 animate-spin" aria-hidden /> : null}
                   {index < total - 1 ? t("runner.saveAndNext") : t("runner.save")}
                 </Button>
@@ -811,7 +943,17 @@ export function InspectionRunner({
           <Button
             className="h-14"
             disabled={!editable || busy || !completable}
-            onClick={() => setConfirmComplete(true)}
+            onClick={() =>
+              leave((fresh) => {
+                if (
+                  !fresh ||
+                  (ROUND_OPEN_STATUSES.has(fresh.summary.round.status) &&
+                    canComplete(fresh.checkpoints))
+                ) {
+                  setConfirmComplete(true);
+                }
+              })
+            }
           >
             <CheckCircle2 className="mr-2" aria-hidden />
             {t("runner.complete")}
@@ -842,6 +984,29 @@ export function InspectionRunner({
           }}
         />
       ) : null}
+
+      <ConfirmDialog
+        open={discardThen != null}
+        onOpenChange={(o) => {
+          if (o) return;
+          setDiscardThen(null);
+          const field = blockedField.current;
+          // After the dialog has released the focus.
+          if (field) {
+            window.setTimeout(() => rootRef.current?.querySelector<HTMLElement>(field)?.focus(), 0);
+          }
+        }}
+        title={tc("discardGuard.title")}
+        description={tc("discardGuard.description")}
+        confirmLabel={tc("discardGuard.leave")}
+        dismissLabel={tc("discardGuard.keep")}
+        destructive
+        onConfirm={() => {
+          blockedField.current = null;
+          keepSaved();
+          discardThen?.(runner);
+        }}
+      />
 
       <InspectionFollowUpDialog
         anomalyId={followUp?.id ?? null}

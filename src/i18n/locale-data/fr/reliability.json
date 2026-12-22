@@ -900,7 +900,7 @@
     "studies": {
       "title": "Études enregistrées",
       "hint": "Une étude garde son périmètre, les enregistrements exclus avec leur motif, les coûts et les décisions.",
-      "empty": "Aucune étude pour l'instant. Cochez des équipements ci-dessus pour en ouvrir une.",
+      "empty": "Aucune étude pour l'instant. Appuyez sur « Nouvelle étude » pour en ouvrir une.",
       "meta": "{{assets}} · du {{from}} au {{to}} · modifiée le {{updated}} · {{decisions}} décision(s)",
       "open": "Ouvrir",
       "archive": "Archiver",

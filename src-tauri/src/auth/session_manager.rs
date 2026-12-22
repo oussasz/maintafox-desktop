@@ -332,7 +332,8 @@ impl SessionManager {
         let session_id = self.current.as_ref().map(|s| s.session_db_id.clone());
         self.current = None;
         // Per-user signing: no key (nor typed co-signer password) outlives the session that
-        // unlocked it. The capture actor is cleared by the async callers
+        // unlocked it. A caller that ends someone's work takes the keys first, to sign what they did
+        // last (`sync::signing::LastWork`). The capture actor is cleared by the async callers
         // (`sync::signing::end_signing_session`) and is inert once the session row is closed.
         crate::auth::signing_keys::release_session_keys();
         crate::auth::second_signer::release_pending_enrolments();
@@ -751,16 +752,20 @@ pub async fn enforce_session_alive(
                 .await?;
             }
         }
-        let was_current = {
+        // What the person did here until now is theirs, whatever ended the session: it is signed as far
+        // as their key still counts for the server (none of it once the server revoked the key).
+        let (was_current, last_work) = {
             let mut guard = session.write().await;
             let current = guard.current.as_ref().map(|s| s.session_db_id.as_str()) == session_db_id;
+            let mut last_work = None;
             if current {
+                last_work = crate::sync::signing::LastWork::take_from(&guard);
                 guard.clear_session();
             }
-            current
+            (current, last_work)
         };
         if was_current {
-            crate::sync::signing::end_signing_session_logged(db, "stored_state_check").await;
+            crate::sync::signing::end_signing_session_logged(db, last_work, "stored_state_check").await;
         }
         tracing::warn!(
             user_id = user.user_id,
@@ -1130,7 +1135,7 @@ pub async fn store_session_or_clear(
         }
         Err(e) => {
             manager.clear_session();
-            crate::sync::signing::end_signing_session_logged(db, "session_store_failed").await;
+            crate::sync::signing::end_signing_session_logged(db, None, "session_store_failed").await;
             Err(e)
         }
     }
