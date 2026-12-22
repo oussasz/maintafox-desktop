@@ -18,7 +18,7 @@ import {
 
 import { cn } from "@/lib/utils";
 
-import { CLICK_SLOP, ZoomBar, stop, useCanvasView } from "./canvas-view";
+import { CLICK_SLOP, CanvasStatus, ZoomBar, stop, useCanvasView } from "./canvas-view";
 import {
   type Box,
   type GPoint,
@@ -707,20 +707,7 @@ export function GraphCanvas<K extends string>(props: GraphCanvasProps<K>) {
       </div>
 
       <ZoomBar cv={cv} />
-      <div
-        className="absolute bottom-f13 left-f21 z-10 flex h-f34 items-center gap-f8 text-sm text-text-muted"
-        onPointerDown={stop}
-      >
-        {status}
-      </div>
-      {hint ? (
-        <div
-          role="status"
-          className="absolute bottom-f55 left-f21 z-10 text-sm text-tone-attention-fg"
-        >
-          {hint}
-        </div>
-      ) : null}
+      <CanvasStatus status={status} hint={hint} />
       {empty ? (
         <div className="pointer-events-none absolute inset-0 z-10 grid place-items-center">
           <div className="pointer-events-auto" onPointerDown={stop}>

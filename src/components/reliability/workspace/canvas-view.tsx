@@ -6,6 +6,7 @@
 import { Maximize2, Minus, Plus } from "lucide-react";
 import {
   type PointerEvent as ReactPointerEvent,
+  type ReactNode,
   type RefObject,
   useCallback,
   useEffect,
@@ -140,6 +141,30 @@ export function useCanvasView(opts: {
 /** Stops a press on an overlay (bars, buttons) from starting a gesture on the canvas. */
 export function stop(e: ReactPointerEvent<HTMLElement>) {
   e.stopPropagation();
+}
+
+/**
+ * Bottom left of a canvas: the status, with the tool hint above it. Both are solid, so the cards
+ * under them never show through, and they stop short of the zoom bar on a narrow canvas.
+ */
+export function CanvasStatus({ status, hint }: { status: ReactNode; hint?: ReactNode }) {
+  const pill =
+    "rounded-[17px] border border-surface-border bg-surface-1 px-f13 text-sm shadow-card";
+  return (
+    <div className="pointer-events-none absolute bottom-f13 left-f21 z-10 flex max-w-[calc(100%-13rem)] flex-col items-start gap-f8">
+      {hint ? (
+        <div role="status" className={`${pill} pointer-events-auto py-f5 text-tone-attention-fg`}>
+          {hint}
+        </div>
+      ) : null}
+      <div
+        className={`${pill} pointer-events-auto flex min-h-f34 max-w-full flex-wrap items-center gap-x-f8 text-text-muted empty:hidden`}
+        onPointerDown={stop}
+      >
+        {status}
+      </div>
+    </div>
+  );
 }
 
 /** The zoom bar at the bottom right of a canvas. */

@@ -466,24 +466,38 @@ function lifeAnalysis() {
     cost: {
       planned_cost: 45_000,
       failure_cost: 240_000,
-      run_to_failure: { interval: null, cost_rate: 150, annual_cost: 1_314_000 },
-      current: { interval: 2000, cost_rate: 118, annual_cost: 1_033_680 },
-      proposed: { interval: 1100, cost_rate: 96, annual_cost: 840_960 },
+      run_to_failure: { interval: null, cost_rate: 150, annual_cost: 2_628_000 },
+      current: { interval: 2000, cost_rate: 118, annual_cost: 2_067_360 },
+      proposed: { interval: 1100, cost_rate: 96, annual_cost: 1_681_920 },
       rejection: null,
       saving_vs_run_to_failure: 0.36,
-      annual_saving_vs_current: 192_720,
+      annual_saving_vs_current: 385_440,
       curve: Array.from({ length: 30 }, (_, i) => {
         const T = 200 + i * 100;
-        return { interval: T, cost_rate: 96 + ((T - 1100) / 400) ** 2 * 8 };
+        return { interval: T, cost_rate: 96 + 22 * ((T - 1100) / 900) ** 2 };
       }),
     },
     cost_source: "study",
     cost_currency_code: "DZD",
     cost_class_id: 1,
     cost_class_name: "Pompes centrifuges",
-    pm_plans: [],
-    selected_pm_plan_id: null,
-    operating_hours_per_year: 8760,
+    // The current 2 000 h interval comes from this plan: without it the app shows no "Actuel" row.
+    pm_plans: [
+      {
+        pm_plan_id: 3,
+        code: "MP-0042",
+        title: "Remplacement des garnitures",
+        equipment_id: 1,
+        asset_code: "P-101",
+        strategy_type: "fixed",
+        interval_value: 2000,
+        interval_unit: "hour",
+        interval_hours: 2000,
+        interval_note: null,
+      },
+    ],
+    selected_pm_plan_id: 3,
+    operating_hours_per_year: 2 * 8760,
     asset_count: 2,
     operating_ratio: 1,
   };
@@ -507,7 +521,7 @@ function decisions(studyId: number) {
     proposed_cost_rate: 96,
     current_cost_rate: 118,
     run_to_failure_cost_rate: 150,
-    annual_saving_vs_current: 192_720,
+    annual_saving_vs_current: 385_440,
     planned_cost: 45_000,
     failure_cost: 240_000,
     currency_code: "DZD",
