@@ -44,6 +44,14 @@ const STATUS_MAP: Record<string, WoStatusKey> = {
   technically_verified: "completed",
 };
 
+/**
+ * The status named in a recorded change ("Statut : Draft → Planning"), which holds the label of the
+ * database ("In Progress") or the code. Null when it is neither: shown as recorded.
+ */
+export function recordedStatusKey(value: string): WoStatusKey | null {
+  return STATUS_MAP[value.trim().toLowerCase().replace(/\s+/g, "_")] ?? null;
+}
+
 /** Map any snake_case status_code to a camelCase i18n key safe for `t("status.X")`. */
 export function statusToI18nKey(s: string): WoStatusKey {
   return STATUS_MAP[s] ?? "unknown";

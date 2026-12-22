@@ -5,7 +5,13 @@
  */
 import { describe, expect, it } from "vitest";
 
-import { type CloseOutForm, toSave } from "@/components/wo/closeout-form";
+import {
+  type CloseOutForm,
+  reasonsLeftByFailureFlag,
+  reasonsLeftBySave,
+  reasonsLeftByVerification,
+  toSave,
+} from "@/components/wo/closeout-form";
 
 const FORM: CloseOutForm = {
   symptomId: 1,
@@ -48,5 +54,46 @@ describe("toSave", () => {
       detection_method_id: 51,
       cause_not_determined: true,
     });
+  });
+});
+
+describe("reasons of a refused close", () => {
+  const reason = (code: string | null) => ({ code, text: code ?? "uncoded" });
+  const codes = (left: { code: string | null }[]) => left.map((r) => r.code);
+  const NOTES = "GATE_CLOSEOUT_CND_NOTES_REQUIRED";
+  const MODE = "GATE_CLOSEOUT_FAILURE_MODE_REQUIRED";
+  const CAUSE = "GATE_CLOSEOUT_FAILURE_CAUSE_REQUIRED";
+  const ROOT = "GATE_CLOSEOUT_ROOT_CAUSE_REQUIRED";
+  const VERIFY = "GATE_CLOSEOUT_VERIFICATION_REQUIRED";
+  const RTS = "GATE_CLOSEOUT_RTS_VERIFICATION_REQUIRED";
+  const rule = { allowed: true, notes_min: 10 };
+
+  it("keeps what the saved form still does not answer", () => {
+    const all = [NOTES, MODE, CAUSE, ROOT, VERIFY, null].map(reason);
+    const unknown = { ...FORM, causeNotDetermined: true };
+    expect(codes(reasonsLeftBySave(all, toSave(unknown), rule))).toEqual([VERIFY, null]);
+    // The description is still too short, and the policy refuses an unknown cause.
+    const short = toSave({ ...unknown, narrative: "Fuite" });
+    expect(codes(reasonsLeftBySave(all, short, { ...rule, allowed: false }))).toEqual([
+      NOTES,
+      ROOT,
+      VERIFY,
+      null,
+    ]);
+    const empty = toSave({ ...FORM, failureModeId: null, failureCauseId: null });
+    expect(codes(reasonsLeftBySave(all, empty, rule))).toEqual([MODE, CAUSE, ROOT, VERIFY, null]);
+  });
+
+  it("drops the verification reasons a recorded verification answers", () => {
+    const all = [NOTES, VERIFY, RTS].map(reason);
+    expect(codes(reasonsLeftByVerification(all, "pass", true))).toEqual([NOTES]);
+    expect(codes(reasonsLeftByVerification(all, "monitor", false))).toEqual([NOTES, RTS]);
+    expect(codes(reasonsLeftByVerification(all, "fail", false))).toEqual([NOTES, VERIFY, RTS]);
+  });
+
+  it("drops the coding reasons of an order that is not a real failure", () => {
+    const all = [MODE, ROOT, VERIFY].map(reason);
+    expect(codes(reasonsLeftByFailureFlag(all, false))).toEqual([VERIFY]);
+    expect(codes(reasonsLeftByFailureFlag(all, true))).toEqual([MODE, ROOT, VERIFY]);
   });
 });

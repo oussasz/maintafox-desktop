@@ -2,7 +2,7 @@
  * Shared completion / closeout readiness checklist.
  */
 
-import { Check, X } from "lucide-react";
+import { Check, Minus, X } from "lucide-react";
 import { useTranslation } from "react-i18next";
 
 import type { WoCompletionGate } from "@shared/ipc-types";
@@ -27,7 +27,7 @@ export function WoCompletionGatesChecklist({
   const { t } = useTranslation("ot");
   const visible = gates.filter((g) => g.required);
   const blocking = visible.filter((g) => !g.passed).length;
-  const done = visible.filter((g) => g.passed).length;
+  const { done, total } = completionGatesProgress(gates);
 
   if (visible.length === 0) return null;
 
@@ -37,18 +37,30 @@ export function WoCompletionGatesChecklist({
       <ul className="space-y-1.5">
         {visible.map((gate) => (
           <li key={gate.code} className="flex items-start gap-2 text-sm">
-            {gate.passed ? (
+            {gate.not_applicable ? (
+              <Minus className="mt-0.5 h-4 w-4 shrink-0 text-muted-foreground" aria-hidden />
+            ) : gate.passed ? (
               <Check className="mt-0.5 h-4 w-4 shrink-0 text-tone-success-fg" aria-hidden />
             ) : (
               <X className="mt-0.5 h-4 w-4 shrink-0 text-destructive" aria-hidden />
             )}
             <span className="min-w-0">
-              <span className={gate.passed ? "text-foreground" : "text-destructive"}>
+              <span
+                className={
+                  gate.not_applicable
+                    ? "text-muted-foreground"
+                    : gate.passed
+                      ? "text-foreground"
+                      : "text-destructive"
+                }
+              >
                 {t(`completion.gates.${gate.code}`, { defaultValue: gate.code })}
               </span>
-              {gate.passed ? null : (
+              {gate.passed && !gate.not_applicable ? null : (
                 <span className="block text-xs text-muted-foreground">
-                  {t(fixKey(gate), { defaultValue: "" })}
+                  {gate.not_applicable
+                    ? t("completion.gates.notApplicable")
+                    : t(fixKey(gate), { defaultValue: "" })}
                 </span>
               )}
             </span>
@@ -57,20 +69,21 @@ export function WoCompletionGatesChecklist({
       </ul>
       {showBlockingCount && blocking > 0 ? (
         <p className="border-t pt-2 text-xs text-muted-foreground">
-          {t("completion.gates.blockingCount", { count: blocking, done, total: visible.length })}
+          {t("completion.gates.blockingCount", { count: blocking, done, total })}
         </p>
       ) : null}
     </div>
   );
 }
 
+/** Items done out of those asked: one that is not applicable for now counts in neither. */
 export function completionGatesProgress(gates: WoCompletionGate[]): {
   done: number;
   total: number;
 } {
-  const visible = gates.filter((g) => g.required);
+  const asked = gates.filter((g) => g.required && !g.not_applicable);
   return {
-    done: visible.filter((g) => g.passed).length,
-    total: visible.length,
+    done: asked.filter((g) => g.passed).length,
+    total: asked.length,
   };
 }
