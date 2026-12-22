@@ -95,6 +95,13 @@ type ReconcileOrigin = "submit" | "scheduled" | "manual" | "policy" | "startup" 
  */
 const POLICY_REFRESH_INTERVAL_MS = 15 * 60 * 1000;
 
+/**
+ * A licence update refused here for longer than this is told to whoever is signed in: nobody who
+ * can apply it has signed in, and the licence locks the plant when its offline grace ends (72 h
+ * unless the licence says otherwise). Before that, everyday sign-ins stay quiet.
+ */
+const REFUSED_UPDATE_NOTICE_AFTER_MS = 24 * 60 * 60 * 1000;
+
 interface ProductLicenseGateProps {
   children: ReactNode;
 }
@@ -145,6 +152,9 @@ export function ProductLicenseGate({ children }: ProductLicenseGateProps) {
    */
   const [stepUpRetry, setStepUpRetry] = useState<{ run: () => Promise<void> } | null>(null);
   const [confirmingIdentity, setConfirmingIdentity] = useState(false);
+  /** The refusal of a licence update that has waited too long for someone who can apply it. */
+  const [overdueRefusal, setOverdueRefusal] = useState<string | null>(null);
+  const [overdueRefusalHidden, setOverdueRefusalHidden] = useState(false);
   const { withStepUp, StepUpDialogElement } = useStepUp();
   /**
    * The session as the app sees it. The licence commands count a session that must change its
@@ -314,6 +324,10 @@ export function ProductLicenseGate({ children }: ProductLicenseGateProps) {
     setWarning(refusal);
     const stepUp = isStepUpRequiredError(err);
     setStepUpRetry(stepUp ? { run: retry } : null);
+    // Moves only when the licence was applied (or denied, shown full screen).
+    const appliedAt = Date.parse(stateRef.current?.last_reconciled_at ?? "");
+    const waitedTooLong = !(Date.now() - appliedAt < REFUSED_UPDATE_NOTICE_AFTER_MS);
+    setOverdueRefusal(!stepUp && waitedTooLong ? refusal : null);
     // Refused as signed out while a session is held here: it may have been idle-locked or be
     // waiting for a password change since it was last read. Read it again, so the gate offers
     // the unlock or password-change screen (then the refused change is retried).
@@ -342,6 +356,8 @@ export function ProductLicenseGate({ children }: ProductLicenseGateProps) {
       setReconciling(true);
       setWarning(null);
       setStepUpRetry(null);
+      setOverdueRefusal(null);
+      if (origin === "login") setOverdueRefusalHidden(false);
       let reclaimed = false;
       try {
         // Prefer policy-refresh (no slot consumption) when a local activation token exists.
@@ -875,6 +891,19 @@ export function ProductLicenseGate({ children }: ProductLicenseGateProps) {
       {stepUpRetry && warning ? (
         <div className="fixed bottom-4 right-4 z-50 w-[min(28rem,calc(100vw-2rem))]">
           {licenceRefusalBlock}
+        </div>
+      ) : overdueRefusal && !overdueRefusalHidden ? (
+        <div className="fixed bottom-4 right-4 z-50 w-[min(28rem,calc(100vw-2rem))]">
+          <AuthAlert tone="warning">
+            <p>{overdueRefusal}</p>
+            <AuthButton
+              variant="ghost"
+              className="mt-2"
+              onClick={() => setOverdueRefusalHidden(true)}
+            >
+              {t("session.singleAdministrator.dismiss")}
+            </AuthButton>
+          </AuthAlert>
         </div>
       ) : null}
     </>
