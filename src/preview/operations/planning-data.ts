@@ -164,7 +164,7 @@ function capacityRows() {
   for (const t of TEAMS) {
     for (let d = 0; d < 14; d++) {
       const dow = new Date(NOW.getTime() + d * 86_400_000).getDay();
-      const off = dow === 0 || dow === 6;
+      const off = dow === 5 || dow === 6;
       const available = off ? 0 : 16;
       const committed = off ? 0 : ([6, 14, 9, 18, 4][(d + t.id) % 5] ?? 8);
       rows.push({
@@ -323,6 +323,9 @@ export const PLANNING_ANSWERS: Record<string, Answer> = {
         equipment_label: "ECH-12 — Échangeur de refroidissement",
       },
     ],
+    rest_days: Array.from({ length: 14 }, (_, d) => new Date(NOW.getTime() + d * 86_400_000))
+      .filter((day) => day.getDay() === 5 || day.getDay() === 6)
+      .map((day) => day.toISOString().slice(0, 10)),
   }),
   list_org_tree: () => [
     orgRow(1, "USINE", "Usine de Bordj", null, 0, "plant", false, 2),

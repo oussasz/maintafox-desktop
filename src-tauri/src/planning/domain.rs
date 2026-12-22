@@ -398,6 +398,10 @@ pub struct PlanningGanttSnapshot {
     /// Planned OTs without a commitment in the period (not counted in `capacity`).
     #[serde(default)]
     pub proposed_work_orders: Vec<ProposedWorkOrder>,
+    /// Days of the period (`YYYY-MM-DD`) off on the site of every crew shown: weekly rest days
+    /// of the site week in force, and holidays.
+    #[serde(default)]
+    pub rest_days: Vec<String>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]

@@ -1,6 +1,6 @@
 //! Personnel availability computations and block mutations.
 
-use std::collections::HashMap;
+use std::collections::{BTreeSet, HashMap};
 
 use chrono::Utc;
 use sea_orm::{ConnectionTrait, DatabaseConnection, DbBackend, Statement, TransactionTrait};
@@ -9,6 +9,7 @@ use serde::{Deserialize, Serialize};
 use super::domain::PersonnelAvailabilityState;
 
 use crate::errors::{AppError, AppResult};
+use crate::personnel::calendar::shared_rest_days;
 use crate::personnel::capacity::PersonDayCapacity;
 
 pub use super::domain::PersonnelAvailabilityBlock;
@@ -43,6 +44,8 @@ pub struct AvailabilityCalendarEntry {
     pub available_minutes: i64,
     pub has_critical_block: bool,
     pub block_types: Vec<String>,
+    /// The person's site has this day off: weekly rest day in force, or holiday.
+    pub is_site_rest_day: bool,
 }
 
 #[derive(Debug, Clone, Deserialize)]
@@ -253,9 +256,16 @@ pub async fn list_availability_calendar(
     // Each person's days, computed once.
     let mut days_of: HashMap<i64, HashMap<String, PersonDayCapacity>> = HashMap::new();
     let mut critical_of: HashMap<i64, Vec<(chrono::NaiveDateTime, chrono::NaiveDateTime)>> = HashMap::new();
+    // Each site's days off, computed once.
+    let mut site_rest_of: HashMap<Option<i64>, BTreeSet<String>> = HashMap::new();
     let mut out = Vec::with_capacity(rows.len());
     for row in rows {
         let personnel_id: i64 = row.try_get("", "personnel_id").unwrap_or_default();
+        let entity_id: Option<i64> = row.try_get("", "entity_id").unwrap_or(None);
+        if let std::collections::hash_map::Entry::Vacant(slot) = site_rest_of.entry(entity_id) {
+            let days = shared_rest_days(db, &BTreeSet::from([entity_id]), from, to).await?;
+            slot.insert(days.iter().map(ToString::to_string).collect());
+        }
         if let std::collections::hash_map::Entry::Vacant(slot) = days_of.entry(personnel_id) {
             let days = crate::personnel::capacity::person_capacity_span(db, personnel_id, from, to).await?;
             slot.insert(days.into_iter().map(|d| (d.day.clone(), d)).collect());
@@ -272,11 +282,14 @@ pub async fn list_availability_calendar(
                 .get(&personnel_id)
                 .is_some_and(|blocks| blocks.iter().any(|(bs, be)| *bs < e && *be > s))
         });
+        let is_site_rest_day = site_rest_of
+            .get(&entity_id)
+            .is_some_and(|days| days.contains(&work_date));
         out.push(AvailabilityCalendarEntry {
             personnel_id,
             employee_code: row.try_get("", "employee_code").unwrap_or_default(),
             full_name: row.try_get("", "full_name").unwrap_or_default(),
-            entity_id: row.try_get("", "entity_id").unwrap_or(None),
+            entity_id,
             entity_name: row.try_get("", "entity_name").unwrap_or(None),
             team_id: row.try_get("", "team_id").unwrap_or(None),
             team_name: row.try_get("", "team_name").unwrap_or(None),
@@ -288,6 +301,7 @@ pub async fn list_availability_calendar(
             available_minutes: day.map_or(0, |d| d.available_minutes),
             has_critical_block,
             block_types: day.map(|d| d.absence_types.clone()).unwrap_or_default(),
+            is_site_rest_day,
         });
     }
     Ok(out)

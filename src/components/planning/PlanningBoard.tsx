@@ -393,6 +393,7 @@ export function PlanningBoard({
             }
           : {})}
         timeRangeHighlights={highlights}
+        restDays={gantt?.rest_days}
         loading={loading}
         error={error}
         emptyTitle={emptyTitle}

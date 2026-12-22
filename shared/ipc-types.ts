@@ -7660,6 +7660,8 @@ export interface AvailabilityCalendarEntry {
   available_minutes: number;
   has_critical_block: boolean;
   block_types: string[];
+  /** The person's site has this day off: weekly rest day in force, or holiday. */
+  is_site_rest_day: boolean;
 }
 
 export interface TeamCapacityFilter {
@@ -10129,6 +10131,8 @@ export interface PlanningGanttSnapshot {
   crew_lanes: PlanningCrewLane[];
   /** Planned OTs without a commitment in the period; not counted in `capacity`. */
   proposed_work_orders: ProposedWorkOrder[];
+  /** Days (`YYYY-MM-DD`) off on the site of every crew shown: weekly rest days and holidays. */
+  rest_days: string[];
 }
 
 export interface NotifyTeamsInput {

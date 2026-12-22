@@ -3,7 +3,7 @@ import type { ReactNode } from "react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { AvailabilityCalendar } from "@/components/personnel/AvailabilityCalendar";
-import { toLocalIsoDate } from "@/components/personnel/availability-model";
+import { sharedRestDays, toLocalIsoDate } from "@/components/personnel/availability-model";
 import type { AvailabilityCalendarEntry, PersonnelAvailabilityBlock } from "@shared/ipc-types";
 
 // A stable `t` like the real one (a new function per render would re-run every memo).
@@ -76,6 +76,7 @@ function entry(personnel_id: number, name: string): AvailabilityCalendarEntry {
     available_minutes: 480,
     has_critical_block: false,
     block_types: [],
+    is_site_rest_day: false,
   };
 }
 
@@ -138,5 +139,27 @@ describe("AvailabilityCalendar", () => {
       expect(screen.getByTestId("row-1")).toHaveTextContent("availability.badges.unknown"),
     );
     expect(screen.getByTestId("row-2")).not.toHaveTextContent("availability.badges.unknown");
+  });
+});
+
+describe("Rest days shaded on the availability timeline", () => {
+  it("are the days off on the site of every person listed", () => {
+    const day = (id: number, work_date: string, is_site_rest_day: boolean) => ({
+      ...entry(id, `Person ${id}`),
+      work_date,
+      is_site_rest_day,
+    });
+    // Person 1's site rests Friday 16 and Saturday 17, person 2's Saturday 17 and Sunday 18.
+    const rows = [
+      day(1, "2026-10-16", true),
+      day(1, "2026-10-17", true),
+      day(1, "2026-10-18", false),
+      day(2, "2026-10-16", false),
+      day(2, "2026-10-17", true),
+      day(2, "2026-10-18", true),
+    ];
+    expect(sharedRestDays(rows.slice(0, 3))).toEqual(["2026-10-16", "2026-10-17"]);
+    expect(sharedRestDays(rows)).toEqual(["2026-10-17"]);
+    expect(sharedRestDays([])).toEqual([]);
   });
 });

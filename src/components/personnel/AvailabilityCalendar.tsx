@@ -25,6 +25,7 @@ import {
   CELL_STATE_CLASS,
   deriveCellState,
   eachDateInclusive,
+  sharedRestDays,
   parseBlockTimeMs,
   toLocalIsoDate,
   type AvailabilityViewMode,
@@ -301,6 +302,7 @@ export const AvailabilityCalendar = forwardRef<
 
   const dates = useMemo(() => eachDateInclusive(dateFrom, dateTo), [dateFrom, dateTo]);
   const people = useMemo(() => buildPersonRows(rows), [rows]);
+  const restDays = useMemo(() => sharedRestDays(rows), [rows]);
 
   const personOptions = useMemo(
     () =>
@@ -677,6 +679,7 @@ export const AvailabilityCalendar = forwardRef<
               loading={loading}
               error={error != null ? appErrorReason(error) : null}
               emptyTitle={t("availability.empty")}
+              restDays={restDays}
               className="min-h-0 flex-1"
             />
           ) : (

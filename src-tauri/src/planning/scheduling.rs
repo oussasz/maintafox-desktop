@@ -6,6 +6,7 @@ use serde_json::{json, Value};
 
 use crate::errors::{AppError, AppResult};
 use crate::notifications::emitter::{emit_event, NotificationEventInput};
+use crate::personnel::calendar::shared_rest_days;
 use crate::{activity, notifications};
 
 use super::break_in_approval::{self, ForcedCheck};
@@ -2890,6 +2891,18 @@ pub async fn get_planning_gantt_snapshot(
     let proposed_work_orders =
         list_proposed_work_orders(db, &filter.period_start, &filter.period_end, filter.team_id).await?;
 
+    let rest_days: Vec<String> = match (parse_day(&filter.period_start), parse_day(&filter.period_end)) {
+        (Ok(first), Ok(last)) => {
+            let sites = board_sites(db, filter.team_id).await?;
+            shared_rest_days(db, &sites, first, last)
+                .await?
+                .iter()
+                .map(ToString::to_string)
+                .collect()
+        }
+        _ => Vec::new(),
+    };
+
     Ok(PlanningGanttSnapshot {
         period_start: filter.period_start,
         period_end: filter.period_end,
@@ -2899,7 +2912,30 @@ pub async fn get_planning_gantt_snapshot(
         assignee_lanes,
         crew_lanes,
         proposed_work_orders,
+        rest_days,
     })
+}
+
+/// Sites of the crews the board shows (`None`: a crew without a site, or no crew at all yet).
+async fn board_sites(db: &DatabaseConnection, team_id: Option<i64>) -> AppResult<BTreeSet<Option<i64>>> {
+    let mut sites = db
+        .query_all(Statement::from_sql_and_values(
+            DbBackend::Sqlite,
+            "SELECT DISTINCT primary_node_id FROM teams
+             WHERE id = ? OR (? IS NULL AND status = 'active' AND deleted_at IS NULL)",
+            [team_id.into(), team_id.into()],
+        ))
+        .await?
+        .iter()
+        .map(|r| {
+            r.try_get::<Option<i64>>("", "primary_node_id")
+                .map_err(|e| decode_err("primary_node_id", e))
+        })
+        .collect::<AppResult<BTreeSet<_>>>()?;
+    if sites.is_empty() {
+        sites.insert(None);
+    }
+    Ok(sites)
 }
 
 /// An instant stored in UTC, printed in this PC's local time in the report language; text that is

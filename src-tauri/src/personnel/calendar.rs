@@ -3,7 +3,7 @@
 //! date, for every site or for one organisation node and everything under it (Friday–Saturday by
 //! default).
 
-use std::collections::HashMap;
+use std::collections::{BTreeSet, HashMap};
 
 use chrono::NaiveDate;
 use sea_orm::{ConnectionTrait, DatabaseConnection, DbBackend, Statement, TransactionTrait};
@@ -463,10 +463,10 @@ impl SiteWeekBook {
 }
 
 /// Active holidays of a site between two days (inclusive): its own, its parents' and the ones of
-/// every site.
+/// every site (only those when there is no site).
 pub async fn site_holidays(
     db: &impl ConnectionTrait,
-    entity_id: i64,
+    entity_id: Option<i64>,
     from: NaiveDate,
     to: NaiveDate,
 ) -> AppResult<Vec<NaiveDate>> {
@@ -494,4 +494,30 @@ pub async fn site_holidays(
                 .map_err(|e| decode_err("holiday_date", e))
         })
         .collect()
+}
+
+/// Days of `[from, to]` that every one of `sites` has off: a weekly rest day or a holiday of its
+/// own calendar. `None` stands for a crew or a person without a site, who follows the calendar
+/// of every site.
+pub async fn shared_rest_days(
+    db: &impl ConnectionTrait,
+    sites: &BTreeSet<Option<i64>>,
+    from: NaiveDate,
+    to: NaiveDate,
+) -> AppResult<BTreeSet<NaiveDate>> {
+    let mut shared: Option<BTreeSet<NaiveDate>> = None;
+    for site in sites {
+        let book = SiteWeekBook::load(db, *site).await?;
+        let mut off: BTreeSet<NaiveDate> = site_holidays(db, *site, from, to).await?.into_iter().collect();
+        off.extend(
+            from.iter_days()
+                .take_while(|d| *d <= to)
+                .filter(|d| book.is_rest_day(*d)),
+        );
+        shared = Some(match shared {
+            Some(days) => days.intersection(&off).copied().collect(),
+            None => off,
+        });
+    }
+    Ok(shared.unwrap_or_default())
 }

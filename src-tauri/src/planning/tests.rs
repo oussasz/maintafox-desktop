@@ -3766,6 +3766,48 @@ async fn a_site_week_runs_from_the_day_after_its_weekend_and_needs_a_weekend() {
     );
 }
 
+/// The board shades the days off on the site of every crew it shows, from the site week in force
+/// and the holidays.
+#[tokio::test]
+async fn the_board_gives_the_rest_days_shared_by_the_sites_it_shows() {
+    let db = setup_db().await;
+    let (_, team_a) = weekly_site(&db, "RA").await;
+    let (site_b, team_b) = weekly_site(&db, "RB").await;
+    exec_sql(
+        &db,
+        &format!(
+            "INSERT INTO site_work_weeks (entity_sync_id, entity_id, effective_from, weekend_days, created_at, updated_at)
+             VALUES ('wk-rest-b', {site_b}, '2026-01-01', '6,7', '2026-01-01T00:00:00Z', '2026-01-01T00:00:00Z')"
+        ),
+    )
+    .await;
+    exec_sql(
+        &db,
+        "INSERT INTO work_calendar_holidays (entity_sync_id, holiday_date, label, entity_id, is_active, created_at, updated_at)
+         VALUES ('wk-rest-holiday', '2026-05-06', 'Fête', NULL, 1, '2026-01-01T00:00:00Z', '2026-01-01T00:00:00Z')",
+    )
+    .await;
+    // Monday 2026-05-04 to Sunday 2026-05-10.
+    for (team_id, expected) in [
+        (Some(team_a), vec!["2026-05-06", "2026-05-08", "2026-05-09"]),
+        (Some(team_b), vec!["2026-05-06", "2026-05-09", "2026-05-10"]),
+        (None, vec!["2026-05-06", "2026-05-09"]),
+    ] {
+        let snapshot = scheduling::get_planning_gantt_snapshot(
+            &db,
+            PlanningGanttFilter {
+                period_start: "2026-05-04T00:00:00Z".to_string(),
+                period_end: "2026-05-10T23:00:00Z".to_string(),
+                team_id,
+            },
+            &crate::planning::domain::AbsenceAccess::full_for_tests(),
+        )
+        .await
+        .expect("snapshot");
+        assert_eq!(snapshot.rest_days, expected, "{team_id:?}");
+    }
+}
+
 #[tokio::test]
 async fn a_frozen_week_changes_only_through_break_ins_and_a_four_eyes_unfreeze() {
     let db = setup_db().await;
