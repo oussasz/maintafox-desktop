@@ -3,12 +3,14 @@
  * (valid, runs out soon, expired, waiting for verification, self-declared). A click opens the
  * person's qualification sheet to record or renew.
  */
-import { Grid3x3 } from "lucide-react";
+import { Grid3x3, LayoutGrid } from "lucide-react";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
 
+import { ChartCard, ChartLegend, DV } from "@/components/dataviz";
 import { SmartFilterBar } from "@/components/filters/SmartFilterBar";
 import type { SmartFilterDef } from "@/components/filters/smart-filter-types";
+import { HEATMAP_CHROME, PinnedHeatmap } from "@/components/personnel/PinnedHeatmap";
 import { ErrorState, LoadingState } from "@/components/ui/data-state";
 import { EmptyState } from "@/components/ui/empty-state";
 import { StatusChip } from "@/components/ui/status-chip";
@@ -31,6 +33,10 @@ import { MATRIX_CELL_TONE } from "./qualification-tones";
 const PROBLEM_STATUSES = new Set(["expired", "expiring_soon", "pending", "rejected"]);
 /** Cell states for which clicking opens the "record / renew" form directly. */
 const RENEWABLE = new Set(["expired", "expiring_soon", "rejected"]);
+/** Card height: the column header of the grid, then one line a person, up to a screenful. */
+const GRID_HEAD = 216;
+const GRID_ROW = 46;
+const CARD_MAX = 610;
 
 export interface QualificationMatrixViewProps {
   teams: TeamSummary[];
@@ -183,6 +189,133 @@ export function QualificationMatrixView({
     });
   };
 
+  const renderGrid = () => (
+    <div className="h-full overflow-auto rounded-tile border border-surface-border">
+      <table className="border-collapse text-xs">
+        <caption className="sr-only">{t("matrix.caption")}</caption>
+        <thead className="sticky top-0 z-20 bg-surface-1">
+          <tr>
+            <th
+              scope="col"
+              className="sticky left-0 z-30 min-w-[220px] border-b border-r border-surface-border bg-surface-1 px-3 py-2 text-left text-sm font-semibold"
+            >
+              {t("col.person")}
+            </th>
+            {columns.map((c) => (
+              <th
+                key={c.key}
+                scope="col"
+                title={c.label}
+                className="h-48 min-w-[44px] border-b border-surface-border px-1 align-bottom font-medium text-text-secondary"
+              >
+                <span className="inline-block max-h-44 overflow-hidden text-ellipsis whitespace-nowrap [writing-mode:vertical-rl] rotate-180">
+                  {c.kind === "skill" ? c.label : c.code}
+                </span>
+              </th>
+            ))}
+          </tr>
+        </thead>
+        <tbody>
+          {rows.map((row) => (
+            <tr key={row.personnel_id} className="hover:bg-surface-2/50">
+              <th
+                scope="row"
+                className="sticky left-0 z-10 border-b border-r border-surface-border bg-surface-0 px-3 py-1.5 text-left font-normal"
+              >
+                <button
+                  type="button"
+                  className="text-left text-sm font-medium text-text-primary hover:underline focus:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                  onClick={() => setOpen({ row, column: null, cell: null })}
+                >
+                  {row.full_name}
+                </button>
+                <div className="text-[11px] text-text-muted">
+                  {[row.employee_code, row.company_name ?? row.team_name]
+                    .filter(Boolean)
+                    .join(" · ")}
+                </div>
+              </th>
+              {columns.map((col) => {
+                const cell = cellIndex.get(`${row.personnel_id}|${col.key}`);
+                return (
+                  <td key={col.key} className="border-b border-surface-border p-0.5 text-center">
+                    <button
+                      type="button"
+                      aria-label={cellLabel(row, col, cell)}
+                      title={cellLabel(row, col, cell)}
+                      onClick={() => setOpen({ row, column: col, cell: cell ?? null })}
+                      className={cn(
+                        "flex h-8 w-10 items-center justify-center rounded-control border text-[11px] tabular-nums focus:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+                        cell
+                          ? mfTone[MATRIX_CELL_TONE[cell.status]].chip
+                          : "border-transparent text-text-muted hover:border-surface-border",
+                      )}
+                    >
+                      {cell
+                        ? col.kind === "skill"
+                          ? cell.level
+                          : (cell.expires_at?.slice(2, 7) ?? "∞")
+                        : "·"}
+                    </button>
+                  </td>
+                );
+              })}
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </div>
+  );
+
+  const cardHeight = Math.min(CARD_MAX, GRID_HEAD + rows.length * GRID_ROW);
+
+  // Every person and qualification at once, to see where the gaps are; the grid records them.
+  const renderOverview = () => {
+    const cells = rows.map((row) =>
+      columns.map((col) => cellIndex.get(`${row.personnel_id}|${col.key}`)),
+    );
+    // Few people: cells as tall as the grid's rows; many: shorter ones, and the card scrolls.
+    const fit = Math.floor((cardHeight - HEATMAP_CHROME - 34) / Math.max(1, rows.length));
+    const rowHeight = Math.max(26, Math.min(GRID_ROW, fit));
+    const waiting = "color-mix(in srgb, var(--dv-1) 44%, var(--surface-1))";
+    return (
+      <div className="flex h-full flex-col gap-f8">
+        <ChartLegend
+          items={[
+            { label: t("cellStatus.valid"), color: "var(--dv-1)", kind: "bar" },
+            { label: t("matrix.legendWaiting"), color: waiting, kind: "bar" },
+            { label: t("cellStatus.expiring_soon"), color: DV.hi, kind: "bar" },
+            { label: t("matrix.legendExpired"), color: DV.bad, kind: "bar" },
+            { label: t("matrix.notHeld"), color: "var(--surface-2)", kind: "bar" },
+          ]}
+        />
+        <div className="min-h-0 flex-1">
+          <PinnedHeatmap
+            people={rows.map((r) => ({ name: r.full_name, code: r.employee_code }))}
+            columns={columns.map((c) => (c.kind === "skill" ? c.label : c.code))}
+            values={cells.map((line) =>
+              line.map((c) => (!c ? 0 : c.status === "valid" ? 1 : 0.35)),
+            )}
+            hot={cells.map((line) => line.map((c) => c?.status === "expiring_soon"))}
+            bad={cells.map((line) =>
+              line.map((c) => c?.status === "expired" || c?.status === "rejected"),
+            )}
+            cellValue={cells.map((line) =>
+              line.map((c) => (c ? t(`cellStatus.${c.status}`) : t("matrix.notHeld"))),
+            )}
+            details={cells.map((line) =>
+              line.map((c) =>
+                c?.expires_at ? `${t("col.expires")} ${formatDate(c.expires_at)}` : undefined,
+              ),
+            )}
+            unit={t("col.status")}
+            rowHeight={rowHeight}
+          />
+        </div>
+      </div>
+    );
+  };
+
   return (
     <div className="space-y-3">
       <SmartFilterBar
@@ -247,87 +380,60 @@ export function QualificationMatrixView({
           {...(matrix?.rows.length ? {} : { description: t("matrix.emptyHint") })}
         />
       ) : (
-        <div
-          className="overflow-auto rounded-tile border border-surface-border"
-          style={{ maxHeight: "70vh" }}
-        >
-          <table className="border-collapse text-xs">
-            <caption className="sr-only">{t("matrix.caption")}</caption>
-            <thead className="sticky top-0 z-20 bg-surface-1">
-              <tr>
-                <th
-                  scope="col"
-                  className="sticky left-0 z-30 min-w-[220px] border-b border-r border-surface-border bg-surface-1 px-3 py-2 text-left text-sm font-semibold"
-                >
-                  {t("col.person")}
-                </th>
-                {columns.map((c) => (
-                  <th
-                    key={c.key}
-                    scope="col"
-                    title={c.label}
-                    className="h-48 min-w-[44px] border-b border-surface-border px-1 align-bottom font-medium text-text-secondary"
-                  >
-                    <span className="inline-block max-h-44 overflow-hidden text-ellipsis whitespace-nowrap [writing-mode:vertical-rl] rotate-180">
-                      {c.kind === "skill" ? c.label : c.code}
-                    </span>
-                  </th>
-                ))}
-              </tr>
-            </thead>
-            <tbody>
-              {rows.map((row) => (
-                <tr key={row.personnel_id} className="hover:bg-surface-2/50">
-                  <th
-                    scope="row"
-                    className="sticky left-0 z-10 border-b border-r border-surface-border bg-surface-0 px-3 py-1.5 text-left font-normal"
-                  >
-                    <button
-                      type="button"
-                      className="text-left text-sm font-medium text-text-primary hover:underline focus:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-                      onClick={() => setOpen({ row, column: null, cell: null })}
-                    >
-                      {row.full_name}
-                    </button>
-                    <div className="text-[11px] text-text-muted">
-                      {[row.employee_code, row.company_name ?? row.team_name]
-                        .filter(Boolean)
-                        .join(" · ")}
-                    </div>
-                  </th>
-                  {columns.map((col) => {
-                    const cell = cellIndex.get(`${row.personnel_id}|${col.key}`);
-                    return (
-                      <td
-                        key={col.key}
-                        className="border-b border-surface-border p-0.5 text-center"
-                      >
-                        <button
-                          type="button"
-                          aria-label={cellLabel(row, col, cell)}
-                          title={cellLabel(row, col, cell)}
-                          onClick={() => setOpen({ row, column: col, cell: cell ?? null })}
-                          className={cn(
-                            "flex h-8 w-10 items-center justify-center rounded-control border text-[11px] tabular-nums focus:outline-none focus-visible:ring-2 focus-visible:ring-ring",
-                            cell
-                              ? mfTone[MATRIX_CELL_TONE[cell.status]].chip
-                              : "border-transparent text-text-muted hover:border-surface-border",
-                          )}
-                        >
-                          {cell
-                            ? col.kind === "skill"
-                              ? cell.level
-                              : (cell.expires_at?.slice(2, 7) ?? "∞")
-                            : "·"}
-                        </button>
-                      </td>
-                    );
-                  })}
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
+        <ChartCard
+          testId="qualification-matrix-card"
+          title={t("matrix.title")}
+          exportName="qualification-matrix"
+          height={cardHeight}
+          views={[
+            { id: "grid", label: t("matrix.viewGrid"), icon: Grid3x3, render: renderGrid },
+            {
+              id: "overview",
+              label: t("matrix.viewOverview"),
+              icon: LayoutGrid,
+              render: renderOverview,
+            },
+          ]}
+          table={{
+            columns: [
+              { key: "person", label: t("col.person") },
+              { key: "code", label: t("col.code") },
+              { key: "qualification", label: t("matrix.colQualification") },
+              { key: "status", label: t("col.status") },
+              { key: "level", label: t("col.level"), align: "end" },
+              { key: "expires", label: t("col.expires") },
+            ],
+            rows: rows.flatMap((row) => {
+              const person = { person: row.full_name, code: row.employee_code };
+              const held = columns.flatMap((col) => {
+                const cell = cellIndex.get(`${row.personnel_id}|${col.key}`);
+                return cell
+                  ? [
+                      {
+                        ...person,
+                        qualification: col.label,
+                        status: t(`cellStatus.${cell.status}`),
+                        level: cell.level ?? "",
+                        expires: cell.expires_at ? formatDate(cell.expires_at) : "",
+                      },
+                    ]
+                  : [];
+              });
+              // Someone who holds none of the listed qualifications stays in the list.
+              return held.length
+                ? held
+                : [
+                    {
+                      ...person,
+                      qualification: "—",
+                      status: t("matrix.notHeld"),
+                      level: "",
+                      expires: "",
+                    },
+                  ];
+            }),
+          }}
+        />
       )}
 
       {open ? (

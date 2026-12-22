@@ -160,7 +160,14 @@
     "cellNone": "{{person}} — {{qualification}} : non détenue",
     "empty": "Personne dans le registre pour l'instant",
     "emptyHint": "Ajoutez les personnes dans Personnel, puis enregistrez ici leurs habilitations et compétences.",
-    "noMatch": "Aucune personne ni habilitation ne correspond à ces filtres"
+    "noMatch": "Aucune personne ni habilitation ne correspond à ces filtres",
+    "title": "Matrice",
+    "viewGrid": "Grille",
+    "viewOverview": "Vue compacte",
+    "notHeld": "Non détenue",
+    "legendWaiting": "À vérifier ou non validée",
+    "legendExpired": "Échue ou refusée",
+    "colQualification": "Habilitation ou compétence"
   },
   "sheet": {
     "description": "Habilitations, certifications et compétences de cette personne.",

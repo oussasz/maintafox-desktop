@@ -148,4 +148,15 @@ describe("QualificationMatrixView", () => {
     await waitFor(() => expect(screen.queryByText("Karim Électricien")).not.toBeInTheDocument());
     expect(screen.getByText("Samir Sous-traitant")).toBeInTheDocument();
   });
+
+  it("offers the held qualifications as a table and a compact overview", async () => {
+    render(<QualificationMatrixView teams={[]} companies={[]} />);
+    fireEvent.click(await screen.findByRole("tab", { name: "dataviz.table" }));
+    expect(
+      screen.getByRole("row", { name: /Samir Sous-traitant EXT-1 Electrical B2V Expired/ }),
+    ).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("tab", { name: enTraining.matrix.viewOverview }));
+    expect(screen.getByText(enTraining.matrix.legendExpired)).toBeInTheDocument();
+    expect(screen.queryByRole("table")).not.toBeInTheDocument();
+  });
 });

@@ -389,7 +389,9 @@
         "capacity": "Capacité",
         "skills": "Compétences",
         "succession": "Succession"
-      }
+      },
+      "skillMap": "Compétences par technicien",
+      "skillMapView": "Carte"
     },
     "actions": {
       "create": "Créer une équipe",

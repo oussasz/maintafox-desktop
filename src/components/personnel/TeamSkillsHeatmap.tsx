@@ -1,14 +1,16 @@
 /**
- * People × skills coverage heatmap for a crew (read-only).
+ * People × skills coverage heatmap for a crew (read-only), on the shared chart system: covered in
+ * the series colour, expired in the critical colour, missing left blank; the same cells as a table.
  */
 
+import { Grid3x3 } from "lucide-react";
 import { useMemo } from "react";
 import { useTranslation } from "react-i18next";
 
+import { ChartCard, DV } from "@/components/dataviz";
+import { HEATMAP_CHROME, PinnedHeatmap } from "@/components/personnel/PinnedHeatmap";
 import { EmptyState } from "@/components/ui/empty-state";
-import { RESOURCE_TIMELINE_STATE_CLASS } from "@/design-system/resource-timeline-tokens";
 import { formatPersonLabel } from "@/lib/display";
-import { cn } from "@/lib/utils";
 import type { SkillMatrixRow } from "@shared/ipc-types";
 
 export type TeamSkillsHeatmapProps = {
@@ -19,17 +21,16 @@ export type TeamSkillsHeatmapProps = {
 
 type Coverage = "active" | "expired" | "missing";
 
-function coverageClass(status: string): string {
-  if (status === "active") return RESOURCE_TIMELINE_STATE_CLASS.free;
-  if (status === "expired") return RESOURCE_TIMELINE_STATE_CLASS.critical;
-  return RESOURCE_TIMELINE_STATE_CLASS.rest;
-}
+const CARD_MAX = 377;
+const ROW = 32;
+
+type Person = { id: number; name: string; code: string };
 
 export function TeamSkillsHeatmap({ rows, loading, error }: TeamSkillsHeatmapProps) {
   const { t } = useTranslation("personnel");
 
   const { people, skills, cell } = useMemo(() => {
-    const peopleMap = new Map<number, { id: number; name: string; code: string }>();
+    const peopleMap = new Map<number, Person>();
     const skillsMap = new Map<string, string>();
     const cells = new Map<string, Coverage>();
 
@@ -65,52 +66,56 @@ export function TeamSkillsHeatmap({ rows, loading, error }: TeamSkillsHeatmapPro
     return <EmptyState title={t("crews.detail.emptySkills")} />;
   }
 
+  const states = people.map((p) =>
+    skills.map((s): Coverage => cell.get(`${p.id}:${s.code}`) ?? "missing"),
+  );
+  const statusText = (s: Coverage) => t(`crews.detail.coverageStatus.${s}`);
+
   return (
-    <div className="overflow-auto rounded-tile border border-surface-border">
-      <table className="min-w-full border-collapse text-xs">
-        <thead>
-          <tr className="bg-muted/40">
-            <th className="sticky left-0 z-10 bg-muted/40 px-2 py-2 text-left font-medium">
-              {t("crews.detail.skillMapPerson")}
-            </th>
-            {skills.map((s) => (
-              <th
-                key={s.code}
-                className="max-w-[88px] truncate px-1.5 py-2 text-left font-medium"
-                title={s.label}
-              >
-                {s.label}
-              </th>
-            ))}
-          </tr>
-        </thead>
-        <tbody>
-          {people.map((p) => (
-            <tr key={p.id} className="border-t border-surface-border">
-              <td className="sticky left-0 z-10 bg-surface-1 px-2 py-1.5 font-medium">
-                {formatPersonLabel(p.name)}
-                <span className="ml-1 text-[10px] text-text-muted">{p.code}</span>
-              </td>
-              {skills.map((s) => {
-                const status = cell.get(`${p.id}:${s.code}`) ?? "missing";
-                return (
-                  <td key={s.code} className="px-1 py-1">
-                    <span
-                      className={cn(
-                        "inline-flex min-w-[3.5rem] justify-center rounded-tile border px-1 py-0.5",
-                        coverageClass(status),
-                      )}
-                      title={t(`crews.detail.coverageStatus.${status}`)}
-                    >
-                      {t(`crews.detail.coverageStatus.${status}`)}
-                    </span>
-                  </td>
-                );
-              })}
-            </tr>
-          ))}
-        </tbody>
-      </table>
-    </div>
+    <ChartCard
+      testId="team-skills-card"
+      title={t("crews.detail.skillMap")}
+      exportName="team-skills"
+      height={Math.min(CARD_MAX, HEATMAP_CHROME + people.length * ROW)}
+      legend={[
+        { label: statusText("active"), color: "var(--dv-1)", kind: "bar" },
+        { label: statusText("expired"), color: DV.bad, kind: "bar" },
+        { label: statusText("missing"), color: "var(--surface-2)", kind: "bar" },
+      ]}
+      views={[
+        {
+          id: "heat",
+          label: t("crews.detail.skillMapView"),
+          icon: Grid3x3,
+          render: () => (
+            <PinnedHeatmap
+              people={people.map((p) => ({ name: formatPersonLabel(p.name), code: p.code }))}
+              columns={skills.map((s) => s.label)}
+              values={states.map((line) => line.map((s) => (s === "active" ? 1 : 0)))}
+              bad={states.map((line) => line.map((s) => s === "expired"))}
+              cellValue={states.map((line) => line.map(statusText))}
+              unit={t("crews.detail.coverage")}
+              rowHeight={ROW}
+            />
+          ),
+        },
+      ]}
+      table={{
+        columns: [
+          { key: "person", label: t("crews.detail.skillMapPerson") },
+          { key: "code", label: t("list.columns.code") },
+          { key: "skill", label: t("crews.detail.skill") },
+          { key: "coverage", label: t("crews.detail.coverage") },
+        ],
+        rows: people.flatMap((p, i) =>
+          skills.map((s, j) => ({
+            person: formatPersonLabel(p.name),
+            code: p.code,
+            skill: s.label,
+            coverage: statusText(states[i]?.[j] ?? "missing"),
+          })),
+        ),
+      }}
+    />
   );
 }

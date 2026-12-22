@@ -160,7 +160,14 @@
     "cellNone": "{{person}} — {{qualification}}: not held",
     "empty": "Nobody in the register yet",
     "emptyHint": "Add people in Personnel, then record their certifications and skills here.",
-    "noMatch": "No person or qualification matches these filters"
+    "noMatch": "No person or qualification matches these filters",
+    "title": "Matrix",
+    "viewGrid": "Grid",
+    "viewOverview": "Overview",
+    "notHeld": "Not held",
+    "legendWaiting": "To verify or not validated",
+    "legendExpired": "Expired or rejected",
+    "colQualification": "Certification or skill"
   },
   "sheet": {
     "description": "Certifications, authorisations and skills of this person.",

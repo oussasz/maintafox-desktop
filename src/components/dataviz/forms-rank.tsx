@@ -371,6 +371,10 @@ export function Heatmap({
   valueSuffix = "",
   hot: hotCells,
   details,
+  cellValue,
+  max: maxValue,
+  bad,
+  bare,
 }: {
   rows: string[];
   cols: string[];
@@ -386,13 +390,26 @@ export function Heatmap({
   hot?: boolean[][];
   /** Extra tooltip lines per cell (same shape as `values`). */
   details?: (string | undefined)[][];
+  /** Tooltip text of a cell instead of its number (states rather than quantities). */
+  cellValue?: string[][];
+  /** The value drawn darkest, when the largest one present must not set it. */
+  max?: number;
+  /** Cells in the critical colour, ahead of `hot`. */
+  bad?: boolean[][];
+  /**
+   * Cells only, edge to edge: the caller draws the row and column names (to keep them in view).
+   * The cell text is then the browser's own tooltip, which cannot widen the caller's scroll box.
+   */
+  bare?: boolean;
 }) {
   const t = useDvT();
   const [tip, setTip] = useState<TipState | null>(null);
   // The row names set the left margin (about 6.3 px a character at 11 px), never below 128.
   const nameChars = Math.min(30, Math.max(0, ...rows.map((r) => r.length)));
-  const m = { l: Math.max(128, Math.round(nameChars * 6.3) + 24), r: 14, t: 6, b: 40 };
-  const max = (hotCells ? undefined : hotAbove) ?? d3.max(values.flat()) ?? 1;
+  const m = bare
+    ? { l: 0, r: 0, t: 0, b: 0 }
+    : { l: Math.max(128, Math.round(nameChars * 6.3) + 24), r: 14, t: 6, b: 40 };
+  const max = maxValue ?? (hotCells ? undefined : hotAbove) ?? d3.max(values.flat()) ?? 1;
   return (
     <ChartBox height={height} tip={tip}>
       {(w) => {
@@ -406,21 +423,25 @@ export function Heatmap({
             <g transform={`translate(${m.l},${m.t})`}>
               {rows.map((r, i) => (
                 <g key={r}>
-                  <text
-                    x={-10}
-                    y={i * rh + rh / 2}
-                    dy="0.32em"
-                    textAnchor="end"
-                    className={T_LABEL}
-                  >
-                    {r}
-                  </text>
+                  {bare ? null : (
+                    <text
+                      x={-10}
+                      y={i * rh + rh / 2}
+                      dy="0.32em"
+                      textAnchor="end"
+                      className={T_LABEL}
+                    >
+                      {r}
+                    </text>
+                  )}
                   {cols.map((c, j) => {
                     const v = values[i]?.[j] ?? 0;
                     const k = Math.min(1, v / max);
                     const hot = hotCells
                       ? Boolean(hotCells[i]?.[j])
                       : hotAbove !== undefined && v > hotAbove;
+                    const text =
+                      cellValue?.[i]?.[j] ?? (v === 0 ? zeroLabel : fmt(v) + valueSuffix);
                     return (
                       <rect
                         key={c}
@@ -430,13 +451,16 @@ export function Heatmap({
                         height={rh - 3}
                         rx={5}
                         fill={
-                          hot
-                            ? DV.hi
-                            : v === 0
-                              ? "var(--surface-2)"
-                              : `color-mix(in srgb, var(--dv-1) ${Math.round(14 + k * 86)}%, var(--surface-1))`
+                          bad?.[i]?.[j]
+                            ? DV.bad
+                            : hot
+                              ? DV.hi
+                              : v === 0
+                                ? "var(--surface-2)"
+                                : `color-mix(in srgb, var(--dv-1) ${Math.round(14 + k * 86)}%, var(--surface-1))`
                         }
                         onMouseMove={(e) => {
+                          if (bare) return;
                           const rr = e.currentTarget.ownerSVGElement?.getBoundingClientRect();
                           if (rr)
                             setTip({
@@ -444,7 +468,7 @@ export function Heatmap({
                               y: e.clientY - rr.top,
                               title: `${r} · ${c}`,
                               rows: [
-                                { label: unit, value: v === 0 ? zeroLabel : fmt(v) + valueSuffix },
+                                { label: unit, value: text },
                                 ...(details?.[i]?.[j]
                                   ? [{ label: details[i]?.[j] as string, value: "" }]
                                   : []),
@@ -452,13 +476,21 @@ export function Heatmap({
                             });
                         }}
                         onMouseLeave={() => setTip(null)}
-                      />
+                      >
+                        {bare ? (
+                          <title>
+                            {[`${r} · ${c}`, `${unit}: ${text}`, details?.[i]?.[j]]
+                              .filter(Boolean)
+                              .join("\n")}
+                          </title>
+                        ) : null}
+                      </rect>
                     );
                   })}
                 </g>
               ))}
               {cols.map((c, j) =>
-                j % colEvery === 0 ? (
+                !bare && j % colEvery === 0 ? (
                   <text
                     key={c}
                     x={j * cw + cw / 2}
@@ -470,7 +502,10 @@ export function Heatmap({
                   </text>
                 ) : null,
               )}
-              <g transform={`translate(${iw - (hotLabel ? 290 : 150)},${ih + 26})`}>
+              <g
+                display={bare ? "none" : undefined}
+                transform={`translate(${iw - (hotLabel ? 290 : 150)},${ih + 26})`}
+              >
                 <text x={-6} y={8} textAnchor="end" className={T_TICK}>
                   {t("dataviz.less")}
                 </text>

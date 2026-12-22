@@ -1925,6 +1925,45 @@ export const COMPLIANCE_ANSWERS: Record<string, Answer> = {
 
   // Shared lookups
   list_active_teams: () => TEAMS.map(team),
+
+  // Team record (Personnel > Teams): members and their skill coverage.
+  get_team: (args) => TEAMS.map(team).find((t) => t.id === Number(args?.["teamId"])),
+  list_team_members: (args) =>
+    PEOPLE.filter((p) => p.primary_team_id === Number(args?.["teamId"])).map((p, i) => ({
+      assignment_id: i + 1,
+      personnel_id: p.id,
+      employee_code: p.employee_code,
+      full_name: p.full_name,
+      position_name: p.position_name,
+      role_code: "technician",
+      allocation_percent: 100,
+      valid_from: null,
+      valid_to: null,
+      is_lead: i === 0 ? 1 : 0,
+      availability_status: "available",
+      user_account_id: null,
+    })),
+  list_skills_matrix: (args) => {
+    const teamId = (args?.["filter"] as { team_id?: number | null } | undefined)?.team_id;
+    return PEOPLE.filter((p) => teamId == null || p.primary_team_id === teamId).flatMap((p) =>
+      SKILLS.map((skill) => ({
+        personnel_id: p.id,
+        employee_code: p.employee_code,
+        full_name: p.full_name,
+        employment_type: p.employment_type,
+        availability_status: "available",
+        entity_id: null,
+        entity_name: null,
+        team_id: p.primary_team_id,
+        team_name: p.team_name,
+        skill_code: skill.code,
+        skill_label: skill.label,
+        proficiency_level: 3,
+        coverage_status: ["active", "active", "expired", "missing"][(p.id + skill.id) % 4],
+      })),
+    );
+  },
+  scan_succession_risk: () => [],
   list_external_companies: () => [COMPANY],
   list_personnel: (args) => {
     const f = (args?.["filter"] ?? {}) as { search?: string | null };
