@@ -610,13 +610,13 @@
       "confirmOffBody": "À {{site}}, chaque dépannage devra de nouveau être validé par un approbateur du site avant sa clôture."
     },
     "selfApproval": {
-      "label": "Autoriser l'auto-approbation des décisions de fiabilité et des permis de travail",
-      "help": "Désactivé (recommandé) : une deuxième personne approuve chaque décision de fiabilité et chaque permis de travail de ce site (quatre yeux : pas la personne qui a rédigé ou soumis le permis). À activer seulement pour un site où la même personne prépare et approuve ; ces approbations sont signalées « auto-approbation (site sans 4 yeux) » sur le permis et « Auto-approuvée » sur la décision.",
+      "label": "Autoriser l'auto-approbation des décisions de fiabilité, des permis de travail, des plans de maintenance et des inventaires",
+      "help": "Désactivé (recommandé) : une deuxième personne approuve chaque décision de fiabilité, chaque permis de travail et chaque plan de maintenance de ce site, et publie chaque version de plan (quatre yeux : pas la personne qui l'a rédigé ou soumis). Un écart d'inventaire au-delà de la tolérance est approuvé par une autre personne que celle qui a compté ; cette règle le lève aussi quand l'organisation n'a qu'un seul site de planification. À activer seulement pour un site où la même personne prépare et approuve ; ces approbations sont signalées « auto-approbation (site sans 4 yeux) » sur le permis et « Auto-approuvée » sur la décision, et marquées sur le plan et le comptage.",
       "active": "Quatre yeux levé sur ce site"
     },
     "confirmTitle": "Modifier la règle de {{site}} ?",
-    "confirmOnBody": "La personne qui propose une décision de fiabilité, ou qui rédige ou soumet un permis de travail, à {{site}} pourra l'approuver. Les autres sites gardent les quatre yeux.",
-    "confirmOffBody": "Les décisions de fiabilité et les permis de travail de {{site}} demanderont de nouveau l'approbation d'une deuxième personne.",
+    "confirmOnBody": "La personne qui propose une décision de fiabilité, qui rédige ou soumet un permis de travail, ou qui rédige ou propose un plan de maintenance à {{site}} pourra l'approuver, et publier sa propre version de plan. Si {{site}} est le seul site de planification, la personne qui compte pourra aussi approuver son propre écart d'inventaire au-delà de la tolérance. Les autres sites gardent les quatre yeux.",
+    "confirmOffBody": "Les décisions de fiabilité, les permis de travail, les plans de maintenance et les écarts d'inventaire au-delà de la tolérance de {{site}} demanderont de nouveau l'approbation d'une deuxième personne.",
     "confirm": "Modifier la règle",
     "reason": "Motif du changement",
     "reasonHint": "Au moins {{min}} caractères ; conservé dans l'historique avec votre nom et l'heure.",
