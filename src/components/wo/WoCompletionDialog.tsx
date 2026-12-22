@@ -165,13 +165,18 @@ function CompletionSummary({ adherence }: { adherence: WoPlanAdherence | null })
   );
 }
 
+/** Gates filled in on the Closeout tab, behind this window. */
+const CLOSEOUT_TAB_GATES: ReadonlySet<string> = new Set(["FAILURE_MODE", "SYMPTOM", "ROOT_CAUSE"]);
+
 interface WoCompletionDialogProps {
   wo: WorkOrder;
+  /** Shows the Closeout tab of the order behind this window. */
+  onCompleteInCloseout: () => void;
 }
 
 type DialogStep = "summary" | "form";
 
-export function WoCompletionDialog({ wo }: WoCompletionDialogProps) {
+export function WoCompletionDialog({ wo, onCompleteInCloseout }: WoCompletionDialogProps) {
   const { t } = useTranslation("ot");
   const { info } = useSession();
   const showCompletionDialog = useWoStore((s) => s.showCompletionDialog);
@@ -251,6 +256,9 @@ export function WoCompletionDialog({ wo }: WoCompletionDialogProps) {
   ]);
 
   const blockingCount = gates.filter((g) => g.required && !g.passed).length;
+  const missingInCloseout = gates.some(
+    (g) => g.required && !g.passed && CLOSEOUT_TAB_GATES.has(g.code),
+  );
 
   return (
     <Dialog
@@ -321,6 +329,19 @@ export function WoCompletionDialog({ wo }: WoCompletionDialogProps) {
             </div>
           </div>
         )}
+
+        {missingInCloseout && !gatesLoading ? (
+          <Button
+            variant="outline"
+            className="w-full"
+            onClick={() => {
+              closeCompletionDialog();
+              onCompleteInCloseout();
+            }}
+          >
+            {t("completion.completeInCloseout")}
+          </Button>
+        ) : null}
 
         <div className="flex justify-end gap-2 pt-2">
           {step === "summary" ? (

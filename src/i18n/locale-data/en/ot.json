@@ -563,17 +563,18 @@
     "report": "Report / Observations",
     "reportPlaceholder": "Technician completion report…",
     "submit": "Complete work order",
+    "completeInCloseout": "Complete in Closeout",
     "blockers": "Blocking issues",
     "gates": {
       "title": "Work order completion",
       "fix": {
-        "PARTS": "Do it in the Parts tab: confirm the quantity actually used on each line.",
-        "TASKS": "Do it in the Tasks tab: complete or cancel each open task.",
-        "OPEN_LABOR": "Do it in the Labour tab: stop the time entries still running.",
-        "OPEN_DOWNTIME": "Do it in the Return to service section: close the open production stops.",
-        "FAILURE_MODE": "Do it further down, Failure analysis section: choose the failure mode.",
-        "SYMPTOM": "Do it further down, Symptom section: choose the observed symptom.",
-        "ROOT_CAUSE": "Do it further down, Action taken section: summarise the root cause, or tick “Cause not known yet”."
+        "PARTS": "Execution tab, Parts used section: confirm the quantity actually used on each line.",
+        "TASKS": "Execution tab, Task execution section: complete or cancel each open task.",
+        "OPEN_LABOR": "Execution tab, Labor section: stop the time entries still running.",
+        "OPEN_DOWNTIME": "Execution tab, Downtime section: close the open production stops.",
+        "FAILURE_MODE": "Closeout tab, Failure analysis section: choose the failure mode.",
+        "SYMPTOM": "Closeout tab, Symptom & Narrative section: choose the observed symptom.",
+        "ROOT_CAUSE": "Closeout tab, Action performed section: summarise the root cause, or tick “Cause not known yet”."
       },
       "blockingCount": "{{count}} blocking items remaining ({{done}}/{{total}} ready).",
       "PARTS": "Parts confirmed",

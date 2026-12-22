@@ -687,7 +687,7 @@ export function WoDetailDialog({
           void lifecycle.resume(remainingHours);
         }}
       />
-      <WoCompletionDialog wo={wo} />
+      <WoCompletionDialog wo={wo} onCompleteInCloseout={() => setActiveTab("closeout")} />
       <WoCancelDialog wo={wo} open={showCancelDialog} onOpenChange={setShowCancelDialog} />
     </>
   );
