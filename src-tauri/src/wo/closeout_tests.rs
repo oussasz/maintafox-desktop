@@ -1413,6 +1413,184 @@ pub(crate) mod tests {
         }
     }
 
+    /// Sets the box "Cause non encore connue", the failure description and the written root cause.
+    async fn set_cause(
+        db: &sea_orm::DatabaseConnection,
+        wo_id: i64,
+        unknown: bool,
+        notes: Option<&str>,
+        root_cause: Option<&str>,
+    ) {
+        db.execute(Statement::from_sql_and_values(
+            DbBackend::Sqlite,
+            "UPDATE work_order_failure_details SET cause_not_determined = ?, notes = ? WHERE work_order_id = ?",
+            [
+                i64::from(unknown).into(),
+                notes.map(str::to_string).into(),
+                wo_id.into(),
+            ],
+        ))
+        .await
+        .expect("set coding");
+        db.execute(Statement::from_sql_and_values(
+            DbBackend::Sqlite,
+            "UPDATE work_orders SET root_cause_summary = ? WHERE id = ?",
+            [root_cause.map(str::to_string).into(), wo_id.into()],
+        ))
+        .await
+        .expect("set root cause");
+    }
+
+    async fn set_undetermined_cause_policy(db: &sea_orm::DatabaseConnection, allowed: bool) {
+        db.execute(Statement::from_sql_and_values(
+            DbBackend::Sqlite,
+            "UPDATE closeout_validation_policies SET allow_close_with_cause_not_determined = ?",
+            [i64::from(allowed).into()],
+        ))
+        .await
+        .expect("set policy");
+    }
+
+    const CAUSE_CODES: &[&str] = &[
+        "GATE_CLOSEOUT_CND_NOT_ALLOWED",
+        "GATE_CLOSEOUT_CND_NOTES_REQUIRED",
+        "GATE_CLOSEOUT_ROOT_CAUSE_REQUIRED",
+    ];
+
+    /// The close refusals about the cause (codes only), in the order they are given.
+    async fn cause_refusals(db: &sea_orm::DatabaseConnection, wo_id: i64) -> Vec<String> {
+        let evidence = crate::wo::closeout::CloseEvidence {
+            closer_user_id: Some(admin_id(db).await),
+            no_downtime_attestation: None,
+            no_downtime_attestation_reason: None,
+            fmeca_override_reason: None,
+            fmeca_override_signer_id: None,
+            fmeca_override_signer_password: crate::wo::closeout::SignerPassword::Given(None),
+        };
+        let rpn = crate::reliability::advanced_rams::queries::fmeca_rpn_critical_threshold_i64_in(db)
+            .await
+            .expect("rpn");
+        let refusals = closeout::close_preflight(db, wo_id, &evidence, rpn)
+            .await
+            .expect("preflight")
+            .0;
+        refusals
+            .iter()
+            .filter_map(|m| m.split(':').next())
+            .filter(|code| CAUSE_CODES.contains(code))
+            .map(str::to_string)
+            .collect()
+    }
+
+    const FOUND: &str = "Fuite au palier, origine à confirmer au démontage";
+
+    /// "Cause non encore connue" ticked: the written root cause is not asked at completion, and the
+    /// work order completes. Without the box, or where the policy refuses it, it stays asked.
+    #[tokio::test]
+    async fn completion_asks_no_root_cause_once_it_is_declared_unknown() {
+        // (box, policy accepts, root cause written, gate passed)
+        for (unknown, allowed, written, passed) in [
+            (true, true, false, true),
+            (false, true, false, false),
+            (false, true, true, true),
+            (true, false, false, false),
+            (true, false, true, true),
+        ] {
+            let case = format!("box {unknown}, policy {allowed}, written {written}");
+            let db = setup().await;
+            let actor = admin_id(&db).await;
+            let (wo_id, _) = create_wo_in_progress(&db).await;
+            parts::confirm_no_parts_used(&db, wo_id, actor).await.expect("no parts");
+            seed_rams_for_complete(&db, wo_id).await;
+            set_undetermined_cause_policy(&db, allowed).await;
+            set_cause(&db, wo_id, unknown, Some(FOUND), written.then_some("Joint usé")).await;
+
+            let gates = execution::evaluate_completion_gates(&db, wo_id).await.expect("gates");
+            let gate = gates.iter().find(|g| g.code == "ROOT_CAUSE").expect("root cause gate");
+            assert!(gate.required, "{case}");
+            assert_eq!(gate.passed, passed, "{case}");
+            // What the screens need to offer the box or not.
+            let rule = gate.undetermined_cause.expect("policy rule");
+            assert_eq!((rule.allowed, rule.notes_min), (allowed, 10), "{case}");
+            assert!(
+                gates
+                    .iter()
+                    .filter(|g| g.code != "ROOT_CAUSE")
+                    .all(|g| g.undetermined_cause.is_none()),
+                "{case}"
+            );
+            // The symptom is asked whatever the box says.
+            assert!(gates.iter().any(|g| g.code == "SYMPTOM" && g.required), "{case}");
+
+            if unknown {
+                let rv = closeout::wo_row_version(&db, wo_id).await.expect("rv");
+                let done = execution::complete_wo_mechanically(
+                    &db,
+                    WoMechCompleteInput {
+                        wo_id,
+                        actor_id: actor,
+                        expected_row_version: rv,
+                        actual_end: None,
+                        actual_duration_hours: None,
+                        conclusion: None,
+                    },
+                )
+                .await;
+                match done {
+                    Ok(wo) => {
+                        assert!(passed, "{case}");
+                        assert_eq!(wo.status_code.as_deref(), Some("completed"), "{case}");
+                    }
+                    Err(AppError::ValidationFailed(errors)) => {
+                        assert!(!passed, "{case}: {errors:?}");
+                        assert!(
+                            errors
+                                .iter()
+                                .all(|m| m.starts_with("GATE_COMPLETE_ROOT_CAUSE_REQUIRED")),
+                            "{case}: {errors:?}"
+                        );
+                    }
+                    Err(other) => panic!("{case}: {other:?}"),
+                }
+            }
+        }
+    }
+
+    /// Same rule at the close; the description minimum and the policy keep their own refusals.
+    #[tokio::test]
+    async fn close_asks_no_root_cause_once_it_is_declared_unknown() {
+        const NOTES: &str = "GATE_CLOSEOUT_CND_NOTES_REQUIRED";
+        const REFUSED: &str = "GATE_CLOSEOUT_CND_NOT_ALLOWED";
+        const CAUSE: &str = "GATE_CLOSEOUT_ROOT_CAUSE_REQUIRED";
+        let db = setup().await;
+        let (wo_id, rv) = create_wo_in_progress(&db).await;
+        let rv = advance_to_completed_verified(&db, wo_id, rv).await;
+
+        set_cause(&db, wo_id, true, Some("Fuite"), None).await;
+        assert_eq!(cause_refusals(&db, wo_id).await, [NOTES], "description too short");
+        set_cause(&db, wo_id, true, None, None).await;
+        assert_eq!(cause_refusals(&db, wo_id).await, [NOTES], "no description");
+        set_cause(&db, wo_id, false, Some(FOUND), None).await;
+        assert_eq!(cause_refusals(&db, wo_id).await, [CAUSE], "box not ticked");
+        set_undetermined_cause_policy(&db, false).await;
+        set_cause(&db, wo_id, true, Some(FOUND), None).await;
+        assert_eq!(cause_refusals(&db, wo_id).await, [REFUSED, CAUSE], "policy refuses");
+
+        set_undetermined_cause_policy(&db, true).await;
+        let closed = closeout::close_wo(
+            &db,
+            WoCloseInput {
+                wo_id,
+                actor_id: admin_id(&db).await,
+                expected_row_version: rv,
+                ..Default::default()
+            },
+        )
+        .await
+        .expect("closed without a written root cause");
+        assert_eq!(closed.status_code.as_deref(), Some("closed"));
+    }
+
     /// #185 N-R2-2 (CMMS Advisor 2026-10-27, migration 307): a work order coded on two PCs before
     /// they synced holds two failure-coding rows. Whatever order they arrived in, the same one is
     /// active and the other marked duplicate (`wo::failure_coding_duplicates`, as the apply of a

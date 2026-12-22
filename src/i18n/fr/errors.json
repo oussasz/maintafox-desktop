@@ -232,7 +232,7 @@
     "GATE_INV_NON_STOCK_PERSON_UNKNOWN": "La personne à qui la pièce a été remise est inconnue.",
     "GATE_CLOSEOUT_NON_STOCK_OPEN": "Clôture bloquée : {{count}} achat(s) hors stock encore ouvert(s). Réceptionnez-les, ou annulez la demande ou la commande avec un motif.",
     "GATE_CLOSEOUT_CND_NOT_ALLOWED": "Clôture bloquée : la politique de l'usine n'autorise pas de clôturer avec une cause non déterminée.",
-    "GATE_CLOSEOUT_CND_NOTES_REQUIRED": "Clôture bloquée : cause non déterminée, des notes d'au moins {{min}} caractères sont obligatoires.",
+    "GATE_CLOSEOUT_CND_NOTES_REQUIRED": "Clôture bloquée : cause non encore connue. Dites ce qui a été constaté dans « Description détaillée » (onglet Clôture), au moins {{min}} caractères.",
     "GATE_CLOSEOUT_FAILURE_MODE_REQUIRED": "Clôture bloquée : le mode de défaillance est obligatoire.",
     "GATE_CLOSEOUT_FAILURE_CAUSE_REQUIRED": "Clôture bloquée : la cause de défaillance est obligatoire (sauf politique « mode seul »).",
     "GATE_CLOSEOUT_FAILURE_CODING_REQUIRED": "Clôture bloquée : la codification de la défaillance est obligatoire pour un OT correctif ou urgent.",

@@ -3,7 +3,7 @@
  * (owner decision 2026-10-14: no password re-entry; RBAC and audit stay on the backend).
  */
 import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import enCommon from "@/i18n/en/common.json";
 import enOt from "@/i18n/locale-data/en/ot.json";
@@ -11,7 +11,7 @@ import enPermits from "@/i18n/locale-data/en/permits.json";
 import { CloseoutBlockingError } from "@/services/wo-closeout-service";
 import type * as CloseoutService from "@/services/wo-closeout-service";
 import type * as WoService from "@/services/wo-service";
-import type { WorkOrder } from "@shared/ipc-types";
+import type { WoCompletionGate, WorkOrder } from "@shared/ipc-types";
 
 import { WoCloseOutPanel } from "../WoCloseOutPanel";
 
@@ -53,9 +53,12 @@ vi.mock("@/services/wo-closeout-service", async (importOriginal) => {
   const actual = await importOriginal<typeof CloseoutService>();
   return { ...actual, ...closeout };
 });
+const gates = vi.hoisted(() => ({
+  evaluateWoCompletionGates: vi.fn(async (): Promise<WoCompletionGate[]> => []),
+}));
 vi.mock("@/services/wo-service", async (importOriginal) => ({
   ...(await importOriginal<typeof WoService>()),
-  evaluateWoCompletionGates: vi.fn(async () => []),
+  ...gates,
 }));
 vi.mock("@/services/settings-service", () => ({ getSetting: vi.fn(async () => null) }));
 vi.mock("@/components/reference/ReferenceCombobox", () => ({ ReferenceCombobox: () => null }));
@@ -165,6 +168,56 @@ describe("WoCloseOutPanel close confirmation", () => {
   };
   const narrativeField = () =>
     screen.getByLabelText(enOt.closeout.narrative) as HTMLTextAreaElement;
+
+  describe("cause not determined", () => {
+    const rule = (allowed: boolean) =>
+      gates.evaluateWoCompletionGates.mockResolvedValue([
+        {
+          code: "ROOT_CAUSE",
+          passed: false,
+          required: true,
+          undetermined_cause: { allowed, notes_min: 10 },
+        },
+      ]);
+    const box = () => screen.getByRole("checkbox", { name: enOt.closeout.causeNotDetermined });
+    afterEach(() => {
+      gates.evaluateWoCompletionGates.mockResolvedValue([]);
+    });
+
+    it("says, once ticked, which field the close asks for and how long, until it is filled", async () => {
+      rule(true);
+      render(<WoCloseOutPanel wo={WO} canEdit onClosed={vi.fn()} />);
+      await screen.findByText(enOt.completion.gates.fix.ROOT_CAUSE);
+      const hint = /say what was found in “Description \/ Narrative” \(at least 10 characters\)/;
+      expect(screen.queryByText(hint)).not.toBeInTheDocument();
+
+      fireEvent.click(box());
+      expect(await screen.findByText(hint)).toBeInTheDocument();
+      expect(box()).toHaveAccessibleDescription(hint);
+      fireEvent.change(narrativeField(), { target: { value: "Leak at the bearing" } });
+      expect(screen.queryByText(hint)).not.toBeInTheDocument();
+    });
+
+    it("cannot be ticked where the policy refuses it, and says so", async () => {
+      rule(false);
+      render(<WoCloseOutPanel wo={WO} canEdit onClosed={vi.fn()} />);
+      expect(await screen.findByText(enOt.closeout.causeNotDeterminedRefused)).toBeInTheDocument();
+      expect(box()).toBeDisabled();
+    });
+
+    it("can still be unticked where the policy refuses it", async () => {
+      rule(false);
+      closeout.getWoForCloseOut.mockResolvedValue({
+        wo: WO,
+        failure_detail: { ...CODING, cause_not_determined: true },
+      });
+      render(<WoCloseOutPanel wo={WO} canEdit onClosed={vi.fn()} />);
+      await screen.findByText(enOt.closeout.causeNotDeterminedRefused);
+      await waitFor(() => expect(box()).toBeChecked());
+      expect(box()).toBeEnabled();
+    });
+  });
+
   const save = () =>
     fireEvent.click(screen.getByRole("button", { name: enOt.closeout.saveDetails }));
 

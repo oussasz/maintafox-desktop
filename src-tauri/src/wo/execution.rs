@@ -1096,6 +1096,19 @@ pub struct WoCompletionGate {
     /// When false, gate is omitted from blocking (e.g. RAMS not required for PM).
     pub required: bool,
     pub detail: Option<String>,
+    /// On the `ROOT_CAUSE` gate only: what the close-out policy of the work order says of "Cause non
+    /// encore connue", so the screens offer the box only where it is accepted.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub undetermined_cause: Option<UndeterminedCauseRule>,
+}
+
+/// The policy on closing with an undetermined cause (`closeout_validation_policies`).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+pub struct UndeterminedCauseRule {
+    /// `allow_close_with_cause_not_determined`.
+    pub allowed: bool,
+    /// Characters the failure description must hold for the close, once the box is ticked.
+    pub notes_min: i64,
 }
 
 pub(crate) async fn collect_completion_gates(
@@ -1129,6 +1142,7 @@ pub(crate) async fn collect_completion_gates(
         } else {
             None
         },
+        undetermined_cause: None,
     });
 
     // ── Tasks: every mandatory task closed with an accepted result (D3) ────
@@ -1142,6 +1156,7 @@ pub(crate) async fn collect_completion_gates(
         } else {
             Some(incomplete_descs.join(", "))
         },
+        undetermined_cause: None,
     });
 
     // ── Parts disposition ─────────────────────────────────────────────────
@@ -1195,6 +1210,7 @@ pub(crate) async fn collect_completion_gates(
         } else {
             None
         },
+        undetermined_cause: None,
     });
 
     // ── Downtime open segments ────────────────────────────────────────────
@@ -1230,6 +1246,7 @@ pub(crate) async fn collect_completion_gates(
         } else {
             None
         },
+        undetermined_cause: None,
     });
 
     // ── RAMS (real failures only: corrective nature, EN 13306, not declared "pas une vraie
@@ -1238,9 +1255,13 @@ pub(crate) async fn collect_completion_gates(
         .query_one(Statement::from_sql_and_values(
             DbBackend::Sqlite,
             format!(
-                "SELECT wot.semantic_tag AS nature_code, {} AS is_failure, wo.root_cause_summary \
+                "SELECT wot.semantic_tag AS nature_code, {} AS is_failure, wo.root_cause_summary, \
+                 p.allow_close_with_cause_not_determined AS cnd_allowed, \
+                 p.notes_min_length_when_cnd AS cnd_notes_min \
                  FROM work_orders wo \
                  LEFT JOIN reference_values wot ON wot.id = wo.type_id \
+                 LEFT JOIN closeout_validation_policies p \
+                   ON p.id = COALESCE(wo.closeout_validation_profile_id, 1) \
                  WHERE wo.id = ?",
                 crate::wo::types::stored_failure_sql("wo")
             ),
@@ -1264,10 +1285,26 @@ pub(crate) async fn collect_completion_gates(
         stored_failure.map(|v| v != 0),
     );
 
+    // The policy the close is judged with (`closeout::close_preflight`, same default profile).
+    let cnd_allowed: Option<i64> = wo_type_row
+        .try_get("", "cnd_allowed")
+        .map_err(|e| decode_err("allow_close_with_cause_not_determined", e))?;
+    let cnd_notes_min: Option<i64> = wo_type_row
+        .try_get("", "cnd_notes_min")
+        .map_err(|e| decode_err("notes_min_length_when_cnd", e))?;
+    let undetermined_cause = cnd_allowed
+        .zip(cnd_notes_min)
+        .map(|(allowed, notes_min)| UndeterminedCauseRule {
+            allowed: allowed != 0,
+            notes_min: notes_min.max(1),
+        });
+
     let mut symptom_ok = true;
     let mut failure_mode_ok = true;
     let mut root_cause_ok = true;
     if rams_required {
+        // A cause declared not yet known, where the policy accepts it: nothing to summarise.
+        let mut cause_unknown_accepted = false;
         let fd_row = conn
             .query_one(Statement::from_sql_and_values(
                 DbBackend::Sqlite,
@@ -1291,6 +1328,7 @@ pub(crate) async fn collect_completion_gates(
                     != 0;
                 symptom_ok = symptom_id.is_some();
                 failure_mode_ok = failure_mode_id.is_some() || cnd;
+                cause_unknown_accepted = cnd && undetermined_cause.is_some_and(|rule| rule.allowed);
             }
             None => {
                 symptom_ok = false;
@@ -1300,7 +1338,7 @@ pub(crate) async fn collect_completion_gates(
         let root_cause: Option<String> = wo_type_row
             .try_get("", "root_cause_summary")
             .map_err(|e| decode_err("root_cause_summary", e))?;
-        root_cause_ok = !root_cause.as_deref().map(str::trim).unwrap_or_default().is_empty();
+        root_cause_ok = cause_unknown_accepted || !root_cause.as_deref().map(str::trim).unwrap_or_default().is_empty();
     }
 
     gates.push(WoCompletionGate {
@@ -1308,18 +1346,21 @@ pub(crate) async fn collect_completion_gates(
         passed: failure_mode_ok,
         required: rams_required,
         detail: None,
+        undetermined_cause: None,
     });
     gates.push(WoCompletionGate {
         code: "SYMPTOM".into(),
         passed: symptom_ok,
         required: rams_required,
         detail: None,
+        undetermined_cause: None,
     });
     gates.push(WoCompletionGate {
         code: "ROOT_CAUSE".into(),
         passed: root_cause_ok,
         required: rams_required,
         detail: None,
+        undetermined_cause,
     });
 
     Ok(gates)

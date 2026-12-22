@@ -9,6 +9,7 @@ import {
   type StoredCloseOut,
   storedOf,
   toSave,
+  undeterminedCauseRule,
 } from "@/components/wo/closeout-form";
 import {
   getWoForCloseOut,
@@ -22,7 +23,12 @@ import {
   setWorkOrderFailureFlag,
   VersionConflictError,
 } from "@/services/wo-service";
-import type { ReferenceValue, WorkOrder } from "@shared/ipc-types";
+import type {
+  ReferenceValue,
+  UndeterminedCauseRule,
+  WoCompletionGate,
+  WorkOrder,
+} from "@shared/ipc-types";
 
 import { useMobileT } from "../../i18n";
 import { useBackStep } from "../../lib/back-steps";
@@ -44,16 +50,26 @@ import {
 import { RefusalBanner } from "./RefusalBanner";
 import type { RunAction } from "./run-action";
 
-interface Loaded {
+/** What the engine asks of this work order, read from its completion conditions. */
+interface Asked {
+  required: ReadonlySet<string>;
+  /** The close-out policy on a cause not yet known (null: no root cause is asked). */
+  causeUnknown: UndeterminedCauseRule | null;
+}
+
+interface Loaded extends Asked {
   form: CloseOutForm;
   /** What is stored, and the version it was read at (moved along by this sheet's own saves). */
   stored: StoredCloseOut;
   version: number;
   detail: WoFailureDetail | null;
-  /** The completion conditions the engine asks of this work order. */
-  required: ReadonlySet<string>;
   lists: { symptom: ReferenceValue[]; mode: ReferenceValue[]; cause: ReferenceValue[] };
 }
+
+const askedBy = (gates: WoCompletionGate[]): Asked => ({
+  required: new Set(gates.filter((g) => g.required).map((g) => g.code)),
+  causeUnknown: undeterminedCauseRule(gates),
+});
 
 async function read(woId: number): Promise<Loaded> {
   const [{ wo, failure_detail }, gates, symptom, mode, cause] = await Promise.all([
@@ -68,15 +84,16 @@ async function read(woId: number): Promise<Loaded> {
     stored: storedOf(wo, failure_detail),
     version: wo.row_version,
     detail: failure_detail,
-    required: new Set(gates.filter((g) => g.required).map((g) => g.code)),
+    ...askedBy(gates),
     lists: { symptom, mode, cause },
   };
 }
 
 /**
  * Failure coding of a corrective work order: symptom, mode, cause and the written root cause, from
- * Données de référence. Which of them "Terminé" requires is the engine's answer; the other close-out
- * fields (effect, mechanism, notes…) are kept as stored and completed on a PC.
+ * Données de référence. Which of them "Terminé" requires is the engine's answer. With the cause not
+ * yet known, the description the close asks for is written here instead of the root cause. The other
+ * close-out fields (effect, mechanism…) are kept as stored and completed on a PC.
  */
 export function CodingSection({
   wo,
@@ -170,9 +187,8 @@ export function CodingSection({
       );
       // The flag is saved: failing to re-read what is now required is not a refusal of it.
       try {
-        const gates = await evaluateWoCompletionGates(woId);
-        const required = new Set(gates.filter((g) => g.required).map((g) => g.code));
-        setLoaded((l) => (l ? { ...l, required } : l));
+        const asked = askedBy(await evaluateWoCompletionGates(woId));
+        setLoaded((l) => (l ? { ...l, ...asked } : l));
       } catch (err) {
         toUserError(err, "exec.checks");
       }
@@ -242,6 +258,10 @@ export function CodingSection({
 
   const form = loaded?.form;
   const failure = form ? realFailureShown(form.isFailure) : true;
+  const causeUnknown = loaded?.causeUnknown ?? null;
+  const unknownRefused = causeUnknown?.allowed === false;
+  /** The cause is declared not yet known where the policy accepts it: no root cause is asked. */
+  const unknownAccepted = form?.causeNotDetermined === true && causeUnknown?.allowed === true;
 
   return (
     <>
@@ -276,7 +296,7 @@ export function CodingSection({
 
             {failure ? (
               <>
-                <Section>
+                <Section footer={unknownRefused ? t("coding.causeUnknownRefused") : undefined}>
                   <PickerRow
                     label={marked(t("coding.symptom"), "SYMPTOM")}
                     placeholder={t("common.choose")}
@@ -295,11 +315,13 @@ export function CodingSection({
                     value={form.failureModeId === null ? "" : String(form.failureModeId)}
                     onChange={(v) => edit({ failureModeId: Number(v) })}
                   />
-                  <ToggleRow
-                    label={t("coding.causeUnknown")}
-                    checked={form.causeNotDetermined}
-                    onChange={(v) => edit({ causeNotDetermined: v })}
-                  />
+                  {!unknownRefused || form.causeNotDetermined ? (
+                    <ToggleRow
+                      label={t("coding.causeUnknown")}
+                      checked={form.causeNotDetermined}
+                      onChange={(v) => edit({ causeNotDetermined: v })}
+                    />
+                  ) : null}
                   {!form.causeNotDetermined ? (
                     <PickerRow
                       label={t("coding.cause")}
@@ -314,9 +336,22 @@ export function CodingSection({
                     />
                   ) : null}
                 </Section>
+                {unknownAccepted && causeUnknown ? (
+                  <Section footer={t("coding.descriptionHint", { min: causeUnknown.notes_min })}>
+                    <TextAreaCell
+                      label={t("coding.description")}
+                      value={form.narrative}
+                      onChange={(e) => edit({ narrative: e.target.value })}
+                    />
+                  </Section>
+                ) : null}
                 <Section>
                   <TextAreaCell
-                    label={marked(t("coding.rootCause"), "ROOT_CAUSE")}
+                    label={
+                      unknownAccepted
+                        ? t("coding.rootCause")
+                        : marked(t("coding.rootCause"), "ROOT_CAUSE")
+                    }
                     value={form.rootCauseSummary}
                     maxLength={1000}
                     onChange={(e) => edit({ rootCauseSummary: e.target.value })}

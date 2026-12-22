@@ -117,6 +117,7 @@ const RUNNING: Answers = {
       passed: false,
       required: true,
       detail: null,
+      undetermined_cause: code === "ROOT_CAUSE" ? { allowed: true, notes_min: 10 } : null,
     })),
 };
 

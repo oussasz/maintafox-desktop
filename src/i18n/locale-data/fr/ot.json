@@ -575,9 +575,11 @@
         "OPEN_DOWNTIME": "Onglet Exécution, section Arrêts : clôturez les arrêts de production ouverts.",
         "FAILURE_MODE": "Onglet Clôture, section Analyse de défaillance : choisissez le mode de défaillance.",
         "SYMPTOM": "Onglet Clôture, section Symptôme et description : choisissez le symptôme observé.",
-        "ROOT_CAUSE": "Onglet Clôture, section Action réalisée : résumez la cause racine, ou cochez « Cause non encore connue »."
+        "ROOT_CAUSE": "Onglet Clôture, section Action réalisée : résumez la cause racine, ou cochez « Cause non encore connue » (section Analyse de défaillance).",
+        "ROOT_CAUSE_WRITTEN": "Onglet Clôture, section Action réalisée : résumez la cause racine. La clôture avec une cause non encore connue n'est pas autorisée sur ce site."
       },
-      "blockingCount": "{{count}} éléments bloquants restants ({{done}}/{{total}} prêts).",
+      "blockingCount_one": "{{count}} élément bloquant restant ({{done}}/{{total}} prêts).",
+      "blockingCount_other": "{{count}} éléments bloquants restants ({{done}}/{{total}} prêts).",
       "PARTS": "Pièces confirmées",
       "TASKS": "Tâches terminées",
       "OPEN_LABOR": "Main-d'œuvre clôturée",
@@ -935,6 +937,8 @@
     "realFailure": "Vraie panne",
     "realFailureHelp": "Oui si l'équipement était en panne. Seules les vraies pannes comptent dans le MTBF, le MTTR et les études de fiabilité.",
     "causeNotDetermined": "Cause non encore connue",
+    "causeNotDeterminedDescribe": "Pour la clôture, dites ce qui a été constaté dans « Description détaillée » (au moins {{min}} caractères).",
+    "causeNotDeterminedRefused": "Non autorisé sur ce site : la cause racine est obligatoire.",
     "failureMode": "Mode de défaillance",
     "failureModePlaceholder": "Mode…",
     "failureCause": "Cause",
