@@ -580,6 +580,43 @@ pub fn take_cosigner_key(user_sync_id: &str) -> Option<(std::sync::Arc<UnlockedS
     .flatten()
 }
 
+/// The keys of one session, each signing only for its own user: the current one of the signed-in user
+/// and those they replaced in it. Never a second signer's. Wiped when dropped.
+pub struct SessionKeys(Vec<std::sync::Arc<UnlockedSigningKey>>);
+
+impl SessionKeys {
+    pub fn is_empty(&self) -> bool {
+        self.0.is_empty()
+    }
+
+    /// The people these keys belong to, each once.
+    pub fn users(&self) -> std::collections::BTreeSet<&str> {
+        self.0.iter().map(|key| key.user_sync_id()).collect()
+    }
+
+    pub fn of(&self, user_sync_id: &str) -> Vec<std::sync::Arc<UnlockedSigningKey>> {
+        self.0
+            .iter()
+            .filter(|key| key.user_sync_id == user_sync_id)
+            .cloned()
+            .collect()
+    }
+}
+
+/// Releases every held key as [`release_session_keys`] and gives the session's live ones to the caller,
+/// for the last signatures of the session it ends.
+pub fn take_session_keys() -> SessionKeys {
+    let mut taken = Vec::new();
+    for store in [Store::Session, Store::Replaced] {
+        with_store(store, |keys| {
+            sweep_expired(keys);
+            taken.extend(keys.drain().map(|(_, held)| held.key));
+        });
+    }
+    with_store(Store::Cosigner, KeyMap::clear);
+    SessionKeys(taken)
+}
+
 /// Releases every held key (sign-out, session expiry, tenant change, new session).
 pub fn release_session_keys() {
     with_store(Store::Session, KeyMap::clear);

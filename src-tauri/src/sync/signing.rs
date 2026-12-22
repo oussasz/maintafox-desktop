@@ -7,6 +7,9 @@
 //!   maker's enrolled key is held in this session (only the maker's own key: an item made in V's
 //!   session waits for V), plus the signature of a second signer named in its author fields whose
 //!   password was typed for it in this session.
+//! - **Session end**: what the user did since the last push is staged and signed before their key is
+//!   released, so it leaves with the next exchange whoever is signed in, or nobody
+//!   ([`end_signing_session`]). Not when the session ends for another plant.
 //! - **Password change** (§6): the server revokes every key of a user from the change of their
 //!   password on. The change itself, and what is before it in the outbox, are signed with the key
 //!   it replaces; what comes after waits for the new key, enrolled once the server accepted the
@@ -17,18 +20,20 @@
 //!   point, and the next sign-in makes a new one ([`key_is_spent`]).
 //! - **Holding back**: an item with a maker that is not signed by them yet is not sent, nor are
 //!   the later changes of the same record (they are built on it). It waits for the maker's next
-//!   sign-in on this PC. Likewise an item that sets or changes an author field (or what that
-//!   field vouches for) naming someone other than its maker is held until that person signed it
-//!   (`sync_outbox.awaiting_signers_json`, design §9 "never sent"; the server's rule 4 would
-//!   refuse it).
+//!   sign-in on this PC: their key was not enrolled when their session ended, or was revoked, or the
+//!   session ended without a word (crash, power cut, expiry). Likewise an item that sets or changes an
+//!   author field (or what that field vouches for) naming someone other than its maker is held until
+//!   that person signed it (`sync_outbox.awaiting_signers_json`, design §9 "never sent"; the server's
+//!   rule 4 would refuse it).
 
 use std::collections::HashMap;
 
 use base64::Engine as _;
-use sea_orm::{ConnectionTrait, DatabaseBackend, DatabaseConnection, Statement};
+use sea_orm::{ConnectionTrait, DatabaseBackend, DatabaseConnection, Statement, TransactionTrait};
 use serde_json::Value;
 
-use crate::auth::signing_keys::{self, ChangeSigningInput, UnlockedSigningKey};
+use crate::auth::session_manager::SessionManager;
+use crate::auth::signing_keys::{self, ChangeSigningInput, SessionKeys, UnlockedSigningKey};
 use crate::errors::{AppError, AppResult};
 use crate::sync::signing_rules::{author_payload_key, signing_rule};
 use crate::sync::transport::wire::WireSignature;
@@ -68,6 +73,12 @@ impl KeyStanding {
 
     fn may_sign(self, item_id: i64) -> bool {
         item_id <= self.last_item
+    }
+
+    /// The server knows the key, or it is a replaced one, which signs even before it does
+    /// ([`maker_key`]).
+    fn signs(self) -> bool {
+        self.enrolled || self.last_item != Self::ANY_ITEM
     }
 }
 
@@ -458,6 +469,10 @@ async fn base_payload(
     previous_payload(conn, entity_type, entity_sync_id, before_id).await
 }
 
+/// The columns [`PendingItem::read`] needs.
+const PENDING_ITEM_COLUMNS: &str = "id, entity_type, entity_sync_id, operation, row_version, base_row_version, \
+    payload_json, maker_user_sync_id, signatures_json";
+
 struct PendingItem {
     id: i64,
     entity_type: String,
@@ -468,6 +483,28 @@ struct PendingItem {
     payload_json: String,
     maker: String,
     signatures: Vec<WireSignature>,
+}
+
+impl PendingItem {
+    /// An item that has a maker, from its [`PENDING_ITEM_COLUMNS`].
+    fn read(row: &sea_orm::QueryResult) -> AppResult<Self> {
+        let read = |e: sea_orm::DbErr| AppError::SyncError(format!("sync_outbox signing: {e}"));
+        let signatures_json: Option<String> = row.try_get("", "signatures_json").map_err(read)?;
+        Ok(Self {
+            id: row.try_get("", "id").map_err(read)?,
+            entity_type: row.try_get("", "entity_type").map_err(read)?,
+            entity_sync_id: row.try_get("", "entity_sync_id").map_err(read)?,
+            operation: row.try_get("", "operation").map_err(read)?,
+            row_version: row.try_get("", "row_version").map_err(read)?,
+            base_row_version: row.try_get("", "base_row_version").map_err(read)?,
+            payload_json: row.try_get("", "payload_json").map_err(read)?,
+            maker: row.try_get("", "maker_user_sync_id").map_err(read)?,
+            signatures: signatures_json
+                .as_deref()
+                .and_then(|s| serde_json::from_str(s).ok())
+                .unwrap_or_default(),
+        })
+    }
 }
 
 fn sign_item(item: &PendingItem, tenant_id: &str, key: &UnlockedSigningKey) -> AppResult<WireSignature> {
@@ -513,7 +550,7 @@ async fn cosigners_to_wait_for(conn: &impl ConnectionTrait, item: &PendingItem) 
     Ok(waited_for)
 }
 
-/// The held key of the item's maker that signs it: the current one once enrolled, or one they
+/// The key among `held`, those of the item's maker, that signs it: the current one once enrolled, or one they
 /// replaced by changing their password while the item comes no later than that change (the oldest
 /// such key: the next one is enrolled only after the change). A replaced key signs even before it
 /// is enrolled, so its signature is stored while the key is held; the item is sent only once it is.
@@ -521,9 +558,10 @@ async fn maker_key(
     conn: &impl ConnectionTrait,
     known: &mut HashMap<String, KeyStanding>,
     item: &PendingItem,
+    held: Vec<std::sync::Arc<UnlockedSigningKey>>,
 ) -> AppResult<Option<std::sync::Arc<UnlockedSigningKey>>> {
     let mut chosen: Option<(KeyStanding, std::sync::Arc<UnlockedSigningKey>)> = None;
-    for key in signing_keys::held_keys(&item.maker) {
+    for key in held {
         let standing = standing_of(conn, known, key.key_id()).await?;
         if standing.may_sign(item.id)
             && chosen
@@ -533,9 +571,7 @@ async fn maker_key(
             chosen = Some((standing, key));
         }
     }
-    Ok(chosen
-        .filter(|(standing, _)| standing.enrolled || standing.last_item != KeyStanding::ANY_ITEM)
-        .map(|(_, key)| key))
+    Ok(chosen.filter(|(standing, _)| standing.signs()).map(|(_, key)| key))
 }
 
 /// Signs the unsent items this session can sign (maker first, then named second signers). A
@@ -546,34 +582,19 @@ pub async fn sign_pending_items(conn: &impl ConnectionTrait, tenant_id: &str) ->
     let rows = conn
         .query_all(Statement::from_string(
             DatabaseBackend::Sqlite,
-            "SELECT id, entity_type, entity_sync_id, operation, row_version, base_row_version, payload_json,
-                    maker_user_sync_id, signatures_json
-                    , awaiting_signers_json
-             FROM sync_outbox
-             WHERE status = 'pending' AND maker_user_sync_id IS NOT NULL
-             ORDER BY id"
-                .to_string(),
+            format!(
+                "SELECT {PENDING_ITEM_COLUMNS}, awaiting_signers_json
+                 FROM sync_outbox
+                 WHERE status = 'pending' AND maker_user_sync_id IS NOT NULL
+                 ORDER BY id"
+            ),
         ))
         .await?;
     let read = |e: sea_orm::DbErr| AppError::SyncError(format!("sync_outbox signing: {e}"));
     let mut signed_items = 0_i64;
     let mut known: HashMap<String, KeyStanding> = HashMap::new();
     for row in &rows {
-        let signatures_json: Option<String> = row.try_get("", "signatures_json").map_err(read)?;
-        let item = PendingItem {
-            id: row.try_get("", "id").map_err(read)?,
-            entity_type: row.try_get("", "entity_type").map_err(read)?,
-            entity_sync_id: row.try_get("", "entity_sync_id").map_err(read)?,
-            operation: row.try_get("", "operation").map_err(read)?,
-            row_version: row.try_get("", "row_version").map_err(read)?,
-            base_row_version: row.try_get("", "base_row_version").map_err(read)?,
-            payload_json: row.try_get("", "payload_json").map_err(read)?,
-            maker: row.try_get("", "maker_user_sync_id").map_err(read)?,
-            signatures: signatures_json
-                .as_deref()
-                .and_then(|s| serde_json::from_str(s).ok())
-                .unwrap_or_default(),
-        };
+        let item = PendingItem::read(row)?;
         let mut signatures = item.signatures.clone();
         let mut changed = false;
         let mut signed = false;
@@ -587,7 +608,7 @@ pub async fn sign_pending_items(conn: &impl ConnectionTrait, tenant_id: &str) ->
             }
         }
         if !signatures.iter().any(by_maker) {
-            if let Some(key) = maker_key(conn, &mut known, &item).await? {
+            if let Some(key) = maker_key(conn, &mut known, &item, signing_keys::held_keys(&item.maker)).await? {
                 signatures.insert(0, sign_item(&item, tenant_id, &key)?);
                 changed = true;
                 signed = true;
@@ -697,18 +718,18 @@ pub async fn cosign_committed(
     after_outbox_id: i64,
     tenant_id: &str,
 ) -> AppResult<i64> {
-    use sea_orm::TransactionTrait;
     let txn = db.begin().await?;
     crate::sync::capture::drain_capture_journal(&txn).await?;
     let rows = txn
         .query_all(Statement::from_sql_and_values(
             DatabaseBackend::Sqlite,
-            "SELECT id, entity_type, entity_sync_id, operation, row_version, base_row_version, payload_json,
-                    maker_user_sync_id, signatures_json
-             FROM sync_outbox
-             WHERE status = 'pending' AND entity_type = ? AND entity_sync_id = ?
-               AND maker_user_sync_id = ? AND id > ?
-             ORDER BY id",
+            format!(
+                "SELECT {PENDING_ITEM_COLUMNS}
+                 FROM sync_outbox
+                 WHERE status = 'pending' AND entity_type = ? AND entity_sync_id = ?
+                   AND maker_user_sync_id = ? AND id > ?
+                 ORDER BY id"
+            ),
             [
                 grant.entity_type.clone().into(),
                 grant.entity_sync_id.clone().into(),
@@ -717,24 +738,9 @@ pub async fn cosign_committed(
             ],
         ))
         .await?;
-    let read = |e: sea_orm::DbErr| AppError::SyncError(format!("sync_outbox co-signing: {e}"));
     let mut cosigned = 0_i64;
     for row in &rows {
-        let signatures_json: Option<String> = row.try_get("", "signatures_json").map_err(read)?;
-        let item = PendingItem {
-            id: row.try_get("", "id").map_err(read)?,
-            entity_type: row.try_get("", "entity_type").map_err(read)?,
-            entity_sync_id: row.try_get("", "entity_sync_id").map_err(read)?,
-            operation: row.try_get("", "operation").map_err(read)?,
-            row_version: row.try_get("", "row_version").map_err(read)?,
-            base_row_version: row.try_get("", "base_row_version").map_err(read)?,
-            payload_json: row.try_get("", "payload_json").map_err(read)?,
-            maker: row.try_get("", "maker_user_sync_id").map_err(read)?,
-            signatures: signatures_json
-                .as_deref()
-                .and_then(|s| serde_json::from_str(s).ok())
-                .unwrap_or_default(),
-        };
+        let item = PendingItem::read(row)?;
         if item.operation == "delete"
             || item.signatures.len() >= MAX_SIGNATURES
             || item.signatures.iter().any(|s| s.user_sync_id == key.user_sync_id())
@@ -780,20 +786,149 @@ pub async fn cosign_committed(
 
 // ── Session end (review F1) ─────────────────────────────────────────────────────────────────
 
-/// Ends per-user signing for a session that ended, however it ended (sign-out, stored-state check,
-/// lockout, stale tenant claim, licence reset, failed sign-in): every held key and typed co-signer
-/// password is released, and the capture actor is cleared so nobody is the maker of later changes.
-/// Even if clearing the actor fails, it is inert once the session row is closed or past its expiry
-/// (`sync::capture::LIVE_CAPTURE_ACTOR_SQL`).
-pub async fn end_signing_session(db: &DatabaseConnection) -> AppResult<()> {
+/// What an ending session may still sign: its keys, taken from it, and the plant it was opened for.
+///
+/// Taken before the session is cleared, which wipes them (`SessionManager::clear_session`). From then on
+/// nothing else signs with them, and they are wiped when this is dropped, whatever happened.
+pub struct LastWork {
+    keys: SessionKeys,
+    tenant_id: String,
+}
+
+impl LastWork {
+    /// The keys of the session open in `manager`. `None` when there is none.
+    pub fn take_from(manager: &SessionManager) -> Option<Self> {
+        let session = manager.current.as_ref()?;
+        Some(Self::take(&session.user.tenant_id))
+    }
+
+    pub(crate) fn take(tenant_id: &str) -> Self {
+        Self {
+            keys: signing_keys::take_session_keys(),
+            tenant_id: tenant_id.to_string(),
+        }
+    }
+}
+
+/// How long the end of a session may sign for. What is left (a PC that worked for months before its
+/// user's key was enrolled) waits for that user's next sign-in here.
+const LAST_WORK_BUDGET: std::time::Duration = std::time::Duration::from_secs(2);
+
+/// Signs, oldest first, the unsent items their maker did not sign yet, with that maker's own keys of
+/// this session and by the rule of every push ([`maker_key`]): nothing with a key the server does not
+/// know, nor past the point where it revokes it. Nothing for another plant than the session's.
+///
+/// Who else must sign is judged at the next push, as for every item ([`sign_pending_items`]), which also
+/// drops a signature whose key the server revoked meanwhile. The outbox is read only for a key that
+/// can sign, and only the items to sign are loaded. Returns how many were signed.
+pub(super) async fn sign_last_work(
+    conn: &impl ConnectionTrait,
+    work: &LastWork,
+    budget: std::time::Duration,
+) -> AppResult<i64> {
+    if work.keys.is_empty() {
+        return Ok(0);
+    }
+    let tenant_id = crate::commands::product_license::get_activation_claim_tenant_id(conn).await?;
+    if tenant_id.as_deref() != Some(work.tenant_id.as_str()) {
+        return Ok(0);
+    }
+    let read = |e: sea_orm::DbErr| AppError::SyncError(format!("sync_outbox last signing: {e}"));
+    let started = std::time::Instant::now();
+    let mut known: HashMap<String, KeyStanding> = HashMap::new();
+    let mut signed = 0_i64;
+    for maker in work.keys.users() {
+        let mut last_item = KeyStanding::NO_ITEM;
+        for key in work.keys.of(maker) {
+            let standing = standing_of(conn, &mut known, key.key_id()).await?;
+            if standing.signs() {
+                last_item = last_item.max(standing.last_item);
+            }
+        }
+        if last_item == KeyStanding::NO_ITEM {
+            continue;
+        }
+        let unsigned = conn
+            .query_all(Statement::from_sql_and_values(
+                DatabaseBackend::Sqlite,
+                "SELECT o.id FROM sync_outbox o
+                 WHERE o.status = 'pending' AND o.maker_user_sync_id = ? AND o.id <= ?
+                   AND NOT EXISTS (
+                       SELECT 1 FROM json_each(COALESCE(o.signatures_json, '[]')) s
+                       WHERE json_extract(s.value, '$.user_sync_id') = o.maker_user_sync_id)
+                 ORDER BY o.id",
+                [maker.into(), last_item.into()],
+            ))
+            .await?;
+        for (done, row) in unsigned.iter().enumerate() {
+            if started.elapsed() >= budget {
+                tracing::warn!(
+                    left = unsigned.len() - done,
+                    "sync signing: too much to sign at the session's end; the rest waits for the next sign-in"
+                );
+                return Ok(signed);
+            }
+            let id: i64 = row.try_get("", "id").map_err(read)?;
+            let Some(row) = conn
+                .query_one(Statement::from_sql_and_values(
+                    DatabaseBackend::Sqlite,
+                    format!("SELECT {PENDING_ITEM_COLUMNS} FROM sync_outbox WHERE id = ?"),
+                    [id.into()],
+                ))
+                .await?
+            else {
+                continue;
+            };
+            let item = PendingItem::read(&row)?;
+            let Some(key) = maker_key(conn, &mut known, &item, work.keys.of(maker)).await? else {
+                continue;
+            };
+            let mut signatures = item.signatures.clone();
+            signatures.insert(0, sign_item(&item, &work.tenant_id, &key)?);
+            conn.execute(Statement::from_sql_and_values(
+                DatabaseBackend::Sqlite,
+                "UPDATE sync_outbox SET signatures_json = ?, awaiting_signers_json = NULL,
+                        updated_at = strftime('%Y-%m-%dT%H:%M:%SZ','now')
+                 WHERE id = ? AND status = 'pending'",
+                [serde_json::to_string(&signatures)?.into(), id.into()],
+            ))
+            .await?;
+            signed += 1;
+        }
+    }
+    Ok(signed)
+}
+
+/// Ends per-user signing for a session that ended, however it ended: every held key and typed co-signer
+/// password is released, what was captured is staged as its maker's, and the capture actor is cleared so
+/// nobody is the maker of later changes. Even if clearing the actor fails, it is inert once the session
+/// row is closed or past its expiry (`sync::capture::LIVE_CAPTURE_ACTOR_SQL`).
+///
+/// `last_work`: what the session did and has not signed yet is signed in the same transaction, so
+/// nothing is captured in between and the PC's only connection is waited for once. A failure there is
+/// logged and changes nothing else: those changes wait for the user's next sign-in here. `None` when the
+/// session never was theirs to work in (a sign-in that failed) or ends for another plant (activation
+/// or tenant reset, stale tenant claim).
+pub async fn end_signing_session(db: &DatabaseConnection, last_work: Option<LastWork>) -> AppResult<()> {
     signing_keys::release_session_keys();
     crate::auth::second_signer::release_pending_enrolments();
-    crate::sync::capture::set_capture_actor(db, None).await
+    let txn = db.begin().await?;
+    crate::sync::capture::drain_capture_journal(&txn).await?;
+    if let Some(work) = last_work {
+        // No savepoint: each signature is whole by itself, those made before a failure are kept.
+        match sign_last_work(&txn, &work, LAST_WORK_BUDGET).await {
+            Ok(signed) => tracing::debug!(signed, "sync signing: last work of the session signed"),
+            Err(e) => tracing::error!(error = %e, "sync signing: last work of the session not signed"),
+        }
+    }
+    crate::sync::capture::record_capture_actor(&txn, None).await?;
+    txn.commit().await?;
+    Ok(())
 }
 
 /// [`end_signing_session`] for paths that must not fail on it (the session is already ended).
-pub async fn end_signing_session_logged(db: &DatabaseConnection, context: &'static str) {
-    if let Err(e) = end_signing_session(db).await {
+pub async fn end_signing_session_logged(db: &DatabaseConnection, last_work: Option<LastWork>, context: &'static str) {
+    if let Err(e) = end_signing_session(db, last_work).await {
         tracing::error!(error = %e, context, "sync signing: capture actor not cleared at session end");
     }
 }

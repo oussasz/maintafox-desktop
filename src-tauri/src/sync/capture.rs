@@ -1010,7 +1010,18 @@ pub async fn set_capture_actor(db: &DatabaseConnection, actor: Option<&CaptureAc
     // One transaction: no change is captured between the drain and the switch.
     let txn = db.begin().await?;
     drain_capture_journal(&txn).await?;
-    txn.execute(Statement::from_sql_and_values(
+    record_capture_actor(&txn, actor).await?;
+    txn.commit().await?;
+    Ok(())
+}
+
+/// Records the session user changes are captured for. Only in the transaction that has just staged what
+/// was captured before ([`set_capture_actor`], `sync::signing::end_signing_session`).
+pub(crate) async fn record_capture_actor(
+    conn: &impl ConnectionTrait,
+    actor: Option<&CaptureActor<'_>>,
+) -> AppResult<()> {
+    conn.execute(Statement::from_sql_and_values(
         DatabaseBackend::Sqlite,
         "INSERT INTO sync_capture_actor (id, user_sync_id, user_id, session_id, expires_at)
          VALUES (1, ?, ?, ?, ?)
@@ -1026,6 +1037,5 @@ pub async fn set_capture_actor(db: &DatabaseConnection, actor: Option<&CaptureAc
         ],
     ))
     .await?;
-    txn.commit().await?;
     Ok(())
 }
