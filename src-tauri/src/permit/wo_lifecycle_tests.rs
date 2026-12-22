@@ -1828,50 +1828,67 @@ async fn a_stop_not_applied_here_counts_only_with_its_accepted_version() {
 }
 
 /// A received start applies its status changes before the suspensions of its permits, so a pause that
-/// covers a suspension made and lifted elsewhere raises nothing. A pause made after the window does
-/// not hide it, also when the row of the start itself has not been received, whether this PC holds
-/// the earlier status changes (prepared here) or none.
+/// covers a suspension made and lifted elsewhere raises nothing. Work that ran during the window is
+/// raised even when the row of its start has not been received, or is dated by a slower clock than its
+/// preparation; the start of an earlier run does not count once a later start is known.
 #[tokio::test]
 async fn a_received_start_judges_a_lifted_suspension_on_its_own_status_changes() {
     use crate::permit::ended_under_work::codes::ENDED_DURING_WORK;
-    // The earlier status changes are held here; those received with the start (from, to, action,
-    // minutes ago); review raised.
+    // (from, to, action, minutes ago), received with the start. The window: 25 to 15 minutes ago.
     type Row = (&'static str, &'static str, &'static str, i64);
     const START: Row = ("ready", "in_progress", "start", 90);
+    const PAUSE_AROUND: Row = ("in_progress", "on_hold", "hold", 30);
+    const PAUSE_AFTER: Row = ("in_progress", "on_hold", "hold", 10);
     const RESUME: Row = ("on_hold", "in_progress", "resume", 0);
-    let cases: [(&str, bool, &[Row], bool); 5] = [
+    // An earlier run, finished, then reopened to planning and prepared again.
+    const FIRST_START: Row = ("ready", "in_progress", "start", 200);
+    const FINISH: Row = ("in_progress", "completed", "complete", 150);
+    const REOPEN: Row = ("completed", "planning", "reopen", 100);
+    const READY: Row = ("planning", "ready", "mark_ready", 80);
+    const START_AGAIN: Row = ("ready", "in_progress", "start", 0);
+    // Whether earlier status changes are held here; the actual start (minutes ago); the rows; whether
+    // a review is raised.
+    let cases: [(&str, bool, i64, &[Row], bool); 8] = [
+        ("paused around", true, 90, &[START, PAUSE_AROUND, RESUME], false),
         (
-            "paused around the window",
+            "paused around, nothing held",
+            false,
+            90,
+            &[START, PAUSE_AROUND, RESUME],
+            false,
+        ),
+        ("paused after", true, 90, &[START, PAUSE_AFTER, RESUME], true),
+        ("start not received", true, 90, &[PAUSE_AFTER, RESUME], true),
+        (
+            "start not received, nothing held",
+            false,
+            90,
+            &[PAUSE_AFTER, RESUME],
             true,
-            &[START, ("in_progress", "on_hold", "hold", 30), RESUME],
+        ),
+        (
+            "second start not received",
+            false,
+            200,
+            &[FIRST_START, FINISH, REOPEN, READY, PAUSE_AFTER, RESUME],
+            true,
+        ),
+        (
+            "started again after the window",
+            false,
+            200,
+            &[FIRST_START, FINISH, REOPEN, READY, START_AGAIN],
             false,
         ),
         (
-            "paused around the window, nothing held here",
+            "start dated before its preparation by a slower clock",
             false,
-            &[START, ("in_progress", "on_hold", "hold", 30), RESUME],
-            false,
-        ),
-        (
-            "paused after the window",
-            true,
-            &[START, ("in_progress", "on_hold", "hold", 10), RESUME],
-            true,
-        ),
-        (
-            "paused after the window, its start not received",
-            true,
-            &[("in_progress", "on_hold", "hold", 10), RESUME],
-            true,
-        ),
-        (
-            "paused after the window, its start not received, nothing held here",
-            false,
-            &[("in_progress", "on_hold", "hold", 10), RESUME],
+            90,
+            &[("planning", "ready", "mark_ready", 87), START, PAUSE_AFTER, RESUME],
             true,
         ),
     ];
-    for (n, (name, held_here, rows, review)) in cases.into_iter().enumerate() {
+    for (n, (name, held_here, actual_start, rows, review)) in cases.into_iter().enumerate() {
         let tag = format!("GRP-S{n}");
         let db = setup().await;
         let asset = insert_equipment(&db, &format!("EQ-{tag}")).await;
@@ -1902,7 +1919,7 @@ async fn a_received_start_judges_a_lifted_suspension_on_its_own_status_changes()
         for sql in [
             format!(
                 "UPDATE work_permits SET activated_at = '{}' WHERE id = {}",
-                before(120),
+                before(210),
                 wp.id
             ),
             if held_here {
@@ -1920,7 +1937,7 @@ async fn a_received_start_judges_a_lifted_suspension_on_its_own_status_changes()
             wire(&db, "work_orders", &order).await,
             &[
                 ("status_sync_id", json!(status_sync(&db, "in_progress").await)),
-                ("actual_start", json!(before(90))),
+                ("actual_start", json!(before(actual_start))),
                 ("planned_end", json!(before(-60))),
                 ("updated_at", json!(before(0))),
             ],

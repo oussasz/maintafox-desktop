@@ -46,12 +46,12 @@
 //! the work), on one on hold or completed here it is not raised. The other D9 checks share this
 //! model.
 
-use chrono::{DateTime, Utc};
+use chrono::{DateTime, Duration, Utc};
 use sea_orm::{ConnectionTrait, DbBackend, Statement};
 
 use crate::errors::{AppError, AppResult};
 use crate::permit::sync_check::{field, local_id, local_wire, overlay, payloads, permit_children, Payload};
-use crate::settings::site::instant;
+use crate::settings::site::{instant, MAX_CLOCK_SKEW_MINUTES};
 
 /// Conflict codes (shown in the sync centre, `sync.conflictKind`) and notice message keys.
 pub(crate) mod codes {
@@ -445,14 +445,34 @@ fn carried_by(versions: &[ReceivedVersion], at: DateTime<Utc>) -> Option<&Receiv
         .min_by_key(|v| (v.at, v.accepted()))
 }
 
+/// A status before the work starts (first start, or a new one after a reopening to planning).
+fn is_prepared(status: &str) -> bool {
+    matches!(status, "draft" | "planning" | "ready")
+}
+
+/// Whether the work order, as written here, is in a status before its start.
+async fn not_started(conn: &impl ConnectionTrait, wo_id: i64) -> AppResult<bool> {
+    let row = conn
+        .query_one(Statement::from_sql_and_values(
+            DbBackend::Sqlite,
+            "SELECT s.code FROM work_orders w JOIN work_order_statuses s ON s.id = w.status_id WHERE w.id = ?",
+            [wo_id.into()],
+        ))
+        .await?;
+    match row {
+        Some(r) => Ok(is_prepared(&r.try_get::<String>("", "code").map_err(sync_err)?)),
+        None => Ok(false),
+    }
+}
+
 /// A received suspension of a permit, new here and already lifted (suspended and reinstated on
 /// another PC before this PC received either), before it is written (same transaction): when work
 /// of the permit's work order recorded here overlaps its window, the work ran under a suspended
 /// permit. A start, resume or reopening inside the window: [`codes::ENDED_BEFORE_START`]; work
-/// already running when the window began (its last status change before is a start, or, with none
-/// recorded since it was prepared, its actual start is before): [`codes::ENDED_DURING_WORK`]. The conflict is
-/// recorded on the suspension row (one review per window) and the same people are told. The permit
-/// is active again: nothing is held (CMMS Advisor answer to S3; review round 2, G3 and G4).
+/// already running when the window began (its last status change before is a start, or its actual
+/// start is before and nothing recorded shows that it was only prepared then):
+/// [`codes::ENDED_DURING_WORK`]. The conflict is recorded on the suspension row (one review per
+/// window) and the same people are told. The permit is active again: nothing is held (CMMS Advisor answer to S3; review round 2, G3 and G4).
 pub(crate) async fn after_suspension_check(
     conn: &impl ConnectionTrait,
     entity_sync_id: &str,
@@ -490,7 +510,15 @@ pub(crate) async fn after_suspension_check(
     let versions = received_versions(conn, wo_id, wo_sync).await?;
     let mut started_inside: Option<String> = None;
     let mut last_before: Option<(String, String)> = None;
+    // Whether the first change after the window began, applied here or not, is an accepted one that
+    // leaves a prepared status.
+    let mut prepared_until_then: Option<bool> = None;
     for (n, change) in changes.iter().enumerate() {
+        if change.at > from_at && prepared_until_then.is_none() {
+            let accepted =
+                change.mark.is_none() || carried_by(&versions, change.at).is_some_and(ReceivedVersion::accepted);
+            prepared_until_then = Some(accepted && change.from.as_deref().is_some_and(is_prepared));
+        }
         if change.to != "in_progress" && !stop_counts(&changes, n, &versions) {
             continue;
         }
@@ -502,19 +530,28 @@ pub(crate) async fn after_suspension_check(
     }
     let running_at_start = match last_before {
         Some((acted, to)) if to == "in_progress" => Some(acted),
-        Some((_, to)) if !matches!(to.as_str(), "draft" | "planning" | "ready") => None,
-        // Nothing recorded before the window, or nothing since the work order was prepared: the row
-        // of its start may not be received yet (even when a later change is), so its actual start,
-        // unless it is the one of an earlier run (reopened to planning since).
-        prepared => field(
-            &local_wire(conn, "work_orders", wo_sync).await?.unwrap_or_default(),
-            "actual_start",
-        )
-        .filter(|s| {
-            let prepared = prepared.as_ref().and_then(|(acted, _)| instant(acted));
-            instant(s).is_some_and(|s| s <= from_at && prepared.is_none_or(|p| s >= p))
-        })
-        .map(str::to_string),
+        Some((_, to)) if !is_prepared(&to) => None,
+        // Nothing recorded before the window, or only its preparation: the row of its start may not
+        // be received (yet), or be dated by a slower clock. Its actual start then counts, unless it is
+        // the one of an earlier run (well before that preparation: a new start keeps it) and the work
+        // order was still prepared when the window began.
+        prepared => {
+            let wo = local_wire(conn, "work_orders", wo_sync).await?.unwrap_or_default();
+            let started = field(&wo, "actual_start").and_then(|s| Some((s.to_string(), instant(s)?)));
+            let since = prepared.and_then(|(acted, _)| instant(&acted));
+            let started = started.filter(|(_, at)| *at <= from_at);
+            let earlier_run = match (&started, since) {
+                (Some((_, at)), Some(since)) => *at + Duration::minutes(MAX_CLOCK_SKEW_MINUTES) < since,
+                _ => false,
+            };
+            let still_prepared = match prepared_until_then {
+                Some(prepared) => prepared,
+                None => not_started(conn, wo_id).await?,
+            };
+            started
+                .filter(|_| !(earlier_run && still_prepared))
+                .map(|(start, _)| start)
+        }
     };
     let (code, notice_key, start, how) = match (started_inside, running_at_start) {
         (Some(start), _) => (
