@@ -329,6 +329,8 @@ export function ProductLicenseGate({ children }: ProductLicenseGateProps) {
     setWarning(refusal);
     const stepUp = isStepUpRequiredError(err);
     setStepUpRetry(stepUp ? { run: retry } : null);
+    // A new offer: an earlier failure shown beside it would be about another attempt.
+    setError(null);
     // Moves only when the licence was applied (or denied, shown full screen).
     const appliedAt = Date.parse(stateRef.current?.last_reconciled_at ?? "");
     const waitedTooLong = !(Date.now() - appliedAt < REFUSED_UPDATE_NOTICE_AFTER_MS);
@@ -737,6 +739,7 @@ export function ProductLicenseGate({ children }: ProductLicenseGateProps) {
     const pending = stepUpRetry;
     if (!pending) return;
     setConfirmingIdentity(true);
+    setError(null);
     try {
       // The change itself records the new licence state (and its entitlements), as on any path.
       await withStepUp(pending.run);
@@ -919,7 +922,9 @@ export function ProductLicenseGate({ children }: ProductLicenseGateProps) {
       {/* A licence update refused in the background while the app is open (renewal, upgrade):
           offered here so it is applied before the licence locks the plant. */}
       {stepUpRetry && warning ? (
-        <div className="fixed bottom-4 right-4 z-50 w-[min(28rem,calc(100vw-2rem))]">
+        <div className="fixed bottom-4 right-4 z-50 w-[min(28rem,calc(100vw-2rem))] space-y-2">
+          {/* Why the check run after "Confirm identity" failed. */}
+          {errorBlock}
           {licenceRefusalBlock}
         </div>
       ) : overdueRefusal && !overdueRefusalHidden ? (

@@ -1455,6 +1455,26 @@ describe("ProductLicenseGate", () => {
     expect(await screen.findByText("activation.denied.revokedTitle")).toBeInTheDocument();
   });
 
+  it("says so in the open app when the check fails after the identity confirmation", async () => {
+    mockedApplyProductLicenseReconciliation.mockResolvedValue({
+      complete: true,
+      status: "degraded_api_unavailable",
+      pending_online_validation: true,
+      tenant_id: "ten_test",
+    });
+
+    await confirmIdentityThenTheRefreshFails(
+      Object.assign(new Error("Service unavailable"), { code: "vps_unavailable", status: 503 }),
+    );
+
+    // The offer stays, with the reason the confirmed check failed beside it.
+    await waitFor(() => {
+      expect(screen.getAllByRole("alert")).toHaveLength(2);
+    });
+    expect(screen.getByText("app content")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Confirm identity" })).toBeInTheDocument();
+  });
+
   it("claims again when the token is found unusable after the identity confirmation", async () => {
     await confirmIdentityThenTheRefreshFails(
       Object.assign(new Error("Token superseded"), { code: "token_superseded", status: 401 }),
