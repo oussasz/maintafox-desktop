@@ -6,6 +6,8 @@ import { toErrorMessage } from "@/utils/errors";
 
 /** The activation calls show their failure inline in the licence gate: no global toast as well. */
 const INLINE_ERROR = { notifyOnError: false } as const;
+/** The licence check's own calls: the gate shows the refusal and offers the identity check. */
+const LICENCE_CHECK = { notifyOnError: false, promptStepUp: false } as const;
 
 /** Session flag: show one-time login notice after activation (LoginPage reads and clears). */
 export const POST_ACTIVATION_LOGIN_HINT_KEY = "maintafox:post-activation-login-hint:v1";
@@ -858,7 +860,7 @@ export async function refreshProductActivationPolicy(
   const raw = await invoke<unknown>(
     "refresh_product_activation_policy",
     { appVersion: appVersion ?? null },
-    INLINE_ERROR,
+    LICENCE_CHECK,
   );
   const result = PolicyRefreshResultSchema.parse(raw);
   switch (result.kind) {
@@ -896,7 +898,7 @@ export async function reclaimProductActivation(input: {
         machineLabel: input.machine_label ?? null,
         appVersion: input.app_version ?? null,
       },
-      INLINE_ERROR,
+      LICENCE_CHECK,
     ),
   );
   switch (result.kind) {

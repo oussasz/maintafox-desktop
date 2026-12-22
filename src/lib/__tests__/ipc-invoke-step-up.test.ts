@@ -6,6 +6,10 @@ import {
   STEP_UP_CANCELLED_MESSAGE,
   trackLocalStepUp,
 } from "@/lib/step-up-bridge";
+import {
+  reclaimProductActivation,
+  refreshProductActivationPolicy,
+} from "@/services/product-license-service";
 import { mockInvoke } from "@/test/mocks/tauri";
 
 const REFUSED = { code: "STEP_UP_REQUIRED", message: "Step-up required" };
@@ -65,5 +69,22 @@ describe("ipc-invoke step-up fallback", () => {
     await expect(invoke("cancel_work_order")).rejects.toEqual(REFUSED);
     expect(asked).toBe(1);
     expect(mockInvoke).toHaveBeenCalledTimes(2);
+  });
+
+  // The licence check runs by itself (every 15 minutes, at sign-in): a password dialog nobody
+  // asked for, then closed, was recorded as "server unreachable" and stopped sync.
+  it.each([
+    ["policy refresh", () => refreshProductActivationPolicy("0.9.5")],
+    ["re-claim", () => reclaimProductActivation({})],
+  ])("never opens the password dialog for the licence %s", async (_name, call) => {
+    let asked = 0;
+    registerStepUpRequester(async () => {
+      asked += 1;
+      return false;
+    });
+    mockInvoke.mockRejectedValueOnce(REFUSED);
+
+    await expect(call()).rejects.toEqual(REFUSED);
+    expect(asked).toBe(0);
   });
 });
