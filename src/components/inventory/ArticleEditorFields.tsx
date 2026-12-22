@@ -51,17 +51,20 @@ function Field({
   id,
   label,
   className,
+  required = false,
   children,
 }: {
   id: string;
   label: string;
   className?: string;
+  required?: boolean;
   children: React.ReactNode;
 }) {
   return (
     <div className={className ?? "space-y-1"}>
       <label htmlFor={id} className="text-xs text-text-muted">
         {label}
+        {required ? " *" : null}
       </label>
       {children}
     </div>
@@ -105,7 +108,7 @@ export function ArticleEditorFields({
   return (
     <div className="grid gap-3 md:grid-cols-3">
       {/* ── CLASSIFICATION ── */}
-      <Field id="article-code" label={t("article.form.code")}>
+      <Field id="article-code" label={t("article.form.code")} required>
         <Input
           id="article-code"
           placeholder={t("article.form.codePlaceholder")}
@@ -113,7 +116,12 @@ export function ArticleEditorFields({
           onChange={(e) => setArticleForm((s) => ({ ...s, article_code: e.target.value }))}
         />
       </Field>
-      <Field id="article-name" label={t("article.form.name")} className="space-y-1 md:col-span-2">
+      <Field
+        id="article-name"
+        label={t("article.form.name")}
+        className="space-y-1 md:col-span-2"
+        required
+      >
         <Input
           id="article-name"
           placeholder={t("article.form.namePlaceholder")}
@@ -141,7 +149,7 @@ export function ArticleEditorFields({
           </SelectContent>
         </Select>
       </Field>
-      <Field id="article-unit" label={t("article.form.unit")}>
+      <Field id="article-unit" label={t("article.form.unit")} required>
         <Select
           value={articleForm.unit_value_id > 0 ? String(articleForm.unit_value_id) : ""}
           onValueChange={(v) => setArticleForm((s) => ({ ...s, unit_value_id: Number(v) }))}
@@ -181,7 +189,7 @@ export function ArticleEditorFields({
           </SelectContent>
         </Select>
       </Field>
-      <Field id="article-stocking-type" label={t("detail.fields.stockingType")}>
+      <Field id="article-stocking-type" label={t("detail.fields.stockingType")} required>
         <Select
           value={
             articleForm.stocking_type_value_id > 0 ? String(articleForm.stocking_type_value_id) : ""
@@ -202,7 +210,7 @@ export function ArticleEditorFields({
           </SelectContent>
         </Select>
       </Field>
-      <Field id="article-tax-category" label={t("detail.fields.taxCategory")}>
+      <Field id="article-tax-category" label={t("detail.fields.taxCategory")} required>
         <Select
           value={
             articleForm.tax_category_value_id > 0 ? String(articleForm.tax_category_value_id) : ""

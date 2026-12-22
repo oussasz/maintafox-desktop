@@ -22,6 +22,7 @@ import {
 } from "@/components/ui/dialog";
 import { EmptyState } from "@/components/ui/empty-state";
 import { Input } from "@/components/ui/input";
+import { visibleOrgCode } from "@/lib/display";
 import { cn } from "@/lib/utils";
 import { listOrgRelationshipRules } from "@/services/org-service";
 import { useOrgDesignerStore } from "@/stores/org-designer-store";
@@ -149,7 +150,9 @@ export function MoveNodeDialog({ open, onOpenChange, node }: MoveNodeDialogProps
                       <span className="min-w-0 flex-1">
                         <span className="block truncate font-medium text-text-primary">
                           {c.name}
-                          <span className="ml-2 font-mono text-xs text-text-muted">{c.code}</span>
+                          <span className="ml-2 font-mono text-xs text-text-muted">
+                            {visibleOrgCode(c.code)}
+                          </span>
                         </span>
                         <span className="block truncate text-xs text-text-muted">
                           {c.node_type_label} · {orgNodePathLabel(snapshot, c.node_id)}

@@ -146,15 +146,23 @@ export function AppShell({ children }: AppShellProps) {
             <TopBar />
             {/* The messaging drawer sits beside the page, under the top bar (over it when narrow). */}
             <div className="relative flex min-h-0 flex-1">
+              {/* Notices take their height from the page area below them, so only the page
+                  scrolls; `main` itself scrolls only when they would leave it too little. */}
               <main
-                className={messagingFullScreen ? "hidden" : "min-h-0 min-w-0 flex-1 overflow-auto"}
+                className={
+                  messagingFullScreen
+                    ? "hidden"
+                    : "flex min-h-0 min-w-0 flex-1 flex-col overflow-auto"
+                }
               >
                 <UpdateBanner />
                 <BuiltinAdminWarning sessionUserId={sessionUserId} className="m-f13" />
                 <SingleAdministratorWarning sessionUserId={sessionUserId} className="m-f13" />
                 <AdminRecoveryNotice sessionUserId={sessionUserId} className="m-f13" />
                 <SafetyRuleNotice sessionUserId={sessionUserId} className="m-f13" />
-                {children}
+                <div className="min-h-[50%] flex-1 overflow-auto" data-testid="app-page">
+                  {children}
+                </div>
               </main>
               <MessagingDrawer />
             </div>

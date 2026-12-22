@@ -430,6 +430,18 @@
     "loading": "Loading the permit content…",
     "loadError": "The permit content could not be read.",
     "issueBlockersTitle": "Before the issue:",
+    "todo": {
+      "GATE_PERMIT_WORK_DESCRIPTION_MISSING": "Describe the work to be done",
+      "GATE_PERMIT_RISK_ASSESSMENT_MISSING": "Fill in the risk assessment",
+      "GATE_PERMIT_PREVENTIVE_MEASURES_MISSING": "Fill in the preventive measures",
+      "GATE_PERMIT_PPE_MISSING": "State the required PPE",
+      "GATE_PERMIT_HSE_APPROVAL_MISSING": "Have the HSE approval recorded",
+      "GATE_PERMIT_GAS_TEST_MISSING": "Record an atmospheric test",
+      "GATE_PERMIT_GAS_TEST_EXPIRED": "Repeat the atmospheric test (out of date)",
+      "GATE_PERMIT_WORKER_INDUCTION_MISSING": "Record the safety induction of {{worker}}",
+      "GATE_PERMIT_WORKER_QUALIFICATION_EXPIRED": "{{worker}}: \"{{qualification}}\" authorisation expired ({{expires_at}})",
+      "GATE_PERMIT_WORKER_QUALIFICATION_MISSING": "{{worker}}: no valid \"{{qualification}}\" authorisation"
+    },
     "issueBlocked": "The issue waits for the permit content, its HSE approval or its atmospheric test (see below).",
     "field": {
       "work_description": "Work to be done",

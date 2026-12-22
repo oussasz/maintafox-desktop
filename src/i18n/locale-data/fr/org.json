@@ -21,6 +21,7 @@
     "titleRoot": "Ajouter l’unité du sommet",
     "titleChild": "Ajouter une sous-unité",
     "parentHint": "Parent : {{name}} ({{code}})",
+    "parentHintNameOnly": "Parent : {{name}}",
     "hintRoot": "Crée une unité dans le brouillon. Elle sera en service à la publication du brouillon.",
     "codeLabel": "Code",
     "nameLabel": "Nom",

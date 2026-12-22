@@ -66,7 +66,7 @@
     "TENANT_SCOPE_VIOLATION": "Violation de p\u00e9rim\u00e8tre locataire.",
     "SESSION_CLAIM_INVALID": "Session invalide.",
     "NOT_FOUND": "Enregistrement introuvable.",
-    "VALIDATION_FAILED": "Validation impossible.",
+    "VALIDATION_FAILED": "Action impossible.",
     "SYNC_ERROR": "Erreur de synchronisation.",
     "IO_ERROR": "Erreur d'entr\u00e9e/sortie.",
     "SERIALIZATION_ERROR": "Erreur de s\u00e9rialisation.",

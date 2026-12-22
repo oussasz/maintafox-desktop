@@ -122,12 +122,12 @@ describe("HomeMyWorkPanel", () => {
   it("shows the figures and opens the record behind a row", async () => {
     svc.getHomeMyWork.mockResolvedValueOnce(myWork);
     renderAt(<HomeMyWorkPanel />);
-    expect(await screen.findByText("OT-44 — Seal")).toBeTruthy();
+    expect(await screen.findByRole("button", { name: /OT-44 — Seal/ })).toBeTruthy();
     expect(screen.getByText("home.myWork.rounds.notLinked")).toBeTruthy();
     expect(screen.queryByText("home.myWork.pm.title")).toBeNull();
     // 9 open, 1 listed: the rest is announced, never silently cut.
     expect(screen.getByText("home.more:8")).toBeTruthy();
-    fireEvent.click(screen.getByText("OT-44 — Seal"));
+    fireEvent.click(screen.getByRole("button", { name: /OT-44 — Seal/ }));
     expect(screen.getByTestId("where").textContent).toBe("/work-orders?openWo=44");
   });
 
@@ -158,14 +158,14 @@ describe("HomeMyWorkPanel", () => {
     const list = await screen.findByRole("list", { name: "home.myWork.wo.deisolationAria" });
     expect(list.textContent).toContain("OT-51 — Breaker");
     expect(list.textContent).toContain("home.myWork.wo.deisolation");
-    fireEvent.click(screen.getByText("OT-51 — Breaker"));
+    fireEvent.click(screen.getByRole("button", { name: /OT-51 — Breaker/ }));
     expect(screen.getByTestId("where").textContent).toBe("/work-orders?openWo=51");
   });
 
   it("shows no de-isolation list when nothing is fitted", async () => {
     svc.getHomeMyWork.mockResolvedValueOnce(myWork);
     renderAt(<HomeMyWorkPanel />);
-    await screen.findByText("OT-44 — Seal");
+    await screen.findByRole("button", { name: /OT-44 — Seal/ });
     expect(screen.queryByRole("list", { name: "home.myWork.wo.deisolationAria" })).toBeNull();
   });
 
@@ -182,9 +182,9 @@ describe("HomeMyWorkPanel", () => {
     svc.getHomeMyWork.mockResolvedValueOnce(myWork);
     renderAt(<HomeMyWorkPanel />);
     const retry = await screen.findByRole("button", { name: "ds.state.retry" });
-    expect(screen.queryByText("OT-44 — Seal")).toBeNull();
+    expect(screen.queryByRole("button", { name: /OT-44 — Seal/ })).toBeNull();
     fireEvent.click(retry);
-    expect(await screen.findByText("OT-44 — Seal")).toBeTruthy();
+    expect(await screen.findByRole("button", { name: /OT-44 — Seal/ })).toBeTruthy();
     expect(svc.getHomeMyWork).toHaveBeenCalledTimes(2);
   });
 });

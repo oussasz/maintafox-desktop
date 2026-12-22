@@ -7,7 +7,7 @@
  */
 
 import { CheckCircle } from "lucide-react";
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 
 import { Button } from "@/components/ui/button";
@@ -165,13 +165,18 @@ function CompletionSummary({ adherence }: { adherence: WoPlanAdherence | null })
   );
 }
 
+/** Gates filled in on the Closeout tab, behind this window. */
+const CLOSEOUT_TAB_GATES: ReadonlySet<string> = new Set(["FAILURE_MODE", "SYMPTOM", "ROOT_CAUSE"]);
+
 interface WoCompletionDialogProps {
   wo: WorkOrder;
+  /** Shows the Closeout tab of the order behind this window. */
+  onCompleteInCloseout: () => void;
 }
 
 type DialogStep = "summary" | "form";
 
-export function WoCompletionDialog({ wo }: WoCompletionDialogProps) {
+export function WoCompletionDialog({ wo, onCompleteInCloseout }: WoCompletionDialogProps) {
   const { t } = useTranslation("ot");
   const { info } = useSession();
   const showCompletionDialog = useWoStore((s) => s.showCompletionDialog);
@@ -188,6 +193,10 @@ export function WoCompletionDialog({ wo }: WoCompletionDialogProps) {
   const [actualEnd, setActualEnd] = useState(() => toDatetimeLocal(new Date()));
   const [hoursWorked, setHoursWorked] = useState("");
   const [conclusion, setConclusion] = useState("");
+  // The order whose entries are kept: set only when leaving to fill in the Closeout tab.
+  const keepEntriesFor = useRef<number | null>(null);
+  // An end date nobody typed is only the "now" of an earlier opening: it is never kept.
+  const endEdited = useRef(false);
 
   const loadGates = useCallback(async () => {
     setGatesLoading(true);
@@ -203,9 +212,14 @@ export function WoCompletionDialog({ wo }: WoCompletionDialogProps) {
   useEffect(() => {
     if (!showCompletionDialog) return;
     setStep("summary");
-    setActualEnd(toDatetimeLocal(new Date()));
-    setHoursWorked("");
-    setConclusion("");
+    const keepEntries = keepEntriesFor.current === wo.id;
+    keepEntriesFor.current = null;
+    if (!keepEntries) endEdited.current = false;
+    if (!endEdited.current) setActualEnd(toDatetimeLocal(new Date()));
+    if (!keepEntries) {
+      setHoursWorked("");
+      setConclusion("");
+    }
     setAdherenceLoading(true);
     void getPlanAdherence(wo.id)
       .then(setAdherence)
@@ -251,6 +265,9 @@ export function WoCompletionDialog({ wo }: WoCompletionDialogProps) {
   ]);
 
   const blockingCount = gates.filter((g) => g.required && !g.passed).length;
+  const missingInCloseout = gates.some(
+    (g) => g.required && !g.passed && CLOSEOUT_TAB_GATES.has(g.code),
+  );
 
   return (
     <Dialog
@@ -294,7 +311,10 @@ export function WoCompletionDialog({ wo }: WoCompletionDialogProps) {
               <DateTimeField
                 id="wo-complete-end"
                 value={actualEnd}
-                onChange={(v) => setActualEnd(v)}
+                onChange={(v) => {
+                  endEdited.current = true;
+                  setActualEnd(v);
+                }}
               />
             </div>
             <div className="space-y-1">
@@ -321,6 +341,20 @@ export function WoCompletionDialog({ wo }: WoCompletionDialogProps) {
             </div>
           </div>
         )}
+
+        {missingInCloseout && !gatesLoading ? (
+          <Button
+            variant="outline"
+            className="w-full"
+            onClick={() => {
+              keepEntriesFor.current = wo.id;
+              closeCompletionDialog();
+              onCompleteInCloseout();
+            }}
+          >
+            {t("completion.completeInCloseout")}
+          </Button>
+        ) : null}
 
         <div className="flex justify-end gap-2 pt-2">
           {step === "summary" ? (

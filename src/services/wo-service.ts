@@ -8,7 +8,7 @@
 import { z } from "zod";
 
 import { i18n } from "@/i18n/config";
-import { invoke } from "@/lib/ipc-invoke";
+import { type InvokeOptions, invoke } from "@/lib/ipc-invoke";
 import type {
   SetWorkOrderTypeNatureInput,
   UpdateWorkOrderStatusInput,
@@ -381,8 +381,8 @@ export async function listWos(filter: WoListFilter): Promise<WoListPage> {
   return WoListPageSchema.parse(raw) as WoListPage;
 }
 
-export async function getWo(id: number): Promise<WoGetResponse> {
-  const raw = await invoke<unknown>("get_wo", { id });
+export async function getWo(id: number, options?: InvokeOptions): Promise<WoGetResponse> {
+  const raw = await invoke<unknown>("get_wo", { id }, options);
   return WoGetResponseSchema.parse(raw) as WoGetResponse;
 }
 
@@ -535,8 +535,9 @@ export interface WoPermitRuleClearInput {
   /** Why the plant rule does not apply here (10 characters or more). */
   reason: string;
   /**
-   * The permit type whose requirement is lifted (one at a time). Omitted: the work order's only
-   * type not lifted, or its safety-request requirement.
+   * The permit type whose requirement is lifted (one at a time). Omitted: the work order's primary
+   * type when it is the only one not lifted, or its safety-request requirement; anything else is
+   * refused (`WO_PERMIT_RULE_CLEAR_TYPE_REQUIRED`).
    */
   permit_type_code?: string;
 }

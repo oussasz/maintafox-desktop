@@ -1,7 +1,8 @@
-import { fireEvent, render, screen } from "@testing-library/react";
+import { act, fireEvent, render, screen } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { EquipmentRegistryMetricCards } from "@/components/assets/EquipmentRegistryMetricCards";
+import { useAssetSearchStore } from "@/stores/asset-search-store";
 import type { EquipmentRegistryMetricsPayload } from "@shared/ipc-types";
 
 vi.mock("react-i18next", () => ({
@@ -12,7 +13,10 @@ vi.mock("react-i18next", () => ({
   }),
 }));
 
-const svc = vi.hoisted(() => ({ getEquipmentRegistryMetrics: vi.fn() }));
+const svc = vi.hoisted(() => ({
+  getEquipmentRegistryMetrics: vi.fn(),
+  searchAssetsPage: vi.fn(async () => ({ items: [], total: 0 })),
+}));
 vi.mock("@/services/asset-search-service", () => svc);
 
 const PAYLOAD: EquipmentRegistryMetricsPayload = {
@@ -68,5 +72,19 @@ describe("EquipmentRegistryMetricCards", () => {
     fireEvent.click(screen.getByRole("button"));
     expect(await screen.findByText("metrics.contextStatusDetail:9/2")).toBeInTheDocument();
     expect(svc.getEquipmentRegistryMetrics).toHaveBeenCalledTimes(2);
+  });
+
+  it("reloads when the registry list is refreshed", async () => {
+    svc.getEquipmentRegistryMetrics.mockResolvedValueOnce(PAYLOAD);
+    render(<EquipmentRegistryMetricCards />);
+    expect(await screen.findByText("metrics.contextStatusDetail:9/2")).toBeInTheDocument();
+
+    const [status, work] = PAYLOAD.cells;
+    svc.getEquipmentRegistryMetrics.mockResolvedValueOnce({
+      ...PAYLOAD,
+      cells: [{ ...status, active_count: 10 }, work],
+    });
+    await act(() => useAssetSearchStore.getState().runSearch());
+    expect(await screen.findByText("metrics.contextStatusDetail:10/2")).toBeInTheDocument();
   });
 });

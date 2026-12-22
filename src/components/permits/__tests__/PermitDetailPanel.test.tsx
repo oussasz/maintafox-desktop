@@ -1011,8 +1011,48 @@ describe("PermitDetailPanel issue gate and proposed isolation points (L4-03 / L4
     expect(issue).toHaveAttribute("title", enPermits.safety.issueBlocked);
     const blockers = await screen.findByTestId("permit-issue-blockers");
     expect(blockers).toHaveTextContent("gateError.GATE_PERMIT_PPE_MISSING");
-    expect(blockers).toHaveTextContent("gateError.GATE_PERMIT_GAS_TEST_MISSING");
+    expect(blockers).toHaveTextContent(enPermits.safety.todo.GATE_PERMIT_GAS_TEST_MISSING);
     expect(screen.getByTestId("permit-gas-limits")).toHaveTextContent(/19[.,]5 .*LEL < 10 %/);
+  });
+
+  it("lists what a draft still needs as short lines, not as refusals", async () => {
+    safetySvc.getPermitSafetyContent.mockResolvedValue({
+      ...SAFETY,
+      permit_status: "draft",
+      work_description: null,
+      issue_blockers: [
+        { code: "GATE_PERMIT_WORK_DESCRIPTION_MISSING", params: { permit: "PTW-2026-000041" } },
+        { code: "GATE_PERMIT_HSE_SELF_APPROVAL", params: { permit: "PTW-2026-000041" } },
+      ],
+    });
+    render(
+      <MemoryRouter>
+        <PermitDetailPanel permit={permit({ status: "draft" })} onChanged={vi.fn()} />
+      </MemoryRouter>,
+    );
+    const blockers = await screen.findByTestId("permit-issue-blockers");
+    expect(blockers).toHaveTextContent(enPermits.safety.todo.GATE_PERMIT_WORK_DESCRIPTION_MISSING);
+    // No short line for it: the full sentence stays.
+    expect(blockers).toHaveTextContent("gateError.GATE_PERMIT_HSE_SELF_APPROVAL");
+  });
+
+  it("states that a worker has no valid authorisation, not merely one to check", async () => {
+    const params = { worker: "Sami K.", qualification: "H0B0" };
+    safetySvc.getPermitSafetyContent.mockResolvedValue({
+      ...SAFETY,
+      permit_status: "approved",
+      issue_blockers: [
+        { code: "GATE_PERMIT_WORKER_QUALIFICATION_MISSING", params },
+        {
+          code: "GATE_PERMIT_WORKER_QUALIFICATION_EXPIRED",
+          params: { ...params, expires_at: "2026-10-01" },
+        },
+      ],
+    });
+    renderApproved();
+    const blockers = await screen.findByTestId("permit-issue-blockers");
+    expect(blockers).toHaveTextContent('Sami K.: no valid "H0B0" authorisation');
+    expect(blockers).toHaveTextContent('Sami K.: "H0B0" authorisation expired (2026-10-01)');
   });
 
   it("offers the issue when nothing blocks it", async () => {

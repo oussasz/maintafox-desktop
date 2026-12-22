@@ -31,6 +31,7 @@ import {
   WarehouseLocationPanel,
   type WarehouseLocationPanelHandle,
 } from "@/components/inventory/WarehouseLocationPanel";
+import { missingArticleFieldKeys } from "@/components/inventory/article-required-fields";
 import {
   RefreshButton,
   type ViewOption,
@@ -795,15 +796,11 @@ export function InventoryPage() {
   /** Why "Save" is disabled, shown under the form (null when the form is valid). */
   const articleFormBlocker = useMemo(() => {
     if (isArticleFormValid) return null;
-    if (!articleForm.article_code.trim() || !articleForm.article_name.trim()) {
-      return t("article.validation.codeAndName");
-    }
-    if (
-      articleForm.unit_value_id <= 0 ||
-      articleForm.stocking_type_value_id <= 0 ||
-      articleForm.tax_category_value_id <= 0
-    ) {
-      return t("article.validation.requiredLists");
+    const missing = missingArticleFieldKeys(articleForm);
+    if (missing.length > 0) {
+      return t("article.validation.missingRequired", {
+        fields: missing.map((key) => t(key)).join(", "),
+      });
     }
     if (articleForm.reorder_point < articleForm.min_stock) {
       return t("article.validation.reorderBelowMin");
@@ -1174,12 +1171,12 @@ export function InventoryPage() {
           <PermissionGate permission={P.INV_MANAGE}>
             <ArticleEditorFields {...editorProps} onRecalculateClasses={recalculateClasses} />
           </PermissionGate>
-          {articleFormBlocker ? (
-            <p role="status" className="text-xs text-text-muted">
-              {articleFormBlocker}
-            </p>
-          ) : null}
           <DialogFooter className="gap-2">
+            {articleFormBlocker ? (
+              <p role="status" className="self-center text-xs text-text-muted sm:mr-auto">
+                {articleFormBlocker}
+              </p>
+            ) : null}
             <Button variant="outline" onClick={() => setEditingInDialog(false)}>
               {t("common:action.cancel")}
             </Button>
@@ -1213,12 +1210,12 @@ export function InventoryPage() {
           <PermissionGate permission={P.INV_MANAGE}>
             <ArticleEditorFields {...editorProps} />
           </PermissionGate>
-          {articleFormBlocker ? (
-            <p role="status" className="text-xs text-text-muted">
-              {articleFormBlocker}
-            </p>
-          ) : null}
           <DialogFooter className="gap-2">
+            {articleFormBlocker ? (
+              <p role="status" className="self-center text-xs text-text-muted sm:mr-auto">
+                {articleFormBlocker}
+              </p>
+            ) : null}
             <Button type="button" variant="outline" onClick={() => setCreateArticleOpen(false)}>
               {t("common:action.cancel")}
             </Button>

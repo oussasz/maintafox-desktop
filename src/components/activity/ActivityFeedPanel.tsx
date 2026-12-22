@@ -32,6 +32,7 @@ import { mfCard } from "@/design-system/tokens";
 import { useFormatters } from "@/hooks/use-formatters";
 import { usePermissions } from "@/hooks/use-permissions";
 import { describeAppError } from "@/lib/app-error";
+import { formatOrgNodeLabel } from "@/lib/display";
 import { useCanReadList } from "@/lib/list-access";
 import { cn } from "@/lib/utils";
 import {
@@ -112,7 +113,7 @@ export function ActivityFeedPanel({ className }: ActivityFeedPanelProps) {
         setOrgNodes(
           rows.map((r) => ({
             id: String(r.node.id),
-            label: `${"  ".repeat(Math.max(0, r.node.depth))}${r.node.code} — ${r.node.name}`,
+            label: `${"  ".repeat(Math.max(0, r.node.depth))}${formatOrgNodeLabel(r.node.code, r.node.name)}`,
           })),
         );
       })

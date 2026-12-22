@@ -45,6 +45,7 @@ import { mfTone, toneOf } from "@/design-system/tone";
 import { useFormatters } from "@/hooks/use-formatters";
 import { usePermissions } from "@/hooks/use-permissions";
 import { useStepUp } from "@/hooks/use-step-up";
+import { formatOrgNodeLabel } from "@/lib/display";
 import { useCanReadList } from "@/lib/list-access";
 import { cn } from "@/lib/utils";
 import {
@@ -331,7 +332,7 @@ export function CostCenterDialog({
         setNodes(
           rows
             .filter((r) => r.can_carry_cost_center)
-            .map((r) => ({ id: r.node.id, label: `${r.node.code} — ${r.node.name}` })),
+            .map((r) => ({ id: r.node.id, label: formatOrgNodeLabel(r.node.code, r.node.name) })),
         ),
       )
       .catch((err: unknown) => setError(err));

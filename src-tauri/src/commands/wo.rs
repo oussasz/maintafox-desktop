@@ -797,7 +797,7 @@ pub async fn set_wo_permit_requirement(
 }
 
 /// Clear one permit type a plant rule requires of the work order (`input.permit_type_code`, or its
-/// only type not lifted), or the permit requirement carried from a request flagged "sécurité"
+/// primary type when it is the only one not lifted), or the permit requirement carried from a request flagged "sécurité"
 /// (migration 255). Needs the permit-issue right (`ptw.issue`) at the work order's site — editing the
 /// work order is not enough — and a reason of 10 characters or more; recorded on the work order and
 /// in its audit trail.

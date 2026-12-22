@@ -10,3 +10,15 @@ export const RECORDING_STATUSES: ReadonlySet<string> = new Set(["in_progress", "
 export function isRecordingStatus(statusCode: string | null | undefined): boolean {
   return statusCode != null && RECORDING_STATUSES.has(statusCode);
 }
+
+/** The analytics snapshot exists only for a closed or technically verified order (server rule). */
+export function hasWoAnalytics(wo: {
+  status_code?: string | null;
+  technically_verified_at?: string | null;
+}): boolean {
+  return (
+    wo.status_code === "closed" ||
+    wo.status_code === "technically_verified" ||
+    Boolean(wo.technically_verified_at?.trim())
+  );
+}

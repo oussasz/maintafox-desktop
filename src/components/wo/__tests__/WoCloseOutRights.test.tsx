@@ -90,7 +90,7 @@ vi.mock("@/hooks/use-step-up", () => ({
 }));
 vi.mock("@/stores/wo-store", () => ({
   useWoStore: (sel: (s: { refreshActiveWo: () => Promise<void> }) => unknown) =>
-    sel({ refreshActiveWo: vi.fn(async () => {}) }),
+    sel({ refreshActiveWo: vi.fn(async () => {}), loadWos: vi.fn(async () => {}) } as never),
 }));
 
 const WO = {

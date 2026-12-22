@@ -39,11 +39,31 @@ export const MIN_PERMIT_RULE_CLEAR_REASON = 10;
  * require that is not cleared. The general edit cannot untick it (the backend refuses it too).
  */
 export function permitRuleFlagActive(wo: WorkOrder): boolean {
+  // `requires_permit` alone says whether the requirement stands: a clearing date is also set when
+  // only the primary type was lifted, and lifting the last type unticks the box.
   const legacy =
-    wo.requires_permit &&
-    wo.permit_rule_cleared_at == null &&
-    (wo.permit_rule_code != null || wo.permit_from_safety_di === true);
+    wo.requires_permit && (wo.permit_rule_code != null || wo.permit_from_safety_di === true);
   return legacy || (wo.required_permits ?? []).some((p) => p.state !== "cleared");
+}
+
+/**
+ * The type the record names was lifted (its clearing date is set) and the permit is still required:
+ * another type stands. Without the list of the required types nobody can say which, so nothing is
+ * named and no lifting is offered (the backend refuses one that names no type).
+ */
+export function anotherPermitTypeStands(wo: WorkOrder): boolean {
+  return permitRuleFlagActive(wo) && wo.permit_rule_cleared_at != null;
+}
+
+/** Why the permit box is locked (translation key and values); null when it is not. */
+export function permitLockedReasonKey(
+  wo: WorkOrder,
+): { key: string; values: { rule?: string } } | null {
+  if (!permitRuleFlagActive(wo)) return null;
+  if (anotherPermitTypeStands(wo)) return { key: "permitRule.anotherTypeRequired", values: {} };
+  return wo.permit_rule_code != null
+    ? { key: "permitRule.checkboxLocked", values: { rule: wo.permit_rule_code } }
+    : { key: "permitRule.clearHint", values: {} };
 }
 
 /** The protected requirement comes from a safety request only (no plant rule matched). */
@@ -52,6 +72,16 @@ export function permitFromSafetyRequestOnly(wo: WorkOrder): boolean {
     wo.permit_rule_code == null &&
     wo.permit_from_safety_di === true &&
     (wo.required_permits ?? []).length === 0
+  );
+}
+
+/**
+ * The permit box says "set because the request reported a safety risk" only when that is so (the
+ * work order records it apart from any plant rule), and not where the safety note already says it.
+ */
+export function showSafetyOriginHint(wo: WorkOrder): boolean {
+  return (
+    wo.requires_permit && wo.permit_from_safety_di === true && !permitFromSafetyRequestOnly(wo)
   );
 }
 
@@ -101,7 +131,7 @@ export function WoPermitRuleNote({
   if (wo.permit_rule_code == null) return null;
   const { can } = atSite;
 
-  if (wo.permit_rule_cleared_at != null) {
+  if (wo.permit_rule_cleared_at != null && !wo.requires_permit) {
     return (
       <p className={cn("text-xs text-text-secondary", className)} data-testid="wo-permit-rule">
         {t("permitRule.cleared", {
@@ -110,6 +140,20 @@ export function WoPermitRuleNote({
           reason: wo.permit_rule_clear_reason ?? "",
         })}
       </p>
+    );
+  }
+
+  if (anotherPermitTypeStands(wo)) {
+    return (
+      <div
+        className={cn("rounded-tile border px-3 py-2 text-sm", mfTone.warning.panel, className)}
+        data-testid="wo-permit-rule"
+      >
+        <p className="flex items-start gap-2">
+          <ShieldCheck className="mt-0.5 h-4 w-4 shrink-0" aria-hidden />
+          <span>{t("permitRule.anotherTypeRequired")}</span>
+        </p>
+      </div>
     );
   }
 
@@ -345,7 +389,7 @@ function SafetyRequestNote({
   const [open, setOpen] = useState(false);
   const [reason, setReason] = useState("");
 
-  if (wo.permit_rule_cleared_at != null) {
+  if (wo.permit_rule_cleared_at != null && !wo.requires_permit) {
     return (
       <p className={cn("text-xs text-text-secondary", className)} data-testid="wo-permit-rule">
         {t("permitSafety.cleared", {
@@ -358,7 +402,8 @@ function SafetyRequestNote({
 
   const active = permitRuleFlagActive(wo);
   if (!active) return null;
-  const clearable = PERMIT_REQUIREMENT_EDITABLE_STATUSES.has(wo.status_code ?? "");
+  const anotherType = anotherPermitTypeStands(wo);
+  const clearable = !anotherType && PERMIT_REQUIREMENT_EDITABLE_STATUSES.has(wo.status_code ?? "");
   const reasonOk = reason.trim().length >= MIN_PERMIT_RULE_CLEAR_REASON;
 
   return (
@@ -370,7 +415,9 @@ function SafetyRequestNote({
         <ShieldCheck className="mt-0.5 h-4 w-4 shrink-0" aria-hidden />
         <span>{t("permitRequirement.fromSafetyDi")}</span>
       </p>
-      <p className="mt-1 pl-6 text-xs text-text-secondary">{t("permitRule.clearHint")}</p>
+      <p className="mt-1 pl-6 text-xs text-text-secondary">
+        {t(anotherType ? "permitRule.anotherTypeRequired" : "permitRule.clearHint")}
+      </p>
       {clearable && canClear ? (
         <div className="mt-2 pl-6">
           <Button variant="outline" size="sm" onClick={() => setOpen(true)}>
@@ -379,7 +426,7 @@ function SafetyRequestNote({
         </div>
       ) : null}
       <ConfirmDialog
-        open={open}
+        open={open && !anotherType}
         onOpenChange={(next) => {
           setOpen(next);
           if (!next) setReason("");

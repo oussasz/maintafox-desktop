@@ -647,7 +647,9 @@ export function PermitsPage() {
           clearParam(PERMIT_QUERY_SELECT);
         }}
       >
-        <DialogContent className="flex max-h-[90vh] w-full max-w-4xl flex-col gap-0 p-0">
+        {/* Only the body scrolls. It is `relative` so that hidden absolute elements of the detail
+            (screen-reader texts, native inputs) stay inside it instead of stretching the dialog. */}
+        <DialogContent className="flex max-h-[90vh] w-full max-w-4xl flex-col gap-0 overflow-hidden p-0">
           <DialogHeader className="px-6 pt-5 pb-3">
             {openedFromLink ? (
               <BackToOriginButton
@@ -663,7 +665,7 @@ export function PermitsPage() {
             </DialogTitle>
             <DialogDescription>{t("detail.dialogDescription")}</DialogDescription>
           </DialogHeader>
-          <div className="min-h-0 flex-1 overflow-y-auto px-6 pb-6">
+          <div className="relative min-h-0 flex-1 overflow-y-auto px-6 pb-6">
             {selected ? (
               <PermitDetailPanel permit={selected} onChanged={handleChanged} />
             ) : linkError != null ? (

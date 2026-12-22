@@ -36,6 +36,7 @@ import {
 } from "@/components/ui/select";
 import { useFormatters } from "@/hooks/use-formatters";
 import { isStepUpCancelled, useStepUp } from "@/hooks/use-step-up";
+import { visibleOrgCode } from "@/lib/display";
 import {
   type EnrolmentCandidates,
   type IssuedMobileEnrolment,
@@ -313,7 +314,7 @@ function EnrolDialog({
                       <SelectContent>
                         {(candidates?.sites ?? []).map((s) => (
                           <SelectItem key={s.node_id} value={String(s.node_id)}>
-                            {s.label} ({s.code})
+                            {visibleOrgCode(s.code) ? `${s.label} (${s.code})` : s.label}
                           </SelectItem>
                         ))}
                       </SelectContent>
@@ -342,8 +343,14 @@ function EnrolDialog({
               {qrError ? (
                 <p className="text-xs text-tone-danger-fg">{t("phones.enrol.qrError")}</p>
               ) : null}
-              <p className="font-mono text-figure font-semibold tracking-widest text-text-primary">
-                {t("phones.enrol.code", { code: issued.code })}
+              {/* One paragraph, so it is read as one sentence; the code never breaks. */}
+              <p className="text-center">
+                <span className="block text-sm text-text-secondary">
+                  {t("phones.enrol.codeLabel")}
+                </span>{" "}
+                <span className="block whitespace-nowrap font-mono text-figure font-semibold tracking-widest text-text-primary">
+                  {issued.code}
+                </span>
               </p>
               <p className="text-sm tabular-nums text-text-secondary">
                 {t("phones.enrol.validFor", { time: minutesSeconds(secondsLeft) })}

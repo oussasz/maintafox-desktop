@@ -259,7 +259,8 @@ export function WoCostPanel({ woId, status }: WoCostPanelProps) {
       >
         {showLines ? <ChevronDown aria-hidden /> : <ChevronRight aria-hidden />}
         {t("woCost.details", {
-          labor: b.labor_lines.length,
+          // Not the lines: they are withheld without the finance right.
+          labor: view.labor_line_count,
           parts: b.parts_lines.length,
           purchases: b.purchase_lines.length,
         })}

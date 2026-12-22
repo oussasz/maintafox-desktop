@@ -80,8 +80,9 @@ import { WoNonStockPurchaseDialog } from "./WoNonStockPurchaseDialog";
 import { WoPermitRequirementField } from "./WoPermitRequirementField";
 import {
   WoPermitRuleNote,
-  permitFromSafetyRequestOnly,
+  permitLockedReasonKey,
   permitRuleFlagActive,
+  showSafetyOriginHint,
 } from "./WoPermitRuleNote";
 import { WoShiftSelect } from "./WoShiftSelect";
 import { WoShortageSection } from "./WoShortageSection";
@@ -767,20 +768,16 @@ export const WoPlanningPanel = forwardRef<WoPlanningPanelHandle, WoPlanningPanel
       !ruleFlagActive &&
       !busy &&
       !permitBusy;
+    const permitLock = permitLockedReasonKey(wo);
     const permitRequirementReason = !canEdit
       ? t("permitRequirement.noPermission")
       : !PERMIT_REQUIREMENT_EDITABLE_STATUSES.has(statusCode)
         ? t("permitRequirement.frozen")
-        : ruleFlagActive
-          ? wo.permit_rule_code != null
-            ? t("permitRule.checkboxLocked", { rule: wo.permit_rule_code })
-            : t("permitRule.clearHint")
+        : permitLock
+          ? t(permitLock.key, permitLock.values)
           : null;
     // The safety request's note (WoPermitRuleNote) already names that origin.
-    const permitOriginHint =
-      wo.source_di_id != null && wo.requires_permit && !permitFromSafetyRequestOnly(wo)
-        ? t("permitRequirement.fromSafetyDi")
-        : null;
+    const permitOriginHint = showSafetyOriginHint(wo) ? t("permitRequirement.fromSafetyDi") : null;
 
     /** Saved immediately: the start gate reads it, so it must not wait for "Save plan". */
     const handlePermitRequirementChange = useCallback(

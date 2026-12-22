@@ -47,7 +47,7 @@ import type {
 } from "@shared/ipc-types";
 
 import { WoPermitRequirementField } from "./WoPermitRequirementField";
-import { permitRuleFlagActive } from "./WoPermitRuleNote";
+import { permitLockedReasonKey } from "./WoPermitRuleNote";
 import { woNatureLabel, woTypeLabel } from "./use-wo-type-labels";
 
 const TITLE_MAX = 200;
@@ -174,12 +174,9 @@ export function WoCreateForm({
   // A requirement set by a plant rule or carried from a request flagged "sécurité" is not an edit
   // of the work order (the backend refuses the untick): cleared from the planning panel with the
   // permit-issue right and a reason.
-  const permitLocked = initial != null && permitRuleFlagActive(initial);
-  const permitLockedReason = !permitLocked
-    ? null
-    : initial?.permit_rule_code != null
-      ? t("permitRule.checkboxLocked", { rule: initial.permit_rule_code })
-      : t("permitRule.clearHint");
+  const permitLock = initial != null ? permitLockedReasonKey(initial) : null;
+  const permitLocked = permitLock != null;
+  const permitLockedReason = permitLock ? t(permitLock.key, permitLock.values) : null;
 
   // Equipment selection (shared AssetPicker)
   const [selectedAsset, setSelectedAsset] = useState<AssetSearchResult | null>(null);
@@ -213,7 +210,8 @@ export function WoCreateForm({
   }, []);
 
   /** Sub-types of the selected type's nature (EN 13306); the rules keep reading the nature. */
-  const selectedNature = woTypes.find((w) => w.code === typeCode)?.nature ?? null;
+  const selectedType = woTypes.find((w) => w.code === typeCode);
+  const selectedNature = selectedType?.nature ?? null;
   const subtypeOptions = useMemo(
     () => (selectedNature ? subtypes.filter((st) => st.nature === selectedNature) : []),
     [subtypes, selectedNature],
@@ -474,9 +472,12 @@ export function WoCreateForm({
             }}
           >
             <SelectTrigger className="w-full">
+              {/* The name only: the list entry's second line would be cut in the closed field. */}
               <SelectValue
                 placeholder={typesLoading ? t("form.type.loading") : t("form.type.label")}
-              />
+              >
+                {selectedType ? woTypeLabel(selectedType, i18n.language) : undefined}
+              </SelectValue>
             </SelectTrigger>
             <SelectContent>
               {woTypes.map((wt) => {

@@ -44,6 +44,15 @@ export function UrgencySelect({
 }: UrgencySelectProps) {
   const { t } = useTranslation("common");
   const { levels, loading, error, language } = useUrgencyScale();
+  const selected = levels.find((l) => l.code === value);
+  const targets = (level: (typeof levels)[number]) =>
+    level.response_target_hours != null && level.completion_target_hours != null
+      ? t("urgency.targetsShort", {
+          response: level.response_target_hours,
+          completion: level.completion_target_hours,
+        })
+      : null;
+  const selectedTargets = selected ? targets(selected) : null;
 
   return (
     <>
@@ -58,9 +67,12 @@ export function UrgencySelect({
           aria-invalid={ariaInvalid}
           {...(ariaDescribedBy ? { "aria-describedby": ariaDescribedBy } : {})}
         >
+          {/* The closed field names the level only: its two-line list entry would be cut there. */}
           <SelectValue
             placeholder={loading ? t("urgency.loading") : (placeholder ?? t("urgency.placeholder"))}
-          />
+          >
+            {selected ? urgencyLevelLabel(selected, language) : undefined}
+          </SelectValue>
         </SelectTrigger>
         <SelectContent>
           {levels.map((level) => (
@@ -71,19 +83,15 @@ export function UrgencySelect({
             >
               <span className="flex flex-col">
                 <span>{urgencyLevelLabel(level, language)}</span>
-                {level.response_target_hours != null && level.completion_target_hours != null ? (
-                  <span className="text-[11px] text-text-muted">
-                    {t("urgency.targetsShort", {
-                      response: level.response_target_hours,
-                      completion: level.completion_target_hours,
-                    })}
-                  </span>
+                {targets(level) ? (
+                  <span className="text-[11px] text-text-muted">{targets(level)}</span>
                 ) : null}
               </span>
             </SelectItem>
           ))}
         </SelectContent>
       </Select>
+      {selectedTargets ? <p className="mt-1 text-xs text-text-muted">{selectedTargets}</p> : null}
       {error ? (
         <p className="mt-1 text-xs text-status-danger" role="alert">
           {t("urgency.loadError")}

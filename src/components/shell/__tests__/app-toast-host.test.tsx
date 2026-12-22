@@ -51,4 +51,12 @@ describe("AppToastHost", () => {
     fireEvent.click(screen.getByRole("button", { name: "toast.dismiss" }));
     expect(screen.queryByText("Rules not applied")).toBeNull();
   });
+
+  it("puts a solid surface under the see-through tint", () => {
+    render(<AppToastHost />);
+    act(() => {
+      pushAppToast({ title: "Refused", variant: "destructive", persistent: true });
+    });
+    expect(screen.getByRole("alert")).toHaveClass("bg-surface-1");
+  });
 });

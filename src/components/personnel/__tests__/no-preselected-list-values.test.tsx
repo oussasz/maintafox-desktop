@@ -114,6 +114,21 @@ describe("new person", () => {
     expect(alert).toHaveTextContent("validation.employmentStatusRequired");
     expect(svc.createPersonnel).not.toHaveBeenCalled();
   });
+
+  it("scrolls back to the error on every refused submit, also when it has not changed", async () => {
+    const scrollIntoView = vi.fn();
+    Element.prototype.scrollIntoView = scrollIntoView;
+    usePersonnelStore.setState({ showCreateForm: true, editingPersonnel: null, error: null });
+    render(<PersonnelCreateDialog />);
+    await waitFor(() => expect(svc.listPersonnelReferenceOptions).toHaveBeenCalled());
+
+    const submit = screen.getByRole("button", { name: "create.submit" });
+    fireEvent.click(submit);
+    await waitFor(() => expect(scrollIntoView).toHaveBeenCalledTimes(1));
+    expect(screen.getByRole("alert")).toHaveTextContent("validation.nameRequired");
+    fireEvent.click(submit);
+    await waitFor(() => expect(scrollIntoView).toHaveBeenCalledTimes(2));
+  });
 });
 
 describe("new person: lists and rights (AU-57)", () => {

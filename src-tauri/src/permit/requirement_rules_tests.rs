@@ -2431,6 +2431,104 @@ async fn each_permit_type_is_lifted_on_its_own() {
     );
 }
 
+/// The primary type lifted, another one still stands: a clearing that names no type is refused with
+/// the type left and changes nothing (the screen that sent it named only the primary rule); naming
+/// the type lifts it.
+#[tokio::test]
+async fn a_clearing_naming_no_type_never_lifts_another_type_than_the_primary() {
+    let db = setup().await;
+    let actor = admin(&db).await;
+    two_type_rules(&db).await;
+    let wo_id = convert(&db, actor).await.wo_id;
+    let version_sql = format!("SELECT row_version FROM work_orders WHERE id = {wo_id}");
+    let input = |rv: i64, permit_type: Option<&str>| WoPermitRuleClearInput {
+        wo_id,
+        expected_row_version: rv,
+        reason: "Travail à froid seulement, sans flamme".into(),
+        permit_type_code: permit_type.map(str::to_string),
+    };
+    let lifted = req::clear_permit_rule_flag(&db, input(scalar(&db, &version_sql).await, Some("cold_work")), actor)
+        .await
+        .expect("the primary type lifted");
+    assert!(lifted.requires_permit && lifted.permit_rule_cleared_at.is_some());
+
+    let set_sql = format!("SELECT permit_required_types_json FROM work_orders WHERE id = {wo_id}");
+    let set_before = text_of(&db, &set_sql).await;
+    let events_before = cleared_events(&db, wo_id).await;
+    for unnamed in [None, Some("  ")] {
+        let err = req::clear_permit_rule_flag(&db, input(lifted.row_version, unnamed), actor)
+            .await
+            .expect_err("the type left is not the primary one: it is named");
+        assert_eq!(code_of(&err), req::CODE_RULE_FLAG_TYPE_REQUIRED);
+        assert_eq!(param(&err, "permit_types").as_deref(), Some("hot_work"));
+    }
+    let after = crate::wo::queries::get_work_order(&db, wo_id)
+        .await
+        .expect("q")
+        .expect("wo");
+    assert!(after.requires_permit, "the permit is still required");
+    assert_eq!(after.row_version, lifted.row_version);
+    assert_eq!(after.permit_rule_cleared_at, lifted.permit_rule_cleared_at);
+    assert_eq!(text_of(&db, &set_sql).await, set_before);
+    assert_eq!(cleared_events(&db, wo_id).await, events_before);
+    assert_eq!(required_types(&db, wo_id).await, vec!["hot_work".to_string()]);
+
+    let last = req::clear_permit_rule_flag(&db, input(lifted.row_version, Some("hot_work")), actor)
+        .await
+        .expect("named: lifted");
+    assert!(!last.requires_permit);
+    assert!(required_types(&db, wo_id).await.is_empty());
+}
+
+/// What a clearing that names no type still lifts: the primary type alone in the set, stored or read
+/// from the legacy columns, and a rule recorded without its permit type. A type required without any
+/// primary rule (a safety request's work order) is not named by the work order: refused.
+#[tokio::test]
+async fn a_clearing_naming_no_type_lifts_the_primary_type_alone_and_legacy_requirements() {
+    let db = setup().await;
+    let actor = admin(&db).await;
+    add_rule(
+        &db,
+        "PUMPS_LOTO",
+        serde_json::json!({ "equipment_class_code": "PUMP", "permit_type_code": "loto" }),
+    )
+    .await;
+    let cases = [
+        ("the stored set", "permit_rule_code = permit_rule_code", true),
+        ("no stored set", "permit_required_types_json = NULL", true),
+        (
+            "a rule without its permit type",
+            "permit_required_types_json = NULL, permit_rule_permit_type = NULL",
+            true,
+        ),
+        (
+            "a type without a primary rule",
+            "permit_rule_code = NULL, permit_rule_permit_type = NULL, permit_from_safety_di = 1",
+            false,
+        ),
+    ];
+    for (case, change, accepted) in cases {
+        let wo_id = convert(&db, actor).await.wo_id;
+        exec(&db, &format!("UPDATE work_orders SET {change} WHERE id = {wo_id}")).await;
+        let input = WoPermitRuleClearInput {
+            wo_id,
+            expected_row_version: scalar(&db, &format!("SELECT row_version FROM work_orders WHERE id = {wo_id}")).await,
+            reason: "Inspection visuelle seulement".into(),
+            permit_type_code: None,
+        };
+        let result = req::clear_permit_rule_flag(&db, input, actor).await;
+        if accepted {
+            let cleared = result.unwrap_or_else(|e| panic!("{case}: {e:?}"));
+            assert!(!cleared.requires_permit, "{case}");
+            assert!(cleared.permit_rule_cleared_at.is_some(), "{case}");
+        } else {
+            let err = result.expect_err(case);
+            assert_eq!(code_of(&err), req::CODE_RULE_FLAG_TYPE_REQUIRED, "{case}");
+            assert_eq!(required_types(&db, wo_id).await, vec!["loto".to_string()], "{case}");
+        }
+    }
+}
+
 /// A type is never lifted once the work started.
 #[tokio::test]
 async fn a_permit_type_is_not_lifted_once_started() {

@@ -26,7 +26,7 @@ import { EmptyState } from "@/components/ui/empty-state";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { useFormatters } from "@/hooks/use-formatters";
 import { appErrorReason } from "@/lib/app-error";
-import { formatOrDash, formatPersonLabel } from "@/lib/display";
+import { formatOrDash, formatOrgNodeLabel, formatPersonLabel } from "@/lib/display";
 import {
   getTeam,
   listSkillsMatrix,
@@ -158,8 +158,7 @@ export function TeamDetailWorkspace({
 
   const siteLabel = useMemo(() => {
     if (!team) return "—";
-    if (team.node_code && team.node_name) return `${team.node_code} — ${team.node_name}`;
-    return team.node_name ?? team.node_code ?? "—";
+    return formatOrgNodeLabel(team.node_code, team.node_name);
   }, [team]);
 
   const memberColumns = useMemo<ColumnDef<TeamMemberRow>[]>(() => {

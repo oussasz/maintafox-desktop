@@ -65,7 +65,12 @@ type DialogContentProps = React.ComponentPropsWithoutRef<typeof DialogPrimitive.
   confirmDiscard?: boolean;
 };
 
-const DialogContent = React.forwardRef<
+/**
+ * One opening of a dialog: `DialogContent` itself stays mounted while the dialog is closed, so
+ * what belongs to an opening (typed text to lose, the question, where it grew from) lives here,
+ * inside the portal, and is gone once the dialog closes.
+ */
+const DialogOpening = React.forwardRef<
   React.ElementRef<typeof DialogPrimitive.Content>,
   DialogContentProps
 >(
@@ -84,7 +89,7 @@ const DialogContent = React.forwardRef<
   ) => {
     const { t } = useTranslation("common");
     const closeLabel = t("action.close");
-    // The dialog grows out of the control that opened it: the offset is read once, on mount.
+    // The dialog grows out of the control that opened it: the offset is read once per opening.
     const [origin] = React.useState(dialogOriginOffset);
     const [dirty, setDirty] = React.useState(false);
     const [asking, setAsking] = React.useState(false);
@@ -121,106 +126,114 @@ const DialogContent = React.forwardRef<
     };
 
     return (
-      <DialogPortal>
-        <DialogOverlay />
-        <DialogPrimitive.Content
-          ref={setRefs}
-          className={cn(
-            "mf-dialog fixed left-[50%] top-[50%] z-50 grid w-full max-w-lg translate-x-[-50%] translate-y-[-50%]",
-            mfModal.content,
-            "max-h-[calc(100dvh-2rem)] overflow-y-auto",
-            STICKY_FOOTER,
-            className,
-          )}
-          {...props}
-          style={
-            {
-              "--mf-ox": `${origin.x}px`,
-              "--mf-oy": `${origin.y}px`,
-              ...style,
-            } as React.CSSProperties
+      <DialogPrimitive.Content
+        ref={setRefs}
+        className={cn(
+          "mf-dialog fixed left-[50%] top-[50%] z-50 grid w-full max-w-lg translate-x-[-50%] translate-y-[-50%]",
+          mfModal.content,
+          "max-h-[calc(100dvh-2rem)] overflow-y-auto",
+          STICKY_FOOTER,
+          className,
+        )}
+        {...props}
+        style={
+          {
+            "--mf-ox": `${origin.x}px`,
+            "--mf-oy": `${origin.y}px`,
+            ...style,
+          } as React.CSSProperties
+        }
+        onInputCapture={(e) => {
+          onInputCapture?.(e);
+          const root = e.currentTarget;
+          // Typing in a popup this dialog opened (a list filter, a second dialog) bubbles here
+          // through the React tree but is not in this dialog.
+          if (!confirmDiscard || !(e.target instanceof Node) || !root.contains(e.target)) return;
+          if (isTypedField(e.target)) setDirty(hasTypedText(root));
+        }}
+        onEscapeKeyDown={(e) => {
+          onEscapeKeyDown?.(e);
+          if (asking) {
+            e.preventDefault();
+            keepEditing();
+            return;
           }
-          onInputCapture={(e) => {
-            onInputCapture?.(e);
-            const root = e.currentTarget;
-            // Typing in a popup this dialog opened (a list filter, a second dialog) bubbles here
-            // through the React tree but is not in this dialog.
-            if (!confirmDiscard || !(e.target instanceof Node) || !root.contains(e.target)) return;
-            if (isTypedField(e.target)) setDirty(hasTypedText(root));
-          }}
-          onEscapeKeyDown={(e) => {
-            onEscapeKeyDown?.(e);
-            if (asking) {
-              e.preventDefault();
-              keepEditing();
-              return;
-            }
-            if (e.defaultPrevented || !guarded) return;
-            e.preventDefault();
-            setAsking(true);
-          }}
-          onInteractOutside={(e) => {
-            onInteractOutside?.(e);
-            if (e.defaultPrevented || !guarded) return;
-            e.preventDefault();
-            setAsking(true);
-          }}
-        >
-          {children}
-          {guarded ? (
-            <button
-              type="button"
-              className="absolute right-f13 top-f13 inline-flex h-f34 w-f34 items-center justify-center rounded-control text-text-muted transition-colors hover:bg-surface-2 hover:text-text-primary focus:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-              aria-label={closeLabel}
-              title={closeLabel}
-              onClick={() => setAsking(true)}
-            >
-              <X className="size-f21" aria-hidden />
-            </button>
-          ) : (
-            <DialogPrimitive.Close
-              className="absolute right-f13 top-f13 inline-flex h-f34 w-f34 items-center justify-center rounded-control text-text-muted transition-colors hover:bg-surface-2 hover:text-text-primary focus:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:pointer-events-none"
-              aria-label={closeLabel}
-              title={closeLabel}
-            >
-              <X className="size-f21" aria-hidden />
-            </DialogPrimitive.Close>
-          )}
-          {asking ? (
-            <div
-              role="alertdialog"
-              aria-modal="true"
-              aria-label={t("discardGuard.title")}
-              aria-describedby={descriptionId}
-              data-discard-ask=""
-              className="absolute inset-0 z-10 flex items-center justify-center rounded-[inherit] bg-background/90 p-f21"
-            >
-              <div className="max-w-sm space-y-f13 text-center">
-                <p className="text-sm font-semibold">{t("discardGuard.title")}</p>
-                <p id={descriptionId} className="text-sm text-text-muted">
-                  {t("discardGuard.description")}
-                </p>
-                <div className="flex justify-center gap-f8">
-                  <button
-                    type="button"
-                    autoFocus
-                    className="inline-flex h-f34 items-center rounded-control border border-surface-border px-f13 text-sm hover:bg-surface-2"
-                    onClick={keepEditing}
-                  >
-                    {t("discardGuard.keep")}
-                  </button>
-                  <DialogPrimitive.Close className="inline-flex h-f34 items-center rounded-control bg-destructive px-f13 text-sm text-white hover:opacity-90">
-                    {t("discardGuard.leave")}
-                  </DialogPrimitive.Close>
-                </div>
+          if (e.defaultPrevented || !guarded) return;
+          e.preventDefault();
+          setAsking(true);
+        }}
+        onInteractOutside={(e) => {
+          onInteractOutside?.(e);
+          if (e.defaultPrevented || !guarded) return;
+          e.preventDefault();
+          setAsking(true);
+        }}
+      >
+        {children}
+        {guarded ? (
+          <button
+            type="button"
+            className="absolute right-f13 top-f13 inline-flex h-f34 w-f34 items-center justify-center rounded-control text-text-muted transition-colors hover:bg-surface-2 hover:text-text-primary focus:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+            aria-label={closeLabel}
+            title={closeLabel}
+            onClick={() => setAsking(true)}
+          >
+            <X className="size-f21" aria-hidden />
+          </button>
+        ) : (
+          <DialogPrimitive.Close
+            className="absolute right-f13 top-f13 inline-flex h-f34 w-f34 items-center justify-center rounded-control text-text-muted transition-colors hover:bg-surface-2 hover:text-text-primary focus:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:pointer-events-none"
+            aria-label={closeLabel}
+            title={closeLabel}
+          >
+            <X className="size-f21" aria-hidden />
+          </DialogPrimitive.Close>
+        )}
+        {asking ? (
+          <div
+            role="alertdialog"
+            aria-modal="true"
+            aria-label={t("discardGuard.title")}
+            aria-describedby={descriptionId}
+            data-discard-ask=""
+            className="absolute inset-0 z-10 flex items-center justify-center rounded-[inherit] bg-background/90 p-f21"
+          >
+            <div className="max-w-sm space-y-f13 text-center">
+              <p className="text-sm font-semibold">{t("discardGuard.title")}</p>
+              <p id={descriptionId} className="text-sm text-text-muted">
+                {t("discardGuard.description")}
+              </p>
+              <div className="flex justify-center gap-f8">
+                <button
+                  type="button"
+                  autoFocus
+                  className="inline-flex h-f34 items-center rounded-control border border-surface-border px-f13 text-sm hover:bg-surface-2"
+                  onClick={keepEditing}
+                >
+                  {t("discardGuard.keep")}
+                </button>
+                <DialogPrimitive.Close className="inline-flex h-f34 items-center rounded-control bg-destructive px-f13 text-sm text-white hover:opacity-90">
+                  {t("discardGuard.leave")}
+                </DialogPrimitive.Close>
               </div>
             </div>
-          ) : null}
-        </DialogPrimitive.Content>
-      </DialogPortal>
+          </div>
+        ) : null}
+      </DialogPrimitive.Content>
     );
   },
 );
+DialogOpening.displayName = "DialogOpening";
+
+const DialogContent = React.forwardRef<
+  React.ElementRef<typeof DialogPrimitive.Content>,
+  DialogContentProps
+>((props, ref) => (
+  <DialogPortal>
+    <DialogOverlay />
+    <DialogOpening {...props} ref={ref} />
+  </DialogPortal>
+));
 DialogContent.displayName = DialogPrimitive.Content.displayName;
 
 const DialogHeader = ({ className, ...props }: React.HTMLAttributes<HTMLDivElement>) => (

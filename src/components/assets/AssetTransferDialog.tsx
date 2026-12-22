@@ -25,6 +25,7 @@ import {
 } from "@/components/ui/dialog";
 import { Textarea } from "@/components/ui/textarea";
 import { appErrorReason } from "@/lib/app-error";
+import { formatOrgNodeLabel } from "@/lib/display";
 import {
   type AssetTransferPreview,
   previewAssetTransfer,
@@ -96,7 +97,7 @@ export function AssetTransferDialog({
     () =>
       (preview?.destinations ?? []).map((d) => ({
         value: String(d.id),
-        label: `${d.code} — ${d.name}`,
+        label: formatOrgNodeLabel(d.code, d.name),
         description: d.node_type_label,
       })),
     [preview],

@@ -1438,7 +1438,7 @@
       "qrError": "Le QR code n'a pas pu être affiché. Utilisez le code à saisir.",
       "unknown": "Statut inconnu.",
       "qrAlt": "QR code d'enrôlement",
-      "code": "Code à saisir : {{code}}",
+      "codeLabel": "Code à saisir :",
       "validFor": "Valable encore {{time}}",
       "for": "{{person}} · {{site}}",
       "cancelQr": "Annuler ce QR code",

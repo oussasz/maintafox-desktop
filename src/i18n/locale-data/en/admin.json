@@ -1438,7 +1438,7 @@
       "qrError": "The QR code could not be displayed. Use the code to type.",
       "unknown": "Unknown status.",
       "qrAlt": "Enrolment QR code",
-      "code": "Code to type: {{code}}",
+      "codeLabel": "Code to type:",
       "validFor": "Valid for another {{time}}",
       "for": "{{person}} · {{site}}",
       "cancelQr": "Cancel this QR code",

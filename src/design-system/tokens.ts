@@ -315,7 +315,7 @@ export const mfVisualMetric = {
   card: "relative overflow-hidden rounded-card border border-surface-border bg-surface-1/80 text-left backdrop-blur-md transition-colors hover:bg-surface-1 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background",
   cardStatic:
     "relative overflow-hidden rounded-card border border-surface-border bg-surface-1/80 backdrop-blur-md",
-  body: "flex flex-row items-center justify-between gap-f13 px-f13 py-f13",
+  body: "flex flex-row items-start justify-between gap-f13 px-f13 py-f13",
   data: "min-w-0 flex-1",
   dataWithViz: "min-w-0 flex-1 basis-[48%]",
   title: "text-xs font-medium uppercase tracking-[0.12em] text-text-muted",

@@ -24,6 +24,7 @@ import { Switch } from "@/components/ui/switch";
 import { Textarea } from "@/components/ui/textarea";
 import { useFormatters } from "@/hooks/use-formatters";
 import { useStepUp } from "@/hooks/use-step-up";
+import { visibleOrgCode } from "@/lib/display";
 import {
   type SiteSettingEvent,
   type SiteSettingView,
@@ -138,7 +139,7 @@ export function SiteRulesPanel({
               <SelectContent>
                 {sites.map((s) => (
                   <SelectItem key={s.site_node_id} value={String(s.site_node_id)}>
-                    {`${s.site_code} · ${s.site_name}`}
+                    {[visibleOrgCode(s.site_code), s.site_name].filter(Boolean).join(" · ")}
                   </SelectItem>
                 ))}
               </SelectContent>

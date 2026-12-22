@@ -68,6 +68,8 @@ export function EquipmentRegistryMetricCards() {
   const { t } = useTranslation("equipment");
   const filters = useAssetSearchStore((s) => s.filters);
   const updateFilters = useAssetSearchStore((s) => s.updateFilters);
+  // The list was refreshed (button, asset created or edited): the figures are stale too.
+  const listReloads = useAssetSearchStore((s) => s.reloadCount);
 
   const { formatNumber } = useFormatters();
   const [payload, setPayload] = useState<EquipmentRegistryMetricsPayload | null>(null);
@@ -115,7 +117,7 @@ export function EquipmentRegistryMetricCards() {
     };
     // scopeKey captures the relevant filter fields for metrics (excludes registry_focus).
     // eslint-disable-next-line react-hooks/exhaustive-deps -- intentional scopeKey gate
-  }, [scopeKey, reloadKey]);
+  }, [scopeKey, reloadKey, listReloads]);
 
   const cellByKey = useMemo(() => {
     const map = new Map<string, EquipmentRegistryMetricCell>();
