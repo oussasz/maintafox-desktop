@@ -27,6 +27,17 @@ export function formatHours(hours: number, language: MobileLanguage): string {
   return new Intl.NumberFormat(intlLocale(language), { maximumFractionDigits: 1 }).format(hours);
 }
 
+/** A stock quantity (up to three decimals) in the app language. */
+export function formatQuantity(value: number, language: MobileLanguage): string {
+  return new Intl.NumberFormat(intlLocale(language), { maximumFractionDigits: 3 }).format(value);
+}
+
+/** A typed quantity above zero (comma or dot), else null. */
+export function parseQuantity(text: string): number | null {
+  const value = Number(text.trim().replace(",", "."));
+  return Number.isFinite(value) && value > 0 ? value : null;
+}
+
 const MINUTE_MS = 60_000;
 const HOUR_MS = 60 * MINUTE_MS;
 const DAY_MS = 24 * HOUR_MS;

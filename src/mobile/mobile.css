@@ -777,6 +777,24 @@ textarea.mf-cell__input {
   flex: 1;
 }
 
+/* Two actions under a row, inside its card. */
+.mf-row-actions {
+  display: flex;
+  gap: 10px;
+  padding: 0 16px 12px;
+}
+
+.mf-row-actions > .mf-btn {
+  flex: 1;
+  gap: 6px;
+  padding-inline: 8px;
+}
+
+.mf-row-actions > .mf-btn--gray {
+  background: var(--mf-fill);
+  color: var(--mf-label);
+}
+
 /* ── Status, banners, empty states ─────────────────────────────────────── */
 
 .mf-pill {

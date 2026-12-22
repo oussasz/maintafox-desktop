@@ -6,7 +6,7 @@ import type { ReferenceValue, WorkOrder } from "@shared/ipc-types";
 
 import { useMobileT } from "../../i18n";
 import { useBackStep } from "../../lib/back-steps";
-import { readDelayReasons } from "../../lib/execution";
+import { readReference } from "../../lib/execution";
 import { refusalLines } from "../../lib/refusal";
 import { type UserError, toUserError } from "../../lib/user-error";
 import { ErrorBanner } from "../../ui/feedback";
@@ -50,7 +50,7 @@ export function PauseSheet({
     setReason("");
     setNote("");
     setError(null);
-    readDelayReasons()
+    readReference("work.delay_reason")
       .then(setReasons)
       .catch((err: unknown) => setError(toUserError(err, "exec.delayReasons")));
   }, [open]);

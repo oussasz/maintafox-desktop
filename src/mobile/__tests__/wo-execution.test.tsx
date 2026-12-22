@@ -93,6 +93,7 @@ function engine(wo: WorkOrder, extra: IpcHandlers = {}): IpcHandlers {
     list_tasks: () => [],
     list_labor: () => [],
     list_delay_segments: () => [],
+    list_wo_parts: () => [],
     ...extra,
   };
 }

@@ -1,13 +1,22 @@
 // What the execution screen reads of one work order, and the sums it shows. Every rule (who may
 // act, when time and results are recorded, the permit gate) is the engine's.
 
-import { getReferenceTypeConfig } from "@/components/reference/reference-types";
+import {
+  getReferenceTypeConfig,
+  type ReferenceTypeId,
+} from "@/components/reference/reference-types";
 import { listPublishedReferenceValuesByDomainCode } from "@/services/reference-service";
-import { listDelaySegments, listLabor, listTasks } from "@/services/wo-execution-service";
+import {
+  listDelaySegments,
+  listLabor,
+  listParts,
+  listTasks,
+} from "@/services/wo-execution-service";
 import { getWo, getWoExecutionStanding } from "@/services/wo-service";
 import type {
   ReferenceValue,
   WoDelaySegment,
+  WoExecPart,
   WoExecTask,
   WoExecutionStanding,
   WoIntervener,
@@ -20,24 +29,24 @@ export interface ExecutionData {
   tasks: WoExecTask[];
   labor: WoIntervener[];
   delays: WoDelaySegment[];
+  parts: WoExecPart[];
 }
 
 export async function readExecution(woId: number): Promise<ExecutionData> {
-  const [detail, standing, tasks, labor, delays] = await Promise.all([
+  const [detail, standing, tasks, labor, delays, parts] = await Promise.all([
     getWo(woId),
     getWoExecutionStanding(woId),
     listTasks(woId),
     listLabor(woId),
     listDelaySegments(woId),
+    listParts(woId),
   ]);
-  return { wo: detail.wo, standing, tasks, labor, delays };
+  return { wo: detail.wo, standing, tasks, labor, delays, parts };
 }
 
-/** The plant's waiting reasons (Données de référence). */
-export function readDelayReasons(): Promise<ReferenceValue[]> {
-  return listPublishedReferenceValuesByDomainCode(
-    getReferenceTypeConfig("work.delay_reason").domainCode,
-  );
+/** The published values of a list of Données de référence. */
+export function readReference(type: ReferenceTypeId): Promise<ReferenceValue[]> {
+  return listPublishedReferenceValuesByDomainCode(getReferenceTypeConfig(type).domainCode);
 }
 
 /** The person's own labour entries, oldest first. */

@@ -13,6 +13,7 @@ import {
 } from "lucide-react";
 import { useCallback, useEffect, useRef, useState } from "react";
 
+import { isCorrectiveWo } from "@/components/wo/closeout-form";
 import { addLabor, closeLabor, joinWo, listLabor } from "@/services/wo-execution-service";
 import { resumeWo, startWo } from "@/services/wo-service";
 import type { WorkOrder } from "@shared/ipc-types";
@@ -52,8 +53,10 @@ import {
   Toast,
 } from "../../ui/kit";
 
+import { CodingSection } from "./CodingSection";
 import { FinishSheet } from "./FinishSheet";
 import { MyTimeSection } from "./MyTimeSection";
+import { PartsSection } from "./PartsSection";
 import { PauseSheet } from "./PauseSheet";
 import { RefusalBanner } from "./RefusalBanner";
 import { TaskSection } from "./TaskSection";
@@ -372,6 +375,27 @@ export function WorkOrderDetail({
             refusal={refusal}
             clearRefusal={() => setRefusal(null)}
           />
+
+          <PartsSection
+            woId={woId}
+            userId={userId}
+            parts={data.parts}
+            canRecord={recording && isActor}
+            run={run}
+            busy={busy}
+            refusal={refusal}
+            clearRefusal={() => setRefusal(null)}
+          />
+
+          {recording && isActor && isCorrectiveWo(wo) ? (
+            <CodingSection
+              wo={wo}
+              run={run}
+              busy={busy}
+              refusal={refusal}
+              clearRefusal={() => setRefusal(null)}
+            />
+          ) : null}
 
           <MyTimeSection
             woId={woId}
