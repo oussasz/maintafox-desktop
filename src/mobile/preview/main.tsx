@@ -96,6 +96,18 @@ export const SCENARIOS: Record<string, Scenario> = {
   "wo-on-hold": { view: "app", steps: [{ click: ".mf-wo", index: 3 }] },
   "exec-running": { view: "app", steps: [{ click: ".mf-wo", index: 1 }] },
   "exec-pause": { view: "app", steps: [{ click: ".mf-wo", index: 1 }, { click: ".mf-btn--gray" }] },
+  "exec-add-part": {
+    view: "app",
+    steps: [
+      { click: ".mf-wo", index: 1 },
+      { click: ".mf-btn:has(.lucide-plus)" },
+      { click: "[role=dialog] button.mf-row" },
+    ],
+  },
+  "exec-coding": {
+    view: "app",
+    steps: [{ click: ".mf-wo", index: 1 }, { click: ".mf-row:has(.lucide-stethoscope)" }],
+  },
   "exec-finish": {
     view: "app",
     steps: [{ click: ".mf-wo", index: 1 }, { click: ".mf-btn--attention" }],

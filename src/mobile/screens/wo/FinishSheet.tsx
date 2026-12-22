@@ -86,8 +86,9 @@ export function FinishSheet({
   const [error, setError] = useState<UserError | null>(null);
   const [noParts, setNoParts] = useState(false);
   const [conclusion, setConclusion] = useState("");
-  /** What a refused "Terminé" had already done and left so. */
-  const [leftDone, setLeftDone] = useState<string[]>([]);
+  // What refused attempts have done and left so, said until the sheet is opened again.
+  const [timeStopped, setTimeStopped] = useState(false);
+  const [noPartsKept, setNoPartsKept] = useState(false);
   useBackStep(open, onClose);
 
   const woId = wo.id;
@@ -116,7 +117,8 @@ export function FinishSheet({
     setError(null);
     setNoParts(false);
     setConclusion("");
-    setLeftDone([]);
+    setTimeStopped(false);
+    setNoPartsKept(false);
     void readChecks();
   }, [open, readChecks]);
 
@@ -142,15 +144,22 @@ export function FinishSheet({
   const ready =
     checks !== null && blockers.length === 0 && !othersOpen && (!needsNoParts || noParts);
 
+  const leftDone = refusal
+    ? [
+        ...(timeStopped ? [t("exec.timeWasStopped")] : []),
+        ...(noPartsKept ? [t("exec.noPartsKept")] : []),
+      ]
+    : [];
+
   const finish = async () => {
-    setLeftDone([]);
     let stopped = false;
     let undoFailed = false;
     const ok = await run("exec.finish", async () => {
       for (const entry of myOpen) {
         await closeLabor(entry.id, new Date().toISOString(), userId);
-        stopped = true;
       }
+      // Said only once every own timer is stopped.
+      stopped = myOpen.length > 0;
       // Said only while the work is under way and not already said: what was declared elsewhere
       // is never taken back below.
       let declared = false;
@@ -186,10 +195,8 @@ export function FinishSheet({
       onClose();
       onFinished();
     } else {
-      setLeftDone([
-        ...(stopped ? [t("exec.timeWasStopped")] : []),
-        ...(undoFailed ? [t("exec.noPartsKept")] : []),
-      ]);
+      if (stopped) setTimeStopped(true);
+      if (undoFailed) setNoPartsKept(true);
       void readChecks();
     }
   };

@@ -3,16 +3,19 @@
 // scenario changes a few answers. Never imported by the field app.
 
 import {
+  SAMPLE_ARTICLES,
   SAMPLE_ASSETS,
   SAMPLE_DELAYS,
   SAMPLE_LABOR,
   SAMPLE_LATE_IDS,
+  SAMPLE_PARTS,
   SAMPLE_REFERENCE,
   SAMPLE_SYNC,
   SAMPLE_TASKS,
   SAMPLE_TECHNICIAN,
   SAMPLE_URGENCY,
   SAMPLE_WORK_ORDERS,
+  sampleBalances,
 } from "./sample-data";
 
 export type Answer = (args: Record<string, unknown> | undefined) => unknown;
@@ -81,7 +84,11 @@ function workOrderAnswers(items: SampleWorkOrder[], lateIds: number[]): Answers 
         hidden_without_site: 0,
       };
     },
-    get_wo: (args) => ({ wo: items.find((w) => w.id === args?.["id"]), transitions: [] }),
+    get_wo: (args) => ({
+      wo: items.find((w) => w.id === args?.["id"]),
+      transitions: [],
+      failure_detail: null,
+    }),
   };
 }
 
@@ -96,6 +103,14 @@ const RUNNING: Answers = {
     SAMPLE_LATE_IDS,
   ),
   list_labor: () => SAMPLE_LABOR,
+  // A corrective work order: the failure coding is asked too.
+  evaluate_wo_completion_gates: () =>
+    ["OPEN_LABOR", "TASKS", "PARTS", "SYMPTOM", "FAILURE_MODE", "ROOT_CAUSE"].map((code) => ({
+      code,
+      passed: false,
+      required: true,
+      detail: null,
+    })),
 };
 
 /** The answers of a phone already activated, joined and signed in. */
@@ -132,7 +147,10 @@ export function signedInAnswers(): Answers {
     list_tasks: (args) => (args?.["woId"] === 1 ? SAMPLE_TASKS : []),
     list_labor: () => [],
     list_delay_segments: (args) => SAMPLE_DELAYS.filter((d) => d.work_order_id === args?.["woId"]),
-    list_wo_parts: () => [],
+    list_wo_parts: (args) => (args?.["woId"] === 1 ? SAMPLE_PARTS : []),
+    list_inventory_articles: () => SAMPLE_ARTICLES,
+    list_inventory_stock_balances: (args) =>
+      sampleBalances((args?.["filter"] as { article_id: number }).article_id),
     evaluate_wo_completion_gates: () =>
       ["OPEN_LABOR", "TASKS", "PARTS"].map((code) => ({
         code,
@@ -198,6 +216,8 @@ export function signedInAnswers(): Answers {
 export const SCENARIO_ANSWERS: Record<string, Answers> = {
   "exec-running": RUNNING,
   "exec-pause": RUNNING,
+  "exec-add-part": RUNNING,
+  "exec-coding": RUNNING,
   "exec-finish": RUNNING,
   "exec-refused": {
     start_wo: () => {

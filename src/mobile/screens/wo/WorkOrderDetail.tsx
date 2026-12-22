@@ -13,6 +13,7 @@ import {
 } from "lucide-react";
 import { useCallback, useEffect, useRef, useState } from "react";
 
+import { isCorrectiveWo } from "@/components/wo/closeout-form";
 import { addLabor, closeLabor, joinWo, listLabor } from "@/services/wo-execution-service";
 import { resumeWo, startWo } from "@/services/wo-service";
 import type { WorkOrder } from "@shared/ipc-types";
@@ -30,7 +31,7 @@ import {
   stopwatch,
   workedMillis,
 } from "../../lib/execution";
-import { formatDateTime, formatHours, formatList } from "../../lib/format";
+import { formatDateTime, formatHours, formatList, typedNumber } from "../../lib/format";
 import { permitTypeText, woTypeText, woUrgencyText } from "../../lib/list-labels";
 import { reasonText, refusalLines } from "../../lib/refusal";
 import { plannedSlot, shiftText } from "../../lib/schedule";
@@ -52,8 +53,10 @@ import {
   Toast,
 } from "../../ui/kit";
 
+import { CodingSection } from "./CodingSection";
 import { FinishSheet } from "./FinishSheet";
 import { MyTimeSection } from "./MyTimeSection";
+import { PartsSection } from "./PartsSection";
 import { PauseSheet } from "./PauseSheet";
 import { RefusalBanner } from "./RefusalBanner";
 import { TaskSection } from "./TaskSection";
@@ -171,7 +174,7 @@ export function WorkOrderDetail({
     });
 
   // Empty: not declared. Anything else is the engine's to judge (0 or less is refused there).
-  const remainingHours = remaining.trim() ? Number(remaining.trim().replace(",", ".")) : null;
+  const remainingHours = remaining.trim() ? typedNumber(remaining) : null;
   const remainingUnreadable = remainingHours !== null && !Number.isFinite(remainingHours);
   const resume = () =>
     run("exec.resume", async () => {
@@ -372,6 +375,27 @@ export function WorkOrderDetail({
             refusal={refusal}
             clearRefusal={() => setRefusal(null)}
           />
+
+          <PartsSection
+            woId={woId}
+            userId={userId}
+            parts={data.parts}
+            canRecord={recording && isActor}
+            run={run}
+            busy={busy}
+            refusal={refusal}
+            clearRefusal={() => setRefusal(null)}
+          />
+
+          {recording && isActor && isCorrectiveWo(wo) ? (
+            <CodingSection
+              wo={wo}
+              run={run}
+              busy={busy}
+              refusal={refusal}
+              clearRefusal={() => setRefusal(null)}
+            />
+          ) : null}
 
           <MyTimeSection
             woId={woId}

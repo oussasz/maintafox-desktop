@@ -1,18 +1,29 @@
 // What the execution screen reads of one work order, and the sums it shows. Every rule (who may
 // act, when time and results are recorded, the permit gate) is the engine's.
 
-import { getReferenceTypeConfig } from "@/components/reference/reference-types";
+import {
+  getReferenceTypeConfig,
+  type ReferenceTypeId,
+} from "@/components/reference/reference-types";
 import { listPublishedReferenceValuesByDomainCode } from "@/services/reference-service";
-import { listDelaySegments, listLabor, listTasks } from "@/services/wo-execution-service";
+import {
+  listDelaySegments,
+  listLabor,
+  listParts,
+  listTasks,
+} from "@/services/wo-execution-service";
 import { getWo, getWoExecutionStanding } from "@/services/wo-service";
 import type {
   ReferenceValue,
   WoDelaySegment,
+  WoExecPart,
   WoExecTask,
   WoExecutionStanding,
   WoIntervener,
   WorkOrder,
 } from "@shared/ipc-types";
+
+import { westernDigits } from "./format";
 
 export interface ExecutionData {
   wo: WorkOrder;
@@ -20,24 +31,24 @@ export interface ExecutionData {
   tasks: WoExecTask[];
   labor: WoIntervener[];
   delays: WoDelaySegment[];
+  parts: WoExecPart[];
 }
 
 export async function readExecution(woId: number): Promise<ExecutionData> {
-  const [detail, standing, tasks, labor, delays] = await Promise.all([
+  const [detail, standing, tasks, labor, delays, parts] = await Promise.all([
     getWo(woId),
     getWoExecutionStanding(woId),
     listTasks(woId),
     listLabor(woId),
     listDelaySegments(woId),
+    listParts(woId),
   ]);
-  return { wo: detail.wo, standing, tasks, labor, delays };
+  return { wo: detail.wo, standing, tasks, labor, delays, parts };
 }
 
-/** The plant's waiting reasons (Données de référence). */
-export function readDelayReasons(): Promise<ReferenceValue[]> {
-  return listPublishedReferenceValuesByDomainCode(
-    getReferenceTypeConfig("work.delay_reason").domainCode,
-  );
+/** The published values of a list of Données de référence. */
+export function readReference(type: ReferenceTypeId): Promise<ReferenceValue[]> {
+  return listPublishedReferenceValuesByDomainCode(getReferenceTypeConfig(type).domainCode);
 }
 
 /** The person's own labour entries, oldest first. */
@@ -103,10 +114,7 @@ export function fromLocalInput(value: string): string | null {
  * as `HH:mm` on the 24-hour clock; null when it is not one. An Arabic keyboard's digits count.
  */
 export function parseClock(text: string): string | null {
-  const western = text.replace(/[\u0660-\u0669\u06f0-\u06f9]/g, (d) =>
-    String(d.charCodeAt(0) & 0xf),
-  );
-  const match = /^(\d{1,2})[:h.,]?(\d{2})$/i.exec(western.trim());
+  const match = /^(\d{1,2})[:h.,]?(\d{2})$/i.exec(westernDigits(text).trim());
   if (!match) return null;
   const hours = Number(match[1]);
   const minutes = Number(match[2]);

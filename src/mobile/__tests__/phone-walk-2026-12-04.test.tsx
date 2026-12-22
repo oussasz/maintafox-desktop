@@ -142,6 +142,7 @@ function workOrderHandlers(wo: WorkOrder, permits: RequiredPermitView[]) {
     list_tasks: () => [],
     list_labor: () => [],
     list_delay_segments: () => [],
+    list_wo_parts: () => [],
   });
 }
 

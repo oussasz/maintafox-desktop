@@ -27,6 +27,29 @@ export function formatHours(hours: number, language: MobileLanguage): string {
   return new Intl.NumberFormat(intlLocale(language), { maximumFractionDigits: 1 }).format(hours);
 }
 
+/** A stock quantity (up to three decimals) in the app language. */
+export function formatQuantity(value: number, language: MobileLanguage): string {
+  return new Intl.NumberFormat(intlLocale(language), { maximumFractionDigits: 3 }).format(value);
+}
+
+/** An Arabic keyboard's digits and decimal mark as the ones numbers are read from. */
+export function westernDigits(text: string): string {
+  return text
+    .replace(/[\u0660-\u0669\u06f0-\u06f9]/g, (d) => String(d.charCodeAt(0) & 0xf))
+    .replace(/\u066b/g, ".");
+}
+
+/** A typed number (comma or dot); NaN when it is not one. */
+export function typedNumber(text: string): number {
+  return Number(westernDigits(text).trim().replace(",", "."));
+}
+
+/** A typed quantity above zero, else null. */
+export function parseQuantity(text: string): number | null {
+  const value = typedNumber(text);
+  return Number.isFinite(value) && value > 0 ? value : null;
+}
+
 const MINUTE_MS = 60_000;
 const HOUR_MS = 60 * MINUTE_MS;
 const DAY_MS = 24 * HOUR_MS;

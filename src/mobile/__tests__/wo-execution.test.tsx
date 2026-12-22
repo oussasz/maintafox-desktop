@@ -93,6 +93,7 @@ function engine(wo: WorkOrder, extra: IpcHandlers = {}): IpcHandlers {
     list_tasks: () => [],
     list_labor: () => [],
     list_delay_segments: () => [],
+    list_wo_parts: () => [],
     ...extra,
   };
 }
@@ -572,6 +573,70 @@ describe("executing a work order", () => {
     expect(await within(sheet).findByText(/Votre temps a été arrêté/)).toBeTruthy();
     expect(calls("confirm_no_parts")).toHaveLength(0);
     expect(calls("unconfirm_no_parts")).toHaveLength(0);
+  });
+
+  const refusedCompletion = () => {
+    throw {
+      code: "VALIDATION_FAILED",
+      message: "GATE_RECORD_CHANGED_ELSEWHERE",
+      details: [{ code: "GATE_RECORD_CHANGED_ELSEWHERE", params: {}, message: "x" }],
+    };
+  };
+
+  it("leaves parts already declared alone, and keeps saying the time was stopped", async () => {
+    const wo = order({ status_code: "in_progress" });
+    let running = true;
+    await open(
+      engine(wo, {
+        get_wo: () => ({ wo: { ...wo, parts_actuals_confirmed: true }, transitions: [] }),
+        list_labor: () => [running ? labour() : labour({ ended_at: new Date().toISOString() })],
+        evaluate_wo_completion_gates: () => [
+          { code: "PARTS", passed: false, required: true, detail: null },
+        ],
+        list_wo_parts: () => [],
+        close_labor: () => {
+          running = false;
+          return labour({ ended_at: new Date().toISOString() });
+        },
+        complete_wo_mechanically: refusedCompletion,
+      }),
+    );
+    fireEvent.click(await screen.findByRole("button", { name: "Terminé" }));
+    const sheet = await screen.findByRole("dialog");
+    fireEvent.click(await within(sheet).findByRole("switch"));
+    const confirm = () =>
+      within(sheet).getByRole("button", { name: /travaux terminés/ }) as HTMLButtonElement;
+    fireEvent.click(confirm());
+    expect(await within(sheet).findByText(/Votre temps a été arrêté/)).toBeTruthy();
+    expect(calls("complete_wo_mechanically")).toHaveLength(1);
+    await waitFor(() => expect(confirm().disabled).toBe(false));
+    fireEvent.click(confirm());
+    await waitFor(() => expect(calls("complete_wo_mechanically")).toHaveLength(2));
+    expect(await within(sheet).findByText(/Votre temps a été arrêté/)).toBeTruthy();
+    expect(calls("close_labor")).toHaveLength(1);
+    expect(calls("confirm_no_parts")).toHaveLength(0);
+    expect(calls("unconfirm_no_parts")).toHaveLength(0);
+  });
+
+  it("does not say the time was stopped while a second own timer still runs", async () => {
+    let closes = 0;
+    await open(
+      engine(order({ status_code: "in_progress" }), {
+        list_labor: () => [labour(), labour({ id: 10 })],
+        evaluate_wo_completion_gates: () => [],
+        close_labor: () => {
+          closes += 1;
+          if (closes > 1) refusedCompletion();
+          return labour({ ended_at: new Date().toISOString() });
+        },
+      }),
+    );
+    fireEvent.click(await screen.findByRole("button", { name: "Terminé" }));
+    const sheet = await screen.findByRole("dialog");
+    fireEvent.click(await within(sheet).findByRole("button", { name: /travaux terminés/ }));
+    expect(await within(sheet).findByRole("alert")).toBeTruthy();
+    expect(within(sheet).queryByText(/Votre temps a été arrêté/)).toBeNull();
+    expect(calls("complete_wo_mechanically")).toHaveLength(0);
   });
 
   it("says what is still waiting to be sent", async () => {
