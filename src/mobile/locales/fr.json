@@ -633,7 +633,7 @@
     "GATE_COMPLETE_ROOT_CAUSE_REQUIRED": "La cause de la panne manque.",
     "GATE_PERMIT_EXPIRY_UNREADABLE": "La date d'expiration du permis {{permit}} n'est pas lisible. Faites-la corriger.",
     "PERMIT_REQUIRED_TO_START": "Permis de travail requis : aucun permis actif sur cet OT.",
-    "PERMIT_TYPE_REQUIRED_TO_START": "Permis de travail manquant : {{missing_type_names}}.",
+    "PERMIT_TYPE_REQUIRED_TO_START": "Permis de travail manquant : {{missing_type_names}}. Un permis actif de chaque type doit être lié à cet OT.",
     "PERMIT_SUSPENDED": "Le permis {{permit}} est suspendu. Arrêtez et voyez la personne qui délivre les permis.",
     "PERMIT_NOT_ACTIVE": "Le permis {{permit}} n'est pas actif.",
     "PERMIT_EXPIRED": "Le permis {{permit}} a expiré.",

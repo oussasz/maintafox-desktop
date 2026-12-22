@@ -633,7 +633,7 @@
     "GATE_COMPLETE_ROOT_CAUSE_REQUIRED": "The root cause is missing.",
     "GATE_PERMIT_EXPIRY_UNREADABLE": "The expiry date of permit {{permit}} cannot be read. Have it corrected.",
     "PERMIT_REQUIRED_TO_START": "Work permit required: no active permit on this work order.",
-    "PERMIT_TYPE_REQUIRED_TO_START": "Work permit missing: {{missing_type_names}}.",
+    "PERMIT_TYPE_REQUIRED_TO_START": "Work permit missing: {{missing_type_names}}. An active permit of each type must be linked to this work order.",
     "PERMIT_SUSPENDED": "Permit {{permit}} is suspended. Stop and see the person who issues permits.",
     "PERMIT_NOT_ACTIVE": "Permit {{permit}} is not active.",
     "PERMIT_EXPIRED": "Permit {{permit}} has expired.",
