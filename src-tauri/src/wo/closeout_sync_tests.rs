@@ -227,12 +227,13 @@ pub(super) async fn wo_ready_to_complete(db: &DatabaseConnection) -> (i64, Strin
 /// The WO as another PC sends it once completed there.
 pub(super) async fn received_completed(db: &DatabaseConnection, sync: &str) -> Payload {
     let completed = status_sync(db, "completed").await;
+    let at = now();
     with(
         wire(db, "work_orders", sync).await,
         &[
             ("status_sync_id", json!(completed)),
-            ("mechanically_completed_at", json!(now())),
-            ("updated_at", json!(now())),
+            ("mechanically_completed_at", json!(at)),
+            ("updated_at", json!(at)),
         ],
     )
 }
@@ -1846,13 +1847,14 @@ async fn a_verification_received_before_its_close_waits_for_it() {
     let other = super::closeout_tests::tests::create_second_user(&db).await;
     let verification = verification_row(&sync, &user_sync_of(&db, other).await);
     let closed = status_sync(&db, "closed").await;
+    let at = now();
     let wo_row = with(
         wire(&db, "work_orders", &sync).await,
         &[
             ("status_sync_id", json!(closed)),
-            ("mechanically_completed_at", json!(now())),
-            ("closed_at", json!(now())),
-            ("updated_at", json!(now())),
+            ("mechanically_completed_at", json!(at)),
+            ("closed_at", json!(at)),
+            ("updated_at", json!(at)),
         ],
     );
     inbox(
