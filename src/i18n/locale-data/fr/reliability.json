@@ -753,7 +753,7 @@
       "mtbf": "MTBF",
       "mtbfHint": "toutes les défaillances non planifiées, {{period}}, {{basis}}",
       "mttr": "MTTR",
-      "mttrHint": "de l'arrêt de la machine saisi sur l'OT de dépannage (ou, à défaut, du début des travaux) à la remise en service ; {{period}}, en heures d'horloge",
+      "mttrHint": "de l'arrêt de la machine saisi sur l'OT de dépannage (de l'heure de la panne si aucun arrêt n'est saisi ; pour les autres OT correctifs, du début des travaux) à la remise en service ; {{period}}, en heures d'horloge",
       "repair": "Heures-homme de réparation moyennes",
       "repairHint": "heures pointées par les intervenants, par défaillance, {{period}}",
       "failures": "Défaillances",
@@ -770,9 +770,9 @@
         "repairHours": "{{count}} exclus : temps de réparation manquant"
       },
       "formula": {
-        "availability": "Disponibilité opérationnelle Aₒ = MTBF ÷ (MTBF + MTTR), sur la période et le périmètre choisis. L'arrêt compte de l'arrêt de la machine saisi sur l'OT de dépannage (ou, à défaut, du début des travaux) jusqu'à la remise en service ; les arrêts préventifs n'y sont pas.",
+        "availability": "Disponibilité opérationnelle Aₒ = MTBF ÷ (MTBF + MTTR), sur la période et le périmètre choisis. L'arrêt compte de l'arrêt de la machine saisi sur l'OT de dépannage (de l'heure de la panne si aucun arrêt n'est saisi ; pour les autres OT correctifs, du début des travaux) jusqu'à la remise en service ; les arrêts préventifs n'y sont pas.",
         "mtbf": "MTBF (temps moyen entre défaillances) = temps observé (sur la base indiquée sous la valeur) ÷ nombre de défaillances non planifiées.",
-        "mttr": "MTTR (temps moyen de remise en service) = moyenne de (remise en service − début de l'arrêt), le début étant l'arrêt de la machine saisi sur l'OT de dépannage ou, à défaut, le début des travaux ; en heures d'horloge. Ce n'est pas le temps de réparation actif seul.",
+        "mttr": "MTTR (temps moyen de remise en service) = moyenne de (remise en service − début de l'arrêt), le début étant l'arrêt de la machine saisi sur l'OT de dépannage ou, si aucun arrêt n'est saisi, l'heure de la panne ; pour les autres OT correctifs, le début des travaux ; en heures d'horloge. Ce n'est pas le temps de réparation actif seul.",
         "repair": "Heures-homme de réparation moyennes = heures pointées par les intervenants sur les OT de défaillance ÷ nombre de défaillances.",
         "failures": "Nombre d'OT correctifs non planifiés sur la période ; cliquez pour ouvrir la liste des OT.",
         "dataQuality": "Qualité des données = part des défaillances dont le codage est complet (mode, cause, dates). Le détail point par point est sur la page « Qualité des données »."

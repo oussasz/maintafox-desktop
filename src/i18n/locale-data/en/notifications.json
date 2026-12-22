@@ -344,7 +344,7 @@
     },
     "site_rule_received_on": {
       "title": "Four-eyes lifted at {{site}} on another PC",
-      "body": "{{changed_by}} allowed self-approval of reliability decisions and work permits at {{site}} on {{changed_at}} — reason: {{reason}}. Check that this change was intended (Settings › Rules per site)."
+      "body": "{{changed_by}} allowed self-approval of reliability decisions, work permits and maintenance plans at {{site}} (and of stock counts if it is the only planning site) on {{changed_at}} — reason: {{reason}}. Check that this change was intended (Settings › Rules per site)."
     },
     "site_rule_received_off": {
       "title": "Four-eyes restored at {{site}} on another PC",
