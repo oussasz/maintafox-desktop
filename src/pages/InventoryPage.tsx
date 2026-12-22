@@ -66,6 +66,7 @@ import { mfTone } from "@/design-system/tone";
 import { articleExportRows } from "@/export/list-exports";
 import { useFormatters } from "@/hooks/use-formatters";
 import { LIST_PARAM, withoutParams } from "@/lib/list-links";
+import { onStockChanged } from "@/lib/stock-events";
 import { cn } from "@/lib/utils";
 import {
   type InventoryArticleRow,
@@ -148,6 +149,7 @@ export function InventoryPage() {
   const saving = useInventoryStore((s) => s.saving);
   const loadError = useInventoryStore((s) => s.loadError);
   const loadAll = useInventoryStore((s) => s.loadAll);
+  const refreshArticles = useInventoryStore((s) => s.refreshArticles);
   const setArticleSearch = useInventoryStore((s) => s.setArticleSearch);
   const createArticle = useInventoryStore((s) => s.createArticle);
   const updateArticle = useInventoryStore((s) => s.updateArticle);
@@ -502,6 +504,16 @@ export function InventoryPage() {
   } | null>(null);
   const [stockValueFailed, setStockValueFailed] = useState(false);
   const [stockValueVersion, setStockValueVersion] = useState(0);
+  // Every movement recorded from this page, in any tab or window, changes the figure and the list
+  // (the open article reads its own sections again).
+  useEffect(
+    () =>
+      onStockChanged(() => {
+        setStockValueVersion((v) => v + 1);
+        void refreshArticles();
+      }),
+    [refreshArticles],
+  );
   useEffect(() => {
     let cancelled = false;
     setStockValueFailed(false);
@@ -1043,6 +1055,13 @@ export function InventoryPage() {
                       columns={listColumns}
                       data={filteredArticles}
                       isLoading={loading}
+                      // Rows re-read after a movement stay on the page being read.
+                      keepPage
+                      pageResetKey={JSON.stringify([
+                        masterFamilyFilter,
+                        masterStatusFilter,
+                        masterStockFilter,
+                      ])}
                       searchable={false}
                       density="compact"
                       fillHeight
@@ -1065,7 +1084,6 @@ export function InventoryPage() {
                     onEdit={beginEditSelectedArticle}
                     onDeactivate={() => setDeactivateOpen(true)}
                     onCreateRequisition={handleCreateRequisitionFromDetail}
-                    onStockAdjusted={() => void loadAll()}
                     onOpenPurchaseOrder={handleOpenPurchaseOrderFromDetail}
                     {...(articleOpenedFromLink
                       ? {

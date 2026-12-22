@@ -1,5 +1,6 @@
 import { appErrorLines } from "@/lib/app-error";
 import { invoke } from "@/lib/ipc-invoke";
+import { announceStockChange } from "@/lib/stock-events";
 import { notifyWoCostChanged } from "@/lib/wo-cost-events";
 import type {
   AddWoToolInput,
@@ -248,7 +249,9 @@ export async function listWoPartsToIssue(): Promise<WoPartToIssue[]> {
 
 /** The storekeeper issues a part "à sortir" (stock leaves the store, audited). */
 export async function issueWoPartToIssue(input: IssueWoPartToIssueInput): Promise<WoExecPart> {
-  return announceCost(await invoke<WoExecPart>("issue_wo_part_to_issue", { input }));
+  return announceCost(
+    await announceStockChange(invoke<WoExecPart>("issue_wo_part_to_issue", { input })),
+  );
 }
 
 /** A quantity "à sortir" withdrawn with a reason (no stock moves, audited). */

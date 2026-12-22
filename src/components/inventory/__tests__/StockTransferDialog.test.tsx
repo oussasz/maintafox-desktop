@@ -80,7 +80,6 @@ const store = (id: number, code: string, active = 1) =>
   }) as StockLocation;
 
 function renderDialog(over: Partial<InventoryArticleRow> = {}) {
-  const onTransferred = vi.fn();
   const onOpenChange = vi.fn();
   render(
     <StockTransferDialog
@@ -88,10 +87,9 @@ function renderDialog(over: Partial<InventoryArticleRow> = {}) {
       onOpenChange={onOpenChange}
       article={article(over)}
       source={source}
-      onTransferred={onTransferred}
     />,
   );
-  return { onTransferred, onOpenChange };
+  return { onOpenChange };
 }
 
 async function chooseDestination(label: RegExp) {
@@ -176,8 +174,8 @@ describe("StockTransferDialog", () => {
     expect(svc.transferInventoryStock).not.toHaveBeenCalled();
   });
 
-  it("states the move before saving, then sends the payload and refreshes", async () => {
-    const { onTransferred, onOpenChange } = renderDialog();
+  it("states the move before saving, then sends the payload and closes", async () => {
+    const { onOpenChange } = renderDialog();
     await screen.findByRole("dialog");
     await chooseDestination(/BIN-B/);
     fill("2", "  Workshop top-up ");
@@ -195,8 +193,7 @@ describe("StockTransferDialog", () => {
         lot_id: null,
       }),
     );
-    await waitFor(() => expect(onTransferred).toHaveBeenCalled());
-    expect(onOpenChange).toHaveBeenCalledWith(false);
+    await waitFor(() => expect(onOpenChange).toHaveBeenCalledWith(false));
     expect(toast.pushAppToast).toHaveBeenCalledWith(
       expect.objectContaining({ variant: "success" }),
     );
@@ -204,13 +201,12 @@ describe("StockTransferDialog", () => {
 
   it("shows the translated reason of a coded backend refusal and keeps the dialog open", async () => {
     svc.transferInventoryStock.mockRejectedValue({ code: "VALIDATION_FAILED" });
-    const { onTransferred, onOpenChange } = renderDialog();
+    const { onOpenChange } = renderDialog();
     await screen.findByRole("dialog");
     await chooseDestination(/BIN-B/);
     fill("2", "Workshop top-up");
     fireEvent.click(submitButton());
     expect(await screen.findByRole("alert")).toHaveTextContent("reason:VALIDATION_FAILED");
-    expect(onTransferred).not.toHaveBeenCalled();
     expect(onOpenChange).not.toHaveBeenCalledWith(false);
   });
 
@@ -269,14 +265,14 @@ describe("StockTransferAction", () => {
   });
 
   it("is shown with the inventory-manage right and opens the dialog", async () => {
-    render(<StockTransferAction article={article()} balance={source} onTransferred={vi.fn()} />);
+    render(<StockTransferAction article={article()} balance={source} />);
     fireEvent.click(screen.getByRole("button", { name: /Transfer/ }));
     expect(await screen.findByRole("dialog")).toBeInTheDocument();
   });
 
   it("is hidden without the inventory-manage right", () => {
     perms.allowed = false;
-    render(<StockTransferAction article={article()} balance={source} onTransferred={vi.fn()} />);
+    render(<StockTransferAction article={article()} balance={source} />);
     expect(screen.queryByRole("button", { name: /Transfer/ })).toBeNull();
   });
 });

@@ -13,6 +13,7 @@ import { beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import enCommon from "@/i18n/en/common.json";
 import enInventory from "@/i18n/locale-data/en/inventory.json";
 import { InventoryPage } from "@/pages/InventoryPage";
+import { adjustInventoryStock } from "@/services/inventory-service";
 import type * as InventoryService from "@/services/inventory-service";
 import type { InventoryArticleRow } from "@/services/inventory-service";
 import { useAppToastStore } from "@/store/app-toast-store";
@@ -37,6 +38,13 @@ vi.mock("@/services/inventory-service", async (importOriginal) => {
   const actual = await importOriginal<InventoryServiceModule>();
   return { ...actual, ...svc };
 });
+
+// The stock movements keep their real service: only the backend behind them is replaced.
+const backend = vi.hoisted(() => ({ invoke: vi.fn() }));
+vi.mock("@/lib/ipc-invoke", async (importOriginal) => ({
+  ...(await importOriginal<Record<string, unknown>>()),
+  invoke: backend.invoke,
+}));
 
 vi.mock("@/services/lookup-service", () => ({
   getLookupValues: vi.fn(async (domain: string) => {
@@ -233,6 +241,7 @@ describe("InventoryPage", () => {
 
   beforeEach(() => {
     Object.values(svc).forEach((fn) => fn.mockReset());
+    backend.invoke.mockReset().mockRejectedValue(new Error("no backend"));
     useInventoryStore.setState(initialStore, true);
     useAppToastStore.setState({ items: [] });
     procurementProps.last = null;
@@ -444,5 +453,92 @@ describe("InventoryPage", () => {
       ),
     );
     await waitFor(() => expect(within(dialog).getByLabelText("ABC class")).toHaveTextContent("A"));
+  });
+
+  describe("stock figures after a movement", () => {
+    const STOCK_BALANCE = {
+      id: 1,
+      article_id: 4,
+      article_code: "ART-001",
+      article_name: "Bearing 6204",
+      warehouse_id: 2,
+      warehouse_code: "WH1",
+      warehouse_name: null,
+      location_id: 3,
+      location_code: "A-01",
+      location_name: null,
+      on_hand_qty: 10,
+      reserved_qty: 0,
+      available_qty: 10,
+      moving_avg_unit_cost: 850,
+      updated_at: "2026-12-22T08:00:00Z",
+    };
+    const header = (value: number) => {
+      const { activeLocale, activeCurrencyCode } = useLocaleStore.getState();
+      return screen.findByText(
+        `Stock value: ${formatCurrency(value, activeLocale, activeCurrencyCode)}`,
+        // Beside the article count; the amount keeps its non-breaking spaces.
+        { exact: false, normalizer: (text) => text },
+      );
+    };
+    const reads = () =>
+      backend.invoke.mock.calls.filter(([c]) => c === "get_inventory_valuation_report").length;
+    const enterTenPieces = () =>
+      adjustInventoryStock(
+        {
+          article_id: 4,
+          location_id: 3,
+          delta_qty: 10,
+          reason_code: "ENTREE_ACHAT",
+          notes: null,
+          source_ref: null,
+        },
+        850,
+      );
+
+    /** A store worth 0 until the entry is recorded (or refused). */
+    function primeBackend(refused: boolean) {
+      let total = 0;
+      primeLists([article()]);
+      backend.invoke.mockImplementation(async (command: string) => {
+        if (command === "adjust_inventory_stock") {
+          if (refused) throw { code: "VALIDATION_FAILED", message: "refused" };
+          total = 8500;
+          return STOCK_BALANCE;
+        }
+        return {
+          as_at: "2026-12-22",
+          group_by: "family",
+          currency_code: "DZD",
+          frozen_period_code: null,
+          total_value: total,
+          unvalued_qty: 0,
+          rows: [],
+        };
+      });
+    }
+
+    it("shows the new header value and list row without pressing refresh", async () => {
+      primeBackend(false);
+      renderPage();
+      await header(0);
+      svc.listInventoryArticles.mockResolvedValue([article({ on_hand_qty: 731 })]);
+      await act(async () => {
+        await enterTenPieces();
+      });
+      expect(await screen.findByText(/^731/)).toBeInTheDocument();
+      expect(await header(8500)).toBeInTheDocument();
+      expect(reads()).toBe(2);
+    });
+
+    it("is not read again when the movement is refused", async () => {
+      primeBackend(true);
+      renderPage();
+      await header(0);
+      await act(async () => {
+        await expect(enterTenPieces()).rejects.toThrow("refused");
+      });
+      expect(reads()).toBe(1);
+    });
   });
 });

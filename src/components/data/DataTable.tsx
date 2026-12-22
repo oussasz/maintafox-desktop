@@ -133,6 +133,8 @@ export interface DataTableProps<TData, TValue> {
    * goes back to the first one only for a new sort, search or load (`isLoading`).
    */
   keepPage?: boolean;
+  /** With `keepPage`: a filter applied outside the table; another value is another list to read. */
+  pageResetKey?: string;
   /** Highlight selected row (e.g. registry two-pane selection) */
   isRowSelected?: (row: TData) => boolean;
   /** Show a loading skeleton instead of data */
@@ -280,6 +282,7 @@ export function DataTable<TData, TValue>({
   pageSize = 10,
   paginated = true,
   keepPage = false,
+  pageResetKey,
   onRowClick,
   isRowSelected,
   isLoading = false,
@@ -398,7 +401,7 @@ export function DataTable<TData, TValue>({
   // biome-ignore lint/correctness/useExhaustiveDependencies: what makes it another list to read
   useEffect(() => {
     if (keepPage) table.setPageIndex(0);
-  }, [keepPage, table, sorting, columnFilters, globalFilter, isLoading]);
+  }, [keepPage, pageResetKey, table, sorting, columnFilters, globalFilter, isLoading]);
   const lastPage = Math.max(0, table.getPageCount() - 1);
   const pastTheEnd = keepPage && table.getState().pagination.pageIndex > lastPage;
   useEffect(() => {

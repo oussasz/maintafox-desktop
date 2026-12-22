@@ -13,10 +13,9 @@ import { P } from "@shared/rbac/permissions.generated";
 export interface StockTransferActionProps {
   article: InventoryArticleRow;
   balance: InventoryStockBalance;
-  onTransferred: () => void;
 }
 
-export function StockTransferAction({ article, balance, onTransferred }: StockTransferActionProps) {
+export function StockTransferAction({ article, balance }: StockTransferActionProps) {
   const { t } = useTranslation("inventory");
   const [open, setOpen] = useState(false);
   return (
@@ -33,13 +32,7 @@ export function StockTransferAction({ article, balance, onTransferred }: StockTr
         <ArrowRightLeft aria-hidden />
         {t("transfer.action")}
       </Button>
-      <StockTransferDialog
-        open={open}
-        onOpenChange={setOpen}
-        article={article}
-        source={balance}
-        onTransferred={onTransferred}
-      />
+      <StockTransferDialog open={open} onOpenChange={setOpen} article={article} source={balance} />
     </PermissionGate>
   );
 }

@@ -31,10 +31,15 @@ interface InventoryStoreState {
   articleSearch: string;
 
   loadAll: () => Promise<void>;
+  /** Re-reads the articles behind the shown list (same search), after the stock moved. */
+  refreshArticles: () => Promise<void>;
   setArticleSearch: (search: string) => Promise<void>;
   createArticle: (input: InventoryArticleInput) => Promise<void>;
   updateArticle: (id: number, rowVersion: number, input: InventoryArticleInput) => Promise<void>;
 }
+
+/** Latest read of the articles: an older answer never replaces a newer one. */
+let articlesRead = 0;
 
 export const useInventoryStore = create<InventoryStoreState>()((set, get) => ({
   families: [],
@@ -48,6 +53,7 @@ export const useInventoryStore = create<InventoryStoreState>()((set, get) => ({
   articleSearch: "",
 
   loadAll: async () => {
+    const read = ++articlesRead;
     set({ loading: true, error: null });
     try {
       const { articleSearch } = get();
@@ -59,11 +65,28 @@ export const useInventoryStore = create<InventoryStoreState>()((set, get) => ({
         listInventoryLocations(null),
         listInventoryArticles({ search: articleSearch || null }),
       ]);
-      set({ families, warehouses, locations, articles, loadError: null });
+      set({
+        families,
+        warehouses,
+        locations,
+        loadError: null,
+        ...(read === articlesRead ? { articles } : {}),
+      });
     } catch (err) {
       set({ error: appErrorReason(err), loadError: err });
     } finally {
       set({ loading: false });
+    }
+  },
+
+  refreshArticles: async () => {
+    const read = ++articlesRead;
+    try {
+      const articles = await listInventoryArticles({ search: get().articleSearch || null });
+      if (read === articlesRead) set({ articles });
+    } catch {
+      // Figures known to be old are not left as they are: the full load shows its failure.
+      if (read === articlesRead) await get().loadAll();
     }
   },
 
