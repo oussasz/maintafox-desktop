@@ -304,6 +304,7 @@ pub async fn list_site_work_weeks(db: &impl ConnectionTrait) -> AppResult<Vec<Si
 
 /// Sets a site's (or every site's) weekly rest days from a date, today or later; a row already
 /// starting that day is replaced, earlier rows stay as history.
+/// The delivered day timetable follows every site's week as long as nobody edited or uses it.
 pub async fn set_site_work_week(
     db: &DatabaseConnection,
     input: SiteWorkWeekInput,
@@ -384,6 +385,9 @@ pub async fn set_site_work_week(
         ))
         .await?;
     }
+    if input.entity_id.is_none() {
+        crate::personnel::timetable::align_default_timetable_with_site_week(&txn).await?;
+    }
     txn.commit().await?;
     list_site_work_weeks(db).await
 }
@@ -443,6 +447,11 @@ impl SiteWeekBook {
             .rev()
             .find(|(from, _)| *from <= day)
             .map(|(_, days)| days.as_slice())
+    }
+
+    /// The weekly rest days of the last row, in force today or from a later date.
+    pub fn latest_rest_days(&self) -> Option<&[i64]> {
+        self.rows.last().map(|(_, days)| days.as_slice())
     }
 
     /// Whether `day` is a weekly rest day of the site.

@@ -124,6 +124,23 @@ async fn a_founded_company_gets_a_day_timetable_on_its_site_week() {
     assert_eq!(versions[0].working_days_per_cycle, 5);
 }
 
+/// A delivered timetable that cannot be read does not stop the founding.
+#[tokio::test]
+async fn an_unreadable_timetable_does_not_stop_the_founding() {
+    let db = crate::db::test_db::seeded().await;
+    record_activation_claim_for_tests(&db, TENANT, FINGERPRINT, "token-1")
+        .await
+        .expect("claim");
+    crate::sync::plant_join::confirm_empty_plant_for_tests(&db, TENANT).await;
+    sea_orm::ConnectionTrait::execute_unprepared(&db, "UPDATE schedule_class_versions SET days_json = '['")
+        .await
+        .expect("unreadable timetable");
+    bootstrap_initial_tenant_admin_in(&db, admin_input("chef"))
+        .await
+        .expect("first administrator");
+    assert!(tenant_has_administrator_for_id(&db, TENANT).await.expect("check"));
+}
+
 #[tokio::test]
 async fn the_first_administrator_is_created_once() {
     let db = crate::db::test_db::seeded().await;

@@ -15,9 +15,9 @@ use crate::personnel::calendar::{
 };
 use crate::personnel::capacity::{person_capacity_range, team_capacity_hours, team_capacity_range};
 use crate::personnel::timetable::{
-    align_default_timetable_with_site_week, confirm_team_schedule_review, list_class_versions, list_team_schedule,
-    set_team_schedule, upsert_class_version, upsert_personnel_schedule_exception, PersonnelScheduleExceptionInput,
-    ScheduleClassVersionInput, ScheduleCycleDay, TeamScheduleAssignmentInput,
+    align_default_timetable_with_site_week, confirm_class_review, confirm_team_schedule_review, list_class_versions,
+    list_team_schedule, set_team_schedule, upsert_class_version, upsert_personnel_schedule_exception,
+    PersonnelScheduleExceptionInput, ScheduleClassVersionInput, ScheduleCycleDay, TeamScheduleAssignmentInput,
 };
 
 /// Monday 2026-10-12 … Sunday 2026-10-18 (Friday 16 and Saturday 17 are the site's rest days).
@@ -784,7 +784,7 @@ async fn a_new_company_works_sunday_to_thursday() {
     // Monday to Thursday, nothing on Friday and Saturday, Sunday.
     assert_eq!(minutes, vec![480, 480, 480, 480, 0, 0, 480]);
 
-    // Once per company: a second call finds an edited timetable.
+    // Nothing left to change.
     assert!(!align_default_timetable_with_site_week(&db).await.expect("again"));
 }
 
@@ -806,7 +806,6 @@ async fn the_default_timetable_follows_the_site_week_of_the_company() {
 #[tokio::test]
 async fn an_edited_or_used_default_timetable_is_never_changed() {
     let edits = [
-        "UPDATE schedule_class_versions SET row_version = 2",
         "UPDATE schedule_class_versions SET review_status = NULL",
         "UPDATE schedule_class_versions SET note = 'Horaire du site'",
         "UPDATE schedule_details SET shift_end = '15:00' WHERE day_of_week = 1",
@@ -825,6 +824,245 @@ async fn an_edited_or_used_default_timetable_is_never_changed() {
         );
         assert_eq!(delivered_rest_days(&db).await, (vec![6, 7], vec![6, 7]), "{edit}");
     }
+}
+
+/// The delivered timetable as an installed PC has it: created before today.
+async fn delivered_some_time_ago(db: &DatabaseConnection) {
+    exec(
+        db,
+        "UPDATE schedule_class_versions SET created_at = '2026-01-01T08:00:00Z', updated_at = '2026-01-01T08:00:00Z'",
+    )
+    .await;
+}
+
+/// A company founded on the delivered Friday-Saturday week, its timetable aligned.
+async fn founded_company() -> (DatabaseConnection, i64) {
+    let (db, team) = setup().await;
+    delivered_some_time_ago(&db).await;
+    assert!(align_default_timetable_with_site_week(&db).await.expect("align"));
+    assert_eq!(delivered_rest_days(&db).await, (vec![5, 6], vec![5, 6]));
+    (db, team)
+}
+
+/// Sets the weekly rest days of a site (`None`: every site) from `days_ahead` days after today.
+async fn change_week(db: &DatabaseConnection, entity_id: Option<i64>, days_ahead: i64, rest: &[i64]) {
+    let from = (Utc::now().date_naive() + Duration::days(days_ahead)).to_string();
+    let weeks = set_site_work_week(
+        db,
+        SiteWorkWeekInput {
+            entity_id,
+            effective_from: from.clone(),
+            weekend_days: rest.to_vec(),
+        },
+        admin(db).await,
+    )
+    .await
+    .expect("site week");
+    assert!(
+        weeks
+            .iter()
+            .any(|w| w.entity_id == entity_id && w.effective_from == from && w.weekend_days == rest),
+        "the week itself is always saved"
+    );
+}
+
+#[tokio::test]
+async fn the_untouched_timetable_follows_each_change_of_the_all_sites_week() {
+    let (db, team) = founded_company().await;
+    change_week(&db, None, 0, &[6, 7]).await;
+    assert_eq!(delivered_rest_days(&db).await, (vec![6, 7], vec![6, 7]));
+    change_week(&db, None, 0, &[7]).await;
+    assert_eq!(delivered_rest_days(&db).await, (vec![7], vec![7]));
+    // From a later date: nothing runs that day, so the timetable is ready before it.
+    change_week(&db, None, 7, &[5, 6]).await;
+    assert_eq!(delivered_rest_days(&db).await, (vec![5, 6], vec![5, 6]));
+    change_week(&db, None, 7, &[6, 7]).await;
+    change_week(&db, None, 0, &[6, 7]).await;
+    assert_eq!(delivered_rest_days(&db).await, (vec![6, 7], vec![6, 7]));
+
+    // Monday to Friday: five working days, not four.
+    exec(&db, "DELETE FROM work_calendar_holidays").await;
+    let p = add_person(&db, "WEEK-1", team, None).await;
+    link_team(&db, team, delivered_day_class(&db).await, "2026-01-01").await;
+    let today = Utc::now().date_naive();
+    let worked: Vec<u32> = person_capacity_range(&db, p, today, today + Duration::days(6))
+        .await
+        .expect("week")
+        .iter()
+        .zip(0..)
+        .filter(|(day, _)| day.available_minutes > 0)
+        .map(|(_, offset)| chrono::Datelike::weekday(&(today + Duration::days(offset))).number_from_monday())
+        .collect();
+    assert_eq!(worked.len(), 5, "{worked:?}");
+    assert!(worked.iter().all(|weekday| *weekday <= 5), "{worked:?}");
+}
+
+/// The app's own alignment is not an edit; everything a person can do to the timetable is.
+#[tokio::test]
+async fn a_change_of_the_all_sites_week_leaves_an_edited_or_used_timetable_alone() {
+    let changes = [
+        // Built by the upgrade from weekly rows a person had already edited: never changed since.
+        "UPDATE schedule_class_versions SET updated_at = created_at",
+        "UPDATE schedule_details SET shift_end = '15:00' WHERE day_of_week = 1",
+        "UPDATE schedule_class_versions SET days_json = replace(days_json, '16:00', '17:00')",
+        "INSERT INTO personnel (employee_code, full_name, availability_status, home_schedule_reference_value_id) \
+         SELECT 'USE-1', 'Tech', 'available', reference_value_id FROM schedule_class_versions",
+        "INSERT INTO team_schedule_assignments (entity_sync_id, team_id, schedule_reference_value_id, effective_from, \
+         created_at, updated_at) SELECT 'use-link', t.id, v.reference_value_id, '2026-01-01', datetime('now'), \
+         datetime('now') FROM schedule_class_versions v JOIN teams t ON t.code = 'EQ-MEC'",
+    ];
+    for change in changes {
+        let (db, _) = founded_company().await;
+        exec(&db, change).await;
+        change_week(&db, None, 0, &[6, 7]).await;
+        assert_eq!(delivered_rest_days(&db).await, (vec![5, 6], vec![5, 6]), "{change}");
+    }
+
+    // Confirmed by a planner on the review screen.
+    let (db, _) = founded_company().await;
+    let class_id = delivered_day_class(&db).await;
+    confirm_class_review(&db, class_id).await.expect("confirm");
+    change_week(&db, None, 0, &[6, 7]).await;
+    assert_eq!(delivered_rest_days(&db).await, (vec![5, 6], vec![5, 6]));
+
+    // Edited on the timetable screen: a new version from a date.
+    let (db, _) = founded_company().await;
+    let class_id = delivered_day_class(&db).await;
+    let days = list_class_versions(&db, Some(class_id)).await.expect("versions")[0]
+        .days
+        .clone();
+    let today = Utc::now().date_naive();
+    upsert_class_version(
+        &db,
+        ScheduleClassVersionInput {
+            id: None,
+            expected_row_version: None,
+            reference_value_id: class_id,
+            effective_from: (today + Duration::days(1)).to_string(),
+            cycle_length_days: 7,
+            rotation_start_date: None,
+            days: days.clone(),
+            is_continuous: false,
+            utilisation_percent: 90.0,
+            note: None,
+        },
+        admin(&db).await,
+    )
+    .await
+    .expect("new version");
+    change_week(&db, None, 0, &[6, 7]).await;
+    let versions = list_class_versions(&db, Some(class_id)).await.expect("versions");
+    assert_eq!(versions.len(), 2);
+    assert!(versions.iter().all(|v| v.days == days));
+}
+
+#[tokio::test]
+async fn the_week_of_one_site_does_not_change_the_default_timetable() {
+    // Not aligned yet (Monday to Friday): any alignment would show.
+    let (db, _) = setup().await;
+    delivered_some_time_ago(&db).await;
+    change_week(&db, Some(1), 0, &[5, 6, 7]).await;
+    assert_eq!(delivered_rest_days(&db).await, (vec![6, 7], vec![6, 7]));
+}
+
+/// A timetable that cannot be read stops neither the week change nor the founding; a database
+/// error does, so that the caller's transaction rolls back.
+#[tokio::test]
+async fn only_a_database_error_stops_the_alignment() {
+    let (db, _) = setup().await;
+    exec(&db, "UPDATE schedule_class_versions SET days_json = '['").await;
+    assert!(!align_default_timetable_with_site_week(&db).await.expect("logged"));
+    change_week(&db, None, 0, &[6, 7]).await;
+
+    let (db, _) = setup().await;
+    exec(&db, "DROP TABLE site_work_weeks").await;
+    let failed = align_default_timetable_with_site_week(&db)
+        .await
+        .expect_err("database error");
+    assert!(matches!(failed, AppError::Database(_)), "{failed:?}");
+}
+
+/// The alignment is signed by the person who changed the week, and names no author: neither type
+/// needs a right on the server, so someone who may change the week but not timetables is not
+/// refused.
+#[tokio::test]
+async fn the_person_who_changes_the_week_signs_the_alignment() {
+    use crate::sync::capture::{drain_capture_journal, set_capture_actor, CaptureActor};
+    use crate::sync::signing_rules::signing_rule;
+
+    let db = crate::sync::test_support::started_device_db().await;
+    let user_id = admin(&db).await;
+    let user_sync_id = crate::sync::identity::seeded_entity_sync_id("user_accounts", "admin");
+    let expires_at = Utc::now() + Duration::hours(1);
+    exec(
+        &db,
+        &format!(
+            "INSERT INTO app_sessions (id, user_id, created_at, expires_at, last_activity_at, is_revoked) \
+             VALUES ('week-session', '{user_id}', '2026-01-01T00:00:00Z', '{}', NULL, 0)",
+            expires_at.to_rfc3339()
+        ),
+    )
+    .await;
+    set_capture_actor(
+        &db,
+        Some(&CaptureActor {
+            user_sync_id: &user_sync_id,
+            user_id,
+            session_id: "week-session",
+            expires_at,
+        }),
+    )
+    .await
+    .expect("sign in");
+    // The delivered Monday-Friday timetable, moved by a week that rests on Sunday only.
+    change_week(&db, None, 0, &[7]).await;
+    drain_capture_journal(&db).await.expect("drain");
+    assert_eq!(delivered_rest_days(&db).await, (vec![7], vec![7]));
+
+    for entity_type in ["site_work_weeks", "schedule_class_versions"] {
+        let signed_by_them = format!(
+            "SELECT COUNT(*) FROM sync_outbox WHERE entity_type = '{entity_type}' \
+             AND maker_user_sync_id = '{user_sync_id}'"
+        );
+        assert_eq!(scalar_i64(&db, &signed_by_them).await, 1, "{entity_type}");
+        assert!(signing_rule(entity_type).is_some_and(|rule| rule.authority.is_none()));
+    }
+    assert_eq!(
+        scalar_i64(
+            &db,
+            "SELECT COUNT(*) FROM schedule_class_versions WHERE created_by_id IS NOT NULL"
+        )
+        .await,
+        0
+    );
+}
+
+/// Each PC of a company recognises the alignment made on the other one.
+#[tokio::test]
+async fn two_pcs_follow_the_week_changed_on_either() {
+    use crate::sync::test_support::{started_device_db, TestServer};
+
+    let first = started_device_db().await;
+    let second = started_device_db().await;
+    let mut server = TestServer::new();
+    delivered_some_time_ago(&first).await;
+    assert!(align_default_timetable_with_site_week(&first).await.expect("align"));
+    server.exchange("first", &first).await;
+    server.exchange("second", &second).await;
+    assert_eq!(delivered_rest_days(&second).await, (vec![5, 6], vec![5, 6]));
+
+    change_week(&second, None, 0, &[6, 7]).await;
+    assert_eq!(delivered_rest_days(&second).await, (vec![6, 7], vec![6, 7]));
+    assert_eq!(server.exchange("second", &second).await.conflicts, 0);
+    let received = server.exchange("first", &first).await;
+    assert_eq!((received.conflicts, received.materialized.conflicts), (0, 0));
+    assert_eq!(delivered_rest_days(&first).await, (vec![6, 7], vec![6, 7]));
+
+    change_week(&first, None, 0, &[5, 6]).await;
+    assert_eq!(server.exchange("first", &first).await.conflicts, 0);
+    let received = server.exchange("second", &second).await;
+    assert_eq!((received.conflicts, received.materialized.conflicts), (0, 0));
+    assert_eq!(delivered_rest_days(&second).await, (vec![5, 6], vec![5, 6]));
 }
 
 /// The correction made when the company is founded reaches a second PC, whose own delivered row
