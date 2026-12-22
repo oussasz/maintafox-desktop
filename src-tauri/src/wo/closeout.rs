@@ -2071,6 +2071,8 @@ pub async fn reopen_wo(db: &DatabaseConnection, input: WoReopenInput) -> AppResu
     // Work restarts: the same permit / LOTO gate as starting or resuming it.
     if target == WoStatus::InProgress {
         crate::permit::wo_gate::assert_in_progress_permit_gate_with(&txn, input.wo_id, remaining, at).await?;
+        // Then the qualifications of the person reopening their own work, as at the start.
+        crate::wo::execution::enforce_own_qualification(&txn, input.actor_id, input.wo_id).await?;
     }
 
     let target_status_id = resolve_status_id(&txn, target.as_str()).await?;

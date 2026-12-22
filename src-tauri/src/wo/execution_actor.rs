@@ -339,6 +339,48 @@ async fn standing_at(
     })
 }
 
+/// Whether the user is one of those the work order is assigned to: its assignee, or a member of its
+/// team now, by the same rules as [`standing`] — even when they are its planner or an approver too
+/// ([`standing`] gives the first reason only). A planner or approver who is neither acts for others.
+pub(crate) async fn does_the_work(db: &impl ConnectionTrait, user_id: i64, wo_id: i64) -> AppResult<bool> {
+    let wo = wo_people(db, wo_id).await?;
+    if wo.responsible == Some(user_id) {
+        return Ok(true);
+    }
+    match wo.team {
+        Some(team) => is_team_member(db, user_id, team, None).await,
+        None => Ok(false),
+    }
+}
+
+/// The logins [`does_the_work`] is true for: the assignee, then the members of the team now.
+pub(crate) async fn who_does_the_work(db: &impl ConnectionTrait, wo_id: i64) -> AppResult<Vec<i64>> {
+    let wo = wo_people(db, wo_id).await?;
+    let mut users: Vec<i64> = wo.responsible.into_iter().collect();
+    if let Some(team) = wo.team {
+        let rows = db
+            .query_all(Statement::from_sql_and_values(
+                DbBackend::Sqlite,
+                format!(
+                    "SELECT DISTINCT ua.id AS user_id FROM personnel_team_assignments x \
+                       JOIN user_accounts ua ON ua.personnel_id = x.personnel_id \
+                      WHERE x.team_id = ? AND ua.is_active = 1 AND ua.deleted_at IS NULL \
+                        AND {IN_FORCE_NOW_SQL} \
+                      ORDER BY ua.id"
+                ),
+                [team.into()],
+            ))
+            .await?;
+        for row in &rows {
+            let user_id: i64 = row.try_get("", "user_id")?;
+            if !users.contains(&user_id) {
+                users.push(user_id);
+            }
+        }
+    }
+    Ok(users)
+}
+
 /// Refuses unless the user is an execution actor of the work order.
 pub async fn check_actor(db: &impl ConnectionTrait, map: &AccessMap, user_id: i64, wo_id: i64) -> AppResult<()> {
     match standing(db, map, user_id, wo_id).await?.refusal {

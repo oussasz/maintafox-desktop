@@ -52,6 +52,7 @@ vi.mock("react-i18next", () => {
 vi.mock("@/hooks/use-permissions", () => ({ usePermissions: () => ({ can: () => false }) }));
 vi.mock("@/hooks/use-session", () => ({ useSession: () => ({ info: { user_id: 5 } }) }));
 vi.mock("@/components/permits/WoPermitGateCard", () => ({ WoPermitGateCard: () => null }));
+vi.mock("../WoStartQualificationCard", () => ({ WoStartQualificationCard: () => null }));
 vi.mock("@/services/reference-service", () => ({
   getReferenceGovernanceCapabilitiesByCode: vi.fn(() => Promise.resolve(null)),
   listPublishedReferenceValuesByDomainCode: vi.fn(() =>
