@@ -327,32 +327,36 @@ export function ProductLicenseGate({ children }: ProductLicenseGateProps) {
    * Shows why this PC refused a licence change; when the refusal only asks for an identity check,
    * keeps `retry` (the same change) for the "confirm identity" action. True when it was a refusal.
    */
-  const showLicenceRefusal = useCallback((err: unknown, retry: () => Promise<void>) => {
-    const refusal = licenceChangeRefusal(err);
-    if (!refusal) return false;
-    setWarning(refusal);
-    const stepUp = isStepUpRequiredError(err);
-    setStepUpRetry(stepUp ? { run: retry } : null);
-    // A new offer: an earlier failure shown beside it would be about another attempt.
-    setError(null);
-    // Moves only when the licence was applied (or denied, shown full screen).
-    const appliedAt = Date.parse(stateRef.current?.last_reconciled_at ?? "");
-    const waitedTooLong = !(Date.now() - appliedAt < REFUSED_UPDATE_NOTICE_AFTER_MS);
-    setOverdueRefusal(!stepUp && waitedTooLong ? refusal : null);
-    // Refused as signed out while a session is held here: it may have been idle-locked or be
-    // waiting for a password change since it was last read. Read it again, so the gate offers
-    // the unlock or password-change screen (then the refused change is retried).
-    // Once per session state: a session read again that is still usable (a signed-in user who
-    // may not administer) is not read again until it changes (sign-in, unlock, password change).
-    const held = useSessionStore.getState();
-    if (!stepUp && held.info?.user_id != null && held.info !== recheckedSessionRef.current) {
-      recheckedSessionRef.current = held.info;
-      void held.refresh().then(() => {
-        recheckedSessionRef.current = useSessionStore.getState().info;
-      });
-    }
-    return true;
-  }, []);
+  const showLicenceRefusal = useCallback(
+    (err: unknown, retry: () => Promise<void>) => {
+      const refusal = licenceChangeRefusal(err);
+      if (!refusal) return false;
+      const stepUp = isStepUpRequiredError(err);
+      // The engine's identity-check sentence is English and does not say what it is about.
+      setWarning(stepUp ? t("activation.identityNeeded") : refusal);
+      setStepUpRetry(stepUp ? { run: retry } : null);
+      // A new offer: an earlier failure shown beside it would be about another attempt.
+      setError(null);
+      // Moves only when the licence was applied (or denied, shown full screen).
+      const appliedAt = Date.parse(stateRef.current?.last_reconciled_at ?? "");
+      const waitedTooLong = !(Date.now() - appliedAt < REFUSED_UPDATE_NOTICE_AFTER_MS);
+      setOverdueRefusal(!stepUp && waitedTooLong ? refusal : null);
+      // Refused as signed out while a session is held here: it may have been idle-locked or be
+      // waiting for a password change since it was last read. Read it again, so the gate offers
+      // the unlock or password-change screen (then the refused change is retried).
+      // Once per session state: a session read again that is still usable (a signed-in user who
+      // may not administer) is not read again until it changes (sign-in, unlock, password change).
+      const held = useSessionStore.getState();
+      if (!stepUp && held.info?.user_id != null && held.info !== recheckedSessionRef.current) {
+        recheckedSessionRef.current = held.info;
+        void held.refresh().then(() => {
+          recheckedSessionRef.current = useSessionStore.getState().info;
+        });
+      }
+      return true;
+    },
+    [t],
+  );
 
   /** Records why a licence check failed: a denial, an HTTP error, or no answer. */
   const recordCheckFailure = useCallback(
