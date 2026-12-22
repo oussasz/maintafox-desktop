@@ -5640,6 +5640,8 @@ export interface WorkOrder {
   technically_verified_at: string | null;
   closed_at: string | null;
   cancelled_at: string | null;
+  /** The report written at mechanical completion. */
+  conclusion?: string | null;
   // Duration accumulators
   expected_duration_hours: number | null;
   /** People the job takes; planning books duration × crew size. */
