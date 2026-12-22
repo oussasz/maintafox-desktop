@@ -46,6 +46,26 @@ export function permitRuleFlagActive(wo: WorkOrder): boolean {
   return legacy || (wo.required_permits ?? []).some((p) => p.state !== "cleared");
 }
 
+/**
+ * The type the record names was lifted (its clearing date is set) and the permit is still required:
+ * another type stands. Without the list of the required types nobody can say which, so nothing is
+ * named and no lifting is offered (the backend refuses one that names no type).
+ */
+export function anotherPermitTypeStands(wo: WorkOrder): boolean {
+  return permitRuleFlagActive(wo) && wo.permit_rule_cleared_at != null;
+}
+
+/** Why the permit box is locked (translation key and values); null when it is not. */
+export function permitLockedReasonKey(
+  wo: WorkOrder,
+): { key: string; values: { rule?: string } } | null {
+  if (!permitRuleFlagActive(wo)) return null;
+  if (anotherPermitTypeStands(wo)) return { key: "permitRule.anotherTypeRequired", values: {} };
+  return wo.permit_rule_code != null
+    ? { key: "permitRule.checkboxLocked", values: { rule: wo.permit_rule_code } }
+    : { key: "permitRule.clearHint", values: {} };
+}
+
 /** The protected requirement comes from a safety request only (no plant rule matched). */
 export function permitFromSafetyRequestOnly(wo: WorkOrder): boolean {
   return (
@@ -123,6 +143,20 @@ export function WoPermitRuleNote({
     );
   }
 
+  if (anotherPermitTypeStands(wo)) {
+    return (
+      <div
+        className={cn("rounded-tile border px-3 py-2 text-sm", mfTone.warning.panel, className)}
+        data-testid="wo-permit-rule"
+      >
+        <p className="flex items-start gap-2">
+          <ShieldCheck className="mt-0.5 h-4 w-4 shrink-0" aria-hidden />
+          <span>{t("permitRule.anotherTypeRequired")}</span>
+        </p>
+      </div>
+    );
+  }
+
   const active = permitRuleFlagActive(wo);
   const clearable = active && PERMIT_REQUIREMENT_EDITABLE_STATUSES.has(wo.status_code ?? "");
   const reasonOk = reason.trim().length >= MIN_PERMIT_RULE_CLEAR_REASON;
@@ -135,8 +169,7 @@ export function WoPermitRuleNote({
       <p className="flex items-start gap-2">
         <ShieldCheck className="mt-0.5 h-4 w-4 shrink-0" aria-hidden />
         <span>
-          {/* A clearing date here means the primary type was lifted: it is not named. */}
-          {wo.permit_rule_permit_type && wo.permit_rule_cleared_at == null
+          {wo.permit_rule_permit_type
             ? t("permitRule.requiredBy", {
                 rule: wo.permit_rule_code,
                 permitType: wo.permit_rule_permit_type,
@@ -369,7 +402,8 @@ function SafetyRequestNote({
 
   const active = permitRuleFlagActive(wo);
   if (!active) return null;
-  const clearable = PERMIT_REQUIREMENT_EDITABLE_STATUSES.has(wo.status_code ?? "");
+  const anotherType = anotherPermitTypeStands(wo);
+  const clearable = !anotherType && PERMIT_REQUIREMENT_EDITABLE_STATUSES.has(wo.status_code ?? "");
   const reasonOk = reason.trim().length >= MIN_PERMIT_RULE_CLEAR_REASON;
 
   return (
@@ -381,7 +415,9 @@ function SafetyRequestNote({
         <ShieldCheck className="mt-0.5 h-4 w-4 shrink-0" aria-hidden />
         <span>{t("permitRequirement.fromSafetyDi")}</span>
       </p>
-      <p className="mt-1 pl-6 text-xs text-text-secondary">{t("permitRule.clearHint")}</p>
+      <p className="mt-1 pl-6 text-xs text-text-secondary">
+        {t(anotherType ? "permitRule.anotherTypeRequired" : "permitRule.clearHint")}
+      </p>
       {clearable && canClear ? (
         <div className="mt-2 pl-6">
           <Button variant="outline" size="sm" onClick={() => setOpen(true)}>
@@ -390,7 +426,7 @@ function SafetyRequestNote({
         </div>
       ) : null}
       <ConfirmDialog
-        open={open}
+        open={open && !anotherType}
         onOpenChange={(next) => {
           setOpen(next);
           if (!next) setReason("");

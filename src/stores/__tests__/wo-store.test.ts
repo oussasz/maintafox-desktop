@@ -653,6 +653,43 @@ describe("wo-store", () => {
       expect(listWos).toHaveBeenCalledTimes(1);
     });
 
+    it("shows the full record, with its required permits, in one change", async () => {
+      const transitions = [makeTransition()];
+      const updated = makeWo({ row_version: 2, requires_permit: true });
+      const full = { ...updated, required_permits: [{ permit_type_code: "confined_space" }] };
+      vi.mocked(updateWoDraft).mockResolvedValueOnce(updated);
+      vi.mocked(getWo).mockResolvedValueOnce(detail(full as unknown as WorkOrder, transitions));
+      const shown: unknown[] = [];
+      const stop = useWoStore.subscribe((s, prev) => {
+        if (s.activeWo !== prev.activeWo) shown.push(s.activeWo);
+      });
+
+      await useWoStore.getState().updateDraft(draftInput);
+      await flush();
+      stop();
+
+      expect(getWo).toHaveBeenCalledWith(1, { notifyOnError: false });
+      // Never the record without its list first: a second change would reset the planning panel.
+      expect(shown).toEqual([{ wo: full, transitions }]);
+      expect(useWoStore.getState().saving).toBe(false);
+    });
+
+    it("keeps the save when the full record cannot be read", async () => {
+      const transitions = [makeTransition()];
+      useWoStore.setState({ activeWo: { wo: makeWo(), transitions } });
+      const updated = makeWo({ row_version: 2 });
+      vi.mocked(updateWoDraft).mockResolvedValueOnce(updated);
+      vi.mocked(getWo).mockRejectedValueOnce(new Error("not readable"));
+
+      await expect(useWoStore.getState().updateDraft(draftInput)).resolves.toBeUndefined();
+
+      const s = useWoStore.getState();
+      expect(s.activeWo).toEqual({ wo: updated, transitions });
+      expect(s.error).toBeNull();
+      expect(s.showCreateForm).toBe(false);
+      expect(s.saving).toBe(false);
+    });
+
     it("uses empty transitions when there was no active WO", async () => {
       const updated = makeWo({ row_version: 2 });
       vi.mocked(updateWoDraft).mockResolvedValueOnce(updated);

@@ -263,8 +263,18 @@ export const useWoStore = create<WoStoreState>()((set, get) => ({
     set({ saving: true, error: null });
     try {
       const updated = await updateWoDraft(input);
+      // The saved record comes without its required permits: the full one is read before the detail
+      // shows it, in one change, so nothing typed there is reset by a later refresh. The save stands
+      // whether or not that read succeeds (no toast): the saved record is shown then.
+      let detail: WoDetailPayload;
+      try {
+        const resp = await getWo(updated.id, { notifyOnError: false });
+        detail = { wo: resp.wo, transitions: resp.transitions };
+      } catch {
+        detail = { wo: updated, transitions: get().activeWo?.transitions ?? [] };
+      }
       set({
-        activeWo: { wo: updated, transitions: get().activeWo?.transitions ?? [] },
+        activeWo: detail,
         showCreateForm: false,
         editingWo: null,
       });

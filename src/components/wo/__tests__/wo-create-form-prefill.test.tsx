@@ -219,6 +219,23 @@ describe("WoCreateForm permit box in edit mode", () => {
     );
     expect(getByTestId("permit-box")).toBeDisabled();
 
+    // The rule's own type lifted, another one still required: locked, the lifted rule not named.
+    rerender(
+      <WoCreateForm
+        initial={draft({
+          permit_rule_code: "PUMPS_LOTO",
+          permit_rule_cleared_at: "2026-10-22T10:00:00Z",
+        })}
+        onSubmitted={vi.fn()}
+        onCancel={vi.fn()}
+      />,
+    );
+    expect(getByTestId("permit-box")).toBeDisabled();
+    expect(getByTestId("permit-box")).toHaveAttribute(
+      "aria-description",
+      "permitRule.anotherTypeRequired",
+    );
+
     rerender(
       <WoCreateForm
         initial={draft({

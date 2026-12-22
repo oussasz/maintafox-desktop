@@ -45,6 +45,7 @@ vi.mock("@/services/wo-service", () => svc);
 
 import {
   WoPermitRuleNote,
+  permitLockedReasonKey,
   permitFromSafetyRequestOnly,
   showSafetyOriginHint,
   permitRuleFlagActive,
@@ -90,9 +91,47 @@ describe("WoPermitRuleNote", () => {
     });
     expect(permitRuleFlagActive(primaryLifted)).toBe(true);
     render(<WoPermitRuleNote wo={primaryLifted} />);
-    const note = screen.getByTestId("wo-permit-rule");
-    expect(note).not.toHaveTextContent("permitRule.cleared ");
-    expect(note).toHaveTextContent('permitRule.requiredByNoType {"rule":"PUMP_HOT"}');
+    expect(screen.getByTestId("wo-permit-rule").textContent).toBe("permitRule.anotherTypeRequired");
+  });
+
+  it("offers no lifting, even to a permit issuer, while the type left is not known", () => {
+    granted.siteRights = new Set([P.PTW_ISSUE]);
+    // At a site: the right granted there is the one read.
+    const primaryLifted = wo({
+      entity_id: 7,
+      permit_rule_cleared_at: "2026-10-18T10:00:00Z",
+      required_permits: [],
+    });
+    const { rerender } = render(<WoPermitRuleNote wo={primaryLifted} />);
+    // Only the neutral sentence: neither the lifted rule nor a button.
+    expect(screen.getByTestId("wo-permit-rule").textContent).toBe("permitRule.anotherTypeRequired");
+    expect(screen.queryByRole("button")).toBeNull();
+    expect(permitLockedReasonKey(primaryLifted)).toEqual({
+      key: "permitRule.anotherTypeRequired",
+      values: {},
+    });
+
+    // A single type not lifted: the button is there, and the box points to it.
+    rerender(<WoPermitRuleNote wo={wo({ entity_id: 7, required_permits: [] })} />);
+    expect(screen.getByRole("button", { name: "permitRule.clear" })).toBeEnabled();
+    expect(permitLockedReasonKey(wo())).toEqual({
+      key: "permitRule.checkboxLocked",
+      values: { rule: "PUMP_HOT" },
+    });
+    expect(permitLockedReasonKey(wo({ requires_permit: false }))).toBeNull();
+  });
+
+  it("closes an open lifting when the record turns out to hold another type", () => {
+    granted.siteRights = new Set([P.PTW_ISSUE]);
+    const { rerender } = render(<WoPermitRuleNote wo={wo({ entity_id: 7 })} />);
+    fireEvent.click(screen.getByRole("button", { name: "permitRule.clear" }));
+    expect(screen.getByRole("button", { name: "permitRule.clearConfirm" })).toBeInTheDocument();
+    rerender(
+      <WoPermitRuleNote
+        wo={wo({ entity_id: 7, permit_rule_cleared_at: "2026-10-18T10:00:00Z" })}
+      />,
+    );
+    expect(screen.queryByRole("button", { name: "permitRule.clearConfirm" })).toBeNull();
   });
 
   it("frees the box and says so once the whole requirement is lifted", () => {
@@ -381,6 +420,23 @@ describe("WoPermitRuleNote — safety request", () => {
       }),
     );
     await waitFor(() => expect(onCleared).toHaveBeenCalledWith(saved));
+  });
+
+  it("offers no lifting while a type it cannot name still stands", () => {
+    granted.siteRights = new Set([P.PTW_ISSUE]);
+    const another = safety({ permit_rule_cleared_at: "2026-10-22T10:00:00Z" });
+    render(<WoPermitRuleNote wo={another} />);
+    const note = screen.getByTestId("wo-permit-rule");
+    // The reported risk stays shown.
+    expect(note).toHaveTextContent("permitRequirement.fromSafetyDi");
+    expect(note).toHaveTextContent("permitRule.anotherTypeRequired");
+    expect(note).not.toHaveTextContent("permitRule.clearHint");
+    expect(screen.queryByRole("button")).toBeNull();
+    expect(permitLockedReasonKey(another)).toEqual({
+      key: "permitRule.anotherTypeRequired",
+      values: {},
+    });
+    expect(permitLockedReasonKey(safety())).toEqual({ key: "permitRule.clearHint", values: {} });
   });
 
   it("shows when and why it was cleared", () => {

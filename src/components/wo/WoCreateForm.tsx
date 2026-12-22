@@ -47,7 +47,7 @@ import type {
 } from "@shared/ipc-types";
 
 import { WoPermitRequirementField } from "./WoPermitRequirementField";
-import { permitRuleFlagActive } from "./WoPermitRuleNote";
+import { permitLockedReasonKey } from "./WoPermitRuleNote";
 import { woNatureLabel, woTypeLabel } from "./use-wo-type-labels";
 
 const TITLE_MAX = 200;
@@ -174,12 +174,9 @@ export function WoCreateForm({
   // A requirement set by a plant rule or carried from a request flagged "sécurité" is not an edit
   // of the work order (the backend refuses the untick): cleared from the planning panel with the
   // permit-issue right and a reason.
-  const permitLocked = initial != null && permitRuleFlagActive(initial);
-  const permitLockedReason = !permitLocked
-    ? null
-    : initial?.permit_rule_code != null
-      ? t("permitRule.checkboxLocked", { rule: initial.permit_rule_code })
-      : t("permitRule.clearHint");
+  const permitLock = initial != null ? permitLockedReasonKey(initial) : null;
+  const permitLocked = permitLock != null;
+  const permitLockedReason = permitLock ? t(permitLock.key, permitLock.values) : null;
 
   // Equipment selection (shared AssetPicker)
   const [selectedAsset, setSelectedAsset] = useState<AssetSearchResult | null>(null);

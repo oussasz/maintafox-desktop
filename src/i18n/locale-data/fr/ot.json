@@ -29,6 +29,7 @@
     "requiredShort": "Requis (règle {{rule}})",
     "clearHint": "Seule une personne habilitée à délivrer les permis peut lever cette exigence, avec un motif, avant le démarrage.",
     "checkboxLocked": "Exigé par la règle {{rule}} : se lève avec « Lever l'exigence » ci-dessous.",
+    "anotherTypeRequired": "Un autre type de permis reste exigé.",
     "clear": "Lever l'exigence",
     "clearTitle": "Lever l'exigence de permis ?",
     "clearBody": "{{code}} pourra démarrer sans permis malgré la règle {{rule}}. Le motif, la date et votre nom sont conservés sur l'OT et dans son historique.",
