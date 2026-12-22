@@ -402,7 +402,7 @@
   "scan": {
     "title": "Scan",
     "scan": "Scan the QR code",
-    "hint": "The camera is only used to read the label on the machine.",
+    "hint": "The camera is only used to read the label on the machine. Use Back to close the camera.",
     "search": "Equipment code or name",
     "cameraRefused": "The camera is not allowed. Search the equipment by its code or name.",
     "scanFailed": "The scan did not work. Try again or search the equipment by its code.",
@@ -625,7 +625,8 @@
     "GATE_CLOSEOUT_RCA_LOCKED": "The cause of this work order can no longer be changed.",
     "GATE_CLOSEOUT_MECHANISM_UNKNOWN": "The failure mechanism entered on a PC no longer exists in the Reference data: correct the coding on a PC.",
     "GATE_CLOSEOUT_DETECTION_UNKNOWN": "The detection method entered on a PC no longer exists in the Reference data: correct the coding on a PC.",
-    "GATE_WO_FAILURE_ALREADY_RECORDED": "A failure is already recorded for this work order (earlier close): it can no longer be declared \"not a real failure\"."
+    "GATE_WO_FAILURE_ALREADY_RECORDED": "A failure is already recorded for this work order (earlier close): it can no longer be declared \"not a real failure\".",
+    "GATE_DI_EQUIPMENT_RETIRED": "Equipment {{asset}} is decommissioned or scrapped: no request can be created on it."
   },
   "parts": {
     "title": "Parts",
@@ -739,6 +740,8 @@
       "photo_added": "Photo added",
       "history_imported": "Imported history {{code}}",
       "inspection_recorded": "Inspection recorded"
-    }
+    },
+    "retired": "This equipment is decommissioned or scrapped.",
+    "someHidden": "Items outside your sites are not shown."
   }
 }

@@ -1,5 +1,6 @@
 import {
   Format,
+  cancel,
   checkPermissions,
   requestPermissions,
   scan,
@@ -14,6 +15,7 @@ import type { AssetSearchResult, WorkOrder } from "@shared/ipc-types";
 
 import { useMobileT } from "../../i18n";
 import { useBackStep } from "../../lib/back-steps";
+import { isolate } from "../../lib/bidi";
 import { findByCode } from "../../lib/equipment";
 import { type UserError, toUserError } from "../../lib/user-error";
 import { ErrorBanner } from "../../ui/feedback";
@@ -47,7 +49,11 @@ export function ScanScreen({ userId, active }: { userId: number; active: boolean
   const [notice, setNotice] = useState<Notice | null>(null);
   const [error, setError] = useState<UserError | null>(null);
   const [busy, setBusy] = useState(false);
+  const [cameraOpen, setCameraOpen] = useState(false);
   const inFlight = useRef(false);
+  // One render behind `active`: coming back to the tab, its Back steps go above the tab's own.
+  const [onScreen, setOnScreen] = useState(active);
+  useEffect(() => setOnScreen(active), [active]);
 
   const [query, setQuery] = useState("");
   const [matches, setMatches] = useState<AssetSearchResult[] | null>(null);
@@ -61,8 +67,11 @@ export function ScanScreen({ userId, active }: { userId: number; active: boolean
     setEquipment(null);
   };
   // Android Back: from the order or the form to the card, from the card to the scan screen.
-  useBackStep(equipment !== null, closeCard);
-  useBackStep(workOrder !== null || reporting, closeSub);
+  // Only while this tab is on screen: Back elsewhere never closes a form nobody is looking at.
+  useBackStep(onScreen && equipment !== null, closeCard);
+  useBackStep(onScreen && (workOrder !== null || reporting), closeSub);
+  // The camera covers the whole screen and has no button of its own: Back closes it.
+  useBackStep(cameraOpen, () => void cancel().catch(() => setNotice({ kind: "scanFailed" })));
 
   useEffect(() => {
     window.scrollTo(0, 0);
@@ -126,7 +135,10 @@ export function ScanScreen({ userId, active }: { userId: number; active: boolean
         setNotice({ kind: "cameraRefused" });
         return;
       }
-      const { content } = await scan({ formats: [Format.QRCode] });
+      setCameraOpen(true);
+      const { content } = await scan({ formats: [Format.QRCode] }).finally(() =>
+        setCameraOpen(false),
+      );
       if (content) await open(content);
       else setNotice({ kind: "scanFailed" });
     } catch (err) {
@@ -155,6 +167,7 @@ export function ScanScreen({ userId, active }: { userId: number; active: boolean
         {/* The card stays mounted under the form, which comes back to it. */}
         <div hidden={reporting}>
           <EquipmentCard
+            key={equipment.id}
             equipment={equipment}
             active={active && !reporting}
             onBack={closeCard}
@@ -164,6 +177,7 @@ export function ScanScreen({ userId, active }: { userId: number; active: boolean
         </div>
         {reporting ? (
           <ReportFaultScreen
+            key={equipment.id}
             userId={userId}
             initialEquipment={equipment}
             back={{ label: equipment.asset_code, onBack: closeSub }}
@@ -188,7 +202,7 @@ export function ScanScreen({ userId, active }: { userId: number; active: boolean
       {notice ? (
         <Banner tone="warning" alert>
           {notice.kind === "notFound"
-            ? t("scan.notFound", { code: notice.code })
+            ? t("scan.notFound", { code: isolate(notice.code) })
             : t(`scan.${notice.kind}`)}
         </Banner>
       ) : null}
@@ -220,6 +234,7 @@ export function ScanScreen({ userId, active }: { userId: number; active: boolean
                 }
                 subtitle={a.org_path ?? a.org_node_name ?? undefined}
                 chevron
+                disabled={busy}
                 onClick={() => show(a)}
               />
             </li>

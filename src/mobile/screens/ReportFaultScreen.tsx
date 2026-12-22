@@ -12,6 +12,7 @@ import { SyncFreshness } from "../components/SyncFreshness";
 import { useAfterBackgroundSync, useSyncStatus } from "../hooks/use-sync-status";
 import { useMobileT } from "../i18n";
 import { urgencyLevelText } from "../lib/list-labels";
+import { engineReasons, reasonText, refusalLines } from "../lib/refusal";
 import { type UserError, toUserError } from "../lib/user-error";
 import { ErrorBanner } from "../ui/feedback";
 import {
@@ -32,6 +33,8 @@ import {
   Toast,
   ToggleRow,
 } from "../ui/kit";
+
+import { RefusalBanner } from "./wo/RefusalBanner";
 
 const TITLE_MAX = 100;
 const DESC_MAX = 1000;
@@ -195,6 +198,8 @@ export function ReportFaultScreen({
   const [problems, setProblems] = useState<string[]>([]);
   const problemsRef = useRef<HTMLDivElement>(null);
   const [submitError, setSubmitError] = useState<UserError | null>(null);
+  /** The engine's own reasons for refusing the request, when it gave some. */
+  const [refusal, setRefusal] = useState<string[] | null>(null);
   const [savedCode, setSavedCode] = useState<string | null>(null);
   const clearSaved = useCallback(() => setSavedCode(null), []);
 
@@ -225,7 +230,8 @@ export function ReportFaultScreen({
   });
 
   function resetForm() {
-    setEquipment(null);
+    // Opened from a machine's card, the form stays on that machine.
+    setEquipment(initialEquipment);
     setTitle("");
     setDescription("");
     setOrigin("");
@@ -256,6 +262,7 @@ export function ReportFaultScreen({
     event.preventDefault();
     setSavedCode(null);
     setSubmitError(null);
+    setRefusal(null);
     const found: string[] = [];
     const required = (ok: boolean, labelKey: string) => {
       if (!ok) found.push(t("di.required", { field: t(labelKey) }));
@@ -304,7 +311,11 @@ export function ReportFaultScreen({
       resetForm();
       window.scrollTo({ top: 0, behavior: "smooth" });
     } catch (err) {
-      setSubmitError(toUserError(err, "report_fault.submit"));
+      if (engineReasons(err).some((r) => reasonText(r, t, language) !== null)) {
+        setRefusal(refusalLines(err, "report_fault.submit", t, language));
+      } else {
+        setSubmitError(toUserError(err, "report_fault.submit"));
+      }
     } finally {
       setBusy(false);
     }
@@ -482,6 +493,7 @@ export function ReportFaultScreen({
             </div>
           ) : null}
           {submitError ? <ErrorBanner error={submitError} /> : null}
+          <RefusalBanner lines={refusal} />
           <Actions>
             <Button type="submit" variant="attention" disabled={busy}>
               {busy ? t("di.submitting") : t("di.send")}

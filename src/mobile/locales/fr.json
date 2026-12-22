@@ -402,7 +402,7 @@
   "scan": {
     "title": "Scanner",
     "scan": "Scanner le QR code",
-    "hint": "L'appareil photo sert uniquement à lire l'étiquette de la machine.",
+    "hint": "L'appareil photo sert uniquement à lire l'étiquette de la machine. Touche Retour pour fermer l'appareil photo.",
     "search": "Code ou nom de l'équipement",
     "cameraRefused": "L'appareil photo n'est pas autorisé. Cherchez l'équipement par son code ou son nom.",
     "scanFailed": "Le scan n'a pas abouti. Réessayez ou cherchez l'équipement par son code.",
@@ -625,7 +625,8 @@
     "GATE_CLOSEOUT_RCA_LOCKED": "La cause de cet OT n'est plus modifiable.",
     "GATE_CLOSEOUT_MECHANISM_UNKNOWN": "Le mécanisme de défaillance saisi sur PC n'existe plus dans les Données de référence : corrigez la codification sur un PC.",
     "GATE_CLOSEOUT_DETECTION_UNKNOWN": "La méthode de détection saisie sur PC n'existe plus dans les Données de référence : corrigez la codification sur un PC.",
-    "GATE_WO_FAILURE_ALREADY_RECORDED": "Une panne est déjà enregistrée pour cet OT (clôture précédente) : il ne peut plus être déclaré « pas une vraie panne »."
+    "GATE_WO_FAILURE_ALREADY_RECORDED": "Une panne est déjà enregistrée pour cet OT (clôture précédente) : il ne peut plus être déclaré « pas une vraie panne ».",
+    "GATE_DI_EQUIPMENT_RETIRED": "L'équipement {{asset}} est déclassé ou mis au rebut : aucune demande ne peut y être créée."
   },
   "parts": {
     "title": "Pièces",
@@ -739,6 +740,8 @@
       "photo_added": "Photo ajoutée",
       "history_imported": "Historique importé {{code}}",
       "inspection_recorded": "Inspection enregistrée"
-    }
+    },
+    "retired": "Cet équipement est déclassé ou mis au rebut.",
+    "someHidden": "Des éléments hors de vos sites ne sont pas affichés."
   }
 }

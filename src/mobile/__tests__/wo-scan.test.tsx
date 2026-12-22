@@ -1,8 +1,10 @@
-import { fireEvent, screen, waitFor } from "@testing-library/react";
+import { act, fireEvent, screen, waitFor } from "@testing-library/react";
+import { I18nextProvider } from "react-i18next";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { mockInvoke } from "@/test/mocks/tauri";
 
+import { resetBackStepsForTests } from "../lib/back-steps";
 import { SAMPLE_CATALOG, SAMPLE_HISTORY, sampleAsset } from "../preview/sample-data";
 import { SAMPLE_ASSETS } from "../preview/sample-data";
 import { ScanScreen } from "../screens/scan/ScanScreen";
@@ -13,6 +15,7 @@ const scanner = vi.hoisted(() => ({
   scan: vi.fn(),
   checkPermissions: vi.fn(),
   requestPermissions: vi.fn(),
+  cancel: vi.fn(),
 }));
 vi.mock("@tauri-apps/plugin-barcode-scanner", () => ({
   Format: { QRCode: "QR_CODE" },
@@ -41,6 +44,8 @@ const answer = (handlers: IpcHandlers) => mockInvoke.mockImplementation(ipcAnswe
 const scanButton = () => screen.getByRole("button", { name: "Scanner le QR code" });
 
 beforeEach(() => {
+  resetBackStepsForTests();
+  scanner.cancel.mockReset();
   scanner.scan.mockReset();
   scanner.checkPermissions.mockReset().mockResolvedValue("granted");
   scanner.requestPermissions.mockReset().mockResolvedValue("granted");
@@ -67,7 +72,9 @@ describe("scan and equipment card", () => {
     renderMobile(<ScanScreen userId={12} active />);
     fireEvent.click(scanButton());
 
-    expect(await screen.findByText(/Aucun équipement avec le code PMP-1010/)).toBeTruthy();
+    expect(
+      await screen.findByText(/Aucun équipement avec le code \u2068PMP-1010\u2069/),
+    ).toBeTruthy();
     expect(screen.queryByRole("heading", { name: NAME })).toBeNull();
   });
 
@@ -120,5 +127,48 @@ describe("scan and equipment card", () => {
     expect(await screen.findByRole("alert")).toBeTruthy();
     expect(await screen.findByText("OT-2026-0288 clôturé")).toBeTruthy();
     expect(screen.getByRole("button", { name: "Signaler une panne" })).toBeTruthy();
+  });
+
+  it("closes the camera on Android Back", async () => {
+    answer(engine());
+    let closeCamera: (reason: Error) => void = () => undefined;
+    scanner.scan.mockImplementation(
+      () => new Promise((_, reject: (reason: Error) => void) => (closeCamera = reject)),
+    );
+    scanner.cancel.mockImplementation(async () => closeCamera(new Error("cancelled")));
+    renderMobile(<ScanScreen userId={12} active />);
+    fireEvent.click(scanButton());
+    await waitFor(() => expect(scanner.scan).toHaveBeenCalled());
+
+    act(() => {
+      window.dispatchEvent(new PopStateEvent("popstate"));
+    });
+    expect(scanner.cancel).toHaveBeenCalled();
+    await waitFor(() => expect((scanButton() as HTMLButtonElement).disabled).toBe(false));
+  });
+
+  it("leaves a half-filled request alone when Back is pressed on another tab", async () => {
+    answer(engine({ list_reference_domains: () => [], list_urgency_levels: () => [] }));
+    scanner.scan.mockResolvedValue({ content: "maintafox://asset/code/PMP-101" });
+    const { i18n, rerender } = renderMobile(<ScanScreen userId={12} active />);
+    const tab = (active: boolean) =>
+      rerender(
+        <I18nextProvider i18n={i18n}>
+          <ScanScreen userId={12} active={active} />
+        </I18nextProvider>,
+      );
+    fireEvent.click(scanButton());
+    fireEvent.click(await screen.findByRole("button", { name: "Signaler une panne" }));
+    const subject = await screen.findByLabelText("Objet");
+    fireEvent.change(subject, { target: { value: "Fuite" } });
+
+    tab(false);
+    // The app's own removal of its history entries, then the technician's Back.
+    await act(() => new Promise((resolve) => setTimeout(resolve, 50)));
+    act(() => {
+      window.dispatchEvent(new PopStateEvent("popstate"));
+    });
+    tab(true);
+    expect((screen.getByLabelText("Objet") as HTMLInputElement).value).toBe("Fuite");
   });
 });

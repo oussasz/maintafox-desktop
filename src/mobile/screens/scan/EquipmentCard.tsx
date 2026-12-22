@@ -1,7 +1,7 @@
 import { AlertTriangle, ClipboardList, History, MapPin, MessageSquareWarning } from "lucide-react";
 import { useCallback, useEffect, useState } from "react";
 
-import { statusTone } from "@/components/assets/asset-tones";
+import { isRetiredStatus, statusTone } from "@/components/assets/asset-tones";
 import { knownDiStatusKey } from "@/components/di/status-meta";
 import type { Tone as StatusTone } from "@/design-system/tone";
 import type { AssetSearchResult, WorkOrder } from "@shared/ipc-types";
@@ -158,15 +158,23 @@ export function EquipmentCard({
   );
   const tone = PILL_TONE[statusTone(catalog.data, statusCode)] ?? "neutral";
   const identity = [
-    ["asset.class", equipment.class_name],
-    ["asset.family", equipment.family_name],
+    ["asset.class", asset.data?.class_name ?? equipment.class_name],
+    ["asset.family", asset.data?.family_name ?? equipment.family_name],
     ["asset.manufacturer", asset.data?.manufacturer],
     ["asset.model", asset.data?.model],
     ["asset.serial", asset.data?.serial_number],
   ].filter((row): row is [string, string] => Boolean(row[1]));
   const alreadyOpen = (workOrders.data?.total ?? 0) > 0 || (requests.data?.total ?? 0) > 0;
-  const more = (shown: number, total: number) =>
-    total > shown ? t("asset.more", { count: total - shown }) : null;
+  // Under a list: what it does not show, so "none" is never read as more than it is.
+  const notShown = (page: { items: unknown[]; total: number; someHidden: boolean }) =>
+    [
+      page.total > page.items.length
+        ? t("asset.more", { count: page.total - page.items.length })
+        : null,
+      page.someHidden ? t("asset.someHidden") : null,
+    ]
+      .filter(Boolean)
+      .join(" ") || null;
 
   return (
     <Screen
@@ -178,7 +186,7 @@ export function EquipmentCard({
     >
       <div className="mf-asset-card">
         <span className="mf-asset-card__code mf-ltr">{equipment.asset_code}</span>
-        <h2 className="mf-asset-card__name">{equipment.asset_name}</h2>
+        <h2 className="mf-asset-card__name">{asset.data?.asset_name ?? equipment.asset_name}</h2>
         <span className="mf-wo__meta">
           <span>
             <MapPin size={15} aria-hidden />
@@ -195,6 +203,11 @@ export function EquipmentCard({
         </div>
       </div>
 
+      {isRetiredStatus(catalog.data, statusCode) ? (
+        <Banner tone="danger" icon={<AlertTriangle size={22} aria-hidden />}>
+          {t("asset.retired")}
+        </Banner>
+      ) : null}
       {alreadyOpen ? (
         <Banner tone="warning" icon={<AlertTriangle size={22} aria-hidden />}>
           {t("asset.alreadyOpen")}
@@ -211,7 +224,7 @@ export function EquipmentCard({
         header={t("asset.openWos")}
         part={workOrders}
         empty={(page) => page.items.length === 0}
-        footer={(page) => more(page.items.length, page.total)}
+        footer={notShown}
         rows={(page) =>
           page.items.map((wo) => {
             const woState = woStatusText(wo, t);
@@ -238,7 +251,7 @@ export function EquipmentCard({
         header={t("asset.openRequests")}
         part={requests}
         empty={(page) => page.items.length === 0}
-        footer={(page) => more(page.items.length, page.total)}
+        footer={notShown}
         rows={(page) =>
           page.items.map((di) => {
             const key = knownDiStatusKey(di.status);

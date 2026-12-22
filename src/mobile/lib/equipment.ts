@@ -25,6 +25,26 @@ export const CARD_HISTORY_LIMIT = 5;
 /** Matches read to find the exact code of a scanned label. */
 const EXACT_MATCH_LIMIT = 20;
 
+export interface CardPage<T> {
+  items: T[];
+  total: number;
+  /** The engine left records out of this person's sites (anywhere, not only on this machine). */
+  someHidden: boolean;
+}
+
+function cardPage<T>(page: {
+  items: T[];
+  total: number;
+  hidden_outside_scope: number;
+  hidden_without_site: number;
+}): CardPage<T> {
+  return {
+    items: page.items,
+    total: page.total,
+    someHidden: page.hidden_outside_scope + page.hidden_without_site > 0,
+  };
+}
+
 /** The equipment carrying exactly this code, or null when the phone has none. */
 export async function findByCode(code: string): Promise<AssetSearchResult | null> {
   const rows = await searchAssets({
@@ -45,28 +65,26 @@ export function readCatalog(): Promise<EquipmentTaxonomyCatalog> {
   return getEquipmentTaxonomyCatalog();
 }
 
-export async function readOpenWorkOrders(
-  equipmentId: number,
-): Promise<{ items: WorkOrder[]; total: number }> {
+export async function readOpenWorkOrders(equipmentId: number): Promise<CardPage<WorkOrder>> {
   const page = await listWos({
     equipment_id: equipmentId,
     open_only: true,
     limit: CARD_LIST_LIMIT,
     offset: 0,
   });
-  return { items: page.items, total: page.total };
+  return cardPage(page);
 }
 
 export async function readOpenRequests(
   equipmentId: number,
-): Promise<{ items: InterventionRequest[]; total: number }> {
+): Promise<CardPage<InterventionRequest>> {
   const page = await listDis({
     equipment_id: equipmentId,
     open_only: true,
     limit: CARD_LIST_LIMIT,
     offset: 0,
   });
-  return { items: page.items, total: page.total };
+  return cardPage(page);
 }
 
 export function readHistory(assetId: number): Promise<AssetHistoryEvent[]> {
