@@ -199,7 +199,11 @@ export function TeamDetailWorkspace({
       {
         accessorKey: "role_code",
         header: t("crews.detail.role"),
-        cell: ({ row }) => <span className="text-xs">{row.original.role_code}</span>,
+        cell: ({ row }) => (
+          <span className="text-xs">
+            {t(`crews.detail.roles.${row.original.role_code}`, row.original.role_code)}
+          </span>
+        ),
       },
       {
         accessorKey: "allocation_percent",
@@ -259,7 +263,7 @@ export function TeamDetailWorkspace({
         header: t("crews.detail.riskLevel"),
         cell: ({ row }) => (
           <Badge variant="outline" className="text-[10px]">
-            {row.original.risk_level}
+            {t(`crews.detail.riskLevels.${row.original.risk_level}`, row.original.risk_level)}
           </Badge>
         ),
       },
