@@ -959,7 +959,13 @@ async fn the_password_replaced_on_the_first_day_is_kept_for_the_next_sign_in() {
 
         change_own_password(&state, forced).await;
         assert!(signing_keys::held_typed_password(sync_id).is_none(), "forced: {forced}");
-        crate::sync::signing::end_signing_session(&db).await.expect("sign out");
+        let last_work = {
+            let session = state.session.read().await;
+            LastWork::take_from(&session)
+        };
+        crate::sync::signing::end_signing_session(&db, last_work)
+            .await
+            .expect("sign out");
 
         let session_id = sign_in(&state, id, "first_day").await;
         let hash = stored_hash(&db, id).await;
@@ -1107,6 +1113,295 @@ async fn a_password_change_is_made_when_signing_in_again_would_not_give_the_key(
         assert!(cause.starts_with("CREATE") || affected == 1, "{cause}");
         change_own_password(&state, forced).await;
         assert_ne!(stored_hash(&db, id).await, hash, "{cause}");
+        crate::auth::signing_keys::release_session_keys();
+    }
+}
+
+// ── What was done just before the session ended is signed ──────────────────────────────────
+
+/// `username` signed in with an enrolled key on a PC activated for `plant`, one change of theirs (the
+/// audit of this device) not staged nor signed yet. Returns the state, their sync id and the key's id.
+async fn at_work(username: &str, plant: &str) -> (AppState, i32, String, String) {
+    let db = crate::sync::test_support::started_db().await;
+    crate::commands::product_license::record_activation_claim_for_tests(&db, plant, "fp-1", "token-1")
+        .await
+        .expect("activation claim");
+    let state = AppState::new(db.clone());
+    let (id, sync_id, key) = sign_in_with_key(&state, username, false, true).await;
+    audit_device_trusted(&db, id, "fingerprint-at-work").await;
+    (state, id, sync_id, key)
+}
+
+async fn nobody_captured(state: &AppState) -> bool {
+    crate::sync::capture::current_capture_actor(&state.db)
+        .await
+        .expect("actor")
+        .is_none()
+}
+
+/// The sign-out signs what the person did last, its own audit included, before their key is released.
+#[tokio::test]
+async fn a_sign_out_signs_the_last_changes_and_its_own_audit() {
+    let (state, _, sync_id, key) = at_work("last_work", "tenant-test").await;
+    logout_impl(&state).await.expect("sign-out");
+    assert!(crate::auth::signing_keys::held_keys(&sync_id).is_empty());
+    assert!(nobody_captured(&state).await);
+    let audit = ("audit_events".to_string(), Some(key));
+    assert_eq!(
+        signed_changes(&state.db, &sync_id).await,
+        vec![audit.clone(), audit],
+        "the change, then the sign-out"
+    );
+}
+
+/// A PC activated for another plant since: nothing is signed for it.
+#[tokio::test]
+async fn a_sign_out_signs_nothing_for_another_plant() {
+    let (state, _, sync_id, _) = at_work("other_plant", "tenant-other").await;
+    logout_impl(&state).await.expect("sign-out");
+    let changes = signed_changes(&state.db, &sync_id).await;
+    assert_eq!(changes.len(), 2, "{changes:?}");
+    assert!(changes.iter().all(|(_, key)| key.is_none()), "{changes:?}");
+}
+
+/// The signatures cannot be written: the person is signed out all the same, their key released, and
+/// what they did stays theirs, for their next sign-in here.
+#[tokio::test]
+async fn a_signing_error_does_not_stop_the_sign_out() {
+    let (state, _, sync_id, _) = at_work("sign_error", "tenant-test").await;
+    state
+        .db
+        .execute_unprepared(
+            "CREATE TRIGGER refuse_signatures BEFORE UPDATE OF signatures_json ON sync_outbox
+             BEGIN SELECT RAISE(ABORT, 'no signature stored'); END",
+        )
+        .await
+        .expect("trigger");
+
+    logout_impl(&state).await.expect("signed out all the same");
+
+    assert!(state.session.read().await.current.is_none());
+    assert!(crate::auth::signing_keys::held_keys(&sync_id).is_empty());
+    assert!(nobody_captured(&state).await);
+    state
+        .db
+        .execute_unprepared("DROP TRIGGER refuse_signatures")
+        .await
+        .expect("drop");
+    let changes = signed_changes(&state.db, &sync_id).await;
+    assert_eq!(changes.len(), 2, "staged as theirs: {changes:?}");
+    assert!(changes.iter().all(|(_, key)| key.is_none()), "{changes:?}");
+}
+
+/// The other ends of a session sign the work done before them too: the lockout, and a stored session
+/// closed by someone else.
+#[tokio::test]
+async fn every_other_end_of_a_session_signs_the_work_done_before() {
+    for end in ["lockout", "closed elsewhere"] {
+        let (state, _, sync_id, key) = at_work("other_ends", "tenant-test").await;
+        if end == "lockout" {
+            for _ in 0..max_attempts(&state.db).await {
+                step_up(&state, "wrong-password").await.unwrap_err();
+            }
+        } else {
+            state
+                .db
+                .execute_unprepared("UPDATE app_sessions SET is_revoked = 1")
+                .await
+                .expect("closed");
+            assert!(protected_command(&state).await.is_err(), "{end}");
+        }
+        assert!(state.session.read().await.current.is_none(), "{end}");
+        assert!(crate::auth::signing_keys::held_keys(&sync_id).is_empty(), "{end}");
+        assert!(nobody_captured(&state).await, "{end}");
+        assert_eq!(
+            signed_changes(&state.db, &sync_id).await.first(),
+            Some(&("audit_events".to_string(), Some(key))),
+            "{end}"
+        );
+    }
+}
+
+/// `username` can sign in on this PC, online or not: a role on this plant, this device trusted, the
+/// machine activated, their key known to the server. Returns the account's id and the key's id.
+async fn ready_to_sign_in(db: &DatabaseConnection, username: &str) -> (i32, String) {
+    use crate::activation::domain::{ActivationPolicySnapshot, ApplyMachineActivationInput};
+    use crate::auth::signing_keys;
+    let id = technician(db, username).await;
+    let assigned = db
+        .execute(Statement::from_sql_and_values(
+            DbBackend::Sqlite,
+            "INSERT INTO user_scope_assignments (entity_sync_id, user_id, role_id, scope_type, created_at, updated_at)
+             SELECT ?, ?, id, 'tenant', strftime('%Y-%m-%dT%H:%M:%SZ','now'), strftime('%Y-%m-%dT%H:%M:%SZ','now')
+               FROM roles WHERE name <> 'Administrator' ORDER BY id LIMIT 1",
+            [format!("{username}-role").into(), id.into()],
+        ))
+        .await
+        .expect("role");
+    assert_eq!(assigned.rows_affected(), 1);
+    let fingerprint = crate::auth::device::derive_device_fingerprint().unwrap_or_else(|_| "unknown-fingerprint".into());
+    crate::auth::device::register_device_trust(db, id, &fingerprint, None)
+        .await
+        .expect("trusted device");
+    // Read by an offline sign-in: the result does not depend on this PC's network.
+    let anchors = crate::activation::queries::current_anchor_hashes().expect("anchors");
+    let policy = ActivationPolicySnapshot {
+        fingerprint_max_drift: 1,
+        grace_hours: 72,
+        offline_allowed_states: vec!["active".to_string(), "grace".to_string()],
+        reconnect_revocation_blocking: true,
+    };
+    let activation = ApplyMachineActivationInput {
+        contract_id: "act-sign-in".to_string(),
+        machine_id: "machine-sign-in".to_string(),
+        slot_assignment_id: "slot-sign-in".to_string(),
+        slot_number: 1,
+        slot_limit: 3,
+        trust_score: 99,
+        vps_version: 1,
+        response_nonce: "nonce-sign-in".to_string(),
+        issued_at: Utc::now().to_rfc3339(),
+        expires_at: "2099-01-01T00:00:00Z".to_string(),
+        offline_grace_until: "2099-01-03T00:00:00Z".to_string(),
+        revocation_state: "active".to_string(),
+        revocation_reason: None,
+        anchor_hashes_json: serde_json::to_string(&anchors).expect("anchors"),
+        policy_snapshot_json: serde_json::to_string(&policy).expect("policy"),
+    };
+    crate::activation::queries::apply_machine_activation(db, activation, Some(i64::from(id)))
+        .await
+        .expect("machine activation");
+    let hash = stored_hash(db, id).await;
+    let key = signing_keys::unlock_or_create(db, i64::from(id), &format!("{username}-sync"), PASSWORD, &hash)
+        .await
+        .expect("key");
+    signing_keys::mark_enrolled(db, key.key_id()).await.expect("enrolled");
+    (id, key.key_id().to_string())
+}
+
+/// Another person signs in over an open session, without a sign-out: what the first one did last is
+/// signed with their own key, and the session that follows is the second one's alone.
+#[tokio::test]
+async fn a_sign_in_over_an_open_session_signs_the_last_work_of_the_first_person() {
+    static NO_UPDATE: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+    let (state, _, first, first_key) = at_work("first_person", "tenant-test").await;
+    let (next_id, next_key) = ready_to_sign_in(&state.db, "next_person").await;
+
+    login_impl(&state, login_request("next_person", PASSWORD), &NO_UPDATE)
+        .await
+        .expect("sign-in over the open session");
+
+    assert_eq!(
+        state.session.read().await.current.as_ref().map(|s| s.user.user_id),
+        Some(next_id)
+    );
+    assert!(crate::auth::signing_keys::held_keys(&first).is_empty());
+    assert_eq!(
+        crate::auth::signing_keys::held_key("next_person-sync")
+            .expect("held")
+            .key_id(),
+        next_key
+    );
+    assert_eq!(
+        crate::sync::capture::current_capture_actor(&state.db)
+            .await
+            .expect("actor")
+            .as_deref(),
+        Some("next_person-sync")
+    );
+    let changes = signed_changes(&state.db, &first).await;
+    assert!(
+        changes.contains(&("audit_events".to_string(), Some(first_key.clone()))),
+        "{changes:?}"
+    );
+    assert!(
+        changes.iter().all(|(_, key)| key.as_ref() == Some(&first_key)),
+        "{changes:?}"
+    );
+    crate::auth::signing_keys::release_session_keys();
+}
+
+/// While the last work of a session waits for the database, that session is already closed: none of its
+/// commands can still save something that would have no maker.
+#[tokio::test]
+async fn a_session_is_closed_before_its_last_work_is_signed() {
+    use sea_orm::TransactionTrait;
+    let (state, _, sync_id, key) = at_work("closed_first", "tenant-test").await;
+    // The only connection is taken.
+    let busy = state.db.begin().await.expect("begin");
+    let mut ending = Box::pin(end_replaced_session(&state));
+    assert!(
+        tokio::time::timeout(std::time::Duration::from_millis(100), ending.as_mut())
+            .await
+            .is_err(),
+        "waits for the database"
+    );
+    assert!(state.session.read().await.current.is_none(), "already closed");
+    busy.rollback().await.expect("rollback");
+    ending.await;
+    assert_eq!(
+        signed_changes(&state.db, &sync_id).await,
+        vec![("audit_events".to_string(), Some(key))]
+    );
+}
+
+/// How many audits by `sync_id` are staged, and how many of them `key` signed.
+async fn staged_and_signed(state: &AppState, sync_id: &str, key: &str) -> (i64, i64) {
+    let staged = scalar_i64(
+        &state.db,
+        "SELECT COUNT(*) AS v FROM sync_outbox WHERE entity_type = 'audit_events' AND maker_user_sync_id = ?",
+        vec![sync_id.into()],
+    )
+    .await;
+    let signed = scalar_i64(
+        &state.db,
+        "SELECT COUNT(*) AS v FROM sync_outbox
+          WHERE entity_type = 'audit_events' AND maker_user_sync_id = ? AND signatures_json LIKE ?",
+        vec![sync_id.into(), format!("%{key}%").into()],
+    )
+    .await;
+    (staged, signed)
+}
+
+/// When the app closes, and before an update installs, the work is signed and the key and the capture
+/// actor stay: what is still saved afterwards is that person's, not nobody's. Once an update took its
+/// backup, closing the app writes nothing more.
+#[tokio::test]
+async fn the_app_closing_or_updating_signs_the_work_and_keeps_its_maker() {
+    use std::sync::atomic::AtomicBool;
+    static NO_UPDATE: AtomicBool = AtomicBool::new(false);
+    static INSTALLING: AtomicBool = AtomicBool::new(true);
+    for end in ["app closed", "update"] {
+        let (state, id, sync_id, key) = at_work("closing_work", "tenant-test").await;
+        if end == "update" {
+            sign_work_before_install(&state).await;
+        } else {
+            sign_work_before_exit(&state, &NO_UPDATE).await;
+        }
+        assert_eq!(staged_and_signed(&state, &sync_id, &key).await, (1, 1), "{end}");
+        assert_eq!(
+            crate::auth::signing_keys::held_key(&sync_id).expect("held").key_id(),
+            key,
+            "{end}"
+        );
+        assert!(!nobody_captured(&state).await, "{end}");
+
+        // A save that ends after it.
+        audit_device_trusted(&state.db, id, "fingerprint-later").await;
+        sign_work_before_exit(&state, &INSTALLING).await;
+        assert_eq!(
+            staged_and_signed(&state, &sync_id, &key).await,
+            (1, 1),
+            "{end}: untouched"
+        );
+        crate::sync::capture::drain_capture_journal(&state.db)
+            .await
+            .expect("drain");
+        assert_eq!(
+            staged_and_signed(&state, &sync_id, &key).await,
+            (2, 1),
+            "{end}: still theirs"
+        );
         crate::auth::signing_keys::release_session_keys();
     }
 }

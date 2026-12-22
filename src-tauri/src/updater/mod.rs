@@ -1024,6 +1024,14 @@ pub async fn install(
     // The download URL is a presigned object-storage URL: it must not carry the device token.
     update.headers.clear();
     let update = &update;
+    let download = async {
+        let bytes = download_verified(update, progress).await?;
+        // Before the backup and the write barrier: on Windows the installer then ends this process.
+        if let Some(state) = app.try_state::<crate::state::AppState>() {
+            crate::commands::auth::sign_work_before_install(&state).await;
+        }
+        Ok::<_, AppError>(bytes)
+    };
     run_install(
         db,
         &paths,
@@ -1032,7 +1040,7 @@ pub async fn install(
         &crate::commands::backup::require_database_key,
         progress,
         &UPDATE_WRITE_BARRIER,
-        download_verified(update, progress),
+        download,
         |bytes| {
             update
                 .install(bytes)

@@ -2015,10 +2015,18 @@ fn failure_of(outcome: CycleOutcome) -> Option<(SyncWorkerError, Option<Duration
 
 impl RemovalSteps for WorkerRemoval<'_> {
     async fn end_session(&mut self) {
-        if let Some(session) = &self.worker.session {
-            if session.write().await.clear_session().is_some() {
-                warn!(target: "maintafox::sync", "phone removal: the session was ended");
-            }
+        let Some(session) = &self.worker.session else {
+            return;
+        };
+        let (last_work, ended) = {
+            let mut guard = session.write().await;
+            let last_work = crate::sync::signing::LastWork::take_from(&guard);
+            (last_work, guard.clear_session().is_some())
+        };
+        if ended {
+            // Signed now or never: nobody signs in on this phone again, and it uploads what is left.
+            crate::sync::signing::end_signing_session_logged(&self.worker.db, last_work, "phone_removed").await;
+            warn!(target: "maintafox::sync", "phone removal: the session was ended");
         }
     }
 
