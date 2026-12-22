@@ -62,7 +62,8 @@ export function PmToleranceFields({
       <legend className="px-1 text-sm font-medium">{t("tolerance.title")}</legend>
       <p className="text-xs text-text-muted">{t("tolerance.hint")}</p>
       <div className="grid gap-2 sm:grid-cols-3">
-        <div className="grid gap-1">
+        {/* Alone, the list has room for its whole "none" text. */}
+        <div className={value ? "grid gap-1" : "grid gap-1 sm:col-span-2"}>
           <Label htmlFor="pm-tol-unit">{t("tolerance.unit")}</Label>
           <Select
             value={unit}
