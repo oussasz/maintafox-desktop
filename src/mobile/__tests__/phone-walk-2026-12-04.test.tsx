@@ -526,6 +526,21 @@ describe("the field app has no sync tab", () => {
     expect(await screen.findByText(line)).toBeTruthy();
   });
 
+  it("a phone the licence server no longer knows says what to ask and keeps the unsent work", async () => {
+    mockInvoke.mockImplementation(
+      fieldHandlers({ state: "blocked", blocker: "enrolment_needed", pending_outbox_count: 1 }),
+    );
+    renderMobile(
+      <SyncStatusProvider>
+        <WorkOrdersScreen userId={4} name={null} />
+      </SyncStatusProvider>,
+      "fr",
+    );
+    expect(
+      await screen.findByText(/doit être enrôlé à nouveau.*support Maintafox.*Ne désinstallez pas/),
+    ).toBeTruthy();
+  });
+
   it("screens outside the signed-in app (onboarding) show no sync icon", () => {
     renderMobile(
       <Screen title="Connexion">

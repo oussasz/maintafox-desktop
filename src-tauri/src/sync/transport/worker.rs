@@ -4,7 +4,8 @@
 //! 1. Stop early when sync is paused, not licensed, not activated, or the server refused this
 //!    activation token (it waits for another token, e.g. after the licence check re-claims). A phone
 //!    past its offline grace first asks the licence server whether it is still accepted
-//!    (`check_expired_contact`) and goes on when it is.
+//!    (`check_expired_contact`) and goes on when it is. A phone also refreshes its licence here once a
+//!    day (`refresh_when_due`), which renews its 30-day activation token, and uses the new one at once.
 //! 2. Without a v2 delta checkpoint, bootstrap with a scope `all` snapshot.
 //! 3. Exchange until the server has nothing more (`has_more`) and the outbox is drained:
 //!    - the request (idempotency key + exact body + outbox ids) is stored before it is sent, so a
@@ -23,7 +24,8 @@
 //! event; 5xx / interrupted → retried with the same key and counted as a delivery attempt
 //! (`record_outbox_delivery_failure`, dead letter after `OUTBOX_MAX_DELIVERY_ATTEMPTS`); 429 →
 //! `Retry-After`; 401/403 → stopped until the activation token changes (the UI starts a licence
-//! check); contract errors (other 4xx) → shown as an error, never resent unchanged.
+//! check; a phone refreshes its licence once and tries again, `refresh_after_refusal`); contract
+//! errors (other 4xx) → shown as an error, never resent unchanged.
 
 use std::future::Future;
 use std::path::{Component, Path, PathBuf};
@@ -122,6 +124,10 @@ pub const BLOCKER_PHONE_REMOVED: &str = "phone_removed";
 /// `RevokedUnconfirmed`): locked, data kept, asked again at each re-check.
 pub const BLOCKER_PHONE_LOCKED: &str = "phone_locked";
 
+/// The licence server no longer knows this phone's activation token (expired, or replaced by another
+/// one): no refresh can renew it, the phone must be enrolled again. Its data and unsent work stay.
+pub const BLOCKER_ENROLMENT_NEEDED: &str = "enrolment_needed";
+
 /// How often a phone asks the server whether it was removed, when nothing else it sent this
 /// cycle would have told it: its push-only exchanges keep working once it is removed. A positive
 /// answer also renews its licence contact, so this must stay far below the shortest offline grace
@@ -131,6 +137,14 @@ pub const REMOVAL_PROBE_INTERVAL: Duration = Duration::from_secs(15 * 60);
 /// `activation_revoked` to a removed phone, and with the organisation to an accepted one.
 const REMOVAL_PROBE_PATH: &str = "/api/v1/activation/tenant-status";
 
+/// How soon a phone may refresh its licence again after the server refused to (licence expired or
+/// organisation suspended: someone may put it right at any time), or while the refresh left it "not
+/// licensed".
+pub const PHONE_REFRESH_RECHECK_INTERVAL: Duration = Duration::from_secs(15 * 60);
+/// The same once the token is dead for good ([`BLOCKER_ENROLMENT_NEEDED`]): only in case the server
+/// was wrong about it.
+const PHONE_DEAD_TOKEN_RECHECK_INTERVAL: Duration = Duration::from_secs(24 * 60 * 60);
+
 #[derive(Debug, Clone, Copy)]
 pub struct SyncTiming {
     pub idle_interval: Duration,
@@ -138,6 +152,8 @@ pub struct SyncTiming {
     pub retry_max: Duration,
     pub blocked_recheck: Duration,
     pub network_wake_min_spacing: Duration,
+    /// `PHONE_REFRESH_RECHECK_INTERVAL`.
+    pub phone_refresh_recheck: Duration,
     /// Per-file retry delays of media downloads.
     pub media_retry_base: Duration,
     pub media_retry_max: Duration,
@@ -152,6 +168,7 @@ impl SyncTiming {
             retry_max: SYNC_RETRY_MAX_DELAY,
             blocked_recheck: SYNC_BLOCKED_RECHECK_INTERVAL,
             network_wake_min_spacing: SYNC_NETWORK_WAKE_MIN_SPACING,
+            phone_refresh_recheck: PHONE_REFRESH_RECHECK_INTERVAL,
             media_retry_base: SYNC_MEDIA_RETRY_BASE_DELAY,
             media_retry_max: SYNC_MEDIA_RETRY_MAX_DELAY,
             timeouts: ClientTimeouts {
@@ -593,6 +610,74 @@ enum Step {
     Stop(CycleOutcome),
 }
 
+/// What the worker remembers of a phone's licence refreshes, until the app stops.
+#[derive(Debug, Default)]
+struct PhoneRefreshMemory {
+    /// The last refresh got no answer (or a server failure): not again before this.
+    retry_at: Option<Instant>,
+    /// Refreshes without an answer in a row, for the backoff.
+    unanswered: u32,
+    last_error: Option<SyncWorkerError>,
+    /// The last refresh got an answer: an unprompted one (`refresh_when_due`) waits until then.
+    recheck_at: Option<Instant>,
+    /// A refresh already answered sync's refusal, and sync has not accepted this phone since: another
+    /// one would not help.
+    spent_on_sync: bool,
+    /// The same for a 401 of the tenant-status check.
+    spent_on_probe: bool,
+}
+
+/// What one licence refresh of a phone gave (`SyncWorker::refresh_phone_licence`).
+enum PhoneRefresh {
+    /// Recorded; the stored token may be used, and is no longer marked as refused.
+    Renewed,
+    /// The stored activation changed while it was asked: the answer does not concern it.
+    ActivationChanged,
+    /// The server refuses this phone for now (organisation suspended, licence expired…), or answered
+    /// something that is not for it. Token and data kept.
+    Refused,
+    /// The phone was removed: noted, the removal follows.
+    Removed(SyncWorkerError),
+    /// The token is dead for good.
+    EnrolmentNeeded(SyncWorkerError),
+    /// No answer: the stored token stays in use, asked again after the delay.
+    Unanswered {
+        error: SyncWorkerError,
+        retry_after: Duration,
+    },
+}
+
+/// What follows sync's 401 on a phone (`SyncWorker::refresh_after_refusal`).
+enum AfterRefusal {
+    /// The refusal stands.
+    Stands,
+    /// The licence was refreshed: sync is worth another try now.
+    TryAgain,
+    Stop(CycleOutcome),
+}
+
+/// The outcome of a cycle that waits for an answer to the licence refresh.
+fn unanswered_outcome(error: SyncWorkerError, retry_after: Duration) -> CycleOutcome {
+    if error.code == "offline" {
+        CycleOutcome::Offline { error }
+    } else {
+        CycleOutcome::Retry {
+            error,
+            retry_after: Some(retry_after),
+        }
+    }
+}
+
+/// Whether the server just refused this activation token itself (401), which a licence refresh may
+/// cure; a 403 is about the licence, the organisation or the phone.
+fn token_just_refused(outcome: &CycleOutcome) -> bool {
+    matches!(
+        outcome,
+        CycleOutcome::Blocked { reason, error: Some(error) }
+            if reason == BLOCKER_ACTIVATION_REFUSED && error.http_status == Some(401)
+    )
+}
+
 enum MediaFailure {
     /// Nothing more can be transferred now (no connection, or the control API refuses this
     /// device); not counted as an attempt.
@@ -697,6 +782,8 @@ pub struct SyncWorker {
     /// Licence checks in a row that left this phone past its offline grace
     /// (`check_expired_contact`); 0 when the last cycle did not wait for one.
     contact_checks: AtomicU32,
+    /// The licence refreshes of this phone (`refresh_when_due`, `refresh_after_refusal`).
+    phone_refresh: Mutex<PhoneRefreshMemory>,
     /// Whether this worker runs on a phone (`removal::applies_on_this_device`): it then removes
     /// itself when its server says so. Tests set it on any host (`as_phone`).
     phone: bool,
@@ -726,6 +813,7 @@ impl SyncWorker {
             removal_seen: Mutex::new(None),
             removal_probed_at: Mutex::new(None),
             contact_checks: AtomicU32::new(0),
+            phone_refresh: Mutex::new(PhoneRefreshMemory::default()),
             phone: removal::applies_on_this_device(),
             removal_batch_limit: AtomicI64::new(SYNC_OUTBOX_BATCH_SIZE),
         })
@@ -790,6 +878,10 @@ impl SyncWorker {
                             }
                             self.probe_removal_next_cycle();
                             self.contact_checks.store(0, Ordering::Relaxed);
+                            self.with_phone_refresh(|m| {
+                                m.retry_at = None;
+                                m.recheck_at = None;
+                            });
                             break;
                         }
                         Some(SyncCommand::Reevaluate) => break,
@@ -798,6 +890,7 @@ impl SyncWorker {
                                 deadline = deadline.min(cycle_started + self.timing.network_wake_min_spacing);
                                 // The delays between licence checks start again from the shortest.
                                 self.contact_checks.store(0, Ordering::Relaxed);
+                                self.with_phone_refresh(|m| m.retry_at = None);
                             }
                         }
                         Some(SyncCommand::JoinPlant) => {
@@ -926,7 +1019,27 @@ impl SyncWorker {
         Ok(wait)
     }
 
+    /// One [`Self::sync_cycle`]; on a phone whose token sync refuses, a second one when a licence
+    /// refresh renewed it.
     async fn try_cycle(&self) -> AppResult<CycleOutcome> {
+        let mut outcome = self.sync_cycle().await?;
+        if !self.phone {
+            return Ok(outcome);
+        }
+        if token_just_refused(&outcome) {
+            outcome = match self.refresh_after_refusal().await? {
+                AfterRefusal::Stands => outcome,
+                AfterRefusal::TryAgain => self.sync_cycle().await?,
+                AfterRefusal::Stop(stopped) => stopped,
+            };
+        }
+        if matches!(outcome, CycleOutcome::Synced { .. }) {
+            self.with_phone_refresh(|m| m.spent_on_sync = false);
+        }
+        Ok(outcome)
+    }
+
+    async fn sync_cycle(&self) -> AppResult<CycleOutcome> {
         let earlier_contact_checks = self.contact_checks.swap(0, Ordering::Relaxed);
         // A phone being removed does nothing else (not even during a pause): it uploads, then erases.
         if self.phone {
@@ -934,7 +1047,7 @@ impl SyncWorker {
                 return Ok(outcome);
             }
         }
-        let state = store::load_state(&self.db).await?;
+        let mut state = store::load_state(&self.db).await?;
         if let Some(until) = state.paused_until.as_deref() {
             let active = chrono::DateTime::parse_from_rfc3339(until).is_ok_and(|u| u > chrono::Utc::now());
             if active {
@@ -956,7 +1069,16 @@ impl SyncWorker {
         } else {
             None
         };
-        let token = match self.access.access(&self.db).await? {
+        let mut access = self.access.access(&self.db).await?;
+        if self.phone {
+            if let Some(outcome) = self.refresh_when_due(&access, contact_error.as_ref(), &state).await? {
+                return Ok(outcome);
+            }
+            // As the refresh left them: another token, a later expiry, no refusal any more.
+            access = self.access.access(&self.db).await?;
+            state = store::load_state(&self.db).await?;
+        }
+        let token = match access {
             SyncAccess::NotLicensed => {
                 return Ok(CycleOutcome::Blocked {
                     reason: BLOCKER_NOT_LICENSED.to_string(),
@@ -1025,8 +1147,9 @@ impl SyncWorker {
         if !more_work {
             self.after_complete_pull(pulled_for.as_deref()).await?;
         }
-        if self.phone {
-            self.probe_removal(&token).await;
+        if self.phone && self.probe_removal(&token).await? {
+            // The licence was refreshed: the files are fetched with the stored token, in the next cycle.
+            return Ok(CycleOutcome::Synced { more_work: true });
         }
         let more_downloads = self.download_pending_media(&token).await?;
         Ok(CycleOutcome::Synced {
@@ -1171,6 +1294,7 @@ impl SyncWorker {
         match (named, stored) {
             (Some(named), Some(stored)) if named.trim() == stored.trim() => {
                 self.renew_licence_contact(token, &named).await;
+                self.with_phone_refresh(|m| m.spent_on_probe = false);
                 Probe::Accepted
             }
             _ => Probe::Unanswered(worker_error(&TransportError::Contract(format!(
@@ -1242,8 +1366,9 @@ impl SyncWorker {
     /// At most every [`REMOVAL_PROBE_INTERVAL`], asks the server whether this phone was removed (a
     /// removed phone's exchanges are still answered); at once after a "Sync now"
     /// ([`Self::probe_removal_next_cycle`]) and on the first cycle after the app starts. A failure
-    /// says nothing: the next probe asks again.
-    async fn probe_removal(&self, token: &str) {
+    /// says nothing: the next probe asks again; a 401 is about the token, which a licence refresh may
+    /// renew. Whether it did: `token` must not be used any more then.
+    async fn probe_removal(&self, token: &str) -> AppResult<bool> {
         let due = self.removal_probed_at.lock().is_ok_and(|mut last| {
             let due = last.is_none_or(|at| at.elapsed() >= REMOVAL_PROBE_INTERVAL);
             if due {
@@ -1252,11 +1377,247 @@ impl SyncWorker {
             due
         });
         if !due {
-            return;
+            return Ok(false);
         }
-        if let Probe::Refused(kind) = self.probe_once(token).await {
+        match self.probe_once(token).await {
+            Probe::Refused(kind) => {
+                self.note_removal_kind(kind);
+                Ok(false)
+            }
+            Probe::Unanswered(error) if error.http_status == Some(401) => self.refresh_after_probe_refusal(token).await,
+            Probe::Accepted | Probe::Unanswered(_) => Ok(false),
+        }
+    }
+
+    // ── Phone licence refresh (`product_license::record_phone_policy_refresh`) ───────────────────
+    //
+    // Only this worker's single loop refreshes a phone's licence, so one refresh runs at a time.
+
+    fn with_phone_refresh<T>(&self, read: impl FnOnce(&mut PhoneRefreshMemory) -> T) -> T {
+        let mut memory = self
+            .phone_refresh
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner);
+        read(&mut memory)
+    }
+
+    /// Asks the licence server to renew the activation `token` of this phone and records its answer.
+    /// The stored refusal of the token is forgotten after a success, also when the token stays the
+    /// same: the server has just accepted it.
+    async fn refresh_phone_licence(&self, token: &str) -> AppResult<PhoneRefresh> {
+        use crate::commands::product_license::{
+            phone_policy_refresh_body, record_phone_policy_refresh, stored_activation_token, PhoneRefreshRecord,
+            POLICY_REFRESH_PATH,
+        };
+        let sent = self
+            .client
+            .post_json_raw(POLICY_REFRESH_PATH, Some(token), phone_policy_refresh_body())
+            .await;
+        let (status, body) = match sent {
+            Ok(answer) => answer,
+            Err(e) => return Ok(self.phone_refresh_unanswered(worker_error(&e))),
+        };
+        if (200..300).contains(&status) {
+            return Ok(match record_phone_policy_refresh(&self.db, token, &body).await? {
+                PhoneRefreshRecord::Recorded => {
+                    store::clear_refused(&self.db).await?;
+                    self.phone_refresh_answered(self.timing.phone_refresh_recheck);
+                    info!(target: "maintafox::sync", "phone licence refreshed");
+                    PhoneRefresh::Renewed
+                }
+                PhoneRefreshRecord::AnotherActivation => PhoneRefresh::ActivationChanged,
+                PhoneRefreshRecord::NotThisActivation(why) => {
+                    warn!(target: "maintafox::sync", why = why.as_str(), "phone licence refresh not recorded");
+                    self.phone_refresh_answered(self.timing.phone_refresh_recheck);
+                    PhoneRefresh::Refused
+                }
+            });
+        }
+        // A refusal counts only for the activation stored now.
+        if stored_activation_token(&self.db).await?.as_deref() != Some(token) {
+            return Ok(PhoneRefresh::ActivationChanged);
+        }
+        let error = worker_error(&super::client::http_error(status, &body, None));
+        if let Some(kind) = removal::kind_of_refusal_body(status, &body) {
             self.note_removal_kind(kind);
+            return Ok(PhoneRefresh::Removed(error));
         }
+        warn!(
+            target: "maintafox::sync",
+            status,
+            code = error.code.as_str(),
+            "the licence server did not refresh this phone's licence"
+        );
+        Ok(match (status, error.code.as_str()) {
+            (401, "token_superseded" | "invalid_token") => {
+                store::set_refused(&self.db, &hash_payload(token), BLOCKER_ENROLMENT_NEEDED).await?;
+                self.phone_refresh_answered(PHONE_DEAD_TOKEN_RECHECK_INTERVAL);
+                PhoneRefresh::EnrolmentNeeded(error)
+            }
+            // A 401 without the server's word on the token is not a verdict on it.
+            (401 | 408 | 429 | 500..=599, _) => self.phone_refresh_unanswered(error),
+            _ => {
+                self.phone_refresh_answered(self.timing.phone_refresh_recheck);
+                PhoneRefresh::Refused
+            }
+        })
+    }
+
+    fn phone_refresh_answered(&self, recheck: Duration) {
+        self.with_phone_refresh(|m| {
+            m.retry_at = None;
+            m.unanswered = 0;
+            m.last_error = None;
+            m.recheck_at = Some(Instant::now() + recheck);
+        });
+    }
+
+    fn phone_refresh_unanswered(&self, error: SyncWorkerError) -> PhoneRefresh {
+        let retry_after = self.with_phone_refresh(|m| {
+            m.unanswered = m.unanswered.saturating_add(1);
+            let wait = retry_delay(m.unanswered, &self.timing, rand::thread_rng().gen::<f64>());
+            m.retry_at = Some(Instant::now() + wait);
+            m.last_error = Some(error.clone());
+            wait
+        });
+        PhoneRefresh::Unanswered { error, retry_after }
+    }
+
+    /// The error and remaining delay of a refresh that waits to be tried again.
+    fn phone_refresh_backoff(&self) -> Option<(SyncWorkerError, Duration)> {
+        self.with_phone_refresh(|m| {
+            let wait = m
+                .retry_at?
+                .checked_duration_since(Instant::now())
+                .filter(|w| !w.is_zero())?;
+            Some((m.last_error.clone()?, wait))
+        })
+    }
+
+    /// Refreshes the phone's licence when it is worth asking: once a day (also at start), while it is
+    /// "not licensed" (a renewed licence arrives only this way), while sync refuses the stored token
+    /// (a suspended customer may be back), or when the tenant-status check past the grace
+    /// (`contact_error`) just answered 401. No answer changes nothing: the cycle goes on with the
+    /// stored token. `Some` ends the cycle.
+    async fn refresh_when_due(
+        &self,
+        access: &SyncAccess,
+        contact_error: Option<&SyncWorkerError>,
+        state: &store::TransportState,
+    ) -> AppResult<Option<CycleOutcome>> {
+        let Some(licence) = crate::commands::product_license::phone_licence_to_refresh(&self.db).await? else {
+            return Ok(None);
+        };
+        // This cycle just learned that the phone is removed: the removal comes first.
+        if self.removal_seen.lock().is_ok_and(|seen| seen.is_some()) {
+            return Ok(None);
+        }
+        let token_refused = state.refused_token_sha256.as_deref() == Some(hash_payload(&licence.token).as_str());
+        let refused_as = |reason: &str| {
+            token_refused && state.refused_reason.as_deref().unwrap_or(BLOCKER_ACTIVATION_REFUSED) == reason
+        };
+        let enrolment_needed = refused_as(BLOCKER_ENROLMENT_NEEDED);
+        let sync_refused = refused_as(BLOCKER_ACTIVATION_REFUSED);
+        let probe_refused = contact_error.is_some_and(|e| e.http_status == Some(401));
+        let due = self.with_phone_refresh(|m| {
+            let now = Instant::now();
+            let waiting = m.retry_at.is_some_and(|at| now < at) || m.recheck_at.is_some_and(|at| now < at);
+            let wanted = if contact_error.is_some() {
+                // The server was asked a moment ago: only its refusal of the token is worth a refresh.
+                probe_refused && (licence.refresh_due || !m.spent_on_probe)
+            } else {
+                licence.refresh_due || *access == SyncAccess::NotLicensed || (sync_refused && !m.spent_on_sync)
+            };
+            wanted && !waiting
+        });
+        let needs_enrolment = |error: Option<SyncWorkerError>| CycleOutcome::Blocked {
+            reason: BLOCKER_ENROLMENT_NEEDED.to_string(),
+            error,
+        };
+        if !due {
+            // Sync's refusal is not the last word while the refresh it asked for has no answer.
+            if sync_refused && contact_error.is_none() && !self.with_phone_refresh(|m| m.spent_on_sync) {
+                if let Some((error, wait)) = self.phone_refresh_backoff() {
+                    return Ok(Some(unanswered_outcome(error, wait)));
+                }
+            }
+            return Ok(enrolment_needed.then(|| needs_enrolment(None)));
+        }
+        Ok(match self.refresh_phone_licence(&licence.token).await? {
+            PhoneRefresh::Renewed => {
+                if contact_error.is_some() {
+                    // The contact is renewed: as after a check the server accepted.
+                    self.contact_checks.store(0, Ordering::Relaxed);
+                    store::reset_failures(&self.db).await?;
+                }
+                self.with_phone_refresh(|m| {
+                    m.spent_on_sync |= sync_refused;
+                    m.spent_on_probe |= probe_refused;
+                });
+                None
+            }
+            PhoneRefresh::ActivationChanged => None,
+            PhoneRefresh::Removed(error) => Some(CycleOutcome::Blocked {
+                reason: BLOCKER_ACTIVATION_REFUSED.to_string(),
+                error: Some(error),
+            }),
+            PhoneRefresh::EnrolmentNeeded(error) => Some(needs_enrolment(Some(error))),
+            PhoneRefresh::Unanswered { error, retry_after } if sync_refused => {
+                Some(unanswered_outcome(error, retry_after))
+            }
+            PhoneRefresh::Refused | PhoneRefresh::Unanswered { .. } => enrolment_needed.then(|| needs_enrolment(None)),
+        })
+    }
+
+    /// Sync just answered 401 to this phone's token (expired, replaced, or `policy_refresh_required`
+    /// after an operator's request): one refresh, at once, then sync is tried again. Not a second one
+    /// before sync has accepted this phone: a refusal it does not cure stands.
+    async fn refresh_after_refusal(&self) -> AppResult<AfterRefusal> {
+        let Some(licence) = crate::commands::product_license::phone_licence_to_refresh(&self.db).await? else {
+            return Ok(AfterRefusal::Stands);
+        };
+        if self.with_phone_refresh(|m| m.spent_on_sync) {
+            return Ok(AfterRefusal::Stands);
+        }
+        if let Some((error, wait)) = self.phone_refresh_backoff() {
+            return Ok(AfterRefusal::Stop(unanswered_outcome(error, wait)));
+        }
+        Ok(match self.refresh_phone_licence(&licence.token).await? {
+            PhoneRefresh::Renewed => {
+                self.with_phone_refresh(|m| m.spent_on_sync = true);
+                AfterRefusal::TryAgain
+            }
+            PhoneRefresh::ActivationChanged => AfterRefusal::TryAgain,
+            PhoneRefresh::Refused => AfterRefusal::Stands,
+            PhoneRefresh::Removed(error) => AfterRefusal::Stop(CycleOutcome::Blocked {
+                reason: BLOCKER_ACTIVATION_REFUSED.to_string(),
+                error: Some(error),
+            }),
+            PhoneRefresh::EnrolmentNeeded(error) => AfterRefusal::Stop(CycleOutcome::Blocked {
+                reason: BLOCKER_ENROLMENT_NEEDED.to_string(),
+                error: Some(error),
+            }),
+            PhoneRefresh::Unanswered { error, retry_after } => {
+                AfterRefusal::Stop(unanswered_outcome(error, retry_after))
+            }
+        })
+    }
+
+    /// The tenant-status check answered 401 to `token` after a cycle that synced: one refresh, as
+    /// after sync's refusal. Whether the licence was refreshed.
+    async fn refresh_after_probe_refusal(&self, token: &str) -> AppResult<bool> {
+        let licence = crate::commands::product_license::phone_licence_to_refresh(&self.db).await?;
+        if licence.is_none_or(|l| l.token != token)
+            || self.with_phone_refresh(|m| m.spent_on_probe)
+            || self.phone_refresh_backoff().is_some()
+        {
+            return Ok(false);
+        }
+        let renewed = matches!(self.refresh_phone_licence(token).await?, PhoneRefresh::Renewed);
+        if renewed {
+            self.with_phone_refresh(|m| m.spent_on_probe = true);
+        }
+        Ok(renewed)
     }
 
     /// The phone's removal, when one is recorded or this phone is activated without an enrolment

@@ -30,6 +30,7 @@ export const KNOWN_BLOCKERS = [
   "tenant_config_mismatch",
   "not_configured",
   "phone_removed",
+  "enrolment_needed",
 ];
 
 /** Items and photos the phone still has to send. */

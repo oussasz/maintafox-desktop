@@ -44,7 +44,7 @@ type Phase =
   | { kind: "error"; error: UserError }
   | { kind: "enrol"; denied: UserError | null }
   | { kind: "enrolled"; result: MobileEnrolmentRedeemed }
-  | { kind: "licenceCheck" }
+  | { kind: "licenceCheck"; enrolmentNeeded: boolean }
   | { kind: "plant"; join: PlantJoinState; actionError: UserError | null }
   | { kind: "ready" };
 
@@ -57,6 +57,12 @@ const JOIN_POLL_MS = 3000;
  * again as soon as the server answers.
  */
 const LICENCE_CHECK_NEEDED = "denied_offline_grace_expired";
+
+/**
+ * `deny_reason_code` of that status when no check can end it: the licence server no longer knows this
+ * phone's activation, which must be enrolled again (`BLOCKER_ENROLMENT_NEEDED`, `worker.rs`).
+ */
+const ENROLMENT_NEEDED = "enrolment_needed";
 
 /** How long "Try again" shows that a check is running (the engine spaces its checks by 5 s). */
 export const LICENCE_RECHECK_MS = 8000;
@@ -110,8 +116,11 @@ export function ActivationGate({ children }: { children: ReactNode }) {
       );
       if (superseded()) return;
       if (onboarding.complete && onboarding.status === LICENCE_CHECK_NEEDED) {
+        const enrolmentNeeded = onboarding.deny_reason_code === ENROLMENT_NEEDED;
         setPhase((current) =>
-          current.kind === "licenceCheck" ? current : { kind: "licenceCheck" },
+          current.kind === "licenceCheck" && current.enrolmentNeeded === enrolmentNeeded
+            ? current
+            : { kind: "licenceCheck", enrolmentNeeded },
         );
         return;
       }
@@ -356,6 +365,19 @@ export function ActivationGate({ children }: { children: ReactNode }) {
             void refresh();
           }}
         />
+      </OnboardingScreen>
+    );
+  }
+
+  if (phase.kind === "licenceCheck" && phase.enrolmentNeeded) {
+    return (
+      <OnboardingScreen title={t("activation.enrolAgainTitle")} language>
+        <Hero
+          icon={<UserX size={40} strokeWidth={2.2} aria-hidden />}
+          title={t("activation.enrolAgainTitle")}
+          text={t("activation.enrolAgainText")}
+        />
+        <Banner tone="info">{t("activation.enrolAgainKept")}</Banner>
       </OnboardingScreen>
     );
   }

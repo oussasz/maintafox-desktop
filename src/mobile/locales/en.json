@@ -237,6 +237,9 @@
     "licenceCheckText": "Connect the phone to the internet to check its licence. The check runs by itself as soon as it is connected.",
     "licenceCheckKept": "Nothing recorded on this phone is lost: everything is sent after the check. If this message stays while the phone is connected, tell your administrator.",
     "licenceChecking": "Checking the licence…",
+    "enrolAgainTitle": "This phone must be enrolled again",
+    "enrolAgainText": "The licence server no longer recognises this phone, for example after more than 30 days without a connection. Show this message to your administrator and ask them to contact Maintafox support: a new code alone is not enough.",
+    "enrolAgainKept": "Do not uninstall the app: work not sent yet is kept on this phone and would be lost.",
     "checking": "Checking activation…",
     "slow": "The server is taking a while to answer…",
     "enrolHint": "The phone never creates an organisation or the first administrator: that is done on a Maintafox PC.",
@@ -501,7 +504,8 @@
       "tenant_config_mismatch": "This phone is linked to another plant. Tell your administrator.",
       "not_configured": "Synchronisation is not set up yet.",
       "other": "Synchronisation is stopped. Tell your administrator.",
-      "phone_removed": "This phone was removed: pending work is being sent, then the data is erased."
+      "phone_removed": "This phone was removed: pending work is being sent, then the data is erased.",
+      "enrolment_needed": "The licence server no longer recognises this phone: it must be enrolled again. Ask your administrator to contact Maintafox support. Do not uninstall the app: work not sent yet would be lost."
     }
   },
   "settings": {

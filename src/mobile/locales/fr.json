@@ -237,6 +237,9 @@
     "licenceCheckText": "Connectez le téléphone à Internet pour vérifier sa licence. La vérification se fait toute seule dès qu'il est connecté.",
     "licenceCheckKept": "Rien de ce qui est enregistré sur ce téléphone n'est perdu : tout partira après la vérification. Si ce message reste alors que le téléphone est connecté, prévenez votre administrateur.",
     "licenceChecking": "Vérification de la licence…",
+    "enrolAgainTitle": "Ce téléphone doit être enrôlé à nouveau",
+    "enrolAgainText": "Le serveur de licences ne reconnaît plus ce téléphone, par exemple après plus de 30 jours sans connexion. Montrez ce message à votre administrateur et demandez-lui de contacter le support Maintafox : un nouveau code seul ne suffit pas.",
+    "enrolAgainKept": "Ne désinstallez pas l'application : les travaux pas encore envoyés sont gardés sur ce téléphone et seraient perdus.",
     "checking": "Vérification de l'activation…",
     "slow": "Le serveur met du temps à répondre…",
     "enrolHint": "Le téléphone ne crée jamais d'organisation ni de premier administrateur : cela se fait sur un PC Maintafox.",
@@ -501,7 +504,8 @@
       "tenant_config_mismatch": "Ce téléphone est relié à une autre usine. Prévenez votre administrateur.",
       "not_configured": "La synchronisation n'est pas encore configurée.",
       "other": "La synchronisation est arrêtée. Prévenez votre administrateur.",
-      "phone_removed": "Ce téléphone a été retiré : les travaux en attente sont envoyés, puis les données sont effacées."
+      "phone_removed": "Ce téléphone a été retiré : les travaux en attente sont envoyés, puis les données sont effacées.",
+      "enrolment_needed": "Le serveur de licences ne reconnaît plus ce téléphone : il doit être enrôlé à nouveau. Demandez à votre administrateur de contacter le support Maintafox. Ne désinstallez pas l'application : les travaux pas encore envoyés seraient perdus."
     }
   },
   "settings": {

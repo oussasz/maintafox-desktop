@@ -459,6 +459,36 @@ describe("a licence not checked for longer than the offline grace", () => {
     expect(screen.getByText("FLOW")).toBeInTheDocument();
   });
 
+  it("a phone the licence server no longer knows is told what to ask, never to uninstall", async () => {
+    let status: unknown = GRACE_EXPIRED;
+    renderGate({
+      get_product_license_onboarding_state: () => status,
+      get_activation_bootstrap_state: () => SIGN_IN,
+    });
+    await advance(0);
+    expectLicenceCheckScreen();
+
+    // The engine's check found the activation dead for good.
+    status = { ...GRACE_EXPIRED, deny_reason_code: "enrolment_needed" };
+    await advance(3000);
+    expect(
+      screen.getByRole("heading", { name: "Ce téléphone doit être enrôlé à nouveau" }),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByText(/administrateur .* contacter le support Maintafox/),
+    ).toBeInTheDocument();
+    expect(screen.getByText(/Ne désinstallez pas l'application/)).toBeInTheDocument();
+    // Neither the internet nor a new code would help, and nothing here pretends otherwise.
+    expect(screen.queryByText(/Connectez le téléphone à Internet/)).toBeNull();
+    expect(screen.queryByRole("button", { name: "Réessayer" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Scanner le QR code" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Saisir le code" })).toBeNull();
+
+    status = ACTIVATED;
+    await advance(3000);
+    expect(screen.getByText("FLOW")).toBeInTheDocument();
+  });
+
   it("'Réessayer' and the return of the network ask the engine to check now", async () => {
     renderGate({
       get_product_license_onboarding_state: () => GRACE_EXPIRED,

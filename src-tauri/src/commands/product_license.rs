@@ -162,6 +162,11 @@ pub struct ProductLicenseStateRecord {
     /// the licence key before enrolment existed.
     #[serde(default)]
     pub mobile_enrolment: Option<MobileEnrolmentBinding>,
+    /// When this phone's last licence refresh was recorded ([`record_phone_policy_refresh`]), what its
+    /// daily refresh counts from ([`phone_refresh_due`]). Apart from the last contact, which every
+    /// tenant-status check renews. `None` (not written) before the first one, and always on a PC.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub phone_policy_refreshed_at: Option<String>,
 }
 
 /// Who may use this phone, and where: the `enrolment` part of the licence server's redeem answer.
@@ -241,6 +246,7 @@ impl std::fmt::Debug for ProductLicenseStateRecord {
             .field("company_display_name", &self.company_display_name)
             .field("forced_update_lift_allowed", &self.forced_update_lift_allowed)
             .field("mobile_enrolment", &self.mobile_enrolment)
+            .field("phone_policy_refreshed_at", &self.phone_policy_refreshed_at)
             .finish()
     }
 }
@@ -284,6 +290,7 @@ impl ProductLicenseStateRecord {
             company_display_name: None,
             forced_update_lift_allowed: false,
             mobile_enrolment: None,
+            phone_policy_refreshed_at: None,
         })
     }
 
@@ -763,6 +770,31 @@ fn onboarding_state_from_record(record: &ProductLicenseStateRecord) -> ProductLi
         company_display_name: record.company_display_name.clone(),
         license_edition: record.activation_claim.as_ref().and_then(commercial_edition_from_claim),
     }
+}
+
+/// [`onboarding_state_from_record`], saying in `deny_reason_code` when connecting this phone cannot
+/// end its offline grace any more: its activation token is dead for good and it must be enrolled
+/// again (`BLOCKER_ENROLMENT_NEEDED`, set by the sync worker of a phone only).
+pub(crate) async fn onboarding_state_of(
+    db: &DatabaseConnection,
+    record: &ProductLicenseStateRecord,
+) -> AppResult<ProductLicenseOnboardingState> {
+    use crate::sync::transport::worker::BLOCKER_ENROLMENT_NEEDED;
+    let mut onboarding = onboarding_state_from_record(record);
+    if onboarding.status == ProductLicenseActivationStatus::DeniedOfflineGraceExpired {
+        let transport = crate::sync::transport::store::load_state(db).await?;
+        let stored_token = record
+            .activation_claim
+            .as_ref()
+            .map(|claim| crate::sync::queries::hash_payload(claim.activation_token.trim()));
+        if transport.refused_reason.as_deref() == Some(BLOCKER_ENROLMENT_NEEDED)
+            && stored_token.is_some()
+            && transport.refused_token_sha256 == stored_token
+        {
+            onboarding.deny_reason_code = Some(BLOCKER_ENROLMENT_NEEDED.to_string());
+        }
+    }
+    Ok(onboarding)
 }
 
 /// Fields for the License Enforcement canonical view-model.
@@ -1495,7 +1527,7 @@ pub async fn get_product_license_onboarding_state(
 ) -> AppResult<ProductLicenseOnboardingState> {
     let record = load_state_record(&state).await?;
     if let Some(record) = record {
-        Ok(onboarding_state_from_record(&record))
+        onboarding_state_of(&state.db, &record).await
     } else {
         Ok(ProductLicenseOnboardingState {
             complete: false,
@@ -2531,6 +2563,7 @@ async fn record_claim_locked(
             .as_ref()
             .is_some_and(|claim| forced_update_lift_allowed(current.as_ref(), claim, authority)),
         mobile_enrolment,
+        phone_policy_refreshed_at: None,
     };
     if let Some(claim) = parsed_claim {
         if claim.force_update_required.unwrap_or(false) {
@@ -2994,8 +3027,9 @@ pub(crate) async fn mobile_enrolment_binding<C: ConnectionTrait>(db: &C) -> AppR
 /// The stored activation token whatever the licence status says, on a phone only. For the final
 /// upload and wipe confirmation of a removed phone (`sync::transport::removal`): the server keeps
 /// accepting it on those two routes after every other call is refused, so a denial recorded
-/// meanwhile must not hide it. And for the tenant-status check of a phone past its offline grace
-/// (`SyncWorker::check_expired_contact`), which has no sync token left. Never returned to the webview.
+/// meanwhile must not hide it. For the tenant-status check of a phone past its offline grace
+/// (`SyncWorker::check_expired_contact`), which has no sync token left. And to know whether an answer
+/// to a licence refresh still concerns the stored activation. Never returned to the webview.
 pub(crate) async fn stored_activation_token(db: &DatabaseConnection) -> AppResult<Option<String>> {
     Ok(load_state_record_from_db(db)
         .await?
@@ -3063,8 +3097,8 @@ pub async fn sync_activation_bearer_token(db: &DatabaseConnection) -> AppResult<
 
 /// Records that the licence server just accepted this phone: `tenant_id` is the organisation its
 /// tenant-status answer named and `token` the activation token it was asked with (the sync worker's
-/// check, phones only: a phone never runs the PC's policy refresh, so without this its offline grace
-/// counted from the enrolment and always ended). Whether the contact was renewed.
+/// check, phones only: its licence refresh, [`record_phone_policy_refresh`], runs once a day, and an
+/// offline grace may be as short as an hour). Whether the contact was renewed.
 ///
 /// Only the two dates the offline grace counts from change: never the status, the terms, the token
 /// or the enrolment. Nothing is renewed, so nothing is lifted, when:
@@ -3099,6 +3133,224 @@ pub(crate) async fn renew_phone_licence_contact(
     record.reconciliation.last_success_at = Some(now);
     persist_state_record_in(db, None, &record, "phone licence contact renewed").await?;
     Ok(true)
+}
+
+/// How often a phone refreshes its licence: its activation token lives 30 days, and only a refresh
+/// makes the licence server replace it (one older than 7 days, or any at an operator's request).
+const PHONE_POLICY_REFRESH_HOURS: i64 = 24;
+
+/// The activation a phone may refresh now ([`phone_licence_to_refresh`]).
+pub(crate) struct PhoneLicence {
+    pub token: String,
+    /// The last recorded refresh is a day old or more ([`phone_refresh_due`]).
+    pub refresh_due: bool,
+}
+
+/// The licence record of this device as stored, `None` when it is missing or reads only in its legacy
+/// form: writing that form back would lose the enrolment binding (`licence_record_is_legacy`).
+async fn unabridged_state_record(db: &DatabaseConnection) -> AppResult<Option<ProductLicenseStateRecord>> {
+    let row = settings::get_setting(db, PRODUCT_LICENSE_ONBOARDING_KEY, PRODUCT_LICENSE_SCOPE).await?;
+    Ok(row.and_then(|row| serde_json::from_str(&row.setting_value_json).ok()))
+}
+
+/// Whether the daily licence refresh of a phone is due: the last recorded one, or the activation when
+/// there is none yet, is [`PHONE_POLICY_REFRESH_HOURS`] old. A date this phone cannot read, or one in
+/// the future (its clock was set back), counts as due.
+fn phone_refresh_due(record: &ProductLicenseStateRecord, now: DateTime<Utc>) -> bool {
+    let last = record
+        .phone_policy_refreshed_at
+        .as_deref()
+        .unwrap_or(&record.submitted_at);
+    parse_instant(last).is_none_or(|at| at > now || now - at >= Duration::hours(PHONE_POLICY_REFRESH_HOURS))
+}
+
+/// The activation this phone may refresh (sync worker, phones only). `None` without a complete
+/// activation, while a denial is recorded (a refresh never lifts one), and for a record that could
+/// not be written back whole: the server must not replace a token this phone cannot store.
+pub(crate) async fn phone_licence_to_refresh(db: &DatabaseConnection) -> AppResult<Option<PhoneLicence>> {
+    let Some(record) = unabridged_state_record(db).await? else {
+        return Ok(None);
+    };
+    if !record_has_valid_activation_claim(&record) || !stored_status_is_usable(&record) {
+        return Ok(None);
+    }
+    let refresh_due = phone_refresh_due(&record, Utc::now());
+    Ok(record.activation_claim.map(|claim| PhoneLicence {
+        token: claim.activation_token.trim().to_string(),
+        refresh_due,
+    }))
+}
+
+/// The body of a phone's policy refresh. The class is stated whatever the build: absent means
+/// desktop, which the server refuses for a phone.
+pub(crate) fn phone_policy_refresh_body() -> String {
+    let mut body = serde_json::json!({ "device_class": "mobile" });
+    let version = running_app_version();
+    if well_formed_app_version(version) {
+        body["app_version"] = serde_json::Value::from(version);
+    }
+    body.to_string()
+}
+
+/// What became of a 2xx answer to a phone's policy refresh ([`record_phone_policy_refresh`]).
+#[derive(Debug, PartialEq, Eq)]
+pub(crate) enum PhoneRefreshRecord {
+    /// The activation token of the answer is stored: it may be used.
+    Recorded,
+    /// The stored activation is no longer the one the refresh was sent for: the answer is ignored.
+    AnotherActivation,
+    /// Not an answer for this activation: nothing was changed. Why, without any token.
+    NotThisActivation(String),
+}
+
+/// Records the licence server's 2xx answer to a policy refresh sent with `token` (the sync worker of
+/// a phone; a PC records its own through `apply_product_license_reconciliation_in`). The token is
+/// committed before this returns, so before anything can use it: the server keeps the replaced one
+/// until then, and a phone that stops in between asks again and gets the same new token.
+///
+/// A phone has no administrator signed in, so what the answer may change is decided here:
+/// - the **token**, only for the very activation stored here and only when it is bound to it
+///   (`activation_token_bound`, the rule of a signed-out PC);
+/// - the **contact** the offline grace counts from, unless a denial is recorded;
+/// - the **claim terms**, which nothing signs, each only when it keeps or reduces the stored one
+///   ([`phone_terms_kept_or_reduced`]): a later expiry, more phones, a higher edition or a longer
+///   grace leaves the stored term, and no longer keeps the token and the contact from being renewed;
+/// - the **entitlement envelope**, which the licence server signs, extended terms included
+///   ([`phone_envelope_acceptable`]).
+///
+/// Never changed: the status and its denial (a recorded denial stays, and only the token is renewed
+/// then), the enrolment, the names shown, the update channel, and the forced-update terms: recorded
+/// as on a PC, a forced update would lock a phone in the field, and no rule asks for that.
+pub(crate) async fn record_phone_policy_refresh(
+    db: &DatabaseConnection,
+    token: &str,
+    answer: &str,
+) -> AppResult<PhoneRefreshRecord> {
+    let answered = answered_token(answer);
+    let (claim, envelope) = match claim_of_answer(answer, token, "policy refresh") {
+        Ok(read) => read,
+        Err(why) => {
+            let secrets = [(token, TOKEN_MARKER), (answered.as_str(), TOKEN_MARKER)];
+            return Ok(PhoneRefreshRecord::NotThisActivation(without_secrets(why, &secrets)));
+        }
+    };
+    let _record_lock = LICENCE_RECORD_LOCK.lock().await;
+    let Some(mut record) = unabridged_state_record(db).await? else {
+        return Ok(PhoneRefreshRecord::AnotherActivation);
+    };
+    let Some(stored) = record
+        .activation_claim
+        .clone()
+        .filter(|c| activation_claim_is_complete(c) && c.activation_token.trim() == token.trim())
+    else {
+        return Ok(PhoneRefreshRecord::AnotherActivation);
+    };
+    let same_activation = stored.tenant_id == claim.tenant_id
+        && stored.license_id == claim.license_id
+        && stored.machine_fingerprint == claim.machine_fingerprint;
+    if !same_activation
+        || !canonical_id(&claim.activation_token)
+        || !activation_token_bound(&stored, &claim.activation_token, server_time_of(envelope.as_ref()))
+    {
+        return Ok(PhoneRefreshRecord::NotThisActivation(
+            "The policy refresh answer is not for the activation of this phone.".to_string(),
+        ));
+    }
+
+    let now = Utc::now().to_rfc3339();
+    let mut envelope = envelope;
+    let mut renewed = stored;
+    if stored_status_is_usable(&record) {
+        phone_terms_kept_or_reduced(&mut renewed, &claim);
+        record.last_reconciled_at = Some(now.clone());
+        record.reconciliation.last_success_at = Some(now.clone());
+        if let Some(incoming) = &envelope {
+            if !phone_envelope_acceptable(db, incoming).await? {
+                tracing::warn!(
+                    event = "phone_entitlement_envelope_not_taken",
+                    envelope_id = %incoming.envelope_id,
+                    "The entitlement envelope of a phone's licence refresh is not taken; the one in force stays"
+                );
+                envelope = None;
+            }
+        }
+    } else {
+        envelope = None;
+    }
+    renewed.activation_token = claim.activation_token;
+    record.activation_claim = Some(renewed);
+    record.phone_policy_refreshed_at = Some(now);
+    persist_state_record_in(db, None, &record, "phone licence refreshed").await?;
+    apply_claim_entitlement_envelope(db, envelope).await?;
+    Ok(PhoneRefreshRecord::Recorded)
+}
+
+/// Takes into `kept` (the claim stored on a phone) each term of `incoming` that keeps or reduces it,
+/// with the comparisons of [`claim_terms_extended`]. The forced-update terms and the update channel
+/// are left out ([`record_phone_policy_refresh`]).
+fn phone_terms_kept_or_reduced(kept: &mut ProductActivationClaimRecord, incoming: &ProductActivationClaimRecord) {
+    if !term_extended(
+        kept.expires_at.as_deref(),
+        incoming.expires_at.as_deref(),
+        instant_raised,
+    ) {
+        kept.expires_at.clone_from(&incoming.expires_at);
+    }
+    if !term_extended(kept.device_limit, incoming.device_limit, |s, i| i > s) {
+        kept.device_limit = incoming.device_limit;
+    }
+    if !term_extended(
+        claim_edition(kept.license_tier.as_deref(), kept.license_plan.as_deref()),
+        claim_edition(incoming.license_tier.as_deref(), incoming.license_plan.as_deref()),
+        edition_raised,
+    ) {
+        kept.license_tier.clone_from(&incoming.license_tier);
+        kept.license_plan.clone_from(&incoming.license_plan);
+    }
+    if !term_extended(kept.offline_grace_hours, incoming.offline_grace_hours, |s, i| i > s) {
+        kept.offline_grace_hours = incoming.offline_grace_hours;
+    }
+    if !restriction_lifted(
+        kept.trust_revocation_disconnects_immediately,
+        incoming.trust_revocation_disconnects_immediately,
+    ) {
+        kept.trust_revocation_disconnects_immediately = incoming.trust_revocation_disconnects_immediately;
+    }
+    if !restriction_lifted(
+        kept.reconnect_requires_fresh_heartbeat,
+        incoming.reconnect_requires_fresh_heartbeat,
+    ) {
+        kept.reconnect_requires_fresh_heartbeat = incoming.reconnect_requires_fresh_heartbeat;
+    }
+}
+
+/// Whether a phone takes the entitlement envelope of its own licence refresh, extended terms included.
+/// Without it a phone whose licence was renewed stays "not licensed" from the old expiry on, and
+/// nobody on a phone may accept the new one. Fail-closed: only when its signature verifies with the
+/// keys of this build, it is not older than the verified one in force, and the one in force is an
+/// active one: an envelope that suspended or revoked the entitlements is a recorded denial and stays.
+///
+/// The signature names no organisation (`envelope_extended`). What ties the envelope to this phone is
+/// where it comes from: the answer of the licence server to this phone's own token, received in Rust
+/// (no command or screen can hand one in), in which the token is bound to the stored activation. That
+/// is why this rule is not the PC's, whose claims a signed-out person can bring.
+async fn phone_envelope_acceptable(
+    db: &DatabaseConnection,
+    incoming: &crate::entitlements::domain::EntitlementEnvelopeInput,
+) -> AppResult<bool> {
+    if !envelope_signature_verified(incoming) {
+        return Ok(false);
+    }
+    let Some(stored) = load_active_envelope(db).await? else {
+        // Without a recorded choice the entitlements in force are read from the envelopes themselves.
+        let in_force = crate::entitlements::queries::get_entitlement_summary(db).await?;
+        return Ok(!matches!(in_force.state.as_str(), "suspended" | "revoked"));
+    };
+    let not_older = match (parse_instant(&stored.issued_at), parse_instant(&incoming.issued_at)) {
+        (Some(stored), Some(incoming)) => incoming >= stored,
+        _ => false,
+    };
+    Ok(stored.state == "active" && (not_older || !stored.verified))
 }
 
 /// Whether this device is activated but past its offline grace: sync has no token then
@@ -3148,7 +3400,7 @@ async fn activation_bearer_token_when(
 
 /// Licence policy refresh on the control API: the stored activation renewed without taking a
 /// device slot.
-const POLICY_REFRESH_PATH: &str = "/api/v1/activation/policy-refresh";
+pub(crate) const POLICY_REFRESH_PATH: &str = "/api/v1/activation/policy-refresh";
 /// Longest app version the licence server accepts.
 const APP_VERSION_MAX_LEN: usize = 32;
 /// Longest server error body kept in a policy-refresh result (the technical details on screen).

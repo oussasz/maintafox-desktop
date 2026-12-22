@@ -299,6 +299,7 @@ fn test_timing() -> SyncTiming {
         retry_max: Duration::from_millis(200),
         blocked_recheck: Duration::from_millis(50),
         network_wake_min_spacing: Duration::from_millis(10),
+        phone_refresh_recheck: Duration::from_secs(15 * 60),
         media_retry_base: Duration::from_millis(20),
         media_retry_max: Duration::from_millis(200),
         timeouts: ClientTimeouts {
@@ -2384,6 +2385,11 @@ mod phone_removal {
     }
 }
 
+// ── A phone's licence refresh (`SyncWorker::refresh_when_due`) ─────────────────────────────────────
+
+#[path = "phone_refresh_tests.rs"]
+mod phone_licence_refresh;
+
 // ── A phone's licence contact (`SyncWorker::renew_licence_contact`, `check_expired_contact`) ───────
 //
 // The production licence access on an enrolled phone whose licence has its real offline grace: only
@@ -2421,7 +2427,7 @@ mod phone_licence_contact {
     }
 
     /// The production worker: the licence decides the access. `phone`: on a phone, or on a PC.
-    fn licensed_worker(
+    pub(super) fn licensed_worker(
         db: &DatabaseConnection,
         base_url: &str,
         timing: SyncTiming,
@@ -2447,7 +2453,7 @@ mod phone_licence_contact {
         ok(json!({ "tenant_id": "tenant-1", "is_initialized": true }))
     }
 
-    async fn stored(db: &DatabaseConnection) -> Value {
+    pub(super) async fn stored(db: &DatabaseConnection) -> Value {
         serde_json::to_value(stored_licence_record_for_tests(db).await.expect("record")).expect("json")
     }
 
