@@ -7,6 +7,7 @@ import type { MobileLanguage, MobileT } from "../i18n";
 
 import { isolate } from "./bidi";
 import { formatDateTime } from "./format";
+import { permitTypeText } from "./list-labels";
 import { toUserError } from "./user-error";
 import { woStatusText } from "./wo-status";
 
@@ -103,6 +104,30 @@ export function engineReasons(err: unknown): EngineReason[] {
   });
 }
 
+/**
+ * The engine's missing permit types, each named as the screen names a required permit. Null when the
+ * codes and the names cannot be paired (a name the plant typed with a comma in it).
+ */
+function missingPermitNames(
+  params: Record<string, string>,
+  t: MobileT,
+  language: MobileLanguage,
+): string | null {
+  const codes = params["missing_types"]?.split(", ");
+  const names = params["missing_type_names"]?.split(", ");
+  if (!codes || !names || codes.length !== names.length) return null;
+  return codes
+    .map((code, i) => {
+      const type = {
+        permit_type_code: code,
+        permit_type_name: names[i] ?? "",
+        permit_type_name_ar: null,
+      };
+      return isolate(permitTypeText(type, language, t));
+    })
+    .join(language === "ar" ? "، " : ", ");
+}
+
 /** Values placed in a sentence: dates and statuses in the app language, names isolated for RTL. */
 function sentenceParams(
   params: Record<string, string>,
@@ -115,6 +140,8 @@ function sentenceParams(
       out[key] = woStatusText({ status_code: value, status_label: null }, t) ?? value;
     } else if (key === "expiresAt" || key === "expires_at" || key === "planned_end") {
       out[key] = isolate(formatDateTime(value, language) ?? value);
+    } else if (key === "missing_type_names") {
+      out[key] = missingPermitNames(params, t, language) ?? isolate(value);
     } else {
       out[key] = isolate(value);
     }
