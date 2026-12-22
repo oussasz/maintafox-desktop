@@ -361,9 +361,10 @@ pub(crate) async fn after_suspension_check(
     // work already running when the window began (its last change before is a start). The history of
     // a change not applied here, refused or still waiting (`wo::execution_actor_sync::HISTORY_REFUSED`,
     // `HISTORY_AHEAD`), never says that the work had stopped: the work order still runs here. Such a
-    // start still counts: someone may be working. So does a waiting hold that a later row leaves: a
-    // pause received together with its resume changes no status here and keeps that mark, but the work
-    // did stop.
+    // start still counts: someone may be working. So does a waiting hold received together with its
+    // own resume: that version changes no status here and both rows keep that mark, but the work did
+    // stop. Its own resume: no other pause began in between, and no version of the work order as late as
+    // that resume was refused or still waits here (work orders are applied before suspensions).
     let changes = conn
         .query_all(Statement::from_sql_and_values(
             DbBackend::Sqlite,
@@ -375,12 +376,25 @@ pub(crate) async fn after_suspension_check(
                                             OR (i.rejection_code = ? AND NOT (t.to_status = 'on_hold' \
                                                 AND EXISTS (SELECT 1 FROM wo_state_transition_log n \
                                                              WHERE n.wo_id = t.wo_id AND n.from_status = 'on_hold' \
-                                                               AND julianday(n.acted_at) >= julianday(t.acted_at))))))) \
+                                                               AND n.to_status = 'in_progress' \
+                                                               AND julianday(n.acted_at) >= julianday(t.acted_at) \
+                                                               AND NOT EXISTS (SELECT 1 FROM wo_state_transition_log m \
+                                                                     WHERE m.wo_id = t.wo_id AND m.id <> t.id \
+                                                                       AND m.from_status = 'in_progress' \
+                                                                       AND julianday(m.acted_at) >= julianday(t.acted_at) \
+                                                                       AND julianday(m.acted_at) < julianday(n.acted_at)) \
+                                                               AND NOT EXISTS (SELECT 1 FROM sync_inbox v \
+                                                                     WHERE v.entity_type = 'work_orders' AND v.entity_sync_id = ? \
+                                                                       AND v.apply_status <> 'applied' \
+                                                                       AND COALESCE(CASE WHEN json_valid(v.payload_json) \
+                                                                             THEN julianday(json_extract(v.payload_json, '$.updated_at')) \
+                                                                                  >= julianday(n.acted_at) END, 1)))))))) \
              ORDER BY t.acted_at, t.id",
             [
                 wo_id.into(),
                 crate::wo::execution_actor_sync::HISTORY_REFUSED.into(),
                 crate::wo::execution_actor_sync::HISTORY_AHEAD.into(),
+                wo_sync.into(),
             ],
         ))
         .await?;
