@@ -1,7 +1,9 @@
 import { fireEvent, render, screen } from "@testing-library/react";
+import type * as ReactI18next from "react-i18next";
 import { MemoryRouter, Route, Routes, useLocation } from "react-router-dom";
 import { describe, expect, it, vi } from "vitest";
 
+import { i18n, initI18n } from "@/i18n";
 import enPlanning from "@/i18n/locale-data/en/planning.json";
 import frPlanning from "@/i18n/locale-data/fr/planning.json";
 import type { CandidateConflictSummary, ScheduleCandidate } from "@shared/ipc-types";
@@ -25,7 +27,8 @@ function lookup(key: string): string | undefined {
   return typeof value === "string" ? value : undefined;
 }
 
-vi.mock("react-i18next", () => ({
+vi.mock("react-i18next", async (importOriginal) => ({
+  ...(await importOriginal<typeof ReactI18next>()),
   useTranslation: () => ({
     t: (key: string, opts?: Record<string, unknown>) =>
       (
@@ -211,6 +214,25 @@ describe("conflict reasons", () => {
         tPlanning,
       ),
     ).toBe("Amine Haddad lacks a qualification this job asks for: Habilitation B2, CACES.");
+  });
+
+  it("names the permit's status by its label, not the stored word", async () => {
+    initI18n();
+    await i18n.changeLanguage("en");
+    await i18n.loadNamespaces("permits");
+    expect(
+      conflictReasonText(
+        {
+          conflict_type: "permit_not_ready",
+          reason_code: "PERMIT_IN_PREPARATION",
+          severity: "warning",
+          details_json: JSON.stringify({ permit_code: "PTW-7", status: "pending_review" }),
+        },
+        tPlanning,
+      ),
+    ).toBe(
+      "Permit PTW-7 is being prepared (Pending review); it must be active before the work starts.",
+    );
   });
 
   it("falls back to the conflict label for an unknown reason or unreadable details", () => {

@@ -75,6 +75,8 @@ export const ISSUE_NAMESPACES = [
   "messaging",
   // Not coded refusals: the readable names of the rights a refused action needs (app-error.ts).
   "admin",
+  // Not coded refusals either: the permit statuses a permit refusal names (permit-status-text.ts).
+  "permits",
 ] as const;
 
 export type EagerNamespace = (typeof EAGER_NAMESPACES)[number];

@@ -10,6 +10,7 @@ import {
   RESOURCE_TIMELINE_HORIZON_PRESETS,
   absenceTimelineState,
 } from "@/design-system/resource-timeline-tokens";
+import { permitStatusText } from "@/lib/permit-status-text";
 import type {
   ConflictReason,
   CreateScheduleCommitmentInput,
@@ -1035,6 +1036,9 @@ export function conflictReasonText(reason: ConflictReason, t: TFunction<"plannin
   const params: Record<string, unknown> = {};
   for (const [key, value] of Object.entries(details)) {
     params[key] = Array.isArray(value) ? stringList(value).join(", ") : value;
+  }
+  if (reason.conflict_type === "permit_not_ready" && typeof params["status"] === "string") {
+    params["status"] = permitStatusText(params["status"]);
   }
   const skills = stringList(details["required_skills"]);
   const missing = stringList(details["missing"]).map((m) =>

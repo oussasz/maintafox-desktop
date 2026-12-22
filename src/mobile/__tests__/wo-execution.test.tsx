@@ -196,6 +196,24 @@ describe("executing a work order", () => {
     expect(calls("add_labor")).toHaveLength(0);
   });
 
+  it("names the permit that is not active, never the engine's status word", async () => {
+    await open(
+      engine(order({ status_code: "ready" }), {
+        start_wo: () => {
+          const params = { permit: "PTW-0004", status: "draft" };
+          throw {
+            code: "VALIDATION_FAILED",
+            message: "Permit PTW-0004 is 'draft'",
+            details: [{ code: "PERMIT_NOT_ACTIVE", params, message: "Permit PTW-0004 is 'draft'" }],
+          };
+        },
+      }),
+    );
+    fireEvent.click(await screen.findByRole("button", { name: /Démarrer l'intervention/ }));
+    expect(await screen.findByText(/PTW-0004.*n'est pas actif/)).toBeTruthy();
+    expect(screen.queryByText(/draft/)).toBeNull();
+  });
+
   it("pauses with a reason from the reference data and stops the running time", async () => {
     const wo = order({ status_code: "in_progress" });
     await open(
