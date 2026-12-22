@@ -952,6 +952,7 @@ export function CommitDialog({
                   horizonStart={horizonStart}
                   horizonEnd={horizonEnd}
                   timeRangeHighlights={highlights}
+                  restDays={gantt?.rest_days}
                   selectedItemIds={[PLANNING_PROPOSED_ITEM_ID]}
                   emptyTitle={t("commitment.previewEmpty")}
                   className="min-h-[260px] flex-1"

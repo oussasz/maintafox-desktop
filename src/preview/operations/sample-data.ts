@@ -328,6 +328,7 @@ export const OPERATIONS_ANSWERS: Record<string, (args: Args) => unknown> = {
       available_minutes: available,
       has_critical_block: critical,
       block_types: critical ? ["sick_leave"] : [],
+      is_site_rest_day: false,
     })),
   list_retired_equipment_reviews: () => ({ items: [], closed_count: 0 }),
   list_urgency_levels: () => SAMPLE_URGENCY,

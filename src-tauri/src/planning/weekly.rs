@@ -85,7 +85,7 @@ pub async fn site_week(db: &impl ConnectionTrait, site: i64, day: NaiveDate) -> 
             HashMap::from([("site_id".to_string(), site.to_string())]),
         )
     })?;
-    let holidays: BTreeSet<NaiveDate> = site_holidays(db, site, week_start, week_end)
+    let holidays: BTreeSet<NaiveDate> = site_holidays(db, Some(site), week_start, week_end)
         .await?
         .into_iter()
         .collect();

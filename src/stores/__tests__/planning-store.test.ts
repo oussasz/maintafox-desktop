@@ -232,6 +232,7 @@ function makeGantt(overrides: Partial<PlanningGanttSnapshot> = {}): PlanningGant
     assignee_lanes: [],
     crew_lanes: [],
     proposed_work_orders: [],
+    rest_days: [],
     ...overrides,
   };
 }

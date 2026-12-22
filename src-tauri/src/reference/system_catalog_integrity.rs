@@ -628,7 +628,12 @@ async fn ensure_work_part_unused_reason_reference_catalog(db: &impl ConnectionTr
 
 const ORG_SCHEDULE_CLASSES: &[SeedValue] = &[SeedValue {
     metadata_json: Some(r#"{"shift_pattern_code":"DAY_SHIFT","is_continuous":false}"#),
-    ..seed("DAY_SHIFT", "Journée normale", 1, "schedule_class")
+    ..seed(
+        crate::reference::schedule_patterns::DEFAULT_SCHEDULE_CLASS_CODE,
+        "Journée normale",
+        1,
+        "schedule_class",
+    )
 }];
 
 async fn ensure_org_schedule_class_reference_catalog(db: &impl ConnectionTrait) -> AppResult<()> {

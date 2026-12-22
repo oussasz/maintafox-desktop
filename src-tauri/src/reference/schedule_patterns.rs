@@ -11,6 +11,8 @@ use crate::errors::{AppError, AppResult};
 use crate::reference::{domains, sets, values};
 
 pub const SCHEDULE_CLASS_DOMAIN_CODE: &str = "ORG.SCHEDULE_CLASS";
+/// The day timetable every database is delivered with.
+pub const DEFAULT_SCHEDULE_CLASS_CODE: &str = "DAY_SHIFT";
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct ScheduleDayPattern {
@@ -254,7 +256,10 @@ pub async fn seed_default_details_if_schedule_class(
     Ok(())
 }
 
-async fn load_details(db: &DatabaseConnection, reference_value_id: i64) -> AppResult<Vec<ScheduleDayPattern>> {
+pub(crate) async fn load_details(
+    db: &impl ConnectionTrait,
+    reference_value_id: i64,
+) -> AppResult<Vec<ScheduleDayPattern>> {
     let rows = db
         .query_all(Statement::from_sql_and_values(
             DbBackend::Sqlite,

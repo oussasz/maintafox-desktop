@@ -70,7 +70,7 @@
   --rt-canvas-bg: var(--surface-1);
   --rt-border: var(--surface-border);
   --rt-grid-line: var(--dv-grid);
-  --rt-weekend: color-mix(in srgb, var(--surface-2) 80%, transparent);
+  --rt-rest-day: color-mix(in srgb, var(--surface-2) 80%, transparent);
   --rt-item-radius: 8px;
   --rt-min-height: 240px;
 
@@ -236,9 +236,18 @@
   border-left: 1px solid var(--rt-border);
 }
 
+/*
+ * Rest days come from the site calendar (`restDays`), never from the library's weekday classes: its
+ * own stylesheet paints every Saturday and Sunday cream. This reset has the same specificity as the
+ * rest-day and state rules below, so it must stay before them.
+ */
 .mf-resource-timeline .react-calendar-timeline .rct-vertical-lines .rct-vl.rct-day-0,
 .mf-resource-timeline .react-calendar-timeline .rct-vertical-lines .rct-vl.rct-day-6 {
-  background: var(--rt-weekend);
+  background: transparent;
+}
+
+.mf-resource-timeline .react-calendar-timeline .rct-vertical-lines .rct-vl.mf-rt-col--rest-day {
+  background: var(--rt-rest-day);
 }
 
 /* A month or a year wider than the view keeps its name at the visible edge. */

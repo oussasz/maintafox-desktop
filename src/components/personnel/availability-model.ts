@@ -63,6 +63,15 @@ export function deriveCellState(row: AvailabilityCalendarEntry): AvailabilityCel
   return "free";
 }
 
+/** Days off on the site of every person listed (weekly rest days and holidays). */
+export function sharedRestDays(entries: AvailabilityCalendarEntry[]): string[] {
+  const days = new Map<string, boolean>();
+  for (const { work_date, is_site_rest_day } of entries) {
+    days.set(work_date, (days.get(work_date) ?? true) && is_site_rest_day);
+  }
+  return [...days].filter(([, off]) => off).map(([day]) => day);
+}
+
 export interface AvailabilityPersonRow {
   personnel_id: number;
   employee_code: string;
