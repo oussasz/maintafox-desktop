@@ -261,8 +261,7 @@ impl ControlPlaneClient {
         self.send_raw(path, request, token).await
     }
 
-    /// `GET {path}` with the same contract as [`Self::post_json_raw`]. Groundwork for the phone
-    /// enrolment status and device list calls (no caller yet in this change).
+    /// `GET {path}` with the same contract as [`Self::post_json_raw`].
     pub async fn get_json_raw(&self, path: &str, token: Option<&str>) -> Result<(u16, String), TransportError> {
         let request = self.http.get(format!("{}{path}", self.base_url));
         self.send_raw(path, request, token).await

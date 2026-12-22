@@ -176,7 +176,11 @@ last attempt, next attempt, pending/dead-letter/conflict counts, media counts, l
 (`sync_activation_bearer_token`) and no command returns it for sync. It is given while the activation
 is active, or degraded (the last licence check got no licence answer) inside the offline grace: the
 server judges the token at each exchange. Past the grace the worker is `blocked`
-(`offline_grace_expired`); a denial or no activation is `not_activated`.
+(`offline_grace_expired`); a denial or no activation is `not_activated`. The grace counts from the
+last contact with the licence server. A PC renews it with its licence screen's policy refresh. A phone
+has no such screen: the worker's tenant-status check (every 15 minutes, and at every blocked re-check
+once past the grace) renews it when the server answers 2xx with the organisation of the stored
+activation, for the stored token and with no denial stored; any other answer renews nothing.
 
 ### Outbox versioning (protocol v2 rules, applied locally since Phase 2.2)
 

@@ -4,7 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { mockInvoke } from "@/test/mocks/tauri";
 
 import { SLOW_HINT_MS, UI_DEADLINE_MS } from "../lib/ui-deadline";
-import { ActivationGate } from "../screens/ActivationGate";
+import { ActivationGate, LICENCE_RECHECK_MS } from "../screens/ActivationGate";
 
 import { type IpcHandlers, ipcAnswering, renderMobile, sentence } from "./helpers";
 
@@ -406,4 +406,120 @@ describe("activation gate never waits forever", () => {
     await submitCode();
     expect(screen.getByText("Serveur injoignable")).toBeInTheDocument();
   });
+});
+
+describe("a licence not checked for longer than the offline grace", () => {
+  /** What the engine answers past the grace (`onboarding_state_from_record`). */
+  const GRACE_EXPIRED = {
+    complete: true,
+    status: "denied_offline_grace_expired",
+    pending_online_validation: true,
+    deny_reason_code: "offline_grace_expired",
+    deny_message: "No contact with the licence server since 2026-12-18T08:00:00Z.",
+    tenant_id: "tnt-1",
+  };
+  const SIGN_IN = { tenant_id: "tnt-1", has_tenant_admin: true, plant_join: "sign_in" };
+  const wakeCalls = () => mockInvoke.mock.calls.filter(([cmd]) => cmd === "report_network_online");
+
+  function expectLicenceCheckScreen() {
+    expect(
+      screen.getByRole("heading", { name: "Vérification de la licence nécessaire" }),
+    ).toBeInTheDocument();
+    expect(screen.getByText(/Connectez le téléphone à Internet/)).toBeInTheDocument();
+    expect(screen.getByText(/Rien de ce qui est enregistré .* n'est perdu/)).toBeInTheDocument();
+    // Never the enrolment: a new code would not help, and the phone is still enrolled.
+    expect(screen.queryByRole("button", { name: "Scanner le QR code" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Saisir le code" })).toBeNull();
+    expect(screen.queryByText("FLOW")).toBeNull();
+  }
+
+  beforeEach(() => {
+    vi.useFakeTimers();
+    mockInvoke.mockReset();
+    vi.spyOn(console, "error").mockImplementation(() => undefined);
+  });
+  afterEach(() => {
+    vi.restoreAllMocks();
+    vi.useRealTimers();
+  });
+
+  it("asks for the internet, never for an enrolment, and opens by itself once checked", async () => {
+    let checked = false;
+    renderGate({
+      get_product_license_onboarding_state: () => (checked ? ACTIVATED : GRACE_EXPIRED),
+      get_activation_bootstrap_state: () => SIGN_IN,
+    });
+    await advance(0);
+    expectLicenceCheckScreen();
+    await advance(60_000);
+    expectLicenceCheckScreen();
+
+    checked = true;
+    await advance(3000);
+    expect(screen.getByText("FLOW")).toBeInTheDocument();
+  });
+
+  it("'Réessayer' and the return of the network ask the engine to check now", async () => {
+    renderGate({
+      get_product_license_onboarding_state: () => GRACE_EXPIRED,
+      report_network_online: () => null,
+    });
+    await advance(0);
+    expect(wakeCalls()).toHaveLength(0);
+
+    fireEvent.click(screen.getByRole("button", { name: "Réessayer" }));
+    await advance(0);
+    expect(wakeCalls()).toHaveLength(1);
+    expect(screen.getByText("Vérification de la licence…")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Réessayer" })).toBeDisabled();
+
+    await advance(LICENCE_RECHECK_MS);
+    expectLicenceCheckScreen();
+    expect(screen.queryByText("Vérification de la licence…")).toBeNull();
+    expect(screen.getByRole("button", { name: "Réessayer" })).toBeEnabled();
+
+    fireEvent(window, new Event("online"));
+    await advance(0);
+    expect(wakeCalls()).toHaveLength(2);
+  });
+
+  it("a failed recheck keeps the screen", async () => {
+    let failing = false;
+    renderGate({
+      get_product_license_onboarding_state: () => {
+        if (failing) throw { code: "DATABASE_ERROR", message: "locked" };
+        return GRACE_EXPIRED;
+      },
+      report_network_online: () => {
+        throw { code: "INTERNAL_ERROR", message: "no worker" };
+      },
+    });
+    await advance(0);
+    failing = true;
+    fireEvent.click(screen.getByRole("button", { name: "Réessayer" }));
+    await advance(2 * LICENCE_RECHECK_MS);
+    expectLicenceCheckScreen();
+    expect(screen.getByRole("button", { name: "Réessayer" })).toBeEnabled();
+  });
+
+  it.each([
+    ["denied_revoked", "activation_revoked"],
+    ["denied_expired", "license_expired"],
+    ["denied_invalid", "license_denied"],
+  ])(
+    "another denial (%s) still shows the refusal on the enrolment screen",
+    async (status, code) => {
+      renderGate({
+        get_product_license_onboarding_state: () => ({
+          ...GRACE_EXPIRED,
+          status,
+          deny_reason_code: code,
+        }),
+      });
+      await advance(0);
+      expect(screen.getByRole("alert")).toBeInTheDocument();
+      expect(screen.getByRole("button", { name: "Scanner le QR code" })).toBeEnabled();
+      expect(screen.queryByText("Vérification de la licence nécessaire")).toBeNull();
+    },
+  );
 });

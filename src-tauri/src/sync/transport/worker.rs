@@ -2,7 +2,9 @@
 //!
 //! One cycle:
 //! 1. Stop early when sync is paused, not licensed, not activated, or the server refused this
-//!    activation token (it waits for another token, e.g. after the licence check re-claims).
+//!    activation token (it waits for another token, e.g. after the licence check re-claims). A phone
+//!    past its offline grace first asks the licence server whether it is still accepted
+//!    (`check_expired_contact`) and goes on when it is.
 //! 2. Without a v2 delta checkpoint, bootstrap with a scope `all` snapshot.
 //! 3. Exchange until the server has nothing more (`has_more`) and the outbox is drained:
 //!    - the request (idempotency key + exact body + outbox ids) is stored before it is sent, so a
@@ -68,8 +70,9 @@ pub const SYNC_RETRY_MAX_DELAY: Duration = Duration::from_secs(5 * 60);
 pub const SYNC_RETRY_JITTER_RATIO: f64 = 0.25;
 /// How often a blocked worker (not activated, not licensed, token refused) re-reads local state.
 pub const SYNC_BLOCKED_RECHECK_INTERVAL: Duration = Duration::from_secs(60);
-/// A network `online` event wakes an offline worker, but never sooner than this after the last
-/// attempt started (a flapping network must not hammer the server).
+/// A network `online` event wakes an offline worker (and a phone waiting for its licence contact,
+/// `network_wakes`), but never sooner than this after the last attempt started (a flapping network
+/// must not hammer the server).
 pub const SYNC_NETWORK_WAKE_MIN_SPACING: Duration = Duration::from_secs(5);
 /// Connection set-up limit; past it the server counts as unreachable.
 pub const SYNC_CONNECT_TIMEOUT: Duration = Duration::from_secs(20);
@@ -107,7 +110,8 @@ pub const SYNC_MAX_PAUSE_MINUTES: u32 = 24 * 60;
 pub const BLOCKER_NOT_LICENSED: &str = "not_licensed";
 pub const BLOCKER_NOT_ACTIVATED: &str = "not_activated";
 /// Activated, but without contact with the licence server for longer than the offline grace: sync
-/// starts again after the next successful licence check.
+/// starts again after the next successful licence check (a PC's licence screen; on a phone, this
+/// worker's own check, `check_expired_contact`).
 pub const BLOCKER_OFFLINE_GRACE_EXPIRED: &str = "offline_grace_expired";
 pub const BLOCKER_ACTIVATION_REFUSED: &str = "activation_refused";
 pub const BLOCKER_TENANT_MISMATCH: &str = "tenant_config_mismatch";
@@ -119,10 +123,12 @@ pub const BLOCKER_PHONE_REMOVED: &str = "phone_removed";
 pub const BLOCKER_PHONE_LOCKED: &str = "phone_locked";
 
 /// How often a phone asks the server whether it was removed, when nothing else it sent this
-/// cycle would have told it: its push-only exchanges keep working once it is removed.
+/// cycle would have told it: its push-only exchanges keep working once it is removed. A positive
+/// answer also renews its licence contact, so this must stay far below the shortest offline grace
+/// (1 h). Past the grace the phone asks at each blocked re-check instead.
 pub const REMOVAL_PROBE_INTERVAL: Duration = Duration::from_secs(15 * 60);
 /// A read-only route every activated device may call: answered `device_wipe_required` or
-/// `activation_revoked` to a removed phone.
+/// `activation_revoked` to a removed phone, and with the organisation to an accepted one.
 const REMOVAL_PROBE_PATH: &str = "/api/v1/activation/tenant-status";
 
 #[derive(Debug, Clone, Copy)]
@@ -605,6 +611,17 @@ fn join_wake_at(outcome: &CycleOutcome, started: Instant, ended: Instant, timing
     }
 }
 
+/// Whether the return of the network brings the next cycle forward (`SyncCommand::NetworkOnline`):
+/// after a cycle the network stopped, and on a phone that waits past its offline grace for an answer
+/// of the licence server. A PC past its grace asks from its licence screen, not from this worker.
+fn network_wakes(outcome: &CycleOutcome, phone: bool) -> bool {
+    match outcome {
+        CycleOutcome::Offline { .. } | CycleOutcome::Retry { .. } => true,
+        CycleOutcome::Blocked { reason, .. } => phone && reason == BLOCKER_OFFLINE_GRACE_EXPIRED,
+        _ => false,
+    }
+}
+
 /// Mirrors the server's `assertTenantOwnsObjectKey`: `{env}/media/{tenant}/…`.
 fn object_key_in_tenant(object_key: &str, tenant_id: &str) -> bool {
     let parts: Vec<&str> = object_key.split('/').collect();
@@ -755,7 +772,7 @@ impl SyncWorker {
                         }
                         Some(SyncCommand::Reevaluate) => break,
                         Some(SyncCommand::NetworkOnline) => {
-                            if matches!(outcome, CycleOutcome::Offline { .. } | CycleOutcome::Retry { .. }) {
+                            if network_wakes(&outcome, self.phone) {
                                 deadline = deadline.min(cycle_started + self.timing.network_wake_min_spacing);
                             }
                         }
@@ -905,7 +922,14 @@ impl SyncWorker {
         // is still the same at the end (`after_complete_pull`), so a swap of activation during the
         // cycle can never record the fact for the wrong organisation (`plant_join`).
         let pulled_for = crate::commands::product_license::get_activation_claim_tenant_id(&self.db).await?;
-        let token = match self.access.access(&self.db).await? {
+        let mut access = self.access.access(&self.db).await?;
+        let mut contact_error = None;
+        if self.phone && access == SyncAccess::OfflineGraceExpired {
+            contact_error = self.check_expired_contact().await?;
+            // Granted now when the server accepted this phone; otherwise still blocked below.
+            access = self.access.access(&self.db).await?;
+        }
+        let token = match access {
             SyncAccess::NotLicensed => {
                 return Ok(CycleOutcome::Blocked {
                     reason: BLOCKER_NOT_LICENSED.to_string(),
@@ -921,7 +945,7 @@ impl SyncWorker {
             SyncAccess::OfflineGraceExpired => {
                 return Ok(CycleOutcome::Blocked {
                     reason: BLOCKER_OFFLINE_GRACE_EXPIRED.to_string(),
-                    error: None,
+                    error: contact_error,
                 })
             }
             SyncAccess::Granted { token } => token,
@@ -1093,15 +1117,63 @@ impl SyncWorker {
 
     /// Asks the server whether it still accepts this phone (a read-only route every activated
     /// device may call; answered `device_wipe_required` or `activation_revoked` to a removed one).
+    /// A positive answer renews the phone's licence contact.
     async fn probe_once(&self, token: &str) -> Probe {
         match self.client.get_json_raw(REMOVAL_PROBE_PATH, Some(token)).await {
-            Ok((status, _)) if (200..300).contains(&status) => Probe::Accepted,
+            Ok((status, body)) if (200..300).contains(&status) => {
+                self.renew_licence_contact(token, &body).await;
+                Probe::Accepted
+            }
             Ok((status, body)) => match removal::kind_of_refusal_body(status, &body) {
                 Some(kind) => Probe::Refused(kind),
                 None => Probe::Unanswered(worker_error(&super::client::http_error(status, &body, None))),
             },
             Err(e) => Probe::Unanswered(worker_error(&e)),
         }
+    }
+
+    /// Renews the phone's last licence contact on the licence server's own positive answer to
+    /// `token`: a tenant-status answer naming the organisation this phone is activated for. Any other
+    /// 2xx (a captive portal's page, another answer) proves no contact and renews nothing. A renewal
+    /// that cannot be stored is logged: the next check tries again.
+    async fn renew_licence_contact(&self, token: &str, body: &str) {
+        use crate::commands::product_license::{renew_phone_licence_contact, ActivationTenantStatus};
+        if !self.phone {
+            return;
+        }
+        let Ok(answer) = serde_json::from_str::<ActivationTenantStatus>(body) else {
+            warn!(target: "maintafox::sync", "the tenant-status answer is not the licence server's; licence contact not renewed");
+            return;
+        };
+        match renew_phone_licence_contact(&self.db, token, &answer.tenant_id).await {
+            Ok(true) => {}
+            Ok(false) => {
+                warn!(target: "maintafox::sync", "the stored activation does not take this licence contact; not renewed");
+            }
+            Err(e) => error!(target: "maintafox::sync", "cannot renew the phone's licence contact: {e}"),
+        }
+    }
+
+    /// Past its offline grace a phone has no sync token, and nothing else on it asks the licence
+    /// server: this asks, with the stored token, at each blocked re-check. Accepted, the contact is
+    /// renewed and sync may go on; removed, the removal is noted as after any other check; no answer
+    /// or another refusal changes nothing. Why the server did not accept, for the status.
+    async fn check_expired_contact(&self) -> AppResult<Option<SyncWorkerError>> {
+        let Some(token) = crate::commands::product_license::stored_activation_token(&self.db).await? else {
+            return Ok(None);
+        };
+        // This is the removal check too: the cycle that goes on does not ask twice.
+        if let Ok(mut last) = self.removal_probed_at.lock() {
+            *last = Some(Instant::now());
+        }
+        Ok(match self.probe_once(&token).await {
+            Probe::Accepted => None,
+            Probe::Refused(kind) => {
+                self.note_removal_kind(kind);
+                None
+            }
+            Probe::Unanswered(error) => Some(error),
+        })
     }
 
     /// The next cycle asks the server whether this phone was removed, whatever the interval: an
@@ -2334,6 +2406,22 @@ mod tests {
 
     fn timing() -> SyncTiming {
         SyncTiming::production()
+    }
+
+    #[test]
+    fn the_network_wakes_a_phone_waiting_for_its_licence_contact_but_not_a_pc() {
+        let blocked = |reason: &str| CycleOutcome::Blocked {
+            reason: reason.to_string(),
+            error: None,
+        };
+        let offline = CycleOutcome::Offline { error: offline_error() };
+        for phone in [true, false] {
+            assert!(network_wakes(&offline, phone));
+            assert_eq!(network_wakes(&blocked(BLOCKER_OFFLINE_GRACE_EXPIRED), phone), phone);
+            assert!(!network_wakes(&blocked(BLOCKER_ACTIVATION_REFUSED), phone));
+            assert!(!network_wakes(&blocked(BLOCKER_PHONE_LOCKED), phone));
+            assert!(!network_wakes(&CycleOutcome::Synced { more_work: false }, phone));
+        }
     }
 
     #[test]

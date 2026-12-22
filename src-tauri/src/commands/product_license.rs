@@ -61,7 +61,7 @@ pub enum ProductLicenseActivationStatus {
     DeniedForceUpdateRequired,
     DeniedInvalid,
     /// No successful contact with the control plane within the licence's `offline_grace_hours`.
-    /// Derived on read (see `effective_status`); cleared by the next successful reconciliation.
+    /// Derived on read (see `effective_status`); cleared by the next successful contact.
     DeniedOfflineGraceExpired,
 }
 
@@ -689,8 +689,10 @@ fn commercial_edition_from_claim(claim: &ProductActivationClaimRecord) -> Option
 
 const OFFLINE_GRACE_EXPIRED_CODE: &str = "offline_grace_expired";
 
-/// Last successful contact with the control plane (falls back to the last reconciliation for
-/// records written before `last_success_at` existed).
+/// Last successful contact with the control plane: the last accepted licence claim or policy
+/// refresh or, on a phone, the last positive tenant-status answer
+/// ([`renew_phone_licence_contact`]). Falls back to the last reconciliation for records written
+/// before `last_success_at` existed.
 fn last_contact_at(record: &ProductLicenseStateRecord) -> Option<&str> {
     record
         .reconciliation
@@ -709,14 +711,20 @@ fn offline_grace_deadline(record: &ProductLicenseStateRecord) -> Option<DateTime
     Some(last_contact + Duration::hours(i64::from(hours)))
 }
 
-/// Status as enforced now: a usable activation (active or degraded) whose offline grace window has
-/// ended is reported as `DeniedOfflineGraceExpired` until the next successful reconciliation.
-fn effective_status(record: &ProductLicenseStateRecord, now: DateTime<Utc>) -> ProductLicenseActivationStatus {
-    let usable = matches!(
+/// Whether the stored status is a usable activation (active, or degraded: the last licence check got
+/// no licence answer), i.e. no denial: the only statuses the offline grace applies to.
+fn stored_status_is_usable(record: &ProductLicenseStateRecord) -> bool {
+    matches!(
         record.status,
         ProductLicenseActivationStatus::Active | ProductLicenseActivationStatus::DegradedApiUnavailable
-    );
-    if usable && offline_grace_deadline(record).is_some_and(|deadline| now > deadline) {
+    )
+}
+
+/// Status as enforced now: a usable activation (active or degraded) whose offline grace window has
+/// ended is reported as `DeniedOfflineGraceExpired` until the next successful contact
+/// ([`last_contact_at`]).
+fn effective_status(record: &ProductLicenseStateRecord, now: DateTime<Utc>) -> ProductLicenseActivationStatus {
+    if stored_status_is_usable(record) && offline_grace_deadline(record).is_some_and(|deadline| now > deadline) {
         ProductLicenseActivationStatus::DeniedOfflineGraceExpired
     } else {
         record.status.clone()
@@ -2983,10 +2991,11 @@ pub(crate) async fn mobile_enrolment_binding<C: ConnectionTrait>(db: &C) -> AppR
         .and_then(|record| record.mobile_enrolment))
 }
 
-/// The stored activation token whatever the licence status says, for the final upload and wipe
-/// confirmation of a removed phone (`sync::transport::removal`): the server keeps accepting it on
-/// those two routes after every other call is refused, so a denial recorded meanwhile must not
-/// hide it. Never returned to the webview.
+/// The stored activation token whatever the licence status says, on a phone only. For the final
+/// upload and wipe confirmation of a removed phone (`sync::transport::removal`): the server keeps
+/// accepting it on those two routes after every other call is refused, so a denial recorded
+/// meanwhile must not hide it. And for the tenant-status check of a phone past its offline grace
+/// (`SyncWorker::check_expired_contact`), which has no sync token left. Never returned to the webview.
 pub(crate) async fn stored_activation_token(db: &DatabaseConnection) -> AppResult<Option<String>> {
     Ok(load_state_record_from_db(db)
         .await?
@@ -3052,8 +3061,48 @@ pub async fn sync_activation_bearer_token(db: &DatabaseConnection) -> AppResult<
     .await
 }
 
-/// Whether this PC is activated but past its offline grace: sync has no token then
-/// ([`sync_activation_bearer_token`]) until the next successful licence check.
+/// Records that the licence server just accepted this phone: `tenant_id` is the organisation its
+/// tenant-status answer named and `token` the activation token it was asked with (the sync worker's
+/// check, phones only: a phone never runs the PC's policy refresh, so without this its offline grace
+/// counted from the enrolment and always ended). Whether the contact was renewed.
+///
+/// Only the two dates the offline grace counts from change: never the status, the terms, the token
+/// or the enrolment. Nothing is renewed, so nothing is lifted, when:
+/// - the stored status is a denial (`stored_status_is_usable`): only the offline grace, which is
+///   derived from these dates and never stored, ends with a new contact;
+/// - the stored activation is no longer the one the server answered for (another token or
+///   organisation: replaced, reset or enrolled again while the request ran);
+/// - the record reads only in its legacy form (`licence_record_is_legacy`): writing it back would
+///   lose the enrolment binding for good, and the phone would erase itself as bound to nobody.
+pub(crate) async fn renew_phone_licence_contact(
+    db: &DatabaseConnection,
+    token: &str,
+    tenant_id: &str,
+) -> AppResult<bool> {
+    let _record_lock = LICENCE_RECORD_LOCK.lock().await;
+    let Some(row) = settings::get_setting(db, PRODUCT_LICENSE_ONBOARDING_KEY, PRODUCT_LICENSE_SCOPE).await? else {
+        return Ok(false);
+    };
+    let Ok(mut record) = serde_json::from_str::<ProductLicenseStateRecord>(&row.setting_value_json) else {
+        return Ok(false);
+    };
+    let answered_for_this_activation = record.activation_claim.as_ref().is_some_and(|claim| {
+        activation_claim_is_complete(claim)
+            && claim.activation_token.trim() == token.trim()
+            && claim.tenant_id.trim() == tenant_id.trim()
+    });
+    if !answered_for_this_activation || !stored_status_is_usable(&record) {
+        return Ok(false);
+    }
+    let now = Utc::now().to_rfc3339();
+    record.last_reconciled_at = Some(now.clone());
+    record.reconciliation.last_success_at = Some(now);
+    persist_state_record_in(db, None, &record, "phone licence contact renewed").await?;
+    Ok(true)
+}
+
+/// Whether this device is activated but past its offline grace: sync has no token then
+/// ([`sync_activation_bearer_token`]) until the next successful contact ([`last_contact_at`]).
 pub(crate) async fn activation_offline_grace_expired(db: &DatabaseConnection) -> AppResult<bool> {
     Ok(load_state_record_from_db(db)
         .await?
@@ -4342,6 +4391,43 @@ pub(crate) async fn record_enrolled_claim_for_tests(
         .ok_or_else(|| AppError::Internal(anyhow::anyhow!("test activation not recorded")))?;
     record.mobile_enrolment = binding.cloned();
     persist_state_record_in(db, None, &record, "test enrolment").await
+}
+
+/// Tests: gives the stored activation the offline grace of a real licence (`hours`) and `last_contact`
+/// as its last contact with the licence server.
+#[cfg(test)]
+pub(crate) async fn set_licence_contact_for_tests(
+    db: &DatabaseConnection,
+    hours: u32,
+    last_contact: &str,
+) -> AppResult<()> {
+    edit_licence_record_for_tests(db, |record| {
+        if let Some(claim) = record.activation_claim.as_mut() {
+            claim.offline_grace_hours = Some(hours);
+        }
+        record.last_reconciled_at = Some(last_contact.to_string());
+        record.reconciliation.last_success_at = Some(last_contact.to_string());
+    })
+    .await
+}
+
+/// Tests: changes the stored licence record in place.
+#[cfg(test)]
+pub(crate) async fn edit_licence_record_for_tests(
+    db: &DatabaseConnection,
+    edit: impl FnOnce(&mut ProductLicenseStateRecord),
+) -> AppResult<()> {
+    let mut record = stored_licence_record_for_tests(db).await?;
+    edit(&mut record);
+    persist_state_record_in(db, None, &record, "test: record edited").await
+}
+
+/// Tests: the stored licence record.
+#[cfg(test)]
+pub(crate) async fn stored_licence_record_for_tests(db: &DatabaseConnection) -> AppResult<ProductLicenseStateRecord> {
+    load_state_record_from_db(db)
+        .await?
+        .ok_or_else(|| AppError::Internal(anyhow::anyhow!("test activation not recorded")))
 }
 
 /// A phone joins with its administrator's enrolment (QR or typed code), never with the licence key.

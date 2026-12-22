@@ -6,8 +6,10 @@ use serde_json::{json, Value};
 
 use super::super::policy_refresh_tests::{start_stub, SIGNED_OUT};
 use super::super::{
-    load_state_record_from_db, mobile_enrolment_binding, record_activation_claim_for_tests,
-    refresh_product_activation_policy_in, reset_to_first_run_in, PolicyRefreshResult, ProductLicenseActivationStatus,
+    effective_status, licence_record_is_legacy, load_state_record_from_db, mobile_enrolment_binding,
+    record_activation_claim_for_tests, refresh_product_activation_policy_in, renew_phone_licence_contact,
+    reset_to_first_run_in, set_licence_contact_for_tests, PolicyRefreshResult, ProductLicenseActivationStatus,
+    PRODUCT_LICENSE_ONBOARDING_KEY, PRODUCT_LICENSE_SCOPE,
 };
 use super::*;
 use crate::commands::mobile_enrolment::qr_payload;
@@ -18,6 +20,8 @@ const TOKEN: &str = "Zx9_kq-3TfA0bVw7LmN4pR8sYc2dE6gH1jKoU5iXzQa";
 const TENANT: &str = "tenant-phones";
 const FINGERPRINT: &str = "fp-phone-1";
 const DEVICE_TOKEN: &str = "device-token-phone-77ab";
+/// Every redeem answer carries the licence's offline grace (72 h unless the console changed it).
+const OFFLINE_GRACE_HOURS: u32 = 72;
 
 fn phone() -> PhoneIdentity {
     PhoneIdentity {
@@ -63,6 +67,7 @@ fn redeem_answer() -> Value {
         "activation_token": DEVICE_TOKEN,
         "edition": "professional",
         "company_name": "Usine Téléphones",
+        "offline_grace_hours": OFFLINE_GRACE_HOURS,
         "is_initialized": false,
         "enrolment": {
             "enrolment_id": "enr-41",
@@ -257,6 +262,7 @@ async fn a_redeemed_qr_activates_the_phone_bound_to_its_person_without_a_licence
     let claim = record.activation_claim.as_ref().expect("claim");
     assert_eq!(claim.activation_token, DEVICE_TOKEN);
     assert_eq!(claim.machine_fingerprint, FINGERPRINT);
+    assert_eq!(claim.offline_grace_hours, Some(OFFLINE_GRACE_HOURS));
     let binding = mobile_enrolment_binding(&db).await.expect("binding").expect("bound");
     assert_eq!(binding.enrolment_id, "enr-41");
     assert_eq!(binding.person_sync_id, "person-sync-7");
@@ -397,8 +403,14 @@ async fn the_binding_survives_a_licence_refresh_and_goes_with_the_reset() {
 
     let refresh = start_stub(
         200,
-        json!({ "tenant_id": TENANT, "license_id": "lic-phones", "machine_fingerprint": FINGERPRINT, "edition": "professional" })
-            .to_string(),
+        json!({
+            "tenant_id": TENANT,
+            "license_id": "lic-phones",
+            "machine_fingerprint": FINGERPRINT,
+            "edition": "professional",
+            "offline_grace_hours": OFFLINE_GRACE_HOURS,
+        })
+        .to_string(),
     )
     .await;
     let result = refresh_product_activation_policy_in(&db, SIGNED_OUT, &refresh.base_url, Some("1.2.3"))
@@ -412,6 +424,78 @@ async fn the_binding_survives_a_licence_refresh_and_goes_with_the_reset() {
     reset_to_first_run_in(&db, &session, "test").await.expect("reset");
     assert_eq!(mobile_enrolment_binding(&db).await.expect("binding"), None);
     assert!(load_state_record_from_db(&db).await.expect("load").is_none());
+}
+
+// ── The licence contact after the enrolment ─────────────────────────────────────────────────────
+
+/// An enrolled phone never runs the PC's policy refresh: its offline grace counts from the enrolment
+/// until the licence server answers for it again, which ends the block and keeps the enrolment.
+#[tokio::test]
+async fn an_enrolled_phone_past_its_offline_grace_recovers_with_a_new_contact() {
+    let db = crate::db::test_db::seeded().await;
+    let stub = start_stub(200, redeem_answer().to_string()).await;
+    redeem_mobile_enrolment_in(&db, SIGNED_OUT, &stub.base_url, &qr(&stub.base_url), &phone())
+        .await
+        .expect("redeemed");
+    let later = chrono::Utc::now() + chrono::Duration::hours(i64::from(OFFLINE_GRACE_HOURS) + 1);
+    let record = load_state_record_from_db(&db).await.expect("load").expect("record");
+    assert_eq!(
+        effective_status(&record, later),
+        ProductLicenseActivationStatus::DeniedOfflineGraceExpired
+    );
+
+    set_licence_contact_for_tests(&db, OFFLINE_GRACE_HOURS, "2020-01-01T00:00:00Z")
+        .await
+        .expect("last contact");
+    assert!(renew_phone_licence_contact(&db, DEVICE_TOKEN, TENANT)
+        .await
+        .expect("renewal"));
+    let record = load_state_record_from_db(&db).await.expect("load").expect("record");
+    assert_eq!(
+        effective_status(&record, chrono::Utc::now()),
+        ProductLicenseActivationStatus::Active
+    );
+    let binding = mobile_enrolment_binding(&db).await.expect("binding");
+    assert_eq!(binding.map(|b| b.person_sync_id).as_deref(), Some("person-sync-7"));
+}
+
+/// A record readable only in its legacy form is never written back by a contact: written back, its
+/// lost enrolment would read as "bound to nobody" and the phone would erase itself.
+#[tokio::test]
+async fn a_contact_never_rewrites_a_legacy_licence_record() {
+    let db = crate::db::test_db::seeded().await;
+    let legacy = json!({
+        "key_sha256": "legacy",
+        "submitted_at": "2026-01-01T00:00:00Z",
+        "pending_online_validation": false,
+        "activation_claim": {
+            "tenant_id": TENANT,
+            "license_id": "lic-phones",
+            "machine_fingerprint": FINGERPRINT,
+            "activation_token": DEVICE_TOKEN,
+        },
+    })
+    .to_string();
+    crate::settings::set_setting(
+        &db,
+        PRODUCT_LICENSE_ONBOARDING_KEY,
+        PRODUCT_LICENSE_SCOPE,
+        &legacy,
+        None,
+        "test: legacy record",
+    )
+    .await
+    .expect("stored");
+    assert!(licence_record_is_legacy(&db).await.expect("legacy"));
+
+    assert!(!renew_phone_licence_contact(&db, DEVICE_TOKEN, TENANT)
+        .await
+        .expect("renewal"));
+    let row = crate::settings::get_setting(&db, PRODUCT_LICENSE_ONBOARDING_KEY, PRODUCT_LICENSE_SCOPE)
+        .await
+        .expect("read")
+        .expect("row");
+    assert_eq!(row.setting_value_json, legacy, "left as it was");
 }
 
 // ── A lost answer ───────────────────────────────────────────────────────────────────────────────

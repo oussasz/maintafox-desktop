@@ -21,6 +21,7 @@ import {
   getProductLicenseOnboardingState,
   requestPlantJoin,
 } from "@/services/product-license-service";
+import { reportNetworkOnline } from "@/services/sync-service";
 import { toErrorMessage as toErrorText } from "@/utils/errors";
 
 import { useRemovalNotice } from "../hooks/removal-notice";
@@ -43,11 +44,22 @@ type Phase =
   | { kind: "error"; error: UserError }
   | { kind: "enrol"; denied: UserError | null }
   | { kind: "enrolled"; result: MobileEnrolmentRedeemed }
+  | { kind: "licenceCheck" }
   | { kind: "plant"; join: PlantJoinState; actionError: UserError | null }
   | { kind: "ready" };
 
-/** How often the "joining the plant" screen asks the engine again. */
+/** How often the "joining the plant" and "check the licence" screens ask the engine again. */
 const JOIN_POLL_MS = 3000;
+
+/**
+ * The phone is activated, but its licence was not checked for longer than the offline grace. Not a
+ * refusal: the engine's sync worker asks the licence server by itself, and the status is active
+ * again as soon as the server answers.
+ */
+const LICENCE_CHECK_NEEDED = "denied_offline_grace_expired";
+
+/** How long "Try again" shows that a check is running (the engine spaces its checks by 5 s). */
+export const LICENCE_RECHECK_MS = 8000;
 
 /** Onboarding steps shown as progress dots: enrolment, plant, sign-in. */
 export const ONBOARDING_STEPS = 3;
@@ -80,6 +92,7 @@ export function ActivationGate({ children }: { children: ReactNode }) {
   const [formError, setFormError] = useState<UserError | null>(null);
   const requestedJoin = useRef(false);
   const [slow, setSlow] = useState(false);
+  const [recheckAt, setRecheckAt] = useState<number | null>(null);
 
   const refresh = useCallback(async () => {
     try {
@@ -87,6 +100,12 @@ export function ActivationGate({ children }: { children: ReactNode }) {
         getProductLicenseOnboardingState(),
         "activation.state",
       );
+      if (onboarding.complete && onboarding.status === LICENCE_CHECK_NEEDED) {
+        setPhase((current) =>
+          current.kind === "licenceCheck" ? current : { kind: "licenceCheck" },
+        );
+        return;
+      }
       if (!onboarding.complete || onboarding.status.startsWith("denied")) {
         let denied: UserError | null = null;
         if (onboarding.status.startsWith("denied")) {
@@ -117,10 +136,12 @@ export function ActivationGate({ children }: { children: ReactNode }) {
       }
     } catch (err) {
       const error = toUserError(err, "activation.state", "activation");
-      // While the plant is downloading, a failed check keeps the download screen with a banner.
-      setPhase((current) =>
-        current.kind === "plant" ? { ...current, actionError: error } : { kind: "error", error },
-      );
+      // While the plant is downloading, a failed check keeps the download screen with a banner; the
+      // licence check screen stays as it is and asks again.
+      setPhase((current) => {
+        if (current.kind === "plant") return { ...current, actionError: error };
+        return current.kind === "licenceCheck" ? current : { kind: "error", error };
+      });
     }
   }, []);
 
@@ -157,6 +178,30 @@ export function ActivationGate({ children }: { children: ReactNode }) {
     const timer = setInterval(() => void refresh(), JOIN_POLL_MS);
     return () => clearInterval(timer);
   }, [plantJoin, refresh]);
+
+  // The engine asks the licence server; this screen follows its answer, and tells it at once when the
+  // network is back or the person asks for a check.
+  const checkingLicence = phase.kind === "licenceCheck";
+  const recheckLicence = useCallback(() => {
+    setRecheckAt(Date.now());
+    void reportNetworkOnline().catch((err: unknown) =>
+      console.error("[maintafox-mobile] licence check not requested", err),
+    );
+  }, []);
+  useEffect(() => {
+    if (!checkingLicence) return;
+    const timer = setInterval(() => void refresh(), JOIN_POLL_MS);
+    window.addEventListener("online", recheckLicence);
+    return () => {
+      clearInterval(timer);
+      window.removeEventListener("online", recheckLicence);
+    };
+  }, [checkingLicence, refresh, recheckLicence]);
+  useEffect(() => {
+    if (recheckAt === null) return;
+    const timer = setTimeout(() => setRecheckAt(null), LICENCE_RECHECK_MS);
+    return () => clearTimeout(timer);
+  }, [recheckAt]);
 
   // A slow answer: after a few seconds the screen says so.
   const waiting = busy || phase.kind === "loading";
@@ -293,6 +338,25 @@ export function ActivationGate({ children }: { children: ReactNode }) {
             void refresh();
           }}
         />
+      </OnboardingScreen>
+    );
+  }
+
+  if (phase.kind === "licenceCheck") {
+    return (
+      <OnboardingScreen title={t("activation.licenceCheckTitle")} language>
+        <Hero
+          icon={<WifiOff size={40} strokeWidth={2.2} aria-hidden />}
+          title={t("activation.licenceCheckTitle")}
+          text={t("activation.licenceCheckText")}
+        />
+        <Banner tone="info">{t("activation.licenceCheckKept")}</Banner>
+        {recheckAt !== null ? <Progress text={t("activation.licenceChecking")} /> : null}
+        <Actions>
+          <Button disabled={recheckAt !== null} onClick={recheckLicence}>
+            {t("common.retry")}
+          </Button>
+        </Actions>
       </OnboardingScreen>
     );
   }
