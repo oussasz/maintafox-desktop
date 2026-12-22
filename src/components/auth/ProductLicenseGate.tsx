@@ -162,6 +162,11 @@ export function ProductLicenseGate({ children }: ProductLicenseGateProps) {
    * inside this gate's children, which a denied licence replaces. So the gate shows them itself.
    */
   const session = useSession();
+  const signedInUserId = session.info?.user_id ?? null;
+  // Hidden for this session only: the next person, or the next sign-in, is told again.
+  useEffect(() => {
+    setOverdueRefusalHidden(false);
+  }, [signedInUserId]);
   /** The session state last read again after a licence refusal (see `showLicenceRefusal`). */
   const recheckedSessionRef = useRef<SessionInfo | null>(null);
 
@@ -357,7 +362,6 @@ export function ProductLicenseGate({ children }: ProductLicenseGateProps) {
       setWarning(null);
       setStepUpRetry(null);
       setOverdueRefusal(null);
-      if (origin === "login") setOverdueRefusalHidden(false);
       let reclaimed = false;
       try {
         // Prefer policy-refresh (no slot consumption) when a local activation token exists.
@@ -523,6 +527,7 @@ export function ProductLicenseGate({ children }: ProductLicenseGateProps) {
     setError(null);
     setWarning(null);
     setStepUpRetry(null);
+    setOverdueRefusal(null);
     setInitializeRetryPending(false);
     const preview = pendingPreview;
     /** The activation itself; throws a refusal so the identity check can run it again. */

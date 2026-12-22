@@ -1362,6 +1362,23 @@ describe("ProductLicenseGate", () => {
     },
   );
 
+  it("tells the next person again after someone hid the waiting licence update", async () => {
+    refusedUpdateLastAppliedHoursAgo("LICENSE_EXTENSION_ADMIN_REQUIRED", 25);
+    await screen.findByRole("alert");
+    await waitFor(() => {
+      expect(useSessionStore.getState().info?.user_id).toBe(adminSession.user_id);
+    });
+    fireEvent.click(screen.getByRole("button", { name: "session.singleAdministrator.dismiss" }));
+    expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+
+    act(() => {
+      useSessionStore.setState({
+        info: { ...adminSession, user_id: (adminSession.user_id ?? 0) + 1 },
+      });
+    });
+    expect(await screen.findByRole("alert")).toBeInTheDocument();
+  });
+
   it("never records licence data this PC refused as malformed as a network failure", async () => {
     setUpDueActiveDevice();
     // Signed in, the session still usable: it is read again once after the refusal, not in a loop.
