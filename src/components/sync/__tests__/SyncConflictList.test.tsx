@@ -448,3 +448,90 @@ describe("conflict reason minimum follows the server", () => {
     expect(screen.queryByRole("button", { name: /sync\.panel\.action\./ })).not.toBeInTheDocument();
   });
 });
+
+describe("a lock recorded as taken off elsewhere", () => {
+  const card = {
+    ...conflict,
+    entity_type: "permit_isolations",
+    conflict_type: "PERMIT_REMOVAL_LOCK_NOT_REMOVED",
+    recommended_action: "review",
+    lock_removal: {
+      lock: "MCC-1 breaker (L-12)",
+      permit: "PTW-2026-000041",
+      off_here: false,
+      unknown_here: false,
+      permit_ended_here: false,
+    },
+  };
+
+  it("is kept only once the box is ticked, and the confirmation is sent", async () => {
+    inbox = [card];
+    mockRefresh.mockResolvedValue(undefined);
+    mockResolve.mockResolvedValue(undefined);
+    render(<SyncConflictList />);
+
+    expect(await screen.findByTestId("conflict-lock-removal")).toHaveTextContent(
+      "sync.lockRemoval.toCheck",
+    );
+    expect(screen.queryByRole("button", { name: "sync.panel.action.dismiss" })).toBeNull();
+
+    const open = () =>
+      fireEvent.click(
+        screen.getAllByRole("button", { name: "sync.panel.action.accept_local" })[0] as HTMLElement,
+      );
+    open();
+    const box = await screen.findByRole("checkbox", { name: "sync.confirm.lockChecked" });
+    expect(box).not.toBeChecked();
+    fireEvent.change(screen.getByRole("textbox", { name: /sync.reason.label/ }), {
+      target: { value: "Cadenas vu sur place, bien posé" },
+    });
+    const confirm = screen
+      .getAllByRole("button", { name: "sync.panel.action.accept_local" })
+      .at(-1) as HTMLElement;
+    expect(confirm).toBeDisabled();
+    fireEvent.click(box);
+    expect(confirm).toBeEnabled();
+    fireEvent.click(confirm);
+    await waitFor(() =>
+      expect(mockResolve).toHaveBeenCalledWith({
+        conflict_id: 3,
+        expected_row_version: 2,
+        action: "accept_local",
+        resolution_note: "Cadenas vu sur place, bien posé",
+        lock_checked_on_site: true,
+      }),
+    );
+
+    // Opened again: the box is unticked.
+    await waitFor(() => expect(screen.queryByRole("checkbox")).toBeNull());
+    open();
+    expect(await screen.findByRole("checkbox")).not.toBeChecked();
+  });
+
+  it("asks nothing more for the other choices", async () => {
+    inbox = [card];
+    mockRefresh.mockResolvedValue(undefined);
+    render(<SyncConflictList />);
+    fireEvent.click(await screen.findByRole("button", { name: "sync.panel.action.escalate" }));
+    expect(await screen.findByRole("textbox")).toBeInTheDocument();
+    expect(screen.queryByRole("checkbox")).toBeNull();
+  });
+
+  it("says what to do about a lock this PC does not know", async () => {
+    inbox = [
+      {
+        ...card,
+        recommended_action: "accept_local",
+        lock_removal: { ...card.lock_removal, unknown_here: true },
+      },
+    ];
+    mockRefresh.mockResolvedValue(undefined);
+    render(<SyncConflictList />);
+    expect(await screen.findByTestId("conflict-lock-removal")).toHaveTextContent(
+      "sync.lockRemoval.unknownHere",
+    );
+    expect(screen.queryByRole("button", { name: /accept_local/ })).toBeNull();
+    // A choice that is not offered is not recommended either.
+    expect(screen.queryByText("sync.panel.recommended")).toBeNull();
+  });
+});

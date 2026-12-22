@@ -162,6 +162,18 @@ const SyncConflictRecordSchema = z.object({
     .nullable()
     .optional()
     .default(null),
+  /** The received version records that a lock was taken off: which lock, and what this PC holds of it. */
+  lock_removal: z
+    .object({
+      lock: z.string(),
+      permit: z.string().nullable(),
+      off_here: z.boolean(),
+      unknown_here: z.boolean(),
+      permit_ended_here: z.boolean(),
+    })
+    .nullable()
+    .optional()
+    .default(null),
   created_at: z.string(),
   updated_at: z.string(),
 });

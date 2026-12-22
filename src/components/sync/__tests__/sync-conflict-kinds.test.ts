@@ -19,6 +19,7 @@ import {
   SETTLED_AT_ORIGIN_CONFLICT_KINDS,
   clashingNumber,
   conflictActions,
+  needsLockCheck,
 } from "../sync-conflict-display";
 
 describe("sync conflict kinds", () => {
@@ -248,5 +249,52 @@ describe("number clash", () => {
     expect(clashingNumber(clash({ gr_number: "BR-8AR2-0003" }))).toBe("BR-8AR2-0003");
     expect(clashingNumber(clash({ order_code: "REP-8AR2-0004" }))).toBe("REP-8AR2-0004");
     expect(clashingNumber(clash({ title: "no number" }))).toBeNull();
+  });
+});
+
+describe("a lock recorded as taken off elsewhere (the server's rules, sync::queries)", () => {
+  const removal = {
+    lock: "MCC-1 breaker (L-12)",
+    permit: "PTW-2026-000041",
+    off_here: false,
+    unknown_here: false,
+    permit_ended_here: false,
+  };
+  const choices = (triage: boolean, state: Partial<typeof removal>) =>
+    conflictActions("PERMIT_REMOVAL_LOCK_NOT_REMOVED", triage, "permit_isolations", null, {
+      ...removal,
+      ...state,
+    });
+
+  it("is not dismissed while its permit is live and the lock not off here", () => {
+    expect(choices(false, {})).toEqual(["accept_local", "accept_remote", "escalate"]);
+    expect(choices(true, {})).toEqual(["accept_local", "accept_remote", "retry_later", "escalate"]);
+  });
+
+  it("has nothing to keep when the lock is unknown here", () => {
+    expect(choices(false, { unknown_here: true })).toEqual(["accept_remote", "escalate"]);
+    expect(choices(false, { unknown_here: true, permit_ended_here: true })).toEqual([
+      "accept_remote",
+      "escalate",
+      "dismiss",
+    ]);
+  });
+
+  it("offers the usual choices once the lock is off here or the permit has ended here", () => {
+    const usual = conflictActions("CONCURRENT_EDIT", false, "permit_isolations", null);
+    expect(choices(false, { off_here: true })).toEqual(usual);
+    expect(choices(false, { permit_ended_here: true })).toEqual(usual);
+  });
+
+  it("asks for the check on site to keep it, unless the lock is off here too", () => {
+    const card = (state: Partial<typeof removal>) =>
+      ({ lock_removal: { ...removal, ...state } }) as SyncConflictRecord;
+    expect(needsLockCheck(card({}), "accept_local")).toBe(true);
+    expect(needsLockCheck(card({ permit_ended_here: true }), "accept_local")).toBe(true);
+    expect(needsLockCheck(card({ off_here: true }), "accept_local")).toBe(false);
+    expect(needsLockCheck(card({}), "escalate")).toBe(false);
+    expect(needsLockCheck({ lock_removal: null } as SyncConflictRecord, "accept_local")).toBe(
+      false,
+    );
   });
 });

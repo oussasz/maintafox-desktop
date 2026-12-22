@@ -88,6 +88,11 @@
     "codeClash": "Le numéro {{number}} est déjà utilisé sur cet appareil par un autre enregistrement (numéroté sur deux appareils avant les codes d'appareil, ou deux appareils partagent un code). Renuméroter donne à l'enregistrement de cet appareil un nouveau numéro de cet appareil ; l'enregistrement reçu garde {{number}}. Rien n'est renommé sans votre choix.",
     "usernameClash": "Le même identifiant « {{username}} » a été créé sur deux PC. Renommez l'un des deux comptes (Utilisateurs) sur le PC qui l'a créé, puis synchronisez. Si vous avez renommé le compte de ce PC, prenez ensuite le compte reçu.",
     "countHeldRecord": "Comptage {{session}} — compté et approuvé par {{counter}}, passé en stock le {{postedAt}}",
+    "lockRemoval": {
+      "toCheck": "Cadenas {{lock}} (permis {{permit}}) : retrait signalé par un autre poste, à contrôler sur place. S'il est posé, gardez la version de cet appareil ; s'il est retiré, enregistrez son retrait sur le permis. Aucun travail ne démarre sous ce permis d'ici là.",
+      "unknownHere": "Cadenas {{lock}} (permis {{permit}}) : retrait signalé par un autre poste, et ce poste ne connaît pas ce cadenas. Annulez le permis ici et refaites-en un.",
+      "permitUnknown": "Cadenas {{lock}} : retrait signalé par un autre poste ; ce poste ne connaît ni ce cadenas ni son permis. Escaladez ce point."
+    },
     "countSettledAtOrigin": "À régler sur le poste d'origine du comptage (celui où il est appliqué) : seconde approbation par une autre personne, ou annulation (contre-passation) du comptage. Ce conflit se ferme de lui-même quand l'une ou l'autre arrive ici.",
     "executionRight": {
       "endedSince": "Action faite par {{name}} le {{actedAt}}, alors que cette personne en avait encore le droit. Fin de ce droit : {{endedAt}} ({{what}}). Appliquée. Vérifiez l'OT, puis « Ignorer » avec le motif.",
@@ -428,6 +433,7 @@
       "dismiss": "Le conflit sur « {{record}} » sera écarté sans appliquer aucune des deux versions.",
       "retry_later": "Le conflit sur « {{record}} » reste ouvert et sera réexaminé plus tard ; rien n'est appliqué.",
       "escalate": "Le conflit sur « {{record}} » est marqué « Escaladé » et reste ouvert avec votre motif, pour examen par une personne habilitée ; aucun message n'est envoyé et rien n'est appliqué.",
+      "lockChecked": "Cadenas {{lock}} contrôlé sur place : posé, absence d'énergie vérifiée.",
       "dismissWarning": "Attention : le conflit disparaît de la liste et aucune des deux versions n'est appliquée. Les deux PC peuvent rester différents sur cet enregistrement."
     },
     "reason": {
