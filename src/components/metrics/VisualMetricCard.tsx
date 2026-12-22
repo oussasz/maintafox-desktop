@@ -201,9 +201,15 @@ export function VisualMetricCard(props: VisualMetricCardProps) {
     </div>
   );
 
+  // Cards of a row stretch to the tallest one; a button would centre its content in that height,
+  // so the titles would not share a line.
   if (onClick) {
     return (
-      <button type="button" onClick={onClick} className={cn(mfVisualMetric.card, className)}>
+      <button
+        type="button"
+        onClick={onClick}
+        className={cn(mfVisualMetric.card, "flex flex-col", className)}
+      >
         {inner}
       </button>
     );
