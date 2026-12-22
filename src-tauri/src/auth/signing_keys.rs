@@ -7,9 +7,10 @@
 //! memory for the session and wiped at sign-out.
 //!
 //! A key is bound to the account's password hash at creation (`password_hash_digest`): any
-//! password change, reset or reactivation gives a new key, and the server revokes the old one when
-//! it judges that change (§6). The user's own change gives it at once ([`replace_local_key`]); any
-//! other change, at their next sign-in. An old key is never re-attested.
+//! password change or reset gives a new key, and so does an account disabled then enabled again, on
+//! this PC or another. The server revokes the old key when it judges the password change or the
+//! disabling (§6). The user's own password change gives the new key at once ([`replace_local_key`]);
+//! anything else, at their next sign-in ([`unlock_or_create`]). An old key is never re-attested.
 //!
 //! Signed messages (§7): an ASCII tag, then each field as `<u32 big-endian length><UTF-8 bytes>`.
 //! The payload digest is always recomputed from `payload_json`. The cross-language vector
@@ -610,8 +611,9 @@ pub async fn replace_local_key(
 }
 
 /// Unlocks the user's key with the password they just proved, creating a new key when there is
-/// none or when the account's password changed since the key was made (design §3). The caller
-/// has already verified `password` against `password_hash` (the account's current hash).
+/// none, when the account's password changed since the key was made (design §3), or when the server
+/// revoked the key or is about to (`sync::signing::key_is_spent`). The caller has already verified
+/// `password` against `password_hash` (the account's current hash).
 pub async fn unlock_or_create(
     conn: &impl ConnectionTrait,
     user_id: i64,
@@ -621,13 +623,16 @@ pub async fn unlock_or_create(
 ) -> AppResult<UnlockedSigningKey> {
     let digest = password_hash_digest(password_hash);
     if let Some(row) = current_local_key(conn, user_id).await? {
-        if row.password_hash_digest == digest && row.user_sync_id == user_sync_id {
+        let mut reason = "password_changed";
+        if crate::sync::signing::key_is_spent(conn, user_sync_id, &row.key_id, row.enrolled_at.as_deref()).await? {
+            reason = "revoked";
+        } else if row.password_hash_digest == digest && row.user_sync_id == user_sync_id {
             match unwrap_key(password, user_sync_id, &row.key_id, &row.public_key, &row.wrapped) {
                 Ok(key) => return Ok(key),
                 Err(_) => tracing::warn!(key_id = %row.key_id, "signing key could not be unwrapped; replaced"),
             }
         }
-        retire_local_keys(conn, user_id, "password_changed").await?;
+        retire_local_keys(conn, user_id, reason).await?;
     }
     let (key, wrapped) = generate_wrapped(password, user_sync_id)?;
     insert_local_key(conn, user_id, &key, &wrapped, &digest).await?;

@@ -11,6 +11,9 @@
 //!   password on. The change itself, and what is before it in the outbox, are signed with the key
 //!   it replaces; what comes after waits for the new key, enrolled once the server accepted the
 //!   change ([`key_standing`], [`enrol_when_account_reaches_server`]).
+//! - **Account disabled** (§6): the server revokes the user's keys then too, for good: enabling the
+//!   account again does not bring them back. A key revoked, or about to be, signs nothing past that
+//!   point, and the next sign-in makes a new one ([`key_is_spent`]).
 //! - **Holding back**: an item with a maker that is not signed by them yet is not sent, nor are
 //!   the later changes of the same record (they are built on it). It waits for the maker's next
 //!   sign-in on this PC. Likewise an item that sets or changes an author field (or what that
@@ -52,8 +55,9 @@ struct KeyStanding {
     /// The server knows the key.
     enrolled: bool,
     /// The last outbox item the key may sign: every item ([`KeyStanding::ANY_ITEM`]) for the
-    /// current key of its user, up to the password change that replaced it otherwise, and none
-    /// ([`KeyStanding::NO_ITEM`]) once that change left this PC.
+    /// current key of its user, up to the change of their account that revokes it (another password,
+    /// the account disabled) while that change is still to be sent, and none
+    /// ([`KeyStanding::NO_ITEM`]) once it left this PC or was made on another one.
     last_item: i64,
 }
 
@@ -67,15 +71,17 @@ impl KeyStanding {
 }
 
 /// The standing of `key_id`. The server judges the items of a push in outbox order and revokes a
-/// user's keys when it accepts the change of their password: a replaced key is good up to that
-/// change (the first item of the account that carries the password of the next key) while it is
-/// still to be sent, and worth nothing once it was sent or when it was made on another PC.
+/// user's keys when it accepts the change of their password, or the disabling of their account: a key
+/// is good up to that change (for a password, the first item of the account that carries the one of
+/// the next key) while it is still to be sent, and worth nothing once it was sent or when it was made
+/// on another PC.
 async fn key_standing(conn: &impl ConnectionTrait, key_id: &str) -> AppResult<KeyStanding> {
     let read = |e: sea_orm::DbErr| AppError::SyncError(format!("signing key standing: {e}"));
     let key = conn
         .query_one(Statement::from_sql_and_values(
             DatabaseBackend::Sqlite,
-            "SELECT k.user_sync_id, k.enrolled_at IS NOT NULL AS enrolled, k.retired_at IS NOT NULL AS retired,
+            "SELECT k.user_sync_id, k.password_hash_digest,
+                    k.enrolled_at IS NOT NULL AS enrolled, k.retired_at IS NOT NULL AS retired,
                     (SELECT n.password_hash_digest FROM user_signing_keys_local n
                      WHERE n.user_id = k.user_id AND n.id > k.id ORDER BY n.id LIMIT 1) AS next_password
              FROM user_signing_keys_local k WHERE k.key_id = ?",
@@ -89,22 +95,80 @@ async fn key_standing(conn: &impl ConnectionTrait, key_id: &str) -> AppResult<Ke
         });
     };
     let enrolled = key.try_get::<i64>("", "enrolled").map_err(read)? != 0;
-    let last_item = if key.try_get::<i64>("", "retired").map_err(read)? == 0 {
-        KeyStanding::ANY_ITEM
-    } else {
-        let user_sync_id: String = key.try_get("", "user_sync_id").map_err(read)?;
-        let next_password: Option<String> = key.try_get("", "next_password").map_err(read)?;
-        match next_password {
-            Some(digest) => account_items(conn, &user_sync_id)
-                .await?
-                .iter()
-                .find(|item| item.carries(&digest))
-                .filter(|item| item.status == "pending")
-                .map_or(KeyStanding::NO_ITEM, |item| item.id),
-            None => KeyStanding::NO_ITEM,
+    let retired = key.try_get::<i64>("", "retired").map_err(read)? != 0;
+    let user_sync_id: String = key.try_get("", "user_sync_id").map_err(read)?;
+    let password: String = key.try_get("", "password_hash_digest").map_err(read)?;
+    let next_password: Option<String> = key.try_get("", "next_password").map_err(read)?;
+
+    let revoked = revoked_by_server(conn, key_id).await?;
+    let items = account_items(conn, &user_sync_id).await?;
+    let up_to = |item: &AccountItem| {
+        if item.status == "pending" {
+            item.id
+        } else {
+            KeyStanding::NO_ITEM
         }
     };
+    let until_disabled = unsent_disable(&items).map(up_to);
+    let last_item = match next_password.filter(|next| retired && *next != password) {
+        // Even if the server said that it revoked the key: it may have done so for this very change,
+        // which is then sent again exactly as it was.
+        Some(next) => items
+            .iter()
+            .find(|item| item.carries(&next))
+            .map_or(KeyStanding::NO_ITEM, up_to)
+            .min(until_disabled.unwrap_or(KeyStanding::ANY_ITEM)),
+        None if revoked => KeyStanding::NO_ITEM,
+        None if retired => until_disabled.unwrap_or(KeyStanding::NO_ITEM),
+        // The server has nothing to revoke yet; [`own_account_upload`] says when it may know the key.
+        None if !enrolled => KeyStanding::ANY_ITEM,
+        None => until_disabled.unwrap_or(KeyStanding::ANY_ITEM),
+    };
     Ok(KeyStanding { enrolled, last_item })
+}
+
+/// Whether the server said that it revoked this key. Its `user_signing_keys` rows are written to no
+/// table (the type is not in `sync::registry`); `sync_inbox` keeps them as received, never applied.
+async fn revoked_by_server(conn: &impl ConnectionTrait, key_id: &str) -> AppResult<bool> {
+    Ok(conn
+        .query_one(Statement::from_sql_and_values(
+            DatabaseBackend::Sqlite,
+            "SELECT 1 AS revoked FROM sync_inbox
+             WHERE entity_type = 'user_signing_keys' AND entity_sync_id = ?
+               AND json_extract(payload_json, '$.revoked_at') IS NOT NULL
+             LIMIT 1",
+            [key_id.into()],
+        ))
+        .await?
+        .is_some())
+}
+
+/// The first unsent change that leaves the account disabled: the server revokes every key of the user
+/// it knows when it judges it, also when the account is enabled again right after.
+fn unsent_disable(items: &[AccountItem]) -> Option<&AccountItem> {
+    items.iter().find(|item| item.disables && item.is_unsent())
+}
+
+/// Whether the current key of a user must be replaced at their sign-in though their password is the
+/// same, because the server revoked it (it never takes such a key again): it said so, or it accepted
+/// from this PC, after the key was enrolled, a change that disabled the account (its own word on the
+/// key may come later); or because it will, when it judges such a change still unsent. A key it does
+/// not know yet is kept: it is enrolled only once that change was judged ([`own_account_upload`]).
+pub(crate) async fn key_is_spent(
+    conn: &impl ConnectionTrait,
+    user_sync_id: &str,
+    key_id: &str,
+    enrolled_at: Option<&str>,
+) -> AppResult<bool> {
+    if revoked_by_server(conn, key_id).await? {
+        return Ok(true);
+    }
+    let Some(enrolled_at) = enrolled_at else {
+        return Ok(false);
+    };
+    Ok(account_items(conn, user_sync_id).await?.iter().any(|item| {
+        item.disables && (item.is_unsent() || item.acknowledged_at.as_deref().is_some_and(|at| at >= enrolled_at))
+    }))
 }
 
 /// [`key_standing`], read once per key while one push is signed.
@@ -129,8 +193,12 @@ struct AccountItem {
     base_row_version: Option<i64>,
     /// The password it carries, as a key is bound to it (`signing_keys::password_hash_digest`).
     password_digest: Option<String>,
+    /// Leaves the account disabled.
+    disables: bool,
     /// Made by the user themselves and not signed by them yet.
     awaits_owner: bool,
+    /// When this PC learned that the server accepted it.
+    acknowledged_at: Option<String>,
 }
 
 impl AccountItem {
@@ -151,8 +219,9 @@ async fn account_items(conn: &impl ConnectionTrait, user_sync_id: &str) -> AppRe
     let rows = conn
         .query_all(Statement::from_sql_and_values(
             DatabaseBackend::Sqlite,
-            "SELECT o.id, o.status, o.row_version, o.base_row_version,
+            "SELECT o.id, o.status, o.row_version, o.base_row_version, o.acknowledged_at,
                     json_extract(o.payload_json, '$.password_hash') AS password_hash,
+                    COALESCE(json_extract(o.payload_json, '$.is_active') = 0, 0) AS disables,
                     COALESCE(o.maker_user_sync_id = o.entity_sync_id, 0)
                         AND NOT EXISTS (
                             SELECT 1 FROM json_each(COALESCE(o.signatures_json, '[]')) s
@@ -173,7 +242,9 @@ async fn account_items(conn: &impl ConnectionTrait, user_sync_id: &str) -> AppRe
                 row_version: row.try_get("", "row_version").map_err(read)?,
                 base_row_version: row.try_get("", "base_row_version").map_err(read)?,
                 password_digest: hash.as_deref().map(signing_keys::password_hash_digest),
+                disables: row.try_get::<i64>("", "disables").map_err(read)? != 0,
                 awaits_owner: row.try_get::<i64>("", "awaits_owner").map_err(read)? != 0,
+                acknowledged_at: row.try_get("", "acknowledged_at").map_err(read)?,
             })
         })
         .collect()
@@ -427,7 +498,7 @@ async fn maker_key(
 }
 
 /// Signs the unsent items this session can sign (maker first, then named second signers). A
-/// maker's signature the server would refuse because their password changed since (an item held
+/// maker's signature the server would refuse because their key was revoked since (an item held
 /// back while the change went ahead) is dropped, and made again with their current key.
 /// Returns how many items gained a signature.
 pub async fn sign_pending_items(conn: &impl ConnectionTrait, tenant_id: &str) -> AppResult<i64> {
@@ -773,6 +844,9 @@ pub(crate) enum OwnAccountUpload {
     /// The server has not accepted the change that gave the account the key's password (the account
     /// itself when it is new): it is still to be sent, or waits for a person's decision.
     PasswordUnsent,
+    /// A change that left the account disabled is still to be sent, whether or not the account was
+    /// enabled again since: the server revokes every key it knows when it judges it.
+    DisableUnsent,
     /// Another change of the account waits to be sent; the server has the key's password.
     OtherChangeUnsent,
     /// Nothing of the account waits: sent, or received from the server.
@@ -846,6 +920,17 @@ pub(crate) async fn own_account_upload(
         }
         break;
     }
+    if let Some(disable) = unsent_disable(&items) {
+        // Unless an earlier change by the user themselves still needs the key: the disabling, a later
+        // change of the same record, waits for it. The key is revoked right after, and replaced at
+        // the next sign-in.
+        let needed_before = items
+            .iter()
+            .any(|item| item.id < disable.id && item.status == "pending" && item.awaits_owner);
+        if !needed_before {
+            return Ok(OwnAccountUpload::DisableUnsent);
+        }
+    }
     Ok(if waiting {
         OwnAccountUpload::OtherChangeUnsent
     } else {
@@ -869,7 +954,9 @@ pub(crate) struct EnrolWait {
 /// soon as the change arrives (each change of the stored hash is a password change, design §6),
 /// while this PC still believes it enrolled. So no attempt is made while the change that brings the
 /// password is unsent ([`OwnAccountUpload::PasswordUnsent`]), whoever made it and whenever the
-/// password was typed. Any other unsent change of the account is not waited for: it needs this key.
+/// password was typed; nor while a change that disabled the account is unsent
+/// ([`OwnAccountUpload::DisableUnsent`]), for the same reason. Any other unsent change of the
+/// account is not waited for: it needs this key.
 ///
 /// From then on, until the session ends (`still_held`) or `window` passes:
 /// - no answer from the server: tried again at each look, since everything the user changed waits
@@ -898,7 +985,7 @@ where
         // refusal and the next look, which must still retry (review note on 402c6935).
         let upload = own_account_upload(conn, user_sync_id, password_hash_digest).await?;
         let ready = match upload {
-            OwnAccountUpload::PasswordUnsent => false,
+            OwnAccountUpload::PasswordUnsent | OwnAccountUpload::DisableUnsent => false,
             OwnAccountUpload::OtherChangeUnsent => !refused,
             OwnAccountUpload::Settled => true,
         };

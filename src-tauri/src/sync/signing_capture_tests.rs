@@ -829,11 +829,19 @@ const USER: &str = "user-u";
 
 /// The sync server's rules for keys: the items of an exchange are judged in order; an item must be
 /// signed, and only by keys the server knows (never one it revoked); a changed password hash, even
-/// of the same password, revokes every key of the user from there on; a key is enrolled only with
-/// the password of the account as the server has it at that moment.
+/// of the same password, or a disabled account revokes every key of the user from there on, for good,
+/// and the answer says so; a key is enrolled only while the account is active, with its password as
+/// the server has it at that moment.
 struct KeyServer {
+    /// `USER`'s keys.
     keys: std::collections::HashSet<String>,
+    revoked: std::collections::HashSet<String>,
+    /// Revoked keys this PC was not told about yet.
+    unannounced: Vec<String>,
+    /// The administrator's key, never revoked here.
+    administrator_key: Option<String>,
     password_hash: String,
+    active: bool,
     /// Password checks asked for, whatever the answer.
     checks: usize,
 }
@@ -843,18 +851,34 @@ impl KeyServer {
     fn knowing(key_ids: &[&str]) -> Self {
         Self {
             keys: key_ids.iter().map(ToString::to_string).collect(),
+            revoked: std::collections::HashSet::new(),
+            unannounced: Vec::new(),
+            administrator_key: None,
             password_hash: FIRST_HASH.to_string(),
+            active: true,
             checks: 0,
+        }
+    }
+
+    /// [`KeyServer::knowing`], and the administrator's key too.
+    fn with_administrator(administrator: &UnlockedSigningKey, key_ids: &[&str]) -> Self {
+        Self {
+            administrator_key: Some(administrator.key_id().to_string()),
+            ..Self::knowing(key_ids)
         }
     }
 
     fn check_password(&mut self, key_id: &str, password: &str) -> EnrolOutcome {
         self.checks += 1;
         // A stored hash of these tests is `password#salt`.
-        if self.password_hash.split_once('#').map(|(p, _)| p) != Some(password) {
+        if !self.active || self.password_hash.split_once('#').map(|(p, _)| p) != Some(password) {
             return EnrolOutcome::Refused;
         }
-        self.keys.insert(key_id.to_string());
+        // A key presented again, even revoked, is answered `key_already_enrolled`, which this PC
+        // reads as enrolled; a revoked one stays revoked.
+        if !self.revoked.contains(key_id) {
+            self.keys.insert(key_id.to_string());
+        }
         EnrolOutcome::Enrolled
     }
 
@@ -903,7 +927,10 @@ impl KeyServer {
                 .unwrap_or_default();
             let what = format!("{} {}", item.entity_type, item.entity_sync_id);
             for signature in &signatures {
-                assert!(self.keys.contains(&signature.key_id), "signing_key_revoked: {what}");
+                assert!(
+                    self.keys.contains(&signature.key_id) || self.administrator_key.as_ref() == Some(&signature.key_id),
+                    "signing_key_revoked: {what}"
+                );
             }
             let maker = signatures
                 .first()
@@ -915,8 +942,29 @@ impl KeyServer {
             }
             acknowledged.push(acknowledgement(item));
         }
-        acknowledge(db, acknowledged).await;
+        answer(db, acknowledged, self.revocations(), vec![]).await;
         accepted
+    }
+
+    /// The rows announcing the keys revoked since the last answer.
+    fn revocations(&mut self) -> Vec<super::domain::SyncInboundItemInput> {
+        std::mem::take(&mut self.unannounced)
+            .into_iter()
+            .map(|key_id| super::domain::SyncInboundItemInput {
+                entity_type: "user_signing_keys".into(),
+                operation: "upsert".into(),
+                row_version: 2,
+                payload_json: serde_json::json!({
+                    "_sync_format": "row.v1",
+                    "key_id": key_id,
+                    "revoked_at": "2026-02-01T00:00:00.000Z",
+                    "user_sync_id": USER,
+                })
+                .to_string(),
+                entity_sync_id: key_id,
+                ..Default::default()
+            })
+            .collect()
     }
 
     /// The server's answer to `USER`'s own edit of their account, the only item sent, when another
@@ -942,17 +990,19 @@ impl KeyServer {
         }
         self.judge_account(&theirs);
         let payload_json = theirs.to_string();
+        let mut inbound = self.revocations();
+        inbound.push(super::domain::SyncInboundItemInput {
+            entity_type: ACCOUNT.into(),
+            entity_sync_id: USER.into(),
+            operation: "upsert".into(),
+            row_version: item.row_version,
+            payload_json: payload_json.clone(),
+            ..Default::default()
+        });
         answer(
             db,
             vec![],
-            vec![super::domain::SyncInboundItemInput {
-                entity_type: ACCOUNT.into(),
-                entity_sync_id: USER.into(),
-                operation: "upsert".into(),
-                row_version: item.row_version,
-                payload_json: payload_json.clone(),
-                ..Default::default()
-            }],
+            inbound,
             vec![super::domain::SyncServerConflictInput {
                 idempotency_key: item.idempotency_key.clone(),
                 entity_type: ACCOUNT.into(),
@@ -984,12 +1034,21 @@ impl KeyServer {
         .expect("conflict")
     }
 
-    /// The server takes this version of `USER`'s account: a changed password revokes their keys.
+    /// The server takes this version of `USER`'s account (`revocationReason` of signing-rules.ts).
     fn judge_account(&mut self, payload: &serde_json::Value) {
         let password_hash = payload["password_hash"].as_str().expect("hash").to_string();
-        if self.password_hash != password_hash {
-            self.keys.clear();
-            self.password_hash = password_hash;
+        let active = payload["is_active"].as_i64() == Some(1) || payload["is_active"].as_bool() == Some(true);
+        if (self.active && !active) || self.password_hash != password_hash {
+            self.revoke_keys();
+        }
+        self.password_hash = password_hash;
+        self.active = active;
+    }
+
+    fn revoke_keys(&mut self) {
+        for key_id in std::mem::take(&mut self.keys) {
+            self.revoked.insert(key_id.clone());
+            self.unannounced.push(key_id);
         }
     }
 }
@@ -1527,5 +1586,181 @@ async fn a_key_waits_for_a_kept_version_that_brings_its_password_back() {
     );
     set_every_item(&db, "acked").await;
     assert_eq!(upload_state(&db, USER, &password).await, OwnAccountUpload::Settled);
+    signing_keys::release_session_keys();
+}
+
+/// The user keeps their own version themselves in the same situation: it cannot be sent without their
+/// new key, so the key does not wait for it. The server takes the key, then revokes it with the
+/// password change; the next sign-in makes another one, and nothing is refused.
+#[tokio::test]
+async fn a_version_kept_by_its_user_gets_the_key_it_needs() {
+    let db = started_device_db().await;
+    let (old, row) = signed_in_with_key(&db, true).await;
+    let mut server = KeyServer::knowing(&[&old]);
+    edit_profile(&db, "Edited here").await;
+    let conflict = server
+        .refuse_own_edit(&db, &[("password_hash", "pw-123456789#reset")])
+        .await;
+    super::conflicts::keep_local_version(&db, &conflict)
+        .await
+        .expect("keep mine");
+    assert_eq!(server.exchange(&db).await, vec![], "not sent with the revoked key");
+
+    let new = sign_out_and_in(&db, FIRST_PASSWORD, FIRST_HASH).await;
+    assert_ne!(new, old);
+    server.enrol(&db, &new, FIRST_PASSWORD).await;
+    assert_eq!(server.exchange(&db).await, sent(&[(ACCOUNT, new.as_str())]));
+
+    set_reference(&db, row.rowid, "after").await;
+    assert_eq!(server.exchange(&db).await, vec![], "the new key was revoked in turn");
+    let last = sign_out_and_in(&db, FIRST_PASSWORD, FIRST_HASH).await;
+    assert_ne!(last, new);
+    server.enrol(&db, &last, FIRST_PASSWORD).await;
+    assert_eq!(server.exchange(&db).await, sent(&[(RECORD, last.as_str())]));
+    signing_keys::release_session_keys();
+}
+
+// ── Account disabled, then enabled again (design §6) ───────────────────────────────────────
+
+/// The administrator signed in on this PC disables or enables `USER`'s account; the change is staged
+/// and signed, as the sync worker does every minute, not sent.
+async fn set_user_active(db: &DatabaseConnection, active: bool) {
+    exec(
+        db,
+        "UPDATE user_accounts SET is_active = ?,
+             status_changed_by_id = (SELECT v.id FROM user_accounts v WHERE v.entity_sync_id = 'user-v')
+         WHERE entity_sync_id = ?",
+        vec![i64::from(active).into(), USER.into()],
+    )
+    .await;
+    drain_capture_journal(db).await.expect("drain");
+    super::signing::sign_pending_items(db, "tenant-1").await.expect("sign");
+}
+
+/// Disabled and enabled again on this PC, each sent at once: the user signs in with a new key, even
+/// before the server's word on the old one arrived.
+#[tokio::test]
+async fn an_account_disabled_then_enabled_here_gets_a_new_key() {
+    let db = started_device_db().await;
+    let administrator = user_with_key(&db, "user-v", true).await;
+    let (old, row) = signed_in_with_key(&db, true).await;
+    let mut server = KeyServer::with_administrator(&administrator, &[&old]);
+    administrator_signs_in(&db).await;
+    for active in [false, true] {
+        set_user_active(&db, active).await;
+        assert_eq!(server.exchange(&db).await, sent(&[(ACCOUNT, administrator.key_id())]));
+    }
+    exec(
+        &db,
+        "DELETE FROM sync_inbox WHERE entity_type = 'user_signing_keys'",
+        vec![],
+    )
+    .await;
+
+    let new = sign_out_and_in(&db, FIRST_PASSWORD, FIRST_HASH).await;
+    assert_ne!(new, old);
+    set_reference(&db, row.rowid, "after").await;
+    assert_eq!(server.exchange(&db).await, vec![], "waits for the new key");
+    server.enrol(&db, &new, FIRST_PASSWORD).await;
+    assert_eq!(server.exchange(&db).await, sent(&[(RECORD, new.as_str())]));
+    signing_keys::release_session_keys();
+}
+
+/// Disabled and enabled again on another PC: once the server said that it revoked the key, nothing
+/// more is sent with it, and the next sign-in makes a new one.
+#[tokio::test]
+async fn an_account_disabled_then_enabled_elsewhere_gets_a_new_key() {
+    let db = started_device_db().await;
+    let (old, row) = signed_in_with_key(&db, true).await;
+    let mut server = KeyServer::knowing(&[&old]);
+    server.revoke_keys();
+    assert_eq!(server.exchange(&db).await, vec![], "nothing to send");
+
+    set_reference(&db, row.rowid, "after").await;
+    assert_eq!(server.exchange(&db).await, vec![], "not sent with the revoked key");
+    // The revoked key presented again is not taken back.
+    server.enrol(&db, &old, FIRST_PASSWORD).await;
+    assert_eq!(server.exchange(&db).await, vec![], "still revoked");
+
+    let new = sign_out_and_in(&db, FIRST_PASSWORD, FIRST_HASH).await;
+    assert_ne!(new, old);
+    server.enrol(&db, &new, FIRST_PASSWORD).await;
+    assert_eq!(server.exchange(&db).await, sent(&[(RECORD, new.as_str())]));
+    assert_eq!(sign_out_and_in(&db, FIRST_PASSWORD, FIRST_HASH).await, new, "kept");
+    signing_keys::release_session_keys();
+}
+
+/// Disabled and enabled again on this PC, neither sent: what the user signed before goes with the old
+/// key; the new one, kept from one sign-in to the next, is not presented before the server judged the
+/// disabling, which would revoke it too.
+#[tokio::test]
+async fn a_new_key_waits_for_the_unsent_disabling_of_its_account() {
+    let db = started_device_db().await;
+    let administrator = user_with_key(&db, "user-v", true).await;
+    let (old, row) = signed_in_with_key(&db, true).await;
+    let mut server = KeyServer::with_administrator(&administrator, &[&old]);
+    set_reference(&db, row.rowid, "before").await;
+    drain_capture_journal(&db).await.expect("drain");
+    super::signing::sign_pending_items(&db, "tenant-1").await.expect("sign");
+    administrator_signs_in(&db).await;
+    set_user_active(&db, false).await;
+    set_user_active(&db, true).await;
+
+    let new = sign_out_and_in(&db, FIRST_PASSWORD, FIRST_HASH).await;
+    assert_ne!(new, old);
+    assert_eq!(sign_out_and_in(&db, FIRST_PASSWORD, FIRST_HASH).await, new, "kept");
+    set_reference(&db, row.rowid, "after").await;
+    assert_eq!(
+        upload_state(&db, USER, &password_hash_digest(FIRST_HASH)).await,
+        OwnAccountUpload::DisableUnsent
+    );
+    assert_eq!(server.try_enrol(&db, &new, FIRST_PASSWORD).await, None);
+
+    assert_eq!(
+        server.exchange(&db).await,
+        sent(&[
+            (RECORD, old.as_str()),
+            (ACCOUNT, administrator.key_id()),
+            (ACCOUNT, administrator.key_id()),
+        ])
+    );
+    server.enrol(&db, &new, FIRST_PASSWORD).await;
+    assert_eq!(server.exchange(&db).await, sent(&[(RECORD, new.as_str())]));
+    signing_keys::release_session_keys();
+}
+
+/// The same with an edit of their own account the user left unsigned: the disabling waits for that
+/// edit, the edit for the new key, so the key does not wait for the disabling. The server revokes it
+/// right after; the next sign-in makes another one, and nothing is refused.
+#[tokio::test]
+async fn an_unsigned_edit_before_the_disabling_gets_the_key_it_needs() {
+    let db = started_device_db().await;
+    let administrator = user_with_key(&db, "user-v", true).await;
+    let (old, row) = signed_in_with_key(&db, true).await;
+    let mut server = KeyServer::with_administrator(&administrator, &[&old]);
+    edit_profile(&db, "Edited here").await;
+    administrator_signs_in(&db).await;
+    set_user_active(&db, false).await;
+    set_user_active(&db, true).await;
+
+    let new = sign_out_and_in(&db, FIRST_PASSWORD, FIRST_HASH).await;
+    assert_ne!(new, old);
+    set_reference(&db, row.rowid, "after").await;
+    assert_eq!(server.exchange(&db).await, vec![], "all wait for the new key");
+    server.enrol(&db, &new, FIRST_PASSWORD).await;
+    assert_eq!(
+        server.exchange(&db).await,
+        sent(&[
+            (ACCOUNT, new.as_str()),
+            (ACCOUNT, administrator.key_id()),
+            (ACCOUNT, administrator.key_id()),
+        ])
+    );
+    assert_eq!(server.exchange(&db).await, vec![], "the new key was revoked in turn");
+
+    let last = sign_out_and_in(&db, FIRST_PASSWORD, FIRST_HASH).await;
+    assert_ne!(last, new);
+    server.enrol(&db, &last, FIRST_PASSWORD).await;
+    assert_eq!(server.exchange(&db).await, sent(&[(RECORD, last.as_str())]));
     signing_keys::release_session_keys();
 }
