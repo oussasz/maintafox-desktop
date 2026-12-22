@@ -61,6 +61,7 @@ vi.mock("react-i18next", () => {
       "activation.activateCta": "Activate this device",
       "stepUp.submit": "Confirm identity",
       "stepUp.passwordLabel": "Password",
+      "activation.identityNeeded": "Confirm your identity to update this PC's license.",
     };
     return map[key] ?? key;
   };
@@ -1523,7 +1524,11 @@ describe("ProductLicenseGate", () => {
       </ProductLicenseGate>,
     );
 
-    fireEvent.click(await screen.findByRole("button", { name: "Confirm identity" }));
+    const confirm = await screen.findByRole("button", { name: "Confirm identity" });
+    // The notice says what it is about, in the app's language, never the engine's own sentence.
+    expect(screen.getByText("Confirm your identity to update this PC's license.")).toBeVisible();
+    expect(screen.queryByText("Step-up required")).not.toBeInTheDocument();
+    fireEvent.click(confirm);
     const dialog = await screen.findByRole("dialog");
     fireEvent.click(within(dialog).getByRole("button", { name: "stepUp.cancel" }));
 
