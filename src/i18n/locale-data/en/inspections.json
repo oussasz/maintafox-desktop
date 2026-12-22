@@ -360,6 +360,8 @@
     "intro": "Title and description are drafted from the round; check and edit them before creating.",
     "equipment": "Equipment",
     "noEquipment": "No equipment on this checkpoint",
+    "chooseEquipment": "Equipment concerned",
+    "chooseEquipmentHint": "The checkpoint has none: choose the one with the anomaly. The round template does not change.",
     "checkpoint": "Checkpoint",
     "reading": "Result",
     "round": "Round",
@@ -374,7 +376,6 @@
     "createdWo": "Work order created:",
     "blocked": {
       "alreadyRouted": "This finding already has a request or a work order.",
-      "noEquipment": "This checkpoint has no equipment: a request or a work order needs one. Add the equipment to the checkpoint in a new version of the round template.",
       "noLocation": "The equipment has no installation location: a request needs one. Complete the equipment record first."
     },
     "title": {

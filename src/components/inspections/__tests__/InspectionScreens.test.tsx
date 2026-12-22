@@ -12,7 +12,7 @@ import { InspectionsPage } from "@/pages/InspectionsPage";
 import type { InspectionAnomalyRow, InspectionTemplate } from "@shared/ipc-types";
 
 import { InspectionAnomaliesPanel } from "../InspectionAnomaliesPanel";
-import { followUpBlocker } from "../InspectionFollowUpDialog";
+import { InspectionFollowUpDialog, followUpBlocker } from "../InspectionFollowUpDialog";
 import { InspectionScheduleDialog } from "../InspectionSchedulesPanel";
 import { TemplateBuilderDialog } from "../InspectionTemplatesPanel";
 
@@ -76,16 +76,24 @@ vi.mock("@/services/personnel-service", () => ({
 const lifecycle = vi.hoisted(() => ({ listAssetMeters: vi.fn() }));
 vi.mock("@/services/asset-lifecycle-service", () => lifecycle);
 vi.mock("@/services/asset-service", () => ({ getAssetByIdSilent: vi.fn() }));
+const picked = vi.hoisted(() => ({ id: 10, org_node_id: 1 as number | null }));
 vi.mock("@/components/assets/AssetPicker", () => ({
   AssetPicker: ({
     onChange,
   }: {
-    onChange: (a: { id: number; asset_code: string; asset_name: string } | null) => void;
+    onChange: (
+      a: {
+        id: number;
+        asset_code: string;
+        asset_name: string;
+        org_node_id: number | null;
+      } | null,
+    ) => void;
   }) => (
     <button
       type="button"
       data-testid="asset-picker"
-      onClick={() => onChange({ id: 10, asset_code: "P-101", asset_name: "Feed pump" })}
+      onClick={() => onChange({ ...picked, asset_code: "P-101", asset_name: "Feed pump" })}
     >
       pick asset
     </button>
@@ -160,6 +168,7 @@ function anomalyRow(partial: Partial<InspectionAnomalyRow> = {}): InspectionAnom
 
 beforeEach(() => {
   vi.clearAllMocks();
+  picked.org_node_id = 1;
   lifecycle.listAssetMeters.mockResolvedValue([]);
   svc.getInspectionKpis.mockResolvedValue(kpis);
   svc.listInspectionRoundPage.mockResolvedValue({ items: [], total: 0 });
@@ -350,12 +359,13 @@ describe("InspectionAnomaliesPanel", () => {
 
   it("says why a request cannot be created", () => {
     expect(followUpBlocker(anomalyRow(), "di")).toBeNull();
-    expect(followUpBlocker(anomalyRow({ asset_id: null, asset_code: null }), "di")).toBe(
-      "followUp.blocked.noEquipment",
-    );
-    expect(followUpBlocker(anomalyRow({ asset_id: null }), "wo")).toBe(
-      "followUp.blocked.noEquipment",
-    );
+    // No equipment on the check: a field to fill, not a blocker; its location is judged once chosen.
+    const bare = anomalyRow({ asset_id: null, asset_code: null, asset_has_location: false });
+    expect(followUpBlocker(bare, "di")).toBeNull();
+    expect(followUpBlocker(bare, "wo")).toBeNull();
+    expect(followUpBlocker(bare, "di", { org_node_id: 1 })).toBeNull();
+    expect(followUpBlocker(bare, "di", { org_node_id: null })).toBe("followUp.blocked.noLocation");
+    expect(followUpBlocker(bare, "wo", { org_node_id: null })).toBeNull();
     expect(followUpBlocker(anomalyRow({ asset_has_location: false }), "wo")).toBeNull();
     expect(followUpBlocker(anomalyRow({ asset_has_location: false }), "di")).toBe(
       "followUp.blocked.noLocation",
@@ -363,6 +373,72 @@ describe("InspectionAnomaliesPanel", () => {
     expect(
       followUpBlocker(anomalyRow({ anomaly: { ...anomalyRow().anomaly, linked_di_id: 3 } }), "wo"),
     ).toBe("followUp.blocked.alreadyRouted");
+  });
+});
+
+describe("InspectionFollowUpDialog", () => {
+  const record = { id: 55, code: "DI-0042", title: "Oil leak" };
+  const show = (kind: "di" | "wo", onCreated = vi.fn()) => {
+    render(
+      <MemoryRouter>
+        <InspectionFollowUpDialog
+          anomalyId={7}
+          kind={kind}
+          onClose={vi.fn()}
+          onCreated={onCreated}
+        />
+      </MemoryRouter>,
+    );
+    return onCreated;
+  };
+  const bare = () =>
+    anomalyRow({
+      asset_id: null,
+      asset_code: null,
+      asset_name: null,
+      asset_has_location: false,
+    });
+
+  it("asks for the equipment when the check has none, and sends the chosen one", async () => {
+    svc.getInspectionAnomalyRow.mockResolvedValue(bare());
+    svc.routeInspectionAnomalyToDi.mockResolvedValue([record, anomalyRow().anomaly]);
+    const onCreated = show("di");
+    const create = await screen.findByRole("button", { name: "Create the request" });
+    await screen.findByTestId("asset-picker");
+    expect(create).toBeEnabled();
+    fireEvent.click(create);
+    expect(await screen.findByText("Required.")).toBeInTheDocument();
+    expect(svc.routeInspectionAnomalyToDi).not.toHaveBeenCalled();
+
+    fireEvent.click(screen.getByTestId("asset-picker"));
+    expect(screen.queryByText("Required.")).not.toBeInTheDocument();
+    fireEvent.click(create);
+    await waitFor(() =>
+      expect(svc.routeInspectionAnomalyToDi).toHaveBeenCalledWith(
+        expect.objectContaining({ anomaly_id: 7, equipment_id: 10 }),
+      ),
+    );
+    await waitFor(() => expect(onCreated).toHaveBeenCalled());
+  });
+
+  it("refuses a request on a chosen equipment without location", async () => {
+    picked.org_node_id = null;
+    svc.getInspectionAnomalyRow.mockResolvedValue(bare());
+    show("di");
+    fireEvent.click(await screen.findByTestId("asset-picker"));
+    expect(await screen.findByRole("alert")).toHaveTextContent("no installation location");
+    expect(screen.getByRole("button", { name: "Create the request" })).toBeDisabled();
+  });
+
+  it("asks nothing more when the check has its equipment", async () => {
+    svc.getInspectionAnomalyRow.mockResolvedValue(anomalyRow());
+    svc.routeInspectionAnomalyToDi.mockResolvedValue([record, anomalyRow().anomaly]);
+    show("di");
+    await screen.findByTestId("follow-up-context");
+    expect(screen.queryByTestId("asset-picker")).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Create the request" }));
+    await waitFor(() => expect(svc.routeInspectionAnomalyToDi).toHaveBeenCalled());
+    expect(svc.routeInspectionAnomalyToDi.mock.calls[0]?.[0]).not.toHaveProperty("equipment_id");
   });
 });
 

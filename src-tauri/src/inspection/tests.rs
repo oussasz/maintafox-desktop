@@ -953,7 +953,7 @@ async fn an_out_of_tolerance_anomaly_becomes_a_linked_request_with_a_written_tit
     assert_eq!(row.template_name, "Pump house round");
 
     assert_validation(
-        routing::route_inspection_anomaly_to_di(&db, anomaly_id, rv, admin, Some("  ".into()), None).await,
+        routing::route_inspection_anomaly_to_di(&db, anomaly_id, rv, admin, Some("  ".into()), None, None).await,
         "GATE_INSP_FOLLOW_UP_TITLE_REQUIRED",
     );
     let title = "Bearing temperature out of tolerance on PMP-101: 90 °C > 85 °C";
@@ -964,6 +964,7 @@ async fn an_out_of_tolerance_anomaly_becomes_a_linked_request_with_a_written_tit
         admin,
         Some(title.into()),
         Some("Round RND-PUMPS planned 12/10/2026. Reading 90 °C.".into()),
+        None,
     )
     .await
     .expect("route to DI");
@@ -1001,8 +1002,16 @@ async fn an_out_of_tolerance_anomaly_becomes_a_linked_request_with_a_written_tit
     assert_eq!(linked.linked_di_title.as_deref(), Some(title));
 
     assert_validation(
-        routing::route_inspection_anomaly_to_di(&db, anomaly_id, anomaly.row_version, admin, Some(title.into()), None)
-            .await,
+        routing::route_inspection_anomaly_to_di(
+            &db,
+            anomaly_id,
+            anomaly.row_version,
+            admin,
+            Some(title.into()),
+            None,
+            None,
+        )
+        .await,
         "GATE_INSP_ANOMALY_ALREADY_ROUTED",
     );
 }
@@ -1027,7 +1036,7 @@ async fn a_follow_up_needs_equipment_and_a_work_order_links_back() {
         .try_get("", "code")
         .expect("code");
 
-    // VIS-LEAK has no equipment: neither a request nor a work order can be written from it.
+    // VIS-LEAK has no equipment: without one chosen, neither a request nor a work order is written.
     let visual = checkpoint_id(&db, "VIS-LEAK").await;
     let leak = record_inspection_result(
         &db,
@@ -1052,7 +1061,8 @@ async fn a_follow_up_needs_equipment_and_a_work_order_links_back() {
         None
     );
     assert_validation(
-        routing::route_inspection_anomaly_to_di(&db, leak_anomaly, leak_rv, admin, Some("Leak".into()), None).await,
+        routing::route_inspection_anomaly_to_di(&db, leak_anomaly, leak_rv, admin, Some("Leak".into()), None, None)
+            .await,
         "GATE_INSP_ANOMALY_NO_EQUIPMENT",
     );
     assert_validation(
@@ -1063,6 +1073,7 @@ async fn a_follow_up_needs_equipment_and_a_work_order_links_back() {
             admin,
             wo_type.clone(),
             Some("Leak".into()),
+            None,
             None,
         )
         .await,
@@ -1084,7 +1095,7 @@ async fn a_follow_up_needs_equipment_and_a_work_order_links_back() {
     .expect("record");
     let (anomaly_id, rv) = open_anomaly(&db, &format!("result_id = {}", hot.id)).await;
     assert_validation(
-        routing::route_inspection_anomaly_to_wo(&db, anomaly_id, rv, admin, wo_type.clone(), None, None).await,
+        routing::route_inspection_anomaly_to_wo(&db, anomaly_id, rv, admin, wo_type.clone(), None, None, None).await,
         "GATE_INSP_FOLLOW_UP_TITLE_REQUIRED",
     );
     let (wo, anomaly) = routing::route_inspection_anomaly_to_wo(
@@ -1095,6 +1106,7 @@ async fn a_follow_up_needs_equipment_and_a_work_order_links_back() {
         wo_type,
         Some("Replace drive-end bearing on PMP-101".into()),
         Some("Reading 88 °C, warning limit 85 °C.".into()),
+        None,
     )
     .await
     .expect("route to WO");
@@ -1120,6 +1132,222 @@ async fn a_follow_up_needs_equipment_and_a_work_order_links_back() {
         .await
         .expect("row");
     assert_eq!(linked.linked_wo_code.as_deref(), Some(wo.code.as_str()));
+}
+
+/// The anomaly of a failed visual check that names no equipment (VIS-LEAK), and its version.
+async fn leak_anomaly(db: &DatabaseConnection) -> (i64, i64) {
+    let r = scheduled_round(db).await;
+    let visual = checkpoint_id(db, "VIS-LEAK").await;
+    let leak = record_inspection_result(
+        db,
+        RecordInspectionResultInput {
+            result_status: Some("fail".into()),
+            ..record(r.id, visual)
+        },
+        technician(db).await,
+    )
+    .await
+    .expect("record");
+    open_anomaly(
+        db,
+        &format!("result_id = {} AND anomaly_type = 'threshold_breach'", leak.id),
+    )
+    .await
+}
+
+/// A second equipment installed at `node` (`None`: nowhere), with its lifecycle status.
+async fn other_equipment(db: &DatabaseConnection, code: &str, node: Option<i64>, status: &str) -> i64 {
+    db.execute(Statement::from_sql_and_values(
+        DbBackend::Sqlite,
+        "INSERT INTO equipment (entity_sync_id, asset_id_code, name, lifecycle_status, installed_at_node_id, \
+         created_at, updated_at) VALUES (?, ?, ?, ?, ?, datetime('now'), datetime('now'))",
+        [
+            format!("insp-{code}").into(),
+            code.into(),
+            code.into(),
+            status.into(),
+            node.into(),
+        ],
+    ))
+    .await
+    .expect("equipment");
+    scalar_i64(db, &format!("SELECT id FROM equipment WHERE asset_id_code = '{code}'")).await
+}
+
+/// Both follow-ups of one anomaly tried with the same chosen equipment: their refusals.
+async fn both_refused(db: &DatabaseConnection, (anomaly, rv): (i64, i64), user: i64, eq: Option<i64>) -> [AppError; 2] {
+    let title = || Some("Oil leak".to_string());
+    [
+        routing::route_inspection_anomaly_to_di(db, anomaly, rv, user, title(), None, eq)
+            .await
+            .expect_err("request refused"),
+        routing::route_inspection_anomaly_to_wo(db, anomaly, rv, user, "corrective".into(), title(), None, eq)
+            .await
+            .expect_err("work order refused"),
+    ]
+}
+
+/// A check without equipment: the person chooses it for the request; the checkpoint is unchanged,
+/// and another PC takes the anomaly with its link.
+#[tokio::test]
+async fn a_check_without_equipment_gives_a_request_on_the_chosen_one() {
+    let db = setup().await;
+    let (anomaly_id, rv) = leak_anomaly(&db).await;
+    let admin = admin_user(&db).await;
+    let pump = scalar_i64(&db, "SELECT id FROM equipment WHERE asset_id_code = 'PMP-101'").await;
+    let sync_id: String = db
+        .query_one(Statement::from_string(
+            DbBackend::Sqlite,
+            format!("SELECT entity_sync_id FROM inspection_anomalies WHERE id = {anomaly_id}"),
+        ))
+        .await
+        .expect("query")
+        .expect("row")
+        .try_get("", "entity_sync_id")
+        .expect("sync id");
+
+    let (di, anomaly) =
+        routing::route_inspection_anomaly_to_di(&db, anomaly_id, rv, admin, Some("Oil leak".into()), None, Some(pump))
+            .await
+            .expect("request on the chosen equipment");
+    assert_eq!((di.equipment_id, di.org_node_id), (pump, 1));
+    assert_eq!(di.source_inspection_anomaly_id, Some(anomaly_id));
+    assert_eq!(anomaly.linked_di_id, Some(di.id));
+    let visual = checkpoint_id(&db, "VIS-LEAK").await;
+    assert_eq!(
+        scalar_i64(
+            &db,
+            &format!("SELECT COUNT(*) FROM inspection_checkpoints WHERE id = {visual} AND asset_id IS NULL"),
+        )
+        .await,
+        1,
+        "the checkpoint is not changed"
+    );
+
+    // The anomaly as this PC sends it, received where it is still open: applied, with its link.
+    let sent = crate::permit::sync_check::local_wire(&db, "inspection_anomalies", &sync_id)
+        .await
+        .expect("wire")
+        .expect("row");
+    db.execute(Statement::from_sql_and_values(
+        DbBackend::Sqlite,
+        "UPDATE inspection_anomalies SET resolution_status = 'open', routing_decision = NULL, linked_di_id = NULL \
+         WHERE id = ?",
+        [anomaly_id.into()],
+    ))
+    .await
+    .expect("still open there");
+    let outcome = apply_received_anomaly(&db, &sync_id, &sent).await;
+    assert!(
+        matches!(outcome, crate::sync::materialize::ApplyOutcome::Applied),
+        "{outcome:?}"
+    );
+    assert_eq!(
+        scalar_i64(
+            &db,
+            &format!("SELECT linked_di_id FROM inspection_anomalies WHERE id = {anomaly_id}"),
+        )
+        .await,
+        di.id
+    );
+}
+
+#[tokio::test]
+async fn a_check_without_equipment_gives_a_work_order_on_the_chosen_one() {
+    let db = setup().await;
+    let (anomaly_id, rv) = leak_anomaly(&db).await;
+    let admin = admin_user(&db).await;
+    let pump = scalar_i64(&db, "SELECT id FROM equipment WHERE asset_id_code = 'PMP-101'").await;
+    let (wo, anomaly) = routing::route_inspection_anomaly_to_wo(
+        &db,
+        anomaly_id,
+        rv,
+        admin,
+        "corrective".into(),
+        Some("Oil leak".into()),
+        None,
+        Some(pump),
+    )
+    .await
+    .expect("work order on the chosen equipment");
+    assert_eq!(wo.equipment_id, Some(pump));
+    assert_eq!(anomaly.linked_work_order_id, Some(wo.id));
+}
+
+/// The chosen equipment passes the checks of any request or work order: it exists, is not retired,
+/// has a site, inside the person's sites. Nothing is written otherwise.
+#[tokio::test]
+async fn a_chosen_equipment_passes_the_usual_checks() {
+    use crate::auth::scope_tests;
+    let db = setup().await;
+    let anomaly = leak_anomaly(&db).await;
+    let admin = admin_user(&db).await;
+
+    for err in both_refused(&db, anomaly, admin, None).await {
+        assert_validation::<()>(Err(err), "GATE_INSP_ANOMALY_NO_EQUIPMENT");
+    }
+    for err in both_refused(&db, anomaly, admin, Some(987_654)).await {
+        assert!(matches!(err, AppError::NotFound { .. }), "{err:?}");
+    }
+    let retired = other_equipment(&db, "OLD-1", Some(1), "DECOMMISSIONED").await;
+    let [di, wo] = both_refused(&db, anomaly, admin, Some(retired)).await;
+    assert_validation::<()>(Err(di), "GATE_DI_EQUIPMENT_RETIRED");
+    assert_validation::<()>(Err(wo), "GATE_WO_EQUIPMENT_RETIRED");
+    let nowhere = other_equipment(&db, "SPARE-1", None, "active_in_service").await;
+    let [di, wo] = both_refused(&db, anomaly, admin, Some(nowhere)).await;
+    assert_validation::<()>(Err(di), "GATE_INSP_EQUIPMENT_NO_LOCATION");
+    assert_validation::<()>(Err(wo), "GATE_WO_EQUIPMENT_NO_NODE");
+
+    // Rights on another site only.
+    db.execute(Statement::from_string(
+        DbBackend::Sqlite,
+        "INSERT INTO org_nodes (id, entity_sync_id, code, name, node_type_id, status, created_at, updated_at, \
+         structure_model_id) VALUES (2, 'insp-test-node-2', 'SITE-INS-2', 'Other site', 1, 'active', \
+         datetime('now'), datetime('now'), 1)"
+            .to_string(),
+    ))
+    .await
+    .expect("other site");
+    let person = scope_tests::user(&db, "insp_other_site").await;
+    let role = scope_tests::role(
+        &db,
+        "insp_other_site",
+        &[crate::rbac::permissions::DI_CREATE, crate::rbac::permissions::OT_CREATE],
+    )
+    .await;
+    scope_tests::assign(&db, person, role, "org_node", Some(2)).await;
+    let pump = scalar_i64(&db, "SELECT id FROM equipment WHERE asset_id_code = 'PMP-101'").await;
+    for err in both_refused(&db, anomaly, i64::from(person), Some(pump)).await {
+        assert_eq!(scope_tests::code_of(&err), "SCOPE_OUTSIDE_SITE", "{err:?}");
+    }
+    assert_eq!(follow_ups_of(&db, anomaly.0).await, (0, 0), "nothing written");
+}
+
+/// A checkpoint that has its equipment keeps it: another choice is refused, the same one accepted.
+#[tokio::test]
+async fn a_different_equipment_than_the_checkpoints_is_refused() {
+    let db = setup().await;
+    let r = scheduled_round(&db).await;
+    let admin = admin_user(&db).await;
+    let anomaly = hot_bearing_anomaly(&db, &r).await;
+    let other = other_equipment(&db, "PMP-102", Some(1), "active_in_service").await;
+    for err in both_refused(&db, anomaly, admin, Some(other)).await {
+        assert_validation::<()>(Err(err), "GATE_INSP_ANOMALY_EQUIPMENT_MISMATCH");
+    }
+    assert_eq!(follow_ups_of(&db, anomaly.0).await, (0, 0), "nothing written");
+    let pump = scalar_i64(&db, "SELECT id FROM equipment WHERE asset_id_code = 'PMP-101'").await;
+    let (di, _) = routing::route_inspection_anomaly_to_di(
+        &db,
+        anomaly.0,
+        anomaly.1,
+        admin,
+        Some("Hot bearing".into()),
+        None,
+        Some(pump),
+    )
+    .await
+    .expect("the checkpoint's own equipment");
+    assert_eq!(di.equipment_id, pump);
 }
 
 // ── Phase 6.3: recurring rounds ──────────────────────────────────────────────────────────
@@ -1826,6 +2054,7 @@ async fn a_work_order_from_an_anomaly_keeps_its_permit_review() {
         "corrective".into(),
         Some("Replace drive-end bearing on PMP-101".into()),
         None,
+        None,
     )
     .await
     .expect("route to WO");
@@ -1855,6 +2084,7 @@ async fn a_work_order_from_an_anomaly_gets_the_plant_rule_and_the_permit_review(
         admin,
         "corrective".into(),
         Some("Replace drive-end bearing on PMP-101".into()),
+        None,
         None,
     )
     .await
@@ -1891,7 +2121,7 @@ async fn a_double_submit_writes_one_request() {
     let admin = admin_user(&db).await;
     let (anomaly_id, rv) = hot_bearing_anomaly(&db, &r).await;
     let submit =
-        || routing::route_inspection_anomaly_to_di(&db, anomaly_id, rv, admin, Some("Hot bearing".into()), None);
+        || routing::route_inspection_anomaly_to_di(&db, anomaly_id, rv, admin, Some("Hot bearing".into()), None, None);
     let (first, second) = tokio::join!(submit(), submit());
     let (ok, refused) = match (first, second) {
         (Ok(done), Err(e)) | (Err(e), Ok(done)) => (done, e),
@@ -1915,7 +2145,7 @@ async fn a_stale_anomaly_keeps_no_follow_up() {
 
     // A version already stale when sent.
     assert_validation(
-        routing::route_inspection_anomaly_to_di(&db, anomaly_id, rv - 1, admin, Some("Hot".into()), None).await,
+        routing::route_inspection_anomaly_to_di(&db, anomaly_id, rv - 1, admin, Some("Hot".into()), None, None).await,
         "GATE_RECORD_CHANGED_ELSEWHERE",
     );
 
@@ -1931,7 +2161,7 @@ async fn a_stale_anomaly_keeps_no_follow_up() {
             .expect("trigger");
     }
     assert_validation(
-        routing::route_inspection_anomaly_to_di(&db, anomaly_id, rv, admin, Some("Hot".into()), None).await,
+        routing::route_inspection_anomaly_to_di(&db, anomaly_id, rv, admin, Some("Hot".into()), None, None).await,
         "GATE_RECORD_CHANGED_ELSEWHERE",
     );
     assert_validation(
@@ -1942,6 +2172,7 @@ async fn a_stale_anomaly_keeps_no_follow_up() {
             admin,
             "corrective".into(),
             Some("Hot".into()),
+            None,
             None,
         )
         .await,
@@ -2087,6 +2318,7 @@ async fn a_received_route_of_a_deferred_anomaly_is_applied_and_its_link_kept() {
         admin,
         Some("Bearing too hot on PMP-101".into()),
         None,
+        None,
     )
     .await
     .expect("route a deferred anomaly");
@@ -2214,7 +2446,7 @@ async fn a_cancelled_anomaly_is_never_routed_or_deferred_and_a_recurrence_opens_
         "GATE_INSP_ANOMALY_CANCELLED",
     );
     assert_validation(
-        routing::route_inspection_anomaly_to_di(&db, anomaly_id, rv, admin, Some("Bearing".into()), None).await,
+        routing::route_inspection_anomaly_to_di(&db, anomaly_id, rv, admin, Some("Bearing".into()), None, None).await,
         "GATE_INSP_ANOMALY_CANCELLED",
     );
     assert_validation(
@@ -2225,6 +2457,7 @@ async fn a_cancelled_anomaly_is_never_routed_or_deferred_and_a_recurrence_opens_
             admin,
             "corrective".into(),
             Some("Bearing".into()),
+            None,
             None,
         )
         .await,
@@ -2273,6 +2506,7 @@ async fn a_routed_anomaly_cancelled_keeps_its_work_order_and_tells_its_responsib
             admin,
             "corrective".into(),
             Some("Replace drive-end bearing on PMP-101".into()),
+            None,
             None,
         )
         .await
@@ -2346,6 +2580,7 @@ async fn a_received_cancel_of_a_routed_anomaly_is_applied_and_a_route_of_a_cance
         "corrective".into(),
         Some("Replace drive-end bearing on PMP-101".into()),
         None,
+        None,
     )
     .await
     .expect("route to WO");
@@ -2400,6 +2635,7 @@ async fn a_request_linked_anomaly_cancelled_keeps_its_request_and_tells_its_revi
         rv,
         admin,
         Some("Bearing too hot on PMP-101".into()),
+        None,
         None,
     )
     .await

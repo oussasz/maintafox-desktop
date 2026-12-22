@@ -9269,6 +9269,8 @@ export interface RouteInspectionAnomalyToDiInput {
   expected_row_version: number;
   title?: string | null;
   description?: string | null;
+  /** Equipment chosen by the person, only for a checkpoint without one. */
+  equipment_id?: number | null;
 }
 
 export interface RouteInspectionAnomalyToWoInput {
@@ -9277,6 +9279,8 @@ export interface RouteInspectionAnomalyToWoInput {
   type_code: string;
   title?: string | null;
   description?: string | null;
+  /** Equipment chosen by the person, only for a checkpoint without one. */
+  equipment_id?: number | null;
 }
 
 export interface DeferInspectionAnomalyInput {
