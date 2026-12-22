@@ -396,7 +396,10 @@ export function Heatmap({
   max?: number;
   /** Cells in the critical colour, ahead of `hot`. */
   bad?: boolean[][];
-  /** Cells only, edge to edge: the caller draws the row and column names (to keep them in view). */
+  /**
+   * Cells only, edge to edge: the caller draws the row and column names (to keep them in view).
+   * The cell text is then the browser's own tooltip, which cannot widen the caller's scroll box.
+   */
   bare?: boolean;
 }) {
   const t = useDvT();
@@ -437,6 +440,8 @@ export function Heatmap({
                     const hot = hotCells
                       ? Boolean(hotCells[i]?.[j])
                       : hotAbove !== undefined && v > hotAbove;
+                    const text =
+                      cellValue?.[i]?.[j] ?? (v === 0 ? zeroLabel : fmt(v) + valueSuffix);
                     return (
                       <rect
                         key={c}
@@ -455,6 +460,7 @@ export function Heatmap({
                                 : `color-mix(in srgb, var(--dv-1) ${Math.round(14 + k * 86)}%, var(--surface-1))`
                         }
                         onMouseMove={(e) => {
+                          if (bare) return;
                           const rr = e.currentTarget.ownerSVGElement?.getBoundingClientRect();
                           if (rr)
                             setTip({
@@ -462,12 +468,7 @@ export function Heatmap({
                               y: e.clientY - rr.top,
                               title: `${r} · ${c}`,
                               rows: [
-                                {
-                                  label: unit,
-                                  value:
-                                    cellValue?.[i]?.[j] ??
-                                    (v === 0 ? zeroLabel : fmt(v) + valueSuffix),
-                                },
+                                { label: unit, value: text },
                                 ...(details?.[i]?.[j]
                                   ? [{ label: details[i]?.[j] as string, value: "" }]
                                   : []),
@@ -475,7 +476,15 @@ export function Heatmap({
                             });
                         }}
                         onMouseLeave={() => setTip(null)}
-                      />
+                      >
+                        {bare ? (
+                          <title>
+                            {[`${r} · ${c}`, `${unit}: ${text}`, details?.[i]?.[j]]
+                              .filter(Boolean)
+                              .join("\n")}
+                          </title>
+                        ) : null}
+                      </rect>
                     );
                   })}
                 </g>

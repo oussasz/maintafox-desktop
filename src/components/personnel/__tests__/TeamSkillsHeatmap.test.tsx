@@ -82,6 +82,9 @@ describe("TeamSkillsHeatmap", () => {
     const svg = screen.getByRole("img", { name: "dataviz.heatmap" });
     expect(svg.querySelectorAll('rect[rx="5"]')).toHaveLength(4);
     expect(svg.querySelectorAll('rect[rx="5"][fill="var(--dv-bad)"]')).toHaveLength(1);
+    expect(svg.querySelector("title")?.textContent).toBe(
+      "Ali Amrane · EMP-1 · Alignment\nCoverage: Active",
+    );
     // Names sit outside the drawing, so they stay in view while it scrolls.
     for (const text of ["Ali Amrane", "EMP-1", "Hydraulics"]) {
       expect(screen.getByText(text)).toBeInTheDocument();

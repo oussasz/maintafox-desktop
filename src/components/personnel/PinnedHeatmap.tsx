@@ -7,12 +7,9 @@ import { Heatmap } from "@/components/dataviz";
 import { useWidth } from "@/components/dataviz/primitives";
 import { uniqueLabels } from "@/components/personnel/heatmap-labels";
 
-/** Height of the column names, and room under the last row for the tooltip. */
-const HEAD = 120;
-const FOOT = 40;
+/** What a card needs for the drawing besides its rows: the height of the column names. */
+export const HEATMAP_CHROME = 120;
 const MIN_COL = 32;
-/** What a card needs for the drawing besides its rows. */
-export const HEATMAP_CHROME = HEAD + FOOT;
 
 export interface PinnedHeatmapProps {
   people: { name: string; code: string }[];
@@ -34,9 +31,9 @@ export function PinnedHeatmap({ people, columns, rowHeight, ...cells }: PinnedHe
 
   return (
     <div ref={ref} className="h-full overflow-auto">
-      <div className="flex" style={{ minWidth: nameWidth + colsWidth, paddingBottom: FOOT }}>
+      <div className="flex" style={{ minWidth: nameWidth + colsWidth }}>
         <div className="sticky left-0 z-20 shrink-0 bg-surface-1" style={{ width: nameWidth }}>
-          <div className="sticky top-0 bg-surface-1" style={{ height: HEAD }} />
+          <div className="sticky top-0 bg-surface-1" style={{ height: HEATMAP_CHROME }} />
           {people.map((p) => (
             <div
               key={`${p.code}:${p.name}`}
@@ -49,11 +46,12 @@ export function PinnedHeatmap({ people, columns, rowHeight, ...cells }: PinnedHe
             </div>
           ))}
         </div>
-        <div className="flex-1" style={{ minWidth: colsWidth }}>
+        {/* A drawing rounded up by a fraction of a pixel must not raise a scrollbar. */}
+        <div className="flex-1 overflow-x-clip" style={{ minWidth: colsWidth }}>
           <div
             className="sticky top-0 z-10 grid bg-surface-1"
             style={{
-              height: HEAD,
+              height: HEATMAP_CHROME,
               gridTemplateColumns: `repeat(${cols.length}, minmax(0, 1fr))`,
             }}
           >
