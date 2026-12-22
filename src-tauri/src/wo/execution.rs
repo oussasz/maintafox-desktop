@@ -283,11 +283,32 @@ pub async fn emergency_reassign_wo(db: &DatabaseConnection, input: WoEmergencyRe
 // C) start_wo — ready → in_progress
 // ═══════════════════════════════════════════════════════════════════════════════
 
+/// The permit / LOTO gate first (a linked permit's type also brings the qualifications it asks),
+/// then the qualifications of the person starting their own work, then the start itself.
 pub async fn start_wo(db: &DatabaseConnection, input: WoStartInput) -> AppResult<WorkOrder> {
     let txn = db.begin().await?;
-    let wo = start_wo_in(&txn, &input, None).await?;
+    // One clock read: the moment judged by the permit gate is the start recorded below.
+    let at = now_utc_second();
+    // Both gates in the same transaction as the status change (no window in between).
+    crate::permit::wo_gate::assert_in_progress_permit_gate_with(&txn, input.wo_id, None, at).await?;
+    enforce_own_qualification(&txn, input.actor_id, input.wo_id).await?;
+    let wo = record_start(&txn, &input, None, at).await?;
     txn.commit().await?;
     Ok(wo)
+}
+
+/// The person starting, resuming or reopening to in progress their own work (the assignee, or a
+/// member of the assigned team) holds what the work order requires until its planned end (today when
+/// that is past or not set), or an override is recorded for them (CMMS Advisor 2026-12-22): a team
+/// assignment names nobody to check, and a certificate can expire after the assignment. A planner,
+/// an approver or a supervisor acting for others is not checked here; whoever does the work is, when
+/// their hours are booked (`wo::labor`). Judged on this device only: a start received by
+/// synchronisation is not refused for it.
+pub(crate) async fn enforce_own_qualification(txn: &impl ConnectionTrait, actor_id: i64, wo_id: i64) -> AppResult<()> {
+    if crate::wo::execution_actor::does_the_work(txn, actor_id, wo_id).await? {
+        crate::qualification::gate::enforce_user_on_work_order(txn, actor_id, wo_id).await?;
+    }
+    Ok(())
 }
 
 /// How a start is recorded on the transition log when another path than the start command makes
@@ -298,9 +319,9 @@ pub(crate) struct StartMark<'a> {
     pub notes: &'a str,
 }
 
-/// [`start_wo`] in the caller's transaction: the permit / LOTO gate, then ready → in progress,
-/// judged and recorded at one clock read. `mark`: the reason code and note of the transition-log
-/// row when the start is made by another path; `None` for the start command.
+/// The start made by another path (the dépannage, which checks its assignee's qualifications
+/// itself) in the caller's transaction: the permit / LOTO gate, then ready → in progress, judged and
+/// recorded at one clock read. `mark`: the reason code and note of the transition-log row.
 pub(crate) async fn start_wo_in(
     txn: &impl ConnectionTrait,
     input: &WoStartInput,
@@ -310,6 +331,17 @@ pub(crate) async fn start_wo_in(
     let at = now_utc_second();
     // Permit gate in the same transaction as the status change (no window in between).
     crate::permit::wo_gate::assert_in_progress_permit_gate_with(txn, input.wo_id, None, at).await?;
+    record_start(txn, input, mark, at).await
+}
+
+/// Ready → in progress, recorded at `at`, the moment the caller judged the start gates at. `mark`:
+/// see [`start_wo_in`]; `None` for the start command.
+async fn record_start(
+    txn: &impl ConnectionTrait,
+    input: &WoStartInput,
+    mark: Option<StartMark<'_>>,
+    at: chrono::DateTime<chrono::Utc>,
+) -> AppResult<WorkOrder> {
     let linked_permit = crate::permit::queries::get_work_permit_linked_to_work_order(txn, input.wo_id).await?;
 
     let (from_code, current_status, _rv) = load_wo_status(txn, input.wo_id).await?;
@@ -963,6 +995,8 @@ pub async fn resume_wo(db: &DatabaseConnection, input: WoResumeInput) -> AppResu
     let txn = db.begin().await?;
     // Permit gate in the same transaction as the status change (no window in between).
     crate::permit::wo_gate::assert_in_progress_permit_gate_with(&txn, input.wo_id, remaining, at).await?;
+    // Then the qualifications of the person resuming their own work, as at the start.
+    enforce_own_qualification(&txn, input.actor_id, input.wo_id).await?;
     let linked_permit = crate::permit::queries::get_work_permit_linked_to_work_order(&txn, input.wo_id).await?;
 
     let (from_code, current_status, _rv) = load_wo_status(&txn, input.wo_id).await?;

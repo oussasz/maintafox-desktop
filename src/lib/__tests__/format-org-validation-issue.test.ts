@@ -57,6 +57,30 @@ describe("coded refusals with times", () => {
     await i18n.changeLanguage(before);
   });
 
+  it.each([
+    ["fr", /échue depuis le 2026-12-01/, /ni les faire.*dérogation/],
+    ["en", /expired on 2026-12-01/, /or do it.*override/],
+  ])(
+    "says which qualification refuses a start, since when and what to do in %s",
+    async (language, since, next) => {
+      await i18n.changeLanguage(language);
+      await i18n.loadNamespaces("training");
+      const gap = formatOrgIssueWithI18n({
+        code: "QUALIFICATION_EXPIRED",
+        message: "x",
+        params: { person: "Nadia", qualification: "Habilitation BR", expiresAt: "2026-12-01" },
+      });
+      expect(gap).toMatch(/Nadia.*Habilitation BR/);
+      expect(gap).toMatch(since);
+      const blocked = {
+        code: "QUALIFICATION_GATE_BLOCKED",
+        message: "x",
+        params: { person: "Nadia" },
+      };
+      expect(formatOrgIssueWithI18n(blocked)).toMatch(next);
+    },
+  );
+
   // PERMIT_EXPIRES_BEFORE_PLANNED_END carries the stored UTC times; the user reads local times.
   const issue = {
     code: "PERMIT_EXPIRES_BEFORE_PLANNED_END",

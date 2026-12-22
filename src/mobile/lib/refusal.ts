@@ -8,7 +8,7 @@ import type { RequiredPermitView } from "@shared/ipc-types";
 import type { MobileLanguage, MobileT } from "../i18n";
 
 import { isolate } from "./bidi";
-import { formatDateTime } from "./format";
+import { formatDateTime, formatDay } from "./format";
 import { permitTypeText } from "./list-labels";
 import { toUserError } from "./user-error";
 import { woStatusText } from "./wo-status";
@@ -76,7 +76,15 @@ export const GATE_CODES = [
   "QUALIFICATION_GATE_BLOCKED",
   "QUALIFICATION_MISSING",
   "QUALIFICATION_EXPIRED",
+  "QUALIFICATION_EXPIRES_BEFORE_WORK",
+  "QUALIFICATION_PENDING_VERIFICATION",
+  "QUALIFICATION_REJECTED",
+  "QUALIFICATION_PERSON_UNKNOWN",
+  "QUALIFICATION_PROFILE_UNREADABLE",
   "SKILL_MISSING",
+  "SKILL_EXPIRED",
+  "SKILL_LEVEL_TOO_LOW",
+  "SKILL_UNVALIDATED",
   "GATE_DI_EQUIPMENT_RETIRED",
   "GATE_WO_ATTACH_WO_LOCKED",
   "GATE_DI_ATTACHMENT_ARCHIVED",
@@ -152,7 +160,10 @@ function sentenceParams(
   for (const [key, value] of Object.entries(params)) {
     if (key === "status") {
       out[key] = woStatusText({ status_code: value, status_label: null }, t) ?? value;
-    } else if (key === "expiresAt" || key === "expires_at" || key === "planned_end") {
+    } else if (key === "expiresAt") {
+      // The end of a certificate or a skill (`qualification::gate`): a calendar day, no hour.
+      out[key] = isolate(formatDay(value, language) ?? value);
+    } else if (key === "expires_at" || key === "planned_end") {
       out[key] = isolate(formatDateTime(value, language) ?? value);
     } else if (key === "missing_type_names") {
       out[key] = missingPermitNames(params, t, language, required) ?? isolate(value);

@@ -111,6 +111,7 @@ import { NonStockPartStatus } from "./NonStockPartStatus";
 import { WoAddExecutionPartDialog } from "./WoAddExecutionPartDialog";
 import { WoInterruptions } from "./WoInterruptions";
 import { WoNonStockPurchaseDialog } from "./WoNonStockPurchaseDialog";
+import { WoStartQualificationCard } from "./WoStartQualificationCard";
 import { useWoExecutionStanding } from "./use-wo-execution-standing";
 import { mergeLaborPeople, useWoLaborPeople } from "./use-wo-labor-people";
 import { woActionFailureText } from "./wo-action-error";
@@ -1100,6 +1101,10 @@ export const WoExecutionControls = forwardRef<WoExecutionControlsHandle, WoExecu
             workOrderSiteId={wo.entity_id}
             refreshKey={rowVersion}
           />
+        ) : null}
+
+        {statusCode === "ready" || statusCode === "on_hold" ? (
+          <WoStartQualificationCard workOrderId={wo.id} refreshKey={rowVersion} />
         ) : null}
 
         {/* Delay form (pause / hold) */}

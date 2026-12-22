@@ -208,6 +208,32 @@ describe("the engine's refusals", () => {
     );
     expect(reasonText({ code: "GATE_SOMETHING_ELSE", params: {} }, t, "fr")).toBeNull();
   });
+
+  it("names a qualification with its expiry day, in the three languages", () => {
+    const params = {
+      person: "Nadia",
+      qualification: "Habilitation BR",
+      expiresAt: "2026-12-01",
+      requiredLevel: "3",
+      heldLevel: "1",
+    };
+    const codes = GATE_CODES.filter(
+      (c) => /^(QUALIFICATION|SKILL)_/.test(c) && !/_(GATE_BLOCKED|UNKNOWN|UNREADABLE)$/.test(c),
+    );
+    expect(codes).toHaveLength(9);
+    for (const language of ["fr", "en", "ar"] as const) {
+      const i18n = createMobileI18n(language);
+      const t = i18n.t.bind(i18n) as never;
+      for (const code of codes) {
+        const text = reasonText({ code, params }, t, language);
+        expect(text, code).toContain("Habilitation BR");
+        expect(text, code).not.toContain("{{");
+        // The day alone, in the reader's language: no hour, never the stored form.
+        expect(text, code).not.toMatch(/2026-12-01|\d{2}:\d{2}/);
+        if (/EXPIRE/.test(code)) expect(text, code).toContain("2026");
+      }
+    }
+  });
 });
 
 describe("executing a work order", () => {
@@ -243,6 +269,60 @@ describe("executing a work order", () => {
     fireEvent.click(await screen.findByRole("button", { name: /Démarrer l'intervention/ }));
     expect(await screen.findByText(/aucun permis actif/)).toBeTruthy();
     expect(calls("add_labor")).toHaveLength(0);
+  });
+
+  /** The engine's refusal of an expired certificate: the gap, then what to do. */
+  const expired = () => {
+    const person = { person: "Nadia Technicienne" };
+    throw {
+      code: "VALIDATION_FAILED",
+      message: "Validation failed",
+      details: [
+        {
+          code: "QUALIFICATION_EXPIRED",
+          params: { ...person, qualification: "Habilitation BR", expiresAt: "2026-12-01" },
+          message: "Nadia Technicienne: Habilitation BR expired on 2026-12-01.",
+        },
+        { code: "QUALIFICATION_GATE_BLOCKED", params: person, message: "cannot be assigned" },
+      ],
+    };
+  };
+
+  it("says which qualification expired, since when and what to do, and books no time", async () => {
+    await open(engine(order({ status_code: "ready" }), { start_wo: expired }));
+    fireEvent.click(await screen.findByRole("button", { name: /Démarrer l'intervention/ }));
+    const line = await screen.findByText(/Habilitation expirée depuis le/);
+    expect(line.textContent).toMatch(/1 déc\. 2026.*Nadia Technicienne.*Habilitation BR/);
+    expect(screen.getByText(/Voyez votre responsable\..*synchronisez/)).toBeTruthy();
+    expect(calls("add_labor")).toHaveLength(0);
+  });
+
+  it("says it on a resume too", async () => {
+    await open(
+      engine(order({ status_code: "on_hold", requires_permit: false }), { resume_wo: expired }),
+    );
+    fireEvent.click(await screen.findByRole("button", { name: /Reprendre l'intervention/ }));
+    expect(await screen.findByText(/Habilitation expirée depuis le/)).toBeTruthy();
+    expect(calls("add_labor")).toHaveLength(0);
+  });
+
+  it("says in Arabic that the account is linked to no personnel record", async () => {
+    await open(
+      engine(order({ status_code: "ready" }), {
+        start_wo: () => {
+          throw {
+            code: "VALIDATION_FAILED",
+            message: "Validation failed",
+            details: [
+              { code: "QUALIFICATION_PERSON_UNKNOWN", params: { name: "Nadia" }, message: "x" },
+            ],
+          };
+        },
+      }),
+      "ar",
+    );
+    fireEvent.click(await screen.findByRole("button", { name: /بدء التدخل/ }));
+    expect(await screen.findByText(/وحساب .*Nadia.* غير مرتبط بأي بطاقة موظف/)).toBeTruthy();
   });
 
   it("names the permit that is not active, never the engine's status word", async () => {
