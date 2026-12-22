@@ -120,20 +120,44 @@ export function WoPermitGateCard({
   // Types the plant's rules require with no live permit (a lifted type is "cleared", not missing):
   // the start is refused for them (`permit/wo_gate.rs`).
   const missing = requiredPermits.filter((r) => r.state === "missing");
-  if (livePermits.length > 1 || missing.length > 0) {
+  // Required types the work order reads as covered by a permit that is not active, when the list
+  // does not show that permit: one outside the reader's sites, or changed between the two reads.
+  const unlisted = requiredPermits.filter(
+    (r) =>
+      r.state === "live" &&
+      r.live_permit_status !== "active" &&
+      !livePermits.some(
+        (p) => p.permit_type_code === r.permit_type_code && p.status === r.live_permit_status,
+      ),
+  );
+  if (livePermits.length > 1 || missing.length > 0 || unlisted.length > 0) {
     const ordered = [...livePermits].sort((a, b) => listRank(a) - listRank(b) || a.id - b.id);
+    // The newest ended permit of each missing type: one that expired or was cancelled leaves the
+    // work uncovered. `permits` lists the ended ones newest first.
+    const ended = missing.map(
+      (r) =>
+        permits.find(
+          (p) =>
+            p.permit_type_code === r.permit_type_code && TERMINAL_PERMIT_STATUSES.has(p.status),
+        )?.status,
+    );
+    if (ordered.length === 0) ended.push(permits[0]?.status);
+    const statuses = [
+      ...ordered.map((p) => p.status),
+      ...unlisted.map((r) => r.live_permit_status),
+    ];
     // A suspended permit, or one to revalidate, stops the work whatever the others say.
-    const stopKey = ordered.some((p) => p.status === "suspended")
+    const stopKey = statuses.includes("suspended")
       ? "woGate.stopSuspended"
-      : ordered.some((p) => p.status === "revalidation_required")
+      : statuses.includes("revalidation_required")
         ? "woGate.stopRevalidation"
-        : ordered.length === 0 && permits[0]?.status === "expired"
+        : ended.includes("expired")
           ? "woGate.stopExpired"
-          : ordered.length === 0 && permits[0]?.status === "cancelled"
+          : ended.includes("cancelled")
             ? "woGate.stopCancelled"
             : null;
-    const ready = missing.length === 0 && ordered.every((p) => p.status === "active");
-    const several = ordered.length + missing.length > 1;
+    const ready = missing.length === 0 && statuses.every((status) => status === "active");
+    const several = ordered.length + missing.length + unlisted.length > 1;
     const sentence = ready
       ? "woGate.readyMany"
       : several
@@ -164,6 +188,22 @@ export function WoPermitGateCard({
                 <span className="font-medium text-tone-danger-fg">
                   {tOt("permitRule.listMissing")}
                 </span>
+              </li>
+            ))}
+            {unlisted.map((r) => (
+              <li
+                key={r.permit_type_code}
+                className="flex flex-wrap items-center gap-2 text-xs text-text-muted"
+              >
+                <span className="font-medium text-text-primary">
+                  {typeName(r.permit_type_code, r.permit_type_name)}
+                </span>
+                <StatusChip
+                  label={t(`status.${r.live_permit_status}`, { defaultValue: t("status.unknown") })}
+                  tone={toneOf(PERMIT_STATUS_TONE, r.live_permit_status ?? "")}
+                  flow="permit"
+                  code={r.live_permit_status ?? ""}
+                />
               </li>
             ))}
             {ordered.map((p) => (

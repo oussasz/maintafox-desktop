@@ -7,6 +7,8 @@ import { P } from "@shared/rbac/permissions.generated";
 const i18nMock = vi.hoisted(() => ({
   t: (key: string, opts?: Record<string, unknown>) => {
     if (opts && "types" in opts) return `${key}:${String(opts["types"])}`;
+    if (opts && "count" in opts && "code" in opts)
+      return `${key}:${String(opts["code"])}:${String(opts["count"])}`;
     return opts && "code" in opts ? `${key}:${String(opts["code"])}` : key;
   },
   i18n: { language: "fr" },
@@ -110,7 +112,7 @@ describe("WoDepannageForm", () => {
     render(<WoDepannageForm onClose={vi.fn()} onOpenWo={vi.fn()} />);
     fillRequired();
     fireEvent.click(screen.getByTestId("depannage-submit"));
-    expect(await screen.findByText("depannage.result.waiting:OT-0006")).toBeInTheDocument();
+    expect(await screen.findByText("depannage.result.waiting:OT-0006:1")).toBeInTheDocument();
     expect(screen.getByText("depannage.result.permitTypes:HOT_WORK")).toBeInTheDocument();
     expect(screen.getByText("depannage.result.draftsWritten")).toBeInTheDocument();
     expect(screen.getByText("depannage.result.issuersNotified")).toBeInTheDocument();
@@ -157,6 +159,18 @@ describe("WoDepannageForm", () => {
       await screen.findByText(
         "depannage.result.permitTypes:types.shipped.hot_work, types.shipped.loto",
       ),
+    ).toBeInTheDocument();
+  });
+
+  it.each([
+    [[], 1],
+    [["hot_work"], 1],
+    [["hot_work", "loto"], 2],
+  ])("words the waiting sentence by the number of types waited for (%j)", async (types, count) => {
+    svc.startDepannageWo.mockResolvedValue({ ...waiting, required_permit_types: types });
+    launch();
+    expect(
+      await screen.findByText(`depannage.result.waiting:OT-0006:${count}`),
     ).toBeInTheDocument();
   });
 

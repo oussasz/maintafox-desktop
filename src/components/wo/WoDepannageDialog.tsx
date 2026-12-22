@@ -246,7 +246,8 @@ export function WoDepannageForm({ onClose, onOpenWo, onCreated }: FormProps) {
               {waiting
                 ? t("depannage.result.waiting", {
                     code: result.wo.code,
-                    count: result.required_permit_types.length,
+                    // No type named (a requirement set by hand): one permit is waited for.
+                    count: Math.max(1, result.required_permit_types.length),
                   })
                 : t("depannage.result.started", { code: result.wo.code })}
             </p>
