@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 
 import { LinkedEntityBadge } from "@/components/common/LinkedEntityBadge";
@@ -91,11 +91,19 @@ export function CommitmentInspectorDialog({
     [commitment?.conflict_reasons_json],
   );
 
+  // Read once per opened commitment, and again if it changes meanwhile. The loader is not a
+  // dependency: the page passes a new one on every render, and reading re-renders the page.
+  const loadChangeLogRef = useRef(onLoadChangeLog);
   useEffect(() => {
-    if (open && commitment) {
-      onLoadChangeLog(commitment.id);
+    loadChangeLogRef.current = onLoadChangeLog;
+  });
+  const commitmentId = commitment?.id;
+  const rowVersion = commitment?.row_version;
+  useEffect(() => {
+    if (open && commitmentId != null) {
+      loadChangeLogRef.current(commitmentId);
     }
-  }, [open, commitment, onLoadChangeLog]);
+  }, [open, commitmentId, rowVersion]);
 
   const entries: TimelineEntry[] = useMemo(
     () =>
