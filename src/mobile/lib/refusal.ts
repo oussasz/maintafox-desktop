@@ -75,6 +75,8 @@ export const GATE_CODES = [
   "QUALIFICATION_EXPIRED",
   "SKILL_MISSING",
   "GATE_DI_EQUIPMENT_RETIRED",
+  "GATE_WO_ATTACH_WO_LOCKED",
+  "GATE_DI_ATTACHMENT_ARCHIVED",
 ] as const;
 
 const KNOWN: ReadonlySet<string> = new Set(GATE_CODES);

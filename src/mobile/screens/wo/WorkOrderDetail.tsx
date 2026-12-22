@@ -58,6 +58,7 @@ import { FinishSheet } from "./FinishSheet";
 import { MyTimeSection } from "./MyTimeSection";
 import { PartsSection } from "./PartsSection";
 import { PauseSheet } from "./PauseSheet";
+import { PhotosSection } from "./PhotosSection";
 import { RefusalBanner } from "./RefusalBanner";
 import { TaskSection } from "./TaskSection";
 import type { RunAction } from "./run-action";
@@ -402,6 +403,15 @@ export function WorkOrderDetail({
               clearRefusal={() => setRefusal(null)}
             />
           ) : null}
+
+          <PhotosSection
+            woId={woId}
+            revision={data}
+            run={run}
+            busy={busy}
+            refusal={refusal}
+            clearRefusal={() => setRefusal(null)}
+          />
 
           <MyTimeSection
             woId={woId}

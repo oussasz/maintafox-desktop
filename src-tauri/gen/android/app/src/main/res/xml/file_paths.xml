@@ -1,4 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <paths xmlns:android="http://schemas.android.com/apk/res/android">
   <cache-path name="my_cache_images" path="." />
+  <!-- Where the web view has the camera write a photo (app-private, never in the gallery). -->
+  <external-files-path name="captured_photos" path="Pictures/" />
 </paths>
