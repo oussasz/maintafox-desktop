@@ -1651,7 +1651,7 @@ export const WoPlanningPanel = forwardRef<WoPlanningPanelHandle, WoPlanningPanel
                     {activeArticleField === part.localId &&
                       !tasksPartsDisabled &&
                       !part.persisted && (
-                        <div className="absolute z-20 mt-1 max-h-56 w-full overflow-auto rounded-card border bg-popover p-1 shadow-md">
+                        <div className="absolute left-0 z-20 mt-1 max-h-56 w-max min-w-[max(100%,20rem)] max-w-[min(30rem,calc(100vw-6rem))] overflow-auto rounded-card border bg-popover p-1 shadow-md">
                           {filteredArticles.length === 0 ? (
                             <div className="px-2 py-1.5 text-sm text-muted-foreground">
                               {t("planning.parts.noMatch")}
@@ -1675,14 +1675,14 @@ export const WoPlanningPanel = forwardRef<WoPlanningPanelHandle, WoPlanningPanel
                                 }}
                               >
                                 <span className="flex items-baseline justify-between gap-3">
-                                  <span>
+                                  <span className="min-w-0 break-words">
                                     {article.article_code} - {article.article_name}
                                   </span>
                                   <span
                                     className={
                                       article.available_qty > 0
-                                        ? "shrink-0 text-xs text-muted-foreground"
-                                        : "shrink-0 text-xs text-tone-warning-fg"
+                                        ? "shrink-0 whitespace-nowrap text-xs text-muted-foreground"
+                                        : "shrink-0 whitespace-nowrap text-xs text-tone-warning-fg"
                                     }
                                   >
                                     {t("planning.parts.available", {
