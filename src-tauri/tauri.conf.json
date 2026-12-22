@@ -40,7 +40,8 @@
     "active": true,
     "targets": "all",
     "resources": {
-      "llama/": "ai-engine/"
+      "llama/": "ai-engine/",
+      "../src/assets/fonts/inter/LICENSE.txt": "licenses/Inter-OFL.txt"
     },
     "createUpdaterArtifacts": true,
     "icon": [
