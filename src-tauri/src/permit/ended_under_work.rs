@@ -359,8 +359,9 @@ pub(crate) async fn after_suspension_check(
     };
     // Every status change of the work order recorded here, in order: a start inside the window, or
     // work already running when the window began (its last change before is a start). The history of
-    // a change refused here (`wo::execution_actor_sync::HISTORY_REFUSED`) never says that the work had
-    // stopped: the work order still runs here. A refused start still counts: someone may be working.
+    // a change not applied here, refused or still waiting (`wo::execution_actor_sync::HISTORY_REFUSED`,
+    // `HISTORY_AHEAD`), never says that the work had stopped: the work order still runs here. Such a
+    // start still counts: someone may be working.
     let changes = conn
         .query_all(Statement::from_sql_and_values(
             DbBackend::Sqlite,
@@ -368,9 +369,13 @@ pub(crate) async fn after_suspension_check(
                 AND (t.to_status = 'in_progress' \
                      OR NOT EXISTS (SELECT 1 FROM sync_inbox i WHERE i.entity_type = 'wo_state_transition_log' \
                                        AND i.entity_sync_id = t.entity_sync_id AND i.apply_status = 'applied' \
-                                       AND i.rejection_code = ?)) \
+                                       AND i.rejection_code IN (?, ?))) \
              ORDER BY t.acted_at, t.id",
-            [wo_id.into(), crate::wo::execution_actor_sync::HISTORY_REFUSED.into()],
+            [
+                wo_id.into(),
+                crate::wo::execution_actor_sync::HISTORY_REFUSED.into(),
+                crate::wo::execution_actor_sync::HISTORY_AHEAD.into(),
+            ],
         ))
         .await?;
     let mut started_inside: Option<String> = None;

@@ -461,6 +461,7 @@ async fn a_change_made_while_its_author_had_the_right_is_applied_only_when_it_sa
             &[
                 ("changed_by_sync_id", json!(author_sync)),
                 ("usage_status", json!("used")),
+                ("updated_at", json!(ago(90))),
             ],
         );
         let outcome = apply(&db, "work_order_tools", &tsync, &received).await;

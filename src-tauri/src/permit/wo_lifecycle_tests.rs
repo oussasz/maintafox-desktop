@@ -1639,14 +1639,31 @@ async fn a_suspension_lifted_elsewhere_while_the_work_ran_here_is_raised_for_rev
     assert!(suspension_conflicts(&db, &sync).await.is_empty());
 }
 
-/// The history of a change refused here (`wo::execution_actor_sync::HISTORY_REFUSED`) never hides
-/// work: a refused hold does not say that the work had stopped, a refused start still counts.
+/// The history of a change not applied here, refused for its author or by a gate
+/// (`wo::execution_actor_sync::HISTORY_REFUSED`, `HISTORY_AHEAD`), never hides work: such a hold does
+/// not say that the work had stopped, such a start still counts.
 #[tokio::test]
 async fn a_refused_change_never_hides_work_under_a_suspension_lifted_elsewhere() {
     use crate::permit::ended_under_work::codes::{ENDED_BEFORE_START, ENDED_DURING_WORK};
-    for (tag, held, status, from, expected) in [
-        ("RF-1", true, "on_hold", in_minutes(1), ENDED_DURING_WORK),
-        ("RF-2", false, "in_progress", ago(10), ENDED_BEFORE_START),
+    use crate::wo::execution_actor_sync::{HISTORY_AHEAD, HISTORY_REFUSED};
+    for (tag, mark, held, status, from, expected) in [
+        (
+            "RF-1",
+            HISTORY_REFUSED,
+            true,
+            "on_hold",
+            in_minutes(1),
+            ENDED_DURING_WORK,
+        ),
+        (
+            "RF-2",
+            HISTORY_REFUSED,
+            false,
+            "in_progress",
+            ago(10),
+            ENDED_BEFORE_START,
+        ),
+        ("RF-3", HISTORY_AHEAD, true, "on_hold", in_minutes(1), ENDED_DURING_WORK),
     ] {
         let db = setup().await;
         let (wo_id, wp) = running_work(&db, &format!("EQ-{tag}")).await;
@@ -1661,8 +1678,7 @@ async fn a_refused_change_never_hides_work_under_a_suspension_lifted_elsewhere()
             format!(
                 "INSERT INTO sync_inbox (server_batch_id, checkpoint_token, entity_type, entity_sync_id, operation, \
                  row_version, payload_json, payload_hash, apply_status, rejection_code) VALUES ('b-{tag}', 'c1', \
-                 'wo_state_transition_log', 'refused-{tag}', 'upsert', 1, '{{}}', 'h-{tag}', 'applied', '{}')",
-                crate::wo::execution_actor_sync::HISTORY_REFUSED
+                 'wo_state_transition_log', 'refused-{tag}', 'upsert', 1, '{{}}', 'h-{tag}', 'applied', '{mark}')"
             ),
             format!(
                 "UPDATE work_orders SET status_id = (SELECT id FROM work_order_statuses WHERE code = 'in_progress') \

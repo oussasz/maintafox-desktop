@@ -896,6 +896,44 @@ async fn a_finish_refused_by_a_gate_never_speaks_for_the_one_of_someone_else() {
     }
 }
 
+/// A finish already taken into account, its work order reopened since, never speaks for a later finish
+/// that reuses its time.
+#[tokio::test]
+async fn a_finish_settled_before_a_reopening_never_speaks_for_a_later_one() {
+    let db = setup().await;
+    let admin = admin_id(&db).await;
+    let (wo_id, sync) = wo_ready_to_complete(&db).await;
+    let finished = ago(3);
+    let finish = history_at(&db, wo_id, COMPLETE, admin, &finished).await;
+    receive_history(&db, "b-1", &finish).await;
+    let row = changed_at(&db, wo_id, &sync, COMPLETE, &finished).await;
+    inbox(&db, "b-1", "work_orders", &sync, 50, &row).await;
+    materialize(&db).await;
+    assert_eq!(wo_status(&db, wo_id).await, "completed");
+    assert_eq!(audits(&db, wo_id, AUTHOR_NOT_RECEIVED).await, 0);
+
+    exec(
+        &db,
+        "INSERT INTO wo_state_transition_log (wo_id, from_status, to_status, action, actor_id, acted_at) \
+         VALUES (?, 'completed', 'in_progress', 'reopen', ?, ?)",
+        vec![wo_id.into(), admin.into(), ago(2).into()],
+    )
+    .await;
+    set_wo_status(&db, wo_id, "in_progress").await;
+    let row = with(
+        changed_at(&db, wo_id, &sync, COMPLETE, &finished).await,
+        &[("updated_at", json!(ago(1)))],
+    );
+    inbox(&db, "b-2", "work_orders", &sync, 51, &row).await;
+    materialize(&db).await;
+    assert_eq!(wo_status(&db, wo_id).await, "completed");
+    assert_eq!(
+        audits(&db, wo_id, AUTHOR_NOT_RECEIVED).await,
+        1,
+        "recorded, never silently"
+    );
+}
+
 /// A hold has no time of its own on the work order: its history, no longer waiting (another change was
 /// accepted since), still speaks for the version dated at its moment, and for no other.
 #[tokio::test]

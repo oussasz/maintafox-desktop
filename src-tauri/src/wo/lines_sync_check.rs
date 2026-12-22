@@ -6,10 +6,10 @@
 //! (`wo::execution_actor`: its assignee, a member of its team, its planner, or an `ot.approve`
 //! holder at its site). A person whose right or assignment was withdrawn on another PC can still
 //! act on a PC that has not received the withdrawal. On arrival, the same rule is judged again,
-//! with the rights the author holds here now, or, when those refuse, with the ones they held at the
-//! time of the change ([`time_of_change`]: applied, and recorded in the audit trail,
-//! `WO_EXECUTION_RIGHT_ENDED_SINCE`; `wo::execution_actor_sync::judge_author`), on the work order as
-//! written here. The author is
+//! with the rights the author holds here now, on the work order as written here. A line does not say
+//! when it was last changed; the root cause does ([`time_of_change`]): when those rights refuse, it is
+//! judged with the ones its author held then (applied, and recorded in the audit trail,
+//! `WO_EXECUTION_RIGHT_ENDED_SINCE`; `wo::execution_actor_sync::judge_author`). The author is
 //! the person of the line's last change as received (`changed_by`; never the one held here):
 //! - a part line (`work_order_parts`), a tool (`work_order_tools`), a downtime segment
 //!   (`work_order_downtime_segments`): `ot.edit` and the actor rule (`add_part`, `add_wo_tool`,
@@ -270,14 +270,12 @@ async fn rule_of_line(
     }))
 }
 
-/// When a received row was changed: its `updated_at`, only when this version moved the one held here.
-/// An unmoved one says when an earlier version was written, and the one of a row not held here may be
-/// the time of its creation: neither stands for this change (its author is then judged with the
-/// rights held now only). The lines of a work order have no such column: in practice only its root
-/// cause says when it was changed.
-fn time_of_change<'a>(local: Option<&Payload>, received: &'a Payload) -> Option<&'a str> {
+/// When the root cause of a received work order was changed: its `updated_at`, only when this version
+/// moved the one held here. An unmoved one says when an earlier version was written: it never stands
+/// for this change (its author is then judged with the rights held now only).
+fn time_of_change<'a>(local: &Payload, received: &'a Payload) -> Option<&'a str> {
     let at = field(received, "updated_at")?;
-    (field(local?, "updated_at") != Some(at)).then_some(at)
+    (field(local, "updated_at") != Some(at)).then_some(at)
 }
 
 /// `author_sync` judged with `rule` (else with the plant-wide `alternative`) on work order `wo_id`,
@@ -443,8 +441,9 @@ pub(crate) async fn inbound_line_check(
         "entity_type": entity_type,
         "entity_sync_id": entity_sync_id,
     });
-    let acted_at = time_of_change(local, received);
-    judge(conn, &what, &author, wo_id, rule, alternative, acted_at, record).await
+    // No command stamps the time of a line's change (the labour lines have an `updated_at`, never
+    // written since): judged with the rights held now only.
+    judge(conn, &what, &author, wo_id, rule, alternative, None, record).await
 }
 
 /// A received work order whose root cause or corrective action is changed, before it is written:
@@ -505,7 +504,7 @@ pub(crate) async fn inbound_rca_check(
         }
     };
     let record = json!({ "work_order_sync_id": entity_sync_id, "entity_type": "work_order_root_cause" });
-    let acted_at = time_of_change(Some(&local), received);
+    let acted_at = time_of_change(&local, received);
     let rule = Rule::Execution(OT_EDIT);
     judge(conn, &what, &author, wo_id, rule, None, acted_at, record).await
 }
@@ -540,8 +539,7 @@ mod tests {
         let row =
             payload(json!({ "notes": "a", "updated_at": "2", "changed_by_sync_id": "u2", "usage_status": "used" }));
         assert_eq!(changed_keys(Some(&local), &row), vec!["usage_status"]);
-        assert_eq!(time_of_change(Some(&local), &row), Some("2"));
-        assert_eq!(time_of_change(None, &row), None, "it may be the time of its creation");
-        assert_eq!(time_of_change(Some(&row), &row), None, "the time of an earlier version");
+        assert_eq!(time_of_change(&local, &row), Some("2"));
+        assert_eq!(time_of_change(&row, &row), None, "the time of an earlier version");
     }
 }

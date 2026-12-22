@@ -831,9 +831,9 @@ async fn judge_row(conn: &impl ConnectionTrait, row: &HistoryRow, held: Option<&
 /// The history row of a received change of the work order `wo_id` into `status` (just written),
 /// among the rows written by this apply and those received before it and not taken into account yet
 /// ([`HISTORY_AHEAD`], [`HISTORY_REFUSED`]). A row held here before without either mark belongs to an
-/// earlier change, unless it was received and its time is the work order's own: the change was refused
-/// for another reason than its author, another one was accepted since, and it is now taken again. In
-/// this order:
+/// earlier change, unless it was received, its time is the work order's own and its status was not left
+/// since: the change was refused for another reason than its author, another one was accepted since,
+/// and it is now taken again. In this order:
 /// - the row dated as the work order itself says the change was made (its completion, close,
 ///   cancellation or first start) comes before a row dated otherwise;
 /// - one dated after this version of the work order belongs to a later change: taken last;
@@ -883,7 +883,8 @@ async fn transition_of_change(
                   COALESCE(julianday(t.acted_at) > julianday(w.updated_at), 0) AS dated_after, \
                   julianday(t.acted_at) AS acted_day \
              {HISTORY_FROM} WHERE t.wo_id = ?1 AND t.to_status = ?2) x \
-          WHERE x.with_change OR x.ahead OR x.refused OR (x.received AND x.same_time) \
+          WHERE x.with_change OR x.ahead OR x.refused \
+             OR (x.received AND x.same_time AND NOT x.left_since) \
           ORDER BY x.other_time, x.dated_after, x.acted_day DESC, x.id DESC"
     );
     let rows = conn
