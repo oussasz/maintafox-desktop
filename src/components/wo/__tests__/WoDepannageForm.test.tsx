@@ -5,8 +5,12 @@ import { WoDepannageForm } from "@/components/wo/WoDepannageDialog";
 import { P } from "@shared/rbac/permissions.generated";
 
 const i18nMock = vi.hoisted(() => ({
-  t: (key: string, opts?: Record<string, unknown>) =>
-    opts && "code" in opts ? `${key}:${String(opts["code"])}` : key,
+  t: (key: string, opts?: Record<string, unknown>) => {
+    if (opts && "types" in opts) return `${key}:${String(opts["types"])}`;
+    if (opts && "count" in opts && "code" in opts)
+      return `${key}:${String(opts["code"])}:${String(opts["count"])}`;
+    return opts && "code" in opts ? `${key}:${String(opts["code"])}` : key;
+  },
   i18n: { language: "fr" },
 }));
 vi.mock("react-i18next", () => ({ useTranslation: () => i18nMock }));
@@ -17,7 +21,7 @@ vi.mock("@/hooks/use-permissions", () => ({
     can: (p: string) => (p === P.OT_EMERGENCY_ASSIGN ? perms.emergency : true),
   }),
 }));
-const svc = vi.hoisted(() => ({ listWos: vi.fn(), startDepannageWo: vi.fn() }));
+const svc = vi.hoisted(() => ({ listWos: vi.fn(), startDepannageWo: vi.fn(), getWo: vi.fn() }));
 vi.mock("@/services/wo-service", () => svc);
 vi.mock("@/components/wo/use-wo-people", () => ({
   useWoPeopleOptions: () => ({ options: [], loading: false, failed: false }),
@@ -43,6 +47,7 @@ const wo = (id: number, code: string) => ({ id, code, title: `t${id}`, status_co
 beforeEach(() => {
   vi.clearAllMocks();
   svc.listWos.mockResolvedValue({ items: [], total: 0 });
+  svc.getWo.mockResolvedValue({ wo: { required_permits: [] } });
 });
 
 function fillRequired() {
@@ -107,11 +112,66 @@ describe("WoDepannageForm", () => {
     render(<WoDepannageForm onClose={vi.fn()} onOpenWo={vi.fn()} />);
     fillRequired();
     fireEvent.click(screen.getByTestId("depannage-submit"));
-    expect(await screen.findByText("depannage.result.waiting:OT-0006")).toBeInTheDocument();
-    expect(screen.getByText("depannage.result.permitTypes")).toBeInTheDocument();
+    expect(await screen.findByText("depannage.result.waiting:OT-0006:1")).toBeInTheDocument();
+    expect(screen.getByText("depannage.result.permitTypes:HOT_WORK")).toBeInTheDocument();
     expect(screen.getByText("depannage.result.draftsWritten")).toBeInTheDocument();
     expect(screen.getByText("depannage.result.issuersNotified")).toBeInTheDocument();
     expect(screen.getByText("depannage.result.oldBreakdown")).toBeInTheDocument();
+  });
+
+  const waiting = {
+    wo: wo(6, "OT-0006"),
+    breakdown_old_warning: false,
+    outcome: "waiting_for_permit",
+    required_permit_types: ["hot_work", "loto"],
+    permit_draft_ids: [],
+  };
+  const launch = () => {
+    render(<WoDepannageForm onClose={vi.fn()} onOpenWo={vi.fn()} />);
+    fillRequired();
+    fireEvent.click(screen.getByTestId("depannage-submit"));
+  };
+
+  it("names the permit types waited for, with the plant's own name when it changed it", async () => {
+    svc.startDepannageWo.mockResolvedValue(waiting);
+    svc.getWo.mockResolvedValue({
+      wo: {
+        required_permits: [
+          { permit_type_code: "loto", permit_type_name: "LOTO" },
+          { permit_type_code: "hot_work", permit_type_name: "Permis de feu atelier" },
+        ],
+      },
+    });
+    launch();
+    expect(
+      await screen.findByText(
+        "depannage.result.permitTypes:Permis de feu atelier, types.shipped.loto",
+      ),
+    ).toBeInTheDocument();
+    expect(svc.getWo).toHaveBeenCalledWith(6, { notifyOnError: false });
+  });
+
+  it("keeps the shipped names when the work order cannot be read", async () => {
+    svc.startDepannageWo.mockResolvedValue(waiting);
+    svc.getWo.mockRejectedValue(new Error("denied"));
+    launch();
+    expect(
+      await screen.findByText(
+        "depannage.result.permitTypes:types.shipped.hot_work, types.shipped.loto",
+      ),
+    ).toBeInTheDocument();
+  });
+
+  it.each([
+    [[], 1],
+    [["hot_work"], 1],
+    [["hot_work", "loto"], 2],
+  ])("words the waiting sentence by the number of types waited for (%j)", async (types, count) => {
+    svc.startDepannageWo.mockResolvedValue({ ...waiting, required_permit_types: types });
+    launch();
+    expect(
+      await screen.findByText(`depannage.result.waiting:OT-0006:${count}`),
+    ).toBeInTheDocument();
   });
 
   it("lists the open work orders on the equipment and opens one instead", async () => {

@@ -18,6 +18,7 @@ import { ShieldCheck } from "lucide-react";
 import { useId, useState } from "react";
 import { useTranslation } from "react-i18next";
 
+import { SEEDED_PERMIT_TYPE_NAMES, usePermitTypeName } from "@/components/permits/permit-type-name";
 import { Button } from "@/components/ui/button";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { Label } from "@/components/ui/label";
@@ -100,6 +101,7 @@ export function WoPermitRuleNote({
   const reasonId = useId();
   const [open, setOpen] = useState(false);
   const [reason, setReason] = useState("");
+  const typeName = usePermitTypeName();
   // The backend clears a rule's permit type and a safety request's requirement for the
   // permit-issue right at the work order's site (lead decision D-a): the button follows the same
   // rule.
@@ -172,7 +174,12 @@ export function WoPermitRuleNote({
           {wo.permit_rule_permit_type
             ? t("permitRule.requiredBy", {
                 rule: wo.permit_rule_code,
-                permitType: wo.permit_rule_permit_type,
+                // Only the code is recorded here: a shipped type by its translated name.
+                permitType: typeName(
+                  wo.permit_rule_permit_type,
+                  SEEDED_PERMIT_TYPE_NAMES[wo.permit_rule_permit_type] ??
+                    wo.permit_rule_permit_type,
+                ),
               })
             : t("permitRule.requiredByNoType", { rule: wo.permit_rule_code })}
         </span>
@@ -249,6 +256,9 @@ function RequiredPermitsNote({
   const { formatDateTime } = useFormatters();
   const reasonId = useId();
   const [lifting, setLifting] = useState<RequiredPermitView | null>(null);
+  const typeName = usePermitTypeName();
+  const nameOf = (p: RequiredPermitView | null) =>
+    p ? typeName(p.permit_type_code, p.permit_type_name) : "";
   const [reason, setReason] = useState("");
 
   const editable = PERMIT_REQUIREMENT_EDITABLE_STATUSES.has(wo.status_code ?? "");
@@ -276,7 +286,7 @@ function RequiredPermitsNote({
             data-testid={`wo-required-permit-${p.permit_type_code}`}
             data-state={p.state}
           >
-            <span className="font-medium">{p.permit_type_name}</span>
+            <span className="font-medium">{nameOf(p)}</span>
             <span className="text-text-secondary">
               {t("permitRule.listRule", { rule: p.rule_code })}
             </span>
@@ -317,7 +327,7 @@ function RequiredPermitsNote({
                 size="compact"
                 className="px-2 text-xs"
                 onClick={() => setLifting(p)}
-                aria-label={`${t("permitRule.listClear")} ${p.permit_type_name}`}
+                aria-label={`${t("permitRule.listClear")} ${nameOf(p)}`}
               >
                 {t("permitRule.listClear")}
               </Button>
@@ -336,10 +346,10 @@ function RequiredPermitsNote({
             setReason("");
           }
         }}
-        title={t("permitRule.clearTypeTitle", { permitType: lifting?.permit_type_name ?? "" })}
+        title={t("permitRule.clearTypeTitle", { permitType: nameOf(lifting) })}
         description={t("permitRule.clearTypeBody", {
           code: wo.code,
-          permitType: lifting?.permit_type_name ?? "",
+          permitType: nameOf(lifting),
           rule: lifting?.rule_code ?? "",
         })}
         confirmLabel={t("permitRule.clearConfirm")}
