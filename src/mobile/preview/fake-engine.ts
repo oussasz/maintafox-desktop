@@ -5,6 +5,9 @@
 import {
   SAMPLE_ARTICLES,
   SAMPLE_ASSETS,
+  SAMPLE_CATALOG,
+  SAMPLE_HISTORY,
+  sampleAsset,
   SAMPLE_DELAYS,
   SAMPLE_LABOR,
   SAMPLE_LATE_IDS,
@@ -75,8 +78,12 @@ type SampleWorkOrder = (typeof SAMPLE_WORK_ORDERS)[number];
 function workOrderAnswers(items: SampleWorkOrder[], lateIds: number[]): Answers {
   return {
     list_wo: (args) => {
-      const filter = args?.["filter"] as { overdue_only?: boolean } | undefined;
-      const shown = filter?.overdue_only ? items.filter((w) => lateIds.includes(w.id)) : items;
+      const filter = args?.["filter"] as
+        | { overdue_only?: boolean; equipment_id?: number }
+        | undefined;
+      const asset = SAMPLE_ASSETS.find((a) => a.id === filter?.equipment_id);
+      const onAsset = asset ? items.filter((w) => w.asset_code === asset.asset_code) : items;
+      const shown = filter?.overdue_only ? onAsset.filter((w) => lateIds.includes(w.id)) : onAsset;
       return {
         items: shown,
         total: shown.length,
@@ -205,6 +212,11 @@ export function signedInAnswers(): Answers {
     },
     list_urgency_levels: () => SAMPLE_URGENCY,
     search_assets: () => SAMPLE_ASSETS,
+    get_asset_by_id: (args) => sampleAsset(Number(args?.["assetId"])),
+    get_equipment_taxonomy_catalog: () => SAMPLE_CATALOG,
+    list_di: () => ({ items: [], total: 0, hidden_outside_scope: 0, hidden_without_site: 0 }),
+    list_asset_history_events: () => SAMPLE_HISTORY,
+    "plugin:barcode-scanner|check_permissions": () => ({ camera: "granted" }),
     get_sync_worker_status: () => SAMPLE_SYNC,
     run_sync_now: () => null,
     "plugin:event|listen": () => 1,

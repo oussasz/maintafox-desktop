@@ -401,13 +401,13 @@
   },
   "scan": {
     "title": "مسح",
-    "hint": "ضع رمز QR الخاص بالمعدّة داخل الإطار",
-    "manual": "إدخال رمز المعدّة",
-    "torch": "المصباح",
-    "equipment": "المعدّة",
-    "reportFault": "الإبلاغ عن عطل",
-    "openWos": "أوامر العمل المفتوحة",
-    "history": "السجل الأخير"
+    "scan": "امسح رمز QR",
+    "hint": "تُستعمل الكاميرا فقط لقراءة ملصق الآلة. استعمل زر الرجوع لإغلاق الكاميرا.",
+    "search": "رمز المعدة أو اسمها",
+    "cameraRefused": "الكاميرا غير مسموح بها. ابحث عن المعدة برمزها أو باسمها.",
+    "scanFailed": "لم ينجح المسح. أعد المحاولة أو ابحث عن المعدة برمزها.",
+    "legacyLabel": "ملصق قديم: اطلب إعادة طباعته. ابحث عن المعدة برمزها.",
+    "notFound": "لا توجد معدة بالرمز {{code}} على هذا الهاتف."
   },
   "pin": {
     "title": "رمز التطبيق",
@@ -625,7 +625,8 @@
     "GATE_CLOSEOUT_RCA_LOCKED": "لم يعد بالإمكان تعديل سبب أمر العمل هذا.",
     "GATE_CLOSEOUT_MECHANISM_UNKNOWN": "آلية العطل المُدخلة على الحاسوب لم تعد موجودة في البيانات المرجعية: صحّح الترميز على الحاسوب.",
     "GATE_CLOSEOUT_DETECTION_UNKNOWN": "طريقة الكشف المُدخلة على الحاسوب لم تعد موجودة في البيانات المرجعية: صحّح الترميز على الحاسوب.",
-    "GATE_WO_FAILURE_ALREADY_RECORDED": "يوجد عطل مسجَّل بالفعل لأمر العمل هذا (إغلاق سابق): لم يعد ممكنًا اعتباره «ليس عطلًا حقيقيًا»."
+    "GATE_WO_FAILURE_ALREADY_RECORDED": "يوجد عطل مسجَّل بالفعل لأمر العمل هذا (إغلاق سابق): لم يعد ممكنًا اعتباره «ليس عطلًا حقيقيًا».",
+    "GATE_DI_EQUIPMENT_RETIRED": "المعدة {{asset}} خارج الاستغلال أو مُتلفة: لا يمكن إنشاء طلب عليها."
   },
   "parts": {
     "title": "قطع الغيار",
@@ -672,5 +673,75 @@
     "kept": "قيمة مسجلة",
     "save": "حفظ الترميز",
     "partlySaved": "سُجِّل العرض والنمط والسبب. أما السبب الجذري المكتوب فلم يُسجَّل."
+  },
+  "asset": {
+    "title": "المعدة",
+    "noLocation": "الموقع غير مذكور",
+    "criticalityOf": "الأهمية: {{level}}",
+    "alreadyOpen": "تم الإبلاغ أو العمل جارٍ على هذه الآلة: تحقق قبل الإبلاغ من جديد.",
+    "reportFault": "أبلغ عن عطل",
+    "openWos": "أوامر العمل المفتوحة",
+    "openRequests": "الطلبات المفتوحة",
+    "history": "آخر الأعمال والأحداث",
+    "identity": "التعريف",
+    "none": "لا شيء",
+    "more": "و{{count}} أخرى على الحاسوب.",
+    "class": "الصنف",
+    "family": "العائلة",
+    "manufacturer": "الصانع",
+    "model": "الطراز",
+    "serial": "الرقم التسلسلي",
+    "status": {
+      "operational": "في الخدمة",
+      "maintenance": "قيد الصيانة",
+      "decommissioned": "خارج الاستغلال",
+      "standby": "في وضع الانتظار",
+      "scrapped": "مُتلف",
+      "inStock": "في المخزون",
+      "outOfService": "معطّل",
+      "spare": "وحدة احتياطية"
+    },
+    "criticality": {
+      "critical": "حرجة",
+      "important": "مهمة",
+      "standard": "عادية",
+      "low": "منخفضة"
+    },
+    "diStatus": {
+      "new": "جديد",
+      "pendingReview": "في انتظار الفرز",
+      "awaitingApproval": "في انتظار الموافقة",
+      "needsClarification": "مطلوب توضيح",
+      "inReview": "قيد الدراسة",
+      "approved": "موافَق عليه",
+      "deferred": "مؤجَّل",
+      "closed": "مغلق",
+      "cancelled": "ملغى"
+    },
+    "historyTitle": {
+      "asset_created": "تم إنشاء المعدة",
+      "asset_updated": "تم تعديل المعدة",
+      "decommissioned": "تم إخراج المعدة من الاستغلال",
+      "assignment_changed": "تم تعديل التعيين",
+      "location_changed": "تم تعديل الموقع",
+      "org_changed": "نُقلت إلى وحدة أخرى",
+      "parent_changed": "تم تعديل المعدة الأم",
+      "child_changed": "تم تعديل المكوّن",
+      "wo_created": "إنشاء {{code}}",
+      "wo_started": "بدء {{code}}",
+      "wo_closed": "إغلاق {{code}}",
+      "di_created": "إصدار {{code}}",
+      "di_closed": "إغلاق {{code}}",
+      "pm_scheduled": "صيانة وقائية {{code}} مستحقة",
+      "pm_executed": "إنجاز الصيانة الوقائية {{code}}",
+      "failure_recorded": "تسجيل عطل",
+      "meter_reading": "قراءة العداد",
+      "document_linked": "وثيقة مرتبطة",
+      "photo_added": "أضيفت صورة",
+      "history_imported": "سجل مستورد {{code}}",
+      "inspection_recorded": "تسجيل تفتيش"
+    },
+    "retired": "هذه المعدة خارج الاستغلال أو مُتلفة.",
+    "someHidden": "العناصر خارج مواقعك غير معروضة."
   }
 }

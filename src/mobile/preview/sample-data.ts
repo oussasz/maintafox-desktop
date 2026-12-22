@@ -1,8 +1,6 @@
 // DESIGN PREVIEW ONLY: sample plant data shaped like the engine's answers, so the real screens
 // can be shown without a phone, a licence or a plant. Never imported by the field app.
 
-import type { ScanSample } from "../field/ScanEquipment";
-
 export const SAMPLE_TECHNICIAN = { id: 12, username: "k.benali", display_name: "Karim Benali" };
 
 const NOW = new Date();
@@ -287,7 +285,7 @@ export const SAMPLE_ASSETS = [
   subfamily_name: null,
   criticality_code: null,
   criticality_to_review: false,
-  status_code: "ACTIVE",
+  status_code: "ACTIVE_IN_SERVICE",
   org_node_id: 5,
   org_node_name: path?.split(" › ").pop() ?? null,
   org_path: path,
@@ -318,23 +316,6 @@ export const SAMPLE_SYNC = {
   media_download_failed_count: 0,
   consecutive_failures: 0,
   last_error: null,
-};
-
-export const SAMPLE_SCAN: ScanSample = {
-  code: "PMP-101",
-  name: "Pompe de reprise eau brute",
-  location: "Station de pompage › Bâche 1",
-  criticality: "Criticité A",
-  status: "En service",
-  openWos: [
-    { code: "OT-2026-0412", title: "Fuite au presse-étoupe", status: "Planifié" },
-    { code: "OT-2026-0371", title: "Analyse vibratoire trimestrielle", status: "À planifier" },
-  ],
-  history: [
-    { date: "12/10/2026", text: "Remplacement garniture mécanique" },
-    { date: "03/09/2026", text: "Graissage paliers (préventif)" },
-    { date: "28/07/2026", text: "Arrêt intempestif — relais thermique" },
-  ],
 };
 
 export const SAMPLE_TASKS = [
@@ -510,3 +491,66 @@ export const sampleBalances = (articleId: number) => [
     updated_at: "2026-01-01T00:00:00Z",
   },
 ];
+
+/** The equipment card of the sample machines. */
+export function sampleAsset(id: number) {
+  const found =
+    SAMPLE_ASSETS.find((a) => a.id === id) ?? (SAMPLE_ASSETS[0] as (typeof SAMPLE_ASSETS)[number]);
+  return {
+    ...found,
+    class_id: null,
+    class_name: "Pompe centrifuge",
+    criticality_value_id: 1,
+    criticality_code: "A",
+    manufacturer: "KSB",
+    model: "Etanorm 080-065",
+    serial_number: "9971-0042",
+    maintainable_boundary: true,
+    rams_schedule_reference_value_id: null,
+    rams_schedule_reference_value_name: null,
+    rams_utilization_factor: 1,
+    commissioned_at: null,
+    decommissioned_at: null,
+    created_at: "2026-01-01T00:00:00Z",
+    updated_at: "2026-01-01T00:00:00Z",
+    deleted_at: null,
+  };
+}
+
+const sampleOption = (id: number, code: string, label: string, tag: string | null) => ({
+  id,
+  code,
+  label,
+  parent_id: null,
+  color_hex: null,
+  semantic_tag: tag,
+  is_system: true,
+});
+
+export const SAMPLE_CATALOG = {
+  statuses: [sampleOption(1, "ACTIVE_IN_SERVICE", "En service", "up")],
+  criticalities: [sampleOption(1, "A", "Critique", null)],
+  classes: [],
+  families: [],
+  subfamilies: [],
+};
+
+export const SAMPLE_HISTORY = [
+  ["wo_closed", "OT-2026-0288", "2026-10-12T09:30:00Z"],
+  ["wo_started", "OT-2026-0288", "2026-10-12T07:05:00Z"],
+  ["failure_recorded", null, "2026-10-11T16:40:00Z"],
+  ["meter_reading", null, "2026-09-30T06:00:00Z"],
+  ["pm_executed", "PM-012", "2026-09-03T08:15:00Z"],
+].map(([type, code, at], i) => ({
+  id: `h${i}`,
+  asset_id: 100,
+  event_type: type as string,
+  occurred_at: at as string,
+  title: type as string,
+  description: null,
+  actor_label: null,
+  duration_minutes: null,
+  status_label: null,
+  metadata: {},
+  ref: code ? { entity_type: "wo", entity_id: i + 1, entity_code: code, route_hint: null } : null,
+}));

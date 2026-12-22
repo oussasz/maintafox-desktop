@@ -12,10 +12,12 @@ import { SyncFreshness } from "../components/SyncFreshness";
 import { useAfterBackgroundSync, useSyncStatus } from "../hooks/use-sync-status";
 import { useMobileT } from "../i18n";
 import { urgencyLevelText } from "../lib/list-labels";
+import { engineReasons, reasonText, refusalLines } from "../lib/refusal";
 import { type UserError, toUserError } from "../lib/user-error";
 import { ErrorBanner } from "../ui/feedback";
 import {
   Actions,
+  BackButton,
   Banner,
   Button,
   PickerRow,
@@ -31,6 +33,8 @@ import {
   Toast,
   ToggleRow,
 } from "../ui/kit";
+
+import { RefusalBanner } from "./wo/RefusalBanner";
 
 const TITLE_MAX = 100;
 const DESC_MAX = 1000;
@@ -156,7 +160,17 @@ function EquipmentPicker({
  * Every list comes from the engine (equipment search, reference data, urgency scale); nothing is
  * declared here. The submitter is the signed-in user.
  */
-export function ReportFaultScreen({ userId }: { userId: number | null }) {
+export function ReportFaultScreen({
+  userId,
+  initialEquipment = null,
+  back,
+}: {
+  userId: number | null;
+  /** The machine the form opens on (from its card). */
+  initialEquipment?: AssetSearchResult | null;
+  /** Shown when the form was opened from another screen. */
+  back?: { label: string; onBack: () => void };
+}) {
   const { t, language } = useMobileT();
   const [load, setLoad] = useState<ListsLoad>({ kind: "loading" });
   const [reloadToken, setReloadToken] = useState(0);
@@ -165,7 +179,7 @@ export function ReportFaultScreen({ userId }: { userId: number | null }) {
   const silentReload = useRef(false);
   const { status } = useSyncStatus();
 
-  const [equipment, setEquipment] = useState<AssetSearchResult | null>(null);
+  const [equipment, setEquipment] = useState(initialEquipment);
   const [pickingEquipment, setPickingEquipment] = useState(false);
 
   const [title, setTitle] = useState("");
@@ -184,6 +198,8 @@ export function ReportFaultScreen({ userId }: { userId: number | null }) {
   const [problems, setProblems] = useState<string[]>([]);
   const problemsRef = useRef<HTMLDivElement>(null);
   const [submitError, setSubmitError] = useState<UserError | null>(null);
+  /** The engine's own reasons for refusing the request, when it gave some. */
+  const [refusal, setRefusal] = useState<string[] | null>(null);
   const [savedCode, setSavedCode] = useState<string | null>(null);
   const clearSaved = useCallback(() => setSavedCode(null), []);
 
@@ -214,7 +230,8 @@ export function ReportFaultScreen({ userId }: { userId: number | null }) {
   });
 
   function resetForm() {
-    setEquipment(null);
+    // Opened from a machine's card, the form stays on that machine.
+    setEquipment(initialEquipment);
     setTitle("");
     setDescription("");
     setOrigin("");
@@ -245,6 +262,7 @@ export function ReportFaultScreen({ userId }: { userId: number | null }) {
     event.preventDefault();
     setSavedCode(null);
     setSubmitError(null);
+    setRefusal(null);
     const found: string[] = [];
     const required = (ok: boolean, labelKey: string) => {
       if (!ok) found.push(t("di.required", { field: t(labelKey) }));
@@ -293,7 +311,11 @@ export function ReportFaultScreen({ userId }: { userId: number | null }) {
       resetForm();
       window.scrollTo({ top: 0, behavior: "smooth" });
     } catch (err) {
-      setSubmitError(toUserError(err, "report_fault.submit"));
+      if (engineReasons(err).some((r) => reasonText(r, t, language) !== null)) {
+        setRefusal(refusalLines(err, "report_fault.submit", t, language));
+      } else {
+        setSubmitError(toUserError(err, "report_fault.submit"));
+      }
     } finally {
       setBusy(false);
     }
@@ -309,6 +331,9 @@ export function ReportFaultScreen({ userId }: { userId: number | null }) {
         </>
       }
       withTabs
+      {...(back
+        ? { pushed: true, leading: <BackButton label={back.label} onClick={back.onBack} /> }
+        : {})}
     >
       {load.kind === "loading" ? <Progress text={t("common.loading")} /> : null}
       {load.kind === "error" ? (
@@ -468,6 +493,7 @@ export function ReportFaultScreen({ userId }: { userId: number | null }) {
             </div>
           ) : null}
           {submitError ? <ErrorBanner error={submitError} /> : null}
+          <RefusalBanner lines={refusal} />
           <Actions>
             <Button type="submit" variant="attention" disabled={busy}>
               {busy ? t("di.submitting") : t("di.send")}

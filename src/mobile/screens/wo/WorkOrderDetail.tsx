@@ -76,10 +76,16 @@ export function WorkOrderDetail({
   wo: listed,
   userId,
   onBack,
+  backLabel,
+  active = true,
 }: {
   wo: WorkOrder;
   userId: number;
   onBack: () => void;
+  /** Where "back" goes, when not to the list of my work orders. */
+  backLabel?: string;
+  /** On screen: the work order is read again each time it comes back (changed from another tab). */
+  active?: boolean;
 }) {
   const { t, language } = useMobileT();
   const [data, setData] = useState<ExecutionData | null>(null);
@@ -110,11 +116,11 @@ export function WorkOrderDetail({
   }, [woId]);
 
   useEffect(() => {
-    void reload();
+    if (active) void reload();
     return () => {
       latest.current += 1;
     };
-  }, [reload]);
+  }, [reload, active]);
   useAfterBackgroundSync(sync, () => void reload());
 
   const running = data ? runningEntry(data.labor, userId) : null;
@@ -212,7 +218,7 @@ export function WorkOrderDetail({
       inlineTitle
       pushed
       withTabs
-      leading={<BackButton label={t("wo.back")} onClick={onBack} />}
+      leading={<BackButton label={backLabel ?? t("wo.back")} onClick={onBack} />}
     >
       <div className="mf-detail-head">
         <h2 className="mf-detail-head__title">{wo.title}</h2>

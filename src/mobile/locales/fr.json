@@ -401,13 +401,13 @@
   },
   "scan": {
     "title": "Scanner",
-    "hint": "Placez le code QR de l'équipement dans le cadre",
-    "manual": "Saisir le code de l'équipement",
-    "torch": "Lampe",
-    "equipment": "Équipement",
-    "reportFault": "Signaler une panne",
-    "openWos": "OT ouverts",
-    "history": "Historique récent"
+    "scan": "Scanner le QR code",
+    "hint": "L'appareil photo sert uniquement à lire l'étiquette de la machine. Touche Retour pour fermer l'appareil photo.",
+    "search": "Code ou nom de l'équipement",
+    "cameraRefused": "L'appareil photo n'est pas autorisé. Cherchez l'équipement par son code ou son nom.",
+    "scanFailed": "Le scan n'a pas abouti. Réessayez ou cherchez l'équipement par son code.",
+    "legacyLabel": "Ancienne étiquette : faites-la réimprimer. Cherchez l'équipement par son code.",
+    "notFound": "Aucun équipement avec le code {{code}} sur ce téléphone."
   },
   "pin": {
     "title": "Code de l'application",
@@ -625,7 +625,8 @@
     "GATE_CLOSEOUT_RCA_LOCKED": "La cause de cet OT n'est plus modifiable.",
     "GATE_CLOSEOUT_MECHANISM_UNKNOWN": "Le mécanisme de défaillance saisi sur PC n'existe plus dans les Données de référence : corrigez la codification sur un PC.",
     "GATE_CLOSEOUT_DETECTION_UNKNOWN": "La méthode de détection saisie sur PC n'existe plus dans les Données de référence : corrigez la codification sur un PC.",
-    "GATE_WO_FAILURE_ALREADY_RECORDED": "Une panne est déjà enregistrée pour cet OT (clôture précédente) : il ne peut plus être déclaré « pas une vraie panne »."
+    "GATE_WO_FAILURE_ALREADY_RECORDED": "Une panne est déjà enregistrée pour cet OT (clôture précédente) : il ne peut plus être déclaré « pas une vraie panne ».",
+    "GATE_DI_EQUIPMENT_RETIRED": "L'équipement {{asset}} est déclassé ou mis au rebut : aucune demande ne peut y être créée."
   },
   "parts": {
     "title": "Pièces",
@@ -672,5 +673,75 @@
     "kept": "Valeur enregistrée",
     "save": "Enregistrer la codification",
     "partlySaved": "Le symptôme, le mode et la cause sont enregistrés. La cause en clair ne l'est pas."
+  },
+  "asset": {
+    "title": "Équipement",
+    "noLocation": "Emplacement non renseigné",
+    "criticalityOf": "Criticité : {{level}}",
+    "alreadyOpen": "Déjà signalé ou en cours sur cette machine : vérifiez avant de signaler à nouveau.",
+    "reportFault": "Signaler une panne",
+    "openWos": "OT ouverts",
+    "openRequests": "Demandes ouvertes",
+    "history": "Dernières interventions et événements",
+    "identity": "Identification",
+    "none": "Aucun",
+    "more": "Et {{count}} de plus, à voir sur le poste.",
+    "class": "Classe",
+    "family": "Famille",
+    "manufacturer": "Fabricant",
+    "model": "Modèle",
+    "serial": "N° de série",
+    "status": {
+      "operational": "En service",
+      "maintenance": "En maintenance",
+      "decommissioned": "Réformé",
+      "standby": "En veille",
+      "scrapped": "Mis au rebut",
+      "inStock": "En stock",
+      "outOfService": "Hors service",
+      "spare": "Pièce de rechange"
+    },
+    "criticality": {
+      "critical": "Critique",
+      "important": "Importante",
+      "standard": "Standard",
+      "low": "Faible"
+    },
+    "diStatus": {
+      "new": "Nouvelle",
+      "pendingReview": "En attente de tri",
+      "awaitingApproval": "En attente d'approbation",
+      "needsClarification": "Besoin de précisions",
+      "inReview": "En examen",
+      "approved": "Approuvée",
+      "deferred": "Différée",
+      "closed": "Clôturée",
+      "cancelled": "Annulée"
+    },
+    "historyTitle": {
+      "asset_created": "Équipement créé",
+      "asset_updated": "Équipement modifié",
+      "decommissioned": "Équipement réformé",
+      "assignment_changed": "Affectation modifiée",
+      "location_changed": "Emplacement modifié",
+      "org_changed": "Déplacé vers une autre unité",
+      "parent_changed": "Équipement parent modifié",
+      "child_changed": "Composant modifié",
+      "wo_created": "{{code}} créé",
+      "wo_started": "{{code}} démarré",
+      "wo_closed": "{{code}} clôturé",
+      "di_created": "{{code}} émise",
+      "di_closed": "{{code}} clôturée",
+      "pm_scheduled": "Préventif {{code}} à échéance",
+      "pm_executed": "Préventif {{code}} réalisé",
+      "failure_recorded": "Panne enregistrée",
+      "meter_reading": "Relevé de compteur",
+      "document_linked": "Document lié",
+      "photo_added": "Photo ajoutée",
+      "history_imported": "Historique importé {{code}}",
+      "inspection_recorded": "Inspection enregistrée"
+    },
+    "retired": "Cet équipement est déclassé ou mis au rebut.",
+    "someHidden": "Des éléments hors de vos sites ne sont pas affichés."
   }
 }

@@ -3,29 +3,25 @@
 // screens of features not built yet as labelled mockups. Pick one with the URL hash:
 //   /mobile-preview.html#s=wo-list&lang=ar&theme=dark
 
-import { AlertTriangle, ClipboardList, ScanLine, Settings } from "lucide-react";
 import React, { type ReactNode } from "react";
 import ReactDOM from "react-dom/client";
 import { I18nextProvider } from "react-i18next";
 
 import { MobileApp } from "../MobileApp";
 import { AppPinMockup } from "../field/AppPin";
-import { ScanEquipmentMockup } from "../field/ScanEquipment";
 import { type MobileLanguage, createMobileI18n, isMobileLanguage, useMobileT } from "../i18n";
 import { applyAppearance } from "../lib/appearance";
-import { TabBar } from "../ui/kit";
 import "../mobile.css";
 
 import { SCENARIO_ANSWERS, installFakeEngine, signedInAnswers } from "./fake-engine";
-import { SAMPLE_SCAN, SAMPLE_TECHNICIAN } from "./sample-data";
+import { SAMPLE_TECHNICIAN } from "./sample-data";
 
 /** One interaction played after the screen renders (language-independent selectors). */
 type Step = { fill: string; value: string } | { click: string; index?: number } | { wait: number };
 
 interface Scenario {
   /** Real screens (the field app on the stand-in engine) or a mockup. */
-  view: "app" | "pin" | "scan";
-  found?: boolean;
+  view: "app" | "pin";
   steps?: Step[];
 }
 
@@ -116,8 +112,15 @@ export const SCENARIOS: Record<string, Scenario> = {
     view: "app",
     steps: [{ click: ".mf-wo", index: 1 }, { click: ".mf-btn--go" }],
   },
-  scan: { view: "scan", found: false },
-  "scan-found": { view: "scan", found: true },
+  scan: { view: "app", steps: [{ click: TAB, index: 2 }] },
+  "scan-found": {
+    view: "app",
+    steps: [
+      { click: TAB, index: 2 },
+      { fill: "div:not([hidden]) > .mf-screen .mf-search input", value: "PMP-101" },
+      { click: "div:not([hidden]) > .mf-screen .mf-section button.mf-row" },
+    ],
+  },
   report: { view: "app", steps: [{ click: TAB, index: 1 }] },
   "report-equipment": {
     view: "app",
@@ -133,11 +136,11 @@ export const SCENARIOS: Record<string, Scenario> = {
   "report-missing": { view: "app", steps: [{ click: TAB, index: 1 }, { click: SUBMIT }] },
   sync: { view: "app", steps: [{ click: SYNC_ICON }] },
   "sync-offline": { view: "app", steps: [{ click: SYNC_ICON }] },
-  diagnostic: { view: "app", steps: [{ click: TAB, index: 2 }, { click: DIAGNOSTIC_ROW }] },
-  settings: { view: "app", steps: [{ click: TAB, index: 2 }] },
+  diagnostic: { view: "app", steps: [{ click: TAB, index: 3 }, { click: DIAGNOSTIC_ROW }] },
+  settings: { view: "app", steps: [{ click: TAB, index: 3 }] },
   "settings-signout": {
     view: "app",
-    steps: [{ click: TAB, index: 2 }, { click: ".mf-row--destructive" }],
+    steps: [{ click: TAB, index: 3 }, { click: ".mf-row--destructive" }],
   },
 };
 
@@ -174,24 +177,6 @@ async function play(steps: Step[]) {
   }
   await new Promise((r) => setTimeout(r, STEP_DELAY_MS * 2));
   document.body.dataset["previewReady"] = "1";
-}
-
-/** The four-tab bar of field version 1 (with Scan), under the mockup screens. */
-function FutureTabBar({ active }: { active: string }) {
-  const { t } = useMobileT();
-  return (
-    <TabBar
-      label={t("tabs.label")}
-      active={active}
-      onSelect={() => undefined}
-      items={[
-        { key: "work", label: t("tabs.work"), icon: <ClipboardList aria-hidden /> },
-        { key: "report", label: t("tabs.report"), icon: <AlertTriangle aria-hidden /> },
-        { key: "scan", label: t("tabs.scan"), icon: <ScanLine aria-hidden /> },
-        { key: "settings", label: t("tabs.settings"), icon: <Settings aria-hidden /> },
-      ]}
-    />
-  );
 }
 
 function PreviewCaption({ mockup }: { mockup: boolean }) {
@@ -235,14 +220,6 @@ function Preview({ scenario }: { scenario: Scenario }) {
   switch (scenario.view) {
     case "pin":
       body = <AppPinMockup name={SAMPLE_TECHNICIAN.display_name} filled={2} />;
-      break;
-    case "scan":
-      body = (
-        <>
-          <ScanEquipmentMockup found={scenario.found ? SAMPLE_SCAN : null} />
-          <FutureTabBar active="scan" />
-        </>
-      );
       break;
     default:
       body = <MobileApp />;

@@ -94,7 +94,16 @@ function WorkOrderRow({ wo, now, onOpen }: { wo: WorkOrder; now: number; onOpen:
  * are not closed yet. The engine filters (`list_wo`, `primary_responsible_id`, `not_closed_only`)
  * and applies the user's site scope; nothing is filtered here.
  */
-export function WorkOrdersScreen({ userId, name }: { userId: number; name: string | null }) {
+export function WorkOrdersScreen({
+  userId,
+  name,
+  active = true,
+}: {
+  userId: number;
+  name: string | null;
+  /** The tab is on screen: the list is read again when it comes back. */
+  active?: boolean;
+}) {
   const { t } = useMobileT();
   const [load, setLoad] = useState<Load>({ kind: "loading" });
   const [opened, setOpened] = useState<WorkOrder | null>(null);
@@ -145,6 +154,12 @@ export function WorkOrdersScreen({ userId, name }: { userId: number; name: strin
   }, [run]);
 
   useAfterBackgroundSync(status, () => void run(true));
+  // Back on the tab: work started from an equipment card shows at once.
+  const wasActive = useRef(active);
+  useEffect(() => {
+    if (active && !wasActive.current) void run(true);
+    wasActive.current = active;
+  }, [active, run]);
   const now = useNow();
 
   // Android Back on an opened work order returns to the list (it used to close the app).
@@ -160,6 +175,7 @@ export function WorkOrdersScreen({ userId, name }: { userId: number; name: strin
   if (opened) {
     return (
       <WorkOrderDetail
+        active={active}
         wo={opened}
         userId={userId}
         onBack={() => {

@@ -1,4 +1,4 @@
-import { AlertTriangle, ClipboardList, KeyRound, Settings } from "lucide-react";
+import { AlertTriangle, ClipboardList, KeyRound, ScanLine, Settings } from "lucide-react";
 import { useState } from "react";
 
 import { logout } from "@/services/auth-service";
@@ -15,11 +15,13 @@ import { Actions, Button, Hero, TabBar, type TabItem } from "../ui/kit";
 import { ReportFaultScreen } from "./ReportFaultScreen";
 import { SettingsScreen } from "./SettingsScreen";
 import { WorkOrdersScreen } from "./WorkOrdersScreen";
+import { ScanScreen } from "./scan/ScanScreen";
 
-export type FieldTab = "work" | "report" | "settings";
+export type FieldTab = "work" | "report" | "scan" | "settings";
 
 /**
- * The signed-in app: a tab bar (my work orders, report a fault, settings). Every tab stays mounted
+ * The signed-in app: a tab bar (my work orders, report a fault, scan,
+ * settings). Every tab stays mounted
  * so a half-filled request or an opened work order survives a tab switch. Sync is automatic: its
  * status is an icon in each screen's header (`SyncStatusProvider`), its details are in Settings ›
  * Diagnostic, for IT support (owner decision 2026-12-04).
@@ -72,6 +74,7 @@ export function FieldApp({
   const tabs: Array<TabItem<FieldTab>> = [
     { key: "work", label: t("tabs.work"), icon: <ClipboardList aria-hidden /> },
     { key: "report", label: t("tabs.report"), icon: <AlertTriangle aria-hidden /> },
+    { key: "scan", label: t("tabs.scan"), icon: <ScanLine aria-hidden /> },
     { key: "settings", label: t("tabs.settings"), icon: <Settings aria-hidden /> },
   ];
 
@@ -79,11 +82,20 @@ export function FieldApp({
     <SyncStatusProvider>
       <div hidden={tab !== "work"}>
         {session.user_id == null ? null : (
-          <WorkOrdersScreen userId={session.user_id} name={session.display_name ?? null} />
+          <WorkOrdersScreen
+            userId={session.user_id}
+            name={session.display_name ?? null}
+            active={tab === "work"}
+          />
         )}
       </div>
       <div hidden={tab !== "report"}>
         <ReportFaultScreen userId={session.user_id} />
+      </div>
+      <div hidden={tab !== "scan"}>
+        {session.user_id == null ? null : (
+          <ScanScreen userId={session.user_id} active={tab === "scan"} />
+        )}
       </div>
       <div hidden={tab !== "settings"}>
         <SettingsScreen
