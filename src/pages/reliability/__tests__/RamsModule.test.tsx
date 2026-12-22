@@ -518,7 +518,7 @@ describe("RamsBadActorsPage indicators and views", () => {
     ).toBeInTheDocument();
     expect(screen.getByText("Last 12 months · clock h · 2 excluded")).toBeInTheDocument();
     expect(screen.getByText("Mean repair person-hours")).toBeInTheDocument();
-    expect(screen.getByText("Last 12 months · 4 missing codes")).toBeInTheDocument();
+    expect(screen.getByText("Last 12 months · 2 missing codes")).toBeInTheDocument();
     // The definition and each exclusion are behind the card's "?".
     fireEvent.focus(screen.getByRole("button", { name: "Help: MTBF" }));
     expect(

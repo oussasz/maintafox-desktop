@@ -759,7 +759,7 @@
       "failures": "Failures",
       "failuresHint": "unplanned, {{period}}; {{hours}} h of downtime (clock hours)",
       "dataQuality": "Data quality",
-      "dataQualityHint": "{{period}}; complete = mode + cause + mechanism; {{mode}} without mode, {{cause}} without cause, {{mechanism}} without mechanism",
+      "dataQualityHint": "{{period}}; complete = mode + cause (or \"not determined\"); {{mode}} without mode, {{cause}} without cause; mechanism (optional): {{mechanism}} not filled in",
       "tooShort": "period too short for the MTBF (under {{days}} days)",
       "excluded": {
         "outsideService": "{{count}} excluded: outside service period",
@@ -1031,7 +1031,6 @@
       "flag": {
         "di_earlier": "Request raised before the failure date",
         "cause_missing": "Cause not coded",
-        "mechanism_missing": "Mechanism not coded",
         "mode_missing": "Failure mode not coded"
       },
       "filterLabel": "Show",
@@ -1052,7 +1051,7 @@
       },
       "cause_missing": {
         "title": "{{wo}}: cause not coded",
-        "body": "The mode is coded without the ISO 14224 cause or mechanism."
+        "body": "The mode is coded without the ISO 14224 cause."
       },
       "mode_missing": {
         "title": "{{wo}}: failure mode missing",
@@ -1077,10 +1076,6 @@
       "no_known_start": {
         "title": "Unknown ages",
         "body": "{{count}} failure(s) without a known renewal before them: not used."
-      },
-      "mechanism_missing": {
-        "title": "{{wo}}: mechanism not coded",
-        "body": "Mode and cause are coded without the ISO 14224 mechanism."
       }
     },
     "life": {
@@ -1886,22 +1881,21 @@
     "quality": {
       "title": "Data quality",
       "complete": "Complete failures",
-      "completeHint": "{{complete}} of {{total}} with mode, cause and mechanism",
+      "completeHint": "{{complete}} of {{total}} with mode and cause (or \"not determined\")",
       "codingGaps": "Incomplete coding",
-      "codingGapsHint": "{{mode}} without mode, {{cause}} without cause, {{mechanism}} without mechanism",
+      "codingGapsHint": "{{mode}} without mode, {{cause}} without cause; mechanism (optional): {{mechanism}} not filled in",
       "notListed_one": "1 incomplete record not from a work order, not listed here",
       "notListed_other": "{{count}} incomplete records not from a work order, not listed here",
       "noHours": "Without operating hours",
       "review": "Review points",
       "codingTitle": "Incomplete failure coding",
-      "codingHint": "Failures of the period (same filters as the RAMS home page) raised from a work order, without an ISO 14224 mode, cause (or \"not determined\") or mechanism: they leave the analyses or weaken them.",
+      "codingHint": "Failures of the period (same filters as the RAMS home page) raised from a work order, without a mode or a cause (or \"not determined\"): they leave the analyses or weaken them. The ISO 14224 mechanism is optional.",
       "noCodingGap": "Every failure of the period is coded.",
       "closedAt": "Closed",
       "gap": "Missing",
       "gapKind": {
         "mode_missing": "Mode missing",
-        "cause_missing": "Cause missing",
-        "mechanism_missing": "Mechanism missing"
+        "cause_missing": "Cause missing"
       },
       "hoursTitle": "Equipment without operating hours",
       "hoursHint": "Without an hour meter or operating schedule, studies count calendar hours.",
@@ -2024,7 +2018,7 @@
       "quality": {
         "title": "Failure data quality",
         "question": "Are my failures coded well enough to be analysed?",
-        "line": "of failures complete · missing: mode {{mode}}, cause {{cause}}, mechanism {{mechanism}}",
+        "line": "of failures complete · missing: mode {{mode}}, cause {{cause}} · mechanism (optional): {{mechanism}} not filled in",
         "open": "Fix the data"
       },
       "studies": {

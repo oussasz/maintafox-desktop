@@ -319,6 +319,22 @@ async fn full_lifecycle_to_handed_back_stamps_timestamps() {
     .expect("handover log");
     let wp = set_status(&db, &wp, "handed_back").await.expect("hand back");
     assert!(wp.handed_back_at.is_some());
+
+    // Released: final. It is neither cancelled nor brought back.
+    let err = set_status(&db, &wp, "cancelled").await.unwrap_err();
+    assert_eq!(refusal_code(err), "PERMIT_CANCEL_NOT_ALLOWED");
+    for to in ["active", "closed"] {
+        let err = set_status(&db, &wp, to).await.unwrap_err();
+        assert_eq!(refusal_code(err), "PERMIT_TRANSITION_NOT_ALLOWED", "{to}");
+    }
+    let kept = queries::get_work_permit(&db, wp.id)
+        .await
+        .expect("read")
+        .expect("permit");
+    assert_eq!(
+        (kept.status.as_str(), kept.row_version),
+        ("handed_back", wp.row_version)
+    );
 }
 
 /// Gives `user_id` a plant-wide role carrying `permission` (a hand-over receiver holds

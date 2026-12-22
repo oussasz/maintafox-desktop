@@ -2,7 +2,8 @@
  * Critical equipment down, as tiles (home redesign, 2026-12): one tile per asset that
  * `get_home_supervision` returns, and a dark card for the selected one with its actions.
  * Only figures the call returns are shown (code, name, status, the criticality level counted);
- * nothing is computed or made up. "Créer un OT" needs `ot.create`, exactly like the quick action.
+ * nothing is computed or made up. A machine stopped by a breakdown says so and names its breakdown
+ * order (only for a reader of work orders), whatever its status. "Créer un OT" needs `ot.create`, exactly like the quick action.
  */
 import { ArrowUpRight, Cog, Wrench } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
@@ -71,6 +72,25 @@ function useOpenWorkOrder(assetId: number | null): WorkOrder | null | "error" | 
   return state?.id === assetId ? state.wo : undefined;
 }
 
+/** Why the equipment is down: stopped by a breakdown, else its status. */
+export function useDownLabel() {
+  const { t } = useTranslation("dashboard");
+  return (asset: HomeAssetItem) =>
+    asset.stopped_by_breakdown
+      ? t("home.supervision.assets.stoppedByBreakdown")
+      : asset.status_label;
+}
+
+/** The breakdown order that keeps the equipment stopped, for a reader of work orders only. */
+export function useBreakdownOrder() {
+  const { can } = usePermissions();
+  const allowed = can(P.OT_VIEW);
+  return (asset: HomeAssetItem | null) =>
+    allowed && asset?.breakdown_wo_id != null
+      ? { id: asset.breakdown_wo_id, code: asset.breakdown_wo_code ?? "" }
+      : null;
+}
+
 export function HomeEquipmentTiles({ assets }: { assets: HomeSupervisionAssets }) {
   const { t } = useTranslation("dashboard");
   const navigate = useNavigate();
@@ -78,7 +98,10 @@ export function HomeEquipmentTiles({ assets }: { assets: HomeSupervisionAssets }
   const [selectedId, setSelectedId] = useState<number | null>(null);
   const selected = assets.items.find((a) => a.id === selectedId) ?? assets.items[0] ?? null;
   const more = assets.critical_down - assets.items.length;
-  const openWo = useOpenWorkOrder(selected?.id ?? null);
+  const downLabel = useDownLabel();
+  const breakdown = useBreakdownOrder()(selected);
+  // The breakdown order may be completed and not yet verified: the open-order list has no such one.
+  const openWo = useOpenWorkOrder(breakdown ? null : (selected?.id ?? null));
   const { formatDate } = useFormatters();
 
   if (!selected) {
@@ -88,6 +111,8 @@ export function HomeEquipmentTiles({ assets }: { assets: HomeSupervisionAssets }
       </p>
     );
   }
+
+  const selectedLabel = downLabel(selected);
 
   return (
     <div className="flex flex-wrap gap-f13">
@@ -120,11 +145,11 @@ export function HomeEquipmentTiles({ assets }: { assets: HomeSupervisionAssets }
           <span className="truncate text-title font-bold tracking-tight">
             {selected.asset_code}
           </span>
-          {selected.status_label ? (
+          {selectedLabel ? (
             <StatusChip
               tone="danger"
               kind="equipment"
-              label={selected.status_label}
+              label={selectedLabel}
               className="shrink-0 text-white"
             />
           ) : null}
@@ -135,7 +160,19 @@ export function HomeEquipmentTiles({ assets }: { assets: HomeSupervisionAssets }
             {t("home.supervision.assets.criticality", { level: assets.criticality_label })}
           </p>
         ) : null}
-        {openWo === "error" ? (
+        {breakdown ? (
+          <button
+            type="button"
+            onClick={() => void navigate(homeLinks.workOrder(breakdown.id))}
+            className="mt-f8 flex min-w-0 items-center gap-f5 text-start text-xs text-white/85 underline-offset-2 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white"
+            data-testid="home-equipment-breakdown-wo"
+          >
+            <span className="min-w-0 break-words">
+              {t("home.supervision.assets.breakdownWo", { code: breakdown.code })}
+            </span>
+            <ArrowUpRight className="h-f13 w-f13 shrink-0" aria-hidden />
+          </button>
+        ) : openWo === "error" ? (
           <p
             className="mt-f8 text-xs text-white/60"
             data-testid="home-equipment-open-wo-unavailable"
@@ -195,6 +232,7 @@ function EquipmentTile(props: {
 }) {
   const { t } = useTranslation("dashboard");
   const { asset, selected } = props;
+  const label = useDownLabel()(asset);
   return (
     <div
       className={cn(
@@ -212,13 +250,8 @@ function EquipmentTile(props: {
           <span className="flex h-f34 w-f34 items-center justify-center rounded-control bg-white/20">
             <Cog className="size-f21" aria-hidden />
           </span>
-          {asset.status_label ? (
-            <StatusChip
-              tone="danger"
-              kind="equipment"
-              label={asset.status_label}
-              className="text-white"
-            />
+          {label ? (
+            <StatusChip tone="danger" kind="equipment" label={label} className="text-white" />
           ) : null}
         </span>
         <span className="mt-f13 block truncate pr-f55 text-sm font-bold">{asset.asset_code}</span>

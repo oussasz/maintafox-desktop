@@ -390,6 +390,8 @@
         "openWo": "Open order: {{code}} ({{status}}), since {{since}}",
         "openWoUnavailable": "Open order: not available right now",
         "noOpenWo": "No open work order on this equipment",
+        "stoppedByBreakdown": "Stopped (breakdown)",
+        "breakdownWo": "Breakdown work order: {{code}}",
         "createWoFor": "Create a work order for {{code}}",
         "openRecord": "Open record",
         "criticality": "Criticality: {{level}}"
@@ -444,7 +446,7 @@
       "permitsExpiring": "Open permits expiring within the lead time of the “Permit expiring” rule (Reference data → Notifications); none when the rule is switched off.",
       "permitsExpired": "Open permits (issued, active, suspended or awaiting revalidation) past their expiry.",
       "locks": "Isolation points applied whose lock removal is not verified yet, whatever the permit's status.",
-      "criticalDown": "Equipment at the highest criticality level of the reference list ({{level}}) whose status is marked “down” ({{statuses}}).",
+      "criticalDown": "Equipment at the highest criticality level of the reference list ({{level}}) whose status is marked “down” ({{statuses}}), or stopped by a breakdown: a breakdown work order with “Machine stopped”, until the verification that confirms the return to service, or the closing or cancellation of the order. A “Completed” order is not enough.",
       "diOpenByStatus": "Requests neither closed nor turned into a work order, by status, with their average age since submission (the request page's figure).",
       "chartDi": "Requests submitted that day.",
       "chartWo": "Work orders closed that day.",

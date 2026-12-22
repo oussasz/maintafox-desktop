@@ -96,11 +96,10 @@ function AttentionBody({ data }: { data: AttentionData }) {
             display={formatNumber(assets.critical_down)}
             tone="danger"
             to={homeLinks.equipment}
-            hint={
-              assets.down_status_labels.length > 0
-                ? assets.down_status_labels.join(" · ")
-                : undefined
-            }
+            hint={[
+              ...assets.down_status_labels,
+              t("home.supervision.assets.stoppedByBreakdown"),
+            ].join(" · ")}
           />
         ) : null}
         {overdue ? (

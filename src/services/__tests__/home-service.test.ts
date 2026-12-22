@@ -200,7 +200,17 @@ const supervision = {
     critical_down: 1,
     criticality_label: "Criticité A",
     down_status_labels: ["Hors service", "En maintenance"],
-    items: [{ id: 2, asset_code: "P-101", name: "Feed pump", status_label: "Hors service" }],
+    items: [
+      {
+        id: 2,
+        asset_code: "P-101",
+        name: "Feed pump",
+        status_label: "Hors service",
+        stopped_by_breakdown: true,
+        breakdown_wo_id: 12,
+        breakdown_wo_code: "OT-12",
+      },
+    ],
   },
 };
 

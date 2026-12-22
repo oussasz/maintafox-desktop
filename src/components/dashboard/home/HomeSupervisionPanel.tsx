@@ -18,6 +18,7 @@ import { useWoOpenRuleText } from "@/lib/wo-open-rule";
 import { type HomePeriod, getHomeSupervision } from "@/services/home-service";
 import type { HomeSupervision, HomeSupervisionWorkOrders } from "@shared/ipc-types";
 
+import { useBreakdownOrder, useDownLabel } from "./HomeEquipmentTiles";
 import {
   HomeFigure,
   HomeMoreLink,
@@ -65,6 +66,8 @@ function SupervisionBody({
   const { t } = useTranslation("dashboard");
   const { formatNumber, formatPercent, formatDecimal, formatDateTime } = useFormatters();
   const queues = useVisibleDiQueues();
+  const downLabel = useDownLabel();
+  const breakdownOrder = useBreakdownOrder();
   const n = (v: number) => formatNumber(v);
   const { requests: di, work_orders: wo, pm, stock, safety, assets } = data;
   const slaQueue = queues.includes("sla_at_risk")
@@ -367,13 +370,23 @@ function SupervisionBody({
             emptyText={t("home.supervision.assets.empty")}
             total={assets.critical_down}
             moreTo={homeLinks.equipment}
-            rows={assets.items.map((a) => ({
-              key: a.id,
-              primary: `${a.asset_code} — ${a.name}`,
-              badge: a.status_label ?? undefined,
-              tone: "danger",
-              to: homeLinks.asset(a.id),
-            }))}
+            rows={assets.items.map((a) => {
+              const order = breakdownOrder(a);
+              return {
+                key: a.id,
+                primary: `${a.asset_code} — ${a.name}`,
+                badge: downLabel(a) ?? undefined,
+                tone: "danger",
+                to: homeLinks.asset(a.id),
+                related: order
+                  ? {
+                      label: order.code,
+                      ariaLabel: t("home.supervision.assets.breakdownWo", { code: order.code }),
+                      to: homeLinks.workOrder(order.id),
+                    }
+                  : undefined,
+              };
+            })}
           />
         </HomeSection>
       ) : null}

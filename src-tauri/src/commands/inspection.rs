@@ -34,6 +34,9 @@ pub struct RouteInspectionAnomalyToDiInput {
     pub expected_row_version: i64,
     pub title: Option<String>,
     pub description: Option<String>,
+    /// Equipment chosen by the person, only for a checkpoint without one.
+    #[serde(default)]
+    pub equipment_id: Option<i64>,
 }
 
 #[derive(Debug, Deserialize)]
@@ -44,6 +47,9 @@ pub struct RouteInspectionAnomalyToWoInput {
     pub title: Option<String>,
     #[serde(default)]
     pub description: Option<String>,
+    /// Equipment chosen by the person, only for a checkpoint without one.
+    #[serde(default)]
+    pub equipment_id: Option<i64>,
 }
 
 #[derive(Debug, Deserialize)]
@@ -386,6 +392,7 @@ pub async fn route_inspection_anomaly_to_di(
         i64::from(user.user_id),
         input.title,
         input.description,
+        input.equipment_id,
     )
     .await
 }
@@ -416,6 +423,7 @@ pub async fn route_inspection_anomaly_to_wo(
         input.type_code,
         input.title,
         input.description,
+        input.equipment_id,
     )
     .await?;
     audit::record_wo_change_event(

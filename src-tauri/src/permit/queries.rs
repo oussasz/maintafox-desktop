@@ -812,17 +812,8 @@ fn assert_transition_set_status(from: &str, to: &str) -> AppResult<()> {
     if from == to {
         return Err(refused("PERMIT_STATUS_UNCHANGED", "Status is already applied.", &[]));
     }
-    if from == "handed_back" && to != "cancelled" {
-        return Err(refused(
-            "PERMIT_TRANSITION_NOT_ALLOWED",
-            "Only transition from handed_back is to cancelled.",
-            &[("from", from.to_string()), ("to", to.to_string())],
-        ));
-    }
+    // A released permit (`handed_back`) is final: nothing leaves it, not even a cancellation.
     if to == "cancelled" {
-        if from == "handed_back" {
-            return Ok(());
-        }
         if matches!(from, "closed" | "handed_back" | "cancelled" | "expired") {
             return Err(refused(
                 "PERMIT_CANCEL_NOT_ALLOWED",

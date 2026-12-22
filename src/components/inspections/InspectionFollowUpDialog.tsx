@@ -8,6 +8,7 @@ import { Loader2 } from "lucide-react";
 import { type FormEvent, useEffect, useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
 
+import { AssetPicker } from "@/components/assets/AssetPicker";
 import { LinkedEntityBadge } from "@/components/common/LinkedEntityBadge";
 import {
   Button,
@@ -38,7 +39,7 @@ import {
   routeInspectionAnomalyToWo,
 } from "@/services/inspection-service";
 import { useWorkOrderTypesCatalog } from "@/stores/work-order-types-catalog-store";
-import type { InspectionAnomaly, InspectionAnomalyRow } from "@shared/ipc-types";
+import type { AssetSearchResult, InspectionAnomaly, InspectionAnomalyRow } from "@shared/ipc-types";
 
 import { RESULT_TONE, followUpDraft } from "./inspection-rules";
 
@@ -60,15 +61,20 @@ interface InspectionFollowUpDialogProps {
 
 /**
  * Why this follow-up cannot be created (translation key), or null. Same rules as
- * `inspection::routing`: one follow-up per anomaly; both need the equipment of the checkpoint;
- * a request also needs that equipment installed at a location.
+ * `inspection::routing`: one follow-up per anomaly; a request and a work order
+ * (`GATE_WO_EQUIPMENT_NO_NODE`) both need their equipment installed at a location. The equipment is
+ * the checkpoint's, else the one `chosen` in the window (a required field, not a blocker, while
+ * nothing is chosen).
  */
-export function followUpBlocker(row: InspectionAnomalyRow, kind: FollowUpKind): string | null {
+export function followUpBlocker(
+  row: InspectionAnomalyRow,
+  chosen: Pick<AssetSearchResult, "org_node_id"> | null = null,
+): string | null {
   if (row.anomaly.linked_di_id != null || row.anomaly.linked_work_order_id != null)
     return "followUp.blocked.alreadyRouted";
-  if (row.asset_id == null) return "followUp.blocked.noEquipment";
-  if (kind === "di" && !row.asset_has_location) return "followUp.blocked.noLocation";
-  return null;
+  const hasLocation =
+    row.asset_id != null ? row.asset_has_location : chosen == null || chosen.org_node_id != null;
+  return hasLocation ? null : "followUp.blocked.noLocation";
 }
 
 export function InspectionFollowUpDialog({
@@ -87,6 +93,7 @@ export function InspectionFollowUpDialog({
   const [title, setTitle] = useState("");
   const [description, setDescription] = useState("");
   const [woType, setWoType] = useState("");
+  const [chosenAsset, setChosenAsset] = useState<AssetSearchResult | null>(null);
   const [submitted, setSubmitted] = useState(false);
   const [busy, setBusy] = useState(false);
   const [reloadKey, setReloadKey] = useState(0);
@@ -101,6 +108,7 @@ export function InspectionFollowUpDialog({
     setRow(null);
     setLoadError(null);
     setSubmitted(false);
+    setChosenAsset(null);
     getInspectionAnomalyRow(anomalyId)
       .then((r) => {
         if (cancelled) return;
@@ -124,7 +132,10 @@ export function InspectionFollowUpDialog({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [anomalyId, reloadKey]);
 
-  const blocker = row ? followUpBlocker(row, kind) : null;
+  const blocker = row ? followUpBlocker(row, chosenAsset) : null;
+  // A checkpoint without equipment: the person says which one the follow-up is about.
+  const needsAsset = row != null && row.asset_id == null;
+  const assetMissing = needsAsset && chosenAsset == null;
   const effectiveWoType = woType || activeWoTypes[0]?.code || "";
   const titleMissing = title.trim() === "";
   const canSubmit =
@@ -133,7 +144,7 @@ export function InspectionFollowUpDialog({
   const submit = async (e: FormEvent) => {
     e.preventDefault();
     setSubmitted(true);
-    if (!row || !canSubmit || titleMissing) return;
+    if (!row || !canSubmit || titleMissing || assetMissing) return;
     setBusy(true);
     try {
       const base = {
@@ -141,6 +152,7 @@ export function InspectionFollowUpDialog({
         expected_row_version: row.anomaly.row_version,
         title: title.trim(),
         description: description.trim() || null,
+        ...(needsAsset && chosenAsset ? { equipment_id: chosenAsset.id } : {}),
       };
       const [record, anomaly] =
         kind === "di"
@@ -233,6 +245,18 @@ export function InspectionFollowUpDialog({
                 >
                   {t(blocker)}
                 </p>
+              ) : null}
+
+              {needsAsset && blocker !== "followUp.blocked.alreadyRouted" ? (
+                <FormField
+                  name="follow-up-asset"
+                  label={t("followUp.chooseEquipment")}
+                  description={t("followUp.chooseEquipmentHint")}
+                  required
+                  error={submitted && assetMissing ? t("schedules.errors.required") : undefined}
+                >
+                  <AssetPicker id="follow-up-asset" value={chosenAsset} onChange={setChosenAsset} />
+                </FormField>
               ) : null}
 
               <FormField

@@ -5418,6 +5418,11 @@ export interface HomeAssetItem {
   asset_code: string;
   name: string;
   status_label: string | null;
+  /** A breakdown order keeps the machine stopped, whatever the equipment status says. */
+  stopped_by_breakdown: boolean;
+  /** That order; null when there is none or without the right to view work orders. */
+  breakdown_wo_id: number | null;
+  breakdown_wo_code: string | null;
 }
 
 export interface HomeSupervisionAssets {
@@ -9269,6 +9274,8 @@ export interface RouteInspectionAnomalyToDiInput {
   expected_row_version: number;
   title?: string | null;
   description?: string | null;
+  /** Equipment chosen by the person, only for a checkpoint without one. */
+  equipment_id?: number | null;
 }
 
 export interface RouteInspectionAnomalyToWoInput {
@@ -9277,6 +9284,8 @@ export interface RouteInspectionAnomalyToWoInput {
   type_code: string;
   title?: string | null;
   description?: string | null;
+  /** Equipment chosen by the person, only for a checkpoint without one. */
+  equipment_id?: number | null;
 }
 
 export interface DeferInspectionAnomalyInput {

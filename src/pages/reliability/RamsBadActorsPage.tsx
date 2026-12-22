@@ -1,5 +1,5 @@
 /**
- * Reliability (RAMS) — "Mauvais acteurs": the equipment that cost the most downtime over the
+ * Reliability (RAMS) — "Équipements pénalisants": the equipment that cost the most downtime over the
  * period, laid out like every list of the app: header with count and main action, the indicator
  * strip and the period / site / class filters, then the list, the Pareto or the figures per class.
  * Ticked equipment (or one row's "Analyser") start a study.
