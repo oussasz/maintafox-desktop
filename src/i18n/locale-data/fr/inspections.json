@@ -376,7 +376,7 @@
     "createdWo": "Ordre de travail créé :",
     "blocked": {
       "alreadyRouted": "Ce constat a déjà une demande ou un ordre de travail.",
-      "noLocation": "L'équipement n'a pas de lieu d'installation : une demande en exige un. Complétez d'abord la fiche équipement."
+      "noLocation": "L'équipement n'a pas de lieu d'installation : une demande ou un ordre de travail en exige un. Complétez d'abord la fiche équipement."
     },
     "title": {
       "above": "{{label}} hors tolérance sur {{asset}} : {{value}} > {{limit}}",

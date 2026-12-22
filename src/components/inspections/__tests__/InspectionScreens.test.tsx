@@ -99,6 +99,13 @@ vi.mock("@/components/assets/AssetPicker", () => ({
     </button>
   ),
 }));
+vi.mock("@/services/wo-service", () => ({
+  listWorkOrderTypes: vi
+    .fn()
+    .mockResolvedValue([
+      { id: 1, code: "corrective", label: "Corrective", is_system: true, is_active: true },
+    ]),
+}));
 vi.mock("@/hooks/use-permissions", () => ({
   usePermissions: () => ({ can: () => true, canAny: () => true, isLoading: false }),
 }));
@@ -357,21 +364,18 @@ describe("InspectionAnomaliesPanel", () => {
     expect(await screen.findByText("No anomaly in this list.")).toBeInTheDocument();
   });
 
-  it("says why a request cannot be created", () => {
-    expect(followUpBlocker(anomalyRow(), "di")).toBeNull();
+  it("says why a request or a work order cannot be created", () => {
+    expect(followUpBlocker(anomalyRow())).toBeNull();
     // No equipment on the check: a field to fill, not a blocker; its location is judged once chosen.
     const bare = anomalyRow({ asset_id: null, asset_code: null, asset_has_location: false });
-    expect(followUpBlocker(bare, "di")).toBeNull();
-    expect(followUpBlocker(bare, "wo")).toBeNull();
-    expect(followUpBlocker(bare, "di", { org_node_id: 1 })).toBeNull();
-    expect(followUpBlocker(bare, "di", { org_node_id: null })).toBe("followUp.blocked.noLocation");
-    expect(followUpBlocker(bare, "wo", { org_node_id: null })).toBeNull();
-    expect(followUpBlocker(anomalyRow({ asset_has_location: false }), "wo")).toBeNull();
-    expect(followUpBlocker(anomalyRow({ asset_has_location: false }), "di")).toBe(
+    expect(followUpBlocker(bare)).toBeNull();
+    expect(followUpBlocker(bare, { org_node_id: 1 })).toBeNull();
+    expect(followUpBlocker(bare, { org_node_id: null })).toBe("followUp.blocked.noLocation");
+    expect(followUpBlocker(anomalyRow({ asset_has_location: false }))).toBe(
       "followUp.blocked.noLocation",
     );
     expect(
-      followUpBlocker(anomalyRow({ anomaly: { ...anomalyRow().anomaly, linked_di_id: 3 } }), "wo"),
+      followUpBlocker(anomalyRow({ anomaly: { ...anomalyRow().anomaly, linked_di_id: 3 } })),
     ).toBe("followUp.blocked.alreadyRouted");
   });
 });
@@ -421,14 +425,22 @@ describe("InspectionFollowUpDialog", () => {
     await waitFor(() => expect(onCreated).toHaveBeenCalled());
   });
 
-  it("refuses a request on a chosen equipment without location", async () => {
-    picked.org_node_id = null;
-    svc.getInspectionAnomalyRow.mockResolvedValue(bare());
-    show("di");
-    fireEvent.click(await screen.findByTestId("asset-picker"));
-    expect(await screen.findByRole("alert")).toHaveTextContent("no installation location");
-    expect(screen.getByRole("button", { name: "Create the request" })).toBeDisabled();
-  });
+  it.each([
+    ["di", "Create the request"],
+    ["wo", "Create the work order"],
+  ] as const)(
+    "refuses a follow-up (%s) on a chosen equipment without location",
+    async (kind, name) => {
+      picked.org_node_id = null;
+      svc.getInspectionAnomalyRow.mockResolvedValue(bare());
+      show(kind);
+      const picker = await screen.findByTestId("asset-picker");
+      await waitFor(() => expect(screen.getByRole("button", { name })).toBeEnabled());
+      fireEvent.click(picker);
+      expect(await screen.findByRole("alert")).toHaveTextContent("no installation location");
+      expect(screen.getByRole("button", { name })).toBeDisabled();
+    },
+  );
 
   it("asks nothing more when the check has its equipment", async () => {
     svc.getInspectionAnomalyRow.mockResolvedValue(anomalyRow());

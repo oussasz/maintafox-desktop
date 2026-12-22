@@ -728,7 +728,7 @@ export function InspectionRunner({
                   }),
                 })}
               </span>
-              {canDi && current.asset_code ? (
+              {canDi ? (
                 <Button
                   size="sm"
                   onClick={() => {

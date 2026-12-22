@@ -376,7 +376,7 @@
     "createdWo": "Work order created:",
     "blocked": {
       "alreadyRouted": "This finding already has a request or a work order.",
-      "noLocation": "The equipment has no installation location: a request needs one. Complete the equipment record first."
+      "noLocation": "The equipment has no installation location: a request or a work order needs one. Complete the equipment record first."
     },
     "title": {
       "above": "{{label}} out of tolerance on {{asset}}: {{value}} > {{limit}}",

@@ -61,18 +61,17 @@ interface InspectionFollowUpDialogProps {
 
 /**
  * Why this follow-up cannot be created (translation key), or null. Same rules as
- * `inspection::routing`: one follow-up per anomaly; a request needs its equipment installed at a
- * location. The equipment is the checkpoint's, else the one `chosen` in the window (a required
- * field, not a blocker, while nothing is chosen).
+ * `inspection::routing`: one follow-up per anomaly; a request and a work order
+ * (`GATE_WO_EQUIPMENT_NO_NODE`) both need their equipment installed at a location. The equipment is
+ * the checkpoint's, else the one `chosen` in the window (a required field, not a blocker, while
+ * nothing is chosen).
  */
 export function followUpBlocker(
   row: InspectionAnomalyRow,
-  kind: FollowUpKind,
   chosen: Pick<AssetSearchResult, "org_node_id"> | null = null,
 ): string | null {
   if (row.anomaly.linked_di_id != null || row.anomaly.linked_work_order_id != null)
     return "followUp.blocked.alreadyRouted";
-  if (kind !== "di") return null;
   const hasLocation =
     row.asset_id != null ? row.asset_has_location : chosen == null || chosen.org_node_id != null;
   return hasLocation ? null : "followUp.blocked.noLocation";
@@ -133,7 +132,7 @@ export function InspectionFollowUpDialog({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [anomalyId, reloadKey]);
 
-  const blocker = row ? followUpBlocker(row, kind, chosenAsset) : null;
+  const blocker = row ? followUpBlocker(row, chosenAsset) : null;
   // A checkpoint without equipment: the person says which one the follow-up is about.
   const needsAsset = row != null && row.asset_id == null;
   const assetMissing = needsAsset && chosenAsset == null;

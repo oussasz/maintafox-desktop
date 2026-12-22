@@ -528,4 +528,39 @@ describe("InspectionRunner — progress, history, keyboard and follow-up", () =>
     );
     expect(await screen.findByTestId("follow-up-created")).toHaveTextContent("DI-2026-0042");
   });
+
+  it("proposes a request for a check without equipment", async () => {
+    svc.getInspectionRoundRunner.mockResolvedValue(
+      runner("in_progress", [
+        runnerRow(temperature, {
+          result: { ...savedResult, checkpoint_id: 1, result_status: "fail", numeric_value: 90 },
+          sync_state: "synced",
+          missing: [],
+          open_anomalies: [
+            {
+              id: 78,
+              round_id: 42,
+              result_id: 9,
+              anomaly_type: "threshold_breach",
+              severity: 4,
+              description: "Result outside normal or warning tolerance bands.",
+              linked_di_id: null,
+              linked_work_order_id: null,
+              requires_permit_review: false,
+              resolution_status: "open",
+              routing_decision: null,
+              entity_sync_id: "an-78",
+              row_version: 1,
+            },
+          ],
+        }),
+      ]),
+    );
+    render(
+      <MemoryRouter>
+        <InspectionRunner roundId={42} onClose={vi.fn()} />
+      </MemoryRouter>,
+    );
+    expect(await screen.findByRole("button", { name: "Create a request" })).toBeEnabled();
+  });
 });
