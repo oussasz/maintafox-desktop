@@ -62,7 +62,12 @@ export interface ChatMessage {
 export type AiContextRef = { kind: "workOrder"; id: number } | { kind: "equipment"; id: number };
 
 /** One field of a plant card: a stable key the window translates, the stored business value. */
-export const AiFieldSchema = z.object({ key: z.string(), value: z.string() });
+export const AiFieldSchema = z.object({
+  key: z.string(),
+  value: z.string(),
+  /** Stored label when `value` is a code (an order's type and status). */
+  label: z.string().optional(),
+});
 export type AiField = z.infer<typeof AiFieldSchema>;
 
 /** A record of the plant read with the person's rights (`S1`…), shown as a card in the answer. */
