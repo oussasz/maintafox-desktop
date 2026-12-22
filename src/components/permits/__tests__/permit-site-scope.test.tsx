@@ -58,6 +58,11 @@ vi.mock("@/lib/app-error", async (importOriginal) => ({
   ...(await importOriginal<Record<string, unknown>>()),
   appErrorReason: () => "refused",
 }));
+const woSvc = vi.hoisted(() => ({ getWo: vi.fn() }));
+vi.mock("@/services/wo-service", async (importActual) => ({
+  ...(await importActual<Record<string, unknown>>()),
+  ...woSvc,
+}));
 vi.mock("@/components/permits/loto-card-print", () => ({ printLotoCard: vi.fn() }));
 
 // Rights per org node, as `get_my_access_at` answers them (node 0: the plant-wide rights).
@@ -173,6 +178,7 @@ function permit(overrides: Partial<WorkPermitRecord> = {}): WorkPermitRecord {
 beforeEach(() => {
   lang.current = "en";
   vi.clearAllMocks();
+  woSvc.getWo.mockResolvedValue({ wo: {} });
   rightsAt.byNode = new Map();
   rightsAt.asked = [];
   rightsAt.loading = false;
@@ -516,5 +522,61 @@ describe("create dialog", () => {
       expect(card.className).toContain(`tone-${tone}`);
       expect(screen.getAllByRole("listitem")).toHaveLength(2);
     });
+  });
+
+  const required = (code: string, name: string, state: "live" | "missing" | "cleared") => ({
+    permit_type_code: code,
+    permit_type_name: name,
+    state,
+  });
+  const activeLoto = () => [
+    permit({
+      id: 71,
+      code: "PTW-A",
+      status: "active",
+      permit_type_code: "loto",
+      permit_type_name: "LOTO",
+    }),
+  ];
+  const showCard = async (types: unknown[]) => {
+    lang.current = "en";
+    rightsAt.byNode.set(0, [P.PTW_VIEW, P.PTW_ISSUE]);
+    svc.listPermitsForWorkOrder.mockResolvedValue(activeLoto());
+    woSvc.getWo.mockResolvedValue({ wo: { required_permits: types } });
+    render(
+      <MemoryRouter>
+        <WoPermitGateCard workOrderId={9} />
+      </MemoryRouter>,
+    );
+    return screen.findByTestId("wo-permit-gate");
+  };
+
+  it("is not green while a required type has no permit, and names it", async () => {
+    const card = await showCard([
+      required("loto", "LOTO", "live"),
+      required("hot_work", "Hot work", "missing"),
+    ]);
+    expect(card.className).toContain("tone-warning");
+    expect(card).toHaveTextContent(enPermits.woGate.requiredMany);
+    const rows = screen.getAllByRole("listitem");
+    expect(rows).toHaveLength(2);
+    expect(rows[0]).toHaveTextContent(enPermits.types.shipped.hot_work);
+    expect(rows[0]).toHaveTextContent("permitRule.listMissing");
+    expect(rows[1]).toHaveTextContent("PTW-A");
+    expect(screen.getByRole("button", { name: enPermits.woGate.create })).toBeTruthy();
+    expect(woSvc.getWo).toHaveBeenCalledWith(9, { notifyOnError: false });
+  });
+
+  it.each([
+    [
+      "the other type lifted",
+      [required("loto", "LOTO", "live"), required("hot_work", "Hot work", "cleared")],
+    ],
+    ["every type live", [required("loto", "LOTO", "live")]],
+  ])("is green with one active permit and %s", async (_name, types) => {
+    const card = await showCard(types);
+    expect(card.className).toContain("tone-success");
+    expect(card).toHaveTextContent(enPermits.woGate.ready);
+    expect(screen.queryByRole("listitem")).toBeNull();
   });
 });

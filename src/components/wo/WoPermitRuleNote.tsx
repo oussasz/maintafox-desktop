@@ -18,7 +18,7 @@ import { ShieldCheck } from "lucide-react";
 import { useId, useState } from "react";
 import { useTranslation } from "react-i18next";
 
-import { usePermitTypeName } from "@/components/permits/permit-type-name";
+import { SEEDED_PERMIT_TYPE_NAMES, usePermitTypeName } from "@/components/permits/permit-type-name";
 import { Button } from "@/components/ui/button";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { Label } from "@/components/ui/label";
@@ -101,6 +101,7 @@ export function WoPermitRuleNote({
   const reasonId = useId();
   const [open, setOpen] = useState(false);
   const [reason, setReason] = useState("");
+  const typeName = usePermitTypeName();
   // The backend clears a rule's permit type and a safety request's requirement for the
   // permit-issue right at the work order's site (lead decision D-a): the button follows the same
   // rule.
@@ -173,7 +174,12 @@ export function WoPermitRuleNote({
           {wo.permit_rule_permit_type
             ? t("permitRule.requiredBy", {
                 rule: wo.permit_rule_code,
-                permitType: wo.permit_rule_permit_type,
+                // Only the code is recorded here: a shipped type by its translated name.
+                permitType: typeName(
+                  wo.permit_rule_permit_type,
+                  SEEDED_PERMIT_TYPE_NAMES[wo.permit_rule_permit_type] ??
+                    wo.permit_rule_permit_type,
+                ),
               })
             : t("permitRule.requiredByNoType", { rule: wo.permit_rule_code })}
         </span>

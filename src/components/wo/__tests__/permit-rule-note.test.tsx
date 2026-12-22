@@ -483,4 +483,11 @@ describe("WoPermitRuleNote shipped permit type names", () => {
       'permitRule.clearTypeTitle {"permitType":"types.shipped.hot_work"}',
     );
   });
+
+  it("names a shipped type, not its code, in the sentence of the rule alone", () => {
+    render(<WoPermitRuleNote wo={wo({ permit_rule_permit_type: "hot_work" })} />);
+    expect(screen.getByTestId("wo-permit-rule")).toHaveTextContent(
+      '"permitType":"types.shipped.hot_work"',
+    );
+  });
 });

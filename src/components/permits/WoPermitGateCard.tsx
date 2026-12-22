@@ -13,6 +13,8 @@ import {
   type WorkPermitRecord,
   listPermitsForWorkOrder,
 } from "@/services/permit-service";
+import { getWo } from "@/services/wo-service";
+import type { RequiredPermitView } from "@shared/ipc-types";
 import { P } from "@shared/rbac/permissions.generated";
 
 import { PERMIT_QUERY_CREATE_FOR_WO, PERMIT_QUERY_SELECT } from "./permit-rules";
@@ -42,7 +44,9 @@ interface WoPermitGateCardProps {
 /**
  * Shown on a WO that `requires_permit`: tells the user whether the PTW gate
  * (`permit/wo_gate.rs`) will let the WO start, and links to create / open the permit. Several live
- * permits linked to the work order are each listed, those not active yet first.
+ * permits linked to the work order are each listed, those not active yet first, after the required
+ * types that have no live permit. The required types are read with the work order each time: a saved
+ * record held by the screen comes without them.
  */
 export function WoPermitGateCard({
   workOrderId,
@@ -50,6 +54,7 @@ export function WoPermitGateCard({
   refreshKey,
 }: WoPermitGateCardProps) {
   const { t } = useTranslation("permits");
+  const { t: tOt } = useTranslation("ot");
   // The permit rights count at the work order's site (node 0 = plant-wide rights only).
   const { can, loading: accessLoading } = useAccessAt(
     workOrderSiteId != null && workOrderSiteId > 0 ? workOrderSiteId : 0,
@@ -57,6 +62,7 @@ export function WoPermitGateCard({
   const navigate = useNavigate();
   const typeName = usePermitTypeName();
   const [permits, setPermits] = useState<WorkPermitRecord[]>([]);
+  const [requiredPermits, setRequiredPermits] = useState<RequiredPermitView[]>([]);
   const [loaded, setLoaded] = useState(false);
   const [loadError, setLoadError] = useState<string | null>(null);
   const [reload, setReload] = useState(0);
@@ -65,13 +71,19 @@ export function WoPermitGateCard({
     let cancelled = false;
     setLoaded(false);
     setLoadError(null);
-    listPermitsForWorkOrder(workOrderId)
-      .then((rows) => {
-        if (!cancelled) setPermits(rows);
+    Promise.all([
+      listPermitsForWorkOrder(workOrderId),
+      getWo(workOrderId, { notifyOnError: false }),
+    ])
+      .then(([rows, { wo }]) => {
+        if (cancelled) return;
+        setPermits(rows);
+        setRequiredPermits(wo.required_permits ?? []);
       })
       .catch((err: unknown) => {
         if (!cancelled) {
           setPermits([]);
+          setRequiredPermits([]);
           setLoadError(describeAppError(err).title);
         }
       })
@@ -105,15 +117,28 @@ export function WoPermitGateCard({
   }
 
   const livePermits = permits.filter((p) => !TERMINAL_PERMIT_STATUSES.has(p.status));
-  if (livePermits.length > 1) {
+  // Types the plant's rules require with no live permit (a lifted type is "cleared", not missing):
+  // the start is refused for them (`permit/wo_gate.rs`).
+  const missing = requiredPermits.filter((r) => r.state === "missing");
+  if (livePermits.length > 1 || missing.length > 0) {
     const ordered = [...livePermits].sort((a, b) => listRank(a) - listRank(b) || a.id - b.id);
     // A suspended permit, or one to revalidate, stops the work whatever the others say.
     const stopKey = ordered.some((p) => p.status === "suspended")
       ? "woGate.stopSuspended"
       : ordered.some((p) => p.status === "revalidation_required")
         ? "woGate.stopRevalidation"
-        : null;
-    const ready = ordered.every((p) => p.status === "active");
+        : ordered.length === 0 && permits[0]?.status === "expired"
+          ? "woGate.stopExpired"
+          : ordered.length === 0 && permits[0]?.status === "cancelled"
+            ? "woGate.stopCancelled"
+            : null;
+    const ready = missing.length === 0 && ordered.every((p) => p.status === "active");
+    const several = ordered.length + missing.length > 1;
+    const sentence = ready
+      ? "woGate.readyMany"
+      : several
+        ? "woGate.requiredMany"
+        : "woGate.required";
     return (
       <section
         aria-label={t("woGate.title")}
@@ -126,10 +151,21 @@ export function WoPermitGateCard({
           aria-hidden
         />
         <div className="min-w-0 flex-1 space-y-2">
-          <p className="font-medium text-text-primary">
-            {t(stopKey ?? (ready ? "woGate.readyMany" : "woGate.requiredMany"))}
-          </p>
+          <p className="font-medium text-text-primary">{t(stopKey ?? sentence)}</p>
           <ul className="space-y-1">
+            {missing.map((r) => (
+              <li
+                key={r.permit_type_code}
+                className="flex flex-wrap items-center gap-2 text-xs text-text-muted"
+              >
+                <span className="font-medium text-text-primary">
+                  {typeName(r.permit_type_code, r.permit_type_name)}
+                </span>
+                <span className="font-medium text-tone-danger-fg">
+                  {tOt("permitRule.listMissing")}
+                </span>
+              </li>
+            ))}
             {ordered.map((p) => (
               <li key={p.id} className="flex flex-wrap items-center gap-2">
                 <span className="flex min-w-0 flex-1 flex-wrap items-center gap-2 text-xs text-text-muted">
@@ -155,6 +191,14 @@ export function WoPermitGateCard({
               </li>
             ))}
           </ul>
+          {missing.length > 0 && can(P.PTW_ISSUE) ? (
+            <Button
+              size="sm"
+              onClick={() => navigate(`/permits?${PERMIT_QUERY_CREATE_FOR_WO}=${workOrderId}`)}
+            >
+              {t("woGate.create")}
+            </Button>
+          ) : null}
         </div>
       </section>
     );
