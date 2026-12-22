@@ -100,10 +100,16 @@ fn conflict_policy(conflict_type: &str) -> (&'static str, bool, &'static str, &'
 /// AU-101): not linked to their inbox row, nothing to keep or take. "Keep mine" would send the
 /// received end again, "take theirs" would drop this PC's unsent permit changes and put back the
 /// recorded version; only "dismiss" (with its reason, once the work is stopped) and "escalate" are
-/// accepted ([`resolve_sync_conflict`]).
+/// accepted ([`resolve_sync_conflict`]). The same for a work-order change applied before its author
+/// was known and refused since (`wo::execution_actor_sync`): a history row is never sent again or
+/// deleted, and the work order is put right by a new action of an authorised person. And for one
+/// applied because its author still had the right when they made it, ended since. Both are settled by
+/// someone else than their author ([`ensure_not_own_change`]).
 const REVIEW_ONLY_CONFLICTS: &[&str] = &[
     crate::permit::ended_under_work::codes::ENDED_BEFORE_START,
     crate::permit::ended_under_work::codes::ENDED_DURING_WORK,
+    crate::wo::execution_actor_sync::codes::UNAUTHORISED_APPLIED,
+    crate::wo::execution_actor_sync::codes::RIGHT_ENDED_SINCE,
 ];
 
 /// Actions accepted on a planning four-eyes conflict (`planning::sync_check::PLANNING_CONFLICTS`,
@@ -366,6 +372,8 @@ pub(crate) fn to_sync_conflict(row: &sea_orm::QueryResult) -> AppResult<SyncConf
         .try_get("", "detail_message")
         .map_err(|e| decode_err("detail_message", e))?;
     let reason = crate::sync::apply_reason::conflict_reason(&conflict_type, detail_message.as_deref());
+    let execution_right =
+        crate::wo::execution_actor_sync::ExecutionRight::of(&conflict_type, detail_message.as_deref());
     Ok(SyncConflictRecord {
         id: row.try_get("", "id").map_err(|e| decode_err("id", e))?,
         conflict_key: row
@@ -440,6 +448,7 @@ pub(crate) fn to_sync_conflict(row: &sea_orm::QueryResult) -> AppResult<SyncConf
         count_hold: None,
         planning_times: None,
         history_row_held: None,
+        execution_right,
         created_at: row.try_get("", "created_at").map_err(|e| decode_err("created_at", e))?,
         updated_at: row.try_get("", "updated_at").map_err(|e| decode_err("updated_at", e))?,
     })
@@ -2213,6 +2222,31 @@ async fn ensure_own_account_not_stranded(
     Ok(())
 }
 
+/// Refuses `user_id` on the review of their own work-order change, applied although their right ended
+/// since or although they did not have it (`wo::execution_actor_sync`, CMMS Advisor decision of
+/// 2026-12-22): someone else dismisses or escalates it.
+async fn ensure_not_own_change(
+    conn: &impl ConnectionTrait,
+    conflict: &SyncConflictRecord,
+    user_id: i64,
+) -> AppResult<()> {
+    if crate::wo::execution_actor_sync::own_change_to_review(
+        conn,
+        &conflict.conflict_type,
+        &conflict.entity_sync_id,
+        user_id,
+    )
+    .await?
+    {
+        return Err(AppError::ValidationFailed(vec![format!(
+            "GATE_SYNC_CONFLICT_OWN_ACTION: Le conflit {} porte sur votre propre action : une autre personne \
+             l'examine. (Conflict {} is about your own action: someone else reviews it.)",
+            conflict.id, conflict.id
+        )]));
+    }
+    Ok(())
+}
+
 /// Resolves a sync conflict with the person's choice. Every choice needs a reason of at least
 /// [`crate::settings::catalog::MIN_REASON_CHARS`] characters (trimmed, counted in characters),
 /// stored on the conflict and written with the choice to the audit trail
@@ -2274,6 +2308,7 @@ pub async fn resolve_sync_conflict(
         ]));
     }
     ensure_conflict_action_allowed(&tx, &conflict, &input.action).await?;
+    ensure_not_own_change(&tx, &conflict, user_id).await?;
 
     // The person's choice is applied to the data in the same transaction as the status change.
     let mut renumbered = None;

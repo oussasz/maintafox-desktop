@@ -162,20 +162,30 @@ pub async fn wo_backlog_hours_at(db: &DatabaseConnection, at: DateTime<Utc>, org
 }
 
 /// Work orders in progress at `at`: the last logged status at or before `at` is `in_progress`.
-/// A work order with no transition log at all is read from its current status.
+/// A work order with no transition log at all is read from its current status. The history of a
+/// change received and refused here (`wo::execution_actor_sync::HISTORY_REFUSED`) does not count.
 pub async fn wo_in_progress_at(db: &DatabaseConnection, at: DateTime<Utc>, org: Option<i64>) -> AppResult<i64> {
     let at_s = instant(at);
-    let sql = "SELECT COUNT(*) AS cnt FROM work_orders wo JOIN work_order_statuses s ON s.id = wo.status_id \
+    let refused = crate::wo::execution_actor_sync::HISTORY_REFUSED;
+    let applied = |log: &str| {
+        format!(
+            "NOT EXISTS (SELECT 1 FROM sync_inbox i WHERE i.entity_type = 'wo_state_transition_log' \
+                AND i.entity_sync_id = {log}.entity_sync_id AND i.apply_status = 'applied' \
+                AND i.rejection_code = '{refused}')"
+        )
+    };
+    let (l_applied, l2_applied) = (applied("l"), applied("l2"));
+    let sql = format!("SELECT COUNT(*) AS cnt FROM work_orders wo JOIN work_order_statuses s ON s.id = wo.status_id \
          WHERE datetime(wo.created_at) <= datetime(?) \
            AND (? IS NULL OR wo.entity_id IN (SELECT d.id FROM org_nodes d JOIN org_nodes a ON d.ancestor_path LIKE a.ancestor_path || '%' WHERE a.id = ?)) \
            AND COALESCE( \
              (SELECT l.to_status FROM wo_state_transition_log l \
-               WHERE l.wo_id = wo.id AND datetime(l.acted_at) <= datetime(?) \
+               WHERE l.wo_id = wo.id AND datetime(l.acted_at) <= datetime(?) AND {l_applied} \
                ORDER BY datetime(l.acted_at) DESC, l.id DESC LIMIT 1), \
-             CASE WHEN NOT EXISTS (SELECT 1 FROM wo_state_transition_log l2 WHERE l2.wo_id = wo.id) \
+             CASE WHEN NOT EXISTS (SELECT 1 FROM wo_state_transition_log l2 WHERE l2.wo_id = wo.id AND {l2_applied}) \
                   THEN s.code END \
-           ) = 'in_progress'";
-    count(db, sql, vec![at_s.clone().into(), org.into(), org.into(), at_s.into()]).await
+           ) = 'in_progress'");
+    count(db, &sql, vec![at_s.clone().into(), org.into(), org.into(), at_s.into()]).await
 }
 
 /// PM occurrences still pending at `at` and already overdue then: past the end of their tolerance

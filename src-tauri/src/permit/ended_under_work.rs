@@ -319,6 +319,132 @@ async fn suspension_reason(conn: &impl ConnectionTrait, sync_id: &str) -> AppRes
         .and_then(|(_, r)| r.map(str::to_string)))
 }
 
+/// A status change of a work order recorded here (a row whose time does not read is left out).
+struct StatusChange {
+    at: DateTime<Utc>,
+    acted_at: String,
+    from: Option<String>,
+    to: String,
+    /// `wo::execution_actor_sync::HISTORY_REFUSED` or `HISTORY_AHEAD`: the history of a change
+    /// refused here, or not applied (yet).
+    mark: Option<String>,
+}
+
+async fn status_changes(conn: &impl ConnectionTrait, wo_id: i64) -> AppResult<Vec<StatusChange>> {
+    use crate::wo::execution_actor_sync::{HISTORY_AHEAD, HISTORY_REFUSED};
+    let rows = conn
+        .query_all(Statement::from_sql_and_values(
+            DbBackend::Sqlite,
+            "SELECT t.acted_at, t.from_status, t.to_status, \
+                    (SELECT i.rejection_code FROM sync_inbox i WHERE i.entity_type = 'wo_state_transition_log' \
+                        AND i.entity_sync_id = t.entity_sync_id AND i.apply_status = 'applied' \
+                        AND i.rejection_code IN (?1, ?2) ORDER BY i.rejection_code = ?1 DESC LIMIT 1) AS mark \
+               FROM wo_state_transition_log t WHERE t.wo_id = ?3 ORDER BY t.acted_at, t.id",
+            [HISTORY_REFUSED.into(), HISTORY_AHEAD.into(), wo_id.into()],
+        ))
+        .await?;
+    let mut changes = Vec::with_capacity(rows.len());
+    for r in &rows {
+        let acted_at: String = r.try_get("", "acted_at").map_err(sync_err)?;
+        let Some(at) = instant(&acted_at) else {
+            continue;
+        };
+        changes.push(StatusChange {
+            at,
+            acted_at,
+            from: r.try_get("", "from_status").map_err(sync_err)?,
+            to: r.try_get("", "to_status").map_err(sync_err)?,
+            mark: r.try_get("", "mark").map_err(sync_err)?,
+        });
+    }
+    Ok(changes)
+}
+
+/// A version of the work order received here (the server sends a device its own only in a snapshot).
+struct ReceivedVersion {
+    /// Its `updated_at`: the time of its last change (`None`: it does not read).
+    at: Option<DateTime<Utc>>,
+    /// The version this row is being written with now: its inbox row is marked applied only after the
+    /// rows of its group (`permit::sync_check::work_order_group`), this suspension among them.
+    being_written: bool,
+    applied: bool,
+}
+
+impl ReceivedVersion {
+    fn accepted(&self) -> bool {
+        self.applied || self.being_written
+    }
+}
+
+async fn received_versions(conn: &impl ConnectionTrait, wo_id: i64, wo_sync: &str) -> AppResult<Vec<ReceivedVersion>> {
+    let rows = conn
+        .query_all(Statement::from_sql_and_values(
+            DbBackend::Sqlite,
+            "SELECT i.apply_status, i.payload_json, w.updated_at AS held_at FROM sync_inbox i \
+               JOIN work_orders w ON w.id = ? \
+              WHERE i.entity_type = 'work_orders' AND i.entity_sync_id = ?",
+            [wo_id.into(), wo_sync.into()],
+        ))
+        .await?;
+    let mut versions = Vec::with_capacity(rows.len());
+    for r in &rows {
+        let payload: String = r.try_get("", "payload_json").map_err(sync_err)?;
+        let held_at: Option<String> = r.try_get("", "held_at").map_err(sync_err)?;
+        let at = serde_json::from_str::<Payload>(&payload)
+            .ok()
+            .and_then(|p| field(&p, "updated_at").and_then(instant));
+        let applied = r.try_get::<String>("", "apply_status").map_err(sync_err)? == "applied";
+        versions.push(ReceivedVersion {
+            at,
+            being_written: !applied && at.is_some() && at == held_at.as_deref().and_then(instant),
+            applied,
+        });
+    }
+    Ok(versions)
+}
+
+/// Whether the work order's change `n` (a hold, a finish, a cancellation) says that the work had
+/// stopped. A change made or accepted here does. One not applied here must never hide work that ran
+/// here, so its history counts only on proof that its version was accepted:
+/// - refused for its author: never;
+/// - a hold: only with its own resume (the next pause or resume of the work order, received and not
+///   applied like it), when the first version received that is as late as that resume is accepted. The
+///   two then came in one version, which changes no status here, and both rows keep their mark;
+/// - any other stop: only while the version that carries it is being written (its mark is cleared
+///   right after).
+///
+/// A version refused by the server never comes here: without a later version, nothing is proved.
+fn stop_counts(changes: &[StatusChange], n: usize, versions: &[ReceivedVersion]) -> bool {
+    use crate::wo::execution_actor_sync::HISTORY_AHEAD;
+    let change = &changes[n];
+    let Some(mark) = change.mark.as_deref() else {
+        return true;
+    };
+    if mark != HISTORY_AHEAD {
+        return false;
+    }
+    if change.to != "on_hold" {
+        return carried_by(versions, change.at).is_some_and(|v| v.being_written);
+    }
+    changes[n + 1..]
+        .iter()
+        .find(|c| matches!(c.from.as_deref(), Some("in_progress" | "on_hold")))
+        .filter(|c| {
+            c.from.as_deref() == Some("on_hold") && c.to == "in_progress" && c.mark.as_deref() == Some(HISTORY_AHEAD)
+        })
+        .and_then(|resume| carried_by(versions, resume.at))
+        .is_some_and(ReceivedVersion::accepted)
+}
+
+/// The first version received that is as late as `at`, the one that brought a change made then. One
+/// not accepted wins over another of the same time, and over all when its time does not read.
+fn carried_by(versions: &[ReceivedVersion], at: DateTime<Utc>) -> Option<&ReceivedVersion> {
+    versions
+        .iter()
+        .filter(|v| v.at.map_or(!v.accepted(), |t| t >= at))
+        .min_by_key(|v| (v.at, v.accepted()))
+}
+
 /// A received suspension of a permit, new here and already lifted (suspended and reinstated on
 /// another PC before this PC received either), before it is written (same transaction): when work
 /// of the permit's work order recorded here overlaps its window, the work ran under a suspended
@@ -358,29 +484,22 @@ pub(crate) async fn after_suspension_check(
         return Ok(());
     };
     // Every status change of the work order recorded here, in order: a start inside the window, or
-    // work already running when the window began (its last change before is a start).
-    let changes = conn
-        .query_all(Statement::from_sql_and_values(
-            DbBackend::Sqlite,
-            "SELECT t.acted_at, t.to_status FROM wo_state_transition_log t WHERE t.wo_id = ? \
-             ORDER BY t.acted_at, t.id",
-            [wo_id.into()],
-        ))
-        .await?;
+    // work already running when the window began (its last change before is a start). A stop not
+    // applied here does not count ([`stop_counts`]); such a start does: someone may be working.
+    let changes = status_changes(conn, wo_id).await?;
+    let versions = received_versions(conn, wo_id, wo_sync).await?;
     let mut started_inside: Option<String> = None;
     let mut last_before: Option<(String, String)> = None;
     let mut any_change = false;
-    for row in &changes {
-        let acted: String = row.try_get("", "acted_at").map_err(sync_err)?;
-        let to: String = row.try_get("", "to_status").map_err(sync_err)?;
-        let Some(at) = instant(&acted) else {
+    for (n, change) in changes.iter().enumerate() {
+        if change.to != "in_progress" && !stop_counts(&changes, n, &versions) {
             continue;
-        };
+        }
         any_change = true;
-        if at <= from_at {
-            last_before = Some((acted, to));
-        } else if at < until_at && to == "in_progress" && started_inside.is_none() {
-            started_inside = Some(acted);
+        if change.at <= from_at {
+            last_before = Some((change.acted_at.clone(), change.to.clone()));
+        } else if change.at < until_at && change.to == "in_progress" && started_inside.is_none() {
+            started_inside = Some(change.acted_at.clone());
         }
     }
     let running_at_start = match last_before {

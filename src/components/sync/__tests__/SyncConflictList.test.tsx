@@ -300,6 +300,67 @@ describe("SyncConflictList", () => {
       }
     }
   });
+
+  it("says who acted without the right, and whether it ended since, before, or was never held", async () => {
+    const right = {
+      author: "Amel",
+      acted_at: "2026-05-02T09:00:00Z",
+      ended: "crew",
+      ended_at: "2026-05-03T09:00:00Z",
+      before: false,
+    };
+    const card = {
+      ...conflict,
+      entity_type: "wo_state_transition_log",
+      inbound_payload_json: null,
+    };
+    inbox = [
+      {
+        ...card,
+        id: 41,
+        conflict_type: "WO_EXECUTION_RIGHT_ENDED_SINCE",
+        recommended_action: "dismiss",
+        execution_right: right,
+      },
+      {
+        ...card,
+        id: 42,
+        conflict_type: "WO_EXECUTION_UNAUTHORISED",
+        execution_right: { ...right, before: true },
+      },
+      {
+        ...card,
+        id: 43,
+        conflict_type: "WO_EXECUTION_UNAUTHORISED",
+        execution_right: { ...right, before: true, ended: "never", ended_at: null },
+      },
+      { ...conflict, id: 44 },
+    ];
+    mockRefresh.mockResolvedValue(undefined);
+
+    render(<SyncConflictList />);
+
+    for (const story of ["endedSince", "endedBefore", "never"]) {
+      const line = await screen.findByText(`sync.executionRight.${story}`);
+      expect(line.closest("details")).toBeNull();
+      expect(screen.getAllByText(`sync.executionRight.${story}`)).toHaveLength(1);
+    }
+    for (const lang of ["fr", "en"]) {
+      const shell = JSON.parse(readFileSync(`src/i18n/${lang}/shell.json`, "utf8")) as {
+        sync: { executionRight: Record<string, string | Record<string, string>> };
+      };
+      const texts = shell.sync.executionRight;
+      for (const [story, params] of [
+        ["endedSince", ["{{name}}", "{{actedAt}}", "{{endedAt}}", "{{what}}"]],
+        ["endedBefore", ["{{name}}", "{{actedAt}}", "{{endedAt}}", "{{what}}"]],
+        ["never", ["{{name}}", "{{actedAt}}"]],
+      ] as const) {
+        for (const param of params) expect(texts[story], `${lang} ${story}`).toContain(param);
+      }
+      expect(Object.keys(texts["what"] ?? {}).sort()).toEqual(["account", "crew", "role"]);
+      expect(texts["dateNotRecorded"], lang).toBeTruthy();
+    }
+  });
 });
 
 describe("send again on the conflict itself (AU-44)", () => {

@@ -307,6 +307,10 @@ pub struct SyncConflictRecord {
     /// "escalate" are accepted). `None` for any other conflict.
     #[serde(default)]
     pub history_row_held: Option<bool>,
+    /// A work-order action whose author lost the right (`WO_EXECUTION_*`): who, when they acted, what
+    /// ended and when (`wo::execution_actor_sync`, CMMS Advisor decision of 2026-12-22).
+    #[serde(default)]
+    pub execution_right: Option<crate::wo::execution_actor_sync::ExecutionRight>,
     pub created_at: String,
     pub updated_at: String,
 }
