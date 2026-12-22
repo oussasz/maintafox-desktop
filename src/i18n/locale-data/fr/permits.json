@@ -438,10 +438,9 @@
       "GATE_PERMIT_HSE_APPROVAL_MISSING": "Faire enregistrer l'approbation HSE",
       "GATE_PERMIT_GAS_TEST_MISSING": "Enregistrer un test atmosphérique",
       "GATE_PERMIT_GAS_TEST_EXPIRED": "Refaire le test atmosphérique (périmé)",
-      "GATE_PERMIT_GAS_TEST_BEFORE_PERMIT": "Refaire le test atmosphérique (antérieur au permis)",
       "GATE_PERMIT_WORKER_INDUCTION_MISSING": "Enregistrer l'accueil sécurité de {{worker}}",
-      "GATE_PERMIT_WORKER_QUALIFICATION_EXPIRED": "Renouveler l'habilitation « {{qualification}} » de {{worker}}",
-      "GATE_PERMIT_WORKER_QUALIFICATION_MISSING": "Vérifier l'habilitation « {{qualification}} » de {{worker}}"
+      "GATE_PERMIT_WORKER_QUALIFICATION_EXPIRED": "{{worker}} : habilitation « {{qualification}} » expirée ou expirant avant la date ({{expires_at}})",
+      "GATE_PERMIT_WORKER_QUALIFICATION_MISSING": "{{worker}} : pas d'habilitation « {{qualification}} » valide"
     },
     "issueBlocked": "La délivrance attend le contenu du permis, son approbation HSE ou son test atmosphérique (voir ci-dessous).",
     "field": {

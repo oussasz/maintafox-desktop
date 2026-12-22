@@ -1036,6 +1036,27 @@ describe("PermitDetailPanel issue gate and proposed isolation points (L4-03 / L4
     expect(blockers).toHaveTextContent("gateError.GATE_PERMIT_HSE_SELF_APPROVAL");
   });
 
+  it("states that a worker has no valid authorisation, not merely one to check", async () => {
+    const params = { worker: "Sami K.", qualification: "H0B0" };
+    safetySvc.getPermitSafetyContent.mockResolvedValue({
+      ...SAFETY,
+      permit_status: "approved",
+      issue_blockers: [
+        { code: "GATE_PERMIT_WORKER_QUALIFICATION_MISSING", params },
+        {
+          code: "GATE_PERMIT_WORKER_QUALIFICATION_EXPIRED",
+          params: { ...params, expires_at: "2026-10-01" },
+        },
+      ],
+    });
+    renderApproved();
+    const blockers = await screen.findByTestId("permit-issue-blockers");
+    expect(blockers).toHaveTextContent('Sami K.: no valid "H0B0" authorisation');
+    expect(blockers).toHaveTextContent(
+      'Sami K.: "H0B0" authorisation expired or expiring before the date (2026-10-01)',
+    );
+  });
+
   it("offers the issue when nothing blocks it", async () => {
     safetySvc.getPermitSafetyContent.mockResolvedValue({ ...SAFETY, permit_status: "approved" });
     renderApproved();
