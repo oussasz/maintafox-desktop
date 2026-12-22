@@ -786,6 +786,47 @@ async fn an_overloaded_licence_server_is_asked_again_later() {
     }
 }
 
+/// The daily refresh fails (no such route, server down, no answer) while sync works: the phone syncs in
+/// that same cycle and at every idle interval after it, with the token it holds.
+#[tokio::test]
+async fn a_failed_daily_refresh_neither_stops_nor_slows_sync() {
+    let failures: [(&str, fn() -> Reply); 3] = [
+        ("no such route", || status(404, json!({ "error": "not_found" }))),
+        ("server down", || status(503, json!({ "error": "unavailable" }))),
+        ("no answer", || Reply::Drop),
+    ];
+    for (case, failure) in failures {
+        let token = device_token(3600);
+        let db = phone_with(&token, 1).await;
+        let stub = start_stub(move |req| match req.path.as_str() {
+            REFRESH => failure(),
+            EXCHANGE => acked(req),
+            PROBE => ok(json!({ "tenant_id": "tenant-1", "is_initialized": true })),
+            _ => status(404, json!({ "error": "not_found" })),
+        })
+        .await;
+        let timing = SyncTiming {
+            retry_base: Duration::from_secs(3600),
+            retry_max: Duration::from_secs(3600),
+            ..test_timing()
+        };
+        let (worker, _) = licensed_worker(&db, &stub.base_url, timing, true);
+        for cycle in 1..=3_usize {
+            let staged = stage_team(&db, &format!("team-{cycle}")).await;
+            let (outcome, wait) = worker.cycle_once().await;
+            assert_eq!(outcome, CycleOutcome::Synced { more_work: false }, "{case}");
+            assert_eq!(wait, timing.idle_interval, "{case}: the usual interval");
+            assert_eq!(outbox_status(&db, staged.id).await, "acked", "{case}: work sent");
+        }
+        assert_eq!(stub.requests_to(REFRESH).len(), 1, "{case}: not at every cycle");
+        assert!(
+            stub.requests_to(EXCHANGE).iter().all(|r| bearer(r) == token),
+            "{case}: the stored token stays in use"
+        );
+        assert_eq!(token_of(&db).await, token, "{case}");
+    }
+}
+
 /// Inside the grace, only the tenant-status check refuses the token: one refresh, then the check uses
 /// the new token; when the refresh does not cure it, no second one.
 #[tokio::test]

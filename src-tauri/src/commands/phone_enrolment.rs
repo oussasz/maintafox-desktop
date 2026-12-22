@@ -30,10 +30,10 @@ use serde::{Deserialize, Serialize};
 use tauri::State;
 
 use super::{
-    answered_token, caller_of, canonical_id, complete_claim_of_answer, invalid_answer, load_state_record_from_db,
-    plant_has_administrator, post_activation_call, pre_administered_by_builtin_account, record_claim_locked,
-    record_has_valid_activation_claim, running_app_version, ActivationCallFailure, ClaimOrigin, LicenceCaller,
-    MobileEnrolmentBinding, LICENCE_RECORD_LOCK, TOKEN_MARKER,
+    answered_token, caller_of, canonical_id, complete_claim_of_answer, invalid_answer, licence_record_lock,
+    load_state_record_from_db, plant_has_administrator, post_activation_call, pre_administered_by_builtin_account,
+    record_claim_locked, record_has_valid_activation_claim, running_app_version, ActivationCallFailure, ClaimOrigin,
+    LicenceCaller, MobileEnrolmentBinding, TOKEN_MARKER,
 };
 use crate::commands::mobile_enrolment::QR_PAYLOAD_PREFIX;
 use crate::errors::{AppError, AppResult};
@@ -613,7 +613,7 @@ pub(crate) async fn redeem_mobile_enrolment_in(
         .map_err(|why| refusal_of(invalid_answer(REDEEM_PATH, why, &secrets)))?;
     let binding = binding_of_answer(&answer).map_err(|why| refusal_of(invalid_answer(REDEEM_PATH, why, &secrets)))?;
 
-    let _record_lock = LICENCE_RECORD_LOCK.lock().await;
+    let _record_lock = licence_record_lock().lock().await;
     // Again under the lock: nothing may have activated this phone while the call ran.
     ensure_first_run(db).await?;
     let redeemed = MobileEnrolmentRedeemed {

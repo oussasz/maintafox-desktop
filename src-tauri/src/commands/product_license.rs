@@ -25,7 +25,23 @@ const TENANT_BOOTSTRAP_SCOPE: &str = "device";
 /// SQLite transaction: the app's pool has one connection (`db::connect_sqlcipher`), and the
 /// authorisation and the settings write read and write through the pool, so a transaction holding
 /// that connection would wait on itself. One process writes the record (single-instance app).
-static LICENCE_RECORD_LOCK: tokio::sync::Mutex<()> = tokio::sync::Mutex::const_new(());
+#[cfg(not(test))]
+fn licence_record_lock() -> &'static tokio::sync::Mutex<()> {
+    static LICENCE_RECORD_LOCK: tokio::sync::Mutex<()> = tokio::sync::Mutex::const_new(());
+    &LICENCE_RECORD_LOCK
+}
+
+/// Tests: one lock per test thread. The app has one licence record per process; the tests of one
+/// process each have their own database, and a phone erased in one (`reset_to_first_run_in`, seconds
+/// under the lock) must not stop the sync worker of another.
+#[cfg(test)]
+fn licence_record_lock() -> &'static tokio::sync::Mutex<()> {
+    thread_local! {
+        static LICENCE_RECORD_LOCK: &'static tokio::sync::Mutex<()> =
+            Box::leak(Box::new(tokio::sync::Mutex::new(())));
+    }
+    LICENCE_RECORD_LOCK.with(|lock| *lock)
+}
 
 #[derive(Debug, Serialize)]
 pub struct ProductLicenseOnboardingState {
@@ -2455,7 +2471,7 @@ pub(crate) async fn submit_product_license_key_in(
     machine_fingerprint: Option<String>,
     app_version: Option<String>,
 ) -> AppResult<()> {
-    let _record_lock = LICENCE_RECORD_LOCK.lock().await;
+    let _record_lock = licence_record_lock().lock().await;
     let trimmed = key.trim();
     if trimmed.len() < 8 {
         return Err(AppError::ValidationFailed(vec![
@@ -2511,7 +2527,7 @@ impl ClaimOrigin<'_> {
     }
 }
 
-/// Records a claim as the licence record of this device, under [`LICENCE_RECORD_LOCK`] (held by
+/// Records a claim as the licence record of this device, under [`licence_record_lock`] (held by
 /// the caller): the licence rule (`authorize_licence_change`, as a key entry), the new record, its
 /// entitlement envelope and the tenant bootstrap. Shared by the key entry and the phone enrolment.
 async fn record_claim_locked(
@@ -2671,7 +2687,7 @@ pub(crate) async fn apply_product_license_reconciliation_in(
     outcome_json: &str,
 ) -> AppResult<ProductLicenseOnboardingState> {
     let changed_by_id = caller.user_id;
-    let _record_lock = LICENCE_RECORD_LOCK.lock().await;
+    let _record_lock = licence_record_lock().lock().await;
     let mut record = load_state_record_from_db(db).await?.ok_or_else(|| {
         AppError::ValidationFailed(vec![
             "GATE_LICENSE_NO_STATE: No local product license state found.".into()
@@ -2993,7 +3009,7 @@ pub(crate) async fn reset_to_first_run_in(
         .map(|session| session.user.user_id);
     // Same lock as key entry and reconciliation, so a check in flight cannot write the
     // licence record back after it is forgotten here.
-    let _record_lock = LICENCE_RECORD_LOCK.lock().await;
+    let _record_lock = licence_record_lock().lock().await;
     let wiped_rows = reset_local_tenant_runtime_data_impl(db).await?;
     let _ = settings::delete_setting(
         db,
@@ -3117,7 +3133,7 @@ pub(crate) async fn renew_phone_licence_contact(
     token: &str,
     tenant_id: &str,
 ) -> AppResult<bool> {
-    let _record_lock = LICENCE_RECORD_LOCK.lock().await;
+    let _record_lock = licence_record_lock().lock().await;
     let Some(row) = settings::get_setting(db, PRODUCT_LICENSE_ONBOARDING_KEY, PRODUCT_LICENSE_SCOPE).await? else {
         return Ok(false);
     };
@@ -3247,7 +3263,7 @@ pub(crate) async fn record_phone_policy_refresh(
             return Ok(PhoneRefreshRecord::NotThisActivation(without_secrets(why, &secrets)));
         }
     };
-    let _record_lock = LICENCE_RECORD_LOCK.lock().await;
+    let _record_lock = licence_record_lock().lock().await;
     let Some(mut record) = unabridged_state_record(db).await? else {
         return Ok(PhoneRefreshRecord::AnotherActivation);
     };
