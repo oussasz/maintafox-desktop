@@ -30,3 +30,5 @@ mod tests;
 mod wo_lifecycle_tests;
 #[cfg(test)]
 mod workers_tests;
+#[cfg(test)]
+mod refused_removal_repro;
