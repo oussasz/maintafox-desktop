@@ -2,7 +2,7 @@
 //!
 //! Provides aggregated metrics for the AdminMetricCards component.
 
-use sea_orm::{ConnectionTrait, DbBackend, Statement};
+use sea_orm::{ConnectionTrait, DatabaseConnection, DbBackend, Statement};
 use serde::Serialize;
 use tauri::State;
 
@@ -35,7 +35,10 @@ pub async fn get_admin_stats(state: State<'_, AppState>) -> AppResult<AdminStats
         crate::rbac::permissions::ADM_USERS,
         PermissionScope::Global
     );
+    load_admin_stats(&state.db).await
+}
 
+pub(crate) async fn load_admin_stats(db: &DatabaseConnection) -> AppResult<AdminStatsPayload> {
     let sql = r#"
         WITH
         user_counts AS (
@@ -96,8 +99,7 @@ pub async fn get_admin_stats(state: State<'_, AppState>) -> AppResult<AdminStats
         FROM user_counts uc, role_counts rc, session_counts sc, unassigned un, emergency em
     "#;
 
-    let row = state
-        .db
+    let row = db
         .query_one(Statement::from_string(DbBackend::Sqlite, sql.to_owned()))
         .await?;
 

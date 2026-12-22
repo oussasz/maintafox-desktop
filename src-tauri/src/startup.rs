@@ -388,6 +388,13 @@ pub async fn run_startup_sequence(app: AppHandle) -> AppResult<()> {
                 window.show().ok();
                 return Err(e);
             }
+            // Their stored sessions end too: none is resumed at startup, and one left open by a
+            // stopped app would stay listed as active until its planned end. Never blocks the startup.
+            match crate::auth::session_manager::end_sessions_left_open(&app_state.db).await {
+                Ok(0) => {}
+                Ok(ended) => info!(ended, "startup: sessions left open by the last run ended"),
+                Err(e) => warn!("startup: sessions left open by the last run not ended (non-fatal): {e}"),
+            }
         }
         Err(e) => {
             let reason = format!("Sync capture could not be installed: {e}");
