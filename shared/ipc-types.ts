@@ -11363,7 +11363,7 @@ export interface SyncWorkerError {
 /** `get_sync_worker_status` and the `sync-worker-status` event. */
 export interface SyncWorkerStatus {
   state: SyncWorkerState;
-  /** `not_licensed` | `not_activated` | `activation_refused` | `tenant_config_mismatch` | `not_configured`. */
+  /** `not_licensed` | `not_activated` | `offline_grace_expired` | `activation_refused` | `tenant_config_mismatch` | `not_configured`. */
   blocker: string | null;
   paused_until: string | null;
   last_success_at: string | null;
