@@ -567,8 +567,8 @@ describe("InspectionRunner — leaving a check never drops what was entered", ()
     await open();
     ok();
     next();
-    await waitFor(() => expect(svc.recordInspectionResult).toHaveBeenCalledTimes(1));
-    await waitFor(() => expect(screen.getByRole("button", { name: "Next" })).toBeEnabled());
+    const dialog = await screen.findByRole("dialog");
+    fireEvent.click(within(dialog).getByRole("button", { name: "discardGuard.keep" }));
     expect(screen.getByText("No visible leak")).toBeInTheDocument();
     expect(screen.getByRole("radio", { name: "OK" })).toHaveAttribute("aria-checked", "true");
   });
@@ -631,5 +631,77 @@ describe("InspectionRunner — leaving a check never drops what was entered", ()
     expect(svc.recordInspectionResult).toHaveBeenCalledWith(
       expect.objectContaining({ comment: "Dry", expected_row_version: 1 }),
     );
+  });
+
+  it("offers to leave when the save is refused, keeps the draft and takes the new version", async () => {
+    svc.recordInspectionResult.mockRejectedValueOnce(new Error("stale"));
+    await open();
+    const elsewhere = runnerRow(leak, {
+      result: { ...savedResult, result_status: "fail", comment: "Seen", row_version: 4 },
+      missing: [],
+    });
+    svc.getInspectionRoundRunner.mockResolvedValue(
+      runner("in_progress", [elsewhere, runnerRow(fan)]),
+    );
+    ok();
+    next();
+    const dialog = await screen.findByRole("dialog");
+    fireEvent.click(within(dialog).getByRole("button", { name: "discardGuard.keep" }));
+    expect(screen.getByRole("radio", { name: "OK" })).toHaveAttribute("aria-checked", "true");
+    next();
+    expect(await screen.findByText("Fan guard in place")).toBeInTheDocument();
+    expect(svc.recordInspectionResult).toHaveBeenLastCalledWith(
+      expect.objectContaining({ expected_row_version: 4 }),
+    );
+  });
+
+  it("leaves without saving after a refused save when confirmed", async () => {
+    svc.recordInspectionResult.mockRejectedValue(new Error("round completed"));
+    const onClose = await open();
+    ok();
+    fireEvent.click(screen.getByRole("button", { name: enInspections.runner.back }));
+    const dialog = await screen.findByRole("dialog");
+    fireEvent.click(within(dialog).getByRole("button", { name: "discardGuard.leave" }));
+    expect(onClose).toHaveBeenCalledTimes(1);
+  });
+
+  it("does not offer to drop the answer while a photo is being sent", async () => {
+    svc.addInspectionPhotoEvidence.mockReturnValue(new Promise(() => undefined));
+    await open([runnerRow(leak, { result: savedResult, missing: ["photo"] }), runnerRow(fan)]);
+    fireEvent.change(screen.getByLabelText("Comment"), { target: { value: "Dry" } });
+    const file = new File(["x"], "p.jpg", { type: "image/jpeg" });
+    file.arrayBuffer = () => Promise.resolve(new ArrayBuffer(1));
+    fireEvent.change(screen.getByTestId("inspection-photo-input"), {
+      target: { files: [file] },
+    });
+    next();
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+    expect(screen.getByText("No visible leak")).toBeInTheDocument();
+    expect(svc.recordInspectionResult).not.toHaveBeenCalled();
+  });
+
+  it("ignores the shortcuts while the confirmation is open", async () => {
+    await open();
+    fireEvent.click(screen.getByRole("radio", { name: "Not accessible" }));
+    next();
+    const dialog = await screen.findByRole("dialog");
+    const keep = within(dialog).getByRole("button", { name: "discardGuard.keep" });
+    fireEvent.keyDown(keep, { key: "1" });
+    fireEvent.keyDown(keep, { key: "ArrowRight" });
+    fireEvent.click(keep);
+    expect(screen.getByRole("radio", { name: "Not accessible" })).toHaveAttribute(
+      "aria-checked",
+      "true",
+    );
+    expect(screen.getByText("No visible leak")).toBeInTheDocument();
+  });
+
+  it("focuses the reading when a numeric check only has a comment", async () => {
+    await open([runnerRow(temperature), runnerRow(leak)]);
+    fireEvent.change(screen.getByLabelText("Comment"), { target: { value: "Noisy" } });
+    next();
+    const dialog = await screen.findByRole("dialog");
+    fireEvent.click(within(dialog).getByRole("button", { name: "discardGuard.keep" }));
+    await waitFor(() => expect(screen.getByLabelText("Reading")).toHaveFocus());
   });
 });

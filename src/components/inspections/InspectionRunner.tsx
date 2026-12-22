@@ -170,7 +170,11 @@ export function InspectionRunner({
   // Field to give the focus to when the technician keeps the answer.
   const blockedField = useRef<string | null>(null);
   // Where the technician was going when the answer could not be saved.
-  const [discardThen, setDiscardThen] = useState<(() => void) | null>(null);
+  const [discardThen, setDiscardThen] = useState<
+    ((fresh: InspectionRoundRunner | null) => void) | null
+  >(null);
+  // The saved version the typed draft stays on top of (round read again after a refused save).
+  const keptDraftKey = useRef<string | null>(null);
   const [answerNeeded, setAnswerNeeded] = useState(false);
   const [notice, setNotice] = useState<string | null>(null);
   const [followUp, setFollowUp] = useState<{ id: number; kind: FollowUpKind } | null>(null);
@@ -206,6 +210,9 @@ export function InspectionRunner({
   const current = runner?.checkpoints[index];
   const currentKey = `${current?.checkpoint.id ?? 0}:${current?.result?.row_version ?? 0}`;
   useEffect(() => {
+    const keep = keptDraftKey.current === currentKey;
+    keptDraftKey.current = null;
+    if (keep) return;
     setDraft(draftFrom(current));
     setAnswerNeeded(false);
     // Reset only when the check or its saved result changes, not on every render.
@@ -259,8 +266,14 @@ export function InspectionRunner({
 
   const dirty = editable && current != null && !sameDraft(draft, draftFrom(current));
 
-  /** `then` runs after the save, unless the reading is out of tolerance (stay to see it). */
-  const save = async (then?: (fresh: InspectionRoundRunner | null) => void) => {
+  /**
+   * `then` runs after the save, unless the reading is out of tolerance (stay to see it);
+   * `refused` once the round has been read again after a save the server would not take.
+   */
+  const save = async (
+    then?: (fresh: InspectionRoundRunner | null) => void,
+    refused?: () => void,
+  ) => {
     if (!cp || !readyToSave || savingRef.current) return;
     savingRef.current = true;
     setBusy(true);
@@ -288,6 +301,17 @@ export function InspectionRunner({
       if (!outOfTolerance) then?.(fresh);
     } catch {
       // Reported by the global IPC toast (gate codes are translated).
+      if (refused) {
+        // Read the round again so the next save carries the right version; the draft stays.
+        const fresh = await getInspectionRoundRunner(roundId).catch(() => null);
+        if (fresh) {
+          const row = fresh.checkpoints[index];
+          const key = `${row?.checkpoint.id ?? 0}:${row?.result?.row_version ?? 0}`;
+          if (key !== currentKey) keptDraftKey.current = key;
+          setRunner(fresh);
+        }
+        refused();
+      }
     } finally {
       savingRef.current = false;
       setBusy(false);
@@ -300,20 +324,27 @@ export function InspectionRunner({
     });
 
   /** Every way out of a check goes through here, so a typed answer is never lost. */
-  const leave = (then: (fresh?: InspectionRoundRunner | null) => void) => {
+  const leave = (then: (fresh: InspectionRoundRunner | null) => void) => {
     if (savingRef.current) return;
+    const offerDiscard = (field: string) => {
+      blockedField.current = field;
+      setDiscardThen(() => then);
+    };
     if (!dirty) {
-      then();
+      then(runner);
+    } else if (busy) {
+      // A photo is being sent: the answer is neither saved nor lost yet.
     } else if (readyToSave) {
-      void save(then);
+      void save(then, () => offerDiscard("#inspection-comment"));
     } else {
-      blockedField.current = commentMissing
-        ? "#inspection-comment"
-        : isNumeric && draft.reading.trim() !== "" && reading == null
-          ? "#inspection-reading"
-          : '[role=radio][tabindex="0"]';
       setAnswerNeeded(!hasAnswer);
-      setDiscardThen(() => () => then());
+      offerDiscard(
+        commentMissing
+          ? "#inspection-comment"
+          : isNumeric && !hasAnswer
+            ? "#inspection-reading"
+            : '[role=radio][tabindex="0"]',
+      );
     }
   };
 
@@ -371,6 +402,8 @@ export function InspectionRunner({
   /** Shortcuts outside text fields: ←/→ checks, 1…n answers, P photo. */
   const onKeyDown = (e: ReactKeyboardEvent<HTMLDivElement>) => {
     if (e.altKey || e.ctrlKey || e.metaKey || isTyping(e.target)) return;
+    // Keys pressed in a dialog bubble here through its portal: they are not for the check.
+    if (!e.currentTarget.contains(e.target as Node)) return;
     if (e.key === "ArrowRight") {
       e.preventDefault();
       goTo(index + 1);
@@ -866,7 +899,13 @@ export function InspectionRunner({
             disabled={!editable || busy || !completable}
             onClick={() =>
               leave((fresh) => {
-                if (!fresh || canComplete(fresh.checkpoints)) setConfirmComplete(true);
+                if (
+                  !fresh ||
+                  (ROUND_OPEN_STATUSES.has(fresh.summary.round.status) &&
+                    canComplete(fresh.checkpoints))
+                ) {
+                  setConfirmComplete(true);
+                }
               })
             }
           >
@@ -920,7 +959,7 @@ export function InspectionRunner({
           blockedField.current = null;
           setDraft(draftFrom(current));
           setAnswerNeeded(false);
-          discardThen?.();
+          discardThen?.(runner);
         }}
       />
 
