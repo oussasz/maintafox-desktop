@@ -334,7 +334,7 @@ impl SessionManager {
         // Per-user signing: no key (nor typed co-signer password) outlives the session that
         // unlocked it. A caller that ends someone's work takes the keys first, to sign what they did
         // last (`sync::signing::LastWork`). The capture actor is cleared by the async callers
-        // (`sync::signing::end_signing_session`) and is inert once the session row is closed.
+        // (`sync::signing::end_signing_session`) and is inert once the session row is revoked.
         crate::auth::signing_keys::release_session_keys();
         crate::auth::second_signer::release_pending_enrolments();
         session_id
@@ -659,6 +659,8 @@ pub(crate) fn password_date_check(
 ///   `password_changed_at` travels with the account; [`password_date_check`]) — the row is
 ///   closed too.
 ///
+/// A disabled or deleted account closes its row too, once the session is ended here.
+///
 /// Every end is logged and audited with its [`SessionEndReason`]. A password date later than this
 /// device's clock is logged and audited once per session as a clock anomaly, and does not end it.
 ///
@@ -744,12 +746,7 @@ pub async fn enforce_session_alive(
     if let Some(reason) = end_reason {
         if reason == SessionEndReason::PasswordChanged {
             if let Some(id) = session_db_id {
-                db.execute(Statement::from_sql_and_values(
-                    DbBackend::Sqlite,
-                    "UPDATE app_sessions SET is_revoked = 1 WHERE id = ?",
-                    [id.into()],
-                ))
-                .await?;
+                revoke_stored_session(db, id).await?;
             }
         }
         // What the person did here until now is theirs, whatever ended the session: it is signed as far
@@ -766,6 +763,19 @@ pub async fn enforce_session_alive(
         };
         if was_current {
             crate::sync::signing::end_signing_session_logged(db, last_work, "stored_state_check").await;
+        }
+        // Never listed as open once ended. Only by the command that ended it, its capture actor cleared
+        // first: another one running meanwhile must not close the row before that. The session is
+        // already gone from memory: an error is logged.
+        if let (
+            true,
+            Some(id),
+            SessionEndReason::AccountInactive | SessionEndReason::AccountDeleted | SessionEndReason::Undatable,
+        ) = (was_current, session_db_id, reason)
+        {
+            if let Err(e) = revoke_stored_session(db, id).await {
+                tracing::error!(error = %e, reason = reason.code(), "ended session: stored row not closed");
+            }
         }
         tracing::warn!(
             user_id = user.user_id,
@@ -1047,9 +1057,14 @@ pub async fn change_password_and_rotate(
         ],
     ))
     .await?;
+    // Only those still running: the ones the person left before keep their own end. Unlike in
+    // `revoke_user_sessions`, whose personal rows this device receives does not change: the person
+    // stays signed in here.
     tx.execute(Statement::from_sql_and_values(
         DbBackend::Sqlite,
-        "UPDATE app_sessions SET is_revoked = 1 WHERE user_id = CAST(? AS TEXT) AND id <> ? AND is_revoked = 0",
+        format!(
+            "UPDATE app_sessions SET is_revoked = 1 WHERE user_id = CAST(? AS TEXT) AND id <> ? AND {RUNNING_SESSION_SQL}"
+        ),
         [user_id.into(), new_id.clone().into()],
     ))
     .await?;
@@ -1084,8 +1099,61 @@ pub async fn change_password_and_rotate(
     Ok(())
 }
 
+/// SQL over `app_sessions`: the stored session has not ended. One whose end cannot be read counts as
+/// running, so that closing sessions never misses it.
+const RUNNING_SESSION_SQL: &str = "is_revoked = 0 AND COALESCE(julianday(expires_at) > julianday('now'), 1)";
+
+/// SQL of the end written on a session that stops now, in the format of its planned end. SQLite's own
+/// clock, which [`RUNNING_SESSION_SQL`] and the lists compare it with: the Rust one can be a few
+/// milliseconds ahead of it on Windows.
+const SESSION_END_NOW_SQL: &str = "strftime('%Y-%m-%dT%H:%M:%f+00:00','now')";
+
+/// The person left their session (sign-out, someone else signing in): its stored row ends now instead
+/// of at its planned end, so it is no longer listed, counted or shown as present. Not `is_revoked`,
+/// which says that the session was closed on its user.
+///
+/// Only once the capture actor is cleared (`sync::signing::end_signing_session`): the actor is live
+/// while its row is not revoked, whatever this end. If clearing failed: [`revoke_stored_session`].
+pub async fn end_stored_session<C: ConnectionTrait>(conn: &C, session_db_id: &str) -> AppResult<()> {
+    conn.execute(Statement::from_sql_and_values(
+        DbBackend::Sqlite,
+        format!("UPDATE app_sessions SET expires_at = {SESSION_END_NOW_SQL} WHERE id = ? AND {RUNNING_SESSION_SQL}"),
+        [session_db_id.into()],
+    ))
+    .await?;
+    Ok(())
+}
+
+/// At startup: the sessions still open when the app stopped (closed, killed, power cut) end now.
+/// Sessions live in memory only and `app_sessions` is of this device alone (never synchronised, one
+/// running app per device), so none of them can still be in use. Returns how many were ended.
+pub async fn end_sessions_left_open<C: ConnectionTrait>(conn: &C) -> AppResult<u64> {
+    Ok(conn
+        .execute(Statement::from_string(
+            DbBackend::Sqlite,
+            format!("UPDATE app_sessions SET expires_at = {SESSION_END_NOW_SQL} WHERE {RUNNING_SESSION_SQL}"),
+        ))
+        .await?
+        .rows_affected())
+}
+
+/// Closes one stored session on its user. Also makes a capture actor recorded for it inert
+/// (`sync::capture::LIVE_CAPTURE_ACTOR_SQL`).
+pub async fn revoke_stored_session<C: ConnectionTrait>(conn: &C, session_db_id: &str) -> AppResult<()> {
+    conn.execute(Statement::from_sql_and_values(
+        DbBackend::Sqlite,
+        "UPDATE app_sessions SET is_revoked = 1 WHERE id = ?",
+        [session_db_id.into()],
+    ))
+    .await?;
+    Ok(())
+}
+
 /// Close every stored session of a user (disable, administrator password reset). The in-memory
 /// session of this device, if it is one of them, ends at its next command.
+///
+/// Those already ended too: a session not revoked keeps its user among the people whose personal rows
+/// this device receives (`sync::queries::current_user_sync_ids`), whatever its end.
 pub async fn revoke_user_sessions<C: ConnectionTrait>(conn: &C, user_id: i64) -> crate::errors::AppResult<u64> {
     Ok(conn
         .execute(Statement::from_sql_and_values(

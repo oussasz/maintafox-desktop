@@ -360,6 +360,15 @@ pub async fn list_active_sessions(user_id: Option<i64>, state: State<'_, AppStat
             .unwrap_or_default()
     };
 
+    active_sessions(&state.db, user_id, &current_session_id).await
+}
+
+/// The stored sessions still running, newest first (`user_id`: of that user only).
+pub(crate) async fn active_sessions(
+    db: &sea_orm::DatabaseConnection,
+    user_id: Option<i64>,
+    current_session_id: &str,
+) -> AppResult<Vec<SessionSummary>> {
     let sql = "\
         SELECT s.id AS session_id, s.user_id, ua.username, \
                s.device_id, td.device_label AS device_name, \
@@ -378,8 +387,7 @@ pub async fn list_active_sessions(user_id: Option<i64>, state: State<'_, AppStat
           AND (? IS NULL OR s.user_id = CAST(? AS TEXT)) \
         ORDER BY s.created_at DESC";
 
-    let rows = state
-        .db
+    let rows = db
         .query_all(Statement::from_sql_and_values(
             DbBackend::Sqlite,
             sql,
@@ -393,7 +401,7 @@ pub async fn list_active_sessions(user_id: Option<i64>, state: State<'_, AppStat
         let user_id: String = r.try_get("", "user_id")?;
 
         // Load role names for this user
-        let role_names = load_user_role_names(&state.db, &user_id).await?;
+        let role_names = load_user_role_names(db, &user_id).await?;
 
         sessions.push(SessionSummary {
             is_current_session: session_id == current_session_id,

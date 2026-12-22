@@ -1143,6 +1143,47 @@ async fn closed_sessions_and_disabled_accounts_stop_at_the_next_command() {
     );
 }
 
+/// A person this PC is not trusted for signed out, then their account is disabled or their password
+/// reset: this PC no longer asks the server for their personal rows, although their session had already
+/// ended.
+#[tokio::test]
+async fn a_disabled_or_reset_account_leaves_the_people_this_pc_receives_rows_for() {
+    for act in ["disable", "reset"] {
+        let db = crate::db::test_db::seeded().await;
+        let state = AppState::new(db.clone());
+        let admin = admin_caller(&db).await;
+        let worker = insert_user(&db, "untrusted_worker").await;
+        let listed = || async {
+            crate::sync::queries::current_user_sync_ids(&db)
+                .await
+                .expect("people of this PC")
+                .contains(&"untrusted_worker-sync".to_string())
+        };
+        open_session(&state, &db, worker, "untrusted_worker").await;
+        crate::commands::auth::logout_impl(&state).await.expect("sign-out");
+        assert!(listed().await, "{act}: a sign-out changes nothing");
+
+        if act == "disable" {
+            let input = SetUserActiveInput {
+                user_id: worker,
+                reason: "Contract ended".into(),
+            };
+            set_user_active_impl(&state, &admin, input, false)
+                .await
+                .expect("disabled");
+        } else {
+            let input = AdminSetUserPasswordInput {
+                user_id: worker,
+                temporary_password: None,
+            };
+            admin_set_user_password_impl(&state, &admin, input)
+                .await
+                .expect("reset");
+        }
+        assert!(!listed().await, "{act}");
+    }
+}
+
 #[tokio::test]
 async fn a_revoked_session_row_ends_the_live_session() {
     let db = crate::db::test_db::seeded().await;

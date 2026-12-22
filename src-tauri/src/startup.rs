@@ -103,6 +103,20 @@ pub fn backup_database(db_path: &PathBuf, backup_dir: &PathBuf) -> crate::errors
 
 // ── Startup sequence ────────────────────────────────────────────────────────
 
+/// Nobody is signed in at startup: a session that ended with the PC (crash, power cut) leaves no
+/// capture actor behind (per-user signing, design v9 §9), then its stored row ends too: it would stay
+/// listed as active until its planned end. Fails only when the capture actor could not be cleared; a
+/// row not ended is logged and tried again at the next start.
+pub(crate) async fn end_sessions_of_the_last_run(db: &sea_orm::DatabaseConnection) -> AppResult<()> {
+    crate::sync::capture::set_capture_actor(db, None).await?;
+    match crate::auth::session_manager::end_sessions_left_open(db).await {
+        Ok(0) => {}
+        Ok(ended) => info!(ended, "startup: sessions left open by the last run ended"),
+        Err(e) => warn!("startup: sessions left open by the last run not ended (non-fatal): {e}"),
+    }
+    Ok(())
+}
+
 /// Run the ordered startup sequence.
 ///
 /// Called once from the `setup` hook in lib.rs after the window is created.
@@ -377,11 +391,9 @@ pub async fn run_startup_sequence(app: AppHandle) -> AppResult<()> {
                 baseline_rows = report.baseline_rows,
                 "startup: sync capture installed"
             );
-            // Nobody is signed in at startup: a session that ended with the PC (crash, power cut)
-            // leaves no capture actor behind (per-user signing, design v9 §9).
             // Fatal when it fails: the previous user would stay the maker of background writes
             // until their session's expiry (review of 5feb40ade).
-            if let Err(e) = crate::sync::capture::set_capture_actor(&app_state.db, None).await {
+            if let Err(e) = end_sessions_of_the_last_run(&app_state.db).await {
                 let reason = format!("Sync capture actor could not be cleared: {e}");
                 error!("{reason}");
                 emit_event(&app, StartupEvent::Failed { reason });
