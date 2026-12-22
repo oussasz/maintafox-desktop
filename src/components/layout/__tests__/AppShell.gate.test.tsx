@@ -30,7 +30,8 @@ vi.mock("@/components/shell/AppToastHost", () => ({ AppToastHost: () => null }))
 vi.mock("@/hooks/use-startup-bridge", () => ({ useStartupBridge: () => undefined }));
 vi.mock("@/components/updates/UpdateBanner", () => ({ UpdateBanner: () => null }));
 vi.mock("@/hooks/use-updater", () => ({ useUpdateScheduler: () => undefined }));
-vi.mock("@/lib/ipc-invoke", () => ({ invokeSilent: vi.fn(async () => undefined) }));
+const invoke = vi.hoisted(() => vi.fn(async () => undefined));
+vi.mock("@/lib/ipc-invoke", () => ({ invoke, invokeSilent: vi.fn(async () => undefined) }));
 vi.mock("@/lib/session-ready", () => ({ isSessionActiveForBackgroundWork: () => false }));
 vi.mock("@/store/app-store", () => ({
   useAppStore: (sel: (s: unknown) => unknown) =>
@@ -78,6 +79,16 @@ const item = {
 describe("AppShell with the forced removal acknowledgement screen", () => {
   beforeEach(() => {
     vi.clearAllMocks();
+  });
+
+  it("asks for the main window: a restart after a sign-in leaves the compact one", () => {
+    svc.listMyForcedLockRemovals.mockResolvedValue([]);
+    render(
+      <AppShell>
+        <p>page</p>
+      </AppShell>,
+    );
+    expect(invoke).toHaveBeenCalledWith("set_window_mode", { mode: "main" });
   });
 
   it("makes the shell inert and hidden while the screen shows, and restores it after", async () => {

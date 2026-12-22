@@ -96,7 +96,8 @@ function forgetEndedSession(): void {
 }
 
 function applyAuthenticatedSideEffects(info: SessionInfo): void {
-  if (!info.is_authenticated) {
+  // The page is about to restart for someone else: it must not show anything of theirs before.
+  if (!info.is_authenticated || restartsForSomeoneElse(info)) {
     return;
   }
   useAuthInterceptorStore.getState().rememberPreInterrupt(info);
@@ -218,6 +219,9 @@ const createSession = (
 
   applySessionInfo: (info: SessionInfo, ticket?: number): void => {
     if (ticket !== undefined && ticket !== sessionReadTicket()) {
+      return;
+    }
+    if (restartsForSomeoneElse(info)) {
       return;
     }
     // A session the engine reports open is one the interceptor may resume later in this run.

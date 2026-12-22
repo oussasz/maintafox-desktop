@@ -122,6 +122,8 @@ describe("the next person on the same PC", () => {
     store().applySessionInfo(technician);
     expect(restartWindow).toHaveBeenCalledTimes(1);
     expect(store().info?.is_authenticated).toBe(false);
+    // Nor kept as a session to resume: the sign-in-again screen would show before the restart.
+    expect(useAuthInterceptorStore.getState().preInterruptSnapshot?.user_id).toBe(4);
   });
 
   it("restarts for the same user number and name in another organisation", async () => {

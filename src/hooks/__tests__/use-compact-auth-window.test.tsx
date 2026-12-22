@@ -1,11 +1,16 @@
-import { render } from "@testing-library/react";
+import { render, renderHook } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import { useCompactAuthWindow } from "@/hooks/use-compact-auth-window";
+import { useCompactAuthWindow, useMainWindow } from "@/hooks/use-compact-auth-window";
 import { mockInvoke } from "@/test/mocks/tauri";
 
 function Screen() {
   useCompactAuthWindow();
+  return null;
+}
+
+function Shell() {
+  useMainWindow();
   return null;
 }
 
@@ -41,6 +46,30 @@ describe("useCompactAuthWindow", () => {
     expect(modes()).toEqual([]);
     b.unmount();
     await vi.advanceTimersByTimeAsync(400);
+    expect(modes()).toEqual([{ mode: "main" }]);
+  });
+
+  it("leaves the compact window once when the signed-in app follows the sign-in screen", async () => {
+    const { rerender } = render(<Screen />);
+    await vi.advanceTimersByTimeAsync(0);
+    mockInvoke.mockClear();
+    rerender(<Shell />);
+    expect(modes()).toEqual([]);
+    await vi.advanceTimersByTimeAsync(400);
+    expect(modes()).toEqual([{ mode: "main" }]);
+  });
+
+  it("asks for the main window when the page restarted into an open session", async () => {
+    // Someone else signs in: the page goes while the sign-in screen is still shown, so its
+    // clean-up never runs, and the new page starts with the signed-in app.
+    render(<Screen />);
+    await vi.advanceTimersByTimeAsync(0);
+    mockInvoke.mockClear();
+    vi.resetModules();
+    const { useMainWindow: useMainWindowAfterRestart } =
+      await import("@/hooks/use-compact-auth-window");
+    renderHook(() => useMainWindowAfterRestart());
+    await vi.advanceTimersByTimeAsync(0);
     expect(modes()).toEqual([{ mode: "main" }]);
   });
 });
