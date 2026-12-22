@@ -332,7 +332,8 @@ impl SessionManager {
         let session_id = self.current.as_ref().map(|s| s.session_db_id.clone());
         self.current = None;
         // Per-user signing: no key (nor typed co-signer password) outlives the session that
-        // unlocked it. The capture actor is cleared by the async callers
+        // unlocked it. A caller that ends someone's work takes the keys first, to sign what they did
+        // last (`sync::signing::LastWork`). The capture actor is cleared by the async callers
         // (`sync::signing::end_signing_session`) and is inert once the session row is closed.
         crate::auth::signing_keys::release_session_keys();
         crate::auth::second_signer::release_pending_enrolments();
@@ -751,16 +752,20 @@ pub async fn enforce_session_alive(
                 .await?;
             }
         }
-        let was_current = {
+        // What the person did here until now is theirs, whatever ended the session: it is signed as far
+        // as their key still counts for the server (none of it once the server revoked the key).
+        let (was_current, last_work) = {
             let mut guard = session.write().await;
             let current = guard.current.as_ref().map(|s| s.session_db_id.as_str()) == session_db_id;
+            let mut last_work = None;
             if current {
+                last_work = crate::sync::signing::LastWork::take_from(&guard);
                 guard.clear_session();
             }
-            current
+            (current, last_work)
         };
         if was_current {
-            crate::sync::signing::end_signing_session_logged(db, "stored_state_check").await;
+            crate::sync::signing::end_signing_session_logged(db, last_work, "stored_state_check").await;
         }
         tracing::warn!(
             user_id = user.user_id,
@@ -853,20 +858,154 @@ pub async fn enforce_stored_session(
     Ok(())
 }
 
+/// The signed-in user's own password change, for [`change_password_and_rotate`].
+#[derive(Clone, Copy)]
+pub struct OwnPasswordChange<'a> {
+    pub new_password: &'a str,
+    /// The stored hash of `new_password`.
+    pub new_hash: &'a str,
+    /// The password it replaces, when the user just proved it (the forced change does not ask it: the
+    /// one typed at sign-in is used, `signing_keys::hold_typed_password`).
+    pub current_password: Option<&'a str>,
+    /// The change was required (`force_password_change`) and is now done.
+    pub clear_forced_change: bool,
+}
+
+/// The signing key that replaces the one the user holds in this session, wrapped under their new
+/// password. `None` when they hold none (no sync identity, or a key that could not be unlocked at
+/// sign-in): one is made at their next sign-in, as for any account.
+async fn replacement_signing_key(
+    db: &DatabaseConnection,
+    user_id: i32,
+    new_password: &str,
+) -> AppResult<
+    Option<(
+        crate::auth::signing_keys::UnlockedSigningKey,
+        crate::auth::signing_keys::WrappedKey,
+    )>,
+> {
+    let sync_id = crate::sync::identity::optional_entity_sync_id(db, "user_accounts", i64::from(user_id)).await?;
+    match sync_id {
+        Some(id) if crate::auth::signing_keys::held_key(&id).is_some() => {
+            crate::auth::signing_keys::generate_wrapped(new_password, &id).map(Some)
+        }
+        _ => Ok(None),
+    }
+}
+
+/// The key the user holds in this session must still be able to sign their password change: the
+/// server would refuse the change signed with a key it revoked (account disabled then enabled again
+/// elsewhere), no other key could replace that signature, and everything the user does next would
+/// wait for ever. Signing in again makes the key the change needs. Likewise when another change
+/// replaced that key since `carried` was made: the password of the key now in place would be missing.
+async fn refuse_spent_signing_key(
+    conn: &impl ConnectionTrait,
+    user_id: i64,
+    carried: &crate::auth::signing_keys::CarriedPasswords,
+) -> AppResult<()> {
+    let Some(key) = crate::auth::signing_keys::current_local_key(conn, user_id).await? else {
+        return Ok(());
+    };
+    if carried.replaced_key_id() != Some(key.key_id.as_str())
+        || crate::sync::signing::key_is_spent(conn, &key.user_sync_id, &key).await?
+    {
+        return Err(sign_in_again_first());
+    }
+    Ok(())
+}
+
+fn sign_in_again_first() -> crate::errors::AppError {
+    crate::errors::AppError::ValidationFailed(vec![
+        "GATE_AUTH_PASSWORD_CHANGE_SIGN_IN_AGAIN: Changement refusé : déconnectez-vous, reconnectez-vous avec votre mot de passe actuel, puis changez-le.".into(),
+    ])
+}
+
+/// A user who holds no signing key in this session (it could not be unlocked, or not stored, at
+/// sign-in): their password change would be signed by nobody, and once the password is replaced the
+/// key it needs could never be had again. Refused when signing in again gives them that key.
+///
+/// Whether it does is tried here: what a sign-in does (`signing_keys::unlock_or_create`) is done for
+/// the new password, then undone. If that fails too, the cause may last (a table that cannot be read or
+/// written) and a refusal could be for good: the change goes ahead unsigned, as it does on a PC
+/// where nobody can sign in again because it is not activated. A stored key that
+/// no longer opens is no such cause: a sign-in replaces it.
+async fn refuse_without_held_key(
+    db: &DatabaseConnection,
+    user_id: i32,
+    new_password: &str,
+    new_hash: &str,
+) -> AppResult<()> {
+    use crate::auth::signing_keys;
+    use sea_orm::TransactionTrait;
+    let user = i64::from(user_id);
+    let sync_id = crate::sync::identity::optional_entity_sync_id(db, "user_accounts", user).await?;
+    let activated = matches!(
+        crate::commands::product_license::get_activation_claim_tenant_id(db).await,
+        Ok(Some(_))
+    );
+    let Some(sync_id) = sync_id.filter(|_| activated) else {
+        return Ok(());
+    };
+    let trial = db.begin().await?;
+    let unlocked = signing_keys::unlock_or_create(&trial, user, &sync_id, new_password, new_hash).await;
+    if let Err(e) = trial.rollback().await {
+        // Never committed all the same: the database undid it already, or does when it is dropped.
+        tracing::warn!(error = %e, "trial of a signing key not rolled back");
+    }
+    match unlocked {
+        Ok(_) => Err(sign_in_again_first()),
+        Err(e) => {
+            tracing::warn!(user_id, error = %e, "password changed without a signing key: none can be had");
+            Ok(())
+        }
+    }
+}
+
 /// A password change by the user, in one transaction with the session rotation: the new hash
 /// (and, for a forced change, the cleared flag), a new stored row for the current session, and
 /// every other stored session of the account closed (`id <> new`, other devices included). The
 /// in-memory session is held while this runs and switches to the new row only once committed:
 /// no window where the current session is closed, and never "password written but rotation
 /// failed". [`enforce_session_alive`] then ends any session older than the password.
+///
+/// Per-user signing: the sync server revokes the user's keys from this change on. In the same
+/// transaction the change, and everything before it, is signed with the key it replaces, and a key
+/// bound to the new password takes over for what follows (`sync::signing::replace_key_with_password`);
+/// it is enrolled in the background once the server accepted the change. If the server does not know the
+/// replaced key yet, its password is kept for the next sign-in, sealed under the new one
+/// (`signing_keys::carry_passwords`). Refused, with nothing written, when the key it replaces is spent
+/// (`refuse_spent_signing_key`), or is not held though signing in again would unlock it
+/// (`refuse_without_held_key`).
 pub async fn change_password_and_rotate(
     db: &DatabaseConnection,
     session: &tokio::sync::RwLock<SessionManager>,
     user_id: i32,
-    new_hash: &str,
-    clear_forced_change: bool,
+    change: OwnPasswordChange<'_>,
 ) -> crate::errors::AppResult<()> {
+    use crate::auth::signing_keys;
+    use crate::sync::signing;
     use sea_orm::TransactionTrait;
+    let OwnPasswordChange {
+        new_password,
+        new_hash,
+        current_password,
+        clear_forced_change,
+    } = change;
+    // Made before the session is held: deriving the wrapping keys takes a moment.
+    let replacement = replacement_signing_key(db, user_id, new_password).await?;
+    let carried = match &replacement {
+        Some((key, _)) => {
+            let typed = current_password
+                .map(signing_keys::TypedPassword::new)
+                .or_else(|| signing_keys::held_typed_password(key.user_sync_id()));
+            let typed = typed.as_ref().map(signing_keys::TypedPassword::as_str);
+            signing_keys::carry_passwords(db, i64::from(user_id), typed, new_password).await?
+        }
+        None => {
+            refuse_without_held_key(db, user_id, new_password, new_hash).await?;
+            signing_keys::CarriedPasswords::default()
+        }
+    };
     let mut guard = session.write().await;
     let Some(current) = guard.current.as_mut().filter(|s| s.user.user_id == user_id) else {
         return Err(crate::errors::AppError::Auth(
@@ -877,6 +1016,11 @@ pub async fn change_password_and_rotate(
     let changed_at = now.clone();
     let new_id = Uuid::new_v4().to_string();
     let tx = db.begin().await?;
+    if replacement.is_some() {
+        // What was changed before is staged before the password change, not after it.
+        crate::sync::capture::drain_capture_journal(&tx).await?;
+        refuse_spent_signing_key(&tx, i64::from(user_id), &carried).await?;
+    }
     tx.execute(Statement::from_sql_and_values(
         DbBackend::Sqlite,
         // The account changed its own password: it is its author (`sync::credential_check`).
@@ -916,7 +1060,20 @@ pub async fn change_password_and_rotate(
         [new_id.clone().into(), current.session_db_id.clone().into()],
     ))
     .await?;
+    if let Some((key, wrapped)) = &replacement {
+        signing::replace_key_with_password(&tx, i64::from(user_id), key, wrapped, new_hash, &carried).await?;
+    }
     tx.commit().await?;
+    if let Some((key, _)) = replacement {
+        let replaced = signing_keys::held_key(key.user_sync_id());
+        let key = signing_keys::hold_replacement_key(key, current.expires_at);
+        signing::spawn_enrolment_if_needed(db.clone(), key, new_password.to_string());
+        // The change waits for the replaced key when the server does not know it yet: tried again
+        // with the password the user just proved, which the server still has.
+        if let (Some(replaced), Some(password)) = (replaced, current_password) {
+            signing::spawn_enrolment_if_needed(db.clone(), replaced, password.to_string());
+        }
+    }
     current.session_db_id = new_id;
     // This session made the change: the new date is its reference, not a change after its start.
     current.password_changed_at_seen = Some(Some(changed_at));
@@ -978,7 +1135,7 @@ pub async fn store_session_or_clear(
         }
         Err(e) => {
             manager.clear_session();
-            crate::sync::signing::end_signing_session_logged(db, "session_store_failed").await;
+            crate::sync::signing::end_signing_session_logged(db, None, "session_store_failed").await;
             Err(e)
         }
     }
@@ -1134,6 +1291,58 @@ mod tests {
             password_date_check(Some(Some("garbled")), Some("garbled"), created, now),
             PasswordDateCheck::Unchanged
         );
+    }
+
+    /// Two password changes prepared at the same time: once the first is made, the second would keep the
+    /// password of a key that is no longer the one it replaces. It is refused; prepared again, it goes.
+    #[tokio::test]
+    async fn a_password_change_prepared_before_another_one_is_refused() {
+        use crate::auth::signing_keys::{carry_passwords, generate_wrapped, replace_local_key, unlock_or_create};
+        let db = crate::db::test_db::migrated().await;
+        crate::sync::test_support::exec(
+            &db,
+            "INSERT INTO user_accounts (entity_sync_id, username, identity_mode, password_hash, is_active, is_admin,
+                 force_password_change, failed_login_attempts, created_at, updated_at, row_version)
+             VALUES ('user-p', 'login-p', 'local', 'hash one', 1, 0, 0, 0, '2026-01-01T00:00:00Z',
+                 '2026-01-01T00:00:00Z', 1)",
+            vec![],
+        )
+        .await;
+        let id = crate::sync::test_support::scalar_i64(
+            &db,
+            "SELECT id FROM user_accounts WHERE entity_sync_id = 'user-p'",
+            vec![],
+        )
+        .await;
+        unlock_or_create(&db, id, "user-p", "pw-one-123", "hash one")
+            .await
+            .expect("key");
+        let first = carry_passwords(&db, id, Some("pw-one-123"), "pw-two-456")
+            .await
+            .expect("first");
+        let second = carry_passwords(&db, id, Some("pw-one-123"), "pw-three-789")
+            .await
+            .expect("second");
+        refuse_spent_signing_key(&db, id, &first)
+            .await
+            .expect("the key it replaces");
+
+        let (key, wrapped) = generate_wrapped("pw-two-456", "user-p").expect("new key");
+        replace_local_key(&db, id, &key, &wrapped, "hash two", &first)
+            .await
+            .expect("first change");
+        let refused = refuse_spent_signing_key(&db, id, &second).await;
+        assert!(
+            matches!(&refused, Err(crate::errors::AppError::ValidationFailed(errors))
+                if errors.iter().any(|e| e.starts_with("GATE_AUTH_PASSWORD_CHANGE_SIGN_IN_AGAIN:"))),
+            "{refused:?}"
+        );
+        let again = carry_passwords(&db, id, Some("pw-two-456"), "pw-three-789")
+            .await
+            .expect("again");
+        refuse_spent_signing_key(&db, id, &again)
+            .await
+            .expect("the key now in place");
     }
 
     #[test]

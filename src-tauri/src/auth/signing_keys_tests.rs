@@ -211,3 +211,217 @@ async fn one_key_per_password() {
     let enrolled = current_local_key(&db, user_id).await.expect("read").expect("current");
     assert!(enrolled.enrolled_at.is_some());
 }
+
+/// A replaced key stays held beside the new one until the session ends, and no longer.
+#[test]
+fn a_replaced_key_is_released_with_the_session() {
+    let key = || generate_wrapped("pw-one-123", "user-r").expect("key").0;
+    let ids = || {
+        held_keys("user-r")
+            .iter()
+            .map(|k| k.key_id().to_string())
+            .collect::<Vec<_>>()
+    };
+    let end = chrono::Utc::now() + chrono::TimeDelta::hours(1);
+    release_session_keys();
+    let first = hold_session_key(key(), end).key_id().to_string();
+    let second = hold_replacement_key(key(), end).key_id().to_string();
+    assert_eq!(ids(), vec![first, second.clone()]);
+    assert_eq!(held_key("user-r").expect("current").key_id(), second);
+    assert!(held_keys("user-other").is_empty());
+    release_session_keys();
+    assert!(ids().is_empty());
+
+    // The session's expiry ends both.
+    hold_session_key(key(), chrono::Utc::now() + chrono::TimeDelta::milliseconds(300));
+    hold_replacement_key(key(), chrono::Utc::now() + chrono::TimeDelta::milliseconds(300));
+    std::thread::sleep(std::time::Duration::from_millis(400));
+    assert!(ids().is_empty());
+    release_session_keys();
+}
+
+// ── Passwords carried for replaced keys (migration 310) ─────────────────────────────────────
+
+const CARRIED: &str = "SELECT COUNT(*) AS n FROM user_signing_keys_local
+     WHERE carried_salt IS NOT NULL OR carried_nonce IS NOT NULL OR carried_password IS NOT NULL
+        OR carried_kdf_params IS NOT NULL";
+
+async fn count(db: &impl ConnectionTrait, sql: &str) -> i64 {
+    db.query_one(Statement::from_string(DatabaseBackend::Sqlite, sql.to_string()))
+        .await
+        .expect("count")
+        .expect("row")
+        .try_get("", "n")
+        .expect("n")
+}
+
+/// `user_id` changes their own password from `password`: the new key.
+async fn change_own(
+    db: &impl ConnectionTrait,
+    user_id: i64,
+    password: Option<&str>,
+    new_password: &str,
+) -> UnlockedSigningKey {
+    let carried = carry_passwords(db, user_id, password, new_password)
+        .await
+        .expect("carry");
+    let (key, wrapped) = generate_wrapped(new_password, "user-c").expect("key");
+    let hash = format!("hash of {new_password}");
+    replace_local_key(db, user_id, &key, &wrapped, &hash, &carried)
+        .await
+        .expect("replace");
+    key
+}
+
+/// `user-c`, whose first key the server does not know, changed their password once.
+async fn changed_once(db: &impl ConnectionTrait) -> (i64, UnlockedSigningKey) {
+    let user_id = insert_user(db, "user-c").await;
+    let first = unlock_or_create(db, user_id, "user-c", "pw-one-123", "hash of pw-one-123")
+        .await
+        .expect("first key");
+    change_own(db, user_id, Some("pw-one-123"), "pw-two-456").await;
+    (user_id, first)
+}
+
+/// The carried password opens with the current password only, and only on the row of its own key;
+/// neither its text nor its length can be read from the row.
+#[tokio::test]
+async fn a_carried_password_opens_with_the_current_password_only() {
+    let db = crate::db::test_db::migrated().await;
+    let (user_id, first) = changed_once(&db).await;
+    for wrong in ["pw-one-123", "pw-two-457", ""] {
+        assert!(carried_passwords(&db, user_id, wrong).await.expect("read").is_empty());
+    }
+    let opened = carried_passwords(&db, user_id, "pw-two-456").await.expect("read");
+    assert_eq!(opened.len(), 1, "a wrong password erases nothing");
+    assert_eq!(
+        (opened[0].0.key_id.as_str(), opened[0].1.as_str()),
+        (first.key_id(), "pw-one-123")
+    );
+    assert_eq!(format!("{:?}", opened[0].1), "TypedPassword(..)");
+
+    let sealed = carried_keys(&db, user_id).await.expect("keys").remove(0).sealed;
+    assert_eq!(sealed.ciphertext.len(), CARRY_BLOCK_BYTES + aead::MAX_TAG_LEN);
+    let text = b"pw-one-123";
+    assert!(!sealed.ciphertext.windows(text.len()).any(|w| w == text));
+
+    // Another change: the former password opens nothing any more, the new one opens both, in order.
+    change_own(&db, user_id, Some("pw-two-456"), "pw-three-789").await;
+    assert!(carried_passwords(&db, user_id, "pw-two-456")
+        .await
+        .expect("read")
+        .is_empty());
+    let opened = carried_passwords(&db, user_id, "pw-three-789").await.expect("read");
+    let passwords: Vec<&str> = opened.iter().map(|(_, password)| password.as_str()).collect();
+    assert_eq!(passwords, ["pw-one-123", "pw-two-456"]);
+
+    // Swapped between the two rows, they do not open.
+    let rows = carried_keys(&db, user_id).await.expect("keys");
+    for (row, other) in [(&rows[0], &rows[1]), (&rows[1], &rows[0])] {
+        db.execute(stmt(
+            "UPDATE user_signing_keys_local SET carried_nonce = ?, carried_password = ? WHERE key_id = ?",
+            vec![
+                other.sealed.nonce.clone().into(),
+                other.sealed.ciphertext.clone().into(),
+                row.row.key_id.clone().into(),
+            ],
+        ))
+        .await
+        .expect("swap");
+    }
+    assert!(carried_passwords(&db, user_id, "pw-three-789")
+        .await
+        .expect("read")
+        .is_empty());
+}
+
+#[test]
+fn any_password_survives_its_padding() {
+    for password in ["", "a", "mot de passe à accents é", &"x".repeat(124), &"x".repeat(125)] {
+        let plain = padded(password).expect("pad");
+        assert_eq!(plain.len() % CARRY_BLOCK_BYTES, 0);
+        assert_eq!(unpadded(&plain).expect("unpad").as_str(), password);
+    }
+    assert!(unpadded(&[0, 0, 0, 9, b'a']).is_none(), "longer than what is there");
+}
+
+/// Another password, a disabled or a deleted account: the database erases what is carried, whatever
+/// wrote the change. A change of the profile erases nothing.
+#[tokio::test]
+async fn a_carried_password_does_not_outlive_the_password_it_is_sealed_with() {
+    for (change, left) in [
+        ("display_name = 'Someone'", 1),
+        // A version received by synchronisation writes every column, the same values included.
+        ("password_hash = password_hash, is_active = 1, deleted_at = NULL", 1),
+        ("password_hash = 'reset'", 0),
+        ("password_hash = NULL", 0),
+        ("is_active = 0", 0),
+        ("deleted_at = '2026-02-01T00:00:00Z'", 0),
+    ] {
+        let db = crate::db::test_db::migrated().await;
+        let (user_id, _) = changed_once(&db).await;
+        assert_eq!(count(&db, CARRIED).await, 1);
+        db.execute(stmt(
+            &format!("UPDATE user_accounts SET {change} WHERE id = ?"),
+            vec![user_id.into()],
+        ))
+        .await
+        .expect("change");
+        assert_eq!(count(&db, CARRIED).await, left, "{change}");
+    }
+}
+
+/// Nothing is carried for a key the server knows, nor once it took the key, nor when the password is
+/// not known.
+#[tokio::test]
+async fn a_password_is_carried_only_while_the_server_does_not_know_the_key() {
+    let db = crate::db::test_db::migrated().await;
+    let (user_id, first) = changed_once(&db).await;
+    // Accepted while another change was being prepared: not written back.
+    let carried = carry_passwords(&db, user_id, Some("pw-two-456"), "pw-three-789")
+        .await
+        .expect("carry");
+    assert_eq!(carried.sealed.len(), 2);
+    mark_enrolled(&db, first.key_id()).await.expect("enrolled");
+    assert_eq!(count(&db, CARRIED).await, 0);
+    store_carried_passwords(&db, user_id, &carried).await.expect("store");
+    assert_eq!(count(&db, CARRIED).await, 1, "the second key's only");
+
+    // A later key accepted: the server will never take the earlier ones.
+    let third = change_own(&db, user_id, Some("pw-two-456"), "pw-three-789").await;
+    assert_eq!(count(&db, CARRIED).await, 1);
+    mark_enrolled(&db, third.key_id()).await.expect("enrolled");
+    assert_eq!(count(&db, CARRIED).await, 0);
+    let fourth = change_own(&db, user_id, Some("pw-three-789"), "pw-four-012").await;
+    assert_eq!(count(&db, CARRIED).await, 0, "the replaced key is known");
+
+    let carried = carry_passwords(&db, user_id, None, "pw-five-345").await.expect("carry");
+    assert_eq!(carried.replaced_key_id(), Some(fourth.key_id()));
+    assert!(carried.sealed.is_empty());
+}
+
+/// A key replaced in an earlier session is held again with the user's session, never without it; the
+/// password typed at sign-in goes with that session, or with the change it was kept for.
+#[test]
+fn restored_keys_and_the_typed_password_end_with_the_session() {
+    let key = || generate_wrapped("pw-one-123", "user-h").expect("key").0;
+    let end = chrono::Utc::now() + chrono::TimeDelta::hours(1);
+    release_session_keys();
+    assert!(hold_restored_key(key()).is_none(), "nobody signed in");
+    hold_typed_password("user-h", "pw-one-123");
+    assert!(held_typed_password("user-h").is_none());
+
+    hold_session_key(key(), end);
+    hold_typed_password("user-h", "pw-one-123");
+    assert_eq!(held_typed_password("user-h").expect("kept").as_str(), "pw-one-123");
+    let restored = hold_restored_key(key()).expect("held").key_id().to_string();
+    assert!(held_keys("user-h").iter().any(|k| k.key_id() == restored));
+    hold_replacement_key(key(), end);
+    assert!(held_typed_password("user-h").is_none(), "changed");
+    assert_eq!(held_keys("user-h").len(), 3);
+
+    hold_typed_password("user-h", "pw-one-123");
+    release_session_keys();
+    assert!(held_keys("user-h").is_empty());
+    assert!(held_typed_password("user-h").is_none());
+}

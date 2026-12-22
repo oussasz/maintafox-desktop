@@ -662,3 +662,743 @@ async fn device_trust_and_sign_out_audits_are_the_signed_in_persons_changes() {
         );
     }
 }
+
+// ── Per-user signing across the user's own password change (sync-signing-design.md §6) ──────
+
+const NEW_PASSWORD: &str = "Nouveau-Mot-2026!";
+
+/// `username` signed in with a held signing key, their changes captured as theirs. Returns the
+/// account's id, its sync id and the key's id.
+async fn sign_in_with_key(state: &AppState, username: &str, forced: bool, enrolled: bool) -> (i32, String, String) {
+    use crate::auth::signing_keys;
+    let db = &state.db;
+    let id = technician(db, username).await;
+    db.execute(Statement::from_sql_and_values(
+        DbBackend::Sqlite,
+        "UPDATE user_accounts SET force_password_change = ? WHERE id = ?",
+        [i64::from(forced).into(), id.into()],
+    ))
+    .await
+    .expect("forced change");
+    let sync_id = format!("{username}-sync");
+    let key = signing_keys::unlock_or_create(db, i64::from(id), &sync_id, PASSWORD, &stored_hash(db, id).await)
+        .await
+        .expect("key");
+    let key_id = key.key_id().to_string();
+    if enrolled {
+        signing_keys::mark_enrolled(db, &key_id).await.expect("enrolled");
+    }
+    let session_id = sign_in(state, id, username).await;
+    let expires_at = Utc::now() + TimeDelta::hours(1);
+    signing_keys::hold_session_key(key, expires_at);
+    crate::sync::capture::set_capture_actor(
+        db,
+        Some(&crate::sync::capture::CaptureActor {
+            user_sync_id: &sync_id,
+            user_id: i64::from(id),
+            session_id: &session_id,
+            expires_at,
+        }),
+    )
+    .await
+    .expect("capture");
+    (id, sync_id, key_id)
+}
+
+async fn stored_hash(db: &DatabaseConnection, user_id: i32) -> String {
+    db.query_one(Statement::from_sql_and_values(
+        DbBackend::Sqlite,
+        "SELECT password_hash AS v FROM user_accounts WHERE id = ?",
+        [user_id.into()],
+    ))
+    .await
+    .expect("query")
+    .expect("row")
+    .try_get::<String>("", "v")
+    .expect("hash")
+}
+
+/// The user's audits and account changes in sending order, each with the key that signed it.
+async fn signed_changes(db: &DatabaseConnection, sync_id: &str) -> Vec<(String, Option<String>)> {
+    crate::sync::capture::drain_capture_journal(db).await.expect("drain");
+    crate::sync::signing::sign_pending_items(db, "tenant-test")
+        .await
+        .expect("sign");
+    db.query_all(Statement::from_sql_and_values(
+        DbBackend::Sqlite,
+        "SELECT entity_type, json_extract(signatures_json, '$[0].key_id') AS key_id FROM sync_outbox
+          WHERE maker_user_sync_id = ? AND entity_type IN ('audit_events', 'user_accounts') ORDER BY id",
+        [sync_id.into()],
+    ))
+    .await
+    .expect("outbox")
+    .iter()
+    .map(|r| {
+        (
+            r.try_get::<String>("", "entity_type").expect("type"),
+            r.try_get::<Option<String>>("", "key_id").expect("key"),
+        )
+    })
+    .collect()
+}
+
+/// The user changes their password in the session, from the forced screen or their profile.
+async fn change_own_password(state: &AppState, forced: bool) {
+    try_change_own_password(state, forced).await.expect("own change");
+}
+
+async fn try_change_own_password(state: &AppState, forced: bool) -> AppResult<()> {
+    if forced {
+        let payload = ForceChangePasswordRequest {
+            new_password: NEW_PASSWORD.into(),
+        };
+        force_change_password_impl(state, payload).await.map(|_| ())
+    } else {
+        let payload = crate::commands::profile::ChangePasswordPayload {
+            current_password: PASSWORD.into(),
+            new_password: NEW_PASSWORD.into(),
+        };
+        crate::commands::profile::change_password_impl(state, payload).await
+    }
+}
+
+fn asks_to_sign_in_again(result: &AppResult<()>) -> bool {
+    matches!(result, Err(AppError::ValidationFailed(errors))
+        if errors.iter().any(|e| e.starts_with("GATE_AUTH_PASSWORD_CHANGE_SIGN_IN_AGAIN:")))
+}
+
+/// The server revokes the user's keys from their password change on. What they did before, and the
+/// change itself, are signed with the key they had; what the same session does next (here the audit
+/// of the change) is never signed with it and waits for the new key, already bound to the new
+/// password. Before, that key kept signing and the server refused everything until a new sign-in.
+#[tokio::test]
+async fn a_password_change_hands_the_session_over_to_a_new_signing_key() {
+    use crate::auth::signing_keys;
+    for forced in [true, false] {
+        let db = crate::sync::test_support::started_db().await;
+        crate::commands::product_license::record_activation_claim_for_tests(&db, "tenant-test", "fp-1", "token-1")
+            .await
+            .expect("activation claim");
+        let state = AppState::new(db.clone());
+        let (id, sync_id, old) = sign_in_with_key(&state, "handover_tech", forced, true).await;
+        // Still in the capture journal when the password changes.
+        audit_device_trusted(&db, id, "fingerprint-handover").await;
+
+        change_own_password(&state, forced).await;
+
+        let new = signing_keys::held_key(&sync_id).expect("held").key_id().to_string();
+        assert_ne!(new, old, "forced: {forced}");
+        let audit = || "audit_events".to_string();
+        let account = || "user_accounts".to_string();
+        assert_eq!(
+            signed_changes(&db, &sync_id).await,
+            vec![
+                (audit(), Some(old.clone())),
+                (account(), Some(old.clone())),
+                (audit(), None)
+            ],
+            "forced: {forced}"
+        );
+        // The server accepts the change, then the new key.
+        db.execute_unprepared("UPDATE sync_outbox SET status = 'acked' WHERE entity_type = 'user_accounts'")
+            .await
+            .expect("accepted");
+        signing_keys::mark_enrolled(&db, &new).await.expect("enrolled");
+        assert_eq!(
+            signed_changes(&db, &sync_id).await.last(),
+            Some(&(audit(), Some(new.clone()))),
+            "forced: {forced}"
+        );
+
+        // The next sign-in unlocks that same key with the new password.
+        let hash = stored_hash(&db, id).await;
+        let again = signing_keys::unlock_or_create(&db, i64::from(id), &sync_id, NEW_PASSWORD, &hash)
+            .await
+            .expect("unlock");
+        assert_eq!(again.key_id(), new);
+        signing_keys::release_session_keys();
+    }
+}
+
+/// The key was not enrolled yet when the password changed: the change is signed with it all the
+/// same (the server can still learn it: it holds the old password until the change arrives).
+#[tokio::test]
+async fn a_password_change_is_signed_with_a_key_not_enrolled_yet() {
+    for forced in [true, false] {
+        let db = crate::sync::test_support::started_db().await;
+        let state = AppState::new(db.clone());
+        let (_, sync_id, old) = sign_in_with_key(&state, "early_tech", forced, false).await;
+        change_own_password(&state, forced).await;
+        assert_eq!(
+            signed_changes(&db, &sync_id).await,
+            vec![
+                ("user_accounts".to_string(), Some(old)),
+                ("audit_events".to_string(), None)
+            ],
+            "forced: {forced}"
+        );
+        crate::auth::signing_keys::release_session_keys();
+    }
+}
+
+/// The same password typed as the new one is refused on both screens, and nothing changes: neither
+/// the stored password, nor the duty to change it, nor the signing key. On the profile screen it is
+/// refused only once the current password is proved.
+#[tokio::test]
+async fn a_password_change_to_the_same_password_is_refused() {
+    use crate::auth::signing_keys;
+    let unchanged = |result: AppResult<()>| match result {
+        Err(AppError::ValidationFailed(errors)) => {
+            errors.iter().any(|e| e.starts_with("GATE_AUTH_PASSWORD_UNCHANGED:"))
+        }
+        _ => false,
+    };
+    for forced in [true, false] {
+        let db = crate::sync::test_support::started_db().await;
+        let state = AppState::new(db.clone());
+        let (id, sync_id, key) = sign_in_with_key(&state, "same_tech", forced, true).await;
+        let hash = stored_hash(&db, id).await;
+        let result = if forced {
+            let payload = ForceChangePasswordRequest {
+                new_password: PASSWORD.into(),
+            };
+            force_change_password_impl(&state, payload).await.map(|_| ())
+        } else {
+            let payload = |current: &str| crate::commands::profile::ChangePasswordPayload {
+                current_password: current.into(),
+                new_password: PASSWORD.into(),
+            };
+            let guess = crate::commands::profile::change_password_impl(&state, payload("wrong-password")).await;
+            assert!(matches!(guess, Err(AppError::Auth(_))), "{guess:?}");
+            crate::commands::profile::change_password_impl(&state, payload(PASSWORD)).await
+        };
+        assert!(unchanged(result), "forced: {forced}");
+        assert_eq!(stored_hash(&db, id).await, hash, "forced: {forced}");
+        assert_eq!(
+            scalar_i64(
+                &db,
+                "SELECT force_password_change AS v FROM user_accounts WHERE id = ?",
+                vec![id.into()],
+            )
+            .await,
+            i64::from(forced)
+        );
+        assert_eq!(signing_keys::held_key(&sync_id).expect("held").key_id(), key);
+        signing_keys::release_session_keys();
+    }
+}
+
+/// The server revoked the key of the open session (account disabled then enabled again on another
+/// PC): a password change signed with it would be refused, and block the user's later work here. Both
+/// screens refuse it and nothing changes; after a new sign-in, whose key is a new one, it goes through.
+#[tokio::test]
+async fn a_password_change_with_a_revoked_signing_key_asks_to_sign_in_again() {
+    use crate::auth::signing_keys;
+    for forced in [true, false] {
+        let db = crate::sync::test_support::started_db().await;
+        let state = AppState::new(db.clone());
+        let (id, sync_id, key) = sign_in_with_key(&state, "spent_tech", forced, true).await;
+        db.execute(Statement::from_sql_and_values(
+            DbBackend::Sqlite,
+            "INSERT INTO sync_inbox (server_batch_id, checkpoint_token, entity_type, entity_sync_id, operation,
+                 row_version, payload_json, payload_hash, apply_status)
+             VALUES ('batch-1', 'v2.test.1', 'user_signing_keys', ?, 'upsert', 2,
+                 '{\"revoked_at\":\"2026-02-01T00:00:00.000Z\"}', 'hash', 'deferred')",
+            [key.clone().into()],
+        ))
+        .await
+        .expect("revoked");
+        let hash = stored_hash(&db, id).await;
+        let changes = signed_changes(&db, &sync_id).await;
+
+        let refused = try_change_own_password(&state, forced).await;
+        assert!(asks_to_sign_in_again(&refused), "forced: {forced}: {refused:?}");
+        assert_eq!(stored_hash(&db, id).await, hash, "forced: {forced}");
+        assert_eq!(signed_changes(&db, &sync_id).await, changes, "forced: {forced}");
+        assert_eq!(signing_keys::held_key(&sync_id).expect("held").key_id(), key);
+
+        let again = signing_keys::unlock_or_create(&db, i64::from(id), &sync_id, PASSWORD, &hash)
+            .await
+            .expect("sign in again");
+        assert_ne!(again.key_id(), key);
+        signing_keys::hold_session_key(again, Utc::now() + TimeDelta::hours(1));
+        change_own_password(&state, forced).await;
+        assert_ne!(stored_hash(&db, id).await, hash, "forced: {forced}");
+        signing_keys::release_session_keys();
+    }
+}
+
+/// A password changed while the server does not know the key it replaces (first day, or no server
+/// yet), then a sign-out: the next sign-in, with the new password, still has the former one to enrol
+/// that key with. On the forced screen, which does not ask it, it is the one typed at sign-in. Both
+/// passwords are in memory only while the session lasts.
+#[tokio::test]
+async fn the_password_replaced_on_the_first_day_is_kept_for_the_next_sign_in() {
+    use crate::auth::signing_keys;
+    let session_end = || Utc::now() + TimeDelta::hours(1);
+    for forced in [true, false] {
+        // Not activated: the enrolments reach no server.
+        let db = crate::sync::test_support::started_db().await;
+        let state = AppState::new(db.clone());
+        let id = technician(&db, "first_day").await;
+        let sync_id = "first_day-sync";
+        db.execute(Statement::from_sql_and_values(
+            DbBackend::Sqlite,
+            "UPDATE user_accounts SET force_password_change = ? WHERE id = ?",
+            [i64::from(forced).into(), id.into()],
+        ))
+        .await
+        .expect("forced change");
+        let session_id = sign_in(&state, id, "first_day").await;
+        let hash = stored_hash(&db, id).await;
+        start_signing_session(&db, id, PASSWORD, &hash, &session_id, session_end(), forced)
+            .await
+            .expect("first sign-in");
+        assert_eq!(signing_keys::held_typed_password(sync_id).is_some(), forced);
+        let first = signing_keys::held_key(sync_id).expect("held").key_id().to_string();
+
+        change_own_password(&state, forced).await;
+        assert!(signing_keys::held_typed_password(sync_id).is_none(), "forced: {forced}");
+        let last_work = LastWork::take_from(&state.session.read().await);
+        crate::sync::signing::end_signing_session(&db, last_work)
+            .await
+            .expect("sign out");
+
+        let session_id = sign_in(&state, id, "first_day").await;
+        let hash = stored_hash(&db, id).await;
+        start_signing_session(&db, id, NEW_PASSWORD, &hash, &session_id, session_end(), false)
+            .await
+            .expect("second sign-in");
+        // By the sign-in itself, in the background.
+        let taken_up = || signing_keys::held_keys(sync_id).iter().any(|key| key.key_id() == first);
+        for _ in 0..600 {
+            if taken_up() {
+                break;
+            }
+            tokio::time::sleep(std::time::Duration::from_millis(50)).await;
+        }
+        assert!(
+            taken_up(),
+            "forced: {forced}: the sign-in takes the replaced key up again"
+        );
+        let restored = crate::sync::signing::restore_replaced_keys(&db, i64::from(id), sync_id, NEW_PASSWORD)
+            .await
+            .expect("restore");
+        assert_eq!(restored.len(), 1, "forced: {forced}");
+        assert_eq!(
+            (restored[0].0.key_id(), restored[0].1.as_str()),
+            (first.as_str(), PASSWORD),
+            "forced: {forced}"
+        );
+        signing_keys::release_session_keys();
+    }
+}
+
+/// The typed password is held for the forced change only while the server does not know the key.
+#[tokio::test]
+async fn the_typed_password_is_not_held_for_a_key_the_server_knows() {
+    use crate::auth::signing_keys;
+    let db = crate::sync::test_support::started_db().await;
+    let state = AppState::new(db.clone());
+    let (id, sync_id, key) = sign_in_with_key(&state, "known_key", true, true).await;
+    let session_id = sign_in(&state, id, "known_key").await;
+    let hash = stored_hash(&db, id).await;
+    let session_end = Utc::now() + TimeDelta::hours(1);
+    start_signing_session(&db, id, PASSWORD, &hash, &session_id, session_end, true)
+        .await
+        .expect("sign-in");
+    assert_eq!(signing_keys::held_key(&sync_id).expect("held").key_id(), key);
+    assert!(signing_keys::held_typed_password(&sync_id).is_none());
+    signing_keys::release_session_keys();
+}
+
+/// `username` signed in on an activated PC, where their key could not be unlocked: they have one, the
+/// session does not hold it. As [`sign_in_with_key`].
+async fn sign_in_without_the_key(state: &AppState, username: &str, forced: bool) -> (i32, String, String) {
+    crate::commands::product_license::record_activation_claim_for_tests(&state.db, "tenant-test", "fp-1", "token-1")
+        .await
+        .expect("activation claim");
+    let signed_in = sign_in_with_key(state, username, forced, false).await;
+    crate::auth::signing_keys::release_session_keys();
+    signed_in
+}
+
+/// A password change of a session without its key is refused, with nothing written, when a new sign-in
+/// gives the key. Also when the stored key never opens again: that sign-in replaces it, and the change
+/// goes through.
+#[tokio::test]
+async fn a_password_change_without_the_session_key_asks_to_sign_in_again() {
+    use crate::auth::signing_keys;
+    for forced in [true, false] {
+        let db = crate::sync::test_support::started_db().await;
+        let state = AppState::new(db.clone());
+        let (id, sync_id, key) = sign_in_without_the_key(&state, "missed_key", forced).await;
+        db.execute_unprepared("UPDATE user_signing_keys_local SET wrapped_private_key = x'00'")
+            .await
+            .expect("never opens again");
+        let hash = stored_hash(&db, id).await;
+        let changes = signed_changes(&db, &sync_id).await;
+
+        let refused = try_change_own_password(&state, forced).await;
+        assert!(asks_to_sign_in_again(&refused), "forced: {forced}: {refused:?}");
+        assert_eq!(stored_hash(&db, id).await, hash, "forced: {forced}");
+        assert_eq!(signed_changes(&db, &sync_id).await, changes, "forced: {forced}");
+        let stored = signing_keys::current_local_key(&db, i64::from(id))
+            .await
+            .expect("read")
+            .expect("key");
+        assert_eq!(stored.key_id, key, "forced: {forced}");
+        assert_eq!(
+            scalar_i64(&db, "SELECT COUNT(*) AS v FROM user_signing_keys_local", vec![]).await,
+            1,
+            "forced: {forced}"
+        );
+
+        let again = signing_keys::unlock_or_create(&db, i64::from(id), &sync_id, PASSWORD, &hash)
+            .await
+            .expect("sign in again");
+        assert_ne!(again.key_id(), key);
+        signing_keys::hold_session_key(again, Utc::now() + TimeDelta::hours(1));
+        change_own_password(&state, forced).await;
+        assert_ne!(stored_hash(&db, id).await, hash, "forced: {forced}");
+        signing_keys::release_session_keys();
+    }
+}
+
+/// The same when the sign-in could not store any key: a new one would create it.
+#[tokio::test]
+async fn a_password_change_without_any_stored_key_asks_to_sign_in_again() {
+    let db = crate::sync::test_support::started_db().await;
+    let state = AppState::new(db.clone());
+    let (id, _, _) = sign_in_without_the_key(&state, "never_stored", true).await;
+    db.execute_unprepared("DELETE FROM user_signing_keys_local")
+        .await
+        .expect("no key");
+    let hash = stored_hash(&db, id).await;
+    let refused = try_change_own_password(&state, true).await;
+    assert!(asks_to_sign_in_again(&refused), "{refused:?}");
+    assert_eq!(stored_hash(&db, id).await, hash);
+    assert_eq!(
+        scalar_i64(&db, "SELECT COUNT(*) AS v FROM user_signing_keys_local", vec![]).await,
+        0
+    );
+}
+
+/// Where a new sign-in would not give the key either, nobody is refused for good: the change is made.
+#[tokio::test]
+async fn a_password_change_is_made_when_signing_in_again_would_not_give_the_key() {
+    for (cause, forced) in [
+        // No key can be stored.
+        (
+            "CREATE TRIGGER no_new_key BEFORE INSERT ON user_signing_keys_local
+             BEGIN SELECT RAISE(ABORT, 'not stored'); END",
+            true,
+        ),
+        // The stored one cannot be read.
+        ("UPDATE user_signing_keys_local SET key_id = x'ff'", false),
+        // Nobody can sign in: not activated.
+        (
+            "DELETE FROM app_settings WHERE setting_key = 'product.license_onboarding'",
+            false,
+        ),
+    ] {
+        let db = crate::sync::test_support::started_db().await;
+        let state = AppState::new(db.clone());
+        let (id, _, _) = sign_in_without_the_key(&state, "no_key", forced).await;
+        let hash = stored_hash(&db, id).await;
+        let affected = db.execute_unprepared(cause).await.expect(cause).rows_affected();
+        assert!(cause.starts_with("CREATE") || affected == 1, "{cause}");
+        change_own_password(&state, forced).await;
+        assert_ne!(stored_hash(&db, id).await, hash, "{cause}");
+        crate::auth::signing_keys::release_session_keys();
+    }
+}
+
+// ── What was done just before the session ended is signed ──────────────────────────────────
+
+/// `username` signed in with an enrolled key on a PC activated for `plant`, one change of theirs (the
+/// audit of this device) not staged nor signed yet. Returns the state, their sync id and the key's id.
+async fn at_work(username: &str, plant: &str) -> (AppState, i32, String, String) {
+    let db = crate::sync::test_support::started_db().await;
+    crate::commands::product_license::record_activation_claim_for_tests(&db, plant, "fp-1", "token-1")
+        .await
+        .expect("activation claim");
+    let state = AppState::new(db.clone());
+    let (id, sync_id, key) = sign_in_with_key(&state, username, false, true).await;
+    audit_device_trusted(&db, id, "fingerprint-at-work").await;
+    (state, id, sync_id, key)
+}
+
+async fn nobody_captured(state: &AppState) -> bool {
+    crate::sync::capture::current_capture_actor(&state.db)
+        .await
+        .expect("actor")
+        .is_none()
+}
+
+/// The sign-out signs what the person did last, its own audit included, before their key is released.
+#[tokio::test]
+async fn a_sign_out_signs_the_last_changes_and_its_own_audit() {
+    let (state, _, sync_id, key) = at_work("last_work", "tenant-test").await;
+    logout_impl(&state).await.expect("sign-out");
+    assert!(crate::auth::signing_keys::held_keys(&sync_id).is_empty());
+    assert!(nobody_captured(&state).await);
+    let audit = ("audit_events".to_string(), Some(key));
+    assert_eq!(
+        signed_changes(&state.db, &sync_id).await,
+        vec![audit.clone(), audit],
+        "the change, then the sign-out"
+    );
+}
+
+/// A PC activated for another plant since: nothing is signed for it.
+#[tokio::test]
+async fn a_sign_out_signs_nothing_for_another_plant() {
+    let (state, _, sync_id, _) = at_work("other_plant", "tenant-other").await;
+    logout_impl(&state).await.expect("sign-out");
+    let changes = signed_changes(&state.db, &sync_id).await;
+    assert_eq!(changes.len(), 2, "{changes:?}");
+    assert!(changes.iter().all(|(_, key)| key.is_none()), "{changes:?}");
+}
+
+/// The signatures cannot be written: the person is signed out all the same, their key released, and
+/// what they did stays theirs, for their next sign-in here.
+#[tokio::test]
+async fn a_signing_error_does_not_stop_the_sign_out() {
+    let (state, _, sync_id, _) = at_work("sign_error", "tenant-test").await;
+    state
+        .db
+        .execute_unprepared(
+            "CREATE TRIGGER refuse_signatures BEFORE UPDATE OF signatures_json ON sync_outbox
+             BEGIN SELECT RAISE(ABORT, 'no signature stored'); END",
+        )
+        .await
+        .expect("trigger");
+
+    logout_impl(&state).await.expect("signed out all the same");
+
+    assert!(state.session.read().await.current.is_none());
+    assert!(crate::auth::signing_keys::held_keys(&sync_id).is_empty());
+    assert!(nobody_captured(&state).await);
+    state
+        .db
+        .execute_unprepared("DROP TRIGGER refuse_signatures")
+        .await
+        .expect("drop");
+    let changes = signed_changes(&state.db, &sync_id).await;
+    assert_eq!(changes.len(), 2, "staged as theirs: {changes:?}");
+    assert!(changes.iter().all(|(_, key)| key.is_none()), "{changes:?}");
+}
+
+/// The other ends of a session sign the work done before them too: the lockout, and a stored session
+/// closed by someone else.
+#[tokio::test]
+async fn every_other_end_of_a_session_signs_the_work_done_before() {
+    for end in ["lockout", "closed elsewhere"] {
+        let (state, _, sync_id, key) = at_work("other_ends", "tenant-test").await;
+        if end == "lockout" {
+            for _ in 0..max_attempts(&state.db).await {
+                step_up(&state, "wrong-password").await.unwrap_err();
+            }
+        } else {
+            state
+                .db
+                .execute_unprepared("UPDATE app_sessions SET is_revoked = 1")
+                .await
+                .expect("closed");
+            assert!(protected_command(&state).await.is_err(), "{end}");
+        }
+        assert!(state.session.read().await.current.is_none(), "{end}");
+        assert!(crate::auth::signing_keys::held_keys(&sync_id).is_empty(), "{end}");
+        assert!(nobody_captured(&state).await, "{end}");
+        assert_eq!(
+            signed_changes(&state.db, &sync_id).await.first(),
+            Some(&("audit_events".to_string(), Some(key))),
+            "{end}"
+        );
+    }
+}
+
+/// `username` can sign in on this PC, online or not: a role on this plant, this device trusted, the
+/// machine activated, their key known to the server. Returns the account's id and the key's id.
+async fn ready_to_sign_in(db: &DatabaseConnection, username: &str) -> (i32, String) {
+    use crate::activation::domain::{ActivationPolicySnapshot, ApplyMachineActivationInput};
+    use crate::auth::signing_keys;
+    let id = technician(db, username).await;
+    let assigned = db
+        .execute(Statement::from_sql_and_values(
+            DbBackend::Sqlite,
+            "INSERT INTO user_scope_assignments (entity_sync_id, user_id, role_id, scope_type, created_at, updated_at)
+             SELECT ?, ?, id, 'tenant', strftime('%Y-%m-%dT%H:%M:%SZ','now'), strftime('%Y-%m-%dT%H:%M:%SZ','now')
+               FROM roles WHERE name <> 'Administrator' ORDER BY id LIMIT 1",
+            [format!("{username}-role").into(), id.into()],
+        ))
+        .await
+        .expect("role");
+    assert_eq!(assigned.rows_affected(), 1);
+    let fingerprint = crate::auth::device::derive_device_fingerprint().unwrap_or_else(|_| "unknown-fingerprint".into());
+    crate::auth::device::register_device_trust(db, id, &fingerprint, None)
+        .await
+        .expect("trusted device");
+    // Read by an offline sign-in: the result does not depend on this PC's network.
+    let anchors = crate::activation::queries::current_anchor_hashes().expect("anchors");
+    let policy = ActivationPolicySnapshot {
+        fingerprint_max_drift: 1,
+        grace_hours: 72,
+        offline_allowed_states: vec!["active".to_string(), "grace".to_string()],
+        reconnect_revocation_blocking: true,
+    };
+    let activation = ApplyMachineActivationInput {
+        contract_id: "act-sign-in".to_string(),
+        machine_id: "machine-sign-in".to_string(),
+        slot_assignment_id: "slot-sign-in".to_string(),
+        slot_number: 1,
+        slot_limit: 3,
+        trust_score: 99,
+        vps_version: 1,
+        response_nonce: "nonce-sign-in".to_string(),
+        issued_at: Utc::now().to_rfc3339(),
+        expires_at: "2099-01-01T00:00:00Z".to_string(),
+        offline_grace_until: "2099-01-03T00:00:00Z".to_string(),
+        revocation_state: "active".to_string(),
+        revocation_reason: None,
+        anchor_hashes_json: serde_json::to_string(&anchors).expect("anchors"),
+        policy_snapshot_json: serde_json::to_string(&policy).expect("policy"),
+    };
+    crate::activation::queries::apply_machine_activation(db, activation, Some(i64::from(id)))
+        .await
+        .expect("machine activation");
+    let hash = stored_hash(db, id).await;
+    let key = signing_keys::unlock_or_create(db, i64::from(id), &format!("{username}-sync"), PASSWORD, &hash)
+        .await
+        .expect("key");
+    signing_keys::mark_enrolled(db, key.key_id()).await.expect("enrolled");
+    (id, key.key_id().to_string())
+}
+
+/// Another person signs in over an open session, without a sign-out: what the first one did last is
+/// signed with their own key, and the session that follows is the second one's alone.
+#[tokio::test]
+async fn a_sign_in_over_an_open_session_signs_the_last_work_of_the_first_person() {
+    static NO_UPDATE: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+    let (state, _, first, first_key) = at_work("first_person", "tenant-test").await;
+    let (next_id, next_key) = ready_to_sign_in(&state.db, "next_person").await;
+
+    login_impl(&state, login_request("next_person", PASSWORD), &NO_UPDATE)
+        .await
+        .expect("sign-in over the open session");
+
+    assert_eq!(
+        state.session.read().await.current.as_ref().map(|s| s.user.user_id),
+        Some(next_id)
+    );
+    assert!(crate::auth::signing_keys::held_keys(&first).is_empty());
+    assert_eq!(
+        crate::auth::signing_keys::held_key("next_person-sync")
+            .expect("held")
+            .key_id(),
+        next_key
+    );
+    assert_eq!(
+        crate::sync::capture::current_capture_actor(&state.db)
+            .await
+            .expect("actor")
+            .as_deref(),
+        Some("next_person-sync")
+    );
+    let changes = signed_changes(&state.db, &first).await;
+    assert!(
+        changes.contains(&("audit_events".to_string(), Some(first_key.clone()))),
+        "{changes:?}"
+    );
+    assert!(
+        changes.iter().all(|(_, key)| key.as_ref() == Some(&first_key)),
+        "{changes:?}"
+    );
+    crate::auth::signing_keys::release_session_keys();
+}
+
+/// While the last work of a session waits for the database, that session is already closed: none of its
+/// commands can still save something that would have no maker.
+#[tokio::test]
+async fn a_session_is_closed_before_its_last_work_is_signed() {
+    use sea_orm::TransactionTrait;
+    let (state, _, sync_id, key) = at_work("closed_first", "tenant-test").await;
+    // The only connection is taken.
+    let busy = state.db.begin().await.expect("begin");
+    let mut ending = Box::pin(end_replaced_session(&state));
+    assert!(
+        tokio::time::timeout(std::time::Duration::from_millis(100), ending.as_mut())
+            .await
+            .is_err(),
+        "waits for the database"
+    );
+    assert!(state.session.read().await.current.is_none(), "already closed");
+    busy.rollback().await.expect("rollback");
+    ending.await;
+    assert_eq!(
+        signed_changes(&state.db, &sync_id).await,
+        vec![("audit_events".to_string(), Some(key))]
+    );
+}
+
+/// How many audits by `sync_id` are staged, and how many of them `key` signed.
+async fn staged_and_signed(state: &AppState, sync_id: &str, key: &str) -> (i64, i64) {
+    let staged = scalar_i64(
+        &state.db,
+        "SELECT COUNT(*) AS v FROM sync_outbox WHERE entity_type = 'audit_events' AND maker_user_sync_id = ?",
+        vec![sync_id.into()],
+    )
+    .await;
+    let signed = scalar_i64(
+        &state.db,
+        "SELECT COUNT(*) AS v FROM sync_outbox
+          WHERE entity_type = 'audit_events' AND maker_user_sync_id = ? AND signatures_json LIKE ?",
+        vec![sync_id.into(), format!("%{key}%").into()],
+    )
+    .await;
+    (staged, signed)
+}
+
+/// When the app closes, and before an update installs, the work is signed and the key and the capture
+/// actor stay: what is still saved afterwards is that person's, not nobody's. Once an update took its
+/// backup, closing the app writes nothing more.
+#[tokio::test]
+async fn the_app_closing_or_updating_signs_the_work_and_keeps_its_maker() {
+    use std::sync::atomic::AtomicBool;
+    static NO_UPDATE: AtomicBool = AtomicBool::new(false);
+    static INSTALLING: AtomicBool = AtomicBool::new(true);
+    for end in ["app closed", "update"] {
+        let (state, id, sync_id, key) = at_work("closing_work", "tenant-test").await;
+        if end == "update" {
+            sign_work_before_install(&state).await;
+        } else {
+            sign_work_before_exit(&state, &NO_UPDATE).await;
+        }
+        assert_eq!(staged_and_signed(&state, &sync_id, &key).await, (1, 1), "{end}");
+        assert_eq!(
+            crate::auth::signing_keys::held_key(&sync_id).expect("held").key_id(),
+            key,
+            "{end}"
+        );
+        assert!(!nobody_captured(&state).await, "{end}");
+
+        // A save that ends after it.
+        audit_device_trusted(&state.db, id, "fingerprint-later").await;
+        sign_work_before_exit(&state, &INSTALLING).await;
+        assert_eq!(
+            staged_and_signed(&state, &sync_id, &key).await,
+            (1, 1),
+            "{end}: untouched"
+        );
+        crate::sync::capture::drain_capture_journal(&state.db)
+            .await
+            .expect("drain");
+        assert_eq!(
+            staged_and_signed(&state, &sync_id, &key).await,
+            (2, 1),
+            "{end}: still theirs"
+        );
+        crate::auth::signing_keys::release_session_keys();
+    }
+}
