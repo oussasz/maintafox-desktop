@@ -51,7 +51,7 @@ Valid transitions (subset — encode as Rust enum + match):
 | `active` | `closed` | mechanical complete |
 | `closed` | `handed_back` | operations sign-off |
 
-**Illegal:** `handed_back` → any except `cancelled` correction.
+**Illegal:** `handed_back` → any, `cancelled` included (a released permit is final; owner decision 2026-12). A cancellation received from a PC not yet updated is still accepted.
 
 ---
 

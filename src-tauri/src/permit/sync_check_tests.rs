@@ -1001,6 +1001,25 @@ async fn hand_back_suspension_and_revalidation_are_rechecked() {
     .expect("handover");
     let outcome = apply(&db, "work_permits", &wp.entity_sync_id, &handed_back).await;
     assert!(matches!(outcome, ApplyOutcome::Applied), "{outcome:?}");
+
+    // Refused on the screens now, but a PC not yet updated may still cancel a released permit.
+    let cancelled = with(
+        handed_back.clone(),
+        &[
+            ("status", json!("cancelled")),
+            ("cancel_reason", json!("Annulé sur un poste ancien")),
+            ("cancelled_at", json!(now())),
+            ("cancelled_by_sync_id", json!(user_sync(&db, APPLIER).await)),
+        ],
+    );
+    let outcome = apply(&db, "work_permits", &wp.entity_sync_id, &cancelled).await;
+    assert!(matches!(outcome, ApplyOutcome::Applied), "{outcome:?}");
+    assert_eq!(
+        text(&db, &format!("SELECT status FROM work_permits WHERE id = {}", wp.id))
+            .await
+            .as_deref(),
+        Some("cancelled")
+    );
 }
 
 /// A work order started elsewhere arrives before its permit and isolation (still in the inbox):

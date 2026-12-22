@@ -193,7 +193,13 @@ export function isPermitOverdue(
   return Number.isFinite(expiry) && expiry <= now;
 }
 
-const NON_CANCELLABLE: ReadonlySet<string> = new Set(["closed", "cancelled", "expired"]);
+/** Final statuses, refused by `permit::queries::assert_transition_set_status`. */
+const NON_CANCELLABLE: ReadonlySet<string> = new Set([
+  "closed",
+  "handed_back",
+  "cancelled",
+  "expired",
+]);
 
 export function canCancel(status: string): boolean {
   return !NON_CANCELLABLE.has(status);

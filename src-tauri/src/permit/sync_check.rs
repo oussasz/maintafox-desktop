@@ -45,7 +45,8 @@
 //!   order is never removed, its work order is on its equipment, and its node is the one derived
 //!   from them or a level above it, by the local rule (`equipment_change_check`);
 //! - a permit never leaves `closed`, `handed_back`, `cancelled` or `expired` except along the lifecycle
-//!   (`closed` → `handed_back`, `handed_back` → `cancelled`);
+//!   (`closed` → `handed_back`), or `handed_back` → `cancelled`: no PC does it any more, but one not
+//!   yet updated still may, and its permit is received as it is;
 //! - an isolation (`isolation_rule_breach`): verified after it was applied and by someone other than
 //!   the person who applied it; its lock removal verified after verification and by someone other
 //!   than the applier (and, when the permit's type requires the three-person chain, than the
@@ -1712,6 +1713,8 @@ pub(crate) async fn inbound_permit_check(
         return Ok(None);
     }
     if let Some(from) = from {
+        // `handed_back` → `cancelled` is refused on the screens now (`assert_transition_set_status`);
+        // an older PC may still send it.
         let along = matches!((from, to), ("closed", "handed_back") | ("handed_back", "cancelled"));
         if TERMINAL.contains(&from) && !along {
             return conflict(

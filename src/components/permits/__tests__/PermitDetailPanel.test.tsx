@@ -758,6 +758,17 @@ describe("PermitDetailPanel — four-eyes approval", () => {
     expect(screen.queryByTestId("permit-overdue")).toBeNull();
   });
 
+  it("offers no cancellation once the permit is released, and still does before its closure", async () => {
+    await show(permit({ status: "handed_back" }));
+    expect(await screen.findByTestId("permit-status")).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: enPermits.transition.cancel })).toBeNull();
+    cleanup();
+    await show(permit({ status: "active" }));
+    expect(
+      await screen.findByRole("button", { name: enPermits.transition.cancel }),
+    ).toBeInTheDocument();
+  });
+
   it("greys the approve step with the server's four-eyes reason before any click (L4-14)", async () => {
     svc.checkWorkPermitApproval.mockRejectedValueOnce({ code: "PERMIT_APPROVER_IS_SUBMITTER" });
     const p = permit({
