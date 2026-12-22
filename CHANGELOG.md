@@ -22,9 +22,14 @@ The 0.9.5 test version, for internal test PCs only (not for plant data). Release
   `src-tauri/tauri.conf.json`.
 - Every PC of a site must be updated to 0.9.5 together: older versions are refused when they send
   preventive-maintenance or work-order changes without author information (see `KNOWN_LIMITS`).
-
-<!-- TODO(0.9.5 notes): work still in progress, add to the notes when merged: Inspections, Personnel
-and Planification chart visuals, and layout fixes. -->
+- Release notes extended with what merged after the first draft: the "Depuis hier" overview panel and
+  equipment tiles (#474, #468), layout fixes on lists, budget, reference data, reliability and
+  habilitations (#470, #472, #475, #476, #478, #480), the inspection control chart (#469), the
+  planning timeline and crew load (#473, #479), the personnel skill and qualification maps (#477), and
+  the phone work-order execution, parts and failure coding, scan and equipment card, and photos
+  (#471, #481, #482, #483).
+- MTTR and operational availability explanations now say the downtime starts at the machine stop
+  recorded on the breakdown work order (work start if none); no formula changed (#474).
 
 ---
 
