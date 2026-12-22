@@ -152,8 +152,8 @@ pub async fn get_di(id: i64, state: State<'_, AppState>) -> AppResult<DiGetRespo
 
     let transitions = queries::get_di_transition_log(&state.db, id).await?;
     // Only the similar requests the user may open.
-    let similar =
-        queries::get_recent_similar_dis_in_scope(&state.db, di.equipment_id, di.symptom_code_id, 30, &scope).await?;
+    let symptom_id = crate::di::reference_catalog::request_symptom_id(&state.db, id).await?;
+    let similar = queries::get_recent_similar_dis_in_scope(&state.db, di.equipment_id, symptom_id, 30, &scope).await?;
 
     Ok(DiGetResponse {
         di,
