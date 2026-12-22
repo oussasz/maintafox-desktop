@@ -129,6 +129,7 @@ export function PhoneRemovalGate({ children }: { children: ReactNode }) {
       // The ref (not the updater) tells whether this is the first "done": updaters must stay pure.
       if (next.phase === "done" && lastPhase.current !== "done") setRounds((n) => n + 1);
       lastPhase.current = next.phase;
+      forgetIfErased(next);
       setStatus(next);
       if (next.phase === "done" && next.kind === "unbound") setUnboundErased(true);
     };
@@ -143,6 +144,7 @@ export function PhoneRemovalGate({ children }: { children: ReactNode }) {
       .then((current) => {
         // An event that arrived first is newer than this answer.
         if (!cancelled) {
+          forgetIfErased(current);
           setStatus((previous) => previous ?? current);
           lastPhase.current ??= current.phase;
         }
@@ -163,15 +165,6 @@ export function PhoneRemovalGate({ children }: { children: ReactNode }) {
 
   const notice = useMemo(() => ({ oldSlotToRemove: unboundErased }), [unboundErased]);
 
-  // Erasing takes what is only in memory too: the waiting photos, and whose session could be
-  // resumed (the phone may be enrolled for someone else without closing the app).
-  const erased = status?.phase === "erasing" || status?.phase === "done";
-  useEffect(() => {
-    if (!erased) return;
-    clearUnsentPhotos();
-    useAuthInterceptorStore.getState().forgetSession();
-  }, [erased]);
-
   if (status === null) {
     return <RemovalChecking />;
   }
@@ -183,6 +176,17 @@ export function PhoneRemovalGate({ children }: { children: ReactNode }) {
       <Fragment key={rounds}>{children}</Fragment>
     </RemovalNoticeContext.Provider>
   );
+}
+
+/**
+ * Erasing takes what is only in memory too: the waiting photos, and whose session could be resumed
+ * (the phone may be enrolled for someone else without closing the app). Done on every report, not
+ * once: the phone can be erased again in the same run, and a late answer can come in between.
+ */
+function forgetIfErased({ phase }: PhoneRemovalStatus) {
+  if (phase !== "erasing" && phase !== "done") return;
+  clearUnsentPhotos();
+  useAuthInterceptorStore.getState().forgetSession();
 }
 
 const NO_REMOVAL: PhoneRemovalStatus = {

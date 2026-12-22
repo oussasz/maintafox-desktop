@@ -286,8 +286,10 @@ describe("the lock screen", () => {
   it("signs out, after saying what is lost", async () => {
     await openApp();
     const lock = await idleUntilLocked();
+    // Enter in the password field is not a try with an empty field, nor while leaving.
+    fireEvent.submit(lock.getByLabelText("Mot de passe"));
+    fireEvent.change(lock.getByLabelText("Mot de passe"), { target: { value: PASSWORD } });
     fireEvent.click(lock.getByRole("button", { name: "Se déconnecter" }));
-    // Enter in the password field is not a try while leaving, nor with an empty field.
     fireEvent.submit(lock.getByLabelText("Mot de passe"));
     expect(calls("unlock_session")).toHaveLength(0);
     expect(lock.getByText("Une demande non encore envoyée sera perdue.")).toBeTruthy();
@@ -429,7 +431,7 @@ describe("a session that ended", () => {
     expect(screen.queryByLabelText("Objet")).toBeNull();
   });
 
-  it("is no one's once the phone was erased: the next person gets the plain sign-in", async () => {
+  it("is no one's once the phone was erased, each time: the next person gets the plain sign-in", async () => {
     await openApp();
     const emit = async (phase: string) => {
       const next = {
@@ -448,12 +450,19 @@ describe("a session that ended", () => {
         }
       });
     };
-    session = null;
-    await emit("erasing");
-    await emit("done");
-    expect(await screen.findByLabelText("Nom d'utilisateur")).toBeTruthy();
-    expect(screen.queryByText("Karim Benali")).toBeNull();
-    expect(screen.queryByRole("dialog")).toBeNull();
+    for (let erase = 0; erase < 2; erase += 1) {
+      session = null;
+      await emit("erasing");
+      await emit("done");
+      const username = await screen.findByLabelText("Nom d'utilisateur");
+      expect(screen.queryByText("Karim Benali")).toBeNull();
+      expect(screen.queryByRole("dialog")).toBeNull();
+      // Used again in the same run, then erased again.
+      fireEvent.change(username, { target: { value: "k.benali" } });
+      fireEvent.change(screen.getByLabelText("Mot de passe"), { target: { value: PASSWORD } });
+      fireEvent.click(screen.getByRole("button", { name: "Se connecter" }));
+      await screen.findByRole("button", { name: /Contrôle des courroies/ });
+    }
   });
 
   it("is no longer theirs to save photos in, although the engine still reports the lock", async () => {
