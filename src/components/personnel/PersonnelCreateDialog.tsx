@@ -31,6 +31,7 @@ import { useModuleCapabilities } from "@/hooks/use-module-capabilities";
 import { usePermissions } from "@/hooks/use-permissions";
 import { useAppToast } from "@/hooks/use-toast";
 import { appErrorReason } from "@/lib/app-error";
+import { formatOrgNodeLabel } from "@/lib/display";
 import { usePermissionsLoading, useReadableLists } from "@/lib/list-access";
 import { isModuleCapabilityAllowed } from "@/lib/module-capability";
 import { cn } from "@/lib/utils";
@@ -821,7 +822,7 @@ export function PersonnelCreateDialog() {
                   <option value="">—</option>
                   {entityNodes.map((n) => (
                     <option key={n.node_id} value={n.node_id}>
-                      {n.code} — {n.name}
+                      {formatOrgNodeLabel(n.code, n.name)}
                     </option>
                   ))}
                 </select>

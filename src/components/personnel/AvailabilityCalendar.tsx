@@ -47,7 +47,7 @@ import { mfLayout } from "@/design-system/tokens";
 import { useFormatters } from "@/hooks/use-formatters";
 import { usePermissions } from "@/hooks/use-permissions";
 import { appErrorReason } from "@/lib/app-error";
-import { formatPersonLabel } from "@/lib/display";
+import { formatOrgNodeLabel, formatPersonLabel } from "@/lib/display";
 import { cn } from "@/lib/utils";
 import { getOrgDesignerSnapshot } from "@/services/org-designer-service";
 import {
@@ -515,7 +515,7 @@ export const AvailabilityCalendar = forwardRef<
         value: filterEntityId != null ? String(filterEntityId) : null,
         options: entityNodes.map((n) => ({
           value: String(n.node_id),
-          label: n.code ? `${n.code} — ${n.name}` : n.name,
+          label: formatOrgNodeLabel(n.code, n.name),
         })),
         onChange: (v) => setFilterEntityId(v ? Number(v) : null),
       },

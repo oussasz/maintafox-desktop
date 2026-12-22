@@ -44,6 +44,7 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { mfLayout } from "@/design-system/tokens";
 import { type Tone, toneOf } from "@/design-system/tone";
 import { usePermissions } from "@/hooks/use-permissions";
+import { formatOrgNodeLabel } from "@/lib/display";
 import { cn } from "@/lib/utils";
 import { getOrgDesignerSnapshot } from "@/services/org-designer-service";
 import { listPositions } from "@/services/personnel-service";
@@ -268,7 +269,7 @@ export function PersonnelPage() {
         label: t("filters.entity"),
         options: entityNodes.map((n) => ({
           value: String(n.node_id),
-          label: `${n.code} — ${n.name}`,
+          label: formatOrgNodeLabel(n.code, n.name),
         })),
         value: entityValue,
         onChange: handleEntityFilter,

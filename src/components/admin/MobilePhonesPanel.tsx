@@ -36,6 +36,7 @@ import {
 } from "@/components/ui/select";
 import { useFormatters } from "@/hooks/use-formatters";
 import { isStepUpCancelled, useStepUp } from "@/hooks/use-step-up";
+import { visibleOrgCode } from "@/lib/display";
 import {
   type EnrolmentCandidates,
   type IssuedMobileEnrolment,
@@ -313,7 +314,7 @@ function EnrolDialog({
                       <SelectContent>
                         {(candidates?.sites ?? []).map((s) => (
                           <SelectItem key={s.node_id} value={String(s.node_id)}>
-                            {s.label} ({s.code})
+                            {visibleOrgCode(s.code) ? `${s.label} (${s.code})` : s.label}
                           </SelectItem>
                         ))}
                       </SelectContent>

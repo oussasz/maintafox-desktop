@@ -22,6 +22,7 @@ import {
 import { exportImage, isExportCancelled, printHtml, saveBlobWithDialog } from "@/export";
 import { useFormatters } from "@/hooks/use-formatters";
 import { describeAppError } from "@/lib/app-error";
+import { visibleOrgCode } from "@/lib/display";
 import { pushAppToast } from "@/store/app-toast-store";
 import { useOrgDesignerStore } from "@/stores/org-designer-store";
 import type { OrgDesignerNodeRow } from "@shared/ipc-types";
@@ -74,7 +75,9 @@ export function OrgExportMenu({ treeContainerId }: OrgExportMenuProps) {
   };
 
   const parentCode = (node: OrgDesignerNodeRow) =>
-    node.parent_id != null ? (nodes.find((n) => n.node_id === node.parent_id)?.code ?? "") : "";
+    node.parent_id != null
+      ? visibleOrgCode(nodes.find((n) => n.node_id === node.parent_id)?.code)
+      : "";
 
   const handlePrint = async () => {
     if (!hasNodes) return;
@@ -82,7 +85,7 @@ export function OrgExportMenu({ treeContainerId }: OrgExportMenuProps) {
       .map(
         (n) => `<tr>
   <td style="padding-left:${n.depth * PRINT_INDENT_PX + 4}px">${escapeHtml(n.name)}</td>
-  <td class="mono">${escapeHtml(n.code)}</td>
+  <td class="mono">${escapeHtml(visibleOrgCode(n.code))}</td>
   <td>${escapeHtml(n.node_type_label)}</td>
   <td>${escapeHtml(orgNodeStatusLabel(t, n.status))}</td>
   <td class="num">${escapeHtml(formatNumber(n.child_count))}</td>
@@ -163,7 +166,7 @@ ${rows}
     ];
     const rows = nodes.map((n) =>
       [
-        n.code,
+        visibleOrgCode(n.code),
         n.name,
         n.node_type_label,
         parentCode(n),

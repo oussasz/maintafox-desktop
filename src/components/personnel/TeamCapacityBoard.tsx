@@ -28,6 +28,7 @@ import { mfInput, mfLayout } from "@/design-system/tokens";
 import { useFormatters } from "@/hooks/use-formatters";
 import { usePermissions } from "@/hooks/use-permissions";
 import { appErrorReason } from "@/lib/app-error";
+import { formatOrgNodeLabel } from "@/lib/display";
 import { cn } from "@/lib/utils";
 import { getOrgDesignerSnapshot } from "@/services/org-designer-service";
 import {
@@ -228,7 +229,7 @@ export const TeamCapacityBoard = forwardRef<TeamCapacityBoardHandle, TeamCapacit
           label: t("filters.entity"),
           options: entityNodes.map((n) => ({
             value: String(n.node_id),
-            label: `${n.code} — ${n.name}`,
+            label: formatOrgNodeLabel(n.code, n.name),
           })),
           value: filterEntityId != null ? String(filterEntityId) : null,
           onChange: (val) => setFilterEntityId(val ? Number(val) : null),
@@ -345,8 +346,7 @@ export const TeamCapacityBoard = forwardRef<TeamCapacityBoardHandle, TeamCapacit
           header: t("crews.form.site"),
           cell: ({ row }) => {
             const { node_code, node_name } = row.original;
-            if (node_code && node_name) return `${node_code} — ${node_name}`;
-            return node_name ?? node_code ?? "—";
+            return formatOrgNodeLabel(node_code, node_name);
           },
         },
         {
@@ -540,7 +540,7 @@ export const TeamCapacityBoard = forwardRef<TeamCapacityBoardHandle, TeamCapacit
                   <option value="">—</option>
                   {entityNodes.map((n) => (
                     <option key={n.node_id} value={n.node_id}>
-                      {n.code} — {n.name}
+                      {formatOrgNodeLabel(n.code, n.name)}
                     </option>
                   ))}
                 </select>

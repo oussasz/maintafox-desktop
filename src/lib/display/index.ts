@@ -40,12 +40,24 @@ export function formatPersonLabel(
   return r ? `${primary} (${r})` : primary;
 }
 
-/** Org node label: `CODE — Name` (Phase 1; full path later). */
+/**
+ * Prefix of the code given to the company's top unit at activation (see `tenant_bootstrap.rs`):
+ * an internal identifier the user never chose.
+ */
+export const GENERATED_ROOT_CODE_PREFIX = "TENANT-ROOT-";
+
+/** An org unit's code as people may see it: empty for the generated one. */
+export function visibleOrgCode(code: string | null | undefined): string {
+  const c = trimOrEmpty(code);
+  return c.startsWith(GENERATED_ROOT_CODE_PREFIX) ? "" : c;
+}
+
+/** Org node label: `CODE — Name`, the name alone for the generated code (Phase 1; full path later). */
 export function formatOrgNodeLabel(
   code: string | null | undefined,
   name: string | null | undefined,
 ): string {
-  return formatAssetLabel(code, name);
+  return formatAssetLabel(visibleOrgCode(code), name);
 }
 
 /**

@@ -21,6 +21,7 @@
     "titleRoot": "Add root org node",
     "titleChild": "Add child org node",
     "parentHint": "Parent: {{name}} ({{code}})",
+    "parentHintNameOnly": "Parent: {{name}}",
     "hintRoot": "Creates a node in the draft organization tree. Publish promotes the draft tree to production.",
     "codeLabel": "Code",
     "nameLabel": "Name",

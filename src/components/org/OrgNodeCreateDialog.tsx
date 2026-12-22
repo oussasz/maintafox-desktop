@@ -27,6 +27,7 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
+import { visibleOrgCode } from "@/lib/display";
 import { createOrgNode } from "@/services/org-node-service";
 import { listOrgNodeTypes, listOrgRelationshipRules } from "@/services/org-service";
 import type { OrgDesignerNodeRow, OrgNodeType, OrgRelationshipRule } from "@shared/ipc-types";
@@ -160,7 +161,9 @@ export function OrgNodeCreateDialog({
             </DialogTitle>
             <DialogDescription>
               {mode === "child" && parentNode
-                ? t("createNode.parentHint", { name: parentNode.name, code: parentNode.code })
+                ? visibleOrgCode(parentNode.code)
+                  ? t("createNode.parentHint", { name: parentNode.name, code: parentNode.code })
+                  : t("createNode.parentHintNameOnly", { name: parentNode.name })
                 : t("createNode.hintRoot")}
             </DialogDescription>
           </DialogHeader>

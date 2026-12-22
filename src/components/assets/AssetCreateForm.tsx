@@ -40,6 +40,7 @@ import { ListAccessNote } from "@/components/ui/list-access-note";
 import { useUnsavedFormGuard } from "@/components/ui/unsaved-changes-guard";
 import { useAppToast } from "@/hooks/use-toast";
 import { appErrorReason } from "@/lib/app-error";
+import { visibleOrgCode } from "@/lib/display";
 import { useZodForm } from "@/lib/form-helpers";
 import { useCanReadList } from "@/lib/list-access";
 import { assetCreateSchema } from "@/schemas/asset-create.schema";
@@ -196,7 +197,7 @@ export function AssetCreateForm() {
       orgNodes.map((n) => ({
         value: String(n.node.id),
         label: n.node.name,
-        description: n.node.code,
+        description: visibleOrgCode(n.node.code),
       })),
     [orgNodes],
   );

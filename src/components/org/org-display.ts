@@ -9,6 +9,7 @@
 import type { TFunction } from "i18next";
 
 import { describeAppError } from "@/lib/app-error";
+import { GENERATED_ROOT_CODE_PREFIX } from "@/lib/display";
 import type {
   LookupValueOption,
   OrgDesignerNodeRow,
@@ -34,7 +35,7 @@ export function orgNodeStatusLabel(t: TFunction<"org">, status: string): string 
  * `tenant_bootstrap.rs`): an internal identifier the user never chose, so screens hide it.
  */
 export function isTechnicalRootCode(node: Pick<OrgDesignerNodeRow, "parent_id" | "code">): boolean {
-  return node.parent_id == null && node.code.startsWith("TENANT-ROOT-");
+  return node.parent_id == null && node.code.startsWith(GENERATED_ROOT_CODE_PREFIX);
 }
 
 /** Units from the top of the structure down to `nodeId` (inclusive). */

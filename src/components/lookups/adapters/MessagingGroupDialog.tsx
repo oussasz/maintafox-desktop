@@ -23,6 +23,7 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
+import { visibleOrgCode } from "@/lib/display";
 import {
   type GroupMemberKind,
   type MessagingGroup,
@@ -38,7 +39,13 @@ interface OrgUnitOption {
 }
 
 function memberOf(m: MessagingGroup["members"][number]): RecipientOption {
-  return { kind: m.kind, id: m.ref_id, label: m.label, detail: m.code, member_count: null };
+  return {
+    kind: m.kind,
+    id: m.ref_id,
+    label: m.label,
+    detail: visibleOrgCode(m.code) || null,
+    member_count: null,
+  };
 }
 
 export function MessagingGroupDialog({

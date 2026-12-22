@@ -7,6 +7,7 @@ import { diStatusToI18nKey } from "@/components/di/status-meta";
 import { Timeline } from "@/components/timeline";
 import type { TimelineEntry } from "@/components/timeline";
 import { useFormatters } from "@/hooks/use-formatters";
+import { visibleOrgCode } from "@/lib/display";
 import { statusToI18nKey } from "@/utils/wo-status";
 import type { AssetHistoryEvent } from "@shared/ipc-types";
 
@@ -109,7 +110,9 @@ function orgMoveDescription(event: AssetHistoryEvent, t: TranslateFn): string | 
   const label = (prefix: "from" | "to") => {
     const code = event.metadata?.[`${prefix}_node_code`];
     const name = event.metadata?.[`${prefix}_node_name`];
-    return [code, name].filter((v): v is string => typeof v === "string" && v !== "").join(" — ");
+    return [typeof code === "string" ? visibleOrgCode(code) : "", name]
+      .filter((v): v is string => typeof v === "string" && v !== "")
+      .join(" — ");
   };
   const from = label("from");
   const to = label("to");
