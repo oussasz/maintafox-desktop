@@ -1,10 +1,12 @@
-import { fireEvent, render, screen } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 
 import { WoCompletionDialog } from "@/components/wo/WoCompletionDialog";
 import type { WorkOrder } from "@shared/ipc-types";
 
-vi.mock("react-i18next", () => ({ useTranslation: () => ({ t: (key: string) => key }) }));
+vi.mock("react-i18next", () => ({
+  useTranslation: () => ({ t: (key: string) => key, i18n: { language: "en" } }),
+}));
 vi.mock("@/hooks/use-session", () => ({ useSession: () => ({ info: { user_id: 1 } }) }));
 vi.mock("@/services/wo-execution-service", () => ({
   getPlanAdherence: vi.fn().mockRejectedValue(new Error("none")),
@@ -46,5 +48,51 @@ describe("WoCompletionDialog", () => {
     expect(
       screen.queryByRole("button", { name: "completion.completeInCloseout" }),
     ).not.toBeInTheDocument();
+  });
+
+  it("keeps what was typed for the same order after a detour to the Closeout tab only", async () => {
+    gates.evaluateWoCompletionGates.mockResolvedValue([
+      { code: "SYMPTOM", required: true, passed: false },
+    ]);
+    const onCompleteInCloseout = vi.fn();
+    const dialog = (order: WorkOrder) => (
+      <WoCompletionDialog wo={order} onCompleteInCloseout={onCompleteInCloseout} />
+    );
+    const { rerender } = render(dialog(wo));
+    const reopen = (order: WorkOrder) => {
+      store.showCompletionDialog = false;
+      rerender(dialog(order));
+      store.showCompletionDialog = true;
+      rerender(dialog(order));
+    };
+    const toForm = async () => {
+      const next = await screen.findByRole("button", { name: "completion.summary.confirm" });
+      await waitFor(() => expect(next).toBeEnabled());
+      fireEvent.click(next);
+    };
+    const report = () => screen.getByLabelText("completion.report");
+    const hours = () => screen.getByLabelText("completion.hoursWorked");
+
+    await toForm();
+    fireEvent.change(report(), { target: { value: "Roulement remplacé" } });
+    fireEvent.change(hours(), { target: { value: "3" } });
+    fireEvent.blur(hours());
+    fireEvent.click(await screen.findByRole("button", { name: "completion.completeInCloseout" }));
+
+    reopen(wo);
+    await toForm();
+    expect(report()).toHaveValue("Roulement remplacé");
+    expect(hours()).toHaveValue("3");
+
+    // Left without that button: the next opening starts empty.
+    reopen(wo);
+    await toForm();
+    expect(report()).toHaveValue("");
+
+    fireEvent.change(report(), { target: { value: "Pompe" } });
+    fireEvent.click(await screen.findByRole("button", { name: "completion.completeInCloseout" }));
+    reopen({ ...wo, id: 8 });
+    await toForm();
+    expect(report()).toHaveValue("");
   });
 });

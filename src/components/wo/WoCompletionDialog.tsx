@@ -7,7 +7,7 @@
  */
 
 import { CheckCircle } from "lucide-react";
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 
 import { Button } from "@/components/ui/button";
@@ -193,6 +193,8 @@ export function WoCompletionDialog({ wo, onCompleteInCloseout }: WoCompletionDia
   const [actualEnd, setActualEnd] = useState(() => toDatetimeLocal(new Date()));
   const [hoursWorked, setHoursWorked] = useState("");
   const [conclusion, setConclusion] = useState("");
+  // The order whose entries are kept: set only when leaving to fill in the Closeout tab.
+  const keepEntriesFor = useRef<number | null>(null);
 
   const loadGates = useCallback(async () => {
     setGatesLoading(true);
@@ -208,9 +210,13 @@ export function WoCompletionDialog({ wo, onCompleteInCloseout }: WoCompletionDia
   useEffect(() => {
     if (!showCompletionDialog) return;
     setStep("summary");
-    setActualEnd(toDatetimeLocal(new Date()));
-    setHoursWorked("");
-    setConclusion("");
+    const keepEntries = keepEntriesFor.current === wo.id;
+    keepEntriesFor.current = null;
+    if (!keepEntries) {
+      setActualEnd(toDatetimeLocal(new Date()));
+      setHoursWorked("");
+      setConclusion("");
+    }
     setAdherenceLoading(true);
     void getPlanAdherence(wo.id)
       .then(setAdherence)
@@ -335,6 +341,7 @@ export function WoCompletionDialog({ wo, onCompleteInCloseout }: WoCompletionDia
             variant="outline"
             className="w-full"
             onClick={() => {
+              keepEntriesFor.current = wo.id;
               closeCompletionDialog();
               onCompleteInCloseout();
             }}
