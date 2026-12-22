@@ -10,14 +10,14 @@ use sea_orm_migration::MigratorTrait;
 
 use crate::errors::AppError;
 use crate::personnel::calendar::{
-    list_holidays, set_site_work_week, upsert_holiday, SiteWorkWeekInput, WorkCalendarHolidayFilter,
+    list_holidays, set_site_work_week, shared_rest_days, upsert_holiday, SiteWorkWeekInput, WorkCalendarHolidayFilter,
     WorkCalendarHolidayUpsertInput,
 };
 use crate::personnel::capacity::{person_capacity_range, team_capacity_hours, team_capacity_range};
 use crate::personnel::timetable::{
-    confirm_team_schedule_review, list_class_versions, list_team_schedule, set_team_schedule, upsert_class_version,
-    upsert_personnel_schedule_exception, PersonnelScheduleExceptionInput, ScheduleClassVersionInput, ScheduleCycleDay,
-    TeamScheduleAssignmentInput,
+    align_default_timetable_with_site_week, confirm_team_schedule_review, list_class_versions, list_team_schedule,
+    set_team_schedule, upsert_class_version, upsert_personnel_schedule_exception, PersonnelScheduleExceptionInput,
+    ScheduleClassVersionInput, ScheduleCycleDay, TeamScheduleAssignmentInput,
 };
 
 /// Monday 2026-10-12 … Sunday 2026-10-18 (Friday 16 and Saturday 17 are the site's rest days).
@@ -732,4 +732,154 @@ async fn upgrade_keeps_capacity_rules_as_classes_to_review_and_assumes_no_hours(
 
     let reviewed = confirm_team_schedule_review(&db, team_a).await.expect("review");
     assert!(reviewed.iter().all(|l| l.review_status.is_none()));
+}
+
+// ── Default day timetable of a new company ──────────────────────────────────────────────────
+
+/// Id of the delivered day timetable.
+async fn delivered_day_class(db: &DatabaseConnection) -> i64 {
+    scalar_i64(
+        db,
+        "SELECT v.reference_value_id FROM schedule_class_versions v \
+         JOIN reference_values rv ON rv.id = v.reference_value_id WHERE rv.code = 'DAY_SHIFT'",
+    )
+    .await
+}
+
+/// Rest days (ISO weekdays) of the delivered timetable, in its version and in its weekly rows.
+async fn delivered_rest_days(db: &DatabaseConnection) -> (Vec<i64>, Vec<i64>) {
+    let class_id = delivered_day_class(db).await;
+    let versions = list_class_versions(db, Some(class_id)).await.expect("versions");
+    assert_eq!(versions.len(), 1);
+    let version = versions[0]
+        .days
+        .iter()
+        .filter(|x| x.is_rest_day)
+        .map(|x| x.cycle_day)
+        .collect();
+    let weekly_rows = crate::reference::schedule_patterns::load_details(db, class_id)
+        .await
+        .expect("weekly rows")
+        .iter()
+        .filter(|x| x.is_rest_day)
+        .map(|x| x.day_of_week)
+        .collect();
+    (version, weekly_rows)
+}
+
+#[tokio::test]
+async fn a_new_company_works_sunday_to_thursday() {
+    let (db, team) = setup().await;
+    assert!(align_default_timetable_with_site_week(&db).await.expect("align"));
+    assert_eq!(delivered_rest_days(&db).await, (vec![5, 6], vec![5, 6]));
+
+    let p = add_person(&db, "NEW-1", team, None).await;
+    link_team(&db, team, delivered_day_class(&db).await, "2026-01-01").await;
+    let minutes: Vec<i64> = person_capacity_range(&db, p, d(12), d(18))
+        .await
+        .expect("week")
+        .iter()
+        .map(|x| x.available_minutes)
+        .collect();
+    // Monday to Thursday, nothing on Friday and Saturday, Sunday.
+    assert_eq!(minutes, vec![480, 480, 480, 480, 0, 0, 480]);
+
+    // Once per company: a second call finds an edited timetable.
+    assert!(!align_default_timetable_with_site_week(&db).await.expect("again"));
+}
+
+#[tokio::test]
+async fn the_default_timetable_follows_the_site_week_of_the_company() {
+    let (db, _) = setup().await;
+    exec(
+        &db,
+        "UPDATE site_work_weeks SET weekend_days = '6,7' WHERE entity_id IS NULL",
+    )
+    .await;
+    assert!(
+        !align_default_timetable_with_site_week(&db).await.expect("align"),
+        "a Saturday-Sunday rest is what the timetable already says"
+    );
+    assert_eq!(delivered_rest_days(&db).await, (vec![6, 7], vec![6, 7]));
+}
+
+#[tokio::test]
+async fn an_edited_or_used_default_timetable_is_never_changed() {
+    let edits = [
+        "UPDATE schedule_class_versions SET row_version = 2",
+        "UPDATE schedule_class_versions SET review_status = NULL",
+        "UPDATE schedule_class_versions SET note = 'Horaire du site'",
+        "UPDATE schedule_details SET shift_end = '15:00' WHERE day_of_week = 1",
+        "INSERT INTO personnel (employee_code, full_name, availability_status, home_schedule_reference_value_id) \
+         SELECT 'USE-1', 'Tech', 'available', reference_value_id FROM schedule_class_versions",
+        "INSERT INTO team_schedule_assignments (entity_sync_id, team_id, schedule_reference_value_id, effective_from, \
+         created_at, updated_at) SELECT 'use-link', t.id, v.reference_value_id, '2026-01-01', datetime('now'), \
+         datetime('now') FROM schedule_class_versions v JOIN teams t ON t.code = 'EQ-MEC'",
+    ];
+    for edit in edits {
+        let (db, _) = setup().await;
+        exec(&db, edit).await;
+        assert!(
+            !align_default_timetable_with_site_week(&db).await.expect("align"),
+            "{edit}"
+        );
+        assert_eq!(delivered_rest_days(&db).await, (vec![6, 7], vec![6, 7]), "{edit}");
+    }
+}
+
+/// The correction made when the company is founded reaches a second PC, whose own delivered row
+/// says Monday to Friday, without a conflict; nothing is left to send back.
+#[tokio::test]
+async fn the_second_pc_of_a_company_receives_the_corrected_timetable() {
+    use crate::sync::test_support::{started_device_db, TestServer};
+
+    let first = started_device_db().await;
+    let second = started_device_db().await;
+    let mut server = TestServer::new();
+    assert!(align_default_timetable_with_site_week(&first).await.expect("align"));
+    assert_eq!(delivered_rest_days(&second).await, (vec![6, 7], vec![6, 7]));
+
+    let sent = server.exchange("first", &first).await;
+    assert_eq!(sent.conflicts, 0);
+    let received = server.exchange("second", &second).await;
+    assert_eq!(received.conflicts, 0);
+    assert_eq!(received.materialized.conflicts, 0);
+    assert!(
+        received.materialized.errors.is_empty(),
+        "{:?}",
+        received.materialized.errors
+    );
+    assert_eq!(delivered_rest_days(&second).await, (vec![5, 6], vec![5, 6]));
+    assert_eq!(server.exchange("second", &second).await.sent, 0);
+}
+
+#[tokio::test]
+async fn shared_rest_days_are_off_on_every_site() {
+    let (db, _) = setup().await;
+    exec(
+        &db,
+        "INSERT INTO site_work_weeks (entity_sync_id, entity_id, effective_from, weekend_days, created_at, updated_at) \
+         VALUES ('cap-week-shop', 2, '2026-01-01', '6,7', datetime('now'), datetime('now'))",
+    )
+    .await;
+    exec(
+        &db,
+        "INSERT INTO work_calendar_holidays (entity_sync_id, holiday_date, label, entity_id, is_active, created_at, \
+         updated_at) VALUES ('cap-all', '2026-10-13', 'Fête', NULL, 1, datetime('now'), datetime('now')), \
+         ('cap-shop', '2026-10-14', 'Fête locale', 2, 1, datetime('now'), datetime('now'))",
+    )
+    .await;
+    // Site 1 follows every site's week (Friday, Saturday); workshop 2 rests Saturday, Sunday.
+    for (sites, expected) in [
+        (vec![Some(1)], vec![d(13), d(16), d(17)]),
+        (vec![None], vec![d(13), d(16), d(17)]),
+        (vec![Some(2)], vec![d(13), d(14), d(17), d(18)]),
+        (vec![Some(1), Some(2)], vec![d(13), d(17)]),
+        (vec![], vec![]),
+    ] {
+        let days = shared_rest_days(&db, &sites.iter().copied().collect(), d(12), d(18))
+            .await
+            .expect("rest days");
+        assert_eq!(days.into_iter().collect::<Vec<_>>(), expected, "{sites:?}");
+    }
 }

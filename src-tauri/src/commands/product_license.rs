@@ -1424,6 +1424,7 @@ pub(crate) async fn bootstrap_initial_tenant_admin_in(
         .await?;
         crate::auth::builtin_admin::record_first_administrator_in(&txn, &entity_sync_id).await?;
         crate::sync::plant_join::forget(&txn).await?;
+        crate::personnel::timetable::align_default_timetable_with_site_week(&txn).await?;
         txn.commit().await?;
         Ok::<(), AppError>(())
     }

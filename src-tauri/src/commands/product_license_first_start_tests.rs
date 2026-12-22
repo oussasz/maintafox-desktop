@@ -105,6 +105,25 @@ async fn administrator_count(db: &DatabaseConnection) -> i64 {
     .expect("row")
 }
 
+/// Creating the first administrator founds the company: its day timetable then works the days its
+/// site week works.
+#[tokio::test]
+async fn a_founded_company_gets_a_day_timetable_on_its_site_week() {
+    let db = activated_plant_with_admin().await;
+    let versions = crate::personnel::timetable::list_class_versions(&db, None)
+        .await
+        .expect("timetables");
+    assert_eq!(versions.len(), 1, "one delivered timetable");
+    let rest: Vec<i64> = versions[0]
+        .days
+        .iter()
+        .filter(|day| day.is_rest_day)
+        .map(|day| day.cycle_day)
+        .collect();
+    assert_eq!(rest, vec![5, 6], "Friday and Saturday");
+    assert_eq!(versions[0].working_days_per_cycle, 5);
+}
+
 #[tokio::test]
 async fn the_first_administrator_is_created_once() {
     let db = crate::db::test_db::seeded().await;
