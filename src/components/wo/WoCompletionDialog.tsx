@@ -195,6 +195,8 @@ export function WoCompletionDialog({ wo, onCompleteInCloseout }: WoCompletionDia
   const [conclusion, setConclusion] = useState("");
   // The order whose entries are kept: set only when leaving to fill in the Closeout tab.
   const keepEntriesFor = useRef<number | null>(null);
+  // An end date nobody typed is only the "now" of an earlier opening: it is never kept.
+  const endEdited = useRef(false);
 
   const loadGates = useCallback(async () => {
     setGatesLoading(true);
@@ -212,8 +214,9 @@ export function WoCompletionDialog({ wo, onCompleteInCloseout }: WoCompletionDia
     setStep("summary");
     const keepEntries = keepEntriesFor.current === wo.id;
     keepEntriesFor.current = null;
+    if (!keepEntries) endEdited.current = false;
+    if (!endEdited.current) setActualEnd(toDatetimeLocal(new Date()));
     if (!keepEntries) {
-      setActualEnd(toDatetimeLocal(new Date()));
       setHoursWorked("");
       setConclusion("");
     }
@@ -308,7 +311,10 @@ export function WoCompletionDialog({ wo, onCompleteInCloseout }: WoCompletionDia
               <DateTimeField
                 id="wo-complete-end"
                 value={actualEnd}
-                onChange={(v) => setActualEnd(v)}
+                onChange={(v) => {
+                  endEdited.current = true;
+                  setActualEnd(v);
+                }}
               />
             </div>
             <div className="space-y-1">

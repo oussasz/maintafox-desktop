@@ -95,4 +95,42 @@ describe("WoCompletionDialog", () => {
     await toForm();
     expect(report()).toHaveValue("");
   });
+
+  it("keeps a typed end date through the Closeout detour, never the automatic one", async () => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    try {
+      vi.setSystemTime(new Date(2026, 9, 1, 8, 0));
+      store.showCompletionDialog = true;
+      gates.evaluateWoCompletionGates.mockResolvedValue([
+        { code: "SYMPTOM", required: true, passed: false },
+      ]);
+      const dialog = () => <WoCompletionDialog wo={wo} onCompleteInCloseout={vi.fn()} />;
+      const { rerender } = render(dialog());
+      const detour = async () => {
+        fireEvent.click(
+          await screen.findByRole("button", { name: "completion.completeInCloseout" }),
+        );
+        store.showCompletionDialog = false;
+        rerender(dialog());
+        store.showCompletionDialog = true;
+        rerender(dialog());
+        const next = await screen.findByRole("button", { name: "completion.summary.confirm" });
+        await waitFor(() => expect(next).toBeEnabled());
+        fireEvent.click(next);
+      };
+      const time = () => document.getElementById("wo-complete-end-time") as HTMLInputElement;
+
+      vi.setSystemTime(new Date(2026, 9, 1, 11, 30));
+      await detour();
+      expect(time()).toHaveValue("11:30");
+
+      fireEvent.change(time(), { target: { value: "10:15" } });
+      fireEvent.blur(time());
+      vi.setSystemTime(new Date(2026, 9, 1, 14, 0));
+      await detour();
+      expect(time()).toHaveValue("10:15");
+    } finally {
+      vi.useRealTimers();
+    }
+  });
 });
