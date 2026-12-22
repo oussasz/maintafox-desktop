@@ -435,12 +435,7 @@ async fn start_signing_session(
     {
         Ok(key) => {
             let key = crate::auth::signing_keys::hold_session_key(key, session_expires_at);
-            crate::sync::signing::spawn_enrolment_if_needed(
-                db.clone(),
-                key,
-                password.to_string(),
-                crate::sync::signing::EnrolTiming::AtOnce,
-            );
+            crate::sync::signing::spawn_enrolment_if_needed(db.clone(), key, password.to_string());
         }
         Err(e) => tracing::warn!(error = %e, "auth::signing key not unlocked; changes stay unsigned"),
     }

@@ -905,7 +905,7 @@ pub async fn change_password_and_rotate(
     change: OwnPasswordChange<'_>,
 ) -> crate::errors::AppResult<()> {
     use crate::auth::signing_keys;
-    use crate::sync::signing::{self, EnrolTiming};
+    use crate::sync::signing;
     use sea_orm::TransactionTrait;
     let OwnPasswordChange {
         new_password,
@@ -975,16 +975,11 @@ pub async fn change_password_and_rotate(
     if let Some((key, _)) = replacement {
         let replaced = signing_keys::held_key(key.user_sync_id());
         let key = signing_keys::hold_replacement_key(key, current.expires_at);
-        signing::spawn_enrolment_if_needed(
-            db.clone(),
-            key,
-            new_password.to_string(),
-            EnrolTiming::AfterPasswordChange,
-        );
+        signing::spawn_enrolment_if_needed(db.clone(), key, new_password.to_string());
         // The change waits for the replaced key when the server does not know it yet: tried again
         // with the password the user just proved, which the server still has.
         if let (Some(replaced), Some(password)) = (replaced, current_password) {
-            signing::spawn_enrolment_if_needed(db.clone(), replaced, password.to_string(), EnrolTiming::AtOnce);
+            signing::spawn_enrolment_if_needed(db.clone(), replaced, password.to_string());
         }
     }
     current.session_db_id = new_id;

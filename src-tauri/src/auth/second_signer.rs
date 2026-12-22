@@ -205,12 +205,7 @@ async fn bind_or_release_cosigner(db: &DatabaseConnection, sync_id: &str, record
                 }
             }
             if let Some(password) = password {
-                crate::sync::signing::spawn_enrolment_if_needed(
-                    db.clone(),
-                    key,
-                    password,
-                    crate::sync::signing::EnrolTiming::AtOnce,
-                );
+                crate::sync::signing::spawn_enrolment_if_needed(db.clone(), key, password);
             }
         }
         _ => {

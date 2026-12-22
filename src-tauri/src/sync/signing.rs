@@ -10,7 +10,7 @@
 //! - **Password change** (§6): the server revokes every key of a user from the change of their
 //!   password on. The change itself, and what is before it in the outbox, are signed with the key
 //!   it replaces; what comes after waits for the new key, enrolled once the server accepted the
-//!   change ([`key_standing`], [`spawn_enrolment_if_needed`]).
+//!   change ([`key_standing`], [`enrol_when_account_reaches_server`]).
 //! - **Holding back**: an item with a maker that is not signed by them yet is not sent, nor are
 //!   the later changes of the same record (they are built on it). It waits for the maker's next
 //!   sign-in on this PC. Likewise an item that sets or changes an author field (or what that
@@ -220,10 +220,15 @@ pub(crate) fn required_cosigner_fields(
     required
 }
 
-/// The payload of the version this item was built on, as the server last knew it from this PC:
-/// the latest earlier outbox item of the record, or the latest version received from the server,
+/// The payload of the version an outbox item was built on, as the server last knew it from this PC:
+/// the latest item of the record before `before_id`, or the latest version received from the server,
 /// whichever is newer. `None` when the record is new to the server (or its last version deletes it).
-async fn previous_payload(conn: &impl ConnectionTrait, item: &PendingItem) -> AppResult<Option<String>> {
+async fn previous_payload(
+    conn: &impl ConnectionTrait,
+    entity_type: &str,
+    entity_sync_id: &str,
+    before_id: i64,
+) -> AppResult<Option<String>> {
     let row = conn
         .query_one(Statement::from_sql_and_values(
             DatabaseBackend::Sqlite,
@@ -237,11 +242,11 @@ async fn previous_payload(conn: &impl ConnectionTrait, item: &PendingItem) -> Ap
              )
              ORDER BY row_version DESC, source ASC LIMIT 1",
             [
-                item.entity_type.clone().into(),
-                item.entity_sync_id.clone().into(),
-                item.id.into(),
-                item.entity_type.clone().into(),
-                item.entity_sync_id.clone().into(),
+                entity_type.into(),
+                entity_sync_id.into(),
+                before_id.into(),
+                entity_type.into(),
+                entity_sync_id.into(),
             ],
         ))
         .await?;
@@ -379,7 +384,7 @@ pub async fn sign_pending_items(conn: &impl ConnectionTrait, tenant_id: &str) ->
             }
         }
         if item.operation != "delete" {
-            let previous = previous_payload(conn, &item).await?;
+            let previous = previous_payload(conn, &item.entity_type, &item.entity_sync_id, item.id).await?;
             for named in required_cosigners(&item.entity_type, &item.payload_json, previous.as_deref(), &item.maker) {
                 let ready = match signatures.iter().find(|s| s.user_sync_id == named) {
                     Some(sig) => {
@@ -514,7 +519,7 @@ pub async fn cosign_committed(
         {
             continue;
         }
-        let previous = previous_payload(&txn, &item).await?;
+        let previous = previous_payload(&txn, &item.entity_type, &item.entity_sync_id, item.id).await?;
         // Only an item where the action's author field names them, and no other changed author
         // field does: an earlier change of the same record (still in the capture journal when
         // the password was typed, so staged with this one) naming them elsewhere is not theirs
@@ -637,86 +642,116 @@ pub async fn enrol_key(db: &DatabaseConnection, key: &UnlockedSigningKey, passwo
     Ok(outcome)
 }
 
-/// How long a sign-in keeps waiting, at most, for the user's own account to reach the server before
-/// it enrols again ([`enrol_when_account_reaches_server`]).
+/// How long an enrolment is tried, at most, after the password was typed: while the user's own
+/// account, or the change of their password, has not reached the server, or the server cannot
+/// answer ([`enrol_when_account_reaches_server`]).
 const ENROL_RETRY_WINDOW: std::time::Duration = std::time::Duration::from_secs(30 * 60);
 /// How often that wait looks at the account's sync state (the sync worker pushes every minute).
 const ENROL_RETRY_POLL: std::time::Duration = std::time::Duration::from_secs(15);
+/// How long an enrolment leaves the server alone after "too many failed attempts" (the server
+/// counts them over 15 minutes, and does not count what it refuses to look at).
+const ENROL_LOCKED_PAUSE: std::time::Duration = std::time::Duration::from_secs(2 * 60);
 
-/// Where this PC's user account stands with the sync server, for the enrolment retry.
+/// Where this PC's user account stands with the sync server, for the enrolment of a key.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) enum OwnAccountUpload {
-    /// The server accepted a change of this account sent from this PC.
-    Accepted,
-    /// A change of this account is still waiting to be sent (capture journal or outbox).
-    Waiting,
-    /// Nothing of it is waiting: received from the server, or refused by it.
+    /// The server has not accepted the change that gave the account the key's password (the account
+    /// itself when it is new): it is still to be sent, or waits for a person's decision.
+    PasswordUnsent,
+    /// Another change of the account waits to be sent; the server has the key's password.
+    OtherChangeUnsent,
+    /// Nothing of the account waits: sent, or received from the server.
     Settled,
 }
 
-/// `password_hash_digest`: the password the key to enrol is bound to. Only a change that carries it
-/// tells whether the server can check it yet: the account itself, sent when it was created, says
-/// nothing of a password changed since.
+fn carries_password(payload_json: Option<&str>, digest: &str) -> bool {
+    payload_json
+        .and_then(|json| serde_json::from_str::<Value>(json).ok())
+        .and_then(|payload| {
+            payload
+                .get("password_hash")
+                .and_then(Value::as_str)
+                .map(signing_keys::password_hash_digest)
+        })
+        .is_some_and(|carried| carried == digest)
+}
+
+/// `password_hash_digest`: the password the key to enrol is bound to. What counts is the change
+/// that brings that password: the one that carries it while the version before it does not. A later
+/// change of the account (its profile) carries it too, but waits for this very key.
 pub(crate) async fn own_account_upload(
     conn: &impl ConnectionTrait,
     user_sync_id: &str,
     password_hash_digest: &str,
 ) -> AppResult<OwnAccountUpload> {
-    let items = account_items_with_password(conn, user_sync_id, password_hash_digest).await?;
-    if items.iter().any(|item| item.status == "acked") {
-        return Ok(OwnAccountUpload::Accepted);
-    }
-    let staging = conn
+    // Captured but not staged yet: staging sends the row as it is now. A row that could not be
+    // staged is tried again at each push, so it counts as well.
+    let captured = conn
         .query_one(Statement::from_sql_and_values(
             DatabaseBackend::Sqlite,
-            "SELECT 1 AS waiting FROM sync_capture_journal
-             WHERE entity_type = 'user_accounts' AND entity_sync_id = ? AND last_error IS NULL LIMIT 1",
+            "SELECT (SELECT u.password_hash FROM user_accounts u
+                     WHERE u.entity_sync_id = j.entity_sync_id) AS password_hash
+             FROM sync_capture_journal j
+             WHERE j.entity_type = 'user_accounts' AND j.entity_sync_id = ? LIMIT 1",
             [user_sync_id.into()],
         ))
-        .await?
-        .is_some();
-    if staging
-        || items
-            .iter()
-            .any(|item| matches!(item.status.as_str(), "pending" | "in_flight"))
-    {
-        return Ok(OwnAccountUpload::Waiting);
+        .await?;
+    let mut waiting = captured.is_some();
+    if let Some(row) = captured {
+        let hash: Option<String> = row
+            .try_get("", "password_hash")
+            .map_err(|e| AppError::SyncError(format!("own account capture: {e}")))?;
+        if hash.is_some_and(|hash| signing_keys::password_hash_digest(&hash) == password_hash_digest) {
+            let last = previous_payload(conn, "user_accounts", user_sync_id, i64::MAX).await?;
+            if !carries_password(last.as_deref(), password_hash_digest) {
+                return Ok(OwnAccountUpload::PasswordUnsent);
+            }
+        }
     }
-    Ok(OwnAccountUpload::Settled)
+    let items = account_items_with_password(conn, user_sync_id, password_hash_digest).await?;
+    for item in items.iter().rev() {
+        waiting |= matches!(item.status.as_str(), "pending" | "in_flight");
+        let previous = previous_payload(conn, "user_accounts", user_sync_id, item.id).await?;
+        if carries_password(previous.as_deref(), password_hash_digest) {
+            continue;
+        }
+        // The latest change that brought it: an earlier one, refused, was made again by it.
+        if item.status != "acked" {
+            return Ok(OwnAccountUpload::PasswordUnsent);
+        }
+        break;
+    }
+    Ok(if waiting {
+        OwnAccountUpload::OtherChangeUnsent
+    } else {
+        OwnAccountUpload::Settled
+    })
 }
 
-/// When a key's enrolment is tried ([`enrol_when_account_reaches_server`]).
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum EnrolTiming {
-    /// At once: the password was just checked against the account.
-    AtOnce,
-    /// The key was just made by a change of its user's password: the server is known to refuse it
-    /// until it accepted that change (and counts refusals), so not before.
-    AfterPasswordChange,
-}
-
-/// How long the enrolment waits, and how often it looks.
+/// How long the enrolment is tried, and at which pace.
 #[derive(Debug, Clone, Copy)]
 pub(crate) struct EnrolWait {
-    pub timing: EnrolTiming,
     pub poll: std::time::Duration,
+    pub locked_pause: std::time::Duration,
     pub window: std::time::Duration,
 }
 
-/// Enrols with `attempt`, and once more after the user's own account reached the server when the
-/// first attempt could not succeed because the server did not know the account yet.
+/// Enrols with `attempt`, never before the server accepted the password the key is bound to.
 ///
-/// The first administrator of a new plant signs in on the PC that created the account before any
-/// push: the server refuses the enrolment (design §4 step 2: the user must be active in the
-/// server's state) until the founding account arrives with the next exchange. Without this retry
-/// their key stayed unenrolled for the whole session and their changes waited in the outbox until
-/// the next sign-in. Only a refusal while this PC still holds the account's first upload is retried,
-/// once, as soon as the server accepted it; the wait ends with the session (`still_held`) or after
-/// `window`. Any other refusal (wrong password, disabled account) is final, as before.
+/// Enrolling earlier is worse than useless. The server usually refuses (it has another password, or
+/// no account at all for the first administrator of a new plant) and counts the failure. When the
+/// user kept or took back the same password it accepts, then revokes the new key with the others as
+/// soon as the change arrives (each change of the stored hash is a password change, design §6),
+/// while this PC still believes it enrolled. So no attempt is made while the change that brings the
+/// password is unsent ([`OwnAccountUpload::PasswordUnsent`]), whoever made it and whenever the
+/// password was typed. Any other unsent change of the account is not waited for: it needs this key.
 ///
-/// After a password change ([`EnrolTiming::AfterPasswordChange`]) the first attempt itself waits
-/// for the server to accept that change, and is made again within the same limits while the server
-/// cannot be reached: everything the user changes from then on waits for this key.
+/// From then on, until the session ends (`still_held`) or `window` passes:
+/// - no answer from the server: tried again at each look, since everything the user changed waits
+///   for this key, and the change of their password for the key it replaces;
+/// - too many failed attempts: tried again after a pause;
+/// - refused: final, except once more when another change of the account was still unsent (an
+///   account reactivated on this PC).
 pub(crate) async fn enrol_when_account_reaches_server<F, Fut>(
     conn: &impl ConnectionTrait,
     user_sync_id: &str,
@@ -729,43 +764,36 @@ where
     F: FnMut() -> Fut,
     Fut: std::future::Future<Output = AppResult<EnrolOutcome>>,
 {
-    let persistent = wait.timing == EnrolTiming::AfterPasswordChange;
-    // Read before the attempt: an exchange may acknowledge the account between the server's refusal
-    // and the check below, which must still retry (review note on 402c6935).
-    let mut account_waits =
-        own_account_upload(conn, user_sync_id, password_hash_digest).await? == OwnAccountUpload::Waiting;
-    let mut last = if persistent && account_waits {
-        EnrolOutcome::Unavailable
-    } else {
-        attempt().await?
-    };
-    let deadline = std::time::Instant::now() + wait.window;
+    let started = std::time::Instant::now();
+    let mut not_before = started;
+    let mut refused = false;
+    let mut last = EnrolOutcome::Unavailable;
     loop {
-        let retry = match last {
-            EnrolOutcome::Enrolled | EnrolOutcome::Locked => false,
-            EnrolOutcome::Refused => account_waits,
-            EnrolOutcome::Unavailable => account_waits || persistent,
+        // Read before the attempt: an exchange may acknowledge the account between the server's
+        // refusal and the next look, which must still retry (review note on 402c6935).
+        let upload = own_account_upload(conn, user_sync_id, password_hash_digest).await?;
+        let ready = match upload {
+            OwnAccountUpload::PasswordUnsent => false,
+            OwnAccountUpload::OtherChangeUnsent => !refused,
+            OwnAccountUpload::Settled => true,
         };
-        if !retry {
-            return Ok(last);
-        }
-        if account_waits {
-            match own_account_upload(conn, user_sync_id, password_hash_digest).await? {
-                OwnAccountUpload::Waiting => {}
-                OwnAccountUpload::Accepted => {
-                    account_waits = false;
-                    last = attempt().await?;
-                    continue;
-                }
-                OwnAccountUpload::Settled => return Ok(last),
+        if ready && std::time::Instant::now() >= not_before {
+            last = attempt().await?;
+            match last {
+                EnrolOutcome::Enrolled => return Ok(last),
+                EnrolOutcome::Refused if upload == OwnAccountUpload::Settled => return Ok(last),
+                EnrolOutcome::Refused => refused = true,
+                EnrolOutcome::Locked => not_before = std::time::Instant::now() + wait.locked_pause,
+                EnrolOutcome::Unavailable => {}
             }
         }
-        tokio::time::sleep(wait.poll).await;
-        if !still_held() || std::time::Instant::now() >= deadline {
+        // Looked at before the pause too: the password is not kept for a key nobody holds.
+        if !still_held() {
             return Ok(last);
         }
-        if !account_waits {
-            last = attempt().await?;
+        tokio::time::sleep(wait.poll).await;
+        if !still_held() || started.elapsed() >= wait.window {
+            return Ok(last);
         }
     }
 }
@@ -790,17 +818,13 @@ async fn enrolment_state(conn: &impl ConnectionTrait, key_id: &str) -> AppResult
 }
 
 /// Enrols the key in the background when it is not enrolled yet (never delays the action that
-/// unlocked it), retrying once when the user's own account had not reached the server yet
-/// ([`enrol_when_account_reaches_server`]): the password copy is then held by this task until the
-/// account is accepted, the session ends, or [`ENROL_RETRY_WINDOW`] passes (the session already
-/// holds the user's unwrapped signing key for as long). The password copy is wiped when done.
-/// A key replaced by a password change keeps its running enrolment: the change waits for it.
-pub fn spawn_enrolment_if_needed(
-    db: DatabaseConnection,
-    key: std::sync::Arc<UnlockedSigningKey>,
-    password: String,
-    timing: EnrolTiming,
-) {
+/// unlocked it), once the server has the password it is bound to and answers
+/// ([`enrol_when_account_reaches_server`]): the password copy is held by this task until then, the
+/// session ends, or [`ENROL_RETRY_WINDOW`] passes (the session already holds the user's unwrapped
+/// signing key for as long). The password copy is wiped when done. A key replaced by a password
+/// change keeps its running enrolment: the change waits for it. A second signer's key is not held
+/// by the session: its enrolment is tried once.
+pub fn spawn_enrolment_if_needed(db: DatabaseConnection, key: std::sync::Arc<UnlockedSigningKey>, password: String) {
     tauri::async_runtime::spawn(async move {
         let mut password = password;
         match enrolment_state(&db, key.key_id()).await {
@@ -818,8 +842,8 @@ pub fn spawn_enrolment_if_needed(
                     || enrol_key(&db, &key, &password),
                     still_held,
                     EnrolWait {
-                        timing,
                         poll: ENROL_RETRY_POLL,
+                        locked_pause: ENROL_LOCKED_PAUSE,
                         window: ENROL_RETRY_WINDOW,
                     },
                 )
