@@ -4,7 +4,8 @@
 #   bash start-test.sh            start the test app
 #   bash start-test.sh --check    check the box and the screen, without opening a window
 #
-# Inside the sealed box (bubblewrap) the app sees neither your home folder nor your session bus:
+# Inside the sealed box (bubblewrap) the app sees the system folders only: not your home folder, not
+# your other drives, not your session bus. Your screen and clipboard are shared, as with any program.
 #  - its data is in ~/maintafox-test (set MAINTAFOX_TEST_DIR to use another folder);
 #  - its keys are kept in a file of that folder, never in your login keyring;
 #  - it has its own machine id, so the licence counts it as a separate PC;
@@ -25,7 +26,8 @@ die() {
 # --- inside the box ----------------------------------------------------------------------------
 if [ "${1:-}" = "--inside" ]; then
   # Nothing of the real account may be visible; if something is, do not start the app.
-  for entry in /home/*; do
+  for entry in /home/* /media/* /mnt/* /run/media/* /run/user/*/bus /run/user/*/keyring; do
+    [ -e "$entry" ] || continue
     case "$entry" in
       /home/maintafox-*) ;;
       *) die "the box is not sealed ($entry is visible): not starting" ;;
@@ -53,6 +55,11 @@ if [ "${1:-}" = "--inside" ]; then
   if [ -n "${MT_CHECK:-}" ]; then
     python3 -I -c 'import gi, sys; gi.require_version("Gdk", "3.0"); from gi.repository import Gdk; sys.exit(0 if Gdk.Display.get_default() else 1)' ||
       die "the box cannot reach your screen"
+    if getent hosts api.maintafox.systems >/dev/null; then
+      echo "start-test: server name found"
+    else
+      echo "start-test: server name NOT found (no network?)"
+    fi
     echo "start-test: check passed (box sealed, test keyring ready, screen reachable)"
     exit 0
   fi
@@ -74,11 +81,12 @@ fi
 
 # --- outside the box ---------------------------------------------------------------------------
 [ "$(id -u)" -ne 0 ] || die "do not run this with sudo"
-for tool in bwrap dbus-run-session dbus-send python3 sha256sum realpath; do
+for tool in bwrap dbus-run-session dbus-send python3 sha256sum realpath flock getent; do
   command -v "$tool" >/dev/null || die "missing '$tool': sudo apt install bubblewrap dbus python3"
 done
-python3 -I -c 'import gi, cryptography' 2>/dev/null ||
-  die "missing Python parts: sudo apt install python3-gi python3-cryptography"
+python3 -I -c 'import gi, cryptography; gi.require_version("Gtk", "3.0"); from gi.repository import Gio' \
+  2>/dev/null || die "missing Python parts: sudo apt install python3-gi python3-cryptography gir1.2-gtk-3.0"
+bwrap --ro-bind / / true 2>/dev/null || die "bubblewrap is not allowed to run on this system"
 
 check=""
 if [ "${1:-}" = "--check" ]; then
@@ -107,10 +115,13 @@ umask 077
 box="$test_dir/box"
 kit="$test_dir/kit"
 # These are shown inside the box: a link here could lead to your real folders.
-for dir in "$box" "$test_dir/app" "$kit"; do
-  [ ! -L "$dir" ] || die "$dir is a link: remove it"
+for path in "$box" "$test_dir/app" "$kit" "$test_dir/lock" "$test_dir/machine-id" "$test_dir/test-bus.conf"; do
+  [ ! -L "$path" ] || die "$path is a link: remove it"
 done
 mkdir -p "$box/data" "$box/config" "$box/cache" "$box/state" "$box/files" "$test_dir/app" "$kit"
+# One copy at a time: two would share the same test database and key file.
+exec 9>>"$test_dir/lock"
+flock -n 9 || die "the test app is already running with $test_dir"
 # Only these two files go into the box, never the folder they were unpacked in (which could be
 # your whole home).
 cp --remove-destination "$self" "$kit/start-test.sh"
@@ -134,7 +145,7 @@ fi
 [ -s "$test_dir/machine-id" ] ||
   head -c16 /dev/urandom | od -An -tx1 | tr -d ' \n' >"$test_dir/machine-id"
 
-# A private session bus with no services: nothing of your desktop session can be reached.
+# A private session bus with no services: your session bus and keyring cannot be reached.
 cat >"$test_dir/test-bus.conf" <<'XML'
 <!DOCTYPE busconfig PUBLIC "-//freedesktop//DTD D-Bus Bus Configuration 1.0//EN"
  "http://www.freedesktop.org/standards/dbus/1.0/busconfig.dtd">
@@ -151,9 +162,19 @@ cat >"$test_dir/test-bus.conf" <<'XML'
 XML
 
 runtime="/run/user/$(id -u)"
+# Only system folders are shown: anything else (your home, other drives wherever they are mounted)
+# simply does not exist inside.
 box_args=(
-  --ro-bind / /
-  --tmpfs /home --tmpfs /root --tmpfs /run/user --tmpfs /tmp --tmpfs /media --tmpfs /mnt
+  --ro-bind /usr /usr
+  --ro-bind /etc /etc
+  --ro-bind /sys /sys
+  --tmpfs /run --tmpfs /tmp --tmpfs /var
+  --symlink /run /var/run
+  --ro-bind-try /var/cache/fontconfig /var/cache/fontconfig
+  # Server names (DNS) and printers.
+  --ro-bind-try /run/systemd/resolve /run/systemd/resolve
+  --ro-bind-try /run/NetworkManager/resolv.conf /run/NetworkManager/resolv.conf
+  --ro-bind-try /run/cups /run/cups
   --dev /dev --proc /proc --unshare-pid --die-with-parent
   --dev-bind-try /dev/dri /dev/dri
   --dev-bind-try /dev/nvidia0 /dev/nvidia0
@@ -166,6 +187,13 @@ box_args=(
   --ro-bind "$test_dir/test-bus.conf" "$runtime/test-bus.conf"
   --ro-bind "$test_dir/machine-id" /etc/machine-id
 )
+for dir in bin sbin lib lib32 lib64 libx32; do
+  if [ -L "/$dir" ]; then
+    box_args+=(--symlink "$(readlink "/$dir")" "/$dir")
+  elif [ -d "/$dir" ]; then
+    box_args+=(--ro-bind "/$dir" "/$dir")
+  fi
+done
 env_args=(
   --clearenv
   --setenv PATH /usr/bin:/bin
