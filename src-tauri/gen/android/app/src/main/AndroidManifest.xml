@@ -4,6 +4,12 @@
     <!-- QR scan of the phone enrolment (tauri-plugin-barcode-scanner); no camera is not a reason to refuse the install. -->
     <uses-permission android:name="android.permission.CAMERA" />
     <uses-feature android:name="android.hardware.camera" android:required="false" />
+    <!-- Work order and request photos: lets the web view find the camera app (Android 11+). -->
+    <queries>
+        <intent>
+            <action android:name="android.media.action.IMAGE_CAPTURE" />
+        </intent>
+    </queries>
 
     <application
         android:allowBackup="false"

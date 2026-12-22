@@ -123,6 +123,9 @@ const RUNNING: Answers = {
 /** The answers of a phone already activated, joined and signed in. */
 export function signedInAnswers(): Answers {
   return {
+    list_wo_attachments: () => [],
+    upload_wo_attachment: () => null,
+    upload_di_attachment: () => null,
     get_mobile_device_security: () => ({
       platform: "android",
       screen_lock_required: true,

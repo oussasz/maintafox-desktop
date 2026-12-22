@@ -626,7 +626,8 @@
     "GATE_CLOSEOUT_MECHANISM_UNKNOWN": "Le mécanisme de défaillance saisi sur PC n'existe plus dans les Données de référence : corrigez la codification sur un PC.",
     "GATE_CLOSEOUT_DETECTION_UNKNOWN": "La méthode de détection saisie sur PC n'existe plus dans les Données de référence : corrigez la codification sur un PC.",
     "GATE_WO_FAILURE_ALREADY_RECORDED": "Une panne est déjà enregistrée pour cet OT (clôture précédente) : il ne peut plus être déclaré « pas une vraie panne ».",
-    "GATE_DI_EQUIPMENT_RETIRED": "L'équipement {{asset}} est déclassé ou mis au rebut : aucune demande ne peut y être créée."
+    "GATE_DI_EQUIPMENT_RETIRED": "L'équipement {{asset}} est déclassé ou mis au rebut : aucune demande ne peut y être créée.",
+    "GATE_WO_ATTACH_WO_LOCKED": "Impossible d'ajouter une photo à un OT clôturé ou annulé."
   },
   "parts": {
     "title": "Pièces",
@@ -743,5 +744,30 @@
     },
     "retired": "Cet équipement est déclassé ou mis au rebut.",
     "someHidden": "Des éléments hors de vos sites ne sont pas affichés."
+  },
+  "photo": {
+    "section": "Photos",
+    "take": "Prendre une photo",
+    "preparing": "Préparation de la photo…",
+    "failed": "La photo n'a pas pu être lue. Reprenez-la.",
+    "add": "Nouvelle photo",
+    "preview": "Photo à ajouter",
+    "moment": "Moment de la photo",
+    "phases": {
+      "before": "Avant",
+      "during": "Pendant",
+      "after": "Après",
+      "evidence": "Preuve"
+    },
+    "keep": "Ajouter à l'OT",
+    "saved": "Photo gardée sur ce téléphone. Elle part à la prochaine synchronisation.",
+    "one": "Photo",
+    "none": "Aucune photo",
+    "number": "Photo {{number}}",
+    "remove": "Retirer la photo {{number}}",
+    "notAttachedTitle": "Photos non jointes",
+    "notAttached": "La demande {{code}} est enregistrée. Photos non jointes : {{count}}.",
+    "drop": "Abandonner ces photos",
+    "retake": "Reprendre la photo"
   }
 }

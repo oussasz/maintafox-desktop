@@ -626,7 +626,8 @@
     "GATE_CLOSEOUT_MECHANISM_UNKNOWN": "The failure mechanism entered on a PC no longer exists in the Reference data: correct the coding on a PC.",
     "GATE_CLOSEOUT_DETECTION_UNKNOWN": "The detection method entered on a PC no longer exists in the Reference data: correct the coding on a PC.",
     "GATE_WO_FAILURE_ALREADY_RECORDED": "A failure is already recorded for this work order (earlier close): it can no longer be declared \"not a real failure\".",
-    "GATE_DI_EQUIPMENT_RETIRED": "Equipment {{asset}} is decommissioned or scrapped: no request can be created on it."
+    "GATE_DI_EQUIPMENT_RETIRED": "Equipment {{asset}} is decommissioned or scrapped: no request can be created on it.",
+    "GATE_WO_ATTACH_WO_LOCKED": "No photo can be added to a closed or cancelled work order."
   },
   "parts": {
     "title": "Parts",
@@ -743,5 +744,30 @@
     },
     "retired": "This equipment is decommissioned or scrapped.",
     "someHidden": "Items outside your sites are not shown."
+  },
+  "photo": {
+    "section": "Photos",
+    "take": "Take a photo",
+    "preparing": "Preparing the photo…",
+    "failed": "The photo could not be read. Take it again.",
+    "add": "New photo",
+    "preview": "Photo to add",
+    "moment": "When the photo was taken",
+    "phases": {
+      "before": "Before",
+      "during": "During",
+      "after": "After",
+      "evidence": "Proof"
+    },
+    "keep": "Add to the work order",
+    "saved": "Photo kept on this phone. It is sent at the next synchronisation.",
+    "one": "Photo",
+    "none": "No photo",
+    "number": "Photo {{number}}",
+    "remove": "Remove photo {{number}}",
+    "notAttachedTitle": "Photos not attached",
+    "notAttached": "Request {{code}} is saved. Photos not attached: {{count}}.",
+    "drop": "Give up these photos",
+    "retake": "Retake the photo"
   }
 }

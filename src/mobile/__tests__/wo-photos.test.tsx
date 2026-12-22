@@ -1,0 +1,146 @@
+// Photos on the phone: taken with the camera, looked at, tagged with the moment and kept by the
+// engine on a work order or a request; a photo the engine does not take never re-sends a request.
+
+import { fireEvent, screen, waitFor, within } from "@testing-library/react";
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
+
+import { mockInvoke } from "@/test/mocks/tauri";
+import type { WorkOrder } from "@shared/ipc-types";
+
+import { resetBackStepsForTests } from "../lib/back-steps";
+import * as PhotoLib from "../lib/photo";
+import { SAMPLE_WORK_ORDERS } from "../preview/sample-data";
+import { WorkOrdersScreen } from "../screens/WorkOrdersScreen";
+
+import { type IpcHandlers, ipcAnswering, renderMobile } from "./helpers";
+
+vi.mock("@tauri-apps/api/event", () => ({
+  listen: vi.fn(async () => () => undefined),
+}));
+// The camera's file is decoded by the web view, which the test page does not have.
+vi.mock("../lib/photo", async (original) => ({
+  ...(await original<typeof PhotoLib>()),
+  preparePhoto: vi.fn(),
+}));
+
+const ME = 12;
+const ORDER = {
+  ...(SAMPLE_WORK_ORDERS[1] as unknown as WorkOrder),
+  primary_responsible_id: ME,
+  status_code: "in_progress",
+};
+
+function engine(extra: IpcHandlers = {}): IpcHandlers {
+  return {
+    get_sync_worker_status: () => null,
+    list_wo: (args) => {
+      const late = (args?.["filter"] as { overdue_only?: boolean }).overdue_only;
+      return {
+        items: late ? [] : [ORDER],
+        total: 1,
+        hidden_outside_scope: 0,
+        hidden_without_site: 0,
+      };
+    },
+    get_wo: () => ({ wo: ORDER, transitions: [], failure_detail: null }),
+    get_wo_execution_standing: () => ({ actor: "assignee", refusal: null, own_draft: false }),
+    list_tasks: () => [],
+    list_labor: () => [],
+    list_delay_segments: () => [],
+    list_wo_parts: () => [],
+    evaluate_wo_completion_gates: () => [],
+    list_wo_attachments: () => [],
+    upload_wo_attachment: () => null,
+    ...extra,
+  };
+}
+
+async function open(handlers: IpcHandlers) {
+  mockInvoke.mockImplementation(ipcAnswering(handlers));
+  renderMobile(<WorkOrdersScreen userId={ME} name={null} />, "fr");
+  fireEvent.click(await screen.findByRole("button", { name: /Contrôle des courroies/ }));
+}
+
+const calls = (command: string) => mockInvoke.mock.calls.filter(([cmd]) => cmd === command);
+
+function takePhoto() {
+  const file = new File(["x"], "IMG.jpg", { type: "image/jpeg" });
+  fireEvent.change(screen.getByTestId("photo-input"), { target: { files: [file] } });
+}
+
+beforeAll(() => {
+  URL.createObjectURL = vi.fn(() => "blob:photo");
+  URL.revokeObjectURL = vi.fn();
+});
+
+beforeEach(() => {
+  mockInvoke.mockReset();
+  resetBackStepsForTests();
+  vi.mocked(PhotoLib.preparePhoto).mockResolvedValue({
+    fileName: "photo-1.jpg",
+    mimeType: "image/jpeg",
+    blob: new Blob(["x"]),
+    bytes: [255, 216, 255],
+  });
+});
+
+afterEach(() => {
+  resetBackStepsForTests();
+});
+
+describe("photos of a work order", () => {
+  it("keeps a photo with its moment through the engine, after it was looked at", async () => {
+    await open(engine());
+    await screen.findByText("Aucune photo");
+    takePhoto();
+    const sheet = await screen.findByRole("dialog");
+    expect(calls("upload_wo_attachment")).toHaveLength(0);
+    fireEvent.click(within(sheet).getByRole("button", { name: "Après" }));
+    fireEvent.click(within(sheet).getByRole("button", { name: "Ajouter à l'OT" }));
+
+    expect(await screen.findByText(/Elle part à la prochaine synchronisation/)).toBeTruthy();
+    expect(calls("upload_wo_attachment")[0]?.[1]).toEqual({
+      woId: ORDER.id,
+      fileName: "photo-1.jpg",
+      fileBytes: [255, 216, 255],
+      mimeType: "image/jpeg",
+      phase: "after",
+      notes: null,
+    });
+  });
+
+  it("shows why the engine refuses, and keeps the photo on screen", async () => {
+    await open(
+      engine({
+        upload_wo_attachment: (): never => {
+          throw {
+            code: "VALIDATION_FAILED",
+            message: "x",
+            details: [{ code: "GATE_WO_ATTACH_WO_LOCKED", params: {}, message: "x" }],
+          };
+        },
+      }),
+    );
+    await screen.findByText("Aucune photo");
+    takePhoto();
+    const sheet = await screen.findByRole("dialog");
+    fireEvent.click(within(sheet).getByRole("button", { name: "Ajouter à l'OT" }));
+    expect(
+      await within(sheet).findByText("Impossible d'ajouter une photo à un OT clôturé ou annulé."),
+    ).toBeTruthy();
+    expect(within(sheet).getByAltText("Photo à ajouter")).toBeTruthy();
+  });
+
+  it("says so when the camera's file cannot be read", async () => {
+    vi.mocked(PhotoLib.preparePhoto).mockRejectedValue(new Error("unreadable"));
+    await open(engine());
+    await screen.findByText("Aucune photo");
+    takePhoto();
+    expect(await screen.findByText(/Reprenez-la/)).toBeTruthy();
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+  });
+
+  it("names a photo from the phone's own time", () => {
+    expect(PhotoLib.photoName(new Date(2026, 11, 22, 4, 5, 6))).toBe("photo-20261222-040506.jpg");
+  });
+});

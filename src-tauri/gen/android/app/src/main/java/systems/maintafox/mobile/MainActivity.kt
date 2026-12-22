@@ -1,6 +1,7 @@
 package systems.maintafox.mobile
 
 import android.os.Bundle
+import android.os.Environment
 import android.view.View
 import android.view.WindowManager
 import android.webkit.WebView
@@ -8,6 +9,10 @@ import androidx.activity.OnBackPressedCallback
 import androidx.activity.enableEdgeToEdge
 
 class MainActivity : TauriActivity() {
+  private companion object {
+    const val CAMERA_FILE_KEPT_MS = 10 * 60 * 1000L
+  }
+
   override fun onCreate(savedInstanceState: Bundle?) {
     enableEdgeToEdge()
     // BYOD: no screenshots or recent-apps previews of work data (OWASP MASVS-PLATFORM).
@@ -29,6 +34,22 @@ class MainActivity : TauriActivity() {
       },
     )
     super.onCreate(savedInstanceState)
+    discardCameraFiles(0)
+  }
+
+  override fun onResume() {
+    super.onResume()
+    discardCameraFiles(CAMERA_FILE_KEPT_MS)
+  }
+
+  // The full-size file the camera writes for the web view is only read once, right away: the app
+  // keeps its own reduced copy. What is older than that is removed, so none is left behind.
+  private fun discardCameraFiles(olderThanMs: Long) {
+    val limit = System.currentTimeMillis() - olderThanMs
+    getExternalFilesDir(Environment.DIRECTORY_PICTURES)
+      ?.listFiles()
+      ?.filter { it.isFile && it.lastModified() <= limit }
+      ?.forEach { it.delete() }
   }
 
   // The web view reports its HTML fields to the autofill service itself (virtual views), so the

@@ -1,11 +1,21 @@
 import { fireEvent, screen, waitFor } from "@testing-library/react";
-import { beforeEach, describe, expect, it } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { mockInvoke } from "@/test/mocks/tauri";
 
+import { preparePhoto } from "../lib/photo";
 import { ReportFaultScreen } from "../screens/ReportFaultScreen";
 
 import { ipcAnswering, renderMobile } from "./helpers";
+
+vi.mock("../lib/photo", () => ({
+  preparePhoto: vi.fn(async () => ({
+    fileName: "photo-1.jpg",
+    mimeType: "image/jpeg",
+    blob: new Blob(["x"]),
+    bytes: [255, 216, 255],
+  })),
+}));
 
 // Only the IPC boundary is stubbed: the engine's answers for the lists the form reads. The
 // service wrappers, their schemas and the form are the real ones.
@@ -319,5 +329,60 @@ describe("report a fault (DI form)", () => {
       expect(screen.getByRole("alert")).toHaveTextContent("Action non autorisée"),
     );
     expect(screen.queryByText(/Permission denied/)).toBeNull();
+  });
+
+  it("attaches the photos to the new request, and never sends it twice for a failed photo", async () => {
+    URL.createObjectURL = vi.fn(() => "blob:photo");
+    URL.revokeObjectURL = vi.fn();
+    const answer = handlers(() => undefined);
+    let failing = true;
+    mockInvoke.mockImplementation(async (cmd: string, args?: unknown) => {
+      if (cmd !== "upload_di_attachment") return answer(cmd, args as Record<string, unknown>);
+      if (failing) throw new Error("disk");
+      const input = args as { diId: number; fileName: string };
+      return {
+        id: 3,
+        di_id: input.diId,
+        file_name: input.fileName,
+        relative_path: "di_attachments/1/photo-1.jpg",
+        mime_type: "image/jpeg",
+        size_bytes: 3,
+        attachment_type: "photo",
+        uploaded_by_id: 12,
+        uploaded_at: "2026-10-29T08:00:00Z",
+        notes: null,
+      };
+    });
+    renderMobile(<ReportFaultScreen userId={12} />);
+    await pickEquipment(/PMP-001/);
+    fireEvent.change(screen.getByLabelText("Objet"), { target: { value: "Fuite" } });
+    fireEvent.change(screen.getByLabelText("Description"), { target: { value: "Au palier" } });
+    await pick("Origine", "Opérateur");
+    await pick("Type de demande", "Dépannage");
+    await pick("Symptôme", "Fuite");
+    await pick("Urgence", "Urgent");
+    await pick("Niveau d'impact", "Majeur");
+    fireEvent.change(screen.getByTestId("photo-input"), {
+      target: { files: [new File(["x"], "IMG.jpg", { type: "image/jpeg" })] },
+    });
+    await screen.findByRole("button", { name: "Retirer la photo 1" });
+    expect(preparePhoto).toHaveBeenCalled();
+
+    fireEvent.click(screen.getByRole("button", { name: "Envoyer la demande" }));
+    expect(
+      await screen.findByText("La demande DI-0042 est enregistrée. Photos non jointes : 1."),
+    ).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "Retirer la photo 1" })).toBeNull();
+
+    failing = false;
+    fireEvent.click(screen.getByRole("button", { name: "Réessayer" }));
+    await waitFor(() => expect(screen.queryByText(/Photos non jointes/)).toBeNull());
+    expect(mockInvoke.mock.calls.filter(([cmd]) => cmd === "create_di")).toHaveLength(1);
+    const sent = mockInvoke.mock.calls.filter(([cmd]) => cmd === "upload_di_attachment");
+    expect(sent.at(-1)?.[1]).toMatchObject({
+      diId: 1,
+      fileBytes: [255, 216, 255],
+      attachmentType: "photo",
+    });
   });
 });
