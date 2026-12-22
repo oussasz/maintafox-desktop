@@ -7,7 +7,7 @@
 
 import { z } from "zod";
 
-import { appErrorLines } from "@/lib/app-error";
+import { type RefusalReason, appErrorReasons } from "@/lib/app-error";
 import { invoke } from "@/lib/ipc-invoke";
 import { VersionConflictError, WorkOrderSchema } from "@/services/wo-service";
 import { extractIpcValidationDetails, toErrorMessage } from "@/utils/errors";
@@ -228,25 +228,20 @@ export interface WoLinkedPermit {
 // â”€â”€ Blocking error helper â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
 
 export class CloseoutBlockingError extends Error {
-  blockingErrors: string[];
+  /** One translated line per reason, with the code of its rule. */
+  reasons: RefusalReason[];
 
-  constructor(message: string, blockingErrors: string[]) {
+  constructor(message: string, reasons: RefusalReason[]) {
     super(message);
     this.name = "CloseoutBlockingError";
-    this.blockingErrors = blockingErrors;
+    this.reasons = reasons;
   }
-}
-
-/** The reasons of a refused close-out, one translated line each (read from the error's `details`). */
-function extractBlockingErrors(error: unknown): string[] {
-  return appErrorLines(error);
 }
 
 function maybeWrapBlockingError(error: unknown): never {
   const ipc = error as { code?: string };
   if (ipc?.code === "VALIDATION_FAILED") {
-    const blockingErrors = extractBlockingErrors(error);
-    throw new CloseoutBlockingError("Close-out blocked.", blockingErrors);
+    throw new CloseoutBlockingError("Close-out blocked.", appErrorReasons(error));
   }
   throw error;
 }

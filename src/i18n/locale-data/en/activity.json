@@ -400,7 +400,10 @@
       "service_cost": "Service cost",
       "cancel_reason": "Cancellation reason",
       "breakdown_at": "Breakdown found at",
-      "machine_stopped": "Machine stopped"
+      "machine_stopped": "Machine stopped",
+      "is_failure": "Real failure",
+      "validated_at": "Breakdown validated on",
+      "validation_auto_approved": "Validated automatically"
     },
     "detailKey": {
       "summary": "Summary",

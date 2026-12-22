@@ -400,7 +400,10 @@
       "service_cost": "Coût de prestation",
       "cancel_reason": "Motif d'annulation",
       "breakdown_at": "Panne constatée à",
-      "machine_stopped": "Machine arrêtée"
+      "machine_stopped": "Machine arrêtée",
+      "is_failure": "Vraie panne",
+      "validated_at": "Date de validation du dépannage",
+      "validation_auto_approved": "Validé automatiquement"
     },
     "detailKey": {
       "summary": "Résumé",

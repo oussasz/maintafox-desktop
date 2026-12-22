@@ -45,6 +45,12 @@ describe("routed pages wait for their translation namespaces", () => {
     }
   });
 
+  it("the pages that list recorded changes wait for the work order statuses", () => {
+    for (const page of ["SettingsPage", "WorkOrdersPage"]) {
+      expect(PAGE_NAMESPACES[page], page).toEqual(expect.arrayContaining(["activity", "ot"]));
+    }
+  });
+
   it("every declared namespace has a French and an English locale file", () => {
     for (const [page, namespaces] of Object.entries(PAGE_NAMESPACES)) {
       for (const ns of namespaces) {

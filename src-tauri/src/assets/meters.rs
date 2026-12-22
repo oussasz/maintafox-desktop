@@ -1463,7 +1463,7 @@ pub async fn raise_threshold_request(
         Some(ThresholdDirection::Below) => "inférieur ou égal",
         _ => "supérieur ou égal",
     };
-    let symptom = crate::di::reference_catalog::resolve_system_di_symptom_id(db, &meter.meter_type).await?;
+    let symptom_code_id = crate::di::reference_catalog::resolve_di_symptom_id_by_code(db, &meter.meter_type).await?;
     let input = crate::di::queries::DiCreateInput {
         equipment_id,
         org_node_id,
@@ -1483,7 +1483,7 @@ pub async fn raise_threshold_request(
         ),
         origin_type: "iot".into(),
         request_type: "inspection".into(),
-        symptom_code_id: Some(symptom),
+        symptom_code_id,
         // A reading tells nothing about production impact: the reviewer assesses it.
         impact_level: "unknown".into(),
         production_impact: false,

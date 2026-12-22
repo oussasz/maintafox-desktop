@@ -95,6 +95,7 @@ const WO = {
 describe("WoCloseOutPanel close confirmation", () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    gates.evaluateWoCompletionGates.mockResolvedValue([]);
     closeout.getWoAnalyticsSnapshot.mockResolvedValue(null);
     closeout.getWoForCloseOut.mockResolvedValue({ wo: WO, failure_detail: null });
   });
@@ -134,7 +135,7 @@ describe("WoCloseOutPanel close confirmation", () => {
 
   it("keeps the close-out blocking reasons visible when the close is refused", async () => {
     closeout.closeWo.mockRejectedValue(
-      new CloseoutBlockingError("blocked", ["Failure coding is incomplete"]),
+      new CloseoutBlockingError("blocked", [{ code: null, text: "Failure coding is incomplete" }]),
     );
     const onClosed = vi.fn();
     render(<WoCloseOutPanel wo={WO} canEdit onClosed={onClosed} />);
@@ -220,6 +221,49 @@ describe("WoCloseOutPanel close confirmation", () => {
 
   const save = () =>
     fireEvent.click(screen.getByRole("button", { name: enOt.closeout.saveDetails }));
+
+  it("takes a blocking reason off the screen once what it names is saved", async () => {
+    const stored = { ...CODING, cause_not_determined: true, failure_cause_id: null, notes: null };
+    closeout.getWoForCloseOut.mockResolvedValue({ wo: WO, failure_detail: stored });
+    closeout.closeWo.mockRejectedValue(
+      new CloseoutBlockingError("blocked", [
+        { code: "GATE_CLOSEOUT_CND_NOTES_REQUIRED", text: "Say what was found" },
+        { code: "GATE_CLOSEOUT_RTS_VERIFICATION_REQUIRED", text: "Verification needed" },
+        { code: "GATE_CLOSEOUT_PARTS_TO_ISSUE", text: "Parts to issue" },
+      ]),
+    );
+    render(<WoCloseOutPanel wo={WO} canEdit onClosed={vi.fn()} />);
+    await waitFor(() => expect(closeout.getWoForCloseOut).toHaveBeenCalled());
+    fireEvent.click(screen.getByRole("button", { name: enOt.closeout.closeWo }));
+    fireEvent.click(await screen.findByRole("button", { name: enOt.closeout.confirmCloseAction }));
+    await screen.findByText("Say what was found");
+
+    fireEvent.change(narrativeField(), { target: { value: "Leak at the bearing" } });
+    closeout.saveFailureDetail.mockResolvedValue({ ...stored, wo_row_version: 8 });
+    closeout.updateWoRca.mockResolvedValue(9);
+    // The policy rule, not read when the panel opened, is read again with the save.
+    gates.evaluateWoCompletionGates.mockResolvedValue([
+      {
+        code: "ROOT_CAUSE",
+        passed: true,
+        required: true,
+        undetermined_cause: { allowed: true, notes_min: 10 },
+      },
+    ]);
+    save();
+    await waitFor(() => expect(screen.queryByText("Say what was found")).not.toBeInTheDocument());
+    expect(screen.getByText("Verification needed")).toBeInTheDocument();
+
+    closeout.saveVerification.mockResolvedValue([{}, { ...WO, row_version: 10 }]);
+    fireEvent.click(screen.getByRole("radio", { name: enOt.closeout.resultPass }));
+    fireEvent.click(await screen.findByRole("checkbox", { name: enOt.closeout.returnToService }));
+    fireEvent.click(screen.getByRole("button", { name: enOt.closeout.submitVerification }));
+    fireEvent.click(await screen.findByRole("button", { name: enOt.closeout.confirmVerifyAction }));
+    await waitFor(() => expect(screen.queryByText("Verification needed")).not.toBeInTheDocument());
+    // Nothing done here answers this one.
+    expect(screen.getByText("Parts to issue")).toBeInTheDocument();
+    expect(closeout.closeWo).toHaveBeenCalledTimes(1);
+  });
 
   it("shows the stored failure coding of an open work order, without the analytics snapshot (AU-18)", async () => {
     const open = { ...WO, status_code: "in_progress" } as WorkOrder;

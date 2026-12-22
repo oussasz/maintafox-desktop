@@ -318,6 +318,7 @@
       "blocker": {
         "not_licensed": "Sync is not included in this device's licence.",
         "not_activated": "This device is not activated.",
+        "offline_grace_expired": "This device's licence could not be confirmed for too long. Check the internet connection, or sign in as an administrator.",
         "activation_refused": "The server refused this device's activation. The licence is being checked.",
         "tenant_config_mismatch": "This device's data belongs to another organisation than its activation. Contact your administrator.",
         "not_configured": "Sync is not configured on this device.",

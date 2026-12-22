@@ -4,6 +4,7 @@
 // the French one; a list value is never shown by its code.
 
 import { SEEDED_PERMIT_TYPE_NAMES } from "@/components/permits/permit-type-name";
+import { shippedDelayReasonCode } from "@/components/reference/delay-reason-name";
 import type { RequiredPermitView, UrgencyLevel, WorkOrder } from "@shared/ipc-types";
 
 import type { MobileLanguage } from "../i18n";
@@ -61,4 +62,16 @@ export function permitTypeText(
   return seeded !== undefined && permit.permit_type_name.trim() === seeded
     ? t(`wo.shippedPermit.${code}`)
     : permit.permit_type_name;
+}
+
+/**
+ * The name of a pause reason: a reason Maintafox ships, still under its seeded name, by its
+ * translated name (as the desktop shows it); any other by the name the plant gave it.
+ */
+export function delayReasonText(
+  reason: { code: string; label: string },
+  t: (key: string) => string,
+): string {
+  const shipped = shippedDelayReasonCode(reason.code, reason.label);
+  return shipped ? t(`exec.shippedDelayReason.${shipped}`) : reason.label;
 }

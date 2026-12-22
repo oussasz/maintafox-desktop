@@ -8,6 +8,7 @@
  * refused save compares the stored close-out with the one the form started from: equal, the
  * screen is saved again on the new version; different, the change made elsewhere is shown.
  */
+import type { RefusalReason } from "@/lib/app-error";
 import type { WoFailureDetail } from "@/services/wo-closeout-service";
 import type { UndeterminedCauseRule, WoCompletionGate, WorkOrder } from "@shared/ipc-types";
 
@@ -163,6 +164,80 @@ export function undeterminedCauseRule(gates: WoCompletionGate[]): UndeterminedCa
 /** With the cause not yet known: whether the description is still too short for the close. */
 export function descriptionTooShort(narrative: string, rule: UndeterminedCauseRule): boolean {
   return narrative.trim().length < rule.notes_min;
+}
+
+/**
+ * The reasons of a refused close still true of the close-out as it is now stored: one that names a
+ * field of the form goes once that field answers it. The others (parts, tasks, verification…) are
+ * not the form's and stay until what they name changes, or the next close judges them again. What
+ * the screen cannot judge (rule not read, policy accepting the mode alone) stays too.
+ */
+export function reasonsLeftBySave(
+  reasons: RefusalReason[],
+  stored: StoredCloseOut,
+  rule: UndeterminedCauseRule | null,
+): RefusalReason[] {
+  const { coding, rootCause } = stored;
+  const unknown = coding.cause_not_determined;
+  const described =
+    rule !== null && coding.notes !== null && !descriptionTooShort(coding.notes, rule);
+  const answered: Record<string, boolean> = {
+    GATE_CLOSEOUT_CND_NOT_ALLOWED: !unknown,
+    GATE_CLOSEOUT_CND_NOTES_REQUIRED: !unknown || described,
+    // Once a coding exists the server asks for its content: the same content is asked here.
+    GATE_CLOSEOUT_FAILURE_CODING_REQUIRED: unknown
+      ? described && rule?.allowed === true
+      : coding.failure_mode_id !== null && coding.failure_cause_id !== null,
+    GATE_CLOSEOUT_FAILURE_MODE_REQUIRED: unknown || coding.failure_mode_id !== null,
+    GATE_CLOSEOUT_FAILURE_CAUSE_REQUIRED: unknown || coding.failure_cause_id !== null,
+    GATE_CLOSEOUT_ROOT_CAUSE_REQUIRED: rootCause !== null || (unknown && rule?.allowed === true),
+  };
+  return reasons.filter((r) => r.code === null || answered[r.code] !== true);
+}
+
+/** Asked of a real failure only: a work order declared not to be one is no longer blocked by them. */
+const FAILURE_REASONS: ReadonlySet<string> = new Set([
+  "GATE_CLOSEOUT_CND_NOT_ALLOWED",
+  "GATE_CLOSEOUT_CND_NOTES_REQUIRED",
+  "GATE_CLOSEOUT_FAILURE_CODING_REQUIRED",
+  "GATE_CLOSEOUT_FAILURE_MODE_REQUIRED",
+  "GATE_CLOSEOUT_FAILURE_CAUSE_REQUIRED",
+  "GATE_CLOSEOUT_FAILURE_MODE_NOT_GOVERNED",
+  "GATE_CLOSEOUT_REFERENCE_MODES_NOT_PUBLISHED",
+  "GATE_CLOSEOUT_ROOT_CAUSE_REQUIRED",
+]);
+
+/** The parts suggested for a critical failure mode, and the signature that waives them. */
+const FMECA_PARTS_REASON = "GATE_CLOSEOUT_FMECA_PARTS_";
+
+/** The reasons of a refused close still true once "Vraie panne" is answered. */
+export function reasonsLeftByFailureFlag(
+  reasons: RefusalReason[],
+  isFailure: boolean,
+): RefusalReason[] {
+  return isFailure
+    ? reasons
+    : reasons.filter(
+        (r) =>
+          r.code === null ||
+          !(FAILURE_REASONS.has(r.code) || r.code.startsWith(FMECA_PARTS_REASON)),
+      );
+}
+
+/** The reasons of a refused close still true once this technical verification is recorded. */
+export function reasonsLeftByVerification(
+  reasons: RefusalReason[],
+  result: "pass" | "fail" | "monitor",
+  returnToService: boolean,
+): RefusalReason[] {
+  // The recorder passed the independence rule, or the verification would have been refused.
+  const complete = result === "pass" && returnToService;
+  const answered: Record<string, boolean> = {
+    GATE_CLOSEOUT_VERIFICATION_REQUIRED: result !== "fail",
+    GATE_CLOSEOUT_RTS_VERIFICATION_REQUIRED: complete,
+    GATE_CLOSEOUT_VERIFIER_NOT_INDEPENDENT: complete,
+  };
+  return reasons.filter((r) => r.code === null || answered[r.code] !== true);
 }
 
 /** Whether two stored close-outs hold the same values. */

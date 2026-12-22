@@ -117,6 +117,30 @@ describe("event and action names", () => {
     expect(hasEventLabel(fr, "sync.future_thing.done")).toBe(false);
   });
 
+  it("names every work order field whose change is recorded, in FR and EN", () => {
+    const source = readFileSync(
+      join(__dirname, "..", "..", "..", "..", "src-tauri", "src", "wo", "audit.rs"),
+      "utf8",
+    );
+    const block = source.slice(
+      source.indexOf("fn audited_values("),
+      source.indexOf("pub fn wo_field_changes("),
+    );
+    const fields = [...block.matchAll(/\(\s*"([a-z_]+)",/g)].map((m) => m[1] ?? "");
+    expect(fields).toEqual(expect.arrayContaining(["status", "closed_at", "is_failure"]));
+    for (const catalog of [enActivity, frActivity]) {
+      const missing = fields.filter((f) => !f.endsWith("_id") && !(f in catalog.labels.field));
+      expect(missing).toEqual([]);
+    }
+  });
+
+  it("leaves out a change of an internal row number", () => {
+    const validated = { field: "validated_at", old: null, new: "2026-10-28T18:26:00Z" };
+    expect(
+      payloadChanges({ changes: [{ field: "validated_by_id", old: null, new: 5 }, validated] }),
+    ).toEqual([validated]);
+  });
+
   it("reads field changes from an event's details, never from older events", () => {
     const change = { field: "closed_at", old: null, new: "2026-10-28T18:26:00Z" };
     expect(payloadChanges({ changes: [change] })).toEqual([change]);

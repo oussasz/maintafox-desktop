@@ -236,6 +236,15 @@ button {
   animation: mf-push var(--mf-dur) var(--mf-ease) both;
 }
 
+/*
+ * A pushed screen slides in from the side. Unclipped, the Android page grows wide enough to hold it
+ * and stays so, leaving the tab bar below the screen. `clip`, not `hidden`: the root is then not a
+ * scroll container and the sticky navigation bar keeps working.
+ */
+#root {
+  overflow-x: clip;
+}
+
 @keyframes mf-push {
   from {
     transform: translateX(28%);

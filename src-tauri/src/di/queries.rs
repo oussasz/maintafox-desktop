@@ -571,7 +571,9 @@ pub async fn get_recent_similar_dis(
     .await
 }
 
-/// [`get_recent_similar_dis`] among the requests the reader may see.
+/// [`get_recent_similar_dis`] among the requests the reader may see. Similar means the same equipment
+/// and the same symptom: a request without a symptom is similar to none (the screen offers to close
+/// what is listed here as duplicates).
 pub async fn get_recent_similar_dis_in_scope(
     db: &DatabaseConnection,
     equipment_id: i64,
@@ -579,19 +581,18 @@ pub async fn get_recent_similar_dis_in_scope(
     days: i64,
     scope: &crate::auth::scope::AccessScope,
 ) -> AppResult<Vec<DiSummaryRow>> {
+    let Some(symptom_id) = symptom_code_id else {
+        return Ok(Vec::new());
+    };
     let mut where_clauses = vec![
         "equipment_id = ?".to_string(),
         format!("submitted_at >= datetime('now', '-{} days')", days.max(1)),
-    ];
-    let mut binds: Vec<sea_orm::Value> = vec![equipment_id.into()];
-
-    if let Some(symptom_id) = symptom_code_id {
-        where_clauses.push(format!(
+        format!(
             "{} = ?",
             super::reference_catalog::request_symptom_sql("intervention_requests")
-        ));
-        binds.push(symptom_id.into());
-    }
+        ),
+    ];
+    let mut binds: Vec<sea_orm::Value> = vec![equipment_id.into(), symptom_id.into()];
     let scope_sql = super::access::ScopeSql::on(scope, "intervention_requests.org_node_id");
     where_clauses.push(format!("({})", scope_sql.predicate));
     binds.extend(scope_sql.binds);

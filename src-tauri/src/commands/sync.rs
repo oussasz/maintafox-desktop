@@ -310,7 +310,8 @@ pub async fn resume_sync(state: State<'_, AppState>) -> AppResult<()> {
     Ok(())
 }
 
-/// The webview saw the network come back (`online` event). Only wakes an offline worker (never
+/// The webview saw the network come back (`online` event), or the phone's licence screen asks for
+/// another check. Only wakes an offline worker, and on a phone one past its offline grace (never
 /// sooner than `SYNC_NETWORK_WAKE_MIN_SPACING` after its last attempt); carries no data, so it needs
 /// no session (the window may be locked).
 #[tauri::command]

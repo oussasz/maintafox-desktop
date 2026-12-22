@@ -7,6 +7,7 @@ import type { ReferenceValue, WorkOrder } from "@shared/ipc-types";
 import { useMobileT } from "../../i18n";
 import { useBackStep } from "../../lib/back-steps";
 import { readReference } from "../../lib/execution";
+import { delayReasonText } from "../../lib/list-labels";
 import { refusalLines } from "../../lib/refusal";
 import { type UserError, toUserError } from "../../lib/user-error";
 import { ErrorBanner } from "../../ui/feedback";
@@ -90,7 +91,7 @@ export function PauseSheet({
           <Section footer={reasons.length === 0 ? t("exec.noDelayReason") : t("exec.pauseHint")}>
             <PickerRow
               label={t("exec.pauseReason")}
-              options={reasons.map((r) => ({ value: String(r.id), label: r.label }))}
+              options={reasons.map((r) => ({ value: String(r.id), label: delayReasonText(r, t) }))}
               value={reason}
               onChange={setReason}
               placeholder={t("common.choose")}

@@ -125,6 +125,8 @@ export function WorkOrderDetail({
   useAfterBackgroundSync(sync, () => void reload());
 
   const running = data ? runningEntry(data.labor, userId) : null;
+  /** The permit types the work order requires: a refusal names them as this screen does. */
+  const required = data?.wo.required_permits ?? [];
   const now = useNow(running ? TIMER_TICK_MS : undefined);
 
   const run: RunAction = async (where, action) => {
@@ -136,7 +138,7 @@ export function WorkOrderDetail({
       if (partial) setPartly(partial);
       return true;
     } catch (err) {
-      setRefusal(refusalLines(err, where, t, language));
+      setRefusal(refusalLines(err, where, t, language, required));
       return false;
     } finally {
       await reload();
@@ -158,7 +160,9 @@ export function WorkOrderDetail({
   const code = wo.status_code ?? "";
   const isActor = data?.standing.actor != null;
   const recording = RECORDING.has(code);
-  const whyNot = data?.standing.refusal ? reasonText(data.standing.refusal, t, language) : null;
+  const whyNot = data?.standing.refusal
+    ? reasonText(data.standing.refusal, t, language, required)
+    : null;
 
   /** Time on the work order for the person, started now; said when the engine refuses it. */
   const startMyTime = async () => {
@@ -170,7 +174,8 @@ export function WorkOrderDetail({
     try {
       await startMyTime();
     } catch (err) {
-      return [t("exec.timeNotStarted"), ...refusalLines(err, "exec.time", t, language)];
+      const why = refusalLines(err, "exec.time", t, language, required);
+      return [t("exec.timeNotStarted"), ...why];
     }
   };
 
@@ -203,9 +208,7 @@ export function WorkOrderDetail({
   const type = woTypeText(wo, language);
   const permitNames = [
     ...new Set(
-      (data?.wo.required_permits ?? [])
-        .filter((p) => p.state !== "cleared")
-        .map((p) => permitTypeText(p, language, t)),
+      required.filter((p) => p.state !== "cleared").map((p) => permitTypeText(p, language, t)),
     ),
   ];
   const handover = data ? lastHandover(data.delays) : null;

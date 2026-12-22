@@ -18,6 +18,7 @@ import { PartOptionalChip } from "@/components/common/PartNecessityChoice";
 import { WoPermitGateCard } from "@/components/permits/WoPermitGateCard";
 import { QualificationCheckNotice } from "@/components/personnel/qualification/QualificationCheckNotice";
 import { ReferenceCombobox } from "@/components/reference/ReferenceCombobox";
+import { useDelayReasonName } from "@/components/reference/delay-reason-name";
 import { Timeline } from "@/components/timeline";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -77,6 +78,7 @@ import {
   completeTask,
   confirmNoParts,
   getPlanAdherence,
+  listDelaySegments,
   listDowntimeSegments,
   listExecutionEvents,
   listLabor,
@@ -98,6 +100,7 @@ import { formatDateTime } from "@/utils/format-date";
 import type {
   DowntimeType,
   StockReservation,
+  WoDelaySegment,
   WoExecPart,
   WoExecTask,
   WorkOrder,
@@ -106,6 +109,7 @@ import { P } from "@shared/rbac/permissions.generated";
 
 import { NonStockPartStatus } from "./NonStockPartStatus";
 import { WoAddExecutionPartDialog } from "./WoAddExecutionPartDialog";
+import { WoInterruptions } from "./WoInterruptions";
 import { WoNonStockPurchaseDialog } from "./WoNonStockPurchaseDialog";
 import { useWoExecutionStanding } from "./use-wo-execution-standing";
 import { mergeLaborPeople, useWoLaborPeople } from "./use-wo-labor-people";
@@ -302,6 +306,23 @@ export const WoExecutionControls = forwardRef<WoExecutionControlsHandle, WoExecu
     const [taskFollowUpCodes, setTaskFollowUpCodes] = useState<Record<number, string>>({});
     const [reopenTaskId, setReopenTaskId] = useState<number | null>(null);
     const [reopenComment, setReopenComment] = useState("");
+
+    // Pauses and holds, read again after each change of the work order.
+    const [delaySegments, setDelaySegments] = useState<WoDelaySegment[]>([]);
+    const delayReasonName = useDelayReasonName();
+    useEffect(() => {
+      let cancelled = false;
+      listDelaySegments(wo.id)
+        .then((rows) => {
+          if (!cancelled) setDelaySegments(rows);
+        })
+        .catch((e: unknown) => {
+          if (!cancelled) setError(woActionFailureText(t("execution.error.loadData"), e));
+        });
+      return () => {
+        cancelled = true;
+      };
+    }, [wo.id, wo.row_version, rowVersion, t]);
 
     // Delay intent
     const [delayIntent, setDelayIntent] = useState<DelayIntent | null>(null);
@@ -1209,6 +1230,8 @@ export const WoExecutionControls = forwardRef<WoExecutionControlsHandle, WoExecu
           )}
         </section>
 
+        <WoInterruptions segments={delaySegments} />
+
         {/* ── 2. Parts — Planned pane + Actually used pane ──────────────── */}
         <section className="space-y-3">
           <div className="flex flex-wrap items-start justify-between gap-2">
@@ -1712,7 +1735,15 @@ export const WoExecutionControls = forwardRef<WoExecutionControlsHandle, WoExecu
               {planAdherence?.primary_downtime_cause && (
                 <div className="space-y-0.5">
                   <p className="text-xs text-muted-foreground">{t("execution.downtime.cause")}</p>
-                  <p className="font-medium">{planAdherence.primary_downtime_cause}</p>
+                  <p className="font-medium">
+                    {/* A pause reason here is one of the segments': named like them. */}
+                    {delayReasonName(
+                      delaySegments.find(
+                        (d) => d.delay_reason_label === planAdherence.primary_downtime_cause,
+                      )?.delay_reason_code,
+                      planAdherence.primary_downtime_cause,
+                    )}
+                  </p>
                 </div>
               )}
             </div>

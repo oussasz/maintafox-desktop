@@ -579,6 +579,7 @@
         "ROOT_CAUSE": "Onglet Clôture, section Action réalisée : résumez la cause racine, ou cochez « Cause non encore connue » (section Analyse de défaillance).",
         "ROOT_CAUSE_WRITTEN": "Onglet Clôture, section Action réalisée : résumez la cause racine. La clôture avec une cause non encore connue n'est pas autorisée sur ce site."
       },
+      "notApplicable": "Sans objet pour l'instant : cause non encore connue",
       "blockingCount_one": "{{count}} élément bloquant restant ({{done}}/{{total}} prêts).",
       "blockingCount_other": "{{count}} éléments bloquants restants ({{done}}/{{total}} prêts).",
       "PARTS": "Pièces confirmées",
@@ -895,7 +896,10 @@
       "toolNotUsed": "Outil non utilisé : {{label}}",
       "partsNoneConfirmed": "Confirmé : aucune pièce utilisée",
       "partsNoneCleared": "Confirmation « aucune pièce » annulée"
-    }
+    },
+    "sectionInterruptions": "Interruptions",
+    "interruptionOngoing": "en cours",
+    "interruptionNoReason": "Motif non renseigné"
   },
   "subcontracting": {
     "title": "Sous-traitant",

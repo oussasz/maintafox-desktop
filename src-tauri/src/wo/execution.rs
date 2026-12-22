@@ -1095,6 +1095,10 @@ pub struct WoCompletionGate {
     pub passed: bool,
     /// When false, gate is omitted from blocking (e.g. RAMS not required for PM).
     pub required: bool,
+    /// Passed only because the cause is declared not yet known: the field is still empty and nothing
+    /// asks for it for now, so the screens do not show it as done.
+    #[serde(default)]
+    pub not_applicable: bool,
     pub detail: Option<String>,
     /// On the `ROOT_CAUSE` gate only: what the close-out policy of the work order says of "Cause non
     /// encore connue", so the screens offer the box only where it is accepted.
@@ -1137,6 +1141,7 @@ pub(crate) async fn collect_completion_gates(
         code: "OPEN_LABOR".into(),
         passed: open_labor == 0,
         required: true,
+        not_applicable: false,
         detail: if open_labor > 0 {
             Some(format!("{open_labor} open labor entries"))
         } else {
@@ -1151,6 +1156,7 @@ pub(crate) async fn collect_completion_gates(
         code: "TASKS".into(),
         passed: incomplete_descs.is_empty(),
         required: true,
+        not_applicable: false,
         detail: if incomplete_descs.is_empty() {
             None
         } else {
@@ -1203,6 +1209,7 @@ pub(crate) async fn collect_completion_gates(
         code: "PARTS".into(),
         passed: parts_ok,
         required: true,
+        not_applicable: false,
         detail: if pending_planned > 0 {
             Some(format!("{pending_planned} planned lines pending disposition"))
         } else if !parts_ok {
@@ -1237,6 +1244,7 @@ pub(crate) async fn collect_completion_gates(
         code: "OPEN_DOWNTIME".into(),
         passed: open_dt == 0 || downtime_held_by_locks,
         required: true,
+        not_applicable: false,
         detail: if downtime_held_by_locks {
             Some(format!(
                 "{open_dt} open downtime segments, ended when the removal of the last fitted lock is verified"
@@ -1302,6 +1310,8 @@ pub(crate) async fn collect_completion_gates(
     let mut symptom_ok = true;
     let mut failure_mode_ok = true;
     let mut root_cause_ok = true;
+    let mut failure_mode_waived = false;
+    let mut root_cause_waived = false;
     if rams_required {
         // A cause declared not yet known, where the policy accepts it: nothing to summarise.
         let mut cause_unknown_accepted = false;
@@ -1328,6 +1338,7 @@ pub(crate) async fn collect_completion_gates(
                     != 0;
                 symptom_ok = symptom_id.is_some();
                 failure_mode_ok = failure_mode_id.is_some() || cnd;
+                failure_mode_waived = failure_mode_id.is_none() && cnd;
                 cause_unknown_accepted = cnd && undetermined_cause.is_some_and(|rule| rule.allowed);
             }
             None => {
@@ -1338,13 +1349,16 @@ pub(crate) async fn collect_completion_gates(
         let root_cause: Option<String> = wo_type_row
             .try_get("", "root_cause_summary")
             .map_err(|e| decode_err("root_cause_summary", e))?;
-        root_cause_ok = cause_unknown_accepted || !root_cause.as_deref().map(str::trim).unwrap_or_default().is_empty();
+        let root_cause_written = !root_cause.as_deref().map(str::trim).unwrap_or_default().is_empty();
+        root_cause_ok = cause_unknown_accepted || root_cause_written;
+        root_cause_waived = cause_unknown_accepted && !root_cause_written;
     }
 
     gates.push(WoCompletionGate {
         code: "FAILURE_MODE".into(),
         passed: failure_mode_ok,
         required: rams_required,
+        not_applicable: failure_mode_waived,
         detail: None,
         undetermined_cause: None,
     });
@@ -1352,6 +1366,7 @@ pub(crate) async fn collect_completion_gates(
         code: "SYMPTOM".into(),
         passed: symptom_ok,
         required: rams_required,
+        not_applicable: false,
         detail: None,
         undetermined_cause: None,
     });
@@ -1359,6 +1374,7 @@ pub(crate) async fn collect_completion_gates(
         code: "ROOT_CAUSE".into(),
         passed: root_cause_ok,
         required: rams_required,
+        not_applicable: root_cause_waived,
         detail: None,
         undetermined_cause,
     });

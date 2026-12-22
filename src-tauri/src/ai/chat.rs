@@ -317,7 +317,8 @@ CONSTAT: un fait tiré des fiches, avec sa source (5 au plus)\n\
 ETAPE: une action recommandée (6 au plus)\n\
 VERIFIER: une hypothèse à confirmer (facultatif)\n\
 SECURITE: un rappel de sécurité si besoin\n\
-Des hypothèses à vérifier plutôt que des certitudes."
+Des hypothèses à vérifier plutôt que des certitudes.\n\
+Un ordre de travail Clôturé, Terminé ou Annulé est de l'histoire passée, jamais une défaillance en cours."
         }
     };
     let facts = match facts {
