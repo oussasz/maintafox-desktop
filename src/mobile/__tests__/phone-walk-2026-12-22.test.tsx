@@ -7,7 +7,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { mobileI18n, type MobileT } from "../i18n";
 import { applyAppearance } from "../lib/appearance";
-import { reasonText } from "../lib/refusal";
+import { reasonText, refusalLines } from "../lib/refusal";
 
 describe("a screen sliding in does not widen the page", () => {
   // jsdom has no layout: proved on the phone; here the two declarations it rests on.
@@ -40,6 +40,41 @@ describe("a refusal for missing permits", () => {
     expect(text).toContain("Tir radiographique");
     if (language !== "en") expect(text).not.toContain("Hot work");
     if (language === "ar") expect(text).toContain("، ");
+  });
+
+  it("names a type as the order's required-permit line does, with its Arabic name", () => {
+    const t = mobileI18n.getFixedT("ar") as unknown as MobileT;
+    const radio = {
+      permit_type_code: "radio",
+      permit_type_name: "Tir, radiographique",
+      permit_type_name_ar: "التصوير الإشعاعي",
+    };
+    const loto = {
+      permit_type_code: "loto",
+      permit_type_name: "LOTO",
+      permit_type_name_ar: "الإقفال",
+    };
+    // Its comma no longer matters: the list is read by code.
+    const odd = {
+      ...reason,
+      params: { missing_types: "radio, loto", missing_type_names: "Tir, radiographique, LOTO" },
+    };
+    const list = [radio, loto];
+    const text = bare(reasonText(odd, t, "ar", list));
+    expect(text).toContain("التصوير الإشعاعي، الإقفال");
+    expect(text).not.toContain("radiographique");
+    // And the refusal of an action reads the same list.
+    const err = Object.assign(new Error("refused"), { details: [odd] });
+    expect(bare(refusalLines(err, "exec.start", t, "ar", list).join())).toContain(
+      "التصوير الإشعاعي",
+    );
+  });
+
+  it.each(["fr", "ar", "en"] as const)("says what to do, in %s", (language) => {
+    const t = mobileI18n.getFixedT(language) as unknown as MobileT;
+    const text = bare(reasonText(reason, t, language));
+    const todo = { fr: "doit être lié", ar: "يجب ربط", en: "must be linked" };
+    expect(text).toContain(todo[language]);
   });
 
   it("shows the engine's names as sent when they cannot be paired with their codes", () => {

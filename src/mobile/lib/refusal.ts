@@ -3,6 +3,8 @@
 // translates its codes. A code without a sentence of its own falls back to the permit or
 // qualification sentence, then to the general error sentence (`user-error.ts`).
 
+import type { RequiredPermitView } from "@shared/ipc-types";
+
 import type { MobileLanguage, MobileT } from "../i18n";
 
 import { isolate } from "./bidi";
@@ -104,28 +106,39 @@ export function engineReasons(err: unknown): EngineReason[] {
   });
 }
 
+/** What naming a required permit type takes. */
+type PermitName = Pick<
+  RequiredPermitView,
+  "permit_type_code" | "permit_type_name" | "permit_type_name_ar"
+>;
+
 /**
- * The engine's missing permit types, each named as the screen names a required permit. Null when the
- * codes and the names cannot be paired (a name the plant typed with a comma in it).
+ * The engine's missing permit types, each named as the required-permit line of the work order names
+ * it (`required`, with its Arabic name). A type that list does not hold is named from the engine's
+ * own name for it; null when neither can name every type.
  */
 function missingPermitNames(
   params: Record<string, string>,
   t: MobileT,
   language: MobileLanguage,
+  required: readonly PermitName[],
 ): string | null {
   const codes = params["missing_types"]?.split(", ");
-  const names = params["missing_type_names"]?.split(", ");
-  if (!codes || !names || codes.length !== names.length) return null;
-  return codes
-    .map((code, i) => {
-      const type = {
-        permit_type_code: code,
-        permit_type_name: names[i] ?? "",
-        permit_type_name_ar: null,
-      };
-      return isolate(permitTypeText(type, language, t));
-    })
-    .join(language === "ar" ? "، " : ", ");
+  if (!codes) return null;
+  // The engine's names pair with its codes unless the plant typed one with a comma in it.
+  const sent = params["missing_type_names"]?.split(", ");
+  const names = sent?.length === codes.length ? sent : null;
+  const shown: string[] = [];
+  for (const [i, code] of codes.entries()) {
+    const type =
+      required.find((p) => p.permit_type_code === code) ??
+      (names
+        ? { permit_type_code: code, permit_type_name: names[i] ?? "", permit_type_name_ar: null }
+        : null);
+    if (!type) return null;
+    shown.push(isolate(permitTypeText(type, language, t)));
+  }
+  return shown.join(language === "ar" ? "، " : ", ");
 }
 
 /** Values placed in a sentence: dates and statuses in the app language, names isolated for RTL. */
@@ -133,6 +146,7 @@ function sentenceParams(
   params: Record<string, string>,
   t: MobileT,
   language: MobileLanguage,
+  required: readonly PermitName[],
 ): Record<string, string> {
   const out: Record<string, string> = {};
   for (const [key, value] of Object.entries(params)) {
@@ -141,7 +155,7 @@ function sentenceParams(
     } else if (key === "expiresAt" || key === "expires_at" || key === "planned_end") {
       out[key] = isolate(formatDateTime(value, language) ?? value);
     } else if (key === "missing_type_names") {
-      out[key] = missingPermitNames(params, t, language) ?? isolate(value);
+      out[key] = missingPermitNames(params, t, language, required) ?? isolate(value);
     } else {
       out[key] = isolate(value);
     }
@@ -149,14 +163,20 @@ function sentenceParams(
   return out;
 }
 
-/** The sentence of one reason, or null when the code has none of its own or of its family. */
+/**
+ * The sentence of one reason, or null when the code has none of its own or of its family.
+ * `required`: the permit types the work order requires, when the screen has them.
+ */
 export function reasonText(
   reason: EngineReason,
   t: MobileT,
   language: MobileLanguage,
+  required: readonly PermitName[] = [],
 ): string | null {
   const { code } = reason;
-  if (KNOWN.has(code)) return t(`gate.${code}`, sentenceParams(reason.params, t, language));
+  if (KNOWN.has(code)) {
+    return t(`gate.${code}`, sentenceParams(reason.params, t, language, required));
+  }
   if (/^(GATE_)?PERMIT_/.test(code)) return t("gate.permitOther");
   if (/^(QUALIFICATION|SKILL)_/.test(code)) return t("gate.qualificationOther");
   return null;
@@ -168,13 +188,14 @@ export function refusalLines(
   where: string,
   t: MobileT,
   language: MobileLanguage,
+  required: readonly PermitName[] = [],
 ): string[] {
   const classified = toUserError(err, where);
   if (err instanceof Error && err.name === "VersionConflictError") {
     return [t("gate.GATE_RECORD_CHANGED_ELSEWHERE")];
   }
   const lines = engineReasons(err)
-    .map((r) => reasonText(r, t, language))
+    .map((r) => reasonText(r, t, language, required))
     .filter((line): line is string => line !== null);
   return lines.length > 0 ? [...new Set(lines)] : [t(`errors.${classified.kind}.text`)];
 }
