@@ -29,47 +29,52 @@ export function AppToastHost() {
           role={item.persistent ? "alert" : undefined}
           onMouseEnter={() => hold(item.id)}
           onMouseLeave={() => release(item.id)}
-          className={cn(
-            "pointer-events-auto shadow-panel",
-            item.variant === "success"
-              ? mfAlert.success
-              : item.variant === "destructive"
-                ? mfAlert.danger
-                : mfAlert.info,
-          )}
+          // The alert tints are see-through: a solid surface under them keeps the page from
+          // showing through a floating message.
+          className="pointer-events-auto rounded-tile bg-surface-1 shadow-panel"
         >
-          <div className="flex items-start gap-2">
-            {item.variant === "success" ? (
-              <CheckCircle2 className="mt-0.5 h-5 w-5 shrink-0 text-status-success" aria-hidden />
+          <div
+            className={cn(
+              item.variant === "success"
+                ? mfAlert.success
+                : item.variant === "destructive"
+                  ? mfAlert.danger
+                  : mfAlert.info,
+            )}
+          >
+            <div className="flex items-start gap-2">
+              {item.variant === "success" ? (
+                <CheckCircle2 className="mt-0.5 h-5 w-5 shrink-0 text-status-success" aria-hidden />
+              ) : null}
+              <p className="min-w-0 flex-1 text-[15px] font-semibold text-text-primary">
+                {item.title}
+              </p>
+              <button
+                type="button"
+                className="shrink-0 rounded-control p-0.5 text-text-muted hover:text-text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                aria-label={t("toast.dismiss")}
+                title={t("toast.dismiss")}
+                onClick={() => dismiss(item.id)}
+              >
+                <X className="h-4 w-4" aria-hidden />
+              </button>
+            </div>
+            {item.description ? (
+              <p className="mt-1 text-sm text-text-secondary">{item.description}</p>
             ) : null}
-            <p className="min-w-0 flex-1 text-[15px] font-semibold text-text-primary">
-              {item.title}
-            </p>
-            <button
-              type="button"
-              className="shrink-0 rounded-control p-0.5 text-text-muted hover:text-text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-              aria-label={t("toast.dismiss")}
-              title={t("toast.dismiss")}
-              onClick={() => dismiss(item.id)}
-            >
-              <X className="h-4 w-4" aria-hidden />
-            </button>
+            {item.action ? (
+              <button
+                type="button"
+                className="mt-1 text-sm font-medium text-tone-info-fg underline underline-offset-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                onClick={() => {
+                  item.action?.onClick();
+                  dismiss(item.id);
+                }}
+              >
+                {item.action.label}
+              </button>
+            ) : null}
           </div>
-          {item.description ? (
-            <p className="mt-1 text-sm text-text-secondary">{item.description}</p>
-          ) : null}
-          {item.action ? (
-            <button
-              type="button"
-              className="mt-1 text-sm font-medium text-tone-info-fg underline underline-offset-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-              onClick={() => {
-                item.action?.onClick();
-                dismiss(item.id);
-              }}
-            >
-              {item.action.label}
-            </button>
-          ) : null}
         </div>
       ))}
     </div>
