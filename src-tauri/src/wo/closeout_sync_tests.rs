@@ -500,9 +500,26 @@ async fn a_completion_and_a_close_with_an_unknown_cause_are_applied() {
             vec![i64::from(unknown).into(), wo_id.into()],
         )
         .await;
+        if !unknown {
+            // A coded failure mode, so only the missing root cause can refuse the completion.
+            let (mode_id, _) = crate::wo::gap06_regression_tests::tests::ensure_failure_mode_and_cause_ids(&db).await;
+            exec(
+                &db,
+                "UPDATE work_order_failure_details SET failure_mode_id = ? WHERE work_order_id = ?",
+                vec![mode_id.into(), wo_id.into()],
+            )
+            .await;
+        }
         let outcome = apply(&db, "work_orders", &sync, &received_completed(&db, &sync).await).await;
         if !unknown {
-            assert_eq!(code(&outcome), Some(codes::COMPLETION_GATE), "{outcome:?}");
+            match &outcome {
+                ApplyOutcome::Conflict { code, message } => {
+                    assert_eq!(code, codes::COMPLETION_GATE);
+                    assert!(message.contains("ROOT_CAUSE"), "{message}");
+                    assert!(!message.contains("FAILURE_MODE"), "{message}");
+                }
+                other => panic!("expected a conflict, got {other:?}"),
+            }
             assert_eq!(wo_status(&db, wo_id).await, "in_progress");
             continue;
         }

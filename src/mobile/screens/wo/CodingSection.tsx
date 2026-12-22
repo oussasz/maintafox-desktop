@@ -63,6 +63,8 @@ interface Loaded extends Asked {
   stored: StoredCloseOut;
   version: number;
   detail: WoFailureDetail | null;
+  /** The description was typed in here: it stays on screen, since a save sends it. */
+  descriptionEdited: boolean;
   lists: { symptom: ReferenceValue[]; mode: ReferenceValue[]; cause: ReferenceValue[] };
 }
 
@@ -84,6 +86,7 @@ async function read(woId: number): Promise<Loaded> {
     stored: storedOf(wo, failure_detail),
     version: wo.row_version,
     detail: failure_detail,
+    descriptionEdited: false,
     ...askedBy(gates),
     lists: { symptom, mode, cause },
   };
@@ -141,6 +144,9 @@ export function CodingSection({
 
   const edit = (patch: Partial<CloseOutForm>) =>
     setLoaded((l) => (l ? { ...l, form: { ...l.form, ...patch } } : l));
+
+  const describe = (narrative: string) =>
+    setLoaded((l) => (l ? { ...l, descriptionEdited: true, form: { ...l.form, narrative } } : l));
 
   const isConflict = (err: unknown) =>
     err instanceof VersionConflictError || isRecordChangedElsewhere(err);
@@ -305,7 +311,12 @@ export function CodingSection({
                     onChange={(v) => edit({ symptomId: Number(v) })}
                   />
                   <PickerRow
-                    label={marked(t("coding.mode"), "FAILURE_MODE")}
+                    // The engine asks no mode once the cause is declared not determined.
+                    label={
+                      form.causeNotDetermined
+                        ? t("coding.mode")
+                        : marked(t("coding.mode"), "FAILURE_MODE")
+                    }
                     placeholder={t("common.choose")}
                     options={options(
                       loaded.lists.mode,
@@ -336,12 +347,18 @@ export function CodingSection({
                     />
                   ) : null}
                 </Section>
-                {unknownAccepted && causeUnknown ? (
-                  <Section footer={t("coding.descriptionHint", { min: causeUnknown.notes_min })}>
+                {unknownAccepted || loaded.descriptionEdited ? (
+                  <Section
+                    footer={
+                      unknownAccepted && causeUnknown
+                        ? t("coding.descriptionHint", { min: causeUnknown.notes_min })
+                        : undefined
+                    }
+                  >
                     <TextAreaCell
                       label={t("coding.description")}
                       value={form.narrative}
-                      onChange={(e) => edit({ narrative: e.target.value })}
+                      onChange={(e) => describe(e.target.value)}
                     />
                   </Section>
                 ) : null}

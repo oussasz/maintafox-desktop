@@ -361,6 +361,33 @@ describe("failure coding on the phone", () => {
     expect(calls("update_wo_rca")).toHaveLength(0);
   });
 
+  it("keeps a typed description on screen when the box is unticked, never an untouched one", async () => {
+    const sheet = await openCoding(policy(true));
+    const box = within(sheet).getByRole("switch", { name: "Cause non déterminée" });
+    fireEvent.click(box);
+    fireEvent.click(box);
+    expect(within(sheet).queryByLabelText("Description détaillée")).toBeNull();
+
+    fireEvent.click(box);
+    fireEvent.change(within(sheet).getByLabelText("Description détaillée"), {
+      target: { value: "Fuite au palier" },
+    });
+    fireEvent.click(box);
+    // What a save would write over the PC's text is seen, and can be corrected.
+    const description = within(sheet).getByLabelText("Description détaillée");
+    expect((description as HTMLTextAreaElement).value).toBe("Fuite au palier");
+    expect(within(sheet).queryByText(/au moins 10 caractères/)).toBeNull();
+  });
+
+  it("marks the failure mode as required only while the cause is said to be known", async () => {
+    const sheet = await openCoding({});
+    within(sheet).getByRole("button", { name: /Mode de défaillance \(obligatoire\)/ });
+    fireEvent.click(within(sheet).getByRole("switch", { name: "Cause non déterminée" }));
+    expect(within(sheet).queryByRole("button", { name: /Mode de défaillance \(obl/ })).toBeNull();
+    within(sheet).getByRole("button", { name: /Mode de défaillance/ });
+    within(sheet).getByRole("button", { name: /Symptôme \(obligatoire\)/ });
+  });
+
   it("does not offer an undetermined cause where the site refuses it", async () => {
     const sheet = await openCoding(policy(false));
     expect(within(sheet).queryByRole("switch", { name: "Cause non déterminée" })).toBeNull();
