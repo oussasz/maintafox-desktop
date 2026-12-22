@@ -1486,11 +1486,25 @@ async fn a_session_ended_by_a_disabled_account_is_no_longer_listed() {
     assert!(listed_sessions(&state).await.is_empty());
 }
 
-/// The app stopped with sessions open: the next start ends them. Those already ended keep their end,
-/// and the person who signs in next is listed.
+/// The planned or real end stored for a session.
+async fn stored_end(db: &DatabaseConnection, session_id: &str) -> String {
+    db.query_one(Statement::from_sql_and_values(
+        DbBackend::Sqlite,
+        "SELECT expires_at AS v FROM app_sessions WHERE id = ?",
+        [session_id.into()],
+    ))
+    .await
+    .expect("query")
+    .expect("row")
+    .try_get::<String>("", "v")
+    .expect("end")
+}
+
+/// The app stopped with a session open: the next start ends it and captures nobody. Those already ended
+/// keep their end, and the person who signs in next is listed.
 #[tokio::test]
 async fn the_next_start_ends_the_sessions_left_open() {
-    let db = crate::db::test_db::seeded().await;
+    let db = crate::sync::test_support::started_db().await;
     let before = AppState::new(db.clone());
     let id = technician(&db, "power_cut").await;
     let left = sign_in(&before, id, "power_cut").await;
@@ -1500,16 +1514,29 @@ async fn the_next_start_ends_the_sessions_left_open() {
         .await
         .expect("revoked");
     let open = sign_in(&before, id, "power_cut").await;
+    crate::sync::capture::set_capture_actor(
+        &db,
+        Some(&crate::sync::capture::CaptureActor {
+            user_sync_id: "power_cut-sync",
+            user_id: i64::from(id),
+            session_id: &open,
+            expires_at: Utc::now() + TimeDelta::hours(1),
+        }),
+    )
+    .await
+    .expect("captured");
+    assert!(!nobody_captured(&before).await);
     assert_eq!(listed_sessions(&before).await, vec![open.clone()]);
+    let left_at = stored_end(&db, &left).await;
     drop(before);
 
     let started = AppState::new(db.clone());
-    assert_eq!(
-        session_manager::end_sessions_left_open(&db).await.expect("start-up"),
-        1,
-        "only the one still open"
-    );
+    crate::startup::end_sessions_of_the_last_run(&db)
+        .await
+        .expect("start-up");
+    assert!(nobody_captured(&started).await);
     assert!(listed_sessions(&started).await.is_empty());
+    assert_eq!(stored_end(&db, &left).await, left_at, "keeps its own end");
     assert!(!session_revoked(&db, &left).await);
     assert!(!session_revoked(&db, &open).await, "nobody revoked it");
     assert!(session_revoked(&db, &revoked).await, "stays revoked");
@@ -1545,7 +1572,7 @@ async fn an_error_on_the_stored_session_does_not_stop_the_sign_out() {
         .execute_unprepared("DROP TRIGGER refuse_session_end")
         .await
         .expect("drop");
-    session_manager::end_sessions_left_open(&state.db)
+    crate::startup::end_sessions_of_the_last_run(&state.db)
         .await
         .expect("next start");
     assert!(listed_sessions(&state).await.is_empty());

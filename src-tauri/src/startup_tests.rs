@@ -219,8 +219,7 @@ mod startup_tests {
             .await;
             timed(p, commits, "sync capture installed", async {
                 crate::sync::capture::install_capture(db).await?;
-                crate::sync::capture::set_capture_actor(db, None).await?;
-                crate::auth::session_manager::end_sessions_left_open(db).await
+                crate::startup::end_sessions_of_the_last_run(db).await
             })
             .await
             .expect("sync capture installed");
