@@ -392,7 +392,35 @@ pub(crate) async fn login_impl(
 async fn end_replaced_session(state: &AppState) {
     let (last_work, ended) = close_open_session(state).await;
     if ended.is_some() {
-        crate::sync::signing::end_signing_session_logged(&state.db, last_work, "replaced_by_sign_in").await;
+        finish_closed_session(&state.db, last_work, ended, "replaced_by_sign_in").await;
+    }
+}
+
+/// What remains of a session already closed in memory: its last work is signed and its capture actor
+/// cleared, then its stored row ends (`session_manager::end_stored_session`), in that order: until the
+/// actor is cleared, the open row is what makes a save committing now this person's. If the actor could
+/// not be cleared, the row is revoked instead, which makes the recorded actor inert (review F1).
+/// Errors are logged: they never keep a session open (AU-109).
+async fn finish_closed_session(
+    db: &sea_orm::DatabaseConnection,
+    last_work: Option<LastWork>,
+    ended: Option<String>,
+    context: &'static str,
+) {
+    let actor_cleared = crate::sync::signing::end_signing_session(db, last_work).await;
+    if let Err(e) = &actor_cleared {
+        tracing::error!(error = %e, context, "session end: capture actor not cleared; revoking the stored session");
+    }
+    let Some(session_id) = ended else {
+        return;
+    };
+    let row_closed = if actor_cleared.is_ok() {
+        session_manager::end_stored_session(db, &session_id).await
+    } else {
+        session_manager::revoke_stored_session(db, &session_id).await
+    };
+    if let Err(e) = row_closed {
+        tracing::error!(error = %e, context, "session end: stored session not closed");
     }
 }
 
@@ -491,7 +519,7 @@ async fn start_signing_session(
 /// Log the current user out and clear the active session.
 ///
 /// Allowed while an update is being installed (AU-109): ending a session on a shared PC is never
-/// blocked. It then writes only its one audit row (one transaction).
+/// blocked. It then writes only its one audit row and the end of its session.
 #[tauri::command]
 pub async fn logout(state: State<'_, AppState>) -> AppResult<()> {
     logout_impl(state.inner()).await
@@ -517,30 +545,12 @@ pub(crate) async fn logout_impl(state: &AppState) -> AppResult<()> {
 
     // The session is closed first, then the user's captured changes, the sign-out included, are staged
     // and signed as theirs: they leave with the next exchange, whoever is signed in then. A signature
-    // that fails is logged there and stops nothing.
+    // that fails is logged there and stops nothing. The stored session ends last.
     let (last_work, ended) = close_open_session(state).await;
-    let actor_cleared = crate::sync::signing::end_signing_session(&state.db, last_work).await;
     if let Some(session_id) = &ended {
         tracing::info!(session_id = %session_id, "auth::logout");
     }
-    // Never blocks the sign-out (AU-109). If the capture actor could not be cleared, the stored
-    // session row is closed instead, which makes the recorded actor inert (review F1).
-    if let Err(e) = actor_cleared {
-        tracing::error!(error = %e, "auth::logout capture actor not cleared; closing the stored session");
-        if let Some(session_id) = ended {
-            if let Err(e) = state
-                .db
-                .execute(sea_orm::Statement::from_sql_and_values(
-                    sea_orm::DbBackend::Sqlite,
-                    "UPDATE app_sessions SET is_revoked = 1 WHERE id = ?",
-                    [session_id.into()],
-                ))
-                .await
-            {
-                tracing::error!(error = %e, "auth::logout stored session not closed");
-            }
-        }
-    }
+    finish_closed_session(&state.db, last_work, ended, "logout").await;
 
     Ok(())
 }
@@ -607,11 +617,8 @@ pub async fn get_session_info(state: State<'_, AppState>) -> AppResult<session_m
             )
         })?;
     if current_session.user.tenant_id != activated_tenant_id {
-        {
-            let mut session_guard = state.session.write().await;
-            session_guard.clear_session();
-        }
-        crate::sync::signing::end_signing_session_logged(&state.db, None, "stale_tenant_claim").await;
+        let ended = state.session.write().await.clear_session();
+        finish_closed_session(&state.db, None, ended, "stale_tenant_claim").await;
         return Err(AppError::SessionClaimInvalid(
             "Session tenant claim is stale. Please sign in again for the currently activated tenant.".into(),
         ));

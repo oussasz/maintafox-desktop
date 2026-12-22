@@ -984,7 +984,7 @@ pub struct CaptureActor<'a> {
     pub user_sync_id: &'a str,
     /// Local `user_accounts.id` (matched against `app_sessions.user_id`).
     pub user_id: i64,
-    /// The stored session (`app_sessions.id`); closing that row makes the actor inert.
+    /// The stored session (`app_sessions.id`); revoking that row makes the actor inert.
     pub session_id: &'a str,
     /// The session's absolute expiry.
     pub expires_at: chrono::DateTime<chrono::Utc>,

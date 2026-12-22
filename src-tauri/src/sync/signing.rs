@@ -923,7 +923,7 @@ pub async fn sign_open_session(db: &DatabaseConnection, tenant_id: &str) -> AppR
 /// Ends per-user signing for a session that ended, however it ended: every held key and typed co-signer
 /// password is released, what was captured is staged as its maker's, and the capture actor is cleared so
 /// nobody is the maker of later changes. Even if clearing the actor fails, it is inert once the session
-/// row is closed or past its expiry (`sync::capture::LIVE_CAPTURE_ACTOR_SQL`).
+/// row is revoked or past its expiry (`sync::capture::LIVE_CAPTURE_ACTOR_SQL`).
 ///
 /// `last_work`: what the session did and has not signed yet is signed in the same transaction, so
 /// nothing is captured in between and the PC's only connection is waited for once. A failure there is

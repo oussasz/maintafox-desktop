@@ -340,9 +340,15 @@ pub async fn get_session_history(
 ) -> AppResult<Vec<SessionHistoryEntry>> {
     let user = require_session!(state);
     let row_limit = limit.unwrap_or(10).clamp(1, 50);
+    session_history(&state.db, user.user_id, row_limit).await
+}
 
-    let rows = state
-        .db
+pub(crate) async fn session_history(
+    db: &sea_orm::DatabaseConnection,
+    user_id: i32,
+    row_limit: i64,
+) -> AppResult<Vec<SessionHistoryEntry>> {
+    let rows = db
         .query_all(Statement::from_sql_and_values(
             DbBackend::Sqlite,
             r"SELECT
@@ -357,7 +363,7 @@ pub async fn get_session_history(
                 END AS duration_seconds,
                 CASE
                   WHEN s.is_revoked = 1 THEN 'revoked'
-                  WHEN s.expires_at < datetime('now') THEN 'expired'
+                  WHEN julianday(s.expires_at) <= julianday('now') THEN 'expired'
                   ELSE 'active'
                 END AS status
               FROM app_sessions s
@@ -365,7 +371,7 @@ pub async fn get_session_history(
               WHERE s.user_id = ?
               ORDER BY s.created_at DESC
               LIMIT ?",
-            [user.user_id.to_string().into(), row_limit.into()],
+            [user_id.to_string().into(), row_limit.into()],
         ))
         .await?;
 

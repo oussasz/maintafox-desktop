@@ -1345,6 +1345,262 @@ async fn a_session_is_closed_before_its_last_work_is_signed() {
     );
 }
 
+// ── The stored session ends with the session ──────────────────────────────────────────────
+
+/// The sessions the administration screen lists as active, after checking that its count agrees.
+async fn listed_sessions(state: &AppState) -> Vec<String> {
+    let current = state
+        .session
+        .read()
+        .await
+        .current
+        .as_ref()
+        .map(|s| s.session_db_id.clone())
+        .unwrap_or_default();
+    let listed = crate::commands::admin_governance::active_sessions(&state.db, None, &current)
+        .await
+        .expect("list");
+    let stats = crate::commands::admin_stats::load_admin_stats(&state.db)
+        .await
+        .expect("count");
+    assert_eq!(usize::try_from(stats.active_sessions), Ok(listed.len()));
+    for session in &listed {
+        assert_eq!(session.is_current_session, session.session_id == current);
+    }
+    listed.into_iter().map(|s| s.session_id).collect()
+}
+
+/// The statuses a person reads in the session history of their profile, newest first.
+async fn history_statuses(state: &AppState, user_id: i32) -> Vec<String> {
+    crate::commands::profile::session_history(&state.db, user_id, 50)
+        .await
+        .expect("history")
+        .into_iter()
+        .map(|s| s.status)
+        .collect()
+}
+
+/// The stored id of the session open in memory.
+async fn open_session_id(state: &AppState) -> String {
+    current_session_db_id(state).await.expect("open session")
+}
+
+/// A sign-out ends the stored session: neither listed nor counted any more, and not shown as closed by
+/// an administrator. The sign-out and the work before it are still signed as the person's.
+#[tokio::test]
+async fn a_sign_out_ends_the_stored_session() {
+    let (state, id, sync_id, key) = at_work("listed_out", "tenant-test").await;
+    let session_id = open_session_id(&state).await;
+    assert_eq!(listed_sessions(&state).await, vec![session_id.clone()], "the open one");
+    assert_eq!(history_statuses(&state, id).await, vec!["active"]);
+
+    logout_impl(&state).await.expect("sign-out");
+
+    assert!(listed_sessions(&state).await.is_empty());
+    assert!(!session_revoked(&state.db, &session_id).await, "nobody revoked it");
+    assert_eq!(history_statuses(&state, id).await, vec!["expired"]);
+    let audit = ("audit_events".to_string(), Some(key));
+    assert_eq!(
+        signed_changes(&state.db, &sync_id).await,
+        vec![audit.clone(), audit],
+        "the change, then the sign-out"
+    );
+}
+
+/// People taking turns on one PC: only the session of the one signed in now is listed.
+#[tokio::test]
+async fn only_the_current_session_is_listed_after_several_people() {
+    let db = crate::db::test_db::seeded().await;
+    let state = AppState::new(db.clone());
+    for username in ["turn_one", "turn_two", "turn_three"] {
+        let id = technician(&db, username).await;
+        for _ in 0..2 {
+            sign_in(&state, id, username).await;
+            logout_impl(&state).await.expect("sign-out");
+        }
+    }
+    let last = technician(&db, "turn_last").await;
+    let current = sign_in(&state, last, "turn_last").await;
+    assert_eq!(listed_sessions(&state).await, vec![current]);
+}
+
+/// Another person signs in over an open session, without a sign-out: the session they replace ends.
+#[tokio::test]
+async fn a_sign_in_over_an_open_session_ends_the_stored_session_it_replaces() {
+    static NO_UPDATE: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+    let (state, first_id, _, _) = at_work("replaced_person", "tenant-test").await;
+    let replaced = open_session_id(&state).await;
+    ready_to_sign_in(&state.db, "replacing_person").await;
+
+    login_impl(&state, login_request("replacing_person", PASSWORD), &NO_UPDATE)
+        .await
+        .expect("sign-in over the open session");
+
+    assert_eq!(listed_sessions(&state).await, vec![open_session_id(&state).await]);
+    assert!(!session_revoked(&state.db, &replaced).await);
+    assert_eq!(history_statuses(&state, first_id).await, vec!["expired"]);
+    crate::auth::signing_keys::release_session_keys();
+}
+
+/// A password change replaces the stored session: the new one is listed, then ends with the sign-out.
+/// A session the person had left before is not turned into a revoked one.
+#[tokio::test]
+async fn a_sign_out_after_a_password_change_ends_the_new_stored_session() {
+    let db = crate::sync::test_support::started_db().await;
+    let state = AppState::new(db.clone());
+    let (id, _, _) = sign_in_with_key(&state, "changed_out", false, true).await;
+    let in_one_hour = (Utc::now() + TimeDelta::hours(1)).to_rfc3339();
+    session_manager::create_session_record(&db, "left-before", id, &in_one_hour)
+        .await
+        .expect("earlier session");
+    session_manager::end_stored_session(&db, "left-before")
+        .await
+        .expect("left");
+
+    change_own_password(&state, false).await;
+    assert_eq!(listed_sessions(&state).await, vec![open_session_id(&state).await]);
+    assert!(!session_revoked(&db, "left-before").await);
+
+    logout_impl(&state).await.expect("sign-out");
+    assert!(listed_sessions(&state).await.is_empty());
+}
+
+/// The account was disabled on another PC: the session ends here and its stored row with it.
+#[tokio::test]
+async fn a_session_ended_by_a_disabled_account_is_no_longer_listed() {
+    let db = crate::db::test_db::seeded().await;
+    let state = AppState::new(db.clone());
+    let id = technician(&db, "disabled_away").await;
+    let session_id = sign_in(&state, id, "disabled_away").await;
+    db.execute(Statement::from_sql_and_values(
+        DbBackend::Sqlite,
+        "UPDATE user_accounts SET is_active = 0 WHERE id = ?",
+        [id.into()],
+    ))
+    .await
+    .expect("disabled");
+
+    assert!(protected_command(&state).await.is_err());
+    assert!(state.session.read().await.current.is_none());
+    assert!(session_revoked(&db, &session_id).await);
+    assert!(listed_sessions(&state).await.is_empty());
+}
+
+/// The planned or real end stored for a session.
+async fn stored_end(db: &DatabaseConnection, session_id: &str) -> String {
+    db.query_one(Statement::from_sql_and_values(
+        DbBackend::Sqlite,
+        "SELECT expires_at AS v FROM app_sessions WHERE id = ?",
+        [session_id.into()],
+    ))
+    .await
+    .expect("query")
+    .expect("row")
+    .try_get::<String>("", "v")
+    .expect("end")
+}
+
+/// The app stopped with a session open: the next start ends it and captures nobody. Those already ended
+/// keep their end, and the person who signs in next is listed.
+#[tokio::test]
+async fn the_next_start_ends_the_sessions_left_open() {
+    let db = crate::sync::test_support::started_db().await;
+    let before = AppState::new(db.clone());
+    let id = technician(&db, "power_cut").await;
+    let left = sign_in(&before, id, "power_cut").await;
+    logout_impl(&before).await.expect("sign-out");
+    let revoked = sign_in(&before, id, "power_cut").await;
+    session_manager::revoke_stored_session(&db, &revoked)
+        .await
+        .expect("revoked");
+    let open = sign_in(&before, id, "power_cut").await;
+    crate::sync::capture::set_capture_actor(
+        &db,
+        Some(&crate::sync::capture::CaptureActor {
+            user_sync_id: "power_cut-sync",
+            user_id: i64::from(id),
+            session_id: &open,
+            expires_at: Utc::now() + TimeDelta::hours(1),
+        }),
+    )
+    .await
+    .expect("captured");
+    assert!(!nobody_captured(&before).await);
+    assert_eq!(listed_sessions(&before).await, vec![open.clone()]);
+    let left_at = stored_end(&db, &left).await;
+    drop(before);
+
+    let started = AppState::new(db.clone());
+    crate::startup::end_sessions_of_the_last_run(&db)
+        .await
+        .expect("start-up");
+    assert!(nobody_captured(&started).await);
+    assert!(listed_sessions(&started).await.is_empty());
+    assert_eq!(stored_end(&db, &left).await, left_at, "keeps its own end");
+    assert!(!session_revoked(&db, &left).await);
+    assert!(!session_revoked(&db, &open).await, "nobody revoked it");
+    assert!(session_revoked(&db, &revoked).await, "stays revoked");
+
+    let next = sign_in(&started, id, "power_cut").await;
+    assert_eq!(listed_sessions(&started).await, vec![next]);
+}
+
+/// The end of the stored session cannot be written: the person is signed out all the same, their work
+/// signed and nobody captured. The next start ends the row.
+#[tokio::test]
+async fn an_error_on_the_stored_session_does_not_stop_the_sign_out() {
+    let (state, _, sync_id, key) = at_work("row_error", "tenant-test").await;
+    state
+        .db
+        .execute_unprepared(
+            "CREATE TRIGGER refuse_session_end BEFORE UPDATE OF expires_at ON app_sessions
+             BEGIN SELECT RAISE(ABORT, 'no end stored'); END",
+        )
+        .await
+        .expect("trigger");
+
+    logout_impl(&state).await.expect("signed out all the same");
+
+    assert!(state.session.read().await.current.is_none());
+    assert!(crate::auth::signing_keys::held_keys(&sync_id).is_empty());
+    assert!(nobody_captured(&state).await);
+    let audit = ("audit_events".to_string(), Some(key));
+    assert_eq!(signed_changes(&state.db, &sync_id).await, vec![audit.clone(), audit]);
+    assert_eq!(listed_sessions(&state).await.len(), 1, "left open by the error");
+    state
+        .db
+        .execute_unprepared("DROP TRIGGER refuse_session_end")
+        .await
+        .expect("drop");
+    crate::startup::end_sessions_of_the_last_run(&state.db)
+        .await
+        .expect("next start");
+    assert!(listed_sessions(&state).await.is_empty());
+}
+
+/// The capture actor cannot be cleared: the stored session is revoked, which leaves nobody as the maker
+/// of later changes (an end alone would not).
+#[tokio::test]
+async fn a_sign_out_that_cannot_clear_the_capture_actor_revokes_the_stored_session() {
+    let (state, _, _, _) = at_work("actor_error", "tenant-test").await;
+    let session_id = open_session_id(&state).await;
+    state
+        .db
+        .execute_unprepared(
+            "CREATE TRIGGER refuse_actor BEFORE UPDATE ON sync_capture_actor
+             BEGIN SELECT RAISE(ABORT, 'actor kept'); END",
+        )
+        .await
+        .expect("trigger");
+
+    logout_impl(&state).await.expect("signed out all the same");
+
+    assert!(state.session.read().await.current.is_none());
+    assert!(session_revoked(&state.db, &session_id).await);
+    assert!(nobody_captured(&state).await);
+    assert!(listed_sessions(&state).await.is_empty());
+}
+
 /// How many audits by `sync_id` are staged, and how many of them `key` signed.
 async fn staged_and_signed(state: &AppState, sync_id: &str, key: &str) -> (i64, i64) {
     let staged = scalar_i64(
