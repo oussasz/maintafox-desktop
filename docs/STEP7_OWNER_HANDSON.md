@@ -114,7 +114,7 @@ Légende : FR = quoi cliquer ; EN = same in English ; Attendu = résultat attend
 
 ### 9. Site sans quatre yeux : auto-approbation signalée
 
-- **FR :** Paramètres › Général › « Règles par site » : choisissez un site, mettez « Autoriser l'auto-approbation des décisions de fiabilité et des permis de travail » sur « Activé » (mot de passe et motif de 10 caractères au moins). La personne A rédige, soumet et approuve un permis de ce site. Remettez ensuite la règle sur « Désactivé » et relisez l'« Historique ».
+- **FR :** Paramètres › Général › « Règles par site » : choisissez un site, mettez « Autoriser l'auto-approbation des décisions de fiabilité, des permis de travail, des plans de maintenance et des inventaires » sur « Activé » (mot de passe et motif de 10 caractères au moins). La personne A rédige, soumet et approuve un permis de ce site. Remettez ensuite la règle sur « Désactivé » et relisez l'« Historique ».
 - **EN :** Settings › General › “Règles par site”: set the self-approval rule On for a site (password and reason). Person A writes, submits and approves a permit of that site. Put the rule back Off and read the History.
 - **Attendu :** L'approbation est acceptée et la fiche porte « auto-approbation (site sans 4 yeux) ». Remise à « Désactivé », A est de nouveau refusé. L'Historique donne qui, quand, avant et après, motif, en français correct.
 - **Expected:** The self-approval is accepted and flagged “auto-approbation (site sans 4 yeux)”. After switching Off, A is refused again. The History line gives who, when, before/after, reason.

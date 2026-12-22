@@ -611,7 +611,7 @@
     },
     "selfApproval": {
       "label": "Autoriser l'auto-approbation des décisions de fiabilité, des permis de travail, des plans de maintenance et des inventaires",
-      "help": "Désactivé (recommandé) : une deuxième personne approuve chaque décision de fiabilité, chaque permis de travail et chaque plan de maintenance de ce site, et publie chaque version de plan (quatre yeux : pas la personne qui l'a rédigé ou soumis). Un écart d'inventaire au-delà de la tolérance est approuvé par une autre personne que celle qui a compté ; cette règle le lève aussi quand l'organisation n'a qu'un seul site de planification. À activer seulement pour un site où la même personne prépare et approuve ; ces approbations sont signalées « auto-approbation (site sans 4 yeux) » sur le permis et « Auto-approuvée » sur la décision, et marquées sur le plan et le comptage.",
+      "help": "Désactivé (recommandé) : une deuxième personne approuve chaque décision de fiabilité, chaque permis de travail et chaque plan de maintenance de ce site, et publie chaque version de plan (quatre yeux : pas la personne qui l'a rédigé ou soumis). Un écart d'inventaire au-delà de la tolérance est approuvé par une autre personne que celle qui a compté ; activé, ce réglage lève aussi cette obligation quand l'organisation n'a qu'un seul site de planification. À activer seulement pour un site où la même personne prépare et approuve ; ces approbations sont signalées « auto-approbation (site sans 4 yeux) » sur le permis et « Auto-approuvée » sur la décision, et marquées sur le plan et le comptage.",
       "active": "Quatre yeux levé sur ce site"
     },
     "confirmTitle": "Modifier la règle de {{site}} ?",

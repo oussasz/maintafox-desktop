@@ -344,7 +344,7 @@
     },
     "site_rule_received_on": {
       "title": "Règle des quatre yeux désactivée à {{site}} sur un autre poste",
-      "body": "{{changed_by}} a autorisé l’auto-approbation des décisions de fiabilité, des permis de travail, des plans de maintenance et des inventaires à {{site}} le {{changed_at}} — motif : {{reason}}. Vérifiez que ce changement était voulu (Paramètres › Règles par site)."
+      "body": "{{changed_by}} a autorisé à {{site}} l’auto-approbation des décisions de fiabilité, des permis de travail et des plans de maintenance (et des inventaires s’il s’agit du seul site de planification), le {{changed_at}} — motif : {{reason}}. Vérifiez que ce changement était voulu (Paramètres › Règles par site)."
     },
     "site_rule_received_off": {
       "title": "Règle des quatre yeux réactivée à {{site}} sur un autre poste",
