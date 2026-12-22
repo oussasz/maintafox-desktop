@@ -38,28 +38,29 @@ The 0.9.5 test version, for internal test PCs only (not for plant data). Release
 
 ### Fixed
 
-- Phone: a work order photo taken or refused is kept until the app is closed or it is deleted, and
-  photos are never attached or shown under another person; the phone stays open while it is used and
-  is unlocked in place; a session that reaches its maximum length asks for the password over the open
-  screens (#487, #488).
+- Phone: a work order photo taken or refused is kept until the app is closed, another person signs
+  in or it is deleted, and photos are never attached or shown under another person; the phone stays
+  open while it is used and is unlocked in place; a session that reaches its maximum length asks for
+  the password over the open screens (#487, #488).
 - Phone: the licence is checked and the access renewed by itself; tabs, permit names, Android bars,
   the article name of a part and the quantity message are corrected (#512).
-- Walk-through corrections on the PC: completion dialog, permit to-do list, work order list and board,
-  numbers and notices (#490, #495); inspection answers, required fields of a new plan, issue counter
-  (#496).
+- Walk-through corrections on the PC: completion dialog, permit to-do list, work order list and
+  board, numbers and notices (#490, #495); inspection answers, required fields of a new plan, issue
+  counter (#496).
 - Sessions and signing: the session ends at sign-out and at the next start, a new page on change of
   person, last changes signed before a session ends, a new signing key after a password change
   (#493, #494, #495, #500).
-- Licence and synchronisation: the sign-in licence check stays quiet for people who cannot act on it,
-  and a failed check within the offline period no longer stops synchronisation (#491, #512).
-- Permits: every linked permit listed by type name, the card never green while a required permit is
-  missing, safety notices kept inside the window; a released permit can no longer be cancelled
-  (#498, #503, #504).
+- Licence and synchronisation: the sign-in licence check stays quiet for people who cannot act on
+  it, a licence update waiting over a day is shown to whoever is signed in, and a failed check
+  within the offline period no longer stops synchronisation (#491, #512).
+- Permits: live permits listed by type name when several or one is missing, the card never green
+  while a required permit is missing, safety notices kept inside the window; a released permit can
+  no longer be cancelled (#498, #503, #504).
 - Inspections: a finding's danger to people is asked, its equipment can be chosen; no invented
   symptom on requests created by the system (#498, #501, #512).
-- Planning and work orders: rest days and holidays from the site calendar, unknown cause at close-out,
-  close-out blocking reasons and history wording, pause reasons and interruptions shown on the PC,
-  choosing an urgency no longer stops the screen (#497, #499, #502, #512).
+- Planning and work orders: rest days and holidays from the site calendar, unknown cause at
+  close-out, close-out blocking reasons and history wording, pause reasons and interruptions shown
+  on the PC, choosing an urgency no longer stops the screen (#497, #499, #502, #512).
 - Old chart components and the unused charting library removed (#486).
 
 ---
