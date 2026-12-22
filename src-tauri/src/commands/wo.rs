@@ -790,8 +790,8 @@ pub async fn set_wo_permit_requirement(
 /// Clear one permit type a plant rule requires of the work order (`input.permit_type_code`, or its
 /// primary type when it is the only one not lifted), or the permit requirement carried from a request flagged "sécurité"
 /// (migration 255). Needs the permit-issue right (`ptw.issue`) at the work order's site — editing the
-/// work order is not enough — and a reason of 10 characters or more; recorded on the work order and
-/// in its audit trail.
+/// work order is not enough — with the right to read it there (`ot.view`: the whole work order is
+/// returned), and a reason of 10 characters or more; recorded on the work order and in its audit trail.
 #[tauri::command]
 pub async fn clear_wo_permit_rule_flag(
     input: crate::wo::workflow::actions::permit_requirement::WoPermitRuleClearInput,
@@ -801,8 +801,8 @@ pub async fn clear_wo_permit_rule_flag(
     // A safety gate: `ptw.issue` at the work order's site (plant-wide for a work order without a
     // site), with the entitlement and licence checks. The action re-checks it in its transaction,
     // for a plant rule's permit type as for a safety request (lead decision D-a, CMMS Advisor
-    // decision D1).
-    require_on_wo(&state, user.user_id, crate::rbac::permissions::PTW_ISSUE, input.wo_id).await?;
+    // decision D1). `ot.view` there too: the whole work order is returned.
+    access::require_permit_rule_clear(&state.db, &state.permission_cache, user.user_id, input.wo_id).await?;
     let actor_id = i64::from(user.user_id);
     // The action writes the audit trail entry (origin, type, reason, site) in its own transaction.
     let mut wo =

@@ -10,7 +10,7 @@ use crate::auth::scope::{self, AccessMap};
 use crate::auth::scope_tests::{assign, code_of, exec, role, scalar, tree, user, Tree};
 use crate::errors::AppError;
 use crate::rbac::permissions::{
-    OT_ADMIN, OT_APPROVE, OT_CLOSE, OT_CREATE, OT_EDIT, OT_EMERGENCY_ASSIGN, OT_REOPEN, OT_VIEW,
+    OT_ADMIN, OT_APPROVE, OT_CLOSE, OT_CREATE, OT_EDIT, OT_EMERGENCY_ASSIGN, OT_REOPEN, OT_VIEW, PTW_ISSUE,
 };
 use crate::wo::access::{self, WoChild};
 use crate::wo::domain::WoCreateInput;
@@ -434,6 +434,54 @@ async fn opening_a_work_order_is_checked_at_its_site_with_the_refusals_in_order(
         .await
         .unwrap_err();
     assert_eq!(code_of(&err), "SCOPE_OUTSIDE_SITE");
+}
+
+/// The command that lifts a permit requirement returns the whole work order: the permit-issue right
+/// alone, or the right to read work orders of another site, is refused.
+#[tokio::test]
+async fn lifting_a_permit_requirement_needs_the_right_to_read_the_work_order_too() {
+    let f = fixture().await;
+    let issue_only = role(&f.db, "Permit issue only", &[PTW_ISSUE]).await;
+    let issue_and_view = role(&f.db, "Permit issue and OT view", &[PTW_ISSUE, OT_VIEW]).await;
+    let view_only = role(&f.db, "OT view elsewhere", &[OT_VIEW]).await;
+
+    let issuer = user(&f.db, "wo_issuer").await;
+    assign(&f.db, issuer, issue_only, "tenant", None).await;
+    let map = map_of(&f.db, issuer).await;
+    for wo in [f.wo_a, f.wo_b, f.wo_none] {
+        let err = access::check_permit_rule_clear(&f.db, &map, wo).await.unwrap_err();
+        assert_eq!(code_of(&err), "PERMISSION_DENIED");
+        assert!(err.to_string().contains(OT_VIEW), "{err}");
+    }
+
+    // Reads the work orders of site B only: site A's stay refused.
+    assign(&f.db, issuer, view_only, "org_node", Some(f.t.site_b)).await;
+    let map = map_of(&f.db, issuer).await;
+    let err = access::check_permit_rule_clear(&f.db, &map, f.wo_a).await.unwrap_err();
+    assert_eq!(code_of(&err), "SCOPE_OUTSIDE_SITE");
+    access::check_permit_rule_clear(&f.db, &map, f.wo_b)
+        .await
+        .expect("both rights at site B");
+
+    // Both rights on site A: there and below, not on site B.
+    let hse = user(&f.db, "wo_hse_a").await;
+    assign(&f.db, hse, issue_and_view, "org_node", Some(f.t.site_a)).await;
+    let map = map_of(&f.db, hse).await;
+    for wo in [f.wo_a, f.wo_a1] {
+        access::check_permit_rule_clear(&f.db, &map, wo)
+            .await
+            .expect("own site");
+    }
+    let err = access::check_permit_rule_clear(&f.db, &map, f.wo_b).await.unwrap_err();
+    assert_eq!(code_of(&err), "SCOPE_OUTSIDE_SITE");
+
+    // Reading alone never lifts a requirement.
+    let viewer = map_of(&f.db, f.site_viewer).await;
+    let err = access::check_permit_rule_clear(&f.db, &viewer, f.wo_a)
+        .await
+        .unwrap_err();
+    assert_eq!(code_of(&err), "PERMISSION_DENIED");
+    assert!(err.to_string().contains(PTW_ISSUE), "{err}");
 }
 
 #[tokio::test]
