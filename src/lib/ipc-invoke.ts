@@ -314,6 +314,11 @@ export interface InvokeOptions {
    * refused right then only reaches the caller. Session-loss handling (the lock) still runs.
    */
   notifyOnError?: boolean;
+  /**
+   * Set false for a call that runs by itself: `STEP_UP_REQUIRED` goes back to the caller, which
+   * offers the identity check, instead of opening the password dialog nobody asked for.
+   */
+  promptStepUp?: boolean;
 }
 
 export async function invoke<T>(
@@ -329,6 +334,7 @@ export async function invoke<T>(
     if (
       extractIpcErrorMeta(e).code === "STEP_UP_REQUIRED" &&
       !afterStepUp &&
+      options?.promptStepUp !== false &&
       !isLocalStepUpActive() &&
       hasStepUpRequester()
     ) {

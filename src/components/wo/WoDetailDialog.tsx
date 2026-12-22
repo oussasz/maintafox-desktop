@@ -64,6 +64,7 @@ import {
 import { WoPartsRequisitionEntry } from "@/components/wo/WoPartsRequisitionEntry";
 import { WoPlanningPanel } from "@/components/wo/WoPlanningPanel";
 import { printWoFiche } from "@/components/wo/WoPrintFiche";
+import { WoReportSection } from "@/components/wo/WoReportSection";
 import { WoResumeDialog } from "@/components/wo/WoResumeDialog";
 import { WoShutdownBadge } from "@/components/wo/WoShutdownRequirementField";
 import { WoNoSiteBadge, useWoAccess } from "@/components/wo/WoSiteScope";
@@ -356,6 +357,8 @@ export function WoDetailDialog({
                 </p>
               </section>
             ) : null}
+
+            <WoReportSection report={wo.conclusion} />
 
             <Card>
               <CardContent className="p-3 grid grid-cols-2 sm:grid-cols-3 gap-x-4 gap-y-2 text-xs">
