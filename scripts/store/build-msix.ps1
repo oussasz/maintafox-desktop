@@ -56,6 +56,11 @@ New-Item -ItemType Directory -Force -Path $layout | Out-Null
 $exeName = "Maintafox.exe"
 Copy-Item -LiteralPath $Executable -Destination (Join-Path $layout $exeName)
 Copy-Item -Recurse -Path (Join-Path $msixDir "Assets") -Destination (Join-Path $layout "Assets")
+# Licence of the Inter font built into the app (SIL OFL 1.1: it travels with the font). This package
+# is assembled by hand, so tauri.conf.json's bundle.resources do not apply to it.
+New-Item -ItemType Directory -Force -Path (Join-Path $layout "licenses") | Out-Null
+Copy-Item -LiteralPath (Join-Path $root "src\assets\fonts\inter\LICENSE.txt") `
+    -Destination (Join-Path $layout "licenses\Inter-OFL.txt")
 # Bundled AI engine (ADR-006): the app finds it next to the executable, in ai-engine\.
 $llamaDir = Join-Path $root "src-tauri\llama"
 if (Test-Path -LiteralPath (Join-Path $llamaDir "maintafox-ai-engine.exe")) {
