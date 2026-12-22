@@ -68,6 +68,8 @@ interface AssetSearchStoreState {
   error: unknown;
   /** Expanded parent asset ids for the list tree (session until page refresh). */
   expandedIds: Set<number>;
+  /** Counts the reloads asked with `runSearch`, so figures shown beside the list reload too. */
+  reloadCount: number;
 
   /** Execute search with current filters. */
   runSearch: () => Promise<void>;
@@ -118,8 +120,10 @@ export const useAssetSearchStore = create<AssetSearchStoreState>()((set, get) =>
     loadingMore: false,
     error: null,
     expandedIds: new Set(),
+    reloadCount: 0,
 
     runSearch: async () => {
+      set({ reloadCount: get().reloadCount + 1 });
       await loadFirstPage(get().filters);
     },
 
