@@ -1062,6 +1062,25 @@ async fn a_password_change_without_the_session_key_asks_to_sign_in_again() {
     }
 }
 
+/// The same when the sign-in could not store any key: a new one would create it.
+#[tokio::test]
+async fn a_password_change_without_any_stored_key_asks_to_sign_in_again() {
+    let db = crate::sync::test_support::started_db().await;
+    let state = AppState::new(db.clone());
+    let (id, _, _) = sign_in_without_the_key(&state, "never_stored", true).await;
+    db.execute_unprepared("DELETE FROM user_signing_keys_local")
+        .await
+        .expect("no key");
+    let hash = stored_hash(&db, id).await;
+    let refused = try_change_own_password(&state, true).await;
+    assert!(asks_to_sign_in_again(&refused), "{refused:?}");
+    assert_eq!(stored_hash(&db, id).await, hash);
+    assert_eq!(
+        scalar_i64(&db, "SELECT COUNT(*) AS v FROM user_signing_keys_local", vec![]).await,
+        0
+    );
+}
+
 /// Where a new sign-in would not give the key either, nobody is refused for good: the change is made.
 #[tokio::test]
 async fn a_password_change_is_made_when_signing_in_again_would_not_give_the_key() {
@@ -1074,8 +1093,6 @@ async fn a_password_change_is_made_when_signing_in_again_would_not_give_the_key(
         ),
         // The stored one cannot be read.
         ("UPDATE user_signing_keys_local SET key_id = x'ff'", false),
-        // They have none.
-        ("DELETE FROM user_signing_keys_local", true),
         // Nobody can sign in: not activated.
         (
             "DELETE FROM app_settings WHERE setting_key = 'product.license_onboarding'",

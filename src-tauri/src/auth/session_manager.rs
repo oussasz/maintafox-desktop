@@ -915,14 +915,14 @@ fn sign_in_again_first() -> crate::errors::AppError {
     ])
 }
 
-/// A user who has a key on this PC but does not hold it in this session (it could not be unlocked at
+/// A user who holds no signing key in this session (it could not be unlocked, or not stored, at
 /// sign-in): their password change would be signed by nobody, and once the password is replaced the
 /// key it needs could never be had again. Refused when signing in again gives them that key.
 ///
 /// Whether it does is tried here: what a sign-in does (`signing_keys::unlock_or_create`) is done for
 /// the new password, then undone. If that fails too, the cause may last (a table that cannot be read or
-/// written) and a refusal could be for good: the change goes ahead unsigned, as it does without
-/// any key, and on a PC where nobody can sign in again because it is not activated. A stored key that
+/// written) and a refusal could be for good: the change goes ahead unsigned, as it does on a PC
+/// where nobody can sign in again because it is not activated. A stored key that
 /// no longer opens is no such cause: a sign-in replaces it.
 async fn refuse_without_held_key(
     db: &DatabaseConnection,
@@ -934,12 +934,11 @@ async fn refuse_without_held_key(
     use sea_orm::TransactionTrait;
     let user = i64::from(user_id);
     let sync_id = crate::sync::identity::optional_entity_sync_id(db, "user_accounts", user).await?;
-    let has_key = matches!(signing_keys::current_local_key(db, user).await, Ok(Some(_)));
     let activated = matches!(
         crate::commands::product_license::get_activation_claim_tenant_id(db).await,
         Ok(Some(_))
     );
-    let Some(sync_id) = sync_id.filter(|_| has_key && activated) else {
+    let Some(sync_id) = sync_id.filter(|_| activated) else {
         return Ok(());
     };
     let trial = db.begin().await?;
