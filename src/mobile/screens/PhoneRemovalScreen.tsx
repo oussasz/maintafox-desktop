@@ -1,6 +1,8 @@
 import { CloudUpload, Eraser, Lock, PhoneOff, ShieldAlert } from "lucide-react";
 import { Fragment, type ReactNode, useEffect, useMemo, useRef, useState } from "react";
 
+import { useAuthInterceptorStore } from "@/store/auth-interceptor-store";
+
 import { RemovalNoticeContext } from "../hooks/removal-notice";
 import { useMobileT } from "../i18n";
 import { clearUnsentPhotos } from "../lib/unsent-photos";
@@ -161,10 +163,13 @@ export function PhoneRemovalGate({ children }: { children: ReactNode }) {
 
   const notice = useMemo(() => ({ oldSlotToRemove: unboundErased }), [unboundErased]);
 
-  // Erasing takes what is only in memory too.
+  // Erasing takes what is only in memory too: the waiting photos, and whose session could be
+  // resumed (the phone may be enrolled for someone else without closing the app).
   const erased = status?.phase === "erasing" || status?.phase === "done";
   useEffect(() => {
-    if (erased) clearUnsentPhotos();
+    if (!erased) return;
+    clearUnsentPhotos();
+    useAuthInterceptorStore.getState().forgetSession();
   }, [erased]);
 
   if (status === null) {

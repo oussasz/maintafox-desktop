@@ -34,6 +34,8 @@ export function LockScreen({ person, ended }: { person: SessionInfo; ended: bool
 
   async function onSubmit(event: FormEvent) {
     event.preventDefault();
+    // Enter in the only field submits even with no button to do it; an empty try would count.
+    if (busy || leaving || password === "") return;
     setBusy(true);
     setError(null);
     try {

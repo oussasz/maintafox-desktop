@@ -274,7 +274,7 @@
     "text": "{{name}}, saisissez votre mot de passe pour continuer.",
     "unlock": "Déverrouiller",
     "unlocking": "Déverrouillage…",
-    "signOutText": "Une demande pas encore envoyée sera perdue."
+    "signOutText": "Une demande non encore envoyée sera perdue."
   },
   "tabs": {
     "label": "Navigation",

@@ -2,6 +2,7 @@
 // PC's activity reports, and a lock screen that keeps what the technician was doing. Only the IPC
 // boundary is stubbed, with an engine that locks and ends its session as the real one does.
 
+import { listen } from "@tauri-apps/api/event";
 import { cancel, checkPermissions, scan } from "@tauri-apps/plugin-barcode-scanner";
 import { act, fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -15,6 +16,7 @@ import { isSignedIn } from "../hooks/use-session-phase";
 import { resetBackStepsForTests } from "../lib/back-steps";
 import { resetUnsentPhotosForTests } from "../lib/unsent-photos";
 import { signedInAnswers } from "../preview/fake-engine";
+import { PHONE_REMOVAL_STATUS_EVENT } from "../services/enrolment";
 
 import { type IpcHandlers, ipcAnswering, renderMobile } from "./helpers";
 
@@ -285,7 +287,10 @@ describe("the lock screen", () => {
     await openApp();
     const lock = await idleUntilLocked();
     fireEvent.click(lock.getByRole("button", { name: "Se déconnecter" }));
-    expect(lock.getByText("Une demande pas encore envoyée sera perdue.")).toBeTruthy();
+    // Enter in the password field is not a try while leaving, nor with an empty field.
+    fireEvent.submit(lock.getByLabelText("Mot de passe"));
+    expect(calls("unlock_session")).toHaveLength(0);
+    expect(lock.getByText("Une demande non encore envoyée sera perdue.")).toBeTruthy();
     fireEvent.click(lock.getByRole("button", { name: "Annuler" }));
     expect(lock.getByRole("button", { name: "Déverrouiller" })).toBeTruthy();
     expect(calls("logout")).toHaveLength(0);
@@ -412,6 +417,43 @@ describe("a session that ended", () => {
     await screen.findByRole("button", { name: /Contrôle des courroies/ });
     fireEvent.click(screen.getByRole("button", { name: "Signaler" }));
     expect((screen.getByLabelText("Objet") as HTMLInputElement).value).toBe("");
+  });
+
+  it("closes everything when too many wrong passwords lock the account at the unlock", async () => {
+    wrongTriesLeft = 1;
+    await openApp();
+    await halfFilledRequest();
+    await idleUntilLocked();
+    await unlock("faux");
+    expect(await screen.findByLabelText("Nom d'utilisateur")).toBeTruthy();
+    expect(screen.queryByLabelText("Objet")).toBeNull();
+  });
+
+  it("is no one's once the phone was erased: the next person gets the plain sign-in", async () => {
+    await openApp();
+    const emit = async (phase: string) => {
+      const next = {
+        phase,
+        kind: "removed",
+        uploaded_count: 0,
+        uploaded_by_kind: {},
+        dropped_count: 0,
+        dropped_by_kind: {},
+        last_error: null,
+        wipe_confirmed: null,
+      };
+      await act(async () => {
+        for (const [event, handler] of vi.mocked(listen).mock.calls) {
+          if (event === PHONE_REMOVAL_STATUS_EVENT) handler({ event, id: 1, payload: next });
+        }
+      });
+    };
+    session = null;
+    await emit("erasing");
+    await emit("done");
+    expect(await screen.findByLabelText("Nom d'utilisateur")).toBeTruthy();
+    expect(screen.queryByText("Karim Benali")).toBeNull();
+    expect(screen.queryByRole("dialog")).toBeNull();
   });
 
   it("is no longer theirs to save photos in, although the engine still reports the lock", async () => {
