@@ -7,14 +7,10 @@ import { Grid3x3, LayoutGrid } from "lucide-react";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
 
-import { ChartCard, ChartLegend, DV, Heatmap } from "@/components/dataviz";
+import { ChartCard, ChartLegend, DV } from "@/components/dataviz";
 import { SmartFilterBar } from "@/components/filters/SmartFilterBar";
 import type { SmartFilterDef } from "@/components/filters/smart-filter-types";
-import {
-  heatmapLayout,
-  heatmapRowLabel,
-  uniqueLabels,
-} from "@/components/personnel/heatmap-labels";
+import { HEATMAP_CHROME, PinnedHeatmap } from "@/components/personnel/PinnedHeatmap";
 import { ErrorState, LoadingState } from "@/components/ui/data-state";
 import { EmptyState } from "@/components/ui/empty-state";
 import { StatusChip } from "@/components/ui/status-chip";
@@ -278,11 +274,9 @@ export function QualificationMatrixView({
     const cells = rows.map((row) =>
       columns.map((col) => cellIndex.get(`${row.personnel_id}|${col.key}`)),
     );
-    const rowLabels = rows.map((r) => heatmapRowLabel(r.full_name, r.employee_code));
-    const { height, minWidth } = heatmapLayout(rowLabels, columns.length, 26);
-    // Few people: cells as tall as the grid's rows, rather than an empty card under the map.
-    const roomy = heatmapLayout(rowLabels, columns.length, GRID_ROW).height;
-    const drawn = Math.max(height, Math.min(roomy, cardHeight - 34));
+    // Few people: cells as tall as the grid's rows; many: shorter ones, and the card scrolls.
+    const fit = Math.floor((cardHeight - HEATMAP_CHROME - 34) / Math.max(1, rows.length));
+    const rowHeight = Math.max(26, Math.min(GRID_ROW, fit));
     const waiting = "color-mix(in srgb, var(--dv-1) 44%, var(--surface-1))";
     return (
       <div className="flex h-full flex-col gap-f8">
@@ -290,34 +284,33 @@ export function QualificationMatrixView({
           items={[
             { label: t("cellStatus.valid"), color: "var(--dv-1)", kind: "bar" },
             { label: t("matrix.legendWaiting"), color: waiting, kind: "bar" },
-            { label: t("matrix.legendAttention"), color: DV.hi, kind: "bar" },
-            { label: t("matrix.notHeld"), color: "var(--surface-3)", kind: "bar" },
+            { label: t("cellStatus.expiring_soon"), color: DV.hi, kind: "bar" },
+            { label: t("matrix.legendExpired"), color: DV.bad, kind: "bar" },
+            { label: t("matrix.notHeld"), color: "var(--surface-2)", kind: "bar" },
           ]}
         />
-        <div className="min-h-0 flex-1 overflow-auto">
-          <div style={{ minWidth }}>
-            <Heatmap
-              rows={rowLabels}
-              cols={uniqueLabels(columns.map((c) => (c.kind === "skill" ? c.label : c.code)))}
-              values={cells.map((line) =>
-                line.map((c) => (!c ? 0 : c.status === "valid" ? 1 : 0.35)),
-              )}
-              hot={cells.map((line) => line.map((c) => Boolean(c && RENEWABLE.has(c.status))))}
-              cellValue={cells.map((line) =>
-                line.map((c) => (c ? t(`cellStatus.${c.status}`) : t("matrix.notHeld"))),
-              )}
-              details={cells.map((line) =>
-                line.map((c) =>
-                  c?.expires_at ? `${t("col.expires")} ${formatDate(c.expires_at)}` : undefined,
-                ),
-              )}
-              unit={t("col.status")}
-              max={1}
-              height={drawn}
-              angledCols
-              legend={false}
-            />
-          </div>
+        <div className="min-h-0 flex-1">
+          <PinnedHeatmap
+            people={rows.map((r) => ({ name: r.full_name, code: r.employee_code }))}
+            columns={columns.map((c) => (c.kind === "skill" ? c.label : c.code))}
+            values={cells.map((line) =>
+              line.map((c) => (!c ? 0 : c.status === "valid" ? 1 : 0.35)),
+            )}
+            hot={cells.map((line) => line.map((c) => c?.status === "expiring_soon"))}
+            bad={cells.map((line) =>
+              line.map((c) => c?.status === "expired" || c?.status === "rejected"),
+            )}
+            cellValue={cells.map((line) =>
+              line.map((c) => (c ? t(`cellStatus.${c.status}`) : t("matrix.notHeld"))),
+            )}
+            details={cells.map((line) =>
+              line.map((c) =>
+                c?.expires_at ? `${t("col.expires")} ${formatDate(c.expires_at)}` : undefined,
+              ),
+            )}
+            unit={t("col.status")}
+            rowHeight={rowHeight}
+          />
         </div>
       </div>
     );
@@ -410,14 +403,14 @@ export function QualificationMatrixView({
               { key: "level", label: t("col.level"), align: "end" },
               { key: "expires", label: t("col.expires") },
             ],
-            rows: rows.flatMap((row) =>
-              columns.flatMap((col) => {
+            rows: rows.flatMap((row) => {
+              const person = { person: row.full_name, code: row.employee_code };
+              const held = columns.flatMap((col) => {
                 const cell = cellIndex.get(`${row.personnel_id}|${col.key}`);
                 return cell
                   ? [
                       {
-                        person: row.full_name,
-                        code: row.employee_code,
+                        ...person,
                         qualification: col.label,
                         status: t(`cellStatus.${cell.status}`),
                         level: cell.level ?? "",
@@ -425,8 +418,20 @@ export function QualificationMatrixView({
                       },
                     ]
                   : [];
-              }),
-            ),
+              });
+              // Someone who holds none of the listed qualifications stays in the list.
+              return held.length
+                ? held
+                : [
+                    {
+                      ...person,
+                      qualification: "—",
+                      status: t("matrix.notHeld"),
+                      level: "",
+                      expires: "",
+                    },
+                  ];
+            }),
           }}
         />
       )}

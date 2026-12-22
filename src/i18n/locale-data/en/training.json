@@ -166,7 +166,7 @@
     "viewOverview": "Overview",
     "notHeld": "Not held",
     "legendWaiting": "To verify or not validated",
-    "legendAttention": "Expired, expiring or rejected",
+    "legendExpired": "Expired or rejected",
     "colQualification": "Certification or skill"
   },
   "sheet": {

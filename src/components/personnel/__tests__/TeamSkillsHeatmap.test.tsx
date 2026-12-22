@@ -1,5 +1,5 @@
 // Crew skill coverage on the shared chart system: one cell a person and a skill, expired cells in
-// the attention colour, and the same states readable as a table.
+// the critical colour, and the same states readable as a table.
 
 import { fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -8,7 +8,7 @@ import enPersonnel from "@/i18n/locale-data/en/personnel.json";
 import type { SkillMatrixRow } from "@shared/ipc-types";
 
 import { TeamSkillsHeatmap } from "../TeamSkillsHeatmap";
-import { heatmapLayout, heatmapNameRoom, heatmapRowLabel, uniqueLabels } from "../heatmap-labels";
+import { uniqueLabels } from "../heatmap-labels";
 
 vi.mock("react-i18next", () => ({
   useTranslation: () => ({
@@ -77,12 +77,16 @@ afterEach(() => {
 });
 
 describe("TeamSkillsHeatmap", () => {
-  it("draws every person against every skill, expired ones in the attention colour", () => {
+  it("draws every person against every skill, expired ones in the critical colour", () => {
     render(<TeamSkillsHeatmap rows={rows} />);
     const svg = screen.getByRole("img", { name: "dataviz.heatmap" });
     expect(svg.querySelectorAll('rect[rx="5"]')).toHaveLength(4);
-    expect(svg.querySelectorAll('rect[rx="5"][fill="var(--dv-hi)"]')).toHaveLength(1);
-    expect(screen.getByText("Ali Amrane · EMP-1")).toBeInTheDocument();
+    expect(svg.querySelectorAll('rect[rx="5"][fill="var(--dv-bad)"]')).toHaveLength(1);
+    // Names sit outside the drawing, so they stay in view while it scrolls.
+    for (const text of ["Ali Amrane", "EMP-1", "Hydraulics"]) {
+      expect(screen.getByText(text)).toBeInTheDocument();
+      expect(svg).not.toContainElement(screen.getByText(text));
+    }
   });
 
   it("lists the same states as a table, missing ones included", () => {
@@ -92,18 +96,7 @@ describe("TeamSkillsHeatmap", () => {
     expect(screen.getByRole("row", { name: /Ali Amrane EMP-1 Hydraulics Expired/ })).toBeVisible();
   });
 
-  it("keeps the employee code in a long name and tells repeated column names apart", () => {
-    expect(heatmapRowLabel("Abderrahmane Benmohamed-Cherif", "EMP-0101")).toBe(
-      "Abderrahmane Benmo… · EMP-0101",
-    );
+  it("tells repeated column names apart", () => {
     expect(uniqueLabels(["Welding", "Welding"])).toEqual(["Welding", "Welding (2)"]);
-  });
-
-  it("shortens names to fit a narrow card instead of scrolling", () => {
-    const room = heatmapNameRoom(264, 3);
-    const label = heatmapRowLabel("Yacine Belkacem", "EMP-0104", room);
-    expect(label).toContain("EMP-0104");
-    expect(heatmapLayout([label], 3, 32).minWidth).toBeLessThanOrEqual(264);
-    expect(heatmapNameRoom(600, 3)).toBe(30);
   });
 });

@@ -166,7 +166,7 @@
     "viewOverview": "Vue compacte",
     "notHeld": "Non détenue",
     "legendWaiting": "À vérifier ou non validée",
-    "legendAttention": "Échue, bientôt échue ou refusée",
+    "legendExpired": "Échue ou refusée",
     "colQualification": "Habilitation ou compétence"
   },
   "sheet": {

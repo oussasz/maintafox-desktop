@@ -1,20 +1,14 @@
 /**
  * People × skills coverage heatmap for a crew (read-only), on the shared chart system: covered in
- * the series colour, expired in the attention colour, missing left blank; the same cells as a table.
+ * the series colour, expired in the critical colour, missing left blank; the same cells as a table.
  */
 
 import { Grid3x3 } from "lucide-react";
 import { useMemo } from "react";
 import { useTranslation } from "react-i18next";
 
-import { ChartCard, DV, Heatmap } from "@/components/dataviz";
-import { useWidth } from "@/components/dataviz/primitives";
-import {
-  heatmapLayout,
-  heatmapNameRoom,
-  heatmapRowLabel,
-  uniqueLabels,
-} from "@/components/personnel/heatmap-labels";
+import { ChartCard, DV } from "@/components/dataviz";
+import { HEATMAP_CHROME, PinnedHeatmap } from "@/components/personnel/PinnedHeatmap";
 import { EmptyState } from "@/components/ui/empty-state";
 import { formatPersonLabel } from "@/lib/display";
 import type { SkillMatrixRow } from "@shared/ipc-types";
@@ -31,45 +25,6 @@ const CARD_MAX = 377;
 const ROW = 32;
 
 type Person = { id: number; name: string; code: string };
-
-/** The drawing at the card's width: names shorten first, then the card scrolls. */
-function SkillGrid({
-  people,
-  cols,
-  states,
-  unit,
-  statusText,
-}: {
-  people: Person[];
-  cols: string[];
-  states: Coverage[][];
-  unit: string;
-  statusText: (s: Coverage) => string;
-}) {
-  const [ref, width] = useWidth();
-  const room = heatmapNameRoom(width, cols.length);
-  const rowLabels = people.map((p) => heatmapRowLabel(formatPersonLabel(p.name), p.code, room));
-  const { height, minWidth } = heatmapLayout(rowLabels, cols.length, ROW);
-
-  return (
-    <div ref={ref} className="h-full overflow-auto">
-      <div style={{ minWidth }}>
-        <Heatmap
-          rows={rowLabels}
-          cols={cols}
-          values={states.map((line) => line.map((s) => (s === "active" ? 1 : 0)))}
-          hot={states.map((line) => line.map((s) => s === "expired"))}
-          cellValue={states.map((line) => line.map(statusText))}
-          unit={unit}
-          max={1}
-          height={height}
-          angledCols
-          legend={false}
-        />
-      </div>
-    </div>
-  );
-}
 
 export function TeamSkillsHeatmap({ rows, loading, error }: TeamSkillsHeatmapProps) {
   const { t } = useTranslation("personnel");
@@ -121,11 +76,11 @@ export function TeamSkillsHeatmap({ rows, loading, error }: TeamSkillsHeatmapPro
       testId="team-skills-card"
       title={t("crews.detail.skillMap")}
       exportName="team-skills"
-      height={Math.min(CARD_MAX, people.length * ROW + 120)}
+      height={Math.min(CARD_MAX, HEATMAP_CHROME + people.length * ROW)}
       legend={[
         { label: statusText("active"), color: "var(--dv-1)", kind: "bar" },
-        { label: statusText("expired"), color: DV.hi, kind: "bar" },
-        { label: statusText("missing"), color: "var(--surface-3)", kind: "bar" },
+        { label: statusText("expired"), color: DV.bad, kind: "bar" },
+        { label: statusText("missing"), color: "var(--surface-2)", kind: "bar" },
       ]}
       views={[
         {
@@ -133,12 +88,14 @@ export function TeamSkillsHeatmap({ rows, loading, error }: TeamSkillsHeatmapPro
           label: t("crews.detail.skillMapView"),
           icon: Grid3x3,
           render: () => (
-            <SkillGrid
-              people={people}
-              cols={uniqueLabels(skills.map((s) => s.label))}
-              states={states}
+            <PinnedHeatmap
+              people={people.map((p) => ({ name: formatPersonLabel(p.name), code: p.code }))}
+              columns={skills.map((s) => s.label)}
+              values={states.map((line) => line.map((s) => (s === "active" ? 1 : 0)))}
+              bad={states.map((line) => line.map((s) => s === "expired"))}
+              cellValue={states.map((line) => line.map(statusText))}
               unit={t("crews.detail.coverage")}
-              statusText={statusText}
+              rowHeight={ROW}
             />
           ),
         },

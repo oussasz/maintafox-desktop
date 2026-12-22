@@ -156,7 +156,7 @@ describe("QualificationMatrixView", () => {
       screen.getByRole("row", { name: /Samir Sous-traitant EXT-1 Electrical B2V Expired/ }),
     ).toBeInTheDocument();
     fireEvent.click(screen.getByRole("tab", { name: enTraining.matrix.viewOverview }));
-    expect(screen.getByText(enTraining.matrix.legendAttention)).toBeInTheDocument();
+    expect(screen.getByText(enTraining.matrix.legendExpired)).toBeInTheDocument();
     expect(screen.queryByRole("table")).not.toBeInTheDocument();
   });
 });
