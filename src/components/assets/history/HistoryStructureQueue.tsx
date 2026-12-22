@@ -4,6 +4,7 @@ import { useTranslation } from "react-i18next";
 
 import { AiMark } from "@/components/ai/AiMark";
 import { AiSuggestionChip } from "@/components/ai/AiSuggestionChip";
+import { CodingNeedsStandard } from "@/components/ai/CodingNeedsStandard";
 import {
   CONFIRM_FIELDS,
   type CodingValues,
@@ -11,7 +12,7 @@ import {
   proposableFields,
   suggestionsFor,
 } from "@/components/ai/coding-suggestions";
-import { fieldAssistState } from "@/components/ai/field-assist";
+import { canProposeCoding, fieldAssistState } from "@/components/ai/field-assist";
 import { ReferenceCombobox } from "@/components/reference/ReferenceCombobox";
 import type { ReferenceTypeId } from "@/components/reference/reference-types";
 import { Button } from "@/components/ui/button";
@@ -83,7 +84,8 @@ type Proposal =
  * command (the work order stays closed; audited).
  *
  * Shown only when the AI is ready, the person has `ia.use` and the work order edit right, and the
- * equipment has lines to structure.
+ * equipment has lines to structure. On the Léger model the queue stays, to code by hand, without
+ * "Proposer".
  */
 export function HistoryStructureQueue({
   assetId,
@@ -103,6 +105,7 @@ export function HistoryStructureQueue({
   const visible =
     fieldAssistState(status, permissions?.can(P.IA_USE) ?? false, false) === "ready" &&
     (permissions?.can(P.OT_EDIT) ?? false);
+  const canPropose = canProposeCoding(status);
 
   const [queue, setQueue] = useState<HistoryQueue | null>(null);
   const [loadError, setLoadError] = useState<unknown>(null);
@@ -205,11 +208,11 @@ export function HistoryStructureQueue({
 
   // One question at a time: the current line first, then the next one ahead.
   useEffect(() => {
-    if (!visible || !auto || !open || !current) return;
+    if (!visible || !canPropose || !auto || !open || !current) return;
     if (Object.values(proposals).some((p) => p.kind === "working")) return;
     if (!proposals[keyOf(current)]) start(current);
     else if (next && !proposals[keyOf(next)]) start(next);
-  }, [visible, auto, open, current, next, proposals, start]);
+  }, [visible, canPropose, auto, open, current, next, proposals, start]);
 
   // The last loaded lines were all saved but more remain: read the next ones, once per save (an
   // answer that is empty again does not loop).
@@ -516,7 +519,7 @@ export function HistoryStructureQueue({
                   {t("history.structure.stop")}
                 </Button>
               </>
-            ) : (
+            ) : canPropose ? (
               <Button
                 type="button"
                 variant="outline"
@@ -529,6 +532,8 @@ export function HistoryStructureQueue({
                 <AiMark className="!h-f13 !w-f13" />
                 {t("history.structure.propose")}
               </Button>
+            ) : (
+              <CodingNeedsStandard />
             )}
             {/* Always mounted, so a screen reader announces the notice when its text arrives. */}
             <span className="min-w-0 text-xs text-muted-foreground empty:hidden" role="status">

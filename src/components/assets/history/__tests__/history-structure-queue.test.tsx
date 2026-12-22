@@ -185,6 +185,24 @@ describe("HistoryStructureQueue", () => {
     expect(noEdit.container).toBeEmptyDOMElement();
   });
 
+  it("on the Léger model, proposes nothing and still saves a coding chosen by hand", async () => {
+    useAiStore.setState({ status: { ...STATUS, installedModelId: "light" } });
+    svc.saveWoHistoryCoding.mockResolvedValue({ record_id: 1, row_version: 4 });
+    show({ total: 1, lines: [line(1)] });
+    await openQueue();
+    expect(screen.queryByTestId("history-structure-propose")).toBeNull();
+    expect(screen.getByTestId("coding-needs-standard")).toBeInTheDocument();
+
+    fireEvent.change(field("mode"), { target: { value: "11" } });
+    fireEvent.click(screen.getByTestId("history-structure-save"));
+    await waitFor(() =>
+      expect(svc.saveWoHistoryCoding).toHaveBeenCalledWith(
+        expect.objectContaining({ record_id: 1, failure_mode_id: 11 }),
+      ),
+    );
+    expect(svc.proposeHistoryCoding).not.toHaveBeenCalled();
+  });
+
   it("fills the empty fields with the proposal, never the cause or mechanism, and saves through the history command", async () => {
     svc.proposeHistoryCoding.mockResolvedValue(proposed());
     svc.saveWoHistoryCoding.mockResolvedValue({ record_id: 1, row_version: 4 });

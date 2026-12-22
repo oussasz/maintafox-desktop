@@ -205,6 +205,17 @@ describe("WoCodingAssist", () => {
     expect(svc.cancelAnswer).toHaveBeenCalledTimes(1);
   });
 
+  it("offers no proposal on the Léger model, and says it needs Standard", () => {
+    useAiStore.setState({ status: { ...STATUS, installedModelId: "light" } });
+    render(
+      <PermissionContext.Provider value={permissions([P.IA_USE])}>
+        <WoCodingAssist woId={7} text={() => "fuite"} onProposal={() => 0} />
+      </PermissionContext.Provider>,
+    );
+    expect(screen.queryByTestId("wo-coding-assist")).toBeNull();
+    expect(screen.getByTestId("coding-needs-standard").textContent).toBe("coding.needsStandard");
+  });
+
   it("cannot be used when the close-out is locked", () => {
     render(
       <PermissionContext.Provider value={permissions([P.IA_USE])}>

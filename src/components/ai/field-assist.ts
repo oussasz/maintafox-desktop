@@ -24,6 +24,15 @@ export function fieldAssistState(
   return canUse ? "unavailable" : "hidden";
 }
 
+/**
+ * The failure-coding proposal is not offered on the Léger model ("light", as in
+ * `src-tauri/src/ai/catalog.rs`): tried on eight work order texts, fewer than half of the values it
+ * showed were right, and a wrong failure code distorts the reliability figures.
+ */
+export function canProposeCoding(status: AiStatus | null): boolean {
+  return status?.installedModelId !== "light";
+}
+
 export function hasAssistableText(text: string): boolean {
   return text.trim().length >= MIN_ASSIST_CHARS;
 }
