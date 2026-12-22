@@ -39,6 +39,28 @@ fn required_title(title: Option<String>) -> AppResult<String> {
         })
 }
 
+/// Whether the finding is a danger to people is said by the person who follows it up, on both routes:
+/// it is never guessed from the severity (CMMS Advisor decision, 2026-12-22). A missing answer is
+/// refused, never read as "no".
+fn required_safety_answer(danger_to_people: Option<bool>) -> AppResult<bool> {
+    danger_to_people.ok_or_else(|| {
+        AppError::ValidationFailed(vec![
+            "GATE_INSP_SAFETY_ANSWER_REQUIRED: say whether there is a danger to people.".into(),
+        ])
+    })
+}
+
+/// A request or a work order comes from a finding only through this module, which asks for the danger
+/// to people: the general create commands refuse a finding given to them.
+pub(crate) fn refuse_finding_outside_routing(source_inspection_anomaly_id: Option<i64>) -> AppResult<()> {
+    if source_inspection_anomaly_id.is_none() {
+        return Ok(());
+    }
+    Err(AppError::ValidationFailed(vec![
+        "GATE_INSP_FOLLOW_UP_FROM_FINDING_ONLY: write the follow-up of a finding from the finding itself.".into(),
+    ]))
+}
+
 /// The anomaly changed since it was read (or another follow-up was written from it meanwhile).
 fn changed_elsewhere() -> AppError {
     AppError::ValidationFailed(vec![
@@ -140,7 +162,8 @@ async fn rights_of(conn: &impl ConnectionTrait, user_id: i64) -> AppResult<Acces
 }
 
 /// `chosen_equipment_id`: the equipment chosen by the person, only for a checkpoint without one
-/// ([`follow_up_equipment`]).
+/// ([`follow_up_equipment`]). `danger_to_people`: the person's answer, required
+/// ([`required_safety_answer`]); "yes" flags the request "sécurité".
 pub async fn route_inspection_anomaly_to_di(
     db: &DatabaseConnection,
     anomaly_id: i64,
@@ -149,6 +172,7 @@ pub async fn route_inspection_anomaly_to_di(
     title_override: Option<String>,
     description_override: Option<String>,
     chosen_equipment_id: Option<i64>,
+    danger_to_people: Option<bool>,
 ) -> AppResult<(crate::di::domain::InterventionRequest, InspectionAnomaly)> {
     // The request and its link to the anomaly commit together (audit finding AU-71).
     let txn = db.begin().await?;
@@ -203,6 +227,7 @@ pub async fn route_inspection_anomaly_to_di(
     }
 
     let title = required_title(title_override)?;
+    let danger = required_safety_answer(danger_to_people)?;
     let description = description_override
         .map(|s| s.trim().to_string())
         .filter(|s| !s.is_empty())
@@ -223,7 +248,7 @@ pub async fn route_inspection_anomaly_to_di(
         // A reading tells nothing about production impact: the reviewer assesses it.
         impact_level: "unknown".into(),
         production_impact: false,
-        safety_flag: a.severity >= 4,
+        safety_flag: danger,
         environmental_flag: false,
         quality_flag: false,
         reported_urgency: reported_urgency.to_string(),
@@ -245,7 +270,8 @@ pub async fn route_inspection_anomaly_to_di(
     Ok((di, updated))
 }
 
-/// `chosen_equipment_id`: as for [`route_inspection_anomaly_to_di`].
+/// `chosen_equipment_id`, `danger_to_people`: as for [`route_inspection_anomaly_to_di`]; a danger makes
+/// the work order urgent at least and requires a permit.
 pub async fn route_inspection_anomaly_to_wo(
     db: &DatabaseConnection,
     anomaly_id: i64,
@@ -255,6 +281,7 @@ pub async fn route_inspection_anomaly_to_wo(
     title_override: Option<String>,
     description_override: Option<String>,
     chosen_equipment_id: Option<i64>,
+    danger_to_people: Option<bool>,
 ) -> AppResult<(crate::wo::domain::WorkOrder, InspectionAnomaly)> {
     // The work order and its link to the anomaly commit together (audit finding AU-71).
     let txn = db.begin().await?;
@@ -311,10 +338,14 @@ pub async fn route_inspection_anomaly_to_wo(
     }
 
     let title = required_title(title_override)?;
+    let danger = required_safety_answer(danger_to_people)?;
     let description = description_override
         .map(|s| s.trim().to_string())
         .filter(|s| !s.is_empty())
         .unwrap_or_else(|| a.description.clone());
+
+    let urgency =
+        crate::di::domain::safety_urgency_floor(danger, crate::reference::urgency_scale::severity_urgency(a.severity));
 
     let wo_in = WoCreateInput {
         type_code,
@@ -327,7 +358,7 @@ pub async fn route_inspection_anomaly_to_wo(
         source_rca_cause_text: None,
         entity_id: None,
         planner_id: None,
-        urgency_code: Some(severity_urgency_code(a.severity).to_string()),
+        urgency_code: Some(urgency.as_str().to_string()),
         subtype_code: None,
         title,
         description: Some(description),
@@ -337,9 +368,10 @@ pub async fn route_inspection_anomaly_to_wo(
         shift: None,
         expected_duration_hours: None,
         creator_id: creator_user_id,
-        // The anomaly's "revue permis requise"; the plant's permit rules are applied on top of it
-        // when the work order is created (`wo::queries::create_work_order_in`, AU-04).
-        requires_permit: Some(a.requires_permit_review),
+        // The anomaly's "revue permis requise", or a danger to people; the plant's permit rules are
+        // applied on top of it when the work order is created (`wo::queries::create_work_order_in`,
+        // AU-04).
+        requires_permit: Some(a.requires_permit_review || danger),
     };
 
     let wo = create_work_order_in(&txn, wo_in).await?;

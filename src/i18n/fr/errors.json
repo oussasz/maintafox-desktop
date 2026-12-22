@@ -164,6 +164,8 @@
     "GATE_INSP_EQUIPMENT_NO_LOCATION": "Demande refusée : l'équipement n'a pas de lieu d'installation. Complétez d'abord la fiche équipement.",
     "GATE_INSP_ANOMALY_OPEN_WO_EXISTS": "Ordre de travail refusé : un ordre de travail ouvert existe déjà pour ce constat.",
     "GATE_INSP_FOLLOW_UP_TITLE_REQUIRED": "Suite refusée : donnez un titre à la demande ou à l'ordre de travail.",
+    "GATE_INSP_SAFETY_ANSWER_REQUIRED": "Suite refusée : indiquez s'il y a un danger pour les personnes.",
+    "GATE_INSP_FOLLOW_UP_FROM_FINDING_ONLY": "Création refusée : la demande ou l'ordre de travail d'un constat se crée depuis ce constat, dans Inspections.",
     "GATE_INSP_KPI_PERIOD_RANGE": "Indicateurs refusés : la période doit être comprise entre 1 et 366 jours.",
     "GATE_INSP_SCHEDULE_CODE_REQUIRED": "Planification refusée : indiquez un code.",
     "GATE_INSP_SCHEDULE_NAME_REQUIRED": "Planification refusée : indiquez un nom.",

@@ -168,8 +168,16 @@ pub async fn get_di(id: i64, state: State<'_, AppState>) -> AppResult<DiGetRespo
 
 #[tauri::command]
 pub async fn create_di(
-    mut input: queries::DiCreateInput,
+    input: queries::DiCreateInput,
     state: State<'_, AppState>,
+) -> AppResult<crate::di::domain::InterventionRequest> {
+    create_di_impl(state.inner(), input).await
+}
+
+/// The command body, callable with an `AppState` (command-level tests).
+pub(crate) async fn create_di_impl(
+    state: &AppState,
+    mut input: queries::DiCreateInput,
 ) -> AppResult<crate::di::domain::InterventionRequest> {
     let user = require_session!(state);
     // The requester is the signed-in user, never a value sent by the screen (a di.create.own
@@ -186,6 +194,8 @@ pub async fn create_di(
         input.equipment_id,
     )
     .await?;
+
+    crate::inspection::routing::refuse_finding_outside_routing(input.source_inspection_anomaly_id)?;
 
     let mut errors: Vec<String> = Vec::new();
 

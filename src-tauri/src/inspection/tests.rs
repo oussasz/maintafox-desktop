@@ -953,7 +953,8 @@ async fn an_out_of_tolerance_anomaly_becomes_a_linked_request_with_a_written_tit
     assert_eq!(row.template_name, "Pump house round");
 
     assert_validation(
-        routing::route_inspection_anomaly_to_di(&db, anomaly_id, rv, admin, Some("  ".into()), None, None).await,
+        routing::route_inspection_anomaly_to_di(&db, anomaly_id, rv, admin, Some("  ".into()), None, None, Some(false))
+            .await,
         "GATE_INSP_FOLLOW_UP_TITLE_REQUIRED",
     );
     let title = "Bearing temperature out of tolerance on PMP-101: 90 °C > 85 °C";
@@ -965,6 +966,7 @@ async fn an_out_of_tolerance_anomaly_becomes_a_linked_request_with_a_written_tit
         Some(title.into()),
         Some("Round RND-PUMPS planned 12/10/2026. Reading 90 °C.".into()),
         None,
+        Some(false),
     )
     .await
     .expect("route to DI");
@@ -1010,6 +1012,7 @@ async fn an_out_of_tolerance_anomaly_becomes_a_linked_request_with_a_written_tit
             Some(title.into()),
             None,
             None,
+            Some(false),
         )
         .await,
         "GATE_INSP_ANOMALY_ALREADY_ROUTED",
@@ -1061,8 +1064,17 @@ async fn a_follow_up_needs_equipment_and_a_work_order_links_back() {
         None
     );
     assert_validation(
-        routing::route_inspection_anomaly_to_di(&db, leak_anomaly, leak_rv, admin, Some("Leak".into()), None, None)
-            .await,
+        routing::route_inspection_anomaly_to_di(
+            &db,
+            leak_anomaly,
+            leak_rv,
+            admin,
+            Some("Leak".into()),
+            None,
+            None,
+            Some(false),
+        )
+        .await,
         "GATE_INSP_ANOMALY_NO_EQUIPMENT",
     );
     assert_validation(
@@ -1075,6 +1087,7 @@ async fn a_follow_up_needs_equipment_and_a_work_order_links_back() {
             Some("Leak".into()),
             None,
             None,
+            Some(false),
         )
         .await,
         "GATE_INSP_ANOMALY_NO_EQUIPMENT",
@@ -1095,7 +1108,18 @@ async fn a_follow_up_needs_equipment_and_a_work_order_links_back() {
     .expect("record");
     let (anomaly_id, rv) = open_anomaly(&db, &format!("result_id = {}", hot.id)).await;
     assert_validation(
-        routing::route_inspection_anomaly_to_wo(&db, anomaly_id, rv, admin, wo_type.clone(), None, None, None).await,
+        routing::route_inspection_anomaly_to_wo(
+            &db,
+            anomaly_id,
+            rv,
+            admin,
+            wo_type.clone(),
+            None,
+            None,
+            None,
+            Some(false),
+        )
+        .await,
         "GATE_INSP_FOLLOW_UP_TITLE_REQUIRED",
     );
     let (wo, anomaly) = routing::route_inspection_anomaly_to_wo(
@@ -1107,6 +1131,7 @@ async fn a_follow_up_needs_equipment_and_a_work_order_links_back() {
         Some("Replace drive-end bearing on PMP-101".into()),
         Some("Reading 88 °C, warning limit 85 °C.".into()),
         None,
+        Some(false),
     )
     .await
     .expect("route to WO");
@@ -1178,12 +1203,22 @@ async fn other_equipment(db: &DatabaseConnection, code: &str, node: Option<i64>,
 async fn both_refused(db: &DatabaseConnection, (anomaly, rv): (i64, i64), user: i64, eq: Option<i64>) -> [AppError; 2] {
     let title = || Some("Oil leak".to_string());
     [
-        routing::route_inspection_anomaly_to_di(db, anomaly, rv, user, title(), None, eq)
+        routing::route_inspection_anomaly_to_di(db, anomaly, rv, user, title(), None, eq, Some(false))
             .await
             .expect_err("request refused"),
-        routing::route_inspection_anomaly_to_wo(db, anomaly, rv, user, "corrective".into(), title(), None, eq)
-            .await
-            .expect_err("work order refused"),
+        routing::route_inspection_anomaly_to_wo(
+            db,
+            anomaly,
+            rv,
+            user,
+            "corrective".into(),
+            title(),
+            None,
+            eq,
+            Some(false),
+        )
+        .await
+        .expect_err("work order refused"),
     ]
 }
 
@@ -1206,10 +1241,18 @@ async fn a_check_without_equipment_gives_a_request_on_the_chosen_one() {
         .try_get("", "entity_sync_id")
         .expect("sync id");
 
-    let (di, anomaly) =
-        routing::route_inspection_anomaly_to_di(&db, anomaly_id, rv, admin, Some("Oil leak".into()), None, Some(pump))
-            .await
-            .expect("request on the chosen equipment");
+    let (di, anomaly) = routing::route_inspection_anomaly_to_di(
+        &db,
+        anomaly_id,
+        rv,
+        admin,
+        Some("Oil leak".into()),
+        None,
+        Some(pump),
+        Some(false),
+    )
+    .await
+    .expect("request on the chosen equipment");
     assert_eq!((di.equipment_id, di.org_node_id), (pump, 1));
     assert_eq!(di.source_inspection_anomaly_id, Some(anomaly_id));
     assert_eq!(anomaly.linked_di_id, Some(di.id));
@@ -1267,6 +1310,7 @@ async fn a_check_without_equipment_gives_a_work_order_on_the_chosen_one() {
         Some("Oil leak".into()),
         None,
         Some(pump),
+        Some(false),
     )
     .await
     .expect("work order on the chosen equipment");
@@ -1344,6 +1388,7 @@ async fn a_different_equipment_than_the_checkpoints_is_refused() {
         Some("Hot bearing".into()),
         None,
         Some(pump),
+        Some(false),
     )
     .await
     .expect("the checkpoint's own equipment");
@@ -2055,6 +2100,7 @@ async fn a_work_order_from_an_anomaly_keeps_its_permit_review() {
         Some("Replace drive-end bearing on PMP-101".into()),
         None,
         None,
+        Some(false),
     )
     .await
     .expect("route to WO");
@@ -2086,6 +2132,7 @@ async fn a_work_order_from_an_anomaly_gets_the_plant_rule_and_the_permit_review(
         Some("Replace drive-end bearing on PMP-101".into()),
         None,
         None,
+        Some(false),
     )
     .await
     .expect("route to WO");
@@ -2120,8 +2167,18 @@ async fn a_double_submit_writes_one_request() {
     let r = scheduled_round(&db).await;
     let admin = admin_user(&db).await;
     let (anomaly_id, rv) = hot_bearing_anomaly(&db, &r).await;
-    let submit =
-        || routing::route_inspection_anomaly_to_di(&db, anomaly_id, rv, admin, Some("Hot bearing".into()), None, None);
+    let submit = || {
+        routing::route_inspection_anomaly_to_di(
+            &db,
+            anomaly_id,
+            rv,
+            admin,
+            Some("Hot bearing".into()),
+            None,
+            None,
+            Some(false),
+        )
+    };
     let (first, second) = tokio::join!(submit(), submit());
     let (ok, refused) = match (first, second) {
         (Ok(done), Err(e)) | (Err(e), Ok(done)) => (done, e),
@@ -2145,7 +2202,17 @@ async fn a_stale_anomaly_keeps_no_follow_up() {
 
     // A version already stale when sent.
     assert_validation(
-        routing::route_inspection_anomaly_to_di(&db, anomaly_id, rv - 1, admin, Some("Hot".into()), None, None).await,
+        routing::route_inspection_anomaly_to_di(
+            &db,
+            anomaly_id,
+            rv - 1,
+            admin,
+            Some("Hot".into()),
+            None,
+            None,
+            Some(false),
+        )
+        .await,
         "GATE_RECORD_CHANGED_ELSEWHERE",
     );
 
@@ -2161,7 +2228,17 @@ async fn a_stale_anomaly_keeps_no_follow_up() {
             .expect("trigger");
     }
     assert_validation(
-        routing::route_inspection_anomaly_to_di(&db, anomaly_id, rv, admin, Some("Hot".into()), None, None).await,
+        routing::route_inspection_anomaly_to_di(
+            &db,
+            anomaly_id,
+            rv,
+            admin,
+            Some("Hot".into()),
+            None,
+            None,
+            Some(false),
+        )
+        .await,
         "GATE_RECORD_CHANGED_ELSEWHERE",
     );
     assert_validation(
@@ -2174,6 +2251,7 @@ async fn a_stale_anomaly_keeps_no_follow_up() {
             Some("Hot".into()),
             None,
             None,
+            Some(false),
         )
         .await,
         "GATE_RECORD_CHANGED_ELSEWHERE",
@@ -2319,6 +2397,7 @@ async fn a_received_route_of_a_deferred_anomaly_is_applied_and_its_link_kept() {
         Some("Bearing too hot on PMP-101".into()),
         None,
         None,
+        Some(false),
     )
     .await
     .expect("route a deferred anomaly");
@@ -2446,7 +2525,17 @@ async fn a_cancelled_anomaly_is_never_routed_or_deferred_and_a_recurrence_opens_
         "GATE_INSP_ANOMALY_CANCELLED",
     );
     assert_validation(
-        routing::route_inspection_anomaly_to_di(&db, anomaly_id, rv, admin, Some("Bearing".into()), None, None).await,
+        routing::route_inspection_anomaly_to_di(
+            &db,
+            anomaly_id,
+            rv,
+            admin,
+            Some("Bearing".into()),
+            None,
+            None,
+            Some(false),
+        )
+        .await,
         "GATE_INSP_ANOMALY_CANCELLED",
     );
     assert_validation(
@@ -2459,6 +2548,7 @@ async fn a_cancelled_anomaly_is_never_routed_or_deferred_and_a_recurrence_opens_
             Some("Bearing".into()),
             None,
             None,
+            Some(false),
         )
         .await,
         "GATE_INSP_ANOMALY_CANCELLED",
@@ -2508,6 +2598,7 @@ async fn a_routed_anomaly_cancelled_keeps_its_work_order_and_tells_its_responsib
             Some("Replace drive-end bearing on PMP-101".into()),
             None,
             None,
+            Some(false),
         )
         .await
         .expect("route to WO");
@@ -2581,6 +2672,7 @@ async fn a_received_cancel_of_a_routed_anomaly_is_applied_and_a_route_of_a_cance
         Some("Replace drive-end bearing on PMP-101".into()),
         None,
         None,
+        Some(false),
     )
     .await
     .expect("route to WO");
@@ -2637,6 +2729,7 @@ async fn a_request_linked_anomaly_cancelled_keeps_its_request_and_tells_its_revi
         Some("Bearing too hot on PMP-101".into()),
         None,
         None,
+        Some(false),
     )
     .await
     .expect("route to DI");
@@ -2688,4 +2781,428 @@ async fn a_request_linked_anomaly_cancelled_keeps_its_request_and_tells_its_revi
         0,
         "the text claims no cause"
     );
+}
+
+// ── CMMS Advisor decision, 2026-12-22: a danger to people is said by a person, never guessed from
+// the severity of the finding ──
+
+/// The failed yes/no guard check of a new round (no equipment on it): its anomaly and version.
+async fn missing_guard_anomaly(db: &DatabaseConnection) -> (i64, i64) {
+    let r = scheduled_round(db).await;
+    let guard = checkpoint_id(db, "GUARD").await;
+    let res = record_inspection_result(
+        db,
+        RecordInspectionResultInput {
+            boolean_value: Some(false),
+            ..record(r.id, guard)
+        },
+        technician(db).await,
+    )
+    .await
+    .expect("record");
+    assert_eq!(res.result_status, "fail");
+    open_anomaly(db, &format!("result_id = {}", res.id)).await
+}
+
+async fn severity_of(db: &DatabaseConnection, anomaly_id: i64) -> i64 {
+    scalar_i64(
+        db,
+        &format!("SELECT severity FROM inspection_anomalies WHERE id = {anomaly_id}"),
+    )
+    .await
+}
+
+/// Safety alerts raised on this PC (`received_notice::announce_di_safety_alert`).
+async fn safety_alerts(db: &DatabaseConnection) -> i64 {
+    scalar_i64(
+        db,
+        &format!(
+            "SELECT COUNT(*) FROM notification_events WHERE category_code = '{}'",
+            crate::settings::received_notice::DI_SAFETY_ALERT_CATEGORY
+        ),
+    )
+    .await
+}
+
+/// The urgency code of a work order, and whether its permit comes from a safety request.
+async fn urgency_and_safety_origin(db: &DatabaseConnection, wo_id: i64) -> (String, i64) {
+    let row = db
+        .query_one(Statement::from_sql_and_values(
+            DbBackend::Sqlite,
+            "SELECT v.code AS code, wo.permit_from_safety_di AS safety_di FROM work_orders wo \
+             JOIN reference_values v ON v.id = wo.urgency_id WHERE wo.id = ?",
+            [wo_id.into()],
+        ))
+        .await
+        .expect("query")
+        .expect("work order with an urgency");
+    (
+        row.try_get("", "code").expect("code"),
+        row.try_get("", "safety_di").expect("safety origin"),
+    )
+}
+
+#[tokio::test]
+async fn only_a_reading_beyond_its_limits_is_severity_4() {
+    let db = setup().await;
+    let (guard, _) = missing_guard_anomaly(&db).await;
+    assert_eq!(severity_of(&db, guard).await, 3, "a failed yes/no check");
+    let round_id = scalar_i64(
+        &db,
+        &format!("SELECT round_id FROM inspection_anomalies WHERE id = {guard}"),
+    )
+    .await;
+    let r = round(&db, round_id).await;
+    let (hot, _) = hot_bearing_anomaly(&db, &r).await;
+    assert_eq!(severity_of(&db, hot).await, 4, "a reading beyond its limits");
+
+    // A visual check: failed 3, to watch 2, its missing mandatory photo 3.
+    let visual = checkpoint_id(&db, "VIS-LEAK").await;
+    for (status, severity) in [("fail", 3), ("warning", 2)] {
+        let res = record_inspection_result(
+            &db,
+            RecordInspectionResultInput {
+                result_status: Some(status.into()),
+                ..record(r.id, visual)
+            },
+            technician(&db).await,
+        )
+        .await
+        .expect("record");
+        for (kind, expected) in [("threshold_breach", severity), ("missing_mandatory_photo", 3)] {
+            let (id, _) = open_anomaly(&db, &format!("result_id = {} AND anomaly_type = '{kind}'", res.id)).await;
+            assert_eq!(severity_of(&db, id).await, expected, "{status}: {kind}");
+        }
+    }
+}
+
+#[tokio::test]
+async fn a_request_without_danger_is_not_flagged_whatever_the_severity() {
+    let db = setup().await;
+    let r = scheduled_round(&db).await;
+    let admin = admin_user(&db).await;
+    let (anomaly_id, rv) = hot_bearing_anomaly(&db, &r).await;
+    assert_eq!(severity_of(&db, anomaly_id).await, 4);
+    let (di, _) = routing::route_inspection_anomaly_to_di(
+        &db,
+        anomaly_id,
+        rv,
+        admin,
+        Some("Hot bearing".into()),
+        None,
+        None,
+        Some(false),
+    )
+    .await
+    .expect("request");
+    assert!(!di.safety_flag, "nobody said there was a danger");
+    assert_eq!(di.reported_urgency, "urgent", "the urgency of severity 4");
+    assert_eq!(safety_alerts(&db).await, 0, "nobody is alerted");
+}
+
+#[tokio::test]
+async fn a_request_with_a_danger_is_flagged_urgent_and_alerted() {
+    let db = setup().await;
+    let admin = admin_user(&db).await;
+    let pump = scalar_i64(&db, "SELECT id FROM equipment WHERE asset_id_code = 'PMP-101'").await;
+    let (anomaly_id, rv) = missing_guard_anomaly(&db).await;
+    assert_eq!(severity_of(&db, anomaly_id).await, 3);
+    let (di, _) = routing::route_inspection_anomaly_to_di(
+        &db,
+        anomaly_id,
+        rv,
+        admin,
+        Some("Guard missing".into()),
+        Some("Coupling exposed on the walkway".into()),
+        Some(pump),
+        Some(true),
+    )
+    .await
+    .expect("request");
+    assert!(di.safety_flag);
+    assert_eq!(di.reported_urgency, "urgent", "raised from high");
+    assert_eq!(safety_alerts(&db).await, 1);
+}
+
+#[tokio::test]
+async fn a_follow_up_without_the_safety_answer_is_refused() {
+    let db = setup().await;
+    let r = scheduled_round(&db).await;
+    let admin = admin_user(&db).await;
+    let (anomaly_id, rv) = hot_bearing_anomaly(&db, &r).await;
+    let title = || Some("Hot bearing".to_string());
+    assert_validation(
+        routing::route_inspection_anomaly_to_di(&db, anomaly_id, rv, admin, title(), None, None, None).await,
+        "GATE_INSP_SAFETY_ANSWER_REQUIRED",
+    );
+    assert_validation(
+        routing::route_inspection_anomaly_to_wo(
+            &db,
+            anomaly_id,
+            rv,
+            admin,
+            "corrective".into(),
+            title(),
+            None,
+            None,
+            None,
+        )
+        .await,
+        "GATE_INSP_SAFETY_ANSWER_REQUIRED",
+    );
+    assert_eq!(follow_ups_of(&db, anomaly_id).await, (0, 0), "nothing written");
+    assert_eq!(
+        open_anomaly(&db, &format!("id = {anomaly_id}")).await,
+        (anomaly_id, rv),
+        "the finding stays open"
+    );
+}
+
+#[tokio::test]
+async fn a_work_order_is_urgent_with_a_permit_only_when_there_is_a_danger() {
+    for (danger, urgency) in [(true, "urgent"), (false, "high")] {
+        let db = setup().await;
+        let admin = admin_user(&db).await;
+        let pump = scalar_i64(&db, "SELECT id FROM equipment WHERE asset_id_code = 'PMP-101'").await;
+        let (anomaly_id, rv) = missing_guard_anomaly(&db).await;
+        let (wo, _) = routing::route_inspection_anomaly_to_wo(
+            &db,
+            anomaly_id,
+            rv,
+            admin,
+            "corrective".into(),
+            Some("Refit the guard".into()),
+            None,
+            Some(pump),
+            Some(danger),
+        )
+        .await
+        .expect("work order");
+        assert_eq!(wo.requires_permit, danger, "danger {danger}");
+        assert_eq!(
+            urgency_and_safety_origin(&db, wo.id).await,
+            (urgency.to_string(), 0),
+            "danger {danger}: the permit does not come from a safety request"
+        );
+    }
+}
+
+/// PCs on either side of the change exchange their findings: a failed check received with 3 or with
+/// the older 4 is applied as sent.
+#[tokio::test]
+async fn a_received_finding_keeps_its_severity_3_or_4() {
+    let db = setup().await;
+    let (anomaly_id, _) = missing_guard_anomaly(&db).await;
+    let sync_id: String = db
+        .query_one(Statement::from_string(
+            DbBackend::Sqlite,
+            format!("SELECT entity_sync_id FROM inspection_anomalies WHERE id = {anomaly_id}"),
+        ))
+        .await
+        .expect("query")
+        .expect("row")
+        .try_get("", "entity_sync_id")
+        .expect("sync id");
+    let mut sent = crate::permit::sync_check::local_wire(&db, "inspection_anomalies", &sync_id)
+        .await
+        .expect("wire")
+        .expect("row");
+    for severity in [4, 3] {
+        sent.insert("severity".into(), serde_json::json!(severity));
+        let outcome = apply_received_anomaly(&db, &sync_id, &sent).await;
+        assert!(
+            matches!(outcome, crate::sync::materialize::ApplyOutcome::Applied),
+            "{severity}: {outcome:?}"
+        );
+        assert_eq!(severity_of(&db, anomaly_id).await, severity);
+    }
+}
+
+// ── Through the commands ─────────────────────────────────────────────────────────────────────────
+
+/// An application state signed in as the administrator (a session row stored, as at sign-in).
+async fn signed_in_admin(db: &DatabaseConnection) -> crate::state::AppState {
+    db.execute(Statement::from_string(
+        DbBackend::Sqlite,
+        "UPDATE user_accounts SET force_password_change = 0 WHERE username = 'admin'".to_string(),
+    ))
+    .await
+    .expect("password already changed");
+    let user_id = i32::try_from(admin_user(db).await).expect("user id");
+    let state = crate::state::AppState::new(db.clone());
+    let (session_id, expires) = {
+        let mut guard = state.session.write().await;
+        guard.create_session(crate::auth::session_manager::AuthenticatedUser {
+            user_id,
+            username: "admin".into(),
+            display_name: None,
+            is_admin: true,
+            force_password_change: false,
+            tenant_id: "tenant-test".into(),
+            token_tenant_id: "tenant-test".into(),
+        });
+        let current = guard.current.as_ref().expect("session");
+        (current.session_db_id.clone(), current.expires_at.to_rfc3339())
+    };
+    crate::auth::session_manager::create_session_record(db, &session_id, user_id, &expires)
+        .await
+        .expect("stored session");
+    state
+}
+
+/// What the screen sends to follow up `anomaly_id`, the danger answer given as `danger` (left out
+/// when `None`).
+fn follow_up_json(anomaly_id: i64, rv: i64, pump: i64, danger: Option<serde_json::Value>) -> serde_json::Value {
+    let mut input = serde_json::json!({
+        "anomaly_id": anomaly_id,
+        "expected_row_version": rv,
+        "type_code": "corrective",
+        "title": "Refit the guard",
+        "description": "Coupling exposed",
+        "equipment_id": pump,
+    });
+    if let Some(danger) = danger {
+        input["danger_to_people"] = danger;
+    }
+    input
+}
+
+#[tokio::test]
+async fn a_command_input_without_the_danger_answer_is_read_as_none_and_refused() {
+    let db = setup().await;
+    let state = signed_in_admin(&db).await;
+    let pump = scalar_i64(&db, "SELECT id FROM equipment WHERE asset_id_code = 'PMP-101'").await;
+    let (anomaly_id, rv) = missing_guard_anomaly(&db).await;
+    for danger in [None, Some(serde_json::Value::Null)] {
+        let json = follow_up_json(anomaly_id, rv, pump, danger);
+        let di: crate::commands::inspection::RouteInspectionAnomalyToDiInput =
+            serde_json::from_value(json.clone()).expect("request input");
+        assert_eq!(di.danger_to_people, None, "{json}");
+        assert_validation(
+            crate::commands::inspection::route_inspection_anomaly_to_di_impl(&state, di).await,
+            "GATE_INSP_SAFETY_ANSWER_REQUIRED",
+        );
+        let wo: crate::commands::inspection::RouteInspectionAnomalyToWoInput =
+            serde_json::from_value(json.clone()).expect("work order input");
+        assert_eq!(wo.danger_to_people, None, "{json}");
+        assert_validation(
+            crate::commands::inspection::route_inspection_anomaly_to_wo_impl(&state, wo).await,
+            "GATE_INSP_SAFETY_ANSWER_REQUIRED",
+        );
+    }
+    assert_eq!(follow_ups_of(&db, anomaly_id).await, (0, 0), "nothing written");
+}
+
+/// The details of the only `created` event `table` keeps for a follow-up.
+async fn created_event_details(db: &DatabaseConnection, table: &str, column: &str, id: i64) -> serde_json::Value {
+    let rows = db
+        .query_all(Statement::from_sql_and_values(
+            DbBackend::Sqlite,
+            format!("SELECT details_json FROM {table} WHERE {column} = ? AND action = 'created'"),
+            [id.into()],
+        ))
+        .await
+        .expect("query");
+    assert_eq!(rows.len(), 1, "{table}");
+    let details: String = rows[0].try_get("", "details_json").expect("details");
+    serde_json::from_str(&details).expect("json")
+}
+
+#[tokio::test]
+async fn the_danger_answer_yes_or_no_is_audited_on_both_follow_ups() {
+    for danger in [true, false] {
+        let expected = serde_json::json!({ "danger_to_people": danger });
+
+        let db = setup().await;
+        let state = signed_in_admin(&db).await;
+        let pump = scalar_i64(&db, "SELECT id FROM equipment WHERE asset_id_code = 'PMP-101'").await;
+        let (anomaly_id, rv) = missing_guard_anomaly(&db).await;
+        let json = follow_up_json(anomaly_id, rv, pump, Some(danger.into()));
+        let (di, _) = crate::commands::inspection::route_inspection_anomaly_to_di_impl(
+            &state,
+            serde_json::from_value(json).expect("request input"),
+        )
+        .await
+        .expect("request");
+        assert_eq!(
+            created_event_details(&db, "di_change_events", "di_id", di.id).await,
+            expected
+        );
+
+        let db = setup().await;
+        let state = signed_in_admin(&db).await;
+        let pump = scalar_i64(&db, "SELECT id FROM equipment WHERE asset_id_code = 'PMP-101'").await;
+        let (anomaly_id, rv) = missing_guard_anomaly(&db).await;
+        let json = follow_up_json(anomaly_id, rv, pump, Some(danger.into()));
+        let (wo, _) = crate::commands::inspection::route_inspection_anomaly_to_wo_impl(
+            &state,
+            serde_json::from_value(json).expect("work order input"),
+        )
+        .await
+        .expect("work order");
+        assert_eq!(
+            created_event_details(&db, "wo_change_events", "wo_id", wo.id).await,
+            expected
+        );
+    }
+}
+
+#[tokio::test]
+async fn the_general_work_order_command_refuses_a_finding() {
+    let db = setup().await;
+    let state = signed_in_admin(&db).await;
+    let pump = scalar_i64(&db, "SELECT id FROM equipment WHERE asset_id_code = 'PMP-101'").await;
+    let (anomaly_id, _) = missing_guard_anomaly(&db).await;
+    let input = |finding: Option<i64>| -> crate::wo::domain::WoCreateInput {
+        serde_json::from_value(serde_json::json!({
+            "type_code": "corrective",
+            "equipment_id": pump,
+            "source_inspection_anomaly_id": finding,
+            "title": "Refit the guard",
+            "creator_id": 0,
+        }))
+        .expect("input")
+    };
+    assert_validation(
+        crate::commands::wo::create_wo_impl(&state, input(Some(anomaly_id))).await,
+        "GATE_INSP_FOLLOW_UP_FROM_FINDING_ONLY",
+    );
+    assert_eq!(follow_ups_of(&db, anomaly_id).await, (0, 0), "nothing written");
+    crate::commands::wo::create_wo_impl(&state, input(None))
+        .await
+        .expect("the same work order without the finding");
+}
+
+#[tokio::test]
+async fn the_general_request_command_refuses_a_finding() {
+    let db = setup().await;
+    let state = signed_in_admin(&db).await;
+    let pump = scalar_i64(&db, "SELECT id FROM equipment WHERE asset_id_code = 'PMP-101'").await;
+    let (anomaly_id, _) = missing_guard_anomaly(&db).await;
+    let input = |finding: Option<i64>| -> crate::di::queries::DiCreateInput {
+        serde_json::from_value(serde_json::json!({
+            "equipment_id": pump,
+            "org_node_id": 1,
+            "title": "Guard missing",
+            "description": "Coupling exposed on the walkway",
+            "origin_type": "inspection",
+            "impact_level": "unknown",
+            "production_impact": false,
+            "safety_flag": false,
+            "environmental_flag": false,
+            "quality_flag": false,
+            "reported_urgency": "normal",
+            "submitter_id": 0,
+            "source_inspection_anomaly_id": finding,
+        }))
+        .expect("input")
+    };
+    assert_validation(
+        crate::commands::di::create_di_impl(&state, input(Some(anomaly_id))).await,
+        "GATE_INSP_FOLLOW_UP_FROM_FINDING_ONLY",
+    );
+    assert_eq!(follow_ups_of(&db, anomaly_id).await, (0, 0), "nothing written");
+    crate::commands::di::create_di_impl(&state, input(None))
+        .await
+        .expect("the same request without the finding");
 }

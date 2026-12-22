@@ -410,10 +410,12 @@
       "closed_non_executable": "Closed as non-executable",
       "archived": "Archived",
       "blocked": "Blocked",
-      "resubmitted": "Answered and resubmitted by the requester"
+      "resubmitted": "Answered and resubmitted by the requester",
+      "created": "Request created"
     },
     "summary": {
-      "resubmitted": "Answered by the requester and sent back to review."
+      "resubmitted": "Answered by the requester and sent back to review.",
+      "created": "Created from an inspection finding."
     }
   },
   "attachments": {

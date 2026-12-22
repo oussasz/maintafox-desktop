@@ -414,12 +414,13 @@ describe("InspectionFollowUpDialog", () => {
     expect(await screen.findByText("Required.")).toBeInTheDocument();
     expect(svc.routeInspectionAnomalyToDi).not.toHaveBeenCalled();
 
+    fireEvent.click(screen.getByRole("radio", { name: "No" }));
     fireEvent.click(screen.getByTestId("asset-picker"));
     expect(screen.queryByText("Required.")).not.toBeInTheDocument();
     fireEvent.click(create);
     await waitFor(() =>
       expect(svc.routeInspectionAnomalyToDi).toHaveBeenCalledWith(
-        expect.objectContaining({ anomaly_id: 7, equipment_id: 10 }),
+        expect.objectContaining({ anomaly_id: 7, equipment_id: 10, danger_to_people: false }),
       ),
     );
     await waitFor(() => expect(onCreated).toHaveBeenCalled());
@@ -448,9 +449,91 @@ describe("InspectionFollowUpDialog", () => {
     show("di");
     await screen.findByTestId("follow-up-context");
     expect(screen.queryByTestId("asset-picker")).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole("radio", { name: "No" }));
     fireEvent.click(screen.getByRole("button", { name: "Create the request" }));
     await waitFor(() => expect(svc.routeInspectionAnomalyToDi).toHaveBeenCalled());
     expect(svc.routeInspectionAnomalyToDi.mock.calls[0]?.[0]).not.toHaveProperty("equipment_id");
+  });
+
+  const missing = "Say whether there is a danger to people.";
+
+  it.each([
+    ["di", "Create the request"],
+    ["wo", "Create the work order"],
+  ] as const)("needs the answer on the danger, none pre-selected (%s)", async (kind, name) => {
+    svc.getInspectionAnomalyRow.mockResolvedValue(anomalyRow());
+    show(kind);
+    await screen.findByRole("radiogroup", { name: "Is there a danger to people?" });
+    for (const answer of ["Yes", "No"]) {
+      expect(screen.getByRole("radio", { name: answer })).not.toBeChecked();
+    }
+    const create = screen.getByRole("button", { name });
+    await waitFor(() => expect(create).toBeEnabled());
+    fireEvent.click(create);
+    expect(await screen.findByText(missing)).toBeInTheDocument();
+    expect(svc.routeInspectionAnomalyToDi).not.toHaveBeenCalled();
+    expect(svc.routeInspectionAnomalyToWo).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByRole("radio", { name: "No" }));
+    expect(screen.queryByText(missing)).not.toBeInTheDocument();
+    expect(screen.queryByRole("status")).not.toBeInTheDocument();
+  });
+
+  it("sends a danger with the request as it was described", async () => {
+    svc.getInspectionAnomalyRow.mockResolvedValue(anomalyRow());
+    svc.routeInspectionAnomalyToDi.mockResolvedValue([record, anomalyRow().anomaly]);
+    show("di");
+    fireEvent.change(await screen.findByLabelText("Description"), {
+      target: { value: "Coupling exposed" },
+    });
+    fireEvent.click(screen.getByRole("radio", { name: "Yes" }));
+    expect(screen.getByRole("status")).toHaveTextContent("managers are alerted");
+    fireEvent.click(screen.getByRole("button", { name: "Create the request" }));
+    await waitFor(() =>
+      expect(svc.routeInspectionAnomalyToDi).toHaveBeenCalledWith(
+        expect.objectContaining({ danger_to_people: true, description: "Coupling exposed" }),
+      ),
+    );
+  });
+
+  it.each([
+    ["Yes", true, "Coupling exposed\nDanger to people reported with the finding."],
+    ["No", false, "Coupling exposed"],
+  ] as const)(
+    "writes a danger in the work order's description (%s)",
+    async (answer, danger, description) => {
+      svc.getInspectionAnomalyRow.mockResolvedValue(anomalyRow());
+      svc.routeInspectionAnomalyToWo.mockResolvedValue([record, anomalyRow().anomaly]);
+      show("wo");
+      fireEvent.change(await screen.findByLabelText("Description"), {
+        target: { value: "Coupling exposed" },
+      });
+      fireEvent.click(screen.getByRole("radio", { name: answer }));
+      if (danger) expect(screen.getByRole("status")).toHaveTextContent("a permit is required");
+      const create = screen.getByRole("button", { name: "Create the work order" });
+      await waitFor(() => expect(create).toBeEnabled());
+      fireEvent.click(create);
+      await waitFor(() =>
+        expect(svc.routeInspectionAnomalyToWo).toHaveBeenCalledWith(
+          expect.objectContaining({ danger_to_people: danger, description }),
+        ),
+      );
+    },
+  );
+
+  it("forgets the answer when the window opens again", async () => {
+    svc.getInspectionAnomalyRow.mockResolvedValue(anomalyRow());
+    const dialog = (id: number | null) => (
+      <MemoryRouter>
+        <InspectionFollowUpDialog anomalyId={id} kind="di" onClose={vi.fn()} onCreated={vi.fn()} />
+      </MemoryRouter>
+    );
+    const { rerender } = render(dialog(7));
+    fireEvent.click(await screen.findByRole("radio", { name: "Yes" }));
+    expect(screen.getByRole("radio", { name: "Yes" })).toBeChecked();
+    rerender(dialog(null));
+    rerender(dialog(7));
+    expect(await screen.findByRole("radio", { name: "Yes" })).not.toBeChecked();
+    expect(screen.getByRole("radio", { name: "No" })).not.toBeChecked();
   });
 });
 

@@ -308,7 +308,7 @@ describe("InspectionRunner", () => {
     svc.getInspectionRoundRunner.mockResolvedValue(
       runner("completed_with_findings", [
         runnerRow(leak, {
-          result: savedResult,
+          result: { ...savedResult, result_status: "warning" },
           sync_state: "synced",
           missing: [],
           open_anomalies: [anomaly],
@@ -319,7 +319,9 @@ describe("InspectionRunner", () => {
     render(<InspectionRunner roundId={42} onClose={vi.fn()} />);
     expect(await screen.findByText(/results can no longer be changed/)).toBeInTheDocument();
     expect(screen.getByRole("radio", { name: "OK" })).toBeDisabled();
-    expect(screen.getByTestId("review-finding")).toHaveTextContent("Out of tolerance");
+    expect(screen.getByTestId("review-finding")).toHaveTextContent(
+      /To watch\s*\(Severity 2 of 5\)/,
+    );
     expect(screen.getByRole("button", { name: "Mark as reviewed" })).toBeDisabled();
     fireEvent.click(screen.getByRole("button", { name: "Defer" }));
     // The deferral is confirmed in a dialog naming the action.
@@ -522,10 +524,16 @@ describe("InspectionRunner — progress, history, keyboard and follow-up", () =>
     const description = screen.getByLabelText("Description") as HTMLTextAreaElement;
     expect(description.value).toContain("Technician comment: Hot");
     fireEvent.change(title, { target: { value: "Bearing hot" } });
+    fireEvent.click(screen.getByRole("radio", { name: "No" }));
     fireEvent.click(screen.getByRole("button", { name: "Create the request" }));
     await waitFor(() =>
       expect(svc.routeInspectionAnomalyToDi).toHaveBeenCalledWith(
-        expect.objectContaining({ anomaly_id: 77, expected_row_version: 1, title: "Bearing hot" }),
+        expect.objectContaining({
+          anomaly_id: 77,
+          expected_row_version: 1,
+          title: "Bearing hot",
+          danger_to_people: false,
+        }),
       ),
     );
     expect(await screen.findByTestId("follow-up-created")).toHaveTextContent("DI-2026-0042");

@@ -37,6 +37,9 @@ pub struct RouteInspectionAnomalyToDiInput {
     /// Equipment chosen by the person, only for a checkpoint without one.
     #[serde(default)]
     pub equipment_id: Option<i64>,
+    /// "Is there a danger to people?", answered by the person: missing, the follow-up is refused.
+    #[serde(default)]
+    pub danger_to_people: Option<bool>,
 }
 
 #[derive(Debug, Deserialize)]
@@ -50,12 +53,20 @@ pub struct RouteInspectionAnomalyToWoInput {
     /// Equipment chosen by the person, only for a checkpoint without one.
     #[serde(default)]
     pub equipment_id: Option<i64>,
+    /// As for [`RouteInspectionAnomalyToDiInput`].
+    #[serde(default)]
+    pub danger_to_people: Option<bool>,
 }
 
 #[derive(Debug, Deserialize)]
 pub struct DeferInspectionAnomalyInput {
     pub anomaly_id: i64,
     pub expected_row_version: i64,
+}
+
+/// The answer to "Is there a danger to people?", yes or no, as the audit trail of the follow-up keeps it.
+fn danger_answer_details(danger_to_people: Option<bool>) -> Option<String> {
+    danger_to_people.map(|danger| serde_json::json!({ "danger_to_people": danger }).to_string())
 }
 
 async fn actor_personnel_id(state: &State<'_, AppState>, user_id: i32) -> AppResult<Option<i64>> {
@@ -354,6 +365,14 @@ pub async fn route_inspection_anomaly_to_di(
     input: RouteInspectionAnomalyToDiInput,
     state: State<'_, AppState>,
 ) -> AppResult<(crate::di::domain::InterventionRequest, InspectionAnomaly)> {
+    route_inspection_anomaly_to_di_impl(state.inner(), input).await
+}
+
+/// The command body, callable with an `AppState` (command-level tests).
+pub(crate) async fn route_inspection_anomaly_to_di_impl(
+    state: &AppState,
+    input: RouteInspectionAnomalyToDiInput,
+) -> AppResult<(crate::di::domain::InterventionRequest, InspectionAnomaly)> {
     let user = require_session!(state);
     require_permission!(
         state,
@@ -385,7 +404,7 @@ pub async fn route_inspection_anomaly_to_di(
             PermissionScope::Global
         );
     }
-    routing::route_inspection_anomaly_to_di(
+    let (di, anomaly) = routing::route_inspection_anomaly_to_di(
         &state.db,
         input.anomaly_id,
         input.expected_row_version,
@@ -393,14 +412,37 @@ pub async fn route_inspection_anomaly_to_di(
         input.title,
         input.description,
         input.equipment_id,
+        input.danger_to_people,
     )
-    .await
+    .await?;
+    crate::di::audit::record_di_change_event(
+        &state.db,
+        crate::di::audit::DiAuditInput {
+            di_id: Some(di.id),
+            action: "created".into(),
+            actor_id: Some(i64::from(user.user_id)),
+            summary: Some("Request created from inspection anomaly".into()),
+            details_json: danger_answer_details(input.danger_to_people),
+            requires_step_up: false,
+            apply_result: "applied".into(),
+        },
+    )
+    .await;
+    Ok((di, anomaly))
 }
 
 #[tauri::command]
 pub async fn route_inspection_anomaly_to_wo(
     input: RouteInspectionAnomalyToWoInput,
     state: State<'_, AppState>,
+) -> AppResult<(crate::wo::domain::WorkOrder, InspectionAnomaly)> {
+    route_inspection_anomaly_to_wo_impl(state.inner(), input).await
+}
+
+/// The command body, callable with an `AppState` (command-level tests).
+pub(crate) async fn route_inspection_anomaly_to_wo_impl(
+    state: &AppState,
+    input: RouteInspectionAnomalyToWoInput,
 ) -> AppResult<(crate::wo::domain::WorkOrder, InspectionAnomaly)> {
     let user = require_session!(state);
     require_permission!(
@@ -424,6 +466,7 @@ pub async fn route_inspection_anomaly_to_wo(
         input.title,
         input.description,
         input.equipment_id,
+        input.danger_to_people,
     )
     .await?;
     audit::record_wo_change_event(
@@ -433,7 +476,7 @@ pub async fn route_inspection_anomaly_to_wo(
             action: "created".into(),
             actor_id: Some(i64::from(user.user_id)),
             summary: Some("Work order created from inspection anomaly".into()),
-            details_json: None,
+            details_json: danger_answer_details(input.danger_to_people),
             requires_step_up: false,
             apply_result: "applied".into(),
         },

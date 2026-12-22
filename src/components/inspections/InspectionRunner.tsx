@@ -74,6 +74,7 @@ import {
   answerChoices,
   canComplete,
   describeBand,
+  findingLabel,
   firstOpenIndex,
   parseReading,
   pendingSyncCount,
@@ -859,9 +860,12 @@ export function InspectionRunner({
               <span className="flex items-center gap-2">
                 <AlertTriangle className="h-4 w-4" aria-hidden />
                 {t("runner.anomalyOpen", {
-                  description: t(`review.anomalyType.${a.anomaly_type}`, {
-                    defaultValue: t("anomalies.otherType"),
-                  }),
+                  description: findingLabel(
+                    t,
+                    a.anomaly_type,
+                    cp.check_type,
+                    current.result?.result_status,
+                  ),
                 })}
               </span>
               {canDi ? (

@@ -8,6 +8,8 @@ import {
   answerChoices,
   canComplete,
   describeBand,
+  findingLabel,
+  findingResultLabel,
   firstOpenIndex,
   followUpDraft,
   isoToLocalInput,
@@ -219,6 +221,46 @@ describe("validateCheckRows (mirrors queries::validate_drafts)", () => {
   });
 });
 
+describe("findingLabel", () => {
+  const t = (key: string) => key;
+  const name = (type: string, check: string | null, result: string | null) =>
+    findingLabel(t, type, check, result);
+  it("says out of tolerance for a reading only", () => {
+    expect(name("threshold_breach", "numeric", "fail")).toBe("review.anomalyType.threshold_breach");
+    expect(name("threshold_breach", "numeric", "warning")).toBe(
+      "review.anomalyType.threshold_breach",
+    );
+    for (const check of ["pass_fail", "boolean", "observation"]) {
+      expect(name("threshold_breach", check, "fail")).toBe("review.checkFinding.fail");
+      expect(name("threshold_breach", check, "warning")).toBe("review.checkFinding.warning");
+    }
+  });
+  it("keeps the missing photo, and calls an answer corrected since a finding", () => {
+    expect(name("missing_mandatory_photo", "pass_fail", "fail")).toBe(
+      "review.anomalyType.missing_mandatory_photo",
+    );
+    expect(name("threshold_breach", "pass_fail", "pass")).toBe("anomalies.otherType");
+    expect(name("threshold_breach", null, null)).toBe("anomalies.otherType");
+  });
+});
+
+describe("findingResultLabel", () => {
+  const label = (check: string | null, result: string) =>
+    findingResultLabel((key) => key, check, result);
+  it("uses the words of the finding for a check without a measured value", () => {
+    for (const check of ["pass_fail", "boolean", "observation"]) {
+      expect(label(check, "fail")).toBe("review.checkFinding.fail");
+      expect(label(check, "warning")).toBe("review.checkFinding.warning");
+      expect(label(check, "pass")).toBe("result.pass");
+      expect(label(check, "not_accessible")).toBe("result.not_accessible");
+    }
+  });
+  it("keeps the words of the round for a reading", () => {
+    expect(label("numeric", "fail")).toBe("result.fail");
+    expect(label("numeric", "warning")).toBe("result.warning");
+  });
+});
+
 describe("followUpDraft", () => {
   const t = (key: string, opts: Record<string, unknown>) =>
     `${key}${Object.keys(opts).length ? JSON.stringify(opts) : ""}`;
@@ -278,6 +320,7 @@ describe("followUpDraft", () => {
     expect(d.description).toContain("followUp.description.round");
     expect(d.description).toContain('"comment":"Gauge vibrating"');
     expect(d.description).toContain('"band":"≤ 7.5 bar"');
+    expect(d.description).toContain('"status":"result.warning"');
   });
   it("falls back to the finding title without equipment", () => {
     const d = followUpDraft(
@@ -295,6 +338,10 @@ describe("followUpDraft", () => {
       fmtDate,
     );
     expect(d.title.startsWith("followUp.title.findingNoAsset")).toBe(true);
+    expect(d.title).toContain('"result":"review.checkFinding.fail"');
+    expect(d.description).toContain(
+      'followUp.description.result{"status":"review.checkFinding.fail"}',
+    );
   });
   it("titles a missing photo", () => {
     const d = followUpDraft(
