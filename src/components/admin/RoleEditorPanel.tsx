@@ -960,14 +960,17 @@ export function RoleEditorPanel() {
           onClick={() => requestSelect(role.id)}
           aria-current={selectedId === role.id ? "true" : undefined}
           className={cn(
-            "w-full justify-start gap-f5 rounded-tile px-f8 font-normal",
+            "h-auto min-h-f34 w-full justify-start gap-f5 whitespace-normal rounded-tile px-f8 py-1 font-normal",
             selectedId === role.id
               ? "bg-primary/10 text-primary hover:bg-primary/10 hover:text-primary dark:bg-primary-light/20 dark:text-text-primary"
               : "text-text-primary hover:bg-surface-2 hover:text-text-primary",
           )}
         >
           {role.is_system ? <Lock className="shrink-0 text-text-secondary" aria-hidden /> : null}
-          <span className="min-w-0 flex-1 truncate text-left" title={roleName(role.name)}>
+          <span
+            className="line-clamp-2 min-w-0 flex-1 break-words text-left"
+            title={roleName(role.name)}
+          >
             {roleName(role.name)}
           </span>
           <span

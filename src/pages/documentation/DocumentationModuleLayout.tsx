@@ -72,7 +72,7 @@ export function DocumentationModuleLayout() {
                     }
                   >
                     <FileText className="h-4 w-4 shrink-0 opacity-90" aria-hidden />
-                    <span className="min-w-0 flex-1 truncate">
+                    <span className="line-clamp-2 min-w-0 flex-1 break-words">
                       {categories.text(category.code)}
                     </span>
                     {category.review_required ? <ReviewMark /> : null}

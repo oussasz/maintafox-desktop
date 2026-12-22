@@ -117,9 +117,12 @@ export function RamsDecisionsPage() {
       {
         accessorKey: "title",
         header: t("rams.decisionsPage.colDecision"),
-        meta: { grow: true, growMinClass: "min-w-[8rem]" },
+        meta: { grow: true, growMinClass: "min-w-[12rem]" },
         cell: ({ row }) => (
-          <span className="block truncate font-medium" title={row.original.title}>
+          <span
+            className="line-clamp-2 whitespace-normal break-words font-medium"
+            title={row.original.title}
+          >
             {row.original.title}
           </span>
         ),
@@ -129,7 +132,7 @@ export function RamsDecisionsPage() {
         header: t("rams.decisionsPage.colStudy"),
         cell: ({ row }) => (
           <span
-            className="block max-w-[7rem] truncate text-text-secondary"
+            className="line-clamp-2 min-w-[8rem] max-w-[14rem] whitespace-normal break-words text-text-secondary"
             title={row.original.study_title}
           >
             {row.original.study_title}
@@ -192,7 +195,7 @@ export function RamsDecisionsPage() {
           }`;
           return (
             <span
-              className="block max-w-[7rem] truncate text-xs text-text-secondary"
+              className="line-clamp-2 min-w-[7rem] max-w-[12rem] whitespace-normal break-words text-xs text-text-secondary"
               title={people}
             >
               {people}

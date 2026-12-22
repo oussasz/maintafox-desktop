@@ -179,7 +179,10 @@ export function AnalyticsSchedulesPage() {
         enableSorting: false,
         meta: { grow: true, growMinClass: "min-w-[10rem]" },
         cell: ({ row: { original: s } }) => (
-          <span className="text-text-primary" title={nameOf(s)}>
+          <span
+            className="line-clamp-2 whitespace-normal break-words text-text-primary"
+            title={nameOf(s)}
+          >
             {nameOf(s)}
           </span>
         ),

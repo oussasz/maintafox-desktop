@@ -120,7 +120,7 @@ export function KpiTile({
       {hint || trend || onOpen ? (
         <div className="mt-1.5 flex items-center justify-between gap-2 text-xs text-text-muted">
           <span
-            className="line-clamp-2 min-w-0"
+            className="line-clamp-3 min-w-0"
             title={[hint, trend?.label].filter(Boolean).join(" · ") || undefined}
           >
             {hint}

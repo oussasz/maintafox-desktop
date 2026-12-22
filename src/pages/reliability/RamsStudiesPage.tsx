@@ -138,10 +138,13 @@ export function RamsStudiesPage() {
       {
         accessorKey: "title",
         header: t("rams.studiesPage.colTitle"),
-        meta: { grow: true, growMinClass: "min-w-[10rem]" },
+        meta: { grow: true, growMinClass: "min-w-[12rem]" },
         cell: ({ row }) => (
           <span className="flex items-center gap-2">
-            <span className="block min-w-0 truncate font-medium" title={row.original.title}>
+            <span
+              className="line-clamp-2 min-w-0 whitespace-normal break-words font-medium"
+              title={row.original.title}
+            >
               {row.original.title}
             </span>
             {row.original.status === "archived" ? (
@@ -180,7 +183,7 @@ export function RamsStudiesPage() {
         header: t("rams.fleet.colClass"),
         cell: ({ getValue }) => (
           <span
-            className="block max-w-[5rem] truncate text-text-secondary"
+            className="line-clamp-2 min-w-[6rem] max-w-[12rem] whitespace-normal break-words text-text-secondary"
             title={String(getValue() || "")}
           >
             {String(getValue() || "—")}
