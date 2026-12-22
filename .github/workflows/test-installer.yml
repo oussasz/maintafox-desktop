@@ -186,20 +186,25 @@ jobs:
           # Without its bundled libwayland, so the window is not blank on newer Linux (the script says why).
           for f in src-tauri/target/release/bundle/appimage/*.AppImage; do scripts/linux/drop-bundled-wayland.sh "$f"; done
 
-      # The repack above must not lose or break the engine: same files as fetched, and it starts.
+      # The repack above must not lose or break the engine: every fetched file is there (also the CPU
+      # plugins it loads by name), and it starts.
       - name: Check the AI engine inside the package
         run: |
           set -euo pipefail
           pkg=("$PWD"/src-tauri/target/release/bundle/appimage/*.AppImage)
-          fetched="$PWD/src-tauri/llama/VERSION"
+          fetched="$PWD/src-tauri/llama"
           mkdir -p "$RUNNER_TEMP/unpacked"
           cd "$RUNNER_TEMP/unpacked"
           "${pkg[0]}" --appimage-extract >/dev/null
           engine="$(find "$PWD/squashfs-root" -type f -name maintafox-ai-engine | head -n 1)"
           [ -n "$engine" ] || { echo "::error::No AI engine in the package."; exit 1; }
-          cmp "$fetched" "$(dirname "$engine")/VERSION"
           cd "$(dirname "$engine")"
+          diff <(ls -A "$fetched" | LC_ALL=C sort) <(ls -A . | LC_ALL=C sort) ||
+            { echo "::error::The AI engine files in the package differ from the fetched ones."; exit 1; }
+          cmp "$fetched/VERSION" VERSION
+          ls libggml-cpu-*.so >/dev/null
           ./maintafox-ai-engine --version
+          rm -rf "$RUNNER_TEMP/unpacked"
 
       # The app file is not named *.AppImage and there is no .deb: started directly, it would use the
       # data and keys of an installed Maintafox. start-test.sh is the way to start it.
