@@ -484,6 +484,7 @@ mod tests {
                 expected_row_version: clash.row_version,
                 action: "renumber_local".to_string(),
                 resolution_note: Some("Two different plans; renumber ours".to_string()),
+                lock_checked_on_site: false,
             },
         )
         .await
@@ -600,6 +601,7 @@ mod tests {
                 expected_row_version: clash.row_version,
                 action: "renumber_local".to_string(),
                 resolution_note: Some("Both people exist; renumber ours".to_string()),
+                lock_checked_on_site: false,
             },
         )
         .await

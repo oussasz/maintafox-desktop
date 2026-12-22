@@ -7,11 +7,12 @@ use serde_json::{json, Map, Value};
 
 use super::tests::{
     add_isolation, admin_id, advance_to_issued, apply_and_verify, assigned_wo_requiring_permit, create_from_wo,
-    create_permit, insert_equipment, scalar_i64, set_status, setup, start,
+    create_permit, insert_equipment, scalar_i64, set_status, setup, start, take_off,
 };
 use super::unsettled_removal::CODE_LOCK_REMOVAL_UNSETTLED;
 use crate::errors::AppError;
 use crate::permit::domain::{PermitIsolation, WorkPermit};
+use crate::sync::domain::SyncConflictRecord;
 
 type Payload = Map<String, Value>;
 
@@ -26,6 +27,11 @@ fn ago(minutes: i64) -> String {
 fn code(err: AppError) -> String {
     match err {
         AppError::OrgValidationFailed(issues) => issues.first().map(|i| i.code.clone()).unwrap_or_default(),
+        AppError::ValidationFailed(messages) => messages
+            .first()
+            .and_then(|m| m.split(':').next())
+            .unwrap_or_default()
+            .to_string(),
         other => format!("{other:?}"),
     }
 }
@@ -111,7 +117,13 @@ async fn open_card(db: &DatabaseConnection, lock: &PermitIsolation) -> Option<(i
     })
 }
 
-async fn settle(db: &DatabaseConnection, card: i64, action: &str) {
+/// The person's choice on a card, with the box "lock checked on site" ticked or not.
+async fn choose(
+    db: &DatabaseConnection,
+    card: i64,
+    action: &str,
+    lock_checked_on_site: bool,
+) -> Result<SyncConflictRecord, AppError> {
     crate::sync::queries::resolve_sync_conflict(
         db,
         admin_id(db).await,
@@ -121,10 +133,27 @@ async fn settle(db: &DatabaseConnection, card: i64, action: &str) {
                 .await,
             action: action.into(),
             resolution_note: Some("Cadenas vérifié sur place, bien posé".into()),
+            lock_checked_on_site,
         },
     )
     .await
-    .expect("settled");
+}
+
+/// The lock's removal received, refused because verified before it was made, and its card.
+async fn refused_removal(db: &DatabaseConnection, lock: &PermitIsolation) -> i64 {
+    let payload = taken_off_and_verified(db, lock, Some(ago(1)), ago(4)).await;
+    deliver(db, lock, 9000, &payload).await;
+    apply_inbox(db).await;
+    let (card, kind) = open_card(db, lock).await.expect("a card");
+    assert_eq!(kind, REFUSED_ORDER);
+    card
+}
+
+async fn permit_now(db: &DatabaseConnection, wp: &WorkPermit) -> WorkPermit {
+    super::queries::get_work_permit(db, wp.id)
+        .await
+        .expect("read")
+        .expect("permit")
 }
 
 /// Whether this PC records the lock as taken off.
@@ -172,11 +201,11 @@ async fn work_does_not_start_while_a_refused_lock_removal_is_open() {
     }
     assert_eq!(code(err), CODE_LOCK_REMOVAL_UNSETTLED);
 
-    settle(&db, card, "escalate").await;
+    choose(&db, card, "escalate", false).await.expect("escalated");
     let err = start(&db, wo_id, rv).await.expect_err("escalated is still open");
     assert_eq!(code(err), CODE_LOCK_REMOVAL_UNSETTLED);
 
-    settle(&db, card, "accept_local").await;
+    choose(&db, card, "accept_local", true).await.expect("kept");
     start(&db, wo_id, rv).await.expect("checked on site and settled");
 }
 
@@ -278,4 +307,212 @@ async fn an_order_whose_locks_have_no_open_removal_starts_as_before() {
         .expect("lock");
     deliver(&db, &lock, 9000, &same).await;
     start(&db, wo_id, rv).await.expect("starts as before");
+}
+
+const REMOVAL_OPEN: &str = "GATE_SYNC_CONFLICT_LOCK_REMOVAL_OPEN";
+const UNKNOWN_HERE: &str = "GATE_SYNC_CONFLICT_LOCK_UNKNOWN_HERE";
+const CHECK_REQUIRED: &str = "GATE_SYNC_CONFLICT_LOCK_CHECK_REQUIRED";
+
+/// Dismissing the card would only hide it: refused while the permit is live and the lock not off
+/// here, and the start stays refused.
+#[tokio::test]
+async fn the_card_of_a_removed_lock_is_not_dismissed_while_its_permit_is_live() {
+    let db = setup().await;
+    let (wo_id, rv, wp, lock) = protected_work(&db, "EQ-UNS-6").await;
+    let card = refused_removal(&db, &lock).await;
+
+    // The screen is told what the server accepts.
+    let listed = crate::sync::queries::list_sync_conflicts(&db, crate::sync::domain::SyncConflictFilter::default())
+        .await
+        .expect("list");
+    let shown = listed
+        .iter()
+        .find(|c| c.id == card)
+        .and_then(|c| c.lock_removal.clone())
+        .expect("a lock removal card");
+    assert!(shown.lock.contains("EQ-UNS-6 breaker"), "{shown:?}");
+    assert_eq!(shown.permit.as_deref(), Some(wp.code.as_str()));
+    assert!(
+        !shown.off_here && !shown.unknown_here && !shown.permit_ended_here,
+        "{shown:?}"
+    );
+
+    // The box is about "keep mine" only: it does not open "dismiss".
+    for checked in [false, true] {
+        let err = choose(&db, card, "dismiss", checked).await.expect_err("not dismissed");
+        assert_eq!(code(err), REMOVAL_OPEN);
+    }
+    assert!(open_card(&db, &lock).await.is_some(), "still open");
+    let err = start(&db, wo_id, rv).await.expect_err("still refused");
+    assert_eq!(code(err), CODE_LOCK_REMOVAL_UNSETTLED);
+}
+
+/// The lock found off on site: its removal is recorded here with the card open. The card may then be
+/// dismissed, and the start is refused because the lock is off.
+#[tokio::test]
+async fn recording_the_removal_here_settles_the_card() {
+    let db = setup().await;
+    let (wo_id, rv, _, lock) = protected_work(&db, "EQ-UNS-7").await;
+    let card = refused_removal(&db, &lock).await;
+
+    take_off(&db, &lock).await;
+    assert!(off_here(&db, &lock).await);
+    let err = start(&db, wo_id, rv).await.expect_err("the lock is off");
+    assert_eq!(code(err), "LOTO_ISOLATION_REMOVED");
+
+    let settled = choose(&db, card, "dismiss", false).await.expect("dismissed");
+    assert_eq!(settled.status, "dismissed");
+    assert!(settled.lock_removal.expect("a lock removal card").off_here);
+    let err = start(&db, wo_id, rv).await.expect_err("the lock is still off");
+    assert_eq!(code(err), "LOTO_ISOLATION_REMOVED");
+}
+
+/// The way out when nothing else is possible: the permit is cancelled with the card open, the card
+/// may then be dismissed, and the work starts under a new permit with its own lock.
+#[tokio::test]
+async fn cancelling_the_permit_settles_the_card_and_a_new_permit_protects_the_work() {
+    let db = setup().await;
+    let (wo_id, _, wp, lock) = protected_work(&db, "EQ-UNS-8").await;
+    let card = refused_removal(&db, &lock).await;
+
+    let cancelled = set_status(&db, &permit_now(&db, &wp).await, "cancelled")
+        .await
+        .expect("cancelled with the card open");
+    assert_eq!(cancelled.status, "cancelled");
+
+    let fresh = advance_to_issued(&db, create_from_wo(&db, "loto", wo_id).await.expect("new permit")).await;
+    apply_and_verify(&db, &add_isolation(&db, fresh.id, "EQ-UNS-8 new lock").await).await;
+    set_status(&db, &fresh, "active").await.expect("active");
+    start(&db, wo_id, wo_version(&db, wo_id).await)
+        .await
+        .expect("the card of the cancelled permit does not hold the new one");
+
+    let settled = choose(&db, card, "dismiss", false).await.expect("dismissed");
+    assert!(settled.lock_removal.expect("a lock removal card").permit_ended_here);
+}
+
+/// Keeping this PC's version says that the lock is on the machine: refused without the person's
+/// confirmation, and kept with it in the audit trail.
+#[tokio::test]
+async fn the_lock_is_kept_as_fitted_only_once_checked_on_site() {
+    let db = setup().await;
+    let (wo_id, rv, wp, lock) = protected_work(&db, "EQ-UNS-9").await;
+    let card = refused_removal(&db, &lock).await;
+
+    let err = choose(&db, card, "accept_local", false).await.expect_err("not checked");
+    assert_eq!(code(err), CHECK_REQUIRED);
+    let err = start(&db, wo_id, rv).await.expect_err("nothing settled");
+    assert_eq!(code(err), CODE_LOCK_REMOVAL_UNSETTLED);
+
+    choose(&db, card, "accept_local", true).await.expect("kept");
+    let row = db
+        .query_one(Statement::from_sql_and_values(
+            DbBackend::Sqlite,
+            "SELECT details_json FROM audit_events WHERE action_code = ? AND target_id = ?",
+            [
+                crate::sync::queries::CONFLICT_RESOLVED_ACTION.into(),
+                card.to_string().into(),
+            ],
+        ))
+        .await
+        .expect("query")
+        .expect("one audit event");
+    let details: Value =
+        serde_json::from_str(&row.try_get_by_index::<String>(0).expect("details")).expect("readable details");
+    assert_eq!(details["lock_checked_on_site"], json!(true));
+    assert_eq!(details["permit"], json!(wp.code));
+    assert!(
+        details["lock"].as_str().is_some_and(|l| l.contains("EQ-UNS-9 breaker")),
+        "{details}"
+    );
+    start(&db, wo_id, rv).await.expect("checked on site and kept");
+}
+
+/// A PC that never held the lock: its permit is active without it, the start is refused, and there is
+/// no version to keep, box ticked or not.
+#[tokio::test]
+async fn a_removed_lock_unknown_here_holds_the_work_and_cannot_be_kept() {
+    let db = setup().await;
+    let asset = insert_equipment(&db, "EQ-UNS-10").await;
+    let (wo_id, rv) = assigned_wo_requiring_permit(&db, asset).await;
+    let wp = advance_to_issued(&db, create_from_wo(&db, "loto", wo_id).await.expect("permit")).await;
+    apply_and_verify(&db, &add_isolation(&db, wp.id, "Known breaker").await).await;
+    let unknown = apply_and_verify(&db, &add_isolation(&db, wp.id, "Unknown valve").await).await;
+    let wp = set_status(&db, &wp, "active").await.expect("active");
+    let payload = taken_off_and_verified(&db, &unknown, Some(ago(1)), ago(4)).await;
+    db.execute_unprepared(&format!("DELETE FROM permit_isolations WHERE id = {}", unknown.id))
+        .await
+        .expect("never received here");
+    deliver(&db, &unknown, 9000, &payload).await;
+    apply_inbox(&db).await;
+    let (card, _) = open_card(&db, &unknown).await.expect("a card");
+    let locks = super::queries::list_permit_isolations(&db, wp.id).await.expect("locks");
+    assert_eq!(locks.len(), 1, "the lock is not in the permit's list");
+
+    let err = start(&db, wo_id, rv)
+        .await
+        .expect_err("a lock of the permit may be off");
+    assert_eq!(code(err), CODE_LOCK_REMOVAL_UNSETTLED);
+    for checked in [false, true] {
+        let err = choose(&db, card, "accept_local", checked)
+            .await
+            .expect_err("nothing to keep");
+        assert_eq!(code(err), UNKNOWN_HERE);
+    }
+    let err = choose(&db, card, "dismiss", false)
+        .await
+        .expect_err("the permit is live");
+    assert_eq!(code(err), REMOVAL_OPEN);
+
+    set_status(&db, &permit_now(&db, &wp).await, "cancelled")
+        .await
+        .expect("cancelled");
+    choose(&db, card, "dismiss", false).await.expect("dismissed");
+}
+
+/// A permit past its expiry has not ended: its expiry may still be moved (here while it is prepared,
+/// by a received version once active), so the card stays.
+#[tokio::test]
+async fn a_permit_past_its_expiry_does_not_let_the_card_be_dismissed() {
+    let db = setup().await;
+    for (n, activate) in [(1, false), (2, true)] {
+        let asset = insert_equipment(&db, &format!("EQ-UNS-11{n}")).await;
+        let wp = advance_to_issued(&db, create_permit(&db, "loto", asset).await).await;
+        let lock = apply_and_verify(&db, &add_isolation(&db, wp.id, &format!("Valve {n}")).await).await;
+        if activate {
+            set_status(&db, &wp, "active").await.expect("active");
+        }
+        let card = refused_removal(&db, &lock).await;
+        db.execute_unprepared(&format!(
+            "UPDATE work_permits SET expires_at = '{}' WHERE id = {}",
+            ago(60),
+            wp.id
+        ))
+        .await
+        .expect("expired");
+        let err = choose(&db, card, "dismiss", false).await.expect_err("not ended");
+        assert_eq!(code(err), REMOVAL_OPEN, "case {n}");
+    }
+}
+
+/// An ordinary conflict on a lock (no removal in the received version) is settled as before.
+#[tokio::test]
+async fn an_ordinary_conflict_on_a_lock_is_dismissed_or_kept_as_before() {
+    let db = setup().await;
+    for (n, action, status) in [(1, "dismiss", "dismissed"), (2, "accept_local", "resolved_local")] {
+        let (_, _, _, lock) = protected_work(&db, &format!("EQ-UNS-12{n}")).await;
+        let mut payload = super::sync_check::local_wire(&db, "permit_isolations", &lock.entity_sync_id)
+            .await
+            .expect("payload")
+            .expect("lock");
+        // Verified by its own fitter: refused, with no removal in it.
+        let fitter = payload["applied_by_sync_id"].clone();
+        payload.insert("verified_by_sync_id".into(), fitter);
+        deliver(&db, &lock, 9000, &payload).await;
+        apply_inbox(&db).await;
+        let (card, _) = open_card(&db, &lock).await.expect("a card");
+        let settled = choose(&db, card, action, false).await.expect("as before");
+        assert_eq!(settled.status, status);
+        assert_eq!(settled.lock_removal, None);
+    }
 }

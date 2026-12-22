@@ -1731,6 +1731,7 @@ async fn keep_mine_on_one_side_converges() {
                 expected_row_version: conflict.row_version,
                 action: action.into(),
                 resolution_note: Some("Task added on site must be done first".into()),
+                lock_checked_on_site: false,
             },
         )
         .await

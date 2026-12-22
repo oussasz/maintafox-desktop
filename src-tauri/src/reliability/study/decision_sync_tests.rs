@@ -98,6 +98,7 @@ async fn resolve(f: &Fixture, user: i64, sid: &str, action: &str) -> AppResult<(
             expected_row_version: rv,
             action: action.to_string(),
             resolution_note: Some("Approbation non valable sur ce poste".to_string()),
+            lock_checked_on_site: false,
         },
     )
     .await

@@ -6,8 +6,14 @@
 //! permit protects no work here until the received row is applied or a person has settled its card in
 //! the sync centre: activation, start, resume (`permit::queries::activation_ready`) and the personal
 //! padlocks (`permit::workers`) are refused, whatever the reason the row was refused for.
+//!
+//! Such a card ([`LockRemovalCard`]) is not dismissed while it matters, nor is this PC's version kept
+//! without the lock checked on site (CMMS Advisor decision of 2026-12-22;
+//! `sync::queries::resolve_sync_conflict`). It ends when the removal is recorded here, when a received
+//! version applies, when the lock is found fitted on site, or with the permit.
 
 use sea_orm::{ConnectionTrait, DbBackend, Statement};
+use serde::{Deserialize, Serialize};
 
 use crate::errors::{AppError, AppResult};
 
@@ -25,7 +31,35 @@ fn records_removal(payload: &str) -> String {
 }
 
 fn text_of(payload: &str, key: &str) -> String {
-    format!("CASE WHEN json_valid({payload}) THEN json_extract({payload}, '$.{key}') END")
+    format!("CASE WHEN json_valid({payload}) THEN CAST(json_extract({payload}, '$.{key}') AS TEXT) END")
+}
+
+/// The received versions of locks not applied here and not settled: waiting in the inbox, or on an
+/// open card.
+const RECEIVED_SQL: &str = "( \
+    SELECT entity_sync_id AS sid, payload_json AS payload FROM sync_inbox \
+     WHERE entity_type = 'permit_isolations' AND apply_status IN ('pending', 'deferred') \
+    UNION ALL \
+    SELECT entity_sync_id AS sid, inbound_payload_json AS payload FROM sync_conflicts \
+     WHERE entity_type = 'permit_isolations' AND status IN ('new', 'triaged', 'escalated') \
+    )";
+
+/// Statuses a permit never comes back from (`permit::sync_check` refuses a received return). An open
+/// permit past its expiry is not one: a received version may still extend it.
+const ENDED_PERMITS_SQL: &str = "('closed', 'handed_back', 'cancelled', 'expired')";
+
+fn decode(e: impl std::fmt::Display) -> AppError {
+    AppError::SyncError(format!("Failed to read a received lock removal: {e}"))
+}
+
+/// A lock as people name it: its isolation point, with its lock number when it has one.
+fn lock_name(row: &sea_orm::QueryResult) -> AppResult<String> {
+    let point: String = row.try_get("", "point").map_err(decode)?;
+    let lock: Option<String> = row.try_get("", "lock_number").map_err(decode)?;
+    Ok(match lock.filter(|l| !l.trim().is_empty()) {
+        Some(lock) => format!("{point} ({lock})"),
+        None => point,
+    })
 }
 
 /// The first lock of the permit whose removal was received here and is waiting or refused, not
@@ -34,13 +68,7 @@ fn text_of(payload: &str, key: &str) -> String {
 pub(crate) async fn unsettled_removal(db: &impl ConnectionTrait, permit_id: i64) -> AppResult<Option<String>> {
     let sql = format!(
         "SELECT COALESCE(pi.isolation_point, {point}, '?') AS point, COALESCE(pi.lock_number, {lock}) AS lock_number \
-         FROM ( \
-             SELECT entity_sync_id AS sid, payload_json AS payload FROM sync_inbox \
-              WHERE entity_type = 'permit_isolations' AND apply_status IN ('pending', 'deferred') \
-             UNION ALL \
-             SELECT entity_sync_id AS sid, inbound_payload_json AS payload FROM sync_conflicts \
-              WHERE entity_type = 'permit_isolations' AND status IN ('new', 'triaged', 'escalated') \
-         ) r \
+         FROM {RECEIVED_SQL} r \
          LEFT JOIN permit_isolations pi ON pi.entity_sync_id = r.sid \
          WHERE {removal} \
            AND pi.removed_at IS NULL AND pi.removal_verified_at IS NULL \
@@ -61,13 +89,7 @@ pub(crate) async fn unsettled_removal(db: &impl ConnectionTrait, permit_id: i64)
     else {
         return Ok(None);
     };
-    let decode = |e: sea_orm::DbErr| AppError::SyncError(format!("Failed to read a received lock removal: {e}"));
-    let point: String = row.try_get("", "point").map_err(decode)?;
-    let lock: Option<String> = row.try_get("", "lock_number").map_err(decode)?;
-    Ok(Some(match lock.filter(|l| !l.trim().is_empty()) {
-        Some(lock) => format!("{point} ({lock})"),
-        None => point,
-    }))
+    Ok(Some(lock_name(&row)?))
 }
 
 /// Refuses while a received removal of one of the permit's locks is not settled here.
@@ -90,4 +112,66 @@ pub(crate) async fn ensure_removals_settled(
             ("lock".to_string(), lock),
         ]),
     ))
+}
+
+/// What the sync centre and its rules know of a card whose received version records that a lock was
+/// taken off (or cannot be read, and so may).
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct LockRemovalCard {
+    /// The isolation point, with its lock number when it has one.
+    pub lock: String,
+    /// The permit's number, when this PC holds the permit.
+    pub permit: Option<String>,
+    /// This PC records the lock as taken off too: nothing left to settle on site.
+    pub off_here: bool,
+    /// This PC does not hold the lock at all: it has no version of it to keep.
+    pub unknown_here: bool,
+    /// The permit is closed, handed back, cancelled or expired here: it protects no work any more.
+    pub permit_ended_here: bool,
+}
+
+/// The lock removal a conflict carries, `None` for any other conflict (a lock's ordinary change, or a
+/// change of this PC not sent, included).
+pub(crate) async fn removal_card(
+    db: &impl ConnectionTrait,
+    entity_type: &str,
+    entity_sync_id: &str,
+    received: Option<&str>,
+) -> AppResult<Option<LockRemovalCard>> {
+    let (true, Some(received)) = (entity_type == "permit_isolations", received) else {
+        return Ok(None);
+    };
+    let sql = format!(
+        "SELECT COALESCE(pi.isolation_point, {point}, '?') AS point, COALESCE(pi.lock_number, {lock}) AS lock_number, \
+                wp.code AS permit_code, \
+                (pi.removed_at IS NOT NULL OR pi.removal_verified_at IS NOT NULL) AS off_here, \
+                (pi.id IS NULL) AS unknown_here, \
+                COALESCE(wp.status IN {ENDED_PERMITS_SQL}, 0) AS permit_ended_here \
+         FROM (SELECT ? AS sid, ? AS payload) r \
+         LEFT JOIN permit_isolations pi ON pi.entity_sync_id = r.sid \
+         LEFT JOIN work_permits wp ON wp.id = pi.permit_id OR (pi.id IS NULL AND wp.entity_sync_id = {permit}) \
+         WHERE {removal}",
+        point = text_of("r.payload", "isolation_point"),
+        lock = text_of("r.payload", "lock_number"),
+        permit = text_of("r.payload", "permit_sync_id"),
+        removal = records_removal("r.payload"),
+    );
+    let Some(row) = db
+        .query_one(Statement::from_sql_and_values(
+            DbBackend::Sqlite,
+            sql,
+            [entity_sync_id.into(), received.into()],
+        ))
+        .await?
+    else {
+        return Ok(None);
+    };
+    let flag = |column: &str| row.try_get::<i64>("", column).map(|v| v != 0).map_err(decode);
+    Ok(Some(LockRemovalCard {
+        lock: lock_name(&row)?,
+        permit: row.try_get("", "permit_code").map_err(decode)?,
+        off_here: flag("off_here")?,
+        unknown_here: flag("unknown_here")?,
+        permit_ended_here: flag("permit_ended_here")?,
+    }))
 }

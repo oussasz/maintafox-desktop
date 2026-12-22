@@ -311,6 +311,10 @@ pub struct SyncConflictRecord {
     /// ended and when (`wo::execution_actor_sync`, CMMS Advisor decision of 2026-12-22).
     #[serde(default)]
     pub execution_right: Option<crate::wo::execution_actor_sync::ExecutionRight>,
+    /// The received version records that a lock was taken off (`permit::unsettled_removal`): which
+    /// lock, and what this PC holds of it. "Dismiss" and "keep mine" depend on it.
+    #[serde(default)]
+    pub lock_removal: Option<crate::permit::unsettled_removal::LockRemovalCard>,
     pub created_at: String,
     pub updated_at: String,
 }
@@ -321,6 +325,10 @@ pub struct ResolveSyncConflictInput {
     pub expected_row_version: i64,
     pub action: String,
     pub resolution_note: Option<String>,
+    /// The person confirms that they checked the lock on site: fitted, zero energy verified. Required
+    /// to keep this PC's version of a lock another device recorded as taken off.
+    #[serde(default)]
+    pub lock_checked_on_site: bool,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]

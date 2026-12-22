@@ -5,6 +5,7 @@ use sha2::{Digest, Sha256};
 use crate::audit::writer::{write_audit_event, AuditEventInput};
 use crate::commands::product_license::tenant_config_sync_payload;
 use crate::errors::{AppError, AppResult};
+use crate::permit::unsettled_removal::LockRemovalCard;
 use crate::sync::domain::{
     ApplySyncBatchInput, ApplySyncBatchResult, ExecuteSyncRepairInput, ListOutboxFilter, ReplaySyncFailuresInput,
     ReplaySyncFailuresResult, ResolveSyncConflictInput, StageOutboxItemInput, SyncCheckpoint, SyncConflictFilter,
@@ -449,6 +450,7 @@ pub(crate) fn to_sync_conflict(row: &sea_orm::QueryResult) -> AppResult<SyncConf
         planning_times: None,
         history_row_held: None,
         execution_right,
+        lock_removal: None,
         created_at: row.try_get("", "created_at").map_err(|e| decode_err("created_at", e))?,
         updated_at: row.try_get("", "updated_at").map_err(|e| decode_err("updated_at", e))?,
     })
@@ -2037,6 +2039,9 @@ async fn with_count_hold(db: &impl ConnectionTrait, mut conflict: SyncConflictRe
     // A refused count movement or audit link: whether the row is held here, so the screen offers
     // "keep mine" only where the server accepts it (`history_row_held`).
     conflict.history_row_held = history_row_held(db, &conflict).await?;
+    // A lock taken off elsewhere: what this PC holds of it, so the screen offers only what the server
+    // accepts (`ensure_lock_removal_settled_by`).
+    conflict.lock_removal = lock_removal_card(db, &conflict).await?;
     Ok(conflict)
 }
 
@@ -2046,9 +2051,9 @@ async fn with_count_hold(db: &impl ConnectionTrait, mut conflict: SyncConflictRe
 pub const CONFLICT_RESOLVED_ACTION: &str = "sync.conflict_resolved";
 
 /// Refuses `action` on `conflict` when the conflict is closed or its kind does not accept it:
-/// review only, planning four-eyes, settled at origin, or a refused history row not held here.
-/// One rule set for a person's choice ([`resolve_sync_conflict`]) and for a replay, which is
-/// "retry later" on the conflict ([`replay_sync_failures`]).
+/// review only, planning four-eyes, settled at origin, a refused history row not held here, or a lock
+/// taken off elsewhere. One rule set for a person's choice ([`resolve_sync_conflict`]) and for a
+/// replay, which is "retry later" on the conflict ([`replay_sync_failures`]).
 async fn ensure_conflict_action_allowed(
     conn: &impl ConnectionTrait,
     conflict: &SyncConflictRecord,
@@ -2067,7 +2072,8 @@ async fn ensure_conflict_action_allowed(
 }
 
 /// Refuses `action` when the kind of `conflict` never accepts it, open or closed: review only,
-/// planning four-eyes, settled at origin, or a refused history row not held here.
+/// planning four-eyes, settled at origin, a refused history row not held here, or a lock taken off
+/// elsewhere.
 async fn ensure_conflict_kind_allows(
     conn: &impl ConnectionTrait,
     conflict: &SyncConflictRecord,
@@ -2118,7 +2124,81 @@ async fn ensure_conflict_kind_allows(
             conflict.id, conflict.id
         )]));
     }
+    ensure_lock_removal_settled_by(conn, conflict, action).await
+}
+
+async fn lock_removal_card(
+    conn: &impl ConnectionTrait,
+    conflict: &SyncConflictRecord,
+) -> AppResult<Option<LockRemovalCard>> {
+    crate::permit::unsettled_removal::removal_card(
+        conn,
+        &conflict.entity_type,
+        &conflict.entity_sync_id,
+        conflict.inbound_payload_json.as_deref(),
+    )
+    .await
+}
+
+/// A lock another device recorded as taken off, not off here (`permit::unsettled_removal`, CMMS
+/// Advisor decision of 2026-12-22): "dismiss" would hide it and let the work start, so it is refused
+/// until this PC records the lock off too or its permit has ended here; "keep mine" is refused when
+/// this PC does not hold the lock (nothing to keep), and otherwise needs the lock checked on site
+/// ([`ensure_lock_checked_on_site`]). "Take theirs", "retry later" and "escalate" are unchanged.
+async fn ensure_lock_removal_settled_by(
+    conn: &impl ConnectionTrait,
+    conflict: &SyncConflictRecord,
+    action: &str,
+) -> AppResult<()> {
+    if !matches!(action, "dismiss" | "accept_local") {
+        return Ok(());
+    }
+    let Some(card) = lock_removal_card(conn, conflict).await? else {
+        return Ok(());
+    };
+    if action == "dismiss" && !card.off_here && !card.permit_ended_here {
+        return Err(AppError::ValidationFailed(vec![format!(
+            "GATE_SYNC_CONFLICT_LOCK_REMOVAL_OPEN: Le conflit {} signale le retrait du cadenas {} : il ne peut pas \
+             être ignoré tant que le permis n'est pas terminé ici. Contrôlez le cadenas sur place, puis gardez votre \
+             version s'il est posé, ou enregistrez son retrait ; sinon annulez le permis et refaites-en un. \
+             (Conflict {} reports that lock {} was taken off: it cannot be dismissed until the permit has ended \
+             here. Check the lock on site, then keep your version if it is fitted, or record its removal; otherwise \
+             cancel the permit and issue a new one.)",
+            conflict.id, card.lock, conflict.id, card.lock
+        )]));
+    }
+    if action == "accept_local" && card.unknown_here {
+        return Err(AppError::ValidationFailed(vec![format!(
+            "GATE_SYNC_CONFLICT_LOCK_UNKNOWN_HERE: Le conflit {} porte sur le cadenas {}, que ce poste ne connaît \
+             pas : il n'y a pas de version à garder. Annulez le permis ici et refaites-en un, ou escaladez. \
+             (Conflict {} is about lock {}, which this PC does not know: there is no version to keep. Cancel the \
+             permit here and issue a new one, or escalate it.)",
+            conflict.id, card.lock, conflict.id, card.lock
+        )]));
+    }
     Ok(())
+}
+
+/// "Keep mine" says that the lock is on the machine although another device recorded it as taken off:
+/// the person confirms that they checked it on site (`checked`), whatever the state of the permit.
+/// Nothing to confirm when this PC records the lock off too.
+fn ensure_lock_checked_on_site(
+    conflict_id: i64,
+    card: Option<&LockRemovalCard>,
+    action: &str,
+    checked: bool,
+) -> AppResult<()> {
+    match card {
+        Some(card) if action == "accept_local" && !card.off_here && !checked => {
+            Err(AppError::ValidationFailed(vec![format!(
+                "GATE_SYNC_CONFLICT_LOCK_CHECK_REQUIRED: Conflit {conflict_id} : confirmez d'abord que le cadenas {lock} \
+                 a été contrôlé sur place (posé, absence d'énergie vérifiée). (Conflict {conflict_id}: first confirm \
+                 that lock {lock} was checked on site: fitted, zero energy verified.)",
+                lock = card.lock
+            )]))
+        }
+        _ => Ok(()),
+    }
 }
 
 /// Refuses a choice that leaves this PC's version of a user account in place (sent again, or its
@@ -2309,6 +2389,13 @@ pub async fn resolve_sync_conflict(
     }
     ensure_conflict_action_allowed(&tx, &conflict, &input.action).await?;
     ensure_not_own_change(&tx, &conflict, user_id).await?;
+    let lock_removal = lock_removal_card(&tx, &conflict).await?;
+    ensure_lock_checked_on_site(
+        conflict.id,
+        lock_removal.as_ref(),
+        &input.action,
+        input.lock_checked_on_site,
+    )?;
 
     // The person's choice is applied to the data in the same transaction as the status change.
     let mut renumbered = None;
@@ -2387,6 +2474,22 @@ pub async fn resolve_sync_conflict(
         )));
     }
     // Who chose what, on which record and why: written with the choice, or neither is kept.
+    let mut details = serde_json::json!({
+        "conflict_type": conflict.conflict_type,
+        "entity_type": conflict.entity_type,
+        "entity_sync_id": conflict.entity_sync_id,
+        "action": input.action,
+        "status_before": conflict.status,
+        "status_after": next_status,
+        "reason": reason,
+    });
+    // A lock taken off elsewhere: which one, under which permit, and whether the person confirmed that
+    // they checked it on site.
+    if let Some(card) = lock_removal {
+        details["lock"] = card.lock.into();
+        details["permit"] = card.permit.into();
+        details["lock_checked_on_site"] = (input.action == "accept_local" && input.lock_checked_on_site).into();
+    }
     crate::audit::writer::write_audit_event_in(
         &tx,
         crate::audit::writer::AuditEventInput {
@@ -2399,15 +2502,7 @@ pub async fn resolve_sync_conflict(
             before_hash: None,
             after_hash: None,
             retention_class: "operations".to_string(),
-            details_json: Some(serde_json::json!({
-                "conflict_type": conflict.conflict_type,
-                "entity_type": conflict.entity_type,
-                "entity_sync_id": conflict.entity_sync_id,
-                "action": input.action,
-                "status_before": conflict.status,
-                "status_after": next_status,
-                "reason": reason,
-            })),
+            details_json: Some(details),
         },
     )
     .await?;

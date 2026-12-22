@@ -1308,6 +1308,7 @@ async fn resolve(
             expected_row_version: rv,
             action: action.to_string(),
             resolution_note: Some("Re-planned here with a fresh signed break-in".to_string()),
+            lock_checked_on_site: false,
         },
     )
     .await
@@ -2001,6 +2002,7 @@ async fn keeping_the_plan_after_a_refused_break_in_converges_on_both_pcs() {
             expected_row_version: conflict_rv,
             action: "accept_local".to_string(),
             resolution_note: Some("Approver has no right at this site here".to_string()),
+            lock_checked_on_site: false,
         },
     )
     .await
@@ -2107,6 +2109,7 @@ async fn a_change_made_before_the_freeze_reached_its_pc_converges_once_kept() {
             expected_row_version: conflict_rv,
             action: "accept_local".to_string(),
             resolution_note: Some("Week frozen here before this change".to_string()),
+            lock_checked_on_site: false,
         },
     )
     .await
@@ -2635,6 +2638,7 @@ async fn a_move_inside_the_week_made_before_the_freeze_reached_its_pc_converges_
                 expected_row_version: c.try_get("", "row_version").expect("rv"),
                 action: "accept_local".to_string(),
                 resolution_note: Some("Moved here before the freeze arrived".to_string()),
+                lock_checked_on_site: false,
             },
         )
         .await
@@ -2654,6 +2658,7 @@ async fn a_move_inside_the_week_made_before_the_freeze_reached_its_pc_converges_
             expected_row_version: conflict_rv,
             action: "accept_local".to_string(),
             resolution_note: Some("Week frozen here before this change".to_string()),
+            lock_checked_on_site: false,
         },
     )
     .await
