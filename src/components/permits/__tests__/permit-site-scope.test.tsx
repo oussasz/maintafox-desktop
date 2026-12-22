@@ -709,6 +709,36 @@ describe("create dialog", () => {
     });
 
     it.each([
+      ["in_progress", "danger"],
+      ["on_hold", "danger"],
+      ["ready", "warning"],
+    ])(
+      "judges a permit cancelled with no activation time by the order's status (%s)",
+      async (status, tone) => {
+        lang.current = "en";
+        rightsAt.byNode.set(0, [P.PTW_VIEW]);
+        const ended = { ...hotWork(80, "cancelled"), activated_at: null };
+        for (const rows of [[ended], [loto(), ended]]) {
+          svc.listPermitsForWorkOrder.mockResolvedValue(rows);
+          woSvc.getWo.mockResolvedValue({
+            wo: {
+              status_code: status,
+              required_permits:
+                rows.length === 1 ? [type("hot_work", "Hot work", "missing")] : missingHotWork,
+            },
+          });
+          render(card());
+          const gate = await screen.findByTestId("wo-permit-gate");
+          expect(gate.className).toContain(`tone-${tone}`);
+          expect(gate.textContent?.includes(enPermits.woGate.stopCancelled)).toBe(
+            tone === "danger",
+          );
+          cleanup();
+        }
+      },
+    );
+
+    it.each([
       ["draft", "warning", enPermits.woGate.requiredMany],
       ["suspended", "danger", enPermits.woGate.stopSuspended],
     ])(

@@ -36,14 +36,22 @@ function listRank(p: WorkPermitRecord): number {
 /**
  * The stop sentence an ended permit calls for, or null: it expired, or it was cancelled while it
  * covered work (activated, not handed back). A draft cancelled before activation, or a permit
- * cancelled after its hand-back, covered nothing.
+ * cancelled after its hand-back, covered nothing. With the work under way, any cancelled permit
+ * stops it: one cancelled on another PC can arrive without those times.
  */
-function endedStopKey(p: WorkPermitRecord | undefined) {
+function endedStopKey(p: WorkPermitRecord | undefined, underWay: boolean) {
   if (p?.status === "expired") return "woGate.stopExpired";
-  return p?.status === "cancelled" && p.activated_at != null && p.handed_back_at == null
+  return p?.status === "cancelled" &&
+    (underWay || (p.activated_at != null && p.handed_back_at == null))
     ? "woGate.stopCancelled"
     : null;
 }
+
+/**
+ * Order statuses with the work started and not finished. On hold counts: work running here is put
+ * on hold by itself when its permit ends on another PC (`permit/ended_hold.rs`).
+ */
+const WORK_UNDER_WAY: ReadonlySet<string> = new Set(["in_progress", "on_hold"]);
 
 interface WoPermitGateCardProps {
   workOrderId: number;
@@ -75,6 +83,7 @@ export function WoPermitGateCard({
   const typeName = usePermitTypeName();
   const [permits, setPermits] = useState<WorkPermitRecord[]>([]);
   const [requiredPermits, setRequiredPermits] = useState<RequiredPermitView[]>([]);
+  const [underWay, setUnderWay] = useState(false);
   const [loaded, setLoaded] = useState(false);
   const [loadError, setLoadError] = useState<string | null>(null);
   const [reload, setReload] = useState(0);
@@ -91,6 +100,7 @@ export function WoPermitGateCard({
         if (cancelled) return;
         setPermits(rows);
         setRequiredPermits(wo.required_permits ?? []);
+        setUnderWay(WORK_UNDER_WAY.has(wo.status_code ?? ""));
       })
       .catch((err: unknown) => {
         if (!cancelled) {
@@ -152,9 +162,10 @@ export function WoPermitGateCard({
           (p) =>
             p.permit_type_code === r.permit_type_code && TERMINAL_PERMIT_STATUSES.has(p.status),
         ),
+        underWay,
       ),
     );
-    if (ordered.length === 0) ended.push(endedStopKey(permits[0]));
+    if (ordered.length === 0) ended.push(endedStopKey(permits[0], underWay));
     const statuses = [
       ...ordered.map((p) => p.status),
       ...unlisted.map((r) => r.live_permit_status),
@@ -260,14 +271,15 @@ export function WoPermitGateCard({
   const permit = permits[0] ?? null;
   const live = livePermits[0] ?? null;
   const ready = live?.status === "active";
-  // A permit that no longer covers the work (suspended, revalidation required, expired, cancelled)
-  // means the work must stop: danger tone, and the sentence says so — never the amber "required".
+  // A permit that no longer covers the work (suspended, revalidation required, expired, or
+  // cancelled as `endedStopKey` judges it) means the work must stop: danger tone, and the sentence
+  // says so — never the amber "required".
   const stopKey =
     permit?.status === "suspended"
       ? "woGate.stopSuspended"
       : permit?.status === "revalidation_required"
         ? "woGate.stopRevalidation"
-        : endedStopKey(permit ?? undefined);
+        : endedStopKey(permit ?? undefined, underWay);
   const stop = stopKey != null && permit != null ? permit : null;
   const shown = stop ?? live;
 
