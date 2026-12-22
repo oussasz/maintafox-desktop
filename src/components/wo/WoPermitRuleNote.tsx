@@ -61,10 +61,7 @@ export function permitFromSafetyRequestOnly(wo: WorkOrder): boolean {
  */
 export function showSafetyOriginHint(wo: WorkOrder): boolean {
   return (
-    wo.requires_permit &&
-    wo.permit_from_safety_di === true &&
-    wo.permit_rule_cleared_at == null &&
-    !permitFromSafetyRequestOnly(wo)
+    wo.requires_permit && wo.permit_from_safety_di === true && !permitFromSafetyRequestOnly(wo)
   );
 }
 

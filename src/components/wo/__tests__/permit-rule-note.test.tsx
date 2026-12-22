@@ -303,6 +303,29 @@ describe("WoPermitRuleNote — safety request", () => {
     expect(showSafetyOriginHint(safety({ permit_rule_code: "CRITICITE_A" }))).toBe(true);
     // The safety note alone already names the origin.
     expect(showSafetyOriginHint(safety())).toBe(false);
+    // Lifting the primary type alone leaves the permit, and the reported risk, in place.
+    expect(
+      showSafetyOriginHint(
+        safety({
+          permit_rule_code: "CRITICITE_A",
+          permit_rule_cleared_at: "2026-10-22T10:00:00Z",
+          required_permits: [
+            {
+              permit_type_code: "hot_work",
+              permit_type_name: "Travail à chaud",
+              rule_code: "SOUDURE",
+              primary: false,
+              cleared_at: null,
+              cleared_by_name: null,
+              clear_reason: null,
+              live_permit_code: null,
+              live_permit_status: null,
+              state: "missing",
+            },
+          ],
+        }),
+      ),
+    ).toBe(true);
   });
 
   it("offers no clearing without the permit-issue right at its site", () => {
