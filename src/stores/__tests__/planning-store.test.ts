@@ -511,6 +511,14 @@ describe("planning-store", () => {
       expect(usePlanningStore.getState().changeLog).toEqual([makeChangeLog()]);
     });
 
+    it("does not keep the previous entries when a read fails", async () => {
+      vi.mocked(listScheduleChangeLog).mockResolvedValueOnce([makeChangeLog()]);
+      await usePlanningStore.getState().loadChangeLog(1);
+      vi.mocked(listScheduleChangeLog).mockRejectedValueOnce(new Error("log failed"));
+      await usePlanningStore.getState().loadChangeLog(2);
+      expect(usePlanningStore.getState().changeLog).toEqual([]);
+    });
+
     it("swallows errors", async () => {
       vi.mocked(listScheduleChangeLog).mockRejectedValueOnce(new Error("log failed"));
       await usePlanningStore.getState().loadChangeLog();

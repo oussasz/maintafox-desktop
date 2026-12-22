@@ -208,7 +208,8 @@ export const usePlanningStore = create<PlanningStoreState>()((set, get) => ({
   },
 
   loadChangeLog: async (commitmentId) => {
-    set({ loading: true, error: null });
+    // The previous commitment's history must not stay on screen if this read fails.
+    set({ loading: true, error: null, changeLog: [] });
     try {
       const changeLog = await listScheduleChangeLog(commitmentId);
       set({ changeLog });
