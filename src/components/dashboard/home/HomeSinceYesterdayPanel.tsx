@@ -32,6 +32,7 @@ const DAY_MS = 24 * 3600 * 1000;
 
 interface Row {
   key: string | number;
+  code?: string;
   primary: string;
   secondary?: string;
   /** Blocking reasons (planning codes), translated when drawn so the load never depends on `t`. */
@@ -102,7 +103,8 @@ export function HomeSinceYesterdayPanel({ refreshSignal = 0 }: { refreshSignal?:
             return {
               rows: recent.slice(0, SHOWN).map((d) => ({
                 key: d.id,
-                primary: `${d.code} — ${d.title}`,
+                code: d.code,
+                primary: d.title,
                 ...(d.asset_label ? { secondary: d.asset_label } : {}),
                 to: homeLinks.request(d.id),
               })),
@@ -121,7 +123,8 @@ export function HomeSinceYesterdayPanel({ refreshSignal = 0 }: { refreshSignal?:
             return {
               rows: recent.slice(0, SHOWN).map((w) => ({
                 key: w.id,
-                primary: `${w.code} — ${w.title}`,
+                code: w.code,
+                primary: w.title,
                 ...(w.asset_label ? { secondary: w.asset_label } : {}),
                 to: homeLinks.workOrder(w.id),
               })),
@@ -143,9 +146,12 @@ export function HomeSinceYesterdayPanel({ refreshSignal = 0 }: { refreshSignal?:
                 snap.conflict_summary.map((c) => [c.candidate_id, [...new Set(c.blocker_codes)]]),
               );
               const rows = snap.candidates.map((c) => {
+                const number = c.source_code ?? `#${c.source_id}`;
                 return {
                   key: c.id,
-                  primary: `${c.source_code ?? `#${c.source_id}`}${c.source_title ? ` — ${c.source_title}` : ""}`,
+                  ...(c.source_title
+                    ? { code: number, primary: c.source_title }
+                    : { primary: number }),
                   reasonCodes: reasonsOf.get(c.id) ?? [],
                   to: homeLinks.workOrder(c.source_id),
                 };
