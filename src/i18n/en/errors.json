@@ -233,7 +233,7 @@
     "GATE_INV_NON_STOCK_PERSON_UNKNOWN": "The person the part was handed to is unknown.",
     "GATE_CLOSEOUT_NON_STOCK_OPEN": "Close-out blocked: {{count}} non-stock purchase(s) still open. Receive them, or cancel the request or order with a reason.",
     "GATE_CLOSEOUT_CND_NOT_ALLOWED": "Close-out blocked: the plant policy does not allow closing with an undetermined cause.",
-    "GATE_CLOSEOUT_CND_NOTES_REQUIRED": "Close-out blocked: cause not determined, notes of at least {{min}} characters are required.",
+    "GATE_CLOSEOUT_CND_NOTES_REQUIRED": "Close-out blocked: cause not determined. Say what was found in “Description / Narrative” (Closeout tab), at least {{min}} characters.",
     "GATE_CLOSEOUT_FAILURE_MODE_REQUIRED": "Close-out blocked: the failure mode is required.",
     "GATE_CLOSEOUT_FAILURE_CAUSE_REQUIRED": "Close-out blocked: the failure cause is required (unless the mode-only policy applies).",
     "GATE_CLOSEOUT_FAILURE_CODING_REQUIRED": "Close-out blocked: failure coding is required for corrective or emergency work.",

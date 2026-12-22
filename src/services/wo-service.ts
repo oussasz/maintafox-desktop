@@ -782,6 +782,10 @@ export async function evaluateWoCompletionGates(woId: number): Promise<WoComplet
         passed: z.boolean(),
         required: z.boolean(),
         detail: z.string().nullable().optional(),
+        undetermined_cause: z
+          .object({ allowed: z.boolean(), notes_min: z.number() })
+          .nullable()
+          .optional(),
       }),
     )
     .parse(raw) as WoCompletionGate[];

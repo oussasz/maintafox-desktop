@@ -91,12 +91,14 @@ import {
   type CloseOutForm,
   type RepairType,
   type StoredCloseOut,
+  descriptionTooShort,
   formFromStored,
   isCorrectiveWo,
   realFailureShown,
   sameStored,
   storedOf,
   toSave,
+  undeterminedCauseRule,
 } from "./closeout-form";
 import { mergeWoPersonOptions, useWoPeopleOptions } from "./use-wo-people";
 
@@ -813,6 +815,22 @@ export function WoCloseOutPanel({ wo, canEdit, onClosed }: WoCloseOutPanelProps)
     closedDaysAgo <= reopenWindowDays;
   const canOfferReopen = statusCode === "completed" || closedWithinWindow;
   const closeoutProgress = completionGatesProgress(completionGates);
+  // "Cause non encore connue": refused by the policy, or what the close will then ask for.
+  const causeUnknownRule = undeterminedCauseRule(completionGates);
+  const causeUnknownRefused = causeUnknownRule?.allowed === false;
+  let causeUnknownHint: string | null = null;
+  if (causeUnknownRefused && isDetailEditable) {
+    causeUnknownHint = t("closeout.causeNotDeterminedRefused");
+  } else if (
+    causeUnknownRule?.allowed &&
+    isDetailEditable &&
+    causeNotDetermined &&
+    descriptionTooShort(narrative, causeUnknownRule)
+  ) {
+    causeUnknownHint = t("closeout.causeNotDeterminedDescribe", {
+      min: causeUnknownRule.notes_min,
+    });
+  }
 
   return (
     <div className="space-y-6" ref={panelRef}>
@@ -957,16 +975,24 @@ export function WoCloseOutPanel({ wo, canEdit, onClosed }: WoCloseOutPanelProps)
         )}
         <p className="text-xs text-muted-foreground">{t("closeout.isoFailureTaxonomyHint")}</p>
 
-        <div className="flex items-center gap-2">
-          <Checkbox
-            id="wo-cause-nd"
-            checked={causeNotDetermined}
-            onCheckedChange={(v) => setCauseNotDetermined(Boolean(v))}
-            disabled={!isDetailEditable}
-          />
-          <Label htmlFor="wo-cause-nd" className="cursor-pointer">
-            {t("closeout.causeNotDetermined")}
-          </Label>
+        <div className="space-y-1">
+          <div className="flex items-center gap-2">
+            <Checkbox
+              id="wo-cause-nd"
+              checked={causeNotDetermined}
+              onCheckedChange={(v) => setCauseNotDetermined(Boolean(v))}
+              disabled={!isDetailEditable || (causeUnknownRefused && !causeNotDetermined)}
+              aria-describedby={causeUnknownHint ? "wo-cause-nd-hint" : undefined}
+            />
+            <Label htmlFor="wo-cause-nd" className="cursor-pointer">
+              {t("closeout.causeNotDetermined")}
+            </Label>
+          </div>
+          {causeUnknownHint && (
+            <p id="wo-cause-nd-hint" className="text-xs text-muted-foreground">
+              {causeUnknownHint}
+            </p>
+          )}
         </div>
 
         {/* Mode, cause and action first (what the next shift reads); the other ISO 14224 codes under them. Fields bottom-aligned: a chip under a long label never shifts its field. */}

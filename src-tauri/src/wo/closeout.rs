@@ -1332,6 +1332,9 @@ pub(crate) async fn close_preflight(
 
     // (c) Failure coding + RCA for corrective/emergency (ISO 14224 close-out)
     if is_failure_required {
+        // A cause declared not yet known, where the policy accepts it: the description says what
+        // was found, no root cause is asked (same rule at completion, `execution`).
+        let mut cause_unknown_accepted = false;
         let fd_row = conn
             .query_one(Statement::from_sql_and_values(
                 DbBackend::Sqlite,
@@ -1360,6 +1363,7 @@ pub(crate) async fn close_preflight(
                 .map_err(|e| decode_err("notes", e))?;
 
             if cause_not_determined {
+                cause_unknown_accepted = policy.allow_close_with_cause_not_determined;
                 if !policy.allow_close_with_cause_not_determined {
                     preflight.add(
                         "GATE_CLOSEOUT_CND_NOT_ALLOWED: La politique n'autorise pas la cloture avec cause non determinee. \
@@ -1369,8 +1373,9 @@ pub(crate) async fn close_preflight(
                 let nmin = policy.notes_min_length_when_cnd.max(1) as usize;
                 if fd_notes.as_deref().is_none_or(|s| s.trim().len() < nmin) {
                     preflight.add(format!(
-                        "GATE_CLOSEOUT_CND_NOTES_REQUIRED:min={nmin}: Notes obligatoires (cause non determinee), minimum {nmin} caracteres. \
-                         (Notes required when cause not determined.)"
+                        "GATE_CLOSEOUT_CND_NOTES_REQUIRED:min={nmin}: Cause non déterminée : la description détaillée de la \
+                         clôture doit contenir au moins {nmin} caractères. (Cause not determined: the close-out \
+                         description must hold at least {nmin} characters.)"
                     ));
                 }
                 // The observed mode is kept with an undetermined cause: it is checked like any mode
@@ -1406,7 +1411,7 @@ pub(crate) async fn close_preflight(
             );
         }
 
-        // (d) Root cause summary
+        // (d) Root cause summary, unless the cause is accepted as not yet known
         let rcs_row = conn
             .query_one(Statement::from_sql_and_values(
                 DbBackend::Sqlite,
@@ -1421,7 +1426,7 @@ pub(crate) async fn close_preflight(
         let rcs: Option<String> = rcs_row
             .try_get::<Option<String>>("", "root_cause_summary")
             .map_err(|e| decode_err("root_cause_summary", e))?;
-        if rcs.as_deref().is_none_or(|s| s.trim().is_empty()) {
+        if !cause_unknown_accepted && rcs.as_deref().is_none_or(|s| s.trim().is_empty()) {
             preflight.add(
                 "GATE_CLOSEOUT_ROOT_CAUSE_REQUIRED: Resume de cause racine requis. (Root cause summary required.)",
             );

@@ -481,6 +481,72 @@ async fn a_close_received_without_failure_mode_here_is_a_conflict() {
     assert_eq!(wo_status(&db, wo_id).await, "completed");
 }
 
+/// "Cause non encore connue" on the PC or phone that sends: its completion, then its close, arrive
+/// without a written root cause and are applied here; without the box they are refused.
+#[tokio::test]
+async fn a_completion_and_a_close_with_an_unknown_cause_are_applied() {
+    for unknown in [true, false] {
+        let db = setup().await;
+        let (wo_id, sync) = wo_ready_to_complete(&db).await;
+        exec(
+            &db,
+            "UPDATE work_orders SET root_cause_summary = NULL WHERE id = ?",
+            vec![wo_id.into()],
+        )
+        .await;
+        exec(
+            &db,
+            "UPDATE work_order_failure_details SET cause_not_determined = ? WHERE work_order_id = ?",
+            vec![i64::from(unknown).into(), wo_id.into()],
+        )
+        .await;
+        if !unknown {
+            // A coded failure mode, so only the missing root cause can refuse the completion.
+            let (mode_id, _) = crate::wo::gap06_regression_tests::tests::ensure_failure_mode_and_cause_ids(&db).await;
+            exec(
+                &db,
+                "UPDATE work_order_failure_details SET failure_mode_id = ? WHERE work_order_id = ?",
+                vec![mode_id.into(), wo_id.into()],
+            )
+            .await;
+        }
+        let outcome = apply(&db, "work_orders", &sync, &received_completed(&db, &sync).await).await;
+        if !unknown {
+            match &outcome {
+                ApplyOutcome::Conflict { code, message } => {
+                    assert_eq!(code, codes::COMPLETION_GATE);
+                    assert!(message.contains("ROOT_CAUSE"), "{message}");
+                    assert!(!message.contains("FAILURE_MODE"), "{message}");
+                }
+                other => panic!("expected a conflict, got {other:?}"),
+            }
+            assert_eq!(wo_status(&db, wo_id).await, "in_progress");
+            continue;
+        }
+        assert!(matches!(outcome, ApplyOutcome::Applied), "{outcome:?}");
+        assert_eq!(wo_status(&db, wo_id).await, "completed");
+    }
+
+    let db = setup().await;
+    let (wo_id, rv) = create_wo_in_progress(&db).await;
+    advance_to_completed_verified(&db, wo_id, rv).await;
+    let sync = wo_sync(&db, wo_id).await;
+    exec(
+        &db,
+        "UPDATE work_orders SET root_cause_summary = NULL WHERE id = ?",
+        vec![wo_id.into()],
+    )
+    .await;
+    let closed = status_sync(&db, "closed").await;
+    let wo_row = with(
+        wire(&db, "work_orders", &sync).await,
+        &[("status_sync_id", json!(closed)), ("closed_at", json!(now()))],
+    );
+    let outcome = apply(&db, "work_orders", &sync, &wo_row).await;
+    assert!(matches!(outcome, ApplyOutcome::Applied), "{outcome:?}");
+    assert_eq!(wo_status(&db, wo_id).await, "closed");
+}
+
 /// AU-02 (owner decision D4): a close received while a permit of the work order is still open
 /// here is refused by the close gate (`close_preflight`), nothing written; applied once the permit
 /// no longer holds the plant here.

@@ -1,6 +1,8 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
 import { i18n, initI18n } from "@/i18n";
+import enPermits from "@/i18n/locale-data/en/permits.json";
+import frPermits from "@/i18n/locale-data/fr/permits.json";
 import {
   formatOrgIssueWithI18n,
   formatOrgValidationIssue,
@@ -84,6 +86,30 @@ describe("coded refusals with times", () => {
         }),
       ),
     );
+  });
+
+  // The engine sends the permit's stored status word ("draft"); the user reads the permit's label.
+  it.each([
+    ["fr", frPermits.status],
+    ["en", enPermits.status],
+  ] as const)("names a permit's status by its label in %s", async (language, labels) => {
+    await i18n.changeLanguage(language);
+    await i18n.loadNamespaces(["training", "permits"]);
+    for (const [ns, code] of [
+      ["training:errors", "PERMIT_NOT_ACTIVE"],
+      ["errors:gateError", "GATE_PERMIT_CONTENT_LOCKED"],
+    ] as const) {
+      const cases = [...Object.entries(labels), ["some_new_state", labels.unknown] as const];
+      for (const [status, label] of cases) {
+        const text = formatOrgIssueWithI18n({
+          code,
+          message: "english",
+          params: { permit: "PTW-0004", status },
+        });
+        expect(text).toBe(String(i18n.t(`${ns}.${code}`, { permit: "PTW-0004", status: label })));
+        expect(text).toContain(label);
+      }
+    }
   });
 
   // Without a planned end the refusal names the estimated end (now + the expected duration).

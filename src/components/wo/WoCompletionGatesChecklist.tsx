@@ -7,6 +7,14 @@ import { useTranslation } from "react-i18next";
 
 import type { WoCompletionGate } from "@shared/ipc-types";
 
+import { undeterminedCauseRule } from "./closeout-form";
+
+/** Where to fix a gate; "Cause non encore connue" is offered only where the policy accepts it. */
+function fixKey(gate: WoCompletionGate): string {
+  const boxRefused = undeterminedCauseRule([gate])?.allowed === false;
+  return `completion.gates.fix.${boxRefused ? "ROOT_CAUSE_WRITTEN" : gate.code}`;
+}
+
 export function WoCompletionGatesChecklist({
   gates,
   title,
@@ -40,7 +48,7 @@ export function WoCompletionGatesChecklist({
               </span>
               {gate.passed ? null : (
                 <span className="block text-xs text-muted-foreground">
-                  {t(`completion.gates.fix.${gate.code}`, { defaultValue: "" })}
+                  {t(fixKey(gate), { defaultValue: "" })}
                 </span>
               )}
             </span>

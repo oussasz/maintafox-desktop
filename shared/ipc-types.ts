@@ -6231,6 +6231,15 @@ export interface WoCompletionGate {
   passed: boolean;
   required: boolean;
   detail?: string | null;
+  /** On the `ROOT_CAUSE` gate only: the close-out policy on "Cause non encore connue". */
+  undetermined_cause?: UndeterminedCauseRule | null;
+}
+
+/** Whether a cause not yet known is accepted, and the description the close then asks for. */
+export interface UndeterminedCauseRule {
+  allowed: boolean;
+  /** Characters the failure description must hold for the close. */
+  notes_min: number;
 }
 
 export interface WoCloseInput {

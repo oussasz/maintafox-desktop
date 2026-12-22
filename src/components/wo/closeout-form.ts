@@ -9,7 +9,7 @@
  * screen is saved again on the new version; different, the change made elsewhere is shown.
  */
 import type { WoFailureDetail } from "@/services/wo-closeout-service";
-import type { WorkOrder } from "@shared/ipc-types";
+import type { UndeterminedCauseRule, WoCompletionGate, WorkOrder } from "@shared/ipc-types";
 
 export type RepairType = "temporary" | "permanent" | "na";
 
@@ -150,6 +150,19 @@ export function toSave(form: CloseOutForm): StoredCloseOut {
     correctiveAction: text(form.correctiveAction),
     serviceCost: parsedServiceCost(form.serviceCost),
   };
+}
+
+/**
+ * What the close-out policy says of a cause not yet known, on a work order that needs a root cause
+ * (null: none is asked, or the gates are not read yet).
+ */
+export function undeterminedCauseRule(gates: WoCompletionGate[]): UndeterminedCauseRule | null {
+  return gates.find((g) => g.code === "ROOT_CAUSE" && g.required)?.undetermined_cause ?? null;
+}
+
+/** With the cause not yet known: whether the description is still too short for the close. */
+export function descriptionTooShort(narrative: string, rule: UndeterminedCauseRule): boolean {
+  return narrative.trim().length < rule.notes_min;
 }
 
 /** Whether two stored close-outs hold the same values. */

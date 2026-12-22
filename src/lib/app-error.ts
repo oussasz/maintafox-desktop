@@ -166,7 +166,7 @@ export function describeAppError(err: unknown): AppErrorDescription {
   const codeTitle = i18nKey && i18n.exists(i18nKey) ? String(i18n.t(i18nKey)) : "";
   const details = extractIpcValidationDetails(err);
   // The parameters the backend sent with the GATE code fill its text ("de {{from}} à {{to}}").
-  const gateParams = displayParams(details.find((d) => d.code === gateCode)?.params);
+  const gateParams = displayParams(gateCode, details.find((d) => d.code === gateCode)?.params);
   const title =
     gateI18nKey && i18n.exists(gateI18nKey)
       ? String(i18n.t(gateI18nKey, gateParams as TOptions))
@@ -200,7 +200,7 @@ function gateText(message: string, params?: Record<string, string> | null): stri
   if (!code) return null;
   const key = `errors:gateError.${code}`;
   return i18n.exists(key)
-    ? String(i18n.t(key, displayParams(params) as TOptions))
+    ? String(i18n.t(key, displayParams(code, params) as TOptions))
     : String(i18n.t("errors:generic.unexpected"));
 }
 

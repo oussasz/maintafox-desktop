@@ -313,6 +313,88 @@ describe("failure coding on the phone", () => {
     });
   });
 
+  /** The engine's conditions, with the site's policy on a cause not yet known. */
+  const policy = (allowed: boolean): IpcHandlers => ({
+    evaluate_wo_completion_gates: () => [
+      {
+        code: "ROOT_CAUSE",
+        passed: false,
+        required: true,
+        detail: null,
+        undetermined_cause: { allowed, notes_min: 10 },
+      },
+    ],
+  });
+
+  async function openCoding(extra: IpcHandlers) {
+    const wo = order();
+    await open(
+      engine(wo, { get_wo: () => ({ wo, transitions: [], failure_detail: stored }), ...extra }),
+    );
+    fireEvent.click(await screen.findByRole("button", { name: /Codification de la panne/ }));
+    const sheet = await screen.findByRole("dialog");
+    await within(sheet).findByRole("button", { name: /Symptôme/ });
+    return sheet;
+  }
+
+  it("asks the description instead of the root cause once the cause is not determined", async () => {
+    const sheet = await openCoding({
+      ...policy(true),
+      save_failure_detail: () => ({ ...stored, wo_row_version: 41 }),
+    });
+    within(sheet).getByLabelText("Cause de la panne, en clair (obligatoire)");
+    expect(within(sheet).queryByLabelText("Description détaillée")).toBeNull();
+
+    fireEvent.click(within(sheet).getByRole("switch", { name: "Cause non déterminée" }));
+    within(sheet).getByLabelText(/^Cause de la panne, en clair(?! \(obligatoire\))/);
+    expect(within(sheet).getByText(/au moins 10 caractères/)).toBeTruthy();
+    // What was written on a PC is shown, completed here and sent.
+    const description = within(sheet).getByLabelText("Description détaillée");
+    expect((description as HTMLTextAreaElement).value).toBe("Constat du PC");
+    fireEvent.change(description, { target: { value: "Fuite au palier, à démonter" } });
+    fireEvent.click(within(sheet).getByRole("button", { name: "Enregistrer la codification" }));
+    await waitFor(() => expect(calls("save_failure_detail")).toHaveLength(1));
+    expect(argsOf("save_failure_detail")["input"]).toMatchObject({
+      cause_not_determined: true,
+      notes: "Fuite au palier, à démonter",
+    });
+    expect(calls("update_wo_rca")).toHaveLength(0);
+  });
+
+  it("keeps a typed description on screen when the box is unticked, never an untouched one", async () => {
+    const sheet = await openCoding(policy(true));
+    const box = within(sheet).getByRole("switch", { name: "Cause non déterminée" });
+    fireEvent.click(box);
+    fireEvent.click(box);
+    expect(within(sheet).queryByLabelText("Description détaillée")).toBeNull();
+
+    fireEvent.click(box);
+    fireEvent.change(within(sheet).getByLabelText("Description détaillée"), {
+      target: { value: "Fuite au palier" },
+    });
+    fireEvent.click(box);
+    // What a save would write over the PC's text is seen, and can be corrected.
+    const description = within(sheet).getByLabelText("Description détaillée");
+    expect((description as HTMLTextAreaElement).value).toBe("Fuite au palier");
+    expect(within(sheet).queryByText(/au moins 10 caractères/)).toBeNull();
+  });
+
+  it("marks the failure mode as required only while the cause is said to be known", async () => {
+    const sheet = await openCoding({});
+    within(sheet).getByRole("button", { name: /Mode de défaillance \(obligatoire\)/ });
+    fireEvent.click(within(sheet).getByRole("switch", { name: "Cause non déterminée" }));
+    expect(within(sheet).queryByRole("button", { name: /Mode de défaillance \(obl/ })).toBeNull();
+    within(sheet).getByRole("button", { name: /Mode de défaillance/ });
+    within(sheet).getByRole("button", { name: /Symptôme \(obligatoire\)/ });
+  });
+
+  it("does not offer an undetermined cause where the site refuses it", async () => {
+    const sheet = await openCoding(policy(false));
+    expect(within(sheet).queryByRole("switch", { name: "Cause non déterminée" })).toBeNull();
+    expect(within(sheet).getByText(/n'est pas acceptée sur ce site/)).toBeTruthy();
+    within(sheet).getByLabelText("Cause de la panne, en clair (obligatoire)");
+  });
+
   it("never saves over a coding changed elsewhere, then saves on what was read again", async () => {
     let changed = false;
     let saves = 0;
