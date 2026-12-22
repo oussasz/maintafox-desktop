@@ -296,6 +296,8 @@ pub(crate) async fn change_password_impl(state: &AppState, payload: ChangePasswo
     if !ok {
         return Err(AppError::Auth("Le mot de passe actuel est incorrect.".into()));
     }
+    // Only once the current password is proved: before, it would tell whether a guess is right.
+    crate::commands::auth::refuse_unchanged_password(new_password, &stored_hash)?;
 
     // Hash and save new password
     let new_hash = password::hash_password(new_password)?;

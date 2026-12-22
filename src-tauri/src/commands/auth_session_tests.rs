@@ -829,3 +829,50 @@ async fn a_password_change_is_signed_with_a_key_not_enrolled_yet() {
         crate::auth::signing_keys::release_session_keys();
     }
 }
+
+/// The same password typed as the new one is refused on both screens, and nothing changes: neither
+/// the stored password, nor the duty to change it, nor the signing key. On the profile screen it is
+/// refused only once the current password is proved.
+#[tokio::test]
+async fn a_password_change_to_the_same_password_is_refused() {
+    use crate::auth::signing_keys;
+    let unchanged = |result: AppResult<()>| match result {
+        Err(AppError::ValidationFailed(errors)) => {
+            errors.iter().any(|e| e.starts_with("GATE_AUTH_PASSWORD_UNCHANGED:"))
+        }
+        _ => false,
+    };
+    for forced in [true, false] {
+        let db = crate::sync::test_support::started_db().await;
+        let state = AppState::new(db.clone());
+        let (id, sync_id, key) = sign_in_with_key(&state, "same_tech", forced, true).await;
+        let hash = stored_hash(&db, id).await;
+        let result = if forced {
+            let payload = ForceChangePasswordRequest {
+                new_password: PASSWORD.into(),
+            };
+            force_change_password_impl(&state, payload).await.map(|_| ())
+        } else {
+            let payload = |current: &str| crate::commands::profile::ChangePasswordPayload {
+                current_password: current.into(),
+                new_password: PASSWORD.into(),
+            };
+            let guess = crate::commands::profile::change_password_impl(&state, payload("wrong-password")).await;
+            assert!(matches!(guess, Err(AppError::Auth(_))), "{guess:?}");
+            crate::commands::profile::change_password_impl(&state, payload(PASSWORD)).await
+        };
+        assert!(unchanged(result), "forced: {forced}");
+        assert_eq!(stored_hash(&db, id).await, hash, "forced: {forced}");
+        assert_eq!(
+            scalar_i64(
+                &db,
+                "SELECT force_password_change AS v FROM user_accounts WHERE id = ?",
+                vec![id.into()],
+            )
+            .await,
+            i64::from(forced)
+        );
+        assert_eq!(signing_keys::held_key(&sync_id).expect("held").key_id(), key);
+        signing_keys::release_session_keys();
+    }
+}

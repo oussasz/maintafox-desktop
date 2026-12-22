@@ -1242,6 +1242,17 @@ pub async fn force_change_password(
     force_change_password_impl(state.inner(), payload).await
 }
 
+/// A password change must change it: the forced change replaces a temporary password someone else
+/// knows, and typing the same one again would leave it in use.
+pub(crate) fn refuse_unchanged_password(new_password: &str, stored_hash: &str) -> AppResult<()> {
+    if password::verify_password(new_password, stored_hash)? {
+        return Err(AppError::ValidationFailed(vec![
+            "GATE_AUTH_PASSWORD_UNCHANGED: Changement refusé : le nouveau mot de passe est identique au mot de passe actuel. Choisissez-en un autre.".into(),
+        ]));
+    }
+    Ok(())
+}
+
 pub(crate) async fn force_change_password_impl(
     state: &AppState,
     payload: ForceChangePasswordRequest,
@@ -1278,6 +1289,10 @@ pub(crate) async fn force_change_password_impl(
     let new_password = payload.new_password.trim();
     let policy = password_policy::PasswordPolicy::load(&state.db).await;
     password_policy::validate_password_strength(new_password, &policy).map_err(AppError::ValidationFailed)?;
+    let account = session_manager::find_active_user(&state.db, &user.username).await?;
+    if let Some(stored_hash) = account.and_then(|record| record.5) {
+        refuse_unchanged_password(new_password, &stored_hash)?;
+    }
 
     // Hash the new password with argon2id
     let new_hash = password::hash_password(new_password)?;
