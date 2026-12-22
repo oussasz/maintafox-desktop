@@ -53,28 +53,37 @@ export function OverrideLogPanel({ refreshKey = 0 }: { refreshKey?: number }) {
         accessorKey: "approved_at",
         header: t("col.when"),
         cell: ({ row }) => (
-          <span className="tabular-nums">{fmt.format(new Date(row.original.approved_at))}</span>
+          <span className="whitespace-nowrap tabular-nums">
+            {fmt.format(new Date(row.original.approved_at))}
+          </span>
         ),
       },
-      { accessorKey: "person_name", header: t("col.person") },
+      {
+        accessorKey: "person_name",
+        header: t("col.person"),
+        cell: ({ row }) => <span className="block min-w-32">{row.original.person_name}</span>,
+      },
       {
         id: "job",
         header: t("col.job"),
-        cell: ({ row }) =>
-          row.original.context_kind === "work_order"
-            ? t("overrides.onWorkOrder", { code: row.original.work_order_code ?? "" })
-            : t("overrides.onPermitRole", {
-                code: row.original.permit_code ?? "",
-                role: t(`lotoRole.${row.original.role_code}`, {
-                  defaultValue: row.original.role_code ?? "",
-                }),
-              }),
+        cell: ({ row }) => (
+          <span className="block min-w-44">
+            {row.original.context_kind === "work_order"
+              ? t("overrides.onWorkOrder", { code: row.original.work_order_code ?? "" })
+              : t("overrides.onPermitRole", {
+                  code: row.original.permit_code ?? "",
+                  role: t(`lotoRole.${row.original.role_code}`, {
+                    defaultValue: row.original.role_code ?? "",
+                  }),
+                })}
+          </span>
+        ),
       },
       {
         id: "gaps",
         header: t("col.missing"),
         cell: ({ row }) => (
-          <ul className="space-y-1">
+          <ul className="min-w-[28rem] space-y-1">
             {row.original.gaps.map((g) => (
               <li key={g.requirement_key} className="flex items-center gap-1.5">
                 <StatusChip label={t(`gapStatus.${g.status}`)} tone={GAP_STATUS_TONE[g.status]} />
@@ -84,11 +93,17 @@ export function OverrideLogPanel({ refreshKey = 0 }: { refreshKey?: number }) {
           </ul>
         ),
       },
-      { accessorKey: "reason", header: t("col.reason") },
+      {
+        accessorKey: "reason",
+        header: t("col.reason"),
+        cell: ({ row }) => <span className="block min-w-56">{row.original.reason}</span>,
+      },
       {
         accessorKey: "approved_by_name",
         header: t("col.approvedBy"),
-        cell: ({ row }) => row.original.approved_by_name ?? "—",
+        cell: ({ row }) => (
+          <span className="block min-w-32">{row.original.approved_by_name ?? "—"}</span>
+        ),
       },
     ],
     [t, fmt, formatDate],

@@ -371,6 +371,8 @@ export function TrainingSessionsPanel({
         id: "location",
         header: t("sessions.location"),
         enableSorting: false,
+        // Takes the width left over, so a long room name is cut rather than pushing the state out.
+        meta: { grow: true, growMinClass: "min-w-[9rem]" },
         cell: ({ row: { original: l } }) =>
           l.session.location ? (
             <span title={l.session.location}>{l.session.location}</span>
@@ -447,153 +449,156 @@ export function TrainingSessionsPanel({
     selected?.instructor_id != null ? personById.get(selected.instructor_id) : undefined;
 
   return (
-    <div className="grid gap-f21 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.2fr)]">
-      <section className="space-y-f13">
-        <PanelHeader
-          level={3}
-          title={t("sessions.title")}
-          actions={
-            <PermissionGate permission={P.TRN_MANAGE}>
-              <Button
-                className={mfLayout.primaryAction}
-                onClick={() => setDraft(newDraft(null, certTypes))}
-              >
-                <Plus aria-hidden />
-                {t("sessions.add")}
-              </Button>
-            </PermissionGate>
-          }
-        />
-        {sessions.length === 0 ? (
-          <EmptyState
-            icon={<GraduationCap className="size-f34" aria-hidden />}
-            title={t("sessions.empty")}
-            description={t("sessions.emptyHint")}
-          />
-        ) : (
-          <DataTable
-            columns={sessionColumns}
-            data={sessionLines}
-            density="compact"
-            paginated={false}
-            onRowClick={(l) => selectSession(l.session.id)}
-            isRowSelected={(l) => l.selected}
-            scrollLabel={t("sessions.title")}
-            storageKey="training-sessions"
-          />
-        )}
-      </section>
-
-      <section className="space-y-f13">
-        {selected == null ? (
-          <EmptyState
-            icon={<GraduationCap className="size-f34" aria-hidden />}
-            title={t("sessions.selectHint")}
-          />
-        ) : (
-          <>
-            <PanelHeader
-              level={3}
-              title={
-                selected.certification_type_id != null
-                  ? (certById.get(selected.certification_type_id)?.name ?? selected.course_code)
-                  : selected.course_code
-              }
-              description={
-                <>
-                  {formatDateTime(selected.scheduled_start)} →{" "}
-                  {formatDateTime(selected.scheduled_end)}
-                  {instructor ? ` · ${t("sessions.instructor")} ${personLabel(instructor)}` : ""}
-                  {` · ${t("sessions.passMark", { score: selected.min_pass_score })}`}
-                  {selected.certification_type_id != null
-                    ? ` · ${t("sessions.issuesCertification")}`
-                    : ""}
-                </>
-              }
-              actions={
-                canManage ? (
-                  <Button
-                    size="sm"
-                    variant="outline"
-                    onClick={() =>
-                      setDraft({
-                        id: selected.id,
-                        row_version: selected.row_version,
-                        course_code: selected.course_code,
-                        certification_type_id:
-                          selected.certification_type_id != null
-                            ? String(selected.certification_type_id)
-                            : "",
-                        start: toLocal(selected.scheduled_start),
-                        end: toLocal(selected.scheduled_end),
-                        location: selected.location ?? "",
-                        instructor_id:
-                          selected.instructor_id != null ? String(selected.instructor_id) : "",
-                        min_pass_score: String(selected.min_pass_score),
-                      })
-                    }
-                  >
-                    {t("sessions.edit")}
-                  </Button>
-                ) : null
-              }
-            />
-
-            {canManage ? (
-              <div className="flex flex-wrap items-end gap-f8">
-                <FormField
-                  name="attendee"
-                  label={t("sessions.registerPerson")}
-                  className="min-w-[240px] flex-1"
-                >
-                  <Select
-                    value={newAttendee}
-                    onValueChange={setNewAttendee}
-                    disabled={peopleRestricted}
-                  >
-                    <SelectTrigger id="attendee">
-                      <SelectValue placeholder={t("sessions.choosePerson")} />
-                    </SelectTrigger>
-                    <SelectContent>
-                      {people
-                        .filter((p) => !registered.has(p.id))
-                        .map((p) => (
-                          <SelectItem key={p.id} value={String(p.id)}>
-                            {personLabel(p)}
-                          </SelectItem>
-                        ))}
-                    </SelectContent>
-                  </Select>
-                  {peopleRestricted ? (
-                    <p className="mt-f5 text-xs text-text-muted">
-                      {t("sessions.peopleRestricted")}
-                    </p>
-                  ) : null}
-                </FormField>
+    <div className="[container-type:inline-size]">
+      {/* Side by side only when the panel itself is wide enough; each table scrolls in its frame. */}
+      <div className="grid grid-cols-1 gap-f21 [@container(min-width:1340px)]:grid-cols-2">
+        <section className="min-w-0 space-y-f13">
+          <PanelHeader
+            level={3}
+            title={t("sessions.title")}
+            actions={
+              <PermissionGate permission={P.TRN_MANAGE}>
                 <Button
-                  variant="outline"
-                  disabled={newAttendee === ""}
-                  onClick={() => void register()}
+                  className={mfLayout.primaryAction}
+                  onClick={() => setDraft(newDraft(null, certTypes))}
                 >
-                  <UserPlus aria-hidden />
-                  {t("sessions.register")}
+                  <Plus aria-hidden />
+                  {t("sessions.add")}
                 </Button>
-              </div>
-            ) : null}
-
+              </PermissionGate>
+            }
+          />
+          {sessions.length === 0 ? (
+            <EmptyState
+              icon={<GraduationCap className="size-f34" aria-hidden />}
+              title={t("sessions.empty")}
+              description={t("sessions.emptyHint")}
+            />
+          ) : (
             <DataTable
-              key={selectedId}
-              columns={rosterColumns}
-              data={rosterLines}
+              columns={sessionColumns}
+              data={sessionLines}
               density="compact"
               paginated={false}
-              emptyMessage={t("sessions.noAttendees")}
-              scrollLabel={t("col.person")}
-              storageKey="training-attendance"
+              onRowClick={(l) => selectSession(l.session.id)}
+              isRowSelected={(l) => l.selected}
+              scrollLabel={t("sessions.title")}
+              storageKey="training-sessions"
             />
-          </>
-        )}
-      </section>
+          )}
+        </section>
+
+        <section className="min-w-0 space-y-f13">
+          {selected == null ? (
+            <EmptyState
+              icon={<GraduationCap className="size-f34" aria-hidden />}
+              title={t("sessions.selectHint")}
+            />
+          ) : (
+            <>
+              <PanelHeader
+                level={3}
+                title={
+                  selected.certification_type_id != null
+                    ? (certById.get(selected.certification_type_id)?.name ?? selected.course_code)
+                    : selected.course_code
+                }
+                description={
+                  <>
+                    {formatDateTime(selected.scheduled_start)} →{" "}
+                    {formatDateTime(selected.scheduled_end)}
+                    {instructor ? ` · ${t("sessions.instructor")} ${personLabel(instructor)}` : ""}
+                    {` · ${t("sessions.passMark", { score: selected.min_pass_score })}`}
+                    {selected.certification_type_id != null
+                      ? ` · ${t("sessions.issuesCertification")}`
+                      : ""}
+                  </>
+                }
+                actions={
+                  canManage ? (
+                    <Button
+                      size="sm"
+                      variant="outline"
+                      onClick={() =>
+                        setDraft({
+                          id: selected.id,
+                          row_version: selected.row_version,
+                          course_code: selected.course_code,
+                          certification_type_id:
+                            selected.certification_type_id != null
+                              ? String(selected.certification_type_id)
+                              : "",
+                          start: toLocal(selected.scheduled_start),
+                          end: toLocal(selected.scheduled_end),
+                          location: selected.location ?? "",
+                          instructor_id:
+                            selected.instructor_id != null ? String(selected.instructor_id) : "",
+                          min_pass_score: String(selected.min_pass_score),
+                        })
+                      }
+                    >
+                      {t("sessions.edit")}
+                    </Button>
+                  ) : null
+                }
+              />
+
+              {canManage ? (
+                <div className="flex flex-wrap items-end gap-f8">
+                  <FormField
+                    name="attendee"
+                    label={t("sessions.registerPerson")}
+                    className="min-w-[240px] flex-1"
+                  >
+                    <Select
+                      value={newAttendee}
+                      onValueChange={setNewAttendee}
+                      disabled={peopleRestricted}
+                    >
+                      <SelectTrigger id="attendee">
+                        <SelectValue placeholder={t("sessions.choosePerson")} />
+                      </SelectTrigger>
+                      <SelectContent>
+                        {people
+                          .filter((p) => !registered.has(p.id))
+                          .map((p) => (
+                            <SelectItem key={p.id} value={String(p.id)}>
+                              {personLabel(p)}
+                            </SelectItem>
+                          ))}
+                      </SelectContent>
+                    </Select>
+                    {peopleRestricted ? (
+                      <p className="mt-f5 text-xs text-text-muted">
+                        {t("sessions.peopleRestricted")}
+                      </p>
+                    ) : null}
+                  </FormField>
+                  <Button
+                    variant="outline"
+                    disabled={newAttendee === ""}
+                    onClick={() => void register()}
+                  >
+                    <UserPlus aria-hidden />
+                    {t("sessions.register")}
+                  </Button>
+                </div>
+              ) : null}
+
+              <DataTable
+                key={selectedId}
+                columns={rosterColumns}
+                data={rosterLines}
+                density="compact"
+                paginated={false}
+                emptyMessage={t("sessions.noAttendees")}
+                scrollLabel={t("col.person")}
+                storageKey="training-attendance"
+              />
+            </>
+          )}
+        </section>
+      </div>
 
       <ConfirmDialog
         open={pending != null}
