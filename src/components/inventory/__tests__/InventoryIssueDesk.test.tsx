@@ -392,4 +392,128 @@ describe("InventoryIssueDesk", () => {
       ),
     );
   });
+
+  function reservation(partial: Record<string, unknown>) {
+    return {
+      id: 70,
+      article_id: 4,
+      warehouse_code: "WH1",
+      location_id: 3,
+      location_code: "A-01",
+      source_type: "WORK_ORDER_PART",
+      source_id: 81,
+      quantity_reserved: 1,
+      quantity_issued: 0,
+      status: "active",
+      ...partial,
+    };
+  }
+
+  function balance(location_id: number, location_code: string, on: number, available: number) {
+    return {
+      article_id: 4,
+      location_id,
+      location_code,
+      warehouse_code: "WH1",
+      on_hand_qty: on,
+      reserved_qty: on - available,
+      available_qty: available,
+    };
+  }
+
+  async function scanAndPickWorkOrder() {
+    const scan = screen.getByLabelText("Scan or type an article");
+    fireEvent.change(scan, { target: { value: "ART-001" } });
+    fireEvent.submit(scan);
+    await screen.findByText("Found by barcode");
+    fireEvent.click(await screen.findByRole("option", { name: /OT-2026-0144/ }));
+  }
+
+  const note = /stays? reserved for this work order/;
+
+  it("preselects the reservation with its location and what is left to issue", async () => {
+    svc.listInventoryStockBalances.mockResolvedValue([
+      balance(3, "A-01", 10, 10),
+      balance(5, "B-02", 1, 0),
+    ]);
+    svc.listInventoryReservations.mockResolvedValue([
+      reservation({ location_id: 5, location_code: "B-02" }),
+    ]);
+    render(<InventoryIssueDesk />);
+    await scanAndPickWorkOrder();
+
+    await waitFor(() => expect(screen.getByLabelText("Quantity (PCS)")).toHaveValue("1"));
+    expect(screen.getByLabelText("Planned parts (reservation)")).toHaveTextContent(
+      "1 PCS reserved — WH1/B-02",
+    );
+    expect(screen.getByLabelText("Store location")).toHaveTextContent("WH1/B-02");
+    expect(screen.queryByText(note)).not.toBeInTheDocument();
+    const issue = screen.getByRole("button", { name: "Issue to work order" });
+    await waitFor(() => expect(issue).toBeEnabled());
+    fireEvent.click(issue);
+    await waitFor(() =>
+      expect(svc.issueInventoryStockToWorkOrder).toHaveBeenCalledWith(
+        expect.objectContaining({
+          reservation_id: 70,
+          work_order_id: null,
+          location_id: 5,
+          quantity: 1,
+        }),
+      ),
+    );
+  });
+
+  it("keeps a chosen direct issue after a refresh and says what stays reserved", async () => {
+    svc.listInventoryReservations.mockResolvedValue([reservation({})]);
+    const view = render(<InventoryIssueDesk />);
+    await scanAndPickWorkOrder();
+    const qty = screen.getByLabelText("Quantity (PCS)");
+    await waitFor(() => expect(qty).toHaveValue("1"));
+
+    const field = screen.getByLabelText("Planned parts (reservation)");
+    fireEvent.click(field);
+    fireEvent.click(await screen.findByRole("option", { name: "Direct issue (no reservation)" }));
+    expect(qty).toHaveValue("");
+    expect(screen.getByText("1 PCS stays reserved for this work order.")).toBeInTheDocument();
+
+    view.rerender(<InventoryIssueDesk reloadToken={1} />);
+    await waitFor(() => expect(svc.listInventoryStockBalances).toHaveBeenCalledTimes(2));
+    expect(field).toHaveTextContent("Direct issue (no reservation)");
+    expect(qty).toHaveValue("");
+  });
+
+  it("never overwrites a typed quantity, also when another reservation is chosen", async () => {
+    svc.listInventoryReservations.mockResolvedValue([
+      reservation({ quantity_reserved: 3 }),
+      reservation({ id: 71, quantity_reserved: 4 }),
+    ]);
+    const view = render(<InventoryIssueDesk />);
+    await scanAndPickWorkOrder();
+    const qty = screen.getByLabelText("Quantity (PCS)");
+    await waitFor(() => expect(qty).toHaveValue("3"));
+    fireEvent.change(qty, { target: { value: "2" } });
+    const field = screen.getByLabelText("Planned parts (reservation)");
+    fireEvent.click(field);
+    fireEvent.click(await screen.findByRole("option", { name: /^4 PCS/ }));
+    view.rerender(<InventoryIssueDesk reloadToken={1} />);
+    await waitFor(() => expect(svc.listInventoryStockBalances).toHaveBeenCalledTimes(2));
+    expect(field).toHaveTextContent("4 PCS reserved");
+    expect(qty).toHaveValue("2");
+  });
+
+  it("takes the first reservation with stock and follows another choice", async () => {
+    svc.listInventoryReservations.mockResolvedValue([
+      reservation({ location_id: 9, location_code: "Z-09", quantity_reserved: 2 }),
+      reservation({ id: 71, quantity_reserved: 4, quantity_issued: 1, status: "partial" }),
+    ]);
+    render(<InventoryIssueDesk />);
+    await scanAndPickWorkOrder();
+    const qty = screen.getByLabelText("Quantity (PCS)");
+    await waitFor(() => expect(qty).toHaveValue("3"));
+    // The filled quantity is for the issue: it does not arm the return.
+    expect(screen.getByRole("button", { name: "Return to stock" })).toBeDisabled();
+    fireEvent.click(screen.getByLabelText("Planned parts (reservation)"));
+    fireEvent.click(await screen.findByRole("option", { name: /Z-09/ }));
+    expect(qty).toHaveValue("2");
+  });
 });
