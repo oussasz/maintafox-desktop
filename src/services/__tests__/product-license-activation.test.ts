@@ -359,13 +359,17 @@ describe("policy refresh (sent from Rust with the stored activation token)", () 
       kind: "refreshed",
       state: STATE,
     });
-    expect(ipc.invoke).toHaveBeenCalledWith("refresh_product_activation_policy", {
-      appVersion: "0.9.2",
-    });
+    expect(ipc.invoke).toHaveBeenCalledWith(
+      "refresh_product_activation_policy",
+      { appVersion: "0.9.2" },
+      { notifyOnError: false },
+    );
     await refreshProductActivationPolicy();
-    expect(ipc.invoke).toHaveBeenLastCalledWith("refresh_product_activation_policy", {
-      appVersion: null,
-    });
+    expect(ipc.invoke).toHaveBeenLastCalledWith(
+      "refresh_product_activation_policy",
+      { appVersion: null },
+      { notifyOnError: false },
+    );
   });
 
   it("says when this PC holds no activation token", async () => {

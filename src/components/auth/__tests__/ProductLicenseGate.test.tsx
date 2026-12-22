@@ -1311,6 +1311,74 @@ describe("ProductLicenseGate", () => {
     await confirmIdentityAndExpectTheRenewal();
   });
 
+  function refusedUpdateLastAppliedHoursAgo(code: string, hours: number) {
+    setUpDueActiveDevice();
+    mockedGetProductLicenseOnboardingState.mockResolvedValue({
+      complete: true,
+      status: "active",
+      pending_online_validation: false,
+      tenant_id: "ten_test",
+      last_reconciled_at: new Date(Date.now() - hours * 3_600_000).toISOString(),
+    });
+    mockedGetSessionInfo.mockResolvedValue(adminSession);
+    mockedRefreshProductActivationPolicy.mockRejectedValue({
+      code: "ORG_VALIDATION_FAILED",
+      message: "Validation failed",
+      details: [{ code, message: "This licence update was refused on this PC." }],
+    });
+    renderWithRouter(
+      <ProductLicenseGate>
+        <div>app content</div>
+      </ProductLicenseGate>,
+    );
+  }
+
+  it("stays quiet about a refused licence update while the licence was applied recently", async () => {
+    refusedUpdateLastAppliedHoursAgo("LICENSE_EXTENSION_ADMIN_REQUIRED", 2);
+
+    await waitFor(() => {
+      expect(mockedRefreshProductActivationPolicy).toHaveBeenCalled();
+    });
+    await new Promise((r) => setTimeout(r, 150));
+    expect(screen.getByText("app content")).toBeInTheDocument();
+    expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+  });
+
+  it.each([
+    "LICENSE_EXTENSION_ADMIN_REQUIRED",
+    "LICENSE_RECONCILE_ADMIN_REQUIRED",
+    "LICENSE_CLAIM_INVALID",
+  ])(
+    "tells whoever is signed in when a refused licence update has waited over a day (%s)",
+    async (code) => {
+      refusedUpdateLastAppliedHoursAgo(code, 25);
+
+      expect(await screen.findByRole("alert")).toBeInTheDocument();
+      expect(screen.getByText("app content")).toBeInTheDocument();
+      expect(screen.queryByRole("button", { name: "Confirm identity" })).not.toBeInTheDocument();
+      fireEvent.click(screen.getByRole("button", { name: "session.singleAdministrator.dismiss" }));
+      expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+      expect(mockedApplyProductLicenseReconciliation).not.toHaveBeenCalled();
+    },
+  );
+
+  it("tells the next person again after someone hid the waiting licence update", async () => {
+    refusedUpdateLastAppliedHoursAgo("LICENSE_EXTENSION_ADMIN_REQUIRED", 25);
+    await screen.findByRole("alert");
+    await waitFor(() => {
+      expect(useSessionStore.getState().info?.user_id).toBe(adminSession.user_id);
+    });
+    fireEvent.click(screen.getByRole("button", { name: "session.singleAdministrator.dismiss" }));
+    expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+
+    act(() => {
+      useSessionStore.setState({
+        info: { ...adminSession, user_id: (adminSession.user_id ?? 0) + 1 },
+      });
+    });
+    expect(await screen.findByRole("alert")).toBeInTheDocument();
+  });
+
   it("never records licence data this PC refused as malformed as a network failure", async () => {
     setUpDueActiveDevice();
     // Signed in, the session still usable: it is read again once after the refusal, not in a loop.
