@@ -46,12 +46,12 @@
 //! the work), on one on hold or completed here it is not raised. The other D9 checks share this
 //! model.
 
-use chrono::{DateTime, Utc};
+use chrono::{DateTime, Duration, Utc};
 use sea_orm::{ConnectionTrait, DbBackend, Statement};
 
 use crate::errors::{AppError, AppResult};
 use crate::permit::sync_check::{field, local_id, local_wire, overlay, payloads, permit_children, Payload};
-use crate::settings::site::instant;
+use crate::settings::site::{instant, MAX_CLOCK_SKEW_MINUTES};
 
 /// Conflict codes (shown in the sync centre, `sync.conflictKind`) and notice message keys.
 pub(crate) mod codes {
@@ -445,14 +445,42 @@ fn carried_by(versions: &[ReceivedVersion], at: DateTime<Utc>) -> Option<&Receiv
         .min_by_key(|v| (v.at, v.accepted()))
 }
 
+/// A status before the work starts (first start, or a new one after a reopening to planning).
+fn is_prepared(status: &str) -> bool {
+    matches!(status, "draft" | "planning" | "ready")
+}
+
+/// Whether `next` (the status a change leaves, or the work order's own) says the same of the work as
+/// `state`, the one before it: the same status, or both before the work starts. Unknown: no.
+fn follows(state: Option<&str>, next: Option<&str>) -> bool {
+    match (state, next) {
+        (Some(a), Some(b)) => a == b || (is_prepared(a) && is_prepared(b)),
+        _ => false,
+    }
+}
+
+/// The status of the work order as written here.
+async fn status_now(conn: &impl ConnectionTrait, wo_id: i64) -> AppResult<Option<String>> {
+    conn.query_one(Statement::from_sql_and_values(
+        DbBackend::Sqlite,
+        "SELECT s.code FROM work_orders w JOIN work_order_statuses s ON s.id = w.status_id WHERE w.id = ?",
+        [wo_id.into()],
+    ))
+    .await?
+    .map(|r| r.try_get::<String>("", "code").map_err(sync_err))
+    .transpose()
+}
+
 /// A received suspension of a permit, new here and already lifted (suspended and reinstated on
 /// another PC before this PC received either), before it is written (same transaction): when work
 /// of the permit's work order recorded here overlaps its window, the work ran under a suspended
-/// permit. A start, resume or reopening inside the window: [`codes::ENDED_BEFORE_START`]; work
-/// already running when the window began (its last status change before is a start, or, with no
-/// change recorded, its actual start is before): [`codes::ENDED_DURING_WORK`]. The conflict is
-/// recorded on the suspension row (one review per window) and the same people are told. The permit
-/// is active again: nothing is held (CMMS Advisor answer to S3; review round 2, G3 and G4).
+/// permit. A start, resume or reopening inside the window, or an actual start there whose row is not
+/// received: [`codes::ENDED_BEFORE_START`]; work already running when the window began (its last
+/// status change before is a start; or its actual start is before, and nothing is recorded before the
+/// window or what is recorded there does not agree with what follows it):
+/// [`codes::ENDED_DURING_WORK`]. The conflict is recorded on the suspension row (one review per
+/// window) and the same people are told. The permit is active again: nothing is held (CMMS Advisor
+/// answer to S3; review round 2, G3 and G4).
 pub(crate) async fn after_suspension_check(
     conn: &impl ConnectionTrait,
     entity_sync_id: &str,
@@ -490,29 +518,57 @@ pub(crate) async fn after_suspension_check(
     let versions = received_versions(conn, wo_id, wo_sync).await?;
     let mut started_inside: Option<String> = None;
     let mut last_before: Option<(String, String)> = None;
-    let mut any_change = false;
+    // The status after the last change read, and whether each change since the window began, up to the
+    // first one after it, leaves the status the one before it gave (applied here or not; one that was
+    // not accepted breaks the chain). A row not received yet, or dated by another clock, breaks it.
+    let mut state: Option<String> = None;
+    let mut agrees = true;
+    let mut past_window = false;
     for (n, change) in changes.iter().enumerate() {
+        if change.at > from_at && !past_window {
+            let accepted =
+                change.mark.is_none() || carried_by(&versions, change.at).is_some_and(ReceivedVersion::accepted);
+            agrees = agrees && accepted && follows(state.as_deref(), change.from.as_deref());
+            state = Some(change.to.clone());
+            past_window = change.at >= until_at;
+        }
         if change.to != "in_progress" && !stop_counts(&changes, n, &versions) {
             continue;
         }
-        any_change = true;
         if change.at <= from_at {
             last_before = Some((change.acted_at.clone(), change.to.clone()));
+            state = Some(change.to.clone());
         } else if change.at < until_at && change.to == "in_progress" && started_inside.is_none() {
             started_inside = Some(change.acted_at.clone());
         }
     }
+    if !past_window {
+        agrees = agrees && follows(state.as_deref(), status_now(conn, wo_id).await?.as_deref());
+    }
+    let wo = local_wire(conn, "work_orders", wo_sync).await?.unwrap_or_default();
+    let actual_start = field(&wo, "actual_start").and_then(|s| Some((s.to_string(), instant(s)?)));
+    // The row of a first start inside the window may not be received yet.
+    if started_inside.is_none() {
+        started_inside = actual_start
+            .clone()
+            .filter(|(_, at)| *at > from_at && *at < until_at)
+            .map(|(start, _)| start);
+    }
     let running_at_start = match last_before {
         Some((acted, to)) if to == "in_progress" => Some(acted),
-        Some(_) => None,
-        // No change recorded before the window: its actual start, when nothing else is recorded.
-        None if !any_change => field(
-            &local_wire(conn, "work_orders", wo_sync).await?.unwrap_or_default(),
-            "actual_start",
-        )
-        .filter(|s| instant(s).is_some_and(|s| s <= from_at))
-        .map(str::to_string),
-        None => None,
+        // Stopped, only prepared, or nothing recorded before the window: the actual start counts,
+        // unless the changes that follow agree with that status. A preparation says nothing of a
+        // start about its time or later, only of that of an earlier run (a new start keeps it).
+        before => actual_start
+            .filter(|(_, start)| {
+                let not_running = before.is_some_and(|(acted, to)| {
+                    let earlier_run =
+                        || instant(&acted).is_some_and(|p| *start + Duration::minutes(MAX_CLOCK_SKEW_MINUTES) < p);
+                    agrees && (!is_prepared(&to) || earlier_run())
+                });
+                *start <= from_at && !not_running
+            })
+            .map(|(start, _)| start),
     };
     let (code, notice_key, start, how) = match (started_inside, running_at_start) {
         (Some(start), _) => (

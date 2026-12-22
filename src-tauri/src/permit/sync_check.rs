@@ -4120,7 +4120,11 @@ pub(crate) async fn work_order_group(
     if !matches!(work_order_start(conn, entity_sync_id, received).await?, Ok(Some(_))) {
         return Ok(None);
     }
-    let mut rows = Vec::new();
+    // The status changes first: a suspension already lifted is judged on them
+    // (`permit::ended_under_work::after_suspension_check`), on its own below or with its permit.
+    let mut rows = wo_children(conn, "wo_state_transition_log", "wo_sync_id", "wo_id", entity_sync_id)
+        .await?
+        .counted;
     let permits = wo_children(
         conn,
         "work_permits",
@@ -4138,12 +4142,15 @@ pub(crate) async fn work_order_group(
             rows.extend(permit_children(conn, table, permit_sync).await?.counted);
         }
     }
-    for (table, key, col) in [
-        ("work_order_delay_segments", "work_order_sync_id", "work_order_id"),
-        ("wo_state_transition_log", "wo_sync_id", "wo_id"),
-    ] {
-        rows.extend(wo_children(conn, table, key, col, entity_sync_id).await?.counted);
-    }
+    let segments = wo_children(
+        conn,
+        "work_order_delay_segments",
+        "work_order_sync_id",
+        "work_order_id",
+        entity_sync_id,
+    )
+    .await?;
+    rows.extend(segments.counted);
     Ok((!rows.is_empty()).then(|| Group {
         parent_sync_id: entity_sync_id.to_string(),
         previous_status: None,
