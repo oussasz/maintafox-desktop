@@ -158,6 +158,19 @@ describe("parts on the phone", () => {
     expect(argsOf("record_part_usage")).toMatchObject({ woPartId: 1, quantityUsed: 1.5 });
   });
 
+  it("shows the article name with its code on a part line", async () => {
+    const line = {
+      ...pending,
+      article_ref: null,
+      article_label: "ROU-6308",
+      article_name: "Roulement 6308",
+    };
+    await open(engine(order(), { list_wo_parts: () => [line] }));
+    expect(await screen.findByText("Roulement 6308")).toBeTruthy();
+    expect(screen.getByText("ROU-6308")).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Utilisée : Roulement 6308" })).toBeTruthy();
+  });
+
   it("declares a planned part not used with a reason from the reference data", async () => {
     await open(
       engine(order(), { list_wo_parts: () => [pending], mark_part_not_used: () => pending }),
@@ -242,9 +255,12 @@ describe("parts declared meanwhile", () => {
     fireEvent.change(within(sheet).getByLabelText(/Quantité utilisée/), {
       target: { value: "5000" },
     });
-    expect(within(sheet).getByText(/Disponible à cet emplacement/)).toBeTruthy();
+    const reason = within(sheet).getByRole("alert");
+    expect(reason.textContent).toMatch(/supérieure au stock.*Disponible à cet emplacement.*8.pce/);
     const save = within(sheet).getByRole("button", { name: "Enregistrer" }) as HTMLButtonElement;
     expect(save.disabled).toBe(true);
+    // Beside the button it greys, not above the sheet's other questions.
+    expect(reason.nextElementSibling?.contains(save)).toBe(true);
   });
 });
 

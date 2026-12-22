@@ -12,6 +12,7 @@ import {
   getPhoneRemovalStatus,
   onPhoneRemovalStatus,
 } from "../services/enrolment";
+import { EnrolAgainMessage } from "../ui/EnrolAgainMessage";
 import { OnboardingScreen } from "../ui/OnboardingScreen";
 import { ErrorBanner } from "../ui/feedback";
 import { Banner, Hero, Progress, Row, Section } from "../ui/kit";
@@ -23,6 +24,9 @@ function kindOf(status: PhoneRemovalStatus): RemovalKind {
   return status.kind ?? "removed";
 }
 
+/** `last_error.code` of a locked phone whose access can no longer be renewed (`worker.rs`). */
+const ENROLMENT_NEEDED = "enrolment_needed";
+
 /** Files (photos, documents) are counted under this key of `uploaded_by_kind` / `dropped_by_kind`. */
 const MEDIA_FILES = "media_files";
 
@@ -31,7 +35,7 @@ const MEDIA_FILES = "media_files";
  * uploads what it still holds, then erases itself. This screen only reports; it has no button
  * that could cancel or skip the upload, because the data must reach the server before it goes.
  * A phone the server refused without saying it may be erased (`blocked`) is locked with its data
- * kept, and says so.
+ * kept, and says so; when its access also expired meanwhile, it says how to enrol it again.
  */
 export function PhoneRemovalScreen({ status }: { status: PhoneRemovalStatus }) {
   const { t } = useMobileT();
@@ -70,6 +74,16 @@ export function PhoneRemovalScreen({ status }: { status: PhoneRemovalStatus }) {
     ? status.uploaded_count > 0
     : kind !== "revoked" || status.dropped_count > 0;
   const titleKind: RemovalKind = blocked ? "revoked_unconfirmed" : kind;
+
+  if (blocked && lastError?.code === ENROLMENT_NEEDED) {
+    return (
+      <OnboardingScreen title={t("activation.enrolAgainTitle")}>
+        <div role="status" aria-live="polite">
+          <EnrolAgainMessage />
+        </div>
+      </OnboardingScreen>
+    );
+  }
 
   return (
     <OnboardingScreen title={t(`removal.title.${titleKind}`)}>

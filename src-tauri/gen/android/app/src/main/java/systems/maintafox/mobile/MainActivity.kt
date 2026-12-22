@@ -1,17 +1,24 @@
 package systems.maintafox.mobile
 
+import android.content.res.Configuration
+import android.graphics.Color
 import android.os.Bundle
 import android.os.Environment
 import android.view.View
 import android.view.WindowManager
+import android.webkit.JavascriptInterface
 import android.webkit.WebView
 import androidx.activity.OnBackPressedCallback
+import androidx.activity.SystemBarStyle
 import androidx.activity.enableEdgeToEdge
 
 class MainActivity : TauriActivity() {
   private companion object {
     const val CAMERA_FILE_KEPT_MS = 10 * 60 * 1000L
   }
+
+  // The theme chosen in the app's Settings: "light", "dark", or "system" (follow the phone).
+  private var barTheme = "system"
 
   override fun onCreate(savedInstanceState: Bundle?) {
     enableEdgeToEdge()
@@ -37,6 +44,36 @@ class MainActivity : TauriActivity() {
     discardCameraFiles(0)
   }
 
+  // The activity is not recreated when the phone changes theme: apply the bars again.
+  override fun onConfigurationChanged(newConfig: Configuration) {
+    super.onConfigurationChanged(newConfig)
+    applySystemBars()
+  }
+
+  // The status and navigation bars follow the app's theme, not only the phone's. With a theme
+  // pinned in the app they are transparent over its own background, with icons that stay readable.
+  private fun applySystemBars() {
+    val style =
+      when (barTheme) {
+        "dark" -> SystemBarStyle.dark(Color.TRANSPARENT)
+        "light" -> SystemBarStyle.light(Color.TRANSPARENT, Color.TRANSPARENT)
+        else -> null
+      }
+    if (style == null) enableEdgeToEdge()
+    else enableEdgeToEdge(statusBarStyle = style, navigationBarStyle = style)
+  }
+
+  // Called by the app's page (`lib/appearance.ts`); it can only choose between the three themes.
+  private inner class SystemBars {
+    @JavascriptInterface
+    fun setTheme(theme: String) {
+      runOnUiThread {
+        barTheme = theme
+        applySystemBars()
+      }
+    }
+  }
+
   override fun onResume() {
     super.onResume()
     discardCameraFiles(CAMERA_FILE_KEPT_MS)
@@ -57,5 +94,6 @@ class MainActivity : TauriActivity() {
   override fun onWebViewCreate(webView: WebView) {
     super.onWebViewCreate(webView)
     webView.importantForAutofill = View.IMPORTANT_FOR_AUTOFILL_NO_EXCLUDE_DESCENDANTS
+    webView.addJavascriptInterface(SystemBars(), "MaintafoxBars")
   }
 }

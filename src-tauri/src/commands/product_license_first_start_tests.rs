@@ -2830,6 +2830,207 @@ async fn the_update_manifest_stays_reachable_while_the_licence_requires_an_updat
     );
 }
 
+/// A licence check that got no licence answer (`kind`: `network_error` or `http_error`), as the
+/// licence screen records it, signed out.
+async fn record_failed_check(db: &DatabaseConnection, kind: &str, code: &str) {
+    let outcome = json!({ "kind": kind, "error_code": code, "error_message": "no licence answer" });
+    apply_product_license_reconciliation_in(db, SIGNED_OUT, &outcome.to_string())
+        .await
+        .unwrap_or_else(|e| panic!("{kind} {code}: failed check recorded: {e:?}"));
+}
+
+/// Changes the stored licence record in place.
+async fn edit_stored_record(db: &DatabaseConnection, edit: impl FnOnce(&mut super::ProductLicenseStateRecord)) {
+    let mut record = super::load_state_record_from_db(db)
+        .await
+        .expect("record")
+        .expect("stored record");
+    edit(&mut record);
+    super::persist_state_record_in(db, None, &record, "test: record edited")
+        .await
+        .expect("persist");
+}
+
+/// What the production sync worker is told by the licence.
+async fn sync_access(db: &DatabaseConnection) -> crate::sync::transport::worker::SyncAccess {
+    use crate::sync::transport::worker::{LicenseSyncAccess, SyncAccessProvider};
+    LicenseSyncAccess.access(db).await.expect("sync access")
+}
+
+/// One cycle of the production sync worker (licence access, stored token) against `api_base_url`,
+/// and the blocker it publishes.
+async fn sync_cycle(
+    db: &DatabaseConnection,
+    api_base_url: &str,
+) -> (crate::sync::transport::worker::CycleOutcome, Option<String>) {
+    use crate::sync::transport::worker::{
+        LicenseSyncAccess, SyncTiming, SyncWorker, SyncWorkerConfig, SyncWorkerHandle,
+    };
+    let handle = SyncWorkerHandle::new();
+    let worker = SyncWorker::new(
+        db.clone(),
+        handle.clone(),
+        SyncWorkerConfig {
+            api_base_url: api_base_url.to_string(),
+            media_root: std::env::temp_dir(),
+            timing: SyncTiming::production(),
+        },
+        std::sync::Arc::new(LicenseSyncAccess),
+    )
+    .expect("sync worker");
+    let (outcome, _) = worker.cycle_once().await;
+    (outcome, handle.status().blocker)
+}
+
+/// One failed licence check (no network, or an error answer that is not a denial) inside the offline
+/// grace does not stop sync: the worker keeps the stored token and the server judges it. (Seen in
+/// use: one unreachable check stopped sync for 51 minutes as "not activated".)
+#[tokio::test]
+async fn a_failed_licence_check_inside_the_offline_grace_keeps_sync_running() {
+    use crate::sync::transport::worker::{CycleOutcome, SyncAccess};
+    for (kind, code) in [("network_error", "network_unreachable"), ("http_error", "http_503")] {
+        let db = plant_with_terms(base_terms()).await;
+        record_failed_check(&db, kind, code).await;
+        assert_eq!(
+            stored_status(&db).await,
+            ProductLicenseActivationStatus::DegradedApiUnavailable,
+            "{kind}"
+        );
+        assert_eq!(
+            super::sync_activation_bearer_token(&db).await.expect("sync token"),
+            Some(STORED_TOKEN.to_string()),
+            "{kind}"
+        );
+        assert_eq!(
+            sync_access(&db).await,
+            SyncAccess::Granted {
+                token: STORED_TOKEN.to_string()
+            },
+            "{kind}"
+        );
+        // Nothing listens there: the worker tries, and says offline rather than not activated.
+        let (outcome, blocker) = sync_cycle(&db, "http://127.0.0.1:9").await;
+        assert!(matches!(outcome, CycleOutcome::Offline { .. }), "{kind}: {outcome:?}");
+        assert_eq!(blocker, None, "{kind}");
+    }
+}
+
+/// The server stays the judge of a token sent while the licence check fails: its refusal stops the
+/// worker as for an active licence, and the refused token is not sent again.
+#[tokio::test]
+async fn a_token_refused_by_the_sync_server_after_a_failed_check_stops_sync() {
+    use crate::sync::transport::worker::{CycleOutcome, BLOCKER_ACTIVATION_REFUSED};
+    let db = plant_with_terms(base_terms()).await;
+    record_failed_check(&db, "http_error", "invalid_token").await;
+    let stub = super::policy_refresh_tests::start_stub(403, json!({ "error": "activation_revoked" }).to_string()).await;
+    for cycle in 1..=2 {
+        let (outcome, blocker) = sync_cycle(&db, &stub.base_url).await;
+        assert!(
+            matches!(&outcome, CycleOutcome::Blocked { reason, .. } if reason == BLOCKER_ACTIVATION_REFUSED),
+            "cycle {cycle}: {outcome:?}"
+        );
+        assert_eq!(blocker.as_deref(), Some(BLOCKER_ACTIVATION_REFUSED), "cycle {cycle}");
+    }
+    let requests = stub.requests();
+    assert_eq!(requests.len(), 1, "the refused token is sent once: {requests:?}");
+    assert_eq!(
+        requests[0].authorization.as_deref(),
+        Some(format!("Bearer {STORED_TOKEN}").as_str())
+    );
+}
+
+/// Past the offline grace, sync has no token whether the last check failed or not, and the worker
+/// says the licence was not checked for too long, not that the PC is not activated.
+#[tokio::test]
+async fn past_the_offline_grace_sync_has_no_token_and_says_why() {
+    use crate::sync::transport::worker::{CycleOutcome, SyncAccess, BLOCKER_OFFLINE_GRACE_EXPIRED};
+    for failed_check in [false, true] {
+        let db = plant_with_terms(base_terms()).await;
+        if failed_check {
+            record_failed_check(&db, "network_error", "network_unreachable").await;
+        }
+        edit_stored_record(&db, |record| {
+            record.reconciliation.last_success_at = Some("2020-01-01T00:00:00Z".into());
+            record.last_reconciled_at = Some("2020-01-01T00:00:00Z".into());
+        })
+        .await;
+        assert_eq!(
+            super::sync_activation_bearer_token(&db).await.expect("sync token"),
+            None,
+            "failed check: {failed_check}"
+        );
+        assert_eq!(
+            sync_access(&db).await,
+            SyncAccess::OfflineGraceExpired,
+            "failed check: {failed_check}"
+        );
+        let (outcome, blocker) = sync_cycle(&db, "http://127.0.0.1:9").await;
+        assert!(
+            matches!(&outcome, CycleOutcome::Blocked { reason, .. } if reason == BLOCKER_OFFLINE_GRACE_EXPIRED),
+            "failed check: {failed_check}: {outcome:?}"
+        );
+        assert_eq!(blocker.as_deref(), Some(BLOCKER_OFFLINE_GRACE_EXPIRED));
+    }
+}
+
+/// No denial gives sync a token, also after a later failed check; nor does a licence without a
+/// complete activation claim, whatever its status.
+#[tokio::test]
+async fn a_denied_licence_or_an_incomplete_claim_never_gives_a_sync_token() {
+    use crate::sync::transport::worker::SyncAccess;
+    let forced = (
+        "force_update_required",
+        ProductLicenseActivationStatus::DeniedForceUpdateRequired,
+    );
+    for (code, status) in CONTROL_PLANE_DENIALS.into_iter().chain([forced]) {
+        let db = plant_with_terms(base_terms()).await;
+        record_failed_check(&db, "network_error", "network_unreachable").await;
+        apply_product_license_reconciliation_in(&db, SIGNED_OUT, &denial(code))
+            .await
+            .expect("denial recorded");
+        for step in ["denied", "denied, then a failed check"] {
+            assert_eq!(stored_status(&db).await, status, "{code}: {step}");
+            assert_eq!(
+                super::sync_activation_bearer_token(&db).await.expect("sync token"),
+                None,
+                "{code}: {step}"
+            );
+            assert_eq!(sync_access(&db).await, SyncAccess::NotActivated, "{code}: {step}");
+            record_failed_check(&db, "network_error", "network_unreachable").await;
+        }
+    }
+
+    for case in ["no claim", "empty token", "empty organisation"] {
+        let db = plant_with_terms(base_terms()).await;
+        record_failed_check(&db, "network_error", "network_unreachable").await;
+        edit_stored_record(&db, |record| match case {
+            "no claim" => record.activation_claim = None,
+            "empty token" => {
+                if let Some(claim) = record.activation_claim.as_mut() {
+                    claim.activation_token = " ".into();
+                }
+            }
+            _ => {
+                if let Some(claim) = record.activation_claim.as_mut() {
+                    claim.tenant_id = String::new();
+                }
+            }
+        })
+        .await;
+        assert_eq!(
+            stored_status(&db).await,
+            ProductLicenseActivationStatus::DegradedApiUnavailable,
+            "{case}"
+        );
+        assert_eq!(
+            super::sync_activation_bearer_token(&db).await.expect("sync token"),
+            None,
+            "{case}"
+        );
+        assert_eq!(sync_access(&db).await, SyncAccess::NotActivated, "{case}");
+    }
+}
+
 /// F8: a signed-out reset ("Réinitialiser l'activation / autre clé") on a plant with an
 /// administrator is refused with a coded reason the login screen translates (sign in as an
 /// administrator, or a vendor recovery code), not a bare authentication error; nothing is reset.

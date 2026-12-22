@@ -191,15 +191,6 @@ pub async fn validate_di_symptom_id(db: &impl ConnectionTrait, symptom_id: i64) 
     Ok(())
 }
 
-/// Require a non-null symptom and validate catalog membership (create path).
-pub async fn require_di_symptom_id(db: &impl ConnectionTrait, symptom_code_id: Option<i64>) -> AppResult<i64> {
-    let id = symptom_code_id.ok_or_else(|| {
-        AppError::ValidationFailed(vec!["GATE_DI_SYMPTOM_REQUIRED: Le symptôme est obligatoire.".into()])
-    })?;
-    validate_di_symptom_id(db, id).await?;
-    Ok(id)
-}
-
 /// SQL of the symptom of a request: the one the supervisor kept at triage (its classification),
 /// else the one its reporter gave. `request` is the table name or alias of the request row.
 ///
@@ -234,7 +225,12 @@ pub async fn request_symptom_id(db: &impl ConnectionTrait, di_id: i64) -> AppRes
     }
 }
 
-/// Resolve a published active symptom id by code (for system-generated DIs).
+/// Resolve a published active symptom id by code.
+///
+/// A request created by the system (inspection finding, PM finding, meter threshold) takes the symptom
+/// its source names, when that code is in the shared list. Otherwise it has none, like a request whose
+/// reporter does not know it: the planner sets it at screening. Never replace `None` by a default
+/// symptom, it would count in the failure statistics as if someone had observed it.
 pub async fn resolve_di_symptom_id_by_code(db: &impl ConnectionTrait, code: &str) -> AppResult<Option<i64>> {
     let code = code.trim();
     if code.is_empty() {
@@ -262,21 +258,6 @@ pub async fn resolve_di_symptom_id_by_code(db: &impl ConnectionTrait, code: &str
     }
 }
 
-/// Resolve a fallback published symptom for system intake (inspection / PM).
-///
-/// Prefers an exact code match, then seeded `performance_drop`.
-pub async fn resolve_system_di_symptom_id(db: &impl ConnectionTrait, preferred_code: &str) -> AppResult<i64> {
-    if let Some(id) = resolve_di_symptom_id_by_code(db, preferred_code).await? {
-        return Ok(id);
-    }
-    if let Some(id) = resolve_di_symptom_id_by_code(db, "performance_drop").await? {
-        return Ok(id);
-    }
-    Err(AppError::ValidationFailed(vec![format!(
-        "GATE_DI_SYSTEM_SYMPTOM_MISSING: Aucun symptôme publié actif dans {DOMAIN_SYMPTOM} pour l'intake système."
-    )]))
-}
-
 #[cfg(test)]
 mod tests {
     use sea_orm::{ConnectionTrait, DbBackend, Statement};
@@ -300,7 +281,7 @@ mod tests {
         let origin = validate_di_origin_code(&db, "operator").await.expect("origin");
         assert_eq!(origin, "operator");
         let sid = symptom_id(&db, "vibration").await;
-        require_di_symptom_id(&db, Some(sid)).await.expect("symptom");
+        validate_di_symptom_id(&db, sid).await.expect("symptom");
     }
 
     #[tokio::test]
@@ -320,10 +301,12 @@ mod tests {
     }
 
     #[tokio::test]
-    async fn null_symptom_fails_on_require() {
+    async fn a_code_outside_the_symptom_list_gives_no_symptom() {
         let db = setup().await;
-        let err = require_di_symptom_id(&db, None).await.expect_err("must fail");
-        assert!(matches!(err, AppError::ValidationFailed(_)));
+        for code in ["threshold_breach", "hours", "ZZ_NOT_A_SYMPTOM", " "] {
+            let found = resolve_di_symptom_id_by_code(&db, code).await.expect("lookup");
+            assert_eq!(found, None, "{code:?}");
+        }
     }
 
     #[tokio::test]

@@ -602,7 +602,9 @@ impl Corrective {
                     "SELECT symptom_code_id FROM intervention_requests WHERE id = ?",
                     vec![self.di_id.into()],
                 )
-                .await?;
+                .await?
+                // An inspection finding names no symptom: the supervisor sets it here.
+                .unwrap_or(company.refs.symptoms[story.symptom]);
                 // A safety report was raised to at least "urgent" when it was saved; the supervisor
                 // confirms that urgency rather than lowering it (lowering needs a review reason).
                 // The flag is read from the request itself, whatever this story says.

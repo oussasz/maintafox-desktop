@@ -286,7 +286,10 @@
     "failureStatus": {
       "recorded": "Recorded",
       "verified": "Verified",
-      "rejected": "Rejected"
+      "rejected": "Rejected",
+      "pass": "Verification approved",
+      "fail": "Verification rejected",
+      "monitor": "To be monitored"
     },
     "failureSource": {
       "work_order": "From a work order",

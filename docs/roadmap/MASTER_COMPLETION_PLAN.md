@@ -428,7 +428,8 @@ Work is on branch `phase0/security-hardening` in both repos. Each side has a bas
 - New status `denied_offline_grace_expired`: an active or degraded activation with no
   successful contact for the licence's `offline_grace_hours` (default 72 h, set per tenant in
   the console) is blocked. The status is computed when read, so it also applies while offline,
-  and it clears at the next successful check.
+  and it clears at the next successful check. On a phone that check is the sync worker's own
+  (tenant-status, and its own daily policy refresh, since 0.9.5), not the desktop's.
 - **Known limits:**
   - The block is enforced by the licence screen (UI gate) plus the server refusing sync. Local
     Rust commands do not check licence status yet.

@@ -81,6 +81,55 @@ const SYNC = {
   last_error: null,
 };
 
+/** The plant's published waiting reasons, as `[code, stored name]`; ids start at 101. */
+function delayReasons(values: Array<[string, string]>): IpcHandlers {
+  return {
+    list_reference_domains: () => [
+      {
+        id: 1,
+        code: "WORK.DELAY_REASONS",
+        name: "Motifs d'attente",
+        structure_type: "flat",
+        governance_level: "plant",
+        governance_category: "B",
+        audience: "company",
+        is_extendable: true,
+        validation_rules_json: null,
+        created_at: "2026-01-01T00:00:00Z",
+        updated_at: "2026-01-01T00:00:00Z",
+      },
+    ],
+    list_reference_sets: () => [
+      {
+        id: 10,
+        domain_id: 1,
+        version_no: 1,
+        status: "published",
+        effective_from: null,
+        created_by_id: null,
+        created_at: "2026-01-01T00:00:00Z",
+        published_at: "2026-01-01T00:00:00Z",
+      },
+    ],
+    list_reference_values: () =>
+      values.map(([code, label], i) => ({
+        id: 101 + i,
+        set_id: 10,
+        parent_id: null,
+        code,
+        label,
+        description: null,
+        sort_order: i,
+        color_hex: null,
+        icon_name: null,
+        semantic_tag: null,
+        external_code: null,
+        is_active: true,
+        metadata_json: null,
+      })),
+  };
+}
+
 function engine(wo: WorkOrder, extra: IpcHandlers = {}): IpcHandlers {
   return {
     get_sync_worker_status: () => SYNC,
@@ -299,50 +348,7 @@ describe("executing a work order", () => {
     await open(
       engine(wo, {
         list_labor: () => [labour()],
-        list_reference_domains: () => [
-          {
-            id: 1,
-            code: "WORK.DELAY_REASONS",
-            name: "Motifs d'attente",
-            structure_type: "flat",
-            governance_level: "plant",
-            governance_category: "B",
-            audience: "company",
-            is_extendable: true,
-            validation_rules_json: null,
-            created_at: "2026-01-01T00:00:00Z",
-            updated_at: "2026-01-01T00:00:00Z",
-          },
-        ],
-        list_reference_sets: () => [
-          {
-            id: 10,
-            domain_id: 1,
-            version_no: 1,
-            status: "published",
-            effective_from: null,
-            created_by_id: null,
-            created_at: "2026-01-01T00:00:00Z",
-            published_at: "2026-01-01T00:00:00Z",
-          },
-        ],
-        list_reference_values: () => [
-          {
-            id: 101,
-            set_id: 10,
-            parent_id: null,
-            code: "no_parts",
-            label: "Attente de pièces",
-            description: null,
-            sort_order: 0,
-            color_hex: null,
-            icon_name: null,
-            semantic_tag: null,
-            external_code: null,
-            is_active: true,
-            metadata_json: null,
-          },
-        ],
+        ...delayReasons([["no_parts", "Attente de pièces"]]),
         pause_wo: () => ({ ...wo, status_code: "on_hold" }),
         close_labor: () => labour({ ended_at: new Date().toISOString() }),
       }),
@@ -361,6 +367,25 @@ describe("executing a work order", () => {
       comment: "Capot démonté",
     });
     expect(argsOf("close_labor")["intervenerId"]).toBe(9);
+  });
+
+  it("names a shipped reason in French and keeps the plant's own names", async () => {
+    await open(
+      engine(order({ status_code: "in_progress" }), {
+        ...delayReasons([
+          ["no_parts", "Awaiting Spare Parts"],
+          ["NO_PERMIT", "Attente du bon HSE"],
+          ["crane", "Waiting for the crane"],
+        ]),
+      }),
+    );
+    fireEvent.click(await screen.findByRole("button", { name: /Mettre en pause/ }));
+    const sheet = await screen.findByRole("dialog");
+    fireEvent.click(await within(sheet).findByRole("button", { name: /Motif/ }));
+    expect(await screen.findByRole("radio", { name: "En attente de pièces" })).toBeTruthy();
+    expect(screen.getByRole("radio", { name: "Attente du bon HSE" })).toBeTruthy();
+    expect(screen.getByRole("radio", { name: "Waiting for the crane" })).toBeTruthy();
+    expect(screen.queryByText("Awaiting Spare Parts")).toBeNull();
   });
 
   it("records a task result in one tap, and asks what was found for a failure", async () => {

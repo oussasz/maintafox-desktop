@@ -40,7 +40,7 @@ export const PAGE_NAMESPACES: Record<string, readonly string[]> = {
   AnalyticsSchedulesPage: ["reports"],
   AnalyticsHistoryPage: ["reports"],
   RamsHomePage: ["reliability"],
-  AssistantPage: ["assistant"],
+  AssistantPage: ["assistant", "ot", "equipment"],
   RamsBadActorsPage: ["reliability"],
   RamsDecisionsPage: ["reliability"],
   RamsStudiesPage: ["reliability", "equipment"],
@@ -61,6 +61,7 @@ export const PAGE_NAMESPACES: Record<string, readonly string[]> = {
     "settings",
     "admin",
     "activity",
+    "ot", // the activity log names the statuses of a work order
     "notifications",
     "diagnostics",
     "reference",

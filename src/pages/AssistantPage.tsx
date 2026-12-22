@@ -163,7 +163,10 @@ export function AssistantPage() {
     const requestId = newRequestId();
     // A refused or failed exchange is left out entirely, its question too: only accepted
     // questions and their answers go back to the assistant.
-    const history: ChatMessage[] = [...exchangeHistory(turns), { role: "user", content: question }];
+    const history: ChatMessage[] = [
+      ...exchangeHistory(turns, persona),
+      { role: "user", content: question },
+    ];
     setDraft("");
     setPendingId(requestId);
     setWarmError(null);

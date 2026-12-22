@@ -18,14 +18,16 @@ export interface Turn {
 
 /**
  * What goes back to the assistant with the next question: only answered exchanges. A refusal, an
- * error or an answer stopped before its first line drops the question too.
+ * error or an answer stopped before its first line drops the question too. Only the exchanges with
+ * the assistant being asked: given the other one's answers, the small model copies them.
  */
-export function exchangeHistory(turns: Turn[]): ChatMessage[] {
+export function exchangeHistory(turns: Turn[], persona: Persona): ChatMessage[] {
   return turns
-    .filter((x, i) => {
+    .filter((x) => x.persona === persona)
+    .filter((x, i, own) => {
       // A question goes back only with its answer: a refusal, an error or an answer stopped
       // before its first line drops the whole exchange.
-      const answer = x.role === "user" ? turns[i + 1] : x;
+      const answer = x.role === "user" ? own[i + 1] : x;
       return !!answer && !answer.notice && answer.content.trim() !== "" && x.content.trim() !== "";
     })
     .map((x) => ({ role: x.role, content: x.content }));

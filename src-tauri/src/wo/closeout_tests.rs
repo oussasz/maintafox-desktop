@@ -1509,6 +1509,14 @@ pub(crate) mod tests {
             let gate = gates.iter().find(|g| g.code == "ROOT_CAUSE").expect("root cause gate");
             assert!(gate.required, "{case}");
             assert_eq!(gate.passed, passed, "{case}");
+            // An empty field passed by the box is not asked for now, never done.
+            assert_eq!(gate.not_applicable, unknown && allowed && !written, "{case}");
+            let mode = gates.iter().find(|g| g.code == "FAILURE_MODE").expect("mode gate");
+            assert_eq!(
+                (mode.passed, mode.not_applicable),
+                (unknown, unknown),
+                "{case}: no mode chosen"
+            );
             // What the screens need to offer the box or not.
             let rule = gate.undetermined_cause.expect("policy rule");
             assert_eq!((rule.allowed, rule.notes_min), (allowed, 10), "{case}");

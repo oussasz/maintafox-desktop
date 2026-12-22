@@ -331,7 +331,7 @@ pub struct PhoneRemovalStatus {
     pub dropped_count: i64,
     pub dropped_by_kind: BTreeMap<String, i64>,
     /// Why the last upload attempt failed (`WaitingToUpload`), or why the server could not be
-    /// asked (`Blocked`).
+    /// asked (`Blocked`; code `worker::BLOCKER_ENROLMENT_NEEDED` when this phone's token is dead).
     pub last_error: Option<SyncWorkerError>,
     /// Removed only, once `Done`: whether the server took the wipe confirmation.
     pub wipe_confirmed: Option<bool>,

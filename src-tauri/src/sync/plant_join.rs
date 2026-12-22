@@ -454,6 +454,11 @@ mod tests {
             (S::Blocked, Some(BLOCKER_NOT_ACTIVATED), PlantJoinState::Joining),
             (S::Blocked, Some("not_licensed"), PlantJoinState::ConnectionNeeded),
             (S::Blocked, Some("activation_refused"), PlantJoinState::ConnectionNeeded),
+            (
+                S::Blocked,
+                Some("offline_grace_expired"),
+                PlantJoinState::ConnectionNeeded,
+            ),
             (S::Offline, None, PlantJoinState::ConnectionNeeded),
             (S::Retrying, None, PlantJoinState::ConnectionNeeded),
             (S::Error, None, PlantJoinState::ConnectionNeeded),

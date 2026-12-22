@@ -347,6 +347,10 @@ mod tests {
             "delay_reason_id must match reference value"
         );
         assert_eq!(seg.work_order_id, wo_id);
+        assert_eq!(seg.comment.as_deref(), Some("Waiting for parts"));
+        assert_eq!(seg.delay_reason_code.as_deref(), Some("no_parts"));
+        assert_eq!(seg.delay_reason_label.as_deref(), Some("Awaiting Spare Parts"));
+        assert!(seg.entered_by_name.is_some(), "who paused is read with the segment");
     }
 
     // ═══════════════════════════════════════════════════════════════════════

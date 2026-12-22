@@ -1,11 +1,13 @@
 /**
  * The fields an audit event changed, one line each: "Date de clôture : — → 28/10/2026 18:26".
- * Values are shown as recorded (labels, names, codes), dates in the user's format, yes/no
- * translated. Shared by the audit log (Settings › Activity & audit) and the OT "Historique" tab.
+ * Values are shown as recorded (labels, names, codes), dates in the user's format, yes/no and
+ * the work order status translated. Shared by the audit log (Settings › Activity & audit) and the
+ * OT "Historique" tab.
  */
 import { useTranslation } from "react-i18next";
 
 import { useFormatters } from "@/hooks/use-formatters";
+import { recordedStatusKey } from "@/utils/wo-status";
 
 import { type FieldChange, fieldLabel } from "./activity-labels";
 
@@ -19,15 +21,18 @@ interface AuditChangeListProps {
 
 export function AuditChangeList({ changes, className }: AuditChangeListProps) {
   const { t } = useTranslation("activity");
+  const { t: tOt } = useTranslation("ot");
   const { formatDate, formatDateTime, formatNumber } = useFormatters();
 
   if (changes.length === 0) return null;
 
-  const show = (value: unknown): string => {
+  const show = (field: string, value: unknown): string => {
     if (value == null || value === "") return t("audit.detail.empty");
     if (typeof value === "boolean") return value ? t("audit.detail.yes") : t("audit.detail.no");
     if (typeof value === "number") return formatNumber(value);
     if (typeof value === "string") {
+      const status = field === "status" ? recordedStatusKey(value) : null;
+      if (status) return tOt(`status.${status}`);
       if (DATE_ONLY.test(value)) return formatDate(value);
       if (DATE_TIME.test(value)) return formatDateTime(value);
       return value;
@@ -43,9 +48,9 @@ export function AuditChangeList({ changes, className }: AuditChangeListProps) {
           <li key={`${c.field}-${i}`} className="break-words">
             <span className="font-medium text-text-primary">{fieldLabel(t, c.field)}</span>
             {" : "}
-            <span className="text-text-secondary">{show(c.old)}</span>
+            <span className="text-text-secondary">{show(c.field, c.old)}</span>
             {" → "}
-            <span className="text-text-primary">{show(c.new)}</span>
+            <span className="text-text-primary">{show(c.field, c.new)}</span>
           </li>
         ))}
       </ul>

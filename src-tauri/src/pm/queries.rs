@@ -2389,7 +2389,7 @@ fn follow_up_title(occurrence: &PmOccurrence, finding: &PmExecutionFindingInput)
 /// The refusals the follow-up of a finding would meet once the execution is written, with the same
 /// codes (#185 N-R2-1): no acting user, a plan without an equipment scope, a retired equipment
 /// (Déclassé / Rebuté); for a follow-up request an unknown submitter, an equipment with no location
-/// or an inactive one, the request catalog (origin `pm`, type `repair`, the system symptom); for a
+/// or an inactive one, the request catalog (origin `pm`, type `repair`); for a
 /// follow-up work order an unknown creator, equipment or org node, an equipment with no node
 /// (`wo::queries::refuse_creator_equipment_and_node`), an unreadable planned start, and a type that
 /// is unknown or not corrective.
@@ -2454,10 +2454,6 @@ async fn refuse_follow_ups_that_cannot_be_created(
         crate::org::model_scope::assert_org_node_active(db, org_node_id).await?;
         crate::di::reference_catalog::validate_di_origin_code(db, "pm").await?;
         crate::di::reference_catalog::validate_di_request_type(db, "repair").await?;
-        for finding in findings.iter().filter(|f| f.create_follow_up_di == Some(true)) {
-            let symptom = crate::di::reference_catalog::resolve_system_di_symptom_id(db, &finding.finding_type).await?;
-            crate::di::reference_catalog::require_di_symptom_id(db, Some(symptom)).await?;
-        }
         let submitter = db
             .query_one(Statement::from_sql_and_values(
                 DbBackend::Sqlite,
@@ -2548,7 +2544,8 @@ async fn create_follow_up_di_from_finding(
         UrgencyCode::Normal | UrgencyCode::Low => "minor",
     };
 
-    let symptom_code_id = crate::di::reference_catalog::resolve_system_di_symptom_id(db, &finding.finding_type).await?;
+    let symptom_code_id =
+        crate::di::reference_catalog::resolve_di_symptom_id_by_code(db, &finding.finding_type).await?;
 
     let di = create_intervention_request(
         db,
@@ -2559,7 +2556,7 @@ async fn create_follow_up_di_from_finding(
             description: finding.description.clone(),
             origin_type: "pm".to_string(),
             request_type: "repair".to_string(),
-            symptom_code_id: Some(symptom_code_id),
+            symptom_code_id,
             impact_level: impact.to_string(),
             production_impact: false,
             safety_flag: urgency == UrgencyCode::Emergency,

@@ -25,10 +25,12 @@ export type SyncHealth = "synced" | "waiting" | "offline" | "problem";
 export const KNOWN_BLOCKERS = [
   "not_licensed",
   "not_activated",
+  "offline_grace_expired",
   "activation_refused",
   "tenant_config_mismatch",
   "not_configured",
   "phone_removed",
+  "enrolment_needed",
 ];
 
 /** Items and photos the phone still has to send. */
@@ -70,8 +72,27 @@ const HEALTH_ICON: Record<SyncHealth, ReactNode> = {
   problem: <CloudAlert size={22} aria-hidden />,
 };
 
-/** The blocker sentence in plain words. */
-function blockerText(blocker: string, t: (key: string) => string): string {
+/** Whether this phone holds work the server does not have: waiting, refused or given up. */
+function holdsUnsentWork(status: SyncWorkerStatus): boolean {
+  return (
+    waitingCount(status) + status.dead_letter_outbox_count + status.media_failed_count > 0 ||
+    status.unresolved_conflict_count > 0
+  );
+}
+
+/**
+ * The blocker sentence in plain words. A phone to enrol again that holds unsent work is only told to
+ * keep it. With nothing counted both cases are told: the count is the last cycle's, and
+ * uninstalling cannot be undone.
+ */
+function blockerText(
+  blocker: string,
+  status: SyncWorkerStatus,
+  t: (key: string) => string,
+): string {
+  if (blocker === "enrolment_needed" && holdsUnsentWork(status)) {
+    return t("sync.blockers.enrolment_needed_unsent");
+  }
   return KNOWN_BLOCKERS.includes(blocker)
     ? t(`sync.blockers.${blocker}`)
     : t("sync.blockers.other");
@@ -81,7 +102,7 @@ function blockerText(blocker: string, t: (key: string) => string): string {
 function plainLines(status: SyncWorkerStatus, health: SyncHealth, t: MobileTFn): string[] {
   const waiting = waitingCount(status);
   const lines: string[] = [];
-  if (status.blocker) lines.push(blockerText(status.blocker, t));
+  if (status.blocker) lines.push(blockerText(status.blocker, status, t));
   if (status.dead_letter_outbox_count > 0) {
     lines.push(t("syncStatus.rejected", { count: status.dead_letter_outbox_count }));
   }
@@ -238,7 +259,7 @@ export function SyncProblemBanner() {
         icon={<AlertTriangle size={22} aria-hidden />}
         title={t("sync.blockedTitle")}
       >
-        {blockerText(status.blocker, t)}
+        {blockerText(status.blocker, status, t)}
       </Banner>
     );
   }
