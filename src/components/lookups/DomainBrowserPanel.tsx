@@ -373,24 +373,29 @@ export function DomainBrowserPanel({ onCreateDraftSet }: DomainBrowserPanelProps
                     <FolderClosed className={DOMAIN_TREE_LEADING_ICON} aria-hidden />
                   )}
 
-                  {/* 3. Label — flexible, truncates last */}
-                  <span className={DOMAIN_TREE_LABEL_CLASS} title={domainLabel}>
-                    {domainLabel}
-                  </span>
-
-                  {/* 4. Governance badge — fixed slot, secondary */}
-                  {!isSynthetic ? (
+                  {/* 3–4. Name, then the governance badge: the badge drops under the name when the
+                      panel is narrow, so the name keeps a readable width. */}
+                  <div className="flex min-w-0 flex-1 flex-wrap items-center gap-x-2">
                     <span
-                      className={DOMAIN_TREE_BADGE_SLOT}
-                      title={fullCategoryLabel}
-                      aria-label={fullCategoryLabel}
+                      className={cn(DOMAIN_TREE_LABEL_CLASS, "line-clamp-3 min-w-[9rem]")}
+                      title={domainLabel}
                     >
-                      <span className={DOMAIN_TREE_BADGE_TEXT}>{shortCategoryLabel}</span>
+                      {domainLabel}
                     </span>
-                  ) : (
-                    /* Reserve badge width so synthetic rows align with governed ones */
-                    <span className="w-[5.25rem] shrink-0" aria-hidden />
-                  )}
+
+                    {!isSynthetic ? (
+                      <span
+                        className={DOMAIN_TREE_BADGE_SLOT}
+                        title={fullCategoryLabel}
+                        aria-label={fullCategoryLabel}
+                      >
+                        <span className={DOMAIN_TREE_BADGE_TEXT}>{shortCategoryLabel}</span>
+                      </span>
+                    ) : (
+                      /* Reserve badge width so synthetic rows align with governed ones */
+                      <span className="w-[5.25rem] shrink-0" aria-hidden />
+                    )}
+                  </div>
 
                   {/* 5–6. Lock + overflow — far-right rail */}
                   <div className={DOMAIN_TREE_TRAIL_CLASS}>

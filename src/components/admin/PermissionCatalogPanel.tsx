@@ -571,7 +571,7 @@ export function PermissionCatalogPanel() {
                 setSearchQuery("");
               }}
               className={cn(
-                "w-full justify-between gap-f5 rounded-tile px-f8 font-normal",
+                "h-auto min-h-f34 w-full justify-between gap-f5 whitespace-normal rounded-tile px-f8 py-1 font-normal",
                 selectedDomain === domain
                   ? "bg-primary/10 text-primary hover:bg-primary/10 hover:text-primary"
                   : "text-text-primary hover:bg-surface-2 hover:text-text-primary",
@@ -586,7 +586,9 @@ export function PermissionCatalogPanel() {
                 >
                   {domain}
                 </span>
-                <span className="truncate text-xs">{domainLabel(domain)}</span>
+                <span className="line-clamp-2 break-words text-left text-xs">
+                  {domainLabel(domain)}
+                </span>
               </span>
               <Badge variant="secondary">{count}</Badge>
             </Button>

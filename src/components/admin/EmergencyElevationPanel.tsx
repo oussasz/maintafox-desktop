@@ -293,9 +293,12 @@ export function EmergencyElevationPanel() {
       {
         accessorKey: "emergency_reason",
         header: t("emergency.columns.reason", "Reason"),
-        meta: { grow: true, growMinClass: "min-w-[8rem]" },
+        meta: { grow: true, growMinClass: "min-w-[12rem]" },
         cell: ({ row }) => (
-          <span className="text-xs" title={row.original.emergency_reason ?? ""}>
+          <span
+            className="line-clamp-2 whitespace-normal break-words text-xs"
+            title={row.original.emergency_reason ?? ""}
+          >
             {row.original.emergency_reason ?? "—"}
           </span>
         ),

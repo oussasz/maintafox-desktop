@@ -257,7 +257,7 @@ export function AssistantPage() {
                 ))}
               </TabsList>
             </Tabs>
-            <span className="min-w-0 flex-1 truncate text-xs text-text-muted">
+            <span className="line-clamp-2 min-w-0 flex-1 break-words text-xs text-text-muted">
               {t(`persona.${persona}.role`)}
             </span>
             <HelpHint label={t("chat.helpLabel")} align="end">

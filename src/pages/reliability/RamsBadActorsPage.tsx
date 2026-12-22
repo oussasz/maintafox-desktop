@@ -218,7 +218,10 @@ export function RamsBadActorsPage() {
       enableSorting: false,
       meta: { grow: true, growMinClass: "min-w-[12rem]" },
       cell: ({ row }) => (
-        <span title={row.original.asset_name}>
+        <span
+          className="line-clamp-2 whitespace-normal break-words"
+          title={row.original.asset_name}
+        >
           <Button
             variant="link"
             size="compact"
@@ -239,7 +242,7 @@ export function RamsBadActorsPage() {
       meta: { className: NARROW_HIDDEN },
       cell: ({ row }) => (
         <span
-          className="block max-w-[120px] truncate text-text-secondary"
+          className="line-clamp-2 min-w-[6rem] max-w-[10rem] whitespace-normal break-words text-text-secondary"
           title={row.original.class_name ?? undefined}
         >
           {row.original.class_name ?? "—"}

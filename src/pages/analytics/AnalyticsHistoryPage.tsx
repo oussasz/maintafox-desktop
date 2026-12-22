@@ -93,7 +93,10 @@ export function AnalyticsHistoryPage() {
         cell: ({ row: { original: r } }) => {
           const name = live.current.templateName(r.template_id);
           return (
-            <span className="text-text-primary" title={name}>
+            <span
+              className="line-clamp-2 whitespace-normal break-words text-text-primary"
+              title={name}
+            >
               {name}
             </span>
           );
