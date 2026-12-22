@@ -153,6 +153,57 @@ async fn lifecycle_requires_valid_transition() {
 }
 
 #[tokio::test]
+async fn changing_the_scope_type_without_a_target_is_refused() {
+    let db = setup_db().await;
+    let plan = queries::create_pm_plan(
+        &db,
+        CreatePmPlanInput {
+            code: "PM-SC-001".to_string(),
+            title: "Scope change".to_string(),
+            description: None,
+            asset_scope_type: "location".to_string(),
+            asset_scope_id: Some(1),
+            strategy_type: "event".to_string(),
+            criticality_value_id: None,
+            assigned_team_id: None,
+            requires_shutdown: false,
+            requires_permit: false,
+            is_active: Some(true),
+        },
+        1,
+    )
+    .await
+    .expect("create plan");
+
+    let err = queries::update_pm_plan(
+        &db,
+        plan.id,
+        plan.row_version,
+        UpdatePmPlanInput {
+            title: None,
+            description: None,
+            asset_scope_type: Some("equipment".to_string()),
+            asset_scope_id: None,
+            strategy_type: None,
+            criticality_value_id: None,
+            assigned_team_id: None,
+            requires_shutdown: None,
+            requires_permit: None,
+            is_active: None,
+        },
+        1,
+    )
+    .await
+    .expect_err("the old location id is not an equipment");
+    assert!(
+        format!("{err:?}").contains("GATE_PM_PLAN_SCOPE_TARGET_REQUIRED"),
+        "{err:?}"
+    );
+    let kept = queries::get_pm_plan(&db, plan.id).await.expect("reload");
+    assert_eq!(kept.asset_scope_type, "location");
+}
+
+#[tokio::test]
 async fn stale_row_version_is_rejected() {
     let db = setup_db().await;
     let plan = queries::create_pm_plan(

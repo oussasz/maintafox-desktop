@@ -1816,7 +1816,9 @@
     "reservation": {
       "label": "Pièces prévues (réservation)",
       "none": "Sortie directe (sans réservation)",
-      "option": "{{qty}} {{unit}} réservés — {{location}}"
+      "option": "{{qty}} {{unit}} réservés — {{location}}",
+      "stillReserved_one": "Il reste {{qty}} {{unit}} en réservation pour cet OT.",
+      "stillReserved_other": "Il reste {{qty}} {{unit}} en réservation pour cet OT."
     },
     "location": {
       "label": "Emplacement du magasin",
@@ -1851,6 +1853,7 @@
       "converting": "Conversion en unité de stock…"
     },
     "return": {
+      "typeQuantity": "Saisissez la quantité à retourner.",
       "title": "Retourner des pièces non utilisées à cet OT",
       "hint": "Déjà sorties pour {{wo}} : {{qty}} {{unit}}. Saisissez la quantité à rendre : elle revient en stock à l'emplacement de la sortie.",
       "select": "Sortie à rendre",

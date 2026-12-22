@@ -1816,7 +1816,9 @@
     "reservation": {
       "label": "Planned parts (reservation)",
       "none": "Direct issue (no reservation)",
-      "option": "{{qty}} {{unit}} reserved — {{location}}"
+      "option": "{{qty}} {{unit}} reserved — {{location}}",
+      "stillReserved_one": "{{qty}} {{unit}} stays reserved for this work order.",
+      "stillReserved_other": "{{qty}} {{unit}} stay reserved for this work order."
     },
     "location": {
       "label": "Store location",
@@ -1851,6 +1853,7 @@
       "converting": "Converting to the stock unit…"
     },
     "return": {
+      "typeQuantity": "Type the quantity to return.",
       "title": "Return unused parts from this work order",
       "hint": "Already issued for {{wo}}: {{qty}} {{unit}}. Enter the quantity to give back: it returns to stock at the issue location.",
       "select": "Issue to return",

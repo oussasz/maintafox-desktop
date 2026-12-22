@@ -17,6 +17,8 @@ type DateTimeLocalFieldProps = {
   onChange: (next: string) => void;
   disabled?: boolean;
   className?: string;
+  /** Shows the required marker on the label. */
+  required?: boolean;
   /** Inclusive lower bound `YYYY-MM-DD` (calendar day). */
   minDate?: string;
   /** Inclusive upper bound `YYYY-MM-DD` (calendar day). */
@@ -32,6 +34,7 @@ export function DateTimeLocalField({
   onChange,
   disabled = false,
   className,
+  required,
   minDate,
   maxDate,
   isDateDisabled,
@@ -39,7 +42,10 @@ export function DateTimeLocalField({
   const { t } = useTranslation("planning");
   return (
     <div className={cn("space-y-1.5", className)}>
-      <Label htmlFor={`${id}-date`}>{label}</Label>
+      <Label htmlFor={`${id}-date`}>
+        {label}
+        {required ? <span className="text-status-danger ml-0.5">*</span> : null}
+      </Label>
       <DateTimeField
         id={`${id}-date`}
         value={value}

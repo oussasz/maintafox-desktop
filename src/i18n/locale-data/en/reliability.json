@@ -900,7 +900,7 @@
     "studies": {
       "title": "Saved studies",
       "hint": "A study keeps its scope, the excluded records with their reason, the costs and the decisions.",
-      "empty": "No study yet. Tick equipment above to open one.",
+      "empty": "No study yet. Press “New study” to open one.",
       "meta": "{{assets}} · {{from}} to {{to}} · updated {{updated}} · {{decisions}} decision(s)",
       "open": "Open",
       "archive": "Archive",

@@ -6,6 +6,9 @@
  * The scan field works with a keyboard-wedge scanner: the scanner types the code and presses
  * Enter, which looks the code up; Enter in the quantity field issues.
  *
+ * An open reservation of the chosen work order for the article is preselected with what is left to
+ * issue; whatever the storekeeper chooses or types is never overwritten.
+ *
  * The quantity may be typed in another unit than the article's stock unit (grams of a part kept
  * in kilograms, a bag of a part kept in kilograms…): the stock quantity it stands for is shown
  * live and checked against the stock; the ledger and the cost count in the stock unit, the
@@ -118,7 +121,12 @@ export function InventoryIssueDesk({ reloadToken = 0 }: InventoryIssueDeskProps)
   const [workOrder, setWorkOrder] = useState<WorkOrder | null>(null);
   const [workOrderCode, setWorkOrderCode] = useState<string | null>(null);
 
-  const [balances, setBalances] = useState<InventoryStockBalance[]>([]);
+  // All stock rows of the scanned article, tagged with it (null until read).
+  const [stock, setStock] = useState<{ articleId: number; rows: InventoryStockBalance[] } | null>(
+    null,
+  );
+  // Location of a scanned serial / lot.
+  const [lotLocationId, setLotLocationId] = useState<number | null>(null);
   const [reservations, setReservations] = useState<StockReservation[]>([]);
   // Parts already issued to the chosen work order: what can be returned to stock.
   const [returnable, setReturnable] = useState<StockReservation[]>([]);
@@ -131,6 +139,12 @@ export function InventoryIssueDesk({ reloadToken = 0 }: InventoryIssueDeskProps)
   const [reservationChoice, setReservationChoice] = useState<string>(DIRECT_ISSUE);
   const [lotChoice, setLotChoice] = useState<string>(AUTO_LOT);
   const [quantity, setQuantity] = useState("");
+  // The quantity shown was filled from a reservation, not typed or scanned.
+  const [autoQuantity, setAutoQuantity] = useState(false);
+  // What the storekeeper chose or typed for this article: never overwritten.
+  const pickedReservation = useRef(false);
+  const typedQuantity = useRef(false);
+  const chosenLocation = useRef<number | null>(null);
   /** Unit the quantity is typed in; null = the article's stock unit. */
   const [entryUnitId, setEntryUnitId] = useState<number | null>(null);
   const { units } = useMeasureUnits();
@@ -157,6 +171,32 @@ export function InventoryIssueDesk({ reloadToken = 0 }: InventoryIssueDeskProps)
   const entry = useEntryFactor(scan?.article_id ?? null, entryUnitId, stockUnitId);
   const entryUnit = entryUnitId != null ? units.find((u) => u.id === entryUnitId) : undefined;
   const entryUnitLabel = entryUnit ? unitSymbol(entryUnit) : unit;
+  const openReservations = useMemo(
+    () =>
+      reservations.filter(
+        (r) => r.article_id === scan?.article_id && r.source_id === workOrder?.id,
+      ),
+    [reservations, scan, workOrder],
+  );
+  const selectedReservation = useMemo(
+    () => openReservations.find((r) => String(r.id) === reservationChoice) ?? null,
+    [openReservations, reservationChoice],
+  );
+  const effectiveLocationId = selectedReservation?.location_id ?? locationId;
+
+  const clearAutoQuantity = useCallback(() => {
+    if (!autoQuantity) return;
+    setQuantity("");
+    setAutoQuantity(false);
+  }, [autoQuantity]);
+
+  const forgetChoices = () => {
+    pickedReservation.current = false;
+    typedQuantity.current = false;
+    chosenLocation.current = null;
+    setAutoQuantity(false);
+    setLotLocationId(null);
+  };
 
   // ── Expiry warning list ──────────────────────────────────────────────────────
   useEffect(() => {
@@ -181,7 +221,7 @@ export function InventoryIssueDesk({ reloadToken = 0 }: InventoryIssueDeskProps)
   // ── Stock of the scanned article ─────────────────────────────────────────────
   useEffect(() => {
     if (!scan) {
-      setBalances([]);
+      setStock(null);
       setArticleRow(null);
       return;
     }
@@ -194,7 +234,7 @@ export function InventoryIssueDesk({ reloadToken = 0 }: InventoryIssueDeskProps)
       .then(([balanceRows, articleRows]) => {
         if (cancelled) return;
         const stocked = balanceRows.filter((b) => b.available_qty > 0);
-        setBalances(stocked);
+        setStock({ articleId: scan.article_id, rows: balanceRows });
         setArticleRow(articleRows.find((a) => a.id === scan.article_id) ?? null);
         setLocationId((current) => {
           if (current > 0 && stocked.some((b) => b.location_id === current)) return current;
@@ -259,12 +299,12 @@ export function InventoryIssueDesk({ reloadToken = 0 }: InventoryIssueDeskProps)
 
   // ── Lots at the chosen location ──────────────────────────────────────────────
   useEffect(() => {
-    if (!scan || !tracked || locationId <= 0) {
+    if (!scan || !tracked || effectiveLocationId <= 0) {
       setLots([]);
       return;
     }
     let cancelled = false;
-    listInventoryLotStock(scan.article_id, locationId)
+    listInventoryLotStock(scan.article_id, effectiveLocationId)
       .then((rows) => {
         if (cancelled) return;
         const inStock = rows.filter((l) => l.quantity > 0);
@@ -281,17 +321,69 @@ export function InventoryIssueDesk({ reloadToken = 0 }: InventoryIssueDeskProps)
     return () => {
       cancelled = true;
     };
-  }, [scan, tracked, locationId]);
+  }, [scan, tracked, effectiveLocationId]);
 
-  const selectedReservation = useMemo(
-    () => reservations.find((r) => String(r.id) === reservationChoice) ?? null,
-    [reservations, reservationChoice],
-  );
+  // ── Preselect the reservation of this work order ─────────────────────────────
+  useEffect(() => {
+    if (!scan || !workOrder || stock?.articleId !== scan.article_id) return;
+    const current = openReservations.find((r) => String(r.id) === reservationChoice);
+    // The chosen reservation is gone (issued or released meanwhile).
+    if (reservationChoice !== DIRECT_ISSUE && !current) {
+      setReservationChoice(DIRECT_ISSUE);
+      clearAutoQuantity();
+      return;
+    }
+    if (pickedReservation.current) return;
+    if (scan.lot_id != null && lotLocationId == null) return;
+    const wanted = chosenLocation.current ?? lotLocationId;
+    const candidates = openReservations.filter((r) => wanted == null || r.location_id === wanted);
+    const pick =
+      candidates.find((r) => r === current) ??
+      candidates.find((r) =>
+        stock.rows.some((b) => b.location_id === r.location_id && b.on_hand_qty > 0),
+      ) ??
+      candidates[0];
+    if (!pick) return;
+    setReservationChoice(String(pick.id));
+  }, [
+    scan,
+    workOrder,
+    stock,
+    lotLocationId,
+    openReservations,
+    reservationChoice,
+    clearAutoQuantity,
+  ]);
+
   const returnTarget =
     returnable.find((r) => String(r.id) === returnChoice) ?? returnable[0] ?? null;
-  const effectiveLocationId = selectedReservation?.location_id ?? locationId;
-  const selectedBalance = balances.find((b) => b.location_id === effectiveLocationId) ?? null;
+  const selectedBalance = stock?.rows.find((b) => b.location_id === effectiveLocationId) ?? null;
+  // A reserved location stays listed even when nothing else is available there.
+  const locationOptions =
+    stock?.rows.filter(
+      (b) => b.available_qty > 0 || b.location_id === selectedReservation?.location_id,
+    ) ?? [];
+  const stillReserved = openReservations.reduce(
+    (sum, r) => sum + r.quantity_reserved - r.quantity_issued,
+    0,
+  );
   const chosenLot = lots.find((l) => String(l.lot_id) === lotChoice) ?? null;
+
+  // Fill what is left on the reservation (stock unit), never more than is really on hand here or
+  // in the chosen lot. A typed quantity, another unit and a scanned lot keep what they have.
+  useEffect(() => {
+    if (!selectedReservation || typedQuantity.current) return;
+    if (entryUnitId != null || scan?.lot_id != null) return;
+    const onHand =
+      stock?.rows.find((b) => b.location_id === selectedReservation.location_id)?.on_hand_qty ?? 0;
+    const fill = Math.min(
+      selectedReservation.quantity_reserved - selectedReservation.quantity_issued,
+      onHand,
+      chosenLot?.quantity ?? Number.POSITIVE_INFINITY,
+    );
+    setQuantity(fill > 0 ? String(Number(fill.toFixed(6))) : "");
+    setAutoQuantity(fill > 0);
+  }, [selectedReservation, stock, chosenLot, entryUnitId, scan]);
   const fefo = fefoSuggestion(lots);
   const parsedQty = Number(quantity.replace(",", "."));
   // Quantity in the stock unit (null while the factor of the typed unit is unknown or refused).
@@ -332,13 +424,16 @@ export function InventoryIssueDesk({ reloadToken = 0 }: InventoryIssueDeskProps)
     ? null
     : !(parsedQty > 0)
       ? t("issueDesk.blockers.quantity")
-      : entry.error
-        ? t("issueDesk.blockers.unitRefused")
-        : stockQty == null
-          ? t("issueDesk.blockers.converting")
-          : stockQty > returnTarget.quantity_issued + 1e-9
-            ? t("issueDesk.return.tooMuch", { qty: qty(returnTarget.quantity_issued), unit })
-            : null;
+      : // A quantity filled from a reservation is meant for the issue, never for a return.
+        autoQuantity
+        ? t("issueDesk.return.typeQuantity")
+        : entry.error
+          ? t("issueDesk.blockers.unitRefused")
+          : stockQty == null
+            ? t("issueDesk.blockers.converting")
+            : stockQty > returnTarget.quantity_issued + 1e-9
+              ? t("issueDesk.return.tooMuch", { qty: qty(returnTarget.quantity_issued), unit })
+              : null;
 
   const resetArticle = useCallback(() => {
     setScan(null);
@@ -349,6 +444,7 @@ export function InventoryIssueDesk({ reloadToken = 0 }: InventoryIssueDeskProps)
     setQuantity("");
     setEntryUnitId(null);
     setIssueError(null);
+    forgetChoices();
     window.setTimeout(() => scanRef.current?.focus(), 0);
   }, []);
 
@@ -367,6 +463,7 @@ export function InventoryIssueDesk({ reloadToken = 0 }: InventoryIssueDeskProps)
       setLotChoice(found.lot_id != null ? String(found.lot_id) : AUTO_LOT);
       setReservationChoice(DIRECT_ISSUE);
       setQuantity(found.lot_id != null ? "1" : "");
+      forgetChoices();
     } catch (err) {
       setScan(null);
       setScanError(err);
@@ -377,14 +474,16 @@ export function InventoryIssueDesk({ reloadToken = 0 }: InventoryIssueDeskProps)
 
   // A scanned serial / lot sits at one location: move there once the lots are known.
   useEffect(() => {
-    if (!scan?.lot_id || balances.length === 0) return;
+    if (!scan?.lot_id || !stock?.rows.length) return;
     void listInventoryLotStock(scan.article_id, null)
       .then((rows) => {
         const lot = rows.find((l) => l.lot_id === scan.lot_id && l.quantity > 0);
-        if (lot) setLocationId(lot.location_id);
+        if (!lot) return;
+        setLocationId(lot.location_id);
+        setLotLocationId(lot.location_id);
       })
       .catch(() => undefined);
-  }, [scan, balances.length]);
+  }, [scan, stock?.rows.length]);
 
   const onIssue = async (event: FormEvent) => {
     event.preventDefault();
@@ -584,7 +683,15 @@ export function InventoryIssueDesk({ reloadToken = 0 }: InventoryIssueDeskProps)
                 id="inv-issue-wo"
                 value={workOrderCode}
                 onChange={setWorkOrderCode}
-                onSelect={setWorkOrder}
+                onSelect={(next) => {
+                  // Another work order: its own reservations decide again.
+                  if (next?.id !== workOrder?.id) {
+                    pickedReservation.current = false;
+                    setReservationChoice(DIRECT_ISSUE);
+                    clearAutoQuantity();
+                  }
+                  setWorkOrder(next);
+                }}
               />
             </div>
           </div>
@@ -595,19 +702,24 @@ export function InventoryIssueDesk({ reloadToken = 0 }: InventoryIssueDeskProps)
             aria-label={t("issueDesk.formLabel")}
           >
             {contextError ? <ErrorState error={contextError} /> : null}
-            {scan && workOrder && reservations.length > 0 ? (
+            {scan && workOrder && openReservations.length > 0 ? (
               <div className="space-y-1">
                 <Label htmlFor="inv-issue-reservation">{t("issueDesk.reservation.label")}</Label>
                 <Select
                   value={reservationChoice}
-                  onValueChange={(v) => v && setReservationChoice(v)}
+                  onValueChange={(v) => {
+                    if (!v) return;
+                    pickedReservation.current = true;
+                    setReservationChoice(v);
+                    if (v === DIRECT_ISSUE) clearAutoQuantity();
+                  }}
                 >
                   <SelectTrigger id="inv-issue-reservation">
                     <SelectValue />
                   </SelectTrigger>
                   <SelectContent>
                     <SelectItem value={DIRECT_ISSUE}>{t("issueDesk.reservation.none")}</SelectItem>
-                    {reservations.map((r) => (
+                    {openReservations.map((r) => (
                       <SelectItem key={r.id} value={String(r.id)}>
                         {t("issueDesk.reservation.option", {
                           qty: qty(r.quantity_reserved - r.quantity_issued),
@@ -618,6 +730,15 @@ export function InventoryIssueDesk({ reloadToken = 0 }: InventoryIssueDeskProps)
                     ))}
                   </SelectContent>
                 </Select>
+                {reservationChoice === DIRECT_ISSUE ? (
+                  <p className="text-xs text-text-secondary">
+                    {t("issueDesk.reservation.stillReserved", {
+                      count: stillReserved,
+                      qty: qty(stillReserved),
+                      unit,
+                    })}
+                  </p>
+                ) : null}
               </div>
             ) : null}
 
@@ -627,7 +748,9 @@ export function InventoryIssueDesk({ reloadToken = 0 }: InventoryIssueDeskProps)
                 value={String(effectiveLocationId)}
                 onValueChange={(v) => {
                   // Radix reports "" while its options mount; keep the current choice.
-                  if (v) setLocationId(Number(v));
+                  if (!v) return;
+                  chosenLocation.current = Number(v) || null;
+                  setLocationId(Number(v));
                 }}
                 disabled={!scan || selectedReservation !== null}
               >
@@ -636,7 +759,7 @@ export function InventoryIssueDesk({ reloadToken = 0 }: InventoryIssueDeskProps)
                 </SelectTrigger>
                 <SelectContent>
                   <SelectItem value="0">{t("issueDesk.location.placeholder")}</SelectItem>
-                  {balances.map((b) => (
+                  {locationOptions.map((b) => (
                     <SelectItem key={b.location_id} value={String(b.location_id)}>
                       {b.warehouse_code}/{b.location_code} —{" "}
                       {t("issueDesk.location.available", { qty: qty(b.available_qty), unit })}
@@ -644,7 +767,7 @@ export function InventoryIssueDesk({ reloadToken = 0 }: InventoryIssueDeskProps)
                   ))}
                 </SelectContent>
               </Select>
-              {scan && balances.length === 0 ? (
+              {scan && locationOptions.length === 0 ? (
                 <p className="text-sm font-medium text-status-warning">
                   {t("issueDesk.location.empty")}
                 </p>
@@ -656,7 +779,11 @@ export function InventoryIssueDesk({ reloadToken = 0 }: InventoryIssueDeskProps)
                 <Label htmlFor="inv-issue-lot">{t("issueDesk.lot.label")}</Label>
                 <Select
                   value={lotChoice}
-                  onValueChange={(v) => v && setLotChoice(v)}
+                  onValueChange={(v) => {
+                    if (!v) return;
+                    chosenLocation.current = effectiveLocationId;
+                    setLotChoice(v);
+                  }}
                   disabled={lots.length === 0}
                 >
                   <SelectTrigger id="inv-issue-lot">
@@ -702,7 +829,11 @@ export function InventoryIssueDesk({ reloadToken = 0 }: InventoryIssueDeskProps)
                   className="tabular-nums"
                   value={quantity}
                   disabled={!scan}
-                  onChange={(e) => setQuantity(e.target.value)}
+                  onChange={(e) => {
+                    typedQuantity.current = true;
+                    setAutoQuantity(false);
+                    setQuantity(e.target.value);
+                  }}
                   aria-describedby={
                     [
                       entryUnitId != null ? "inv-issue-stock-qty" : null,
@@ -720,7 +851,11 @@ export function InventoryIssueDesk({ reloadToken = 0 }: InventoryIssueDeskProps)
                   value={entryUnitId ?? stockUnitId}
                   units={compatibleEntryUnits(units, stockUnitId)}
                   disabled={!scan || stockUnitId == null}
-                  onChange={(next) => setEntryUnitId(next === stockUnitId ? null : next)}
+                  onChange={(next) => {
+                    // A filled quantity is in the stock unit: it means nothing in another one.
+                    clearAutoQuantity();
+                    setEntryUnitId(next === stockUnitId ? null : next);
+                  }}
                 />
               </div>
             </div>
