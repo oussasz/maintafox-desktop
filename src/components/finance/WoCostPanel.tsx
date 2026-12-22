@@ -36,6 +36,8 @@ export interface WoCostPanelProps {
   woId: number;
   /** OT status code; a change reloads the panel (close settles, reopen reverses). */
   status: string;
+  /** Version of the OT record: a saved plan or an assignment re-reads the cost. */
+  rowVersion: number;
 }
 
 const ROWS = [...COST_BUCKETS, "total"] as const;
@@ -66,7 +68,7 @@ export function isNegligibleVariance(
   return Math.abs(variance.amount) < Math.max(0.005, base * 0.02);
 }
 
-export function WoCostPanel({ woId, status }: WoCostPanelProps) {
+export function WoCostPanel({ woId, status, rowVersion }: WoCostPanelProps) {
   const { t } = useTranslation("budget");
   const { formatCurrency, formatNumber, formatDate } = useFormatters();
   const { can } = usePermissions();
@@ -89,10 +91,10 @@ export function WoCostPanel({ woId, status }: WoCostPanelProps) {
     }
   }, [woId]);
 
-  // biome-ignore lint/correctness/useExhaustiveDependencies: a status change re-reads the cost
+  // biome-ignore lint/correctness/useExhaustiveDependencies: a change of the OT re-reads the cost
   useEffect(() => {
     void load();
-  }, [load, status]);
+  }, [load, status, rowVersion]);
 
   // Labour or parts booked on this work order (execution controls) change its actuals: re-read.
   useEffect(() => onWoCostChanged(woId, () => void load()), [woId, load]);
