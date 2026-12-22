@@ -82,7 +82,7 @@ export function lastHandover(delays: WoDelaySegment[]): WoDelaySegment | null {
   return noted[noted.length - 1] ?? null;
 }
 
-/** An instant as the value of a `datetime-local` field (the phone's time zone). */
+/** An instant as local `YYYY-MM-DDTHH:mm` (the phone's time zone). */
 export function toLocalInput(iso: string | null | undefined): string {
   if (!iso) return "";
   const at = new Date(iso);
@@ -91,9 +91,31 @@ export function toLocalInput(iso: string | null | undefined): string {
   return local.toISOString().slice(0, 16);
 }
 
-/** The value of a `datetime-local` field as a UTC instant, or null while incomplete. */
+/** A local `YYYY-MM-DDTHH:mm` as a UTC instant, or null while incomplete. */
 export function fromLocalInput(value: string): string | null {
   if (!value) return null;
   const at = new Date(value);
   return Number.isNaN(at.getTime()) ? null : at.toISOString();
+}
+
+/**
+ * A time of day as typed on the number pad ("0830", "830") or with a separator ("8:30", "08h30"),
+ * as `HH:mm` on the 24-hour clock; null when it is not one.
+ */
+export function parseClock(text: string): string | null {
+  const match = /^(\d{1,2})[:h.,]?(\d{2})$/i.exec(text.trim());
+  if (!match) return null;
+  const hours = Number(match[1]);
+  const minutes = Number(match[2]);
+  if (hours > 23 || minutes > 59) return null;
+  return `${String(hours).padStart(2, "0")}:${match[2]}`;
+}
+
+/** The last `count` calendar days, today first, as `YYYY-MM-DD`. */
+export function recentDays(now: number, count: number): string[] {
+  const today = new Date(now);
+  return Array.from({ length: count }, (_, back) => {
+    const day = new Date(today.getFullYear(), today.getMonth(), today.getDate() - back, 12);
+    return toLocalInput(day.toISOString()).slice(0, 10);
+  });
 }

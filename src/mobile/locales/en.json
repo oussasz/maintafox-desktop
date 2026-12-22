@@ -362,8 +362,6 @@
     "noTime": "No time recorded",
     "addTime": "Add time",
     "correctTime": "Correct my time",
-    "from": "Start",
-    "to": "End",
     "runningHint": "The timer keeps running: only the start time can be corrected.",
     "saveTime": "Save",
     "timeWithoutHours": "Time entered without hours",
@@ -392,7 +390,12 @@
     "timeStillRunning": "The job is paused, but your time is still running.",
     "remainingInvalid": "Enter a number of hours, for example 1.5.",
     "timeWasStopped": "Your time was stopped. Start it again if you keep working.",
-    "noPartsKept": "“No parts used” stayed recorded: have it corrected on a PC if needed."
+    "noPartsKept": "“No parts used” stayed recorded: have it corrected on a PC if needed.",
+    "fromDay": "Start day",
+    "fromTime": "Start time",
+    "toDay": "End day",
+    "toTime": "End time",
+    "timeHint": "24-hour time: 08:30 or 0830."
   },
   "scan": {
     "title": "Scan",

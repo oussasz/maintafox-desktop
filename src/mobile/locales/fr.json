@@ -362,8 +362,6 @@
     "noTime": "Aucun temps saisi",
     "addTime": "Ajouter du temps",
     "correctTime": "Corriger mon temps",
-    "from": "Début",
-    "to": "Fin",
     "runningHint": "Le chronomètre continue : seule l'heure de début se corrige.",
     "saveTime": "Enregistrer",
     "timeWithoutHours": "Temps saisi sans horaires",
@@ -392,7 +390,12 @@
     "timeStillRunning": "La pause est enregistrée, mais votre temps tourne encore.",
     "remainingInvalid": "Saisissez un nombre d'heures, par exemple 1,5.",
     "timeWasStopped": "Votre temps a été arrêté. Relancez-le si vous continuez le travail.",
-    "noPartsKept": "« Aucune pièce utilisée » est resté enregistré : faites-le corriger sur PC si besoin."
+    "noPartsKept": "« Aucune pièce utilisée » est resté enregistré : faites-le corriger sur PC si besoin.",
+    "fromDay": "Jour de début",
+    "fromTime": "Heure de début",
+    "toDay": "Jour de fin",
+    "toTime": "Heure de fin",
+    "timeHint": "Heure sur 24 h : 08:30 ou 0830."
   },
   "scan": {
     "title": "Scanner",

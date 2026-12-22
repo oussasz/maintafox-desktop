@@ -10,6 +10,7 @@ import type { WoExecTask, WoIntervener, WorkOrder } from "@shared/ipc-types";
 
 import { createMobileI18n } from "../i18n";
 import { resetBackStepsForTests } from "../lib/back-steps";
+import { parseClock } from "../lib/execution";
 import { GATE_CODES, reasonText } from "../lib/refusal";
 import { groupOf, plannedSlot, shiftText } from "../lib/schedule";
 import arLocale from "../locales/ar.json";
@@ -310,6 +311,34 @@ describe("executing a work order", () => {
       intervenerId: 9,
       startedAt: "2026-12-22T07:00:00.000Z",
       endedAt: "2026-12-22T08:00:00.000Z",
+    });
+  });
+
+  it("takes a time typed on the number pad, and nothing that is not a time", async () => {
+    expect(["0830", "830", "8:30", "08h30"].map(parseClock)).toEqual(Array(4).fill("08:30"));
+    expect(["", "8", "24:00", "12:60", "midi"].map(parseClock)).toEqual(Array(5).fill(null));
+    await open(engine(order({ status_code: "in_progress" }), { add_labor: () => labour() }));
+    fireEvent.click(await screen.findByRole("button", { name: /Ajouter du temps/ }));
+    const sheet = await screen.findByRole("dialog");
+    const save = within(sheet).getByRole("button", { name: /Enregistrer/ }) as HTMLButtonElement;
+    fireEvent.change(within(sheet).getByLabelText("Heure de début"), { target: { value: "0005" } });
+    fireEvent.change(within(sheet).getByLabelText("Heure de fin"), { target: { value: "25" } });
+    expect(save.disabled).toBe(true);
+    fireEvent.change(within(sheet).getByLabelText("Heure de fin"), { target: { value: "0035" } });
+    fireEvent.click(save);
+    await waitFor(() => expect(calls("add_labor")).toHaveLength(1));
+    const today = new Date();
+    const at = (hours: number, minutes: number) =>
+      new Date(
+        today.getFullYear(),
+        today.getMonth(),
+        today.getDate(),
+        hours,
+        minutes,
+      ).toISOString();
+    expect(argsOf("add_labor")["input"]).toMatchObject({
+      started_at: at(0, 5),
+      ended_at: at(0, 35),
     });
   });
 

@@ -7,15 +7,31 @@ import type { WoIntervener } from "@shared/ipc-types";
 
 import { useMobileT } from "../../i18n";
 import { useBackStep } from "../../lib/back-steps";
-import { entryMillis, fromLocalInput, isOpen, ownEntries, toLocalInput } from "../../lib/execution";
+import {
+  entryMillis,
+  fromLocalInput,
+  isOpen,
+  ownEntries,
+  parseClock,
+  recentDays,
+  toLocalInput,
+} from "../../lib/execution";
 import { formatDuration } from "../../lib/format";
 import { formatDay, formatClock } from "../../lib/schedule";
-import { Actions, Button, Row, Section, Sheet, TextCell } from "../../ui/kit";
+import { Actions, Button, PickerRow, Row, Section, Sheet, TextCell } from "../../ui/kit";
 
 import { RefusalBanner } from "./RefusalBanner";
 import type { RunAction } from "./run-action";
 
 type Editing = { entry: WoIntervener } | { entry: null };
+
+/** How far back a day can be picked for one's own time (the entry's own day is always offered). */
+const DAYS_BACK = 31;
+
+interface Moment {
+  day: string;
+  time: string;
+}
 
 /**
  * The person's own work time on this work order, with the correction of an entry (a timer started
@@ -45,17 +61,34 @@ export function MyTimeSection({
 }) {
   const { t, language } = useMobileT();
   const [editing, setEditing] = useState<Editing | null>(null);
-  const [from, setFrom] = useState("");
-  const [to, setTo] = useState("");
+  const [from, setFrom] = useState<Moment>({ day: "", time: "" });
+  const [to, setTo] = useState<Moment>({ day: "", time: "" });
   const close = () => setEditing(null);
   useBackStep(editing !== null, close);
 
   const entries = ownEntries(labor, userId);
   if (!canRecord && entries.length === 0) return null;
 
+  /** The stored instant as a day and a time; today and no time when there is none. */
+  const moment = (iso: string | null | undefined): Moment => {
+    const [day, time] = toLocalInput(iso).split("T");
+    return day ? { day, time: time ?? "" } : { day: recentDays(now, 1)[0] ?? "", time: "" };
+  };
+  const instant = (m: Moment): string | null => {
+    const clock = parseClock(m.time);
+    return clock ? fromLocalInput(`${m.day}T${clock}`) : null;
+  };
+  const dayOptions = (chosen: string) => {
+    const days = recentDays(now, DAYS_BACK);
+    return (days.includes(chosen) || !chosen ? days : [...days, chosen]).map((day) => ({
+      value: day,
+      label: formatDay(new Date(`${day}T12:00`), language, t, now),
+    }));
+  };
+
   const open = (next: Editing) => {
-    setFrom(toLocalInput(next.entry?.started_at));
-    setTo(toLocalInput(next.entry?.ended_at));
+    setFrom(moment(next.entry?.started_at));
+    setTo(moment(next.entry?.ended_at));
     clearRefusal();
     setEditing(next);
   };
@@ -63,8 +96,8 @@ export function MyTimeSection({
   /** An entry without an end (a running timer) keeps none: only its start is corrected. */
   const running = editing?.entry != null && !editing.entry.ended_at;
   const counting = editing?.entry != null && isOpen(editing.entry);
-  const start = fromLocalInput(from);
-  const end = fromLocalInput(to);
+  const start = instant(from);
+  const end = instant(to);
   const complete = start !== null && (running || end !== null);
 
   const save = async () => {
@@ -141,22 +174,40 @@ export function MyTimeSection({
         closeLabel={t("common.close")}
       >
         <RefusalBanner lines={refusal} />
-        <Section footer={counting ? t("exec.runningHint") : undefined}>
-          <TextCell
-            label={t("exec.from")}
-            type="datetime-local"
-            value={from}
-            onChange={(e) => setFrom(e.target.value)}
+        <Section footer={counting ? t("exec.runningHint") : t("exec.timeHint")}>
+          <PickerRow
+            label={t("exec.fromDay")}
+            placeholder={t("common.choose")}
+            options={dayOptions(from.day)}
+            value={from.day}
+            onChange={(day) => setFrom((m) => ({ ...m, day }))}
           />
-          {running ? null : (
-            <TextCell
-              label={t("exec.to")}
-              type="datetime-local"
-              value={to}
-              onChange={(e) => setTo(e.target.value)}
-            />
-          )}
+          <TextCell
+            label={t("exec.fromTime")}
+            inputMode="numeric"
+            placeholder="08:30"
+            value={from.time}
+            onChange={(e) => setFrom((m) => ({ ...m, time: e.target.value }))}
+          />
         </Section>
+        {running ? null : (
+          <Section>
+            <PickerRow
+              label={t("exec.toDay")}
+              placeholder={t("common.choose")}
+              options={dayOptions(to.day)}
+              value={to.day}
+              onChange={(day) => setTo((m) => ({ ...m, day }))}
+            />
+            <TextCell
+              label={t("exec.toTime")}
+              inputMode="numeric"
+              placeholder="17:00"
+              value={to.time}
+              onChange={(e) => setTo((m) => ({ ...m, time: e.target.value }))}
+            />
+          </Section>
+        )}
         <Actions>
           <Button variant="go" disabled={busy || !complete} onClick={() => void save()}>
             {t("exec.saveTime")}
