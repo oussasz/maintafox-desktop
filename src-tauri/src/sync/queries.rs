@@ -2112,6 +2112,87 @@ async fn ensure_conflict_kind_allows(
     Ok(())
 }
 
+/// Refuses to send this PC's version of a user account when the person asking for it (`user_id`) is
+/// that user and the server's version holds another password. The server gives them a new signing key
+/// only for the password it holds, so that version, theirs to sign, could never be signed here and
+/// everything they do next would wait behind it without a message. Two hashes of the same password
+/// differ too (salted) and are refused alike. The version of someone else is not concerned: the person
+/// who keeps it signs it.
+///
+/// The server's version is the newest one known here and not applied: the one `conflict` carries, or
+/// one received since. With none, the account is sent as it is: a change of their own password that
+/// the server refused may be sent again.
+async fn ensure_own_account_can_be_sent(
+    conn: &impl ConnectionTrait,
+    user_id: i64,
+    entity_type: &str,
+    entity_sync_id: &str,
+    conflict: Option<&SyncConflictRecord>,
+) -> AppResult<()> {
+    if entity_type != "user_accounts" {
+        return Ok(());
+    }
+    let Some(own) = conn
+        .query_one(Statement::from_sql_and_values(
+            DatabaseBackend::Sqlite,
+            "SELECT password_hash FROM user_accounts WHERE id = ? AND entity_sync_id = ?",
+            [user_id.into(), entity_sync_id.into()],
+        ))
+        .await?
+    else {
+        return Ok(());
+    };
+    let held: Option<String> = own
+        .try_get("", "password_hash")
+        .map_err(|e| decode_err("password_hash", e))?;
+    let synced = synced_row_version(conn, entity_type, entity_sync_id)
+        .await?
+        .map_or(0, |(version, _)| version);
+    let received = conn
+        .query_one(Statement::from_sql_and_values(
+            DatabaseBackend::Sqlite,
+            "SELECT row_version, payload_json FROM sync_inbox
+             WHERE entity_type = ? AND entity_sync_id = ? AND row_version > ?
+             ORDER BY row_version DESC, id DESC LIMIT 1",
+            [entity_type.into(), entity_sync_id.into(), synced.into()],
+        ))
+        .await?;
+    let mut server: Option<(i64, Option<String>)> = match received {
+        Some(row) => Some((
+            row.try_get("", "row_version")
+                .map_err(|e| decode_err("row_version", e))?,
+            row.try_get("", "payload_json")
+                .map_err(|e| decode_err("payload_json", e))?,
+        )),
+        None => None,
+    };
+    if let Some((conflict, version)) = conflict.and_then(|c| c.inbound_row_version.map(|v| (c, v))) {
+        if version >= synced && server.as_ref().is_none_or(|(newest, _)| version >= *newest) {
+            server = Some((version, conflict.inbound_payload_json.clone()));
+        }
+    }
+    let on_server = server
+        .and_then(|(_, payload)| payload)
+        .and_then(|payload| serde_json::from_str::<serde_json::Value>(&payload).ok())
+        .and_then(|payload| {
+            payload
+                .get("password_hash")
+                .and_then(serde_json::Value::as_str)
+                .map(str::to_string)
+        });
+    if on_server.is_some() && on_server != held {
+        return Err(AppError::ValidationFailed(vec![
+            "GATE_SYNC_OWN_ACCOUNT_PASSWORD_DIFFERS: Envoi refusé : sur le serveur, votre compte n'a pas le mot de \
+             passe de ce poste (changé sur un autre poste, ou ici sans que le serveur l'ait accepté). Prenez la \
+             version du serveur, reconnectez-vous avec le mot de passe du serveur, puis refaites votre modification. \
+             (The password of your account on the server is not the one of this PC: take the server's version, sign \
+             in again with the password the server has, then redo your change.)"
+                .to_string(),
+        ]));
+    }
+    Ok(())
+}
+
 /// Resolves a sync conflict with the person's choice. Every choice needs a reason of at least
 /// [`crate::settings::catalog::MIN_REASON_CHARS`] characters (trimmed, counted in characters),
 /// stored on the conflict and written with the choice to the audit trail
@@ -2178,6 +2259,14 @@ pub async fn resolve_sync_conflict(
     let mut renumbered = None;
     match input.action.as_str() {
         "accept_local" => {
+            ensure_own_account_can_be_sent(
+                &tx,
+                user_id,
+                &conflict.entity_type,
+                &conflict.entity_sync_id,
+                Some(&conflict),
+            )
+            .await?;
             // A planning four-eyes refusal: the right at the site, and a refused row new here stored
             // in its refused form before it is sent (`planning::sync_check::keep_planning_plan`).
             if planning_conflict(&conflict.conflict_type) {
@@ -2501,6 +2590,23 @@ pub async fn replay_sync_failures(
                 }
             }
             if let Some(outbox_id) = resend {
+                let item = tx
+                    .query_one(Statement::from_sql_and_values(
+                        DatabaseBackend::Sqlite,
+                        "SELECT entity_type, entity_sync_id FROM sync_outbox
+                         WHERE id = ? AND status IN ('rejected', 'dead_letter')",
+                        [outbox_id.into()],
+                    ))
+                    .await?;
+                if let Some(item) = item {
+                    let entity_type: String = item
+                        .try_get("", "entity_type")
+                        .map_err(|e| decode_err("entity_type", e))?;
+                    let entity_sync_id: String = item
+                        .try_get("", "entity_sync_id")
+                        .map_err(|e| decode_err("entity_sync_id", e))?;
+                    ensure_own_account_can_be_sent(&tx, user_id, &entity_type, &entity_sync_id, None).await?;
+                }
                 let result = tx
                     .execute(Statement::from_sql_and_values(
                         DatabaseBackend::Sqlite,

@@ -211,3 +211,31 @@ async fn one_key_per_password() {
     let enrolled = current_local_key(&db, user_id).await.expect("read").expect("current");
     assert!(enrolled.enrolled_at.is_some());
 }
+
+/// A replaced key stays held beside the new one until the session ends, and no longer.
+#[test]
+fn a_replaced_key_is_released_with_the_session() {
+    let key = || generate_wrapped("pw-one-123", "user-r").expect("key").0;
+    let ids = || {
+        held_keys("user-r")
+            .iter()
+            .map(|k| k.key_id().to_string())
+            .collect::<Vec<_>>()
+    };
+    let end = chrono::Utc::now() + chrono::TimeDelta::hours(1);
+    release_session_keys();
+    let first = hold_session_key(key(), end).key_id().to_string();
+    let second = hold_replacement_key(key(), end).key_id().to_string();
+    assert_eq!(ids(), vec![first, second.clone()]);
+    assert_eq!(held_key("user-r").expect("current").key_id(), second);
+    assert!(held_keys("user-other").is_empty());
+    release_session_keys();
+    assert!(ids().is_empty());
+
+    // The session's expiry ends both.
+    hold_session_key(key(), chrono::Utc::now() + chrono::TimeDelta::milliseconds(300));
+    hold_replacement_key(key(), chrono::Utc::now() + chrono::TimeDelta::milliseconds(300));
+    std::thread::sleep(std::time::Duration::from_millis(400));
+    assert!(ids().is_empty());
+    release_session_keys();
+}

@@ -296,6 +296,8 @@ pub(crate) async fn change_password_impl(state: &AppState, payload: ChangePasswo
     if !ok {
         return Err(AppError::Auth("Le mot de passe actuel est incorrect.".into()));
     }
+    // Only once the current password is proved: before, it would tell whether a guess is right.
+    crate::commands::auth::refuse_unchanged_password(new_password, &stored_hash)?;
 
     // Hash and save new password
     let new_hash = password::hash_password(new_password)?;
@@ -303,7 +305,13 @@ pub(crate) async fn change_password_impl(state: &AppState, payload: ChangePasswo
     // The new password and the session rotation in one transaction: the account's other
     // sessions close (other devices included: the change travels with the account); this one
     // continues on a new stored row.
-    session_manager::change_password_and_rotate(&state.db, &state.session, user.user_id, &new_hash, false).await?;
+    let change = session_manager::OwnPasswordChange {
+        new_password,
+        new_hash: &new_hash,
+        current_password: Some(&payload.current_password),
+        clear_forced_change: false,
+    };
+    session_manager::change_password_and_rotate(&state.db, &state.session, user.user_id, change).await?;
 
     crate::audit::emit(
         &state.db,

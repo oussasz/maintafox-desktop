@@ -982,6 +982,16 @@ fn caller_for(user_id: i64, username: &str) -> AuthenticatedUser {
     }
 }
 
+/// The user's own password change (`change_password_and_rotate`), given its stored hash.
+fn own_change(new_hash: &str, forced: bool) -> crate::auth::session_manager::OwnPasswordChange<'_> {
+    crate::auth::session_manager::OwnPasswordChange {
+        new_password: "Own-Password-2026!",
+        new_hash,
+        current_password: None,
+        clear_forced_change: forced,
+    }
+}
+
 async fn open_session(state: &AppState, db: &DatabaseConnection, user: i64, name: &str) -> String {
     let session_id = {
         let mut sm = state.session.write().await;
@@ -2111,7 +2121,7 @@ async fn a_password_change_and_its_session_rotation_commit_together() {
 
     // The new session row cannot be written: nothing changes, not even the password.
     block_session_rows(&db, true).await;
-    let failed = change_password_and_rotate(&db, &state.session, uid, "new-hash", false).await;
+    let failed = change_password_and_rotate(&db, &state.session, uid, own_change("new-hash", false)).await;
     assert!(failed.is_err(), "{failed:?}");
     assert_eq!(hash().await, "x", "no password written without its rotation");
     assert_eq!(revoked(session_id.clone()).await, 0, "the current session stays open");
@@ -2121,7 +2131,7 @@ async fn a_password_change_and_its_session_rotation_commit_together() {
     );
 
     block_session_rows(&db, false).await;
-    change_password_and_rotate(&db, &state.session, uid, "new-hash", false)
+    change_password_and_rotate(&db, &state.session, uid, own_change("new-hash", false))
         .await
         .expect("change");
     assert_eq!(hash().await, "new-hash");
@@ -2590,7 +2600,7 @@ async fn every_local_password_and_status_write_names_its_author() {
     let uid = i32::try_from(worker).unwrap();
     for forced in [true, false] {
         open_session(&state, &db, worker, "authored_worker").await;
-        change_password_and_rotate(&db, &state.session, uid, "own-hash", forced)
+        change_password_and_rotate(&db, &state.session, uid, own_change("own-hash", forced))
             .await
             .expect("own change");
         assert_eq!(authors(worker).await.0, Some(worker), "forced: {forced}");
