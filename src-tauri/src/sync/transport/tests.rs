@@ -54,6 +54,11 @@ enum Reply {
     Bytes { status: u16, body: Vec<u8> },
     /// Close the connection without answering (the server may have processed the request).
     Drop,
+    /// `then`, sent once `until` fires: what the test does meanwhile happens with the request in flight.
+    Held {
+        until: tokio::sync::oneshot::Receiver<()>,
+        then: Box<Reply>,
+    },
 }
 
 fn ok(body: Value) -> Reply {
@@ -143,7 +148,15 @@ async fn serve_connection(mut socket: TcpStream, state: Arc<StubState>) {
         (handler)(&recorded)
     };
     state.requests.lock().expect("requests").push(recorded);
+    let reply = match reply {
+        Reply::Held { until, then } => {
+            let _ = until.await;
+            *then
+        }
+        other => other,
+    };
     match reply {
+        Reply::Held { .. } => unreachable!("an answer is held once"),
         Reply::Drop => {}
         Reply::Bytes { status, body } => {
             let head = format!(
@@ -1738,7 +1751,7 @@ mod phone_removal {
         let db = enrolled_phone(true).await;
         let stub = start_stub(|req| match req.path.as_str() {
             EXCHANGE => ok(exchange_answer("v2.start", vec![], vec![], false)),
-            PROBE => ok(json!({ "is_initialized": true })),
+            PROBE => ok(json!({ "tenant_id": "tenant-1", "is_initialized": true })),
             _ => status(404, json!({ "error": "not_found" })),
         })
         .await;
@@ -2288,7 +2301,9 @@ mod phone_removal {
         let stub = start_stub(move |req| match req.path.as_str() {
             EXCHANGE if flag.load(std::sync::atomic::Ordering::SeqCst) => acked(req),
             EXCHANGE => status(403, json!({ "error": "activation_revoked" })),
-            PROBE if flag.load(std::sync::atomic::Ordering::SeqCst) => ok(json!({ "is_initialized": true })),
+            PROBE if flag.load(std::sync::atomic::Ordering::SeqCst) => {
+                ok(json!({ "tenant_id": "tenant-1", "is_initialized": true }))
+            }
             PROBE => status(403, json!({ "error": "activation_revoked" })),
             _ => status(404, json!({ "error": "not_found" })),
         })
@@ -2383,7 +2398,10 @@ mod phone_licence_contact {
         stored_licence_record_for_tests, sync_activation_bearer_token, ProductLicenseActivationStatus,
     };
     use crate::sync::transport::removal::{self, RemovalKind};
-    use crate::sync::transport::worker::{LicenseSyncAccess, BLOCKER_OFFLINE_GRACE_EXPIRED};
+    use crate::sync::transport::worker::{
+        LicenseSyncAccess, BLOCKER_NOT_LICENSED, BLOCKER_OFFLINE_GRACE_EXPIRED, BLOCKER_PHONE_LOCKED,
+        REMOVAL_PROBE_INTERVAL,
+    };
 
     /// The licence default (`offline_grace_hours`).
     const GRACE_HOURS: u32 = 72;
@@ -2469,6 +2487,29 @@ mod phone_licence_contact {
             assert!(renewed >= started, "{date} is the time of this check");
         }
         assert_eq!(after, before, "status, terms, token and enrolment untouched");
+    }
+
+    #[tokio::test]
+    async fn a_phone_that_keeps_syncing_renews_its_contact_again_every_quarter_of_an_hour() {
+        let db = phone_last_seen(&hours_ago(71)).await;
+        let stub = start_stub(|req| match req.path.as_str() {
+            EXCHANGE => acked(req),
+            PROBE => accepted(),
+            _ => status(404, json!({ "error": "not_found" })),
+        })
+        .await;
+        let (worker, _) = licensed_worker(&db, &stub.base_url, test_timing(), true);
+        worker.cycle_once().await;
+        let first = take_contact(&mut stored(&db).await).0;
+        worker.cycle_once().await;
+        assert_eq!(take_contact(&mut stored(&db).await).0, first, "not at every cycle");
+
+        worker.age_removal_probe(REMOVAL_PROBE_INTERVAL);
+        worker.cycle_once().await;
+        assert_eq!(stub.requests_to(PROBE).len(), 2);
+        let second = take_contact(&mut stored(&db).await).0;
+        let at = |date: &Value| chrono::DateTime::parse_from_rfc3339(date.as_str().expect("date")).expect("RFC 3339");
+        assert!(at(&second) > at(&first), "{second} after {first}");
     }
 
     #[tokio::test]
@@ -2597,6 +2638,212 @@ mod phone_licence_contact {
 
         cancel.cancel();
         let _ = tokio::time::timeout(Duration::from_secs(5), task).await;
+    }
+
+    /// Unanswered checks slow down, and once the server accepts the phone, sync retries as if they
+    /// had never happened.
+    #[tokio::test]
+    async fn past_the_grace_unanswered_checks_slow_down_and_do_not_delay_the_sync_after_them() {
+        let db = phone_last_seen(LONG_AGO).await;
+        let stub = start_stub(|_| status(503, json!({ "error": "unavailable" }))).await;
+        let timing = SyncTiming {
+            blocked_recheck: Duration::from_secs(60),
+            retry_base: Duration::from_secs(2),
+            retry_max: Duration::from_secs(300),
+            ..test_timing()
+        };
+        let (worker, handle) = licensed_worker(&db, &stub.base_url, timing, true);
+        let mut waits = Vec::new();
+        for _ in 0..5 {
+            let (outcome, wait) = worker.cycle_once().await;
+            assert!(is_grace_expired(&outcome), "{outcome:?}");
+            waits.push(wait);
+        }
+        assert!(waits[0] <= Duration::from_secs(75), "{waits:?}");
+        assert!(waits[4] >= Duration::from_secs(225), "{waits:?}");
+        assert!(waits.iter().all(|w| *w <= Duration::from_secs(300)), "{waits:?}");
+
+        stub.set_handler(|req| match req.path.as_str() {
+            PROBE => accepted(),
+            _ => status(503, json!({ "error": "unavailable" })),
+        });
+        let (outcome, wait) = worker.cycle_once().await;
+        assert!(matches!(outcome, CycleOutcome::Retry { .. }), "{outcome:?}");
+        assert_eq!(handle.status().consecutive_failures, 1, "the sync's own first failure");
+        assert!(wait <= Duration::from_secs(3), "{wait:?}");
+    }
+
+    /// The entitlement of the licence ran out too (`LicenseSyncAccess` then answers "not licensed"
+    /// before it looks at the grace).
+    async fn expire_entitlement(db: &DatabaseConnection) {
+        exec(
+            db,
+            "INSERT INTO entitlement_envelopes (envelope_id, lineage_version, issuer, key_id, signature_alg, tier,
+                 state, channel, machine_slots, feature_flags_json, capabilities_json, policy_json, issued_at,
+                 valid_from, valid_until, offline_grace_until, payload_hash, signature, verified_at,
+                 verification_result)
+             VALUES ('env-expired', 1, 'test', 'test', 'ed25519', 'professional', 'active', 'stable', 5, '{}', '{}',
+                 '{}', '2019-01-01T00:00:00Z', '2019-01-01T00:00:00Z', '2020-01-01T00:00:00Z',
+                 '2020-01-04T00:00:00Z', 'hash', 'signature', '2019-01-01T00:00:00Z', 'verified')",
+            vec![],
+        )
+        .await;
+    }
+
+    #[tokio::test]
+    async fn past_the_grace_with_an_expired_entitlement_the_phone_still_asks_but_never_syncs() {
+        let db = phone_last_seen(LONG_AGO).await;
+        expire_entitlement(&db).await;
+        let before = stored(&db).await;
+        let stub = start_stub(|_| status(503, json!({ "error": "unavailable" }))).await;
+        let timing = SyncTiming {
+            blocked_recheck: Duration::from_secs(600),
+            ..test_timing()
+        };
+        let (worker, handle) = licensed_worker(&db, &stub.base_url, timing, true);
+        let (outcome, _) = worker.cycle_once().await;
+        assert!(
+            matches!(&outcome, CycleOutcome::Blocked { reason, .. } if reason == BLOCKER_NOT_LICENSED),
+            "{outcome:?}"
+        );
+        assert_eq!(stub.requests_to(PROBE).len(), 1, "asked all the same");
+        assert_eq!(stored(&db).await, before);
+
+        // The return of the network brings the next check forward for this phone too.
+        let commands = handle.take_receiver().expect("receiver");
+        let cancel = CancellationToken::new();
+        let task = tokio::spawn(worker.run(commands, cancel.clone()));
+        let probes_reach = |n: usize| {
+            let stub = &stub;
+            async move {
+                tokio::time::timeout(Duration::from_secs(10), async {
+                    while stub.requests_to(PROBE).len() < n {
+                        tokio::time::sleep(Duration::from_millis(10)).await;
+                    }
+                })
+                .await
+                .is_ok()
+            }
+        };
+        assert!(probes_reach(2).await, "the running worker's first cycle");
+        stub.set_handler(|_| accepted());
+        handle.send(SyncCommand::NetworkOnline);
+        assert!(probes_reach(3).await, "long before the ten-minute re-check");
+        let renewed = tokio::time::timeout(Duration::from_secs(10), async {
+            while stored(&db).await == before {
+                tokio::time::sleep(Duration::from_millis(10)).await;
+            }
+        })
+        .await;
+        assert!(renewed.is_ok(), "contact renewed: the licence screen opens");
+        cancel.cancel();
+        let _ = tokio::time::timeout(Duration::from_secs(5), task).await;
+        assert!(
+            stub.requests_to(EXCHANGE).is_empty(),
+            "the entitlement still stops sync"
+        );
+    }
+
+    #[tokio::test]
+    async fn past_the_grace_with_an_expired_entitlement_a_removal_is_still_learned() {
+        let db = phone_last_seen(LONG_AGO).await;
+        expire_entitlement(&db).await;
+        let stub = start_stub(|_| status(403, json!({ "error": "device_wipe_required" }))).await;
+        let (worker, _) = licensed_worker(&db, &stub.base_url, test_timing(), true);
+        let (_, wait) = worker.cycle_once().await;
+        assert_eq!(wait, Duration::ZERO, "the removal starts at once");
+        let pending = removal::pending(&db).await.expect("read").expect("removal recorded");
+        assert_eq!(pending.kind, RemovalKind::Removed);
+    }
+
+    /// Only the licence server's own answer lifts the lock of a phone refused without the erase marker.
+    #[tokio::test]
+    async fn past_the_grace_a_locked_phone_accepted_again_is_unlocked_renewed_and_syncs() {
+        let db = phone_last_seen(LONG_AGO).await;
+        removal::record(&db, RemovalKind::RevokedUnconfirmed)
+            .await
+            .expect("locked");
+        let staged = stage_team(&db, "team-locked").await;
+        let before = stored(&db).await;
+        let others: [fn() -> Reply; 3] = [
+            || Reply::Bytes {
+                status: 200,
+                body: b"<html>Sign in to the network</html>".to_vec(),
+            },
+            || ok(json!({ "is_initialized": true })),
+            || ok(json!({ "tenant_id": "tenant-2", "is_initialized": true })),
+        ];
+        let stub = start_stub(|_| status(503, json!({ "error": "unavailable" }))).await;
+        let (worker, _) = licensed_worker(&db, &stub.base_url, test_timing(), true);
+        for other in others {
+            stub.set_handler(move |_| other());
+            let (outcome, _) = worker.cycle_once().await;
+            assert!(
+                matches!(&outcome, CycleOutcome::Blocked { reason, .. } if reason == BLOCKER_PHONE_LOCKED),
+                "{outcome:?}"
+            );
+            assert!(removal::pending(&db).await.expect("read").is_some(), "still locked");
+            assert_eq!(stored(&db).await, before);
+        }
+
+        stub.set_handler(|req| match req.path.as_str() {
+            EXCHANGE => acked(req),
+            PROBE => accepted(),
+            _ => status(404, json!({ "error": "not_found" })),
+        });
+        let (outcome, _) = worker.cycle_once().await;
+        assert!(matches!(outcome, CycleOutcome::Synced { .. }), "{outcome:?}");
+        assert_eq!(removal::pending(&db).await.expect("read"), None, "lock lifted");
+        assert_ne!(stored(&db).await, before, "contact renewed");
+        assert_eq!(outbox_status(&db, staged.id).await, "acked");
+    }
+
+    /// The token is replaced (a new activation) while the server answers for the old one.
+    #[tokio::test]
+    async fn an_answer_for_a_token_replaced_meanwhile_renews_nothing() {
+        const NEW_TOKEN: &str = "device-token-new";
+        let db = phone_last_seen(LONG_AGO).await;
+        let (release, until) = tokio::sync::oneshot::channel();
+        let mut until = Some(until);
+        let stub = start_stub(move |req| match req.path.as_str() {
+            EXCHANGE => acked(req),
+            PROBE => match until.take() {
+                Some(until) => Reply::Held {
+                    until,
+                    then: Box::new(accepted()),
+                },
+                None => accepted(),
+            },
+            _ => status(404, json!({ "error": "not_found" })),
+        })
+        .await;
+        let (worker, _) = licensed_worker(&db, &stub.base_url, test_timing(), true);
+        let ((outcome, _), replaced) = tokio::join!(worker.cycle_once(), async {
+            while stub.requests_to(PROBE).is_empty() {
+                tokio::time::sleep(Duration::from_millis(5)).await;
+            }
+            edit_licence_record_for_tests(&db, |record| {
+                if let Some(claim) = record.activation_claim.as_mut() {
+                    claim.activation_token = NEW_TOKEN.to_string();
+                }
+            })
+            .await
+            .expect("token replaced");
+            let replaced = stored(&db).await;
+            release.send(()).expect("answer released");
+            replaced
+        });
+        assert!(is_grace_expired(&outcome), "{outcome:?}");
+        assert_eq!(stored(&db).await, replaced, "the old token's answer renews nothing");
+        assert!(stub.requests_to(EXCHANGE).is_empty());
+
+        let (outcome, _) = worker.cycle_once().await;
+        assert!(matches!(outcome, CycleOutcome::Synced { .. }), "{outcome:?}");
+        assert_eq!(
+            stub.requests_to(PROBE)[1].header("authorization"),
+            Some(format!("Bearer {NEW_TOKEN}").as_str()),
+            "asked again with the new one"
+        );
     }
 
     #[tokio::test]

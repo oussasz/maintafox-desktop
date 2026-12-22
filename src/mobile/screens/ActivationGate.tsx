@@ -93,13 +93,22 @@ export function ActivationGate({ children }: { children: ReactNode }) {
   const requestedJoin = useRef(false);
   const [slow, setSlow] = useState(false);
   const [recheckAt, setRecheckAt] = useState<number | null>(null);
+  // Only the latest state check may change the screen: a late answer to an earlier one must not
+  // replace the open app. `refreshing`: the latest is still waiting (the polls then ask nothing).
+  const latestRefresh = useRef(0);
+  const refreshing = useRef(false);
 
   const refresh = useCallback(async () => {
+    latestRefresh.current += 1;
+    const mine = latestRefresh.current;
+    const superseded = () => mine !== latestRefresh.current;
+    refreshing.current = true;
     try {
       const onboarding = await withUiDeadline(
         getProductLicenseOnboardingState(),
         "activation.state",
       );
+      if (superseded()) return;
       if (onboarding.complete && onboarding.status === LICENCE_CHECK_NEEDED) {
         setPhase((current) =>
           current.kind === "licenceCheck" ? current : { kind: "licenceCheck" },
@@ -120,6 +129,7 @@ export function ActivationGate({ children }: { children: ReactNode }) {
         return;
       }
       const bootstrap = await withUiDeadline(getActivationBootstrapState(), "activation.state");
+      if (superseded()) return;
       switch (bootstrap.plant_join) {
         case null:
           setPhase({ kind: "enrol", denied: null });
@@ -135,6 +145,7 @@ export function ActivationGate({ children }: { children: ReactNode }) {
           );
       }
     } catch (err) {
+      if (superseded()) return;
       const error = toUserError(err, "activation.state", "activation");
       // While the plant is downloading, a failed check keeps the download screen with a banner; the
       // licence check screen stays as it is and asks again.
@@ -142,8 +153,15 @@ export function ActivationGate({ children }: { children: ReactNode }) {
         if (current.kind === "plant") return { ...current, actionError: error };
         return current.kind === "licenceCheck" ? current : { kind: "error", error };
       });
+    } finally {
+      if (!superseded()) refreshing.current = false;
     }
   }, []);
+
+  /** A periodic check: skipped while the previous one still waits for its answer. */
+  const poll = useCallback(() => {
+    if (!refreshing.current) void refresh();
+  }, [refresh]);
 
   useEffect(() => {
     void refresh();
@@ -175,9 +193,9 @@ export function ActivationGate({ children }: { children: ReactNode }) {
 
   useEffect(() => {
     if (plantJoin !== "joining") return;
-    const timer = setInterval(() => void refresh(), JOIN_POLL_MS);
+    const timer = setInterval(poll, JOIN_POLL_MS);
     return () => clearInterval(timer);
-  }, [plantJoin, refresh]);
+  }, [plantJoin, poll]);
 
   // The engine asks the licence server; this screen follows its answer, and tells it at once when the
   // network is back or the person asks for a check.
@@ -190,13 +208,13 @@ export function ActivationGate({ children }: { children: ReactNode }) {
   }, []);
   useEffect(() => {
     if (!checkingLicence) return;
-    const timer = setInterval(() => void refresh(), JOIN_POLL_MS);
+    const timer = setInterval(poll, JOIN_POLL_MS);
     window.addEventListener("online", recheckLicence);
     return () => {
       clearInterval(timer);
       window.removeEventListener("online", recheckLicence);
     };
-  }, [checkingLicence, refresh, recheckLicence]);
+  }, [checkingLicence, poll, recheckLicence]);
   useEffect(() => {
     if (recheckAt === null) return;
     const timer = setTimeout(() => setRecheckAt(null), LICENCE_RECHECK_MS);

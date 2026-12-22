@@ -483,6 +483,86 @@ describe("a licence not checked for longer than the offline grace", () => {
     expect(wakeCalls()).toHaveLength(2);
   });
 
+  /** An engine answer the test gives when it wants. */
+  function heldAnswer() {
+    let give: (value: unknown) => void = () => undefined;
+    const answer = new Promise<unknown>((resolve) => {
+      give = resolve;
+    });
+    return { answer, give: (value: unknown) => give(value) };
+  }
+  const stateCalls = () =>
+    mockInvoke.mock.calls.filter(([cmd]) => cmd === "get_product_license_onboarding_state");
+
+  it("a slow state check is waited for, never doubled by the next poll", async () => {
+    const slowAnswer = heldAnswer();
+    let calls = 0;
+    renderGate({
+      get_product_license_onboarding_state: () => {
+        calls += 1;
+        if (calls === 1) return GRACE_EXPIRED;
+        return calls === 2 ? slowAnswer.answer : ACTIVATED;
+      },
+      get_activation_bootstrap_state: () => SIGN_IN,
+    });
+    await advance(0);
+    await advance(9000);
+    expect(stateCalls()).toHaveLength(2);
+    expectLicenceCheckScreen();
+
+    slowAnswer.give(GRACE_EXPIRED);
+    await advance(0);
+    expectLicenceCheckScreen();
+    await advance(3000);
+    expect(screen.getByText("FLOW")).toBeInTheDocument();
+  });
+
+  it("a late answer to an earlier check never replaces the open app", async () => {
+    const late = heldAnswer();
+    let calls = 0;
+    renderGate({
+      get_product_license_onboarding_state: () => {
+        calls += 1;
+        return calls === 2 ? late.answer : ACTIVATED;
+      },
+      // The first check finds the plant not received yet; the screen then joins it by itself.
+      get_activation_bootstrap_state: () =>
+        calls === 1 ? { ...SIGN_IN, plant_join: "connection_needed" } : SIGN_IN,
+      request_plant_join: () => null,
+    });
+    await advance(0);
+    expect(stateCalls()).toHaveLength(2);
+    fireEvent.click(screen.getByRole("button", { name: "Réessayer" }));
+    await advance(0);
+    expect(screen.getByText("FLOW")).toBeInTheDocument();
+
+    late.give(GRACE_EXPIRED);
+    await advance(0);
+    expect(screen.getByText("FLOW")).toBeInTheDocument();
+    expect(screen.queryByText("Vérification de la licence nécessaire")).toBeNull();
+  });
+
+  it("once open, neither the poll nor the return of the network asks anything more", async () => {
+    let checked = false;
+    renderGate({
+      get_product_license_onboarding_state: () => (checked ? ACTIVATED : GRACE_EXPIRED),
+      get_activation_bootstrap_state: () => SIGN_IN,
+      report_network_online: () => null,
+    });
+    await advance(0);
+    fireEvent(window, new Event("online"));
+    await advance(0);
+    expect(wakeCalls()).toHaveLength(1);
+    checked = true;
+    await advance(3000);
+    expect(screen.getByText("FLOW")).toBeInTheDocument();
+
+    const calls = mockInvoke.mock.calls.length;
+    fireEvent(window, new Event("online"));
+    await advance(60_000);
+    expect(mockInvoke.mock.calls).toHaveLength(calls);
+  });
+
   it("a failed recheck keeps the screen", async () => {
     let failing = false;
     renderGate({
