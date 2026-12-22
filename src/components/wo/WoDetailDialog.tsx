@@ -283,7 +283,9 @@ export function WoDetailDialog({
             <div className="flex items-start justify-between gap-4">
               <div className="space-y-1 min-w-0">
                 <DialogTitle className="text-lg font-bold flex items-center gap-2">
-                  <span className="text-muted-foreground font-mono text-base">{wo.code}</span>
+                  <span className="shrink-0 whitespace-nowrap font-mono text-base text-muted-foreground">
+                    {wo.code}
+                  </span>
                   <span className="truncate">{wo.title}</span>
                 </DialogTitle>
                 <DialogDescription className="text-sm text-muted-foreground line-clamp-2">

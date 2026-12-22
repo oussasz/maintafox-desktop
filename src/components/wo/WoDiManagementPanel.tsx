@@ -70,7 +70,9 @@ export function WoDiManagementPanel() {
                 key={wo.id}
                 className="flex items-center gap-3 px-4 py-2.5 text-xs hover:bg-muted/50"
               >
-                <span className="font-mono text-muted-foreground shrink-0 w-[90px]">{wo.code}</span>
+                <span className="min-w-[90px] shrink-0 whitespace-nowrap font-mono text-muted-foreground">
+                  {wo.code}
+                </span>
                 <span className="truncate min-w-0 flex-1 font-medium">{wo.title}</span>
                 <span className="shrink-0 max-w-[120px] flex justify-end">
                   <LinkedEntityBadge

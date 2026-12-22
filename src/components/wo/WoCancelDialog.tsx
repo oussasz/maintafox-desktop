@@ -103,7 +103,7 @@ export function WoCancelDialog({ wo, open, onOpenChange }: WoCancelDialogProps) 
             {t("cancel.title")}
           </DialogTitle>
           <DialogDescription>
-            <span className="font-mono text-xs">{wo.code}</span>
+            <span className="shrink-0 whitespace-nowrap font-mono text-xs">{wo.code}</span>
             {" — "}
             {wo.title}
           </DialogDescription>
