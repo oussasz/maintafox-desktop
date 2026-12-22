@@ -21,6 +21,27 @@ function Harness({ confirmDiscard = true }: { confirmDiscard?: boolean }) {
   );
 }
 
+/** `DialogContent` stays rendered while the dialog is closed, as in the create dialogs. */
+function Reopenable() {
+  const [open, setOpen] = useState(true);
+  return (
+    <>
+      <button type="button" onClick={() => setOpen(true)}>
+        ouvrir
+      </button>
+      <Dialog open={open} onOpenChange={setOpen}>
+        <DialogContent>
+          <DialogTitle>Fiche</DialogTitle>
+          <input aria-label="motif" />
+          <button type="button" onClick={() => setOpen(false)}>
+            enregistrer
+          </button>
+        </DialogContent>
+      </Dialog>
+    </>
+  );
+}
+
 describe("Dialog discard guard", () => {
   it("closes on Escape when nothing was typed", () => {
     render(<Harness />);
@@ -77,5 +98,26 @@ describe("Dialog discard guard", () => {
     fireEvent.keyDown(screen.getByRole("dialog"), { key: "Escape" });
     expect(screen.queryByRole("alertdialog")).toBeNull();
     expect(screen.getByRole("dialog")).toBeTruthy();
+  });
+
+  it("does not ask again on the next opening after the user left", () => {
+    render(<Reopenable />);
+    fireEvent.input(screen.getByLabelText("motif"), { target: { value: "x" } });
+    fireEvent.click(screen.getByLabelText("action.close"));
+    fireEvent.click(screen.getByText("discardGuard.leave"));
+    fireEvent.click(screen.getByText("ouvrir"));
+    expect(screen.getByRole("dialog")).toBeTruthy();
+    expect(screen.queryByRole("alertdialog")).toBeNull();
+  });
+
+  it("starts clean on the next opening after the parent closed it (saved)", () => {
+    render(<Reopenable />);
+    fireEvent.input(screen.getByLabelText("motif"), { target: { value: "x" } });
+    fireEvent.click(screen.getByText("enregistrer"));
+    expect(screen.queryByRole("dialog")).toBeNull();
+    fireEvent.click(screen.getByText("ouvrir"));
+    fireEvent.click(screen.getByLabelText("action.close"));
+    expect(screen.queryByRole("alertdialog")).toBeNull();
+    expect(screen.queryByRole("dialog")).toBeNull();
   });
 });
