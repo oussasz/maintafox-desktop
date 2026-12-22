@@ -133,7 +133,8 @@ One cycle:
 1. Stop when paused (`sync_transport_state.paused_until`), when the entitlement does not allow the
    `sync` capability, when the activation is not active, or when the server refused this activation
    token (its SHA-256 is stored, never the token; a new token, e.g. after the licence check
-   re-claims, resumes sync).
+   re-claims, resumes sync). A phone refreshes its licence here when it is due (see "Phone licence
+   refresh" below).
 2. No v2 checkpoint → scope `all` snapshot (pages of `SYNC_SNAPSHOT_PAGE_SIZE`; each page is stored
    in the inbox; the last page's checkpoint is stored with the last page; then the whole inbox is
    materialized once, parents first). A refused page token restarts the snapshot (bounded).
@@ -159,7 +160,7 @@ Failures (`classify` in `worker.rs`):
 | No connection (DNS, refused, connect timeout) | back to `pending`, attempt not counted | `offline`; backoff; a webview `online` event wakes it (not sooner than `SYNC_NETWORK_WAKE_MIN_SPACING`) |
 | 429 | back to `pending`, attempt not counted | `retrying`; waits `Retry-After` (capped at 1 h) |
 | 5xx, 408, interrupted, malformed 2xx | `record_outbox_delivery_failure` (counted; `dead_letter` + conflict after `OUTBOX_MAX_DELIVERY_ATTEMPTS`) | `retrying`; same key and body next time; rebuilt without dead-lettered items |
-| 401 / 403 | back to `pending`; stored request kept | `blocked` (`activation_refused`); the UI starts a licence check |
+| 401 / 403 | back to `pending`; stored request kept | `blocked` (`activation_refused`); the UI starts a licence check. A phone answered 401 refreshes its licence once and syncs again |
 | 409 `tenant_config_mismatch` | back to `pending` | `blocked` until the activation changes |
 | 400 `invalid_checkpoint_token`, 409 `checkpoint_ahead_of_server` | back to `pending` | checkpoint cleared, snapshot, exchange again (once per cycle) |
 | 409 `idempotency_key_reused` | back to `pending` | logged as an error (bug signal), shown; rebuilt with a new key after the backoff |
@@ -176,7 +177,37 @@ last attempt, next attempt, pending/dead-letter/conflict counts, media counts, l
 (`sync_activation_bearer_token`) and no command returns it for sync. It is given while the activation
 is active, or degraded (the last licence check got no licence answer) inside the offline grace: the
 server judges the token at each exchange. Past the grace the worker is `blocked`
-(`offline_grace_expired`); a denial or no activation is `not_activated`.
+(`offline_grace_expired`); a denial or no activation is `not_activated`. The grace counts from the
+last contact with the licence server. A PC renews it with its licence screen's policy refresh. A phone
+has no such screen: the worker's tenant-status check (every 15 minutes; once past the grace, at every
+blocked re-check, from 1 minute slowing to 5, and when the network returns) renews it when the server
+answers 2xx with the organisation of the stored activation, for the stored token and with no denial
+stored; any other answer renews nothing.
+
+**Phone licence refresh** (phones only; `refresh_when_due`, `refresh_after_refusal`, `record_phone_policy_refresh`).
+An activation token lives 30 days and only `POST /api/v1/activation/policy-refresh` renews it. A PC calls
+it from its licence screen; on a phone the worker does, with `device_class: "mobile"`:
+
+- when the last recorded refresh is 24 h old, while the entitlement does not allow sync (a renewed
+  licence arrives only this way), and while sync refuses the token; at most every 15 minutes after an
+  answer (24 h once the token is dead), with the worker's backoff without one;
+- once after a 401 of sync or of the tenant-status check, not again before that check accepts the phone
+  or someone presses "Sync now". A locked phone (`phone_locked`) does the same: the refresh never lifts
+  the lock, only the tenant-status check asked again with the stored token does.
+- The new token is committed under the licence record lock, only if the stored token is still the one
+  sent, before anything uses it; a refused-token block ends with any successful refresh.
+- Terms, with no administrator on a phone: the unsigned claim terms are taken one by one only when they
+  keep or reduce the stored ones; the entitlement envelope (signed, not older, never over a suspended or
+  revoked one) is taken whole, so a licence renewed in the console reaches the phone. A stored denial
+  stays, except the forced update recorded at the enrolment: it is refreshed too, and lifted by the
+  rule of a signed-out PC (`forced_update_installed`, minimum not lowered). Otherwise forced-update
+  terms and the update channel are not recorded on a phone.
+- 401 `invalid_token` / `token_superseded` on the refresh: the token is dead, the worker is `blocked`
+  (`enrolment_needed`, also when it is locked) and the phone keeps its data and unsent work. A phone may
+  go offline with a token almost 8 days old, so about three weeks offline are enough. Enrolling it again
+  has no in-app way yet (`ENROLMENT_ALREADY_ACTIVATED`): with nothing left to send, the administrator
+  revokes it and the app is reinstalled (a new installation identity); unsent work cannot be recovered
+  with that token, so the screens say not to uninstall and to contact support.
 
 ### Outbox versioning (protocol v2 rules, applied locally since Phase 2.2)
 

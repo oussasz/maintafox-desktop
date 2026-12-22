@@ -96,7 +96,8 @@ const SyncWorkerErrorSchema = z.object({
  * - `uploading`: the pending work is being sent.
  * - `waiting_to_upload`: the upload failed (`last_error`); data kept, phone locked, retried.
  * - `blocked`: the server refused the phone without saying it may be erased (`revoked_unconfirmed`):
- *   phone locked, data kept, the server asked again; `last_error` when it could not be asked.
+ *   phone locked, data kept, the server asked again; `last_error` when it could not be asked (code
+ *   `enrolment_needed`: its access expired and only a new enrolment gives it another).
  * - `erasing`: the local data is being erased.
  * - `done`: erased; the phone shows "Scanner le QR code" again.
  */

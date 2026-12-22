@@ -233,6 +233,14 @@
     "plantJoining": "Receiving the plant's data…",
     "connectionNeededTitle": "Connection needed",
     "connectionNeeded": "Connect the phone to the internet to receive the plant's data.",
+    "licenceCheckTitle": "Licence check needed",
+    "licenceCheckText": "Connect the phone to the internet to check its licence. The check runs by itself as soon as it is connected.",
+    "licenceCheckKept": "Nothing recorded on this phone is lost: everything is sent after the check. If this message stays while the phone is connected, tell your administrator.",
+    "licenceChecking": "Checking the licence…",
+    "enrolAgainTitle": "This phone must be enrolled again",
+    "enrolAgainText": "The licence server no longer recognises this phone. This can happen after about three weeks without a connection. A new code alone is not enough: show this message to your administrator.",
+    "enrolAgainUnsent": "If work is still waiting to be sent, or if in doubt: do not uninstall the app, that work would be lost. It stays on this phone; contact Maintafox support.",
+    "enrolAgainSent": "If everything was already sent: the administrator revokes this phone on the PC (Users & roles, Phones), you reinstall the app, then you enter a new code.",
     "checking": "Checking activation…",
     "slow": "The server is taking a while to answer…",
     "enrolHint": "The phone never creates an organisation or the first administrator: that is done on a Maintafox PC.",
@@ -492,12 +500,14 @@
     "blockers": {
       "not_licensed": "The licence does not allow synchronisation. Tell your administrator.",
       "not_activated": "This phone is not activated yet.",
-      "offline_grace_expired": "This phone's licence has not been checked for too long. Tell your administrator.",
+      "offline_grace_expired": "This phone's licence has not been checked for too long. Connect it to the internet: the check runs by itself.",
       "activation_refused": "This phone's activation was refused. Tell your administrator.",
       "tenant_config_mismatch": "This phone is linked to another plant. Tell your administrator.",
       "not_configured": "Synchronisation is not set up yet.",
       "other": "Synchronisation is stopped. Tell your administrator.",
-      "phone_removed": "This phone was removed: pending work is being sent, then the data is erased."
+      "phone_removed": "This phone was removed: pending work is being sent, then the data is erased.",
+      "enrolment_needed": "The licence server no longer recognises this phone: it must be enrolled again. Show this message to your administrator. If everything was already sent, they revoke this phone on the PC, you reinstall the app, then you enter a new code. Otherwise do not uninstall the app: contact Maintafox support.",
+      "enrolment_needed_unsent": "The licence server no longer recognises this phone: it must be enrolled again. Do not uninstall the app: work not sent yet would be lost. It stays on this phone; contact Maintafox support."
     }
   },
   "settings": {
