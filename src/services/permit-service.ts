@@ -345,8 +345,11 @@ export const TERMINAL_PERMIT_STATUSES: ReadonlySet<string> = new Set([
   "expired",
 ]);
 
-/** Returns the permit the WO gate evaluates (active first, then one that stops the work, then the newest open). */
-export async function getPermitForWorkOrder(workOrderId: number): Promise<WorkPermitRecord | null> {
+/**
+ * The permits linked to a work order: first the one the WO gate evaluates (active, then one that
+ * stops the work, then the newest open), ended ones last.
+ */
+export async function listPermitsForWorkOrder(workOrderId: number): Promise<WorkPermitRecord[]> {
   const { items: rows } = await listWorkPermits({ linked_work_order_id: workOrderId, limit: 50 });
   const rank = (p: WorkPermitRecord): number =>
     p.status === "active"
@@ -356,7 +359,7 @@ export async function getPermitForWorkOrder(workOrderId: number): Promise<WorkPe
         : TERMINAL_PERMIT_STATUSES.has(p.status)
           ? 3
           : 2;
-  return [...rows].sort((a, b) => rank(a) - rank(b) || b.id - a.id)[0] ?? null;
+  return [...rows].sort((a, b) => rank(a) - rank(b) || b.id - a.id);
 }
 
 export async function upsertPermitType(input: PermitTypeUpsertInput): Promise<PermitTypeRecord> {

@@ -284,3 +284,41 @@ describe("rules the conversion cannot use", () => {
     expect(screen.getByText("permitRules.problem.unknownWorkType")).toBeInTheDocument();
   });
 });
+
+describe("permit rule type names", () => {
+  it("names a shipped permit type in the user's language and keeps a renamed one", async () => {
+    ref.listPublishedReferenceValuesByDomainCode.mockResolvedValue([]);
+    permits.listPermitTypes.mockResolvedValue([
+      { code: "hot_work", name: "Hot work" },
+      { code: "loto", name: "Consignation atelier" },
+    ]);
+    function Editor() {
+      const read = usePermitRuleOptions(true);
+      return (
+        <table>
+          <tbody>
+            <tr>
+              <PermitRuleEditCells
+                state={{ ...EMPTY_PERMIT_RULE_EDIT, permitTypeCode: "hot_work" }}
+                onChange={vi.fn()}
+                options={read}
+              />
+            </tr>
+            <tr>
+              <PermitRuleReadCells
+                value={value('{"work_type_code":"CORR","permit_type_code":"hot_work"}')}
+                options={read}
+              />
+            </tr>
+          </tbody>
+        </table>
+      );
+    }
+    render(<Editor />);
+    expect(
+      await screen.findByRole("option", { name: "hot_work — types.shipped.hot_work" }),
+    ).toBeInTheDocument();
+    expect(screen.getByRole("option", { name: "loto — Consignation atelier" })).toBeInTheDocument();
+    expect(screen.getAllByText("hot_work — types.shipped.hot_work")).toHaveLength(2);
+  });
+});

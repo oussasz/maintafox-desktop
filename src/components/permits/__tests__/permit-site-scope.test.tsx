@@ -90,7 +90,7 @@ vi.mock("@/hooks/use-session", () => ({
 
 const gate = vi.hoisted(() => ({ permit: null as unknown }));
 const svc = vi.hoisted(() => ({
-  getPermitForWorkOrder: vi.fn(),
+  listPermitsForWorkOrder: vi.fn(),
   listPermitIsolations: vi.fn(),
   listPermitIsolationOptions: vi.fn(),
   listPermitSuspensions: vi.fn(),
@@ -356,7 +356,7 @@ describe("create dialog", () => {
   });
   describe("work-order permit gate card", () => {
     function renderCard(siteId?: number | null) {
-      svc.getPermitForWorkOrder.mockResolvedValue(null);
+      svc.listPermitsForWorkOrder.mockResolvedValue([]);
       render(
         <MemoryRouter>
           <WoPermitGateCard workOrderId={9} workOrderSiteId={siteId} />
@@ -367,7 +367,7 @@ describe("create dialog", () => {
     it("renders nothing while the rights load", async () => {
       rightsAt.byNode.set(3, [P.PTW_VIEW, P.PTW_ISSUE]);
       rightsAt.loading = true;
-      svc.getPermitForWorkOrder.mockResolvedValue(null);
+      svc.listPermitsForWorkOrder.mockResolvedValue([]);
       // A new element each time, so the rerender renders again.
       const ui = () => (
         <MemoryRouter>
@@ -375,7 +375,7 @@ describe("create dialog", () => {
         </MemoryRouter>
       );
       const { rerender } = render(ui());
-      await waitFor(() => expect(svc.getPermitForWorkOrder).toHaveBeenCalled());
+      await waitFor(() => expect(svc.listPermitsForWorkOrder).toHaveBeenCalled());
       // Let the permit load settle: only the rights are still loading.
       await act(async () => {
         await Promise.resolve();
@@ -416,7 +416,7 @@ describe("create dialog", () => {
       ["cancelled", enPermits.woGate.stopCancelled],
     ])("says to stop the work, in the danger tone, for a %s permit", async (status, sentence) => {
       rightsAt.byNode.set(0, [P.PTW_VIEW, P.PTW_ISSUE]);
-      svc.getPermitForWorkOrder.mockResolvedValue(permit({ status, linked_work_order_id: 9 }));
+      svc.listPermitsForWorkOrder.mockResolvedValue([permit({ status, linked_work_order_id: 9 })]);
       render(
         <MemoryRouter>
           <WoPermitGateCard workOrderId={9} />
@@ -436,9 +436,9 @@ describe("create dialog", () => {
 
     it("stays green only for an active permit", async () => {
       rightsAt.byNode.set(0, [P.PTW_VIEW]);
-      svc.getPermitForWorkOrder.mockResolvedValue(
+      svc.listPermitsForWorkOrder.mockResolvedValue([
         permit({ status: "active", linked_work_order_id: 9 }),
-      );
+      ]);
       render(
         <MemoryRouter>
           <WoPermitGateCard workOrderId={9} />
@@ -447,6 +447,74 @@ describe("create dialog", () => {
       const card = await screen.findByTestId("wo-permit-gate");
       expect(card).not.toHaveAttribute("role", "alert");
       expect(card.className).toContain("tone-success");
+    });
+
+    const two = (first: string, second: string) => [
+      permit({
+        id: 71,
+        code: "PTW-A",
+        status: first,
+        permit_type_code: "loto",
+        permit_type_name: "LOTO",
+      }),
+      permit({
+        id: 72,
+        code: "PTW-B",
+        status: second,
+        permit_type_code: "hot_work",
+        permit_type_name: "Hot work",
+      }),
+      permit({ id: 73, code: "PTW-OLD", status: "cancelled" }),
+    ];
+
+    it.each(["fr", "en"] as const)(
+      "lists every live linked permit, the one not active first (%s)",
+      async (language) => {
+        lang.current = language;
+        const texts = language === "fr" ? frPermits : enPermits;
+        rightsAt.byNode.set(0, [P.PTW_VIEW, P.PTW_ISSUE]);
+        svc.listPermitsForWorkOrder.mockResolvedValue(two("active", "draft"));
+        render(
+          <MemoryRouter>
+            <WoPermitGateCard workOrderId={9} />
+          </MemoryRouter>,
+        );
+        const card = await screen.findByTestId("wo-permit-gate");
+        expect(card).toHaveTextContent(texts.woGate.requiredMany);
+        expect(card.className).toContain("tone-warning");
+        const rows = screen.getAllByRole("listitem");
+        expect(rows).toHaveLength(2);
+        expect(rows[0]).toHaveTextContent("PTW-B");
+        expect(rows[0]).toHaveTextContent(texts.types.shipped.hot_work);
+        expect(rows[0]).toHaveTextContent(texts.status.draft);
+        expect(rows[1]).toHaveTextContent("PTW-A");
+        expect(rows[1]).toHaveTextContent(texts.types.shipped.loto);
+        expect(rows[1]).toHaveTextContent(texts.status.active);
+        expect(card).not.toHaveTextContent("PTW-OLD");
+        for (const code of ["PTW-A", "PTW-B"]) {
+          expect(screen.getByRole("button", { name: `${texts.woGate.open} ${code}` })).toBeTruthy();
+        }
+        expect(screen.queryByRole("button", { name: texts.woGate.create })).toBeNull();
+      },
+    );
+
+    it.each([
+      ["active", "active", "success", enPermits.woGate.readyMany],
+      ["active", "suspended", "danger", enPermits.woGate.stopSuspended],
+      ["revalidation_required", "draft", "danger", enPermits.woGate.stopRevalidation],
+    ])("judges two permits together (%s, %s)", async (first, second, tone, sentence) => {
+      lang.current = "en";
+      rightsAt.byNode.set(0, [P.PTW_VIEW]);
+      svc.listPermitsForWorkOrder.mockResolvedValue(two(first, second));
+      render(
+        <MemoryRouter>
+          <WoPermitGateCard workOrderId={9} />
+        </MemoryRouter>,
+      );
+      const card = await screen.findByTestId("wo-permit-gate");
+      expect(card).toHaveTextContent(sentence);
+      expect(card.className).toContain(`tone-${tone}`);
+      expect(screen.getAllByRole("listitem")).toHaveLength(2);
     });
   });
 });

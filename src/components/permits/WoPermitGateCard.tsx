@@ -11,11 +11,25 @@ import { describeAppError } from "@/lib/app-error";
 import {
   TERMINAL_PERMIT_STATUSES,
   type WorkPermitRecord,
-  getPermitForWorkOrder,
+  listPermitsForWorkOrder,
 } from "@/services/permit-service";
 import { P } from "@shared/rbac/permissions.generated";
 
 import { PERMIT_QUERY_CREATE_FOR_WO, PERMIT_QUERY_SELECT } from "./permit-rules";
+import { usePermitTypeName } from "./permit-type-name";
+
+function gateTone(stop: boolean, ready: boolean): string {
+  if (stop) return "border-tone-danger-border bg-tone-danger-bg";
+  return ready
+    ? "border-tone-success-border bg-tone-success-bg"
+    : "border-tone-warning-border bg-tone-warning-bg";
+}
+
+/** Order of the listed permits: stopping ones, then those not active yet, then the active ones. */
+function listRank(p: WorkPermitRecord): number {
+  if (p.status === "suspended" || p.status === "revalidation_required") return 0;
+  return p.status === "active" ? 2 : 1;
+}
 
 interface WoPermitGateCardProps {
   workOrderId: number;
@@ -27,7 +41,8 @@ interface WoPermitGateCardProps {
 
 /**
  * Shown on a WO that `requires_permit`: tells the user whether the PTW gate
- * (`permit/wo_gate.rs`) will let the WO start, and links to create / open the permit.
+ * (`permit/wo_gate.rs`) will let the WO start, and links to create / open the permit. Several live
+ * permits linked to the work order are each listed, those not active yet first.
  */
 export function WoPermitGateCard({
   workOrderId,
@@ -40,7 +55,8 @@ export function WoPermitGateCard({
     workOrderSiteId != null && workOrderSiteId > 0 ? workOrderSiteId : 0,
   );
   const navigate = useNavigate();
-  const [permit, setPermit] = useState<WorkPermitRecord | null>(null);
+  const typeName = usePermitTypeName();
+  const [permits, setPermits] = useState<WorkPermitRecord[]>([]);
   const [loaded, setLoaded] = useState(false);
   const [loadError, setLoadError] = useState<string | null>(null);
   const [reload, setReload] = useState(0);
@@ -49,13 +65,13 @@ export function WoPermitGateCard({
     let cancelled = false;
     setLoaded(false);
     setLoadError(null);
-    getPermitForWorkOrder(workOrderId)
-      .then((p) => {
-        if (!cancelled) setPermit(p);
+    listPermitsForWorkOrder(workOrderId)
+      .then((rows) => {
+        if (!cancelled) setPermits(rows);
       })
       .catch((err: unknown) => {
         if (!cancelled) {
-          setPermit(null);
+          setPermits([]);
           setLoadError(describeAppError(err).title);
         }
       })
@@ -88,7 +104,64 @@ export function WoPermitGateCard({
     );
   }
 
-  const live = permit != null && !TERMINAL_PERMIT_STATUSES.has(permit.status) ? permit : null;
+  const livePermits = permits.filter((p) => !TERMINAL_PERMIT_STATUSES.has(p.status));
+  if (livePermits.length > 1) {
+    const ordered = [...livePermits].sort((a, b) => listRank(a) - listRank(b) || a.id - b.id);
+    // A suspended permit, or one to revalidate, stops the work whatever the others say.
+    const stopKey = ordered.some((p) => p.status === "suspended")
+      ? "woGate.stopSuspended"
+      : ordered.some((p) => p.status === "revalidation_required")
+        ? "woGate.stopRevalidation"
+        : null;
+    const ready = ordered.every((p) => p.status === "active");
+    return (
+      <section
+        aria-label={t("woGate.title")}
+        data-testid="wo-permit-gate"
+        role={stopKey ? "alert" : undefined}
+        className={`flex items-start gap-3 rounded-tile border px-3 py-2 text-sm ${gateTone(stopKey != null, ready)}`}
+      >
+        <HardHat
+          className={`mt-0.5 h-4 w-4 shrink-0 ${stopKey ? "text-tone-danger-fg" : "text-text-muted"}`}
+          aria-hidden
+        />
+        <div className="min-w-0 flex-1 space-y-2">
+          <p className="font-medium text-text-primary">
+            {t(stopKey ?? (ready ? "woGate.readyMany" : "woGate.requiredMany"))}
+          </p>
+          <ul className="space-y-1">
+            {ordered.map((p) => (
+              <li key={p.id} className="flex flex-wrap items-center gap-2">
+                <span className="flex min-w-0 flex-1 flex-wrap items-center gap-2 text-xs text-text-muted">
+                  <span>{t("woGate.linked", { code: p.code })}</span>
+                  <span className="font-medium text-text-primary">
+                    {typeName(p.permit_type_code, p.permit_type_name ?? p.permit_type_code)}
+                  </span>
+                  <StatusChip
+                    label={t(`status.${p.status}`, { defaultValue: t("status.unknown") })}
+                    tone={toneOf(PERMIT_STATUS_TONE, p.status)}
+                    flow="permit"
+                    code={p.status}
+                  />
+                </span>
+                <Button
+                  size="sm"
+                  variant="outline"
+                  aria-label={`${t("woGate.open")} ${p.code}`}
+                  onClick={() => navigate(`/permits?${PERMIT_QUERY_SELECT}=${p.id}`)}
+                >
+                  {t("woGate.open")}
+                </Button>
+              </li>
+            ))}
+          </ul>
+        </div>
+      </section>
+    );
+  }
+
+  const permit = permits[0] ?? null;
+  const live = livePermits[0] ?? null;
   const ready = live?.status === "active";
   // A permit that no longer covers the work (suspended, revalidation required, expired, cancelled)
   // means the work must stop: danger tone, and the sentence says so — never the amber "required".
@@ -110,13 +183,7 @@ export function WoPermitGateCard({
       aria-label={t("woGate.title")}
       data-testid="wo-permit-gate"
       role={stop ? "alert" : undefined}
-      className={`flex flex-wrap items-center gap-3 rounded-tile border px-3 py-2 text-sm ${
-        stop
-          ? "border-tone-danger-border bg-tone-danger-bg"
-          : ready
-            ? "border-tone-success-border bg-tone-success-bg"
-            : "border-tone-warning-border bg-tone-warning-bg"
-      }`}
+      className={`flex flex-wrap items-center gap-3 rounded-tile border px-3 py-2 text-sm ${gateTone(stop != null, ready)}`}
     >
       <HardHat
         className={`h-4 w-4 shrink-0 ${stop ? "text-tone-danger-fg" : "text-text-muted"}`}

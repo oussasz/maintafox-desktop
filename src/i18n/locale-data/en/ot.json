@@ -132,7 +132,8 @@
     "openWo": "Open work order {{code}}",
     "result": {
       "started": "Work order {{code}} created and started.",
-      "waiting": "Work order {{code}} created, ready and waiting for its permit: it starts once the permit is live.",
+      "waiting_one": "Work order {{code}} created, ready and waiting for its permit: it starts once the permit is live.",
+      "waiting_other": "Work order {{code}} created, ready and waiting for its permits: it starts once the permits are live.",
       "permitTypes": "Waiting for permit: {{types}}",
       "draftsWritten_one": "{{count}} permit draft prepared.",
       "draftsWritten_other": "{{count}} permit drafts prepared.",

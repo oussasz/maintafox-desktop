@@ -14,6 +14,7 @@ import { useTranslation } from "react-i18next";
 
 import { AssetPicker } from "@/components/assets/AssetPicker";
 import { UrgencySelect } from "@/components/common/urgency/UrgencySelect";
+import { SEEDED_PERMIT_TYPE_NAMES, usePermitTypeName } from "@/components/permits/permit-type-name";
 import { fromDateTimeLocal, toDateTimeLocal } from "@/components/planning/planning-model";
 import { FormField } from "@/components/ui/FormField";
 import { Button } from "@/components/ui/button";
@@ -32,7 +33,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { usePermissions } from "@/hooks/use-permissions";
 import { useSession } from "@/hooks/use-session";
 import { describeAppError } from "@/lib/app-error";
-import { listWos, startDepannageWo } from "@/services/wo-service";
+import { getWo, listWos, startDepannageWo } from "@/services/wo-service";
 import { useWorkOrderTypesCatalog } from "@/stores/work-order-types-catalog-store";
 import { statusToI18nKey } from "@/utils/wo-status";
 import type {
@@ -115,6 +116,9 @@ export function WoDepannageForm({ onClose, onOpenWo, onCreated }: FormProps) {
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [result, setResult] = useState<WoDepannageStartResult | null>(null);
+  const typeName = usePermitTypeName();
+  // The plant's names of the permit types waited for, by code.
+  const [permitNames, setPermitNames] = useState<Record<string, string>>({});
 
   // Corrective OT types only (EN 13306 natures); the backend refuses any other.
   const typesCatalog = useWorkOrderTypesCatalog((s) => s.types);
@@ -160,6 +164,29 @@ export function WoDepannageForm({ onClose, onOpenWo, onCreated }: FormProps) {
       cancelled = true;
     };
   }, [equipmentId]);
+
+  // The result carries type codes only. Reading the work order gives the stored names with the
+  // work-order view right, without the right to read the list of permit types.
+  const waitingWoId = result?.outcome === "waiting_for_permit" ? result.wo.id : null;
+  useEffect(() => {
+    if (waitingWoId == null) return;
+    let cancelled = false;
+    getWo(waitingWoId, { notifyOnError: false })
+      .then(({ wo }) => {
+        if (cancelled) return;
+        setPermitNames(
+          Object.fromEntries(
+            (wo.required_permits ?? []).map((p) => [p.permit_type_code, p.permit_type_name]),
+          ),
+        );
+      })
+      .catch(() => {
+        // The shipped names (else the codes) stay shown.
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [waitingWoId]);
 
   const breakdownFuture =
     breakdownAt !== "" && new Date(fromDateTimeLocal(breakdownAt)).getTime() > Date.now() + 60_000;
@@ -217,13 +244,20 @@ export function WoDepannageForm({ onClose, onOpenWo, onCreated }: FormProps) {
           <div className="space-y-1">
             <p className="font-medium">
               {waiting
-                ? t("depannage.result.waiting", { code: result.wo.code })
+                ? t("depannage.result.waiting", {
+                    code: result.wo.code,
+                    count: result.required_permit_types.length,
+                  })
                 : t("depannage.result.started", { code: result.wo.code })}
             </p>
             {waiting && result.required_permit_types.length > 0 ? (
               <p>
                 {t("depannage.result.permitTypes", {
-                  types: result.required_permit_types.join(", "),
+                  types: result.required_permit_types
+                    .map((code) =>
+                      typeName(code, permitNames[code] ?? SEEDED_PERMIT_TYPE_NAMES[code] ?? code),
+                    )
+                    .join(", "),
                 })}
               </p>
             ) : null}
