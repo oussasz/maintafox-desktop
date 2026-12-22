@@ -139,21 +139,31 @@ async fn suppressed_writes_are_not_captured_for_the_session_user() {
 const FIRST_PASSWORD: &str = "pw-123456789";
 const FIRST_HASH: &str = "pw-123456789#first";
 
+/// An account with [`FIRST_PASSWORD`]. `first_administrator`: as the first-start screen makes it.
+async fn insert_account(db: &DatabaseConnection, sync_id: &str, first_administrator: bool) {
+    exec(
+        db,
+        "INSERT INTO user_accounts (entity_sync_id, username, identity_mode, password_hash, is_active, is_admin,
+             force_password_change, password_changed_at, failed_login_attempts, created_at, updated_at, row_version)
+         VALUES (?, ?, 'local', ?, 1, ?, 0, '2026-01-01T00:00:00Z', 0, '2026-01-01T00:00:00Z',
+                 '2026-01-01T00:00:00Z', 1)",
+        vec![
+            sync_id.into(),
+            format!("login-{sync_id}").into(),
+            FIRST_HASH.into(),
+            i64::from(first_administrator).into(),
+        ],
+    )
+    .await;
+}
+
 async fn user_with_key(
     db: &DatabaseConnection,
     sync_id: &str,
     enrolled: bool,
 ) -> crate::auth::signing_keys::UnlockedSigningKey {
     use sea_orm::{ConnectionTrait, DatabaseBackend, Statement};
-    exec(
-        db,
-        "INSERT INTO user_accounts (entity_sync_id, username, identity_mode, password_hash, is_active, is_admin,
-             force_password_change, password_changed_at, failed_login_attempts, created_at, updated_at, row_version)
-         VALUES (?, ?, 'local', ?, 1, 0, 0, '2026-01-01T00:00:00Z', 0, '2026-01-01T00:00:00Z',
-                 '2026-01-01T00:00:00Z', 1)",
-        vec![sync_id.into(), format!("login-{sync_id}").into(), FIRST_HASH.into()],
-    )
-    .await;
+    insert_account(db, sync_id, false).await;
     let user_id: i64 = db
         .query_one(Statement::from_sql_and_values(
             DatabaseBackend::Sqlite,
@@ -887,6 +897,8 @@ struct KeyServer {
     unannounced: Vec<String>,
     /// The administrator's key, never revoked here.
     administrator_key: Option<String>,
+    /// It has `USER`'s account: it takes no key of an account it was not sent.
+    known: bool,
     password_hash: String,
     active: bool,
     /// Password checks asked for, whatever the answer.
@@ -901,6 +913,7 @@ impl KeyServer {
             revoked: std::collections::HashSet::new(),
             unannounced: Vec::new(),
             administrator_key: None,
+            known: true,
             password_hash: FIRST_HASH.to_string(),
             active: true,
             checks: 0,
@@ -915,10 +928,18 @@ impl KeyServer {
         }
     }
 
+    /// Was not sent `USER`'s account yet.
+    fn without_account(administrator: &UnlockedSigningKey) -> Self {
+        Self {
+            known: false,
+            ..Self::with_administrator(administrator, &[])
+        }
+    }
+
     fn check_password(&mut self, key_id: &str, password: &str) -> EnrolOutcome {
         self.checks += 1;
         // A stored hash of these tests is `password#salt`.
-        if !self.active || self.password_hash.split_once('#').map(|(p, _)| p) != Some(password) {
+        if !self.known || !self.active || self.password_hash.split_once('#').map(|(p, _)| p) != Some(password) {
             return EnrolOutcome::Refused;
         }
         // A key presented again, even revoked, is answered `key_already_enrolled`, which this PC
@@ -979,12 +1000,15 @@ impl KeyServer {
                     "signing_key_revoked: {what}"
                 );
             }
-            let maker = signatures
-                .first()
-                .unwrap_or_else(|| panic!("signature_required: {what}"));
-            accepted.push((item.entity_type.clone(), maker.key_id.clone()));
-            if item.entity_type == ACCOUNT && item.entity_sync_id == USER {
-                let payload: serde_json::Value = serde_json::from_str(&item.payload_json).expect("payload");
+            let payload: serde_json::Value = serde_json::from_str(&item.payload_json).expect("payload");
+            let own_account = item.entity_type == ACCOUNT && item.entity_sync_id == USER;
+            let maker = match signatures.first() {
+                Some(signature) => signature.key_id.clone(),
+                None if own_account && !self.known && is_set(&payload["is_admin"]) => FOUNDING.to_string(),
+                None => panic!("signature_required: {what}"),
+            };
+            accepted.push((item.entity_type.clone(), maker));
+            if own_account {
                 self.judge_account(&payload);
             }
             acknowledged.push(acknowledgement(item));
@@ -1071,10 +1095,11 @@ impl KeyServer {
     /// The server takes this version of `USER`'s account (`revocationReason` of signing-rules.ts).
     fn judge_account(&mut self, payload: &serde_json::Value) {
         let password_hash = payload["password_hash"].as_str().expect("hash").to_string();
-        let active = payload["is_active"].as_i64() == Some(1) || payload["is_active"].as_bool() == Some(true);
-        if (self.active && !active) || self.password_hash != password_hash {
+        let active = is_set(&payload["is_active"]);
+        if self.known && ((self.active && !active) || self.password_hash != password_hash) {
             self.revoke_keys();
         }
+        self.known = true;
         self.password_hash = password_hash;
         self.active = active;
     }
@@ -1085,6 +1110,14 @@ impl KeyServer {
             self.unannounced.push(key_id);
         }
     }
+}
+
+/// The maker noted for the account of the plant's first administrator, which the server takes
+/// unsigned, once (`isFoundingItem` of signing-rules.ts).
+const FOUNDING: &str = "founding";
+
+fn is_set(flag: &serde_json::Value) -> bool {
+    flag.as_i64() == Some(1) || flag.as_bool() == Some(true)
 }
 
 /// The row by which the server says that it revoked this key.
@@ -1170,6 +1203,15 @@ async fn signed_in_with_key(db: &DatabaseConnection, enrolled: bool) -> (String,
         .create(db, "user_scope_assignments")
         .await
         .expect("row");
+    send_everything(db).await;
+    sign_in(db, USER).await;
+    signing_keys::release_session_keys();
+    signing_keys::hold_session_key(key, session_end());
+    (key_id, row)
+}
+
+/// The server accepts everything there is to send.
+async fn send_everything(db: &DatabaseConnection) {
     loop {
         let before = super::queries::get_sync_push_payload(db, Some(1000))
             .await
@@ -1180,10 +1222,6 @@ async fn signed_in_with_key(db: &DatabaseConnection, enrolled: bool) -> (String,
         }
         acknowledge(db, before.iter().map(acknowledgement).collect()).await;
     }
-    sign_in(db, USER).await;
-    signing_keys::release_session_keys();
-    signing_keys::hold_session_key(key, session_end());
-    (key_id, row)
 }
 
 /// `USER` signs out, then in again with `password` (the account's current one): their key's id.
@@ -1207,8 +1245,21 @@ async fn user_id(db: &DatabaseConnection) -> i64 {
     .await
 }
 
-/// The signing part of `change_password_and_rotate`: returns the new key's id.
+/// [`change_password_from`], the password replaced not being known any more.
 async fn change_password(db: &DatabaseConnection, new_password: &str, new_hash: &str) -> String {
+    change_password_from(db, None, new_password, new_hash).await
+}
+
+/// The signing part of `change_password_and_rotate`: returns the new key's id.
+async fn change_password_from(
+    db: &DatabaseConnection,
+    password: Option<&str>,
+    new_password: &str,
+    new_hash: &str,
+) -> String {
+    let carried = signing_keys::carry_passwords(db, user_id(db).await, password, new_password)
+        .await
+        .expect("carry");
     drain_capture_journal(db).await.expect("drain");
     exec(
         db,
@@ -1217,7 +1268,7 @@ async fn change_password(db: &DatabaseConnection, new_password: &str, new_hash: 
     )
     .await;
     let (key, wrapped): (UnlockedSigningKey, _) = signing_keys::generate_wrapped(new_password, USER).expect("new key");
-    super::signing::replace_key_with_password(db, user_id(db).await, &key, &wrapped, new_hash)
+    super::signing::replace_key_with_password(db, user_id(db).await, &key, &wrapped, new_hash, &carried)
         .await
         .expect("replace");
     signing_keys::hold_replacement_key(key, session_end())
@@ -2170,5 +2221,221 @@ async fn an_unsigned_edit_before_the_disabling_gets_the_key_it_needs() {
     assert_ne!(last, new);
     server.enrol(&db, &last, FIRST_PASSWORD).await;
     assert_eq!(server.exchange(&db).await, sent(&[(RECORD, last.as_str())]));
+    signing_keys::release_session_keys();
+}
+
+// ── Password changed before the server knew the key it replaces (migration 310) ─────────────
+
+/// `USER`'s account, made on this activated PC and not sent yet: by the administrator `user-v` signed
+/// in here, whose key the server knows, or by the first-start screen, outside any session. Nobody is
+/// signed in afterwards; everything made before is on the server.
+async fn account_made_here(db: &DatabaseConnection, first_administrator: bool) -> (UnlockedSigningKey, CreatedRow) {
+    crate::commands::product_license::record_activation_claim_for_tests(db, "tenant-1", "fp-1", "token-1")
+        .await
+        .expect("activation claim");
+    let administrator = user_with_key(db, "user-v", true).await;
+    let row = RowFactory::new().create(db, RECORD).await.expect("row");
+    send_everything(db).await;
+    if !first_administrator {
+        administrator_signs_in(db).await;
+    }
+    insert_account(db, USER, first_administrator).await;
+    drain_capture_journal(db).await.expect("drain");
+    super::signing::sign_pending_items(db, "tenant-1").await.expect("sign");
+    super::signing::end_signing_session(db).await.expect("sign out");
+    (administrator, row)
+}
+
+type RestoredKeys = Vec<(std::sync::Arc<UnlockedSigningKey>, signing_keys::TypedPassword)>;
+
+/// [`sign_out_and_in`], with what the app takes up again: the keys replaced in earlier sessions, each
+/// with its password.
+async fn sign_in_again(db: &DatabaseConnection, password: &str, hash: &str) -> (String, RestoredKeys) {
+    let current = sign_out_and_in(db, password, hash).await;
+    let restored = super::signing::restore_replaced_keys(db, user_id(db).await, USER, password)
+        .await
+        .expect("restore");
+    (current, restored)
+}
+
+fn key_ids(restored: &RestoredKeys) -> Vec<&str> {
+    restored.iter().map(|(key, _)| key.key_id()).collect()
+}
+
+/// How many keys of this PC still carry something of a password.
+async fn carried_count(db: &DatabaseConnection) -> i64 {
+    scalar_i64(
+        db,
+        "SELECT COUNT(*) FROM user_signing_keys_local
+         WHERE carried_salt IS NOT NULL OR carried_nonce IS NOT NULL OR carried_password IS NOT NULL
+            OR carried_kdf_params IS NOT NULL",
+        vec![],
+    )
+    .await
+}
+
+/// First day of a plant: the account is made on this PC, its user signs in, changes the password and
+/// signs out before the account was sent. Their next sign-in, with the new password, sends the change
+/// and what they do next; nothing is refused, and the first password is kept no longer. The same for
+/// the first administrator, whose account is made by the first-start screen.
+#[tokio::test]
+async fn a_password_changed_before_the_account_was_sent_reaches_the_server() {
+    for first_administrator in [false, true] {
+        let db = started_device_db().await;
+        let (administrator, row) = account_made_here(&db, first_administrator).await;
+        let mut server = KeyServer::without_account(&administrator);
+        let first = sign_out_and_in(&db, FIRST_PASSWORD, FIRST_HASH).await;
+        assert_eq!(server.try_enrol(&db, &first, FIRST_PASSWORD).await, None);
+        let new = change_password_from(&db, Some(FIRST_PASSWORD), NEW_PASSWORD, NEW_HASH).await;
+        super::signing::end_signing_session(&db).await.expect("sign out");
+
+        let maker = if first_administrator {
+            FOUNDING
+        } else {
+            administrator.key_id()
+        };
+        assert_eq!(server.exchange(&db).await, sent(&[(ACCOUNT, maker)]));
+        assert_eq!(server.exchange(&db).await, vec![], "the change waits for the first key");
+        assert_eq!(carried_count(&db).await, 1);
+
+        let (current, restored) = sign_in_again(&db, NEW_PASSWORD, NEW_HASH).await;
+        assert_eq!(current, new);
+        assert_eq!(key_ids(&restored), [first.as_str()]);
+        set_reference(&db, row.rowid, "after").await;
+        assert_eq!(server.try_enrol(&db, &new, NEW_PASSWORD).await, None);
+        server.enrol(&db, &first, restored[0].1.as_str()).await;
+        assert_eq!(carried_count(&db).await, 0, "erased once the server has the key");
+        assert_eq!(server.exchange(&db).await, sent(&[(ACCOUNT, first.as_str())]));
+        server.enrol(&db, &new, NEW_PASSWORD).await;
+        assert_eq!(server.exchange(&db).await, sent(&[(RECORD, new.as_str())]));
+
+        let (current, restored) = sign_in_again(&db, NEW_PASSWORD, NEW_HASH).await;
+        assert_eq!((current, restored.len()), (new, 0));
+        signing_keys::release_session_keys();
+    }
+}
+
+/// A plant without sync: the account is made, its password changed twice in two sessions, work done in
+/// between, nothing ever sent. Then sync is added: at the next sign-in, each change goes under the key
+/// it replaced, one after the other, and so does the work; each password is erased with its key's
+/// enrolment.
+#[tokio::test]
+async fn sync_added_after_two_password_changes_sends_everything() {
+    const SECOND: (&str, &str) = ("pw-second-1", "pw-second-1#s");
+    const THIRD: (&str, &str) = ("pw-third-12", "pw-third-12#s");
+    let db = started_device_db().await;
+    let (administrator, row) = account_made_here(&db, false).await;
+    let first = sign_out_and_in(&db, FIRST_PASSWORD, FIRST_HASH).await;
+    let second = change_password_from(&db, Some(FIRST_PASSWORD), SECOND.0, SECOND.1).await;
+    set_reference(&db, row.rowid, "between").await;
+    let (current, restored) = sign_in_again(&db, SECOND.0, SECOND.1).await;
+    assert_eq!(
+        (current.as_str(), key_ids(&restored)),
+        (second.as_str(), vec![first.as_str()])
+    );
+    let third = change_password_from(&db, Some(SECOND.0), THIRD.0, THIRD.1).await;
+    set_reference(&db, row.rowid, "last").await;
+    // Sign-ins that reach no server change nothing.
+    for _ in 0..2 {
+        let (current, restored) = sign_in_again(&db, THIRD.0, THIRD.1).await;
+        assert_eq!(current, third);
+        assert_eq!(key_ids(&restored), [first.as_str(), second.as_str()]);
+        assert_eq!(carried_count(&db).await, 2);
+    }
+
+    let (_, restored) = sign_in_again(&db, THIRD.0, THIRD.1).await;
+    let mut server = KeyServer::without_account(&administrator);
+    assert_eq!(server.exchange(&db).await, sent(&[(ACCOUNT, administrator.key_id())]));
+    assert_eq!(server.try_enrol(&db, &second, restored[1].1.as_str()).await, None);
+    server.enrol(&db, &first, restored[0].1.as_str()).await;
+    assert_eq!(carried_count(&db).await, 1);
+    assert_eq!(server.exchange(&db).await, sent(&[(ACCOUNT, first.as_str())]));
+    server.enrol(&db, &second, restored[1].1.as_str()).await;
+    assert_eq!(carried_count(&db).await, 0);
+    assert_eq!(
+        server.exchange(&db).await,
+        sent(&[(RECORD, second.as_str()), (ACCOUNT, second.as_str())])
+    );
+    server.enrol(&db, &third, THIRD.0).await;
+    assert_eq!(server.exchange(&db).await, sent(&[(RECORD, third.as_str())]));
+    signing_keys::release_session_keys();
+}
+
+/// The server has the account but could not be reached in the session where the password was changed
+/// twice. The sign-in that follows reaches it only for the first change; the one after that finishes.
+#[tokio::test]
+async fn two_offline_password_changes_are_sent_over_the_next_sign_ins() {
+    let db = started_device_db().await;
+    let (first, row) = signed_in_with_key(&db, false).await;
+    let mut server = KeyServer::knowing(&[]);
+    let second = change_password_from(&db, Some(FIRST_PASSWORD), "pw-second-1", "pw-second-1#s").await;
+    let third = change_password_from(&db, Some("pw-second-1"), NEW_PASSWORD, NEW_HASH).await;
+    set_reference(&db, row.rowid, "after").await;
+
+    let (_, restored) = sign_in_again(&db, NEW_PASSWORD, NEW_HASH).await;
+    assert_eq!(key_ids(&restored), [first.as_str(), second.as_str()]);
+    server.enrol(&db, &first, restored[0].1.as_str()).await;
+    super::signing::end_signing_session(&db).await.expect("sign out");
+    assert_eq!(server.exchange(&db).await, sent(&[(ACCOUNT, first.as_str())]));
+
+    let (current, restored) = sign_in_again(&db, NEW_PASSWORD, NEW_HASH).await;
+    assert_eq!(
+        (current.as_str(), key_ids(&restored)),
+        (third.as_str(), vec![second.as_str()])
+    );
+    server.enrol(&db, &second, restored[0].1.as_str()).await;
+    assert_eq!(carried_count(&db).await, 0);
+    assert_eq!(server.exchange(&db).await, sent(&[(ACCOUNT, second.as_str())]));
+    server.enrol(&db, &third, NEW_PASSWORD).await;
+    assert_eq!(server.exchange(&db).await, sent(&[(RECORD, third.as_str())]));
+    signing_keys::release_session_keys();
+}
+
+/// An administrator resets the password before the user's own change was sent: what was kept is erased
+/// at once, and neither password opens anything afterwards.
+#[tokio::test]
+async fn a_reset_by_an_administrator_erases_the_kept_password() {
+    let db = started_device_db().await;
+    let _administrator = user_with_key(&db, "user-v", true).await;
+    signed_in_with_key(&db, false).await;
+    change_password_from(&db, Some(FIRST_PASSWORD), NEW_PASSWORD, NEW_HASH).await;
+    administrator_signs_in(&db).await;
+    assert_eq!(carried_count(&db).await, 1);
+    exec(
+        &db,
+        "UPDATE user_accounts SET password_hash = 'pw-reset-123#r' WHERE entity_sync_id = ?",
+        vec![USER.into()],
+    )
+    .await;
+    assert_eq!(carried_count(&db).await, 0);
+    for password in [NEW_PASSWORD, "pw-reset-123"] {
+        let opened = signing_keys::carried_passwords(&db, user_id(&db).await, password)
+            .await
+            .expect("read");
+        assert!(opened.is_empty());
+    }
+    let (_, restored) = sign_in_again(&db, "pw-reset-123", "pw-reset-123#r").await;
+    assert!(restored.is_empty());
+    signing_keys::release_session_keys();
+}
+
+/// What is kept is on a table that never leaves the PC, and no change to send contains it.
+#[tokio::test]
+async fn a_kept_password_is_in_no_change_to_send() {
+    let db = started_device_db().await;
+    signed_in_with_key(&db, false).await;
+    change_password_from(&db, Some(FIRST_PASSWORD), NEW_PASSWORD, NEW_HASH).await;
+    drain_capture_journal(&db).await.expect("drain");
+    assert!(super::registry::LOCAL_ONLY_TABLES
+        .iter()
+        .any(|t| t.table == "user_signing_keys_local"));
+    let staged = scalar_i64(
+        &db,
+        "SELECT COUNT(*) FROM sync_outbox
+         WHERE entity_type = 'user_signing_keys_local' OR payload_json LIKE '%carried_password%'",
+        vec![],
+    )
+    .await;
+    assert_eq!(staged, 0);
     signing_keys::release_session_keys();
 }

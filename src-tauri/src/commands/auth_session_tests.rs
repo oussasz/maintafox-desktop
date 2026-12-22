@@ -935,3 +935,54 @@ async fn a_password_change_with_a_revoked_signing_key_asks_to_sign_in_again() {
         signing_keys::release_session_keys();
     }
 }
+
+/// A password changed while the server does not know the key it replaces (first day, or no server
+/// yet), then a sign-out: the next sign-in, with the new password, still has the former one to enrol
+/// that key with. On the forced screen, which does not ask it, it is the one typed at sign-in. Both
+/// passwords are in memory only while the session lasts.
+#[tokio::test]
+async fn the_password_replaced_on_the_first_day_is_kept_for_the_next_sign_in() {
+    use crate::auth::signing_keys;
+    let session_end = || Utc::now() + TimeDelta::hours(1);
+    for forced in [true, false] {
+        // Not activated: the enrolments reach no server.
+        let db = crate::sync::test_support::started_db().await;
+        let state = AppState::new(db.clone());
+        let id = technician(&db, "first_day").await;
+        let sync_id = "first_day-sync";
+        db.execute(Statement::from_sql_and_values(
+            DbBackend::Sqlite,
+            "UPDATE user_accounts SET force_password_change = ? WHERE id = ?",
+            [i64::from(forced).into(), id.into()],
+        ))
+        .await
+        .expect("forced change");
+        let session_id = sign_in(&state, id, "first_day").await;
+        let hash = stored_hash(&db, id).await;
+        start_signing_session(&db, id, PASSWORD, &hash, &session_id, session_end(), forced)
+            .await
+            .expect("first sign-in");
+        assert_eq!(signing_keys::held_typed_password(sync_id).is_some(), forced);
+        let first = signing_keys::held_key(sync_id).expect("held").key_id().to_string();
+
+        change_own_password(&state, forced).await;
+        assert!(signing_keys::held_typed_password(sync_id).is_none(), "forced: {forced}");
+        crate::sync::signing::end_signing_session(&db).await.expect("sign out");
+
+        let session_id = sign_in(&state, id, "first_day").await;
+        let hash = stored_hash(&db, id).await;
+        start_signing_session(&db, id, NEW_PASSWORD, &hash, &session_id, session_end(), false)
+            .await
+            .expect("second sign-in");
+        let restored = crate::sync::signing::restore_replaced_keys(&db, i64::from(id), sync_id, NEW_PASSWORD)
+            .await
+            .expect("restore");
+        assert_eq!(restored.len(), 1, "forced: {forced}");
+        assert_eq!(
+            (restored[0].0.key_id(), restored[0].1.as_str()),
+            (first.as_str(), PASSWORD),
+            "forced: {forced}"
+        );
+        signing_keys::release_session_keys();
+    }
+}

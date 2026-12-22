@@ -316,6 +316,7 @@ pub(crate) async fn login_impl(
         &stored_hash,
         &session_id,
         session_expires_at,
+        effective_force_pw_change,
     )
     .await
     {
@@ -403,7 +404,8 @@ pub(crate) async fn audit_device_trusted(db: &sea_orm::DatabaseConnection, user_
 
 /// Per-user signing at sign-in: the user's key is unlocked (or made) with the password they just
 /// proved and held until the session ends or expires, and the changes captured from now on are
-/// theirs. A key that cannot be unlocked is logged (the user's changes wait in the outbox,
+/// theirs. The keys they replaced and that the sync server does not know yet are taken up again in the
+/// background. A key that cannot be unlocked is logged (the user's changes wait in the outbox,
 /// unsigned). Every other failure clears the capture actor and is returned: the caller refuses the
 /// sign-in, so a previous user is never left as the maker of this session's changes (review F1).
 async fn start_signing_session(
@@ -413,6 +415,7 @@ async fn start_signing_session(
     password_hash: &str,
     session_id: &str,
     session_expires_at: chrono::DateTime<chrono::Utc>,
+    must_change_password: bool,
 ) -> AppResult<()> {
     let user_sync_id =
         match crate::sync::identity::optional_entity_sync_id(db, "user_accounts", i64::from(user_id)).await {
@@ -435,7 +438,16 @@ async fn start_signing_session(
     {
         Ok(key) => {
             let key = crate::auth::signing_keys::hold_session_key(key, session_expires_at);
+            if must_change_password {
+                crate::auth::signing_keys::hold_typed_password(&user_sync_id, password);
+            }
             crate::sync::signing::spawn_enrolment_if_needed(db.clone(), key, password.to_string());
+            crate::sync::signing::spawn_replaced_key_enrolments(
+                db.clone(),
+                i64::from(user_id),
+                user_sync_id.clone(),
+                password,
+            );
         }
         Err(e) => tracing::warn!(error = %e, "auth::signing key not unlocked; changes stay unsigned"),
     }

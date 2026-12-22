@@ -859,7 +859,8 @@ pub struct OwnPasswordChange<'a> {
     pub new_password: &'a str,
     /// The stored hash of `new_password`.
     pub new_hash: &'a str,
-    /// The password it replaces, when the user just proved it (the forced change does not ask it).
+    /// The password it replaces, when the user just proved it (the forced change does not ask it: the
+    /// one typed at sign-in is used, `signing_keys::hold_typed_password`).
     pub current_password: Option<&'a str>,
     /// The change was required (`force_password_change`) and is now done.
     pub clear_forced_change: bool,
@@ -890,12 +891,19 @@ async fn replacement_signing_key(
 /// The key the user holds in this session must still be able to sign their password change: the
 /// server would refuse the change signed with a key it revoked (account disabled then enabled again
 /// elsewhere), no other key could replace that signature, and everything the user does next would
-/// wait for ever. Signing in again makes the key the change needs.
-async fn refuse_spent_signing_key(conn: &impl ConnectionTrait, user_id: i64) -> AppResult<()> {
+/// wait for ever. Signing in again makes the key the change needs. Likewise when another change
+/// replaced that key since `carried` was made: the password of the key now in place would be missing.
+async fn refuse_spent_signing_key(
+    conn: &impl ConnectionTrait,
+    user_id: i64,
+    carried: &crate::auth::signing_keys::CarriedPasswords,
+) -> AppResult<()> {
     let Some(key) = crate::auth::signing_keys::current_local_key(conn, user_id).await? else {
         return Ok(());
     };
-    if crate::sync::signing::key_is_spent(conn, &key.user_sync_id, &key).await? {
+    if carried.replaced_key_id() != Some(key.key_id.as_str())
+        || crate::sync::signing::key_is_spent(conn, &key.user_sync_id, &key).await?
+    {
         return Err(crate::errors::AppError::ValidationFailed(vec![
             "GATE_AUTH_PASSWORD_CHANGE_SIGN_IN_AGAIN: Changement refusé : déconnectez-vous, reconnectez-vous avec votre mot de passe actuel, puis changez-le.".into(),
         ]));
@@ -913,8 +921,10 @@ async fn refuse_spent_signing_key(conn: &impl ConnectionTrait, user_id: i64) -> 
 /// Per-user signing: the sync server revokes the user's keys from this change on. In the same
 /// transaction the change, and everything before it, is signed with the key it replaces, and a key
 /// bound to the new password takes over for what follows (`sync::signing::replace_key_with_password`);
-/// it is enrolled in the background once the server accepted the change. Refused, with nothing written,
-/// when the key it replaces is spent (`refuse_spent_signing_key`).
+/// it is enrolled in the background once the server accepted the change. If the server does not know the
+/// replaced key yet, its password is kept for the next sign-in, sealed under the new one
+/// (`signing_keys::carry_passwords`). Refused, with nothing written, when the key it replaces is spent
+/// (`refuse_spent_signing_key`).
 pub async fn change_password_and_rotate(
     db: &DatabaseConnection,
     session: &tokio::sync::RwLock<SessionManager>,
@@ -930,8 +940,18 @@ pub async fn change_password_and_rotate(
         current_password,
         clear_forced_change,
     } = change;
-    // Made before the session is held: deriving its wrapping key takes a moment.
+    // Made before the session is held: deriving the wrapping keys takes a moment.
     let replacement = replacement_signing_key(db, user_id, new_password).await?;
+    let carried = match &replacement {
+        Some((key, _)) => {
+            let typed = current_password
+                .map(signing_keys::TypedPassword::new)
+                .or_else(|| signing_keys::held_typed_password(key.user_sync_id()));
+            let typed = typed.as_ref().map(signing_keys::TypedPassword::as_str);
+            signing_keys::carry_passwords(db, i64::from(user_id), typed, new_password).await?
+        }
+        None => signing_keys::CarriedPasswords::default(),
+    };
     let mut guard = session.write().await;
     let Some(current) = guard.current.as_mut().filter(|s| s.user.user_id == user_id) else {
         return Err(crate::errors::AppError::Auth(
@@ -945,7 +965,7 @@ pub async fn change_password_and_rotate(
     if replacement.is_some() {
         // What was changed before is staged before the password change, not after it.
         crate::sync::capture::drain_capture_journal(&tx).await?;
-        refuse_spent_signing_key(&tx, i64::from(user_id)).await?;
+        refuse_spent_signing_key(&tx, i64::from(user_id), &carried).await?;
     }
     tx.execute(Statement::from_sql_and_values(
         DbBackend::Sqlite,
@@ -987,7 +1007,7 @@ pub async fn change_password_and_rotate(
     ))
     .await?;
     if let Some((key, wrapped)) = &replacement {
-        signing::replace_key_with_password(&tx, i64::from(user_id), key, wrapped, new_hash).await?;
+        signing::replace_key_with_password(&tx, i64::from(user_id), key, wrapped, new_hash, &carried).await?;
     }
     tx.commit().await?;
     if let Some((key, _)) = replacement {

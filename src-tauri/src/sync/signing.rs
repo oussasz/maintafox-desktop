@@ -10,7 +10,8 @@
 //! - **Password change** (§6): the server revokes every key of a user from the change of their
 //!   password on. The change itself, and what is before it in the outbox, are signed with the key
 //!   it replaces; what comes after waits for the new key, enrolled once the server accepted the
-//!   change ([`key_standing`], [`enrol_when_account_reaches_server`]).
+//!   change ([`key_standing`], [`enrol_when_account_reaches_server`]). When the server did not know the
+//!   replaced key at the sign-out, the next sign-in takes over from there ([`restore_replaced_keys`]).
 //! - **Account disabled** (§6): the server revokes the user's keys then too, for good: enabling the
 //!   account again does not bring them back. A key revoked, or about to be, signs nothing past that
 //!   point, and the next sign-in makes a new one ([`key_is_spent`]).
@@ -652,16 +653,19 @@ pub async fn sign_pending_items(conn: &impl ConnectionTrait, tenant_id: &str) ->
 /// old key ([`key_standing`]).
 ///
 /// The caller staged what came before the change first (`sync::capture::drain_capture_journal`),
-/// so the change is last in the outbox.
+/// so the change is last in the outbox. `carried`: the passwords of the replaced keys the server does
+/// not know yet, without which the change could not be sent once the session ended
+/// ([`restore_replaced_keys`]).
 pub(crate) async fn replace_key_with_password(
     conn: &impl ConnectionTrait,
     user_id: i64,
     key: &UnlockedSigningKey,
     wrapped: &signing_keys::WrappedKey,
     new_password_hash: &str,
+    carried: &signing_keys::CarriedPasswords,
 ) -> AppResult<()> {
     crate::sync::capture::drain_capture_journal(conn).await?;
-    signing_keys::replace_local_key(conn, user_id, key, wrapped, new_password_hash).await?;
+    signing_keys::replace_local_key(conn, user_id, key, wrapped, new_password_hash, carried).await?;
     // Not activated: nothing can be sent or signed yet; signed later in the session (`maker_key`).
     if let Some(tenant_id) = crate::commands::product_license::get_activation_claim_tenant_id(conn).await? {
         sign_pending_items(conn, &tenant_id).await?;
@@ -1122,6 +1126,52 @@ pub fn spawn_enrolment_if_needed(db: DatabaseConnection, key: std::sync::Arc<Unl
             Err(e) => tracing::warn!(error = %e, "sync signing: enrolment state unreadable"),
         }
         wipe_string(&mut password);
+    });
+}
+
+/// At sign-in, with the password just proved: holds again the keys the user replaced in earlier sessions
+/// and that the server does not know yet, each returned with its own password, oldest first. This is
+/// where their last session stood: each key signs up to the change that replaced it
+/// ([`key_standing`]) and is enrolled once the server has its password
+/// ([`enrol_when_account_reaches_server`]), so the changes leave one after the other.
+pub(crate) async fn restore_replaced_keys(
+    conn: &impl ConnectionTrait,
+    user_id: i64,
+    user_sync_id: &str,
+    password: &str,
+) -> AppResult<Vec<(std::sync::Arc<UnlockedSigningKey>, signing_keys::TypedPassword)>> {
+    let mut restored = Vec::new();
+    for (row, replaced) in signing_keys::carried_passwords(conn, user_id, password).await? {
+        match signing_keys::unwrap_key(
+            replaced.as_str(),
+            user_sync_id,
+            &row.key_id,
+            &row.public_key,
+            &row.wrapped,
+        ) {
+            Ok(key) => match signing_keys::hold_restored_key(key) {
+                Some(key) => restored.push((key, replaced)),
+                None => break, // signed out meanwhile
+            },
+            Err(e) => tracing::warn!(key_id = %row.key_id, error = %e, "sync signing: replaced key not restored"),
+        }
+    }
+    Ok(restored)
+}
+
+/// [`restore_replaced_keys`] and their enrolments, in the background: opening them takes a moment, at
+/// each sign-in as long as the server is not reached, and nothing the user does waits for it.
+pub fn spawn_replaced_key_enrolments(db: DatabaseConnection, user_id: i64, user_sync_id: String, password: &str) {
+    let password = signing_keys::TypedPassword::new(password);
+    tauri::async_runtime::spawn(async move {
+        match restore_replaced_keys(&db, user_id, &user_sync_id, password.as_str()).await {
+            Ok(restored) => {
+                for (key, replaced) in restored {
+                    spawn_enrolment_if_needed(db.clone(), key, replaced.as_str().to_string());
+                }
+            }
+            Err(e) => tracing::warn!(error = %e, "sync signing: replaced keys not restored"),
+        }
     });
 }
 

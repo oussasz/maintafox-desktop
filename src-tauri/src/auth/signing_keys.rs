@@ -12,6 +12,12 @@
 //! disabling (§6). The user's own password change gives the new key at once ([`replace_local_key`]);
 //! anything else, at their next sign-in ([`unlock_or_create`]). An old key is never re-attested.
 //!
+//! The password change itself goes under the key it replaces, which the server takes only with the
+//! password it replaces. When the server does not know that key yet, that password is kept with it,
+//! sealed under the new one ([`carry_passwords`]), so that the user's next sign-in can still enrol it.
+//! It is erased once the server has the key, and by the database itself (migration 310) as soon as the
+//! account gets another password, is disabled or is deleted.
+//!
 //! Signed messages (§7): an ASCII tag, then each field as `<u32 big-endian length><UTF-8 bytes>`.
 //! The payload digest is always recomputed from `payload_json`. The cross-language vector
 //! `auth/testdata/sync-signing-vector.json` is shared with the sync server.
@@ -31,6 +37,9 @@ use crate::errors::{AppError, AppResult};
 pub const CHANGE_SIGNATURE_TAG: &str = "mfx-sync-sig-v1";
 pub const ENROL_PROOF_TAG: &str = "mfx-user-key-enrol-v1";
 const WRAP_AAD_TAG: &str = "mfx-user-key-wrap-v1";
+const CARRY_AAD_TAG: &str = "mfx-user-password-carry-v1";
+/// A carried password is padded to a multiple of this before it is sealed: its length stays unknown.
+const CARRY_BLOCK_BYTES: usize = 128;
 
 /// Argon2id cost of the wrapping key: the same as the login hash (`auth::password`), so a copied
 /// `user_signing_keys_local` row is no cheaper a password oracle than the account hash (review
@@ -123,6 +132,32 @@ fn wipe(buf: &mut [u8]) {
     std::sync::atomic::compiler_fence(std::sync::atomic::Ordering::SeqCst);
 }
 
+/// A typed password held in memory. Wiped on drop; never printed.
+pub struct TypedPassword(String);
+
+impl TypedPassword {
+    pub fn new(password: &str) -> Self {
+        Self(password.to_string())
+    }
+
+    pub fn as_str(&self) -> &str {
+        &self.0
+    }
+}
+
+impl fmt::Debug for TypedPassword {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.write_str("TypedPassword(..)")
+    }
+}
+
+impl Drop for TypedPassword {
+    fn drop(&mut self) {
+        // SAFETY: zero bytes are valid UTF-8, so the string stays valid while it is overwritten.
+        wipe(unsafe { self.0.as_bytes_mut() });
+    }
+}
+
 /// An unwrapped private key, held for the session of its user. Wiped on drop; never printed.
 pub struct UnlockedSigningKey {
     user_sync_id: String,
@@ -197,7 +232,7 @@ impl UnlockedSigningKey {
     }
 }
 
-/// A private key wrapped for storage.
+/// A private key, or a carried password, wrapped for storage.
 #[derive(Debug, Clone)]
 pub struct WrappedKey {
     pub kdf_salt: Vec<u8>,
@@ -240,28 +275,57 @@ pub fn generate_wrapped(password: &str, user_sync_id: &str) -> AppResult<(Unlock
 }
 
 fn wrap(password: &str, key: &UnlockedSigningKey, rng: &SystemRandom) -> AppResult<WrappedKey> {
+    let salt = random_salt(rng)?;
+    let sealing = derive_wrapping_key(password, &salt, &wrap_kdf_params())?;
+    let aad = wrap_aad(&key.user_sync_id, &key.key_id);
+    seal(&sealing, &salt, aad, key.pkcs8.clone(), rng)
+}
+
+fn random_salt(rng: &SystemRandom) -> AppResult<Vec<u8>> {
     let mut salt = vec![0u8; WRAP_SALT_BYTES];
     rng.fill(&mut salt).map_err(|_| crypto_err("random salt"))?;
+    Ok(salt)
+}
+
+/// Seals `plain` in place with a fresh nonce, under a key derived with `salt`.
+fn seal(
+    sealing: &LessSafeKey,
+    salt: &[u8],
+    aad: Vec<u8>,
+    mut plain: Vec<u8>,
+    rng: &SystemRandom,
+) -> AppResult<WrappedKey> {
     let mut nonce = [0u8; aead::NONCE_LEN];
-    rng.fill(&mut nonce).map_err(|_| crypto_err("random nonce"))?;
-    let kdf_params = wrap_kdf_params();
-    let sealing = derive_wrapping_key(password, &salt, &kdf_params)?;
-    let mut buf = key.pkcs8.clone();
-    let sealed = sealing.seal_in_place_append_tag(
-        Nonce::assume_unique_for_key(nonce),
-        Aad::from(wrap_aad(&key.user_sync_id, &key.key_id)),
-        &mut buf,
-    );
+    if rng.fill(&mut nonce).is_err() {
+        wipe(&mut plain);
+        return Err(crypto_err("random nonce"));
+    }
+    let sealed = sealing.seal_in_place_append_tag(Nonce::assume_unique_for_key(nonce), Aad::from(aad), &mut plain);
     if sealed.is_err() {
-        wipe(&mut buf);
+        wipe(&mut plain);
         return Err(crypto_err("wrap"));
     }
     Ok(WrappedKey {
-        kdf_salt: salt,
+        kdf_salt: salt.to_vec(),
         nonce: nonce.to_vec(),
-        ciphertext: buf,
-        kdf_params,
+        ciphertext: plain,
+        kdf_params: wrap_kdf_params(),
     })
+}
+
+/// What [`seal`] sealed. The caller wipes it.
+fn open(opening: &LessSafeKey, aad: Vec<u8>, sealed: &WrappedKey) -> AppResult<Vec<u8>> {
+    let nonce: [u8; aead::NONCE_LEN] = sealed
+        .nonce
+        .as_slice()
+        .try_into()
+        .map_err(|_| crypto_err("stored nonce"))?;
+    let mut buf = sealed.ciphertext.clone();
+    let opened = opening
+        .open_in_place(Nonce::assume_unique_for_key(nonce), Aad::from(aad), &mut buf)
+        .map(|plain| plain.to_vec());
+    wipe(&mut buf);
+    opened.map_err(|_| crypto_err("cannot unwrap (wrong password or altered key)"))
 }
 
 /// Unwraps a stored key with `password`; fails when the password is wrong or the stored row was
@@ -274,21 +338,7 @@ pub fn unwrap_key(
     wrapped: &WrappedKey,
 ) -> AppResult<UnlockedSigningKey> {
     let opening = derive_wrapping_key(password, &wrapped.kdf_salt, &wrapped.kdf_params)?;
-    let nonce: [u8; aead::NONCE_LEN] = wrapped
-        .nonce
-        .as_slice()
-        .try_into()
-        .map_err(|_| crypto_err("stored nonce"))?;
-    let mut buf = wrapped.ciphertext.clone();
-    let opened = opening
-        .open_in_place(
-            Nonce::assume_unique_for_key(nonce),
-            Aad::from(wrap_aad(user_sync_id, key_id)),
-            &mut buf,
-        )
-        .map(|plain| plain.to_vec());
-    wipe(&mut buf);
-    let pkcs8 = opened.map_err(|_| crypto_err("cannot unwrap (wrong password or altered key)"))?;
+    let pkcs8 = open(&opening, wrap_aad(user_sync_id, key_id), wrapped)?;
     let key = UnlockedSigningKey::from_pkcs8(user_sync_id, pkcs8)?;
     if key.key_id != key_id || key.public_key != public_key {
         return Err(crypto_err("stored key does not match its public key"));
@@ -317,6 +367,9 @@ struct HeldKey {
     /// Co-signer keys only: the last outbox item id when the password was checked; only items
     /// staged after it (the action's own) may be co-signed.
     after_outbox_id: i64,
+    /// Session key only: the password it was unlocked with, while the user must change it
+    /// ([`hold_typed_password`]).
+    password: Option<TypedPassword>,
 }
 
 type KeyMap = std::collections::HashMap<String, HeldKey>;
@@ -394,6 +447,7 @@ pub fn hold_session_key(
                 key: key.clone(),
                 deadline: session_expires_at,
                 after_outbox_id: 0,
+                password: None,
             },
         )
     });
@@ -428,11 +482,57 @@ pub fn hold_replacement_key(
                     key: replaced,
                     deadline,
                     after_outbox_id: 0,
+                    password: None,
                 },
             )
         });
     }
     hold_session_key(key, session_expires_at)
+}
+
+/// Holds again, beside the user's current key and until the same session end, a key they replaced in
+/// an earlier session. `None` when their session ended meanwhile: the key is dropped.
+pub fn hold_restored_key(key: UnlockedSigningKey) -> Option<std::sync::Arc<UnlockedSigningKey>> {
+    let key = std::sync::Arc::new(key);
+    with_store(Store::Session, |session| {
+        let deadline = live_entry(session, &key.user_sync_id)?.deadline;
+        // While the session's keys are locked: a release comes before, or releases this one too.
+        with_store(Store::Replaced, |replaced| {
+            sweep_expired(replaced);
+            replaced.insert(
+                key.key_id.clone(),
+                HeldKey {
+                    key: key.clone(),
+                    deadline,
+                    after_outbox_id: 0,
+                    password: None,
+                },
+            );
+        })?;
+        Some(key.clone())
+    })
+    .flatten()
+}
+
+/// Keeps the password just typed at sign-in with the user's held key, for a session that must begin
+/// with a password change: the change screen does not ask it again, and the key it replaces may still
+/// need it ([`carry_passwords`]). Wiped with that change (a new key is held), or with the session.
+pub fn hold_typed_password(user_sync_id: &str, password: &str) {
+    with_store(Store::Session, |keys| {
+        if let Some(held) = keys.get_mut(user_sync_id) {
+            held.password = Some(TypedPassword::new(password));
+        }
+    });
+}
+
+/// The password kept by [`hold_typed_password`].
+pub fn held_typed_password(user_sync_id: &str) -> Option<TypedPassword> {
+    with_store(Store::Session, |keys| {
+        live_entry(keys, user_sync_id)
+            .and_then(|held| held.password.as_ref())
+            .map(|password| TypedPassword::new(password.as_str()))
+    })
+    .flatten()
 }
 
 /// Every key of `user_sync_id` held in this session: the current one and those it replaced.
@@ -463,6 +563,7 @@ pub fn hold_cosigner_key(key: UnlockedSigningKey, after_outbox_id: i64) {
                 key,
                 deadline: chrono::Utc::now() + chrono::TimeDelta::minutes(COSIGNER_WINDOW_MINUTES),
                 after_outbox_id,
+                password: None,
             },
         )
     });
@@ -556,13 +657,20 @@ pub async fn retire_local_keys(conn: &impl ConnectionTrait, user_id: i64, reason
     Ok(())
 }
 
-/// Records that the server accepted this key's enrolment.
+/// Records that the server accepted this key's enrolment, and erases the password carried for it. Those
+/// carried for the user's earlier keys go too: the server has a later password, so it would never take
+/// them again.
 pub async fn mark_enrolled(conn: &impl ConnectionTrait, key_id: &str) -> AppResult<()> {
     conn.execute(stmt(
         "UPDATE user_signing_keys_local
-         SET enrolled_at = COALESCE(enrolled_at, strftime('%Y-%m-%dT%H:%M:%SZ','now'))
-         WHERE key_id = ?",
-        vec![key_id.into()],
+         SET enrolled_at = CASE WHEN key_id = ?
+                 THEN COALESCE(enrolled_at, strftime('%Y-%m-%dT%H:%M:%SZ','now')) ELSE enrolled_at END,
+             carried_salt = NULL, carried_nonce = NULL, carried_password = NULL, carried_kdf_params = NULL
+         WHERE key_id = ?
+            OR (carried_password IS NOT NULL
+                AND user_id = (SELECT k.user_id FROM user_signing_keys_local k WHERE k.key_id = ?)
+                AND id < (SELECT k.id FROM user_signing_keys_local k WHERE k.key_id = ?))",
+        vec![key_id.into(), key_id.into(), key_id.into(), key_id.into()],
     ))
     .await?;
     Ok(())
@@ -596,16 +704,202 @@ async fn insert_local_key(
     Ok(())
 }
 
+// ── Passwords carried for replaced keys the server does not know yet (migration 310) ────────
+
+/// The passwords of the user's replaced keys, sealed under their new password, for the transaction of
+/// a password change ([`carry_passwords`], [`replace_local_key`]).
+#[derive(Debug, Default)]
+pub struct CarriedPasswords {
+    /// The key the change replaces, as it was when they were sealed.
+    replaced_key_id: Option<String>,
+    /// By key id.
+    sealed: Vec<(String, WrappedKey)>,
+}
+
+impl CarriedPasswords {
+    pub fn replaced_key_id(&self) -> Option<&str> {
+        self.replaced_key_id.as_deref()
+    }
+}
+
+/// A replaced key and the password carried for it, still sealed.
+struct CarriedKey {
+    row: LocalKeyRow,
+    sealed: WrappedKey,
+}
+
+/// The replaced keys of a user the server does not know and that carry their password, oldest first.
+async fn carried_keys(conn: &impl ConnectionTrait, user_id: i64) -> AppResult<Vec<CarriedKey>> {
+    let rows = conn
+        .query_all(stmt(
+            &format!(
+                "SELECT {KEY_COLUMNS}, carried_salt, carried_nonce, carried_password, carried_kdf_params
+                 FROM user_signing_keys_local
+                 WHERE user_id = ? AND carried_password IS NOT NULL AND enrolled_at IS NULL ORDER BY id"
+            ),
+            vec![user_id.into()],
+        ))
+        .await?;
+    rows.iter()
+        .map(|row| {
+            Ok(CarriedKey {
+                row: row_to_key(row)?,
+                sealed: WrappedKey {
+                    kdf_salt: row.try_get("", "carried_salt").map_err(read_err)?,
+                    nonce: row.try_get("", "carried_nonce").map_err(read_err)?,
+                    ciphertext: row.try_get("", "carried_password").map_err(read_err)?,
+                    kdf_params: row.try_get("", "carried_kdf_params").map_err(read_err)?,
+                },
+            })
+        })
+        .collect()
+}
+
+/// Bound to its key: a carried password copied to another row does not open.
+fn carry_aad(row: &LocalKeyRow) -> Vec<u8> {
+    encode_signed(CARRY_AAD_TAG, &[&row.user_sync_id, &row.key_id])
+}
+
+/// `<u32 BE length><password><zeros>`. Room is left for the seal's tag: no copy is left behind by a
+/// buffer that grows.
+fn padded(password: &str) -> AppResult<Vec<u8>> {
+    let len = u32::try_from(password.len()).map_err(|_| crypto_err("password too long"))?;
+    let total = (4 + password.len()).next_multiple_of(CARRY_BLOCK_BYTES);
+    let mut plain = Vec::with_capacity(total + aead::MAX_TAG_LEN);
+    plain.extend_from_slice(&len.to_be_bytes());
+    plain.extend_from_slice(password.as_bytes());
+    plain.resize(total, 0);
+    Ok(plain)
+}
+
+fn unpadded(plain: &[u8]) -> Option<TypedPassword> {
+    let (len, rest) = plain.split_first_chunk::<4>()?;
+    let len = usize::try_from(u32::from_be_bytes(*len)).ok()?;
+    std::str::from_utf8(rest.get(..len)?).ok().map(TypedPassword::new)
+}
+
+/// Opens one carried password. `opening` is the last key derived from `password`, with its salt:
+/// passwords sealed together share it, so they cost one derivation.
+fn open_carried(
+    opening: &mut Option<(Vec<u8>, LessSafeKey)>,
+    password: &str,
+    carried: &CarriedKey,
+) -> AppResult<TypedPassword> {
+    let sealed = &carried.sealed;
+    let key = match opening.take() {
+        Some((salt, key)) if salt == sealed.kdf_salt => key,
+        _ => derive_wrapping_key(password, &sealed.kdf_salt, &sealed.kdf_params)?,
+    };
+    let (_, key) = opening.insert((sealed.kdf_salt.clone(), key));
+    let mut plain = open(key, carry_aad(&carried.row), sealed)?;
+    let opened = unpadded(&plain);
+    wipe(&mut plain);
+    opened.ok_or_else(|| crypto_err("carried password unreadable"))
+}
+
+/// The replaced keys of a user the server does not know yet, oldest first, each with its password,
+/// for someone who proved `password`, the account's current one. One that does not open (another
+/// password, an altered row) is left out and left as it is.
+pub async fn carried_passwords(
+    conn: &impl ConnectionTrait,
+    user_id: i64,
+    password: &str,
+) -> AppResult<Vec<(LocalKeyRow, TypedPassword)>> {
+    let mut opening = None;
+    let mut opened = Vec::new();
+    for carried in carried_keys(conn, user_id).await? {
+        match open_carried(&mut opening, password, &carried) {
+            Ok(replaced) => opened.push((carried.row, replaced)),
+            Err(e) => tracing::warn!(key_id = %carried.row.key_id, error = %e, "carried password not opened"),
+        }
+    }
+    Ok(opened)
+}
+
+/// Before the user's own password change: seals under `new_password` the password of the key it
+/// replaces, when the server does not know that key yet, and again those already carried for earlier
+/// keys. The server takes a key only with the password it holds itself, and each change is sent under
+/// the key it replaces: after several changes, all of these are needed, one after the other.
+///
+/// `password` is the one the user proved, `None` when it is not known any more (nothing is carried:
+/// the change is sent only if the enrolment already running succeeds). Nothing is derived when the
+/// server knows the key.
+pub async fn carry_passwords(
+    conn: &impl ConnectionTrait,
+    user_id: i64,
+    password: Option<&str>,
+    new_password: &str,
+) -> AppResult<CarriedPasswords> {
+    let current = current_local_key(conn, user_id).await?;
+    let mut carried = CarriedPasswords {
+        replaced_key_id: current.as_ref().map(|row| row.key_id.clone()),
+        sealed: Vec::new(),
+    };
+    let Some(current) = current.filter(|row| row.enrolled_at.is_none()) else {
+        return Ok(carried);
+    };
+    let Some(password) = password else {
+        tracing::warn!(key_id = %current.key_id, "replaced signing key not enrolled and its password not known");
+        return Ok(carried);
+    };
+    let mut passwords = carried_passwords(conn, user_id, password).await?;
+    passwords.push((current, TypedPassword::new(password)));
+
+    let rng = SystemRandom::new();
+    let salt = random_salt(&rng)?;
+    let sealing = derive_wrapping_key(new_password, &salt, &wrap_kdf_params())?;
+    for (row, password) in &passwords {
+        let sealed = seal(&sealing, &salt, carry_aad(row), padded(password.as_str())?, &rng)?;
+        carried.sealed.push((row.key_id.clone(), sealed));
+    }
+    Ok(carried)
+}
+
+/// Replaces what the user's keys carry with `carried`, except for a key the server took meanwhile.
+async fn store_carried_passwords(
+    conn: &impl ConnectionTrait,
+    user_id: i64,
+    carried: &CarriedPasswords,
+) -> AppResult<()> {
+    conn.execute(stmt(
+        "UPDATE user_signing_keys_local
+         SET carried_salt = NULL, carried_nonce = NULL, carried_password = NULL, carried_kdf_params = NULL
+         WHERE user_id = ? AND carried_password IS NOT NULL",
+        vec![user_id.into()],
+    ))
+    .await?;
+    for (key_id, sealed) in &carried.sealed {
+        conn.execute(stmt(
+            "UPDATE user_signing_keys_local
+             SET carried_salt = ?, carried_nonce = ?, carried_password = ?, carried_kdf_params = ?
+             WHERE user_id = ? AND key_id = ? AND enrolled_at IS NULL",
+            vec![
+                sealed.kdf_salt.clone().into(),
+                sealed.nonce.clone().into(),
+                sealed.ciphertext.clone().into(),
+                sealed.kdf_params.clone().into(),
+                user_id.into(),
+                key_id.clone().into(),
+            ],
+        ))
+        .await?;
+    }
+    Ok(())
+}
+
 /// Stores `key` as the user's current key on this PC, bound to the account's new password hash, and
-/// retires the one it replaces. For the transaction that writes the user's own password change:
-/// the key and the password change together or not at all.
+/// retires the one it replaces, with the passwords `carried` for the keys the server does not know yet.
+/// For the transaction that writes the user's own password change, after that write (which erases what
+/// was carried under the former password): all together or not at all.
 pub async fn replace_local_key(
     conn: &impl ConnectionTrait,
     user_id: i64,
     key: &UnlockedSigningKey,
     wrapped: &WrappedKey,
     new_password_hash: &str,
+    carried: &CarriedPasswords,
 ) -> AppResult<()> {
+    store_carried_passwords(conn, user_id, carried).await?;
     retire_local_keys(conn, user_id, "password_changed").await?;
     insert_local_key(conn, user_id, key, wrapped, &password_hash_digest(new_password_hash)).await
 }
