@@ -542,6 +542,134 @@ describe("ProductLicenseGate", () => {
     });
   }
 
+  describe("scheduled licence check without a usable session", () => {
+    const FIFTEEN_MINUTES_MS = 15 * 60 * 1000;
+
+    async function renderThenWaitForTheSchedule() {
+      vi.useFakeTimers({ shouldAdvanceTime: true });
+      renderWithRouter(
+        <ProductLicenseGate>
+          <div>app content</div>
+        </ProductLicenseGate>,
+      );
+      await waitFor(() => {
+        expect(mockedGetEntitlementSummary).toHaveBeenCalled();
+      });
+      // At startup the check still waits for the sign-in.
+      expect(mockedRefreshProductActivationPolicy).not.toHaveBeenCalled();
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(FIFTEEN_MINUTES_MS);
+      });
+    }
+
+    it.each([
+      { label: "signed out", code: "AUTH_ERROR", message: "Not authenticated" },
+      { label: "idle-locked", code: "SESSION_LOCKED", message: "Session locked" },
+      {
+        label: "on the forced password change",
+        code: "PASSWORD_CHANGE_REQUIRED",
+        message: "PASSWORD_CHANGE_REQUIRED: change it first",
+      },
+    ])("runs when due on a PC left $label", async ({ code, message }) => {
+      setUpDueActiveDevice();
+      mockedGetEntitlementSummary.mockRejectedValue({ code, message });
+
+      await renderThenWaitForTheSchedule();
+
+      expect(mockedRefreshProductActivationPolicy).toHaveBeenCalledTimes(1);
+    });
+
+    it("runs when due as soon as a locked PC is back online, without waiting for the interval", async () => {
+      setUpDueActiveDevice();
+      mockedGetEntitlementSummary.mockRejectedValue({
+        code: "SESSION_LOCKED",
+        message: "Session locked",
+      });
+      renderWithRouter(
+        <ProductLicenseGate>
+          <div>app content</div>
+        </ProductLicenseGate>,
+      );
+      await waitFor(() => {
+        expect(mockedGetEntitlementSummary).toHaveBeenCalled();
+      });
+      await act(async () => {
+        window.dispatchEvent(new Event("offline"));
+      });
+      expect(mockedRefreshProductActivationPolicy).not.toHaveBeenCalled();
+
+      await act(async () => {
+        window.dispatchEvent(new Event("online"));
+      });
+      await waitFor(() => {
+        expect(mockedRefreshProductActivationPolicy).toHaveBeenCalledTimes(1);
+      });
+    });
+
+    it("retries after a failed check on a locked PC, not before its retry time", async () => {
+      setUpDueActiveDevice();
+      mockedGetProductLicenseOnboardingState.mockResolvedValue({
+        complete: true,
+        status: "degraded_api_unavailable",
+        pending_online_validation: true,
+        next_retry_at: new Date(Date.now() + FIFTEEN_MINUTES_MS + 60_000).toISOString(),
+        tenant_id: "ten_test",
+      });
+      mockedGetEntitlementSummary.mockRejectedValue({
+        code: "AUTH_ERROR",
+        message: "Not authenticated",
+      });
+
+      await renderThenWaitForTheSchedule();
+      expect(mockedRefreshProductActivationPolicy).not.toHaveBeenCalled();
+
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(FIFTEEN_MINUTES_MS);
+      });
+      expect(mockedRefreshProductActivationPolicy).toHaveBeenCalledTimes(1);
+    });
+
+    it("stays skipped when the entitlement cannot be read for another reason", async () => {
+      setUpDueActiveDevice();
+      mockedGetEntitlementSummary.mockRejectedValue({
+        code: "DATABASE_ERROR",
+        message: "database is locked",
+      });
+
+      await renderThenWaitForTheSchedule();
+
+      expect(mockedRefreshProductActivationPolicy).not.toHaveBeenCalled();
+    });
+
+    it("never checks again a licence the server denied", async () => {
+      setUpDueActiveDevice();
+      mockedGetProductLicenseOnboardingState.mockResolvedValue({
+        complete: true,
+        status: "denied_revoked",
+        // A retry would be due: only the denial keeps the check from running.
+        pending_online_validation: true,
+        deny_message: "Licence withdrawn.",
+        tenant_id: "ten_test",
+      });
+      mockedGetEntitlementSummary.mockRejectedValue({
+        code: "SESSION_LOCKED",
+        message: "Session locked",
+      });
+      vi.useFakeTimers({ shouldAdvanceTime: true });
+      renderWithRouter(
+        <ProductLicenseGate>
+          <div>app content</div>
+        </ProductLicenseGate>,
+      );
+      // The state is loaded, so the 15-minute interval runs.
+      expect(await screen.findByText("Licence withdrawn.")).toBeInTheDocument();
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(FIFTEEN_MINUTES_MS);
+      });
+      expect(mockedRefreshProductActivationPolicy).not.toHaveBeenCalled();
+    });
+  });
+
   it("shows the licence Rust renewed without recording it again", async () => {
     setUpDueActiveDevice();
     mockedRefreshProductActivationPolicy.mockResolvedValue({

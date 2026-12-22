@@ -579,6 +579,7 @@
         "ROOT_CAUSE": "Closeout tab, Action performed section: summarise the root cause, or tick “Cause not determined” (Failure analysis section).",
         "ROOT_CAUSE_WRITTEN": "Closeout tab, Action performed section: summarise the root cause. Closing with an undetermined cause is not allowed on this site."
       },
+      "notApplicable": "Not applicable for now: cause not determined",
       "blockingCount_one": "{{count}} blocking item remaining ({{done}}/{{total}} ready).",
       "blockingCount_other": "{{count}} blocking items remaining ({{done}}/{{total}} ready).",
       "PARTS": "Parts confirmed",
@@ -895,7 +896,10 @@
       "toolNotUsed": "Tool not used: {{label}}",
       "partsNoneConfirmed": "Confirmed: no parts used",
       "partsNoneCleared": "No-parts confirmation cleared"
-    }
+    },
+    "sectionInterruptions": "Interruptions",
+    "interruptionOngoing": "ongoing",
+    "interruptionNoReason": "No reason recorded"
   },
   "subcontracting": {
     "title": "Contractor",

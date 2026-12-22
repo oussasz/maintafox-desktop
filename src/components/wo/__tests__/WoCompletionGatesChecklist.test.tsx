@@ -11,7 +11,7 @@ import enOt from "@/i18n/locale-data/en/ot.json";
 import frOt from "@/i18n/locale-data/fr/ot.json";
 import type { WoCompletionGate } from "@shared/ipc-types";
 
-import { WoCompletionGatesChecklist } from "../WoCompletionGatesChecklist";
+import { WoCompletionGatesChecklist, completionGatesProgress } from "../WoCompletionGatesChecklist";
 
 const CATALOGS = { fr: frOt, en: enOt };
 
@@ -55,6 +55,28 @@ describe("WoCompletionGatesChecklist", () => {
     expect(screen.getByText(said)).toBeInTheDocument();
     expect(screen.queryByText(box)).not.toBeInTheDocument();
   });
+
+  it.each(["fr", "en"] as const)(
+    "shows an empty field passed by an unknown cause as not applicable, in neither count (%s)",
+    async (lng) => {
+      const waived: WoCompletionGate[] = [
+        { code: "PARTS", passed: true, required: true },
+        { code: "FAILURE_MODE", passed: true, required: true, not_applicable: true },
+        { ...rootCause(true, true), not_applicable: true },
+      ];
+      await show(lng, waived);
+      const texts = CATALOGS[lng].completion.gates;
+      for (const code of ["FAILURE_MODE", "ROOT_CAUSE"] as const) {
+        const line = screen.getByText(texts[code]).closest("li");
+        expect(line).toHaveTextContent(texts.notApplicable);
+        expect(line?.querySelector(".lucide-check")).toBeNull();
+      }
+      const parts = screen.getByText(texts.PARTS).closest("li");
+      expect(parts).not.toHaveTextContent(texts.notApplicable);
+      expect(parts?.querySelector(".lucide-check")).not.toBeNull();
+      expect(completionGatesProgress(waived)).toEqual({ done: 1, total: 1 });
+    },
+  );
 
   it.each([
     ["fr", "1 élément bloquant restant (1/2 prêts).", "2 éléments bloquants restants (0/2 prêts)."],

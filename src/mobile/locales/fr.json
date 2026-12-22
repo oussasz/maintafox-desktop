@@ -233,6 +233,14 @@
     "plantJoining": "Réception des données de l'usine…",
     "connectionNeededTitle": "Connexion nécessaire",
     "connectionNeeded": "Connectez le téléphone à Internet pour recevoir les données de l'usine.",
+    "licenceCheckTitle": "Vérification de la licence nécessaire",
+    "licenceCheckText": "Connectez le téléphone à Internet pour vérifier sa licence. La vérification se fait toute seule dès qu'il est connecté.",
+    "licenceCheckKept": "Rien de ce qui est enregistré sur ce téléphone n'est perdu : tout partira après la vérification. Si ce message reste alors que le téléphone est connecté, prévenez votre administrateur.",
+    "licenceChecking": "Vérification de la licence…",
+    "enrolAgainTitle": "Ce téléphone doit être enrôlé à nouveau",
+    "enrolAgainText": "Le serveur de licences ne reconnaît plus ce téléphone. Cela peut arriver après environ trois semaines sans connexion. Un nouveau code seul ne suffit pas : montrez ce message à votre administrateur.",
+    "enrolAgainUnsent": "S'il reste des travaux à envoyer, ou en cas de doute : ne désinstallez pas l'application, ils seraient perdus. Ils restent sur ce téléphone ; contactez le support Maintafox.",
+    "enrolAgainSent": "Si tout est déjà envoyé : l'administrateur révoque ce téléphone sur le PC (Utilisateurs et rôles, Téléphones), vous réinstallez l'application, puis vous saisissez un nouveau code.",
     "checking": "Vérification de l'activation…",
     "slow": "Le serveur met du temps à répondre…",
     "enrolHint": "Le téléphone ne crée jamais d'organisation ni de premier administrateur : cela se fait sur un PC Maintafox.",
@@ -412,7 +420,21 @@
     "toTime": "Heure de fin",
     "timeHint": "Heure sur 24 h : 08:30 ou 0830.",
     "timeSpan": "Durée : {{duration}}",
-    "timeBackwards": "La fin doit être après le début."
+    "timeBackwards": "La fin doit être après le début.",
+    "shippedDelayReason": {
+      "no_parts": "En attente de pièces",
+      "backordered": "Pièces en rupture, livraison en attente",
+      "no_permit": "Permis non délivré",
+      "permit_expired": "Permis expiré ou retiré",
+      "no_shutdown": "Créneau d'arrêt indisponible",
+      "vendor_delay": "En attente du prestataire ou du fournisseur",
+      "no_labor": "Main-d'œuvre insuffisante",
+      "no_access": "Accès à l'équipement refusé",
+      "diagnosis": "En attente du résultat du diagnostic",
+      "other": "Autre (voir la note)",
+      "permit_suspended": "Permis suspendu",
+      "permit_ended": "Permis clos depuis un autre poste"
+    }
   },
   "scan": {
     "title": "Scanner",
@@ -492,11 +514,14 @@
     "blockers": {
       "not_licensed": "La licence n'autorise pas la synchronisation. Prévenez votre administrateur.",
       "not_activated": "Ce téléphone n'est pas encore activé.",
+      "offline_grace_expired": "La licence de ce téléphone n'a pas été vérifiée depuis trop longtemps. Connectez-le à Internet : la vérification se fait toute seule.",
       "activation_refused": "L'activation de ce téléphone a été refusée. Prévenez votre administrateur.",
       "tenant_config_mismatch": "Ce téléphone est relié à une autre usine. Prévenez votre administrateur.",
       "not_configured": "La synchronisation n'est pas encore configurée.",
       "other": "La synchronisation est arrêtée. Prévenez votre administrateur.",
-      "phone_removed": "Ce téléphone a été retiré : les travaux en attente sont envoyés, puis les données sont effacées."
+      "phone_removed": "Ce téléphone a été retiré : les travaux en attente sont envoyés, puis les données sont effacées.",
+      "enrolment_needed": "Le serveur de licences ne reconnaît plus ce téléphone : il doit être enrôlé à nouveau. Montrez ce message à votre administrateur. Si tout est déjà envoyé, il révoque ce téléphone sur le PC, vous réinstallez l'application, puis vous saisissez un nouveau code. Sinon, ne désinstallez pas l'application : contactez le support Maintafox.",
+      "enrolment_needed_unsent": "Le serveur de licences ne reconnaît plus ce téléphone : il doit être enrôlé à nouveau. Ne désinstallez pas l'application : les travaux pas encore envoyés seraient perdus. Ils restent sur ce téléphone ; contactez le support Maintafox."
     }
   },
   "settings": {
@@ -608,7 +633,7 @@
     "GATE_COMPLETE_ROOT_CAUSE_REQUIRED": "La cause de la panne manque.",
     "GATE_PERMIT_EXPIRY_UNREADABLE": "La date d'expiration du permis {{permit}} n'est pas lisible. Faites-la corriger.",
     "PERMIT_REQUIRED_TO_START": "Permis de travail requis : aucun permis actif sur cet OT.",
-    "PERMIT_TYPE_REQUIRED_TO_START": "Permis de travail manquant : {{missing_type_names}}.",
+    "PERMIT_TYPE_REQUIRED_TO_START": "Permis de travail manquant : {{missing_type_names}}. Un permis actif de chaque type doit être lié à cet OT.",
     "PERMIT_SUSPENDED": "Le permis {{permit}} est suspendu. Arrêtez et voyez la personne qui délivre les permis.",
     "PERMIT_NOT_ACTIVE": "Le permis {{permit}} n'est pas actif.",
     "PERMIT_EXPIRED": "Le permis {{permit}} a expiré.",
@@ -673,7 +698,7 @@
     "comment": "Commentaire",
     "save": "Enregistrer",
     "takenElsewhere": "Cette pièce a été déclarée ailleurs entre-temps : rien n'a été envoyé.",
-    "overStock": "Disponible à cet emplacement : {{qty}}."
+    "overStock": "Quantité supérieure au stock. Disponible à cet emplacement : {{qty}}."
   },
   "coding": {
     "title": "Codification de la panne",

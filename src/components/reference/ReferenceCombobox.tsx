@@ -13,6 +13,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 
 import { ReferenceCreateModal } from "@/components/reference/ReferenceCreateModal";
+import { useDelayReasonName } from "@/components/reference/delay-reason-name";
 import {
   type ReferenceTypeId,
   addOptionLabel,
@@ -103,6 +104,13 @@ export function ReferenceCombobox({
   const [createOpen, setCreateOpen] = useState(false);
   const rootRef = useRef<HTMLDivElement>(null);
   const reloadToken = useRef(0);
+
+  const delayReasonName = useDelayReasonName();
+  const optionLabel = useCallback(
+    (o: ReferenceValue) =>
+      referenceType === "work.delay_reason" ? delayReasonName(o.code, o.label) : o.label,
+    [referenceType, delayReasonName],
+  );
 
   const needsParent = Boolean(cfg.parentDomainCode);
   const effectiveParentId = parentValueId ?? resolvedParentId;
@@ -214,10 +222,10 @@ export function ReferenceCombobox({
     const q = query.trim().toLowerCase();
     if (!q) return visible;
     return visible.filter((o) => {
-      const hay = `${o.label} ${o.code}`.toLowerCase();
+      const hay = `${optionLabel(o)} ${o.code}`.toLowerCase();
       return hay.includes(q);
     });
-  }, [items, query, excludeCodes]);
+  }, [items, query, excludeCodes, optionLabel]);
 
   const handlePick = useCallback(
     (next: string | null) => {
@@ -239,7 +247,7 @@ export function ReferenceCombobox({
     [loadItems, onChange, valueMode],
   );
 
-  const displayLabel = selected ? selected.label : value ? value : "";
+  const displayLabel = selected ? optionLabel(selected) : value ? value : "";
 
   const isDisabled = disabled || (needsParent && !parentReady);
 
@@ -351,7 +359,7 @@ export function ReferenceCombobox({
                             key === value ? "opacity-100" : "opacity-0",
                           )}
                         />
-                        <span className="block font-medium leading-tight">{o.label}</span>
+                        <span className="block font-medium leading-tight">{optionLabel(o)}</span>
                       </button>
                     </li>
                   );

@@ -526,6 +526,28 @@ describe("the field app has no sync tab", () => {
     expect(await screen.findByText(line)).toBeTruthy();
   });
 
+  it.each([
+    ["work waiting", { pending_outbox_count: 1 }, false],
+    ["a photo given up", { media_failed_count: 1 }, false],
+    ["nothing counted", {}, true],
+  ])(
+    "a phone to enrol again is told to reinstall only without unsent work: %s",
+    async (_, counts, reinstall) => {
+      mockInvoke.mockImplementation(
+        fieldHandlers({ state: "blocked", blocker: "enrolment_needed", ...counts }),
+      );
+      renderMobile(
+        <SyncStatusProvider>
+          <WorkOrdersScreen userId={4} name={null} />
+        </SyncStatusProvider>,
+        "fr",
+      );
+      const text = await screen.findByText(/doit être enrôlé à nouveau/);
+      expect(text).toHaveTextContent(/ne désinstallez pas l'application.*support Maintafox/i);
+      expect(/réinstallez/.test(text.textContent ?? "")).toBe(reinstall);
+    },
+  );
+
   it("screens outside the signed-in app (onboarding) show no sync icon", () => {
     renderMobile(
       <Screen title="Connexion">

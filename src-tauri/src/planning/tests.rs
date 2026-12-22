@@ -5195,6 +5195,11 @@ fn the_planning_tick_waits_for_a_synchronisation_when_the_device_synchronises() 
         shared_actions_allowed(&not_syncing, started),
         "a device that does not synchronise acts at once"
     );
+    not_syncing.blocker = Some(crate::sync::transport::worker::BLOCKER_OFFLINE_GRACE_EXPIRED.to_string());
+    assert!(
+        shared_actions_allowed(&not_syncing, started),
+        "past the offline grace: as any device without a usable activation"
+    );
 }
 
 // ── Planning KPIs against the frozen baseline (step E) ────────────────────────────────────

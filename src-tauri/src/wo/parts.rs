@@ -55,6 +55,9 @@ pub struct WoPart {
     /// Prefer `article_ref`, else catalog article_code from JOIN.
     #[serde(default)]
     pub article_label: Option<String>,
+    /// Catalogue name of the article; none for a free-text line.
+    #[serde(default)]
+    pub article_name: Option<String>,
     /// `planned` | `execution_added`
     #[serde(default = "default_part_origin")]
     pub origin: String,
@@ -186,6 +189,7 @@ fn map_part(row: &sea_orm::QueryResult) -> AppResult<WoPart> {
             .try_get::<Option<String>>("", "notes")
             .map_err(|e| decode_err("notes", e))?,
         article_label: row.try_get::<Option<String>>("", "article_label").unwrap_or(None),
+        article_name: row.try_get::<Option<String>>("", "article_name").unwrap_or(None),
         origin: row
             .try_get::<Option<String>>("", "origin")
             .ok()
@@ -249,6 +253,7 @@ const PART_COLS: &str = concat!(
      wop.quantity_used, wop.unit_cost, wop.stock_location_id, wop.reservation_id, \
      wop.quantity_reserved, wop.quantity_issued, wop.notes, \
      COALESCE(NULLIF(TRIM(wop.article_ref), ''), a.article_code) AS article_label, \
+     a.article_name AS article_name, \
      wop.origin, wop.consumption_status, wop.not_used_reason_id, wop.not_used_comment, \
      nur.label AS not_used_reason_label, wop.is_required, wop.pending_issue_qty, \
      wop.non_stock_received_qty, wop.handed_to_personnel_id, \

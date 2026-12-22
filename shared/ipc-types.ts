@@ -6230,6 +6230,8 @@ export interface WoCompletionGate {
   code: string;
   passed: boolean;
   required: boolean;
+  /** Passed only because the cause is declared not yet known: empty, and not asked for now. */
+  not_applicable?: boolean | undefined;
   detail?: string | null;
   /** On the `ROOT_CAUSE` gate only: the close-out policy on "Cause non encore connue". */
   undetermined_cause?: UndeterminedCauseRule | null;
@@ -6379,6 +6381,8 @@ export interface WoExecPart {
   quantity_issued: number;
   notes: string | null;
   article_label?: string | null;
+  /** Catalogue name of the article; null for a free-text line. */
+  article_name?: string | null;
   /** "planned" | "execution_added" — origin of this part line */
   origin?: string | null | undefined;
   /**
@@ -6556,6 +6560,10 @@ export interface WoDelaySegment {
   delay_reason_id: number | null;
   comment: string | null;
   entered_by_id: number | null;
+  /** Read with the segment by `list_delay_segments`. */
+  delay_reason_code?: string | null;
+  delay_reason_label?: string | null;
+  entered_by_name?: string | null;
 }
 
 export interface WoDowntimeSegment {
@@ -11363,7 +11371,7 @@ export interface SyncWorkerError {
 /** `get_sync_worker_status` and the `sync-worker-status` event. */
 export interface SyncWorkerStatus {
   state: SyncWorkerState;
-  /** `not_licensed` | `not_activated` | `activation_refused` | `tenant_config_mismatch` | `not_configured`. */
+  /** `not_licensed` | `not_activated` | `offline_grace_expired` | `activation_refused` | `tenant_config_mismatch` | `not_configured`. */
   blocker: string | null;
   paused_until: string | null;
   last_success_at: string | null;

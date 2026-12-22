@@ -163,7 +163,8 @@ function asChanges(value: unknown): FieldChange[] {
   return value.flatMap((c) => {
     if (c == null || typeof c !== "object") return [];
     const rec = c as Record<string, unknown>;
-    return typeof rec["field"] === "string"
+    // An internal row number ("validated_by_id : — → 5") means nothing to a reader (L5-27).
+    return typeof rec["field"] === "string" && !rec["field"].endsWith("_id")
       ? [{ field: rec["field"], old: rec["old"], new: rec["new"] }]
       : [];
   });
