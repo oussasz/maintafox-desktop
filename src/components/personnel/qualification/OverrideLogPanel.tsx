@@ -58,32 +58,28 @@ export function OverrideLogPanel({ refreshKey = 0 }: { refreshKey?: number }) {
           </span>
         ),
       },
-      {
-        accessorKey: "person_name",
-        header: t("col.person"),
-        cell: ({ row }) => <span className="block min-w-32">{row.original.person_name}</span>,
-      },
+      // Minimum widths go on the cells, not around the text: a column the user narrows is still
+      // cut with "…".
+      { accessorKey: "person_name", header: t("col.person"), meta: { className: "min-w-28" } },
       {
         id: "job",
         header: t("col.job"),
-        cell: ({ row }) => (
-          <span className="block min-w-44">
-            {row.original.context_kind === "work_order"
-              ? t("overrides.onWorkOrder", { code: row.original.work_order_code ?? "" })
-              : t("overrides.onPermitRole", {
-                  code: row.original.permit_code ?? "",
-                  role: t(`lotoRole.${row.original.role_code}`, {
-                    defaultValue: row.original.role_code ?? "",
-                  }),
-                })}
-          </span>
-        ),
+        meta: { className: "min-w-40" },
+        cell: ({ row }) =>
+          row.original.context_kind === "work_order"
+            ? t("overrides.onWorkOrder", { code: row.original.work_order_code ?? "" })
+            : t("overrides.onPermitRole", {
+                code: row.original.permit_code ?? "",
+                role: t(`lotoRole.${row.original.role_code}`, {
+                  defaultValue: row.original.role_code ?? "",
+                }),
+              }),
       },
       {
         id: "gaps",
         header: t("col.missing"),
         cell: ({ row }) => (
-          <ul className="min-w-[28rem] space-y-1">
+          <ul className="min-w-[22rem] space-y-1">
             {row.original.gaps.map((g) => (
               <li key={g.requirement_key} className="flex items-center gap-1.5">
                 <StatusChip label={t(`gapStatus.${g.status}`)} tone={GAP_STATUS_TONE[g.status]} />
@@ -93,17 +89,12 @@ export function OverrideLogPanel({ refreshKey = 0 }: { refreshKey?: number }) {
           </ul>
         ),
       },
-      {
-        accessorKey: "reason",
-        header: t("col.reason"),
-        cell: ({ row }) => <span className="block min-w-56">{row.original.reason}</span>,
-      },
+      { accessorKey: "reason", header: t("col.reason"), meta: { className: "min-w-48" } },
       {
         accessorKey: "approved_by_name",
         header: t("col.approvedBy"),
-        cell: ({ row }) => (
-          <span className="block min-w-32">{row.original.approved_by_name ?? "—"}</span>
-        ),
+        meta: { className: "min-w-28" },
+        cell: ({ row }) => row.original.approved_by_name ?? "—",
       },
     ],
     [t, fmt, formatDate],
