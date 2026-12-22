@@ -5,13 +5,14 @@
  * without a site is answered with the plant-wide rights only (node 0), the hand-over form says
  * why nobody can receive, and the create dialog reads the issue right at the equipment's site.
  */
-import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { MemoryRouter } from "react-router-dom";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import enErrors from "@/i18n/en/errors.json";
 import enPermits from "@/i18n/locale-data/en/permits.json";
 import frPermits from "@/i18n/locale-data/fr/permits.json";
+import type * as PermitService from "@/services/permit-service";
 import type { WorkPermitRecord } from "@/services/permit-service";
 import { P } from "@shared/rbac/permissions.generated";
 
@@ -62,6 +63,11 @@ const woSvc = vi.hoisted(() => ({ getWo: vi.fn() }));
 vi.mock("@/services/wo-service", async (importActual) => ({
   ...(await importActual<Record<string, unknown>>()),
   ...woSvc,
+}));
+const ipc = vi.hoisted(() => ({ invoke: vi.fn() }));
+vi.mock("@/lib/ipc-invoke", async (importActual) => ({
+  ...(await importActual<Record<string, unknown>>()),
+  invoke: ipc.invoke,
 }));
 vi.mock("@/components/permits/loto-card-print", () => ({ printLotoCard: vi.fn() }));
 
@@ -669,6 +675,39 @@ describe("create dialog", () => {
       expect(gate.className).toContain("tone-warning");
     });
 
+    const cancelled = {
+      "a draft cancelled before activation": { activated_at: null },
+      "a permit handed back then cancelled": { handed_back_at: "2026-10-10T17:00:00Z" },
+    };
+
+    it.each(Object.entries(cancelled))("stays amber for %s", async (_name, fields) => {
+      const ended = { ...hotWork(80, "cancelled"), ...fields };
+      const beside = await shown([loto(), ended], missingHotWork);
+      expect(beside).not.toHaveAttribute("role", "alert");
+      expect(beside.className).toContain("tone-warning");
+      expect(beside).toHaveTextContent(enPermits.woGate.requiredMany);
+    });
+
+    it.each(Object.entries(cancelled))("stays amber for %s, alone", async (_name, fields) => {
+      const ended = { ...hotWork(80, "cancelled"), ...fields };
+      for (const types of [[type("hot_work", "Hot work", "missing")], []]) {
+        const gate = await shown([ended], types);
+        expect(gate).not.toHaveAttribute("role", "alert");
+        expect(gate.className).toContain("tone-warning");
+        expect(gate).not.toHaveTextContent(enPermits.woGate.stopCancelled);
+        cleanup();
+      }
+    });
+
+    it("says to stop for a permit cancelled after activation, alone", async () => {
+      for (const types of [[type("hot_work", "Hot work", "missing")], []]) {
+        const gate = await shown([hotWork(80, "cancelled")], types);
+        expect(gate).toHaveAttribute("role", "alert");
+        expect(gate).toHaveTextContent(enPermits.woGate.stopCancelled);
+        cleanup();
+      }
+    });
+
     it.each([
       ["draft", "warning", enPermits.woGate.requiredMany],
       ["suspended", "danger", enPermits.woGate.stopSuspended],
@@ -701,5 +740,21 @@ describe("create dialog", () => {
       await waitFor(() => expect(woSvc.getWo).toHaveBeenCalledTimes(2));
       expect(svc.listPermitsForWorkOrder).toHaveBeenCalledTimes(2);
     });
+  });
+});
+
+describe("listPermitsForWorkOrder", () => {
+  it("takes the newest permit by request time, not by local id", async () => {
+    const actual = await vi.importActual<typeof PermitService>("@/services/permit-service");
+    const row = (id: number, requested_at: string | null) =>
+      permit({ id, requested_at, status: "cancelled" });
+    ipc.invoke.mockResolvedValue({
+      // Id 90 arrived last from another PC but was asked first.
+      items: [row(90, "2026-10-01T08:00:00Z"), row(12, "2026-10-09T08:00:00Z"), row(95, null)],
+      hidden_outside_scope: 0,
+      hidden_without_site: 0,
+    });
+    const rows = await actual.listPermitsForWorkOrder(9);
+    expect(rows.map((p) => p.id)).toEqual([12, 90, 95]);
   });
 });

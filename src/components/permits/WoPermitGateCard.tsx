@@ -33,6 +33,18 @@ function listRank(p: WorkPermitRecord): number {
   return p.status === "active" ? 2 : 1;
 }
 
+/**
+ * The stop sentence an ended permit calls for, or null: it expired, or it was cancelled while it
+ * covered work (activated, not handed back). A draft cancelled before activation, or a permit
+ * cancelled after its hand-back, covered nothing.
+ */
+function endedStopKey(p: WorkPermitRecord | undefined) {
+  if (p?.status === "expired") return "woGate.stopExpired";
+  return p?.status === "cancelled" && p.activated_at != null && p.handed_back_at == null
+    ? "woGate.stopCancelled"
+    : null;
+}
+
 interface WoPermitGateCardProps {
   workOrderId: number;
   /** The work order's site (`entity_id`); rights are read there. None: plant-wide rights only. */
@@ -134,14 +146,15 @@ export function WoPermitGateCard({
     const ordered = [...livePermits].sort((a, b) => listRank(a) - listRank(b) || a.id - b.id);
     // The newest ended permit of each missing type: one that expired or was cancelled leaves the
     // work uncovered. `permits` lists the ended ones newest first.
-    const ended = missing.map(
-      (r) =>
+    const ended = missing.map((r) =>
+      endedStopKey(
         permits.find(
           (p) =>
             p.permit_type_code === r.permit_type_code && TERMINAL_PERMIT_STATUSES.has(p.status),
-        )?.status,
+        ),
+      ),
     );
-    if (ordered.length === 0) ended.push(permits[0]?.status);
+    if (ordered.length === 0) ended.push(endedStopKey(permits[0]));
     const statuses = [
       ...ordered.map((p) => p.status),
       ...unlisted.map((r) => r.live_permit_status),
@@ -151,9 +164,9 @@ export function WoPermitGateCard({
       ? "woGate.stopSuspended"
       : statuses.includes("revalidation_required")
         ? "woGate.stopRevalidation"
-        : ended.includes("expired")
+        : ended.includes("woGate.stopExpired")
           ? "woGate.stopExpired"
-          : ended.includes("cancelled")
+          : ended.includes("woGate.stopCancelled")
             ? "woGate.stopCancelled"
             : null;
     const ready = missing.length === 0 && statuses.every((status) => status === "active");
@@ -254,11 +267,7 @@ export function WoPermitGateCard({
       ? "woGate.stopSuspended"
       : permit?.status === "revalidation_required"
         ? "woGate.stopRevalidation"
-        : permit?.status === "expired"
-          ? "woGate.stopExpired"
-          : permit?.status === "cancelled"
-            ? "woGate.stopCancelled"
-            : null;
+        : endedStopKey(permit ?? undefined);
   const stop = stopKey != null && permit != null ? permit : null;
   const shown = stop ?? live;
 
