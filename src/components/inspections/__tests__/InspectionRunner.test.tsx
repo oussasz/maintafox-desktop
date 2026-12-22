@@ -14,7 +14,7 @@ import { InspectionRunner } from "../InspectionRunner";
 // Resolve keys against the real English catalogue so a missing key fails the test.
 function translate(key: string, opts?: Record<string, unknown>): string {
   // Shared components (states, linked badges) read the common namespace.
-  if (/^(ds|action|label|table|pagination)\./.test(key)) return key;
+  if (/^(ds|action|label|table|pagination|discardGuard)\./.test(key)) return key;
   if (key.startsWith("linkedEntity.")) return String(opts?.["code"] ?? key);
   const count = typeof opts?.["count"] === "number" ? opts["count"] : undefined;
   const lookup = (k: string) =>
@@ -427,8 +427,10 @@ describe("InspectionRunner — progress, history, keyboard and follow-up", () =>
     expect(screen.getByText("No visible leak")).toBeInTheDocument();
     fireEvent.keyDown(root, { key: "1" });
     expect(screen.getByRole("radio", { name: "OK" })).toHaveAttribute("aria-checked", "true");
+    // The changed answer is saved before moving.
     fireEvent.keyDown(root, { key: "ArrowRight" });
-    expect(screen.getByText("Bearing temperature, drive end")).toBeInTheDocument();
+    expect(await screen.findByText("Bearing temperature, drive end")).toBeInTheDocument();
+    expect(svc.recordInspectionResult).toHaveBeenCalledTimes(1);
     fireEvent.keyDown(root, { key: "ArrowLeft" });
     expect(screen.getByText("No visible leak")).toBeInTheDocument();
     // Typing in a field never triggers a shortcut.
@@ -527,5 +529,107 @@ describe("InspectionRunner — progress, history, keyboard and follow-up", () =>
       ),
     );
     expect(await screen.findByTestId("follow-up-created")).toHaveTextContent("DI-2026-0042");
+  });
+});
+
+describe("InspectionRunner — leaving a check never drops what was entered", () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    svc.listInspectionAnomalyRows.mockResolvedValue({ items: [], total: 0 });
+    svc.recordInspectionResult.mockResolvedValue(savedResult);
+  });
+
+  const fan = checkpoint(3, { checkpoint_code: "VIS-FAN", description: "Fan guard in place" });
+
+  async function open(rows = [runnerRow(leak), runnerRow(fan)], onClose = vi.fn()) {
+    svc.getInspectionRoundRunner.mockResolvedValue(runner("in_progress", rows));
+    render(<InspectionRunner roundId={42} onClose={onClose} />);
+    await screen.findByTestId("inspection-runner");
+    return onClose;
+  }
+  const ok = () => fireEvent.click(screen.getByRole("radio", { name: "OK" }));
+  const next = () => fireEvent.click(screen.getByRole("button", { name: "Next" }));
+
+  it("saves a valid changed answer, then goes where asked, once only", async () => {
+    await open();
+    ok();
+    next();
+    next();
+    expect(await screen.findByText("Fan guard in place")).toBeInTheDocument();
+    expect(svc.recordInspectionResult).toHaveBeenCalledTimes(1);
+    expect(svc.recordInspectionResult).toHaveBeenCalledWith(
+      expect.objectContaining({ checkpoint_id: 2, result_status: "pass" }),
+    );
+  });
+
+  it("stays with the answer when saving fails", async () => {
+    svc.recordInspectionResult.mockRejectedValue(new Error("refused"));
+    await open();
+    ok();
+    next();
+    await waitFor(() => expect(svc.recordInspectionResult).toHaveBeenCalledTimes(1));
+    await waitFor(() => expect(screen.getByRole("button", { name: "Next" })).toBeEnabled());
+    expect(screen.getByText("No visible leak")).toBeInTheDocument();
+    expect(screen.getByRole("radio", { name: "OK" })).toHaveAttribute("aria-checked", "true");
+  });
+
+  it("moves at once without writing when nothing changed", async () => {
+    await open();
+    next();
+    expect(screen.getByText("Fan guard in place")).toBeInTheDocument();
+    expect(svc.recordInspectionResult).not.toHaveBeenCalled();
+  });
+
+  it("keeps an invalid answer, focuses the field and leaves only when confirmed", async () => {
+    await open();
+    fireEvent.click(screen.getByRole("radio", { name: "Not accessible" }));
+    next();
+    let dialog = await screen.findByRole("dialog");
+    expect(svc.recordInspectionResult).not.toHaveBeenCalled();
+    fireEvent.click(within(dialog).getByRole("button", { name: "discardGuard.keep" }));
+    await waitFor(() => expect(screen.getByLabelText("Reason (required)")).toHaveFocus());
+    next();
+    dialog = await screen.findByRole("dialog");
+    fireEvent.click(within(dialog).getByRole("button", { name: "discardGuard.leave" }));
+    expect(await screen.findByText("Fan guard in place")).toBeInTheDocument();
+    expect(svc.recordInspectionResult).not.toHaveBeenCalled();
+  });
+
+  it("says an answer is needed when only a comment was typed", async () => {
+    await open();
+    fireEvent.change(screen.getByLabelText("Comment"), { target: { value: "Noisy" } });
+    next();
+    const dialog = await screen.findByRole("dialog");
+    fireEvent.click(within(dialog).getByRole("button", { name: "discardGuard.keep" }));
+    expect(screen.getByText(enInspections.runner.answerRequired)).toBeInTheDocument();
+    expect(screen.getByLabelText("Comment")).toHaveValue("Noisy");
+  });
+
+  it("saves a reading out of limits and stays on it the first time", async () => {
+    await open([runnerRow(temperature), runnerRow(leak)]);
+    fireEvent.change(screen.getByLabelText("Reading"), { target: { value: "90" } });
+    fireEvent.change(screen.getByLabelText("Comment (required)"), { target: { value: "Hot" } });
+    next();
+    await waitFor(() => expect(svc.recordInspectionResult).toHaveBeenCalledTimes(1));
+    expect(await screen.findByText(enInspections.runner.saved)).toBeInTheDocument();
+    expect(screen.getByText("Bearing temperature, drive end")).toBeInTheDocument();
+  });
+
+  it("saves before going back to the rounds", async () => {
+    const onClose = await open();
+    ok();
+    fireEvent.click(screen.getByRole("button", { name: enInspections.runner.back }));
+    await waitFor(() => expect(onClose).toHaveBeenCalledTimes(1));
+    expect(svc.recordInspectionResult).toHaveBeenCalledTimes(1);
+  });
+
+  it("saves a changed answer before asking to finish the round", async () => {
+    await open([runnerRow(leak, { result: savedResult, sync_state: "synced", missing: [] })]);
+    fireEvent.change(screen.getByLabelText("Comment"), { target: { value: "Dry" } });
+    fireEvent.click(screen.getByRole("button", { name: "Complete the round" }));
+    expect(await screen.findByRole("dialog", { name: "Finish the round?" })).toBeInTheDocument();
+    expect(svc.recordInspectionResult).toHaveBeenCalledWith(
+      expect.objectContaining({ comment: "Dry", expected_row_version: 1 }),
+    );
   });
 });

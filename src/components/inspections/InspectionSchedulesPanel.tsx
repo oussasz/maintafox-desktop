@@ -566,6 +566,7 @@ export function InspectionScheduleDialog({
                 <DateTimeLocalField
                   id="sched-anchor"
                   label={t("schedules.anchor")}
+                  required
                   value={form.anchorLocal}
                   onChange={(v) => set({ anchorLocal: v })}
                 />
@@ -673,7 +674,11 @@ export function InspectionScheduleDialog({
             </div>
           )}
 
-          <div className="grid gap-3 md:grid-cols-2">
+          <fieldset className="grid gap-3 md:grid-cols-2">
+            <legend className="mb-1.5 text-sm font-medium">
+              {t("schedules.assigneeEither")}
+              <span className="text-status-danger ml-0.5">*</span>
+            </legend>
             <PersonnelPicker
               id="sched-assignee"
               value={
@@ -691,7 +696,7 @@ export function InspectionScheduleDialog({
               value={form.teamId}
               onChange={(id) => set({ teamId: id })}
             />
-          </div>
+          </fieldset>
           {err("assignee") ? (
             <p role="alert" className="text-xs text-tone-danger-fg">
               {err("assignee")}

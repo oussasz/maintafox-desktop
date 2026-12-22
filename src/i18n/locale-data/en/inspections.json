@@ -103,6 +103,7 @@
     "warnMax": "High warning {{value}}"
   },
   "runner": {
+    "answerRequired": "Choose an answer (or enter a reading) to save this check.",
     "back": "Back to rounds",
     "checkOf": "Check {{index}} of {{total}}",
     "previous": "Previous",
@@ -400,6 +401,7 @@
     }
   },
   "schedules": {
+    "assigneeEither": "Technician or team (one of the two)",
     "metersLoadError": "Could not read this asset's meters",
     "new": "New schedule",
     "generate": "Generate due rounds",

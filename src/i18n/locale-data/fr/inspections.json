@@ -103,6 +103,7 @@
     "warnMax": "Alerte haute {{value}}"
   },
   "runner": {
+    "answerRequired": "Choisissez une réponse (ou saisissez un relevé) pour enregistrer ce point.",
     "back": "Retour aux rondes",
     "checkOf": "Contrôle {{index}} sur {{total}}",
     "previous": "Précédent",
@@ -400,6 +401,7 @@
     }
   },
   "schedules": {
+    "assigneeEither": "Technicien ou équipe (l’un des deux)",
     "metersLoadError": "Impossible de lire les compteurs de cet équipement",
     "new": "Nouvelle planification",
     "generate": "Générer les rondes dues",
