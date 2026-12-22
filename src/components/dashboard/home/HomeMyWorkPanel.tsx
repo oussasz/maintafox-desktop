@@ -112,7 +112,8 @@ function MyWorkBody({ data }: { data: HomeMyWork }) {
             total={wo.open}
             rows={wo.items.map((i) => ({
               key: i.id,
-              primary: `${i.code} — ${i.title}`,
+              code: i.code,
+              primary: i.title,
               secondary: [tOt(`status.${statusToI18nKey(i.status_code)}` as never), i.asset_label]
                 .filter(Boolean)
                 .join(" · "),
@@ -133,7 +134,8 @@ function MyWorkBody({ data }: { data: HomeMyWork }) {
               total={wo.deisolation_pending}
               rows={wo.deisolation_items.map((i) => ({
                 key: `deisolation-${i.id}`,
-                primary: `${i.code} — ${i.title}`,
+                code: i.code,
+                primary: i.title,
                 secondary: [tOt(`status.${statusToI18nKey(i.status_code)}` as never), i.asset_label]
                   .filter(Boolean)
                   .join(" · "),

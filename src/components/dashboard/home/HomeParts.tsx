@@ -285,6 +285,8 @@ export interface RecordRow {
   key: string | number;
   /** Optional 0–1 gauge drawn under the row (e.g. stock on hand against its threshold). */
   progress?: { value: number; tone?: Tone | undefined; label: string } | undefined;
+  /** Record number shown before `primary`; it never breaks across lines. */
+  code?: string | undefined;
   primary: string;
   secondary?: string | undefined;
   meta?: string | undefined;
@@ -330,6 +332,12 @@ export function HomeRecordList(props: {
             >
               <span className="min-w-0 flex-1">
                 <span className="line-clamp-2 break-words font-medium text-text-primary">
+                  {r.code ? (
+                    <>
+                      <span className="whitespace-nowrap">{r.code}</span>
+                      {" — "}
+                    </>
+                  ) : null}
                   {r.primary}
                 </span>
                 {r.secondary ? (
