@@ -569,7 +569,7 @@ export function ReceiveGoodsDialog({
                         </strong>
                       </span>
                     </div>
-                    <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-5">
+                    <div className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,15rem),1fr))] gap-2">
                       <div className="space-y-1">
                         <Label htmlFor={`gr-loc-${line.id}`} className="text-xs">
                           {t("procurement.receive.columns.location")}
