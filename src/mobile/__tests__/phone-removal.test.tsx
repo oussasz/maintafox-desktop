@@ -1,9 +1,10 @@
-import { act, screen } from "@testing-library/react";
+import { act, renderHook, screen } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { mockInvoke } from "@/test/mocks/tauri";
 
 import { useRemovalNotice } from "../hooks/removal-notice";
+import { keepWoPhoto, resetUnsentPhotosForTests, useWoPhotos } from "../lib/unsent-photos";
 import { PhoneRemovalGate } from "../screens/PhoneRemovalScreen";
 import type { PhoneRemovalStatus } from "../services/enrolment";
 
@@ -73,6 +74,22 @@ describe("phone removal screen", () => {
   it("a phone with no removal shows the app (the enrolment)", async () => {
     await renderGate(status());
     expect(screen.getByText("ENROLMENT")).toBeInTheDocument();
+  });
+
+  it("forgets the photos still in memory when it erases itself", async () => {
+    resetUnsentPhotosForTests();
+    keepWoPhoto({
+      wo: { id: 1, code: "OT-1" } as never,
+      photo: { fileName: "p.jpg", mimeType: "image/jpeg", blob: new Blob(["x"]), bytes: [1] },
+      phase: "during",
+      error: null,
+      sending: false,
+    });
+    const kept = renderHook(() => useWoPhotos());
+    await renderGate(status({ phase: "uploading", kind: "removed" }));
+    expect(kept.result.current).toHaveLength(1);
+    await emit(status({ phase: "erasing", kind: "removed" }));
+    expect(kept.result.current).toHaveLength(0);
   });
 
   it("a removed phone uploads, then erases, live from the engine's events", async () => {

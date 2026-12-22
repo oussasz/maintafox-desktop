@@ -405,11 +405,10 @@ export function WorkOrderDetail({
           ) : null}
 
           <PhotosSection
-            woId={woId}
+            wo={wo}
             revision={data}
             run={run}
             busy={busy}
-            refusal={refusal}
             clearRefusal={() => setRefusal(null)}
           />
 

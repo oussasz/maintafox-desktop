@@ -7,6 +7,7 @@ import type { SessionInfo } from "@shared/ipc-types";
 import { SyncStatusProvider } from "../components/SyncStatus";
 import { useMobileT } from "../i18n";
 import { useBackStep } from "../lib/back-steps";
+import { claimUnsentPhotos, clearUnsentPhotos } from "../lib/unsent-photos";
 import { type UserError, toUserError } from "../lib/user-error";
 import { OnboardingScreen } from "../ui/OnboardingScreen";
 import { ErrorBanner } from "../ui/feedback";
@@ -36,6 +37,8 @@ export function FieldApp({
   initialTab?: FieldTab;
 }) {
   const { t } = useMobileT();
+  // Before any screen reads them: photos someone else left in memory are forgotten.
+  useState(() => claimUnsentPhotos(session.user_id ?? null));
   const [tab, setTab] = useState<FieldTab>(initialTab);
   const [signOutError, setSignOutError] = useState<UserError | null>(null);
   // Android Back on another tab returns to "my work orders"; only from there does it leave the app.
@@ -45,6 +48,7 @@ export function FieldApp({
     setSignOutError(null);
     try {
       await logout();
+      clearUnsentPhotos();
       onSignedOut();
     } catch (err) {
       setSignOutError(toUserError(err, "sign_out"));

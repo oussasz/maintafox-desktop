@@ -3,6 +3,7 @@ import { Fragment, type ReactNode, useEffect, useMemo, useRef, useState } from "
 
 import { RemovalNoticeContext } from "../hooks/removal-notice";
 import { useMobileT } from "../i18n";
+import { clearUnsentPhotos } from "../lib/unsent-photos";
 import { toUserError } from "../lib/user-error";
 import {
   type PhoneRemovalStatus,
@@ -159,6 +160,12 @@ export function PhoneRemovalGate({ children }: { children: ReactNode }) {
   }, []);
 
   const notice = useMemo(() => ({ oldSlotToRemove: unboundErased }), [unboundErased]);
+
+  // Erasing takes what is only in memory too.
+  const erased = status?.phase === "erasing" || status?.phase === "done";
+  useEffect(() => {
+    if (erased) clearUnsentPhotos();
+  }, [erased]);
 
   if (status === null) {
     return <RemovalChecking />;
