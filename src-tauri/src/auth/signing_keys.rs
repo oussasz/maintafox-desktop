@@ -603,6 +603,18 @@ impl SessionKeys {
     }
 }
 
+/// The session's live keys, which stay held.
+pub fn session_keys() -> SessionKeys {
+    let mut found = Vec::new();
+    for store in [Store::Session, Store::Replaced] {
+        with_store(store, |keys| {
+            sweep_expired(keys);
+            found.extend(keys.values().map(|held| held.key.clone()));
+        });
+    }
+    SessionKeys(found)
+}
+
 /// Releases every held key as [`release_session_keys`] and gives the session's live ones to the caller,
 /// for the last signatures of the session it ends.
 pub fn take_session_keys() -> SessionKeys {

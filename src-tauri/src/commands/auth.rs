@@ -540,6 +540,45 @@ pub(crate) async fn logout_impl(state: &AppState) -> AppResult<()> {
     Ok(())
 }
 
+/// How long the closing app waits for [`sign_work_before_exit`], the database connection included.
+const EXIT_SIGNING_TIMEOUT: std::time::Duration = std::time::Duration::from_secs(4);
+
+/// The app closes with a session open (window closed, tray "Quitter", restart, Windows shutting down):
+/// what the user did last is signed as at a sign-out. Not once an update took its backup (`barrier`,
+/// `updater::writes_barred`): [`sign_work_before_install`] did it before.
+pub(crate) async fn sign_work_before_exit(state: &AppState, barrier: &std::sync::atomic::AtomicBool) {
+    if barrier.load(std::sync::atomic::Ordering::SeqCst) {
+        return;
+    }
+    let signing = async {
+        let last_work = LastWork::take_from(&state.session.read().await);
+        if last_work.is_some() {
+            crate::sync::signing::end_signing_session_logged(&state.db, last_work, "app_exit").await;
+        }
+    };
+    if tokio::time::timeout(EXIT_SIGNING_TIMEOUT, signing).await.is_err() {
+        warn!("sync signing: the database was busy while the app closed; the last work waits for the next sign-in");
+    }
+}
+
+/// An update is about to take its backup, then (on Windows) stops the app without another word: what the
+/// open session did is signed now, and goes with the backup. The session goes on if the update stops.
+/// Never fails the update.
+pub(crate) async fn sign_work_before_install(state: &AppState) {
+    let tenant_id = state
+        .session
+        .read()
+        .await
+        .current
+        .as_ref()
+        .map(|s| s.user.tenant_id.clone());
+    if let Some(tenant_id) = tenant_id {
+        if let Err(e) = crate::sync::signing::sign_open_session(&state.db, &tenant_id).await {
+            tracing::error!(error = %e, "sync signing: work before the update not signed");
+        }
+    }
+}
+
 /// Returns the current session state without requiring authentication.
 /// Called by the React shell to decide which screen to show on startup.
 #[tauri::command]

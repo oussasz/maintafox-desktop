@@ -1191,10 +1191,11 @@ async fn a_signing_error_does_not_stop_the_sign_out() {
 }
 
 /// The other ends of a session sign the work done before them too: the lockout, a stored session closed
-/// by someone else, and another sign-in without a sign-out.
+/// by someone else, another sign-in without a sign-out, and the app closing.
 #[tokio::test]
 async fn every_other_end_of_a_session_signs_the_work_done_before() {
-    for end in ["lockout", "closed elsewhere", "another sign-in"] {
+    static NO_UPDATE: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+    for end in ["lockout", "closed elsewhere", "another sign-in", "app closed"] {
         let (state, _, sync_id, key) = at_work("other_ends", "tenant-test").await;
         match end {
             "lockout" => {
@@ -1212,7 +1213,8 @@ async fn every_other_end_of_a_session_signs_the_work_done_before() {
                 assert!(protected_command(&state).await.is_err(), "{end}");
                 assert!(state.session.read().await.current.is_none(), "{end}");
             }
-            _ => end_replaced_session(&state).await,
+            "another sign-in" => end_replaced_session(&state).await,
+            _ => sign_work_before_exit(&state, &NO_UPDATE).await,
         }
         assert!(crate::auth::signing_keys::held_keys(&sync_id).is_empty(), "{end}");
         assert!(nobody_captured(&state).await, "{end}");
@@ -1222,4 +1224,41 @@ async fn every_other_end_of_a_session_signs_the_work_done_before() {
             "{end}"
         );
     }
+}
+
+/// Before an update installs, the work is signed and the session goes on with its key. Once the update
+/// took its backup, closing the app writes nothing more.
+#[tokio::test]
+async fn an_update_signs_the_work_first_and_the_session_goes_on() {
+    static INSTALLING: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(true);
+    let (state, id, sync_id, key) = at_work("update_work", "tenant-test").await;
+    sign_work_before_install(&state).await;
+    let signed = scalar_i64(
+        &state.db,
+        "SELECT COUNT(*) AS v FROM sync_outbox
+          WHERE entity_type = 'audit_events' AND maker_user_sync_id = ? AND signatures_json LIKE ?",
+        vec![sync_id.clone().into(), format!("%{key}%").into()],
+    )
+    .await;
+    assert_eq!(signed, 1);
+    assert_eq!(
+        crate::auth::signing_keys::held_key(&sync_id).expect("held").key_id(),
+        key
+    );
+    assert!(!nobody_captured(&state).await);
+
+    audit_device_trusted(&state.db, id, "fingerprint-later").await;
+    sign_work_before_exit(&state, &INSTALLING).await;
+    assert!(crate::auth::signing_keys::held_key(&sync_id).is_some());
+    assert_eq!(
+        scalar_i64(
+            &state.db,
+            "SELECT COUNT(*) AS v FROM sync_outbox WHERE entity_type = 'audit_events' AND maker_user_sync_id = ?",
+            vec![sync_id.into()],
+        )
+        .await,
+        1,
+        "nothing staged"
+    );
+    crate::auth::signing_keys::release_session_keys();
 }

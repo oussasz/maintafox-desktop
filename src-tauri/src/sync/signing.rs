@@ -9,7 +9,9 @@
 //!   password was typed for it in this session.
 //! - **Session end**: what the user did since the last push is staged and signed before their key is
 //!   released, so it leaves with the next exchange whoever is signed in, or nobody
-//!   ([`end_signing_session`]). Not when the session ends for another plant.
+//!   ([`end_signing_session`]); likewise when the app closes, and before an update installs
+//!   (`commands::auth::sign_work_before_exit`, `commands::auth::sign_work_before_install`). Not when
+//!   the session ends for another plant.
 //! - **Password change** (§6): the server revokes every key of a user from the change of their
 //!   password on. The change itself, and what is before it in the outbox, are signed with the key
 //!   it replaces; what comes after waits for the new key, enrolled once the server accepted the
@@ -811,7 +813,8 @@ impl LastWork {
 }
 
 /// How long the end of a session may sign for. What is left (a PC that worked for months before its
-/// user's key was enrolled) waits for that user's next sign-in here.
+/// user's key was enrolled) waits for that user's next sign-in here. Shorter than what closing the app
+/// allows (`commands::auth::sign_work_before_exit`): what was signed is then stored.
 const LAST_WORK_BUDGET: std::time::Duration = std::time::Duration::from_secs(2);
 
 /// Signs, oldest first, the unsent items their maker did not sign yet, with that maker's own keys of
@@ -896,6 +899,23 @@ pub(super) async fn sign_last_work(
             signed += 1;
         }
     }
+    Ok(signed)
+}
+
+/// Stages what the open session did so far and signs it, the session going on with its keys: before
+/// something that may stop the app without another word (an update installing).
+pub async fn sign_open_session(db: &DatabaseConnection, tenant_id: &str) -> AppResult<i64> {
+    let work = LastWork {
+        keys: signing_keys::session_keys(),
+        tenant_id: tenant_id.to_string(),
+    };
+    if work.keys.is_empty() {
+        return Ok(0);
+    }
+    let txn = db.begin().await?;
+    crate::sync::capture::drain_capture_journal(&txn).await?;
+    let signed = sign_last_work(&txn, &work, LAST_WORK_BUDGET).await?;
+    txn.commit().await?;
     Ok(signed)
 }
 
