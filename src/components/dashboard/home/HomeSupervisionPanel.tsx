@@ -399,8 +399,11 @@ function WoBacklogSection({ wo }: { wo: HomeSupervisionWorkOrders }) {
         if (label) map.set(type.nature, label);
       }
     }
+    // No OT type of a nature: the EN 13306 name of the nature, never its code.
     return (code: string | null) =>
-      code ? (map.get(code) ?? code) : t("home.supervision.wo.noNature");
+      code
+        ? (map.get(code) ?? t(`home.supervision.wo.natureNames.${code}`, { defaultValue: code }))
+        : t("home.supervision.wo.noNature");
   }, [types, language, t]);
 
   const natures = useMemo(() => {

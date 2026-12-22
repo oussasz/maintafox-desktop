@@ -59,6 +59,11 @@ vi.mock("@/services/asset-service", () => assetSvc);
 vi.mock("@/lib/asset-to-search-result", () => ({
   assetToSearchResult: (a: { id: number }) => ({ id: a.id, fromAsset: true }),
 }));
+const wosvc = vi.hoisted(() => ({ listWos: vi.fn() }));
+vi.mock("@/services/wo-service", async (orig) => ({
+  ...(await orig<object>()),
+  listWos: wosvc.listWos,
+}));
 const wo = vi.hoisted(() => ({ openCreateForm: vi.fn() }));
 vi.mock("@/stores/wo-store", () => ({ useWoStore: { getState: () => wo } }));
 
@@ -257,7 +262,8 @@ describe("HomeSupervisionPanel", () => {
     renderAt(<HomeSupervisionPanel />);
     expect(await screen.findByRole("columnheader", { name: /U:emergency/ })).toBeTruthy();
     expect(screen.getByRole("columnheader", { name: /home.supervision.wo.nature/ })).toBeTruthy();
-    expect(screen.getByText("corrective")).toBeTruthy();
+    // No OT type names this nature: its EN 13306 name is looked up, never the raw code shown.
+    expect(screen.getByText("home.supervision.wo.natureNames.corrective")).toBeTruthy();
   });
 
   it("says the repeat failures could not be read, never zero", async () => {
@@ -301,6 +307,8 @@ describe("HomeAttentionPanel", () => {
     svc.getHomeSupervision.mockReset();
     svc.getHomeMyWork.mockReset();
     svc.getHomeMyWork.mockResolvedValue(myWork);
+    wosvc.listWos.mockReset();
+    wosvc.listWos.mockResolvedValue({ items: [] });
     queues.visible = ["all", "mine", "to_approve"];
   });
 
@@ -333,6 +341,33 @@ describe("HomeAttentionPanel", () => {
     fireEvent.click(toApprove as HTMLButtonElement);
     expect(screen.getByTestId("where").textContent).toBe("/requests?queue=to_approve");
     expect(critical?.textContent).toContain("1");
+  });
+
+  it("says the open work order is unavailable when its read fails, never 'none'", async () => {
+    svc.getHomeSupervision.mockResolvedValue(supervision);
+    wosvc.listWos.mockRejectedValue(new Error("refused"));
+    renderAt(<HomeAttentionPanel />);
+    expect(await screen.findByTestId("home-equipment-open-wo-unavailable")).toBeTruthy();
+    expect(screen.queryByText("home.supervision.assets.noOpenWo")).toBeNull();
+  });
+
+  it("shows the open work order with a link, or says there is none", async () => {
+    svc.getHomeSupervision.mockResolvedValue(supervision);
+    wosvc.listWos.mockResolvedValueOnce({
+      items: [
+        { id: 77, code: "OT-77", status_label: "In progress", created_at: "2026-10-15T08:00:00Z" },
+      ],
+    });
+    renderAt(<HomeAttentionPanel />);
+    fireEvent.click(await screen.findByTestId("home-equipment-open-wo"));
+    expect(screen.getByTestId("where").textContent).toBe("/work-orders?openWo=77");
+  });
+
+  it("says there is no open work order when the read answers none", async () => {
+    svc.getHomeSupervision.mockResolvedValue(supervision);
+    wosvc.listWos.mockResolvedValue({ items: [] });
+    renderAt(<HomeAttentionPanel />);
+    expect(await screen.findByText("home.supervision.assets.noOpenWo")).toBeTruthy();
   });
 
   it("does not call the supervision figures without a supervising right", async () => {

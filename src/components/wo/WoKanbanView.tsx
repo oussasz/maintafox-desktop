@@ -173,7 +173,14 @@ export function WoKanbanView({ filter, reloadSignal, onCardClick }: WoKanbanView
         ...(wo.asset_label ? { subtitle: wo.asset_label } : {}),
         ...(badges.length > 0 ? { badges } : {}),
         meta: [
-          { label: wo.responsible_username ?? t("kanban.unassigned"), icon: User },
+          {
+            label:
+              wo.responsible_display_name ??
+              wo.responsible_username ??
+              wo.assigned_team_label ??
+              t("kanban.unassigned"),
+            icon: User,
+          },
           {
             label: wo.planned_end ? formatShortDate(wo.planned_end, locale) : "—",
             icon: CalendarIcon,

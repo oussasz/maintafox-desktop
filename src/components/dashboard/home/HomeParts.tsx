@@ -329,9 +329,13 @@ export function HomeRecordList(props: {
               className="flex min-h-f34 w-full items-center gap-f13 px-f13 py-f8 text-start text-sm hover:bg-surface-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
             >
               <span className="min-w-0 flex-1">
-                <span className="block truncate font-medium text-text-primary">{r.primary}</span>
+                <span className="line-clamp-2 break-words font-medium text-text-primary">
+                  {r.primary}
+                </span>
                 {r.secondary ? (
-                  <span className="block truncate text-xs text-text-muted">{r.secondary}</span>
+                  <span className="line-clamp-2 break-words text-xs text-text-muted">
+                    {r.secondary}
+                  </span>
                 ) : null}
               </span>
               {r.progress ? <RowGauge {...r.progress} /> : null}

@@ -96,6 +96,11 @@ function AttentionBody({ data }: { data: AttentionData }) {
             display={formatNumber(assets.critical_down)}
             tone="danger"
             to={homeLinks.equipment}
+            hint={
+              assets.down_status_labels.length > 0
+                ? assets.down_status_labels.join(" · ")
+                : undefined
+            }
           />
         ) : null}
         {overdue ? (
@@ -139,6 +144,8 @@ function AttentionFigure(props: {
   display: string;
   tone: "danger" | "attention";
   to?: string | undefined;
+  /** What the figure counts, in the words of the reference list (e.g. the statuses). */
+  hint?: string | undefined;
 }) {
   const { t } = useTranslation("dashboard");
   const navigate = useNavigate();
@@ -146,6 +153,11 @@ function AttentionFigure(props: {
   const body = (
     <>
       <span className="text-sm font-medium text-text-secondary">{props.label}</span>
+      {props.hint ? (
+        <span className="mt-f3 block min-w-0 break-words text-xs text-text-muted">
+          {props.hint}
+        </span>
+      ) : null}
       <span className="mt-f8 flex items-end justify-between gap-f8">
         <span
           className={cn(

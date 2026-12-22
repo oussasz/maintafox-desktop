@@ -779,9 +779,10 @@
     "utilization": "Utilisation factor",
     "failures": "Failures (last {{months}} months)",
     "mtbf": "MTBF",
+    "mttr": "MTTR (time to restore)",
     "hoursUnit": "h",
     "tooShort": "Period too short to calculate the MTBF.",
-    "noMtbf": "No failure in the period: no MTBF.",
+    "noMtbf": "No failure in the period: no MTBF or MTTR.",
     "open": "Open in RAMS",
     "hint": "Used by RAMS to convert calendar time into operating time."
   },

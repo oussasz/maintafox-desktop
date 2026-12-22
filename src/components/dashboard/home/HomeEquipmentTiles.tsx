@@ -5,18 +5,21 @@
  * nothing is computed or made up. "Créer un OT" needs `ot.create`, exactly like the quick action.
  */
 import { ArrowUpRight, Cog, Wrench } from "lucide-react";
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { useNavigate } from "react-router-dom";
 
 import { PermissionGate } from "@/components/PermissionGate";
 import { Button } from "@/components/ui/button";
 import { StatusChip } from "@/components/ui/status-chip";
+import { useFormatters } from "@/hooks/use-formatters";
+import { usePermissions } from "@/hooks/use-permissions";
 import { assetToSearchResult } from "@/lib/asset-to-search-result";
 import { cn } from "@/lib/utils";
 import { getAssetByIdSilent } from "@/services/asset-service";
+import { listWos } from "@/services/wo-service";
 import { useWoStore } from "@/stores/wo-store";
-import type { HomeAssetItem, HomeSupervisionAssets } from "@shared/ipc-types";
+import type { HomeAssetItem, HomeSupervisionAssets, WorkOrder } from "@shared/ipc-types";
 import { P } from "@shared/rbac/permissions.generated";
 
 import { HomeMoreLink } from "./HomeParts";
@@ -40,6 +43,34 @@ function useCreateWoForAsset() {
   };
 }
 
+/**
+ * The open work order of the selected equipment (the most recent one still ahead, existing
+ * `list_wo`, only for a reader of work orders): its code, status and since when it is open.
+ * `undefined` while loading or not allowed, `null` when none, `"error"` when the read failed or
+ * was refused (never shown as "none").
+ */
+function useOpenWorkOrder(assetId: number | null): WorkOrder | null | "error" | undefined {
+  const { can } = usePermissions();
+  const allowed = can(P.OT_VIEW);
+  const [state, setState] = useState<{ id: number; wo: WorkOrder | null | "error" } | null>(null);
+  useEffect(() => {
+    if (!allowed || assetId == null) return;
+    let live = true;
+    listWos({ equipment_id: assetId, open_only: true, limit: 1, offset: 0 })
+      .then((page) => {
+        if (live) setState({ id: assetId, wo: page.items[0] ?? null });
+      })
+      .catch(() => {
+        if (live) setState({ id: assetId, wo: "error" });
+      });
+    return () => {
+      live = false;
+    };
+  }, [allowed, assetId]);
+  if (!allowed || assetId == null) return undefined;
+  return state?.id === assetId ? state.wo : undefined;
+}
+
 export function HomeEquipmentTiles({ assets }: { assets: HomeSupervisionAssets }) {
   const { t } = useTranslation("dashboard");
   const navigate = useNavigate();
@@ -47,6 +78,8 @@ export function HomeEquipmentTiles({ assets }: { assets: HomeSupervisionAssets }
   const [selectedId, setSelectedId] = useState<number | null>(null);
   const selected = assets.items.find((a) => a.id === selectedId) ?? assets.items[0] ?? null;
   const more = assets.critical_down - assets.items.length;
+  const openWo = useOpenWorkOrder(selected?.id ?? null);
+  const { formatDate } = useFormatters();
 
   if (!selected) {
     return (
@@ -96,11 +129,37 @@ export function HomeEquipmentTiles({ assets }: { assets: HomeSupervisionAssets }
             />
           ) : null}
         </p>
-        <p className="truncate text-sm text-white/75">{selected.name}</p>
+        <p className="line-clamp-2 break-words text-sm text-white/75">{selected.name}</p>
         {assets.criticality_label ? (
           <p className="mt-f5 text-xs text-white/60">
             {t("home.supervision.assets.criticality", { level: assets.criticality_label })}
           </p>
+        ) : null}
+        {openWo === "error" ? (
+          <p
+            className="mt-f8 text-xs text-white/60"
+            data-testid="home-equipment-open-wo-unavailable"
+          >
+            {t("home.supervision.assets.openWoUnavailable")}
+          </p>
+        ) : openWo ? (
+          <button
+            type="button"
+            onClick={() => void navigate(homeLinks.workOrder(openWo.id))}
+            className="mt-f8 flex min-w-0 items-center gap-f5 text-start text-xs text-white/85 underline-offset-2 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white"
+            data-testid="home-equipment-open-wo"
+          >
+            <span className="min-w-0 break-words">
+              {t("home.supervision.assets.openWo", {
+                code: openWo.code,
+                status: openWo.status_label ?? openWo.status_code ?? "",
+                since: formatDate(openWo.actual_start ?? openWo.created_at),
+              })}
+            </span>
+            <ArrowUpRight className="h-f13 w-f13 shrink-0" aria-hidden />
+          </button>
+        ) : openWo === null ? (
+          <p className="mt-f8 text-xs text-white/60">{t("home.supervision.assets.noOpenWo")}</p>
         ) : null}
         <div className="mt-auto grid grid-cols-2 gap-f8 pt-f13">
           <PermissionGate permission={P.OT_CREATE}>
@@ -163,7 +222,9 @@ function EquipmentTile(props: {
           ) : null}
         </span>
         <span className="mt-f13 block truncate pr-f55 text-sm font-bold">{asset.asset_code}</span>
-        <span className="block truncate pr-f55 text-xs text-white/80">{asset.name}</span>
+        <span className="block line-clamp-2 break-words pr-f55 text-xs text-white/80">
+          {asset.name}
+        </span>
       </button>
       <PermissionGate permission={P.OT_CREATE}>
         <button

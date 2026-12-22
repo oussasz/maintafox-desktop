@@ -779,9 +779,10 @@
     "utilization": "Facteur d’utilisation",
     "failures": "Pannes ({{months}} derniers mois)",
     "mtbf": "MTBF",
+    "mttr": "MTTR (remise en service)",
     "hoursUnit": "h",
     "tooShort": "Période trop courte pour calculer le MTBF.",
-    "noMtbf": "Aucune panne sur la période : pas de MTBF.",
+    "noMtbf": "Aucune panne sur la période : pas de MTBF ni de MTTR.",
     "open": "Ouvrir dans RAMS",
     "hint": "Utilisé par le module RAMS pour convertir le temps calendaire en temps de fonctionnement."
   },

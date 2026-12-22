@@ -178,7 +178,36 @@
       "inventory": "Stock",
       "permits": "Permis",
       "equipment": "Équipements",
-      "planningWeek": "Planning hebdomadaire"
+      "planningWeek": "Planning hebdomadaire",
+      "personnel": "Personnel"
+    },
+    "since": {
+      "title": "Depuis hier",
+      "subtitle": "Pour le point du matin : les dernières 24 heures et la journée en cours",
+      "noModule": "Aucun des modules suivis ici (demandes, OT, planification, personnel) ne vous est ouvert.",
+      "unavailable": "Impossible de lire cette liste pour le moment.",
+      "noReason": "Motif non précisé",
+      "atLeast": "{{n}} ou plus",
+      "failures": {
+        "title": "Nouvelles pannes",
+        "empty": "Aucun OT correctif créé depuis hier.",
+        "def": "OT correctifs (immédiat ou différé, EN 13306) créés dans les dernières 24 heures."
+      },
+      "requests": {
+        "title": "Nouvelles demandes",
+        "empty": "Aucune demande reçue depuis hier.",
+        "def": "Demandes d'intervention soumises dans les dernières 24 heures."
+      },
+      "blocked": {
+        "title": "OT bloqués",
+        "empty": "Aucun OT bloqué en planification.",
+        "def": "OT que la planification ne peut pas engager, avec le motif (pièces, permis, technicien, prérequis…). Même liste que l'onglet Bloqué de la planification."
+      },
+      "people": {
+        "title": "Disponibles aujourd'hui",
+        "empty": "Personne de disponible aujourd'hui.",
+        "def": "Personnes en poste aujourd'hui, avec des heures libres et sans indisponibilité critique (calendrier de disponibilité du personnel)."
+      }
     },
     "myWork": {
       "title": "Mon travail",
@@ -295,6 +324,14 @@
         "emergency": "Urgence",
         "nature": "Nature",
         "noNature": "Sans nature",
+        "natureNames": {
+          "corrective_immediate": "Correctif immédiat",
+          "corrective_deferred": "Correctif différé",
+          "preventive_predetermined": "Préventif prédéterminé",
+          "preventive_condition_based": "Préventif conditionnel",
+          "preventive_predictive": "Préventif prévisionnel",
+          "improvement": "Amélioration"
+        },
         "matrixCaption": "OT à réaliser par nature de maintenance et par urgence",
         "empty": "Aucun OT à réaliser."
       },
@@ -304,8 +341,8 @@
         "today": "Dues aujourd'hui",
         "next7": "Dues sous 7 jours",
         "compliance": "Respect des MP",
-        "complianceHint_one": "{{done}} dans la fenêtre sur {{due}}, dernier jour",
-        "complianceHint_other": "{{done}} dans la fenêtre sur {{due}}, {{count}} derniers jours"
+        "complianceHint_one": "{{done}} à l'heure sur {{due}} dues, dernier jour",
+        "complianceHint_other": "{{done}} à l'heure sur {{due}} dues, {{count}} derniers jours"
       },
       "stock": {
         "title": "Stock à réapprovisionner",
@@ -350,6 +387,9 @@
         "empty": "Aucun équipement critique à l'arrêt.",
         "selected": "Équipement sélectionné",
         "createWo": "Créer un OT",
+        "openWo": "Ordre ouvert : {{code}} ({{status}}), depuis le {{since}}",
+        "openWoUnavailable": "Ordre ouvert : information indisponible pour le moment",
+        "noOpenWo": "Aucun OT ouvert sur cet équipement",
         "createWoFor": "Créer un OT pour {{code}}",
         "openRecord": "Ouvrir la fiche",
         "criticality": "Criticité : {{level}}"

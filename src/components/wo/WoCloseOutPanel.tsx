@@ -954,8 +954,8 @@ export function WoCloseOutPanel({ wo, canEdit, onClosed }: WoCloseOutPanelProps)
           </Label>
         </div>
 
-        {/* Fields bottom-aligned: a chip under a long label never shifts its field. */}
-        <div className="grid items-end gap-4 sm:grid-cols-3">
+        {/* Mode, cause and action first (what the next shift reads); the other ISO 14224 codes under them. Fields bottom-aligned: a chip under a long label never shifts its field. */}
+        <div className="grid items-end gap-4 sm:grid-cols-2">
           <div className="space-y-2">
             <CodingLabel
               htmlFor="wo-failure-mode"
@@ -1000,7 +1000,25 @@ export function WoCloseOutPanel({ wo, canEdit, onClosed }: WoCloseOutPanelProps)
               disabled={!isDetailEditable || causeNotDetermined}
             />
           </div>
+        </div>
 
+        <div className="space-y-2">
+          <Label htmlFor="wo-corrective-action">{t("closeout.correctiveAction")}</Label>
+          <Textarea
+            aiAssist
+            id="wo-corrective-action"
+            placeholder={t("closeout.correctiveActionPlaceholder")}
+            value={correctiveAction}
+            onChange={(e) => setCorrectiveAction(e.target.value)}
+            disabled={!isDetailEditable}
+            rows={3}
+          />
+        </div>
+
+        <p className="text-xs font-medium text-muted-foreground">
+          {t("closeout.otherCodingTitle")}
+        </p>
+        <div className="grid items-end gap-4 sm:grid-cols-3">
           <div className="space-y-2">
             <CodingLabel
               htmlFor="wo-failure-effect"
@@ -1073,19 +1091,6 @@ export function WoCloseOutPanel({ wo, canEdit, onClosed }: WoCloseOutPanelProps)
       {/* ══ Section 3 — Action Performed ═════════════════════════════════ */}
       <section className="space-y-4">
         <SectionHeader icon={<Save className="h-4 w-4" />} title={t("closeout.sectionAction")} />
-
-        <div className="space-y-2">
-          <Label htmlFor="wo-corrective-action">{t("closeout.correctiveAction")}</Label>
-          <Textarea
-            aiAssist
-            id="wo-corrective-action"
-            placeholder={t("closeout.correctiveActionPlaceholder")}
-            value={correctiveAction}
-            onChange={(e) => setCorrectiveAction(e.target.value)}
-            disabled={!isDetailEditable}
-            rows={3}
-          />
-        </div>
 
         <div className="space-y-2">
           <Label htmlFor="wo-root-cause">{t("closeout.rootCause")}</Label>

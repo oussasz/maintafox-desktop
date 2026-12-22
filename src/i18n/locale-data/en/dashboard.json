@@ -178,7 +178,36 @@
       "inventory": "Inventory",
       "permits": "Permits",
       "equipment": "Equipment",
-      "planningWeek": "Weekly schedule"
+      "planningWeek": "Weekly schedule",
+      "personnel": "Personnel"
+    },
+    "since": {
+      "title": "Since yesterday",
+      "subtitle": "For the morning meeting: the last 24 hours and today",
+      "noModule": "None of the modules followed here (requests, work orders, planning, personnel) is open to you.",
+      "unavailable": "This list cannot be read right now.",
+      "noReason": "Reason not given",
+      "atLeast": "{{n}} or more",
+      "failures": {
+        "title": "New failures",
+        "empty": "No corrective work order created since yesterday.",
+        "def": "Corrective work orders (immediate or deferred, EN 13306) created in the last 24 hours."
+      },
+      "requests": {
+        "title": "New requests",
+        "empty": "No request received since yesterday.",
+        "def": "Intervention requests submitted in the last 24 hours."
+      },
+      "blocked": {
+        "title": "Blocked work orders",
+        "empty": "No work order blocked in planning.",
+        "def": "Work orders planning cannot commit, with the reason (parts, permit, technician, prerequisites...). Same list as the Blocked tab of planning."
+      },
+      "people": {
+        "title": "Available today",
+        "empty": "Nobody is available today.",
+        "def": "People on shift today with free hours and no critical unavailability (the personnel availability calendar)."
+      }
     },
     "myWork": {
       "title": "My work",
@@ -295,6 +324,14 @@
         "emergency": "Emergency",
         "nature": "Nature",
         "noNature": "No nature",
+        "natureNames": {
+          "corrective_immediate": "Immediate corrective",
+          "corrective_deferred": "Deferred corrective",
+          "preventive_predetermined": "Predetermined preventive",
+          "preventive_condition_based": "Condition-based preventive",
+          "preventive_predictive": "Predictive preventive",
+          "improvement": "Improvement"
+        },
         "matrixCaption": "Work orders to do by maintenance nature and urgency",
         "empty": "No work order to do."
       },
@@ -304,8 +341,8 @@
         "today": "Due today",
         "next7": "Due within 7 days",
         "compliance": "PM compliance",
-        "complianceHint_one": "{{done}} in window of {{due}}, last day",
-        "complianceHint_other": "{{done}} in window of {{due}}, last {{count}} days"
+        "complianceHint_one": "{{done}} on time of {{due}} due, last day",
+        "complianceHint_other": "{{done}} on time of {{due}} due, last {{count}} days"
       },
       "stock": {
         "title": "Stock to reorder",
@@ -350,6 +387,9 @@
         "empty": "No critical asset is down.",
         "selected": "Selected equipment",
         "createWo": "Create work order",
+        "openWo": "Open order: {{code}} ({{status}}), since {{since}}",
+        "openWoUnavailable": "Open order: not available right now",
+        "noOpenWo": "No open work order on this equipment",
         "createWoFor": "Create a work order for {{code}}",
         "openRecord": "Open record",
         "criticality": "Criticality: {{level}}"

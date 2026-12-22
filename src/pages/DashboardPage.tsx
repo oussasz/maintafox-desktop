@@ -24,6 +24,7 @@ import { HomeAttentionPanel } from "@/components/dashboard/home/HomeAttentionPan
 import { HomeMyWorkPanel } from "@/components/dashboard/home/HomeMyWorkPanel";
 import { HomePanel, usePanelLoad } from "@/components/dashboard/home/HomeParts";
 import { HomePlanningPanel } from "@/components/dashboard/home/HomePlanningPanel";
+import { HomeSinceYesterdayPanel } from "@/components/dashboard/home/HomeSinceYesterdayPanel";
 import { HomeSupervisionPanel } from "@/components/dashboard/home/HomeSupervisionPanel";
 import { ModulePageShell } from "@/components/layout/ModulePageShell";
 import { Button } from "@/components/ui/button";
@@ -212,7 +213,12 @@ export function DashboardPage() {
   const renderWidget = (id: string) => {
     switch (id) {
       case DASHBOARD_WIDGET_IDS.ATTENTION:
-        return <HomeAttentionPanel refreshSignal={panelSignal} />;
+        return (
+          <div className="space-y-f21">
+            <HomeAttentionPanel refreshSignal={panelSignal} />
+            <HomeSinceYesterdayPanel refreshSignal={panelSignal} />
+          </div>
+        );
       case DASHBOARD_WIDGET_IDS.MY_WORK:
         return <HomeMyWorkPanel refreshSignal={panelSignal} />;
       case DASHBOARD_WIDGET_IDS.SUPERVISION:

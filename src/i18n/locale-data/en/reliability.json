@@ -753,7 +753,7 @@
       "mtbf": "MTBF",
       "mtbfHint": "all unplanned failures, {{period}}, {{basis}}",
       "mttr": "MTTR",
-      "mttrHint": "from work start to work-order close, or from failure to back in service for imported records; {{period}}, in clock hours",
+      "mttrHint": "from the machine stop recorded on the breakdown work order (or the work start if none) to back in service; {{period}}, in clock hours",
       "repair": "Mean repair person-hours",
       "repairHint": "hours booked by the technicians, per failure, {{period}}",
       "failures": "Failures",
@@ -770,9 +770,9 @@
         "repairHours": "{{count}} excluded: repair time missing"
       },
       "formula": {
-        "availability": "Operational availability Aₒ = uptime ÷ (uptime + downtime due to failures), over the chosen period and scope.",
+        "availability": "Operational availability Aₒ = MTBF ÷ (MTBF + MTTR), over the chosen period and scope. Downtime runs from the machine stop recorded on the breakdown work order (or the work start if none) to back in service; preventive stops are not in it.",
         "mtbf": "MTBF (mean time between failures) = observed time (on the basis shown under the value) ÷ number of unplanned failures.",
-        "mttr": "MTTR (mean time to repair) = sum of repair durations ÷ number of repairs, in clock hours.",
+        "mttr": "MTTR (mean time to restore) = mean of (back in service − start of the stop), the start being the machine stop recorded on the breakdown work order or, if none, the work start; in clock hours. It is not the active repair time alone.",
         "repair": "Mean repair man-hours = hours booked by technicians on failure work orders ÷ number of failures.",
         "failures": "Number of unplanned corrective work orders in the period; click to open the work order list.",
         "dataQuality": "Data quality = share of failures whose coding is complete (mode, cause, dates). The point-by-point detail is on the “Data quality” page."

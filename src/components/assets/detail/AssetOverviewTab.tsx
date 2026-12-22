@@ -157,6 +157,14 @@ export function AssetOverviewTab({ asset, onEditCommercial }: AssetOverviewTabPr
                   : "—"
               }
             />
+            <DetailFieldRow
+              label={t("rams.mttr")}
+              value={
+                ram.data?.mttr_hours != null
+                  ? `${formatNumber(Math.round(ram.data.mttr_hours * 10) / 10)} ${t("rams.hoursUnit")}`
+                  : "—"
+              }
+            />
             {ram.data?.window_too_short ? (
               <p className="text-xs text-text-muted">{t("rams.tooShort")}</p>
             ) : ram.data && ram.data.mtbf_hours == null ? (

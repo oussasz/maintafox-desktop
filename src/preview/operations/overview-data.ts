@@ -436,9 +436,9 @@ function supervision(args: Args) {
       due_today: 1,
       due_next_7_days: 5,
       period_days: periodDays,
-      compliance_done_on_time: 21,
+      compliance_done_on_time: 17,
       compliance_due: 26,
-      compliance_pct: 80.8,
+      compliance_pct: 65.4,
     },
     stock: {
       lines_to_reorder: 4,
@@ -589,7 +589,7 @@ function overviewKpis() {
       overviewCell(
         "PM_COMPLIANCE",
         ANALYTICS_HUB_KPI_CATALOG_IDS.PM_ADHERENCE,
-        80.8,
+        65.4,
         76.5,
         "percent",
         "up-good",
@@ -675,7 +675,7 @@ function pmCompliance(args: Args) {
     late_count: 3,
     not_done_count: 2,
     pending_count: 4,
-    compliance_pct: 80.8,
+    compliance_pct: 65.4,
   };
 }
 

@@ -6,6 +6,11 @@ type Args = Record<string, unknown> | undefined;
 
 const NOW = new Date();
 /** `days` from today at `hour`:00 local, as the backend's ISO text. */
+/** A recent instant, for what the home shows "since yesterday". */
+function hoursAgo(h: number): string {
+  return new Date(Date.now() - h * 3600 * 1000).toISOString();
+}
+
 function at(days: number, hour = 8): string {
   const d = new Date(NOW);
   d.setDate(d.getDate() + days);
@@ -112,6 +117,7 @@ export const SAMPLE_DIS = [
   }),
   di(3, {
     title: "Capteur de niveau de la cuve T-4 bloqué à 100 %",
+    description: "L'afficheur indique 100 % depuis la nuit alors que la cuve a été soutirée.",
     status: "returned_for_clarification",
     asset_code: "TNK-04",
     asset_label: "Cuve de stockage T-4",
@@ -120,6 +126,8 @@ export const SAMPLE_DIS = [
   }),
   di(4, {
     title: "Arrêt intempestif de la pompe de reprise eau brute",
+    description:
+      "La pompe s'est arrêtée seule à 5 h 40, disjoncteur déclenché, pas de redémarrage possible.",
     status: "awaiting_approval",
     reported_urgency: "emergency",
     validated_urgency: "emergency",
@@ -134,6 +142,7 @@ export const SAMPLE_DIS = [
   }),
   di(5, {
     title: "Remplacer le néon de l'atelier de soudure",
+    description: "Néon fixe grillé au-dessus du poste 2, éclairage insuffisant.",
     status: "approved",
     reported_urgency: "low",
     request_type: "improvement",
@@ -144,6 +153,7 @@ export const SAMPLE_DIS = [
   }),
   di(6, {
     title: "Vibrations sur le ventilateur d'extraction du four",
+    description: "Vibrations fortes au palier côté moteur depuis deux postes.",
     status: "converted_to_work_order",
     reported_urgency: "high",
     asset_code: "VEN-12",
@@ -246,12 +256,27 @@ export const SAMPLE_WOS: Row[] = [
     status_label: "Terminé",
     type_code: "corrective",
     nature_code: "corrective_immediate",
+    created_at: hoursAgo(5),
     actual_start: at(-1, 8),
     actual_end: at(-1, 11),
     requires_permit: false,
     asset_code: "PRS-03",
     asset_label: "Presse hydraulique 250 t",
     permit_rule_permit_type: null,
+  }),
+  wo(W1, {
+    id: 30,
+    code: "OT-2026-0418",
+    title: "Dépannage : arrêt de la pompe de reprise eau brute",
+    status_code: "in_progress",
+    status_label: "En cours",
+    type_code: "corrective",
+    nature_code: "corrective_immediate",
+    created_at: hoursAgo(2),
+    actual_start: hoursAgo(2),
+    requires_permit: false,
+    asset_code: "PMP-101",
+    asset_label: "Pompe de reprise eau brute",
   }),
   wo(W2, {
     id: 7,
@@ -279,7 +304,31 @@ export const OPERATIONS_ANSWERS: Record<string, (args: Args) => unknown> = {
   ...signedInAnswers(),
   "plugin:event|listen": () => 1,
   "plugin:event|unlisten": () => null,
+  get_my_access: () => ({ all: true, everywhere: [], by_node: {} }),
   get_my_access_at: () => null,
+  list_availability_calendar: () =>
+    [
+      ["Karim Benali", "Mécanique A", 480, 300, false],
+      ["Nadia Ferhat", "Électricité B", 480, 480, false],
+      ["Samir Haddad", "Instrumentation C", 480, 240, false],
+      ["Lila Meziane", "Mécanique A", 480, 0, true],
+    ].map(([full_name, team_name, scheduled, available, critical], i) => ({
+      personnel_id: i + 1,
+      employee_code: `E-${100 + i}`,
+      full_name,
+      entity_id: 3,
+      entity_name: "Station de pompage",
+      team_id: i + 1,
+      team_name,
+      work_date: at(0).slice(0, 10),
+      shift_start: "06:00",
+      shift_end: "14:00",
+      scheduled_minutes: scheduled,
+      blocked_minutes: Number(scheduled) - Number(available),
+      available_minutes: available,
+      has_critical_block: critical,
+      block_types: critical ? ["sick_leave"] : [],
+    })),
   list_retired_equipment_reviews: () => ({ items: [], closed_count: 0 }),
   list_urgency_levels: () => SAMPLE_URGENCY,
   list_di: () => ({

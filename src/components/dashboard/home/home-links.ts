@@ -2,6 +2,7 @@
  * Where each home figure leads. Every address is a real screen, and every query parameter is one
  * the target page reads on arrival (checked by `src/__tests__/dashboard-drill-links.test.ts`):
  * - `/requests?queue=` — RequestsPage `QUEUE_PARAM` (work queue)
+ * - `/requests?openDi=` — RequestsPage (opens the request)
  * - `/work-orders?openWo=` — WorkOrdersPage (opens the OT)
  * - `/inspections?openRound=` — InspectionsPage (opens the round)
  * - `/pm?occurrence=` — PmPage (opens the plan of the occurrence)
@@ -17,6 +18,7 @@ import type { DiQueue } from "@shared/ipc-types";
 export const homeLinks = {
   requests: "/requests",
   requestQueue: (queue: DiQueue) => `/requests?queue=${queue}`,
+  request: (id: number) => `/requests?openDi=${id}`,
   workOrders: "/work-orders",
   workOrder: (id: number) => `/work-orders?openWo=${id}`,
   inspections: "/inspections",
@@ -31,6 +33,7 @@ export const homeLinks = {
   permits: "/permits",
   permit: (id: number) => `/permits?${PERMIT_QUERY_SELECT}=${id}`,
   equipment: "/equipment",
+  personnel: "/personnel",
   asset: (id: number) => assetRecordPath(id),
 } as const;
 
@@ -40,6 +43,7 @@ export function allHomeLinks(): string[] {
     homeLinks.requests,
     homeLinks.requestQueue("mine"),
     homeLinks.requestQueue("sla_at_risk"),
+    homeLinks.request(1),
     homeLinks.workOrders,
     homeLinks.workOrder(1),
     homeLinks.inspections,
@@ -54,6 +58,7 @@ export function allHomeLinks(): string[] {
     homeLinks.permits,
     homeLinks.permit(1),
     homeLinks.equipment,
+    homeLinks.personnel,
     homeLinks.asset(1),
   ];
 }
