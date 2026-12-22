@@ -46,6 +46,7 @@ vi.mock("@/services/wo-service", () => svc);
 import {
   WoPermitRuleNote,
   permitFromSafetyRequestOnly,
+  showSafetyOriginHint,
   permitRuleFlagActive,
 } from "../WoPermitRuleNote";
 
@@ -290,6 +291,18 @@ describe("WoPermitRuleNote — safety request", () => {
     );
     expect(permitRuleFlagActive(safety({ permit_from_safety_di: false }))).toBe(false);
     expect(permitRuleFlagActive(safety({ requires_permit: false }))).toBe(false);
+  });
+
+  it("claims the safety origin only when the request reported a safety risk", () => {
+    const byRule = safety({
+      permit_rule_code: "CRITICITE_A",
+      permit_from_safety_di: false,
+      source_di_id: 31,
+    });
+    expect(showSafetyOriginHint(byRule)).toBe(false);
+    expect(showSafetyOriginHint(safety({ permit_rule_code: "CRITICITE_A" }))).toBe(true);
+    // The safety note alone already names the origin.
+    expect(showSafetyOriginHint(safety())).toBe(false);
   });
 
   it("offers no clearing without the permit-issue right at its site", () => {

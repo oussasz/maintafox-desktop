@@ -78,11 +78,7 @@ import { P } from "@shared/rbac/permissions.generated";
 import { NonStockPartStatus, NON_STOCK_TYPE_CODE } from "./NonStockPartStatus";
 import { WoNonStockPurchaseDialog } from "./WoNonStockPurchaseDialog";
 import { WoPermitRequirementField } from "./WoPermitRequirementField";
-import {
-  WoPermitRuleNote,
-  permitFromSafetyRequestOnly,
-  permitRuleFlagActive,
-} from "./WoPermitRuleNote";
+import { WoPermitRuleNote, permitRuleFlagActive, showSafetyOriginHint } from "./WoPermitRuleNote";
 import { WoShiftSelect } from "./WoShiftSelect";
 import { WoShortageSection } from "./WoShortageSection";
 import { WoShutdownRequirementField } from "./WoShutdownRequirementField";
@@ -777,10 +773,7 @@ export const WoPlanningPanel = forwardRef<WoPlanningPanelHandle, WoPlanningPanel
             : t("permitRule.clearHint")
           : null;
     // The safety request's note (WoPermitRuleNote) already names that origin.
-    const permitOriginHint =
-      wo.source_di_id != null && wo.requires_permit && !permitFromSafetyRequestOnly(wo)
-        ? t("permitRequirement.fromSafetyDi")
-        : null;
+    const permitOriginHint = showSafetyOriginHint(wo) ? t("permitRequirement.fromSafetyDi") : null;
 
     /** Saved immediately: the start gate reads it, so it must not wait for "Save plan". */
     const handlePermitRequirementChange = useCallback(

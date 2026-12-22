@@ -55,6 +55,19 @@ export function permitFromSafetyRequestOnly(wo: WorkOrder): boolean {
   );
 }
 
+/**
+ * The permit box says "set because the request reported a safety risk" only when that is so (the
+ * work order records it apart from any plant rule), and not where the safety note already says it.
+ */
+export function showSafetyOriginHint(wo: WorkOrder): boolean {
+  return (
+    wo.requires_permit &&
+    wo.permit_from_safety_di === true &&
+    wo.permit_rule_cleared_at == null &&
+    !permitFromSafetyRequestOnly(wo)
+  );
+}
+
 export function WoPermitRuleNote({
   wo,
   onCleared,
