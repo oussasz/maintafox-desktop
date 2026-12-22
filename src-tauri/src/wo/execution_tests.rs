@@ -820,11 +820,33 @@ mod tests {
                 expected_row_version: rv,
                 actual_end: None,
                 actual_duration_hours: None,
-                conclusion: None,
+                conclusion: Some("Roulement remplacé, vibration à surveiller.".into()),
             },
         )
         .await
         .expect("complete_wo_mechanically must succeed when all gates pass");
+
+        // The report written at "Terminé" is read back, on the order and in the list.
+        let report = Some("Roulement remplacé, vibration à surveiller.");
+        assert_eq!(wo.conclusion.as_deref(), report);
+        let reloaded = queries::get_work_order(&db, wo_id)
+            .await
+            .expect("get_work_order")
+            .expect("WO must exist");
+        assert_eq!(reloaded.conclusion.as_deref(), report);
+        let listed = queries::list_work_orders(
+            &db,
+            queries::WoListFilter {
+                limit: 50,
+                ..Default::default()
+            },
+        )
+        .await
+        .expect("list_work_orders");
+        assert!(listed
+            .items
+            .iter()
+            .any(|w| w.id == wo_id && w.conclusion.as_deref() == report));
 
         assert_eq!(
             wo.status_code.as_deref(),

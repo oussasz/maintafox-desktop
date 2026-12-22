@@ -513,6 +513,14 @@ export function WorkOrderDetail({
         </Section>
       ) : null}
 
+      {wo.conclusion?.trim() ? (
+        <Section header={t("exec.conclusion")}>
+          <div className="mf-row mf-data" style={{ whiteSpace: "pre-wrap" }}>
+            {wo.conclusion}
+          </div>
+        </Section>
+      ) : null}
+
       {toast ? <Toast onDone={() => setToast(false)}>{t("exec.finished")}</Toast> : null}
     </Screen>
   );

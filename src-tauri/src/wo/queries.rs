@@ -173,7 +173,7 @@ const WO_COLS: &str = "\
       WHERE scv.id = wo.shift_class_version_id) AS shift_class_label, \
     wo.actual_start, wo.actual_end, \
     wo.mechanically_completed_at, wo.technically_verified_at, \
-    wo.closed_at, wo.cancelled_at, \
+    wo.closed_at, wo.cancelled_at, wo.conclusion, \
     wo.expected_duration_hours, wo.planned_crew_size, wo.actual_duration_hours, \
     wo.active_labor_hours, wo.total_waiting_hours, wo.downtime_hours, wo.planned_downtime_hours, \
     wo.requires_shutdown, \
