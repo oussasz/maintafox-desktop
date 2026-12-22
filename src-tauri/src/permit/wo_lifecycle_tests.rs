@@ -1833,7 +1833,7 @@ async fn a_stop_not_applied_here_counts_only_with_its_accepted_version() {
 /// preparation; the start of an earlier run does not count once a later start is known.
 #[tokio::test]
 async fn a_received_start_judges_a_lifted_suspension_on_its_own_status_changes() {
-    use crate::permit::ended_under_work::codes::ENDED_DURING_WORK;
+    use crate::permit::ended_under_work::codes::{ENDED_BEFORE_START, ENDED_DURING_WORK};
     // (from, to, action, minutes ago), received with the start. The window: 25 to 15 minutes ago.
     type Row = (&'static str, &'static str, &'static str, i64);
     const START: Row = ("ready", "in_progress", "start", 90);
@@ -1848,7 +1848,7 @@ async fn a_received_start_judges_a_lifted_suspension_on_its_own_status_changes()
     const START_AGAIN: Row = ("ready", "in_progress", "start", 0);
     // Whether earlier status changes are held here; the actual start (minutes ago); the rows; whether
     // a review is raised.
-    let cases: [(&str, bool, i64, &[Row], bool); 11] = [
+    let cases: [(&str, bool, i64, &[Row], bool); 12] = [
         ("paused around", true, 90, &[START, PAUSE_AROUND, RESUME], false),
         (
             "paused around, nothing held",
@@ -1863,6 +1863,13 @@ async fn a_received_start_judges_a_lifted_suspension_on_its_own_status_changes()
             "start not received, nothing held",
             false,
             90,
+            &[PAUSE_AFTER, RESUME],
+            true,
+        ),
+        (
+            "started inside the window, start not received",
+            true,
+            20,
             &[PAUSE_AFTER, RESUME],
             true,
         ),
@@ -2015,7 +2022,12 @@ async fn a_received_start_judges_a_lifted_suspension_on_its_own_status_changes()
         .await;
         assert_eq!(applied, rows.len() as i64 + 1, "{name}: applied with the start");
         let expected = if review {
-            vec![(ENDED_DURING_WORK.to_string(), "new".to_string())]
+            let code = if actual_start < 25 {
+                ENDED_BEFORE_START
+            } else {
+                ENDED_DURING_WORK
+            };
+            vec![(code.to_string(), "new".to_string())]
         } else {
             Vec::new()
         };

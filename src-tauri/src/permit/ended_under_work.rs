@@ -474,10 +474,10 @@ async fn status_now(conn: &impl ConnectionTrait, wo_id: i64) -> AppResult<Option
 /// A received suspension of a permit, new here and already lifted (suspended and reinstated on
 /// another PC before this PC received either), before it is written (same transaction): when work
 /// of the permit's work order recorded here overlaps its window, the work ran under a suspended
-/// permit. A start, resume or reopening inside the window: [`codes::ENDED_BEFORE_START`]; work
-/// already running when the window began (its last status change before is a start; or its actual
-/// start is before, and the status recorded before the window does not agree with what follows it;
-/// an actual start inside the window is a start there):
+/// permit. A start, resume or reopening inside the window, or an actual start there whose row is not
+/// received: [`codes::ENDED_BEFORE_START`]; work already running when the window began (its last
+/// status change before is a start; or its actual start is before, and nothing is recorded before the
+/// window or what is recorded there does not agree with what follows it):
 /// [`codes::ENDED_DURING_WORK`]. The conflict is recorded on the suspension row (one review per
 /// window) and the same people are told. The permit is active again: nothing is held (CMMS Advisor
 /// answer to S3; review round 2, G3 and G4).
