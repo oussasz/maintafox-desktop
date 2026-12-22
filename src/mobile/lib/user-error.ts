@@ -12,6 +12,7 @@ export type UserErrorKind =
   | "badCredentials"
   | "accountLocked"
   | "sessionExpired"
+  | "sessionLocked"
   | "permissionDenied"
   | "accessScope"
   | "passwordChange"
@@ -81,7 +82,7 @@ const SERVER_CODES: Record<string, UserErrorKind> = {
 const ENGINE_CODES: Record<string, UserErrorKind> = {
   ACCOUNT_LOCKED: "accountLocked",
   PERMISSION_DENIED: "permissionDenied",
-  SESSION_LOCKED: "sessionExpired",
+  SESSION_LOCKED: "sessionLocked",
   SESSION_CLAIM_INVALID: "sessionExpired",
   STEP_UP_REQUIRED: "sessionExpired",
   TENANT_SCOPE_VIOLATION: "accessScope",

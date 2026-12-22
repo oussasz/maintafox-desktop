@@ -1,10 +1,10 @@
 import { AlertTriangle, ClipboardList, KeyRound, ScanLine, Settings } from "lucide-react";
 import { useState } from "react";
 
-import { logout } from "@/services/auth-service";
 import type { SessionInfo } from "@shared/ipc-types";
 
 import { SyncStatusProvider } from "../components/SyncStatus";
+import { signOut } from "../hooks/use-session-phase";
 import { useMobileT } from "../i18n";
 import { useBackStep } from "../lib/back-steps";
 import { claimUnsentPhotos } from "../lib/unsent-photos";
@@ -29,11 +29,9 @@ export type FieldTab = "work" | "report" | "scan" | "settings";
  */
 export function FieldApp({
   session,
-  onSignedOut,
   initialTab = "work",
 }: {
   session: SessionInfo;
-  onSignedOut: () => void;
   initialTab?: FieldTab;
 }) {
   const { t } = useMobileT();
@@ -44,11 +42,10 @@ export function FieldApp({
   // Android Back on another tab returns to "my work orders"; only from there does it leave the app.
   useBackStep(tab !== "work", () => setTab("work"));
 
-  async function signOut() {
+  async function onSignOut() {
     setSignOutError(null);
     try {
-      await logout();
-      onSignedOut();
+      await signOut();
     } catch (err) {
       setSignOutError(toUserError(err, "sign_out"));
     }
@@ -66,7 +63,7 @@ export function FieldApp({
         </div>
         {signOutError ? <ErrorBanner error={signOutError} /> : null}
         <Actions>
-          <Button variant="tinted" onClick={() => void signOut()}>
+          <Button variant="tinted" onClick={() => void onSignOut()}>
             {t("settings.signOut")}
           </Button>
         </Actions>
@@ -103,7 +100,7 @@ export function FieldApp({
       <div hidden={tab !== "settings"}>
         <SettingsScreen
           session={session}
-          onSignOut={signOut}
+          onSignOut={onSignOut}
           signOutError={signOutError}
           active={tab === "settings"}
         />

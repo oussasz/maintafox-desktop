@@ -21,10 +21,17 @@ let ignoredPops = 0;
 /** Entries to remove at the end of this task, in one `history.go(-n)` (calls are not queued). */
 let pendingRemovals = 0;
 let listening = false;
+/** Lock screens shown: Back then undoes nothing. */
+let blocked = 0;
 
 function onPopState(): void {
   if (ignoredPops > 0) {
     ignoredPops -= 1;
+    return;
+  }
+  if (blocked > 0) {
+    // The step behind the lock screen stays open, and keeps its entry.
+    if (open.length > 0) window.history.pushState({ mfBackStep: open.length }, "");
     return;
   }
   open.pop()?.undo();
@@ -73,9 +80,20 @@ export function useBackStep(active: boolean, onBack: () => void): void {
   }, [active]);
 }
 
+/** While mounted, Android Back undoes none of the open steps (they are behind the lock screen). */
+export function useBackBlocked(): void {
+  useEffect(() => {
+    blocked += 1;
+    return () => {
+      blocked -= 1;
+    };
+  }, []);
+}
+
 /** Tests only: forgets every open step and pending removal. */
 export function resetBackStepsForTests(): void {
   open.length = 0;
   ignoredPops = 0;
   pendingRemovals = 0;
+  blocked = 0;
 }

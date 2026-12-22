@@ -55,6 +55,10 @@
       "title": "Session expired",
       "text": "Sign in again to continue."
     },
+    "sessionLocked": {
+      "title": "Session locked",
+      "text": "The session had locked. Try again."
+    },
     "permissionDenied": {
       "title": "Not allowed",
       "text": "Your account is not allowed to do this. Ask your administrator."
@@ -260,6 +264,12 @@
     "usernamePlaceholder": "Your username",
     "passwordPlaceholder": "Your password",
     "phoneOf": "Phone of {{person}} — {{site}}"
+  },
+  "lock": {
+    "title": "Session locked",
+    "text": "{{name}}, enter your password to continue.",
+    "unlock": "Unlock",
+    "unlocking": "Unlocking…"
   },
   "tabs": {
     "label": "Navigation",

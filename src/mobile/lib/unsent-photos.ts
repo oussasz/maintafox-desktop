@@ -1,8 +1,9 @@
 // Photos taken and not saved yet, kept while the app runs so that closing a screen does not lose
 // them: those of a fault request that is already saved and that could not be attached to it, and
-// the one of a work order that was not added or was refused. They are in memory only. Signing out
-// keeps them, since it is how an expired session is opened again; they are forgotten when someone
-// else signs in and when the phone erases itself.
+// the one of a work order that was not added or was refused. They are in memory only. They stay
+// for the same person, who may have to sign in again (session ended by the engine, or signed out
+// at the lock screen); they are forgotten when someone else signs in and when the phone erases
+// itself.
 
 import { useSyncExternalStore } from "react";
 

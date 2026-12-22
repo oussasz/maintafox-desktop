@@ -85,6 +85,7 @@ export const SCENARIOS: Record<string, Scenario> = {
       { click: SUBMIT },
     ],
   },
+  "session-locked": { view: "app" },
   "app-pin": { view: "pin" },
   "wo-list": { view: "app" },
   "wo-empty": { view: "app" },

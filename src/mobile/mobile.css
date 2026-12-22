@@ -1532,6 +1532,19 @@ textarea.mf-cell__input {
   text-align: center;
 }
 
+/* ── Lock screen ───────────────────────────────────────────────────────── */
+
+/* Opaque, above everything the app can show (sheets, toast). */
+.mf-lock {
+  position: fixed;
+  inset: 0;
+  z-index: 100;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  background: var(--mf-bg);
+  outline: none;
+}
+
 /* ── Bottom sheet ──────────────────────────────────────────────────────── */
 
 .mf-sheet-root {

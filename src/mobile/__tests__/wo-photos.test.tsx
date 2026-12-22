@@ -399,7 +399,7 @@ describe("a photo not added yet and the person signed in", () => {
     }) as unknown as SessionInfo;
 
   async function hintShownTo(userId: number) {
-    renderMobile(<FieldApp session={session(userId)} onSignedOut={() => undefined} />, "fr");
+    renderMobile(<FieldApp session={session(userId)} />, "fr");
     await screen.findByRole("button", { name: /Contrôle des courroies/ });
     return screen.queryByRole("button", { name: HINT }) !== null;
   }
@@ -407,7 +407,7 @@ describe("a photo not added yet and the person signed in", () => {
   it("is never shown to another person", async () => {
     await open(engine());
     cleanup();
-    renderMobile(<FieldApp session={session(ME)} onSignedOut={() => undefined} />, "fr");
+    renderMobile(<FieldApp session={session(ME)} />, "fr");
     fireEvent.click(await screen.findByRole("button", { name: /Contrôle des courroies/ }));
     await leaveAPhotoWaiting();
     cleanup();
@@ -415,18 +415,17 @@ describe("a photo not added yet and the person signed in", () => {
   });
 
   it("is still there for the same person after signing out and in again", async () => {
-    // The only way to open an expired session again.
+    // As when the engine ended the session, or at the lock screen.
     await open(engine());
     cleanup();
-    const onSignedOut = vi.fn();
     mockInvoke.mockImplementation(ipcAnswering({ ...engine(), logout: () => null }));
-    renderMobile(<FieldApp session={session(ME)} onSignedOut={onSignedOut} />, "fr");
+    renderMobile(<FieldApp session={session(ME)} />, "fr");
     fireEvent.click(await screen.findByRole("button", { name: /Contrôle des courroies/ }));
     await leaveAPhotoWaiting();
     cleanup();
-    renderMobile(<FieldApp session={session(ME, true)} onSignedOut={onSignedOut} />, "fr");
+    renderMobile(<FieldApp session={session(ME, true)} />, "fr");
     fireEvent.click(screen.getByRole("button", { name: "Se déconnecter" }));
-    await waitFor(() => expect(onSignedOut).toHaveBeenCalled());
+    await waitFor(() => expect(calls("logout")).toHaveLength(1));
     cleanup();
     expect(await hintShownTo(ME)).toBe(true);
     cleanup();
