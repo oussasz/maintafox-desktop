@@ -455,3 +455,39 @@ describe("WoPermitRuleNote — safety request", () => {
     expect(screen.getByTestId("wo-permit-rule")).toHaveTextContent("Inspection visuelle seulement");
   });
 });
+
+describe("WoPermitRuleNote shipped permit type names", () => {
+  it("names a shipped type in the user's language, button and lifting dialog included", () => {
+    granted.rights = new Set([P.PTW_ISSUE]);
+    granted.siteRights = new Set([P.PTW_ISSUE]);
+    const permit = {
+      permit_type_code: "hot_work",
+      permit_type_name: "Hot work",
+      rule_code: "PUMP_HOT",
+      primary: true,
+      cleared_at: null,
+      cleared_by_name: null,
+      clear_reason: null,
+      live_permit_code: null,
+      live_permit_status: null,
+      state: "missing",
+    } as RequiredPermitView;
+    render(<WoPermitRuleNote wo={wo({ required_permits: [permit] })} />);
+    const row = screen.getByTestId("wo-required-permit-hot_work");
+    expect(row).toHaveTextContent("types.shipped.hot_work");
+    expect(row).not.toHaveTextContent("Hot work");
+    fireEvent.click(
+      screen.getByRole("button", { name: "permitRule.listClear types.shipped.hot_work" }),
+    );
+    expect(screen.getByRole("dialog")).toHaveTextContent(
+      'permitRule.clearTypeTitle {"permitType":"types.shipped.hot_work"}',
+    );
+  });
+
+  it("names a shipped type, not its code, in the sentence of the rule alone", () => {
+    render(<WoPermitRuleNote wo={wo({ permit_rule_permit_type: "hot_work" })} />);
+    expect(screen.getByTestId("wo-permit-rule")).toHaveTextContent(
+      '"permitType":"types.shipped.hot_work"',
+    );
+  });
+});

@@ -132,7 +132,8 @@
     "openWo": "Ouvrir l'OT {{code}}",
     "result": {
       "started": "OT {{code}} créé et démarré.",
-      "waiting": "OT {{code}} créé, prêt et en attente de permis : il démarrera dès que le permis sera actif.",
+      "waiting_one": "OT {{code}} créé, prêt et en attente de permis : il démarrera dès que le permis sera actif.",
+      "waiting_other": "OT {{code}} créé, prêt et en attente de permis : il démarrera dès que les permis seront actifs.",
       "permitTypes": "En attente de permis : {{types}}",
       "draftsWritten_one": "{{count}} brouillon de permis préparé.",
       "draftsWritten_other": "{{count}} brouillons de permis préparés.",

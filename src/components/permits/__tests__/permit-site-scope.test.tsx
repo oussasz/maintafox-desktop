@@ -5,13 +5,14 @@
  * without a site is answered with the plant-wide rights only (node 0), the hand-over form says
  * why nobody can receive, and the create dialog reads the issue right at the equipment's site.
  */
-import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { MemoryRouter } from "react-router-dom";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import enErrors from "@/i18n/en/errors.json";
 import enPermits from "@/i18n/locale-data/en/permits.json";
 import frPermits from "@/i18n/locale-data/fr/permits.json";
+import type * as PermitService from "@/services/permit-service";
 import type { WorkPermitRecord } from "@/services/permit-service";
 import { P } from "@shared/rbac/permissions.generated";
 
@@ -58,6 +59,16 @@ vi.mock("@/lib/app-error", async (importOriginal) => ({
   ...(await importOriginal<Record<string, unknown>>()),
   appErrorReason: () => "refused",
 }));
+const woSvc = vi.hoisted(() => ({ getWo: vi.fn() }));
+vi.mock("@/services/wo-service", async (importActual) => ({
+  ...(await importActual<Record<string, unknown>>()),
+  ...woSvc,
+}));
+const ipc = vi.hoisted(() => ({ invoke: vi.fn() }));
+vi.mock("@/lib/ipc-invoke", async (importActual) => ({
+  ...(await importActual<Record<string, unknown>>()),
+  invoke: ipc.invoke,
+}));
 vi.mock("@/components/permits/loto-card-print", () => ({ printLotoCard: vi.fn() }));
 
 // Rights per org node, as `get_my_access_at` answers them (node 0: the plant-wide rights).
@@ -90,7 +101,7 @@ vi.mock("@/hooks/use-session", () => ({
 
 const gate = vi.hoisted(() => ({ permit: null as unknown }));
 const svc = vi.hoisted(() => ({
-  getPermitForWorkOrder: vi.fn(),
+  listPermitsForWorkOrder: vi.fn(),
   listPermitIsolations: vi.fn(),
   listPermitIsolationOptions: vi.fn(),
   listPermitSuspensions: vi.fn(),
@@ -173,6 +184,7 @@ function permit(overrides: Partial<WorkPermitRecord> = {}): WorkPermitRecord {
 beforeEach(() => {
   lang.current = "en";
   vi.clearAllMocks();
+  woSvc.getWo.mockResolvedValue({ wo: {} });
   rightsAt.byNode = new Map();
   rightsAt.asked = [];
   rightsAt.loading = false;
@@ -356,7 +368,7 @@ describe("create dialog", () => {
   });
   describe("work-order permit gate card", () => {
     function renderCard(siteId?: number | null) {
-      svc.getPermitForWorkOrder.mockResolvedValue(null);
+      svc.listPermitsForWorkOrder.mockResolvedValue([]);
       render(
         <MemoryRouter>
           <WoPermitGateCard workOrderId={9} workOrderSiteId={siteId} />
@@ -367,7 +379,7 @@ describe("create dialog", () => {
     it("renders nothing while the rights load", async () => {
       rightsAt.byNode.set(3, [P.PTW_VIEW, P.PTW_ISSUE]);
       rightsAt.loading = true;
-      svc.getPermitForWorkOrder.mockResolvedValue(null);
+      svc.listPermitsForWorkOrder.mockResolvedValue([]);
       // A new element each time, so the rerender renders again.
       const ui = () => (
         <MemoryRouter>
@@ -375,7 +387,7 @@ describe("create dialog", () => {
         </MemoryRouter>
       );
       const { rerender } = render(ui());
-      await waitFor(() => expect(svc.getPermitForWorkOrder).toHaveBeenCalled());
+      await waitFor(() => expect(svc.listPermitsForWorkOrder).toHaveBeenCalled());
       // Let the permit load settle: only the rights are still loading.
       await act(async () => {
         await Promise.resolve();
@@ -416,7 +428,7 @@ describe("create dialog", () => {
       ["cancelled", enPermits.woGate.stopCancelled],
     ])("says to stop the work, in the danger tone, for a %s permit", async (status, sentence) => {
       rightsAt.byNode.set(0, [P.PTW_VIEW, P.PTW_ISSUE]);
-      svc.getPermitForWorkOrder.mockResolvedValue(permit({ status, linked_work_order_id: 9 }));
+      svc.listPermitsForWorkOrder.mockResolvedValue([permit({ status, linked_work_order_id: 9 })]);
       render(
         <MemoryRouter>
           <WoPermitGateCard workOrderId={9} />
@@ -436,9 +448,9 @@ describe("create dialog", () => {
 
     it("stays green only for an active permit", async () => {
       rightsAt.byNode.set(0, [P.PTW_VIEW]);
-      svc.getPermitForWorkOrder.mockResolvedValue(
+      svc.listPermitsForWorkOrder.mockResolvedValue([
         permit({ status: "active", linked_work_order_id: 9 }),
-      );
+      ]);
       render(
         <MemoryRouter>
           <WoPermitGateCard workOrderId={9} />
@@ -448,5 +460,331 @@ describe("create dialog", () => {
       expect(card).not.toHaveAttribute("role", "alert");
       expect(card.className).toContain("tone-success");
     });
+
+    const two = (first: string, second: string) => [
+      permit({
+        id: 71,
+        code: "PTW-A",
+        status: first,
+        permit_type_code: "loto",
+        permit_type_name: "LOTO",
+      }),
+      permit({
+        id: 72,
+        code: "PTW-B",
+        status: second,
+        permit_type_code: "hot_work",
+        permit_type_name: "Hot work",
+      }),
+      permit({ id: 73, code: "PTW-OLD", status: "cancelled" }),
+    ];
+
+    it.each(["fr", "en"] as const)(
+      "lists every live linked permit, the one not active first (%s)",
+      async (language) => {
+        lang.current = language;
+        const texts = language === "fr" ? frPermits : enPermits;
+        rightsAt.byNode.set(0, [P.PTW_VIEW, P.PTW_ISSUE]);
+        svc.listPermitsForWorkOrder.mockResolvedValue(two("active", "draft"));
+        render(
+          <MemoryRouter>
+            <WoPermitGateCard workOrderId={9} />
+          </MemoryRouter>,
+        );
+        const card = await screen.findByTestId("wo-permit-gate");
+        expect(card).toHaveTextContent(texts.woGate.requiredMany);
+        expect(card.className).toContain("tone-warning");
+        const rows = screen.getAllByRole("listitem");
+        expect(rows).toHaveLength(2);
+        expect(rows[0]).toHaveTextContent("PTW-B");
+        expect(rows[0]).toHaveTextContent(texts.types.shipped.hot_work);
+        expect(rows[0]).toHaveTextContent(texts.status.draft);
+        expect(rows[1]).toHaveTextContent("PTW-A");
+        expect(rows[1]).toHaveTextContent(texts.types.shipped.loto);
+        expect(rows[1]).toHaveTextContent(texts.status.active);
+        expect(card).not.toHaveTextContent("PTW-OLD");
+        for (const code of ["PTW-A", "PTW-B"]) {
+          expect(screen.getByRole("button", { name: `${texts.woGate.open} ${code}` })).toBeTruthy();
+        }
+        expect(screen.queryByRole("button", { name: texts.woGate.create })).toBeNull();
+      },
+    );
+
+    it.each([
+      ["active", "active", "success", enPermits.woGate.readyMany],
+      ["active", "suspended", "danger", enPermits.woGate.stopSuspended],
+      ["revalidation_required", "draft", "danger", enPermits.woGate.stopRevalidation],
+    ])("judges two permits together (%s, %s)", async (first, second, tone, sentence) => {
+      lang.current = "en";
+      rightsAt.byNode.set(0, [P.PTW_VIEW]);
+      svc.listPermitsForWorkOrder.mockResolvedValue(two(first, second));
+      render(
+        <MemoryRouter>
+          <WoPermitGateCard workOrderId={9} />
+        </MemoryRouter>,
+      );
+      const card = await screen.findByTestId("wo-permit-gate");
+      expect(card).toHaveTextContent(sentence);
+      expect(card.className).toContain(`tone-${tone}`);
+      expect(screen.getAllByRole("listitem")).toHaveLength(2);
+    });
+  });
+
+  const required = (code: string, name: string, state: "live" | "missing" | "cleared") => ({
+    permit_type_code: code,
+    permit_type_name: name,
+    state,
+    live_permit_status: state === "live" ? "active" : null,
+  });
+  const activeLoto = () => [
+    permit({
+      id: 71,
+      code: "PTW-A",
+      status: "active",
+      permit_type_code: "loto",
+      permit_type_name: "LOTO",
+    }),
+  ];
+  const showCard = async (types: unknown[]) => {
+    lang.current = "en";
+    rightsAt.byNode.set(0, [P.PTW_VIEW, P.PTW_ISSUE]);
+    svc.listPermitsForWorkOrder.mockResolvedValue(activeLoto());
+    woSvc.getWo.mockResolvedValue({ wo: { required_permits: types } });
+    render(
+      <MemoryRouter>
+        <WoPermitGateCard workOrderId={9} />
+      </MemoryRouter>,
+    );
+    return screen.findByTestId("wo-permit-gate");
+  };
+
+  it("is not green while a required type has no permit, and names it", async () => {
+    const card = await showCard([
+      required("loto", "LOTO", "live"),
+      required("hot_work", "Hot work", "missing"),
+    ]);
+    expect(card.className).toContain("tone-warning");
+    expect(card).toHaveTextContent(enPermits.woGate.requiredMany);
+    const rows = screen.getAllByRole("listitem");
+    expect(rows).toHaveLength(2);
+    expect(rows[0]).toHaveTextContent(enPermits.types.shipped.hot_work);
+    expect(rows[0]).toHaveTextContent("permitRule.listMissing");
+    expect(rows[1]).toHaveTextContent("PTW-A");
+    expect(screen.getByRole("button", { name: enPermits.woGate.create })).toBeTruthy();
+    expect(woSvc.getWo).toHaveBeenCalledWith(9, { notifyOnError: false });
+  });
+
+  it.each([
+    [
+      "the other type lifted",
+      [required("loto", "LOTO", "live"), required("hot_work", "Hot work", "cleared")],
+    ],
+    ["every type live", [required("loto", "LOTO", "live")]],
+  ])("is green with one active permit and %s", async (_name, types) => {
+    const card = await showCard(types);
+    expect(card.className).toContain("tone-success");
+    expect(card).toHaveTextContent(enPermits.woGate.ready);
+    expect(screen.queryByRole("listitem")).toBeNull();
+  });
+
+  describe("permit gate card against the start rule", () => {
+    const type = (
+      code: string,
+      name: string,
+      state: "live" | "missing",
+      livePermitStatus: string | null = state === "live" ? "active" : null,
+    ) => ({
+      permit_type_code: code,
+      permit_type_name: name,
+      state,
+      live_permit_status: livePermitStatus,
+    });
+    const loto = (status = "active") =>
+      permit({
+        id: 71,
+        code: "PTW-A",
+        status,
+        permit_type_code: "loto",
+        permit_type_name: "LOTO",
+      });
+    const hotWork = (id: number, status: string) =>
+      permit({
+        id,
+        code: `PTW-${id}`,
+        status,
+        permit_type_code: "hot_work",
+        permit_type_name: "Hot work",
+      });
+    const card = (key = 1) => (
+      <MemoryRouter>
+        <WoPermitGateCard workOrderId={9} refreshKey={key} />
+      </MemoryRouter>
+    );
+    const shown = async (rows: unknown[], types: unknown[], rights = [P.PTW_VIEW, P.PTW_ISSUE]) => {
+      lang.current = "en";
+      rightsAt.byNode.set(0, rights);
+      svc.listPermitsForWorkOrder.mockResolvedValue(rows);
+      woSvc.getWo.mockResolvedValue({ wo: { required_permits: types } });
+      render(card());
+      return screen.findByTestId("wo-permit-gate");
+    };
+    const missingHotWork = [type("loto", "LOTO", "live"), type("hot_work", "Hot work", "missing")];
+
+    it("is never green when the work order cannot be read", async () => {
+      lang.current = "en";
+      rightsAt.byNode.set(0, [P.PTW_VIEW]);
+      svc.listPermitsForWorkOrder.mockResolvedValue([loto()]);
+      woSvc.getWo.mockRejectedValue(new Error("boom"));
+      render(card());
+      const gate = await screen.findByTestId("wo-permit-gate");
+      expect(gate).toHaveAttribute("role", "alert");
+      expect(gate.className).toContain("tone-danger");
+      expect(gate.className).not.toContain("tone-success");
+      expect(screen.getByRole("button", { name: enPermits.actions.retry })).toBeTruthy();
+    });
+
+    it("offers no creation of a missing permit with the view right only", async () => {
+      await shown([loto()], missingHotWork, [P.PTW_VIEW]);
+      expect(screen.queryByRole("button", { name: enPermits.woGate.create })).toBeNull();
+    });
+
+    it("says to stop for a suspended permit while another type is missing", async () => {
+      const gate = await shown([loto("suspended")], missingHotWork);
+      expect(gate).toHaveAttribute("role", "alert");
+      expect(gate).toHaveTextContent(enPermits.woGate.stopSuspended);
+      expect(screen.getAllByRole("listitem")).toHaveLength(2);
+    });
+
+    it.each([
+      ["expired", enPermits.woGate.stopExpired],
+      ["cancelled", enPermits.woGate.stopCancelled],
+    ])("says to stop when the permit of a required type is %s", async (status, sentence) => {
+      const gate = await shown([loto(), hotWork(80, status)], missingHotWork);
+      expect(gate).toHaveAttribute("role", "alert");
+      expect(gate.className).toContain("tone-danger");
+      expect(gate).toHaveTextContent(sentence);
+      expect(gate).not.toHaveTextContent(enPermits.woGate.requiredMany);
+    });
+
+    it("judges a missing type by its newest ended permit", async () => {
+      const gate = await shown(
+        [loto(), hotWork(81, "closed"), hotWork(80, "expired")],
+        missingHotWork,
+      );
+      expect(gate).not.toHaveAttribute("role", "alert");
+      expect(gate.className).toContain("tone-warning");
+    });
+
+    const cancelled = {
+      "a draft cancelled before activation": { activated_at: null },
+      "a permit handed back then cancelled": { handed_back_at: "2026-10-10T17:00:00Z" },
+    };
+
+    it.each(Object.entries(cancelled))("stays amber for %s", async (_name, fields) => {
+      const ended = { ...hotWork(80, "cancelled"), ...fields };
+      const beside = await shown([loto(), ended], missingHotWork);
+      expect(beside).not.toHaveAttribute("role", "alert");
+      expect(beside.className).toContain("tone-warning");
+      expect(beside).toHaveTextContent(enPermits.woGate.requiredMany);
+    });
+
+    it.each(Object.entries(cancelled))("stays amber for %s, alone", async (_name, fields) => {
+      const ended = { ...hotWork(80, "cancelled"), ...fields };
+      for (const types of [[type("hot_work", "Hot work", "missing")], []]) {
+        const gate = await shown([ended], types);
+        expect(gate).not.toHaveAttribute("role", "alert");
+        expect(gate.className).toContain("tone-warning");
+        expect(gate).not.toHaveTextContent(enPermits.woGate.stopCancelled);
+        cleanup();
+      }
+    });
+
+    it("says to stop for a permit cancelled after activation, alone", async () => {
+      for (const types of [[type("hot_work", "Hot work", "missing")], []]) {
+        const gate = await shown([hotWork(80, "cancelled")], types);
+        expect(gate).toHaveAttribute("role", "alert");
+        expect(gate).toHaveTextContent(enPermits.woGate.stopCancelled);
+        cleanup();
+      }
+    });
+
+    it.each([
+      ["in_progress", "danger"],
+      ["on_hold", "danger"],
+      ["ready", "warning"],
+    ])(
+      "judges a permit cancelled with no activation time by the order's status (%s)",
+      async (status, tone) => {
+        lang.current = "en";
+        rightsAt.byNode.set(0, [P.PTW_VIEW]);
+        const ended = { ...hotWork(80, "cancelled"), activated_at: null };
+        for (const rows of [[ended], [loto(), ended]]) {
+          svc.listPermitsForWorkOrder.mockResolvedValue(rows);
+          woSvc.getWo.mockResolvedValue({
+            wo: {
+              status_code: status,
+              required_permits:
+                rows.length === 1 ? [type("hot_work", "Hot work", "missing")] : missingHotWork,
+            },
+          });
+          render(card());
+          const gate = await screen.findByTestId("wo-permit-gate");
+          expect(gate.className).toContain(`tone-${tone}`);
+          expect(gate.textContent?.includes(enPermits.woGate.stopCancelled)).toBe(
+            tone === "danger",
+          );
+          cleanup();
+        }
+      },
+    );
+
+    it.each([
+      ["draft", "warning", enPermits.woGate.requiredMany],
+      ["suspended", "danger", enPermits.woGate.stopSuspended],
+    ])(
+      "is not green for a type covered by a %s permit the list does not show",
+      async (status, tone, sentence) => {
+        const gate = await shown(
+          [loto()],
+          [type("loto", "LOTO", "live"), type("hot_work", "Hot work", "live", status)],
+        );
+        expect(gate.className).toContain(`tone-${tone}`);
+        expect(gate).toHaveTextContent(sentence);
+        const rows = screen.getAllByRole("listitem");
+        expect(rows).toHaveLength(2);
+        expect(rows[0]).toHaveTextContent(enPermits.types.shipped.hot_work);
+        expect(rows[0]).toHaveTextContent(
+          enPermits.status[status as keyof typeof enPermits.status],
+        );
+        expect(rows[0]).not.toHaveTextContent("PTW-");
+        expect(screen.queryByRole("button", { name: enPermits.woGate.create })).toBeNull();
+      },
+    );
+
+    it("reads the permits and the work order again when the refresh key changes", async () => {
+      rightsAt.byNode.set(0, [P.PTW_VIEW]);
+      svc.listPermitsForWorkOrder.mockResolvedValue([loto()]);
+      const view = render(card(1));
+      await screen.findByTestId("wo-permit-gate");
+      view.rerender(card(2));
+      await waitFor(() => expect(woSvc.getWo).toHaveBeenCalledTimes(2));
+      expect(svc.listPermitsForWorkOrder).toHaveBeenCalledTimes(2);
+    });
+  });
+});
+
+describe("listPermitsForWorkOrder", () => {
+  it("takes the newest permit by request time, not by local id", async () => {
+    const actual = await vi.importActual<typeof PermitService>("@/services/permit-service");
+    const row = (id: number, requested_at: string | null) =>
+      permit({ id, requested_at, status: "cancelled" });
+    ipc.invoke.mockResolvedValue({
+      // Id 90 arrived last from another PC but was asked first.
+      items: [row(90, "2026-10-01T08:00:00Z"), row(12, "2026-10-09T08:00:00Z"), row(95, null)],
+      hidden_outside_scope: 0,
+      hidden_without_site: 0,
+    });
+    const rows = await actual.listPermitsForWorkOrder(9);
+    expect(rows.map((p) => p.id)).toEqual([12, 90, 95]);
   });
 });

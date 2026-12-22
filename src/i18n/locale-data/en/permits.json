@@ -343,6 +343,7 @@
   "woGate": {
     "title": "Work permit",
     "required": "This work order requires an active work permit before it can start.",
+    "requiredMany": "This work order requires its work permits to be active before it can start.",
     "none": "No permit linked yet.",
     "linked": "Permit {{code}}",
     "stopSuspended": "Permit suspended: stop the work until the suspension is lifted.",
@@ -350,6 +351,7 @@
     "stopExpired": "Permit expired: the work is no longer covered: stop the work.",
     "stopCancelled": "Permit cancelled: the work is no longer covered: stop the work.",
     "ready": "Permit is active: work can start.",
+    "readyMany": "The permits are active: the work can start.",
     "create": "Create permit",
     "open": "Open permit",
     "loadError": "Could not load the permit for this work order: {{message}}"

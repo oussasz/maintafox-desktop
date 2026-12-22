@@ -10,13 +10,14 @@
  * criticalities (Données de référence) and the permit types (Permits, read with the permit view
  * right).
  */
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
 
 import {
   ReferenceValueTableCell,
   ReferenceValueTableHeadCell,
 } from "@/components/lookups/ReferenceValueTable";
+import { usePermitTypeName } from "@/components/permits/permit-type-name";
 import { ListAccessNote } from "@/components/ui/list-access-note";
 import { StatusChip } from "@/components/ui/status-chip";
 import { mfInput } from "@/design-system/tokens";
@@ -125,7 +126,13 @@ export function usePermitRuleOptions(enabled: boolean): PermitRuleOptions {
   const [classes, setClasses] = useState<Option[]>([]);
   const [workTypes, setWorkTypes] = useState<Option[]>([]);
   const [criticalities, setCriticalities] = useState<Option[]>([]);
-  const [permitTypes, setPermitTypes] = useState<Option[]>([]);
+  // Stored names: a shipped type is named in the user's language when shown.
+  const [storedPermitTypes, setStoredPermitTypes] = useState<Option[]>([]);
+  const typeName = usePermitTypeName();
+  const permitTypes = useMemo(
+    () => storedPermitTypes.map((p) => ({ code: p.code, label: typeName(p.code, p.label) })),
+    [storedPermitTypes, typeName],
+  );
   const [loading, setLoading] = useState(false);
   const [loaded, setLoaded] = useState(false);
   const [error, setError] = useState<unknown>(null);
@@ -150,7 +157,7 @@ export function usePermitRuleOptions(enabled: boolean): PermitRuleOptions {
         setClasses(toOptions(cls));
         setWorkTypes(toOptions(wts));
         setCriticalities(toOptions(crs));
-        setPermitTypes(pts.map((p) => ({ code: p.code, label: p.name })));
+        setStoredPermitTypes(pts.map((p) => ({ code: p.code, label: p.name })));
         setLoaded(true);
       })
       .catch((err: unknown) => {

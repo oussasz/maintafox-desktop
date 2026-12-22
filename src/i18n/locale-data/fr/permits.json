@@ -343,9 +343,11 @@
   "woGate": {
     "title": "Permis de travail",
     "required": "Cet ordre de travail exige un permis de travail actif avant de démarrer.",
+    "requiredMany": "Cet ordre de travail exige que ses permis de travail soient actifs avant de démarrer.",
     "none": "Aucun permis lié pour le moment.",
     "linked": "Permis {{code}}",
     "ready": "Le permis est actif : l'intervention peut démarrer.",
+    "readyMany": "Les permis sont actifs : l'intervention peut démarrer.",
     "stopSuspended": "Permis suspendu : arrêtez l'intervention jusqu'à la levée de la suspension.",
     "stopRevalidation": "Revalidation du permis requise : arrêtez l'intervention jusqu'à la revalidation.",
     "stopExpired": "Permis expiré : le travail n'est plus couvert : arrêtez l'intervention.",
