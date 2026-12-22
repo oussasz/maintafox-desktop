@@ -1700,74 +1700,130 @@ async fn a_refused_change_never_hides_work_under_a_suspension_lifted_elsewhere()
 
 /// A pause received together with its resume (one version of the work order, no status change here)
 /// keeps `HISTORY_AHEAD` on both rows, but the work did stop: a permit suspended meanwhile raises
-/// nothing. A hold not applied here never counts through anything else: the resume of another pause,
-/// a cancellation, or its own resume in a version refused here.
+/// nothing, once that version is accepted or while it is being written (its inbox row still waits: the
+/// suspension is applied with a received start). Without that proof a stop not applied here never
+/// counts: its version refused here or by the server, another pause's resume, a cancellation.
 #[tokio::test]
-async fn only_a_pause_received_with_its_own_resume_stopped_the_work() {
+async fn a_stop_not_applied_here_counts_only_with_its_accepted_version() {
     use crate::permit::ended_under_work::codes::ENDED_DURING_WORK;
     use crate::wo::execution_actor_sync::HISTORY_AHEAD;
-    let hold = ("in_progress", "on_hold", "hold");
-    let resume = ("on_hold", "in_progress", "resume");
-    // The rows (change, minutes ago, received), what became of the version dated with the last one,
-    // and whether a review is raised.
-    for (tag, rows, version, review) in [
-        ("RF-4", vec![(hold, 30, true), (resume, 10, true)], "applied", false),
-        ("RF-5", vec![(hold, 30, true), (resume, 10, true)], "conflict", true),
+    /// (from, to, action), minutes ago, received (not applied here).
+    type Row = ((&'static str, &'static str, &'static str), i64, bool);
+    const HOLD: (&str, &str, &str) = ("in_progress", "on_hold", "hold");
+    const RESUME: (&str, &str, &str) = ("on_hold", "in_progress", "resume");
+    const CANCEL: (&str, &str, &str) = ("on_hold", "cancelled", "cancel");
+    const FINISH: (&str, &str, &str) = ("in_progress", "completed", "complete");
+    const PAIR: &[Row] = &[(HOLD, 30, true), (RESUME, 10, true)];
+    const FINISHED: &[Row] = &[(FINISH, 30, true)];
+    // The rows; the versions of the work order received (inbox status, minutes ago); the time of the
+    // work order held here (minutes ago); whether a review is raised.
+    let cases: [(&str, &[Row], &[(&str, i64)], i64, bool); 15] = [
+        ("accepted", PAIR, &[("applied", 10)], 10, false),
         (
-            "RF-6",
-            vec![(hold, 30, true), (hold, 12, false), (resume, 10, false)],
-            "applied",
+            "accepted, then a later one refused",
+            PAIR,
+            &[("applied", 10), ("conflict", 5)],
+            10,
+            false,
+        ),
+        ("being written", PAIR, &[("pending", 10)], 10, false),
+        ("being written, finished since", PAIR, &[("deferred", 5)], 5, false),
+        ("refused here", PAIR, &[("conflict", 10)], 80, true),
+        (
+            "refused here, then another accepted",
+            PAIR,
+            &[("conflict", 10), ("applied", 5)],
+            5,
+            true,
+        ),
+        ("kept mine", PAIR, &[("superseded", 10)], 80, true),
+        ("refused by the server", PAIR, &[("applied", 60)], 5, true),
+        ("nothing received", PAIR, &[], 5, true),
+        (
+            "a pause made here is resumed",
+            &[(HOLD, 30, true), (HOLD, 12, false), (RESUME, 10, false)],
+            &[("applied", 10)],
+            10,
             true,
         ),
         (
-            "RF-7",
-            vec![(hold, 30, true), (("on_hold", "cancelled", "cancel"), 10, true)],
-            "applied",
+            "resumed here",
+            &[(HOLD, 30, true), (RESUME, 10, false)],
+            &[("applied", 10)],
+            10,
             true,
         ),
-    ] {
+        (
+            "cancelled in a version refused here",
+            &[(HOLD, 30, true), (CANCEL, 10, true)],
+            &[("conflict", 10)],
+            80,
+            true,
+        ),
+        ("finish being written", FINISHED, &[("pending", 30)], 30, false),
+        ("finish refused here", FINISHED, &[("conflict", 30)], 80, true),
+        ("finish refused by the server", FINISHED, &[("applied", 5)], 5, true),
+    ];
+    for (n, (name, rows, versions, held, review)) in cases.into_iter().enumerate() {
+        let tag = format!("RF-S{n}");
+        // One clock for the case: equal times below are equal to the second.
+        let base = chrono::Utc::now();
+        let before = |minutes: i64| {
+            (base - chrono::Duration::minutes(minutes))
+                .format("%Y-%m-%dT%H:%M:%SZ")
+                .to_string()
+        };
         let db = setup().await;
         let (wo_id, wp) = running_work(&db, &format!("EQ-{tag}")).await;
         let admin = admin_id(&db).await;
-        let mut statements = vec![format!(
-            "UPDATE wo_state_transition_log SET acted_at = '{}' WHERE wo_id = {wo_id}",
-            ago(90)
-        )];
-        for (n, ((from, to, action), minutes, received)) in rows.into_iter().enumerate() {
+        let (sync, lifted) = lifted_suspension(&db, &wp, &tag, &before(25), &before(15)).await;
+        let mut statements = vec![
+            format!(
+                "UPDATE wo_state_transition_log SET acted_at = '{}' WHERE wo_id = {wo_id}",
+                before(90)
+            ),
+            format!(
+                "UPDATE work_orders SET updated_at = '{}' WHERE id = {wo_id}",
+                before(held)
+            ),
+        ];
+        for (k, ((from, to, action), minutes, received)) in rows.iter().enumerate() {
+            let at = before(*minutes);
             statements.push(format!(
                 "INSERT INTO wo_state_transition_log (entity_sync_id, wo_id, from_status, to_status, action, \
-                 actor_id, acted_at) VALUES ('{tag}-{n}', {wo_id}, '{from}', '{to}', '{action}', {admin}, '{}')",
-                ago(minutes)
+                 actor_id, acted_at) VALUES ('{tag}-{k}', {wo_id}, '{from}', '{to}', '{action}', {admin}, '{at}')"
             ));
-            if received {
+            if *received {
                 statements.push(format!(
                     "INSERT INTO sync_inbox (server_batch_id, checkpoint_token, entity_type, entity_sync_id, \
                      operation, row_version, payload_json, payload_hash, apply_status, rejection_code) VALUES \
-                     ('b-{tag}', 'c1', 'wo_state_transition_log', '{tag}-{n}', 'upsert', 1, '{{}}', 'h-{tag}-{n}', \
+                     ('b-{tag}', 'c1', 'wo_state_transition_log', '{tag}-{k}', 'upsert', 1, '{{}}', 'h-{tag}-{k}', \
                       'applied', '{HISTORY_AHEAD}')"
                 ));
             }
         }
-        statements.push(format!(
-            "INSERT INTO sync_inbox (server_batch_id, checkpoint_token, entity_type, entity_sync_id, operation, \
-             row_version, payload_json, payload_hash, apply_status) \
-             SELECT 'b-{tag}', 'c1', 'work_orders', entity_sync_id, 'upsert', 99, \
-                    json_object('updated_at', '{}'), 'h-{tag}-wo', '{version}' \
-               FROM work_orders WHERE id = {wo_id}",
-            ago(10)
-        ));
+        for (k, (status, minutes)) in versions.iter().enumerate() {
+            statements.push(format!(
+                "INSERT INTO sync_inbox (server_batch_id, checkpoint_token, entity_type, entity_sync_id, operation, \
+                 row_version, payload_json, payload_hash, apply_status) \
+                 SELECT 'b-{tag}-{k}', 'c1', 'work_orders', entity_sync_id, 'upsert', {}, \
+                        json_object('updated_at', '{}'), 'h-{tag}-wo-{k}', '{status}' \
+                   FROM work_orders WHERE id = {wo_id}",
+                90 + k,
+                before(*minutes)
+            ));
+        }
         for sql in statements {
             db.execute_unprepared(&sql).await.expect("received history");
         }
-        let (sync, lifted) = lifted_suspension(&db, &wp, tag, &ago(25), &ago(15)).await;
         let outcome = apply(&db, "permit_suspensions", &sync, &lifted).await;
-        assert!(matches!(outcome, ApplyOutcome::Applied), "{tag}: {outcome:?}");
+        assert!(matches!(outcome, ApplyOutcome::Applied), "{name}: {outcome:?}");
         let expected = if review {
             vec![(ENDED_DURING_WORK.to_string(), "new".to_string())]
         } else {
             Vec::new()
         };
-        assert_eq!(suspension_conflicts(&db, &sync).await, expected, "{tag}");
+        assert_eq!(suspension_conflicts(&db, &sync).await, expected, "{name}");
     }
 }
 
