@@ -55,6 +55,10 @@
       "title": "Session expirée",
       "text": "Reconnectez-vous pour continuer."
     },
+    "sessionLocked": {
+      "title": "Session verrouillée",
+      "text": "La session s'était verrouillée. Réessayez."
+    },
     "permissionDenied": {
       "title": "Action non autorisée",
       "text": "Votre compte n'a pas le droit de faire cette action. Demandez-le à votre administrateur."
@@ -260,6 +264,12 @@
     "usernamePlaceholder": "Votre identifiant",
     "passwordPlaceholder": "Votre mot de passe",
     "phoneOf": "Téléphone de {{person}} — {{site}}"
+  },
+  "lock": {
+    "title": "Session verrouillée",
+    "text": "{{name}}, saisissez votre mot de passe pour continuer.",
+    "unlock": "Déverrouiller",
+    "unlocking": "Déverrouillage…"
   },
   "tabs": {
     "label": "Navigation",

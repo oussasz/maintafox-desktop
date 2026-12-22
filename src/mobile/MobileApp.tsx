@@ -1,72 +1,70 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 
-import { getSessionInfo } from "@/services/auth-service";
-import type { SessionInfo } from "@shared/ipc-types";
+import { useIdleLock } from "@/hooks/use-idle-lock";
+import { useSessionStore } from "@/store/session-store";
 
+import { useSessionPhase } from "./hooks/use-session-phase";
 import { useMobileStartup } from "./hooks/use-startup";
 import { useMobileT } from "./i18n";
-import { type UserError, toUserError } from "./lib/user-error";
 import { ActivationGate } from "./screens/ActivationGate";
 import { DeviceSecurityGate } from "./screens/DeviceSecurityScreen";
 import { FieldApp } from "./screens/FieldApp";
+import { LockScreen } from "./screens/LockScreen";
 import { PhoneRemovalGate } from "./screens/PhoneRemovalScreen";
 import { SignInScreen } from "./screens/SignInScreen";
 import { StartupScreen } from "./screens/StartupScreen";
 import { OnboardingScreen } from "./ui/OnboardingScreen";
 import { Progress } from "./ui/kit";
 
-type Session =
-  | { kind: "checking" }
-  | { kind: "signed_out" }
-  | { kind: "signed_in"; info: SessionInfo };
-
-/** Reads the session once the plant is joined: an engine session still open goes straight in. */
+/**
+ * Reads the session once the plant is joined (one still open goes straight in, a locked one asks
+ * for the password), then follows it: real input keeps it open, and a locked session is covered by
+ * the lock screen without closing what the person was doing.
+ */
 function SessionRoute() {
   const { t } = useMobileT();
-  const [session, setSession] = useState<Session>({ kind: "checking" });
-  const [error, setError] = useState<UserError | null>(null);
+  const [checked, setChecked] = useState(false);
+  const phase = useSessionPhase();
+  useIdleLock();
+  // Screens open before the lock stay mounted behind it; a session found locked has none yet.
+  const opened = useRef(false);
+  if (phase.kind !== "locked") opened.current = checked && phase.kind === "open";
 
   useEffect(() => {
     let cancelled = false;
-    getSessionInfo()
-      .then((info) => {
-        if (cancelled) return;
-        setSession(
-          info.is_authenticated && !info.is_locked
-            ? { kind: "signed_in", info }
-            : { kind: "signed_out" },
-        );
-      })
-      .catch((err: unknown) => {
-        if (cancelled) return;
-        setError(toUserError(err, "session"));
-        setSession({ kind: "signed_out" });
+    void useSessionStore
+      .getState()
+      .refresh()
+      .then(() => {
+        if (!cancelled) setChecked(true);
       });
     return () => {
       cancelled = true;
     };
   }, []);
 
-  if (session.kind === "checking") {
+  if (!checked) {
     return (
       <OnboardingScreen title={t("signin.title")}>
         <Progress text={t("common.loading")} />
       </OnboardingScreen>
     );
   }
-  if (session.kind === "signed_in") {
+  if (phase.kind === "signed_out") {
     return (
-      <FieldApp session={session.info} onSignedOut={() => setSession({ kind: "signed_out" })} />
+      <SignInScreen
+        error={phase.error}
+        onSignedIn={(info) => useSessionStore.getState().applySessionInfo(info)}
+      />
     );
   }
   return (
-    <SignInScreen
-      error={error}
-      onSignedIn={(info) => {
-        setError(null);
-        setSession({ kind: "signed_in", info });
-      }}
-    />
+    <>
+      {opened.current ? <FieldApp session={phase.info} /> : null}
+      {phase.kind === "locked" ? (
+        <LockScreen name={phase.info.display_name ?? phase.info.username ?? ""} />
+      ) : null}
+    </>
   );
 }
 

@@ -1,13 +1,14 @@
-import { fireEvent, screen, waitFor } from "@testing-library/react";
+import { act, cleanup, fireEvent, screen, waitFor } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { mockInvoke } from "@/test/mocks/tauri";
 
 import { preparePhoto } from "../lib/photo";
-import { resetUnsentPhotosForTests } from "../lib/unsent-photos";
+import { claimUnsentPhotos, resetUnsentPhotosForTests } from "../lib/unsent-photos";
+import { FieldApp } from "../screens/FieldApp";
 import { ReportFaultScreen } from "../screens/ReportFaultScreen";
 
-import { ipcAnswering, renderMobile } from "./helpers";
+import { ipcAnswering, renderMobile, sessionOf, signInAs } from "./helpers";
 
 vi.mock("../lib/photo", () => ({
   preparePhoto: vi.fn(async () => ({
@@ -186,6 +187,8 @@ describe("report a fault (DI form)", () => {
   beforeEach(() => {
     mockInvoke.mockReset();
     resetUnsentPhotosForTests();
+    signInAs(12);
+    claimUnsentPhotos(12);
   });
 
   it("offers the engine's lists and submits the chosen values through create_di", async () => {
@@ -415,5 +418,108 @@ describe("report a fault (DI form)", () => {
     ready();
     await screen.findByRole("button", { name: "Retirer la photo 1" });
     expect(send.disabled).toBe(false);
+  });
+});
+
+describe("photos still being attached when the person signs out", () => {
+  const uploads = () => mockInvoke.mock.calls.filter(([cmd]) => cmd === "upload_di_attachment");
+  let attached: () => void = () => undefined;
+
+  /** Opens the app of `userId`, as after signing in. */
+  function openApp(userId: number) {
+    signInAs(userId);
+    renderMobile(<FieldApp session={sessionOf(userId)} initialTab="report" />);
+  }
+  function signOut() {
+    cleanup();
+    signInAs(null);
+  }
+  /** Person 12 sends a request with two photos; the first is still being attached. */
+  async function sendWithTwoPhotos() {
+    openApp(12);
+    await pickEquipment(/PMP-001/);
+    fireEvent.change(screen.getByLabelText("Objet"), { target: { value: "Fuite" } });
+    fireEvent.change(screen.getByLabelText("Description"), { target: { value: "Au palier" } });
+    await pick("Origine", "Opérateur");
+    await pick("Type de demande", "Dépannage");
+    await pick("Symptôme", "Fuite");
+    await pick("Urgence", "Urgent");
+    await pick("Niveau d'impact", "Majeur");
+    for (const n of [1, 2]) {
+      const [input] = screen
+        .getAllByTestId("photo-input")
+        .filter((field) => field.closest("form") !== null);
+      fireEvent.change(input as HTMLElement, {
+        target: { files: [new File(["x"], `IMG${n}.jpg`, { type: "image/jpeg" })] },
+      });
+      await screen.findByRole("button", { name: `Retirer la photo ${n}` });
+    }
+    fireEvent.click(screen.getByRole("button", { name: "Envoyer la demande" }));
+    await waitFor(() => expect(uploads()).toHaveLength(1));
+  }
+  const listsRead = () => screen.findByRole("button", { name: "Choisir l'équipement" });
+
+  beforeEach(() => {
+    URL.createObjectURL = vi.fn(() => "blob:photo");
+    URL.revokeObjectURL = vi.fn();
+    mockInvoke.mockReset();
+    resetUnsentPhotosForTests();
+    const answer = handlers(() => undefined);
+    mockInvoke.mockImplementation(async (cmd: string, args?: unknown) => {
+      if (cmd !== "upload_di_attachment") return answer(cmd, args as Record<string, unknown>);
+      const input = args as { diId: number; fileName: string };
+      await new Promise<void>((resolve) => (attached = resolve));
+      return {
+        id: 3,
+        di_id: input.diId,
+        file_name: input.fileName,
+        relative_path: "di_attachments/1/photo-1.jpg",
+        mime_type: "image/jpeg",
+        size_bytes: 3,
+        attachment_type: "photo",
+        uploaded_by_id: 12,
+        uploaded_at: "2026-10-29T08:00:00Z",
+        notes: null,
+      };
+    });
+  });
+
+  it("never attaches the rest under someone else, nor shows it to them", async () => {
+    await sendWithTwoPhotos();
+    signOut();
+    openApp(13);
+    await listsRead();
+    await act(async () => attached());
+    expect(uploads()).toHaveLength(1);
+    expect(screen.queryByText(/Photos non jointes/)).toBeNull();
+    signOut();
+    openApp(13);
+    await listsRead();
+    expect(screen.queryByText(/Photos non jointes/)).toBeNull();
+  });
+
+  it("keeps the rest for the same person, who can attach it on their return", async () => {
+    await sendWithTwoPhotos();
+    signOut();
+    await act(async () => attached());
+    // Nobody is signed in: the engine is not even asked.
+    expect(uploads()).toHaveLength(1);
+    openApp(12);
+    expect(
+      await screen.findByText("La demande DI-0042 est enregistrée. Photos non jointes : 1."),
+    ).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Réessayer" }));
+    await waitFor(() => expect(uploads()).toHaveLength(2));
+    await act(async () => attached());
+    await waitFor(() => expect(screen.queryByText(/Photos non jointes/)).toBeNull());
+  });
+
+  it("forgets what was kept for the same person once someone else has signed in", async () => {
+    await sendWithTwoPhotos();
+    signOut();
+    await act(async () => attached());
+    openApp(13);
+    await listsRead();
+    expect(screen.queryByText(/Photos non jointes/)).toBeNull();
   });
 });

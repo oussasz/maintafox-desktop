@@ -20,6 +20,9 @@ describe("user errors (plain words, never the engine text)", () => {
       },
     );
     expect(classifyError({ code: "AUTH_ERROR", message: "x" })).toEqual({ kind: "sessionExpired" });
+    expect(classifyError({ code: "SESSION_LOCKED", message: "x" })).toEqual({
+      kind: "sessionLocked",
+    });
     expect(
       classifyError({ code: "PERMISSION_DENIED", message: "Permission denied: di.create" }),
     ).toEqual({ kind: "permissionDenied" });

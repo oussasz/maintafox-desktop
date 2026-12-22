@@ -13,6 +13,7 @@ import { searchAssets } from "@/services/asset-search-service";
 import { toErrorMessage } from "@/utils/errors";
 import type { AssetSearchResult, WorkOrder } from "@shared/ipc-types";
 
+import { useSessionLocked } from "../../hooks/use-session-phase";
 import { useMobileT } from "../../i18n";
 import { useBackStep } from "../../lib/back-steps";
 import { isolate } from "../../lib/bidi";
@@ -71,7 +72,15 @@ export function ScanScreen({ userId, active }: { userId: number; active: boolean
   useBackStep(onScreen && equipment !== null, closeCard);
   useBackStep(onScreen && (workOrder !== null || reporting), closeSub);
   // The camera covers the whole screen and has no button of its own: Back closes it.
-  useBackStep(cameraOpen, () => void cancel().catch(() => setNotice({ kind: "scanFailed" })));
+  const closeCamera = () => void cancel().catch(() => setNotice({ kind: "scanFailed" }));
+  useBackStep(cameraOpen, closeCamera);
+  // It would also cover the lock screen, which holds Back.
+  const cameraBehindLock = useSessionLocked() && cameraOpen;
+  const closeCameraRef = useRef(closeCamera);
+  closeCameraRef.current = closeCamera;
+  useEffect(() => {
+    if (cameraBehindLock) closeCameraRef.current();
+  }, [cameraBehindLock]);
 
   useEffect(() => {
     window.scrollTo(0, 0);

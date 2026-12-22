@@ -10,6 +10,8 @@ import type { SyncWorkerStatus } from "@shared/ipc-types";
 
 import { type UserError, toUserError } from "../lib/user-error";
 
+import { useSessionLocked } from "./use-session-phase";
+
 /** How often "il y a X min" is recomputed so it stays true while a screen stays open. */
 export const FRESHNESS_TICK_MS = 60_000;
 
@@ -76,6 +78,8 @@ export function useNow(intervalMs: number = FRESHNESS_TICK_MS): number {
 /**
  * Calls `onSynced` when a background sync finishes (`last_success_at` changes). The first status
  * the screen receives is the baseline, not a change: the screen has just loaded its own data.
+ * While the session is locked every read is refused: it is called once at the unlock instead,
+ * which also replaces what was refused just before the lock.
  */
 export function useAfterBackgroundSync(
   status: SyncWorkerStatus | null,
@@ -87,7 +91,19 @@ export function useAfterBackgroundSync(
     callback.current = onSynced;
   });
   const lastSuccess = status ? status.last_success_at : undefined;
+  const locked = useSessionLocked();
+  const wasLocked = useRef(false);
   useEffect(() => {
+    if (locked) {
+      wasLocked.current = true;
+      return;
+    }
+    if (wasLocked.current) {
+      wasLocked.current = false;
+      if (lastSuccess !== undefined) baseline.current = { at: lastSuccess };
+      callback.current();
+      return;
+    }
     if (lastSuccess === undefined) return;
     if (baseline.current === null) {
       baseline.current = { at: lastSuccess };
@@ -97,5 +113,5 @@ export function useAfterBackgroundSync(
       baseline.current = { at: lastSuccess };
       callback.current();
     }
-  }, [lastSuccess]);
+  }, [lastSuccess, locked]);
 }

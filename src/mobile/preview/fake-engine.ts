@@ -151,6 +151,7 @@ export function signedInAnswers(): Answers {
     get_phone_removal_status: () => removal("none"),
     get_session_info: () => session(true),
     login: () => ({ session_info: session(true) }),
+    unlock_session: () => session(true),
     logout: () => null,
     ...workOrderAnswers(SAMPLE_WORK_ORDERS, SAMPLE_LATE_IDS),
     get_wo_execution_standing: () => ({ actor: "assignee", refusal: null, own_draft: false }),
@@ -352,6 +353,9 @@ export const SCENARIO_ANSWERS: Record<string, Answers> = {
     login: () => {
       throw { code: "AUTH_ERROR", message: "Invalid credentials" };
     },
+  },
+  "session-locked": {
+    get_session_info: () => ({ ...session(true), is_authenticated: false, is_locked: true }),
   },
   "wo-empty": {
     ...workOrderAnswers([], []),

@@ -354,7 +354,7 @@ describe("sync status: one rule for the header icon", () => {
 describe("the field app has no sync tab", () => {
   it("shows the four tabs and a sync icon in the header", async () => {
     mockInvoke.mockImplementation(fieldHandlers());
-    renderMobile(<FieldApp session={SESSION} onSignedOut={() => undefined} />, "fr");
+    renderMobile(<FieldApp session={SESSION} />, "fr");
     const tabs = within(screen.getByRole("navigation", { name: "Navigation" }));
     expect(tabs.getAllByRole("button").map((b) => b.textContent)).toEqual([
       "Mes OT",
@@ -371,7 +371,7 @@ describe("the field app has no sync tab", () => {
 
   it("the header icon says items wait, never 'everything is sent', and its sheet says how many", async () => {
     mockInvoke.mockImplementation(fieldHandlers({ pending_outbox_count: 3 }));
-    renderMobile(<FieldApp session={SESSION} onSignedOut={() => undefined} />, "fr");
+    renderMobile(<FieldApp session={SESSION} />, "fr");
     const [icon] = await screen.findAllByRole("button", {
       name: "État de la synchronisation : Envoi en attente",
     });
@@ -385,7 +385,7 @@ describe("the field app has no sync tab", () => {
 
   it("offline: the sheet says it will be sent when the network is back (Arabic, right to left)", async () => {
     mockInvoke.mockImplementation(fieldHandlers({ state: "offline", pending_outbox_count: 2 }));
-    renderMobile(<FieldApp session={SESSION} onSignedOut={() => undefined} />, "ar");
+    renderMobile(<FieldApp session={SESSION} />, "ar");
     expect(document.documentElement.dir).toBe("rtl");
     const [icon] = await screen.findAllByRole("button", { name: "حالة المزامنة: غير متصل" });
     fireEvent.click(icon as HTMLElement);
@@ -423,7 +423,7 @@ describe("the field app has no sync tab", () => {
     mockInvoke.mockImplementation(
       fieldHandlers({ pending_outbox_count: 2, unresolved_conflict_count: 1 }),
     );
-    renderMobile(<FieldApp session={SESSION} onSignedOut={() => undefined} />, "fr");
+    renderMobile(<FieldApp session={SESSION} />, "fr");
     fireEvent.click(screen.getByRole("button", { name: "Réglages" }));
     fireEvent.click(await screen.findByRole("button", { name: /Diagnostic/ }));
     expect(await screen.findByText("Conflits à résoudre")).toBeTruthy();
@@ -441,7 +441,7 @@ describe("the field app has no sync tab", () => {
 
   it("Android Back on the diagnostic returns to the settings", async () => {
     mockInvoke.mockImplementation(fieldHandlers());
-    renderMobile(<FieldApp session={SESSION} onSignedOut={() => undefined} />, "fr");
+    renderMobile(<FieldApp session={SESSION} />, "fr");
     fireEvent.click(screen.getByRole("button", { name: "Réglages" }));
     fireEvent.click(await screen.findByRole("button", { name: /Diagnostic/ }));
     expect(await screen.findByText("Contrôle de retrait du téléphone")).toBeTruthy();
@@ -454,7 +454,7 @@ describe("the field app has no sync tab", () => {
 
   it("leaving the settings tab closes the diagnostic, so Back never lands on a hidden screen", async () => {
     mockInvoke.mockImplementation(fieldHandlers());
-    renderMobile(<FieldApp session={SESSION} onSignedOut={() => undefined} />, "fr");
+    renderMobile(<FieldApp session={SESSION} />, "fr");
     fireEvent.click(screen.getByRole("button", { name: "Réglages" }));
     fireEvent.click(await screen.findByRole("button", { name: /Diagnostic/ }));
     await screen.findByText("Contrôle de retrait du téléphone");
@@ -469,7 +469,7 @@ describe("the field app has no sync tab", () => {
 
   it("Android Back closes the sync sheet", async () => {
     mockInvoke.mockImplementation(fieldHandlers({ pending_outbox_count: 1 }));
-    renderMobile(<FieldApp session={SESSION} onSignedOut={() => undefined} />, "fr");
+    renderMobile(<FieldApp session={SESSION} />, "fr");
     const [icon] = await screen.findAllByRole("button", {
       name: "État de la synchronisation : Envoi en attente",
     });
@@ -518,7 +518,7 @@ describe("the field app has no sync tab", () => {
     ],
   ])("the sheet explains %o in plain words", async (overrides, state, line) => {
     mockInvoke.mockImplementation(fieldHandlers(overrides));
-    renderMobile(<FieldApp session={SESSION} onSignedOut={() => undefined} />, "fr");
+    renderMobile(<FieldApp session={SESSION} />, "fr");
     const [icon] = await screen.findAllByRole("button", {
       name: `État de la synchronisation : ${state}`,
     });

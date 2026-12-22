@@ -1,5 +1,6 @@
 import {
   CalendarClock,
+  Camera,
   ChevronRight,
   ClipboardCheck,
   Clock,
@@ -19,10 +20,11 @@ import { useMobileT } from "../i18n";
 import { useBackStep } from "../lib/back-steps";
 import { woUrgencyText } from "../lib/list-labels";
 import { groupWorkOrders, plannedSlot, shiftText } from "../lib/schedule";
+import { useWoPhotos } from "../lib/unsent-photos";
 import { type UserError, toUserError } from "../lib/user-error";
 import { woStatusText } from "../lib/wo-status";
 import { ErrorBanner } from "../ui/feedback";
-import { EmptyState, NavButton, Pill, Progress, Screen, Section } from "../ui/kit";
+import { EmptyState, NavButton, Pill, Progress, Row, Screen, Section } from "../ui/kit";
 
 import { WorkOrderDetail } from "./wo/WorkOrderDetail";
 
@@ -161,6 +163,7 @@ export function WorkOrdersScreen({
     wasActive.current = active;
   }, [active, run]);
   const now = useNow();
+  const waitingPhotos = useWoPhotos();
 
   // Android Back on an opened work order returns to the list (it used to close the app).
   useBackStep(opened !== null, () => {
@@ -214,6 +217,23 @@ export function WorkOrdersScreen({
       }
     >
       <SyncProblemBanner />
+      {/* Opened from what was kept: a work order closed meanwhile is no longer in the list. */}
+      {waitingPhotos.length > 0 ? (
+        <Section list>
+          {waitingPhotos.map(({ wo }) => (
+            <li key={wo.id}>
+              <Row
+                icon={<Camera aria-hidden />}
+                title={t("photo.pending")}
+                subtitle={<span className="mf-ltr">{wo.code}</span>}
+                tone="tint"
+                chevron
+                onClick={() => setOpened(wo)}
+              />
+            </li>
+          ))}
+        </Section>
+      ) : null}
       {load.kind === "loading" ? <Progress text={t("common.loading")} /> : null}
       {load.kind === "error" ? <ErrorBanner error={load.error} onRetry={() => void run()} /> : null}
       {load.kind === "ok" && load.items.length === 0 ? (
