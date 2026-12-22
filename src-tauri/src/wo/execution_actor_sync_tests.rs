@@ -1,6 +1,6 @@
 //! L5-08c: work-order execution changes received by synchronisation, re-checked against their
-//! author with the rights held here now (`wo::execution_actor_sync`), through the real apply path
-//! (`sync::row_codec::apply_row`), on the fixtures of the close-out re-checks
+//! author with the rights held here now, else when they acted (`wo::execution_actor_sync`), through
+//! the real apply path (`sync::row_codec::apply_row`), on the fixtures of the close-out re-checks
 //! (`wo::closeout_sync_tests`).
 
 use sea_orm::{ConnectionTrait, DatabaseConnection, DbBackend, Statement, TransactionTrait};
@@ -12,7 +12,9 @@ use super::closeout_tests::tests::{admin_id, create_wo_in_progress, setup};
 use crate::auth::scope_tests::{assign, role, user};
 use crate::rbac::permissions::OT_EDIT;
 use crate::sync::materialize::ApplyOutcome;
-use crate::wo::execution_actor_sync::{codes, AUTHOR_NOT_RECEIVED, AUTHOR_RECEIVED_LATE, HISTORY_AHEAD};
+use crate::wo::execution_actor_sync::{
+    codes, ExecutionRight, AUTHOR_NOT_RECEIVED, AUTHOR_RECEIVED_LATE, HISTORY_AHEAD, HISTORY_REFUSED,
+};
 
 type Payload = Map<String, Value>;
 
@@ -473,6 +475,40 @@ async fn changed(db: &DatabaseConnection, wo_id: i64, sync: &str, change: Change
     }
 }
 
+/// `hours` before now, as a sender writes it.
+fn ago(hours: i64) -> String {
+    (chrono::Utc::now() - chrono::Duration::hours(hours))
+        .format("%Y-%m-%dT%H:%M:%SZ")
+        .to_string()
+}
+
+/// [`changed`], made at `at`: the work order carries the time of its change, as the commands write
+/// it.
+async fn changed_at(db: &DatabaseConnection, wo_id: i64, sync: &str, change: Change, at: &str) -> Payload {
+    let mut row = with(changed(db, wo_id, sync, change).await, &[("updated_at", json!(at))]);
+    match change.1 {
+        "completed" => {
+            row.insert("mechanically_completed_at".into(), json!(at));
+        }
+        "cancelled" => {
+            row.insert("cancelled_at".into(), json!(at));
+            row.insert("cancel_reason".into(), json!("Travaux reportés"));
+        }
+        _ => {}
+    }
+    row
+}
+
+/// The history rows kept as those of a refused change.
+async fn refused(db: &DatabaseConnection) -> i64 {
+    count(
+        db,
+        "SELECT COUNT(*) FROM sync_inbox WHERE apply_status = 'applied' AND rejection_code = ?",
+        vec![HISTORY_REFUSED.into()],
+    )
+    .await
+}
+
 /// The defect seen on a real phone (offline: start, pause, resume, finish): the start, then the
 /// rest of the work compacted into the finish, each batch in the phone's order (the work order
 /// once, before its history). The history is applied first; the changes are still judged against
@@ -524,13 +560,15 @@ async fn a_start_and_a_finish_of_someone_without_the_right_are_refused_with_thei
         let (before, after, _) = change;
         assign_to(&db, wo_id, admin).await;
         set_wo_status(&db, wo_id, before).await;
-        let forged = history(&db, wo_id, change, colleague).await;
+        let at = now();
+        let forged = history_at(&db, wo_id, change, colleague, &at).await;
         receive_history(&db, "b-forged", &forged).await;
         for _ in 0..2 {
             version += 1;
-            let row = changed(&db, wo_id, &sync, change).await;
+            let row = changed_at(&db, wo_id, &sync, change, &at).await;
             inbox(&db, "b-forged", "work_orders", &sync, version, &row).await;
             materialize(&db).await;
+            assert_eq!(refused(&db).await, 1, "its history stays the one of a refused change");
             assert_eq!(wo_status(&db, wo_id).await, before, "nothing written (v{version})");
             assert_eq!(
                 conflict_codes(&db).await.last().map(String::as_str),
@@ -541,13 +579,13 @@ async fn a_start_and_a_finish_of_someone_without_the_right_are_refused_with_thei
         let refusals = conflict_codes(&db).await.len();
         assign_to(&db, wo_id, colleague).await;
         version += 1;
-        let row = changed(&db, wo_id, &sync, change).await;
+        let row = changed_at(&db, wo_id, &sync, change, &at).await;
         inbox(&db, "b-forged", "work_orders", &sync, version, &row).await;
         materialize(&db).await;
         assert_eq!(wo_status(&db, wo_id).await, after);
         assert_eq!(conflict_codes(&db).await.len(), refusals, "no new refusal");
         assert_eq!(audits(&db, wo_id, AUTHOR_NOT_RECEIVED).await, 0);
-        assert_eq!(ahead(&db).await, 0);
+        assert_eq!((ahead(&db).await, refused(&db).await), (0, 0));
     }
 }
 
@@ -564,6 +602,7 @@ async fn a_history_received_a_batch_before_its_work_order_is_judged_with_it() {
         } else {
             colleague(&db).await
         };
+        let in_progress = work_in_progress(&db).await;
         let hold = history(&db, wo_id, HOLD, actor).await;
         receive_history(&db, "b-page-1", &hold).await;
         materialize(&db).await;
@@ -581,8 +620,19 @@ async fn a_history_received_a_batch_before_its_work_order_is_judged_with_it() {
         } else {
             assert_eq!(conflict_codes(&db).await, vec![codes::UNAUTHORISED.to_string()]);
             assert_eq!(wo_status(&db, wo_id).await, "in_progress", "nothing written");
+            assert_eq!(
+                work_in_progress(&db).await,
+                in_progress,
+                "a refused hold is not counted in the figures"
+            );
         }
     }
+}
+
+async fn work_in_progress(db: &DatabaseConnection) -> i64 {
+    crate::analytics::as_of::wo_in_progress_at(db, chrono::Utc::now(), None)
+        .await
+        .expect("work in progress")
 }
 
 /// The history of a later change that comes with an earlier version of the work order: each version
@@ -700,4 +750,553 @@ async fn an_earlier_history_never_speaks_for_a_later_change() {
         1,
         "recorded, never silently"
     );
+}
+
+/// Two versions of the work order waiting, the history of both applied with the first one: each
+/// version is still judged with its own change (the later one is not applied as a change without its
+/// history).
+#[tokio::test]
+async fn the_history_of_a_later_version_applied_with_an_earlier_one_is_kept_for_it() {
+    let db = setup().await;
+    let (wo_id, _) = create_wo_in_progress(&db).await;
+    let sync = wo_sync(&db, wo_id).await;
+    let (held, cancelled) = (ago(3), ago(2));
+    let hold = history_at(&db, wo_id, HOLD, admin_id(&db).await, &held).await;
+    let cancel = history_at(&db, wo_id, CANCEL, colleague(&db).await, &cancelled).await;
+    receive_history(&db, "b-1", &hold).await;
+    receive_history(&db, "b-1", &cancel).await;
+
+    let first = changed_at(&db, wo_id, &sync, HOLD, &held).await;
+    let outcome = apply(&db, "work_orders", &sync, &first).await;
+    assert!(matches!(outcome, ApplyOutcome::Applied), "{outcome:?}");
+    assert_eq!(ahead(&db).await, 1, "the cancellation waits for its version");
+
+    let second = changed_at(&db, wo_id, &sync, CANCEL, &cancelled).await;
+    let outcome = apply(&db, "work_orders", &sync, &second).await;
+    assert_eq!(code(&outcome), Some(codes::UNAUTHORISED), "{outcome:?}");
+    assert_eq!(wo_status(&db, wo_id).await, "on_hold");
+    assert_eq!(audits(&db, wo_id, AUTHOR_NOT_RECEIVED).await, 0);
+}
+
+/// Refused, then another change accepted, then "take theirs" on the old conflict: still refused.
+#[tokio::test]
+async fn a_refused_change_is_refused_again_when_taken_after_another_one_was_accepted() {
+    let db = setup().await;
+    let (wo_id, sync) = wo_ready_to_complete(&db).await;
+    let admin = admin_id(&db).await;
+    let (finished, held) = (ago(3), ago(2));
+    let forged = history_at(&db, wo_id, COMPLETE, colleague(&db).await, &finished).await;
+    receive_history(&db, "b-1", &forged).await;
+    let row = changed_at(&db, wo_id, &sync, COMPLETE, &finished).await;
+    inbox(&db, "b-1", "work_orders", &sync, 50, &row).await;
+    materialize(&db).await;
+    assert_eq!(conflict_codes(&db).await, vec![codes::UNAUTHORISED.to_string()]);
+
+    let hold = history_at(&db, wo_id, HOLD, admin, &held).await;
+    receive_history(&db, "b-2", &hold).await;
+    let row = changed_at(&db, wo_id, &sync, HOLD, &held).await;
+    inbox(&db, "b-2", "work_orders", &sync, 51, &row).await;
+    materialize(&db).await;
+    assert_eq!(wo_status(&db, wo_id).await, "on_hold", "accepted");
+    assert_eq!((ahead(&db).await, refused(&db).await), (0, 1));
+
+    set_wo_status(&db, wo_id, "in_progress").await;
+    let err = resolve(&db, codes::UNAUTHORISED, admin, "accept_remote")
+        .await
+        .expect_err("still refused")
+        .to_string();
+    assert!(err.contains(&forged.0), "refused for its own author: {err}");
+    assert_eq!(wo_status(&db, wo_id).await, "in_progress", "nothing written");
+    assert_eq!(audits(&db, wo_id, AUTHOR_NOT_RECEIVED).await, 0);
+}
+
+async fn resolve(
+    db: &DatabaseConnection,
+    conflict_type: &str,
+    user_id: i64,
+    action: &str,
+) -> crate::errors::AppResult<crate::sync::domain::SyncConflictRecord> {
+    let of = |column: &str| format!("SELECT {column} FROM sync_conflicts WHERE conflict_type = ? ORDER BY id LIMIT 1");
+    crate::sync::queries::resolve_sync_conflict(
+        db,
+        user_id,
+        crate::sync::domain::ResolveSyncConflictInput {
+            conflict_id: count(db, &of("id"), vec![conflict_type.into()]).await,
+            expected_row_version: count(db, &of("row_version"), vec![conflict_type.into()]).await,
+            action: action.into(),
+            resolution_note: Some("Vérifié sur place avec le chef d'équipe".into()),
+        },
+    )
+    .await
+}
+
+/// A refused finish and a genuine one, both histories here: each version is judged with the finish
+/// it carries (its own completion time), whichever is the latest. The genuine one received without
+/// its history is not refused in the name of the other: applied and recorded.
+#[tokio::test]
+async fn a_finish_is_judged_with_the_history_of_its_own_time() {
+    for with_history in [true, false] {
+        let db = setup().await;
+        let (forged_at, genuine_at) = (ago(3), ago(2));
+        let (wo_id, sync) = wo_ready_to_complete(&db).await;
+        let forged = history_at(&db, wo_id, COMPLETE, colleague(&db).await, &forged_at).await;
+        receive_history(&db, "b-1", &forged).await;
+        if with_history {
+            let genuine = history_at(&db, wo_id, COMPLETE, admin_id(&db).await, &genuine_at).await;
+            receive_history(&db, "b-1", &genuine).await;
+        }
+        let row = changed_at(&db, wo_id, &sync, COMPLETE, &forged_at).await;
+        inbox(&db, "b-2", "work_orders", &sync, 50, &row).await;
+        materialize(&db).await;
+        assert_eq!(conflict_codes(&db).await, vec![codes::UNAUTHORISED.to_string()]);
+        assert_eq!(wo_status(&db, wo_id).await, "in_progress");
+
+        let row = changed_at(&db, wo_id, &sync, COMPLETE, &genuine_at).await;
+        inbox(&db, "b-3", "work_orders", &sync, 51, &row).await;
+        materialize(&db).await;
+        assert_eq!(conflict_codes(&db).await.len(), 1, "no new refusal");
+        assert_eq!(wo_status(&db, wo_id).await, "completed");
+        assert_eq!(
+            audits(&db, wo_id, AUTHOR_NOT_RECEIVED).await,
+            i64::from(!with_history),
+            "with its history: {with_history}"
+        );
+        assert_eq!(refused(&db).await, 1, "the refused one keeps its mark");
+    }
+}
+
+/// The status decides what is asked, not the word of the row: a word that never leads to it is
+/// refused, one this version does not know is judged by the status.
+#[tokio::test]
+async fn the_word_of_a_history_row_never_replaces_its_status() {
+    for (action, genuine, applied) in [
+        ("reopen", true, false),
+        ("finish_remote", true, true),
+        ("finish_remote", false, false),
+    ] {
+        let db = setup().await;
+        let (wo_id, sync) = wo_ready_to_complete(&db).await;
+        let actor = if genuine {
+            admin_id(&db).await
+        } else {
+            colleague(&db).await
+        };
+        let change = ("in_progress", "completed", action);
+        let at = ago(1);
+        let row = history_at(&db, wo_id, change, actor, &at).await;
+        receive_history(&db, "b-1", &row).await;
+        let row = changed_at(&db, wo_id, &sync, change, &at).await;
+        inbox(&db, "b-1", "work_orders", &sync, 50, &row).await;
+        materialize(&db).await;
+        let (status, conflicts) = if applied {
+            ("completed", Vec::new())
+        } else {
+            ("in_progress", vec![codes::UNAUTHORISED.to_string()])
+        };
+        assert_eq!(conflict_codes(&db).await, conflicts, "{action}, genuine: {genuine}");
+        assert_eq!(wo_status(&db, wo_id).await, status, "{action}, genuine: {genuine}");
+        assert_eq!(audits(&db, wo_id, AUTHOR_NOT_RECEIVED).await, 0);
+    }
+}
+
+/// A late history row judged when it arrives does not wait for another change, even when the work
+/// order moved on since; one that asks nothing of its author (a hold made for a permit) says nothing.
+#[tokio::test]
+async fn a_late_history_is_judged_once_and_only_when_it_has_a_rule() {
+    let db = setup().await;
+    let (wo_id, _) = create_wo_in_progress(&db).await;
+    let sync = wo_sync(&db, wo_id).await;
+    let row = changed_at(&db, wo_id, &sync, HOLD, &ago(3)).await;
+    inbox(&db, "b-1", "work_orders", &sync, 50, &row).await;
+    let cancel = history_at(&db, wo_id, CANCEL, admin_id(&db).await, &ago(2)).await;
+    receive_history(&db, "b-2", &cancel).await;
+    materialize(&db).await;
+    let row = changed_at(&db, wo_id, &sync, CANCEL, &ago(2)).await;
+    inbox(&db, "b-2", "work_orders", &sync, 51, &row).await;
+    materialize(&db).await;
+    assert_eq!(wo_status(&db, wo_id).await, "cancelled");
+    assert_eq!(audits(&db, wo_id, AUTHOR_NOT_RECEIVED).await, 1, "the hold");
+
+    let by_permit = history_at(&db, wo_id, HOLD, colleague(&db).await, &ago(4)).await;
+    let by_permit = (
+        by_permit.0,
+        with(
+            by_permit.1,
+            &[("reason_code", json!(crate::wo::execution::PERMIT_ENDED_DELAY_REASON))],
+        ),
+    );
+    receive_history(&db, "b-3", &by_permit).await;
+    materialize(&db).await;
+    assert_eq!(audits(&db, wo_id, AUTHOR_RECEIVED_LATE).await, 0, "no author to check");
+    assert_eq!(conflict_codes(&db).await, Vec::<String>::new());
+    assert_eq!(ahead(&db).await, 0);
+
+    let outsider = i64::from(user(&db, "outsider").await);
+    let late = history_at(&db, wo_id, HOLD, outsider, &ago(4)).await;
+    receive_history(&db, "b-4", &late).await;
+    materialize(&db).await;
+    assert_eq!(conflict_codes(&db).await, vec![codes::UNAUTHORISED_APPLIED.to_string()]);
+    assert_eq!(ahead(&db).await, 0, "judged: it waits for nothing");
+}
+
+/// A change applied without its history is still reviewed when that history is dated after it (the
+/// sender's clock), or is followed by a row leaving the status; a genuine one raises nothing.
+#[tokio::test]
+async fn an_unauthored_change_is_reviewed_whatever_its_history_says_of_the_time() {
+    for (left_since, genuine) in [(false, false), (false, true), (true, false), (true, true)] {
+        let db = setup().await;
+        let (wo_id, _) = create_wo_in_progress(&db).await;
+        let sync = wo_sync(&db, wo_id).await;
+        let admin = admin_id(&db).await;
+        let actor = if genuine { admin } else { colleague(&db).await };
+        let row = changed_at(&db, wo_id, &sync, HOLD, &ago(2)).await;
+        if left_since {
+            let hold = history_at(&db, wo_id, HOLD, actor, &ago(4)).await;
+            let resume = history_at(&db, wo_id, RESUME, admin, &ago(3)).await;
+            receive_history(&db, "b-1", &hold).await;
+            receive_history(&db, "b-1", &resume).await;
+            materialize(&db).await;
+            inbox(&db, "b-2", "work_orders", &sync, 50, &row).await;
+        } else {
+            inbox(&db, "b-1", "work_orders", &sync, 50, &row).await;
+            materialize(&db).await;
+            let hold = history_at(&db, wo_id, HOLD, actor, &ago(1)).await;
+            receive_history(&db, "b-2", &hold).await;
+        }
+        materialize(&db).await;
+        let case = format!("left since: {left_since}, genuine: {genuine}");
+        assert_eq!(wo_status(&db, wo_id).await, "on_hold", "{case}");
+        assert_eq!(audits(&db, wo_id, AUTHOR_NOT_RECEIVED).await, 1, "{case}");
+        assert_eq!(audits(&db, wo_id, AUTHOR_RECEIVED_LATE).await, 0, "not certain: {case}");
+        let raised = if genuine {
+            Vec::new()
+        } else {
+            vec![codes::UNAUTHORISED_APPLIED.to_string()]
+        };
+        assert_eq!(conflict_codes(&db).await, raised, "{case}");
+    }
+}
+
+// ── Rights that ended since (CMMS Advisor decision of 2026-12-22) ──
+
+/// The assignee of the work order, holding `ot.edit` plant-wide by one role: (user, role).
+async fn technician(db: &DatabaseConnection, wo_id: i64) -> (i64, i64) {
+    let id = user(db, "technician").await;
+    let editor = role(db, "l5_08c_technician", &[OT_EDIT]).await;
+    assign(db, id, editor, "tenant", None).await;
+    assign_to(db, wo_id, i64::from(id)).await;
+    (i64::from(id), editor)
+}
+
+async fn withdraw(db: &DatabaseConnection, user_id: i64, at: &str) {
+    exec(
+        db,
+        "UPDATE user_scope_assignments SET deleted_at = ? WHERE user_id = ?",
+        vec![at.into(), user_id.into()],
+    )
+    .await;
+}
+
+async fn disable(db: &DatabaseConnection, user_id: i64, at: &str) {
+    exec(
+        db,
+        "UPDATE user_accounts SET is_active = 0, updated_at = ? WHERE id = ?",
+        vec![at.into(), user_id.into()],
+    )
+    .await;
+    exec(
+        db,
+        "INSERT INTO admin_change_events (action, target_user_id, acted_at, apply_result) \
+         VALUES ('user_deactivated', ?, ?, 'applied')",
+        vec![user_id.into(), at.into()],
+    )
+    .await;
+}
+
+/// `ot.edit` taken off the role itself.
+async fn take_off_role(db: &DatabaseConnection, role_id: i64, at: &str) {
+    exec(
+        db,
+        "DELETE FROM role_permissions WHERE role_id = ?",
+        vec![role_id.into()],
+    )
+    .await;
+    exec(
+        db,
+        "INSERT INTO admin_change_events (action, target_role_id, acted_at, diff_json, apply_result) \
+         VALUES ('role_updated', ?, ?, ?, 'applied')",
+        vec![
+            role_id.into(),
+            at.into(),
+            json!({ "permissions_added": [], "permissions_removed": [OT_EDIT] })
+                .to_string()
+                .into(),
+        ],
+    )
+    .await;
+}
+
+/// The person carries the work order out by their crew only, left at `at`.
+async fn move_crew(db: &DatabaseConnection, wo_id: i64, user_id: i64, at: &str) {
+    for sql in [
+        "INSERT INTO teams (entity_sync_id, code, name, team_type, status, created_at, updated_at) \
+         VALUES ('l5-08c-team', 'L508C', 'Équipe Nord', 'maintenance', 'active', datetime('now'), datetime('now'))",
+        "INSERT INTO personnel (entity_sync_id, employee_code, full_name, availability_status) \
+         VALUES ('l5-08c-card', 'L508C', 'Technicien', 'available')",
+        "UPDATE work_orders SET primary_responsible_id = NULL, planner_id = NULL, \
+         assigned_team_id = (SELECT id FROM teams WHERE entity_sync_id = 'l5-08c-team')",
+    ] {
+        exec(db, sql, vec![]).await;
+    }
+    exec(
+        db,
+        "UPDATE user_accounts SET personnel_id = (SELECT id FROM personnel WHERE entity_sync_id = 'l5-08c-card') \
+         WHERE id = ?",
+        vec![user_id.into()],
+    )
+    .await;
+    exec(
+        db,
+        "INSERT INTO personnel_team_assignments (personnel_id, team_id, role_code, allocation_percent, is_lead, \
+         valid_from, valid_to) SELECT u.personnel_id, w.assigned_team_id, 'member', 100.0, 0, '2020-01-01T00:00:00Z', ? \
+           FROM user_accounts u, work_orders w WHERE u.id = ? AND w.id = ?",
+        vec![at.into(), user_id.into(), wo_id.into()],
+    )
+    .await;
+}
+
+/// What the only conflict says of its author's right.
+async fn right_of_conflict(db: &DatabaseConnection, conflict_type: &str) -> Option<ExecutionRight> {
+    let detail = text(
+        db,
+        "SELECT detail_message FROM sync_conflicts WHERE conflict_type = ?",
+        vec![conflict_type.into()],
+    )
+    .await;
+    ExecutionRight::of(conflict_type, detail.as_deref())
+}
+
+/// The table of the decision: a hold made two hours ago by someone whose right ended one hour ago is
+/// applied, recorded and raised once for review; ended three hours ago, or never held, it is
+/// refused, the reason saying which.
+#[tokio::test]
+async fn a_change_made_while_its_author_had_the_right_is_applied_and_reviewed() {
+    for what in ["withdrawn", "role", "crew", "account", "never"] {
+        for ended_since in [true, false] {
+            if what == "never" && ended_since {
+                continue;
+            }
+            let case = format!("{what}, ended since: {ended_since}");
+            let db = setup().await;
+            let (wo_id, _) = create_wo_in_progress(&db).await;
+            let sync = wo_sync(&db, wo_id).await;
+            let (tech, editor) = technician(&db, wo_id).await;
+            let end = ago(if ended_since { 1 } else { 3 });
+            let expected = match what {
+                "withdrawn" => {
+                    withdraw(&db, tech, &end).await;
+                    "role"
+                }
+                "role" => {
+                    take_off_role(&db, editor, &end).await;
+                    "role"
+                }
+                "crew" => {
+                    move_crew(&db, wo_id, tech, &end).await;
+                    "crew"
+                }
+                "account" => {
+                    disable(&db, tech, &end).await;
+                    "account"
+                }
+                _ => {
+                    exec(
+                        &db,
+                        "DELETE FROM user_scope_assignments WHERE user_id = ?",
+                        vec![tech.into()],
+                    )
+                    .await;
+                    "never"
+                }
+            };
+            let at = ago(2);
+            let hold = history_at(&db, wo_id, HOLD, tech, &at).await;
+            receive_history(&db, "b-1", &hold).await;
+            let row = changed_at(&db, wo_id, &sync, HOLD, &at).await;
+            inbox(&db, "b-1", "work_orders", &sync, 50, &row).await;
+            materialize(&db).await;
+
+            let (status, conflict) = if ended_since {
+                ("on_hold", codes::RIGHT_ENDED_SINCE)
+            } else {
+                ("in_progress", codes::UNAUTHORISED)
+            };
+            assert_eq!(conflict_codes(&db).await, vec![conflict.to_string()], "{case}");
+            assert_eq!(wo_status(&db, wo_id).await, status, "{case}");
+            assert_eq!(
+                audits(&db, wo_id, codes::RIGHT_ENDED_SINCE).await,
+                i64::from(ended_since),
+                "{case}"
+            );
+            let right = right_of_conflict(&db, conflict).await.expect("what ended");
+            assert_eq!(right.author, "technician", "{case}");
+            assert_eq!(right.acted_at, at, "{case}");
+            assert_eq!(right.ended, expected, "{case}");
+            assert_eq!(right.ended_at, (what != "never").then_some(end), "{case}");
+            assert_eq!(right.before, !ended_since, "{case}");
+        }
+    }
+}
+
+/// A hold dated in the future is judged now, never later: a right that ended an hour ago does not
+/// cover it. A time that cannot be read is refused with the rights held now.
+#[tokio::test]
+async fn a_change_dated_in_the_future_or_without_a_time_is_not_covered_by_an_ended_right() {
+    let tomorrow = ago(-24);
+    for at in [tomorrow.as_str(), "hier"] {
+        let db = setup().await;
+        let (wo_id, _) = create_wo_in_progress(&db).await;
+        let sync = wo_sync(&db, wo_id).await;
+        let (tech, _) = technician(&db, wo_id).await;
+        withdraw(&db, tech, &ago(1)).await;
+        let hold = history_at(&db, wo_id, HOLD, tech, at).await;
+        receive_history(&db, "b-1", &hold).await;
+        let row = changed(&db, wo_id, &sync, HOLD).await;
+        inbox(&db, "b-1", "work_orders", &sync, 50, &row).await;
+        materialize(&db).await;
+        assert_eq!(conflict_codes(&db).await, vec![codes::UNAUTHORISED.to_string()], "{at}");
+        assert_eq!(wo_status(&db, wo_id).await, "in_progress", "{at}");
+    }
+}
+
+/// While a right of the author is still waiting in the inbox, the change waits: it is not judged at
+/// its own time yet.
+#[tokio::test]
+async fn a_change_waits_for_the_rights_still_arriving() {
+    let db = setup().await;
+    let (wo_id, _) = create_wo_in_progress(&db).await;
+    let sync = wo_sync(&db, wo_id).await;
+    let (tech, _) = technician(&db, wo_id).await;
+    let assignment = text(
+        &db,
+        "SELECT entity_sync_id FROM user_scope_assignments WHERE user_id = ?",
+        vec![tech.into()],
+    )
+    .await
+    .expect("assignment");
+    let row = wire(&db, "user_scope_assignments", &assignment).await;
+    exec(
+        &db,
+        "DELETE FROM user_scope_assignments WHERE user_id = ?",
+        vec![tech.into()],
+    )
+    .await;
+    inbox(&db, "b-1", "user_scope_assignments", &assignment, 1, &row).await;
+    let hold = history_at(&db, wo_id, HOLD, tech, &ago(1)).await;
+    receive_history(&db, "b-1", &hold).await;
+    let row = changed_at(&db, wo_id, &sync, HOLD, &ago(1)).await;
+    let outcome = apply(&db, "work_orders", &sync, &row).await;
+    assert!(matches!(outcome, ApplyOutcome::Deferred { .. }), "{outcome:?}");
+    assert_eq!(conflict_codes(&db).await, Vec::<String>::new());
+}
+
+/// The same table for a history received after its change: ended since, one review and its audit;
+/// ended before, the review of a change already applied. Nothing is undone.
+#[tokio::test]
+async fn a_late_history_is_judged_at_the_time_of_its_change() {
+    for ended_since in [true, false] {
+        let db = setup().await;
+        let (wo_id, _) = create_wo_in_progress(&db).await;
+        let sync = wo_sync(&db, wo_id).await;
+        let (tech, _) = technician(&db, wo_id).await;
+        withdraw(&db, tech, &ago(if ended_since { 1 } else { 3 })).await;
+        let hold = history_at(&db, wo_id, HOLD, tech, &ago(2)).await;
+        let row = changed_at(&db, wo_id, &sync, HOLD, &ago(2)).await;
+        inbox(&db, "b-1", "work_orders", &sync, 50, &row).await;
+        materialize(&db).await;
+        receive_history(&db, "b-2", &hold).await;
+        materialize(&db).await;
+        assert_eq!(wo_status(&db, wo_id).await, "on_hold");
+        let conflict = if ended_since {
+            codes::RIGHT_ENDED_SINCE
+        } else {
+            codes::UNAUTHORISED_APPLIED
+        };
+        assert_eq!(conflict_codes(&db).await, vec![conflict.to_string()]);
+        assert_eq!(
+            audits(&db, wo_id, codes::RIGHT_ENDED_SINCE).await,
+            i64::from(ended_since)
+        );
+        assert_eq!(audits(&db, wo_id, AUTHOR_RECEIVED_LATE).await, 0);
+        assert_eq!(ahead(&db).await, 0);
+    }
+}
+
+/// The review of a change applied because its right ended since is settled by someone else than its
+/// author, and only dismissed or escalated.
+#[tokio::test]
+async fn the_author_does_not_settle_the_review_of_their_own_change() {
+    let db = setup().await;
+    let (wo_id, _) = create_wo_in_progress(&db).await;
+    let sync = wo_sync(&db, wo_id).await;
+    let (tech, _) = technician(&db, wo_id).await;
+    withdraw(&db, tech, &ago(1)).await;
+    let hold = history_at(&db, wo_id, HOLD, tech, &ago(2)).await;
+    receive_history(&db, "b-1", &hold).await;
+    let row = changed_at(&db, wo_id, &sync, HOLD, &ago(2)).await;
+    inbox(&db, "b-1", "work_orders", &sync, 50, &row).await;
+    materialize(&db).await;
+    let admin = admin_id(&db).await;
+    for (who, action, gate) in [
+        (tech, "dismiss", "GATE_SYNC_CONFLICT_OWN_ACTION"),
+        (tech, "escalate", "GATE_SYNC_CONFLICT_OWN_ACTION"),
+        (admin, "accept_remote", "GATE_SYNC_CONFLICT_REVIEW_ONLY"),
+    ] {
+        let err = resolve(&db, codes::RIGHT_ENDED_SINCE, who, action)
+            .await
+            .expect_err(action)
+            .to_string();
+        assert!(err.contains(gate), "{action}: {err}");
+    }
+    let settled = resolve(&db, codes::RIGHT_ENDED_SINCE, admin, "dismiss")
+        .await
+        .expect("dismissed by someone else");
+    assert_eq!(settled.status, "dismissed");
+    assert_eq!(settled.execution_right.map(|r| r.ended), Some("role".to_string()));
+}
+
+/// A task result made before its author lost the right is applied with its audit, no review.
+#[tokio::test]
+async fn a_task_result_made_while_its_author_had_the_right_is_applied_and_recorded() {
+    for ended_since in [true, false] {
+        let db = setup().await;
+        let (wo_id, _) = create_wo_in_progress(&db).await;
+        let (tech, _) = technician(&db, wo_id).await;
+        withdraw(&db, tech, &ago(if ended_since { 1 } else { 3 })).await;
+        let task = add_task(&db, wo_id, "Check the guard", true).await;
+        let of = |table: &str| format!("SELECT entity_sync_id FROM {table} WHERE id = ?");
+        let tsync = text(&db, &of("work_order_tasks"), vec![task.id.into()])
+            .await
+            .expect("task sync id");
+        let by = text(&db, &of("user_accounts"), vec![tech.into()])
+            .await
+            .expect("author sync id");
+        let result = with(
+            wire(&db, "work_order_tasks", &tsync).await,
+            &[
+                ("is_completed", json!(1)),
+                ("result_code", json!("ok")),
+                ("completed_at", json!(ago(2))),
+                ("completed_by_sync_id", json!(by)),
+            ],
+        );
+        let outcome = apply(&db, "work_order_tasks", &tsync, &result).await;
+        let refused = (!ended_since).then_some(codes::UNAUTHORISED);
+        assert_eq!(code(&outcome), refused, "{outcome:?}");
+        assert_eq!(
+            audits(&db, wo_id, codes::RIGHT_ENDED_SINCE).await,
+            i64::from(ended_since)
+        );
+        assert_eq!(conflict_codes(&db).await, Vec::<String>::new(), "no review item");
+    }
 }

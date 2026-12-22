@@ -136,6 +136,23 @@ export function SyncConflictList({
   const kindOf = (c: SyncConflictRecord) =>
     t(`sync.conflictKind.${KNOWN_CONFLICT_KINDS.has(c.conflict_type) ? c.conflict_type : "other"}`);
 
+  // A work-order action whose author lost the right: who acted, when, and what ended (role, crew or
+  // account), as judged when it arrived.
+  const executionRightText = (c: SyncConflictRecord) => {
+    const right = c.execution_right;
+    if (!right) return "";
+    const what = ["role", "crew", "account"].includes(right.ended) ? right.ended : null;
+    const story = !right.before ? "endedSince" : what ? "endedBefore" : "never";
+    return t(`sync.executionRight.${story}`, {
+      name: right.author,
+      actedAt: formatDateTime(right.acted_at),
+      endedAt: right.ended_at
+        ? formatDateTime(right.ended_at)
+        : t("sync.executionRight.dateNotRecorded"),
+      what: t(`sync.executionRight.what.${what ?? "role"}`),
+    });
+  };
+
   const entityOf = (c: SyncConflictRecord) =>
     t(`sync.entity.${KNOWN_SYNC_ENTITY_TYPES.has(c.entity_type) ? c.entity_type : "other"}`);
 
@@ -303,6 +320,9 @@ export function SyncConflictList({
                     postedAt: c.count_hold.posted_at ? formatDateTime(c.count_hold.posted_at) : "?",
                   })}
                 </p>
+              ) : null}
+              {c.execution_right ? (
+                <p className="mt-f5 text-xs text-text-primary">{executionRightText(c)}</p>
               ) : null}
               {c.planning_times ? (
                 // Work entering a week frozen here (CMMS Advisor decision 4): the other PC's change

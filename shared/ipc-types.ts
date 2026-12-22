@@ -11431,8 +11431,25 @@ export interface SyncConflictRecord {
   /** Work entering a week frozen here (`PLANNING_WEEK_FROZEN`): the two times the card shows. */
   planning_times?: SyncConflictPlanningTimes | null;
   history_row_held?: boolean | null;
+  /** A work-order action whose author lost the right (`WO_EXECUTION_*`): what the card says of it. */
+  execution_right?: SyncConflictExecutionRight | null;
   created_at: string;
   updated_at: string;
+}
+
+/**
+ * What a `WO_EXECUTION_*` conflict says of its author's right (`wo::execution_actor_sync`), as it
+ * was when the action was judged.
+ */
+export interface SyncConflictExecutionRight {
+  author: string;
+  acted_at: string;
+  /** `role`, `crew`, `account`, or `never` (not held at the time of the action either). */
+  ended: string;
+  /** `null`: never held, or not recorded here. */
+  ended_at: string | null;
+  /** Ended before the action (refused); `false`: after it (applied, to review). */
+  before: boolean;
 }
 
 /**

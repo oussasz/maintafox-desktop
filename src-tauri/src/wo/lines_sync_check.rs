@@ -6,8 +6,10 @@
 //! (`wo::execution_actor`: its assignee, a member of its team, its planner, or an `ot.approve`
 //! holder at its site). A person whose right or assignment was withdrawn on another PC can still
 //! act on a PC that has not received the withdrawal. On arrival, the same rule is judged again,
-//! **with the rights the author holds here now** (`wo::execution_actor_sync::judge_author`; an
-//! account disabled or deleted here holds none) on the work order as written here. The author is
+//! with the rights the author holds here now, or, when those refuse, with the ones they held at the
+//! time of the change ([`time_of_change`]: applied, and recorded in the audit trail,
+//! `WO_EXECUTION_RIGHT_ENDED_SINCE`; `wo::execution_actor_sync::judge_author`), on the work order as
+//! written here. The author is
 //! the person of the line's last change as received (`changed_by`; never the one held here):
 //! - a part line (`work_order_parts`), a tool (`work_order_tools`), a downtime segment
 //!   (`work_order_downtime_segments`): `ot.edit` and the actor rule (`add_part`, `add_wo_tool`,
@@ -56,7 +58,9 @@ use crate::errors::{AppError, AppResult};
 use crate::permit::sync_check::{conflict, field, local_id, local_user, local_wire, overlay, wait, Payload};
 use crate::rbac::permissions::{INTEGRITY_REPAIR, INV_MANAGE, OT_EDIT};
 use crate::settings::site::InboundVerdict;
-use crate::wo::execution_actor_sync::{codes, judge_author, record_author_not_received, Judgement, Rule};
+use crate::wo::execution_actor_sync::{
+    codes, judge_author, plant_wide_then, record_author_not_received, record_right_ended_since, Judgement, Rule,
+};
 
 /// Payload key of a line's author.
 const AUTHOR_KEY: &str = "changed_by_sync_id";
@@ -266,7 +270,17 @@ async fn rule_of_line(
     }))
 }
 
-/// `author_sync` judged with `rule` (else with the plant-wide `alternative`) on work order `wo_id`.
+/// When a received row was changed: its `updated_at`, only when this version moved it. The commands
+/// that write the lines of a work order do not stamp it: an unmoved one says when an earlier version
+/// was written, so it never stands for this change (its author is then judged with the rights held
+/// now only).
+fn time_of_change<'a>(local: Option<&Payload>, received: &'a Payload) -> Option<&'a str> {
+    let at = field(received, "updated_at")?;
+    (local.and_then(|l| field(l, "updated_at")) != Some(at)).then_some(at)
+}
+
+/// `author_sync` judged with `rule` (else with the plant-wide `alternative`) on work order `wo_id`,
+/// for a change made at `acted_at`; `record` names it in the audit trail.
 async fn judge(
     conn: &impl ConnectionTrait,
     what: &str,
@@ -274,19 +288,30 @@ async fn judge(
     wo_id: i64,
     rule: Rule,
     alternative: Option<&'static str>,
+    acted_at: Option<&str>,
+    record: Value,
 ) -> AppResult<Option<InboundVerdict>> {
     let Some(author) = local_user(conn, author_sync).await? else {
         return wait(format!("{what}: its author {author_sync} is not applied here yet"));
     };
-    match judge_author(conn, author, wo_id, rule, None).await? {
+    match judge_author(conn, author, wo_id, rule, None, acted_at).await? {
         Judgement::Allowed => Ok(None),
-        verdict => {
+        mut verdict => {
             if let Some(permission) = alternative {
                 if holds_plant_wide(conn, author, permission).await? {
                     return Ok(None);
                 }
+                if matches!(verdict, Judgement::Refused(_)) {
+                    if let Some(since) = plant_wide_then(conn, author, permission, acted_at).await? {
+                        verdict = Judgement::EndedSince(since);
+                    }
+                }
             }
             match verdict {
+                Judgement::EndedSince(since) => {
+                    record_right_ended_since(conn, wo_id, author, "line_change", &since, record).await?;
+                    Ok(None)
+                }
                 Judgement::Wait(why) => wait(format!("{what}: {why}")),
                 Judgement::Refused(why) => conflict(codes::UNAUTHORISED, format!("{what}, refused here: {why}")),
                 Judgement::Allowed => Ok(None),
@@ -334,7 +359,7 @@ fn line_label(entity_type: &str) -> &'static str {
 }
 
 /// A received line of a work order (part, tool, downtime, labour, failure coding), before it is
-/// written: its author judged with the rights held here now (see the module rule). `Some` stops
+/// written: its author judged (see the module rule). `Some` stops
 /// the apply.
 pub(crate) async fn inbound_line_check(
     conn: &impl ConnectionTrait,
@@ -412,7 +437,13 @@ pub(crate) async fn inbound_line_check(
             return Ok(None);
         }
     };
-    judge(conn, &what, &author, wo_id, rule, alternative).await
+    let record = json!({
+        "work_order_sync_id": wo_sync,
+        "entity_type": entity_type,
+        "entity_sync_id": entity_sync_id,
+    });
+    let acted_at = time_of_change(local, received);
+    judge(conn, &what, &author, wo_id, rule, alternative, acted_at, record).await
 }
 
 /// A received work order whose root cause or corrective action is changed, before it is written:
@@ -472,14 +503,17 @@ pub(crate) async fn inbound_rca_check(
             return Ok(None);
         }
     };
-    judge(conn, &what, &author, wo_id, Rule::Execution(OT_EDIT), None).await
+    let record = json!({ "work_order_sync_id": entity_sync_id, "entity_type": "work_order_root_cause" });
+    let acted_at = time_of_change(Some(&local), received);
+    let rule = Rule::Execution(OT_EDIT);
+    judge(conn, &what, &author, wo_id, rule, None, acted_at, record).await
 }
 
 #[cfg(test)]
 mod tests {
     use serde_json::json;
 
-    use super::{changed_keys, guarded_keys, Payload};
+    use super::{changed_keys, guarded_keys, time_of_change, Payload};
 
     fn payload(v: serde_json::Value) -> Payload {
         v.as_object().expect("object").clone()
@@ -505,5 +539,8 @@ mod tests {
         let row =
             payload(json!({ "notes": "a", "updated_at": "2", "changed_by_sync_id": "u2", "usage_status": "used" }));
         assert_eq!(changed_keys(Some(&local), &row), vec!["usage_status"]);
+        assert_eq!(time_of_change(Some(&local), &row), Some("2"));
+        assert_eq!(time_of_change(None, &row), Some("2"));
+        assert_eq!(time_of_change(Some(&row), &row), None, "the time of an earlier version");
     }
 }

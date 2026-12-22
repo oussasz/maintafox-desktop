@@ -166,6 +166,8 @@ export const KNOWN_CONFLICT_KINDS = new Set([
   "WO_EXECUTION_AUTHOR_UNKNOWN",
   // The same refusal of a change already applied, its author received after it: to review.
   "WO_EXECUTION_UNAUTHORISED_APPLIED",
+  // Applied because its author still had the right when they acted, ended since: to review.
+  "WO_EXECUTION_RIGHT_ENDED_SINCE",
   // A PM plan or version change received from someone without the PM right here now, an approval or
   // publish breaking four-eyes here, a delete past draft; or an approval or publish naming nobody.
   "PM_CHANGE_UNAUTHORISED",
@@ -372,6 +374,7 @@ export const REVIEW_ONLY_CONFLICT_KINDS = new Set([
   "PERMIT_ENDED_BEFORE_START",
   "PERMIT_ENDED_DURING_WORK",
   "WO_EXECUTION_UNAUTHORISED_APPLIED",
+  "WO_EXECUTION_RIGHT_ENDED_SINCE",
 ]);
 
 /**

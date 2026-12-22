@@ -150,6 +150,18 @@ const SyncConflictRecordSchema = z.object({
     .default(null),
   /** A refused count movement or audit link (COUNT_APPROVAL_RECORD_INVALID): whether it is held here. */
   history_row_held: z.boolean().nullable().optional().default(null),
+  /** A work-order action whose author lost the right: who, when they acted, what ended and when. */
+  execution_right: z
+    .object({
+      author: z.string(),
+      acted_at: z.string(),
+      ended: z.string(),
+      ended_at: z.string().nullable(),
+      before: z.boolean(),
+    })
+    .nullable()
+    .optional()
+    .default(null),
   created_at: z.string(),
   updated_at: z.string(),
 });

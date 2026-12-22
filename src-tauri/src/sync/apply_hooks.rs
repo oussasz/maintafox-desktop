@@ -96,8 +96,9 @@
 //!   (`wo::closeout_sync`); snapshot history is applied, not judged;
 //! - `work_orders` (a start, hold, resume, "Terminé", close or cancellation) / `work_order_tasks` (a
 //!   task result): after those gates, the author of the change (its status-history row, the task's
-//!   `completed_by`) must hold the action's right at the work order's site here now and carry the
-//!   work order out (assignee, team, planner, approver; `wo::execution_actor`), otherwise a
+//!   `completed_by`) must hold the action's right at the work order's site here now, or have held it
+//!   when they made it (then applied, recorded and reviewed), and carry the work order out
+//!   (assignee, team, planner, approver; `wo::execution_actor`), otherwise a
 //!   `WO_EXECUTION_UNAUTHORISED` conflict (`wo::execution_actor_sync`, L5-08c);
 //! - `wo_state_transition_log`: a history row received after the status change it belongs to (applied
 //!   and audited without its author) has its author judged then; refused, it is raised for review
@@ -699,7 +700,7 @@ pub(crate) async fn after_upsert_group(
         return Ok(Some(outcome));
     }
     // Who made the execution change (start, hold, resume, completion, close, cancellation), with
-    // the rights they hold here now (L5-08c, `wo::execution_actor_sync`).
+    // the rights they hold here now, else those they held then (L5-08c, `wo::execution_actor_sync`).
     crate::wo::execution_actor_sync::judge_received_transition(conn, &entry).await
 }
 

@@ -609,6 +609,7 @@
     "GATE_SYNC_OWN_ACCOUNT_PASSWORD_DIFFERS": "Choice refused: on the server, your account does not have the password of this PC (changed on another PC, or here and not accepted by the server). Take the server's version, sign in again with the password the server has, then redo your change.",
     "GATE_SYNC_CONFLICT_CLOSED": "Sync conflict: it is already closed.",
     "GATE_SYNC_CONFLICT_REVIEW_ONLY": "Sync conflict for review only: there is nothing to keep or take. Dismiss it with the reason once the matter has been checked or settled, or escalate it.",
+    "GATE_SYNC_CONFLICT_OWN_ACTION": "Choice refused: this conflict is about your own action. Someone else reviews it.",
     "GATE_SYNC_CONFLICT_SETTLED_AT_ORIGIN": "This conflict is settled on the PC where the count is applied: a second approval by another person, or the count's reversal. It closes by itself when that arrives here; \"keep mine\", \"take theirs\" and \"dismiss\" are not possible.",
     "GATE_SYNC_PROTOCOL_VERSION": "Sync refused: the protocol version is not supported. Update the application.",
     "GATE_SYNC_REPAIR_MODE_BLOCKED": "Repair refused: this repair mode is not allowed.",

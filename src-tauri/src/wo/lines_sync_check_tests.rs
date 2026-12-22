@@ -403,3 +403,68 @@ async fn a_root_cause_is_judged_against_its_author() {
     .await;
     assert!(matches!(outcome, ApplyOutcome::Applied), "{outcome:?}");
 }
+
+/// A line changed before its author lost the right: applied with its audit when the received row
+/// says when it was changed, refused when it does not (its time is the one of an earlier version).
+#[tokio::test]
+async fn a_line_changed_while_its_author_had_the_right_is_applied_and_recorded() {
+    for dated in [true, false] {
+        let db = setup().await;
+        let (wo_id, _) = create_wo_in_progress(&db).await;
+        let author = person(&db, "lines_former", &[OT_EDIT]).await;
+        exec(
+            &db,
+            "UPDATE work_orders SET primary_responsible_id = ? WHERE id = ?",
+            vec![author.into(), wo_id.into()],
+        )
+        .await;
+        let ago = |hours: i64| {
+            (chrono::Utc::now() - chrono::Duration::hours(hours))
+                .format("%Y-%m-%dT%H:%M:%SZ")
+                .to_string()
+        };
+        exec(
+            &db,
+            "UPDATE user_scope_assignments SET deleted_at = ? WHERE user_id = ?",
+            vec![ago(1).into(), author.into()],
+        )
+        .await;
+        let tsync = tool_of(&db, wo_id, "Torque wrench").await;
+        exec(
+            &db,
+            "UPDATE work_order_tools SET updated_at = ? WHERE entity_sync_id = ?",
+            vec![ago(2).into(), tsync.clone().into()],
+        )
+        .await;
+        let mut received = with(
+            wire(&db, "work_order_tools", &tsync).await,
+            &[
+                ("changed_by_sync_id", json!(user_sync(&db, author).await)),
+                ("usage_status", json!("used")),
+            ],
+        );
+        if dated {
+            received.insert(
+                "updated_at".into(),
+                json!((chrono::Utc::now() - chrono::Duration::minutes(90))
+                    .format("%Y-%m-%dT%H:%M:%SZ")
+                    .to_string()),
+            );
+        }
+        let outcome = apply(&db, "work_order_tools", &tsync, &received).await;
+        assert_eq!(
+            code(&outcome),
+            (!dated).then_some(codes::UNAUTHORISED),
+            "dated: {dated}, {outcome:?}"
+        );
+        assert_eq!(
+            count(
+                &db,
+                "SELECT COUNT(*) FROM audit_events WHERE action_code = ? AND target_id = ?",
+                vec![codes::RIGHT_ENDED_SINCE.into(), wo_id.to_string().into()],
+            )
+            .await,
+            i64::from(dated)
+        );
+    }
+}
