@@ -33,6 +33,11 @@
 //!   allowed). Also checked every minute ([`start_expiry_watch`]), since an expiry needs no sync
 //!   to happen. The permit's own status is not rewritten: every PC reads the same expiry, and the
 //!   alert "Permis expiré — isolement toujours en place" stays until hand-back.
+//! - Lock removal not settled: a work order running here under a live permit one of whose locks was
+//!   recorded as taken off elsewhere, that record being refused or still waiting here
+//!   (`permit::unsettled_removal`): the people told of a permit ended under work are told at once, once
+//!   per work order, lock and removal (`settings::received_notice::announce_lock_removal_under_work`;
+//!   CMMS Advisor decision of 2026-12-22). The work is not put on hold.
 //!
 //! Two PCs receiving the same permit end (or seeing the same expiry) both hold the work order. The first hold the server
 //! receives is kept; the second PC's own hold is closed without a person when it is the same hold
@@ -65,6 +70,8 @@ pub struct SweepReport {
     /// Running work orders put on hold because a permit of theirs expired.
     pub expired_held: u32,
     pub downtimes_ended: u32,
+    /// Notices written for a lock that may be off under running work.
+    pub removal_notices: u32,
     pub failures: u32,
 }
 
@@ -136,7 +143,42 @@ pub async fn sweep(db: &DatabaseConnection) -> SweepReport {
             tracing::error!(target: "maintafox::sync", error = %err, "downtime-end sweep not read");
         }
     }
+    // Last: a work order put on hold above no longer runs.
+    match crate::permit::unsettled_removal::removals_under_running_work(db).await {
+        Ok(due) => {
+            for d in due {
+                match announce_removal(db, &d).await {
+                    Ok(true) => report.removal_notices += 1,
+                    Ok(false) => {}
+                    Err(err) => {
+                        report.failures += 1;
+                        tracing::error!(
+                            target: "maintafox::sync",
+                            work_order_id = d.wo_id,
+                            permit = %d.permit_code,
+                            error = %err,
+                            "lock removal under running work not announced; retried at the next sweep"
+                        );
+                    }
+                }
+            }
+        }
+        Err(err) => {
+            report.failures += 1;
+            tracing::error!(target: "maintafox::sync", error = %err, "lock removals under running work not read");
+        }
+    }
     report
+}
+
+async fn announce_removal(
+    db: &DatabaseConnection,
+    due: &crate::permit::unsettled_removal::RemovalUnderWork,
+) -> AppResult<bool> {
+    let txn = db.begin().await?;
+    let written = crate::settings::received_notice::announce_lock_removal_under_work(&txn, due).await?;
+    txn.commit().await?;
+    Ok(written)
 }
 
 /// The expiry watch's tick (module documentation).

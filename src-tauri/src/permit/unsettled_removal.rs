@@ -37,10 +37,10 @@ fn text_of(payload: &str, key: &str) -> String {
 /// The received versions of locks not applied here and not settled: waiting in the inbox, or on an
 /// open card.
 const RECEIVED_SQL: &str = "( \
-    SELECT entity_sync_id AS sid, payload_json AS payload FROM sync_inbox \
+    SELECT entity_sync_id AS sid, payload_json AS payload, row_version AS version FROM sync_inbox \
      WHERE entity_type = 'permit_isolations' AND apply_status IN ('pending', 'deferred') \
     UNION ALL \
-    SELECT entity_sync_id AS sid, inbound_payload_json AS payload FROM sync_conflicts \
+    SELECT entity_sync_id AS sid, inbound_payload_json AS payload, inbound_row_version AS version FROM sync_conflicts \
      WHERE entity_type = 'permit_isolations' AND status IN ('new', 'triaged', 'escalated') \
     )";
 
@@ -112,6 +112,61 @@ pub(crate) async fn ensure_removals_settled(
             ("lock".to_string(), lock),
         ]),
     ))
+}
+
+/// A work order running here under a permit one of whose locks may be off ([`unsettled_removal`]).
+pub(crate) struct RemovalUnderWork {
+    pub wo_id: i64,
+    pub wo_sync_id: String,
+    pub wo_code: String,
+    pub permit_id: i64,
+    pub permit_code: String,
+    pub lock_sync_id: String,
+    pub lock: String,
+    /// Which removal of that lock: its time as received (of its verification without one), or the
+    /// received version when it cannot be read.
+    pub removal: String,
+}
+
+/// Every unsettled removal of a lock of a live permit whose work runs here, read from the stored state.
+pub(crate) async fn removals_under_running_work(db: &impl ConnectionTrait) -> AppResult<Vec<RemovalUnderWork>> {
+    let sql = format!(
+        "SELECT w.id AS wo_id, COALESCE(w.entity_sync_id, CAST(w.id AS TEXT)) AS wo_sync_id, w.code AS wo_code, \
+                p.id AS permit_id, p.code AS permit_code, r.sid AS lock_sync_id, \
+                COALESCE(pi.isolation_point, {point}, '?') AS point, COALESCE(pi.lock_number, {lock}) AS lock_number, \
+                COALESCE({removed_at}, {verified_at}, 'v' || r.version, '?') AS removal \
+         FROM {RECEIVED_SQL} r \
+         LEFT JOIN permit_isolations pi ON pi.entity_sync_id = r.sid \
+         JOIN work_permits p ON p.id = pi.permit_id OR (pi.id IS NULL AND p.entity_sync_id = {permit}) \
+         JOIN work_orders w ON w.id = p.linked_work_order_id \
+         JOIN work_order_statuses s ON s.id = w.status_id \
+         WHERE {removal} \
+           AND pi.removed_at IS NULL AND pi.removal_verified_at IS NULL \
+           AND p.status NOT IN {ENDED_PERMITS_SQL} AND s.code = 'in_progress' \
+         ORDER BY w.id, p.id, r.sid",
+        point = text_of("r.payload", "isolation_point"),
+        lock = text_of("r.payload", "lock_number"),
+        removed_at = text_of("r.payload", "removed_at"),
+        verified_at = text_of("r.payload", "removal_verified_at"),
+        permit = text_of("r.payload", "permit_sync_id"),
+        removal = records_removal("r.payload"),
+    );
+    db.query_all(Statement::from_string(DbBackend::Sqlite, sql))
+        .await?
+        .iter()
+        .map(|row| {
+            Ok(RemovalUnderWork {
+                wo_id: row.try_get("", "wo_id").map_err(decode)?,
+                wo_sync_id: row.try_get("", "wo_sync_id").map_err(decode)?,
+                wo_code: row.try_get("", "wo_code").map_err(decode)?,
+                permit_id: row.try_get("", "permit_id").map_err(decode)?,
+                permit_code: row.try_get("", "permit_code").map_err(decode)?,
+                lock_sync_id: row.try_get("", "lock_sync_id").map_err(decode)?,
+                lock: lock_name(row)?,
+                removal: row.try_get("", "removal").map_err(decode)?,
+            })
+        })
+        .collect()
 }
 
 /// What the sync centre and its rules know of a card whose received version records that a lock was

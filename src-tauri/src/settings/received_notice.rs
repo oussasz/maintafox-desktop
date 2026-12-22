@@ -83,8 +83,12 @@ pub const PERMIT_SUSPENDED_WORK_HELD_CATEGORY: &str = "permit_suspended_work_hel
 /// Notification category of a permit closed, cancelled or suspended on another PC before, or while,
 /// its work order ran here (owner decision D9, AU-101; `permit::ended_under_work`): told to the work
 /// order's responsible and to the permit close-right holders of the permit's site, on each PC that
-/// applies it ([`announce_permit_ended_under_work`]).
+/// applies it ([`announce_permit_ended_under_work`]). Told the same way of a lock of the permit that may
+/// be off under the running work ([`announce_lock_removal_under_work`]).
 pub const PERMIT_ENDED_UNDER_WORK_CATEGORY: &str = "permit_ended_under_work";
+
+/// Message key of a lock that may be off under running work (`permit::unsettled_removal`).
+const LOCK_REMOVAL_UNDER_WORK_KEY: &str = "permit_lock_removal_under_work";
 
 /// Notification category of a work order received already started without the plant permit rule
 /// that concerns it here (owner decision D2 (a), audit finding AU-04 R2-S3;
@@ -1902,6 +1906,63 @@ pub(crate) async fn announce_work_held_by_suspension(
     reason: &str,
 ) {
     announce_work_held_by_suspension_of(conn, permit.id, &permit.entity_sync_id, &permit.code, wo_code, reason).await;
+}
+
+/// A lock another device recorded as taken off, that record not applied here, while the work runs
+/// (CMMS Advisor decision of 2026-12-22): the work order's responsible and the permit close-right
+/// holders of the permit's site are told, each until they acknowledge it. Once per work order, lock and
+/// removal on each PC, by the key kept on the event. Returns whether the notice was written now.
+pub(crate) async fn announce_lock_removal_under_work(
+    conn: &impl ConnectionTrait,
+    n: &crate::permit::unsettled_removal::RemovalUnderWork,
+) -> AppResult<bool> {
+    let key = format!(
+        "{LOCK_REMOVAL_UNDER_WORK_KEY}:{}:{}:{}",
+        n.wo_sync_id, n.lock_sync_id, n.removal
+    );
+    let already = conn
+        .query_one(Statement::from_sql_and_values(
+            DbBackend::Sqlite,
+            "SELECT 1 AS x FROM notification_events WHERE category_code = ? AND dedupe_key = ?",
+            [PERMIT_ENDED_UNDER_WORK_CATEGORY.into(), key.clone().into()],
+        ))
+        .await?;
+    if already.is_some() {
+        return Ok(false);
+    }
+    let route = NoticeRoute {
+        category: PERMIT_ENDED_UNDER_WORK_CATEGORY,
+        source_module: "permit",
+        source_record_id: n.permit_id.to_string(),
+        entity_type: "permit_isolations",
+        entity_sync_id: &n.lock_sync_id,
+        org_node_id: None,
+    };
+    let (permit, wo, lock) = (&n.permit_code, &n.wo_code, &n.lock);
+    emit_notice_with(
+        conn,
+        &route,
+        "warning",
+        Some(key),
+        format!(
+            "Cadenas peut-être retiré pendant le travail : {lock} (OT {wo}) / Lock may be off during the work: {lock} \
+             ({wo})"
+        ),
+        format!(
+            "Un autre poste a enregistré le retrait du cadenas {lock} (permis {permit}) alors que le travail de l'OT \
+             {wo} est en cours ici. Arrêtez le travail, contrôlez le cadenas sur place, puis réglez le point ouvert \
+             dans le centre de synchronisation. / Another device recorded that lock {lock} (permit {permit}) was taken \
+             off while work on {wo} runs here. Stop the work, check the lock on site, then settle the open item in \
+             the sync centre."
+        ),
+        "/permits",
+        &NotificationMessage::new(
+            LOCK_REMOVAL_UNDER_WORK_KEY,
+            json!({ "permit": permit, "work_order": wo, "lock": lock }),
+        ),
+    )
+    .await?;
+    Ok(true)
 }
 
 /// What a received permit end raised for review (`permit::ended_under_work`).

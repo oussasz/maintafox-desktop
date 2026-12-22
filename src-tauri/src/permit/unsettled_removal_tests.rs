@@ -117,6 +117,19 @@ async fn open_card(db: &DatabaseConnection, lock: &PermitIsolation) -> Option<(i
     })
 }
 
+/// Notices of a lock that may be off under running work received by `user_id`.
+async fn removal_notices_to(db: &DatabaseConnection, user_id: i64) -> i64 {
+    scalar_i64(
+        db,
+        &format!(
+            "SELECT COUNT(*) FROM notifications n JOIN notification_events e ON e.id = n.notification_event_id \
+             WHERE e.category_code = 'permit_ended_under_work' AND e.message_key = 'permit_lock_removal_under_work' \
+               AND n.recipient_user_id = {user_id}"
+        ),
+    )
+    .await
+}
+
 /// The person's choice on a card, with the box "lock checked on site" ticked or not.
 async fn choose(
     db: &DatabaseConnection,
@@ -515,4 +528,61 @@ async fn an_ordinary_conflict_on_a_lock_is_dismissed_or_kept_as_before() {
         assert_eq!(settled.status, status);
         assert_eq!(settled.lock_removal, None);
     }
+}
+
+/// Work running when the removal arrives: its responsible and the close-right holders of the permit's
+/// site are told, once, and again for another removal of the lock only. The work is not put on hold.
+#[tokio::test]
+async fn running_work_is_told_once_that_a_lock_may_be_off() {
+    use crate::auth::scope_tests::{assign, node, role, user};
+    let db = setup().await;
+    let elsewhere_site = node(&db, "UNS-OTHER", None).await;
+    let closer = role(&db, "uns closer", &[crate::rbac::permissions::PTW_CLOSE]).await;
+    let here = user(&db, "uns_closer_here").await;
+    let elsewhere = user(&db, "uns_closer_elsewhere").await;
+    assign(&db, here, closer, "org_node", Some(1)).await;
+    assign(&db, elsewhere, closer, "org_node", Some(elsewhere_site)).await;
+    let (here, elsewhere) = (i64::from(here), i64::from(elsewhere));
+    let responsible = admin_id(&db).await;
+
+    // Work running under a permit without such an item: nobody is told.
+    let (wo_id, rv, _, lock) = protected_work(&db, "EQ-UNS-13").await;
+    start(&db, wo_id, rv).await.expect("started");
+    assert_eq!(crate::permit::ended_hold::sweep(&db).await.removal_notices, 0);
+    assert_eq!(removal_notices_to(&db, responsible).await, 0);
+
+    // The pass that receives the removal tells them; the next sweeps do not repeat it.
+    let removed_at = ago(1);
+    let payload = taken_off_and_verified(&db, &lock, Some(removed_at.clone()), ago(4)).await;
+    deliver(&db, &lock, 9000, &payload).await;
+    apply_inbox(&db).await;
+    assert_eq!(open_card(&db, &lock).await.expect("a card").1, REFUSED_ORDER);
+    for _ in 0..2 {
+        let report = crate::permit::ended_hold::sweep(&db).await;
+        assert_eq!((report.removal_notices, report.failures), (0, 0));
+    }
+    assert_eq!(removal_notices_to(&db, responsible).await, 1);
+    assert_eq!(removal_notices_to(&db, here).await, 1);
+    assert_eq!(removal_notices_to(&db, elsewhere).await, 0);
+    let running = scalar_i64(
+        &db,
+        &format!(
+            "SELECT COUNT(*) FROM work_orders w JOIN work_order_statuses s ON s.id = w.status_id \
+             WHERE w.id = {wo_id} AND s.code = 'in_progress'"
+        ),
+    )
+    .await;
+    assert_eq!(running, 1, "told, not held");
+
+    // A later version of the same removal, refused too: already told.
+    let again = taken_off_and_verified(&db, &lock, Some(removed_at), ago(3)).await;
+    deliver(&db, &lock, 9001, &again).await;
+    apply_inbox(&db).await;
+    assert_eq!(removal_notices_to(&db, here).await, 1);
+
+    // Another removal of the lock: told again.
+    let other = taken_off_and_verified(&db, &lock, Some(ago(0)), ago(2)).await;
+    deliver(&db, &lock, 9002, &other).await;
+    apply_inbox(&db).await;
+    assert_eq!(removal_notices_to(&db, here).await, 2);
 }

@@ -449,6 +449,7 @@ pub async fn run_startup_sequence(app: AppHandle) -> AppResult<()> {
         held = permit_sweep.work_orders_held,
         expired_held = permit_sweep.expired_held,
         downtimes_ended = permit_sweep.downtimes_ended,
+        removal_notices = permit_sweep.removal_notices,
         failures = permit_sweep.failures,
         "startup: permit-end catch-up"
     );
