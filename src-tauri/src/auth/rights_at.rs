@@ -376,6 +376,7 @@ pub(crate) async fn account_at(
 #[cfg(test)]
 mod tests {
     use super::{moment, role_had, RoleChange};
+    use crate::rbac::permissions::{OT_CLOSE, OT_EDIT};
 
     fn change(at: &str, added: &[&str], removed: &[&str]) -> RoleChange {
         let names = |l: &[&str]| l.iter().map(|s| (*s).to_string()).collect();
@@ -392,25 +393,25 @@ mod tests {
     fn a_role_is_read_as_it_stood() {
         let at = |s: &str| moment(s).expect("time");
         let changes = [
-            change("2026-03-01T08:00:00Z", &["ot.edit"], &[]),
-            change("2026-05-01T08:00:00Z", &[], &["ot.edit"]),
+            change("2026-03-01T08:00:00Z", &[OT_EDIT], &[]),
+            change("2026-05-01T08:00:00Z", &[], &[OT_EDIT]),
         ];
         assert_eq!(
-            role_had(&changes, false, "ot.edit", at("2026-02-01")),
+            role_had(&changes, false, OT_EDIT, at("2026-02-01")),
             (false, None),
             "before it was given"
         );
         assert_eq!(
-            role_had(&changes, false, "ot.edit", at("2026-04-01")),
+            role_had(&changes, false, OT_EDIT, at("2026-04-01")),
             (true, Some(at("2026-05-01T08:00:00Z"))),
             "given, not taken off yet"
         );
         assert_eq!(
-            role_had(&changes, false, "ot.edit", at("2026-06-01")),
+            role_had(&changes, false, OT_EDIT, at("2026-06-01")),
             (false, Some(at("2026-05-01T08:00:00Z"))),
             "taken off before"
         );
-        assert_eq!(role_had(&changes, true, "ot.close", at("2026-04-01")), (true, None));
+        assert_eq!(role_had(&changes, true, OT_CLOSE, at("2026-04-01")), (true, None));
     }
 
     #[test]
