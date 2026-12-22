@@ -534,4 +534,14 @@ describe("a lock recorded as taken off elsewhere", () => {
     // A choice that is not offered is not recommended either.
     expect(screen.queryByText("sync.panel.recommended")).toBeNull();
   });
+
+  it("is never recommended to be kept while it may be off", async () => {
+    inbox = [{ ...card, conflict_type: "STALE_INBOUND", recommended_action: "accept_local" }];
+    mockRefresh.mockResolvedValue(undefined);
+    render(<SyncConflictList />);
+    await screen.findByTestId("conflict-lock-removal");
+    // Offered, without the mark of a recommended choice.
+    expect(screen.getByRole("button", { name: "sync.panel.action.accept_local" })).toBeEnabled();
+    expect(screen.queryByText("sync.panel.recommended")).toBeNull();
+  });
 });

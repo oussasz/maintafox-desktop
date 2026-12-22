@@ -215,7 +215,10 @@ export function SyncConflictList({
       <ul className="space-y-f13" aria-label={t("sync.syncCenterConflicts")}>
         {conflictInbox.map((c) => {
           const id = conflictRecordIdentity(c);
-          const recommended = c.recommended_action;
+          // "Keep mine" says that the lock is fitted: never recommended before it is checked on site.
+          const recommended = needsLockCheck(c, c.recommended_action as ConflictAction)
+            ? "review"
+            : c.recommended_action;
           const record = id.code ?? id.name ?? entityOf(c);
           const actions = conflictActions(
             c.conflict_type,
