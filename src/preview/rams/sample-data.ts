@@ -1553,11 +1553,11 @@ function dataQuality(args: Args) {
   const f = (args?.["filter"] ?? {}) as { period_start?: string; period_end?: string };
   const gaps = [
     ["OT-2026-0118", 1, "P-101", 41, "cause_missing"],
-    ["OT-2026-0127", 4, "P-102", 38, "mechanism_missing"],
+    ["OT-2026-0127", 4, "P-102", 38, "mode_missing"],
     ["OT-2026-0139", 2, "C-201", 33, "cause_missing"],
     ["OT-2026-0146", 6, "C-202", 29, "mode_missing"],
     ["OT-2026-0152", 3, "CV-301", 24, "cause_missing"],
-    ["OT-2026-0161", 8, "CV-302", 17, "mechanism_missing"],
+    ["OT-2026-0161", 8, "CV-302", 17, "cause_missing"],
     ["OT-2026-0170", 1, "P-101", 9, "cause_missing"],
   ] as const;
   return {

@@ -1839,7 +1839,7 @@ Module:
 Reliability / Overview / Analytique
 
 Description:
-Share of the unplanned failure records of the scope that are completely coded: a failure mode, a cause or "cause not determined", and a mechanism (the close-out coding is used where the record lacks it). Same predicate and filters on the RAMS home card, the RAMS data-quality page, the Analytique hub and the Vue d'ensemble (`study::fleet_kpis::complete_sql`).
+Share of the unplanned failure records of the scope that are completely coded: a failure mode, and a cause or "cause not determined" (the close-out coding is used where the record lacks it). The mechanism is optional: the records without one are shown for information and do not lower the figure. Same predicate and filters on the RAMS home card, the RAMS data-quality page, the Analytique hub and the Vue d'ensemble (`study::fleet_kpis::complete_sql`).
 
 The stored snapshot `data_quality_score` is a sample-size score (1 when the failure count reaches the minimum sample, less below), not data quality: the Analytique hub shows its mean as "Taille d'échantillon" (en "Sample size"), from the snapshots, and never calls it quality.
 
@@ -1853,7 +1853,10 @@ Inputs:
 - Real failures only ("vraie panne", F4, migration 304): a closed work order raises its failure record only when `work_orders.is_failure` makes it one (`wo::types::effective_is_failure`: corrective nature, not declared "pas une vraie panne" at the close or by `set_work_order_failure_flag`; undecided = failure; a work order whose failure record exists stays a failure, `wo::types::stored_failure_sql`). Back-filled closed work orders keep their records, so past figures do not move.
 
 Required fields:
-- failure mode, cause / cause not determined, mechanism
+- failure mode, cause / cause not determined
+
+Optional fields:
+- mechanism (counted for information only)
 
 Semantic key:
 `DATA_QUALITY`

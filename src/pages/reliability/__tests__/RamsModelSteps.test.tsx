@@ -267,7 +267,7 @@ describe("RamsDataQualityPage", () => {
           equipment_id: 10,
           asset_code: "P-101",
           closed_at: "2025-08-03T10:00:00Z",
-          gap: "mechanism_missing",
+          gap: "cause_missing",
         },
       ],
       no_operating_hours: [
@@ -277,7 +277,7 @@ describe("RamsDataQualityPage", () => {
       records: 10,
       records_complete: 9,
       records_missing_mode: 0,
-      records_missing_cause: 0,
+      records_missing_cause: 1,
       records_missing_mechanism: 1,
       org_nodes: [{ id: 4, label: "Usine", depth: 0 }],
       equipment_classes: [{ id: 7, label: "Pump", depth: 0 }],
@@ -313,11 +313,13 @@ describe("RamsDataQualityPage", () => {
     expect(screen.getAllByRole("combobox")[0]).toHaveTextContent("6 months");
     expect(screen.getAllByRole("combobox")[1]).toHaveTextContent("Usine");
     expect(screen.getAllByRole("combobox")[2]).toHaveTextContent("Pump");
-    expect(screen.getByText("Mechanism missing")).toBeInTheDocument();
-    expect(screen.getByText("9 of 10 with mode, cause and mechanism")).toBeInTheDocument();
+    expect(screen.getByText("Cause missing")).toBeInTheDocument();
+    expect(
+      screen.getByText('9 of 10 with mode and cause (or "not determined")'),
+    ).toBeInTheDocument();
     // Incomplete count from all records, by missing field; the one listed is the only one.
     expect(
-      screen.getByText("0 without mode, 0 without cause, 1 without mechanism"),
+      screen.getByText("0 without mode, 1 without cause; mechanism (optional): 1 not filled in"),
     ).toBeInTheDocument();
     expect(screen.queryByText(/not listed here/)).not.toBeInTheDocument();
     expect(screen.queryByText("Every failure of the period is coded.")).not.toBeInTheDocument();
@@ -379,7 +381,7 @@ describe("RamsDataQualityPage", () => {
       await screen.findByText("3 incomplete records not from a work order, not listed here"),
     ).toBeInTheDocument();
     expect(
-      screen.getByText("2 without mode, 3 without cause, 1 without mechanism"),
+      screen.getByText("2 without mode, 3 without cause; mechanism (optional): 1 not filled in"),
     ).toBeInTheDocument();
     // Never "all coded" while imported records are incomplete.
     expect(screen.queryByText("Every failure of the period is coded.")).not.toBeInTheDocument();

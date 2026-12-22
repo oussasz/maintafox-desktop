@@ -1568,7 +1568,7 @@ async fn fleet_view_ranks_equipment_by_downtime_with_pooled_kpis() {
     // A_o = MTBF / (MTBF + MTTR restore).
     let mtbf = 2.0 * hours / 5.0;
     close(v.kpis.availability_operational.expect("ao"), mtbf / (mtbf + 10.0), 1e-9);
-    // Nothing has a cause or mechanism: no record is complete.
+    // Nothing has a cause: no record is complete.
     close(v.kpis.data_quality.expect("dq"), 0.0, 1e-12);
     assert_eq!(v.kpis.records_missing_mode, 1);
     assert_eq!(v.kpis.records_missing_cause, 5);
@@ -1705,8 +1705,8 @@ fn fleet_filter(class: Option<i64>, org: Option<i64>) -> FleetViewFilter {
 }
 
 /// L2-11: the RAMS home card and the quality page count complete records with one predicate
-/// (mode + cause or not determined + mechanism, close-out coding as fallback) under the same
-/// period, class and site.
+/// (mode + cause or not determined, close-out coding as fallback; the mechanism is optional) under
+/// the same period, class and site.
 #[tokio::test]
 async fn home_card_and_quality_page_share_the_completeness_predicate() {
     let f = setup().await;
@@ -1723,7 +1723,7 @@ async fn home_card_and_quality_page_share_the_completeness_predicate() {
         ),
     )
     .await;
-    // F4: mode and cause (not determined) but no mechanism -> incomplete.
+    // F4: mode and cause (not determined), no mechanism -> complete, the mechanism is optional.
     exec(
         &f.db,
         "UPDATE failure_events SET cause_not_determined = 1 WHERE entity_sync_id = 'st-fe-f4'",
@@ -1740,7 +1740,7 @@ async fn home_card_and_quality_page_share_the_completeness_predicate() {
             (home.failure_count, home.records_complete),
             (page.records, page.records_complete)
         );
-        assert_eq!((page.records, page.records_complete), (5, 2), "{class:?} {org:?}");
+        assert_eq!((page.records, page.records_complete), (5, 3), "{class:?} {org:?}");
         assert_eq!(
             (
                 home.records_missing_mode,
@@ -1761,7 +1761,7 @@ async fn home_card_and_quality_page_share_the_completeness_predicate() {
             ),
             (1, 2, 3)
         );
-        close(home.data_quality.expect("dq"), 2.0 / 5.0, 1e-12);
+        close(home.data_quality.expect("dq"), 3.0 / 5.0, 1e-12);
         // F1 is complete through its close-out coding: it is not in the gap list.
         assert!(page.coding_gaps.iter().all(|g| g.work_order_code != "OT-2025-0412"));
     }
@@ -1784,10 +1784,24 @@ async fn home_card_and_quality_page_share_the_completeness_predicate() {
     assert_eq!((home.failure_count, page.records, page.records_complete), (0, 0, 0));
     assert!(home.data_quality.is_none() && page.coding_gaps.is_empty() && page.no_operating_hours.is_empty());
 
-    // The gap list names the first missing field of an incomplete record raised from a work order.
+    // Without its mechanism the record raised from a work order is still complete: counted for
+    // information, not listed.
     exec(
         &f.db,
         "UPDATE work_order_failure_details SET failure_mechanism_id = NULL \
+         WHERE work_order_id = (SELECT id FROM work_orders WHERE code = 'OT-2025-0412')",
+    )
+    .await;
+    let page = crate::reliability::study::data_quality::data_quality(&f.db, &quality_filter(None, None), admin)
+        .await
+        .expect("quality");
+    assert!(page.coding_gaps.iter().all(|g| g.work_order_code != "OT-2025-0412"));
+    assert_eq!((page.records_complete, page.records_missing_mechanism), (3, 4));
+
+    // The gap list names the first missing field of an incomplete record raised from a work order.
+    exec(
+        &f.db,
+        "UPDATE work_order_failure_details SET cause_not_determined = 0 \
          WHERE work_order_id = (SELECT id FROM work_orders WHERE code = 'OT-2025-0412')",
     )
     .await;
@@ -1799,8 +1813,8 @@ async fn home_card_and_quality_page_share_the_completeness_predicate() {
         .iter()
         .find(|g| g.work_order_code == "OT-2025-0412")
         .expect("F1 listed");
-    assert_eq!(gap.gap, "mechanism_missing");
-    assert_eq!(page.records_complete, 1);
+    assert_eq!(gap.gap, "cause_missing");
+    assert_eq!(page.records_complete, 2);
 }
 
 /// MTBF counts every unplanned failure; MTTR is the time to restore over failures with both times;

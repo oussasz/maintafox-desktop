@@ -84,11 +84,12 @@ pub struct FleetKpis {
     pub mean_active_repair_hours: Option<f64>,
     pub active_repair_count: i64,
     pub repair_excluded_missing_hours: i64,
-    /// Share of failure records completely coded: mode, cause (or not determined), mechanism (0–1).
+    /// Share of failure records completely coded: mode, and cause or not determined (0–1).
     pub data_quality: Option<f64>,
     pub records_complete: i64,
     pub records_missing_mode: i64,
     pub records_missing_cause: i64,
+    /// For information: the mechanism is optional.
     pub records_missing_mechanism: i64,
     /// Equipment whose hours are operating hours (meter, runtime log or operating schedule).
     pub operating_basis_count: i64,
