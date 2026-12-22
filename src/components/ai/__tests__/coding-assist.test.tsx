@@ -13,6 +13,7 @@ import {
   suggestionsFor,
   toConfirm,
 } from "@/components/ai/coding-suggestions";
+import type * as FieldAssist from "@/components/ai/field-assist";
 import { WoCodingAssist } from "@/components/wo/WoCodingAssist";
 import { PermissionContext, type PermissionContextValue } from "@/contexts/PermissionContext";
 import type { AiStatus, CodingProposal } from "@/services/ai-service";
@@ -213,9 +214,7 @@ describe("WoCodingAssist", () => {
   });
 
   it("is not shown while the proposal is switched off, as it ships", async () => {
-    const real = await vi.importActual<typeof import("@/components/ai/field-assist")>(
-      "@/components/ai/field-assist",
-    );
+    const real = await vi.importActual<typeof FieldAssist>("@/components/ai/field-assist");
     expect(real.canProposeCoding()).toBe(false);
 
     coding.offered = false;
