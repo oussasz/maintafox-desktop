@@ -16,6 +16,13 @@ vi.mock("react-i18next", () => ({
   }),
 }));
 
+vi.mock("@/services/wo-service", () => ({
+  listWorkOrderTypes: vi
+    .fn()
+    .mockResolvedValue([
+      { code: "emergency", label: "Dépannage d'urgence", label_en: "Emergency repair" },
+    ]),
+}));
 vi.mock("@/components/assets/CriticalityBadge", () => ({
   CriticalityBadge: ({ criticality }: { criticality: string }) => (
     <span>{`criticality:${criticality}`}</span>
@@ -48,8 +55,8 @@ const RECENT: AiSource = {
   id: 9,
   label: "OT-2026-0301 — Fuite vanne",
   fields: [
-    { key: "type", value: "Correctif" },
-    { key: "status", value: "Clôturé" },
+    { key: "type", value: "emergency", label: "stored label" },
+    { key: "status", value: "closed" },
   ],
   primary: false,
 };
@@ -57,7 +64,7 @@ const RECENT: AiSource = {
 const renderIn = (ui: React.ReactElement) => render(<MemoryRouter>{ui}</MemoryRouter>);
 
 describe("PlantCards", () => {
-  it("shows a record card with figures and the recent history", () => {
+  it("shows a record card with figures and the recent history", async () => {
     renderIn(<PlantCards cards={[EQUIPMENT, RECENT]} />);
     expect(screen.getByRole("link", { name: "CHD-01 — Chaudière vapeur 1" })).toHaveAttribute(
       "href",
@@ -74,8 +81,29 @@ describe("PlantCards", () => {
     expect(screen.queryByText(/^A$/)).not.toBeInTheDocument();
     expect(screen.queryByText("long internal notes")).not.toBeInTheDocument();
     expect(screen.getByText("card.history")).toBeInTheDocument();
-    expect(screen.getByText("Correctif · Clôturé")).toBeInTheDocument();
+    // Type from the order-type list, status translated by code, as on the order screens.
+    expect(await screen.findByText("Dépannage d'urgence · ot:status.closed")).toBeInTheDocument();
     expect(screen.queryByText(/^1$/)).not.toBeInTheDocument();
+  });
+});
+
+describe("order status and type on a card", () => {
+  it("are never shown as stored codes or English labels", () => {
+    const order: AiSource = {
+      key: "S1",
+      kind: "workOrder",
+      id: 4,
+      label: "OT-4",
+      fields: [
+        { key: "type", value: "plant_type", label: "Retouche" },
+        { key: "status", value: "ready" },
+      ],
+      primary: true,
+    };
+    renderIn(<PlantCards cards={[order]} />);
+    expect(screen.getByTitle("card.field.status")).toHaveTextContent("ot:status.ready");
+    // A type the list does not hold keeps its stored label, not its code.
+    expect(screen.getByTitle("card.field.type")).toHaveTextContent("Retouche");
   });
 });
 

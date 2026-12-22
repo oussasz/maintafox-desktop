@@ -5,10 +5,12 @@ import { Link } from "react-router-dom";
 
 import { AssetStatusBadge } from "@/components/assets/AssetStatusBadge";
 import { CriticalityBadge } from "@/components/assets/CriticalityBadge";
+import { useWoTypeLabels } from "@/components/wo/use-wo-type-labels";
 import { mfTone } from "@/design-system/tone";
 import { useFormatters } from "@/hooks/use-formatters";
 import { cn } from "@/lib/utils";
 import type { AiField, AiItem, AiItemKind, AiSource } from "@/services/ai-service";
+import { statusToI18nKey } from "@/utils/wo-status";
 
 /** Fields shown as chips at the top of a card. */
 const CHIP_KEYS = ["assetStatus", "status", "type", "urgency", "criticality"];
@@ -31,9 +33,13 @@ export function recordCode(source: Pick<AiSource, "label">): string {
 }
 
 function useFieldValue(): (field: AiField) => string {
-  const { t } = useTranslation("assistant");
+  const { t } = useTranslation(["assistant", "ot"]);
   const { formatDate, formatNumber } = useFormatters();
+  const { typeLabel } = useWoTypeLabels();
   return (field) => {
+    // An order's status and type are codes, named as on the order screens.
+    if (field.key === "status") return t(`ot:status.${statusToI18nKey(field.value)}`);
+    if (field.key === "type") return typeLabel(field.value, field.label);
     if (DATE_KEYS.includes(field.key)) return formatDate(field.value);
     const n = Number(field.value);
     if (HOUR_KEYS.includes(field.key) && Number.isFinite(n)) {
@@ -142,7 +148,8 @@ function HistoryList({ cards }: { cards: AiSource[] }): ReactElement {
                 {card.label}
               </Link>
               <span className="whitespace-nowrap text-xs text-text-muted">
-                {[type?.value, status?.value, date ? value(date) : undefined]
+                {[type, status, date]
+                  .map((f) => (f ? value(f) : undefined))
                   .filter(Boolean)
                   .join(" · ")}
               </span>

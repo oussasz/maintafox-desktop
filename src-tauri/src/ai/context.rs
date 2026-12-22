@@ -22,12 +22,16 @@ pub enum ContextRef {
 }
 
 /// One field of a card. `key` is a stable code the window translates; `value` is the business
-/// value as stored (dates in ISO, numbers as plain decimals) so the window formats it.
+/// value as stored (dates in ISO, numbers as plain decimals) so the window formats it. For an
+/// order's type and status `value` is the code, translated like on the order screens, and
+/// `label` the stored label of that code.
 #[derive(Debug, Clone, Serialize, PartialEq)]
 #[serde(rename_all = "camelCase")]
 pub struct Field {
     pub key: String,
     pub value: String,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub label: Option<String>,
 }
 
 /// One record of the plant, read with the person's rights. The window shows it as a card in the
@@ -92,6 +96,32 @@ fn field_label(key: &str) -> &'static str {
     }
 }
 
+/// French name of an order status for the fact sheet, as on the French order screens (older codes
+/// read as the status that replaced them). `None` for a code this version does not know.
+fn status_label_fr(code: &str) -> Option<&'static str> {
+    Some(match code {
+        "draft" => "Brouillon",
+        "planning" | "awaiting_approval" | "planned" => "En planification",
+        "ready" | "released" | "ready_to_schedule" | "assigned" => "Prêt",
+        "in_progress" => "En cours",
+        "on_hold" | "waiting_for_prerequisite" | "paused" => "En attente",
+        "completed" | "mechanically_complete" | "technically_verified" => "Terminé",
+        "closed" => "Clôturé",
+        "cancelled" => "Annulé",
+        _ => return None,
+    })
+}
+
+/// What the model reads for a field: a label, never the code when one is known.
+fn sheet_value(field: &Field) -> &str {
+    let stored = field.label.as_deref().unwrap_or(&field.value);
+    if field.key == "status" {
+        status_label_fr(&field.value).unwrap_or(stored)
+    } else {
+        stored
+    }
+}
+
 const FIELD_MAX: usize = 600;
 const SHEET_MAX: usize = 7_000;
 const RECENT_WORK_ORDERS: i64 = 8;
@@ -119,9 +149,33 @@ fn push(fields: &mut Vec<Field>, key: &str, value: Option<impl AsRef<str>>) {
             fields.push(Field {
                 key: key.into(),
                 value: v,
+                label: None,
             });
         }
     }
+}
+
+/// A field whose `value` is a code: the window translates it, the stored label goes with it.
+fn push_coded(fields: &mut Vec<Field>, key: &str, code: Option<&str>, label: Option<&str>) {
+    let before = fields.len();
+    push(fields, key, code);
+    if fields.len() > before {
+        if let Some(f) = fields.last_mut() {
+            f.label = label.map(clean).filter(|l| !l.is_empty());
+        }
+    }
+}
+
+/// Type and status of an order, the same for the attached order and for a history line.
+fn push_type_and_status(
+    fields: &mut Vec<Field>,
+    type_code: Option<&str>,
+    type_label: Option<&str>,
+    status_code: Option<&str>,
+    status_label: Option<&str>,
+) {
+    push_coded(fields, "type", type_code, type_label);
+    push_coded(fields, "status", status_code, status_label);
 }
 
 fn num(v: Option<f64>) -> Option<String> {
@@ -142,7 +196,7 @@ impl FactSheet {
         self.text.push_str(&format!("[{key}] {kind_word} {label}\n"));
         for f in &fields {
             self.text
-                .push_str(&format!("  {} : {}\n", field_label(&f.key), f.value));
+                .push_str(&format!("  {} : {}\n", field_label(&f.key), sheet_value(f)));
         }
         self.sources.push(Source {
             key: key.clone(),
@@ -174,8 +228,13 @@ fn wo_label(wo: &crate::wo::domain::WorkOrder) -> String {
 fn wo_fields(r: &crate::wo::queries::WoGetResponse) -> Vec<Field> {
     let wo = &r.wo;
     let mut l = vec![];
-    push(&mut l, "type", wo.type_label.as_ref());
-    push(&mut l, "status", wo.status_label.as_ref());
+    push_type_and_status(
+        &mut l,
+        wo.type_code.as_deref(),
+        wo.type_label.as_deref(),
+        wo.status_code.as_deref(),
+        wo.status_label.as_deref(),
+    );
     push(&mut l, "urgency", wo.urgency_label.as_ref());
     push(
         &mut l,
@@ -274,8 +333,13 @@ async fn equipment_part(state: &State<'_, AppState>, sheet: &mut FactSheet, id: 
                     continue;
                 }
                 let mut l = vec![];
-                push(&mut l, "type", wo.type_label.as_ref());
-                push(&mut l, "status", wo.status_label.as_ref());
+                push_type_and_status(
+                    &mut l,
+                    wo.type_code.as_deref(),
+                    wo.type_label.as_deref(),
+                    wo.status_code.as_deref(),
+                    wo.status_label.as_deref(),
+                );
                 push(
                     &mut l,
                     "date",
@@ -394,6 +458,55 @@ mod tests {
             serde_json::json!({"key": "type", "value": "Correctif"})
         );
         assert_eq!(json["primary"], true);
+    }
+
+    #[test]
+    fn the_sheet_names_the_status_in_french_and_the_card_gets_the_codes() {
+        let mut s = FactSheet::default();
+        let mut fields = vec![];
+        push_type_and_status(
+            &mut fields,
+            Some("emergency"),
+            Some("Dépannage d'urgence"),
+            Some("closed"),
+            Some("Closed"),
+        );
+        s.add("workOrder", 7, "OT-0007 — Pompe P3".into(), fields, false);
+        assert!(s.text.contains("  Statut : Clôturé\n"), "{}", s.text);
+        assert!(s.text.contains("  Type : Dépannage d'urgence\n"), "{}", s.text);
+        assert!(
+            !s.text.contains("Closed") && !s.text.contains("emergency"),
+            "{}",
+            s.text
+        );
+        let json = serde_json::to_value(&s.sources[0]).unwrap();
+        assert_eq!(
+            json["fields"],
+            serde_json::json!([
+                {"key": "type", "value": "emergency", "label": "Dépannage d'urgence"},
+                {"key": "status", "value": "closed", "label": "Closed"},
+            ])
+        );
+    }
+
+    #[test]
+    fn sheet_statuses_are_those_of_the_french_order_screens() {
+        let ot: serde_json::Value =
+            serde_json::from_str(include_str!("../../../src/i18n/locale-data/fr/ot.json")).unwrap();
+        for (code, key) in [
+            ("draft", "draft"),
+            ("planning", "planning"),
+            ("ready", "ready"),
+            ("in_progress", "inProgress"),
+            ("on_hold", "onHold"),
+            ("completed", "completed"),
+            ("closed", "closed"),
+            ("cancelled", "cancelled"),
+        ] {
+            assert_eq!(status_label_fr(code), ot["status"][key].as_str(), "{code}");
+        }
+        assert_eq!(status_label_fr("released"), status_label_fr("ready"));
+        assert_eq!(status_label_fr("not_a_status"), None);
     }
 
     #[test]

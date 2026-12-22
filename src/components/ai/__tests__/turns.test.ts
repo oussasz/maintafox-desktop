@@ -23,7 +23,7 @@ describe("exchangeHistory", () => {
       q("joint qui fuit ?"),
       a("RESUME: Remplacer le joint."),
     ];
-    expect(exchangeHistory(turns)).toEqual([
+    expect(exchangeHistory(turns, "dalil")).toEqual([
       { role: "user", content: "joint qui fuit ?" },
       { role: "assistant", content: "RESUME: Remplacer le joint." },
     ]);
@@ -31,7 +31,25 @@ describe("exchangeHistory", () => {
 
   it("keeps a stopped answer that already wrote lines", () => {
     const turns = [q("joint ?"), a("RESUME: Couper l'alimentation.", { stopped: true })];
-    expect(exchangeHistory(turns)).toHaveLength(2);
+    expect(exchangeHistory(turns, "dalil")).toHaveLength(2);
+  });
+
+  it("gives each assistant only its own exchanges", () => {
+    const marko = (turn: Turn): Turn => ({ ...turn, persona: "marko" });
+    const turns = [
+      q("joint ?"),
+      a("RESUME: Remplacer le joint."),
+      marko(q("pourquoi fuit-il ?")),
+      marko(a("RESUME: Usure répétée.")),
+    ];
+    expect(exchangeHistory(turns, "marko").map((m) => m.content)).toEqual([
+      "pourquoi fuit-il ?",
+      "RESUME: Usure répétée.",
+    ]);
+    expect(exchangeHistory(turns, "dalil").map((m) => m.content)).toEqual([
+      "joint ?",
+      "RESUME: Remplacer le joint.",
+    ]);
   });
 });
 

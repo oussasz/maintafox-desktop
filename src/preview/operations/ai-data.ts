@@ -49,8 +49,8 @@ const CARDS = [
     id: 4,
     label: "OT-2026-0415 — Remplacer le joint de la vanne de purge chaudière",
     fields: [
-      { key: "type", value: "Correctif" },
-      { key: "status", value: "En cours" },
+      { key: "type", value: "corrective", label: "Corrective" },
+      { key: "status", value: "in_progress" },
       { key: "urgency", value: "Haute" },
       { key: "equipment", value: "CHD-01 — Chaudière vapeur 1" },
       { key: "actualStart", value: "2026-12-08T07:30:00" },
@@ -65,7 +65,7 @@ const CARDS = [
     label: "CHD-01 — Chaudière vapeur 1",
     fields: [
       { key: "criticality", value: "A" },
-      { key: "status", value: "En service" },
+      { key: "assetStatus", value: "ACTIVE_IN_SERVICE" },
       { key: "workOrders", value: "14" },
       { key: "preventive", value: "9" },
       { key: "failures", value: "3" },
@@ -81,8 +81,8 @@ const CARDS = [
     id: 31,
     label: "OT-2026-0301 — Fuite sur vanne de purge",
     fields: [
-      { key: "type", value: "Correctif" },
-      { key: "status", value: "Clôturé" },
+      { key: "type", value: "corrective", label: "Corrective" },
+      { key: "status", value: "closed" },
       { key: "date", value: "2026-09-14" },
       { key: "downtimeHours", value: "3.5" },
     ],
@@ -94,8 +94,8 @@ const CARDS = [
     id: 27,
     label: "OT-2026-0188 — Visite annuelle chaudière",
     fields: [
-      { key: "type", value: "Préventif" },
-      { key: "status", value: "Clôturé" },
+      { key: "type", value: "preventive", label: "Préventive systématique" },
+      { key: "status", value: "closed" },
       { key: "date", value: "2026-06-02" },
     ],
     primary: false,
