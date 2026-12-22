@@ -230,6 +230,9 @@ const SupervisionSchema = z.object({
           asset_code: z.string(),
           name: z.string(),
           status_label: nullableString,
+          stopped_by_breakdown: z.boolean(),
+          breakdown_wo_id: z.number().nullable(),
+          breakdown_wo_code: nullableString,
         }),
       ),
     })

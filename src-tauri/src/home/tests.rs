@@ -122,6 +122,29 @@ async fn work_order(
     scalar(db, &format!("SELECT id FROM work_orders WHERE code = '{code}'")).await
 }
 
+/// One breakdown order (dépannage, broken down 2026-12-01 08:00) on `equipment`; `actual_end` is an
+/// SQL expression.
+async fn breakdown_order(
+    db: &DatabaseConnection,
+    code: &str,
+    status: &str,
+    responsible: i64,
+    equipment: i64,
+    stopped: i64,
+    actual_end: &str,
+) -> i64 {
+    let id = work_order(db, code, "corrective", status, responsible, None, "NULL", "NULL").await;
+    exec(
+        db,
+        &format!(
+            "UPDATE work_orders SET equipment_id = {equipment}, is_depannage = 1, machine_stopped = {stopped}, \
+             breakdown_at = '2026-12-01T08:00:00Z', actual_end = {actual_end} WHERE id = {id}"
+        ),
+    )
+    .await;
+    id
+}
+
 async fn request(db: &DatabaseConnection, code: &str, status: &str, submitter: i64, converted: bool) {
     let eq = equipment(db, &format!("DI-EQ-{code}")).await;
     let converted_at = if converted {
@@ -495,7 +518,7 @@ async fn critical_assets_down_are_read_from_reference_data() {
     )
     .await;
 
-    let s = assets(&db).await.expect("assets");
+    let s = assets(&db, true).await.expect("assets");
     assert_eq!(
         s.critical_down, 1,
         "CR-1 only: CR-2 deleted, CR-3 in service, CR-4 not top level"
@@ -504,6 +527,8 @@ async fn critical_assets_down_are_read_from_reference_data() {
         s.items.iter().map(|i| i.asset_code.as_str()).collect::<Vec<_>>(),
         ["CR-1"]
     );
+    assert!(!s.items[0].stopped_by_breakdown);
+    assert_eq!(s.items[0].breakdown_wo_id, None);
     assert_eq!(s.criticality_label.as_deref(), Some("Criticité A"));
     assert_eq!(s.down_status_labels, ["Hors service", "En maintenance"]);
 
@@ -513,11 +538,169 @@ async fn critical_assets_down_are_read_from_reference_data() {
         &format!("UPDATE reference_values SET sort_order = 0 WHERE id = {b}"),
     )
     .await;
-    let s = assets(&db).await.expect("assets");
+    let s = assets(&db, true).await.expect("assets");
     assert_eq!(
         s.items.iter().map(|i| i.asset_code.as_str()).collect::<Vec<_>>(),
         ["CR-4"]
     );
+}
+
+/// A machine stopped by a breakdown is down until its return to service is confirmed, although its
+/// equipment status stays "En service".
+#[tokio::test]
+async fn a_critical_machine_stopped_by_a_breakdown_is_down_until_its_return_is_confirmed() {
+    let db = setup().await;
+    let me = admin_id(&db).await;
+    let a = ref_id(&db, "EQUIPMENT.CRITICALITY", "A").await;
+    let b = ref_id(&db, "EQUIPMENT.CRITICALITY", "B").await;
+    let up = ref_id(&db, "EQUIPMENT.STATUS", "ACTIVE_IN_SERVICE").await;
+    let retired = ref_id(&db, "EQUIPMENT.STATUS", "SCRAPPED").await;
+    let end = "'2026-12-01T10:00:00Z'";
+    // (code, criticality, status, order status, machine stopped, actual end, verification)
+    for (code, crit, status, wo_status, stopped, actual_end, verification) in [
+        ("BD-01-READY", a, up, "ready", 1, "NULL", None),
+        ("BD-02-HOLD", a, up, "on_hold", 1, "NULL", None),
+        ("BD-03-DONE", a, up, "completed", 1, end, None),
+        (
+            "BD-04-VERIFIED",
+            a,
+            up,
+            "completed",
+            1,
+            end,
+            Some(("pass", 1, "2026-12-01T12:00:00+01:00")),
+        ),
+        ("BD-05-CLOSED", a, up, "closed", 1, end, None),
+        ("BD-06-CANCELLED", a, up, "cancelled", 1, "NULL", None),
+        // Reopened after its verification: `actual_end` is cleared, the verification stays.
+        (
+            "BD-07-REOPENED",
+            a,
+            up,
+            "in_progress",
+            1,
+            "NULL",
+            Some(("pass", 1, "2026-12-01T09:00:00Z")),
+        ),
+        // Reopened then completed again: the earlier verification is not this return to service.
+        (
+            "BD-08-REDONE",
+            a,
+            up,
+            "completed",
+            1,
+            end,
+            Some(("pass", 1, "2026-12-01T09:00:00Z")),
+        ),
+        ("BD-09-NOT-STOPPED", a, up, "in_progress", 0, "NULL", None),
+        ("BD-10-CRIT-B", b, up, "in_progress", 1, "NULL", None),
+        (
+            "BD-11-FAILED",
+            a,
+            up,
+            "completed",
+            1,
+            end,
+            Some(("fail", 1, "2026-12-01T11:00:00Z")),
+        ),
+        (
+            "BD-12-NOT-RETURNED",
+            a,
+            up,
+            "completed",
+            1,
+            end,
+            Some(("pass", 0, "2026-12-01T11:00:00Z")),
+        ),
+        ("BD-13-RETIRED", a, retired, "in_progress", 1, "NULL", None),
+    ] {
+        let eq = equipment(&db, code).await;
+        exec(
+            &db,
+            &format!(
+                "UPDATE equipment SET equipment_criticality_ref_id = {crit}, equipment_status_ref_id = {status} \
+                 WHERE id = {eq}"
+            ),
+        )
+        .await;
+        let wo = breakdown_order(&db, &format!("OT-{code}"), wo_status, me, eq, stopped, actual_end).await;
+        if let Some((result, returned, at)) = verification {
+            exec(
+                &db,
+                &format!(
+                    "INSERT INTO work_order_verifications (work_order_id, verified_by_id, verified_at, result, \
+                     return_to_service_confirmed) VALUES ({wo}, {me}, '{at}', '{result}', {returned})"
+                ),
+            )
+            .await;
+        }
+    }
+
+    let down = [
+        "BD-01-READY",
+        "BD-02-HOLD",
+        "BD-03-DONE",
+        "BD-07-REOPENED",
+        "BD-08-REDONE",
+        "BD-11-FAILED",
+        "BD-12-NOT-RETURNED",
+    ];
+    let codes = db
+        .query_all(Statement::from_string(
+            DbBackend::Sqlite,
+            format!(
+                "SELECT e.asset_id_code FROM equipment e WHERE {} ORDER BY e.asset_id_code",
+                crate::assets::taxonomy_reference::CRITICAL_DOWN_SQL
+            ),
+        ))
+        .await
+        .expect("down")
+        .iter()
+        .map(|r| r.try_get_by_index::<String>(0).expect("code"))
+        .collect::<Vec<_>>();
+    assert_eq!(codes, down);
+
+    // A second, later breakdown on the same machine: still one machine, the first order is named.
+    let ready = scalar(&db, "SELECT id FROM equipment WHERE asset_id_code = 'BD-01-READY'").await;
+    breakdown_order(&db, "OT-SECOND", "in_progress", me, ready, 1, "NULL").await;
+    exec(
+        &db,
+        "UPDATE work_orders SET breakdown_at = '2026-12-02T08:00:00Z' WHERE code = 'OT-SECOND'",
+    )
+    .await;
+    let s = assets(&db, true).await.expect("assets");
+    assert_eq!(s.critical_down, down.len() as i64);
+    let first = &s.items[0];
+    assert_eq!(first.asset_code, "BD-01-READY");
+    assert!(first.stopped_by_breakdown);
+    assert_eq!(first.breakdown_wo_code.as_deref(), Some("OT-BD-01-READY"));
+    let first_order = scalar(&db, "SELECT id FROM work_orders WHERE code = 'OT-BD-01-READY'").await;
+    assert_eq!(first.breakdown_wo_id, Some(first_order));
+    assert_eq!(
+        first.status_label.as_deref(),
+        Some("En service"),
+        "the status is not changed"
+    );
+
+    // Without the right to view work orders the machine is still down, its order is not named.
+    let s = assets(&db, false).await.expect("assets");
+    assert_eq!(s.critical_down, down.len() as i64);
+    assert!(s.items[0].stopped_by_breakdown);
+    assert_eq!(
+        (s.items[0].breakdown_wo_id, s.items[0].breakdown_wo_code.as_deref()),
+        (None, None)
+    );
+
+    // The equipment page's "down" tile counts the status only.
+    let status_down = scalar(
+        &db,
+        &format!(
+            "SELECT COUNT(*) FROM equipment e WHERE e.asset_id_code LIKE 'BD-%' AND {}",
+            crate::assets::taxonomy_reference::STATUS_DOWN_SQL
+        ),
+    )
+    .await;
+    assert_eq!(status_down, 0);
 }
 
 /// Equipment linked only through the legacy criticality list (no `EQUIPMENT.CRITICALITY` value) is
@@ -560,7 +743,7 @@ async fn legacy_criticality_links_are_read_flagged_and_kept() {
         .await;
     }
 
-    let s = assets(&db).await.expect("assets");
+    let s = assets(&db, true).await.expect("assets");
     assert_eq!(
         s.items.iter().map(|i| i.asset_code.as_str()).collect::<Vec<_>>(),
         ["LG-1"],

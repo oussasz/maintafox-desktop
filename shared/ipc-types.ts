@@ -5418,6 +5418,11 @@ export interface HomeAssetItem {
   asset_code: string;
   name: string;
   status_label: string | null;
+  /** A breakdown order keeps the machine stopped, whatever the equipment status says. */
+  stopped_by_breakdown: boolean;
+  /** That order; null when there is none or without the right to view work orders. */
+  breakdown_wo_id: number | null;
+  breakdown_wo_code: string | null;
 }
 
 export interface HomeSupervisionAssets {

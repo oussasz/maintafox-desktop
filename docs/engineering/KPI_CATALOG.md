@@ -1789,16 +1789,18 @@ Module:
 Assets / Overview
 
 Description:
-Count of criticality-A (or equivalent) equipment in down / out-of-service lifecycle states.
+Count of the equipment at the most critical level that is down: by its status, or because a breakdown keeps the machine stopped. The equipment status never changes by itself. An equipment counts once, whatever its number of orders.
 
 Formula:
-COUNT equipment WHERE criticality = critical AND lifecycle_status indicates down/out-of-service
+COUNT equipment WHERE not deleted AND criticality = first level of `EQUIPMENT.CRITICALITY` AND (status tagged `down` in `EQUIPMENT.STATUS` OR stopped by a breakdown) — `CRITICAL_DOWN_SQL` (`assets/taxonomy_reference.rs`)
+
+Stopped by a breakdown: not retired, and a work order with `is_depannage` = 1 and `machine_stopped` = 1, not closed or cancelled, whose return to service is not confirmed. It ends at the first of: a verification `pass` with `return_to_service_confirmed` = 1 made at or after `actual_end`; closed; cancelled. Completed ("Terminé") alone does not end it; waiting for a permit and on hold count; a reopened order counts again.
 
 Inputs:
-- Equipment criticality reference, lifecycle_status
+- Equipment criticality and status (Données de référence), breakdown work orders, their verifications
 
 Required fields:
-- criticality_code / ref, lifecycle_status
+- criticality ref, status ref; `is_depannage`, `machine_stopped`, status, `actual_end`; verification result, `return_to_service_confirmed`, `verified_at`
 
 Semantic key:
 `CRITICAL_DOWN`
@@ -1820,7 +1822,8 @@ Stable band:
 
 Displayed:
 - Vue d'ensemble Overview strip (when enabled)
-- Home « À traiter maintenant » block (2026-12): `get_home_supervision.assets.critical_down`, with the stopped critical equipment as tiles (code, name, status label)
+- Home « À traiter maintenant » block (2026-12): `get_home_supervision.assets.critical_down`, with the stopped critical equipment as tiles (code, name, status label or « Arrêté (panne) » with its breakdown order)
+- The equipment page's "down" tile is another figure: it counts the status only (`STATUS_DOWN_SQL`)
 
 Status:
 Partial

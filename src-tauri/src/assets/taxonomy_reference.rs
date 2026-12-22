@@ -143,16 +143,61 @@ macro_rules! most_critical_sql {
 /// `EQUIPMENT.CRITICALITY` list (lowest `sort_order`).
 pub const MOST_CRITICAL_SQL: &str = most_critical_sql!();
 
+/// SQL `FROM … WHERE …` (equipment alias `e`, no bind): the breakdown orders (alias `bw`) that keep
+/// the machine stopped — raised as a dépannage with "Machine arrêtée", not closed or cancelled, and
+/// whose return to service is not confirmed: no verification `pass` with the return to service
+/// confirmed since the order's actual end. Completing the order ("Terminé") is not a return to
+/// service. Reopening clears `actual_end` and keeps the earlier verification, so a reopened order
+/// holds the machine again (`technically_verified_at` is not cleared: it is not read here).
+macro_rules! breakdown_stop_orders_sql {
+    () => {
+        concat!(
+            "FROM work_orders bw JOIN work_order_statuses bs ON bs.id = bw.status_id \
+              WHERE bw.equipment_id = e.id AND bw.is_depannage = 1 AND bw.machine_stopped = 1 \
+                AND bs.code NOT IN ",
+            crate::wo_closed_statuses_sql!(),
+            " AND NOT EXISTS (SELECT 1 FROM work_order_verifications bv \
+                   WHERE bv.work_order_id = bw.id AND bv.result = 'pass' \
+                     AND bv.return_to_service_confirmed = 1 \
+                     AND datetime(bv.verified_at) >= datetime(bw.actual_end))"
+        )
+    };
+}
+
+/// See `breakdown_stop_orders_sql!`: the orders behind [`BREAKDOWN_STOPPED_SQL`], to name them.
+pub const BREAKDOWN_STOP_ORDERS_SQL: &str = breakdown_stop_orders_sql!();
+
+/// SQL predicate (alias `e`, no bind; usable in `concat!`): a breakdown order keeps the machine
+/// stopped and the equipment is not retired. The equipment status does not change by itself when a
+/// machine breaks down.
+macro_rules! breakdown_stopped_sql {
+    () => {
+        concat!(
+            "(EXISTS (SELECT 1 ",
+            breakdown_stop_orders_sql!(),
+            ") AND NOT (",
+            status_tag_sql!("retired"),
+            "))"
+        )
+    };
+}
+
+/// SQL predicate (alias `e`, no bind): see `breakdown_stopped_sql!`.
+pub const BREAKDOWN_STOPPED_SQL: &str = breakdown_stopped_sql!();
+
 /// SQL predicate (alias `e`, no bind): equipment at the most critical level of the published
-/// `EQUIPMENT.CRITICALITY` list (lowest `sort_order`) whose status carries the `down`
-/// availability tag in the published `EQUIPMENT.STATUS` list. Both are read from Données de
-/// référence by code, so a republished set keeps working; no criticality or status code is
-/// written here.
+/// `EQUIPMENT.CRITICALITY` list (lowest `sort_order`) that is down: its status carries the `down`
+/// availability tag in the published `EQUIPMENT.STATUS` list, or a breakdown order keeps it
+/// stopped ([`BREAKDOWN_STOPPED_SQL`]). Criticality and status are read from Données de référence
+/// by code, so a republished set keeps working; no criticality or status code is written here.
 pub const CRITICAL_DOWN_SQL: &str = concat!(
     "e.deleted_at IS NULL AND ",
     most_critical_sql!(),
-    " AND ",
-    status_tag_sql!("down")
+    " AND (",
+    status_tag_sql!("down"),
+    " OR ",
+    breakdown_stopped_sql!(),
+    ")"
 );
 
 const REQUIRED_CRITICALITY: &[(&str, &str, i64, &str)] = &[
