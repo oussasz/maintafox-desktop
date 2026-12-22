@@ -4,29 +4,27 @@
 //   /mobile-preview.html#s=wo-list&lang=ar&theme=dark
 
 import { AlertTriangle, ClipboardList, ScanLine, Settings } from "lucide-react";
-import React, { type ReactNode, useState } from "react";
+import React, { type ReactNode } from "react";
 import ReactDOM from "react-dom/client";
 import { I18nextProvider } from "react-i18next";
 
 import { MobileApp } from "../MobileApp";
 import { AppPinMockup } from "../field/AppPin";
 import { ScanEquipmentMockup } from "../field/ScanEquipment";
-import { type ExecutionStage, WorkOrderExecutionMockup } from "../field/WorkOrderExecution";
 import { type MobileLanguage, createMobileI18n, isMobileLanguage, useMobileT } from "../i18n";
 import { applyAppearance } from "../lib/appearance";
 import { TabBar } from "../ui/kit";
 import "../mobile.css";
 
 import { SCENARIO_ANSWERS, installFakeEngine, signedInAnswers } from "./fake-engine";
-import { SAMPLE_EXECUTION, SAMPLE_SCAN, SAMPLE_TECHNICIAN } from "./sample-data";
+import { SAMPLE_SCAN, SAMPLE_TECHNICIAN } from "./sample-data";
 
 /** One interaction played after the screen renders (language-independent selectors). */
 type Step = { fill: string; value: string } | { click: string; index?: number } | { wait: number };
 
 interface Scenario {
   /** Real screens (the field app on the stand-in engine) or a mockup. */
-  view: "app" | "pin" | "exec" | "scan";
-  stage?: ExecutionStage;
+  view: "app" | "pin" | "scan";
   found?: boolean;
   steps?: Step[];
 }
@@ -94,14 +92,17 @@ export const SCENARIOS: Record<string, Scenario> = {
   "app-pin": { view: "pin" },
   "wo-list": { view: "app" },
   "wo-empty": { view: "app" },
-  "wo-detail": { view: "app", steps: [{ click: ".mf-wo" }] },
-  "exec-ready": { view: "exec", stage: "ready" },
-  "exec-running": { view: "exec", stage: "running" },
-  "exec-finish": { view: "exec", stage: "finish" },
-  "exec-failure-picker": {
-    view: "exec",
-    stage: "finish",
-    steps: [{ click: ".mf-sheet [aria-haspopup=dialog]" }],
+  "wo-detail": { view: "app", steps: [{ click: ".mf-wo", index: 1 }] },
+  "wo-on-hold": { view: "app", steps: [{ click: ".mf-wo", index: 3 }] },
+  "exec-running": { view: "app", steps: [{ click: ".mf-wo", index: 1 }] },
+  "exec-pause": { view: "app", steps: [{ click: ".mf-wo", index: 1 }, { click: ".mf-btn--gray" }] },
+  "exec-finish": {
+    view: "app",
+    steps: [{ click: ".mf-wo", index: 1 }, { click: ".mf-btn--attention" }],
+  },
+  "exec-refused": {
+    view: "app",
+    steps: [{ click: ".mf-wo", index: 1 }, { click: ".mf-btn--go" }],
   },
   scan: { view: "scan", found: false },
   "scan-found": { view: "scan", found: true },
@@ -218,20 +219,10 @@ function PreviewCaption({ mockup }: { mockup: boolean }) {
 }
 
 function Preview({ scenario }: { scenario: Scenario }) {
-  const [, rerender] = useState(0);
   let body: ReactNode;
   switch (scenario.view) {
     case "pin":
       body = <AppPinMockup name={SAMPLE_TECHNICIAN.display_name} filled={2} />;
-      break;
-    case "exec":
-      body = (
-        <WorkOrderExecutionMockup
-          data={SAMPLE_EXECUTION}
-          stage={scenario.stage ?? "running"}
-          onBack={() => rerender((n) => n + 1)}
-        />
-      );
       break;
     case "scan":
       body = (

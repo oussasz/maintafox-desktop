@@ -2,7 +2,6 @@
 // can be shown without a phone, a licence or a plant. Never imported by the field app.
 
 import type { ScanSample } from "../field/ScanEquipment";
-import type { ExecutionSample } from "../field/WorkOrderExecution";
 
 export const SAMPLE_TECHNICIAN = { id: 12, username: "k.benali", display_name: "Karim Benali" };
 
@@ -32,7 +31,9 @@ function workOrder(
     urgency_label: string;
     urgency_label_ar: string;
     urgency_color: string;
+    status_code: string;
     planned_start: string;
+    planned_end: string | null;
     expected_duration_hours: number;
     requires_permit: boolean;
     requires_shutdown: boolean;
@@ -54,8 +55,11 @@ function workOrder(
     assigned_team_id: null,
     primary_responsible_id: SAMPLE_TECHNICIAN.id,
     urgency_id: fields.urgency_rank,
-    planned_end: null,
     shift: null,
+    shift_class_version_id: 1,
+    shift_class_label: "Jour",
+    shift_start: "06:00",
+    shift_end: "14:00",
     scheduled_at: null,
     actual_start: null,
     actual_end: null,
@@ -90,7 +94,6 @@ function workOrder(
     row_version: 1,
     created_at: at(-2, 8),
     updated_at: at(-1, 8),
-    status_code: "planned",
     ...fields,
   };
 }
@@ -103,7 +106,7 @@ export const SAMPLE_WORK_ORDERS = [
       "Fuite goutte à goutte constatée au presse-étoupe côté accouplement. Resserrer ou remplacer la tresse, contrôler l'alignement.",
     asset_code: "PMP-101",
     asset_label: "Pompe de reprise eau brute",
-    status_label: "Planifié",
+    status_label: "Prêt",
     status_color: "#1570ef",
     type_label: "Correctif",
     type_label_ar: "صيانة تصحيحية",
@@ -112,7 +115,9 @@ export const SAMPLE_WORK_ORDERS = [
     urgency_label: "Urgent",
     urgency_label_ar: "عاجل",
     urgency_color: "#d92d20",
+    status_code: "ready",
     planned_start: at(0, 9),
+    planned_end: at(0, 12),
     expected_duration_hours: 2.5,
     requires_permit: true,
     requires_shutdown: true,
@@ -124,7 +129,7 @@ export const SAMPLE_WORK_ORDERS = [
     description: null,
     asset_code: "CNV-07",
     asset_label: "Convoyeur ligne 3",
-    status_label: "Planifié",
+    status_label: "Prêt",
     status_color: "#1570ef",
     type_label: "Préventif",
     type_label_ar: "صيانة وقائية",
@@ -133,7 +138,9 @@ export const SAMPLE_WORK_ORDERS = [
     urgency_label: "Normal",
     urgency_label_ar: "عادي",
     urgency_color: "#1570ef",
+    status_code: "ready",
     planned_start: at(0, 14),
+    planned_end: at(0, 15),
     expected_duration_hours: 1,
     requires_permit: false,
     requires_shutdown: false,
@@ -145,7 +152,7 @@ export const SAMPLE_WORK_ORDERS = [
     description: null,
     asset_code: "CMP-02",
     asset_label: "Compresseur d'air 2",
-    status_label: "En attente pièces",
+    status_label: "En attente",
     status_color: "#f79009",
     type_label: "Préventif",
     type_label_ar: "صيانة وقائية",
@@ -154,13 +161,41 @@ export const SAMPLE_WORK_ORDERS = [
     urgency_label: "Élevée",
     urgency_label_ar: "مرتفع",
     urgency_color: "#f79009",
+    status_code: "on_hold",
     planned_start: at(1, 8),
+    planned_end: at(1, 9),
     expected_duration_hours: 0.5,
     requires_permit: false,
     requires_shutdown: true,
     permit_rule_permit_type: null,
   }),
+  workOrder(4, {
+    code: "OT-2026-0371",
+    title: "Analyse vibratoire trimestrielle du motoventilateur",
+    description: null,
+    asset_code: "VNT-03",
+    asset_label: "Ventilateur de tirage",
+    status_label: "Prêt",
+    status_color: "#1570ef",
+    type_label: "Préventif",
+    type_label_ar: "صيانة وقائية",
+    urgency_code: "normal",
+    urgency_rank: 4,
+    urgency_label: "Normal",
+    urgency_label_ar: "عادي",
+    urgency_color: "#1570ef",
+    status_code: "ready",
+    planned_start: at(-3, 8),
+    planned_end: at(-3, 10),
+    expected_duration_hours: 2,
+    requires_permit: false,
+    requires_shutdown: false,
+    permit_rule_permit_type: null,
+  }),
 ];
+
+/** The work orders the engine calls late (`list_wo`, `overdue_only`). */
+export const SAMPLE_LATE_IDS = [4];
 
 /** Reference domains and values (the plant's Données de référence). */
 export const SAMPLE_REFERENCE: Record<string, Array<[string, string]>> = {
@@ -173,6 +208,12 @@ export const SAMPLE_REFERENCE: Record<string, Array<[string, string]>> = {
     ["corrective", "Dépannage"],
     ["improvement", "Amélioration"],
     ["safety", "Mise en sécurité"],
+  ],
+  "WORK.DELAY_REASONS": [
+    ["no_parts", "Attente de pièces"],
+    ["no_permit", "Attente du permis"],
+    ["production", "Équipement en production"],
+    ["end_of_shift", "Fin de poste"],
   ],
   "WORK.SYMPTOMS": [
     ["LEAK", "Fuite"],
@@ -261,49 +302,6 @@ export const SAMPLE_SYNC = {
   last_error: null,
 };
 
-export const SAMPLE_EXECUTION: ExecutionSample = {
-  code: "OT-2026-0412",
-  title: "Fuite au presse-étoupe de la pompe de reprise",
-  equipment: "PMP-101 — Pompe de reprise eau brute",
-  location: "Station de pompage › Bâche 1",
-  status: "Planifié",
-  statusColor: "#1570ef",
-  urgency: "Urgent",
-  urgencyColor: "#d92d20",
-  type: "Correctif",
-  permit: "Permis de travail mécanique n° PT-0193 (validé)",
-  isolation: "Consignation électrique du moteur M-101 — cadenas LOTO-12",
-  ppe: "Gants, lunettes, chaussures de sécurité",
-  elapsed: "00:42:17",
-  tasks: [
-    { label: "Vérifier la consignation (essai de démarrage)", result: "ok" },
-    { label: "Démonter le fouloir et retirer la tresse usée", result: "ok" },
-    { label: "Poser la tresse neuve et resserrer", result: null },
-    { label: "Remise en service, contrôle d'absence de fuite", result: null },
-  ],
-  parts: [
-    { code: "TRS-12x12", name: "Tresse graphitée 12 mm", qty: 3, unit: "m" },
-    { code: "GRS-EP2", name: "Graisse EP2", qty: 1, unit: "cartouche" },
-  ],
-  failureModes: [
-    { value: "LEAK", label: "Fuite externe" },
-    { value: "WEAR", label: "Usure" },
-    { value: "MISAL", label: "Désalignement" },
-  ],
-  failureCauses: [
-    { value: "AGE", label: "Usure normale" },
-    { value: "INST", label: "Montage incorrect" },
-    { value: "LUB", label: "Défaut de lubrification" },
-  ],
-  failureActions: [
-    { value: "REPL", label: "Remplacement" },
-    { value: "ADJ", label: "Réglage / resserrage" },
-    { value: "CLEAN", label: "Nettoyage" },
-  ],
-  failure: { mode: "LEAK", cause: "AGE", action: "REPL" },
-  photos: 2,
-};
-
 export const SAMPLE_SCAN: ScanSample = {
   code: "PMP-101",
   name: "Pompe de reprise eau brute",
@@ -320,3 +318,53 @@ export const SAMPLE_SCAN: ScanSample = {
     { date: "28/07/2026", text: "Arrêt intempestif — relais thermique" },
   ],
 };
+
+export const SAMPLE_TASKS = [
+  ["Vérifier la consignation (essai de démarrage)", "ok"],
+  ["Démonter le fouloir et retirer la tresse usée", "ok"],
+  ["Poser la tresse neuve et resserrer", null],
+  ["Remise en service, contrôle d'absence de fuite", null],
+].map(([description, result], i) => ({
+  id: 500 + i,
+  work_order_id: 1,
+  task_description: description as string,
+  sequence_order: i + 1,
+  estimated_minutes: null,
+  is_mandatory: true,
+  is_completed: result !== null,
+  completed_by_id: result === null ? null : SAMPLE_TECHNICIAN.id,
+  completed_at: result === null ? null : NOW.toISOString(),
+  result_code: result,
+  notes: null,
+}));
+
+/** The technician's own time: one entry closed earlier, one running. */
+export const SAMPLE_LABOR = [
+  [1, 95, 50],
+  [2, 42, null],
+].map(([id, startedAgo, endedAgo]) => ({
+  id: id as number,
+  work_order_id: 1,
+  intervener_id: SAMPLE_TECHNICIAN.id,
+  skill_id: null,
+  started_at: new Date(NOW.getTime() - (startedAgo as number) * 60_000).toISOString(),
+  ended_at:
+    endedAgo === null
+      ? null
+      : new Date(NOW.getTime() - (endedAgo as number) * 60_000).toISOString(),
+  hours_worked: endedAgo === null ? null : ((startedAgo as number) - (endedAgo as number)) / 60,
+  hourly_rate: null,
+  notes: null,
+}));
+
+export const SAMPLE_DELAYS = [
+  {
+    id: 1,
+    work_order_id: 3,
+    started_at: at(-1, 15),
+    ended_at: null,
+    delay_reason_id: 1,
+    comment: "Filtre commandé, attendu demain matin. Capot démonté, vis dans le bac rouge.",
+    entered_by_id: SAMPLE_TECHNICIAN.id,
+  },
+];

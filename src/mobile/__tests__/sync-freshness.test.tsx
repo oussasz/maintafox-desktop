@@ -83,12 +83,16 @@ describe("useSyncStatus", () => {
   });
 });
 
+/** The list asks a second time for the late ones: one read of the screen is the unfiltered call. */
+const isListRead = (args?: Record<string, unknown>) =>
+  !(args?.["filter"] as { overdue_only?: boolean }).overdue_only;
+
 describe("Mes OT", () => {
   function handlers(onList: () => void) {
     return ipcAnswering({
       get_sync_worker_status: () => status(),
-      list_wo: () => {
-        onList();
+      list_wo: (args) => {
+        if (isListRead(args)) onList();
         return { items: [], total: 0, hidden_outside_scope: 0, hidden_without_site: 0 };
       },
     });
@@ -186,7 +190,8 @@ describe("failed and interrupted reads", () => {
     mockInvoke.mockImplementation(
       ipcAnswering({
         get_sync_worker_status: () => status(),
-        list_wo: () => {
+        list_wo: (args) => {
+          if (!isListRead(args)) return EMPTY_PAGE;
           calls += 1;
           if (calls > 1) throw new Error("boom");
           return EMPTY_PAGE;
@@ -227,8 +232,8 @@ describe("failed and interrupted reads", () => {
     mockInvoke.mockImplementation(
       ipcAnswering({
         get_sync_worker_status: () => status({ last_success_at: null }),
-        list_wo: () => {
-          lists += 1;
+        list_wo: (args) => {
+          if (isListRead(args)) lists += 1;
           return EMPTY_PAGE;
         },
       }),

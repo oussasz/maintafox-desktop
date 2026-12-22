@@ -138,6 +138,10 @@ function workOrderHandlers(wo: WorkOrder, permits: RequiredPermitView[]) {
     get_sync_worker_status: () => status(),
     list_wo: () => ({ items: [wo], total: 1, hidden_outside_scope: 0, hidden_without_site: 0 }),
     get_wo: () => ({ wo: { ...wo, required_permits: permits }, transitions: [] }),
+    get_wo_execution_standing: () => ({ actor: "assignee", refusal: null, own_draft: false }),
+    list_tasks: () => [],
+    list_labor: () => [],
+    list_delay_segments: () => [],
   });
 }
 

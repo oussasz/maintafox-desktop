@@ -566,6 +566,145 @@ pub async fn close_labor_entry(
 }
 
 // ═══════════════════════════════════════════════════════════════════════════════
+// B1b) correct_own_labor_entry — a person corrects the times of their own entry
+// ═══════════════════════════════════════════════════════════════════════════════
+
+/// Corrects the start and end of an entry booked to `actor_id` (a timer started late, or stopped
+/// after the break), while labour can still be recorded. A running entry keeps running: only its
+/// start is corrected. A finished one keeps an end. Its hours are the new span; the rate frozen at
+/// booking is kept.
+pub async fn correct_own_labor_entry(
+    db: &DatabaseConnection,
+    intervener_id: i64,
+    started_at: String,
+    ended_at: Option<String>,
+    actor_id: i64,
+) -> AppResult<WoIntervener> {
+    let txn = db.begin().await?;
+    let row = txn
+        .query_one(Statement::from_sql_and_values(
+            DbBackend::Sqlite,
+            format!("{LABOR_SELECT} WHERE woi.id = ?"),
+            [intervener_id.into()],
+        ))
+        .await?
+        .ok_or_else(|| AppError::NotFound {
+            entity: "WoIntervener".into(),
+            id: intervener_id.to_string(),
+        })?;
+    let entry = map_intervener(&row)?;
+    require_labor_recording_status(&load_wo_status_code(&txn, entry.work_order_id).await?)?;
+
+    let own = txn
+        .query_one(Statement::from_sql_and_values(
+            DbBackend::Sqlite,
+            "SELECT 1 AS own FROM work_order_interveners woi WHERE woi.id = ? AND (woi.intervener_id = ? \
+                OR woi.personnel_id = (SELECT personnel_id FROM user_accounts WHERE id = ?))",
+            [intervener_id.into(), actor_id.into(), actor_id.into()],
+        ))
+        .await?
+        .is_some();
+    if !own {
+        return Err(AppError::ValidationFailed(vec![
+            "GATE_WO_LABOR_NOT_OWN: Vous ne pouvez corriger que vos propres heures.".to_string(),
+        ]));
+    }
+    if entry.ended_at.is_some() && ended_at.is_none() {
+        return Err(AppError::ValidationFailed(vec![
+            "GATE_WO_LABOR_END_REQUIRED: Indiquez l'heure de fin de cette entrée terminée.".to_string(),
+        ]));
+    }
+    // A running entry is stopped by `close_labor_entry`, not by a correction.
+    let ended_at = if entry.ended_at.is_some() { ended_at } else { None };
+
+    let latest_allowed = crate::clock::now() + chrono::Duration::minutes(5);
+    let times = std::iter::once((&started_at, "started_at")).chain(ended_at.as_ref().map(|e| (e, "ended_at")));
+    for (raw, field) in times {
+        if crate::wo::time::parse_utc_timestamp(raw, field)? > latest_allowed {
+            return Err(AppError::ValidationFailed(vec![
+                "GATE_WO_LABOR_FUTURE: Les heures de main-d'œuvre ne peuvent pas être dans le futur.".to_string(),
+            ]));
+        }
+    }
+    // Without an end, the hours recorded with the entry stay (a running one has none).
+    let hours = match ended_at.as_deref() {
+        Some(end) => {
+            let Some(span) = signed_elapsed_hours(&started_at, end).filter(|span| *span > 0.0) else {
+                return Err(AppError::ValidationFailed(vec![
+                    "GATE_WO_LABOR_END_BEFORE_START: La fin doit être après le début.".to_string(),
+                ]));
+            };
+            // A break deducted when the entry was booked stays deducted (L1-36).
+            let deducted = match (&entry.started_at, &entry.ended_at, entry.hours_worked) {
+                (Some(s), Some(e), Some(net)) if net > 0.0 => {
+                    signed_elapsed_hours(s, e).map_or(0.0, |gross| (gross - net).max(0.0))
+                }
+                _ => 0.0,
+            };
+            let net = span - deducted;
+            if net <= 1e-9 {
+                return Err(AppError::ValidationFailed(vec![
+                    "GATE_WO_LABOR_BREAK_TOO_LONG: La pause déduite est plus longue que la durée saisie.".to_string(),
+                ]));
+            }
+            Some(net)
+        }
+        None => entry.hours_worked,
+    };
+
+    txn.execute(Statement::from_sql_and_values(
+        DbBackend::Sqlite,
+        "UPDATE work_order_interveners SET started_at = ?, ended_at = ?, hours_worked = ?, changed_by_id = ? \
+         WHERE id = ?",
+        [
+            started_at.clone().into(),
+            ended_at.clone().into(),
+            hours
+                .map(sea_orm::Value::from)
+                .unwrap_or(sea_orm::Value::from(None::<f64>)),
+            actor_id.into(),
+            intervener_id.into(),
+        ],
+    ))
+    .await?;
+    crate::wo::audit::insert_wo_change_event(
+        &txn,
+        &crate::wo::audit::WoAuditInput {
+            wo_id: Some(entry.work_order_id),
+            action: "labor_corrected".into(),
+            actor_id: Some(actor_id),
+            summary: Some("Heures de main-d'œuvre corrigées par leur auteur".to_string()),
+            details_json: Some(
+                serde_json::json!({
+                    "labor_id": intervener_id,
+                    "before": { "started_at": entry.started_at, "ended_at": entry.ended_at, "hours_worked": entry.hours_worked },
+                    "after": { "started_at": started_at, "ended_at": ended_at, "hours_worked": hours },
+                })
+                .to_string(),
+            ),
+            requires_step_up: false,
+            apply_result: "applied".into(),
+        },
+    )
+    .await?;
+
+    let updated = txn
+        .query_one(Statement::from_sql_and_values(
+            DbBackend::Sqlite,
+            format!("{LABOR_SELECT} WHERE woi.id = ?"),
+            [intervener_id.into()],
+        ))
+        .await?
+        .ok_or_else(|| AppError::NotFound {
+            entity: "WoIntervener".into(),
+            id: intervener_id.to_string(),
+        })?;
+    let entry = map_intervener(&updated)?;
+    txn.commit().await?;
+    Ok(entry)
+}
+
+// ═══════════════════════════════════════════════════════════════════════════════
 // B2) list_labor_candidates — people who can be booked on a WO
 // ═══════════════════════════════════════════════════════════════════════════════
 

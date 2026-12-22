@@ -5,6 +5,11 @@ import type { MobileT } from "../i18n";
 /** Marks a value's place in the translated sentence; never part of a translation or a name. */
 const MARK = "\u{F8FF}";
 
+/** A value set apart from the sentence around it (Unicode isolate), for plain-string texts. */
+export function isolate(value: string): string {
+  return `\u{2068}${value}\u{2069}`;
+}
+
 /**
  * A translated sentence whose interpolated values (names of people, sites, equipment: often Latin
  * inside an Arabic sentence) are each isolated in a `<bdi>`, so the sentence keeps its own order
