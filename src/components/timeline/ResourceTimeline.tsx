@@ -23,6 +23,7 @@ import "react-calendar-timeline/style.css";
 import { ChartLegend } from "@/components/dataviz";
 import { EmptyChart, LoadingChart, useWidth } from "@/components/dataviz/primitives";
 import { TimelineTooltipArea, useBarDetails } from "@/components/timeline/TimelineTooltipArea";
+import { localYmd } from "@/components/timeline/groupByDay";
 import { Button } from "@/components/ui/button";
 import {
   RESOURCE_TIMELINE_HEADER_HEIGHT,
@@ -128,6 +129,11 @@ export type ResourceTimelineProps = {
   onItemMove?: (itemId: string | number, newStartMs: number, newGroupId: string | number) => void;
   /** Shaded vertical ranges (freeze / lock windows) — token state classes only. */
   timeRangeHighlights?: ResourceTimelineTimeRangeHighlight[];
+  /**
+   * Local days (`YYYY-MM-DD`) to shade as rest days: the site calendar of everything shown. No
+   * weekday is a rest day by itself.
+   */
+  restDays?: readonly string[] | undefined;
   selectedItemIds?: Array<string | number> | undefined;
   loading?: boolean;
   error?: string | null;
@@ -169,6 +175,7 @@ export function ResourceTimeline({
   onGroupClick,
   onItemMove,
   timeRangeHighlights,
+  restDays,
   selectedItemIds,
   loading = false,
   error = null,
@@ -366,18 +373,23 @@ export function ResourceTimeline({
     [coloredItems, barDetails],
   );
 
+  const restDaySet = useMemo(() => new Set(restDays), [restDays]);
   const verticalLineClassNamesForTime = useCallback(
     (timeStart: number, timeEnd: number) => {
-      if (!timeRangeHighlights || timeRangeHighlights.length === 0) return [];
       const classes: string[] = [];
-      for (const highlight of timeRangeHighlights) {
+      // A column wider than a day (weeks, months) is never a rest day.
+      const day = localYmd(new Date(timeStart));
+      if (restDaySet.has(day) && localYmd(new Date(timeEnd)) === day) {
+        classes.push("mf-rt-col--rest-day");
+      }
+      for (const highlight of timeRangeHighlights ?? []) {
         if (timeStart < highlight.end && timeEnd > highlight.start) {
           classes.push(`mf-rt-col mf-rt-col--${highlight.state}`);
         }
       }
       return classes;
     },
-    [timeRangeHighlights],
+    [timeRangeHighlights, restDaySet],
   );
 
   const handleItemMove = useCallback(
@@ -521,7 +533,7 @@ export function ResourceTimeline({
           onItemMove={moveEnabled ? handleItemMove : undefined}
           onCanvasClick={(groupId) => onGroupClick?.(groupId)}
           verticalLineClassNamesForTime={
-            timeRangeHighlights && timeRangeHighlights.length > 0
+            restDaySet.size > 0 || (timeRangeHighlights && timeRangeHighlights.length > 0)
               ? verticalLineClassNamesForTime
               : undefined
           }

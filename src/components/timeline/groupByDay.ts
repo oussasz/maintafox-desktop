@@ -6,7 +6,8 @@
 
 import { formatDate as formatLocalDate, toDate } from "@/utils/formatters";
 
-function localYmd(d: Date): string {
+/** Local calendar day (YYYY-MM-DD) of a date. */
+export function localYmd(d: Date): string {
   const y = d.getFullYear();
   const m = String(d.getMonth() + 1).padStart(2, "0");
   const day = String(d.getDate()).padStart(2, "0");

@@ -293,6 +293,7 @@ const PlanningGanttSnapshotSchema = z.object({
   assignee_lanes: z.array(PlanningAssigneeLaneSchema),
   crew_lanes: z.array(PlanningCrewLaneSchema).optional(),
   proposed_work_orders: z.array(ProposedWorkOrderSchema).optional(),
+  rest_days: z.array(z.string()),
 });
 
 const NotifyTeamsResultSchema = z.object({

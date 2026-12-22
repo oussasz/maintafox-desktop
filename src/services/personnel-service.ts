@@ -236,6 +236,7 @@ export const AvailabilityCalendarEntrySchema = z.object({
   available_minutes: z.number(),
   has_critical_block: z.boolean(),
   block_types: z.array(z.string()),
+  is_site_rest_day: z.boolean(),
 });
 
 export const TeamCapacitySummaryRowSchema = z.object({

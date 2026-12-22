@@ -21,6 +21,10 @@ use sea_orm::{ConnectionTrait, DatabaseConnection, DbBackend, Statement, Transac
 use serde::{Deserialize, Serialize};
 
 use crate::errors::{org_validation_failed, AppError, AppResult};
+use crate::personnel::calendar::SiteWeekBook;
+use crate::reference::schedule_patterns::{
+    default_weekday_details, load_details, ScheduleDayPattern, DEFAULT_SCHEDULE_CLASS_CODE,
+};
 
 /// Longest rotation (eight weeks).
 pub const MAX_CYCLE_DAYS: i64 = 56;
@@ -583,6 +587,166 @@ async fn mirror_weekly_rows(
         }
     }
     Ok(())
+}
+
+/// Whether a timetable's days have the hours of weekly rows (which have no break), whatever the
+/// rest days.
+fn same_hours(days: &[ScheduleCycleDay], rows: &[ScheduleDayPattern]) -> bool {
+    days.len() == rows.len()
+        && days.iter().all(|d| {
+            d.break_minutes == 0
+                && rows.iter().any(|r| {
+                    r.day_of_week == d.cycle_day && r.shift_start == d.shift_start && r.shift_end == d.shift_end
+                })
+        })
+}
+
+/// Whether a timetable's days say the same as weekly rows: hours and rest days.
+fn same_week(days: &[ScheduleCycleDay], rows: &[ScheduleDayPattern]) -> bool {
+    same_hours(days, rows)
+        && days.iter().all(|d| {
+            rows.iter()
+                .any(|r| r.day_of_week == d.cycle_day && r.is_rest_day == d.is_rest_day)
+        })
+}
+
+/// Whether anybody or anything works to this Classe horaire, or was planned on this version.
+async fn class_is_used(conn: &impl ConnectionTrait, version: &ScheduleClassVersion) -> AppResult<bool> {
+    let row = conn
+        .query_one(Statement::from_sql_and_values(
+            DbBackend::Sqlite,
+            "WITH c(class_id, version_id) AS (SELECT ?, ?) \
+             SELECT EXISTS (SELECT 1 FROM personnel x JOIN c ON x.home_schedule_reference_value_id = c.class_id) \
+                 OR EXISTS (SELECT 1 FROM team_schedule_assignments x JOIN c ON x.schedule_reference_value_id = c.class_id) \
+                 OR EXISTS (SELECT 1 FROM personnel_schedule_exceptions x JOIN c ON x.schedule_reference_value_id = c.class_id) \
+                 OR EXISTS (SELECT 1 FROM equipment x JOIN c ON x.rams_schedule_reference_value_id = c.class_id) \
+                 OR EXISTS (SELECT 1 FROM work_orders x JOIN c ON x.shift_class_version_id = c.version_id) AS used",
+            [version.reference_value_id.into(), version.id.into()],
+        ))
+        .await?
+        .ok_or_else(|| AppError::Internal(anyhow::anyhow!("timetable use: no row")))?;
+    Ok(row.try_get::<i64>("", "used").map_err(|e| decode_err("used", e))? != 0)
+}
+
+/// The delivered day timetable, if no person ever edited it: delivered as it is, or since then only
+/// aligned by [`align_default_timetable_with_site_week`].
+///
+/// Every edit through the timetable service adds a version or settles the review
+/// (`review_status`), and an edit of the weekly rows alone makes them differ from the version. So a
+/// version still to review whose rest days are not the delivered ones was either aligned by the
+/// app, which dates the change (`updated_at`), or built by the upgrade from weekly rows a person had
+/// edited, which has the date it was created. `row_version` cannot tell them apart: it is a local
+/// counter that also moves when a change arrives from another PC.
+async fn untouched_default_version(conn: &impl ConnectionTrait) -> AppResult<Option<ScheduleClassVersion>> {
+    let class_ids: Vec<i64> = conn
+        .query_all(Statement::from_sql_and_values(
+            DbBackend::Sqlite,
+            "SELECT DISTINCT v.reference_value_id AS class_id FROM schedule_class_versions v \
+             JOIN reference_values rv ON rv.id = v.reference_value_id WHERE rv.code = ?",
+            [DEFAULT_SCHEDULE_CLASS_CODE.into()],
+        ))
+        .await?
+        .iter()
+        .map(|r| r.try_get::<i64>("", "class_id").map_err(|e| decode_err("class_id", e)))
+        .collect::<AppResult<_>>()?;
+    let [class_id] = class_ids.as_slice() else {
+        return Ok(None);
+    };
+    let mut versions = list_class_versions(conn, Some(*class_id)).await?;
+    if versions.len() != 1 {
+        return Ok(None);
+    }
+    let version = versions.remove(0);
+    let delivered_id = crate::sync::identity::seeded_entity_sync_id(
+        "schedule_class_versions",
+        &format!("{}:{}", version.class_code, version.effective_from),
+    );
+    let delivered_days = default_weekday_details();
+    let unedited = version.entity_sync_id == delivered_id
+        && version.review_status.as_deref() == Some("to_review")
+        && version.note.is_none()
+        && version.rotation_start_date.is_none()
+        && !version.is_continuous
+        && same_hours(&version.days, &delivered_days)
+        && same_week(&version.days, &load_details(conn, version.reference_value_id).await?)
+        && (same_week(&version.days, &delivered_days) || changed_since_created(conn, version.id).await?);
+    Ok(unedited.then_some(version))
+}
+
+async fn changed_since_created(conn: &impl ConnectionTrait, version_id: i64) -> AppResult<bool> {
+    let row = conn
+        .query_one(Statement::from_sql_and_values(
+            DbBackend::Sqlite,
+            "SELECT updated_at <> created_at AS changed FROM schedule_class_versions WHERE id = ?",
+            [version_id.into()],
+        ))
+        .await?
+        .ok_or_else(|| AppError::Internal(anyhow::anyhow!("timetable version {version_id}: no row")))?;
+    Ok(row
+        .try_get::<i64>("", "changed")
+        .map_err(|e| decode_err("changed", e))?
+        != 0)
+}
+
+/// The delivered day timetable works the days every site's week works. Every database is delivered
+/// with a Monday–Friday day timetable and a Friday–Saturday site rest: together they leave four
+/// working days.
+///
+/// Called in the transaction that creates a company's first administrator and in the one that
+/// changes every site's week, not by a migration: a migration also runs on a PC that is about to
+/// join an existing company, cannot know whether the timetable is in use there, and its writes are
+/// not synchronised, so two PCs of one company could compute different capacities. Here it is an
+/// ordinary captured change, signed by whoever is signed in, that every other PC receives. It names
+/// no author (`created_by_id` stays empty): nobody wrote this timetable.
+///
+/// Only the delivered timetable is changed, and only if nobody edited or uses it. A week set for a
+/// later date counts already, because nothing runs on the day it starts. Returns whether the
+/// timetable changed.
+///
+/// A timetable that cannot be read is logged and left as it is: it must not stop the company's
+/// founding or the change of its week. Everything is read before the first write, so only a
+/// database error can come after one; those are returned, and the caller's transaction rolls back.
+pub async fn align_default_timetable_with_site_week(conn: &impl ConnectionTrait) -> AppResult<bool> {
+    match align_untouched_default(conn).await {
+        Err(e) if !matches!(e, AppError::Database(_)) => {
+            tracing::warn!(error = %e, "default timetable not aligned with the site week");
+            Ok(false)
+        }
+        result => result,
+    }
+}
+
+async fn align_untouched_default(conn: &impl ConnectionTrait) -> AppResult<bool> {
+    let Some(version) = untouched_default_version(conn).await? else {
+        return Ok(false);
+    };
+    if class_is_used(conn, &version).await? {
+        return Ok(false);
+    }
+    let book = SiteWeekBook::load(conn, None).await?;
+    let Some(rest_days) = book.latest_rest_days() else {
+        return Ok(false);
+    };
+    let days: Vec<ScheduleCycleDay> = version
+        .days
+        .iter()
+        .map(|d| ScheduleCycleDay {
+            is_rest_day: rest_days.contains(&d.cycle_day),
+            ..d.clone()
+        })
+        .collect();
+    if days == version.days || days.iter().all(|d| d.is_rest_day) {
+        return Ok(false);
+    }
+    let days_json = serde_json::to_string(&days).map_err(|e| decode_err("days_json", e))?;
+    conn.execute(Statement::from_sql_and_values(
+        DbBackend::Sqlite,
+        "UPDATE schedule_class_versions SET days_json = ?, row_version = row_version + 1, updated_at = ? WHERE id = ?",
+        [days_json.into(), now_text().into(), version.id.into()],
+    ))
+    .await?;
+    mirror_weekly_rows(conn, version.reference_value_id, &days).await?;
+    Ok(true)
 }
 
 // ═══════════════════════════════════════════════════════════════════════════════
