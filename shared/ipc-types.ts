@@ -6379,6 +6379,8 @@ export interface WoExecPart {
   quantity_issued: number;
   notes: string | null;
   article_label?: string | null;
+  /** Catalogue name of the article; null for a free-text line. */
+  article_name?: string | null;
   /** "planned" | "execution_added" — origin of this part line */
   origin?: string | null | undefined;
   /**
@@ -6556,6 +6558,10 @@ export interface WoDelaySegment {
   delay_reason_id: number | null;
   comment: string | null;
   entered_by_id: number | null;
+  /** Read with the segment by `list_delay_segments`. */
+  delay_reason_code?: string | null;
+  delay_reason_label?: string | null;
+  entered_by_name?: string | null;
 }
 
 export interface WoDowntimeSegment {

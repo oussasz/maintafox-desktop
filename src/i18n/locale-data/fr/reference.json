@@ -619,5 +619,19 @@
     "measures": "Mesures, documents et notifications",
     "messaging": "Messagerie",
     "other": "Autres listes"
+  },
+  "shippedDelayReason": {
+    "no_parts": "En attente de pièces",
+    "backordered": "Pièces en rupture, livraison en attente",
+    "no_permit": "Permis non délivré",
+    "permit_expired": "Permis expiré ou retiré",
+    "no_shutdown": "Créneau d'arrêt indisponible",
+    "vendor_delay": "En attente du prestataire ou du fournisseur",
+    "no_labor": "Main-d'œuvre insuffisante",
+    "no_access": "Accès à l'équipement refusé",
+    "diagnosis": "En attente du résultat du diagnostic",
+    "other": "Autre (voir la note)",
+    "permit_suspended": "Permis suspendu",
+    "permit_ended": "Permis clos depuis un autre poste"
   }
 }

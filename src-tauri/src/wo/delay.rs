@@ -32,6 +32,13 @@ pub struct WoDelaySegment {
     pub delay_reason_id: Option<i64>,
     pub comment: Option<String>,
     pub entered_by_id: Option<i64>,
+    /// Read with the segment (the reason may belong to an earlier version of the list).
+    #[serde(default)]
+    pub delay_reason_code: Option<String>,
+    #[serde(default)]
+    pub delay_reason_label: Option<String>,
+    #[serde(default)]
+    pub entered_by_name: Option<String>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -83,6 +90,15 @@ fn map_delay_segment(row: &sea_orm::QueryResult) -> AppResult<WoDelaySegment> {
         entered_by_id: row
             .try_get::<Option<i64>>("", "entered_by_id")
             .map_err(|e| decode_err("entered_by_id", e))?,
+        delay_reason_code: row
+            .try_get::<Option<String>>("", "delay_reason_code")
+            .map_err(|e| decode_err("delay_reason_code", e))?,
+        delay_reason_label: row
+            .try_get::<Option<String>>("", "delay_reason_label")
+            .map_err(|e| decode_err("delay_reason_label", e))?,
+        entered_by_name: row
+            .try_get::<Option<String>>("", "entered_by_name")
+            .map_err(|e| decode_err("entered_by_name", e))?,
     })
 }
 
@@ -132,7 +148,14 @@ async fn load_wo_status_code(db: &DatabaseConnection, wo_id: i64) -> AppResult<S
 
 const VALID_DOWNTIME_TYPES: &[&str] = &["full", "partial", "standby", "quality_loss"];
 
-const DELAY_COLS: &str = "id, work_order_id, started_at, ended_at, delay_reason_id, comment, entered_by_id";
+const DELAY_SELECT: &str = "\
+    SELECT s.id, s.work_order_id, s.started_at, s.ended_at, s.delay_reason_id, s.comment, s.entered_by_id, \
+    rv.code AS delay_reason_code, rv.label AS delay_reason_label, \
+    COALESCE(p.full_name, ua.display_name, ua.username) AS entered_by_name \
+ FROM work_order_delay_segments s \
+ LEFT JOIN reference_values rv ON rv.id = s.delay_reason_id \
+ LEFT JOIN user_accounts ua ON ua.id = s.entered_by_id \
+ LEFT JOIN personnel p ON p.id = ua.personnel_id";
 
 const DOWNTIME_COLS: &str = "id, work_order_id, started_at, ended_at, downtime_type, comment, classification_code";
 
@@ -338,10 +361,7 @@ pub async fn list_delay_segments(db: &DatabaseConnection, wo_id: i64) -> AppResu
     let rows = db
         .query_all(Statement::from_sql_and_values(
             DbBackend::Sqlite,
-            format!(
-                "SELECT {DELAY_COLS} FROM work_order_delay_segments \
-                 WHERE work_order_id = ? ORDER BY started_at ASC"
-            ),
+            format!("{DELAY_SELECT} WHERE s.work_order_id = ? ORDER BY s.started_at ASC"),
             [wo_id.into()],
         ))
         .await?;

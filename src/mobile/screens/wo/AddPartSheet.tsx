@@ -175,17 +175,7 @@ export function AddPartSheet({
 
       {article ? (
         <>
-          <Section
-            footer={
-              balances?.length === 0
-                ? t("parts.noStock")
-                : overStock
-                  ? t("parts.overStock", {
-                      qty: isolate(`${formatQuantity(held, language)} ${article.unit_symbol}`),
-                    })
-                  : null
-            }
-          >
+          <Section footer={balances?.length === 0 ? t("parts.noStock") : null}>
             <Row
               title={<span className="mf-data">{article.article_name}</span>}
               subtitle={<span className="mf-ltr">{article.article_code}</span>}
@@ -225,6 +215,14 @@ export function AddPartSheet({
               onChange={setNeeded}
             />
           </Section>
+          {/* Said beside the button it greys. */}
+          {overStock ? (
+            <p className="mf-section__footer" role="alert">
+              {t("parts.overStock", {
+                qty: isolate(`${formatQuantity(held, language)} ${article.unit_symbol}`),
+              })}
+            </p>
+          ) : null}
           <Actions>
             <Button variant="go" disabled={busy || !ready} onClick={() => void save()}>
               {t("parts.save")}

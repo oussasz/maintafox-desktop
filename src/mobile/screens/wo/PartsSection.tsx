@@ -29,8 +29,11 @@ import type { RunAction } from "./run-action";
 
 type Editing = { kind: "used" | "notUsed"; part: WoExecPart } | { kind: "add" } | null;
 
-/** A part's own name: the line's reference, else the article's code. */
-const partName = (part: WoExecPart): string => part.article_ref || part.article_label || "—";
+/** A part line's code: the line's reference, else the article's code. */
+const partCode = (part: WoExecPart): string => part.article_ref || part.article_label || "—";
+
+/** A part's name: the article's, else (a free-text line) what was written on the line. */
+const partName = (part: WoExecPart): string => part.article_name || partCode(part);
 
 const isPending = (part: WoExecPart): boolean =>
   (part.consumption_status ?? "pending") === "pending" && (part.quantity_used ?? 0) <= 0;
@@ -191,7 +194,16 @@ export function PartsSection({
             <li key={part.id}>
               <Row
                 title={<span className="mf-data">{partName(part)}</span>}
-                subtitle={state(part)}
+                subtitle={
+                  part.article_name ? (
+                    <>
+                      <span className="mf-ltr">{partCode(part)}</span>
+                      {` · ${state(part)}`}
+                    </>
+                  ) : (
+                    state(part)
+                  )
+                }
               />
               {canUse || canDrop ? (
                 <div className="mf-row-actions">

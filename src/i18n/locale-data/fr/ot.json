@@ -895,7 +895,10 @@
       "toolNotUsed": "Outil non utilisé : {{label}}",
       "partsNoneConfirmed": "Confirmé : aucune pièce utilisée",
       "partsNoneCleared": "Confirmation « aucune pièce » annulée"
-    }
+    },
+    "sectionInterruptions": "Interruptions",
+    "interruptionOngoing": "en cours",
+    "interruptionNoReason": "Motif non renseigné"
   },
   "subcontracting": {
     "title": "Sous-traitant",
