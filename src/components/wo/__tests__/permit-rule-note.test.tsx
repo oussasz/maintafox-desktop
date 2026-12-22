@@ -12,8 +12,9 @@ import { P } from "@shared/rbac/permissions.generated";
 
 vi.mock("react-i18next", () => ({
   useTranslation: () => ({
-    t: (key: string, opts?: Record<string, unknown>) =>
-      opts && Object.keys(opts).length > 0 ? `${key} ${JSON.stringify(opts)}` : key,
+    // The fallback text (`defaultValue`) is no value of the sentence: left out of what is shown.
+    t: (key: string, { defaultValue: _fallback, ...opts }: Record<string, unknown> = {}) =>
+      Object.keys(opts).length > 0 ? `${key} ${JSON.stringify(opts)}` : key,
     i18n: { language: "en" },
   }),
 }));
