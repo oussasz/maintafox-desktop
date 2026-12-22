@@ -296,6 +296,8 @@ export interface RecordRow {
   tone?: Tone | undefined;
   badge?: string | undefined;
   to: string;
+  /** A second record the row leads to (e.g. the breakdown order), with its own link. */
+  related?: { label: string; ariaLabel: string; to: string } | undefined;
 }
 
 /**
@@ -327,11 +329,11 @@ export function HomeRecordList(props: {
         aria-label={props.ariaLabel}
       >
         {props.rows.map((r) => (
-          <li key={r.key}>
+          <li key={r.key} className="flex items-stretch">
             <button
               type="button"
               onClick={() => void navigate(r.to)}
-              className="flex min-h-f34 w-full flex-wrap items-center gap-x-f13 gap-y-f5 px-f13 py-f8 text-start text-sm hover:bg-surface-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
+              className="flex min-h-f34 min-w-0 flex-1 flex-wrap items-center gap-x-f13 gap-y-f5 px-f13 py-f8 text-start text-sm hover:bg-surface-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
             >
               {/* Never narrower than the number (the text around it may break anywhere): what
                   stands beside it goes to a second line when the row is too short for both. */}
@@ -358,6 +360,7 @@ export function HomeRecordList(props: {
                 <ChevronRight className="h-f13 w-f13 shrink-0 text-text-muted" aria-hidden />
               </span>
             </button>
+            {r.related ? <RelatedLink {...r.related} /> : null}
           </li>
         ))}
       </ul>
@@ -369,6 +372,21 @@ export function HomeRecordList(props: {
         )
       ) : null}
     </div>
+  );
+}
+
+function RelatedLink(props: { label: string; ariaLabel: string; to: string }) {
+  const navigate = useNavigate();
+  return (
+    <button
+      type="button"
+      onClick={() => void navigate(props.to)}
+      aria-label={props.ariaLabel}
+      title={props.ariaLabel}
+      className="shrink-0 px-f13 text-xs text-text-secondary underline underline-offset-2 hover:bg-surface-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
+    >
+      {props.label}
+    </button>
   );
 }
 

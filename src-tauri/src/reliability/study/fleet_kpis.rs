@@ -81,10 +81,11 @@
 //!   Undefined when either is undefined.
 //! - MTBF, MTTR, mean repair person-hours and A_o are given only for windows of at least
 //!   [`MIN_RATE_WINDOW_DAYS`] days; shorter windows give counts only (`window_too_short`).
-//! - **Complete record** (data quality): a failure mode (a reference code), a cause or "cause not
-//!   determined", and a mechanism (the mechanism list holds its own "unknown" value). The coding of
-//!   the work order close-out is used where the failure record lacks it (the record is written at
-//!   close and the close-out coding may be completed after). Data quality = complete / records.
+//! - **Complete record** (data quality): a failure mode (a reference code) and a cause or "cause not
+//!   determined". The mechanism is optional: the records without one are counted for information
+//!   (`records_missing_mechanism`) and do not lower the figure. The coding of the work order
+//!   close-out is used where the failure record lacks it (the record is written at close and the
+//!   close-out coding may be completed after). Data quality = complete / records.
 
 use std::collections::HashMap;
 
@@ -228,12 +229,13 @@ pub(crate) const MODE_SQL: &str = "COALESCE(fe.failure_mode_id, wfd.failure_mode
 /// Cause coded: a cause, or "cause not determined" on the record or its close-out coding.
 pub(crate) const CAUSE_CODED_SQL: &str = "(COALESCE(fe.failure_cause_id, wfd.failure_cause_id) IS NOT NULL \
      OR COALESCE(fe.cause_not_determined, 0) = 1 OR COALESCE(wfd.cause_not_determined, 0) = 1)";
-/// Failure mechanism of a record (close-out coding as fallback).
+/// Failure mechanism of a record (close-out coding as fallback); optional, not in [`complete_sql`].
 pub(crate) const MECHANISM_SQL: &str = "COALESCE(fe.failure_mechanism_id, wfd.failure_mechanism_id)";
 
-/// The one completeness predicate (home card, quality page and its gap list).
+/// The one completeness predicate (home card, quality page and its gap list): a mode, and a cause
+/// or "cause not determined".
 pub(crate) fn complete_sql() -> String {
-    format!("({MODE_SQL} IS NOT NULL AND {CAUSE_CODED_SQL} AND {MECHANISM_SQL} IS NOT NULL)")
+    format!("({MODE_SQL} IS NOT NULL AND {CAUSE_CODED_SQL})")
 }
 
 /// Restore time of a record in hours (only meaningful when both times exist).

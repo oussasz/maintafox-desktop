@@ -1,8 +1,9 @@
 use sea_orm::{ConnectionTrait, DatabaseConnection, DbBackend, Statement, TransactionTrait};
 
+use crate::auth::scope::{access_map_now, AccessMap};
 use crate::di::queries::{create_intervention_request_in, DiCreateInput};
 use crate::errors::{AppError, AppResult};
-use crate::inspection::domain::InspectionAnomaly;
+use crate::inspection::domain::{InspectionAnomaly, InspectionCheckpoint};
 use crate::inspection::queries::get_inspection_checkpoint_by_id;
 use crate::inspection::results::map_anomaly;
 use crate::wo::domain::WoCreateInput;
@@ -90,6 +91,56 @@ fn assert_routable(a: &InspectionAnomaly) -> AppResult<()> {
     Ok(())
 }
 
+/// The equipment the follow-up is written on: the checkpoint's own, else the one the person chose
+/// (`chosen`). A checkpoint that has its equipment keeps it: another one is refused, never ignored.
+/// The checkpoint and its template are not changed.
+async fn follow_up_equipment(
+    conn: &impl ConnectionTrait,
+    cp: &InspectionCheckpoint,
+    chosen: Option<i64>,
+) -> AppResult<i64> {
+    let equipment_id = match (cp.asset_id, chosen) {
+        (Some(own), None) => return Ok(own),
+        (Some(own), Some(id)) if id == own => return Ok(own),
+        (Some(_), Some(_)) => {
+            return Err(AppError::ValidationFailed(vec![format!(
+                "GATE_INSP_ANOMALY_EQUIPMENT_MISMATCH: checkpoint {} already has its equipment; the follow-up is \
+                 written on that one.",
+                cp.checkpoint_code
+            )]))
+        }
+        (None, Some(id)) => id,
+        (None, None) => {
+            return Err(AppError::ValidationFailed(vec![format!(
+                "GATE_INSP_ANOMALY_NO_EQUIPMENT: checkpoint {} has no equipment; choose the equipment of the request \
+                 or work order.",
+                cp.checkpoint_code
+            )]))
+        }
+    };
+    conn.query_one(Statement::from_sql_and_values(
+        DbBackend::Sqlite,
+        "SELECT id FROM equipment WHERE id = ? AND deleted_at IS NULL",
+        [equipment_id.into()],
+    ))
+    .await?
+    .ok_or_else(|| AppError::NotFound {
+        entity: "Equipment".into(),
+        id: equipment_id.to_string(),
+    })?;
+    Ok(equipment_id)
+}
+
+/// Where `user_id` holds each right now: a chosen equipment is judged at its site, as the request
+/// and work-order forms are (`di::access`, `wo::access`).
+async fn rights_of(conn: &impl ConnectionTrait, user_id: i64) -> AppResult<AccessMap> {
+    let user_id =
+        i32::try_from(user_id).map_err(|e| AppError::Internal(anyhow::anyhow!("follow-up author id: {e}")))?;
+    access_map_now(conn, user_id).await
+}
+
+/// `chosen_equipment_id`: the equipment chosen by the person, only for a checkpoint without one
+/// ([`follow_up_equipment`]).
 pub async fn route_inspection_anomaly_to_di(
     db: &DatabaseConnection,
     anomaly_id: i64,
@@ -97,6 +148,7 @@ pub async fn route_inspection_anomaly_to_di(
     submitter_user_id: i64,
     title_override: Option<String>,
     description_override: Option<String>,
+    chosen_equipment_id: Option<i64>,
 ) -> AppResult<(crate::di::domain::InterventionRequest, InspectionAnomaly)> {
     // The request and its link to the anomaly commit together (audit finding AU-71).
     let txn = db.begin().await?;
@@ -127,12 +179,7 @@ pub async fn route_inspection_anomaly_to_di(
             entity: "InspectionCheckpoint".into(),
             id: checkpoint_id.to_string(),
         })?;
-    let Some(asset_id) = cp.asset_id else {
-        return Err(AppError::ValidationFailed(vec![format!(
-            "GATE_INSP_ANOMALY_NO_EQUIPMENT: checkpoint {} has no equipment; a request needs one.",
-            cp.checkpoint_code
-        )]));
-    };
+    let asset_id = follow_up_equipment(&txn, &cp, chosen_equipment_id).await?;
     let node_row = txn
         .query_one(Statement::from_sql_and_values(
             DbBackend::Sqlite,
@@ -150,6 +197,10 @@ pub async fn route_inspection_anomaly_to_di(
             "GATE_INSP_EQUIPMENT_NO_LOCATION: the equipment has no installation location; a request needs one.".into(),
         ]));
     };
+    if cp.asset_id.is_none() {
+        let rights = rights_of(&txn, submitter_user_id).await?;
+        crate::di::access::check_create_at(&txn, &rights, org_node_id, asset_id).await?;
+    }
 
     let title = required_title(title_override)?;
     let description = description_override
@@ -194,6 +245,7 @@ pub async fn route_inspection_anomaly_to_di(
     Ok((di, updated))
 }
 
+/// `chosen_equipment_id`: as for [`route_inspection_anomaly_to_di`].
 pub async fn route_inspection_anomaly_to_wo(
     db: &DatabaseConnection,
     anomaly_id: i64,
@@ -202,6 +254,7 @@ pub async fn route_inspection_anomaly_to_wo(
     type_code: String,
     title_override: Option<String>,
     description_override: Option<String>,
+    chosen_equipment_id: Option<i64>,
 ) -> AppResult<(crate::wo::domain::WorkOrder, InspectionAnomaly)> {
     // The work order and its link to the anomaly commit together (audit finding AU-71).
     let txn = db.begin().await?;
@@ -251,13 +304,11 @@ pub async fn route_inspection_anomaly_to_wo(
             id: checkpoint_id.to_string(),
         })?;
     // A work order is always on an equipment (`wo::queries` refuses orphan work orders).
+    let equipment_id = Some(follow_up_equipment(&txn, &cp, chosen_equipment_id).await?);
     if cp.asset_id.is_none() {
-        return Err(AppError::ValidationFailed(vec![format!(
-            "GATE_INSP_ANOMALY_NO_EQUIPMENT: checkpoint {} has no equipment; a work order needs one.",
-            cp.checkpoint_code
-        )]));
+        let rights = rights_of(&txn, creator_user_id).await?;
+        crate::wo::access::check_create_at(&txn, &rights, None, equipment_id).await?;
     }
-    let equipment_id = cp.asset_id;
 
     let title = required_title(title_override)?;
     let description = description_override

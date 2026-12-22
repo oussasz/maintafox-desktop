@@ -358,8 +358,8 @@ pub async fn build_overview_kpis(
     ));
 
     // Critical assets down (`assets::taxonomy_reference::CRITICAL_DOWN_SQL`: most critical level
-    // of Données de référence, status tagged `down`). Asset status is not kept per instant, so
-    // there is no baseline.
+    // of Données de référence, status tagged `down` or stopped by a breakdown order). Asset status
+    // is not kept per instant, so there is no baseline.
     let crit_now = if perms.can_eq {
         count_scalar(
             db,

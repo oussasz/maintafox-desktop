@@ -441,12 +441,12 @@ pub async fn build_dataset_with(
                     if di_lead.is_some() {
                         flags.push("di_earlier".to_string());
                     }
+                    // Same completeness as `fleet_kpis::complete_sql`: the mechanism is optional, and a
+                    // cause closed as "not determined" has none, so its absence is not a point to check.
                     if f.mode_id.is_none() {
                         flags.push("mode_missing".to_string());
                     } else if f.cause_id.is_none() && !f.cause_nd {
                         flags.push("cause_missing".to_string());
-                    } else if f.mechanism_label.is_none() {
-                        flags.push("mechanism_missing".to_string());
                     }
                     if start.is_none() {
                         flags.push("no_known_start".to_string());

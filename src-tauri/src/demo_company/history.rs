@@ -1805,6 +1805,7 @@ impl Inspection {
                 inspector,
                 Some("Anomalie relevée en ronde d'inspection".into()),
                 None,
+                None,
             )
             .await?;
             ctx.count("anomalies d'inspection transmises en DI", 1);

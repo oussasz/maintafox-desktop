@@ -4,7 +4,12 @@ import { beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 
 import enCommon from "@/i18n/en/common.json";
 import enReliability from "@/i18n/locale-data/en/reliability.json";
-import type { ReliabilityStudy, StudyDataset } from "@/services/reliability-study-service";
+import type {
+  DataCheck,
+  ReliabilityStudy,
+  StudyDataset,
+  StudyRecord,
+} from "@/services/reliability-study-service";
 import { useLocaleStore } from "@/stores/locale-store";
 import { mockInvoke } from "@/test/mocks/tauri";
 
@@ -287,6 +292,33 @@ describe("DataWorkspace cards and panel", () => {
     ).not.toBeInTheDocument();
     fireEvent.click(within(card("records")).getByRole("button", { name: "To check (1)" }));
     expect(useBox("OT-2025-0412")).toBeInTheDocument();
+  });
+
+  it("does not ask for the mechanism of a failure closed with its cause not determined", () => {
+    const [failure, pm] = dataset.records as [StudyRecord, StudyRecord];
+    const undetermined: StudyRecord = {
+      ...failure,
+      failure_cause_label: null,
+      failure_mechanism_label: null,
+      cause_not_determined: true,
+      flags: [],
+    };
+    render(<Harness ds={{ ...dataset, records: [undetermined, pm], checks: [] }} />);
+    expect(
+      within(recordsTable()).getByText("BRD Bearing seizure · cause not determined"),
+    ).toBeInTheDocument();
+    expect(within(card("records")).getByRole("button", { name: "To check (0)" })).toBeVisible();
+    expect(within(recordsTable()).queryByText("To check")).not.toBeInTheDocument();
+    expect(within(card("checks")).getByText("Nothing to report.")).toBeInTheDocument();
+  });
+
+  it("asks only for the cause when it is the coding that is missing", () => {
+    const [check] = dataset.checks as [DataCheck];
+    render(<Harness ds={{ ...dataset, checks: [{ ...check, kind: "cause_missing" }] }} />);
+    const checks = within(card("checks"));
+    expect(checks.getByText("OT-2025-0412: cause not coded")).toBeInTheDocument();
+    expect(checks.getByText("The mode is coded without the ISO 14224 cause.")).toBeInTheDocument();
+    expect(checks.getByRole("button", { name: "Open the WO close-out" })).toBeInTheDocument();
   });
 
   it("draws one mark per record on the timeline and selects a record from a mark", () => {

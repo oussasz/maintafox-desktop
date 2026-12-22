@@ -1789,16 +1789,18 @@ Module:
 Assets / Overview
 
 Description:
-Count of criticality-A (or equivalent) equipment in down / out-of-service lifecycle states.
+Count of the equipment at the most critical level that is down: by its status, or because a breakdown keeps the machine stopped. The equipment status never changes by itself. An equipment counts once, whatever its number of orders.
 
 Formula:
-COUNT equipment WHERE criticality = critical AND lifecycle_status indicates down/out-of-service
+COUNT equipment WHERE not deleted AND criticality = first level of `EQUIPMENT.CRITICALITY` AND (status tagged `down` in `EQUIPMENT.STATUS` OR stopped by a breakdown) — `CRITICAL_DOWN_SQL` (`assets/taxonomy_reference.rs`)
+
+Stopped by a breakdown: not retired, and a work order with `is_depannage` = 1 and `machine_stopped` = 1, not closed or cancelled, whose return to service is not confirmed. It ends at the first of: a verification `pass` with `return_to_service_confirmed` = 1 made at or after `actual_end`; closed; cancelled. Completed ("Terminé") alone does not end it; waiting for a permit and on hold count; a reopened order counts again.
 
 Inputs:
-- Equipment criticality reference, lifecycle_status
+- Equipment criticality and status (Données de référence), breakdown work orders, their verifications
 
 Required fields:
-- criticality_code / ref, lifecycle_status
+- criticality ref, status ref; `is_depannage`, `machine_stopped`, status, `actual_end`; verification result, `return_to_service_confirmed`, `verified_at`
 
 Semantic key:
 `CRITICAL_DOWN`
@@ -1820,7 +1822,8 @@ Stable band:
 
 Displayed:
 - Vue d'ensemble Overview strip (when enabled)
-- Home « À traiter maintenant » block (2026-12): `get_home_supervision.assets.critical_down`, with the stopped critical equipment as tiles (code, name, status label)
+- Home « À traiter maintenant » block (2026-12): `get_home_supervision.assets.critical_down`, with the stopped critical equipment as tiles (code, name, status label or « Arrêté (panne) » with its breakdown order)
+- The equipment page's "down" tile is another figure: it counts the status only (`STATUS_DOWN_SQL`)
 
 Status:
 Partial
@@ -1836,7 +1839,7 @@ Module:
 Reliability / Overview / Analytique
 
 Description:
-Share of the unplanned failure records of the scope that are completely coded: a failure mode, a cause or "cause not determined", and a mechanism (the close-out coding is used where the record lacks it). Same predicate and filters on the RAMS home card, the RAMS data-quality page, the Analytique hub and the Vue d'ensemble (`study::fleet_kpis::complete_sql`).
+Share of the unplanned failure records of the scope that are completely coded: a failure mode, and a cause or "cause not determined" (the close-out coding is used where the record lacks it). The mechanism is optional: the records without one are shown for information and do not lower the figure. Same predicate and filters on the RAMS home card, the RAMS data-quality page, the Analytique hub and the Vue d'ensemble (`study::fleet_kpis::complete_sql`).
 
 The stored snapshot `data_quality_score` is a sample-size score (1 when the failure count reaches the minimum sample, less below), not data quality: the Analytique hub shows its mean as "Taille d'échantillon" (en "Sample size"), from the snapshots, and never calls it quality.
 
@@ -1850,7 +1853,10 @@ Inputs:
 - Real failures only ("vraie panne", F4, migration 304): a closed work order raises its failure record only when `work_orders.is_failure` makes it one (`wo::types::effective_is_failure`: corrective nature, not declared "pas une vraie panne" at the close or by `set_work_order_failure_flag`; undecided = failure; a work order whose failure record exists stays a failure, `wo::types::stored_failure_sql`). Back-filled closed work orders keep their records, so past figures do not move.
 
 Required fields:
-- failure mode, cause / cause not determined, mechanism
+- failure mode, cause / cause not determined
+
+Optional fields:
+- mechanism (counted for information only)
 
 Semantic key:
 `DATA_QUALITY`
@@ -2572,7 +2578,7 @@ Module:
 Reliability (RAMS)
 
 Description:
-Share of the scope's unplanned downtime hours caused by the equipment with the most downtime over the window. Answers "which equipment costs me the most stops": the Pareto view of RAMS "Mauvais acteurs" (`/reliability/bad-actors?view=pareto`, bars per equipment + cumulative share, 80 % mark).
+Share of the scope's unplanned downtime hours caused by the equipment with the most downtime over the window. Answers "which equipment costs me the most stops": the Pareto view of RAMS "Équipements pénalisants" (`/reliability/bad-actors?view=pareto`, bars per equipment + cumulative share, 80 % mark).
 
 Formula:
 Cumulative Σ downtime_share of the rows of the fleet ranking ordered by downtime (desc)
@@ -2586,10 +2592,10 @@ Required fields:
 - `failure_events` unplanned records with their downtime (as for KPI-033 / KPI-034)
 
 Displayed:
-- RAMS "Mauvais acteurs", Pareto view
+- RAMS "Équipements pénalisants", Pareto view
 
 Derived metrics:
-- Per-class MTBF / MTTR / A_o (RAMS "Mauvais acteurs", view "Par classe"): the KPI-033/034/A_o calculation run once per equipment class of the scope, so classes are compared instead of read as one fleet average.
+- Per-class MTBF / MTTR / A_o (RAMS "Équipements pénalisants", view "Par classe"): the KPI-033/034/A_o calculation run once per equipment class of the scope, so classes are compared instead of read as one fleet average.
 
 Status:
 Implemented

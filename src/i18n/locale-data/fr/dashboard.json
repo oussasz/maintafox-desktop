@@ -390,6 +390,8 @@
         "openWo": "Ordre ouvert : {{code}} ({{status}}), depuis le {{since}}",
         "openWoUnavailable": "Ordre ouvert : information indisponible pour le moment",
         "noOpenWo": "Aucun OT ouvert sur cet équipement",
+        "stoppedByBreakdown": "Arrêté (panne)",
+        "breakdownWo": "OT de dépannage : {{code}}",
         "createWoFor": "Créer un OT pour {{code}}",
         "openRecord": "Ouvrir la fiche",
         "criticality": "Criticité : {{level}}"
@@ -444,7 +446,7 @@
       "permitsExpiring": "Permis ouverts dont l'expiration tombe dans le délai d'alerte de la règle « Permis bientôt expiré » (Données de référence → Notifications) ; aucun lorsque la règle est désactivée.",
       "permitsExpired": "Permis ouverts (délivrés, actifs, suspendus ou à revalider) dont l'expiration est passée.",
       "locks": "Points d'isolement posés dont la dépose n'est pas encore vérifiée, quel que soit le statut du permis.",
-      "criticalDown": "Équipements du niveau de criticité le plus élevé de la liste de référence ({{level}}) dont le statut est marqué « à l'arrêt » ({{statuses}}).",
+      "criticalDown": "Équipements du niveau de criticité le plus élevé de la liste de référence ({{level}}) dont le statut est marqué « à l'arrêt » ({{statuses}}), ou arrêtés par une panne : un OT de dépannage avec « Machine arrêtée », jusqu'à la vérification qui confirme la remise en service, la clôture ou l'annulation de l'OT. Un OT « Terminé » ne suffit pas.",
       "diOpenByStatus": "Demandes ni clôturées ni transformées en OT, par statut, avec leur âge moyen depuis la soumission (le chiffre de la page DI).",
       "chartDi": "Demandes soumises ce jour-là.",
       "chartWo": "OT clôturés ce jour-là.",

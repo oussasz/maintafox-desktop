@@ -1,9 +1,9 @@
 //! Data quality of the reliability module (replaces the former "foundation" screen): what keeps
 //! failure records out of the analyses, with the record to open for each point.
 //!
-//! - failure records of the period / class / site not completely coded (mode, cause or "not
-//!   determined", mechanism — ISO 14224), with the predicate of the RAMS home card
-//!   (`fleet_kpis::complete_sql`); those raised from a work order are listed;
+//! - failure records of the period / class / site not completely coded (mode, and cause or "not
+//!   determined"), with the predicate of the RAMS home card (`fleet_kpis::complete_sql`); those
+//!   raised from a work order are listed. The mechanism (ISO 14224) is optional: only counted;
 //! - equipment with failures and no operating-hours data (meter, runtime log, schedule);
 //! - the remaining issues of `v_ram_data_quality_issues` (small samples, inspection coverage),
 //!   which a reliability manager can dismiss.
@@ -17,8 +17,7 @@ use crate::reliability::queries;
 use crate::reliability::study::clock::load_clock;
 use crate::reliability::study::domain::FilterOption;
 use crate::reliability::study::fleet_kpis::{
-    complete_sql, filter_options, load_asset_aggs, scope_from_sql, AssetAgg, CodingCounts, FleetScope, CAUSE_CODED_SQL,
-    MODE_SQL,
+    complete_sql, filter_options, load_asset_aggs, scope_from_sql, AssetAgg, CodingCounts, FleetScope, MODE_SQL,
 };
 use crate::reliability::study::store::{get, opt_i64};
 
@@ -29,7 +28,7 @@ pub struct WoCodingGap {
     pub equipment_id: Option<i64>,
     pub asset_code: Option<String>,
     pub closed_at: Option<String>,
-    /// `mode_missing` | `cause_missing` | `mechanism_missing`.
+    /// `mode_missing` | `cause_missing`.
     pub gap: String,
 }
 
@@ -59,12 +58,13 @@ pub struct DataQualityView {
     pub coding_gaps: Vec<WoCodingGap>,
     pub no_operating_hours: Vec<EquipmentGap>,
     pub review_issues: Vec<ReviewIssue>,
-    /// Failure records of the scope and those fully coded (mode, cause or not determined,
-    /// mechanism) — the same predicate and numbers as the RAMS home card.
+    /// Failure records of the scope and those fully coded (mode, and cause or not determined) —
+    /// the same predicate and numbers as the RAMS home card.
     pub records: i64,
     pub records_complete: i64,
     pub records_missing_mode: i64,
     pub records_missing_cause: i64,
+    /// For information: the mechanism is optional.
     pub records_missing_mechanism: i64,
     /// Filter choices (org nodes holding equipment, equipment classes in use).
     pub org_nodes: Vec<FilterOption>,
@@ -93,8 +93,8 @@ pub struct DataQualityFilter {
 }
 
 /// The worklist of a scope. Its counts and its coding-gap list use the completeness predicate of
-/// `fleet_kpis` (mode + cause or "not determined" + mechanism), so the RAMS home card and this page
-/// agree under the same filters.
+/// `fleet_kpis` (mode + cause or "not determined"), so the RAMS home card and this page agree under
+/// the same filters.
 pub async fn data_quality(
     db: &DatabaseConnection,
     filter: &DataQualityFilter,
@@ -112,7 +112,7 @@ pub async fn data_quality(
     let coding = CodingCounts::of(&aggs);
 
     // Incomplete records that came from a work order (the record to open), latest closed first;
-    // the gap named is the first missing of mode, cause, mechanism.
+    // the gap named is the first missing of mode, cause.
     let mut binds = scope.binds();
     binds.push(MAX_ROWS.into());
     let gaps = db
@@ -121,8 +121,7 @@ pub async fn data_quality(
             format!(
                 "SELECT wo.id, wo.code, wo.closed_at, fe.equipment_id, e.asset_id_code,
                         CASE WHEN {MODE_SQL} IS NULL THEN 'mode_missing'
-                             WHEN NOT {CAUSE_CODED_SQL} THEN 'cause_missing'
-                             ELSE 'mechanism_missing' END AS gap
+                             ELSE 'cause_missing' END AS gap
                  {from} AND wo.id IS NOT NULL AND NOT {complete}
                  ORDER BY datetime(wo.closed_at) DESC, wo.id DESC LIMIT ?",
                 from = scope_from_sql(),

@@ -8,7 +8,10 @@ use serde::Serialize;
 use super::{decode, one_row, period_first_day, period_window, urgency_rank_sql, ITEM_LIMIT};
 use crate::analytics::as_of::instant;
 use crate::analytics::smrp;
-use crate::assets::taxonomy_reference::{CRITICAL_DOWN_SQL, DOMAIN_CRITICALITY, DOMAIN_STATUS, STATUS_TAG_DOWN};
+use crate::assets::taxonomy_reference::{
+    BREAKDOWN_STOPPED_SQL, BREAKDOWN_STOP_ORDERS_SQL, CRITICAL_DOWN_SQL, DOMAIN_CRITICALITY, DOMAIN_STATUS,
+    STATUS_TAG_DOWN,
+};
 use crate::di::queries::DiQueueCounts;
 use crate::di::stats::{DiSlaClosingOutcome, DiSlaOpenSplit, DiStatsFilter};
 use crate::errors::AppResult;
@@ -144,10 +147,17 @@ pub struct AssetItem {
     pub asset_code: String,
     pub name: String,
     pub status_label: Option<String>,
+    /// A breakdown order keeps the machine stopped (`BREAKDOWN_STOPPED_SQL`), whatever its status.
+    pub stopped_by_breakdown: bool,
+    /// That order, the oldest breakdown when there are several; `None` without the right to view
+    /// work orders.
+    pub breakdown_wo_id: Option<i64>,
+    pub breakdown_wo_code: Option<String>,
 }
 
 /// Critical assets down (`assets::taxonomy_reference::CRITICAL_DOWN_SQL`): the most critical
-/// level of the criticality list and a status tagged `down`, both from Données de référence.
+/// level of the criticality list, and a status tagged `down` (both from Données de référence) or
+/// a breakdown order that keeps the machine stopped.
 #[derive(Debug, Clone, Serialize, PartialEq, Eq)]
 pub struct SupervisionAssets {
     pub critical_down: i64,
@@ -394,7 +404,15 @@ pub async fn safety(db: &DatabaseConnection, now: DateTime<Utc>) -> AppResult<Su
     })
 }
 
-pub async fn assets(db: &DatabaseConnection) -> AppResult<SupervisionAssets> {
+/// `may_view_orders`: the person may view work orders (the breakdown order is then named).
+pub async fn assets(db: &DatabaseConnection, may_view_orders: bool) -> AppResult<SupervisionAssets> {
+    let breakdown_order = |column: &str| {
+        format!(
+            "(SELECT {column} {BREAKDOWN_STOP_ORDERS_SQL} \
+              ORDER BY datetime(COALESCE(bw.breakdown_at, bw.created_at)) ASC, bw.id ASC LIMIT 1)"
+        )
+    };
+    let (breakdown_id, breakdown_code) = (breakdown_order("bw.id"), breakdown_order("bw.code"));
     let count_row = one_row(
         db.query_one(Statement::from_string(
             DbBackend::Sqlite,
@@ -408,7 +426,9 @@ pub async fn assets(db: &DatabaseConnection) -> AppResult<SupervisionAssets> {
             DbBackend::Sqlite,
             format!(
                 "SELECT e.id, e.asset_id_code, e.name, \
-                        (SELECT st.label FROM reference_values st WHERE st.id = e.equipment_status_ref_id) AS status_label \
+                        (SELECT st.label FROM reference_values st WHERE st.id = e.equipment_status_ref_id) AS status_label, \
+                        {BREAKDOWN_STOPPED_SQL} AS stopped_by_breakdown, \
+                        {breakdown_id} AS breakdown_wo_id, {breakdown_code} AS breakdown_wo_code \
                  FROM equipment e WHERE {CRITICAL_DOWN_SQL} \
                  ORDER BY e.asset_id_code ASC, e.id ASC LIMIT {ITEM_LIMIT}"
             ),
@@ -449,6 +469,17 @@ pub async fn assets(db: &DatabaseConnection) -> AppResult<SupervisionAssets> {
                     asset_code: decode(r, "asset_id_code")?,
                     name: decode(r, "name")?,
                     status_label: decode(r, "status_label")?,
+                    stopped_by_breakdown: decode::<i64>(r, "stopped_by_breakdown")? == 1,
+                    breakdown_wo_id: if may_view_orders {
+                        decode(r, "breakdown_wo_id")?
+                    } else {
+                        None
+                    },
+                    breakdown_wo_code: if may_view_orders {
+                        decode(r, "breakdown_wo_code")?
+                    } else {
+                        None
+                    },
                 })
             })
             .collect::<AppResult<Vec<_>>>()?,
@@ -485,6 +516,10 @@ pub async fn build_supervision(
         } else {
             None
         },
-        assets: if access.assets { Some(assets(db).await?) } else { None },
+        assets: if access.assets {
+            Some(assets(db, access.work_orders).await?)
+        } else {
+            None
+        },
     })
 }

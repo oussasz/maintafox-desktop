@@ -232,12 +232,43 @@ const supervision: HomeSupervision = {
     critical_down: 1,
     criticality_label: "A",
     down_status_labels: ["Out of service"],
-    items: [{ id: 9, asset_code: "P-101", name: "Pump", status_label: "Out of service" }],
+    items: [
+      {
+        id: 9,
+        asset_code: "P-101",
+        name: "Pump",
+        status_label: "Out of service",
+        stopped_by_breakdown: false,
+        breakdown_wo_id: null,
+        breakdown_wo_code: null,
+      },
+    ],
+  },
+};
+
+const stoppedByBreakdown: HomeSupervision = {
+  ...supervision,
+  assets: {
+    critical_down: 1,
+    criticality_label: "A",
+    down_status_labels: ["Out of service"],
+    items: [
+      {
+        id: 9,
+        asset_code: "P-101",
+        name: "Pump",
+        status_label: "In service",
+        stopped_by_breakdown: true,
+        breakdown_wo_id: 31,
+        breakdown_wo_code: "OT-31",
+      },
+    ],
   },
 };
 
 describe("HomeSupervisionPanel", () => {
   beforeEach(() => {
+    perms.denied = new Set();
     svc.getHomeSupervision.mockReset();
     followUp.listRepeatFailureAssets.mockReset();
     followUp.listRepeatFailureAssets.mockResolvedValue({
@@ -306,6 +337,20 @@ describe("HomeSupervisionPanel", () => {
     expect(screen.getByTestId("where").textContent).toBe("/equipment/9");
   });
 
+  it("shows a breakdown stop with a link to its order, for a reader of work orders only", async () => {
+    svc.getHomeSupervision.mockResolvedValue(stoppedByBreakdown);
+    const { unmount } = renderAt(<HomeSupervisionPanel />);
+    expect(await screen.findByText("home.supervision.assets.stoppedByBreakdown")).toBeTruthy();
+    fireEvent.click(screen.getByText("OT-31"));
+    expect(screen.getByTestId("where").textContent).toBe("/work-orders?openWo=31");
+    unmount();
+
+    perms.denied = new Set([P.OT_VIEW]);
+    renderAt(<HomeSupervisionPanel />);
+    expect(await screen.findByText("home.supervision.assets.stoppedByBreakdown")).toBeTruthy();
+    expect(screen.queryByText("OT-31")).toBeNull();
+  });
+
   it("says so when no module of the panel is open to the user", async () => {
     svc.getHomeSupervision.mockResolvedValue({
       ...supervision,
@@ -357,6 +402,31 @@ describe("HomeAttentionPanel", () => {
     fireEvent.click(toApprove as HTMLButtonElement);
     expect(screen.getByTestId("where").textContent).toBe("/requests?queue=to_approve");
     expect(critical?.textContent).toContain("1");
+  });
+
+  it("says a machine is stopped by a breakdown and opens its order, even completed", async () => {
+    svc.getHomeSupervision.mockResolvedValue(stoppedByBreakdown);
+    renderAt(<HomeAttentionPanel />);
+    const figure = (await screen.findByText("home.attention.criticalDown")).closest("button");
+    expect(figure?.textContent).toContain(
+      "Out of service · home.supervision.assets.stoppedByBreakdown",
+    );
+    const detail = screen.getByTestId("home-equipment-detail");
+    expect(detail.textContent).toContain("home.supervision.assets.stoppedByBreakdown");
+    expect(detail.textContent).not.toContain("In service");
+    expect(wosvc.listWos).not.toHaveBeenCalled();
+    expect(screen.queryByText("home.supervision.assets.noOpenWo")).toBeNull();
+    fireEvent.click(screen.getByTestId("home-equipment-breakdown-wo"));
+    expect(screen.getByTestId("where").textContent).toBe("/work-orders?openWo=31");
+  });
+
+  it("does not link the breakdown order without the right to view work orders", async () => {
+    perms.denied = new Set([P.OT_VIEW]);
+    svc.getHomeSupervision.mockResolvedValue(stoppedByBreakdown);
+    renderAt(<HomeAttentionPanel />);
+    const detail = await screen.findByTestId("home-equipment-detail");
+    expect(detail.textContent).toContain("home.supervision.assets.stoppedByBreakdown");
+    expect(screen.queryByTestId("home-equipment-breakdown-wo")).toBeNull();
   });
 
   it("says the open work order is unavailable when its read fails, never 'none'", async () => {
