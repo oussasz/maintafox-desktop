@@ -1642,19 +1642,22 @@ async fn sync_centre_state(db: &DatabaseConnection) -> Option<String> {
     .await
 }
 
-fn assert_refused_for_the_password<T: std::fmt::Debug>(result: crate::errors::AppResult<T>) {
+const PASSWORD_DIFFERS: &str = "GATE_SYNC_OWN_ACCOUNT_PASSWORD_DIFFERS";
+const ACCOUNT_UNUSABLE: &str = "GATE_SYNC_OWN_ACCOUNT_UNUSABLE";
+
+fn assert_refused<T: std::fmt::Debug>(result: crate::errors::AppResult<T>, code: &str) {
     match result {
-        Err(crate::errors::AppError::ValidationFailed(errors)) => assert!(
-            errors[0].starts_with("GATE_SYNC_OWN_ACCOUNT_PASSWORD_DIFFERS: "),
-            "{errors:?}"
-        ),
+        Err(crate::errors::AppError::ValidationFailed(errors)) => {
+            assert_eq!(errors[0].split(':').next(), Some(code), "{errors:?}");
+        }
         other => panic!("refused expected: {other:?}"),
     }
 }
 
 /// The user's password changed on another PC while their profile was edited here. The server would
-/// refuse the key made here with the old password, so they cannot keep this PC's version, from either
-/// conflict, and nothing is written. Taking the server's version, they sign in with the new password
+/// refuse the key made here with the old password, so they can neither keep this PC's version nor
+/// dismiss the conflict, from either conflict, and nothing is written. Escalated, the conflict stays
+/// open. Taking the server's version, they sign in with the new password
 /// and their work is sent.
 #[tokio::test]
 async fn keeping_ones_own_account_over_another_password_is_refused() {
@@ -1686,7 +1689,9 @@ async fn keeping_ones_own_account_over_another_password_is_refused() {
         .expect("conflicts");
     assert!(conflicts.iter().any(|c| c.id == refused.id));
     for conflict in conflicts.iter().filter(|c| c.entity_type == ACCOUNT) {
-        assert_refused_for_the_password(resolve_as(&db, USER, conflict, "accept_local").await);
+        for action in ["accept_local", "dismiss"] {
+            assert_refused(resolve_as(&db, USER, conflict, action).await, PASSWORD_DIFFERS);
+        }
     }
     assert_eq!(sync_centre_state(&db).await, before, "nothing written");
     // What the refusal avoids: the key made with the old password is not taken.
@@ -1697,6 +1702,11 @@ async fn keeping_ones_own_account_over_another_password_is_refused() {
         Some(EnrolOutcome::Refused)
     );
 
+    let refused = resolve_as(&db, USER, &refused, "retry_later")
+        .await
+        .expect("retry later");
+    let refused = resolve_as(&db, USER, &refused, "escalate").await.expect("escalate");
+    assert_eq!(refused.status, "escalated");
     resolve_as(&db, USER, &refused, "accept_remote")
         .await
         .expect("take theirs");
@@ -1718,6 +1728,106 @@ async fn keeping_ones_own_account_over_another_password_is_refused() {
     accepted.sort();
     assert_eq!(accepted, sent(&[(ACCOUNT, new.as_str()), (RECORD, new.as_str())]));
     assert_eq!(sign_out_and_in(&db, NEW_PASSWORD, NEW_HASH).await, new, "kept");
+    signing_keys::release_session_keys();
+}
+
+/// Leaves the server's version of `USER`'s account only in the conflict of the answer, as when the
+/// page that brings the row comes later.
+async fn forget_received_account(db: &DatabaseConnection) {
+    exec(
+        db,
+        "DELETE FROM sync_conflicts WHERE entity_type = 'user_accounts' AND conflict_type <> 'SERVER_CONFLICT'",
+        vec![],
+    )
+    .await;
+    exec(
+        db,
+        "DELETE FROM sync_inbox WHERE entity_type = 'user_accounts' AND entity_sync_id = ?",
+        vec![USER.into()],
+    )
+    .await;
+}
+
+/// The same when only the conflict holds the server's version.
+#[tokio::test]
+async fn the_version_a_conflict_carries_is_enough_to_refuse() {
+    let db = started_device_db().await;
+    let (old, _row) = signed_in_with_key(&db, true).await;
+    let mut server = KeyServer::knowing(&[&old]);
+    edit_profile(&db, "Edited here").await;
+    let conflict = server.refuse_own_edit(&db, &[("password_hash", NEW_HASH)]).await;
+    forget_received_account(&db).await;
+    let before = sync_centre_state(&db).await;
+    assert!(before.is_some());
+    for action in ["accept_local", "dismiss"] {
+        assert_refused(resolve_as(&db, USER, &conflict, action).await, PASSWORD_DIFFERS);
+    }
+    assert_eq!(sync_centre_state(&db).await, before, "nothing written");
+    signing_keys::release_session_keys();
+}
+
+/// The profile alone was edited elsewhere, the password is the same: the user keeps their version, and
+/// it is sent with the key they have.
+#[tokio::test]
+async fn keeping_ones_own_account_with_the_same_password_is_allowed() {
+    let db = started_device_db().await;
+    let (old, _row) = signed_in_with_key(&db, true).await;
+    let mut server = KeyServer::knowing(&[&old]);
+    edit_profile(&db, "Edited here").await;
+    let conflict = server
+        .refuse_own_edit(&db, &[("display_name", "Edited elsewhere")])
+        .await;
+    resolve_as(&db, USER, &conflict, "accept_local")
+        .await
+        .expect("keep mine");
+    assert_eq!(server.exchange(&db).await, sent(&[(ACCOUNT, old.as_str())]));
+    assert_eq!(
+        sign_out_and_in(&db, FIRST_PASSWORD, FIRST_HASH).await,
+        old,
+        "nothing revoked"
+    );
+    signing_keys::release_session_keys();
+}
+
+/// The account was disabled, deleted or left without a password on the server, which then takes no key
+/// of the user: same refusals, with what to do then.
+#[tokio::test]
+async fn keeping_ones_own_account_unusable_on_the_server_is_refused() {
+    let db = started_device_db().await;
+    let (old, _row) = signed_in_with_key(&db, true).await;
+    let mut server = KeyServer::knowing(&[&old]);
+    edit_profile(&db, "Edited here").await;
+    let conflict = server
+        .refuse_own_edit(&db, &[("display_name", "Edited elsewhere")])
+        .await;
+    forget_received_account(&db).await;
+    let payload = conflict.inbound_payload_json.clone().expect("the server's version");
+    for (key, value) in [
+        ("is_active", serde_json::json!(0)),
+        ("deleted_at", serde_json::json!("2026-02-01T00:00:00Z")),
+        ("password_hash", serde_json::Value::Null),
+        ("operation", serde_json::json!("delete")),
+    ] {
+        let mut theirs: serde_json::Value = serde_json::from_str(&payload).expect("payload");
+        let mut operation = "upsert";
+        if key == "operation" {
+            operation = "delete";
+        } else {
+            theirs[key] = value;
+        }
+        exec(
+            &db,
+            "UPDATE sync_conflicts SET operation = ?, inbound_payload_json = ? WHERE id = ?",
+            vec![operation.into(), theirs.to_string().into(), conflict.id.into()],
+        )
+        .await;
+        let before = sync_centre_state(&db).await;
+        assert!(before.is_some());
+        for action in ["accept_local", "dismiss"] {
+            assert_refused(resolve_as(&db, USER, &conflict, action).await, ACCOUNT_UNUSABLE);
+        }
+        assert_eq!(sync_centre_state(&db).await, before, "{key}: nothing written");
+    }
     signing_keys::release_session_keys();
 }
 
@@ -1767,7 +1877,10 @@ async fn sending_ones_own_account_again_over_another_password_is_refused() {
 
     let before = sync_centre_state(&db).await;
     assert!(before.is_some());
-    assert_refused_for_the_password(super::queries::replay_sync_failures(&db, user_id(&db).await, again("own")).await);
+    assert_refused(
+        super::queries::replay_sync_failures(&db, user_id(&db).await, again("own")).await,
+        PASSWORD_DIFFERS,
+    );
     assert_eq!(sync_centre_state(&db).await, before, "nothing written");
 
     let by_administrator =

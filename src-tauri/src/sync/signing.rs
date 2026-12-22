@@ -917,7 +917,7 @@ async fn password_before(
 /// later change of the account (its profile) carries it too, but waits for this very key. So does a
 /// change that brings the password back over the server's version ("keep mine") when the user made it
 /// and no key of theirs signed it. The sync centre refuses that choice to the user themselves
-/// (`sync::queries::ensure_own_account_can_be_sent`), since the server takes no key for a password it
+/// (`sync::queries::ensure_own_account_not_stranded`), since the server takes no key for a password it
 /// does not hold; should such a change be there all the same, it is the last one the key signs
 /// ([`key_standing`]).
 pub(crate) async fn own_account_upload(
