@@ -95,9 +95,10 @@ async fn key_standing(conn: &impl ConnectionTrait, key_id: &str) -> AppResult<Ke
         let user_sync_id: String = key.try_get("", "user_sync_id").map_err(read)?;
         let next_password: Option<String> = key.try_get("", "next_password").map_err(read)?;
         match next_password {
-            Some(digest) => account_items_with_password(conn, &user_sync_id, &digest)
+            Some(digest) => account_items(conn, &user_sync_id)
                 .await?
-                .first()
+                .iter()
+                .find(|item| item.carries(&digest))
                 .filter(|item| item.status == "pending")
                 .map_or(KeyStanding::NO_ITEM, |item| item.id),
             None => KeyStanding::NO_ITEM,
@@ -120,40 +121,62 @@ async fn standing_of(
     Ok(standing)
 }
 
+/// An outbox item of a user account.
 struct AccountItem {
     id: i64,
     status: String,
+    row_version: i64,
+    base_row_version: Option<i64>,
+    /// The password it carries, as a key is bound to it (`signing_keys::password_hash_digest`).
+    password_digest: Option<String>,
+    /// Made by the user themselves and not signed by them yet.
+    awaits_owner: bool,
 }
 
-/// The outbox items of a user account that carry the password a key is bound to (`digest`:
-/// `signing_keys::password_hash_digest`), oldest first; those replaced by a later choice of the
-/// user (`superseded`) are left out.
-async fn account_items_with_password(
-    conn: &impl ConnectionTrait,
-    user_sync_id: &str,
-    digest: &str,
-) -> AppResult<Vec<AccountItem>> {
+impl AccountItem {
+    fn carries(&self, password_digest: &str) -> bool {
+        self.password_digest.as_deref() == Some(password_digest)
+    }
+
+    /// Not judged by the server yet.
+    fn is_unsent(&self) -> bool {
+        matches!(self.status.as_str(), "pending" | "in_flight")
+    }
+}
+
+/// The outbox items of a user account, oldest first; those replaced by a later choice of the user
+/// (`superseded`) are left out.
+async fn account_items(conn: &impl ConnectionTrait, user_sync_id: &str) -> AppResult<Vec<AccountItem>> {
     let read = |e: sea_orm::DbErr| AppError::SyncError(format!("own account items: {e}"));
     let rows = conn
         .query_all(Statement::from_sql_and_values(
             DatabaseBackend::Sqlite,
-            "SELECT id, status, json_extract(payload_json, '$.password_hash') AS password_hash FROM sync_outbox
-             WHERE entity_type = 'user_accounts' AND entity_sync_id = ? AND status <> 'superseded'
-             ORDER BY id",
+            "SELECT o.id, o.status, o.row_version, o.base_row_version,
+                    json_extract(o.payload_json, '$.password_hash') AS password_hash,
+                    COALESCE(o.maker_user_sync_id = o.entity_sync_id, 0)
+                        AND NOT EXISTS (
+                            SELECT 1 FROM json_each(COALESCE(o.signatures_json, '[]')) s
+                            WHERE json_extract(s.value, '$.user_sync_id') = o.maker_user_sync_id
+                        ) AS awaits_owner
+             FROM sync_outbox o
+             WHERE o.entity_type = 'user_accounts' AND o.entity_sync_id = ? AND o.status <> 'superseded'
+             ORDER BY o.id",
             [user_sync_id.into()],
         ))
         .await?;
-    let mut items = Vec::new();
-    for row in &rows {
-        let hash: Option<String> = row.try_get("", "password_hash").map_err(read)?;
-        if hash.is_some_and(|hash| signing_keys::password_hash_digest(&hash) == digest) {
-            items.push(AccountItem {
+    rows.iter()
+        .map(|row| {
+            let hash: Option<String> = row.try_get("", "password_hash").map_err(read)?;
+            Ok(AccountItem {
                 id: row.try_get("", "id").map_err(read)?,
                 status: row.try_get("", "status").map_err(read)?,
-            });
-        }
-    }
-    Ok(items)
+                row_version: row.try_get("", "row_version").map_err(read)?,
+                base_row_version: row.try_get("", "base_row_version").map_err(read)?,
+                password_digest: hash.as_deref().map(signing_keys::password_hash_digest),
+                awaits_owner: row.try_get::<i64>("", "awaits_owner").map_err(read)? != 0,
+            })
+        })
+        .collect()
 }
 
 /// As the server's rule 4 (`same` of signing-rules.ts): missing and null are equal; an empty
@@ -220,9 +243,12 @@ pub(crate) fn required_cosigner_fields(
     required
 }
 
-/// The payload of the version an outbox item was built on, as the server last knew it from this PC:
-/// the latest item of the record before `before_id`, or the latest version received from the server,
-/// whichever is newer. `None` when the record is new to the server (or its last version deletes it).
+/// The latest version of a record sent or applied here before the outbox item `before_id`: the
+/// latest item of the record, or the latest version received from the server and applied, whichever
+/// is newer. `None` when the record is new to the server (or its last version deletes it).
+///
+/// A version of the server taken by a person to settle a conflict may be missing here (its row stays
+/// a `conflict` in the inbox): [`version_payload`] finds it by its number.
 async fn previous_payload(
     conn: &impl ConnectionTrait,
     entity_type: &str,
@@ -261,6 +287,65 @@ async fn previous_payload(
     Ok(Some(row.try_get("", "payload_json").map_err(read)?))
 }
 
+/// The payload of version `row_version` of a record: this PC's own item before `before_id`, unless
+/// it was refused or replaced, or else the row received from the server, applied here or not (a
+/// refused item and the server's version it met have the same number). `None` when it is not known
+/// here, or deletes the record.
+async fn version_payload(
+    conn: &impl ConnectionTrait,
+    entity_type: &str,
+    entity_sync_id: &str,
+    row_version: i64,
+    before_id: i64,
+) -> AppResult<Option<String>> {
+    let row = conn
+        .query_one(Statement::from_sql_and_values(
+            DatabaseBackend::Sqlite,
+            "SELECT payload_json FROM (
+                 SELECT payload_json, operation, id, 0 AS source FROM sync_outbox
+                 WHERE entity_type = ? AND entity_sync_id = ? AND row_version = ? AND id < ?
+                   AND status IN ('pending', 'in_flight', 'acked')
+                 UNION ALL
+                 SELECT payload_json, operation, id, 1 AS source FROM sync_inbox
+                 WHERE entity_type = ? AND entity_sync_id = ? AND row_version = ?
+             )
+             WHERE operation <> 'delete'
+             ORDER BY source ASC, id DESC LIMIT 1",
+            [
+                entity_type.into(),
+                entity_sync_id.into(),
+                row_version.into(),
+                before_id.into(),
+                entity_type.into(),
+                entity_sync_id.into(),
+                row_version.into(),
+            ],
+        ))
+        .await?;
+    row.map(|row| {
+        row.try_get("", "payload_json")
+            .map_err(|e| AppError::SyncError(format!("sync signing base version: {e}")))
+    })
+    .transpose()
+}
+
+/// The payload of the version a change was built on (`base_row_version`), the one the server compares
+/// it with; [`previous_payload`] when that version is not known here.
+async fn base_payload(
+    conn: &impl ConnectionTrait,
+    entity_type: &str,
+    entity_sync_id: &str,
+    base_row_version: Option<i64>,
+    before_id: i64,
+) -> AppResult<Option<String>> {
+    if let Some(base) = base_row_version {
+        if let Some(payload) = version_payload(conn, entity_type, entity_sync_id, base, before_id).await? {
+            return Ok(Some(payload));
+        }
+    }
+    previous_payload(conn, entity_type, entity_sync_id, before_id).await
+}
+
 struct PendingItem {
     id: i64,
     entity_type: String,
@@ -290,6 +375,30 @@ fn sign_item(item: &PendingItem, tenant_id: &str, key: &UnlockedSigningKey) -> A
         key_id: key.key_id().to_string(),
         signature,
     })
+}
+
+/// The second signers an item waits for: those its changes since the version before it require. After
+/// "take theirs" that version may be older than the one the change was made on: someone whom only
+/// the server's version named is not asked for a signature the server does not require, and which
+/// they could never give here.
+async fn cosigners_to_wait_for(conn: &impl ConnectionTrait, item: &PendingItem) -> AppResult<Vec<String>> {
+    let required =
+        |previous: Option<&str>| required_cosigners(&item.entity_type, &item.payload_json, previous, &item.maker);
+    let previous = previous_payload(conn, &item.entity_type, &item.entity_sync_id, item.id).await?;
+    let mut waited_for = required(previous.as_deref());
+    if !waited_for.is_empty() {
+        let base = base_payload(
+            conn,
+            &item.entity_type,
+            &item.entity_sync_id,
+            item.base_row_version,
+            item.id,
+        )
+        .await?;
+        let by_the_server = required(base.as_deref());
+        waited_for.retain(|named| by_the_server.contains(named));
+    }
+    Ok(waited_for)
 }
 
 /// The held key of the item's maker that signs it: the current one once enrolled, or one they
@@ -384,8 +493,7 @@ pub async fn sign_pending_items(conn: &impl ConnectionTrait, tenant_id: &str) ->
             }
         }
         if item.operation != "delete" {
-            let previous = previous_payload(conn, &item.entity_type, &item.entity_sync_id, item.id).await?;
-            for named in required_cosigners(&item.entity_type, &item.payload_json, previous.as_deref(), &item.maker) {
+            for named in cosigners_to_wait_for(conn, &item).await? {
                 let ready = match signatures.iter().find(|s| s.user_sync_id == named) {
                     Some(sig) => {
                         let standing = standing_of(conn, &mut known, &sig.key_id).await?;
@@ -519,7 +627,14 @@ pub async fn cosign_committed(
         {
             continue;
         }
-        let previous = previous_payload(&txn, &item.entity_type, &item.entity_sync_id, item.id).await?;
+        let previous = base_payload(
+            &txn,
+            &item.entity_type,
+            &item.entity_sync_id,
+            item.base_row_version,
+            item.id,
+        )
+        .await?;
         // Only an item where the action's author field names them, and no other changed author
         // field does: an earlier change of the same record (still in the capture journal when
         // the password was typed, so staged with this one) naming them elsewhere is not theirs
@@ -677,8 +792,10 @@ fn carries_password(payload_json: Option<&str>, digest: &str) -> bool {
 }
 
 /// `password_hash_digest`: the password the key to enrol is bound to. What counts is the change
-/// that brings that password: the one that carries it while the version before it does not. A later
-/// change of the account (its profile) carries it too, but waits for this very key.
+/// that brings that password: the one that carries it while the version it was made on does not. A
+/// later change of the account (its profile) carries it too, but waits for this very key. So does a
+/// change that brings the password back over the server's version ("keep mine") when the user made it
+/// and no key of theirs signed it: the server decides on the key.
 pub(crate) async fn own_account_upload(
     conn: &impl ConnectionTrait,
     user_sync_id: &str,
@@ -696,27 +813,35 @@ pub(crate) async fn own_account_upload(
             [user_sync_id.into()],
         ))
         .await?;
+    // Read after the capture: a change staged in between is in one or the other.
+    let items = account_items(conn, user_sync_id).await?;
     let mut waiting = captured.is_some();
     if let Some(row) = captured {
         let hash: Option<String> = row
             .try_get("", "password_hash")
             .map_err(|e| AppError::SyncError(format!("own account capture: {e}")))?;
         if hash.is_some_and(|hash| signing_keys::password_hash_digest(&hash) == password_hash_digest) {
-            let last = previous_payload(conn, "user_accounts", user_sync_id, i64::MAX).await?;
+            // The version it will be staged on (`sync::queries::stage_outbox_item`).
+            let base = match items.iter().rev().find(|item| item.is_unsent()) {
+                Some(unsent) => Some(unsent.row_version),
+                None => crate::sync::queries::synced_row_version(conn, "user_accounts", user_sync_id)
+                    .await?
+                    .map(|(version, _)| version),
+            };
+            let last = base_payload(conn, "user_accounts", user_sync_id, base, i64::MAX).await?;
             if !carries_password(last.as_deref(), password_hash_digest) {
                 return Ok(OwnAccountUpload::PasswordUnsent);
             }
         }
     }
-    let items = account_items_with_password(conn, user_sync_id, password_hash_digest).await?;
-    for item in items.iter().rev() {
-        waiting |= matches!(item.status.as_str(), "pending" | "in_flight");
-        let previous = previous_payload(conn, "user_accounts", user_sync_id, item.id).await?;
+    for item in items.iter().rev().filter(|item| item.carries(password_hash_digest)) {
+        waiting |= item.is_unsent();
+        let previous = base_payload(conn, "user_accounts", user_sync_id, item.base_row_version, item.id).await?;
         if carries_password(previous.as_deref(), password_hash_digest) {
             continue;
         }
         // The latest change that brought it: an earlier one, refused, was made again by it.
-        if item.status != "acked" {
+        if item.status != "acked" && !(item.is_unsent() && item.awaits_owner) {
             return Ok(OwnAccountUpload::PasswordUnsent);
         }
         break;

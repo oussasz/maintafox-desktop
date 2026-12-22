@@ -911,16 +911,86 @@ impl KeyServer {
             accepted.push((item.entity_type.clone(), maker.key_id.clone()));
             if item.entity_type == ACCOUNT && item.entity_sync_id == USER {
                 let payload: serde_json::Value = serde_json::from_str(&item.payload_json).expect("payload");
-                let password_hash = payload["password_hash"].as_str().expect("hash").to_string();
-                if self.password_hash != password_hash {
-                    self.keys.clear();
-                    self.password_hash = password_hash;
-                }
+                self.judge_account(&payload);
             }
             acknowledged.push(acknowledgement(item));
         }
         acknowledge(db, acknowledged).await;
         accepted
+    }
+
+    /// The server's answer to `USER`'s own edit of their account, the only item sent, when another
+    /// PC changed the account first: `changed` in the server's version, which arrives with it.
+    async fn refuse_own_edit(
+        &mut self,
+        db: &DatabaseConnection,
+        changed: &[(&str, &str)],
+    ) -> super::domain::SyncConflictRecord {
+        let push = super::queries::get_sync_push_payload(db, Some(1000))
+            .await
+            .expect("push");
+        let [item] = push.outbox_batch.as_slice() else {
+            panic!("one item expected: {:?}", push.outbox_batch);
+        };
+        assert_eq!(
+            (item.entity_type.as_str(), item.entity_sync_id.as_str()),
+            (ACCOUNT, USER)
+        );
+        let mut theirs: serde_json::Value = serde_json::from_str(&item.payload_json).expect("payload");
+        for (key, value) in changed {
+            theirs[*key] = (*value).into();
+        }
+        self.judge_account(&theirs);
+        let payload_json = theirs.to_string();
+        answer(
+            db,
+            vec![],
+            vec![super::domain::SyncInboundItemInput {
+                entity_type: ACCOUNT.into(),
+                entity_sync_id: USER.into(),
+                operation: "upsert".into(),
+                row_version: item.row_version,
+                payload_json: payload_json.clone(),
+                ..Default::default()
+            }],
+            vec![super::domain::SyncServerConflictInput {
+                idempotency_key: item.idempotency_key.clone(),
+                entity_type: ACCOUNT.into(),
+                entity_sync_id: USER.into(),
+                local_row_version: item.row_version,
+                local_base_row_version: item.base_row_version,
+                server_row_version: item.row_version,
+                server_operation: "upsert".into(),
+                server_payload_json: Some(payload_json),
+                server_payload_hash: None,
+                server_owner_user_sync_id: None,
+                server_deleted: false,
+            }],
+        )
+        .await;
+        super::materialize::materialize_inbox_batch(db, None)
+            .await
+            .expect("materialize");
+        super::queries::list_sync_conflicts(
+            db,
+            super::domain::SyncConflictFilter {
+                conflict_type: Some("SERVER_CONFLICT".into()),
+                ..Default::default()
+            },
+        )
+        .await
+        .expect("conflicts")
+        .pop()
+        .expect("conflict")
+    }
+
+    /// The server takes this version of `USER`'s account: a changed password revokes their keys.
+    fn judge_account(&mut self, payload: &serde_json::Value) {
+        let password_hash = payload["password_hash"].as_str().expect("hash").to_string();
+        if self.password_hash != password_hash {
+            self.keys.clear();
+            self.password_hash = password_hash;
+        }
     }
 }
 
@@ -935,6 +1005,16 @@ fn acknowledgement(item: &super::domain::SyncOutboxItem) -> super::domain::SyncA
 
 /// The server's answer to an exchange that accepted these items.
 async fn acknowledge(db: &DatabaseConnection, acknowledged_items: Vec<super::domain::SyncAckInput>) {
+    answer(db, acknowledged_items, vec![], vec![]).await;
+}
+
+/// The server's answer to an exchange.
+async fn answer(
+    db: &DatabaseConnection,
+    acknowledged_items: Vec<super::domain::SyncAckInput>,
+    inbound_items: Vec<super::domain::SyncInboundItemInput>,
+    conflict_items: Vec<super::domain::SyncServerConflictInput>,
+) {
     let batch = uuid::Uuid::new_v4();
     super::queries::apply_sync_batch(
         db,
@@ -944,8 +1024,8 @@ async fn acknowledge(db: &DatabaseConnection, acknowledged_items: Vec<super::dom
             checkpoint_token: format!("v2.test.{batch}"),
             acknowledged_items,
             rejected_items: vec![],
-            inbound_items: vec![],
-            conflict_items: vec![],
+            inbound_items,
+            conflict_items,
             policy_metadata_json: None,
         },
     )
@@ -1335,5 +1415,117 @@ async fn a_key_waits_for_an_unsent_reset_made_by_an_administrator() {
     let new = sign_out_and_in(&db, FIRST_PASSWORD, same_hash).await;
     assert_ne!(new, old);
     assert_eq!(server.try_enrol(&db, &new, FIRST_PASSWORD).await, None);
+    signing_keys::release_session_keys();
+}
+
+/// `USER` edits their own profile.
+async fn edit_profile(db: &DatabaseConnection, display_name: &str) {
+    exec(
+        db,
+        "UPDATE user_accounts SET display_name = ? WHERE entity_sync_id = ?",
+        vec![display_name.into(), USER.into()],
+    )
+    .await;
+}
+
+/// The user's password changed on another PC while their profile was edited here: conflict, "take
+/// theirs", sign-in with the new password, and another edit before the new key is enrolled. That edit
+/// brings no password: it waits for the key, the key does not wait for it. Nor does it wait for the
+/// administrator the server's version names, whom the edit does not touch.
+#[tokio::test]
+async fn an_edit_made_after_taking_the_server_version_does_not_hold_back_the_key_it_needs() {
+    let db = started_device_db().await;
+    let _administrator = user_with_key(&db, "user-v", true).await;
+    let (old, _row) = signed_in_with_key(&db, true).await;
+    // Dated, or the password change received is held back (`sync::credential_check`).
+    exec(
+        &db,
+        "UPDATE user_accounts SET password_set_at = '2026-01-01T00:00:00Z' WHERE entity_sync_id = ?",
+        vec![USER.into()],
+    )
+    .await;
+    let mut server = KeyServer::knowing(&[&old]);
+    edit_profile(&db, "Edited here").await;
+    let conflict = server
+        .refuse_own_edit(
+            &db,
+            &[
+                ("password_hash", NEW_HASH),
+                ("password_changed_at", "2026-02-01T00:00:00Z"),
+                ("password_changed_by_sync_id", USER),
+                ("status_changed_by_sync_id", "user-v"),
+            ],
+        )
+        .await;
+    super::conflicts::take_remote_version(&db, &conflict)
+        .await
+        .expect("take theirs");
+    assert_eq!(
+        super::test_support::scalar_opt_text(
+            &db,
+            "SELECT password_hash FROM user_accounts WHERE entity_sync_id = ?",
+            vec![USER.into()],
+        )
+        .await
+        .as_deref(),
+        Some(NEW_HASH)
+    );
+
+    let new = sign_out_and_in(&db, NEW_PASSWORD, NEW_HASH).await;
+    assert_ne!(new, old);
+    edit_profile(&db, "Edited again").await;
+    // Captured, then staged.
+    for _ in 0..2 {
+        assert_eq!(
+            upload_state(&db, USER, &password_hash_digest(NEW_HASH)).await,
+            OwnAccountUpload::OtherChangeUnsent
+        );
+        assert_eq!(server.exchange(&db).await, vec![], "waits for the new key");
+    }
+    server.enrol(&db, &new, NEW_PASSWORD).await;
+    assert_eq!(server.exchange(&db).await, sent(&[(ACCOUNT, new.as_str())]));
+    signing_keys::release_session_keys();
+}
+
+/// The administrator `user-v`, made by [`user_with_key`], signs in on this PC in place of `USER`.
+async fn administrator_signs_in(db: &DatabaseConnection) {
+    super::signing::end_signing_session(db).await.expect("sign out");
+    let id = scalar_i64(
+        db,
+        "SELECT id FROM user_accounts WHERE entity_sync_id = 'user-v'",
+        vec![],
+    )
+    .await;
+    let key = signing_keys::unlock_or_create(db, id, "user-v", FIRST_PASSWORD, FIRST_HASH)
+        .await
+        .expect("administrator's key");
+    signing_keys::hold_session_key(key, session_end());
+    sign_in(db, "user-v").await;
+}
+
+/// The user's password was reset to the same one on another PC while their profile was edited here,
+/// and an administrator keeps this PC's version: it brings back this PC's hash of the password, a
+/// password change for the server, which would revoke a key enrolled before it.
+#[tokio::test]
+async fn a_key_waits_for_a_kept_version_that_brings_its_password_back() {
+    let db = started_device_db().await;
+    let _administrator = user_with_key(&db, "user-v", true).await;
+    let (old, _row) = signed_in_with_key(&db, true).await;
+    let mut server = KeyServer::knowing(&[&old]);
+    edit_profile(&db, "Edited here").await;
+    let conflict = server
+        .refuse_own_edit(&db, &[("password_hash", "pw-123456789#reset")])
+        .await;
+    administrator_signs_in(&db).await;
+    super::conflicts::keep_local_version(&db, &conflict)
+        .await
+        .expect("keep mine");
+    let password = password_hash_digest(FIRST_HASH);
+    assert_eq!(
+        upload_state(&db, USER, &password).await,
+        OwnAccountUpload::PasswordUnsent
+    );
+    set_every_item(&db, "acked").await;
+    assert_eq!(upload_state(&db, USER, &password).await, OwnAccountUpload::Settled);
     signing_keys::release_session_keys();
 }
