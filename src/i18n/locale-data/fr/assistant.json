@@ -162,7 +162,6 @@
   },
   "coding": {
     "propose": "Proposer le codage",
-    "needsStandard": "Proposition de codage : nécessite Maintafox IA Standard (PC de 12 Go ou plus).",
     "hint": "L'IA lit ce qui est écrit et remplit seulement les champs vides, avec les valeurs des Données de référence. Rien n'est enregistré sans vous.",
     "working": "Lecture du compte rendu…",
     "filled_one": "{{count}} champ proposé, à vérifier",

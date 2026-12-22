@@ -25,12 +25,13 @@ export function fieldAssistState(
 }
 
 /**
- * The failure-coding proposal is not offered on the Léger model ("light", as in
- * `src-tauri/src/ai/catalog.rs`): tried on eight work order texts, fewer than half of the values it
- * showed were right, and a wrong failure code distorts the reliability figures.
+ * The failure-coding proposal is switched off on both models. Tried on eight work order texts,
+ * neither reached the bar set for it (Standard: 27 of the 42 values shown were right, 30 needed;
+ * 14 wrong or made up, 8 allowed), and a wrong failure code distorts the reliability figures.
+ * Switch it on again only after a new measurement.
  */
-export function canProposeCoding(status: AiStatus | null): boolean {
-  return status?.installedModelId !== "light";
+export function canProposeCoding(): boolean {
+  return false;
 }
 
 export function hasAssistableText(text: string): boolean {

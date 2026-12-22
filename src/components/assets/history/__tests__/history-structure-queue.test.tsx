@@ -74,6 +74,12 @@ vi.mock("@/services/wo-closeout-service", () => ({
   completeClosedWoCoding: svc.completeClosedWoCoding,
 }));
 
+const coding = vi.hoisted(() => ({ offered: true }));
+vi.mock("@/components/ai/field-assist", async (importOriginal) => ({
+  ...(await importOriginal<object>()),
+  canProposeCoding: () => coding.offered,
+}));
+
 const STATUS: AiStatus = {
   supported: true,
   totalRamGb: 16,
@@ -164,6 +170,7 @@ describe("HistoryStructureQueue", () => {
     vi.clearAllMocks();
     svc.cancelAnswer.mockResolvedValue(undefined);
     useAiStore.setState({ status: STATUS });
+    coding.offered = true;
   });
 
   it("shows the count and is hidden without lines, without the AI or without the rights", async () => {
@@ -185,13 +192,13 @@ describe("HistoryStructureQueue", () => {
     expect(noEdit.container).toBeEmptyDOMElement();
   });
 
-  it("on the Léger model, proposes nothing and still saves a coding chosen by hand", async () => {
-    useAiStore.setState({ status: { ...STATUS, installedModelId: "light" } });
+  it("with the proposal switched off, offers none and saves a coding chosen by hand", async () => {
+    coding.offered = false;
     svc.saveWoHistoryCoding.mockResolvedValue({ record_id: 1, row_version: 4 });
     show({ total: 1, lines: [line(1)] });
     await openQueue();
     expect(screen.queryByTestId("history-structure-propose")).toBeNull();
-    expect(screen.getByTestId("coding-needs-standard")).toBeInTheDocument();
+    expect(screen.queryByText("history.structure.help")).toBeNull();
 
     fireEvent.change(field("mode"), { target: { value: "11" } });
     fireEvent.click(screen.getByTestId("history-structure-save"));
@@ -201,17 +208,6 @@ describe("HistoryStructureQueue", () => {
       ),
     );
     expect(svc.proposeHistoryCoding).not.toHaveBeenCalled();
-  });
-
-  it("prepares nothing more once the model is changed to Léger", async () => {
-    const answer = deferred<AiStructureOutcome>();
-    svc.proposeHistoryCoding.mockReturnValue(answer.promise);
-    show({ total: 2, lines: [line(1), line(2)] });
-    await openQueue();
-    fireEvent.click(screen.getByTestId("history-structure-propose"));
-    act(() => useAiStore.setState({ status: { ...STATUS, installedModelId: "light" } }));
-    await act(async () => answer.resolve(proposed()));
-    expect(svc.proposeHistoryCoding).toHaveBeenCalledTimes(1);
   });
 
   it("fills the empty fields with the proposal, never the cause or mechanism, and saves through the history command", async () => {
