@@ -6483,7 +6483,10 @@ export interface WoPlanAdherence {
   actual_parts_cost: number | null;
   planned_labor_cost: number | null;
   actual_labor_cost: number | null;
-  /** Actual against planned total cost; null when no cost was planned. */
+  /**
+   * Actual against planned total cost; null when no cost was planned, nothing is booked yet, or
+   * labour is booked without a planned labour cost.
+   */
   cost_variance_pct: number | null;
   planned_downtime_hours: number | null;
   actual_downtime_hours: number;

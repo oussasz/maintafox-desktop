@@ -604,7 +604,7 @@
       "tasksTitle": "Tâches",
       "tasksLine": "{{planned}} planifiées · {{done}} terminées · {{added}} ajoutées · {{cancelled}} annulées",
       "downtimeTitle": "Arrêt",
-      "costTitle": "Coût",
+      "costTitle": "Écart de coût par rapport au plan",
       "cause": "Cause"
     }
   },

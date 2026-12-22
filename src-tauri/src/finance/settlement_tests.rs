@@ -1478,6 +1478,14 @@ async fn plan_adherence_compares_the_costs_of_the_cost_table() {
         vec![wo_id.into()],
     )
     .await;
+
+    // Nothing booked yet: no gap, not "-100 %".
+    let adherence = crate::wo::plan_adherence::get_plan_adherence(&db, wo_id)
+        .await
+        .expect("adherence before the first entry");
+    assert_eq!(adherence.planned_labor_cost, Some(1700.0));
+    assert_eq!(adherence.cost_variance_pct, None);
+
     add_labour_at(
         &db,
         wo_id,
@@ -1506,6 +1514,20 @@ async fn plan_adherence_compares_the_costs_of_the_cost_table() {
         .expect("adherence without a plan in money");
     assert_eq!(adherence.planned_labor_cost, None);
     assert_eq!(adherence.actual_labor_cost, Some(1275.0));
+    assert_eq!(adherence.cost_variance_pct, None);
+
+    // Only the parts are planned in money: a percentage on half a plan (+12 650 %) says nothing.
+    exec(
+        &db,
+        "INSERT INTO work_order_parts (work_order_id, article_ref, quantity_planned, planned_unit_cost, origin)
+         VALUES (?, 'Joint', 1, 10.0, 'planned')",
+        vec![wo_id.into()],
+    )
+    .await;
+    let adherence = crate::wo::plan_adherence::get_plan_adherence(&db, wo_id)
+        .await
+        .expect("adherence with only parts planned");
+    assert_eq!(adherence.planned_parts_cost, Some(10.0));
     assert_eq!(adherence.cost_variance_pct, None);
 
     // Without a tenant currency there is no cost, but the hours are still compared.

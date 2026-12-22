@@ -26,7 +26,8 @@ pub struct WoPlanAdherence {
     pub actual_parts_cost: Option<f64>,
     pub planned_labor_cost: Option<f64>,
     pub actual_labor_cost: Option<f64>,
-    /// Actual against planned total, all categories; None when nothing was planned in money.
+    /// Actual against planned total, all categories. None when there is no whole comparison to make:
+    /// nothing planned in money, nothing booked yet, or labour booked without a planned labour cost.
     pub cost_variance_pct: Option<f64>,
     pub planned_downtime_hours: Option<f64>,
     pub actual_downtime_hours: f64,
@@ -153,15 +154,21 @@ pub async fn get_plan_adherence(db: &impl ConnectionTrait, wo_id: i64) -> AppRes
         _ => None,
     };
 
-    // The figures of the order's cost table: one calculation, so the two never differ. Without a
-    // usable tenant currency there is no cost to show; the rest of the comparison stands.
+    // The figures of the order's cost table: one calculation, so the two never differ. When it has no
+    // answer (no usable tenant currency, a failure), the rest of the comparison stands.
     let costs = match crate::finance::wo_costing::compute_wo_cost_breakdown(db, wo_id).await {
         Ok(breakdown) => Some(breakdown),
-        Err(AppError::ValidationFailed(_)) => None,
-        Err(e) => return Err(e),
+        Err(e) => {
+            tracing::warn!(wo_id, error = %e, "plan adherence: no cost figures");
+            None
+        }
     };
     let cost_variance_pct = costs.as_ref().and_then(|c| {
         let planned = c.total.planned.filter(|p| *p > 0.0)?;
+        let labor_not_planned = c.labor.planned.is_none() && (c.labor_hours > 0.0 || c.labor.actual > 0.0);
+        if c.total.actual.abs() < 0.005 || labor_not_planned {
+            return None;
+        }
         Some((c.total.actual - planned) / planned * 100.0)
     });
 
