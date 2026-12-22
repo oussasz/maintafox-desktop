@@ -361,7 +361,9 @@ pub(crate) async fn after_suspension_check(
     // work already running when the window began (its last change before is a start). The history of
     // a change not applied here, refused or still waiting (`wo::execution_actor_sync::HISTORY_REFUSED`,
     // `HISTORY_AHEAD`), never says that the work had stopped: the work order still runs here. Such a
-    // start still counts: someone may be working.
+    // start still counts: someone may be working. So does a waiting hold that a later row leaves: a
+    // pause received together with its resume changes no status here and keeps that mark, but the work
+    // did stop.
     let changes = conn
         .query_all(Statement::from_sql_and_values(
             DbBackend::Sqlite,
@@ -369,7 +371,11 @@ pub(crate) async fn after_suspension_check(
                 AND (t.to_status = 'in_progress' \
                      OR NOT EXISTS (SELECT 1 FROM sync_inbox i WHERE i.entity_type = 'wo_state_transition_log' \
                                        AND i.entity_sync_id = t.entity_sync_id AND i.apply_status = 'applied' \
-                                       AND i.rejection_code IN (?, ?))) \
+                                       AND (i.rejection_code = ? \
+                                            OR (i.rejection_code = ? AND NOT (t.to_status = 'on_hold' \
+                                                AND EXISTS (SELECT 1 FROM wo_state_transition_log n \
+                                                             WHERE n.wo_id = t.wo_id AND n.from_status = 'on_hold' \
+                                                               AND julianday(n.acted_at) >= julianday(t.acted_at))))))) \
              ORDER BY t.acted_at, t.id",
             [
                 wo_id.into(),

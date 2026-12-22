@@ -1698,6 +1698,45 @@ async fn a_refused_change_never_hides_work_under_a_suspension_lifted_elsewhere()
     }
 }
 
+/// A pause received together with its resume (one version of the work order, no status change here)
+/// keeps `HISTORY_AHEAD` on both rows, but the work did stop: a permit suspended meanwhile raises
+/// nothing.
+#[tokio::test]
+async fn a_pause_received_with_its_resume_still_stopped_the_work() {
+    use crate::wo::execution_actor_sync::HISTORY_AHEAD;
+    let db = setup().await;
+    let (wo_id, wp) = running_work(&db, "EQ-RF-4").await;
+    let admin = admin_id(&db).await;
+    db.execute_unprepared(&format!(
+        "UPDATE wo_state_transition_log SET acted_at = '{}' WHERE wo_id = {wo_id}",
+        ago(90)
+    ))
+    .await
+    .expect("started before");
+    for (id, from, to, action, at) in [
+        ("compacted-hold", "in_progress", "on_hold", "hold", ago(30)),
+        ("compacted-resume", "on_hold", "in_progress", "resume", ago(10)),
+    ] {
+        for sql in [
+            format!(
+                "INSERT INTO wo_state_transition_log (entity_sync_id, wo_id, from_status, to_status, action, \
+                 actor_id, acted_at) VALUES ('{id}', {wo_id}, '{from}', '{to}', '{action}', {admin}, '{at}')"
+            ),
+            format!(
+                "INSERT INTO sync_inbox (server_batch_id, checkpoint_token, entity_type, entity_sync_id, operation, \
+                 row_version, payload_json, payload_hash, apply_status, rejection_code) VALUES ('b-rf4', 'c1', \
+                 'wo_state_transition_log', '{id}', 'upsert', 1, '{{}}', 'h-{id}', 'applied', '{HISTORY_AHEAD}')"
+            ),
+        ] {
+            db.execute_unprepared(&sql).await.expect("compacted history");
+        }
+    }
+    let (sync, lifted) = lifted_suspension(&db, &wp, "RF-4", &ago(25), &ago(15)).await;
+    let outcome = apply(&db, "permit_suspensions", &sync, &lifted).await;
+    assert!(matches!(outcome, ApplyOutcome::Applied), "{outcome:?}");
+    assert!(suspension_conflicts(&db, &sync).await.is_empty());
+}
+
 /// G4: each lifted window has its own review: a second window, received after the first was
 /// dismissed, is a new open conflict.
 #[tokio::test]
