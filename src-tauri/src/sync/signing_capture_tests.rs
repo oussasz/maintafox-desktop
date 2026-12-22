@@ -2210,8 +2210,9 @@ async fn a_new_key_waits_for_the_unsent_disabling_of_its_account() {
 }
 
 /// The same with an edit of their own account the user left unsigned (the PC stopped before the edit
-/// was signed; a sign-out signs it): the disabling waits for that edit, the edit for the new key, so the key does not wait for the disabling. The server revokes it
-/// right after; the next sign-in makes another one, and nothing is refused.
+/// was signed; a sign-out signs it): the disabling waits for that edit, the edit for the new key, so
+/// the key does not wait for the disabling. The server revokes it right after; the next sign-in makes
+/// another one, and nothing is refused.
 #[tokio::test]
 async fn an_unsigned_edit_before_the_disabling_gets_the_key_it_needs() {
     let db = started_device_db().await;
