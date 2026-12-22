@@ -1938,6 +1938,13 @@ async fn a_received_start_judges_a_lifted_suspension_on_its_own_status_changes()
                 .to_string()
         };
         let (suspension, lifted) = lifted_suspension(&db, &wp, &tag, &before(25), &before(15)).await;
+        // The capture triggers, not installed here, give each status change its sync identity.
+        db.execute_unprepared(&format!(
+            "UPDATE wo_state_transition_log SET entity_sync_id = '{tag}-held-' || id \
+             WHERE wo_id = {wo_id} AND entity_sync_id IS NULL"
+        ))
+        .await
+        .expect("sync identity");
         let model = db
             .query_one(Statement::from_sql_and_values(
                 DbBackend::Sqlite,
