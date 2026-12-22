@@ -410,10 +410,12 @@
       "closed_non_executable": "Clôturée non exécutable",
       "archived": "Archivée",
       "blocked": "Bloqué",
-      "resubmitted": "Complétée et renvoyée par le demandeur"
+      "resubmitted": "Complétée et renvoyée par le demandeur",
+      "created": "Demande créée"
     },
     "summary": {
-      "resubmitted": "Complétée par le demandeur et renvoyée en revue."
+      "resubmitted": "Complétée par le demandeur et renvoyée en revue.",
+      "created": "Créée depuis un constat d'inspection."
     }
   },
   "attachments": {

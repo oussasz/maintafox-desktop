@@ -50,6 +50,17 @@ fn required_safety_answer(danger_to_people: Option<bool>) -> AppResult<bool> {
     })
 }
 
+/// A request or a work order comes from a finding only through this module, which asks for the danger
+/// to people: the general create commands refuse a finding given to them.
+pub(crate) fn refuse_finding_outside_routing(source_inspection_anomaly_id: Option<i64>) -> AppResult<()> {
+    if source_inspection_anomaly_id.is_none() {
+        return Ok(());
+    }
+    Err(AppError::ValidationFailed(vec![
+        "GATE_INSP_FOLLOW_UP_FROM_FINDING_ONLY: write the follow-up of a finding from the finding itself.".into(),
+    ]))
+}
+
 /// The anomaly changed since it was read (or another follow-up was written from it meanwhile).
 fn changed_elsewhere() -> AppError {
     AppError::ValidationFailed(vec![

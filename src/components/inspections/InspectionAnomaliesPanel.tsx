@@ -27,7 +27,12 @@ import {
   type FollowUpKind,
   InspectionFollowUpDialog,
 } from "./InspectionFollowUpDialog";
-import { ANOMALY_STATUS_TONE, RESULT_TONE, findingLabel } from "./inspection-rules";
+import {
+  ANOMALY_STATUS_TONE,
+  RESULT_TONE,
+  findingLabel,
+  findingResultLabel,
+} from "./inspection-rules";
 
 /** Anomalies loaded per page (backend maximum: `insights::MAX_ANOMALY_PAGE`). */
 const PAGE_SIZE = 200;
@@ -171,7 +176,7 @@ export function InspectionAnomaliesPanel({
               ) : null}
               {r.result_status ? (
                 <StatusChip
-                  label={t(`result.${r.result_status}`)}
+                  label={findingResultLabel(t, r.check_type, r.result_status)}
                   tone={toneOf(RESULT_TONE, r.result_status)}
                 />
               ) : null}

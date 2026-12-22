@@ -251,6 +251,20 @@ export function readingNeedsComment(checkType: string, status: string | null): b
 export type Translate = (key: string, opts: Record<string, unknown>) => string;
 
 /**
+ * The result shown beside a finding, in the words of its label: a check without a measured value is
+ * "not OK" or "to watch"; a reading, and any other result, keep the words of the round.
+ */
+export function findingResultLabel(
+  t: Translate,
+  checkType: string | null | undefined,
+  resultStatus: string,
+): string {
+  const ownWords =
+    checkType !== "numeric" && (resultStatus === "fail" || resultStatus === "warning");
+  return t(ownWords ? `review.checkFinding.${resultStatus}` : `result.${resultStatus}`, {});
+}
+
+/**
  * What a finding is called on screen. The stored type is the same (`threshold_breach`) for a
  * reading out of its limits and for another check answered "not OK" or "to watch": the check type
  * and the result tell them apart. A finding they do not explain (its answer was corrected since) is
@@ -263,9 +277,9 @@ export function findingLabel(
   resultStatus: string | null | undefined,
 ): string {
   if (anomalyType === "threshold_breach" && checkType !== "numeric") {
-    if (resultStatus === "fail") return t("review.checkFinding.fail", {});
-    if (resultStatus === "warning") return t("review.checkFinding.warning", {});
-    return t("anomalies.otherType", {});
+    return resultStatus === "fail" || resultStatus === "warning"
+      ? findingResultLabel(t, checkType, resultStatus)
+      : t("anomalies.otherType", {});
   }
   return t(`review.anomalyType.${anomalyType}`, { defaultValue: t("anomalies.otherType", {}) });
 }
@@ -281,6 +295,7 @@ export function followUpDraft(
   const asset = row.asset_code ?? null;
   const suffix = asset ? "" : "NoAsset";
   const unit = row.measurement_unit ? ` ${row.measurement_unit}` : "";
+  const result = row.result_status ? findingResultLabel(t, row.check_type, row.result_status) : "";
   let title: string;
   if (row.numeric_value != null && row.violation_direction && row.violation_limit != null) {
     title = t(`followUp.title.${row.violation_direction}${suffix}`, {
@@ -292,7 +307,6 @@ export function followUpDraft(
   } else if (row.anomaly.anomaly_type === "missing_mandatory_photo") {
     title = t(`followUp.title.photo${suffix}`, { label, asset });
   } else {
-    const result = row.result_status ? t(`result.${row.result_status}`, {}) : "";
     title = t(`followUp.title.finding${suffix}`, { label, asset, result });
   }
   const lines = [
@@ -308,11 +322,11 @@ export function followUpDraft(
     lines.push(
       t("followUp.description.reading", {
         value: `${formatNumber(row.numeric_value)}${unit}`,
-        status: row.result_status ? t(`result.${row.result_status}`, {}) : "",
+        status: result,
       }),
     );
-  } else if (row.result_status) {
-    lines.push(t("followUp.description.result", { status: t(`result.${row.result_status}`, {}) }));
+  } else if (result) {
+    lines.push(t("followUp.description.result", { status: result }));
   }
   const band = (min: number | null, max: number | null): string | null => {
     const b = describeBand(min, max);

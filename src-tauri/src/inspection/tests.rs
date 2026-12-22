@@ -3017,3 +3017,192 @@ async fn a_received_finding_keeps_its_severity_3_or_4() {
         assert_eq!(severity_of(&db, anomaly_id).await, severity);
     }
 }
+
+// ── Through the commands ─────────────────────────────────────────────────────────────────────────
+
+/// An application state signed in as the administrator (a session row stored, as at sign-in).
+async fn signed_in_admin(db: &DatabaseConnection) -> crate::state::AppState {
+    db.execute(Statement::from_string(
+        DbBackend::Sqlite,
+        "UPDATE user_accounts SET force_password_change = 0 WHERE username = 'admin'".to_string(),
+    ))
+    .await
+    .expect("password already changed");
+    let user_id = i32::try_from(admin_user(db).await).expect("user id");
+    let state = crate::state::AppState::new(db.clone());
+    let (session_id, expires) = {
+        let mut guard = state.session.write().await;
+        guard.create_session(crate::auth::session_manager::AuthenticatedUser {
+            user_id,
+            username: "admin".into(),
+            display_name: None,
+            is_admin: true,
+            force_password_change: false,
+            tenant_id: "tenant-test".into(),
+            token_tenant_id: "tenant-test".into(),
+        });
+        let current = guard.current.as_ref().expect("session");
+        (current.session_db_id.clone(), current.expires_at.to_rfc3339())
+    };
+    crate::auth::session_manager::create_session_record(db, &session_id, user_id, &expires)
+        .await
+        .expect("stored session");
+    state
+}
+
+/// What the screen sends to follow up `anomaly_id`, the danger answer given as `danger` (left out
+/// when `None`).
+fn follow_up_json(anomaly_id: i64, rv: i64, pump: i64, danger: Option<serde_json::Value>) -> serde_json::Value {
+    let mut input = serde_json::json!({
+        "anomaly_id": anomaly_id,
+        "expected_row_version": rv,
+        "type_code": "corrective",
+        "title": "Refit the guard",
+        "description": "Coupling exposed",
+        "equipment_id": pump,
+    });
+    if let Some(danger) = danger {
+        input["danger_to_people"] = danger;
+    }
+    input
+}
+
+#[tokio::test]
+async fn a_command_input_without_the_danger_answer_is_read_as_none_and_refused() {
+    let db = setup().await;
+    let state = signed_in_admin(&db).await;
+    let pump = scalar_i64(&db, "SELECT id FROM equipment WHERE asset_id_code = 'PMP-101'").await;
+    let (anomaly_id, rv) = missing_guard_anomaly(&db).await;
+    for danger in [None, Some(serde_json::Value::Null)] {
+        let json = follow_up_json(anomaly_id, rv, pump, danger);
+        let di: crate::commands::inspection::RouteInspectionAnomalyToDiInput =
+            serde_json::from_value(json.clone()).expect("request input");
+        assert_eq!(di.danger_to_people, None, "{json}");
+        assert_validation(
+            crate::commands::inspection::route_inspection_anomaly_to_di_impl(&state, di).await,
+            "GATE_INSP_SAFETY_ANSWER_REQUIRED",
+        );
+        let wo: crate::commands::inspection::RouteInspectionAnomalyToWoInput =
+            serde_json::from_value(json.clone()).expect("work order input");
+        assert_eq!(wo.danger_to_people, None, "{json}");
+        assert_validation(
+            crate::commands::inspection::route_inspection_anomaly_to_wo_impl(&state, wo).await,
+            "GATE_INSP_SAFETY_ANSWER_REQUIRED",
+        );
+    }
+    assert_eq!(follow_ups_of(&db, anomaly_id).await, (0, 0), "nothing written");
+}
+
+/// The details of the only `created` event `table` keeps for a follow-up.
+async fn created_event_details(db: &DatabaseConnection, table: &str, column: &str, id: i64) -> serde_json::Value {
+    let rows = db
+        .query_all(Statement::from_sql_and_values(
+            DbBackend::Sqlite,
+            format!("SELECT details_json FROM {table} WHERE {column} = ? AND action = 'created'"),
+            [id.into()],
+        ))
+        .await
+        .expect("query");
+    assert_eq!(rows.len(), 1, "{table}");
+    let details: String = rows[0].try_get("", "details_json").expect("details");
+    serde_json::from_str(&details).expect("json")
+}
+
+#[tokio::test]
+async fn the_danger_answer_yes_or_no_is_audited_on_both_follow_ups() {
+    for danger in [true, false] {
+        let expected = serde_json::json!({ "danger_to_people": danger });
+
+        let db = setup().await;
+        let state = signed_in_admin(&db).await;
+        let pump = scalar_i64(&db, "SELECT id FROM equipment WHERE asset_id_code = 'PMP-101'").await;
+        let (anomaly_id, rv) = missing_guard_anomaly(&db).await;
+        let json = follow_up_json(anomaly_id, rv, pump, Some(danger.into()));
+        let (di, _) = crate::commands::inspection::route_inspection_anomaly_to_di_impl(
+            &state,
+            serde_json::from_value(json).expect("request input"),
+        )
+        .await
+        .expect("request");
+        assert_eq!(
+            created_event_details(&db, "di_change_events", "di_id", di.id).await,
+            expected
+        );
+
+        let db = setup().await;
+        let state = signed_in_admin(&db).await;
+        let pump = scalar_i64(&db, "SELECT id FROM equipment WHERE asset_id_code = 'PMP-101'").await;
+        let (anomaly_id, rv) = missing_guard_anomaly(&db).await;
+        let json = follow_up_json(anomaly_id, rv, pump, Some(danger.into()));
+        let (wo, _) = crate::commands::inspection::route_inspection_anomaly_to_wo_impl(
+            &state,
+            serde_json::from_value(json).expect("work order input"),
+        )
+        .await
+        .expect("work order");
+        assert_eq!(
+            created_event_details(&db, "wo_change_events", "wo_id", wo.id).await,
+            expected
+        );
+    }
+}
+
+#[tokio::test]
+async fn the_general_work_order_command_refuses_a_finding() {
+    let db = setup().await;
+    let state = signed_in_admin(&db).await;
+    let pump = scalar_i64(&db, "SELECT id FROM equipment WHERE asset_id_code = 'PMP-101'").await;
+    let (anomaly_id, _) = missing_guard_anomaly(&db).await;
+    let input = |finding: Option<i64>| -> crate::wo::domain::WoCreateInput {
+        serde_json::from_value(serde_json::json!({
+            "type_code": "corrective",
+            "equipment_id": pump,
+            "source_inspection_anomaly_id": finding,
+            "title": "Refit the guard",
+            "creator_id": 0,
+        }))
+        .expect("input")
+    };
+    assert_validation(
+        crate::commands::wo::create_wo_impl(&state, input(Some(anomaly_id))).await,
+        "GATE_INSP_FOLLOW_UP_FROM_FINDING_ONLY",
+    );
+    assert_eq!(follow_ups_of(&db, anomaly_id).await, (0, 0), "nothing written");
+    crate::commands::wo::create_wo_impl(&state, input(None))
+        .await
+        .expect("the same work order without the finding");
+}
+
+#[tokio::test]
+async fn the_general_request_command_refuses_a_finding() {
+    let db = setup().await;
+    let state = signed_in_admin(&db).await;
+    let pump = scalar_i64(&db, "SELECT id FROM equipment WHERE asset_id_code = 'PMP-101'").await;
+    let (anomaly_id, _) = missing_guard_anomaly(&db).await;
+    let input = |finding: Option<i64>| -> crate::di::queries::DiCreateInput {
+        serde_json::from_value(serde_json::json!({
+            "equipment_id": pump,
+            "org_node_id": 1,
+            "title": "Guard missing",
+            "description": "Coupling exposed on the walkway",
+            "origin_type": "inspection",
+            "impact_level": "unknown",
+            "production_impact": false,
+            "safety_flag": false,
+            "environmental_flag": false,
+            "quality_flag": false,
+            "reported_urgency": "normal",
+            "submitter_id": 0,
+            "source_inspection_anomaly_id": finding,
+        }))
+        .expect("input")
+    };
+    assert_validation(
+        crate::commands::di::create_di_impl(&state, input(Some(anomaly_id))).await,
+        "GATE_INSP_FOLLOW_UP_FROM_FINDING_ONLY",
+    );
+    assert_eq!(follow_ups_of(&db, anomaly_id).await, (0, 0), "nothing written");
+    crate::commands::di::create_di_impl(&state, input(None))
+        .await
+        .expect("the same request without the finding");
+}

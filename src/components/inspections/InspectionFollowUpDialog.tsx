@@ -42,7 +42,7 @@ import {
 import { useWorkOrderTypesCatalog } from "@/stores/work-order-types-catalog-store";
 import type { AssetSearchResult, InspectionAnomaly, InspectionAnomalyRow } from "@shared/ipc-types";
 
-import { RESULT_TONE, followUpDraft } from "./inspection-rules";
+import { RESULT_TONE, findingResultLabel, followUpDraft } from "./inspection-rules";
 
 export type FollowUpKind = "di" | "wo";
 
@@ -232,7 +232,7 @@ export function InspectionFollowUpDialog({
                     ) : null}
                     {row.result_status ? (
                       <StatusChip
-                        label={t(`result.${row.result_status}`)}
+                        label={findingResultLabel(t, row.check_type, row.result_status)}
                         tone={toneOf(RESULT_TONE, row.result_status)}
                       />
                     ) : null}

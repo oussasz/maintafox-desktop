@@ -163,6 +163,7 @@
     "GATE_INSP_ANOMALY_OPEN_WO_EXISTS": "Work order refused: an open work order already exists for this finding.",
     "GATE_INSP_FOLLOW_UP_TITLE_REQUIRED": "Follow-up refused: give the request or work order a title.",
     "GATE_INSP_SAFETY_ANSWER_REQUIRED": "Follow-up refused: say whether there is a danger to people.",
+    "GATE_INSP_FOLLOW_UP_FROM_FINDING_ONLY": "Creation refused: the request or work order of a finding is created from that finding, in Inspections.",
     "GATE_INSP_KPI_PERIOD_RANGE": "Figures refused: the period must be between 1 and 366 days.",
     "GATE_INSP_SCHEDULE_CODE_REQUIRED": "Schedule refused: give it a code.",
     "GATE_INSP_SCHEDULE_NAME_REQUIRED": "Schedule refused: give it a name.",
