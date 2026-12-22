@@ -175,6 +175,7 @@ const costView = (
   settlements,
   late_cost_total: 0,
   labor_lines_hidden: false,
+  labor_line_count: 0,
   ...view,
 });
 
@@ -395,7 +396,7 @@ describe("WoCostPanel", () => {
             duplicate_active: true,
           }),
         ],
-        { late_cost_total: 75, labor_lines_hidden: true },
+        { late_cost_total: 75, labor_lines_hidden: true, labor_line_count: 2 },
       ),
     );
     render(
@@ -409,7 +410,8 @@ describe("WoCostPanel", () => {
       `Costs that arrived after the close, settled on top: ${money(75, "DZD")}`,
     );
     expect(text).toContain("more than one active settlement");
-    fireEvent.click(screen.getByRole("button", { name: /Details/ }));
+    // The entries are counted even when the lines themselves are withheld.
+    fireEvent.click(screen.getByRole("button", { name: /Details \(2 / }));
     expect(document.body.textContent).toContain("reserved for Finance");
   });
 });

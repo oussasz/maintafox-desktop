@@ -460,6 +460,7 @@ export const OPERATIONS_ANSWERS: Record<string, (args: Args) => unknown> = {
       settlements: [],
       late_cost_total: 0,
       labor_lines_hidden: false,
+      labor_line_count: 0,
     };
   },
   list_wo_shift_options: () => ({ team_id: null, day: null, options: [], reason: "no_team" }),

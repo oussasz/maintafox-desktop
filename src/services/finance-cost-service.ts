@@ -166,6 +166,7 @@ const WoCostViewSchema = z.object({
   late_cost_total: z.number(),
   /** Per-person labour lines withheld (needs fin.view); totals stay visible. */
   labor_lines_hidden: z.boolean(),
+  labor_line_count: z.number(),
 });
 export type WoCostView = z.infer<typeof WoCostViewSchema>;
 

@@ -1506,11 +1506,14 @@ pub struct WoCostView {
     /// True when the per-person labour lines (names, hourly rates) were withheld: they need
     /// `fin.view`; the labour totals stay visible.
     pub labor_lines_hidden: bool,
+    /// Number of labour entries, counted before the lines are withheld.
+    pub labor_line_count: usize,
 }
 
 pub async fn get_wo_cost_view<C: ConnectionTrait>(db: &C, wo_id: i64, show_labor_lines: bool) -> AppResult<WoCostView> {
     let mut breakdown = compute_wo_cost_breakdown(db, wo_id).await?;
-    let labor_lines_hidden = !show_labor_lines && !breakdown.labor_lines.is_empty();
+    let labor_line_count = breakdown.labor_lines.len();
+    let labor_lines_hidden = !show_labor_lines && labor_line_count > 0;
     if !show_labor_lines {
         breakdown.labor_lines.clear();
     }
@@ -1531,5 +1534,6 @@ pub async fn get_wo_cost_view<C: ConnectionTrait>(db: &C, wo_id: i64, show_labor
         .await?,
         late_cost_total,
         labor_lines_hidden,
+        labor_line_count,
     })
 }
