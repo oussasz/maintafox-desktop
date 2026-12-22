@@ -18,6 +18,7 @@ export const KNOWN_SYNC_ENTITY_TYPES = new Set([
   "work_order_tasks",
   "work_order_parts",
   "work_order_attachments",
+  "wo_state_transition_log",
   "di_attachments",
   "pm_plans",
   "pm_plan_versions",
@@ -163,6 +164,8 @@ export const KNOWN_CONFLICT_KINDS = new Set([
   // the right here now; or whose status history names nobody (L5-08c).
   "WO_EXECUTION_UNAUTHORISED",
   "WO_EXECUTION_AUTHOR_UNKNOWN",
+  // The same refusal of a change already applied, its author received after it: to review.
+  "WO_EXECUTION_UNAUTHORISED_APPLIED",
   // A PM plan or version change received from someone without the PM right here now, an approval or
   // publish breaking four-eyes here, a delete past draft; or an approval or publish naming nobody.
   "PM_CHANGE_UNAUTHORISED",
@@ -361,12 +364,14 @@ export const KNOWN_WAIT_REASONS = new Set([
 
 /**
  * Conflicts raised for review over a received row that was applied (a permit ended on another PC
- * under work held here, AU-101): nothing to keep or take. The server accepts only "dismiss" and
+ * under work held here, AU-101; a work-order action whose author, received after it, is refused):
+ * nothing to keep or take. The server accepts only "dismiss" and
  * "escalate" on them (`REVIEW_ONLY_CONFLICTS` in `src-tauri/src/sync/queries.rs`).
  */
 export const REVIEW_ONLY_CONFLICT_KINDS = new Set([
   "PERMIT_ENDED_BEFORE_START",
   "PERMIT_ENDED_DURING_WORK",
+  "WO_EXECUTION_UNAUTHORISED_APPLIED",
 ]);
 
 /**

@@ -100,10 +100,13 @@ fn conflict_policy(conflict_type: &str) -> (&'static str, bool, &'static str, &'
 /// AU-101): not linked to their inbox row, nothing to keep or take. "Keep mine" would send the
 /// received end again, "take theirs" would drop this PC's unsent permit changes and put back the
 /// recorded version; only "dismiss" (with its reason, once the work is stopped) and "escalate" are
-/// accepted ([`resolve_sync_conflict`]).
+/// accepted ([`resolve_sync_conflict`]). The same for a work-order change applied before its author
+/// was known and refused since (`wo::execution_actor_sync`): a history row is never sent again or
+/// deleted, and the work order is put right by a new action of an authorised person.
 const REVIEW_ONLY_CONFLICTS: &[&str] = &[
     crate::permit::ended_under_work::codes::ENDED_BEFORE_START,
     crate::permit::ended_under_work::codes::ENDED_DURING_WORK,
+    crate::wo::execution_actor_sync::codes::UNAUTHORISED_APPLIED,
 ];
 
 /// Actions accepted on a planning four-eyes conflict (`planning::sync_check::PLANNING_CONFLICTS`,

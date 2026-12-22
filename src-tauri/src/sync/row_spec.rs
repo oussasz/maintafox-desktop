@@ -1210,6 +1210,8 @@ pub const ROW_SPECS: &[RowSpec] = &[
         // `WO_EXECUTION_AUTHOR_NOT_RECEIVED`) is recorded on this PC only, like a conflict resolved
         // here: it says what this PC did on arrival, and it names a work order or task that the
         // sending PC may have deleted since (a travelling event would wait there for it forever).
+        // Its follow-up, once the author is received and passes (`WO_EXECUTION_AUTHOR_RECEIVED_LATE`),
+        // names that record of this PC and stays with it.
         // So is a received PM plan or version change applied without its author (`pm::sync_check`,
         // `PM_CHANGE_AUTHOR_NOT_RECEIVED`).
         // Only its stub travels (queued by `audit::chain::seal`, the apply suppresses capture).
@@ -1222,7 +1224,7 @@ pub const ROW_SPECS: &[RowSpec] = &[
         // travelling form by an earlier version keeps travelling, so its hash stays verifiable.
         row_filter: Some(
             "{row}.action_code NOT IN ('notification.safety_notice_acknowledged', 'sync.conflict_resolved', 'WO_EXECUTION_AUTHOR_NOT_RECEIVED', \
-             'PM_CHANGE_AUTHOR_NOT_RECEIVED') \
+             'WO_EXECUTION_AUTHOR_RECEIVED_LATE', 'PM_CHANGE_AUTHOR_NOT_RECEIVED') \
              AND COALESCE({row}.target_type, '') NOT IN ('work_permit', 'permit_type', 'stock_location_article', 'stock_reservation', 'app_session', 'bulk_import_batch') \
              AND NOT ({row}.action_code = 'login.failure' \
                       AND {row}.actor_id IS NOT NULL AND COALESCE({row}.chain_hash, '') = '') \

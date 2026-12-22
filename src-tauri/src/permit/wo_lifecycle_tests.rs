@@ -1849,6 +1849,96 @@ async fn two_pcs_holding_the_same_work_order_for_the_same_permit_end_converge() 
     }
 }
 
+/// Work done offline and sent through the real capture, outbox and exchange (start, then pauses and
+/// resumes), received by another PC with everything together, then with the history a batch after the
+/// work order: applied each time, without a conflict; recorded as unauthored only while the
+/// history is missing, then checked. (The history a batch before: `wo::execution_actor_sync_tests`.)
+#[tokio::test]
+async fn offline_work_keeps_its_author_whatever_the_order_it_arrives_in() {
+    use crate::sync::test_support::TestServer;
+    use crate::wo::execution_actor_sync::{AUTHOR_NOT_RECEIVED, AUTHOR_RECEIVED_LATE};
+    let phone = device_with_verifier().await;
+    let pc = crate::sync::test_support::started_device_db().await;
+    let mut server = TestServer::new();
+    for (case, history_late) in [false, true].into_iter().enumerate() {
+        let asset = insert_equipment(&phone, &format!("EQ-OFF-{case}")).await;
+        let (wo, rv) = assigned_wo_requiring_permit(&phone, asset).await;
+        let wp = advance_to_issued(&phone, create_from_wo(&phone, "hot_work", wo).await.expect("permit")).await;
+        set_status(&phone, &wp, "active").await.expect("active");
+        let sync = wo_sync(&phone, wo).await;
+        server.exchange("PHONE", &phone).await;
+        server.exchange("PC", &pc).await;
+        let wo_pc = id_of(&pc, "work_orders", &sync).await;
+        assert_eq!(wo_status(&pc, wo_pc).await, "ready", "history late: {history_late}");
+        let known = scalar_i64(&phone, "SELECT MAX(id) FROM wo_state_transition_log").await;
+
+        // Offline on the phone.
+        start(&phone, wo, rv).await.expect("started");
+        for _ in 0..3 {
+            pause(&phone, wo).await;
+            crate::wo::execution::resume_wo(
+                &phone,
+                crate::wo::execution::WoResumeInput {
+                    wo_id: wo,
+                    actor_id: admin_id(&phone).await,
+                    expected_row_version: wo_row_version(&phone, wo).await,
+                    estimated_remaining_hours: None,
+                },
+            )
+            .await
+            .expect("resume");
+        }
+        server.exchange("PHONE", &phone).await;
+        let history: Vec<String> = phone
+            .query_all(Statement::from_sql_and_values(
+                DbBackend::Sqlite,
+                "SELECT entity_sync_id FROM wo_state_transition_log WHERE wo_id = ? AND id > ? ORDER BY id",
+                [wo.into(), known.into()],
+            ))
+            .await
+            .expect("history")
+            .iter()
+            .map(|r| r.try_get_by_index::<String>(0).expect("sync id"))
+            .collect();
+        assert_eq!(history.len(), 7, "a start, three pauses, three resumes");
+        if history_late {
+            for h in &history {
+                server.hold_back("PC", h);
+            }
+        }
+
+        server.exchange("PC", &pc).await;
+        server.release("PC");
+        server.exchange("PC", &pc).await;
+        assert_eq!(
+            wo_status(&pc, wo_pc).await,
+            "in_progress",
+            "history late: {history_late}"
+        );
+        assert_eq!(
+            open_conflict_kinds(&pc).await,
+            Vec::<String>::new(),
+            "history late: {history_late}"
+        );
+        let audits = |code: &str| {
+            format!(
+                "SELECT COUNT(*) FROM audit_events WHERE action_code = '{code}' AND target_type = 'work_order' \
+                 AND target_id = '{wo_pc}'"
+            )
+        };
+        // The start and the resumes are the changes into the status applied without its history.
+        let expected = if history_late { (1, 4) } else { (0, 0) };
+        assert_eq!(
+            (
+                scalar_i64(&pc, &audits(AUTHOR_NOT_RECEIVED)).await,
+                scalar_i64(&pc, &audits(AUTHOR_RECEIVED_LATE)).await
+            ),
+            expected,
+            "history late: {history_late}"
+        );
+    }
+}
+
 /// Puts `payload` in the inbox (this PC's unsent changes kept) and applies it.
 async fn receive_keeping_own(db: &DatabaseConnection, entity_type: &str, sync_id: &str, payload: &Payload) {
     db.execute(Statement::from_sql_and_values(

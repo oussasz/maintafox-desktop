@@ -160,6 +160,8 @@ async fn record_applied(tx: &impl ConnectionTrait, item: &InboxRow) -> AppResult
     // not written: the inbox row keeps the received record and says so, as evidence (a stale
     // version of a count movement may be the only trace left of a forged one).
     let history = registry::entity(&item.entity_type).is_some_and(|d| d.conflict_policy == ConflictPolicy::AppendOnly);
+    let ahead = item.entity_type == "wo_state_transition_log"
+        && crate::wo::execution_actor_sync::history_ahead(tx, &item.entity_sync_id).await?;
     match synced_row_version(tx, &item.entity_type, &item.entity_sync_id).await? {
         Some((applied, _)) if history && item.row_version < applied => {
             let message = format!(
@@ -173,6 +175,18 @@ async fn record_applied(tx: &impl ConnectionTrait, item: &InboxRow) -> AppResult
                 item.entity_sync_id
             );
             mark_inbox(tx, item.id, "applied", Some(SKIPPED_OLDER_VERSION), Some(&message)).await?;
+        }
+        // A status change's history row, new here and written before the change itself: it says so
+        // until its work order is applied and judged (`wo::execution_actor_sync`).
+        None if ahead => {
+            mark_inbox(
+                tx,
+                item.id,
+                "applied",
+                Some(crate::wo::execution_actor_sync::HISTORY_AHEAD),
+                None,
+            )
+            .await?;
         }
         _ => mark_inbox(tx, item.id, "applied", None, None).await?,
     }

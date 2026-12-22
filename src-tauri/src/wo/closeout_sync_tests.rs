@@ -89,7 +89,7 @@ fn code(outcome: &ApplyOutcome) -> Option<&str> {
 }
 
 /// A received row waiting in the inbox (`batch`: the server batch, `snapshot-…` for a snapshot).
-async fn inbox(
+pub(super) async fn inbox(
     db: &DatabaseConnection,
     batch: &str,
     entity_type: &str,
@@ -113,7 +113,7 @@ async fn inbox(
     .await;
 }
 
-async fn materialize(db: &DatabaseConnection) -> crate::sync::materialize::MaterializeInboxResult {
+pub(super) async fn materialize(db: &DatabaseConnection) -> crate::sync::materialize::MaterializeInboxResult {
     let result = crate::sync::materialize::materialize_inbox(db, 200, true)
         .await
         .expect("materialize");
@@ -130,7 +130,7 @@ async fn inbox_status(db: &DatabaseConnection, entity_type: &str, sync_id: &str)
     .await
 }
 
-async fn conflict_codes(db: &DatabaseConnection) -> Vec<String> {
+pub(super) async fn conflict_codes(db: &DatabaseConnection) -> Vec<String> {
     db.query_all(Statement::from_string(
         DbBackend::Sqlite,
         "SELECT conflict_type FROM sync_conflicts ORDER BY id".to_string(),
@@ -198,7 +198,7 @@ fn now() -> String {
 }
 
 /// A WO in progress with every completion gate met but its tasks: labour closed, no parts, RAMS.
-async fn wo_ready_to_complete(db: &DatabaseConnection) -> (i64, String) {
+pub(super) async fn wo_ready_to_complete(db: &DatabaseConnection) -> (i64, String) {
     let actor = admin_id(db).await;
     let (wo_id, _) = create_wo_in_progress(db).await;
     crate::wo::labor::add_labor_entry(
@@ -225,7 +225,7 @@ async fn wo_ready_to_complete(db: &DatabaseConnection) -> (i64, String) {
 }
 
 /// The WO as another PC sends it once completed there.
-async fn received_completed(db: &DatabaseConnection, sync: &str) -> Payload {
+pub(super) async fn received_completed(db: &DatabaseConnection, sync: &str) -> Payload {
     let completed = status_sync(db, "completed").await;
     with(
         wire(db, "work_orders", sync).await,
