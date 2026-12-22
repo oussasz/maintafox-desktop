@@ -637,6 +637,7 @@
     "GATE_PM_OCCURRENCE_TRANSITION": "Change refused: an occurrence cannot go from “$t(pm:occurrenceStatus.{{from}})” to “$t(pm:occurrenceStatus.{{to}})”.",
     "GATE_PM_PERIOD_ORDER": "Period refused: the end must be after the start.",
     "GATE_PM_PLAN_CODE_TITLE_REQUIRED": "PM plan refused: enter a code and a title.",
+    "GATE_PM_PLAN_SCOPE_TARGET_REQUIRED": "PM plan refused: choose what the plan covers.",
     "GATE_PM_PLAN_CODE_TAKEN": "PM plan refused: another plan already uses this code. Choose another code.",
     "GATE_PM_NO_VERSION_TO_COPY": "Copy refused: the plan has neither a published version nor a draft to copy.",
     "GATE_PM_COPY_TARGET_UNKNOWN": "Copy refused: the target equipment or scope cannot be found.",

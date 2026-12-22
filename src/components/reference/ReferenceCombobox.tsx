@@ -260,7 +260,7 @@ export function ReferenceCombobox({
         onClick={() => !isDisabled && setOpen((o) => !o)}
       >
         <span className="truncate">
-          {selected || value ? displayLabel : placeholder || emptyStateLabel(cfg, i18n.language)}
+          {selected || value ? displayLabel : placeholder || t("ds.state.choose", { ns: "common" })}
         </span>
         <ChevronsUpDown className="ml-2 shrink-0 opacity-50" />
       </Button>

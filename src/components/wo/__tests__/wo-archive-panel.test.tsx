@@ -55,7 +55,7 @@ describe("WoArchivePanel", () => {
 
   it("searches on the server and loads more rows", async () => {
     render(<WoArchivePanel />);
-    fireEvent.click(await screen.findByRole("button", { name: /Archive/ }));
+    fireEvent.click(await screen.findByRole("button", { name: /Closed \/ Cancelled/ }));
     fireEvent.click(await screen.findByRole("button", { name: /Load more \(548 left\)/ }));
     await waitFor(() =>
       expect(woSvc.listWos).toHaveBeenLastCalledWith(expect.objectContaining({ offset: 1 })),
@@ -71,7 +71,7 @@ describe("WoArchivePanel", () => {
   it("keeps the real archive count in the badge while a search is typed", async () => {
     render(<WoArchivePanel />);
     expect(await screen.findByText("549")).toBeInTheDocument();
-    fireEvent.click(screen.getByRole("button", { name: /Archive/ }));
+    fireEvent.click(screen.getByRole("button", { name: /Closed \/ Cancelled/ }));
     fireEvent.change(await screen.findByRole("textbox"), { target: { value: "huile" } });
     await waitFor(() =>
       expect(woSvc.listWos).toHaveBeenCalledWith(expect.objectContaining({ search: "huile" })),
@@ -84,7 +84,7 @@ describe("WoArchivePanel", () => {
 
   it("keeps the loaded rows and says so when load more fails", async () => {
     render(<WoArchivePanel />);
-    fireEvent.click(await screen.findByRole("button", { name: /Archive/ }));
+    fireEvent.click(await screen.findByRole("button", { name: /Closed \/ Cancelled/ }));
     expect(await screen.findByText("Closed 1")).toBeInTheDocument();
     woSvc.listWos.mockRejectedValueOnce(new Error("boom"));
     fireEvent.click(await screen.findByRole("button", { name: /Load more/ }));

@@ -491,6 +491,7 @@
     "skippedHint": "Ignorée : échéance déjà existante, couverte par un plan englobant sur la même période, ou équipement sans compteur du type demandé."
   },
   "errors": {
+    "missingRequired": "Champs obligatoires manquants : {{fields}}",
     "listLoad": "La liste de choix n'a pas pu être chargée.",
     "articleSearchFailed": "La recherche d'articles a échoué (ce n'est pas une absence de résultat).",
     "optionsLoad": "Les motifs et gravités n’ont pas pu être chargés.",
