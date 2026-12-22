@@ -1,17 +1,9 @@
-import { render, screen } from "@testing-library/react";
-import { MemoryRouter } from "react-router-dom";
-import { describe, expect, it, vi } from "vitest";
+import type { TFunction } from "i18next";
+import { describe, expect, it } from "vitest";
 
-import { AnalyticsDiStatusChart } from "@/components/analytics/AnalyticsDiStatusChart";
 import { periodTrend } from "@/components/analytics/analytics-kpi-trend";
+import { diStatusLabel } from "@/components/analytics/di-status-label";
 import type { AnalyticsKpiValue } from "@shared/ipc-types";
-
-vi.mock("react-i18next", () => ({
-  useTranslation: () => ({
-    t: (key: string) => key,
-    i18n: { language: "en" },
-  }),
-}));
 
 function kpi(value: number, previous: number, extra: Partial<AnalyticsKpiValue> = {}) {
   return {
@@ -86,30 +78,14 @@ describe("periodTrend", () => {
   });
 });
 
-describe("AnalyticsDiStatusChart", () => {
-  it("labels statuses in words, never the raw workflow code", () => {
-    render(
-      <MemoryRouter>
-        <AnalyticsDiStatusChart
-          segments={[
-            { status: "returned_for_clarification", count: 3 },
-            { status: "closed", count: 1 },
-          ]}
-        />
-      </MemoryRouter>,
-    );
-    expect(
-      screen.getByText("hub.dashboards.diStatus.returned_for_clarification"),
-    ).toBeInTheDocument();
-    expect(screen.queryByText("returned_for_clarification")).not.toBeInTheDocument();
-  });
+describe("diStatusLabel", () => {
+  const t = ((key: string, opts?: { defaultValue?: string }) =>
+    key === "hub.dashboards.diStatus.submitted"
+      ? "New"
+      : (opts?.defaultValue ?? "Other status")) as unknown as TFunction<"reports">;
 
-  it("shows an empty message instead of disappearing", () => {
-    render(
-      <MemoryRouter>
-        <AnalyticsDiStatusChart segments={[]} />
-      </MemoryRouter>,
-    );
-    expect(screen.getByText("hub.dashboards.diStatus.empty")).toBeInTheDocument();
+  it("labels statuses in words, never the raw workflow code", () => {
+    expect(diStatusLabel(t, "submitted")).toBe("New");
+    expect(diStatusLabel(t, "not_a_known_code")).toBe("Other status");
   });
 });

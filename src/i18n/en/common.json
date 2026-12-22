@@ -340,10 +340,6 @@
     },
     "help": {
       "open": "Help: {{label}}"
-    },
-    "chart": {
-      "bar": "Bar chart",
-      "line": "Line chart"
     }
   },
   "urgency": {

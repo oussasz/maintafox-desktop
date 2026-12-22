@@ -7,7 +7,7 @@ import { Inbox, ListOrdered } from "lucide-react";
 import { useCallback } from "react";
 import { useTranslation } from "react-i18next";
 
-import { diStatusLabel } from "@/components/analytics/AnalyticsDiStatusChart";
+import { diStatusLabel } from "@/components/analytics/di-status-label";
 import { ChartCard, Lollipop } from "@/components/dataviz";
 import { useVisibleDiQueues } from "@/components/di/DiQueueBar";
 import { useFormatters } from "@/hooks/use-formatters";

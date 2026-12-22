@@ -548,9 +548,15 @@ export function Histogram({
   height,
   labels,
   countLabel,
+  format,
+  thinLabels = false,
 }: {
   labels?: string[];
   countLabel?: string;
+  /** For measured quantities: text of a value (tooltip and axis), which may then have decimals. */
+  format?: (v: number) => string;
+  /** Labels of a sequence (months): write every n-th one when they would overlap. */
+  thinLabels?: boolean;
   bins: { from: number; to: number; count: number; hot?: boolean }[];
   markers?: { x: number; label: string; tone?: "hi" | "ink" }[];
   curve?: { x: number; y: number }[];
@@ -559,32 +565,34 @@ export function Histogram({
 }) {
   const t = useDvT();
   const [tip, setTip] = useState<TipState | null>(null);
-  const m = { l: 40, r: 14, t: 22, b: 40 };
+  const text = format ?? ((v: number) => fmt(v));
   return (
     <ChartBox height={height} tip={tip}>
       {(w) => {
+        const top = d3.max(bins, (b) => b.count) || 1;
+        // Long figures widen the left margin instead of being cut.
+        const chars = Math.max(0, ...d3.ticks(0, top, 4).map((v) => text(v).length));
+        const m = { l: Math.max(40, Math.ceil(chars * 6.3) + 10), r: 14, t: 22, b: 40 };
         const iw = w - m.l - m.r;
         const ih = height - m.t - m.b;
         const x = d3
           .scaleLinear()
           .domain([bins[0]?.from ?? 0, bins[bins.length - 1]?.to ?? 1])
           .range([0, iw]);
-        const y = d3
-          .scaleLinear()
-          .domain([0, d3.max(bins, (b) => b.count) || 1])
-          .nice(4)
-          .range([ih, 0]);
+        const y = d3.scaleLinear().domain([0, top]).nice(4).range([ih, 0]);
+        // About 64 px for a label such as "sept. 2026".
+        const every = thinLabels ? Math.max(1, Math.ceil((bins.length * 64) / iw)) : 1;
         return (
           <svg width={w} height={height} role="img" aria-label={t("dataviz.histogram")}>
             <g transform={`translate(${m.l},${m.t})`}>
               {y
                 .ticks(4)
-                .filter(Number.isInteger)
+                .filter((v) => format !== undefined || Number.isInteger(v))
                 .map((t) => (
                   <g key={t} transform={`translate(0,${y(t)})`}>
                     <line x2={iw} stroke={DV.grid} strokeDasharray="2 4" />
                     <text x={-8} dy="0.32em" textAnchor="end" className={T_TICK}>
-                      {fmt(t)}
+                      {text(t)}
                     </text>
                   </g>
                 ))}
@@ -606,7 +614,7 @@ export function Histogram({
                             y: e.clientY - r.top,
                             title: labels?.[bi] ?? `${fmt(b.from)} – ${fmt(b.to)} ${unit}`,
                             rows: [
-                              { label: countLabel ?? t("dataviz.count"), value: fmt(b.count) },
+                              { label: countLabel ?? t("dataviz.count"), value: text(b.count) },
                             ],
                           });
                       }}
@@ -630,17 +638,19 @@ export function Histogram({
                 />
               ) : null}
               {labels
-                ? bins.map((b, i) => (
-                    <text
-                      key={b.from}
-                      x={(x(b.from) + x(b.to)) / 2}
-                      y={ih + 16}
-                      textAnchor="middle"
-                      className={T_TICK}
-                    >
-                      {labels[i]}
-                    </text>
-                  ))
+                ? bins.map((b, i) =>
+                    i % every === 0 ? (
+                      <text
+                        key={b.from}
+                        x={(x(b.from) + x(b.to)) / 2}
+                        y={ih + 16}
+                        textAnchor="middle"
+                        className={T_TICK}
+                      >
+                        {labels[i]}
+                      </text>
+                    ) : null,
+                  )
                 : x.ticks(6).map((t) => (
                     <text key={t} x={x(t)} y={ih + 16} textAnchor="middle" className={T_TICK}>
                       {fmt(t)}

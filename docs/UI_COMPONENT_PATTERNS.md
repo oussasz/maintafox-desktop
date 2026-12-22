@@ -207,66 +207,36 @@ export function CreateEquipmentDialog() {
 
 ## 4. Chart Pattern
 
-Use `BarChart` and `LineChart` from `@/components/charts`. D3 handles scales
-and axes; React handles rendering.
+Every chart uses the shared chart system in `src/components/dataviz`: `ChartCard`
+is the frame (title, unit, view switcher, table view, CSV export) and holds a
+drawing form (`TrendChart`, `Histogram`, `Lollipop`, `Donut`, ...).
 
 ```tsx
-import { BarChart, type BarChartDatum } from "@/components/charts";
-import { LineChart, type LineChartDatum } from "@/components/charts";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui";
+import { BarChart3 } from "lucide-react";
 
-// Bar chart: categorical data (e.g., OT count per month)
-const barData: BarChartDatum[] = [
-  { label: "Jan", value: 42 },
-  { label: "Fev", value: 28 },
-  { label: "Mar", value: 55 },
-];
+import { ChartCard, Histogram } from "@/components/dataviz";
 
-// Line chart: numerical/time-series data (e.g., MTBF over weeks)
-const lineData: LineChartDatum[] = [
-  { x: 1, y: 120 },
-  { x: 2, y: 135 },
-  { x: 3, y: 142 },
-  { x: 4, y: 128 },
-];
-
-export function DashboardCharts() {
-  return (
-    <div className="grid gap-6 sm:grid-cols-2">
-      <Card>
-        <CardHeader>
-          <CardTitle>OT par mois</CardTitle>
-        </CardHeader>
-        <CardContent>
-          {/* Charts fill their container — wrap in a div with a fixed height */}
-          <div className="h-[250px]">
-            <BarChart data={barData} />
-          </div>
-        </CardContent>
-      </Card>
-
-      <Card>
-        <CardHeader>
-          <CardTitle>MTBF trend</CardTitle>
-        </CardHeader>
-        <CardContent>
-          <div className="h-[250px]">
-            <LineChart data={lineData} showDots />
-          </div>
-        </CardContent>
-      </Card>
-    </div>
-  );
-}
+<ChartCard
+  title={t("...")}
+  height={233}
+  exportName="ot-par-mois"
+  views={[
+    {
+      id: "distribution",
+      label: td("dataviz.views.distribution"),
+      icon: BarChart3,
+      render: () => <Histogram bins={bins} labels={labels} unit="" height={233} />,
+    },
+  ]}
+  table={{ columns, rows }}
+/>;
 ```
 
 **Key rules:**
-- Charts auto-size to their container via `useContainerSize`. Always provide a
-  parent with an explicit height (`h-[250px]`, `h-64`, etc.).
-- `BarChartDatum` = `{ label: string; value: number }`.
-- `LineChartDatum` = `{ x: number | Date; y: number }`.
-- Override colors via the `color` prop (defaults to the design-token primary).
-- For explicit dimensions, pass `width` / `height` props (px).
+
+- Give the same `height` to the card and to the drawing form; the width follows the parent.
+- Always pass `table`: the exact figures stay readable and exportable.
+- Every label and unit comes from the caller, translated.
 
 ---
 
@@ -398,7 +368,7 @@ export function EquipmentDetail({ code }: { code: string }) {
 - [ ] Shadcn/ui: 14 base components generated and barrel-exported
 - [ ] React Hook Form: useZodForm helper tested
 - [ ] TanStack Table: DataTable with pagination/sorting tested
-- [ ] D3.js: BarChart and LineChart render correctly
+- [ ] Charts: shared chart system (`src/components/dataviz`) renders correctly
 - [ ] Role-scoped sidebar: permission filtering works
 - [ ] Command palette: Ctrl+K opens and navigates
 - [ ] Notification bell: polling hook installed (backend pending SP07)

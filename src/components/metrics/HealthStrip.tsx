@@ -1,6 +1,6 @@
 import type { ReactNode } from "react";
 
-import { Sparkline } from "@/components/analytics/Sparkline";
+import { Spark } from "@/components/dataviz";
 import { mfMetric } from "@/design-system/tokens";
 import { cn } from "@/lib/utils";
 
@@ -42,6 +42,7 @@ export function HealthStrip(props: {
       ) : (
         <div className={mfMetric.strip}>
           {cells.map((cell) => {
+            const trend = cell.spark?.filter((v) => Number.isFinite(v)) ?? [];
             const inner = (
               <>
                 <div className="min-w-0">
@@ -63,8 +64,11 @@ export function HealthStrip(props: {
                   </p>
                   {cell.delta ? <p className={mfMetric.delta}>{cell.delta}</p> : null}
                 </div>
-                {cell.spark && cell.spark.length >= 2 ? (
-                  <Sparkline values={cell.spark} className="shrink-0" />
+                {/* Neutral colour: it does not say whether the trend is good or bad. */}
+                {trend.length >= 2 ? (
+                  <span className="shrink-0">
+                    <Spark values={trend} w={72} h={22} color="var(--text-muted)" area={false} />
+                  </span>
                 ) : null}
               </>
             );
