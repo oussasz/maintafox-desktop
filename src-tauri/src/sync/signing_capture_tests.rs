@@ -1931,6 +1931,36 @@ async fn an_account_disabled_then_enabled_here_gets_a_new_key() {
     signing_keys::release_session_keys();
 }
 
+/// The same with the clock of this PC ahead when the server's answer arrived, then put right: the
+/// disabling dated in the future does not make each new key look revoked.
+#[tokio::test]
+async fn a_disabling_dated_in_the_future_does_not_spend_the_next_keys() {
+    let db = started_device_db().await;
+    let administrator = user_with_key(&db, "user-v", true).await;
+    let (old, row) = signed_in_with_key(&db, true).await;
+    let mut server = KeyServer::with_administrator(&administrator, &[&old]);
+    administrator_signs_in(&db).await;
+    for active in [false, true] {
+        set_user_active(&db, active).await;
+        assert_eq!(server.exchange(&db).await, sent(&[(ACCOUNT, administrator.key_id())]));
+    }
+    exec(
+        &db,
+        "UPDATE sync_outbox SET acknowledged_at = '2999-01-01T00:00:00Z'
+         WHERE entity_type = 'user_accounts' AND acknowledged_at IS NOT NULL",
+        vec![],
+    )
+    .await;
+
+    let new = sign_out_and_in(&db, FIRST_PASSWORD, FIRST_HASH).await;
+    assert_ne!(new, old, "the server said that it revoked the old one");
+    server.enrol(&db, &new, FIRST_PASSWORD).await;
+    assert_eq!(sign_out_and_in(&db, FIRST_PASSWORD, FIRST_HASH).await, new, "kept");
+    set_reference(&db, row.rowid, "after").await;
+    assert_eq!(server.exchange(&db).await, sent(&[(RECORD, new.as_str())]));
+    signing_keys::release_session_keys();
+}
+
 /// Disabled and enabled again on another PC: once the server said that it revoked the key, nothing
 /// more is sent with it, and the next sign-in makes a new one.
 #[tokio::test]

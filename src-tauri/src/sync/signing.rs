@@ -184,9 +184,10 @@ async fn unsent_password_change<'a>(
 /// Whether the current key of a user must be replaced at their sign-in though their password is the
 /// same, because the server revoked it (it never takes such a key again): it said so, or it accepted
 /// from this PC, after the key was enrolled, a change that disabled the account (its own word on the
-/// key may come later); or because it will, when it judges such a change still unsent, or one that
-/// brings the key's password back ([`unsent_password_change`]). A key it does not know yet is kept: it
-/// is enrolled only once that change was judged ([`own_account_upload`]).
+/// key may come later; an answer dated later than now was dated by a clock since put right, and says
+/// nothing of a key made after it); or because it will, when it judges such a change still unsent, or
+/// one that brings the key's password back ([`unsent_password_change`]). A key it does not know yet is
+/// kept: it is enrolled only once that change was judged ([`own_account_upload`]).
 pub(crate) async fn key_is_spent(
     conn: &impl ConnectionTrait,
     user_sync_id: &str,
@@ -198,10 +199,12 @@ pub(crate) async fn key_is_spent(
     let Some(enrolled_at) = key.enrolled_at.as_deref() else {
         return Ok(false);
     };
+    let now = chrono::Utc::now().format("%Y-%m-%dT%H:%M:%SZ").to_string();
+    let since_enrolled = |at: &str| at >= enrolled_at && at <= now.as_str();
     let items = account_items(conn, user_sync_id).await?;
-    let disabled = items.iter().any(|item| {
-        item.disables && (item.is_unsent() || item.acknowledged_at.as_deref().is_some_and(|at| at >= enrolled_at))
-    });
+    let disabled = items
+        .iter()
+        .any(|item| item.disables && (item.is_unsent() || item.acknowledged_at.as_deref().is_some_and(since_enrolled)));
     Ok(disabled
         || unsent_password_change(conn, user_sync_id, &items, &key.password_hash_digest)
             .await?
