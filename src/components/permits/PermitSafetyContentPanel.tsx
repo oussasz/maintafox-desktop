@@ -87,6 +87,24 @@ export function useIssueBlockerText(): (b: IssueBlocker) => string {
   return (b) => t(`gateError.${b.code}` as never, b.params as never) as unknown as string;
 }
 
+/** Refusals a short line says as well as the full sentence does. */
+const TODO_CODES: ReadonlySet<string> = new Set([
+  "GATE_PERMIT_HSE_APPROVAL_MISSING",
+  "GATE_PERMIT_GAS_TEST_MISSING",
+  "GATE_PERMIT_GAS_TEST_EXPIRED",
+  "GATE_PERMIT_GAS_TEST_BEFORE_PERMIT",
+  "GATE_PERMIT_WORKER_INDUCTION_MISSING",
+  "GATE_PERMIT_WORKER_QUALIFICATION_EXPIRED",
+  "GATE_PERMIT_WORKER_QUALIFICATION_MISSING",
+]);
+/** Short only while the content can be written: afterwards the sentence says what to do instead. */
+const CONTENT_TODO_CODES: ReadonlySet<string> = new Set([
+  "GATE_PERMIT_WORK_DESCRIPTION_MISSING",
+  "GATE_PERMIT_RISK_ASSESSMENT_MISSING",
+  "GATE_PERMIT_PREVENTIVE_MEASURES_MISSING",
+  "GATE_PERMIT_PPE_MISSING",
+]);
+
 export function PermitSafetyContentPanel({
   permit,
   content,
@@ -132,6 +150,11 @@ export function PermitSafetyContentPanel({
 
   const status = permit.status;
   const contentEditable = canIssue && CONTENT_EDIT_STATUSES.has(status);
+  /** The box is a list of things left to do, not of refused actions. */
+  const todoText = (b: IssueBlocker) =>
+    TODO_CODES.has(b.code) || (CONTENT_TODO_CODES.has(b.code) && CONTENT_EDIT_STATUSES.has(status))
+      ? t(`safety.todo.${b.code}` as never, b.params as never)
+      : blockerText(b);
   const editing = draft ?? draftOf(content);
 
   const run = async (fn: () => Promise<PermitSafetyContent>): Promise<boolean> => {
@@ -231,7 +254,7 @@ export function PermitSafetyContentPanel({
           <p className="font-medium">{t("safety.issueBlockersTitle")}</p>
           <ul className="list-disc pl-4">
             {content.issue_blockers.map((b) => (
-              <li key={`${b.code}-${JSON.stringify(b.params)}`}>{blockerText(b)}</li>
+              <li key={`${b.code}-${JSON.stringify(b.params)}`}>{todoText(b)}</li>
             ))}
           </ul>
         </div>

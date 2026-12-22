@@ -430,6 +430,19 @@
     "loading": "Chargement du contenu du permis…",
     "loadError": "Le contenu du permis n'a pas pu être lu.",
     "issueBlockersTitle": "Avant la délivrance :",
+    "todo": {
+      "GATE_PERMIT_WORK_DESCRIPTION_MISSING": "Décrire le travail à réaliser",
+      "GATE_PERMIT_RISK_ASSESSMENT_MISSING": "Renseigner l'analyse des risques",
+      "GATE_PERMIT_PREVENTIVE_MEASURES_MISSING": "Renseigner les mesures de prévention",
+      "GATE_PERMIT_PPE_MISSING": "Indiquer les EPI requis",
+      "GATE_PERMIT_HSE_APPROVAL_MISSING": "Faire enregistrer l'approbation HSE",
+      "GATE_PERMIT_GAS_TEST_MISSING": "Enregistrer un test atmosphérique",
+      "GATE_PERMIT_GAS_TEST_EXPIRED": "Refaire le test atmosphérique (périmé)",
+      "GATE_PERMIT_GAS_TEST_BEFORE_PERMIT": "Refaire le test atmosphérique (antérieur au permis)",
+      "GATE_PERMIT_WORKER_INDUCTION_MISSING": "Enregistrer l'accueil sécurité de {{worker}}",
+      "GATE_PERMIT_WORKER_QUALIFICATION_EXPIRED": "Renouveler l'habilitation « {{qualification}} » de {{worker}}",
+      "GATE_PERMIT_WORKER_QUALIFICATION_MISSING": "Vérifier l'habilitation « {{qualification}} » de {{worker}}"
+    },
     "issueBlocked": "La délivrance attend le contenu du permis, son approbation HSE ou son test atmosphérique (voir ci-dessous).",
     "field": {
       "work_description": "Travail à réaliser",
