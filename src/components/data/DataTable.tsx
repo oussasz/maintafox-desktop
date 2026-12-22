@@ -553,7 +553,7 @@ export function DataTable<TData, TValue>({
                             // A column the user sized: the text is cut at that width with "…", and
                             // the caps a screen put on its cell content no longer apply.
                             sized != null &&
-                              "overflow-hidden whitespace-nowrap text-ellipsis [&>*]:!max-w-none",
+                              "overflow-hidden whitespace-nowrap break-words text-ellipsis [&>*]:!max-w-none [&_[class*=min-w-]]:!min-w-0",
                           )}
                         >
                           {grow ? (

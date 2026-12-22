@@ -53,7 +53,7 @@ export function PmDueQueueView({
             }}
           >
             <div className="font-mono text-xs">{row.original.plan_code}</div>
-            <div className="max-w-[220px] truncate text-xs text-text-muted">
+            <div className="line-clamp-2 min-w-[8rem] max-w-[18rem] whitespace-normal text-xs text-text-muted">
               {row.original.plan_title}
             </div>
           </button>

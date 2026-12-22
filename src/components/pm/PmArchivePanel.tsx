@@ -32,7 +32,9 @@ export function PmArchivePanel({ plans, onOpenPlan }: PmArchivePanelProps) {
         accessorKey: "title",
         header: t("table.title"),
         cell: ({ row }) => (
-          <span className="max-w-[220px] truncate block text-xs">{row.original.title}</span>
+          <span className="line-clamp-2 min-w-[8rem] max-w-[18rem] whitespace-normal text-xs">
+            {row.original.title}
+          </span>
         ),
       },
       {

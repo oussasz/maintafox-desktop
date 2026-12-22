@@ -182,7 +182,10 @@ export function BudgetPeriodsPanel({
                 : "—";
           const full = p.notes ? `${what} · ${p.notes.replace(/\s+/g, " ")}` : what;
           return (
-            <span className="text-text-secondary" title={full}>
+            <span
+              className="line-clamp-3 whitespace-normal break-words text-text-secondary"
+              title={full}
+            >
               {full}
             </span>
           );

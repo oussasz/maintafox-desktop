@@ -345,9 +345,9 @@ describe("AnalyticsDashboardsPage", () => {
   it("labels the schedule tile 'Respect planning' with the full name behind its '?'", async () => {
     renderPage();
     const label = await screen.findByText("hub.roleDash.tiles.schedule.label");
-    // The label truncates (ellipsis) before it touches the "?" and keeps its full name in the tooltip.
+    // The label wraps (two lines at most) before it touches the "?" and keeps its full name in the tooltip.
     expect(label).toHaveAttribute("title", "hub.roleDash.tiles.schedule.full");
-    expect(label.className).toMatch(/truncate/);
+    expect(label.className).toMatch(/line-clamp-2/);
     openTileHelp("hub.roleDash.tiles.schedule.label");
     expect(screen.getAllByText("hub.roleDash.tiles.schedule.full").length).toBeGreaterThan(0);
   });

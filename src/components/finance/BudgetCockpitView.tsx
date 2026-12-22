@@ -137,12 +137,12 @@ export function BudgetCockpitView({
       {
         id: "cc",
         header: t("cockpit.col.costCenter"),
-        meta: { grow: true, growMinClass: "min-w-[6rem]" },
+        meta: { grow: true, growMinClass: "min-w-[9rem]" },
         accessorFn: (r) => `${r.cost_center_code} ${r.cost_center_name}`,
         cell: ({ row }) => (
           <div className="min-w-0">
             <div
-              className="truncate font-medium text-text-primary"
+              className="line-clamp-2 whitespace-normal break-words font-medium text-text-primary"
               title={row.original.cost_center_name}
             >
               {row.original.cost_center_name}
