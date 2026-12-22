@@ -1444,8 +1444,7 @@
       "ON_DEMAND": "On demand"
     },
     "validation": {
-      "codeAndName": "Enter the article code and designation.",
-      "requiredLists": "Choose the unit, stocking type and tax category.",
+      "missingRequired": "Required fields missing: {{fields}}",
       "reorderBelowMin": "The reorder point cannot be below the minimum stock.",
       "maxBelowThresholds": "The maximum stock cannot be below the minimum stock or the reorder point.",
       "locationOutsideWarehouse": "The preferred location must belong to the preferred warehouse.",

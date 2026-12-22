@@ -1444,8 +1444,7 @@
       "ON_DEMAND": "À la demande"
     },
     "validation": {
-      "codeAndName": "Saisissez le code et la désignation de l'article.",
-      "requiredLists": "Choisissez l'unité, le type de stockage et la catégorie fiscale.",
+      "missingRequired": "Champs obligatoires manquants : {{fields}}",
       "reorderBelowMin": "Le point de commande ne peut pas être inférieur au stock mini.",
       "maxBelowThresholds": "Le stock maxi ne peut pas être inférieur au stock mini ni au point de commande.",
       "locationOutsideWarehouse": "L'emplacement préféré doit appartenir au magasin préféré.",
