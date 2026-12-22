@@ -293,25 +293,19 @@ pub async fn convert_di_to_work_order(
     // carries over as is, and from the close-out into the RAMS failure event.
     let wo_symptom_id = di.symptom_code_id;
 
-    // Carry-over DI technical context into WO closeout context for RAMS.
+    // Carry-over DI technical context into WO closeout context for RAMS. `notes` stays empty: it is
+    // the technician's "detailed description" at close-out.
     txn.execute(Statement::from_sql_and_values(
         DbBackend::Sqlite,
         "INSERT INTO work_order_failure_details \
          (work_order_id, symptom_id, failure_mode_id, failure_cause_id, failure_effect_id, \
           is_temporary_repair, is_permanent_repair, cause_not_determined, notes, changed_by_id) \
-         VALUES (?, ?, NULL, NULL, NULL, 0, 0, 0, ?, ?)",
+         VALUES (?, ?, NULL, NULL, NULL, 0, 0, 0, NULL, ?)",
         [
             wo_id.into(),
             wo_symptom_id
                 .map(sea_orm::Value::from)
                 .unwrap_or(sea_orm::Value::from(None::<i64>)),
-            Some(format!(
-                "Auto-propagated from DI #{}, classification_code_id={}",
-                di.id,
-                di.classification_code_id.unwrap_or_default()
-            ))
-            .map(sea_orm::Value::from)
-            .unwrap_or(sea_orm::Value::from(None::<String>)),
             // The person converting the request writes it (migration 309).
             input.actor_id.into(),
         ],
