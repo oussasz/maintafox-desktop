@@ -64,7 +64,7 @@ import { PERMIT_STATUS_TONE, toneOf } from "@/design-system/tone";
 import { useFormatters } from "@/hooks/use-formatters";
 import { useSession } from "@/hooks/use-session";
 import { useStepUp } from "@/hooks/use-step-up";
-import { describeAppError } from "@/lib/app-error";
+import { type RefusalReason, describeAppError } from "@/lib/app-error";
 import { formatPersonLabel } from "@/lib/display";
 import { usePermissionText } from "@/lib/permission-labels";
 import { type CodingField, type CodingProposal, noteAcceptedCoding } from "@/services/ai-service";
@@ -95,6 +95,9 @@ import {
   formFromStored,
   isCorrectiveWo,
   realFailureShown,
+  reasonsLeftByFailureFlag,
+  reasonsLeftBySave,
+  reasonsLeftByVerification,
   sameStored,
   storedOf,
   toSave,
@@ -272,7 +275,7 @@ export function WoCloseOutPanel({ wo, canEdit, onClosed }: WoCloseOutPanelProps)
 
   // ── S4 — Close ────────────────────────────────────────────────────────
   const [closing, setClosing] = useState(false);
-  const [blockingErrors, setBlockingErrors] = useState<string[]>([]);
+  const [blockingReasons, setBlockingReasons] = useState<RefusalReason[]>([]);
   const [closeError, setCloseError] = useState<string | null>(null);
   const [noDowntimeAttestation, setNoDowntimeAttestation] = useState(false);
   const [noDowntimeReason, setNoDowntimeReason] = useState("");
@@ -456,6 +459,7 @@ export function WoCloseOutPanel({ wo, canEdit, onClosed }: WoCloseOutPanelProps)
     // later step that fails never makes the next save look changed by someone else.
     let version = loadedVersion;
     let stored = base;
+    let gates = completionGates;
     const persist = async () => {
       const saved = await saveFailureDetail({
         wo_id: currentWo.id,
@@ -513,7 +517,8 @@ export function WoCloseOutPanel({ wo, canEdit, onClosed }: WoCloseOutPanelProps)
       setUnconfirmed(done);
       await refreshActiveWo();
       try {
-        setCompletionGates(await evaluateWoCompletionGates(currentWo.id));
+        gates = await evaluateWoCompletionGates(currentWo.id);
+        setCompletionGates(gates);
       } catch {
         /* keep previous gates */
       }
@@ -523,6 +528,10 @@ export function WoCloseOutPanel({ wo, canEdit, onClosed }: WoCloseOutPanelProps)
     } finally {
       loadedCloseOut.current = stored;
       setLoadedVersion(version);
+      // The reasons of a refused close that this save answered leave the screen.
+      const nowStored = stored;
+      const rule = undeterminedCauseRule(gates);
+      setBlockingReasons((r) => reasonsLeftBySave(r, nowStored, rule));
       setSavingDetails(false);
     }
   }, [
@@ -546,6 +555,7 @@ export function WoCloseOutPanel({ wo, canEdit, onClosed }: WoCloseOutPanelProps)
     applyForm,
     aiFields,
     unconfirmed,
+    completionGates,
     tAi,
   ]);
 
@@ -609,6 +619,7 @@ export function WoCloseOutPanel({ wo, canEdit, onClosed }: WoCloseOutPanelProps)
           setCurrentWo(updated);
           setIsFailure(updated.is_failure ?? null);
           followOwnWrite(currentWo.row_version, updated.row_version);
+          setBlockingReasons((r) => reasonsLeftByFailureFlag(r, next));
           await refreshActiveWo();
         })
         .catch((err: unknown) => setFailureFlagError(describeAppError(err).title))
@@ -636,6 +647,9 @@ export function WoCloseOutPanel({ wo, canEdit, onClosed }: WoCloseOutPanelProps)
       .then(async ([, updatedWo]) => {
         setCurrentWo(updatedWo);
         followOwnWrite(currentWo.row_version, updatedWo.row_version);
+        setBlockingReasons((r) =>
+          reasonsLeftByVerification(r, verificationResult, returnToServiceConfirmed),
+        );
         setVerificationResult("");
         setReturnToServiceConfirmed(false);
         setVerificationNotes("");
@@ -660,7 +674,7 @@ export function WoCloseOutPanel({ wo, canEdit, onClosed }: WoCloseOutPanelProps)
     const actorId = info?.user_id;
     if (!canClose || !actorId) return;
     setClosing(true);
-    setBlockingErrors([]);
+    setBlockingReasons([]);
     setCloseError(null);
     return closeWo({
       wo_id: currentWo.id,
@@ -684,7 +698,7 @@ export function WoCloseOutPanel({ wo, canEdit, onClosed }: WoCloseOutPanelProps)
       })
       .catch((err: unknown) => {
         if (err instanceof CloseoutBlockingError) {
-          setBlockingErrors(err.blockingErrors);
+          setBlockingReasons(err.reasons);
         } else {
           setCloseError(describeAppError(err).title);
         }
@@ -1390,16 +1404,16 @@ export function WoCloseOutPanel({ wo, canEdit, onClosed }: WoCloseOutPanelProps)
             {/* Step-up authentication handled by withStepUp hook */}
 
             {/* Blocking errors from preflight */}
-            {blockingErrors.length > 0 && (
+            {blockingReasons.length > 0 && (
               <div className="rounded-tile border border-destructive/50 bg-destructive/10 p-3">
                 <p className="mb-2 text-sm font-medium text-destructive">
                   {t("closeout.blockingConditions")}
                 </p>
                 <ul className="space-y-1">
-                  {blockingErrors.map((err, i) => (
+                  {blockingReasons.map((reason, i) => (
                     <li key={i} className="flex items-start gap-2 text-sm text-destructive">
                       <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" />
-                      <span>{err}</span>
+                      <span>{reason.text}</span>
                     </li>
                   ))}
                 </ul>

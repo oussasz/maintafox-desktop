@@ -1209,6 +1209,13 @@ mod tests {
         assert_eq!(critical.threshold_level.as_deref(), Some("critical"));
         assert!(critical.raised_request_id.is_some());
 
+        // A counter type is not a symptom: the request has none, none is invented.
+        let request = crate::di::queries::get_intervention_request(&db, alert.raised_request_id.expect("alert id"))
+            .await
+            .expect("load request")
+            .expect("request");
+        assert_eq!(request.symptom_code_id, None);
+
         let raised = threshold_requests(&db, meter.id).await;
         assert_eq!(
             raised,

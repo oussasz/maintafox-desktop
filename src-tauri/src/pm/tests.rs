@@ -804,8 +804,14 @@ async fn execution_with_finding_creates_followups_and_events() {
     assert_eq!(execution.occurrence.status, "completed");
     assert_eq!(execution.findings.len(), 1);
     let finding = &execution.findings[0];
-    assert!(finding.follow_up_di_id.is_some());
+    let di_id = finding.follow_up_di_id.expect("follow-up request");
     assert!(finding.follow_up_work_order_id.is_some());
+    // BEARING_WEAR is not in the symptom list: the request has no symptom, none is invented.
+    let di = crate::di::queries::get_intervention_request(&db, di_id)
+        .await
+        .expect("load request")
+        .expect("request");
+    assert_eq!(di.symptom_code_id, None);
 
     let notif_row = db
         .query_one(Statement::from_sql_and_values(
@@ -2031,7 +2037,7 @@ async fn an_execution_refused_for_any_reason_writes_nothing() {
     ) -> &mut crate::pm::domain::PmExecutionFindingInput {
         &mut input.findings.as_mut().expect("findings")[0]
     }
-    let cases: [Case; 12] = [
+    let cases: [Case; 11] = [
         (
             "blank description",
             "",
@@ -2088,15 +2094,6 @@ async fn an_execution_refused_for_any_reason_writes_nothing() {
             "",
             |i| i.work_order_id = Some(987_654),
             "GATE_PM_WO_UNKNOWN",
-        ),
-        (
-            "no system symptom",
-            "UPDATE reference_values SET is_active = 0 WHERE code = 'performance_drop'",
-            |i| {
-                finding_of(i).create_follow_up_di = Some(true);
-                finding_of(i).finding_type = "ZZ_NOT_A_SYMPTOM".into();
-            },
-            "GATE_DI_SYSTEM_SYMPTOM_MISSING",
         ),
         (
             "unknown submitter (request)",

@@ -237,20 +237,33 @@ export function gateSentenceText(sentence: string): string {
   return prefix ? `${prefix} ${text}` : text;
 }
 
+/** One reason of a refusal: its translated line, and the code of the rule when it has one. */
+export interface RefusalReason {
+  code: string | null;
+  text: string;
+}
+
 /**
  * Every reason of a refusal as its own translated line (a close-out refusal lists several rules).
  * Each detail is translated by its code, or by the GATE code its sentence starts with; a detail
  * with neither keeps the backend sentence until its rule gets a code. A refusal with no details
  * is one line, as `appErrorReason`.
  */
-export function appErrorLines(err: unknown): string[] {
+export function appErrorReasons(err: unknown): RefusalReason[] {
   const details = extractIpcValidationDetails(err);
-  if (details.length === 0) return [appErrorReason(err)];
-  const lines = details.map((d) => {
-    if (d.code) return formatOrgIssuesWithI18n([d]);
-    return gateText(d.message, d.params) ?? d.message.replace(/^Validation failed:\s*/i, "");
-  });
-  return lines.filter((l) => l.trim() !== "");
+  if (details.length === 0) return [{ code: null, text: appErrorReason(err) }];
+  const reasons = details.map((d) => ({
+    code: d.code || (/GATE_[A-Z0-9_]+/.exec(d.message)?.[0] ?? null),
+    text: d.code
+      ? formatOrgIssuesWithI18n([d])
+      : (gateText(d.message, d.params) ?? d.message.replace(/^Validation failed:\s*/i, "")),
+  }));
+  return reasons.filter((r) => r.text.trim() !== "");
+}
+
+/** The lines of `appErrorReasons`, for the screens that only print them. */
+export function appErrorLines(err: unknown): string[] {
+  return appErrorReasons(err).map((r) => r.text);
 }
 
 /**

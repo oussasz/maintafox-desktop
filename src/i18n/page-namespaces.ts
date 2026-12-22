@@ -61,6 +61,7 @@ export const PAGE_NAMESPACES: Record<string, readonly string[]> = {
     "settings",
     "admin",
     "activity",
+    "ot", // the activity log names the statuses of a work order
     "notifications",
     "diagnostics",
     "reference",

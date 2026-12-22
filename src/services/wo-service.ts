@@ -781,6 +781,7 @@ export async function evaluateWoCompletionGates(woId: number): Promise<WoComplet
         code: z.string(),
         passed: z.boolean(),
         required: z.boolean(),
+        not_applicable: z.boolean().optional(),
         detail: z.string().nullable().optional(),
         undetermined_cause: z
           .object({ allowed: z.boolean(), notes_min: z.number() })

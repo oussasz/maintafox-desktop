@@ -664,7 +664,9 @@ mod tests {
         .await
         .expect("di-b");
 
-        let similar = get_recent_similar_dis(&db, 1, None, 7).await.expect("similar query");
+        let similar = get_recent_similar_dis(&db, 1, Some(seeded_symptom_id(&db).await), 7)
+            .await
+            .expect("similar query");
 
         assert_eq!(
             similar.len(),
@@ -681,6 +683,31 @@ mod tests {
     }
 
     #[tokio::test]
+    async fn v5_a_request_without_a_symptom_is_similar_to_none() {
+        let db = setup().await;
+        let user_id = get_user_id(&db).await;
+        for (title, with_symptom) in [("No symptom A", false), ("No symptom B", false), ("Vibration", true)] {
+            let mut input = make_create_input(&db, user_id, title, "Same equipment").await;
+            if !with_symptom {
+                input.symptom_code_id = None;
+            }
+            create_intervention_request(&db, input).await.expect(title);
+        }
+
+        let without = get_recent_similar_dis(&db, 1, None, 7).await.expect("similar query");
+        assert!(
+            without.is_empty(),
+            "an empty symptom matches nothing: {:?}",
+            without.iter().map(|s| s.title.as_str()).collect::<Vec<_>>()
+        );
+        let vibration = get_recent_similar_dis(&db, 1, Some(seeded_symptom_id(&db).await), 7)
+            .await
+            .expect("similar query");
+        let titles: Vec<&str> = vibration.iter().map(|s| s.title.as_str()).collect();
+        assert_eq!(titles, vec!["Vibration"]);
+    }
+
+    #[tokio::test]
     async fn v5_similar_dis_limited_to_5() {
         let db = setup().await;
         let user_id = get_user_id(&db).await;
@@ -694,7 +721,9 @@ mod tests {
             .expect("create");
         }
 
-        let similar = get_recent_similar_dis(&db, 1, None, 30).await.expect("similar query");
+        let similar = get_recent_similar_dis(&db, 1, Some(seeded_symptom_id(&db).await), 30)
+            .await
+            .expect("similar query");
 
         assert!(
             similar.len() <= 5,

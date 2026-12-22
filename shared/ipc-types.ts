@@ -6230,6 +6230,8 @@ export interface WoCompletionGate {
   code: string;
   passed: boolean;
   required: boolean;
+  /** Passed only because the cause is declared not yet known: empty, and not asked for now. */
+  not_applicable?: boolean | undefined;
   detail?: string | null;
   /** On the `ROOT_CAUSE` gate only: the close-out policy on "Cause non encore connue". */
   undetermined_cause?: UndeterminedCauseRule | null;

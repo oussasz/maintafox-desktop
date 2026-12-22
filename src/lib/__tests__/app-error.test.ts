@@ -2,7 +2,13 @@ import { describe, expect, it, vi } from "vitest";
 import { z } from "zod";
 
 import { i18n } from "@/i18n/config";
-import { appErrorLines, appErrorReason, describeAppError, gateSentenceText } from "@/lib/app-error";
+import {
+  appErrorLines,
+  appErrorReason,
+  appErrorReasons,
+  describeAppError,
+  gateSentenceText,
+} from "@/lib/app-error";
 import { P } from "@shared/rbac/permissions.generated";
 
 describe("describeAppError", () => {
@@ -151,6 +157,10 @@ describe("appErrorLines", () => {
       String(i18n.t("training:errors.PLANNING_WEEK_FROZEN")),
     ]);
     for (const line of lines) expect(line).not.toContain("GATE_");
+    expect(appErrorReasons(err).map((r) => r.code)).toEqual([
+      "GATE_CLOSEOUT_FMECA_PARTS_OVERRIDE_REASON_REQUIRED",
+      "PLANNING_WEEK_FROZEN",
+    ]);
   });
 
   it("is one line when the refusal has no details", async () => {
