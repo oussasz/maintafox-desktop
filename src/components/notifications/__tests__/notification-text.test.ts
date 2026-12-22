@@ -10,6 +10,7 @@ import {
   notificationText,
   tomorrowMorning,
 } from "@/components/notifications/notification-text";
+import { shippedPermitTypeNameKey } from "@/components/permits/permit-type-name";
 import { P } from "@shared/rbac/permissions.generated";
 
 const t = ((key: string, o?: Record<string, unknown>) =>
@@ -20,7 +21,61 @@ const fmt = {
   formatNumber: (n: number) => `N(${n})`,
 };
 
+/** As `usePermitTypeName` with the French texts. */
+const typeName = (code: string, storedName: string) => {
+  const key = shippedPermitTypeNameKey(code, storedName);
+  return key ? `FR(${key})` : storedName;
+};
+
 describe("notification text", () => {
+  it("names shipped permit types and keeps any other code as written", () => {
+    const text = notificationText(
+      {
+        title: "stored",
+        body: null,
+        message_key: "wo_permit_types_added",
+        message_params: {
+          code: "OT-1",
+          permit_types: "hot_work, GRUE_USINE",
+          rules: "hot_work",
+          previous_permit_types: "loto",
+        },
+      },
+      t,
+      fmt,
+      typeName,
+    );
+    expect(text.title).toContain('"permit_types":"FR(types.shipped.hot_work), GRUE_USINE"');
+    expect(text.body).toContain('"previous_permit_types":"FR(types.shipped.loto)"');
+    // A rule code is not a permit type.
+    expect(text.body).toContain('"rules":"hot_work"');
+  });
+
+  it("names the permit type in each variant of the rule notices, never blank", () => {
+    const of = (message_key: string, message_params: Record<string, unknown>) =>
+      notificationText({ title: "s", body: null, message_key, message_params }, t, fmt, typeName)
+        .body;
+    expect(of("wo_permit_rule_missing_on_arrival", { permit_type: "confined_space" })).toContain(
+      '"permit_type":"FR(types.shipped.confined_space)"',
+    );
+    const changed = of("wo_permit_rule_type_changed", {
+      permit_type: "work_at_height",
+      previous_permit_type: "?",
+    });
+    expect(changed).toContain('"permit_type":"FR(types.shipped.work_at_height)"');
+    expect(changed).toContain('"previous_permit_type":"?"');
+    const other = of("wo_permit_rule_other_on_arrival", {
+      permit_type: null,
+      received_permit_type: "cold_work",
+    });
+    expect(other).toContain('"permit_type":"—"');
+    expect(other).toContain('"received_permit_type":"FR(types.shipped.cold_work)"');
+    // A name the plant wrote.
+    expect(of("three_person_received_off", { permit_type: "Permis feu" })).toContain(
+      '"permit_type":"Permis feu"',
+    );
+  });
+
   it("renders a known message key with formatted parameters", () => {
     const text = notificationText(
       {
@@ -31,6 +86,7 @@ describe("notification text", () => {
       },
       t,
       fmt,
+      typeName,
     );
     expect(text.title).toBe(
       'messages.stock_critical.title:{"code":"ART-1","title":"Bearing","available":"N(3)","reorder_point":"N(5)"}',
@@ -43,6 +99,7 @@ describe("notification text", () => {
         { title: "Stored", body: "b", message_key: "future_key", message_params: null },
         t,
         fmt,
+        typeName,
       ),
     ).toEqual({ title: "Stored", body: "b" });
   });
@@ -57,6 +114,7 @@ describe("notification text", () => {
       },
       t,
       fmt,
+      typeName,
     );
     expect(text.body).toContain("category.wo_overdue");
     expect(text.body).toContain("N(2)");
@@ -80,6 +138,7 @@ describe("notification text", () => {
       },
       t,
       fmt,
+      typeName,
     );
     expect(text.body).toContain('"opened_at":"DT(2026-10-20T08:00:00Z)"');
   });
@@ -126,6 +185,7 @@ describe("notification text", () => {
         { title: "s", body: null, message_key: "admin_grants_to_review", message_params: params },
         t,
         fmt,
+        typeName,
       );
       expect(dated.body).toContain('"since":"DT(2026-10-20T08:00:00Z)"');
       const unknown = notificationText(
@@ -137,6 +197,7 @@ describe("notification text", () => {
         },
         t,
         fmt,
+        typeName,
       );
       expect(unknown.body).toContain('"since":"—"');
       expect(render(messages["admin_grants_to_review"]?.body ?? "", { since: "—" })).toContain("—");
@@ -160,6 +221,7 @@ describe("notification text", () => {
         },
         t,
         fmt,
+        typeName,
       );
       expect(former.title).toContain("messages.grants_from_former_authors.title");
       expect(former.body).toContain('"count":"N(3)"');

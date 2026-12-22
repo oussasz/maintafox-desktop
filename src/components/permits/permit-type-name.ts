@@ -55,7 +55,8 @@ export function usePermitTypeName(): (
   return useCallback(
     (code, storedName) => {
       const key = shippedPermitTypeNameKey(code, storedName);
-      return key ? t(key) : (storedName ?? "");
+      // While the text is missing (its file still loading), the code rather than the text's key.
+      return key ? t(key, { defaultValue: code ?? "" }) : (storedName ?? "");
     },
     [t],
   );
