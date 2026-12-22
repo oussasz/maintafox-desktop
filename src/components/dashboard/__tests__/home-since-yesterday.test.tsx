@@ -183,6 +183,16 @@ describe("HomeSinceYesterdayPanel", () => {
     expect(screen.queryByText("home.since.people.title")).toBeNull();
   });
 
+  it("shows blocked and available as unavailable when the access read fails, calling neither list", async () => {
+    svc.getMyAccess.mockRejectedValue(new Error("down"));
+    renderPanel();
+    expect(await screen.findByText("home.since.blocked.title")).toBeTruthy();
+    expect(screen.getByText("home.since.people.title")).toBeTruthy();
+    expect(screen.getAllByText("home.since.unavailable").length).toBe(2);
+    expect(svc.getScheduleBacklogSnapshot).not.toHaveBeenCalled();
+    expect(svc.listAvailabilityCalendar).not.toHaveBeenCalled();
+  });
+
   it("says at least N when the blocked list is a full page", async () => {
     svc.getScheduleBacklogSnapshot.mockResolvedValue({
       candidates: Array.from({ length: 100 }, (_, i) => ({

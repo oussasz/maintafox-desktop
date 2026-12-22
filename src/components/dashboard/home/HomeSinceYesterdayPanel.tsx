@@ -10,7 +10,7 @@
  * says so; it is never shown as zero.
  */
 import { CalendarClock } from "lucide-react";
-import { useCallback } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 
 import { useFormatters } from "@/hooks/use-formatters";
@@ -87,8 +87,13 @@ export function HomeSinceYesterdayPanel({ refreshSignal = 0 }: { refreshSignal?:
     const access = canPlan || canPeople ? await getMyAccess().catch(() => null) : null;
     const plantWide = (perm: string) =>
       access != null && (access.all || access.everywhere.includes(perm));
-    const planPlantWide = canPlan && plantWide(P.PLAN_VIEW);
+    // Right held, but where it applies is unknown (the access read failed): say "unavailable",
+    // call nothing. Right held on some sites only: leave the section out.
+    const planAsk = canPlan && canWo;
+    const planPlantWide = planAsk && plantWide(P.PLAN_VIEW);
     const peoplePlantWide = canPeople && plantWide(P.PER_VIEW);
+    const planUnknown = planAsk && access == null;
+    const peopleUnknown = canPeople && access == null;
     const [requests, failures, blocked, people] = await Promise.all([
       canDi
         ? guard(async () => {
@@ -125,45 +130,53 @@ export function HomeSinceYesterdayPanel({ refreshSignal = 0 }: { refreshSignal?:
             };
           })
         : Promise.resolve(null),
-      planPlantWide && canWo
-        ? guard(async () => {
-            const snap = await getScheduleBacklogSnapshot({
-              source_type: "work_order",
-              readiness_status: "blocked",
-              limit: PAGE,
-            });
-            const reasonsOf = new Map(
-              snap.conflict_summary.map((c) => [c.candidate_id, [...new Set(c.blocker_codes)]]),
-            );
-            const rows = snap.candidates.map((c) => {
+      planUnknown
+        ? Promise.resolve<Source>("error")
+        : planPlantWide
+          ? guard(async () => {
+              const snap = await getScheduleBacklogSnapshot({
+                source_type: "work_order",
+                readiness_status: "blocked",
+                limit: PAGE,
+              });
+              const reasonsOf = new Map(
+                snap.conflict_summary.map((c) => [c.candidate_id, [...new Set(c.blocker_codes)]]),
+              );
+              const rows = snap.candidates.map((c) => {
+                return {
+                  key: c.id,
+                  primary: `${c.source_code ?? `#${c.source_id}`}${c.source_title ? ` — ${c.source_title}` : ""}`,
+                  reasonCodes: reasonsOf.get(c.id) ?? [],
+                  to: homeLinks.workOrder(c.source_id),
+                };
+              });
               return {
-                key: c.id,
-                primary: `${c.source_code ?? `#${c.source_id}`}${c.source_title ? ` — ${c.source_title}` : ""}`,
-                reasonCodes: reasonsOf.get(c.id) ?? [],
-                to: homeLinks.workOrder(c.source_id),
+                rows: rows.slice(0, SHOWN),
+                total: rows.length,
+                atLeast: rows.length >= PAGE,
               };
-            });
-            return { rows: rows.slice(0, SHOWN), total: rows.length, atLeast: rows.length >= PAGE };
-          })
-        : Promise.resolve(null),
-      peoplePlantWide
-        ? guard(async () => {
-            const entries = await listAvailabilityCalendar({ date_from: today, date_to: today });
-            const working = entries.filter((e) => e.scheduled_minutes > 0);
-            const free = working.filter((e) => e.available_minutes > 0 && !e.has_critical_block);
-            return {
-              rows: free.slice(0, SHOWN).map((e) => ({
-                key: e.personnel_id,
-                primary: e.full_name,
-                ...(e.team_name ? { secondary: e.team_name } : {}),
-                to: homeLinks.personnel,
-              })),
-              total: free.length,
-              // Here "atLeast" carries nothing; the denominator is the people on shift today.
-              atLeast: false,
-            };
-          })
-        : Promise.resolve(null),
+            })
+          : Promise.resolve(null),
+      peopleUnknown
+        ? Promise.resolve<Source>("error")
+        : peoplePlantWide
+          ? guard(async () => {
+              const entries = await listAvailabilityCalendar({ date_from: today, date_to: today });
+              const working = entries.filter((e) => e.scheduled_minutes > 0);
+              const free = working.filter((e) => e.available_minutes > 0 && !e.has_critical_block);
+              return {
+                rows: free.slice(0, SHOWN).map((e) => ({
+                  key: e.personnel_id,
+                  primary: e.full_name,
+                  ...(e.team_name ? { secondary: e.team_name } : {}),
+                  to: homeLinks.personnel,
+                })),
+                total: free.length,
+                // Here "atLeast" carries nothing; the denominator is the people on shift today.
+                atLeast: false,
+              };
+            })
+          : Promise.resolve(null),
     ]);
     return { requests, failures, blocked, people };
   }, [canDi, canWo, canPlan, canPeople]);
@@ -230,15 +243,35 @@ function SinceBody({ data }: { data: SinceData }) {
       open: t("home.open.personnel"),
     },
   ];
+  const ref = useRef<HTMLDivElement>(null);
+  const [width, setWidth] = useState(0);
+  useEffect(() => {
+    const el = ref.current;
+    if (!el) return;
+    setWidth(el.getBoundingClientRect().width);
+    if (typeof ResizeObserver === "undefined") return;
+    const ro = new ResizeObserver((entries) => {
+      const w = entries[0]?.contentRect.width;
+      if (w != null) setWidth(w);
+    });
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, []);
   const shown = sections.filter((s) => data[s.id] !== null);
   if (shown.length === 0) return <HomeNote>{t("home.since.noModule")}</HomeNote>;
+  const n = shown.length;
+  // 1, 2 or 4 columns by the card's own width, never 3; fewer sections than columns fill the row.
+  const base = width >= 1000 ? 4 : width >= 560 ? 2 : 1;
+  const cols = Math.min(base, n);
+  const gridCols = ["", "grid-cols-1", "grid-cols-2", "grid-cols-3", "grid-cols-4"][cols];
   return (
-    <div className="grid items-start gap-f21 grid-cols-[repeat(auto-fit,minmax(min(100%,19rem),1fr))]">
-      {shown.map((s) => {
+    <div ref={ref} className={`grid items-start gap-f21 ${gridCols}`}>
+      {shown.map((s, i) => {
         const src = data[s.id];
         return (
           <HomeSection
             key={s.id}
+            {...(cols === 2 && n % 2 === 1 && i === n - 1 ? { className: "col-span-2" } : {})}
             title={s.title}
             definitions={[{ label: s.title, text: s.def }]}
             openLabel={s.open}
