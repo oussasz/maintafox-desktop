@@ -50,10 +50,16 @@ export interface ChartCardProps {
   actions?: ReactNode;
 }
 
-/** Numbers leave as plain decimals in the active language (no grouping), so Excel reads them as numbers. */
+/**
+ * A number of the table view and of the export: a plain decimal in the active language, without
+ * grouping, so Excel reads it as a number, and without the tail of a floating-point sum.
+ */
+function cellFormat(locale: string): Intl.NumberFormat {
+  return new Intl.NumberFormat(locale || "fr", { useGrouping: false, maximumFractionDigits: 6 });
+}
+
 function csvRows(t: ChartTable): CsvCell[][] {
-  const locale = useLocaleStore.getState().activeLocale || "fr";
-  const nf = new Intl.NumberFormat(locale, { useGrouping: false, maximumFractionDigits: 6 });
+  const nf = cellFormat(useLocaleStore.getState().activeLocale);
   return t.rows.map((r) =>
     t.columns.map((col) => {
       const v = r[col.key];
@@ -104,6 +110,9 @@ export function ChartCard({
   actions,
 }: ChartCardProps) {
   const t = useDvT();
+  const cells = cellFormat(useLocaleStore((st) => st.activeLocale));
+  const cellText = (v: string | number | undefined) =>
+    typeof v === "number" ? cells.format(v) : v;
   const all: ChartView[] = table
     ? [
         ...views,
@@ -140,7 +149,7 @@ export function ChartCard({
                             c.align === "end" ? "text-end" : "text-start",
                           )}
                         >
-                          {r[c.key]}
+                          {cellText(r[c.key])}
                         </td>
                       ))}
                     </tr>

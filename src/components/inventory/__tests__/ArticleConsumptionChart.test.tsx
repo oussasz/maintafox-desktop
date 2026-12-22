@@ -32,7 +32,7 @@ describe("ArticleConsumptionChart", () => {
     render(<ArticleConsumptionChart articleId={7} />);
     fireEvent.click(await screen.findByRole("tab", { name: "dataviz.table" }));
     expect(screen.getByRole("cell", { name: "2026-09" })).toBeInTheDocument();
-    expect(screen.getByRole("cell", { name: "2.5" })).toBeInTheDocument();
+    expect(screen.getByRole("cell", { name: "2,5" })).toBeInTheDocument();
     expect(screen.getByRole("cell", { name: "4" })).toBeInTheDocument();
     expect(query).toHaveBeenCalledWith(7, 12);
   });

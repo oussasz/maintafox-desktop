@@ -5,6 +5,8 @@ import { fireEvent, render, screen } from "@testing-library/react";
 import { LineChart, Table2 } from "lucide-react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
+import { useLocaleStore } from "@/stores/locale-store";
+
 import {
   Bathtub,
   ChartCard,
@@ -121,6 +123,36 @@ describe("ChartCard", () => {
     );
     expect(screen.queryByText("chart")).toBeNull();
     expect(screen.getByText("dataviz.empty")).toBeInTheDocument();
+  });
+});
+
+describe("ChartCard table figures", () => {
+  const initial = useLocaleStore.getState().activeLocale;
+  afterEach(() => useLocaleStore.setState({ activeLocale: initial }));
+
+  it.each([
+    ["fr", "2,5", "0,3", "12000"],
+    ["en", "2.5", "0.3", "12000"],
+  ])("writes decimals in the active language, without a rounding tail (%s)", (locale, ...cells) => {
+    useLocaleStore.setState({ activeLocale: locale as typeof initial });
+    render(
+      <ChartCard
+        title="Consommation"
+        views={[]}
+        table={{
+          columns: [
+            { key: "m", label: "Mois" },
+            { key: "q", label: "Quantité", align: "end" },
+          ],
+          rows: [
+            { m: "a", q: 2.5 },
+            { m: "b", q: 0.1 + 0.2 },
+            { m: "c", q: 12000 },
+          ],
+        }}
+      />,
+    );
+    for (const text of cells) expect(screen.getByText(text)).toBeInTheDocument();
   });
 });
 
